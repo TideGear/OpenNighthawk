@@ -230,6 +230,11 @@ static void nudge_att(uint8_t *dst, uint16_t ds, const uint8_t *amem, uint16_t a
  * +0/+2/+4 X/Y/height, +6 speed, +8/+0A/+0C heading/pitch/roll, +0E life, +10 type, only one alive with the same type
  * in both). */
 static F117_TLS struct { int valid; int32_t x, y; int16_t z; } g_proj_exact[RERUN_PROJECTILE_COUNT];
+/* F117_WIDE_FX_PRECISE (opt-in, the owner's 28 Nov "flare, puff and blast do not move smoothly"): the decoy flare ([C0D2] x, [C0E4] y in map units,
+ * [C62E] height; placed as model 11 through BB0D from 9E43, returning to 9E46, matched.c 34806) moved once a step and in whole map units (32 scene units).
+ * Its exact position between the two steps, in scene units, for the copy's BB0D hook. */
+static F117_TLS struct { int valid; int32_t x, y; int16_t z; } g_flare_exact;
+static int fx_precise(void) { static int on = -1; if (on < 0) on = getenv("F117_WIDE_FX_PRECISE") != NULL; return on; }
 static void nudge_projectile(uint8_t *dst, uint16_t ds, uint16_t at,
                              const uint8_t *a, uint16_t ads, const uint8_t *b, uint16_t bds, double t)
 {
@@ -275,6 +280,20 @@ static void nudge(uint8_t *dst, uint16_t ds, const uint8_t *amem, const uint8_t 
         }
     for (int i = 0; i < RERUN_PROJECTILE_COUNT; i++)
         nudge_projectile(dst, ds, (uint16_t)(0x3C3A + 0x1C * i), amem, ds, bmem, bds, t);
+    g_flare_exact.valid = 0;
+    if (fx_precise() && (int16_t)rd16(amem, ds, 0xC62E) > 0 && (int16_t)rd16(bmem, bds, 0xC62E) > 0) {   /* a flare alive in both steps */
+        const uint16_t xa = rd16(amem, ds, 0xC0D2), ya = rd16(amem, ds, 0xC0E4), za = rd16(amem, ds, 0xC62E);
+        const int dx = sdiff(xa, rd16(bmem, bds, 0xC0D2)), dy = sdiff(ya, rd16(bmem, bds, 0xC0E4)), dz = sdiff(za, rd16(bmem, bds, 0xC62E));
+        if (abs(dx) < 64 && abs(dy) < 64 && abs(dz) < 2048) {                      /* not a new flare: a step's fall and drift */
+            g_flare_exact.valid = 1;
+            g_flare_exact.x = (int32_t)((uint32_t)xa << 5) + lerp_i(dx * 32, t);
+            g_flare_exact.y = (int32_t)((uint32_t)ya << 5) + lerp_i(dy * 32, t);
+            g_flare_exact.z = (int16_t)(za + lerp_i(dz, t));
+            wr16(dst, ds, 0xC0D2, (uint16_t)(xa + lerp_i(dx, t)));
+            wr16(dst, ds, 0xC0E4, (uint16_t)(ya + lerp_i(dy, t)));
+            wr16(dst, ds, 0xC62E, (uint16_t)g_flare_exact.z);
+        }
+    }
 }
 
 rerun_projectile_key rerun_projectile_read(const uint8_t *mem, uint16_t ds, unsigned slot)
@@ -321,12 +340,20 @@ static int projectile_exact_exec(machine_t *m)
          * SP+8/A the 32-bit y, SP+C the height (matched.c, projectile loop and VGAME BB0D). Give it the exact interpolated position. */
         const uint16_t ss = c->seg[S_SS], sp = c->r[R_SP];
         const unsigned slot = c->r[R_SI] / 0x1C;
-        if (rd16(m->mem, ss, sp) == 0x9DE1 && c->r[R_SI] % 0x1C == 0 && slot < RERUN_PROJECTILE_COUNT && g_proj_exact[slot].valid) {
+        static int proj_on = -1; if (proj_on < 0) proj_on = getenv("F117_WIDE_PROJ_EXACT") != NULL;   /* the hook also serves the flare (F117_WIDE_FX_PRECISE) */
+        if (proj_on && rd16(m->mem, ss, sp) == 0x9DE1 && c->r[R_SI] % 0x1C == 0 && slot < RERUN_PROJECTILE_COUNT && g_proj_exact[slot].valid) {
             wr16(m->mem, ss, (uint16_t)(sp + 4), (uint16_t)g_proj_exact[slot].x);
             wr16(m->mem, ss, (uint16_t)(sp + 6), (uint16_t)((uint32_t)g_proj_exact[slot].x >> 16));
             wr16(m->mem, ss, (uint16_t)(sp + 8), (uint16_t)g_proj_exact[slot].y);
             wr16(m->mem, ss, (uint16_t)(sp + 10), (uint16_t)((uint32_t)g_proj_exact[slot].y >> 16));
             wr16(m->mem, ss, (uint16_t)(sp + 12), (uint16_t)g_proj_exact[slot].z);
+        }
+        if (rd16(m->mem, ss, sp) == 0x9E46 && g_flare_exact.valid) {          /* the flare's model call (9E43): the same argument layout */
+            wr16(m->mem, ss, (uint16_t)(sp + 4), (uint16_t)g_flare_exact.x);
+            wr16(m->mem, ss, (uint16_t)(sp + 6), (uint16_t)((uint32_t)g_flare_exact.x >> 16));
+            wr16(m->mem, ss, (uint16_t)(sp + 8), (uint16_t)g_flare_exact.y);
+            wr16(m->mem, ss, (uint16_t)(sp + 10), (uint16_t)((uint32_t)g_flare_exact.y >> 16));
+            wr16(m->mem, ss, (uint16_t)(sp + 12), (uint16_t)g_flare_exact.z);
         }
     }
     return 0;
@@ -1688,6 +1715,33 @@ static void wide_puff_overlay(machine_t *m, uint16_t ds, int sx, int sy, int siz
 /* A puff past the game's cut (|[DEBE]| >= 256, so the sprite would be one game pixel or less): the loop does not draw it (9A0E, 9A15), the overlay draws it at its true size,
  * 256 / |[DEBE]| times the age factor (1/2, 5/8, 3/4, 7/8, 1) game pixels square, at least one screen pixel (the compositor's minimum), in the sprite's most frequent colour: below one game
  * pixel the blitter's footprint is one source pixel that is often transparent, so a colour has to be chosen; the mode is the choice, stated in the audit. Rows clip to the 3D window. */
+/* F117_WIDE_FX_PRECISE (opt-in, owner 28 Nov): a puff or blast sprite drawn whole as overlay rectangles at a fractional top left (x0, y0) and drawn size
+ * dw x dh in game pixels, each source pixel dw/sw x dh/sh (the game's blitter scales by whole pixels with Bresenham steps; here the same source pixels are
+ * spread evenly, so the sprite moves and grows smoothly picture by picture). Runs of one colour in a source row are one rectangle; colour 0 is transparent;
+ * rows are kept inside the 3D clip window as the blitter's own clip does. */
+static void wide_sprite_fine(machine_t *m, uint16_t ds, double x0, double y0, double dw, double dh, unsigned kind, uint16_t table, unsigned kinds, int layer)
+{
+    if (!g_collector.overlay_rect || dw <= 0.0 || dh <= 0.0 || dw > 400.0 || kind >= kinds) return;
+    const uint16_t seg = rd16(m->mem, ds, (uint16_t)(table + 2 + kind * 4)), off = rd16(m->mem, ds, (uint16_t)(table + kind * 4));
+    const uint32_t base = (((uint32_t)seg << 4) + off) & 0xFFFFF;
+    const int sw = (int)(m->mem[base] | m->mem[(base + 1) & 0xFFFFF] << 8), sh = (int)(m->mem[(base + 2) & 0xFFFFF] | m->mem[(base + 3) & 0xFFFFF] << 8);
+    if (sw <= 0 || sh <= 0 || sw > 256 || sh > 256) return;
+    const double pw = dw / sw, ph = dh / sh;
+    uint32_t row = (base + 4) & 0xFFFFF;
+    for (int j = 0; j < sh; j++) {
+        const int n = (int)(m->mem[row] | m->mem[(row + 1) & 0xFFFFF] << 8), k = (int)(m->mem[(row + 2) & 0xFFFFF] | m->mem[(row + 3) & 0xFFFFF] << 8);
+        if (n < 0 || n > 512 || k < 0 || k > 512) return;
+        int i = 0;
+        while (i < n && k + i < sw) {
+            const uint8_t c = m->mem[(row + 4 + (uint32_t)i) & 0xFFFFF];
+            int e = i + 1;
+            while (e < n && k + e < sw && m->mem[(row + 4 + (uint32_t)e) & 0xFFFFF] == c) e++;
+            if (c) g_collector.overlay_rect(g_collector.user, x0 + (k + i) * pw, y0 + j * ph, (e - i) * pw, ph, 0xFF00u | c, 1, layer);
+            i = e;
+        }
+        row = (row + (uint32_t)n + 4) & 0xFFFFF;
+    }
+}
 static unsigned wide_sprite_mode_colour(machine_t *m, uint16_t ds, uint16_t table, unsigned kind)
 {
     const uint16_t seg = rd16(m->mem, ds, (uint16_t)(table + 2 + kind * 4)), off = rd16(m->mem, ds, (uint16_t)(table + kind * 4));
@@ -1839,6 +1893,7 @@ static F117_TLS int g_box_dbg = -1, g_box_dbg_on; static F117_TLS double g_box_d
 /* A point in scene units (1/32 map unit; X, Y 32-bit, Z the height word) to fine game-screen coordinates, as BB0D places a model: relative to the view
  * origin x [BA3C/BA3E], y 0x00100000 - [C056/C058], height [2DF4], through the picture's view matrix 7B28 (as the far dots), no integer divisions,
  * halved on the zoomed view. Returns 1 with *fx, *fy when the point is in front of the eye. (The flat-overlay audit, 27 Nov: the weapon box, tracers.) */
+static F117_TLS double g_fine_z;   /* the last fine_screen_point's view-space depth (the units of the game's own z', [DEBE] = z' >> 3) */
 static int fine_screen_point(const machine_t *m, uint16_t ds, int32_t X, int32_t Y, int Z, unsigned zoom, double *fx, double *fy, double v_out[3])
 {
     const int32_t ox = (int32_t)((uint32_t)rd16(m->mem, ds, 0xBA3C) | ((uint32_t)rd16(m->mem, ds, 0xBA3E) << 16));
@@ -1855,6 +1910,7 @@ static int fine_screen_point(const machine_t *m, uint16_t ds, int32_t X, int32_t
         }
     }
     if (zoom) { comp[0] /= 2.0; comp[1] /= 2.0; }
+    g_fine_z = comp[2];
     if (!(comp[2] < 0.0)) return 0;
     *fx = comp[0] * 256.0 / comp[2] + 160.0 + 0.5;
     *fy = comp[1] * 256.0 / comp[2] * 0.75 + (zoom ? 0x3C : 0x34) + 0.5;
@@ -1968,6 +2024,42 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
                 wr16(m->mem, ss, (uint16_t)(sp + 6), (uint16_t)(rd16(m->mem, ds, 0x2DF4) + (uint16_t)(oa * 32)));
             }
             return;
+        }
+    }
+    if ((ret == 0x9A04 || ret == 0xA298) && fx_precise() && !(view & 0x80) && g_collector.overlay_rect) {
+        /* F117_WIDE_FX_PRECISE: a smoke puff (trail slot, SI) or the impact blast at its exact place and size for this picture, from the scene-unit
+         * view origin (fine_screen_point, as the precise box), the game's own sprite then kept off (the point behind the eye: the trail loop skips the
+         * puff, the blast pass skips its sprite and still counts its clock). The game's choices stand: the puff only while -256 < [DEBE] < 0 (9A0E), its
+         * size camimage_scale(age, 256 / |[DEBE]|) (EE0C) and kind (age & 14) >> 1; the blast 256 / |[DEBE]| (A2A6), doubled on the ground (A2B3), phase
+         * 10h - |clock| (A2C3); here [DEBE] from the fine depth, not truncated (below). */
+        const int16_t x = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 2)), y = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 4)), alt = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 6));
+        double fx, fy;
+        const int front = fine_screen_point(m, ds, (int32_t)((uint32_t)(uint16_t)x << 5), (int32_t)((uint32_t)(uint16_t)y << 5), alt, zoom, &fx, &fy, NULL);
+        /* fine_screen_point's depth is twice the game's z' (measured, F117_FX_DEPTH_LOG: ratio 1.9 to 2.05), and [DEBE] = z' >> 3, an arithmetic shift that rounds
+         * towards minus infinity: the middle of its interval, (z' - 3.5) / 8, keeps the sizes continuous and equal to the game's on average */
+        const double debe = (g_fine_z / 2.0 - 3.5) / 8.0;
+        {   static int zl = -1; if (zl < 0) zl = getenv("F117_FX_DEPTH_LOG") != NULL;   /* diagnostic: the fine depth against the game's own z' for the same point */
+            if (zl) { int16_t cv[3]; air_vector(m, ds, x, y, alt, cv); int32_t cz = 0; for (int c = 0; c < 3; c++) cz += air_fixmul(g_air_orig[c][2], cv[c]);
+                      fprintf(stderr, "[fx-depth] clock %llu ret %04X fine z %.1f game z %d ratio %.3f\n", (unsigned long long)m->cpu.icount, ret, g_fine_z, (int)cz, cz ? g_fine_z / cz : 0.0); } }
+        if (front && debe < 0.0) {
+            if (ret == 0x9A04 && debe > -256.0) {
+                const uint16_t si = m->cpu.r[R_SI];
+                const int age = (int16_t)rd16(m->mem, ds, (uint16_t)(si + 0x3A0E));
+                static const double f[5] = { 0.5, 0.625, 0.75, 0.875, 1.0 };
+                const double size = 256.0 / -debe * f[age < 0 ? 0 : age > 4 ? 4 : age], t = size * 0.75;
+                wide_sprite_fine(m, ds, fx - 0.5 - size / 2.0, fy - 0.5 - t / 2.0, size, t, (unsigned)((age & 14) >> 1) & 7u, 0x9208, 8, -(int)(-g_fine_z / 2.0 > 2147483647.0 ? 2147483647.0 : -g_fine_z / 2.0));
+                point_behind_eye(m, ds, ss, sp);
+                return;
+            }
+            if (ret == 0xA298) {
+                const int clock = (int16_t)rd16(m->mem, ds, 0x9D3C), phase = 0x10 - abs(clock);
+                double size = 256.0 / -debe;
+                if (rd16(m->mem, ds, 0xC0DC) == 0) size *= 2.0;
+                const double t = size * 0.75;
+                if (clock != 0 && phase >= 0 && phase < 16) wide_sprite_fine(m, ds, fx - 0.5 - size / 2.0, fy - 0.5 - t / 2.0, size, t, (unsigned)phase, 0x91B8, 16, 0);
+                point_behind_eye(m, ds, ss, sp);
+                return;
+            }
         }
     }
     if (log && g_dot_prev.valid) {                  /* the previous call's prediction against what the routine stored */
@@ -2742,7 +2834,7 @@ int rerun_begin(const rerun_snap *a, const rerun_snap *b, double t, rerun_list *
                         break;
                     }
             g_proj_k = -1;
-            if (g_air_k >= 0 && s->exec_hook_n < EXEC_HOOKS_MAX && getenv("F117_WIDE_PROJ_EXACT")) {   /* R52: the missile's exact position for this copy too (opt-in until the owner has looked, F117_WIDE_PROJ_EXACT=1) */
+            if (g_air_k >= 0 && s->exec_hook_n < EXEC_HOOKS_MAX && (getenv("F117_WIDE_PROJ_EXACT") || fx_precise())) {   /* R52: the missile's exact position for this copy too (opt-in until the owner has looked, F117_WIDE_PROJ_EXACT=1) */
                 g_proj_k = (int)s->exec_hook_n;
                 s->exec_hook[s->exec_hook_n].cs = s->exec_hook[g_air_k].cs;
                 s->exec_hook[s->exec_hook_n].ip = 0xBB0D;
