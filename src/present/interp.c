@@ -8,6 +8,7 @@
 
 #include "tls.h"
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -1039,6 +1040,13 @@ int interp_inbetween_ex(const interp_frame *A, const interp_frame *B, const inte
             st[IS_POLYS_MOVED]++;
         }
     }
+    static F117_TLS int trace_spans_ready;
+    static F117_TLS uint64_t trace_spans_from;
+    if (!trace_spans_ready) {
+        const char *clock = getenv("F117_TRACE_SPAN_POLYGONS");
+        trace_spans_from = clock ? strtoull(clock, NULL, 0) : UINT64_MAX;
+        trace_spans_ready = 1;
+    }
     for (int k = 0; k < S->ns; k++) {
         const span_t *s = &S->s[k];
         if (s->ri < from_rec) continue;
@@ -1069,6 +1077,15 @@ int interp_inbetween_ex(const interp_frame *A, const interp_frame *B, const inte
             vals[n++] = (int32_t)r;
         }
         for (int q = 4 + 2 * na; q < S->rec[s->ri].n; q++) vals[n++] = va[q];
+        if (S->rec[s->ri].icount >= trace_spans_from) {
+            const int origin_a = S->rec[s->ri].n >= 6 + 2 * na ? va[5 + 2 * na] : -1;
+            const int origin_b = O->rec[j].n >= 6 + 2 * nb ? vb[5 + 2 * nb] : -1;
+            fprintf(stderr, "[span-fill] %llu %llu colour %d order %d mode %d weight %.6f origin %d/%d rows %d..%d/%d..%d/%d..%d\n",
+                    (unsigned long long)S->rec[s->ri].icount,
+                    (unsigned long long)O->rec[j].icount, (int)s->colour, (int)s->ord,
+                    (int)s->mode, w, origin_a, origin_b,
+                    (int)va[0], (int)va[1], (int)vb[0], (int)vb[1], (int)vals[0], (int)vals[1]);
+        }
         rep[s->ri] = made.n;
         repn[s->ri] = 1;
         out_pooled(&made, 'Q', S->rec[s->ri].icount, vals, n);
@@ -1077,6 +1094,8 @@ int interp_inbetween_ex(const interp_frame *A, const interp_frame *B, const inte
     }
     /* polygons handed to the span rasteriser (the sky and ground strips, the map's regions): by
      * colour and order, their corners moved; the fine refill follows the moved corners */
+    static F117_TLS int fine_span_interp = -1;
+    if (fine_span_interp < 0) fine_span_interp = getenv("F117_SPAN_FINE_INTERP") != NULL;
     for (int k = 0; k < S->nu; k++) {
         const ut_t *u = &S->u[k];
         if ((flags & INTERP_BANDS) && u->covered) continue;   /* held: the band state moves instead */
@@ -1090,7 +1109,20 @@ int interp_inbetween_ex(const interp_frame *A, const interp_frame *B, const inte
         int n = 0;
         vals[n++] = va[0];
         vals[n++] = va[1];
-        for (int q = 0; q < 2 * va[1]; q++) vals[n++] = (int32_t)rnd(lerp(va[2 + q], vb[2 + q], w));
+        const int corners = 2 * va[1];
+        for (int q = 0; q < corners; q++) vals[n++] = (int32_t)rnd(lerp(va[2 + q], vb[2 + q], w));
+        if (va[1] == 4 && S->rec[u->ri].icount >= trace_spans_from) {
+            fprintf(stderr, "[span-quad] %llu %llu colour %d order %d weight %.6f",
+                    (unsigned long long)S->rec[u->ri].icount,
+                    (unsigned long long)O->rec[j].icount, (int)u->colour, (int)u->ord, w);
+            for (int q = 2; q < n; q++) fprintf(stderr, " %d/%d/%d", (int)va[q], (int)vb[q], (int)vals[q]);
+            fputc('\n', stderr);
+        }
+        /* Keep the footprint check on the rounded points. The additional
+         * values are the signed 16.16 residuals for the fine draw only. */
+        if (fine_span_interp)
+            for (int q = 0; q < corners; q++)
+                vals[n++] = (int32_t)rnd((lerp(va[2 + q], vb[2 + q], w) - vals[2 + q]) * 65536.0);
         rep[u->ri] = made.n;
         repn[u->ri] = 1;
         out_pooled(&made, 'U', S->rec[u->ri].icount, vals, n);

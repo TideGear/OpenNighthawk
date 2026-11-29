@@ -872,3 +872,28 @@ The shot pairs differ by 0/0/0/576 pixels, with the last difference
 bounded to x 1496–1667 and y 634–768. This verifies that the staged
 fractional coordinate reaches the normal app's marker projection.
 The fixture keeps the same target throughout.
+
+The first ground switch scout seeded two nearby coordinate records
+and added the normal N designate input at clocks 3280250000 and
+3280790000. It exited cleanly, but all 33 A335 projections still
+pointed at (25280,5312,0). This fixture does not verify a switch.
+The two coordinate edits alone do not establish that both targets
+are eligible for designation in the selected mode.
+
+The 7.60 G instrument trace completed and reproduced all 1,083
+scanner events in the flagged region. At the reversals, both
+instrument fills keep origin 45065 and rows 0–28 on both sides
+of the pair. The dark-blue quad stays paired to the same two
+source calls, at 7599457891 and 7600581895, but its rounded
+endpoints advance in discrete steps. One edge spans from about
+x −22,564 to +22,596 to fill the 32-pixel instrument window.
+The current experiment retains each vertex's fractional interpolation
+residual for the fine rasterizer, with the original rounded U and Q
+footprint checks preserved. Build and three focused CTests pass.
+The isolated comparison with `F117_SPAN_FINE_INTERP=1` completed
+in `flicker/airair/run.x4dECx6G`. Across the same 24 capture clocks
+the flagged region fell from 1,083 events to zero and the window
+reported zero regions. In pictures 13–19 the same column now counts
+12, 12, 12, 13, 13, 13, 14 light-blue pixels. Both menus ended at
+7603900000 with guest hash `d3fe37f6f43ce8ed`. The switch remains
+opt-in pending broader span checks and visual review.

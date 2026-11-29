@@ -731,8 +731,13 @@ static void refill_span_polygon(hires *h, drawlist *d, const int32_t *v, int n)
     }
     if (overflow) h->stats[HS_SPAN_OVERFLOW]++;
     const int sc = h->n;
-    for (int k = 0; k < ne; k++)
-        for (int c = 0; c < 4; c++) fine[k][c] = base[k][c] * sc;
+    for (int k = 0; k < ne; k++) {
+        const int j = (k + 1) % ne;
+        fine[k][0] = (base[k][0] + h->span_poly.dx[k]) * sc;
+        fine[k][1] = (base[k][1] + h->span_poly.dy[k]) * sc;
+        fine[k][2] = (base[k][2] + h->span_poly.dx[j]) * sc;
+        fine[k][3] = (base[k][3] + h->span_poly.dy[j]) * sc;
+    }
     extents_init(&x, (const double (*)[4])fine, ne);
     int xmin=319,xmax=0;
     for(int k=0;k<f.n;k++)if(f.has[k]){if(f.l[k]<xmin)xmin=f.l[k];if(f.r[k]>xmax)xmax=f.r[k];}
@@ -984,7 +989,14 @@ void hires_record(hires *h, drawlist *d, char kind, const int32_t *v, int n)
             h->span_poly.have = 1;
             h->span_poly.colour = v[0] & 0xFF;
             h->span_poly.n = v[1];
-            for (int k = 0; k < v[1]; k++) { h->span_poly.x[k] = v[2 + 2 * k]; h->span_poly.y[k] = v[3 + 2 * k]; }
+            const int residual = 2 + 2 * v[1];
+            const int have_residual = n == residual + 2 * v[1];
+            for (int k = 0; k < v[1]; k++) {
+                h->span_poly.x[k] = v[2 + 2 * k];
+                h->span_poly.y[k] = v[3 + 2 * k];
+                h->span_poly.dx[k] = have_residual ? v[residual + 2 * k] / 65536.0 : 0.0;
+                h->span_poly.dy[k] = have_residual ? v[residual + 2 * k + 1] / 65536.0 : 0.0;
+            }
         }
         if (h->band.active) {
             const band_fquad *fq = NULL;

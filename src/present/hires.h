@@ -71,7 +71,7 @@ typedef struct {
         int nedges, njoin;
         int32_t rows[2 * 256];
     } poly;
-    struct { int have, n, colour, state; double x[32], y[32]; } span_poly;   /* a 'U' waiting for its span fill;
+    struct { int have, n, colour, state; double x[32], y[32], dx[32], dy[32]; } span_poly;   /* a 'U' waiting for its span fill;
                                                                        state: its corners are the band state's fine ones */
     band_cover band;                  /* the sky and ground band pass being followed (band_state.h), at N > 1 */
     int seen_fill;
