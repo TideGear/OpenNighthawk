@@ -1965,7 +1965,7 @@ static F117_TLS struct { int valid; double x, y; } g_tracer_tail;
  * fixed HUD lines drawn later in the pass. */
 typedef struct {
     const machine_t *machine, *view_machine;
-    unsigned caller, air_unit_key;
+    unsigned caller, target_key;
     int front, have_view;
     double x, y;
     int16_t camera[9];
@@ -2075,7 +2075,7 @@ void rerun_hud_marker_view(const machine_t *m)
 static void marker_projection_capture(marker_projection *p, const machine_t *m, unsigned ret)
 {
     p->machine = m; p->caller = marker_caller(ret) ? ret : 0; p->x = p->y = 0.0; p->front = 0;
-    p->air_unit_key = 0;
+    p->target_key = 0;
     if (!p->caller) return;
     const uint16_t ds = m->cpu.seg[S_DS], ss = m->cpu.seg[S_SS], sp = m->cpu.r[R_SP];
     const uint16_t x = rd16(m->mem, ss, (uint16_t)(sp + 2)), y = rd16(m->mem, ss, (uint16_t)(sp + 4));
@@ -2089,7 +2089,7 @@ static void marker_projection_capture(marker_projection *p, const machine_t *m, 
         const unsigned unit = ret == 0xAADF ? rd16(m->mem, ds, 0x3D92)
                                             : (uint16_t)~rd16(m->mem, ds, 0xC0AA);
         if (unit < 64 && unit < rd16(m->mem, ds, 0xDEFC)) {
-            p->air_unit_key = unit + 1;
+            p->target_key = unit + 1;
             const uint16_t at = (uint16_t)(0xC16A + 0x24 * unit);
             const uint32_t ux = rd32(m->mem, ds, (uint16_t)(at + 8));
             const uint32_t uy = rd32(m->mem, ds, (uint16_t)(at + 12));
@@ -2100,6 +2100,21 @@ static void marker_projection_capture(marker_projection *p, const machine_t *m, 
             }
         }
     }
+    /* Each caller keeps its own target namespace. The beacon ring uses
+     * the frame's active objective, which may differ from GROUND_TARGET. */
+    int16_t ground_target = -1;
+    switch (ret) {
+    case 0xA335: case 0xA4BE: case 0xA9DD: case 0xAE8D: case 0xAFE9:
+        ground_target = (int16_t)rd16(m->mem, ds, 0x3D94);
+        break;
+    case 0xA4ED:
+        ground_target = (int16_t)rd16(m->mem, ds, 0xC0AA);
+        break;
+    case 0xB00B:
+        ground_target = (int16_t)rd16(m->mem, ss, (uint16_t)(m->cpu.r[R_BP] - 0x26));
+        break;
+    }
+    if (ground_target >= 0) p->target_key = (unsigned)ground_target + 1;
     if (p->have_view && p->view_machine == m && rd16(m->mem, ds, 0xC0A6) == 0)
         p->front = fine_screen_point_camera(m, ds, world_x, world_y, z, zoom, p->camera, &p->x, &p->y, NULL);
 }
@@ -2132,7 +2147,7 @@ int rerun_hud_marker_record(const machine_t *m, const int32_t line[7], int32_t o
     out[10] = (int16_t)rd16(m->mem, ds, 0x4A10); out[11] = (int16_t)rd16(m->mem, ds, 0x4A18);
     for (int k = 0; k < 4; k++) out[12 + k] = raw[k];
     out[16] = (m->mem[(((uint32_t)ds << 4) + 0x294B) & 0xFFFFF] != 0) |
-              (front ? 2 : 0) | (int32_t)(p->air_unit_key << 2);
+              (front ? 2 : 0) | (int32_t)(p->target_key << 2);
     return 1;
 }
 static unsigned marker_audit_prim(uint64_t icount, char kind, const int32_t *v, int n)

@@ -853,3 +853,12 @@ sources with MSVC and linking to the frozen support libraries in
 horizontal, stale-data and target-index cases while the gate still
 owns the app executable. A replay with intentional fractional
 positions and a target switch remains due.
+
+Ground marker records now carry their caller-specific identity as well.
+Ground lock, camera, steering and lead cues use GROUND_TARGET. The
+ground detection ring uses DETECTOR, and the beacon ring reads the
+beacon target in its own stack frame. The synthetic test gives these
+three sources distinct indices and passed with the updated rerun and
+line tests. The instrument replay is running on the earlier diagnostic
+build, so this ground-marker change still needs an app build and a
+target-switch capture.

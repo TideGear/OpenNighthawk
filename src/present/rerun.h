@@ -153,7 +153,7 @@ void rerun_hud_marker_project(const machine_t *m); /* read-only live B5DC watch 
 /* Extend a seven-value N line without changing its coarse replay. Fields:
  * 7 source, 8/9 projected centre in 16.16, 10/11 original integer centre,
  * 12..15 original unclipped endpoints, 16 compact bit 0 / in-front bit 1 /
- * air unit index plus one in bits 2–8 (zero when not available).
+ * caller-specific target index plus one above bit 1 (zero when unknown).
  * Live and speculative projection contexts remain separate across slices. */
 int rerun_hud_marker_record(const machine_t *m, const int32_t line[7], int32_t out[17]);
 

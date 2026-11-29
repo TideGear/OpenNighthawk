@@ -101,6 +101,16 @@ static int hud_sources(void)
             hud_word((uint16_t)(m.cpu.r[R_SP]+6),0);
             hud_ds_word(0xC058,0x10); hud_ds_word(0x7B2C,8192);
             hud_ds_word(0x4A10,122); hud_ds_word(0x4A18,79);
+            hud_ds_word(0x3D94,2);
+            hud_ds_word(0xC0AA,4);
+            m.cpu.r[R_BP] = 0x500;
+            hud_word(0x4DA,6); /* frame's beacon target, distinct from selected target */
+            unsigned target_key = 0;
+            switch (cases[k][3]) {
+            case 0xA335: case 0xA4BE: case 0xA9DD: case 0xAE8D: case 0xAFE9: target_key = 3; break;
+            case 0xA4ED: target_key = 5; break;
+            case 0xB00B: target_key = 7; break;
+            }
             before=m; memcpy(saved,memory,MEM_SIZE);
             rerun_hud_marker_view(&m);
             CHECK(!memcmp(&m,&before,sizeof m) && !memcmp(memory,saved,MEM_SIZE));
@@ -119,7 +129,7 @@ static int hud_sources(void)
             CHECK(rerun_hud_marker_record(&m,line,record));
             CHECK(!memcmp(record,line,sizeof line) && record[7] == (int32_t)cases[k][3]);
             CHECK(record[8] == 160*65536+32768 && record[9] == 52*65536+32768);
-            CHECK(record[10] == 122 && record[11] == 79 && record[16] == 2);
+            CHECK(record[10] == 122 && record[11] == 79 && record[16] == (int32_t)(target_key << 2 | 2));
             CHECK(!memcmp(&m,&before,sizeof m) && !memcmp(memory,saved,MEM_SIZE));
             /* The compact scene camera already halves the perspective
              * displacement (here by doubling depth). Do not halve it again. */
@@ -132,7 +142,7 @@ static int hud_sources(void)
             before=m; memcpy(saved,memory,MEM_SIZE);
             rerun_hud_marker_project(&m);
             CHECK(rerun_hud_marker_record(&m,line,record));
-            CHECK(record[8] == 224*65536+32768 && record[9] == 60*65536+32768 && record[16] == 3);
+            CHECK(record[8] == 224*65536+32768 && record[9] == 60*65536+32768 && record[16] == (int32_t)(target_key << 2 | 3));
             CHECK(!memcmp(&m,&before,sizeof m) && !memcmp(memory,saved,MEM_SIZE));
             if (cases[k][3] == 0xAADF || cases[k][3] == 0xAD26) {
                 hud_ds_word(0xDEFC,1);
