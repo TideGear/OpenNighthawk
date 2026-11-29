@@ -707,3 +707,13 @@ to x 1523–1640 and y 657–764. The inspected sheet shows the white square,
 lead diamond and red detection ring in both modes at the last three shots;
 there is no dropped or duplicate marker. This is presence and locality
 evidence; no independent per-picture scene-camera or pace measurement yet.
+
+The corrected candidate's full gate flagged one region at 2.25 G
+(`gate.OYeqY0CO/late`, half-size x 192–207, y 208–271). Comparing that
+region at the same clock differs by 220 pixels at the flagged picture.
+Pairing each menu 3 capture with menu 1 two captures earlier (2,000,000
+guest clocks, about 33 ms) gives 21 exact pairs out of 22 and six changed
+pixels in the remaining pair. The yellow line's centroid also moves in
+the same order and by the same distances after this shift. This flag
+primarily measures playback delay. R51's other windows and the live
+latency budget still need separate verification.
