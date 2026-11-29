@@ -38,6 +38,23 @@ by the suite are managed. Inherited `F117_*` diagnostics are cleared.
 | Menu | Tab switching, pause/resume, close, and text contained within the actual top-bar bounds |
 | Settings | Seven real-menu cases: Audio/Advanced pages, 101 key rows, output selection, individual default, reset/cancel and a fresh process that keeps sound/presentation and advances past SETUP |
 
+### Paused host cursor check (29 November 2026)
+
+The earlier R61 gate failed `input-live` because its last two paused PNGs
+differed by 32 pixels in the SETUP joystick prompt's blinking DOS cursor.
+The guest frame and scene were unchanged. The host now freezes its presentation
+blink clock while paused and subtracts paused time on resume.
+
+The old executable passed 1 of 20 repeated real SDL `input-live` runs; the
+corrected executable passed 20 of 20. The same corrected build passed the
+`present_light_check.app_smoke` interpolation and rerun checks on session
+`20261102-154150`: 267 of 267 exact logic frames and 166 of 166 palettes in
+each mode, with 1010 in-between rerun pictures and no errors. Evidence is in
+`D:/F117A-Scratch-Files/codex-pause-old-20261129`,
+`codex-pause-fixed-20261129`, and `codex-pause-app-smoke-20261129` under that
+same scratch root. This is focused evidence for the pause fix; the frozen R61
+gate still failed and the revised marker candidate needs its own full gate.
+
 The sound input is derived reproducibly from session `20261102-154150`:
 retain the recorded zero-thrust coast, add ordinary bay-door keys for overlap,
 then apply the brake and let the aircraft stop. It does not call the driver or

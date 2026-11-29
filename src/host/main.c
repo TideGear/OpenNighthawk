@@ -3922,7 +3922,8 @@ int main(int argc, char **argv)
                 show = tex_fine;
             }
         } else {
-            present_render(&H.frame, pixels, &w, &h, (int)((SDL_GetTicksNS() / 266666666ull) & 1));
+            const uint64_t blink_ns = (paused ? pause_began : SDL_GetTicksNS()) - paused_ns;
+            present_render(&H.frame, pixels, &w, &h, (int)((blink_ns / 266666666ull) & 1));
             SDL_Rect src = { 0, 0, w, h };
             SDL_UpdateTexture(tex, &src, crt_view(pixels, w, h), w * 4);
         }
