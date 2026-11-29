@@ -735,5 +735,44 @@ in menu 3. Across the same 19 interior captures, the best tested
 fixed shift (450,000 clocks) leaves 729 changed pixels versus 1,086
 at the same clock. The corrected build reproduces the region byte
 for byte across all 24 captures in each menu, with matching clocks.
-The next check is to trace the instrument's picture records and how
-they are selected or interpolated for those frames.
+The source trace leads from VGAME 17B4 to 0FB2:01E6. The instrument
+clears its 32×28 local window, then passes four corners to the span
+rasterizer. That entry has a U observer, and the interpolator pairs U
+records by colour and ordinal and rounds each interpolated corner.
+Capture that specific call's U record and the corresponding span fill
+on both sides of the transition to distinguish pairing or rounding
+from a jump already present in the source corners.
+
+The local diagnostic in interp.c passes MSVC syntax checking. After
+the frozen gate finishes and the app is rebuilt, use the single-window
+scanner with START=END=7600000000 and set
+`EXTRA3=F117_TRACE_SPAN_POLYGONS=7590000000`. Read the menu 3 log for
+`[span-quad]` lines, which list the two source clocks, colour, ordinal,
+weight and all eight coordinate triples (source/source/output).
+The trace covers paired quads only. A missing record calls for
+checking the original frame records and span fills separately.
+
+The deferred runner `private/codex-span-after-gate.ps1` is active in
+tool session 12614. It waits for GATE-DONE and checks for remaining
+game processes before building and running that single window. Its
+output goes to `private/codex-span-after-gate.log`.
+
+For the earlier 6.10 G scanner region at x 1264–1279, y 352–367,
+a shift of 450,000 clocks reduces changed pixels from 389 to 69 across
+the same 19 interior pictures, with 16 exact pairs. The other flagged
+region at x 1744–1759, y 176–191 is already exact at all offsets in this
+interior sample. Its flagged picture was number 1, outside the sample,
+so this check does not classify that event. A separate start-of-window
+check finds 5, 25 and 25 differing pixels in the first three menu 3
+captures against all six initial menu 1 captures, then an exact match
+from picture 3 through picture 5. The wider crop shows a small dark dot
+moving steadily right in both menus, offset between them. The 16×16
+flag box only sees the brief passage of the displaced dot. This case
+calls for tracking the dot across the wider image rather than treating
+the fixed block's A-B-A event as disappearance.
+
+At the drawing end of the attitude indicator trace, hires.c retains
+the U corners until the matching-colour Q span fill. The fine refill
+adds the Q page origin to the corners and checks their footprint
+against the source spans. Inspect Q as well if the U corners alone
+cannot explain the photographed boundary.
