@@ -771,8 +771,29 @@ flag box only sees the brief passage of the displaced dot. This case
 calls for tracking the dot across the wider image rather than treating
 the fixed block's A-B-A event as disappearance.
 
+The corrected build matches all 24 whole captures per menu at 6.10 G
+against the earlier gate. Tracking the first six dot centroids in a
+wider crop gives a Stage 2 offset of about 20–21 half-size pixels at
+the same clock. Three captures later (450,000 clocks), its centre is
+within one half-size pixel on each axis of the first three menu 1
+centres. The dot is present in all six pictures in both menus.
+
 At the drawing end of the attitude indicator trace, hires.c retains
 the U corners until the matching-colour Q span fill. The fine refill
 adds the Q page origin to the corners and checks their footprint
 against the source spans. Inspect Q as well if the U corners alone
 cannot explain the photographed boundary.
+
+The same trace switch now logs paired Q fills as `[span-fill]`, with
+both source clocks, ordinal, mode, source origins and source/output row
+ranges. MSVC syntax checking passed; replay verification is pending.
+
+At 8.10 G, the first six menu 1 captures match byte for byte between
+the two frozen gates. Menu 3 differs by 403,336 and 263,593 half-size
+pixels in the first two captures and by roughly 18,000–20,000 in the
+next four. Both menu 3 runs exit successfully with final hash
+`0b165de8690b8619`, and the first two captures report the same planned
+interval and weights. Those plan records do not identify the scene
+pair actually drawn. An isolated replay with `F117_STAGE2_TRACE` can
+resolve whether the early difference follows a held or extrapolated
+scene, before attributing it to the R61 source changes.
