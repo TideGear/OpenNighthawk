@@ -862,3 +862,13 @@ three sources distinct indices and passed with the updated rerun and
 line tests. The instrument replay is running on the earlier diagnostic
 build, so this ground-marker change still needs an app build and a
 target-switch capture.
+
+The staged fractional-air replay compared the archived gate executable
+with the diagnostic build at four shot clocks. Both ended with guest
+hash `b63762f289161b49`. Thirteen matched projection clocks changed
+for each of AADF and AD26. At the first matched change both callers move
+from (122.448580, 77.908014) to (122.461832, 77.907932).
+The shot pairs differ by 0/0/0/576 pixels, with the last difference
+bounded to x 1496–1667 and y 634–768. This verifies that the staged
+fractional coordinate reaches the normal app's marker projection.
+The fixture keeps the same target throughout.
