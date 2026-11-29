@@ -1953,15 +1953,23 @@ int remaster_live_native(remaster_live *r, machine_t *m, const void *spec)
                     for (int row = 0; row < 3; row++) ex[k] += e[row] * (int16_t)peek16(m, ds, (uint16_t)(TEMPLATE_AT + 2 * (3 * row + k)));
                     nat[k] = (double)(int32_t)translation[k] + (double)cached->value[k];
                 }
-                const double dz = fabs(ex[2]) > 1.0 ? fabs(ex[2]) : 1.0;
-                const double px = 256.0 * (nat[0] - ex[0]) / dz, py = 256.0 * (nat[1] - ex[1]) / dz;
-                static double sum[4][2], mx[4]; static unsigned cnt[4], total;
-                const int L = ring >= 1 && ring <= 4 ? ring - 1 : 0;   /* statistics by the object's own ring */
-                sum[L][0] += fabs(px); sum[L][1] += fabs(py); cnt[L]++;
-                if (fabs(px) > mx[L]) mx[L] = fabs(px); if (fabs(py) > mx[L]) mx[L] = fabs(py);
-                if (xl == 2) fprintf(stderr, "[far-exact] %llu model %u level %d shrink %d off %.4f %.4f depth %.0f\n", (unsigned long long)m->cpu.icount, (unsigned)n->model, n->level, n->shrink, px, py, dz);
-                if (++total % 20000 == 0)
-                    for (int l = 0; l < 4; l++) if (cnt[l]) fprintf(stderr, "[far-exact] ring %d: %u objects, mean |off| %.4f %.4f px, max %.4f\n", l + 1, cnt[l], sum[l][0] / cnt[l], sum[l][1] / cnt[l], mx[l]);
+                /* Compare the two projected points, including any error in depth.
+                 * Dividing only the lateral difference by the reference depth misses
+                 * an object's screen displacement when its depth alone differs. */
+                if (ex[2] > 1.0 && nat[2] > 1.0) {
+                    const double dz = ex[2];
+                    const double px = 256.0 * (nat[0] / nat[2] - ex[0] / ex[2]);
+                    const double py = 256.0 * (nat[1] / nat[2] - ex[1] / ex[2]);
+                    static double sum[4][2], mx[4]; static unsigned cnt[4], total;
+                    const int L = ring >= 1 && ring <= 4 ? ring - 1 : 0;   /* statistics by the object's own ring */
+                    sum[L][0] += fabs(px); sum[L][1] += fabs(py); cnt[L]++;
+                    if (fabs(px) > mx[L]) mx[L] = fabs(px); if (fabs(py) > mx[L]) mx[L] = fabs(py);
+                    if (xl == 2) fprintf(stderr, "[far-exact] %llu model %u level %d shrink %d off %.4f %.4f depth %.0f\n", (unsigned long long)m->cpu.icount, (unsigned)n->model, n->level, n->shrink, px, py, dz);
+                    if (++total % 20000 == 0)
+                        for (int l = 0; l < 4; l++) if (cnt[l]) fprintf(stderr, "[far-exact] ring %d: %u objects, mean |off| %.4f %.4f px, max %.4f\n", l + 1, cnt[l], sum[l][0] / cnt[l], sum[l][1] / cnt[l], mx[l]);
+                } else if (xl == 2) {
+                    fprintf(stderr, "[far-exact] %llu model %u unprojectable depth %.0f %.0f\n", (unsigned long long)m->cpu.icount, (unsigned)n->model, nat[2], ex[2]);
+                }
             }
         }
     }

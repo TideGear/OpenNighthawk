@@ -527,3 +527,40 @@ First scan of all seven test flights (exe with the R49 fix, 0.5 G steps, 1 G on 
 **Daylight flight and replay.** The Vietnam dispatch reached the day palette while parked using the original cockpit's navigation clock controls, then took off. The read-only observer recorded a zero difference from the day target across sky entries 80h through 8Fh while airborne. The pilot turned west onto heading 282 degrees and crossed the coast around 9.4 G. Recording and original frames are in D:/F117A-Scratch-Files/r47-day/pilot-daylight-ffe84457. The first six app comparisons are invalid: the benchmark INI enabled the real-time cadence override and the aircraft crashed before the capture clocks. Six reruns use the recording's original cadence and fixes off. Check their app frames before presenting any fade comparison.
 
 **F1 phase sensitivity.** In f1-extended.dQCatCe8, reducing the diagnostic phase adjustment from 0.0775 to 0.059 cleared the three remaining flash PATCH regions. The unmodified scanner reported one picture at 14.123 G. The side-by-side crop remaining-patch.png shows the same shoreline and lights shifted vertically at the right edge. The flash is outside that region. This isolates the visual residue to a separate timing difference. The diagnostic phase offset is not a production fix, and the depth-layer proof remains open.
+
+
+## Resumed rounding audit, 28 November 2026
+
+R63: the owner approved exact alignment with the 3D scene in the resumed
+Codex chat. Keep the precise paths opt-in until their visual review; do not
+restore the original integer projection bias as a default.
+
+R62: the original `F117_FAR_EXACT_LOG` calculation measured lateral
+camera-space error divided by reference depth. That misses perspective
+error caused by depth. The corrected checker compares both complete
+`256 * coordinate / depth` projections and excludes origins behind the eye.
+Its shared camera matrix and origin-only scope cannot prove all vertex
+transforms or timing correct. The historical millions-of-origins counts
+remain historical evidence, not a closure certificate.
+
+R61 caller inventory checked directly against `src/matched/matched.c`:
+
+| B5DC return | Original consumer | Requirement for the precise path |
+|---|---|---|
+| A335 | B171 ground weapon-lock marker | Preserve selected weapon, lock state, colour and size rules. |
+| A4BE | B0C2 laser-guided-bomb lead diamond | This is a lead point, not a ground detection ring. Preserve the heading-derived offset and own altitude. |
+| A4ED | B4F5 ground detection ring and label | Preserve countdown-dependent margin and label. |
+| A9DD | B171 target-camera mode ground marker, size 8 | Check its display/view transform separately from the forward HUD. |
+| AADF | B171 air lock | Preserve weapon effectiveness and aim-window decisions. |
+| AD26 | B4F5 air detection ring and label | Preserve selected detector and countdown. |
+| ADDF | B171 bomb impact marker, size 5, locked, pen 29h | Preserve the original off-window fallback pinned to the HUD bottom. |
+| AE8D | Bomb steering bracket | Position is not the whole geometry: preserve clamped size and deliberate alternate-frame flashing when too low. |
+| AFE9 | B0C2 radio-beacon lead diamond | Preserve lead point and beacon-specific conditions. |
+| B00B | B4F5 radio-beacon label/ring | Preserve frame-count modulo S margin and bearing-message timing. |
+
+These ten paths are not interchangeable copies of the weapon box. In
+particular, moving every line after a projection would also move fixed
+bracket geometry or text and could erase deliberate flashing. Each needs
+an original/default/precise comparison at a reproducible moment, including
+visibility transitions and clipping. No R61 fix or completion is claimed by
+this inventory.
