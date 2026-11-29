@@ -880,6 +880,22 @@ pointed at (25280,5312,0). This fixture does not verify a switch.
 The two coordinate edits alone do not establish that both targets
 are eligible for designation in the selected mode.
 
+With the target camera enabled, two closer targets and eligible flags
+on slot 1, the same N input switches the selected target in the
+menu 1 scout. The A335 trace contains 22 projections of
+(25800,15000,0), target key 1, then 11 of (25750,14400,0), target key 2.
+The guest ends at 3285000000 with hash `55058b4a14bd0f23`.
+The successful fixture is `codex-r61-ground-switch-near-scout-20261129`.
+The Stage 2 run uses the same input and captures 26 consecutive
+displayed pictures starting at 3280500000. The first PNG scout ended
+its captures too early, so the follow-up samples through 3284250000.
+On the half-size image, the white lock box's bottom edge moves
+directly from x 764–821 at y 402 (3283200000) to x 751–817 at y 400
+(3283350000), then stays at the latter location through the end of
+the window. The two adjacent crops show one box each. The Stage 2
+guest hash matches the menu 1 fixture, `55058b4a14bd0f23`.
+This verifies the displayed transition for the staged ground lock.
+
 The 7.60 G instrument trace completed and reproduced all 1,083
 scanner events in the flagged region. At the reversals, both
 instrument fills keep origin 45065 and rows 0–28 on both sides

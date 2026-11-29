@@ -2174,8 +2174,9 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
         if (g_marker_audit.caller && marker_audit_on()) {
             const uint16_t x = rd16(m->mem, ss, (uint16_t)(sp + 2)), y = rd16(m->mem, ss, (uint16_t)(sp + 4));
             const int16_t z = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 6));
-            fprintf(stderr, "[marker-point] clock %llu caller %04X view %02X zoom %u front %d fine %.6f %.6f point %u %u %d\n",
-                    (unsigned long long)m->cpu.icount, ret, view, zoom, g_marker_audit.front, g_marker_audit.x, g_marker_audit.y, x, y, z);
+            fprintf(stderr, "[marker-point] clock %llu caller %04X view %02X zoom %u front %d fine %.6f %.6f point %u %u %d target-key %u\n",
+                    (unsigned long long)m->cpu.icount, ret, view, zoom, g_marker_audit.front,
+                    g_marker_audit.x, g_marker_audit.y, x, y, z, g_marker_audit.target_key);
         }
     }
     /* F117_WIDE_BOX_PRECISE=1 (off by default; flat-overlay audit, owner 27 Nov): the weapon-in-flight box (symbology section 1, matched.c 68380: B5DC from 9F46, then
