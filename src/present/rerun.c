@@ -1965,7 +1965,7 @@ static F117_TLS struct { int valid; double x, y; } g_tracer_tail;
  * fixed HUD lines drawn later in the pass. */
 typedef struct {
     const machine_t *machine, *view_machine;
-    unsigned caller;
+    unsigned caller, air_unit_key;
     int front, have_view;
     double x, y;
     int16_t camera[9];
@@ -2075,13 +2075,33 @@ void rerun_hud_marker_view(const machine_t *m)
 static void marker_projection_capture(marker_projection *p, const machine_t *m, unsigned ret)
 {
     p->machine = m; p->caller = marker_caller(ret) ? ret : 0; p->x = p->y = 0.0; p->front = 0;
+    p->air_unit_key = 0;
     if (!p->caller) return;
     const uint16_t ds = m->cpu.seg[S_DS], ss = m->cpu.seg[S_SS], sp = m->cpu.r[R_SP];
     const uint16_t x = rd16(m->mem, ss, (uint16_t)(sp + 2)), y = rd16(m->mem, ss, (uint16_t)(sp + 4));
     const int16_t z = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 6));
     const unsigned zoom = m->mem[(((uint32_t)ds << 4) + 0x294B) & 0xFFFFF];
+    int32_t world_x = (int32_t)((uint32_t)x << 5), world_y = (int32_t)((uint32_t)y << 5);
+    if (ret == 0xAADF || ret == 0xAD26) {
+        /* The lock gets its index from AIR_TARGET and the ring from
+         * ~DETECTOR. BB0D places the air model using the motion longs.
+         * Check that this is the unit whose coarse point was passed. */
+        const unsigned unit = ret == 0xAADF ? rd16(m->mem, ds, 0x3D92)
+                                            : (uint16_t)~rd16(m->mem, ds, 0xC0AA);
+        if (unit < 64 && unit < rd16(m->mem, ds, 0xDEFC)) {
+            p->air_unit_key = unit + 1;
+            const uint16_t at = (uint16_t)(0xC16A + 0x24 * unit);
+            const uint32_t ux = rd32(m->mem, ds, (uint16_t)(at + 8));
+            const uint32_t uy = rd32(m->mem, ds, (uint16_t)(at + 12));
+            if ((uint16_t)(ux >> 5) == x && (uint16_t)(uy >> 5) == y &&
+                (int16_t)rd16(m->mem, ds, (uint16_t)(at + 6)) == z) {
+                world_x = (int32_t)ux;
+                world_y = (int32_t)uy;
+            }
+        }
+    }
     if (p->have_view && p->view_machine == m && rd16(m->mem, ds, 0xC0A6) == 0)
-        p->front = fine_screen_point_camera(m, ds, (int32_t)((uint32_t)x << 5), (int32_t)((uint32_t)y << 5), z, zoom, p->camera, &p->x, &p->y, NULL);
+        p->front = fine_screen_point_camera(m, ds, world_x, world_y, z, zoom, p->camera, &p->x, &p->y, NULL);
 }
 void rerun_hud_marker_project(const machine_t *m)
 {
@@ -2111,7 +2131,8 @@ int rerun_hud_marker_record(const machine_t *m, const int32_t line[7], int32_t o
     out[9] = front ? (int32_t)llround(p->y * 65536.0) : 0;
     out[10] = (int16_t)rd16(m->mem, ds, 0x4A10); out[11] = (int16_t)rd16(m->mem, ds, 0x4A18);
     for (int k = 0; k < 4; k++) out[12 + k] = raw[k];
-    out[16] = (m->mem[(((uint32_t)ds << 4) + 0x294B) & 0xFFFFF] != 0) | (front ? 2 : 0);
+    out[16] = (m->mem[(((uint32_t)ds << 4) + 0x294B) & 0xFFFFF] != 0) |
+              (front ? 2 : 0) | (int32_t)(p->air_unit_key << 2);
     return 1;
 }
 static unsigned marker_audit_prim(uint64_t icount, char kind, const int32_t *v, int n)

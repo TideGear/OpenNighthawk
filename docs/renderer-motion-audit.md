@@ -797,3 +797,59 @@ interval and weights. Those plan records do not identify the scene
 pair actually drawn. An isolated replay with `F117_STAGE2_TRACE` can
 resolve whether the early difference follows a held or extrapolated
 scene, before attributing it to the R61 source changes.
+
+At 7.60 G, a column through the left side of the instrument
+(half-size x=1460, rows 680–709) shows the lighter blue area rising
+from 12 to 14 pixels in menu 1 at clock 7602162919 and staying at 14
+through the end of the sampled span (7603362919). Menu 3 counts for
+the seven pictures on the same planned interval 4054–4055 are
+12, 14, 12, 12, 14, 12, 14 as the planned weight advances from
+0.084 to 0.884. The reversals occur on both sides of the 0.5 skeleton
+switch. Compare the trace at those exact clocks to see whether the
+polygon corners, span fill, or replay path flips.
+
+The revised gate's 14.10 G hit window flags 18 of 24 pictures for
+PATCH (earlier gate: 11). In the top-left 432×464 half-size crop,
+both menu 1 runs have identical per-picture red-pixel counts
+(R > 130, G and B < 110). The first burst over 20,000 red pixels
+spans pictures 2–7. In the revised menu 3 run the first such burst
+spans pictures 5–8, then returns intermittently. The earlier menu 3
+run first exceeds that count at picture 23. The same window therefore
+has substantial run-to-run variation in the fast path, including the
+visible red and dark geometry in pictures 6–7. The cross-run count
+does not identify a cause. A controlled repeat with scene selection,
+projectile presence and palette phase logged is needed.
+
+For that same crop, no fixed shift can account for the full revised
+menu 3 sequence: menu 1 spends six pictures above the threshold and
+menu 3 spends ten. Of shifts from two captures earlier to eight later,
+the best are three and four captures later, each leaving six
+disagreements. All four runs ended at clock 14126000000 with the same
+guest hash, `9ea65d93660d0bd7`.
+
+R61 air marker alignment now has a horizontal position correction in
+the working copy. The air lock selects AIR_TARGET and the detection
+ring selects ~DETECTOR. Both originally pass the unit's whole map
+coordinates to B5DC, while the air model's BB0D call reads its motion
+longs at C172/C176 plus the unit offset. The marker uses those same
+horizontal longs when their coarse values and the unit's height agree
+with the call. The guard retains the existing projection on a mismatch.
+The focused regression case covers both callers, including stale
+motion and the read-only contract. Syntax checking passed. Runtime
+proof, the model's 16-unit altitude adjustment, dot alignment and
+Stage 2's picture camera remain open.
+
+Air marker records also carry the verified air unit index alongside
+the compact and front flags. The fractional centre blend compares
+that field and holds the selected frame's centre when the selected
+unit changes. The focused screen-centre test now covers two distinct
+air indices with the same caller and line geometry. Both changed test
+sources passed syntax checking. Ground-target identity, slot reuse and
+live transition captures remain open.
+
+The two focused test executables passed after compiling the changed
+sources with MSVC and linking to the frozen support libraries in
+`private/codex-marker-unit-20261129`. This verifies the synthetic
+horizontal, stale-data and target-index cases while the gate still
+owns the app executable. A replay with intentional fractional
+positions and a target switch remains due.

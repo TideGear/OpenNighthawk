@@ -134,6 +134,25 @@ static int hud_sources(void)
             CHECK(rerun_hud_marker_record(&m,line,record));
             CHECK(record[8] == 224*65536+32768 && record[9] == 60*65536+32768 && record[16] == 3);
             CHECK(!memcmp(&m,&before,sizeof m) && !memcmp(memory,saved,MEM_SIZE));
+            if (cases[k][3] == 0xAADF || cases[k][3] == 0xAD26) {
+                hud_ds_word(0xDEFC,1);
+                hud_ds_word(0x3D92,0);
+                hud_ds_word(0xC0AA,0xFFFF);
+                hud_ds_word(0xC172,10*32);
+                hud_ds_word(0xC176,20); /* fractional motion within coarse y=0 */
+                hud_ds_word(0x7B28,4096);
+                hud_ds_word(0x7B34,4096);
+                rerun_hud_marker_view(&m);
+                before=m; memcpy(saved,memory,MEM_SIZE);
+                rerun_hud_marker_project(&m);
+                CHECK(rerun_hud_marker_record(&m,line,record));
+                CHECK(record[8] == 228*65536+32768 && record[16] == (1 << 2 | 3));
+                CHECK(!memcmp(&m,&before,sizeof m) && !memcmp(memory,saved,MEM_SIZE));
+                hud_ds_word(0xC176,32); /* stale motion doesn't match the call */
+                rerun_hud_marker_project(&m);
+                CHECK(rerun_hud_marker_record(&m,line,record));
+                CHECK(record[8] == 224*65536+32768);
+            }
             /* Unsupported views retain their original fine mirror rather
              * than suppressing it using a stale forward camera. */
             hud_ds_word(0xC0A6,0x87);

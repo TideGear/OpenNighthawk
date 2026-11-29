@@ -90,6 +90,22 @@ int main(void)
     }
     CHECK(found_marker==1);
     interp_list_free(&moved); interp_pairing_free(pair); interp_frame_free(af); interp_frame_free(bf);
+
+    /* A lock on a different air unit keeps the selected frame's centre. */
+    marker_a[7] = marker_b[7] = 0xAADF;
+    marker_a[16] = 2 | (1 << 2);
+    marker_b[16] = 2 | (2 << 2);
+    af = interp_parse(ar,2); bf = interp_parse(br,2);
+    CHECK(af && bf);
+    pair = interp_pair(af,bf); CHECK(pair);
+    CHECK(interp_inbetween(af,bf,pair,0.5,&moved,&skeleton,NULL)>0);
+    found_marker = 0;
+    for (int k = 0; k < moved.n; k++) if (moved.rec[k].kind == 'N') {
+        CHECK(moved.rec[k].v[8] == marker_b[8] && moved.rec[k].v[16] == marker_b[16]);
+        found_marker++;
+    }
+    CHECK(found_marker == 1);
+    interp_list_free(&moved); interp_pairing_free(pair); interp_frame_free(af); interp_frame_free(bf);
     const int ends[][4] = {
         {10,10,30,15}, {10,10,15,30}, {30,10,10,15}, {15,10,10,30},
         {30,30,10,25}, {30,30,25,10}, {10,30,30,25}, {10,30,15,10},
