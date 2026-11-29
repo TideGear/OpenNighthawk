@@ -896,6 +896,13 @@ the window. The two adjacent crops show one box each. The Stage 2
 guest hash matches the menu 1 fixture, `55058b4a14bd0f23`.
 This verifies the displayed transition for the staged ground lock.
 
+The first air-switch scouts did not verify a transition. N left the
+air lock on unit 0. B marks the air target for reselection in the
+original dispatcher, and the B scout stopped emitting AADF after
+25 projections of unit 0. No AADF record names unit 1. The fixture
+still needs a second aircraft that passes the original eligibility,
+range and camera bearing checks.
+
 The 7.60 G instrument trace completed and reproduced all 1,083
 scanner events in the flagged region. At the reversals, both
 instrument fills keep origin 45065 and rows 0–28 on both sides
