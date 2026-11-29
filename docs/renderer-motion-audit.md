@@ -717,3 +717,23 @@ pixels in the remaining pair. The yellow line's centroid also moves in
 the same order and by the same distances after this shift. This flag
 primarily measures playback delay. R51's other windows and the live
 latency budget still need separate verification.
+
+A fixed-offset comparison helper now lives locally at
+`private/partb/flicker/region_delay.py`. It compares the same interior
+pictures at each offset and prints the actual clock deltas. As a control
+on the earlier frozen build's 6.60 G texture region 0
+(x 1792–1919, y 112–143), shifting by 450,000 clocks cuts changed pixels
+from 39,968 to 17,219 across 19 pictures, but no pair is pixel exact.
+Playback delay explains part of that difference. The remaining pixels
+still need classification. This comparison excludes the first four and
+last captures so every tested offset uses the same sample.
+
+The earlier 7.60 G region (x 1424–1583, y 688–703) is the cockpit
+attitude indicator's blue horizon boundary. In the region sheet, the
+white aircraft symbol stays fixed while the boundary drops and returns
+in menu 3. Across the same 19 interior captures, the best tested
+fixed shift (450,000 clocks) leaves 729 changed pixels versus 1,086
+at the same clock. The corrected build reproduces the region byte
+for byte across all 24 captures in each menu, with matching clocks.
+The next check is to trace the instrument's picture records and how
+they are selected or interpolated for those frames.
