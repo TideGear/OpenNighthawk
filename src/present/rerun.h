@@ -97,6 +97,7 @@ typedef struct {
     uint8_t  darken;
     int      level, shrink;
     uint32_t eye[3];
+    int32_t  world[3];   /* the object's own world position (far_inst x, y, z), for the exact-placement check (F117_FAR_EXACT_LOG, R62) */
 } rerun_native;
 
 typedef struct {

@@ -1938,6 +1938,32 @@ int remaster_live_native(remaster_live *r, machine_t *m, const void *spec)
             cached->valid = 1;
         }
         finish_model(r->scene, target, first, n->shrink, ldexp(1.0, 2 * (4 - n->level)), cached->value, 1);
+        {   /* F117_FAR_EXACT_LOG=1|2 (diagnostic, R62): the object's origin as placed (integer position in level units through 7B28, plus the ring correction)
+             * against the exact one (world - eye in level units, double, through the same matrix), in screen pixels; 1: running statistics per level, 2: every object */
+            static int xl = -1; if (xl < 0) { const char *e = getenv("F117_FAR_EXACT_LOG"); xl = e ? atoi(e) : 0; }
+            if (xl && n->level >= 1 && n->level <= 4) {
+                const double sc = (double)(1u << (2 * (n->level - 1)));
+                const double ez = (double)(n->eye[2] < 2 ? 2 : n->eye[2]);
+                const int ring = n->level - n->shrink / 2;                           /* far_inst x, y, z are in the object's own ring's units */
+                const double ws = (double)(1u << (2 * (ring >= 1 ? ring - 1 : 0)));
+                const double e[3] = { ((double)n->world[0] * ws - (double)n->eye[0]) / sc, ((double)n->world[2] * ws - ez) / sc, -((double)n->world[1] * ws - (double)n->eye[1]) / sc };
+                double ex[3], nat[3];
+                for (int k = 0; k < 3; k++) {
+                    ex[k] = 0.0;
+                    for (int row = 0; row < 3; row++) ex[k] += e[row] * (int16_t)peek16(m, ds, (uint16_t)(TEMPLATE_AT + 2 * (3 * row + k)));
+                    nat[k] = (double)(int32_t)translation[k] + (double)cached->value[k];
+                }
+                const double dz = fabs(ex[2]) > 1.0 ? fabs(ex[2]) : 1.0;
+                const double px = 256.0 * (nat[0] - ex[0]) / dz, py = 256.0 * (nat[1] - ex[1]) / dz;
+                static double sum[4][2], mx[4]; static unsigned cnt[4], total;
+                const int L = ring >= 1 && ring <= 4 ? ring - 1 : 0;   /* statistics by the object's own ring */
+                sum[L][0] += fabs(px); sum[L][1] += fabs(py); cnt[L]++;
+                if (fabs(px) > mx[L]) mx[L] = fabs(px); if (fabs(py) > mx[L]) mx[L] = fabs(py);
+                if (xl == 2) fprintf(stderr, "[far-exact] %llu model %u level %d shrink %d off %.4f %.4f depth %.0f\n", (unsigned long long)m->cpu.icount, (unsigned)n->model, n->level, n->shrink, px, py, dz);
+                if (++total % 20000 == 0)
+                    for (int l = 0; l < 4; l++) if (cnt[l]) fprintf(stderr, "[far-exact] ring %d: %u objects, mean |off| %.4f %.4f px, max %.4f\n", l + 1, cnt[l], sum[l][0] / cnt[l], sum[l][1] / cnt[l], mx[l]);
+            }
+        }
     }
     memcpy(dsp, saved, TEMPLATE_LEN);
     if (timing) {
