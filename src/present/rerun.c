@@ -82,13 +82,31 @@ static void on_vertex(void *u, uint64_t icount, const int32_t xf[3], const int32
     append('V', icount, v, 8);
 }
 
+static unsigned marker_audit_prim(uint64_t icount, char kind, const int32_t *v, int n);
+static int marker_audit_on(void);
+static const machine_t *rerun_marker_copy_machine(void);
 static void on_prim(void *u, uint64_t icount, char kind, const int32_t *v, int n) { (void)u; append(kind, icount, v, n); }
+static void on_prim_audit(void *u, uint64_t icount, char kind, const int32_t *v, int n)
+{
+    (void)u;
+    marker_audit_prim(icount, kind, v, n);
+    if (kind == 'N' && n == 7 && rerun_hud_markers_precise()) {
+        int32_t tagged[17];
+        /* The projection context is set at this copy's B5DC entry. */
+        if (rerun_hud_marker_record(rerun_marker_copy_machine(), v, tagged)) {
+            append(kind, icount, tagged, 17);
+            return;
+        }
+    }
+    append(kind, icount, v, n);
+}
 
 static void on_phase(void *u, uint64_t icount) { (void)u; append('P', icount, NULL, 0); }
 
 /* the same records the presentation's feed asks for (drawfeed.c), without page dumps */
 static const f117_observer g_copy_obs = { .user = NULL, .frame_phase = on_phase, .vertex = on_vertex, .prim = on_prim,
                                           .sources = 1, .hud = 1, .bands = 1 };
+static f117_observer g_copy_audit_obs;
 
 /* ---- the copy -------------------------------------------------------------- */
 
@@ -1896,7 +1914,8 @@ static F117_TLS int g_box_dbg = -1, g_box_dbg_on; static F117_TLS double g_box_d
  * origin x [BA3C/BA3E], y 0x00100000 - [C056/C058], height [2DF4], through the picture's view matrix 7B28 (as the far dots), no integer divisions,
  * halved on the zoomed view. Returns 1 with *fx, *fy when the point is in front of the eye. (The flat-overlay audit, 27 Nov: the weapon box, tracers.) */
 static F117_TLS double g_fine_z;   /* the last fine_screen_point's view-space depth (the units of the game's own z', [DEBE] = z' >> 3) */
-static int fine_screen_point(const machine_t *m, uint16_t ds, int32_t X, int32_t Y, int Z, unsigned zoom, double *fx, double *fy, double v_out[3])
+static int fine_screen_point_camera(const machine_t *m, uint16_t ds, int32_t X, int32_t Y, int Z, unsigned zoom,
+                                    const int16_t camera[9], double *fx, double *fy, double v_out[3])
 {
     const int32_t ox = (int32_t)((uint32_t)rd16(m->mem, ds, 0xBA3C) | ((uint32_t)rd16(m->mem, ds, 0xBA3E) << 16));
     const int32_t oy = (int32_t)((uint32_t)rd16(m->mem, ds, 0xC056) | ((uint32_t)rd16(m->mem, ds, 0xC058) << 16));
@@ -1907,16 +1926,22 @@ static int fine_screen_point(const machine_t *m, uint16_t ds, int32_t X, int32_t
     for (int a = 0; a < 3; a++) {
         comp[a] = 0;
         for (int c = 0; c < 3; c++) {
-            const double w = (int16_t)rd16(m->mem, ds, (uint16_t)(0x7B28 + 2 * (3 * c + a)));
+            const double w = camera ? camera[3 * c + a] : (int16_t)rd16(m->mem, ds, (uint16_t)(0x7B28 + 2 * (3 * c + a)));
             comp[a] += 2.0 * w * (a == 1 ? 4.0 / 3.0 : 1.0) * (c == 0 ? 1.0 : -1.0) * v[c] / 16384.0;
         }
     }
-    if (zoom) { comp[0] /= 2.0; comp[1] /= 2.0; }
+    /* A saved scene camera already contains its viewport's zoom. The older
+     * effect path still requests its historical additional scaling. */
+    if (zoom && !camera) { comp[0] /= 2.0; comp[1] /= 2.0; }
     g_fine_z = comp[2];
     if (!(comp[2] < 0.0)) return 0;
     *fx = comp[0] * 256.0 / comp[2] + 160.0 + 0.5;
     *fy = comp[1] * 256.0 / comp[2] * 0.75 + (zoom ? 0x3C : 0x34) + 0.5;
     return 1;
+}
+static int fine_screen_point(const machine_t *m, uint16_t ds, int32_t X, int32_t Y, int Z, unsigned zoom, double *fx, double *fy, double v_out[3])
+{
+    return fine_screen_point_camera(m, ds, X, Y, Z, zoom, NULL, fx, fy, v_out);
 }
 
 /* Move a B5DC call's point (x, y, alt words at SP+2/4/6) 64 units behind the eye, so the game reports it off and draws nothing for it (render copy only). */
@@ -1933,11 +1958,190 @@ static void point_behind_eye(machine_t *m, uint16_t ds, uint16_t ss, uint16_t sp
 
 static F117_TLS struct { int valid; double x, y; } g_tracer_tail;
 
+/* R61 diagnostic: connect each projected HUD point to the original line
+ * records and their guest call frames, without changing the copy or adding
+ * execution hooks. A line is labelled with the latest projection, not assumed
+ * to belong to it: the return chain distinguishes the marker's geometry from
+ * fixed HUD lines drawn later in the pass. */
+typedef struct {
+    const machine_t *machine, *view_machine;
+    unsigned caller;
+    int front, have_view;
+    double x, y;
+    int16_t camera[9];
+} marker_projection;
+static F117_TLS marker_projection g_marker_audit, g_marker_live;
+static F117_TLS int (*g_marker_next_exec)(void *, machine_t *, unsigned);
+static const machine_t *rerun_marker_copy_machine(void) { return g_marker_audit.machine; }
+static int marker_audit_on(void)
+{
+    static int on = -1;
+    if (on < 0) on = getenv("F117_MARKER_AUDIT") != NULL;
+    return on;
+}
+static int marker_caller(unsigned ret)
+{
+    switch (ret) {
+    case 0xA335: case 0xA4BE: case 0xA4ED: case 0xA9DD: case 0xAADF:
+    case 0xAD26: case 0xADDF: case 0xAE8D: case 0xAFE9: case 0xB00B:
+        return 1;
+    default: return 0;
+    }
+}
+int rerun_hud_markers_precise(void)
+{
+    static int on = -1;
+    if (on < 0) {
+        const char *dots = getenv("F117_WIDE_DOTS");
+        on = getenv("F117_HUD_MARKERS_PRECISE") != NULL && !getenv("F117_WIDE_NO_AIR") && !(dots && dots[0] == '0');
+    }
+    return on;
+}
+unsigned rerun_hud_line_source(const machine_t *m, int raw[4], unsigned *clipret)
+{
+    *clipret = 0;
+    memset(raw, 0, 4 * sizeof *raw);
+    if (!m) return 0;
+    const uint16_t ss = m->cpu.seg[S_SS];
+    const uint16_t sp = m->cpu.r[R_SP];
+    /* The graphics library uses BP as scratch, so it is not a frame-chain
+     * pointer here. Locate 881F's far return (8868 and the VGAME segment).
+     * Its nine arguments, six local bytes and saved BP precede the near
+     * return and original four endpoints. Bound the read to 128 stack bytes. */
+    for (unsigned hook = 0; hook < m->exec_hook_n; hook++) {
+        if (m->exec_hook[hook].ip != 0x1450) continue;
+        const uint16_t cs = m->exec_hook[hook].cs;
+        for (unsigned off = 0; off + 42 <= 128; off += 2) {
+            const uint16_t at = (uint16_t)(sp + off);
+            if (rd16(m->mem, ss, at) != 0x8868 || rd16(m->mem, ss, (uint16_t)(at + 2)) != cs) continue;
+            const unsigned left = rd16(m->mem, ss, (uint16_t)(at + 22));
+            const unsigned right = rd16(m->mem, ss, (uint16_t)(at + 24));
+            const unsigned top = rd16(m->mem, ss, (uint16_t)(at + 26));
+            if (!((left == 48 && right == 271 && top == 15) ||
+                  (left == 99 && right == 220 && top == 30))) continue;
+            if (rd16(m->mem, ss, (uint16_t)(at + 18)) != 90 || rd16(m->mem, ss, (uint16_t)(at + 20)) != 0) continue;
+            *clipret = rd16(m->mem, ss, (uint16_t)(at + 30));
+            for (unsigned k = 0; k < 4; k++) raw[k] = (int16_t)rd16(m->mem, ss, (uint16_t)(at + 32 + 2 * k));
+            switch (*clipret) {
+            case 0xB0E4: case 0xB100: case 0xB11C: case 0xB138:
+                switch (rd16(m->mem, ss, (uint16_t)(at + 40))) {
+                case 0xA4CB: return 0xA4BE;
+                case 0xAF7A: return 0xAE8D;
+                case 0xAFF6: return 0xAFE9;
+                default: return 0;
+                }
+            case 0xB1D6: case 0xB1E8: case 0xB1FA: case 0xB228: case 0xB239:
+            case 0xB249: case 0xB259: case 0xB267: case 0xB277: {
+                const uint16_t bp = rd16(m->mem, ss, (uint16_t)(at + 28));
+                switch (rd16(m->mem, ss, (uint16_t)(bp + 2))) {
+                case 0xA481: return 0xA335;
+                case 0xA9F4: return 0xA9DD;
+                case 0xAB7A: return 0xAADF;
+                case 0xAE22: return 0xADDF;
+                case 0xB535: {
+                    const uint16_t label_bp = rd16(m->mem, ss, bp);
+                    switch (rd16(m->mem, ss, (uint16_t)(label_bp + 2))) {
+                    case 0xA510: return 0xA4ED;
+                    case 0xAD47: return 0xAD26;
+                    case 0xB024: return 0xB00B;
+                    default: return 0;
+                    }
+                }
+                default: return 0; /* weapon-in-flight box has its own switch */
+                }
+            }
+            default: return 0; /* fixed bracket and bottom-edge fallback */
+            }
+        }
+        break;
+    }
+    return 0;
+}
+static void marker_view_capture(marker_projection *p, const machine_t *m)
+{
+    const uint16_t ds = m->cpu.seg[S_DS];
+    const uint16_t view = rd16(m->mem, m->cpu.seg[S_SS], (uint16_t)(m->cpu.r[R_SP] + 2));
+    /* BCEF has its own sky pass. Its view block is [4070], as the scene
+     * collector distinguishes it; it must not replace the forward camera. */
+    if (view && view == rd16(m->mem, ds, 0x4070)) return;
+    p->view_machine = m;
+    p->have_view = rd16(m->mem, ds, 0xC0A6) == 0;
+    for (unsigned k = 0; k < 9; k++) p->camera[k] = (int16_t)rd16(m->mem, ds, (uint16_t)(0x7B28 + 2 * k));
+}
+void rerun_hud_marker_view(const machine_t *m)
+{
+    marker_view_capture(&g_marker_live, m);
+}
+static void marker_projection_capture(marker_projection *p, const machine_t *m, unsigned ret)
+{
+    p->machine = m; p->caller = marker_caller(ret) ? ret : 0; p->x = p->y = 0.0; p->front = 0;
+    if (!p->caller) return;
+    const uint16_t ds = m->cpu.seg[S_DS], ss = m->cpu.seg[S_SS], sp = m->cpu.r[R_SP];
+    const uint16_t x = rd16(m->mem, ss, (uint16_t)(sp + 2)), y = rd16(m->mem, ss, (uint16_t)(sp + 4));
+    const int16_t z = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 6));
+    const unsigned zoom = m->mem[(((uint32_t)ds << 4) + 0x294B) & 0xFFFFF];
+    if (p->have_view && p->view_machine == m && rd16(m->mem, ds, 0xC0A6) == 0)
+        p->front = fine_screen_point_camera(m, ds, (int32_t)((uint32_t)x << 5), (int32_t)((uint32_t)y << 5), z, zoom, p->camera, &p->x, &p->y, NULL);
+}
+void rerun_hud_marker_project(const machine_t *m)
+{
+    marker_projection_capture(&g_marker_live, m, rd16(m->mem, m->cpu.seg[S_SS], m->cpu.r[R_SP]));
+}
+static int marker_copy_exec(void *user, machine_t *m, unsigned k)
+{
+    if (k < m->exec_hook_n) {
+        if (m->exec_hook[k].ip == 0x1450) marker_view_capture(&g_marker_audit, m);
+        if (m->exec_hook[k].ip == 0xB5DC)
+            marker_projection_capture(&g_marker_audit, m, rd16(m->mem, m->cpu.seg[S_SS], m->cpu.r[R_SP]));
+    }
+    return g_marker_next_exec ? g_marker_next_exec(user, m, k) : 0;
+}
+int rerun_hud_marker_record(const machine_t *m, const int32_t line[7], int32_t out[17])
+{
+    if (!m) return 0;
+    const marker_projection *p = m == g_marker_live.machine ? &g_marker_live : &g_marker_audit;
+    if (p->machine != m || !p->caller || !p->front) return 0;
+    int raw[4]; unsigned clipret;
+    const unsigned source = rerun_hud_line_source(m, raw, &clipret);
+    if (!source || source != p->caller) return 0;
+    const uint16_t ds = m->cpu.seg[S_DS];
+    memcpy(out, line, 7 * sizeof *out); out[7] = (int32_t)source;
+    const int front = p->front && isfinite(p->x) && isfinite(p->y) && fabs(p->x) < 32760 && fabs(p->y) < 32760;
+    out[8] = front ? (int32_t)llround(p->x * 65536.0) : 0;
+    out[9] = front ? (int32_t)llround(p->y * 65536.0) : 0;
+    out[10] = (int16_t)rd16(m->mem, ds, 0x4A10); out[11] = (int16_t)rd16(m->mem, ds, 0x4A18);
+    for (int k = 0; k < 4; k++) out[12 + k] = raw[k];
+    out[16] = (m->mem[(((uint32_t)ds << 4) + 0x294B) & 0xFFFFF] != 0) | (front ? 2 : 0);
+    return 1;
+}
+static unsigned marker_audit_prim(uint64_t icount, char kind, const int32_t *v, int n)
+{
+    if (!marker_audit_on() || kind != 'N' || n < 7 || !g_marker_audit.caller || !g_marker_audit.machine) return 0;
+    const machine_t *m = g_marker_audit.machine;
+    const uint16_t ds = m->cpu.seg[S_DS];
+    int raw[4]; unsigned clipret;
+    const unsigned source = rerun_hud_line_source(m, raw, &clipret);
+    fprintf(stderr, "[marker-line] clock %llu latest %04X game %d %d line %d %d %d %d origin %d clipret %04X raw %d %d %d %d source %04X\n",
+            (unsigned long long)icount, g_marker_audit.caller,
+            (int16_t)rd16(m->mem, ds, 0x4A10), (int16_t)rd16(m->mem, ds, 0x4A18),
+            (int)v[0], (int)v[1], (int)v[2], (int)v[3], (int)v[6], clipret, raw[0], raw[1], raw[2], raw[3], source);
+    return 0;
+}
+
 static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t sp, uint16_t ret)
 {
     static int log = -1;
     if (log < 0) { const char *e = getenv("F117_WIDE_DOTS_LOG"); log = e ? (e[0] == '2' ? 2 : 1) : 0; }
     const unsigned view = m->mem[(((uint32_t)ds << 4) + 0xC0A6) & 0xFFFFF], zoom = m->mem[(((uint32_t)ds << 4) + 0x294B) & 0xFFFFF];
+    if (marker_audit_on() || rerun_hud_markers_precise()) {
+        marker_projection_capture(&g_marker_audit, m, ret);
+        if (g_marker_audit.caller && marker_audit_on()) {
+            const uint16_t x = rd16(m->mem, ss, (uint16_t)(sp + 2)), y = rd16(m->mem, ss, (uint16_t)(sp + 4));
+            const int16_t z = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 6));
+            fprintf(stderr, "[marker-point] clock %llu caller %04X view %02X zoom %u front %d fine %.6f %.6f point %u %u %d\n",
+                    (unsigned long long)m->cpu.icount, ret, view, zoom, g_marker_audit.front, g_marker_audit.x, g_marker_audit.y, x, y, z);
+        }
+    }
     /* F117_WIDE_BOX_PRECISE=1 (off by default; flat-overlay audit, owner 27 Nov): the weapon-in-flight box (symbology section 1, matched.c 68380: B5DC from 9F46, then
      * the marker B171 at SCREEN_X/Y, size 6, unlocked, pen 11h for slots 0-7, 0Ah for 8-11) placed from the weapon's precise position. The game's B5DC takes the altitude
      * offset in whole horizontal units ((alt - [2DF4]) >> 5) and rounds to whole pixels, while the missile's model is placed with the altitude unrounded, so close to the
@@ -2532,6 +2736,7 @@ static int wide_air_exec(void *user, machine_t *m, unsigned k)
     if (!g_air_done) {
         g_air_done = 1;
         g_dot_prev.valid = 0;                    /* the margin dots' check never spans two frames */
+        g_marker_audit.caller = 0;
         /* Row a of the matrix is the words at B082 + 2a, B088 + 2a and B08E + 2a (a = 0 x', 1 y', 2 z'). The x row is divided by the width
          * factor three times over (the cone; the test is on the centre), and all three rows by the reach: the aircraft's size indicator [DEBE]
          * is z' >> 3 and the game draws a model only
@@ -2706,6 +2911,8 @@ static void *g_cpend, *g_cfix;     /* the copy's own observer and fixes state, k
 int rerun_begin(const rerun_snap *a, const rerun_snap *b, double t, rerun_list *out, int check)
 {
     if (g_job.running) return 0;
+    g_marker_audit.caller = 0;
+    g_marker_audit.machine = NULL;
     out->nvals = 0;
     out->nrec = 0;
     out->presented = 0;
@@ -2723,6 +2930,7 @@ int rerun_begin(const rerun_snap *a, const rerun_snap *b, double t, rerun_list *
     }
     machine_t *s = &g_copy;
     copy_machine_init(s, g_copy_mem, a);
+    memset(&g_marker_audit, 0, sizeof g_marker_audit);
     if (g_collector.exec) { s->hooks.exec = g_collector.exec; s->hooks.user = g_collector.user; }
     {   /* F117_COPY_INTERP=1 (diagnostic, the copy thread's parity race): the copy runs on the interpreter only, so it never enters the recompiled-code
          * runtime's shared tables (lookup, verdicts, floating instances); the live machine keeps its own engine */
@@ -2796,7 +3004,8 @@ int rerun_begin(const rerun_snap *a, const rerun_snap *b, double t, rerun_list *
                     if (rd16(g_copy_mem, ssg, at) < (unsigned)up_val) wr16(g_copy_mem, ssg, at, (uint16_t)up_val);
                 }
             }
-            g_air_k = -1; g_air_done = 0; g_air_pct = pct;
+            g_air_k = -1; g_air_ret_k = -1; g_air_done = 0; g_air_pct = pct;
+            if (g_air_dots < 0) { const char *e = getenv("F117_WIDE_DOTS"); g_air_dots = !(e && e[0] == '0'); }
             g_probe_label_k = g_probe_marker_k = -1;
             const int ring_probe = getenv("F117_RING_PROBE") != NULL;
             if (ring_probe && s->exec_hook_n + 2 <= EXEC_HOOKS_MAX) {   /* the probe takes the two spare slots: the aircraft test and the walk are not installed */
@@ -2808,7 +3017,14 @@ int rerun_begin(const rerun_snap *a, const rerun_snap *b, double t, rerun_list *
                         break;
                     }
             }
-            if (!ring_probe && !getenv("F117_WIDE_NO_AIR") && s->exec_hook_n < EXEC_HOOKS_MAX) {      /* F117_WIDE_NO_AIR (diagnostic): the aircraft test left alone */
+            if (!ring_probe && !getenv("F117_WIDE_NO_AIR")) {
+                /* Reuse the read-only live marker watch in a render copy;
+                 * duplicate hook addresses would steal each other's callback. */
+                for (unsigned k = 0; k < s->exec_hook_n; k++) if (s->exec_hook[k].ip == 0xB5DC) {
+                    g_air_k = (int)k; s->hooks.exec = wide_air_exec; break;
+                }
+            }
+            if (g_air_k < 0 && !ring_probe && !getenv("F117_WIDE_NO_AIR") && s->exec_hook_n < EXEC_HOOKS_MAX) {      /* F117_WIDE_NO_AIR (diagnostic): the aircraft test left alone */
                 for (unsigned k = 0; k < s->exec_hook_n; k++)       /* VGAME's load segment: the per-frame draw routine's watch (0x1450) is at its relative 0 */
                     if (s->exec_hook[k].ip == 0x1450) {
                         g_air_k = (int)s->exec_hook_n;
@@ -2870,6 +3086,12 @@ int rerun_begin(const rerun_snap *a, const rerun_snap *b, double t, rerun_list *
             }
         }
     }
+    /* This watch also serves 4:3 copies, which have no wide-air dispatcher.
+     * Keep its camera/projected point apart from the live machine's context. */
+    if (rerun_hud_markers_precise() || marker_audit_on()) {
+        g_marker_next_exec = s->hooks.exec;
+        s->hooks.exec = marker_copy_exec;
+    }
     /* the copy's own observer and fixes state, made now from the real ones and the snapshot's, so no snapshot is read after this */
     if (!g_cpend && !(g_cpend = malloc(observe_pending_size()))) return 0;
     if (!g_cfix && !(g_cfix = malloc(fixes_pending_size()))) return 0;
@@ -2913,7 +3135,11 @@ static int rerun_step_run(uint64_t budget_ns)
     fixes_pending_save(g_fix_pending);
     observe_pending_restore(g_cpend);
     fixes_pending_restore(g_cfix);
-    observe_set(&g_copy_obs);
+    if (marker_audit_on() || rerun_hud_markers_precise()) {
+        g_copy_audit_obs = g_copy_obs;
+        g_copy_audit_obs.prim = on_prim_audit;
+        observe_set(&g_copy_audit_obs);
+    } else observe_set(&g_copy_obs);
     g_out = out;
     if (!g_job.began) {
         g_job.began = 1;

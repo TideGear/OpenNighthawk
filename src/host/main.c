@@ -286,6 +286,7 @@ static remaster_live *g_rlive_copies[2];
 static F117_TLS remaster_live *g_apply_rl;
 static remaster_live *g_rlive;         /* F117_REMASTER_FRAME=N:FILE.ppm: Remastered's view of the running game (remaster_live.h) */
 static unsigned g_rlive_base;
+static unsigned g_marker_hook = ~0u;
 
 /* Widescreen Remastered: in a window wider than 4:3 the world fills the window and the game's own 320 x 200 picture (HUD,
  * cockpit) stays at its size in the middle, so nothing is cut off and the crosshair stays at the centre. It is composed in the
@@ -704,6 +705,12 @@ static void copy_far_air_dot(void *user, double x, double y, double size, int de
 static int on_exec_hook(void *user, machine_t *m, unsigned index)
 {
     (void)user;
+    if (g_marker_hook != ~0u && index == g_rlive_base + 2)
+        rerun_hud_marker_view(m); /* 1450: preserve the scene camera before models/MFDs replace it */
+    if (index == g_marker_hook && index < m->exec_hook_n && m->exec_hook[index].ip == 0xB5DC) {
+        rerun_hud_marker_project(m);
+        return 0;
+    }
     /* Continuous speed updates can bypass the library slot. Mirror them at
      * its bound driver entry, while retaining the native call and timing. */
     if (index == g_speed_hook) {
@@ -1628,6 +1635,14 @@ static void app_module_load(void *user, machine_t *m, const char *name, const ui
                 g_rlive = remaster_live_new(960, 720, frame, colon ? colon + 1 : NULL);
             }
             if (g_rlive) g_rlive_base = remaster_live_arm(g_rlive, m, load_seg);
+            g_marker_hook = ~0u;
+            if (g_rlive && rerun_hud_markers_precise()) {
+                if (m->exec_hook_n < EXEC_HOOKS_LIVE_MAX) {
+                    g_marker_hook = m->exec_hook_n++;
+                    m->exec_hook[g_marker_hook].cs = load_seg;
+                    m->exec_hook[g_marker_hook].ip = 0xB5DC;
+                } else fprintf(stderr, "[marker] no slot for the read-only projection watch\n");
+            }
             if (g_rlive && !g_rlive_copy) {                 /* the copies' collector: the same watched entries (the snapshot keeps the table) */
                 g_rlive_copy = remaster_live_new(960, 720, ~0u, NULL);
                 static const rerun_collector coll = { copy_begin, copy_exec, NULL, NULL, copy_native, copy_placement_return, copy_native_batch, copy_native_commit, copy_overlay_dot, copy_overlay_rect, copy_overlay_line, copy_native_commit_range, copy_far_air_dot };

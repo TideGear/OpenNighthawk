@@ -976,7 +976,24 @@ void drawlist_record_plain(drawlist *d, char kind, const int32_t *v, int n)
         if (n < 4 || d->colour < 0) break;
         const uint16_t seg = n >= 7 ? (uint16_t)v[5] : d->seg;
         const int32_t org = n >= 7 ? v[6] : d->origin;
-        if ((p = page_of(d, seg))) hud_line(p, v[0], v[1], v[2], v[3], org, d->colour, d->line_width);
+        if ((p = page_of(d, seg))) {
+            /* R61: exact coarse replay, then the original unclipped shape at
+             * its fractional projected point on the HUD's own timeline. */
+            const int suppress = p->suppress;
+            const int marker = p->n > 1 && n >= 17 && v[7];
+            if (marker) p->suppress = 1;
+            hud_line(p, v[0], v[1], v[2], v[3], org, d->colour, d->line_width);
+            p->suppress = suppress;
+            if (marker && !suppress && (v[16] & 2)) {
+                const int compact = v[16] & 1, scale = p->n;
+                const double dx = v[8] / 65536.0 - v[10], dy = v[9] / 65536.0 - v[11];
+                drawlist_stroke(p, (v[12] + dx) * scale, (v[13] + dy) * scale,
+                                (v[14] + dx) * scale, (v[15] + dy) * scale,
+                                d->line_width ? d->line_width : scale, d->colour,
+                                (compact ? 99 : 48) * scale, (compact ? 30 : 15) * scale,
+                                (compact ? 221 : 272) * scale, 91 * scale);
+            }
+        }
         break;
     }
     case 'Q': {                                       /* entries 37 and 40: span rows by mode */

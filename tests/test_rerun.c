@@ -44,8 +44,116 @@ static int coll_exec(void *u, machine_t *cm, unsigned k)
     return 0;
 }
 
+static void hud_word(uint16_t at, uint16_t value)
+{
+    memory[(((unsigned)m.cpu.seg[S_SS] << 4) + at) & 0xFFFFF] = (uint8_t)value;
+    memory[(((unsigned)m.cpu.seg[S_SS] << 4) + (uint16_t)(at + 1)) & 0xFFFFF] = (uint8_t)(value >> 8);
+}
+static void hud_ds_word(uint16_t at, uint16_t value)
+{
+    const unsigned base = (unsigned)m.cpu.seg[S_DS] << 4;
+    memory[(base + at) & 0xFFFFF] = (uint8_t)value;
+    memory[(base + (uint16_t)(at + 1)) & 0xFFFFF] = (uint8_t)(value >> 8);
+}
+
+static int hud_sources(void)
+{
+    /* Original ABI fixtures: direct lock markers, nested detection labels,
+     * and frameless diamonds. Include a wrapped stack and unrelated lines. */
+    static const unsigned cases[][4] = {
+        {0xB1D6,0xA481,0,0xA335}, {0xB1D6,0xA9F4,0,0xA9DD},
+        {0xB228,0xAB7A,0,0xAADF}, {0xB228,0xAE22,0,0xADDF},
+        {0xB239,0xB535,0xA510,0xA4ED}, {0xB249,0xB535,0xAD47,0xAD26},
+        {0xB277,0xB535,0xB024,0xB00B}, {0xB0E4,0xA4CB,0,0xA4BE},
+        {0xB100,0xAF7A,0,0xAE8D}, {0xB138,0xAFF6,0,0xAFE9},
+        {0xB1D6,0x9F23,0,0}, /* weapon-in-flight box: separate switch */
+        {0xAE40,0,0,0},       /* bottom-edge impact fallback */
+        {0xAF45,0,0,0}        /* fixed steering bracket */
+    };
+    for (int wrap = 0; wrap < 2; wrap++) for (unsigned k = 0; k < sizeof cases / sizeof cases[0]; k++) {
+        memset(&m, 0, sizeof m); memset(memory, 0, sizeof memory);
+        m.mem = memory; m.cpu.seg[S_SS] = 0x2000;
+        m.cpu.r[R_SP] = wrap ? 0xFFF0 : 0x100;
+        m.exec_hook_n = 1; m.exec_hook[0].cs = 0x3000; m.exec_hook[0].ip = 0x1450;
+        const uint16_t at = (uint16_t)(m.cpu.r[R_SP] + 12);
+        hud_word(at, 0x8868); hud_word((uint16_t)(at + 2), 0x3000);
+        hud_word((uint16_t)(at + 18), 90); hud_word((uint16_t)(at + 20), 0);
+        hud_word((uint16_t)(at + 22), wrap ? 99 : 48);
+        hud_word((uint16_t)(at + 24), wrap ? 220 : 271);
+        hud_word((uint16_t)(at + 26), wrap ? 30 : 15);
+        hud_word((uint16_t)(at + 28), 0x300); hud_word((uint16_t)(at + 30), (uint16_t)cases[k][0]);
+        hud_word(0x302, (uint16_t)cases[k][1]); hud_word(0x300, 0x400); hud_word(0x402, (uint16_t)cases[k][2]);
+        hud_word((uint16_t)(at + 40), (uint16_t)cases[k][1]);
+        for (unsigned j = 0; j < 4; j++) hud_word((uint16_t)(at + 32 + 2 * j), (uint16_t)(122 - j));
+        before = m; memcpy(saved, memory, MEM_SIZE);
+        int raw[4]; unsigned ret;
+        CHECK(rerun_hud_line_source(&m, raw, &ret) == cases[k][3]);
+        CHECK(ret == cases[k][0]);
+        for (unsigned j = 0; j < 4; j++) CHECK(raw[j] == (int)(122 - j));
+        CHECK(!memcmp(&m, &before, sizeof m) && !memcmp(memory, saved, MEM_SIZE));
+        if (cases[k][3]) {
+            /* Capture the point at B5DC, then read its geometry later. A
+             * simple camera gives the known fractional centre (160.5,52.5). */
+            m.cpu.seg[S_DS] = 0x1000;
+            hud_word(m.cpu.r[R_SP], (uint16_t)cases[k][3]);
+            hud_word((uint16_t)(m.cpu.r[R_SP]+2),10);
+            hud_word((uint16_t)(m.cpu.r[R_SP]+4),0);
+            hud_word((uint16_t)(m.cpu.r[R_SP]+6),0);
+            hud_ds_word(0xC058,0x10); hud_ds_word(0x7B2C,8192);
+            hud_ds_word(0x4A10,122); hud_ds_word(0x4A18,79);
+            before=m; memcpy(saved,memory,MEM_SIZE);
+            rerun_hud_marker_view(&m);
+            CHECK(!memcmp(&m,&before,sizeof m) && !memcmp(memory,saved,MEM_SIZE));
+            /* Models and the target-camera display can replace 7B28 after
+             * the forward scene. That later matrix must not move its HUD. */
+            hud_ds_word(0x7B28,12000);
+            hud_ds_word(0x4070,0x7777);
+            hud_word((uint16_t)(m.cpu.r[R_SP]+2),0x7777);
+            before=m; memcpy(saved,memory,MEM_SIZE);
+            rerun_hud_marker_view(&m); /* the MFD's own later sky pass */
+            CHECK(!memcmp(&m,&before,sizeof m) && !memcmp(memory,saved,MEM_SIZE));
+            hud_word((uint16_t)(m.cpu.r[R_SP]+2),10);
+            before=m; memcpy(saved,memory,MEM_SIZE);
+            rerun_hud_marker_project(&m);
+            const int32_t line[7]={74,63,75,64,0,0xA000,4848}; int32_t record[17];
+            CHECK(rerun_hud_marker_record(&m,line,record));
+            CHECK(!memcmp(record,line,sizeof line) && record[7] == (int32_t)cases[k][3]);
+            CHECK(record[8] == 160*65536+32768 && record[9] == 52*65536+32768);
+            CHECK(record[10] == 122 && record[11] == 79 && record[16] == 2);
+            CHECK(!memcmp(&m,&before,sizeof m) && !memcmp(memory,saved,MEM_SIZE));
+            /* The compact scene camera already halves the perspective
+             * displacement (here by doubling depth). Do not halve it again. */
+            hud_ds_word(0x7B28,4096); hud_ds_word(0x7B2C,16384);
+            memory[0x10000+0x294B]=1;
+            before=m; memcpy(saved,memory,MEM_SIZE);
+            rerun_hud_marker_view(&m);
+            CHECK(!memcmp(&m,&before,sizeof m) && !memcmp(memory,saved,MEM_SIZE));
+            hud_ds_word(0x7B28,12000); /* subsequent MFD setup */
+            before=m; memcpy(saved,memory,MEM_SIZE);
+            rerun_hud_marker_project(&m);
+            CHECK(rerun_hud_marker_record(&m,line,record));
+            CHECK(record[8] == 224*65536+32768 && record[9] == 60*65536+32768 && record[16] == 3);
+            CHECK(!memcmp(&m,&before,sizeof m) && !memcmp(memory,saved,MEM_SIZE));
+            /* Unsupported views retain their original fine mirror rather
+             * than suppressing it using a stale forward camera. */
+            hud_ds_word(0xC0A6,0x87);
+            before=m; memcpy(saved,memory,MEM_SIZE);
+            rerun_hud_marker_view(&m); rerun_hud_marker_project(&m);
+            CHECK(!rerun_hud_marker_record(&m,line,record));
+            CHECK(!memcmp(&m,&before,sizeof m) && !memcmp(memory,saved,MEM_SIZE));
+        }
+        hud_word((uint16_t)(at + 22), 47); /* a coincidental return pair is insufficient */
+        CHECK(!rerun_hud_line_source(&m, raw, &ret));
+        hud_word((uint16_t)(at + 22), wrap ? 99 : 48);
+        hud_word((uint16_t)(at + 2), 0x3001); /* same return, wrong program */
+        CHECK(!rerun_hud_line_source(&m, raw, &ret));
+    }
+    return 0;
+}
+
 int main(void)
 {
+    CHECK(!hud_sources());
     const uint8_t vectors[] = { 0x21, 0xE3, 0x20 };
     f117_observer obs = {0};
     for (int profile = 0; profile < 2; profile++) for (int k = 0; k < 3; k++) {

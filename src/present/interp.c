@@ -1122,6 +1122,10 @@ int interp_inbetween_ex(const interp_frame *A, const interp_frame *B, const inte
             int n = 0;
             for (int c = 0; c < 4; c++) vals[n++] = (int32_t)rnd(lerp(a[c], bv[c], w));
             for (int c = 4; c < ra->n; c++) vals[n++] = a[c];
+            if (ra->n >= 17 && O->rec[ib[q]].n >= 17 && a[7] == bv[7] && a[16] == bv[16]) {
+                for (int c = 8; c <= 9; c++)
+                    vals[c] = (int32_t)rnd(fmax(-2147483648.0, fmin(2147483647.0, lerp(a[c], bv[c], w))));
+            }
             rep[ia[q]] = made.n;
             repn[ia[q]] = 1;
             out_pooled(&made, 'N', ra->icount, vals, n);

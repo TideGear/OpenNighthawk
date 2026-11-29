@@ -2,6 +2,7 @@
  * strokes, and carries them through the library's colour and copy rules. */
 #include "drawlist.h"
 #include "hires.h"
+#include "interp.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -39,6 +40,56 @@ int main(void)
     static drawlist original, one, fine, reverse, copy;
     drawlist_init(&original); drawlist_init(&one); drawlist_init(&fine);
     drawlist_init(&reverse); drawlist_init(&copy);
+    /* Precise marker metadata removes only the fine mirror. The exact page
+     * and N=1 replay remain faithful, and the next ordinary HUD line draws. */
+    const int marker_scales[] = { 1, 4, 9 };
+    for (unsigned i = 0; i < sizeof marker_scales / sizeof marker_scales[0]; i++) {
+        const int scale = marker_scales[i];
+        start(&original, 0, 0); start(&fine, scale, 0);
+        const int32_t tagged[] = { 10,10,30,15,0,SEG,0,0xA4ED,0,0,20,12,10,10,30,15,0 };
+        line(&original,10,10,30,15,0);
+        drawlist_record(&fine,'N',tagged,17);
+        const drawlist_page *a = drawlist_get(&original,SEG), *f = drawlist_get(&fine,SEG);
+        CHECK(!memcmp(a->b,f->b,65536));
+        CHECK(!f->suppress);
+        if (scale == 1) CHECK(!memcmp(f->hi,a->b,64000));
+        else CHECK(coloured(f,0x1F) == 0);
+        line(&fine,40,10,50,15,0);
+        CHECK(coloured(f,0x1F) > 0);
+    }
+    /* The HUD clip applies to the entire fractional stroke, even when its
+     * original unclipped endpoints extend left of the HUD. */
+    start(&fine,9,0); start(&original,0,0);
+    const int32_t clipped_marker[] = {48,50,70,50,0,SEG,0,0xA4ED,
+        55*65536+8192,50*65536+16384,55,50,40,50,70,50,2};
+    line(&original,48,50,70,50,0);
+    drawlist_record(&fine,'N',clipped_marker,17);
+    const drawlist_page *clipped = drawlist_get(&fine,SEG);
+    CHECK(!memcmp(clipped->b,drawlist_get(&original,SEG)->b,65536));
+    CHECK(coloured(clipped,0x1F) > 0);
+    for (int y=0;y<1800;y++) for (int x=0;x<48*9;x++) CHECK(clipped->hi[y*2880+x] != 0x1F);
+    /* Sub-pixel motion survives even when both original endpoints stayed
+     * on the same game pixels. Discrete shape and coarse coordinates stay. */
+    int32_t marker_a[17]={114,60,126,60,0,SEG,0,0xA4ED,
+        120*65536+8192,60*65536,120,60,114,60,126,60,2};
+    int32_t marker_b[17]; memcpy(marker_b,marker_a,sizeof marker_a);
+    marker_b[8]=120*65536+57344;
+    const int32_t pen[]={0x1F};
+    const interp_rec ar[]={{'K',0,pen,1},{'N',0,marker_a,17}};
+    const interp_rec br[]={{'K',100,pen,1},{'N',100,marker_b,17}};
+    interp_frame *af=interp_parse(ar,2),*bf=interp_parse(br,2);
+    CHECK(af && bf);
+    interp_pairing *pair=interp_pair(af,bf); CHECK(pair);
+    interp_list moved={0}; int skeleton;
+    CHECK(interp_inbetween(af,bf,pair,0.5,&moved,&skeleton,NULL)>0);
+    int found_marker=0;
+    for(int k=0;k<moved.n;k++) if(moved.rec[k].kind=='N') {
+        CHECK(moved.rec[k].n==17 && moved.rec[k].v[8]==120*65536+32768);
+        CHECK(moved.rec[k].v[0]==114 && moved.rec[k].v[12]==114);
+        found_marker++;
+    }
+    CHECK(found_marker==1);
+    interp_list_free(&moved); interp_pairing_free(pair); interp_frame_free(af); interp_frame_free(bf);
     const int ends[][4] = {
         {10,10,30,15}, {10,10,15,30}, {30,10,10,15}, {15,10,10,30},
         {30,30,10,25}, {30,30,25,10}, {10,30,30,25}, {10,30,15,10},

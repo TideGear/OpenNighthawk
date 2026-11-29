@@ -564,3 +564,146 @@ bracket geometry or text and could erase deliberate flashing. Each needs
 an original/default/precise comparison at a reproducible moment, including
 visibility transitions and clipping. No R61 fix or completion is claimed by
 this inventory.
+
+
+The corrected R62 replay completed with exit 0, in scratch
+`D:/F117A-Scratch-Files/codex-r62-20261128`. Final periodic summaries:
+ring 1 3,342,674 front-facing origins, maximum 0.0595 game pixels;
+ring 2 1,804,770, maximum 0.0164; ring 3 352,556, maximum 0.0000
+at the printed precision. No projectable ring-4 sample was reported.
+These counts are periodic running summaries, not exact final totals.
+The result supports small origin-placement error on this bank. It does
+not settle vertex transforms, timing or independent camera accuracy.
+
+`F117_MARKER_AUDIT=1` traces the ten R61 projections and subsequent library
+lines. The graphics driver uses BP as scratch; a first frame-chain trace
+was invalid. The corrected reader finds the 8868/VGAME far-return pair,
+checks 881F's bounds and ABI, and reads its unclipped endpoints. Its near
+return identifies box/hexagon/diamond edges; the marker/label caller then
+identifies the projected item. Fixed bracket lines, the pinned impact
+fallback and the separately controlled weapon-in-flight box are excluded.
+The focused ground trace found 33 complete six-edge hexagons (198 lines).
+
+### R61 candidate: precise geometry on the HUD timeline
+
+`F117_HUD_MARKERS_PRECISE=1` adds a read-only live B5DC watch using one
+existing free live slot. Render copies reuse that address, preserving
+capacity for the far walk and exact projectile/flare hooks. Live and
+speculative projection contexts are separate across machine slices.
+N records retain their seven original values and add the source, fractional
+centre (16.16), original centre, unclipped endpoints and compact/front flags.
+The coarse drawing and N=1 replay use the original values. Fine replay draws
+the same shape/colour at the fractional centre, clipped to the HUD; paired
+fractional centres interpolate even when original endpoints are unchanged.
+There is no added render copy and no simulation write.
+
+A first candidate put the replacement lines into the 3D scene and suppressed
+their old fine mirror. Stage 2's scene clock then lost the ring for two
+pictures: rejected. The replacement is now in the HUD replay records, with
+its own timing and original discrete visibility/lock/size rules. The
+candidate does not change the fixed steering bracket or deliberate flashing.
+
+Ground-ring evidence: Korea sess2, seek 363 s, compose from 3.268 G, exit
+3.285 G, requested shots 3.279/3.280/3.281/3.282 G, 3840x2160 window (game
+captures 3840x1800), scale 9, Maximum, Full, wide, hidden fixed cadence.
+Scratch folders codex-r61-hud-m1-precise-20261128 and
+codex-r61-hud-s2-{default,precise}-20261128. All runs exit 0. Stage 2's four
+pairs differ by 0, 226, 491, 482 pixels, confined to the ring; all eight shots
+are full resolution, with one ring and the reference's presence/absence.
+Pair in `[shot]` log order: sorting filenames swapped two same-second shots
+in an earlier comparison and created false whole-scene differences.
+
+Tests cover all ten ABI source mappings, nested labels, frameless diamonds,
+wrapped stacks, wrong-segment/signature rejection and read-only capture;
+coarse/N=1 parity, fractional stroke clipping and centre interpolation while
+coarse endpoints stay fixed. The final full build and focused
+presentation_hud_lines/presentation_rerun_isolation tests pass.
+
+Not closure: real captures of the other nine cases, compact HUD, labels,
+short-lived visibility/occlusion, combined precise switches, motion across
+more frames, state hashes, guards/full regression gate and cost. Fractional
+centres currently interpolate between game frames in Stage 2; independent
+alignment against the picture camera still needs measurement.
+
+Additional hidden fixtures on the same frozen build reached A335 ground
+lock, A4BE LGB lead, AE8D steering diamond, AADF air lock, AD26 air ring,
+A9DD camera marker, AFE9 beacon lead and B00B beacon ring. These are staged
+drawing tests, not route credit. Full-resolution default/precise pairs:
+ground-lock differences 0/0/3469/3117 pixels; LGB 0/0/4854/4146;
+air-lock-v2 0/0/4386/5284. Differences stay in the marker regions and the
+original presence/absence matches. Crop sheets were inspected.
+
+**Blocking candidate defects found by the additional fixtures:** compact
+air markers use fine (150.989,66.851) against game (141,73); the helper's
+extra zoom division appears to duplicate scaling already in 7B28. A9DD
+uses fine (158.107,53.052) against game (122,79), after the camera display
+has replaced that scene matrix. Do not accept or enable this candidate.
+Read B5DC's forward matrix/origin rules and preserve the picture's forward
+camera independently of later MFD setup; verify both cases again after the
+frozen gate. Existing precise-effect paths share fine_screen_point and need
+the same compact/MFD audit before their acceptance.
+
+Fixture recipe: Korea DS verified by F117_VIEW_LOG is 37BC. The player at
+3.2775 G is (25904,17067), so target (25280,5312) cannot satisfy the beacon's
+3200-unit range limit; beacon-v2 uses (25800,15000) and reaches both callers.
+Air unit 0 needs its scene-unit motion longs at C172/C176 initialized along
+with integer x/y/z at C16C/C16E/C170; otherwise its update resets x/y to zero.
+Detailed commands are in private/partb/codex_marker_run.ps1 and the local
+scratch folders codex-r61-{ground-lock,lgb,air-lock-v2,camera,beacon-v2,
+air-compact}-precise-20261128. Compare in shot-log order.
+
+Next implementation lead, read against original D826: the existing 1450
+watch runs after D9A2 builds the scene camera and D9E7 sets its origin,
+before the terrain/models/MFD can replace 7B28. Preserve that forward scene
+matrix in separate live/copy contexts at this watch; project markers from
+it without applying compact scaling twice. B082 alone is a step camera in
+intermediate copies, so switching to it would restore the motion defect.
+The correction is now written but unbuilt: live and copy watches capture that camera separately; all copies use a wrapper so 4:3 is covered too. Tests now exercise subsequent matrix replacement, compact depth scaling, read-only watches and unsupported-view fallback. MSVC syntax-only checks passed; executable tests and captures are pending the queued build. The currently running gate covers the archived earlier source, not this correction.
+
+R63 correction: exact alignment remains owner-approved. The original's
+integer projection is not uniformly a half-pixel pull toward the centre.
+IDIV can discard nearly one quotient unit; B5DC's vertical conversion is
+`q - (q >> 2)` (e.g. q=3 gives 3, while exact 3q/4 is 2.25). Camera/altitude
+quantization is a separate error, especially near the eye. Do not apply the
+old blanket bound to the total offset.
+
+**29 Nov correction and gate status.** The frozen candidate gate completed
+`GATE-FAIL`: all twelve 901-picture CPU/GPU guard sets, all three live GPU
+picture checks, 1657 lockstep routines (3,499,369 states, zero mismatches),
+and all 845 CTests passed. The scanner flagged 20 regions in air/late windows
+and nine at the 14.10 G hit; `input-live` failed because the paused SETUP
+cursor blinked between screenshots. The latter host defect was fixed and
+committed separately. The frozen executable and source are archived locally;
+its passing checks do not validate the subsequent R61 camera corrections.
+
+The current candidate build (SHA256
+`876456249085218907FD305D546B1A1EDE1DB7D5D2B4DBEDF708965B8B43EE70`)
+captures the forward camera at 1450 in separate live and copy contexts,
+ignores camera-MFD 1450 calls identified by view block [4070], and uses the
+matrix's existing compact scaling once. The focused HUD-line and rerun tests
+pass. In corrected 4K captures, compact air fine centre (141.478,73.202)
+is beside game (141,73), and target-camera fine (122.438,79.106) is beside
+game (122,79). Default/precise changed pixels in shot-log order are
+0/0/1008/1177 for compact air and 0/0/2894/2594 for the camera marker;
+the inspected crops keep the geometry on its reference marker. These are
+staged drawing checks. Exact per-picture scene-camera alignment, labels,
+visible impact geometry, all real visibility/occlusion and flash transitions,
+combined switches, cost and a clean current-source gate remain open.
+Existing precise effects share the legacy projection helper and still need
+their own compact/MFD audit.
+
+The current build's hidden 4:3 air-lock pair (fresh isolated `air43` scratch
+folders, same staged unit and four shot clocks) exited 0 with matching final
+machine hash `1d35c713a8ce4149`. Both PNGs are 2880×1800; in shot-log order
+default/precise changes are 0/0/4386/5284 pixels, bounded to the two marker
+regions at x 1016–1187, y 634–773. The inspected crop keeps the red lock
+ring present in both modes. This verifies the copy watch's 4:3 path for this
+fixture, not all 4:3 marker cases or timing acceptance.
+
+The same build's hidden Stage 2 ground-lock pair (`s2-ground`, wide, staged
+target) also exited 0 with matching machine hash `5899ef85a4da1cf9`.
+Default/precise changes in shot order are 0/3342/3492/3117 pixels, bounded
+to x 1523–1640 and y 657–764. The inspected sheet shows the white square,
+lead diamond and red detection ring in both modes at the last three shots;
+there is no dropped or duplicate marker. This is presence and locality
+evidence; no independent per-picture scene-camera or pace measurement yet.

@@ -41,6 +41,7 @@ typedef struct {
 typedef struct {
     f117_observer  obs;           /* observe_set(&feed->obs) */
     const uint8_t *mem;           /* guest memory, read at each frame's close */
+    const machine_t *marker_machine; /* read only on the observer thread, for R61 line provenance */
     drawfeed_frame frame[DRAWFEED_FRAMES];
     unsigned       head, count;   /* the oldest closed frame and how many are closed */
     unsigned       open;          /* the open frame's slot, always (head + count) % DRAWFEED_FRAMES; kept apart so the observer reads it while the collector thread pops */

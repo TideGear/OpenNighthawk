@@ -143,4 +143,17 @@ void rerun_prof_mark(int label);
 /* The scale difference, in bits (2 per ring), between the unit the object being placed is drawn in and its own ring's: the renderer shrinks its model by that much. */
 int rerun_scale_shift(void);
 
+/* R61: identify a HUD marker line from the original clipping call's stack.
+ * Returns its B5DC caller, or zero for unrelated/fixed HUD geometry.
+ * raw receives the unclipped endpoints, clipret the clipping call's return. */
+unsigned rerun_hud_line_source(const machine_t *m, int raw[4], unsigned *clipret);
+int rerun_hud_markers_precise(void);
+void rerun_hud_marker_view(const machine_t *m); /* read-only 1450 watch, after scene-camera setup */
+void rerun_hud_marker_project(const machine_t *m); /* read-only live B5DC watch */
+/* Extend a seven-value N line without changing its coarse replay. Fields:
+ * 7 source, 8/9 projected centre in 16.16, 10/11 original integer centre,
+ * 12..15 original unclipped endpoints, 16 compact bit 0 / in-front bit 1.
+ * Live and speculative projection contexts remain separate across slices. */
+int rerun_hud_marker_record(const machine_t *m, const int32_t line[7], int32_t out[17]);
+
 #endif

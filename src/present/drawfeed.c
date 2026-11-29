@@ -110,12 +110,20 @@ static void on_prim(void *user, uint64_t icount, char kind, const int32_t *v, in
     drawfeed_frame *fr = open_frame(f);
     if (kind == 'Z') { f->want_seed = 0; fr->seeded = 1; }
     if (kind == 'D' && n >= 1 && v[0] == 44) f->presented = 1;
+    if (kind == 'N' && n == 7 && f->marker_machine && rerun_hud_markers_precise()) {
+        int32_t tagged[17];
+        if (rerun_hud_marker_record(f->marker_machine, v, tagged)) {
+            append(fr, kind, icount, tagged, 17);
+            return;
+        }
+    }
     append(fr, kind, icount, v, n);
 }
 
 static void on_compose(void *user, machine_t *m)
 {
     drawfeed *f = (drawfeed *)user;
+    f->marker_machine = m;
     if (!f->presented) return;                        /* only the composition that will draw the next frame */
     rerun_snap_take(&f->next_snap, m);
     f->have_next_snap = f->next_snap.valid;
