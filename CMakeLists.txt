@@ -232,7 +232,10 @@ if(F117R_BUILD_APP)
     add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/gpu_present.dxil
       COMMAND ${F117R_DXC} -nologo -T cs_6_0 -E main -Fo ${CMAKE_CURRENT_BINARY_DIR}/gpu_present.dxil ${CMAKE_CURRENT_SOURCE_DIR}/src/present/gpu/present_tex.hlsl
       DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/present/gpu/present_tex.hlsl)
-    add_custom_target(gpu_shaders_present ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/gpu_present.dxil)
+    add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/gpu_crt.dxil
+      COMMAND ${F117R_DXC} -nologo -T ps_6_0 -E main -Fo ${CMAKE_CURRENT_BINARY_DIR}/gpu_crt.dxil ${CMAKE_CURRENT_SOURCE_DIR}/src/present/gpu/crt.hlsl
+      DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/present/gpu/crt.hlsl)
+    add_custom_target(gpu_shaders_present ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/gpu_present.dxil ${CMAKE_CURRENT_BINARY_DIR}/gpu_crt.dxil)
     # the hardware-rasterised composite (F117_HW_RASTER): graphics shaders from hw.hlsl, the export compute shader
     foreach(entry vs:vs_6_0:hw_vs ground_vs:vs_6_0:hw_ground_vs under_vs:vs_6_0:hw_under_vs ground_obj_vs:vs_6_0:hw_ground_obj_vs ps:ps_6_0:hw_ps rvs:vs_6_0:hw_rvs rps:ps_6_0:hw_rps)
       string(REPLACE ":" ";" parts ${entry})
@@ -260,7 +263,7 @@ if(F117R_BUILD_APP)
     add_dependencies(gpu_chain gpu_shaders gpu_shaders_bands gpu_shaders_polys gpu_shaders_strokes gpu_shaders_replace)
     # the app loads the compositor's shaders from beside its executable
     add_dependencies(f117a gpu_shaders gpu_shaders_bands gpu_shaders_polys gpu_shaders_strokes gpu_shaders_replace gpu_shaders_present gpu_shaders_hw)
-    foreach(shader gpu_bands_fast gpu_polys gpu_strokes gpu_replace gpu_present gpu_hw_vs gpu_hw_ground_vs gpu_hw_under_vs gpu_hw_ground_obj_vs gpu_hw_ps gpu_hw_rvs gpu_hw_rps gpu_hw_export gpu_replace_hw_tex)
+    foreach(shader gpu_bands_fast gpu_polys gpu_strokes gpu_replace gpu_present gpu_crt gpu_hw_vs gpu_hw_ground_vs gpu_hw_under_vs gpu_hw_ground_obj_vs gpu_hw_ps gpu_hw_rvs gpu_hw_rps gpu_hw_export gpu_replace_hw_tex)
       add_custom_command(TARGET f117a POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_BINARY_DIR}/${shader}.dxil $<TARGET_FILE_DIR:f117a>)
     endforeach()
     add_executable(gpu_stage tools/gpu_stage.c src/present/remaster_raster.c)

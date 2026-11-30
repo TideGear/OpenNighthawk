@@ -33,6 +33,12 @@ static const char *const C_VIEW[] = { "wide", "4:3", NULL };
 static const char *const C_DETAIL[] = { "full", "original", NULL };
 static const char *const C_FAR_LIGHT[] = { "original", "perspective", NULL };
 static const char *const C_COLOURBLIND[] = { "off", "protanopia", "deuteranopia", "tritanopia", NULL };
+static const char *const C_CRT_STR[] = { "0", "25", "50", "75", "100", NULL };
+static const char *const C_CRT_LINES[] = { "200", "240", "400", "480", NULL };
+static const char *const C_CRT_BEAM[] = { "sharp", "soft", "bloom", NULL };
+static const char *const C_CRT_MASK_TYPE[] = { "aperture", "slot", "shadow", NULL };
+static const char *const C_CRT_BRIGHT[] = { "100", "115", "130", "145", NULL };
+static const char *const C_CRT_CURVE[] = { "off", "subtle", "medium", NULL };
 
 /* The folders the Folders screen edits, typed or pasted. */
 static const struct { const char *key, *label; } TEXTS[SETTINGS_TEXTS] = {
@@ -51,9 +57,15 @@ static const setting_def DEFS[] = {
     { "speaker",      "Speaker speech",   C_SPEAKER,      0, 0 },
     { "timing",       "Machine speed",    C_TIMING,       0, 0 },
     { "ips",          "Machine clock /s", C_IPS,          3, 0 },     /* instructions a second: the game runs at 60 million, GOG's DOSBox at 9 */
-    { "crt",          "CRT scanlines",    C_YESNO,        0, 0 },
-    { "crt-mask",     "CRT phosphor mask", C_YESNO,       0, 0 },
-    { "crt-glow",     "CRT glow",         C_YESNO,        0, 0 },
+    { "crt",          "CRT scanlines",    C_YESNO,        0, 1 },
+    { "crt-scanlines","Scanline strength",C_CRT_STR,      2, 1 },
+    { "crt-lines",    "CRT line count",   C_CRT_LINES,    0, 1 },
+    { "crt-beam",     "CRT beam shape",   C_CRT_BEAM,     1, 1 },
+    { "crt-mask",     "CRT phosphor mask",C_YESNO,        0, 1 },
+    { "crt-mask-type","CRT mask style",   C_CRT_MASK_TYPE,0, 1 },
+    { "crt-brightness","CRT brightness %",C_CRT_BRIGHT,   1, 1 },
+    { "crt-glow",     "CRT glow",         C_YESNO,        0, 1 },
+    { "crt-curve",    "CRT curvature",    C_CRT_CURVE,    0, 1 },
     { "colourblind",  "Colour-blind aid", C_COLOURBLIND,  0, 0 },
     { "subtitles",    "Radio subtitles",  C_YESNO,        0, 0 },
     { "sound",        "Sound driver",     C_SOUND,        0, 0 },
@@ -96,9 +108,15 @@ const char *settings_description(const char *key)
         { "speaker", "RealSound reconstructs digitized speech. PWM reproduces the original speaker pulses." },
         { "timing", "Selects the emulated CPU timing model. Changing this can affect game behavior and compatibility." },
         { "ips", "Sets the emulated instruction budget per second. Higher values use more CPU and can affect behavior." },
-        { "crt", "Adds dark scanlines to the displayed picture, like a CRT monitor." },
-        { "crt-mask", "Adds a colored phosphor pattern to simulate a CRT screen." },
-        { "crt-glow", "Adds a soft glow around bright parts of the displayed picture." },
+        { "crt", "Adds CRT scanlines to the displayed picture. Applied live on the GPU without frame delay." },
+        { "crt-scanlines", "Sets scanline gap depth (0 to 100%). Applied live on the GPU." },
+        { "crt-lines", "Sets virtual CRT scanline count: 200 matches DOS pixels; 240/400/480 give finer lines for Remastered mode." },
+        { "crt-beam", "Controls electron beam falloff: sharp keeps crisp lines, soft and bloom widen bright pixels like an aperture tube." },
+        { "crt-mask", "Adds an RGB phosphor mask at display pixel resolution." },
+        { "crt-mask-type", "Chooses the phosphor mask geometry: aperture grille stripes, slot mask, or delta shadow mask." },
+        { "crt-brightness", "Compensates for darker scanlines on OLED displays by boosting linear brightness (100 to 145%)." },
+        { "crt-glow", "Adds soft phosphor halation around bright highlights on the displayed picture." },
+        { "crt-curve", "Adds subtle or medium CRT glass curvature and bezel edges." },
         { "colourblind", "Changes HUD colors for the selected color-vision aid. Off keeps the original colors." },
         { "subtitles", "Shows radio calls as text so they can be read as well as heard." },
         { "sound", "Chooses the original DOS sound driver. Ask shows the original SETUP questions at startup." },
@@ -164,7 +182,7 @@ static int fix_height(const settings_state *s, int index)
 int settings_group(const char *key)
 {
     static const char *const audio[] = { "sound", "music-source", "sound-source", "roland", "adlib-effects", "speaker", "opl", NULL };
-    static const char *const video[] = { "presentation", "scale", "fullscreen", "crt", "crt-mask", "crt-glow", "colourblind", "subtitles", "no-aspect", "draw-distance", "dot-distance", "model-detail", "far-light-size", "pick-order", "remaster-view", "present-scale", "present-line-width", "present-age", NULL };
+    static const char *const video[] = { "presentation", "scale", "fullscreen", "crt", "crt-scanlines", "crt-lines", "crt-beam", "crt-mask", "crt-mask-type", "crt-brightness", "crt-glow", "crt-curve", "colourblind", "subtitles", "no-aspect", "draw-distance", "dot-distance", "model-detail", "far-light-size", "pick-order", "remaster-view", "present-scale", "present-line-width", "present-age", NULL };
     for (int i = 0; video[i]; ++i) if (!strcmp(key, video[i])) return SETTINGS_VIDEO;
     static const char *const advanced[] = { "timing", "ips", "sim-hz", "engine", NULL };
     for (int i = 0; audio[i]; ++i) if (!strcmp(key, audio[i])) return SETTINGS_AUDIO;

@@ -453,6 +453,16 @@ static int gpu_compose_finish_cb(const uint8_t *src, const uint8_t *tag, const u
  * 2026, the owner: at 3840 x 2160 the CPU compositor fell to 7 to 30 pictures a second and slowed the game; the GPU held 50 to 60). Off when
  * either variable is 0, and by default with the dummy video driver or the software renderer, which the checksum guards and headless checks use,
  * so their baselines stay the CPU compositor's. Without a usable GPU device the CPU compositor is used as before. */
+static int gpu_present_wanted(void)
+{
+    const char *e = getenv("F117_GPU_PRESENT");
+    if (e) return e[0] && e[0] != '0';
+    const char *video = SDL_GetCurrentVideoDriver();
+    if (video && !strcmp(video, "dummy")) return 0;
+    const char *render = getenv("SDL_RENDER_DRIVER");
+    if (render && !strcmp(render, "software")) return 0;
+    return 1;
+}
 static int gpu_wanted(const char *var)
 {
     const char *e = getenv(var);
@@ -801,6 +811,61 @@ static sp_source parse_source_option(const char *flag, const char *v)
 }
 static int g_sub_p61;
 static int g_crt, g_crt_mask, g_crt_glow;   /* --crt, --crt-mask, --crt-glow: scanlines, the phosphor mask, the glow on the finished picture (crt.h) */
+static int g_crt_scanlines = 50;            /* --crt-scanlines 0|25|50|75|100: GPU CRT scanline gap depth (%) */
+static int g_crt_lines = 200;               /* --crt-lines 200|240|400|480: virtual CRT scanline count */
+static int g_crt_beam = 1;                  /* --crt-beam sharp|soft|bloom: 0=sharp, 1=soft, 2=bloom */
+static int g_crt_mask_type = 1;             /* --crt-mask-type aperture|slot|shadow: 1=aperture, 2=slot, 3=shadow */
+static int g_crt_brightness = 115;          /* --crt-brightness 100|115|130|145: OLED brightness compensation (%) */
+static int g_crt_curve = 0;                 /* --crt-curve off|subtle|medium: 0=off, 1=subtle, 2=medium */
+static SDL_GPUDevice *g_crt_gpu_dev;
+static SDL_GPUShader *g_crt_gpu_shader;
+static SDL_GPURenderState *g_crt_gpu_state;
+
+typedef struct {
+    float dst_x, dst_y, dst_w, dst_h;
+    float uv_sx, uv_sy, texel_x, texel_y;
+    float crt_on, virt_lines, scan_str, beam;
+    float mask_type, brightness, glow, curve;
+} crt_gpu_uniforms;
+
+static int crt_any_active(void) { return g_crt || g_crt_mask || g_crt_glow || g_crt_curve > 0; }
+
+static void gpu_crt_init(SDL_Renderer *ren)
+{
+    if (!g_gpu_present || !ren || g_crt_gpu_state) return;
+    SDL_GPUDevice *dev = SDL_GetGPURendererDevice(ren);
+    if (!dev || !(SDL_GetGPUShaderFormats(dev) & SDL_GPU_SHADERFORMAT_DXIL)) return;
+    const char *base = SDL_GetBasePath();
+    char path[1024];
+    snprintf(path, sizeof path, "%sgpu_crt.dxil", base ? base : "./");
+    size_t sz = 0;
+    void *code = SDL_LoadFile(path, &sz);
+    if (!code) { fprintf(stderr, "[gpu-crt] cannot load %s: fallback to CPU filter\n", path); return; }
+    SDL_GPUShaderCreateInfo sci;
+    memset(&sci, 0, sizeof sci);
+    sci.code = (const Uint8 *)code;
+    sci.code_size = sz;
+    sci.entrypoint = "main";
+    sci.format = SDL_GPU_SHADERFORMAT_DXIL;
+    sci.stage = SDL_GPU_SHADERSTAGE_FRAGMENT;
+    sci.num_samplers = 1;
+    sci.num_uniform_buffers = 1;
+    SDL_GPUShader *sh = SDL_CreateGPUShader(dev, &sci);
+    SDL_free(code);
+    if (!sh) { fprintf(stderr, "[gpu-crt] SDL_CreateGPUShader: %s\n", SDL_GetError()); return; }
+    SDL_GPURenderStateCreateInfo rci;
+    memset(&rci, 0, sizeof rci);
+    rci.fragment_shader = sh;
+    SDL_GPURenderState *st = SDL_CreateGPURenderState(ren, &rci);
+    if (!st) {
+        fprintf(stderr, "[gpu-crt] SDL_CreateGPURenderState: %s\n", SDL_GetError());
+        SDL_ReleaseGPUShader(dev, sh);
+        return;
+    }
+    g_crt_gpu_dev = dev;
+    g_crt_gpu_shader = sh;
+    g_crt_gpu_state = st;
+}
 static int g_colourblind;             /* --colourblind: the colour-blind filter on the finished picture (colourblind.h) */
 /* controller buttons acting as keys (--pad-keys, controls.h): the button, the key it presses, and whether it is held now */
 #define PAD_KEYS_MAX 16
@@ -817,13 +882,14 @@ static int gpu_tex_mode(void)
     if (!g_gpu_present) return 0;
     /* The worker checker compares g_wpix before presentation, so its first
      * composite must populate that buffer as well as the GPU texture. */
-    if (g_crt || g_crt_mask || g_crt_glow || g_colourblind || getenv("F117_PRESENT_HASH_FROM") || getenv("F117_PRESENT_SHOTS") || getenv("F117_GPU_PRESENT_READBACK") || getenv("F117_WORKER_COMPOSE_CHECK")) return 2;
+    if ((!g_crt_gpu_state && crt_any_active()) || g_colourblind || getenv("F117_PRESENT_HASH_FROM") || getenv("F117_PRESENT_SHOTS") || getenv("F117_GPU_PRESENT_READBACK") || getenv("F117_WORKER_COMPOSE_CHECK")) return 2;
     return 1;
 }
 
-static const uint32_t *crt_view(const uint32_t *px, int w, int h)
+static const uint32_t *crt_view_cpu(const uint32_t *px, int w, int h, int with_crt)
 {
-    if (!g_crt && !g_crt_mask && !g_crt_glow && !g_colourblind) return px;
+    const int do_crt = with_crt && (g_crt || g_crt_mask || g_crt_glow);
+    if (!do_crt && !g_colourblind) return px;
     if ((size_t)w * h > g_crt_cap) {
         free(g_crt_buf);
         g_crt_buf = (uint32_t *)malloc((size_t)w * h * 4);
@@ -831,12 +897,13 @@ static const uint32_t *crt_view(const uint32_t *px, int w, int h)
     }
     if (!g_crt_buf) return px;
     const uint32_t *cur = px;
-    if (g_crt_glow) { crt_glow(cur, g_crt_buf, w, h); cur = g_crt_buf; }
-    if (g_crt) { crt_scanlines(cur, g_crt_buf, w, h); cur = g_crt_buf; }
-    if (g_crt_mask) { crt_mask(cur, g_crt_buf, w, h); cur = g_crt_buf; }
+    if (do_crt && g_crt_glow) { crt_glow(cur, g_crt_buf, w, h); cur = g_crt_buf; }
+    if (do_crt && g_crt) { crt_scanlines(cur, g_crt_buf, w, h); cur = g_crt_buf; }
+    if (do_crt && g_crt_mask) { crt_mask(cur, g_crt_buf, w, h); cur = g_crt_buf; }
     if (g_colourblind) colourblind_apply(cur, g_crt_buf, w, h, g_colourblind);
     return g_crt_buf;
 }
+static const uint32_t *crt_view(const uint32_t *px, int w, int h) { return crt_view_cpu(px, w, h, 1); }
 static const uint8_t *g_fine;         /* the finer picture to show, or NULL */
 static FILE *g_present_log;           /* --present-log */
 
@@ -1957,6 +2024,42 @@ int main(int argc, char **argv)
         else if (!strcmp(a, "--crt")) g_crt = 1;
         else if (!strcmp(a, "--crt-mask")) g_crt_mask = 1;
         else if (!strcmp(a, "--crt-glow")) g_crt_glow = 1;
+        else if (!strcmp(a, "--crt-scanlines") && v) {
+            if (!strcmp(v, "0") || !strcmp(v, "25") || !strcmp(v, "50") || !strcmp(v, "75") || !strcmp(v, "100")) g_crt_scanlines = atoi(v);
+            else { fprintf(stderr, "--crt-scanlines takes 0, 25, 50, 75 or 100\n"); return 2; }
+            i++;
+        }
+        else if (!strcmp(a, "--crt-lines") && v) {
+            if (!strcmp(v, "200") || !strcmp(v, "240") || !strcmp(v, "400") || !strcmp(v, "480")) g_crt_lines = atoi(v);
+            else { fprintf(stderr, "--crt-lines takes 200, 240, 400 or 480\n"); return 2; }
+            i++;
+        }
+        else if (!strcmp(a, "--crt-beam") && v) {
+            if (!strcmp(v, "sharp")) g_crt_beam = 0;
+            else if (!strcmp(v, "soft")) g_crt_beam = 1;
+            else if (!strcmp(v, "bloom")) g_crt_beam = 2;
+            else { fprintf(stderr, "--crt-beam takes sharp, soft or bloom\n"); return 2; }
+            i++;
+        }
+        else if (!strcmp(a, "--crt-mask-type") && v) {
+            if (!strcmp(v, "aperture")) g_crt_mask_type = 1;
+            else if (!strcmp(v, "slot")) g_crt_mask_type = 2;
+            else if (!strcmp(v, "shadow")) g_crt_mask_type = 3;
+            else { fprintf(stderr, "--crt-mask-type takes aperture, slot or shadow\n"); return 2; }
+            i++;
+        }
+        else if (!strcmp(a, "--crt-brightness") && v) {
+            if (!strcmp(v, "100") || !strcmp(v, "115") || !strcmp(v, "130") || !strcmp(v, "145")) g_crt_brightness = atoi(v);
+            else { fprintf(stderr, "--crt-brightness takes 100, 115, 130 or 145\n"); return 2; }
+            i++;
+        }
+        else if (!strcmp(a, "--crt-curve") && v) {
+            if (!strcmp(v, "off")) g_crt_curve = 0;
+            else if (!strcmp(v, "subtle")) g_crt_curve = 1;
+            else if (!strcmp(v, "medium")) g_crt_curve = 2;
+            else { fprintf(stderr, "--crt-curve takes off, subtle or medium\n"); return 2; }
+            i++;
+        }
         else if (!strcmp(a, "--colourblind") && v) {
             g_colourblind = colourblind_parse(v);
             if (g_colourblind < 0) { fprintf(stderr, "--colourblind takes off, protanopia, deuteranopia or tritanopia\n"); return 2; }
@@ -2161,7 +2264,9 @@ int main(int argc, char **argv)
                 "             [--audio-queue-log FILE]\n"
                 "             [--presentation original|enhanced|remastered] [--fixes original|recommended|custom] [--sound ask|adlib|roland|speaker] [--watch latest|SESSION] [--seek SECONDS]\n"
                 "             [--draw-distance maximum|far|near|original|N] [--dot-distance original|near|far|maximum] [--far-light-size original|perspective] [--pick-order exact|fast] [--remaster-view wide|4:3] [--model-detail full|original]\n"
-                "             [--crt] [--crt-mask] [--crt-glow] [--colourblind off|protanopia|deuteranopia|tritanopia] [--subtitles]\n"
+                "             [--crt] [--crt-scanlines 0|25|50|75|100] [--crt-lines 200|240|400|480] [--crt-beam sharp|soft|bloom]\n"
+                "             [--crt-mask] [--crt-mask-type aperture|slot|shadow] [--crt-brightness 100|115|130|145] [--crt-glow] [--crt-curve off|subtle|medium]\n"
+                "             [--colourblind off|protanopia|deuteranopia|tritanopia] [--subtitles]\n"
                 "             [--screenshots DIR] [--mac-sounds DIR] [--music-source default|mac|dos] [--sound-source default|mac|dos] [--adlib-effects | --no-adlib-effects]\n"
                 "             [--remap A:B] [--pad-deadzone N] [--pad-fire1 N] [--pad-fire2 N] [--pad-invert-x Y|N] [--pad-invert-y Y|N] [--pad-keys B:KEY,...]\n"
                 "             [--mt32-seed N] [--coverage FILE] [--replay-fixes log|cli]\n"
@@ -2300,11 +2405,11 @@ int main(int argc, char **argv)
     }
     const Uint64 win_flags = SDL_WINDOW_RESIZABLE | (fullscreen ? SDL_WINDOW_FULLSCREEN : 0) |
                              (getenv("F117_HIDDEN_WINDOW") ? SDL_WINDOW_HIDDEN : 0);   /* diagnostic: a real renderer (GPU) without showing a window, for timing */
-    if (gpu_wanted("F117_GPU_PRESENT")) {      /* piece 3: SDL's own GPU renderer, its device shared with the GPU compositor */
+    if (gpu_present_wanted()) {                /* piece 3: SDL's own GPU renderer, shared with the GPU compositor and CRT post-process */
         win = SDL_CreateWindow("F-117A Nighthawk Stealth Fighter 2.0", win_w, win_h, win_flags);
         ren = win ? SDL_CreateGPURenderer(NULL, win) : NULL;
         if (win && !ren) { fprintf(stderr, "[gpu-present] no GPU renderer (%s): the ordinary renderer is used\n", SDL_GetError()); SDL_DestroyWindow(win); win = NULL; }
-        else if (ren) g_gpu_present = 1;
+        else if (ren) { g_gpu_present = 1; gpu_crt_init(ren); }
     }
     if (!win && !SDL_CreateWindowAndRenderer("F-117A Nighthawk Stealth Fighter 2.0", win_w, win_h, win_flags, &win, &ren)) {
         fprintf(stderr, "SDL_CreateWindowAndRenderer: %s\n", SDL_GetError());
@@ -2996,8 +3101,26 @@ int main(int argc, char **argv)
                         snprintf(b,sizeof b,"%d",g_line_width);settings_mark_saved(&g_set,"present-line-width",g_line_width ? b : "auto");
                         snprintf(b,sizeof b,"%d",scale);settings_mark_saved(&g_set,"scale",b);
                         settings_mark_saved(&g_set, "crt", g_crt ? "yes" : "no");
+                        settings_set_live(&g_set, "crt", g_crt ? 1 : 0);
+                        snprintf(b, sizeof b, "%d", g_crt_scanlines);
+                        settings_mark_saved(&g_set, "crt-scanlines", b);
+                        settings_set_live(&g_set, "crt-scanlines", g_crt_scanlines / 25);
+                        snprintf(b, sizeof b, "%d", g_crt_lines);
+                        settings_mark_saved(&g_set, "crt-lines", b);
+                        settings_set_live(&g_set, "crt-lines", g_crt_lines == 240 ? 1 : g_crt_lines == 400 ? 2 : g_crt_lines == 480 ? 3 : 0);
+                        settings_mark_saved(&g_set, "crt-beam", g_crt_beam == 0 ? "sharp" : g_crt_beam == 2 ? "bloom" : "soft");
+                        settings_set_live(&g_set, "crt-beam", g_crt_beam);
                         settings_mark_saved(&g_set, "crt-mask", g_crt_mask ? "yes" : "no");
+                        settings_set_live(&g_set, "crt-mask", g_crt_mask ? 1 : 0);
+                        settings_mark_saved(&g_set, "crt-mask-type", g_crt_mask_type == 2 ? "slot" : g_crt_mask_type == 3 ? "shadow" : "aperture");
+                        settings_set_live(&g_set, "crt-mask-type", g_crt_mask_type >= 1 && g_crt_mask_type <= 3 ? g_crt_mask_type - 1 : 0);
+                        snprintf(b, sizeof b, "%d", g_crt_brightness);
+                        settings_mark_saved(&g_set, "crt-brightness", b);
+                        settings_set_live(&g_set, "crt-brightness", (g_crt_brightness - 100) / 15);
                         settings_mark_saved(&g_set, "crt-glow", g_crt_glow ? "yes" : "no");
+                        settings_set_live(&g_set, "crt-glow", g_crt_glow ? 1 : 0);
+                        settings_mark_saved(&g_set, "crt-curve", g_crt_curve == 1 ? "subtle" : g_crt_curve == 2 ? "medium" : "off");
+                        settings_set_live(&g_set, "crt-curve", g_crt_curve);
                         settings_mark_saved(&g_set, "subtitles", g_subtitles ? "yes" : "no");
                         settings_mark_saved(&g_set, "no-aspect", g_aspect_on ? "no" : "yes");
                         settings_mark_saved(&g_set, "adlib-effects", g_adlib_effects > 0 ? "yes" : "no");
@@ -3139,6 +3262,24 @@ int main(int argc, char **argv)
                                 if (!strcmp(d[i].key, "fullscreen")) {
                                     fullscreen = !strcmp(settings_value(&g_set, i), "yes");
                                     SDL_SetWindowFullscreen(win, fullscreen);
+                                }
+                                if (!strcmp(d[i].key, "crt")) g_crt = !strcmp(settings_value(&g_set, i), "yes");
+                                if (!strcmp(d[i].key, "crt-scanlines")) g_crt_scanlines = atoi(settings_value(&g_set, i));
+                                if (!strcmp(d[i].key, "crt-lines")) g_crt_lines = atoi(settings_value(&g_set, i));
+                                if (!strcmp(d[i].key, "crt-beam")) {
+                                    const char *bv = settings_value(&g_set, i);
+                                    g_crt_beam = !strcmp(bv, "sharp") ? 0 : !strcmp(bv, "bloom") ? 2 : 1;
+                                }
+                                if (!strcmp(d[i].key, "crt-mask")) g_crt_mask = !strcmp(settings_value(&g_set, i), "yes");
+                                if (!strcmp(d[i].key, "crt-mask-type")) {
+                                    const char *mv = settings_value(&g_set, i);
+                                    g_crt_mask_type = !strcmp(mv, "slot") ? 2 : !strcmp(mv, "shadow") ? 3 : 1;
+                                }
+                                if (!strcmp(d[i].key, "crt-brightness")) g_crt_brightness = atoi(settings_value(&g_set, i));
+                                if (!strcmp(d[i].key, "crt-glow")) g_crt_glow = !strcmp(settings_value(&g_set, i), "yes");
+                                if (!strcmp(d[i].key, "crt-curve")) {
+                                    const char *cv = settings_value(&g_set, i);
+                                    g_crt_curve = !strcmp(cv, "subtle") ? 1 : !strcmp(cv, "medium") ? 2 : 0;
                                 }
                             }
                         }
@@ -3960,7 +4101,7 @@ int main(int argc, char **argv)
                     remaster_true_colour(fine_pixels, (size_t)w * h);
                 }
                 SDL_Rect src = { 0, 0, w, h };
-                SDL_UpdateTexture(tex_fine, &src, crt_view(fine_pixels, w, h), w * 4);
+                SDL_UpdateTexture(tex_fine, &src, crt_view_cpu(fine_pixels, w, h, g_crt_gpu_state == NULL), w * 4);
                 show = tex_fine;
             }
         } else if (want_start_hold && g_vgame_start_hold) {
@@ -3969,7 +4110,7 @@ int main(int argc, char **argv)
             const uint64_t blink_ns = (paused ? pause_began : SDL_GetTicksNS()) - paused_ns;
             present_render(&H.frame, pixels, &w, &h, (int)((blink_ns / 266666666ull) & 1));
             SDL_Rect src = { 0, 0, w, h };
-            SDL_UpdateTexture(tex, &src, crt_view(pixels, w, h), w * 4);
+            SDL_UpdateTexture(tex, &src, crt_view_cpu(pixels, w, h, g_crt_gpu_state == NULL), w * 4);
             if (!g_hook_flight) { g_hold_w = w; g_hold_h = h; }
         }
         if (g_loop_timing) g_lt_upload += SDL_GetTicksNS() - lt_upload0;
@@ -4137,7 +4278,30 @@ int main(int argc, char **argv)
         if (WIDE_IS(show)) { const int sh = remaster_shake_px(w); if (sh > 0) dstv.x -= (float)sh * dstv.w / (float)w; }   /* F117_REMASTER_SHAKE (opt-in) */
         SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
         SDL_RenderClear(ren);
-        SDL_RenderTexture(ren, show, &srcf, &dstv);
+        if (g_crt_gpu_state && crt_any_active()) {
+            float tw = 0.0f, th = 0.0f;
+            SDL_GetTextureSize(show, &tw, &th);
+            crt_gpu_uniforms u;
+            u.dst_x = dstv.x; u.dst_y = dstv.y; u.dst_w = dstv.w; u.dst_h = dstv.h;
+            u.uv_sx = (tw > 0.0f) ? (float)w / tw : 1.0f;
+            u.uv_sy = (th > 0.0f) ? (float)h / th : 1.0f;
+            u.texel_x = (tw > 0.0f) ? 1.0f / tw : 0.0f;
+            u.texel_y = (th > 0.0f) ? 1.0f / th : 0.0f;
+            u.crt_on = g_crt ? 1.0f : 0.0f;
+            u.virt_lines = (float)g_crt_lines;
+            u.scan_str = (float)g_crt_scanlines / 100.0f;
+            u.beam = (float)g_crt_beam;
+            u.mask_type = g_crt_mask ? (float)g_crt_mask_type : 0.0f;
+            u.brightness = (float)g_crt_brightness / 100.0f;
+            u.glow = g_crt_glow ? 1.0f : 0.0f;
+            u.curve = (g_crt_curve == 1) ? 0.10f : (g_crt_curve == 2) ? 0.22f : 0.0f;
+            SDL_SetGPURenderStateFragmentUniforms(g_crt_gpu_state, 0, &u, sizeof u);
+            SDL_SetGPURenderState(ren, g_crt_gpu_state);
+            SDL_RenderTexture(ren, show, &srcf, &dstv);
+            SDL_SetGPURenderState(ren, NULL);
+        } else {
+            SDL_RenderTexture(ren, show, &srcf, &dstv);
+        }
         if (!g_set.open && !ref_open) tabs_on = 0;
         if (g_set.open && tex_menu) {
             memset(menu_pixels, 0, sizeof menu_pixels);
@@ -4397,6 +4561,8 @@ int main(int argc, char **argv)
     if (g_host_accept) { if (fclose(g_host_accept)) H.audio_failed = 1; g_host_accept = NULL; }
     audio_destroy(H.audio);
     if (g_side) { if (getenv("F117_SOUND_LOG")) fprintf(stderr, "[sidecar] %llu requests (%llu failed), %llu ticks, %llu OPL writes\n", (unsigned long long)g_side_requests, (unsigned long long)g_side_failed, (unsigned long long)g_side_ticks, (unsigned long long)g_side_writes); sidecar_free(g_side); audio_destroy(g_side_audio); }
+    if (g_crt_gpu_state) { SDL_DestroyGPURenderState(g_crt_gpu_state); g_crt_gpu_state = NULL; }
+    if (g_crt_gpu_shader && g_crt_gpu_dev) { SDL_ReleaseGPUShader(g_crt_gpu_dev, g_crt_gpu_shader); g_crt_gpu_shader = NULL; }
     if(getenv("F117_SETTINGS_TRACE"))fprintf(stderr,"[settings-exit] child=%d rc=%d\n",g_settings_child,H.audio_failed ? 1 : 0);
     SDL_Quit();
     return H.audio_failed ? 1 : 0;

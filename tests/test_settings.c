@@ -38,6 +38,23 @@ int main(void)
         settings_load(&s, "");
         CHECK(!strcmp(settings_value(&s, cb), "off"));
     }
+    /* GPU CRT scanline and mask controls are live rows in Video settings */
+    {
+        const setting_def *defs = settings_defs(NULL);
+        const char *const crt_keys[] = { "crt", "crt-scanlines", "crt-lines", "crt-beam", "crt-mask", "crt-mask-type", "crt-brightness", "crt-glow", "crt-curve" };
+        for (unsigned k = 0; k < sizeof crt_keys / sizeof crt_keys[0]; ++k) {
+            const int idx = find(crt_keys[k]);
+            CHECK(idx >= 0 && defs[idx].live && settings_group(crt_keys[k]) == SETTINGS_VIDEO);
+        }
+        settings_load(&s, "crt = yes\ncrt-scanlines = 75\ncrt-lines = 400\ncrt-beam = bloom\ncrt-mask-type = slot\ncrt-brightness = 130\ncrt-curve = subtle\n");
+        CHECK(!strcmp(settings_value(&s, find("crt")), "yes"));
+        CHECK(!strcmp(settings_value(&s, find("crt-scanlines")), "75"));
+        CHECK(!strcmp(settings_value(&s, find("crt-lines")), "400"));
+        CHECK(!strcmp(settings_value(&s, find("crt-beam")), "bloom"));
+        CHECK(!strcmp(settings_value(&s, find("crt-mask-type")), "slot"));
+        CHECK(!strcmp(settings_value(&s, find("crt-brightness")), "130"));
+        CHECK(!strcmp(settings_value(&s, find("crt-curve")), "subtle"));
+    }
     /* the picture detail and the machine clock are rows too, with the game's own defaults when the file leaves them out */
     {
         const int ps = find("present-scale"), ips = find("ips");
