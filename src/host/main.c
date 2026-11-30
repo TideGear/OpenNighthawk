@@ -3550,7 +3550,7 @@ int main(int argc, char **argv)
                      * F117_STAGE2_EARLY_MS (default 6) bounds it. */
                     g_early_ran = 0;
                     static int early_slice = -1; static double early_ms = 6.0;
-                    if (early_slice < 0) { const char *e = getenv("F117_STAGE2_EARLY_SLICE"); early_slice = e && atoi(e) != 0; const char *m = getenv("F117_STAGE2_EARLY_MS"); if (m) early_ms = atof(m); }
+                    if (early_slice < 0) { const char *e = getenv("F117_STAGE2_EARLY_SLICE"); early_slice = e ? atoi(e) != 0 : 1; const char *m = getenv("F117_STAGE2_EARLY_MS"); if (m) early_ms = atof(m); }
                     if (early_slice && g_pw.busy && g_s2.job && g_s2.sc[0]) {
                         const double es0 = (double)SDL_GetTicksNS() / 1e6;
                         remaster_live_ignore_palette_override(1);

@@ -2343,7 +2343,7 @@ int gpu_compose_finish(gpu_compose *g, const uint8_t *src, const uint8_t *tag, c
     SDL_GPUFence *fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cb);
     if (!fence) return 0;
     static int lazy = -1;
-    if (lazy < 0) { const char *e = getenv("F117_GPU_LAZY_FENCE"); lazy = e && atoi(e) != 0; }
+    if (lazy < 0) { const char *e = getenv("F117_GPU_LAZY_FENCE"); lazy = e ? atoi(e) != 0 : 1; }
 #ifdef F117_GPU_TIMESTAMPS
     const int profiling = g->profile != NULL;
 #else

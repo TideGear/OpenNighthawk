@@ -87,7 +87,8 @@ void drawlist_copy(drawlist *dst, const drawlist *src) { copy_ex(dst, src, NULL,
 static void copy_ex(drawlist *dst, const drawlist *src, const int *y0, const int *y1)
 {
     uint8_t *keep[DRAWLIST_PAGES],*tags[DRAWLIST_PAGES];
-    for (int k = 0; k < DRAWLIST_PAGES; k++) {keep[k] = dst->page[k].hi;tags[k]=dst->page[k].tag;}
+    int old_n[DRAWLIST_PAGES];
+    for (int k = 0; k < DRAWLIST_PAGES; k++) {keep[k] = dst->page[k].hi;tags[k]=dst->page[k].tag;old_n[k]=dst->page[k].n;}
     drawlist_overlay old[DRAWLIST_OVERLAYS];
     memcpy(old, dst->overlay, sizeof old);
     memcpy(dst, src, sizeof *dst);
@@ -122,9 +123,9 @@ static void copy_ex(drawlist *dst, const drawlist *src, const int *y0, const int
             }
             continue;
         }
-        p->hi = (uint8_t *)realloc(keep[k], bytes);
+        p->hi = (keep[k] && old_n[k] == s->n) ? keep[k] : (uint8_t *)realloc(keep[k], bytes);
         memcpy(p->hi, s->hi, bytes);
-        if (s->tag) { p->tag = (uint8_t *)realloc(tags[k], bytes); if (p->tag) memcpy(p->tag, s->tag, bytes); }
+        if (s->tag) { p->tag = (tags[k] && old_n[k] == s->n) ? tags[k] : (uint8_t *)realloc(tags[k], bytes); if (p->tag) memcpy(p->tag, s->tag, bytes); }
         else { free(tags[k]); p->tag = NULL; }
     }
 }

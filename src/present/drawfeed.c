@@ -363,12 +363,22 @@ static const uint8_t *draw_recs_ex(drawlive *r, const drawlive_step *skel, const
         if (nh && nh % 300 == 0) fprintf(stderr, "[hudpos] 'h' at record %.0f on average of %.0f (%.0f%% in): %.0f records before it, %.0f after\n",(double)sb4 / nh, (double)(sb4 + saft) / nh, 100.0 * fb / nh, (double)sb4 / nh, (double)saft / nh);
     }
     const double d2 = prb ? probe_ms() : 0;
-    const drawlist_page *disp = drawlist_get(&r->scratch, 0xA000);
+    drawlist_page *disp = (drawlist_page *)drawlist_get(&r->scratch, 0xA000);
     if (!disp || disp->size < 64000) return NULL;
     double d3 = d2, d4 = d2;
     if (r->scale) {
-        memcpy(r->inter_hi, disp->hi, (size_t)320 * r->scale * 200 * r->scale);
-        if (r->inter_tag && disp->tag) memcpy(r->inter_tag, disp->tag, (size_t)320 * r->scale * 200 * r->scale);
+        if (r->inter_hi && disp->hi && disp->n == r->scale) {
+            uint8_t *tmp = r->inter_hi; r->inter_hi = disp->hi; disp->hi = tmp;
+        } else {
+            memcpy(r->inter_hi, disp->hi, (size_t)320 * r->scale * 200 * r->scale);
+        }
+        if (r->inter_tag && disp->tag) {
+            if (disp->n == r->scale) {
+                uint8_t *tmp = r->inter_tag; r->inter_tag = disp->tag; disp->tag = tmp;
+            } else {
+                memcpy(r->inter_tag, disp->tag, (size_t)320 * r->scale * 200 * r->scale);
+            }
+        }
         d3 = prb ? probe_ms() : 0;
         uint64_t flat = 0, agree = 0;
         hires_guard_masked_tag(disp->b, r->inter_hi, r->scale, disp->strokes, &flat, &agree,
