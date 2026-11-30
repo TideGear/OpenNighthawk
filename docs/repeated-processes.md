@@ -230,7 +230,7 @@ only: proof agents never gate. Scripts are in `D:/f117-gate/accept-kit/`.
    pop-distance list. Diff each `tests-base.c` against HEAD's
    `tests/func_lockstep.c` (`--strip-trailing-cr`) and rebase hunks written
    against an older harness.
-4. Build (`.\build.cmd` from PowerShell) and run the new CTests.
+4. Build (`.\tools\build.cmd` from PowerShell) and run the new CTests.
 5. [Pre-checks](#pre-checks-before-a-batchs-gate).
 6. `py D:/f117-gate/accept-kit/new_batch.py LETTER PREV BASE_COMMIT DIR[:PREFIX] ...`
    writes `D:/f117-gate/p2-batch-LETTER-accept/` with generic scripts
@@ -446,7 +446,7 @@ each round.
   `cl.exe` is one core at 100%: check CPU time before concluding it is idle, and never run more than two or three of these
   at once (3-4 GB each). Stop an orphan compiler only after checking its source and output paths; otherwise its object
   stays locked.
-- Run `build.cmd` from PowerShell (through Bash it hangs). PowerShell-redirected
+- Run `tools/build.cmd` from PowerShell (through Bash it hangs). PowerShell-redirected
   logs are UTF-16: decode them explicitly before looking for a success line.
   Restoring a source by copying can keep its old timestamp and fool Ninja into
   reusing an experimental object: touch it and confirm a recompile in the build
@@ -586,7 +586,7 @@ workers remain experiments to benchmark first.
 - A matched body at an address shared with an observer hook fails unit test
   `code_overrides` (before any route work): such a body must call the
   observer itself.
-- `build.cmd` logs inside the checkout's own build directory (a shared
+- `tools/build.cmd` logs inside the checkout's own build directory (a shared
   `%TEMP%` log once let a build in another worktree print BUILD OK for a build
   that had not linked). Check the executable's time when other checkouts are
   building, and the success marker and compiler log as well as the exit code:

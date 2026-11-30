@@ -7,7 +7,7 @@
 Reads every code file of the user's own DOS installation, finds the code
 (recompiler/discover.py), and writes one C function per region plus the
 tables the run-time needs (src/recomp/recomp_gen.h) into GEN_DIR. Build with
-`build.cmd -DF117R_GEN_DIR=GEN_DIR`.
+`tools/build.cmd -DF117R_GEN_DIR=GEN_DIR`.
 
 Coverage files are written by the runtime (f117run --coverage FILE, or the
 game with --coverage): every instruction the interpreter executed inside a

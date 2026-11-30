@@ -102,7 +102,7 @@ def undefined_mask(op, sub, regs, byts):
 class Oracle:
     def __init__(self):
         if not os.path.exists(DLL):
-            sys.exit('f117cpu_api.dll not built - run build.cmd first')
+            sys.exit('f117cpu_api.dll not built - run tools/build.cmd first')
         self.lib = ctypes.CDLL(DLL)
         L = self.lib
         L.orc_new.restype = ctypes.c_void_p
@@ -350,7 +350,7 @@ def bucket(name, byts, ireg, fram, exc):
 
 FILE_RE = re.compile(r'^([0-9A-F]{2,4})(?:\.([0-7]))?\.MOO\.gz$')
 
-# 326 MB, so NOT under the repository (which sits in a synced folder): build.cmd keeps its output
+# 326 MB, so NOT under the repository (which sits in a synced folder): tools/build.cmd keeps its output
 # in ~/f117-local for the same reason.
 DEFAULT_DIR = os.environ.get('F117R_SST286_DIR') or os.path.join(os.path.expanduser('~'), 'f117-local', 'sst286', 'v1_real_mode')
 RAW = 'https://raw.githubusercontent.com/SingleStepTests/80286/main/v1_real_mode/'

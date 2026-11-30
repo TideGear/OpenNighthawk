@@ -49,7 +49,7 @@ crashes near clock 3.54 billion (R28). Never stop `f117a` by name (the owner tes
 ## Practical notes
 
 - Python is `py`. A shell `sed` or heredoc turns a backslash-n in a C string into a real newline: use the Edit tool, or the Write tool for patch scripts, and encode a script's output before opening a file for writing.
-- Build from PowerShell: `.\build.cmd`. A worktree needs `-DF117R_GEN_DIR=C:/Users/Tideg/f117-recomp-local/gen` (or the lockstep tests are not registered) and, to reuse the fetched SDL,
+- Build from PowerShell: `.\tools\build.cmd`. A worktree needs `-DF117R_GEN_DIR=C:/Users/Tideg/f117-recomp-local/gen` (or the lockstep tests are not registered) and, to reuse the fetched SDL,
   `-DFETCHCONTENT_SOURCE_DIR_SDL3="C:/Dev/F-117A Recomp/build/_deps/sdl3-src"`; keep builds at BelowNormal while a gate runs. `tools/build_recomp.py` compiles the main tree, so run a gate from a clean tree.
 - `tools/present_light_check.py` refuses changes to `drawfeed.c/.h` and `rerun.c/.h`: those need the full gate.
 - Known, not Phase 3's: `func_lockstep` fails four sound routines (RSOUND.LOG `03A2`, RSOUND.117 `0D07` and `0ACE`, ASOUND.117 `005E`: "with N clocks of room the body declined") on a clean checkout too.

@@ -227,7 +227,7 @@ not yet been run on a second PC or one with no Visual Studio or Python
 installed anywhere. Validation and limits:
 [setup validation](docs/zig-setup-validation.md).
 
-Developers can still use `build.cmd` with an installed MSVC toolset and
+Developers can still use `tools/build.cmd` with an installed MSVC toolset and
 CMake/Ninja. `py tools/build_recomp.py --data INSTALL --work OUTSIDE_REPO`
 translates, builds, gathers route coverage and checks parity; it needs an
 installed Python. Capstone adds optional disassembly comments; Pillow and

@@ -67,7 +67,7 @@ class DossierTests(unittest.TestCase):
                 'else()\n target_compile_options(draft_compile PRIVATE -Werror=implicit-function-declaration)\n'
                 'endif()\n', encoding="utf-8")
             env = dict(os.environ)
-            # CTest need not inherit a developer shell (build.cmd is setlocal).
+            # CTest need not inherit a developer shell (tools/build.cmd is setlocal).
             # Ask the installed toolchain for its environment without logging it.
             vswhere = Path(os.environ.get("ProgramFiles(x86)", "")) / "Microsoft Visual Studio/Installer/vswhere.exe"
             if os.name == "nt" and not shutil.which("cl") and vswhere.is_file():

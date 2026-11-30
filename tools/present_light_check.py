@@ -181,7 +181,7 @@ def main():
         print("refused: " + env_note + " (no window on the owner's screen)")
         return 2
     verdict = {"base": a.base, "files": names}
-    rc, text = run(["cmd", "/c", str(ROOT / "build.cmd"), "-DF117R_BUILD_APP=ON"], a.out / "build.log")
+    rc, text = run(["cmd", "/c", str(ROOT / "tools" / "build.cmd"), "-DF117R_BUILD_APP=ON"], a.out / "build.log")
     if rc or "BUILD OK" not in text[-2000:]:
         print("build failed; see " + str(a.out / "build.log"))
         return 1
