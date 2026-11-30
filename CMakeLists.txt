@@ -2194,5 +2194,7 @@ if(F117R_BUILD_TESTS)
       --only VGAME.EXE:6A6)
     add_test(NAME matched_polygon_fill COMMAND func_lockstep --states 4000
       --only VGAME.EXE:1E6)
+    add_test(NAME matched_memory_helpers COMMAND func_lockstep --states 5000
+      --only SETUP.EXE:1276,SETUP.EXE:1291,SETUP.EXE:12AD,SETUP.EXE:12F8,SETUP.EXE:130C,SETUP.EXE:1322,SETUP.EXE:1340,END.EXE:4AF5,END.EXE:4B26,END.EXE:4B40,END.EXE:4B5A,START.EXE:8B55,START.EXE:8B86,START.EXE:8BA0,START.EXE:8BBA,START.EXE:8BD2)
   endif()
 endif()

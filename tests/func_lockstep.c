@@ -1832,6 +1832,22 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "END.EXE", 0x5987, 0x568B, 0x03F7 }, /* integer conversion and its returning scan thunk */
     { "VGAME.EXE", 0xCC93, 0xCC85, 0x0049 },    /* the shared store tail CC85..CC90 lies below the entry: last match wins */
     { "END.EXE", 0x0977, 0x0894, 0x00F1 },    /* the icon arms 0894..0976 lie below the dispatcher entry: last match wins */
+    { "SETUP.EXE", 0x1276, 0x1276, 0x001B },
+    { "SETUP.EXE", 0x1291, 0x1291, 0x001C },
+    { "SETUP.EXE", 0x12AD, 0x12AD, 0x0028 },
+    { "SETUP.EXE", 0x12F8, 0x12F8, 0x0014 },
+    { "SETUP.EXE", 0x130C, 0x130C, 0x0016 },
+    { "SETUP.EXE", 0x1322, 0x1322, 0x001E },
+    { "SETUP.EXE", 0x1340, 0x1340, 0x001C },
+    { "END.EXE", 0x4AF5, 0x4AF5, 0x0017 },
+    { "END.EXE", 0x4B26, 0x4B26, 0x001A },
+    { "END.EXE", 0x4B40, 0x4B40, 0x001A },
+    { "END.EXE", 0x4B5A, 0x4B5A, 0x0018 },
+    { "START.EXE", 0x8B55, 0x8B55, 0x0017 },
+    { "START.EXE", 0x8B86, 0x8B86, 0x001A },
+    { "START.EXE", 0x8BA0, 0x8BA0, 0x001A },
+    { "START.EXE", 0x8BBA, 0x8BBA, 0x0018 },
+    { "START.EXE", 0x8BD2, 0x8BD2, 0x0018 },
 };
 static uint16_t g_from, g_span = 0x300; /* the routine under test's code: from g_from, g_span bytes */
 
@@ -2781,6 +2797,22 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "VGAME.EXE", 0, 0x1EB0, 0x0DD7, 1274, 1250, "flight input" },
     { "VGAME.EXE", 0, 0x3ADA, 0x0A30, 848, 820, "frame update" },
     { "VGAME.EXE", 0, 0x5046, 0x0247, 195, 190, "ground defences" },
+    { "SETUP.EXE", 0, 0x1276, 0x001B, 20, 20, "copy NUL-terminated far string to near dst" },
+    { "SETUP.EXE", 0, 0x1291, 0x001C, 13, 13, "measure length of near NUL-terminated string" },
+    { "SETUP.EXE", 0, 0x12AD, 0x0028, 19, 19, "concatenate near NUL-terminated string" },
+    { "SETUP.EXE", 0, 0x12F8, 0x0014, 11, 11, "fill near bytes in ES using caller ES" },
+    { "SETUP.EXE", 0, 0x130C, 0x0016, 13, 13, "fill bytes at far ES:DI pointer" },
+    { "SETUP.EXE", 0, 0x1322, 0x001E, 15, 15, "copy bytes in DS using do-while LOOP" },
+    { "SETUP.EXE", 0, 0x1340, 0x001C, 19, 19, "copy bytes from far src to DS dst" },
+    { "END.EXE", 0, 0x4AF5, 0x0017, 14, 14, "zero words in DS via rep stosw" },
+    { "END.EXE", 0, 0x4B26, 0x001A, 16, 16, "copy words in DS via rep movsw" },
+    { "END.EXE", 0, 0x4B40, 0x001A, 15, 15, "zero bytes in DS via rep stosb" },
+    { "END.EXE", 0, 0x4B5A, 0x0018, 14, 14, "fill words in DS via rep stosw" },
+    { "START.EXE", 0, 0x8B55, 0x0017, 14, 14, "zero words in DS via rep stosw" },
+    { "START.EXE", 0, 0x8B86, 0x001A, 16, 16, "copy words in DS via rep movsw" },
+    { "START.EXE", 0, 0x8BA0, 0x001A, 15, 15, "zero bytes in DS via rep stosb" },
+    { "START.EXE", 0, 0x8BBA, 0x0018, 14, 14, "fill words in DS via rep stosw" },
+    { "START.EXE", 0, 0x8BD2, 0x0018, 16, 16, "copy words from far src to far dst via rep movsw" },
 };
 /* Routines whose arms end the program: the named code sets AH = 4Ch and leaves the INT 21h at `end` to
  * the original code, where the machine's DOS ends the program (here the harness answers it and the
@@ -56575,7 +56607,78 @@ g_room_probe_k[2]=5; g_room_probe_e[2]=4;
     return 0;
 }
 
-static int (* const FIXTURE_CHUNKS[34])(fixture_ctx *) = {
+FL_NOINLINE static int fixture_chunk_34(fixture_ctx *fx)
+{
+    const recomp_override *o = fx->o;
+    const int s = fx->s;
+    const uint64_t seed = fx->seed;
+    uint16_t *r = fx->r, *seg = fx->seg, *small = fx->small;
+    uint16_t flags = fx->flags;
+    const int is_setup_mem = !strcmp(o->module, "SETUP.EXE") && o->seg == 0 && (
+        o->ip == 0x1276 || o->ip == 0x1291 || o->ip == 0x12AD || o->ip == 0x12F8
+        || o->ip == 0x130C || o->ip == 0x1322 || o->ip == 0x1340);
+    const int is_end_mem = !strcmp(o->module, "END.EXE") && o->seg == 0 && (
+        o->ip == 0x4AF5 || o->ip == 0x4B26 || o->ip == 0x4B40 || o->ip == 0x4B5A);
+    const int is_start_mem = !strcmp(o->module, "START.EXE") && o->seg == 0 && (
+        o->ip == 0x8B55 || o->ip == 0x8B86 || o->ip == 0x8BA0 || o->ip == 0x8BBA || o->ip == 0x8BD2);
+    if (is_setup_mem || is_end_mem || is_start_mem) {
+#define XW8(s_,o_,v_) do { uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
+#define XW16(s_,o_,v_) do { uint16_t v__=(uint16_t)(v_);XW8((s_),(o_),v__);XW8((s_),(uint16_t)((o_)+1),v__>>8); } while(0)
+        uint32_t rng_ = (uint32_t)routine_seed(seed, o) + (uint32_t)s * 2654435761u;
+#define XRAND() (rng_ = rng_ * 1664525u + 1013904223u, rng_ >> 16)
+#define XPICK(n_) ((unsigned)(XRAND() % (n_)))
+        const uint16_t ds = XPICK(4) == 0 ? 0x5000 : 0x4800;
+        const uint16_t ss = XPICK(5) == 0 ? ds : 0x6000;
+        const uint16_t fseg = XPICK(4) == 0 ? ds : 0x5200;
+        const uint16_t es = XPICK(3) == 0 ? ds : 0x5400;
+        seg[S_DS] = ds; seg[S_SS] = ss; seg[S_ES] = es;
+        r[R_SP] = (ss == ds) ? 0xE000 : 0xD000;
+        if (XPICK(4) == 0) flags |= F_DF; else flags = (uint16_t)(flags & (0xFFFFu ^ F_DF));
+        g_fixture_args = 1;
+        g_probe_sweep = (s & 15) == 1 ? 1 : 0;
+        const uint16_t cnt = XPICK(10) == 0 ? 0 : XPICK(20) == 0 ? (uint16_t)(200 + XPICK(300)) : (uint16_t)(1 + XPICK(24));
+        const uint16_t dst_off = (uint16_t)(0x1000 + XPICK(0x200));
+        const uint16_t src_off = (XPICK(6) == 0) ? (uint16_t)(dst_off + XPICK(8)) : (uint16_t)(0x2000 + XPICK(0x200));
+        if (o->ip == 0x1276 || o->ip == 0x1291 || o->ip == 0x12AD) {
+            const unsigned dlen = (XPICK(5) == 0) ? 0 : (1 + XPICK(16));
+            const unsigned slen = (XPICK(5) == 0) ? 0 : (1 + XPICK(16));
+            for (unsigned j = 0; j < dlen; j++) XW8(ds, (uint16_t)(dst_off + j), (uint8_t)(1 + (XRAND() % 254)));
+            XW8(ds, (uint16_t)(dst_off + dlen), 0);
+            const uint16_t sseg = (o->ip == 0x1276) ? fseg : ds;
+            for (unsigned j = 0; j < slen; j++) XW8(sseg, (uint16_t)(src_off + j), (uint8_t)(1 + (XRAND() % 254)));
+            XW8(sseg, (uint16_t)(src_off + slen), 0);
+            small[0] = dst_off; small[1] = src_off; small[2] = fseg;
+        } else if (o->ip == 0x12F8 || o->ip == 0x4AF5 || o->ip == 0x8B55) {
+            small[0] = dst_off;
+            small[1] = (o->ip == 0x12F8) ? (uint16_t)XRAND() : cnt;
+            small[2] = cnt;
+        } else if (o->ip == 0x130C || o->ip == 0x1340) {
+            small[0] = dst_off;
+            small[1] = (o->ip == 0x130C) ? es : src_off;
+            small[2] = (o->ip == 0x130C) ? (uint16_t)XRAND() : fseg;
+            small[3] = cnt;
+        } else if (o->ip == 0x1322) {
+            small[0] = dst_off; small[1] = src_off;
+            small[2] = (cnt == 0 && XPICK(8) != 0) ? 1 : cnt;
+        } else if (o->ip == 0x8BD2) {
+            small[0] = src_off; small[1] = fseg;
+            small[2] = dst_off; small[3] = es;
+            XW16(ss, (uint16_t)(r[R_SP] + 8), cnt);
+        } else {
+            small[0] = (o->ip == 0x4B26 || o->ip == 0x8B86) ? src_off : dst_off;
+            small[1] = (o->ip == 0x4B26 || o->ip == 0x8B86) ? dst_off : (uint16_t)XRAND();
+            small[2] = cnt;
+        }
+#undef XPICK
+#undef XRAND
+#undef XW16
+#undef XW8
+    }
+    fx->flags = flags;
+    return 0;
+}
+
+static int (* const FIXTURE_CHUNKS[35])(fixture_ctx *) = {
     fixture_chunk_00,
     fixture_chunk_01,
     fixture_chunk_02,
@@ -56609,7 +56712,8 @@ static int (* const FIXTURE_CHUNKS[34])(fixture_ctx *) = {
     fixture_chunk_30,
     fixture_chunk_31,
     fixture_chunk_32,
-    fixture_chunk_33
+    fixture_chunk_33,
+    fixture_chunk_34
 };
 
 int main(int argc, char **argv)
@@ -56877,7 +56981,7 @@ int main(int argc, char **argv)
                 r, seg, small, back, flags,
                 camera_gradients, objectives_panel, armament_screen, returning_arms, bind_entries, zero_loops, sprite_colour
             };
-            for (unsigned ci = 0; ci < 34; ci++) {
+            for (unsigned ci = 0; ci < 35; ci++) {
                 const int frc = FIXTURE_CHUNKS[ci](&fx);
                 if (frc) return frc;
             }

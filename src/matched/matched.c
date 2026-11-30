@@ -105506,6 +105506,402 @@ static int asound_log_reload_status_and_sti(machine_t *m)
 #undef XB
 }
 
+static int mem_hits_code(uint16_t seg, uint16_t off, uint32_t c_lo, uint16_t code_len, int w16)
+{
+    return (uint32_t)(phys(seg, off) - c_lo) < code_len
+        || (w16 && (uint32_t)(phys(seg, (uint16_t)(off + 1)) - c_lo) < code_len);
+}
+
+static int mem_rep_loop(cpu_t *c, uint16_t rep_ip, uint32_t c_lo, uint16_t code_len, int op, int w16)
+{
+    do {
+        if (!room(c, 1)) { c->ip = rep_ip; return 1; }
+        if (c->r[R_CX] == 0) { c->icount += 1; return 0; }
+        if (mem_hits_code(c->seg[S_ES], c->r[R_DI], c_lo, code_len, w16)) {
+            c->ip = rep_ip;
+            return 1;
+        }
+        if (op == STR_MOVS) x86_movs(c, w16, c->seg[S_DS]);
+        else                x86_stos(c, w16);
+        c->r[R_CX] = (uint16_t)(c->r[R_CX] - 1);
+        c->icount += 1;
+    } while (c->r[R_CX] != 0);
+    return 0;
+}
+
+static int setup_strcpy_far_src(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 10)) return 0;
+    const uint32_t c_lo = phys(c->seg[S_CS], 0x1276);
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    cpu_push16(c, c->r[R_SI]);
+    cpu_push16(c, c->r[R_DI]);
+    cpu_push16(c, c->seg[S_ES]);
+    cpu_push16(c, c->seg[S_DS]);
+    cpu_push16(c, c->seg[S_DS]);
+    c->seg[S_ES] = cpu_pop16(c);
+    c->r[R_SI] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 6));
+    c->seg[S_DS] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 8));
+    c->r[R_DI] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4));
+    c->icount += 10;
+    for (;;) {
+        SM4_NEED(4, 0x1285);
+        if (mem_hits_code(c->seg[S_ES], c->r[R_DI], c_lo, 0x1B, 0)) { c->ip = 0x1285; return 1; }
+        x86_lods(c, 0, c->seg[S_DS]);
+        x86_stos(c, 0);
+        const uint8_t al = (uint8_t)alu_logic(c, (uint8_t)c->r[R_AX], 0);
+        c->icount += 4;
+        if (al == 0) break;
+    }
+    SM4_NEED(6, 0x128B);
+    c->seg[S_DS] = cpu_pop16(c);
+    c->seg[S_ES] = cpu_pop16(c);
+    c->r[R_DI] = cpu_pop16(c);
+    c->r[R_SI] = cpu_pop16(c);
+    c->r[R_BP] = cpu_pop16(c);
+    near_ret(c);
+    c->icount += 6;
+    return 1;
+}
+
+static int setup_strlen(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 3)) return 0;
+    const uint32_t c_lo = phys(c->seg[S_CS], 0x1291);
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    c->r[R_AX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4));
+    c->icount += 3;
+    for (;;) {
+        SM4_NEED(4, 0x1297);
+        if (mem_hits_code(c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4), c_lo, 0x1C, 1)) { c->ip = 0x1297; return 1; }
+        c->r[R_BX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4));
+        seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4), (uint16_t)alu_inc(c, c->r[R_BX], 1));
+        alu_sub(c, mem_read8(c, phys(c->seg[S_DS], c->r[R_BX])), 0, 0, 0);
+        c->icount += 4;
+        if (x86_cond(c, 0x4)) break;
+    }
+    SM4_NEED(6, 0x12A2);
+    c->r[R_BX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4));
+    c->r[R_AX] = (uint16_t)alu_sub(c, c->r[R_AX], c->r[R_BX], 1, 0);
+    c->r[R_AX] = (uint16_t)~c->r[R_AX];
+    c->r[R_SP] = c->r[R_BP];
+    c->r[R_BP] = cpu_pop16(c);
+    near_ret(c);
+    c->icount += 6;
+    return 1;
+}
+
+static int setup_strcat(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 3)) return 0;
+    const uint32_t c_lo = phys(c->seg[S_CS], 0x12AD);
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    cpu_push16(c, c->r[R_SI]);
+    c->icount += 3;
+    for (;;) {
+        SM4_NEED(5, 0x12B1);
+        c->r[R_BX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4));
+        const uint8_t ch = mem_read8(c, phys(c->seg[S_DS], c->r[R_BX]));
+        alu_sub(c, ch, 0, 0, 0);
+        if (ch == 0) { c->icount += 3; break; }
+        if (mem_hits_code(c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4), c_lo, 0x28, 1)) { c->ip = 0x12B9; return 1; }
+        seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4), (uint16_t)alu_inc(c, c->r[R_BX], 1));
+        c->icount += 5;
+    }
+    int need_inc = 0;
+    for (;;) {
+        if (need_inc) {
+            SM4_NEED(8, 0x12BE);
+            if (mem_hits_code(c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4), c_lo, 0x28, 1)) { c->ip = 0x12BE; return 1; }
+            const uint16_t bv = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4));
+            seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4), (uint16_t)alu_inc(c, bv, 1));
+            c->r[R_BX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4));
+            c->icount += 2;
+        } else {
+            SM4_NEED(6, 0x12C4);
+        }
+        if (mem_hits_code(c->seg[S_DS], c->r[R_BX], c_lo, 0x28, 0)
+            || mem_hits_code(c->seg[S_SS], (uint16_t)(c->r[R_BP] + 6), c_lo, 0x28, 1)) {
+            c->ip = 0x12C4;
+            return 1;
+        }
+        c->r[R_SI] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 6));
+        seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 6), (uint16_t)alu_inc(c, c->r[R_SI], 1));
+        const uint8_t al = mem_read8(c, phys(c->seg[S_DS], c->r[R_SI]));
+        c->r[R_AX] = (uint16_t)((c->r[R_AX] & 0xFF00u) | al);
+        mem_write8(c, phys(c->seg[S_DS], c->r[R_BX]), al);
+        alu_logic(c, al, 0);
+        c->icount += 6;
+        if (al != 0) { need_inc = 1; continue; }
+        break;
+    }
+    SM4_NEED(3, 0x12D2);
+    c->r[R_SI] = cpu_pop16(c);
+    c->r[R_BP] = cpu_pop16(c);
+    near_ret(c);
+    c->icount += 3;
+    return 1;
+}
+
+static int setup_memset(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 6)) return 0;
+    const uint32_t c_lo = phys(c->seg[S_CS], 0x12F8);
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    cpu_push16(c, c->r[R_SI]);
+    c->r[R_AX] = (uint16_t)((c->r[R_AX] & 0xFF00u) | mem_read8(c, phys(c->seg[S_SS], (uint16_t)(c->r[R_BP] + 6))));
+    c->r[R_DI] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4));
+    c->r[R_CX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 8));
+    c->icount += 6;
+    if (mem_rep_loop(c, 0x1305, c_lo, 0x14, STR_STOS, 0)) return 1;
+    SM4_NEED(4, 0x1307);
+    c->r[R_SI] = cpu_pop16(c);
+    c->r[R_SP] = c->r[R_BP];
+    c->r[R_BP] = cpu_pop16(c);
+    near_ret(c);
+    c->icount += 4;
+    return 1;
+}
+
+static int setup_memset_far(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 7)) return 0;
+    const uint32_t c_lo = phys(c->seg[S_CS], 0x130C);
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    cpu_push16(c, c->r[R_SI]);
+    cpu_push16(c, c->seg[S_ES]);
+    c->r[R_AX] = (uint16_t)((c->r[R_AX] & 0xFF00u) | mem_read8(c, phys(c->seg[S_SS], (uint16_t)(c->r[R_BP] + 8))));
+    c->r[R_DI] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4));
+    c->seg[S_ES] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 6));
+    c->r[R_CX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 0xA));
+    c->icount += 7;
+    if (mem_rep_loop(c, 0x131A, c_lo, 0x16, STR_STOS, 0)) return 1;
+    SM4_NEED(5, 0x131C);
+    c->seg[S_ES] = cpu_pop16(c);
+    c->r[R_SI] = cpu_pop16(c);
+    c->r[R_SP] = c->r[R_BP];
+    c->r[R_BP] = cpu_pop16(c);
+    near_ret(c);
+    c->icount += 5;
+    return 1;
+}
+
+static int setup_memcpy_loop(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 4)) return 0;
+    const uint32_t c_lo = phys(c->seg[S_CS], 0x1322);
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    cpu_push16(c, c->r[R_SI]);
+    c->r[R_CX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 8));
+    c->icount += 4;
+    do {
+        SM4_NEED(7, 0x1329);
+        const uint16_t si = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4));
+        if (mem_hits_code(c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4), c_lo, 0x1E, 1)
+            || mem_hits_code(c->seg[S_SS], (uint16_t)(c->r[R_BP] + 6), c_lo, 0x1E, 1)
+            || mem_hits_code(c->seg[S_DS], si, c_lo, 0x1E, 0)) {
+            c->ip = 0x1329;
+            return 1;
+        }
+        c->r[R_SI] = si;
+        seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4), (uint16_t)alu_inc(c, si, 1));
+        const uint16_t bx = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 6));
+        c->r[R_BX] = bx;
+        seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 6), (uint16_t)alu_inc(c, bx, 1));
+        const uint8_t dl = mem_read8(c, phys(c->seg[S_DS], bx));
+        c->r[R_DX] = (uint16_t)((c->r[R_DX] & 0xFF00u) | dl);
+        mem_write8(c, phys(c->seg[S_DS], si), dl);
+        c->r[R_CX] = (uint16_t)(c->r[R_CX] - 1);
+        c->icount += 7;
+    } while (c->r[R_CX] != 0);
+    SM4_NEED(4, 0x133B);
+    c->r[R_SI] = cpu_pop16(c);
+    c->r[R_SP] = c->r[R_BP];
+    c->r[R_BP] = cpu_pop16(c);
+    near_ret(c);
+    c->icount += 4;
+    return 1;
+}
+
+static int setup_memcpy_far_src(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 11)) return 0;
+    const uint32_t c_lo = phys(c->seg[S_CS], 0x1340);
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    cpu_push16(c, c->r[R_SI]);
+    cpu_push16(c, c->r[R_DI]);
+    cpu_push16(c, c->seg[S_ES]);
+    cpu_push16(c, c->seg[S_DS]);
+    cpu_push16(c, c->seg[S_DS]);
+    c->seg[S_ES] = cpu_pop16(c);
+    c->r[R_CX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 0xA));
+    c->r[R_DI] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4));
+    c->r[R_SI] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 6));
+    c->seg[S_DS] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 8));
+    c->icount += 11;
+    if (mem_rep_loop(c, 0x1352, c_lo, 0x1C, STR_MOVS, 0)) return 1;
+    SM4_NEED(7, 0x1354);
+    c->seg[S_DS] = cpu_pop16(c);
+    c->seg[S_ES] = cpu_pop16(c);
+    c->r[R_DI] = cpu_pop16(c);
+    c->r[R_SI] = cpu_pop16(c);
+    c->r[R_SP] = c->r[R_BP];
+    c->r[R_BP] = cpu_pop16(c);
+    near_ret(c);
+    c->icount += 7;
+    return 1;
+}
+
+static int mem_zero_words_at(cpu_t *c, uint16_t entry)
+{
+    if (!room(c, 9)) return 0;
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    cpu_push16(c, c->r[R_DI]);
+    cpu_push16(c, c->seg[S_ES]);
+    c->r[R_AX] = c->seg[S_DS];
+    c->seg[S_ES] = c->r[R_AX];
+    c->r[R_DI] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4));
+    c->r[R_CX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 6));
+    alu_logic(c, 0, 1);
+    c->r[R_AX] = 0;
+    c->icount += 9;
+    if (mem_rep_loop(c, (uint16_t)(entry + 0x11), phys(c->seg[S_CS], entry), 0x17, STR_STOS, 1)) return 1;
+    SM4_NEED(4, (uint16_t)(entry + 0x13));
+    c->seg[S_ES] = cpu_pop16(c);
+    c->r[R_DI] = cpu_pop16(c);
+    c->r[R_BP] = cpu_pop16(c);
+    near_ret(c);
+    c->icount += 4;
+    return 1;
+}
+
+static int mem_copy_words_at(cpu_t *c, uint16_t entry)
+{
+    if (!room(c, 10)) return 0;
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    cpu_push16(c, c->seg[S_ES]);
+    cpu_push16(c, c->r[R_DI]);
+    cpu_push16(c, c->r[R_SI]);
+    c->r[R_AX] = c->seg[S_DS];
+    c->seg[S_ES] = c->r[R_AX];
+    c->r[R_SI] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4));
+    c->r[R_DI] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 6));
+    c->r[R_CX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 8));
+    c->icount += 10;
+    if (mem_rep_loop(c, (uint16_t)(entry + 0x13), phys(c->seg[S_CS], entry), 0x1A, STR_MOVS, 1)) return 1;
+    SM4_NEED(5, (uint16_t)(entry + 0x15));
+    c->r[R_SI] = cpu_pop16(c);
+    c->r[R_DI] = cpu_pop16(c);
+    c->seg[S_ES] = cpu_pop16(c);
+    c->r[R_BP] = cpu_pop16(c);
+    near_ret(c);
+    c->icount += 5;
+    return 1;
+}
+
+static int mem_zero_bytes_at(cpu_t *c, uint16_t entry)
+{
+    if (!room(c, 10)) return 0;
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    cpu_push16(c, c->r[R_DI]);
+    cpu_push16(c, c->seg[S_ES]);
+    c->r[R_AX] = c->seg[S_DS];
+    c->seg[S_ES] = c->r[R_AX];
+    c->r[R_DI] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4));
+    c->r[R_AX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 6));
+    c->r[R_CX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 8));
+    alu_logic(c, 0, 0);
+    c->r[R_AX] &= 0xFF00u;
+    c->icount += 10;
+    if (mem_rep_loop(c, (uint16_t)(entry + 0x14), phys(c->seg[S_CS], entry), 0x1A, STR_STOS, 0)) return 1;
+    SM4_NEED(4, (uint16_t)(entry + 0x16));
+    c->seg[S_ES] = cpu_pop16(c);
+    c->r[R_DI] = cpu_pop16(c);
+    c->r[R_BP] = cpu_pop16(c);
+    near_ret(c);
+    c->icount += 4;
+    return 1;
+}
+
+static int mem_fill_words_at(cpu_t *c, uint16_t entry)
+{
+    if (!room(c, 9)) return 0;
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    cpu_push16(c, c->r[R_DI]);
+    cpu_push16(c, c->seg[S_ES]);
+    c->r[R_AX] = c->seg[S_DS];
+    c->seg[S_ES] = c->r[R_AX];
+    c->r[R_DI] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4));
+    c->r[R_AX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 6));
+    c->r[R_CX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 8));
+    c->icount += 9;
+    if (mem_rep_loop(c, (uint16_t)(entry + 0x12), phys(c->seg[S_CS], entry), 0x18, STR_STOS, 1)) return 1;
+    SM4_NEED(4, (uint16_t)(entry + 0x14));
+    c->seg[S_ES] = cpu_pop16(c);
+    c->r[R_DI] = cpu_pop16(c);
+    c->r[R_BP] = cpu_pop16(c);
+    near_ret(c);
+    c->icount += 4;
+    return 1;
+}
+
+static int end_zero_words(machine_t *m) { return mem_zero_words_at(&m->cpu, 0x4AF5); }
+static int end_copy_words(machine_t *m) { return mem_copy_words_at(&m->cpu, 0x4B26); }
+static int end_zero_bytes(machine_t *m) { return mem_zero_bytes_at(&m->cpu, 0x4B40); }
+static int end_fill_words(machine_t *m) { return mem_fill_words_at(&m->cpu, 0x4B5A); }
+
+static int start_zero_words(machine_t *m) { return mem_zero_words_at(&m->cpu, 0x8B55); }
+static int start_copy_words(machine_t *m) { return mem_copy_words_at(&m->cpu, 0x8B86); }
+static int start_zero_bytes2(machine_t *m) { return mem_zero_bytes_at(&m->cpu, 0x8BA0); }
+static int start_fill_words(machine_t *m) { return mem_fill_words_at(&m->cpu, 0x8BBA); }
+
+static int start_memcpy_far_words(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 9)) return 0;
+    const uint32_t c_lo = phys(c->seg[S_CS], 0x8BD2);
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    cpu_push16(c, c->seg[S_DS]);
+    cpu_push16(c, c->seg[S_ES]);
+    cpu_push16(c, c->r[R_SI]);
+    cpu_push16(c, c->r[R_DI]);
+    c->r[R_SI] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4));
+    c->seg[S_DS] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 6));
+    c->r[R_DI] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 8));
+    c->seg[S_ES] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 0xA));
+    c->r[R_CX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 0xC));
+    c->icount += 9;
+    if (mem_rep_loop(c, 0x8BE2, c_lo, 0x18, STR_MOVS, 1)) return 1;
+    SM4_NEED(6, 0x8BE4);
+    c->r[R_DI] = cpu_pop16(c);
+    c->r[R_SI] = cpu_pop16(c);
+    c->seg[S_ES] = cpu_pop16(c);
+    c->seg[S_DS] = cpu_pop16(c);
+    c->r[R_BP] = cpu_pop16(c);
+    near_ret(c);
+    c->icount += 6;
+    return 1;
+}
+
 
 
 static const recomp_override MATCHED[] = {
@@ -107174,6 +107570,22 @@ static const recomp_override MATCHED[] = {
     { "matched", "PLAYER.EXE", PLAYER_47304, 0x026B, 0x0073, player_timer_rate, "timer tick rate: divider and PIT count", 2 },
     { "matched", "PLAYER.EXE", PLAYER_47304, 0x026B, 0x008B, player_timer_rate_one, "timer tick rate of one: divider 1", 2 },
     { "matched", "VGAME.EXE", VGAME_47304, 0x0FB2, 0x0000, vgame_sky_low_detail_far, "far entry of the low-detail sky line", 2 },
+    { "matched", "SETUP.EXE", SETUP_47304, 0x0000, 0x1276, setup_strcpy_far_src, "copy NUL-terminated far string to near dst", 1 },
+    { "matched", "SETUP.EXE", SETUP_47304, 0x0000, 0x1291, setup_strlen, "measure length of near NUL-terminated string", 1 },
+    { "matched", "SETUP.EXE", SETUP_47304, 0x0000, 0x12AD, setup_strcat, "concatenate near NUL-terminated string", 1 },
+    { "matched", "SETUP.EXE", SETUP_47304, 0x0000, 0x12F8, setup_memset, "fill near bytes in ES using caller ES", 1 },
+    { "matched", "SETUP.EXE", SETUP_47304, 0x0000, 0x130C, setup_memset_far, "fill bytes at far ES:DI pointer", 1 },
+    { "matched", "SETUP.EXE", SETUP_47304, 0x0000, 0x1322, setup_memcpy_loop, "copy bytes in DS using do-while LOOP", 1 },
+    { "matched", "SETUP.EXE", SETUP_47304, 0x0000, 0x1340, setup_memcpy_far_src, "copy bytes from far src to DS dst", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x4AF5, end_zero_words, "zero words in DS via rep stosw", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x4B26, end_copy_words, "copy words in DS via rep movsw", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x4B40, end_zero_bytes, "zero bytes in DS via rep stosb", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x4B5A, end_fill_words, "fill words in DS via rep stosw", 1 },
+    { "matched", "START.EXE", START_47304, 0x0000, 0x8B55, start_zero_words, "zero words in DS via rep stosw", 1 },
+    { "matched", "START.EXE", START_47304, 0x0000, 0x8B86, start_copy_words, "copy words in DS via rep movsw", 1 },
+    { "matched", "START.EXE", START_47304, 0x0000, 0x8BA0, start_zero_bytes2, "zero bytes in DS via rep stosb", 1 },
+    { "matched", "START.EXE", START_47304, 0x0000, 0x8BBA, start_fill_words, "fill words in DS via rep stosw", 1 },
+    { "matched", "START.EXE", START_47304, 0x0000, 0x8BD2, start_memcpy_far_words, "copy words from far src to far dst via rep movsw", 1 },
 };
 
 void matched_register(void)
