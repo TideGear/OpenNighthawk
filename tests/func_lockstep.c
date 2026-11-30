@@ -983,6 +983,7 @@ static const struct { const char *module; uint16_t seg, ip, from, span; } SPANS_
     { "PLAYER.EXE", 0x026B, 0x0244, 0x0244, 0x002E },  /* program the timer chip (0000:0244 is another routine with its own span) */
     { "VGAME.EXE", 0x1058, 0x0012, 0x0012, 0x0004 },   /* far HUD layout entry (0FB2:0012 has its own span) */
     { "VGAME.EXE", 0x104E, 0x0016, 0x0016, 0x000F },   /* far Q15 fixmul (1058:0016 has its own span) */
+    { "MPS_LOGO.EXE", 0x0146, 0x0C62, 0x0C62, 0x00E3 },
 };
 
 static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
@@ -1880,6 +1881,10 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "SETUP.EXE", 0x1BED, 0x1BED, 0x0035 },
     { "VGAME.EXE", 0xF097, 0xF097, 0x0035 },
     { "END.EXE", 0x10C1, 0x10C1, 0x0038 },
+    { "END.EXE", 0x5C6C, 0x5C6C, 0x00B1 },
+    { "END.EXE", 0x5D1D, 0x5D1D, 0x0021 },
+    { "END.EXE", 0x5DE1, 0x5DE1, 0x0028 },
+    { "END.EXE", 0x5E0A, 0x5E0A, 0x007C },
 };
 static uint16_t g_from, g_span = 0x300; /* the routine under test's code: from g_from, g_span bytes */
 
@@ -1969,6 +1974,7 @@ static const struct { const char *module; uint16_t seg, lo, hi; } SHARED_ENDINGS
     { "PLAYER.EXE", 0x0000, 0x115E, 0x1163 },   /* the fixture's stand-in for the fatal handler (115E) the stack check's overflow arm jumps to: counts and RETs */
     { "END.EXE", 0x0000, 0x36D6, 0x36D7 },   /* debriefing message switch (36BC): the RET planted at 36D6 that ends every case */
     { "ISOUND.LOG", 0x0000, 0xF900, 0xF901 }, /* the old INT8 fixture IRET after the timer-handler LJMP */
+    { "END.EXE", 0x0000, 0x5482, 0x54AA },
 };
 static uint16_t g_end_lo[4], g_end_hi[4];   /* the routine's module's shared code */
 static int g_nend;
@@ -2877,6 +2883,11 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "SETUP.EXE", 0, 0x1BED, 0x0035, 24, 24, "look up runtime message and write to stderr" },
     { "VGAME.EXE", 0, 0xF097, 0x0035, 24, 24, "look up runtime message and write to stderr" },
     { "END.EXE", 0, 0x10C1, 0x0038, 25, 25, "create a path, write caller far-buffer slice, and close handle" },
+    { "END.EXE", 0, 0x5C6C, 0x00B1, 77, 77, "write to a file handle, text mode translated" },
+    { "END.EXE", 0, 0x5D1D, 0x0021, 20, 20, "flush the translated write buffer" },
+    { "END.EXE", 0, 0x5DE1, 0x0028, 21, 21, "allocate from the near heap" },
+    { "END.EXE", 0, 0x5E0A, 0x007C, 63, 63, "near-heap free-block search" },
+    { "MPS_LOGO.EXE", 0x0146, 0x0C62, 0x00E3, 103, 103, "write a character to a full stream" },
 };
 /* Routines whose arms end the program: the named code sets AH = 4Ch and leaves the INT 21h at `end` to
  * the original code, where the machine's DOS ends the program (here the harness answers it and the
@@ -3541,6 +3552,8 @@ static int run_to_ret(cpu_t *a, uint16_t entry_sp, int kind, int *steps, uint16_
         if (kind == 1 && entry_is("PLAYER.EXE", 0x0000, 0x1255) && here == 0x12CE && op == 0xC3 && sp_before == (uint16_t)(entry_sp + 4)) return inside;
         /* END's exit (4F8A), the same: its RET at 500A runs two words above the entry's stack. */
         if (kind == 1 && entry_is("END.EXE", 0x0000, 0x4F8A) && here == 0x500A && op == 0xC3 && sp_before == (uint16_t)(entry_sp + 4)) return inside;
+        /* END's translated write flush (5D1D): on error/short write it unwinds through 54A0 (mov sp,bp; pop bp; ret) to caller's caller at [bp+2] (entry_sp + 0x14). */
+        if (kind == 1 && entry_is("END.EXE", 0x0000, 0x5D1D) && here == 0x54A3 && op == 0xC3 && sp_before == (uint16_t)(entry_sp + 0x14u)) return inside;
     }
     return 0;
 }
@@ -57159,7 +57172,318 @@ static int FL_NOINLINE fixture_chunk_35(fixture_ctx *fx)
     return 0;
 }
 
-static int (* const FIXTURE_CHUNKS[36])(fixture_ctx *) = {
+static int FL_NOINLINE fixture_chunk_36(fixture_ctx *fx)
+{
+    const recomp_override *const o = fx->o;
+    const uint64_t seed = fx->seed;
+    const int s = fx->s;
+    const uint16_t cs = fx->cs;
+    uint16_t *const r = fx->r;
+    uint16_t *const seg = fx->seg;
+    uint16_t *const small = fx->small;
+    const uint16_t back = fx->back;
+    uint16_t flags = fx->flags;
+    if ((!strcmp(o->module, "END.EXE") && o->seg == 0 && (o->ip == 0x5C6C || o->ip == 0x5D1D || o->ip == 0x5DE1 || o->ip == 0x5E0A))
+        || (!strcmp(o->module, "MPS_LOGO.EXE") && o->seg == 0x0146 && o->ip == 0x0C62)) {
+        const uint16_t dg = 0x5000u;
+        seg[S_DS] = dg;
+        uint32_t rng_ = (uint32_t)routine_seed(seed, o) + (uint32_t)s * 2654435761u;
+#define XRAND() (rng_ = rng_ * 1664525u + 1013904223u, rng_ >> 16)
+#define XPICK(n_) ((unsigned)(XRAND() % (unsigned)(n_)))
+#define RND(n_) XPICK(n_)
+#define PCT(p_) (RND(100) < (unsigned)(p_))
+#define PICK(a_) ((a_)[RND(sizeof(a_) / sizeof((a_)[0]))])
+#define XW8(s_, o_, v_) do { uint32_t a_ = phys((s_), (uint16_t)(o_)); g_pristine[a_] = g_mem[0][a_] = g_mem[1][a_] = (uint8_t)(v_); } while (0)
+#define XW16(s_, o_, v_) do { uint16_t vv_ = (uint16_t)(v_); XW8((s_), (o_), vv_); XW8((s_), (o_) + 1, vv_ >> 8); } while (0)
+        seg[S_SS] = XPICK(2) ? 0x6000u : dg;
+        r[R_SP] = 0xF000u;
+        flags = (uint16_t)(flags & (0xFFFFu ^ F_DF));
+        g_fixture_args = 1;
+        for (unsigned j = 0; j < 0x400; j++) XW8(seg[S_SS], (uint16_t)(r[R_SP] - 0x400 + j), XRAND());
+        if (!strcmp(o->module, "END.EXE") && o->ip == 0x5C6C) {
+            g_nend = 2; g_end_lo[0] = 0x5497; g_end_hi[0] = 0x54AA; g_end_lo[1] = 0x5D3E; g_end_hi[1] = 0x5DAA;
+            for (unsigned j = 0; j < 0x400; j++) XW8(dg, (uint16_t)(r[R_SP] - 0x400 + j), XRAND());
+            uint16_t nfile_;
+            { static const uint16_t nf_[] = { 20, 20, 20, 0x10, 5, 1, 0, 0xFFFF, 0x8000, 0x7FFF };
+              nfile_ = PCT(85) ? PICK(nf_) : (uint16_t)XRAND();
+              XW16(dg, 0x512F, nfile_); }
+            { static const uint8_t dosv_[] = { 2, 3, 3, 4, 5, 6, 0, 0xFF };
+              XW8(dg, 0x512A, PCT(85) ? PICK(dosv_) : (uint8_t)XRAND()); }
+            XW16(dg, 0x5122, XRAND()); XW16(dg, 0x512D, XRAND());
+            for (unsigned j = 0; j < 0x48; j++) XW8(dg, (uint16_t)(0x5160 + j), XRAND());
+            for (unsigned j = 0; j < 0x20; j++) XW8(dg, (uint16_t)(0x5131 + j), XRAND());
+            uint16_t avail_;
+            { static const uint16_t av_[] = { 0xA7, 0xA8, 0xA9, 0xAA, 0x100, 0x227, 0x228, 0x229, 0x22A, 0x400, 0x2000, 0x7000, 0x18, 0 };
+              const uint16_t at_ = (uint16_t)(r[R_SP] - 0x10);
+              const unsigned q_ = RND(100);
+              uint16_t lim_;
+              if (q_ < 8) { lim_ = (uint16_t)(at_ + RND(3)); avail_ = 0; }
+              else if (q_ < 92) { avail_ = PICK(av_); lim_ = (uint16_t)(at_ - avail_); }
+              else { lim_ = (uint16_t)XRAND(); avail_ = lim_ < at_ ? (uint16_t)(at_ - lim_) : 0; }
+              XW16(dg, 0x531E, lim_); }
+            uint16_t fd_;
+            { const unsigned q_ = RND(100);
+              if (q_ < 70) fd_ = (uint16_t)(nfile_ && nfile_ < 0x20 ? RND(nfile_) : RND(0x20));
+              else if (q_ < 78) fd_ = (uint16_t)(nfile_ - 1);
+              else if (q_ < 86) fd_ = nfile_;
+              else if (q_ < 93) fd_ = (uint16_t)(nfile_ + 1);
+              else fd_ = (uint16_t)XRAND(); }
+            uint16_t n_;
+            { const unsigned q_ = RND(100);
+              if (q_ < 6) n_ = 0;
+              else if (q_ < 14) n_ = 1;
+              else if (q_ < 38) n_ = (uint16_t)(2 + RND(15));
+              else if (q_ < 58) n_ = (uint16_t)(17 + RND(0x6F));
+              else if (q_ < 72) n_ = (uint16_t)(0x7E + RND(0x84));
+              else n_ = (uint16_t)(0x101 + RND(0x200)); }
+            uint16_t buf_;
+            { const unsigned q_ = RND(100);
+              if (q_ < 85) buf_ = (uint16_t)(0x6000 + RND(0x5000));
+              else buf_ = (uint16_t)(0xFFC0 + RND(0x40)); }
+            static uint8_t d_[0x310];
+            { static const unsigned dens_[] = { 0, 0, 2, 5, 10, 30, 60, 100 };
+              const unsigned p_ = PICK(dens_);
+              for (unsigned j = 0; j < sizeof d_; j++) {
+                  if (PCT(p_)) { d_[j] = 0x0A; continue; }
+                  const unsigned q_ = RND(100);
+                  uint8_t b_ = q_ < 10 ? 0x0D : q_ < 14 ? 0x1A : q_ < 18 ? 0x0B : (uint8_t)XRAND();
+                  if (b_ == 0x0A) b_ = 0x09;
+                  d_[j] = b_;
+              }
+              if (n_ && PCT(10)) { for (unsigned j = 0; j < n_; j++) if (d_[j] == 0x0A) d_[j] = 0x0B; d_[n_ - 1] = 0x0A; }
+              else if (n_ && PCT(6)) { for (unsigned j = 0; j < n_; j++) if (d_[j] == 0x0A) d_[j] = 0x0B; d_[0] = 0x0A; }
+              else if (PCT(10)) {
+                  const unsigned size_ = avail_ >= 0x228 ? 0x200 : 0x80;
+                  for (unsigned j = 0; j < size_; j++) if (d_[j] == 0x0A) d_[j] = 0x0B;
+                  d_[size_] = 0x0A;
+                  if (n_ <= size_) n_ = (uint16_t)(size_ + 1 + RND(0x100));
+              }
+              if (PCT(20)) d_[0] = 0x1A;
+              for (unsigned j = 0; j < sizeof d_; j++) XW8(dg, (uint16_t)(buf_ + j), d_[j]); }
+            const uint16_t arg_[4] = { fd_, buf_, n_, (uint16_t)XRAND() };
+            for (unsigned j = 0; j < 4; j++) { XW16(seg[S_SS], (uint16_t)(r[R_SP] + 2 * j), arg_[j]); small[j] = arg_[j]; }
+            uint16_t sig_;
+            { static const uint16_t sg_[] = { 0xD6D7, 0xD7D6, 0x56D6, 0xD6D6 ^ 0x8000, 0 };
+              sig_ = PCT(45) ? 0xD6D6 : PCT(70) ? PICK(sg_) : (uint16_t)XRAND();
+              XW16(dg, 0x5338, sig_); }
+            XW16(dg, 0x533A, 0xF200);
+            for (unsigned j = 0; j < 3; j++) XW16(dg, (uint16_t)(0xF800 + 2 * j), XRAND());
+            for (unsigned j = 0; j < 2; j++) XW16(dg, (uint16_t)(0xF810 + 2 * j), XRAND());
+            for (unsigned j = 0; j < 32; j++) XW16(dg, (uint16_t)(0xF840 + 2 * j), XRAND());
+            { static const uint8_t stub_[] = {
+                  0x55, 0x8B, 0xEC, 0x53,
+                  0xFF, 0x06, 0x00, 0xF8,
+                  0x8B, 0x1E, 0x02, 0xF8, 0xD1, 0xC3, 0x33, 0x5E, 0xFE,
+                  0xD1, 0xC3, 0x33, 0xD8,
+                  0x89, 0x1E, 0x02, 0xF8,
+                  0x8B, 0x1E, 0x04, 0xF8, 0x8B, 0x87, 0x40, 0xF8,
+                  0x83, 0xC3, 0x02, 0x83, 0xE3, 0x3E, 0x89, 0x1E, 0x04, 0xF8,
+                  0x5B, 0x5D, 0xC3 };
+              for (unsigned j = 0; j < sizeof stub_; j++) XW8(cs, (uint16_t)(0xF200 + j), stub_[j]); }
+            { const int16_t rel_ = (int16_t)(0x54A0 - 0xF28B);
+              const uint8_t chk_[] = {
+                  0xFF, 0x06, 0x10, 0xF8,
+                  0x31, 0x06, 0x12, 0xF8,
+                  0xE9, (uint8_t)(rel_ & 0xFF), (uint8_t)((rel_ >> 8) & 0xFF) };
+              for (unsigned j = 0; j < sizeof chk_; j++) XW8(cs, (uint16_t)(0xF280 + j), chk_[j]);
+              XW8(cs, 0x5B4E, 0xE9); XW16(cs, 0x5B4F, (uint16_t)(0xF280 - 0x5B51)); }
+            uint8_t fl_ = (uint8_t)(XRAND() & 0x1F);
+            if (PCT(30)) fl_ |= 0x20;
+            if (PCT(35)) fl_ |= 0x40;
+            if (PCT(75)) fl_ |= 0x80;
+            { const uint16_t fla_ = (uint16_t)(fd_ + 0x5131u);
+              if (fla_ >= 0x5131u && (fla_ < 0x531Eu || fla_ > 0x533Bu) && fla_ < 0xF200u) XW8(dg, fla_, fl_);
+              else fl_ = g_pristine[phys(dg, fla_)]; }
+            g_dos = 1; g_dos_script_n = 0;
+            { static const uint16_t err_[] = { 5, 6, 0x0D, 0x1F, 0x21, 0x22, 0x30, 0x0105, 0x13, 0x14 };
+              unsigned k_ = 0;
+              int go_ = fd_ < nfile_;
+              if (go_ && (fl_ & 0x20)) {
+                  const int cf_ = PCT(15);
+                  g_dos_script[k_].ax = cf_ ? (PCT(75) ? PICK(err_) : (uint16_t)XRAND()) : (uint16_t)XRAND();
+                  g_dos_script[k_].cf = (uint8_t)cf_; g_dos_script[k_].put = 0; k_++;
+                  if (cf_) go_ = 0;
+              }
+              int lf_ = 0;
+              for (unsigned j = 0; j < n_; j++) if (d_[j] == 0x0A) { lf_ = 1; break; }
+              if (go_ && (fl_ & 0x80) && n_ && lf_) {
+                  if (avail_ > 0xA8) {
+                      const unsigned size_ = avail_ >= 0x228 ? 0x200 : 0x80;
+                      unsigned fill_ = 0, sz_ = 0, site_ = 2, lfs_ = 0, lf_before_ = 0;
+                      for (unsigned j = 0; j < n_; j++) {
+                          if (d_[j] == 0x0A) {
+                              if (fill_ == size_) { sz_ = size_; site_ = 0; lf_before_ = lfs_; break; }
+                              fill_++; lfs_++;
+                          }
+                          if (fill_ == size_) { sz_ = size_; site_ = 1; break; }
+                          fill_++;
+                      }
+                      if (site_ == 2) sz_ = fill_;
+                      g_dos_script[k_].put = 0; g_dos_script[k_].cf = 0;
+                      g_dos_script[k_].ax = (uint16_t)(PCT(85) ? sz_ : sz_ + 1 + RND(4));
+                      if (PCT(35) && !(site_ == 0 && lf_before_)) {
+                          const unsigned q_ = RND(100);
+                          if (q_ < 40) { g_dos_script[k_].cf = 1; g_dos_script[k_].ax = PCT(75) ? PICK(err_) : (uint16_t)XRAND(); }
+                          else if (q_ < 70) g_dos_script[k_].ax = 0;
+                          else g_dos_script[k_].ax = (uint16_t)RND(sz_);
+                      }
+                      k_++;
+                      for (; k_ < 16; k_++) { g_dos_script[k_].put = 0; g_dos_script[k_].cf = 0; g_dos_script[k_].ax = 0xFFFF; }
+                  }
+              } else if (go_ && n_) {
+                  const unsigned q_ = RND(100);
+                  g_dos_script[k_].put = 0;
+                  if (q_ < 15) { g_dos_script[k_].cf = 1; g_dos_script[k_].ax = PCT(75) ? PICK(err_) : (uint16_t)XRAND(); }
+                  else if (q_ < 45) { g_dos_script[k_].cf = 0; g_dos_script[k_].ax = 0; }
+                  else if (q_ < 85) { g_dos_script[k_].cf = 0; g_dos_script[k_].ax = n_; }
+                  else { g_dos_script[k_].cf = 0; g_dos_script[k_].ax = (uint16_t)XRAND(); }
+                  k_++;
+              }
+              g_dos_script_n = k_; }
+        } else if (!strcmp(o->module, "END.EXE") && o->ip == 0x5D1D) {
+            g_nend = 2; g_end_lo[0] = 0x5497; g_end_hi[0] = 0x54AA; g_end_lo[1] = 0x5D3E; g_end_hi[1] = 0x5DAA;
+            r[R_BP] = 0xF000u; r[R_SP] = 0xEFF0u;
+            const uint16_t fd_ = (uint16_t)XPICK(20);
+            const uint16_t buf_ = 0x2000u;
+            const uint16_t n_ = (s & 1) ? 0u : (uint16_t)(1u + XPICK(24));
+            r[R_DX] = buf_;
+            r[R_DI] = (uint16_t)(buf_ + n_);
+            XW8(dg, buf_, XPICK(3) == 0 ? 0x1Au : 0x41u);
+            XW8(dg, 0x512A, 3);
+            XW16(dg, 0x5122, XRAND()); XW16(dg, 0x512D, XRAND());
+            XW8(dg, (uint16_t)(0x5131u + fd_), (uint8_t)((XPICK(2) ? 0x40u : 0u) | 0x80u));
+            XW16(seg[S_SS], (uint16_t)(r[R_BP] - 2u), 0u);
+            XW16(seg[S_SS], (uint16_t)(r[R_BP] - 4u), (uint16_t)XRAND());
+            XW16(seg[S_SS], (uint16_t)(r[R_BP] + 2u), back);
+            XW16(seg[S_SS], (uint16_t)(r[R_BP] + 4u), fd_);
+            g_fixture_args = 0;
+            g_dos = 1; g_dos_script_n = 1;
+            const unsigned mode_ = (s >> 1) & 3;
+            if (mode_ == 0) { g_dos_script[0].cf = 1; g_dos_script[0].ax = 5; }
+            else if (mode_ == 1) { g_dos_script[0].cf = 0; g_dos_script[0].ax = n_ > 1 ? 1u : 0u; }
+            else { g_dos_script[0].cf = 0; g_dos_script[0].ax = n_; }
+            g_dos_script[0].put = 0;
+        } else if (!strcmp(o->module, "END.EXE") && o->ip == 0x5DE1) {
+            static const uint16_t stacks[] = { 0xF000, 0x8000, 0x0300, 0x0100 };
+            r[R_SP] = stacks[XPICK(4)];
+            for (unsigned j = 0; j < 0x240; j++) XW8(seg[S_SS], (uint16_t)(r[R_SP] - 0x200 + j), XRAND());
+            static const uint16_t sizes[] = { 0, 1, 2, 0x10, 0xFFE7, 0xFFE8, 0xFFE9, 0xFFFF, 0x8000, 0x7FFF, 0xFFF0, 0x0100 };
+            uint16_t arg[4];
+            arg[0] = XPICK(2) ? sizes[XPICK(12)] : (uint16_t)XRAND();
+            for (unsigned j = 1; j < 4; j++) arg[j] = (uint16_t)XRAND();
+            for (unsigned j = 0; j < 4; j++) { XW16(seg[S_SS], (uint16_t)(r[R_SP] + 2 * j), arg[j]); small[j] = arg[j]; }
+            for (unsigned k = 0; k < 2; k++) for (unsigned j = 0; j < 32; j++) {
+                const unsigned q_ = XRAND();
+                XW16(dg, (uint16_t)(0xF400 + 0x40 * k + 2 * j), (q_ % 4 == 0) ? (uint16_t)(XRAND() % 3) : (uint16_t)XRAND());
+            }
+            for (unsigned j = 0; j < 0x40; j += 2) XW16(dg, (uint16_t)(0xF800 + j), 0);
+            XW16(dg, 0xF800, XRAND());
+            static const uint16_t calls[2] = { 0x5E0A, 0x5E86 };
+            for (unsigned k = 0; k < 2; k++) {
+                const uint16_t code = (uint16_t)(0xF000u + 0x100u * k);
+                const unsigned cnt_ = 0xF802u + 2u * k, ptr_ = 0xF820u + 2u * k, list_ = 0xF400u + 0x40u * k;
+                const uint16_t id_ = (uint16_t)(0x1234u + 0x1111u * k);
+                uint8_t cb_[80]; unsigned n_ = 0;
+                cb_[n_++] = 0x55; cb_[n_++] = 0x8B; cb_[n_++] = 0xEC; cb_[n_++] = 0x53; cb_[n_++] = 0x51;
+                cb_[n_++] = 0xFF; cb_[n_++] = 0x06; cb_[n_++] = (uint8_t)(cnt_ & 255); cb_[n_++] = (uint8_t)(cnt_ >> 8);
+                cb_[n_++] = 0xA1; cb_[n_++] = 0x00; cb_[n_++] = 0xF8;
+                cb_[n_++] = 0xD1; cb_[n_++] = 0xC0;
+                cb_[n_++] = 0x35; cb_[n_++] = (uint8_t)(id_ & 255); cb_[n_++] = (uint8_t)(id_ >> 8);
+                cb_[n_++] = 0x33; cb_[n_++] = 0xC3; cb_[n_++] = 0xD1; cb_[n_++] = 0xC0; cb_[n_++] = 0x33; cb_[n_++] = 0xC1;
+                cb_[n_++] = 0xA3; cb_[n_++] = 0x00; cb_[n_++] = 0xF8;
+                cb_[n_++] = 0x8B; cb_[n_++] = 0x1E; cb_[n_++] = (uint8_t)(ptr_ & 255); cb_[n_++] = (uint8_t)(ptr_ >> 8);
+                cb_[n_++] = 0x8B; cb_[n_++] = 0x87; cb_[n_++] = (uint8_t)(list_ & 255); cb_[n_++] = (uint8_t)(list_ >> 8);
+                cb_[n_++] = 0x83; cb_[n_++] = 0xC3; cb_[n_++] = 0x02; cb_[n_++] = 0x83; cb_[n_++] = 0xE3; cb_[n_++] = 0x3E;
+                cb_[n_++] = 0x89; cb_[n_++] = 0x1E; cb_[n_++] = (uint8_t)(ptr_ & 255); cb_[n_++] = (uint8_t)(ptr_ >> 8);
+                cb_[n_++] = 0xD1; cb_[n_++] = 0xE8;
+                cb_[n_++] = 0x59; cb_[n_++] = 0x5B; cb_[n_++] = 0x5D; cb_[n_++] = 0xC3;
+                XW8(cs, calls[k], 0xE9); XW16(cs, (uint16_t)(calls[k] + 1), (uint16_t)(code - calls[k] - 3));
+                for (unsigned j = 0; j < n_; j++) XW8(cs, (uint16_t)(code + j), cb_[j]);
+            }
+        } else if (!strcmp(o->module, "END.EXE") && o->ip == 0x5E0A) {
+            g_fixture_args = 0;
+            const uint16_t desc = 0x4000u;
+            if ((s & 7) == 7) {
+                const uint16_t bot = 0xFFEEu;
+                XW16(dg, bot, ((s >> 3) & 1) ? 0x0020u : 0x0011u);
+                XW16(dg, (uint16_t)(desc + 6), bot);
+                XW16(dg, (uint16_t)(desc + 8), bot);
+                XW16(dg, (uint16_t)(desc + 0x0A), 0xFFFCu);
+                r[R_BX] = desc;
+                r[R_CX] = 0x0020u;
+            } else {
+                const uint16_t bot = 0x3000u;
+                const uint16_t b0 = (uint16_t)(2u * (1u + XPICK(6)));
+                const uint16_t b1 = (uint16_t)(2u * (1u + XPICK(6)));
+                const uint16_t b2 = (uint16_t)(2u * (1u + XPICK(8)));
+                uint16_t pos = bot;
+                XW16(dg, pos, (uint16_t)(b0 | ((s & 1) ? 0u : 1u))); pos = (uint16_t)(pos + 2u + b0);
+                const uint16_t mid = pos;
+                XW16(dg, pos, (uint16_t)(b1 | 1u)); pos = (uint16_t)(pos + 2u + b1);
+                XW16(dg, pos, (uint16_t)(b2 | (((s >> 1) & 1) ? 1u : 0u))); pos = (uint16_t)(pos + 2u + b2);
+                const uint16_t end_p = pos;
+                XW16(dg, end_p, 0xFFFEu);
+                XW16(dg, (uint16_t)(desc + 6), bot);
+                XW16(dg, (uint16_t)(desc + 8), ((s >> 2) & 1) ? mid : bot);
+                XW16(dg, (uint16_t)(desc + 0x0A), end_p);
+                r[R_BX] = desc;
+                r[R_CX] = ((s >> 3) & 1) ? (uint16_t)(2u * (1u + XPICK(20))) : (uint16_t)(b1 + b2 + 4u);
+            }
+        } else {
+            const uint16_t fbase = 0x027Cu, fext = 0x031Cu, fhf = 0x0207u;
+            static const uint8_t fl_pick[8] = { 0x00, 0x42, 0x82, 0x83, 0x93, 0x8A, 0x8E, 0x86 };
+            static const uint16_t std_slots[4] = { 1, 2, 4, 0 };
+            const uint16_t slot = (s & 1) ? std_slots[(s >> 1) & 3] : (uint16_t)XPICK(20);
+            const uint16_t stream = (uint16_t)(fbase + 8u * slot);
+            const uint16_t buf_base = 0x4000u;
+            const uint16_t cnt = ((s >> 10) & 1) ? 0u : (uint16_t)(1u + XPICK(12));
+            const uint16_t ptr = (uint16_t)(buf_base + cnt);
+            const uint16_t bufsiz = (uint16_t)(16u + XPICK(32));
+            const uint8_t fl = fl_pick[(s >> 3) & 7];
+            const uint16_t ext_bit = (uint16_t)((s >> 6) & 1);
+            const uint8_t hf_val = (uint8_t)((((s >> 7) & 1) ? 0x20u : 0u) | (((s >> 8) & 1) ? 0x40u : 0u) | (((s >> 9) & 1) ? 0x80u : 0u));
+            for (unsigned j = 0; j < 0x500; j++) XW8(dg, (uint16_t)j, 0);
+            for (unsigned j = 0; j < 0x40; j++) XW8(dg, (uint16_t)(buf_base + j), (uint8_t)('A' + (XRAND() & 15)));
+            for (unsigned j = 0; j < 0x140; j++) XW8(dg, (uint16_t)(fbase + j), XRAND());
+            XW16(dg, 0x0205, 20);
+            XW8(dg, 0x0202, 3);
+            XW16(dg, stream, ptr);
+            XW16(dg, (uint16_t)(stream + 2), 0);
+            XW16(dg, (uint16_t)(stream + 4), buf_base);
+            XW8(dg, (uint16_t)(stream + 6), fl);
+            XW8(dg, (uint16_t)(stream + 7), (uint8_t)slot);
+            XW16(dg, (uint16_t)(fext + 8u * slot), ext_bit);
+            XW16(dg, (uint16_t)(fext + 8u * slot + 2), bufsiz);
+            XW8(dg, (uint16_t)(fhf + slot), hf_val);
+            if ((s >> 11) & 1) {
+                XW8(cs, 0x1A64, 0xB8); XW16(cs, 0x1A65, 0x4000); XW8(cs, 0x1A67, 0xCB);
+            } else {
+                XW8(cs, 0x1A64, 0x33); XW8(cs, 0x1A65, 0xC0); XW8(cs, 0x1A66, 0xCB);
+            }
+            g_dos = 1; g_dos_script_n = 4;
+            for (unsigned k = 0; k < 4; k++) {
+                g_dos_script[k].cf = (XPICK(6) == 0) ? 1u : 0u;
+                g_dos_script[k].ax = g_dos_script[k].cf ? 5u : (XPICK(3) == 0 ? 1u : cnt);
+                g_dos_script[k].put = 0;
+            }
+            small[0] = (uint16_t)XRAND();
+            small[1] = stream;
+            XW16(seg[S_SS], r[R_SP], small[0]);
+            XW16(seg[S_SS], (uint16_t)(r[R_SP] + 2), small[1]);
+        }
+#undef PICK
+#undef PCT
+#undef RND
+#undef XPICK
+#undef XRAND
+#undef XW16
+#undef XW8
+    }
+    fx->flags = flags;
+    return 0;
+}
+
+static int (* const FIXTURE_CHUNKS[37])(fixture_ctx *) = {
     fixture_chunk_00,
     fixture_chunk_01,
     fixture_chunk_02,
@@ -57195,7 +57519,8 @@ static int (* const FIXTURE_CHUNKS[36])(fixture_ctx *) = {
     fixture_chunk_32,
     fixture_chunk_33,
     fixture_chunk_34,
-    fixture_chunk_35
+    fixture_chunk_35,
+    fixture_chunk_36
 };
 
 int main(int argc, char **argv)
@@ -57592,7 +57917,8 @@ int main(int argc, char **argv)
                 (!strcmp(o->module, "DSWAP.EXE") && o->seg == 0 && o->ip == 0x0BCF) ||   /* leaves the decoded string on its private stack */
                 (!strcmp(o->module, "MPS_LOGO.EXE") && o->seg == 0x0146 && o->ip == 0x08CC);   /* returns by JMP with the vector left on the stack */
             const int mg03e8_ = entry_is("MGRAPHIC.EXE", 0x019C, 0x03E8) && popped == (uint16_t)0xFFFE;   /* JMP SI with the return word popped and two words pushed */
-            if ((unsigned)steps >= g_step_cap || ((popped < 2 || popped > 18) && !(popped == 0 && wait_prefix_boundary(a, cs, entry_sp)) && !(setargv_ && (uint16_t)(0u - popped) < 0x400u) && !stackchk_ && !mg03e8_)) { if (getenv("FLWHY") && o->ip == 0x0815) printf("why1 s=%d steps=%d popped=%u\n", s, steps, popped); if (g_cov >= 0) g_cov_skips[(unsigned)steps >= g_step_cap ? 1 : 2]++; ms++; restore(); continue; }
+            const int wflush_ = entry_is("END.EXE", 0x0000, 0x5D1D) && popped == 0x16u;
+            if ((unsigned)steps >= g_step_cap || ((popped < 2 || popped > 18) && !(popped == 0 && wait_prefix_boundary(a, cs, entry_sp)) && !(setargv_ && (uint16_t)(0u - popped) < 0x400u) && !stackchk_ && !mg03e8_ && !wflush_)) { if (getenv("FLWHY") && o->ip == 0x0815) printf("why1 s=%d steps=%d popped=%u\n", s, steps, popped); if (g_cov >= 0) g_cov_skips[(unsigned)steps >= g_step_cap ? 1 : 2]++; ms++; restore(); continue; }
             /* A random state that makes the original write over its own code
              * (a copy aimed at the routine) runs instructions it was not; the
              * game never does, and no equivalent can follow it. The window is

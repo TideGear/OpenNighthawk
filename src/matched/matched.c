@@ -12764,7 +12764,7 @@ static int dswap_write_flush(machine_t *m) { return sm4_write_flush(m, 0x1FD3, 0
  * answer is the bytes written less the CRs added. With stackavail at or
  * under A8h the original's stack check runs from 0x0F859. Room is checked
  * at each turn of the copy and after every call. */
-typedef struct { uint16_t entry, nfile, flags, hook, x, avail; } sm4_write_t;
+typedef struct { uint16_t entry, nfile, flags, hook, x, avail, chkstk; } sm4_write_t;
 
 /* STOSB, and the string step, written out: MSVC at /O2 does not finish
  * compiling x86_stos inside a loop here. */
@@ -12842,10 +12842,22 @@ static int sm4_write(machine_t *m, const sm4_write_t *w)
         goto binary;
     }
     if (!guest_call(m, w->avail, SM4_AT(0x60))) return 1;          /* stackavail */
-    SM4_NEED(14, SM4_AT(0x60));
+    SM4_NEED(2, SM4_AT(0x60));
     alu_sub(c, c->r[R_AX], 0xA8, 1, 0);
     c->icount += 2;
-    if (x86_cond(c, 0x6)) { c->ip = SM4_AT(0xAB); return 1; }    /* too little stack: the original's check */
+    if (x86_cond(c, 0x6)) {
+        if (w->chkstk) {                                          /* too little stack: mov ax, -4; call chkstk */
+            SM4_NEED(1, SM4_AT(0xAB));
+            c->r[R_AX] = 0xFFFC;
+            c->icount += 1;
+            SM4_NEED(1, SM4_AT(0xAE));
+            if (!guest_call_pop(m, w->chkstk, SM4_AT(0xB1), 4)) return 1;
+            return 1;
+        }
+        c->ip = SM4_AT(0xAB);
+        return 1;
+    }
+    SM4_NEED(12, SM4_AT(0x65));
     c->r[R_SP] = (uint16_t)alu_sub(c, c->r[R_SP], 2, 1, 0);
     c->r[R_BX] = c->r[R_SP];                                      /* the buffer's end */
     c->r[R_DX] = 0x0200;
@@ -12938,12 +12950,15 @@ binary:                                                           /* 0x0F8B7 */
     c->icount += 1;                                               /* jmp to the ending */
     return sm4_dos_end(m, w->x, SM4_KEEP, 0);
 }
-static const sm4_write_t SM4_WRITE_VGAME = { 0xF7AE, 0x926F, 0x9271, 0x9408, 0xF0CC, 0xF908 };
-static const sm4_write_t SM4_WRITE_PLAYER = { 0x20EC, 0x1A67, 0x1A69, 0x1CB6, 0x186E, 0x237E };
-static const sm4_write_t SM4_WRITE_DSWAP = { 0x1F22, 0x26CF, 0x26D1, 0x28DA, 0x13EA, 0x2064 };
+static const sm4_write_t SM4_WRITE_VGAME = { 0xF7AE, 0x926F, 0x9271, 0x9408, 0xF0CC, 0xF908, 0 };
+static const sm4_write_t SM4_WRITE_PLAYER = { 0x20EC, 0x1A67, 0x1A69, 0x1CB6, 0x186E, 0x237E, 0 };
+static const sm4_write_t SM4_WRITE_DSWAP = { 0x1F22, 0x26CF, 0x26D1, 0x28DA, 0x13EA, 0x2064, 0 };
+static const sm4_write_t SM4_WRITE_END = { 0x5C6C, 0x512F, 0x5131, 0x533A, 0x5482, 0x5DAE, 0x5B4E };
 static int vgame_write(machine_t *m) { return sm4_write(m, &SM4_WRITE_VGAME); }
 static int player_write(machine_t *m) { return sm4_write(m, &SM4_WRITE_PLAYER); }
 static int dswap_write(machine_t *m) { return sm4_write(m, &SM4_WRITE_DSWAP); }
+static int end_write(machine_t *m) { return sm4_write(m, &SM4_WRITE_END); }
+static int end_write_flush(machine_t *m) { return sm4_write_flush(m, 0x5D1D, 0); }
 
 /* VGAME 0x0E876, the run-time's exit with its three other entries: exit(code)
  * at +0 (CX 0), _exit(code) at +7 (CX 1), _cexit() at +0Fh (CX 100h, SI and
@@ -20476,6 +20491,7 @@ typedef struct {
     uint16_t out, err, prn;             /* the streams that write alone on a device */
     uint16_t handle_flags;              /* a byte per handle */
     uint16_t write, getbuf, lseek;      /* the low-level write, the buffer allocator, the seek */
+    int far;                            /* nonzero for MPS_LOGO far-code model (push cs; call near; retf) */
 } st3_flsbuf_t;
 
 static int st3_flsbuf(machine_t *m, const st3_flsbuf_t *s)
@@ -20487,7 +20503,7 @@ static int st3_flsbuf(machine_t *m, const st3_flsbuf_t *s)
     c->r[R_BP] = c->r[R_SP];
     cpu_push16(c, c->r[R_SI]);
     cpu_push16(c, c->r[R_DI]);
-    c->r[R_SI] = bp_get(c, 6);
+    c->r[R_SI] = bp_get(c, s->far ? 8 : 6);
     const uint16_t si = c->r[R_SI];
     uint8_t fl = ds_get8(c, (uint16_t)(si + 6));
     set_r8(c, R_AL, fl);
@@ -20543,12 +20559,18 @@ static int st3_flsbuf(machine_t *m, const st3_flsbuf_t *s)
 single:                                                           /* 0x099F5: write(handle, &ch, 1) */
     c->r[R_CX] = 1;
     cpu_push16(c, c->r[R_CX]);
-    c->r[R_DI] = (uint16_t)(c->r[R_BP] + 4);
+    c->r[R_DI] = (uint16_t)(c->r[R_BP] + (s->far ? 6 : 4));
     cpu_push16(c, c->r[R_DI]);
     cpu_push16(c, c->r[R_BX]);
-    c->icount += 5;
-    if (!guest_call(m, s->write, AT(0x6F))) return 1;
-    ST2_NEED(12, AT(0x6F));
+    if (s->far) {
+        cpu_push16(c, c->seg[S_CS]);
+        c->icount += 6;
+        if (!guest_call_pop(m, s->write, AT(0x70), 2)) return 1;
+    } else {
+        c->icount += 5;
+        if (!guest_call(m, s->write, AT(0x6F))) return 1;
+    }
+    ST2_NEED(12, AT(s->far ? 0x70 : 0x6F));
     c->r[R_SP] = (uint16_t)alu_add(c, c->r[R_SP], 6, 1, 0);
     c->r[R_CX] = 1;
     c->icount += 3;
@@ -20557,8 +20579,8 @@ get_buffer:                                                       /* 0x09A12 */
     cpu_push16(c, c->r[R_BX]);
     cpu_push16(c, c->r[R_SI]);
     c->icount += 2;
-    if (!guest_call(m, s->getbuf, AT(0x85))) return 1;
-    ST2_NEED(28, AT(0x85));
+    if (!guest_call(m, s->getbuf, AT(s->far ? 0x86 : 0x85))) return 1;
+    ST2_NEED(29, AT(s->far ? 0x86 : 0x85));
     c->r[R_BX] = cpu_pop16(c);
     c->r[R_BX] = cpu_pop16(c);
     alu_logic(c, ds_get8(c, (uint16_t)(c->r[R_SI] + 6)) & 0x08, 0);
@@ -20579,15 +20601,21 @@ buffered:                                                         /* 0x09A1F */
     cpu_push16(c, c->r[R_CX]);
     cpu_push16(c, ds_get(c, (uint16_t)(c->r[R_SI] + 4)));
     cpu_push16(c, c->r[R_BX]);
-    c->icount += 4;
-    if (!guest_call(m, s->write, AT(0xA9))) return 1;
-    ST2_NEED(14, AT(0xA9));
+    if (s->far) {
+        cpu_push16(c, c->seg[S_CS]);
+        c->icount += 5;
+        if (!guest_call_pop(m, s->write, AT(0xAB), 2)) return 1;
+    } else {
+        c->icount += 4;
+        if (!guest_call(m, s->write, AT(0xA9))) return 1;
+    }
+    ST2_NEED(14, AT(s->far ? 0xAB : 0xA9));
     c->r[R_SP] = (uint16_t)alu_add(c, c->r[R_SP], 6, 1, 0);
     c->r[R_CX] = cpu_pop16(c);
     c->icount += 2;
 store:                                                            /* 0x09A3F: ch first in the buffer */
     c->r[R_DI] = ds_get(c, (uint16_t)(c->r[R_SI] + 4));
-    c->r[R_DX] = bp_get(c, 4);
+    c->r[R_DX] = bp_get(c, s->far ? 6 : 4);
     ds_put8(c, c->r[R_DI], get_r8(c, R_DL));
     c->icount += 3;
 compare:                                                          /* 0x09A47: all written? */
@@ -20595,7 +20623,7 @@ compare:                                                          /* 0x09A47: al
     c->icount += 2;
     if (!(c->flags & F_ZF)) goto fail;
     c->r[R_AX] = (uint16_t)alu_logic(c, 0, 1);
-    set_r8(c, R_AL, bp_get8(c, 4));
+    set_r8(c, R_AL, bp_get8(c, s->far ? 6 : 4));
     c->icount += 3;
     goto out;
 empty:                                                            /* 0x09A52 */
@@ -20608,9 +20636,15 @@ empty:                                                            /* 0x09A52 */
     cpu_push16(c, c->r[R_AX]);
     cpu_push16(c, c->r[R_AX]);
     cpu_push16(c, c->r[R_BX]);
-    c->icount += 5;
-    if (!guest_call(m, s->lseek, AT(0xD3))) return 1;
-    ST2_NEED(16, AT(0xD3));
+    if (s->far) {
+        cpu_push16(c, c->seg[S_CS]);
+        c->icount += 6;
+        if (!guest_call_pop(m, s->lseek, AT(0xD6), 2)) return 1;
+    } else {
+        c->icount += 5;
+        if (!guest_call(m, s->lseek, AT(0xD3))) return 1;
+    }
+    ST2_NEED(16, AT(s->far ? 0xD6 : 0xD3));
     c->r[R_SP] = (uint16_t)alu_add(c, c->r[R_SP], 8, 1, 0);
     c->r[R_AX] = (uint16_t)alu_logic(c, 0, 1);
     c->r[R_CX] = c->r[R_AX];
@@ -20628,13 +20662,16 @@ out:                                                              /* 0x09A6E */
     c->r[R_SI] = cpu_pop16(c);
     c->r[R_BP] = cpu_pop16(c);
     c->icount += 4;
-    near_ret(c);
+    if (s->far) far_ret(c);
+    else near_ret(c);
     return 1;
 }
-static const st3_flsbuf_t ST3_FLSBUF_START = { 0x9992, 0xAEA6, 0xAF46, 0xAEAE, 0xAEB6, 0xAEC6, 0xAE61, 0xA31A, 0xA4DE, 0xA520 };
-static const st3_flsbuf_t ST3_FLSBUF_END = { 0x54D8, 0x5172, 0x5212, 0x517A, 0x5182, 0x5192, 0x5131, 0x5C6C, 0x5B66, 0x5096 };
+static const st3_flsbuf_t ST3_FLSBUF_START = { 0x9992, 0xAEA6, 0xAF46, 0xAEAE, 0xAEB6, 0xAEC6, 0xAE61, 0xA31A, 0xA4DE, 0xA520, 0 };
+static const st3_flsbuf_t ST3_FLSBUF_END = { 0x54D8, 0x5172, 0x5212, 0x517A, 0x5182, 0x5192, 0x5131, 0x5C6C, 0x5B66, 0x5096, 0 };
+static const st3_flsbuf_t ST3_FLSBUF_MPS_LOGO = { 0x0C62, 0x027C, 0x031C, 0x0284, 0x028C, 0x029C, 0x0207, 0x15FA, 0x17D6, 0x181A, 1 };
 static int start_flsbuf(machine_t *m) { return st3_flsbuf(m, &ST3_FLSBUF_START); }
 static int end_flsbuf(machine_t *m) { return st3_flsbuf(m, &ST3_FLSBUF_END); }
+static int mps_logo_flsbuf(machine_t *m) { return st3_flsbuf(m, &ST3_FLSBUF_MPS_LOGO); }
 
 /* START 0x0885F and END 0x047FF, one picture row: the input position
  * [pos] (an offset into the input buffer at base) is made a pointer in
@@ -85976,10 +86013,10 @@ done:
  *   - The answer is the block's address in AX, or 0 (and DX:AX = 0:0, by the CDQ) when none could be
  *     made. SI and DI are saved and restored; the frame is BP's.
  * The two helpers are plain near calls taking their input in registers and no stack arguments. */
-static int setup_malloc(machine_t *m)
+static int malloc_at(machine_t *m, uint16_t entry, uint16_t heap, uint16_t search, uint16_t grow)
 {
     cpu_t *c = &m->cpu;
-    enum { SIZE = 4, HEAP = 0x0E4A, SEARCH = 0x1D92, GROW = 0x1C4A, LARGEST = 0xFFE8 };
+    enum { SIZE = 4, LARGEST = 0xFFE8 };
 #define XB(n_, at_) do { SM4_NEED((n_), (at_)); c->icount += (n_); } while (0)
 #define XRUN(call_) do { const uint64_t until_ = m->run_until; \
     if (m->run_until > c->stop_at) m->run_until = c->stop_at; \
@@ -85987,7 +86024,7 @@ static int setup_malloc(machine_t *m)
 #define XNEAR(at_, target_, ret_) do { SM4_NEED(1, (at_)); XRUN(guest_call_pop(m, (target_), (ret_), 0)); } while (0)
     if (!room(c, 7)) return 0;
     /* push bp / mov bp, sp / push si / push di / mov cx, size / cmp cx, -18h / ja */
-    XB(7, 0x1D69);
+    XB(7, entry);
     x86_push_reg(c, R_BP);
     c->r[R_BP] = c->r[R_SP];
     x86_push_reg(c, R_SI);
@@ -85995,23 +86032,23 @@ static int setup_malloc(machine_t *m)
     c->r[R_CX] = bp_get(c, SIZE);
     alu_op(c, 7, c->r[R_CX], (uint16_t)(int16_t)(int8_t)0xE8, 1);
     if (x86_cond(c, 7)) goto none;                                /* above FFE8h */
-    XB(1, 0x1D76);
-    c->r[R_BX] = HEAP;
-    XNEAR(0x1D79, SEARCH, 0x1D7C);                            /* a free block? */
-    XB(1, 0x1D7C);
+    XB(1, (uint16_t)(entry + 0x0D));
+    c->r[R_BX] = heap;
+    XNEAR((uint16_t)(entry + 0x10), search, (uint16_t)(entry + 0x13));   /* a free block? */
+    XB(1, (uint16_t)(entry + 0x13));
     if (x86_cond(c, 3)) goto done;                                /* jae: found */
-    XNEAR(0x1D7E, GROW, 0x1D81);                              /* grow the heap */
-    XB(1, 0x1D81);
+    XNEAR((uint16_t)(entry + 0x15), grow, (uint16_t)(entry + 0x18));     /* grow the heap */
+    XB(1, (uint16_t)(entry + 0x18));
     if (x86_cond(c, 2)) goto none;                                /* jb: it could not */
-    XNEAR(0x1D83, SEARCH, 0x1D86);                            /* and look again */
-    XB(1, 0x1D86);
+    XNEAR((uint16_t)(entry + 0x1A), search, (uint16_t)(entry + 0x1D));   /* and look again */
+    XB(1, (uint16_t)(entry + 0x1D));
     if (x86_cond(c, 3)) goto done;
 none:
-    XB(3, 0x1D88);
+    XB(3, (uint16_t)(entry + 0x1F));
     c->r[R_AX] = (uint16_t)alu_op(c, 6, c->r[R_AX], c->r[R_AX], 1);
     c->r[R_DX] = (c->r[R_AX] & 0x8000) ? 0xFFFF : 0x0000;         /* cdq */
 done:
-    XB(4, 0x1D8D);
+    XB(4, (uint16_t)(entry + 0x24));
     c->r[R_DI] = cpu_pop16(c);
     c->r[R_SI] = cpu_pop16(c);
     c->r[R_BP] = cpu_pop16(c);
@@ -86021,6 +86058,8 @@ done:
 #undef XRUN
 #undef XB
 }
+static int setup_malloc(machine_t *m) { return malloc_at(m, 0x1D69, 0x0E4A, 0x1D92, 0x1C4A); }
+static int end_nmalloc(machine_t *m) { return malloc_at(m, 0x5DE1, 0x50EE, 0x5E0A, 0x5E86); }
 
 /* PLAYER 0x00520, the current video mode: BIOS INT 10h function 0Fh through the C library's
  * int86 (0x013CE; plain RET, so the caller drops what it pushed). A near frame with a 0Eh-byte
@@ -108740,6 +108779,11 @@ static const recomp_override MATCHED[] = {
     { "matched", "SETUP.EXE", SETUP_47304, 0x0000, 0x1BED, setup_nmsg_write, "look up runtime message and write to stderr", 1 },
     { "matched", "VGAME.EXE", VGAME_47304, 0x0000, 0xF097, vgame_nmsg_write, "look up runtime message and write to stderr", 1 },
     { "matched", "END.EXE", END_47304, 0x0000, 0x10C1, end_create_write_close_far, "create a path, write caller far-buffer slice, and close handle", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x5C6C, end_write, "write to a file handle, text mode translated", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x5D1D, end_write_flush, "flush the translated write buffer", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x5DE1, end_nmalloc, "allocate from the near heap", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x5E0A, heap_search, "near-heap free-block search", 1 },
+    { "matched", "MPS_LOGO.EXE", MPS_LOGO_47304, 0x0146, 0x0C62, mps_logo_flsbuf, "write a character to a full stream", 2 },
 };
 
 void matched_register(void)
