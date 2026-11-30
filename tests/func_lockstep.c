@@ -1848,6 +1848,13 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "START.EXE", 0x8BA0, 0x8BA0, 0x001A },
     { "START.EXE", 0x8BBA, 0x8BBA, 0x0018 },
     { "START.EXE", 0x8BD2, 0x8BD2, 0x0018 },
+    { "VGAME.EXE", 0x0190, 0x0190, 0x0052 },
+    { "VGAME.EXE", 0x01E2, 0x01E2, 0x0039 },
+    { "VGAME.EXE", 0x0544, 0x0544, 0x0012 },
+    { "VGAME.EXE", 0x0556, 0x0556, 0x003B },
+    { "VGAME.EXE", 0x0591, 0x0591, 0x0037 },
+    { "VGAME.EXE", 0x05C8, 0x05C8, 0x000B },
+    { "VGAME.EXE", 0x05D3, 0x05D3, 0x012C },
 };
 static uint16_t g_from, g_span = 0x300; /* the routine under test's code: from g_from, g_span bytes */
 
@@ -2813,6 +2820,13 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "START.EXE", 0, 0x8BA0, 0x001A, 15, 15, "zero bytes in DS via rep stosb" },
     { "START.EXE", 0, 0x8BBA, 0x0018, 14, 14, "fill words in DS via rep stosw" },
     { "START.EXE", 0, 0x8BD2, 0x0018, 16, 16, "copy words from far src to far dst via rep movsw" },
+    { "VGAME.EXE", 0x1452, 0x0190, 0x0052, 42, 41, "2D Euclidean magnitude using quarter-square table" },
+    { "VGAME.EXE", 0x1452, 0x01E2, 0x0039, 29, 29, "3D Euclidean magnitude using two 2D steps" },
+    { "VGAME.EXE", 0x1452, 0x0544, 0x0012, 10, 10, "Q15 fixed-point multiply returning DX:AX" },
+    { "VGAME.EXE", 0x1452, 0x0556, 0x003B, 30, 30, "signed mul-div with zero/overflow guard" },
+    { "VGAME.EXE", 0x1452, 0x0591, 0x0037, 29, 29, "signed 32-by-16 divide clamped to +/-32767" },
+    { "VGAME.EXE", 0x1452, 0x05C8, 0x000B, 6, 6, "signed 16x16 multiply returning DX:AX" },
+    { "VGAME.EXE", 0x1452, 0x05D3, 0x012C, 110, 110, "alternate rotation matrix from three Euler angles" },
 };
 /* Routines whose arms end the program: the named code sets AH = 4Ch and leaves the INT 21h at `end` to
  * the original code, where the machine's DOS ends the program (here the harness answers it and the
@@ -56669,6 +56683,53 @@ FL_NOINLINE static int fixture_chunk_34(fixture_ctx *fx)
             small[1] = (o->ip == 0x4B26 || o->ip == 0x8B86) ? dst_off : (uint16_t)XRAND();
             small[2] = cnt;
         }
+#undef XPICK
+#undef XRAND
+#undef XW16
+#undef XW8
+    }
+    if (!strcmp(o->module, "VGAME.EXE") && o->seg == 0x1452 && (
+        o->ip == 0x0190 || o->ip == 0x01E2 || o->ip == 0x0544 || o->ip == 0x0556
+        || o->ip == 0x0591 || o->ip == 0x05C8 || o->ip == 0x05D3)) {
+#define XW8(s_,o_,v_) do { uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
+#define XW16(s_,o_,v_) do { uint16_t v__=(uint16_t)(v_);XW8((s_),(o_),v__);XW8((s_),(uint16_t)((o_)+1),v__>>8); } while(0)
+        uint32_t rng_ = (uint32_t)routine_seed(seed, o) + (uint32_t)s * 2654435761u;
+#define XRAND() (rng_ = rng_ * 1664525u + 1013904223u, rng_ >> 16)
+#define XPICK(n_) ((unsigned)(XRAND() % (n_)))
+        static const uint16_t sp_[16] = {
+            0, 1, 0xFFFF, 0x7FFF, 0x8000, 0x8001, 2, 0xFFFE,
+            0x4000, 0xC000, 0x3FFF, 0x00FF, 0x0100, 0xFF00, 0x0010, 0x7FFE
+        };
+#define XVAL(dst_) do { unsigned q_=XRAND()%8; if(q_<2) dst_=sp_[XRAND()%16]; \
+    else if(q_<4) dst_=(uint16_t)(XRAND()%0x40); \
+    else if(q_<5) dst_=(uint16_t)(-(int)(XRAND()%0x40)); \
+    else dst_=(uint16_t)XRAND(); } while(0)
+        const uint16_t dg = 0x5000;
+        seg[S_DS] = dg; seg[S_SS] = (s & 4) ? 0x6000 : dg; r[R_SP] = 0xF000;
+        flags = (uint16_t)(flags & (0xFFFFu ^ F_DF));
+        g_fixture_args = 1;
+        g_probe_sweep_all = (s & 15) == 1 ? 1 : 0;
+        if (o->ip == 0x0190) {
+            uint16_t x, y; XVAL(x); XVAL(y);
+            if (XPICK(6) == 0) y = x;
+            else if (XPICK(6) == 1) y = (uint16_t)-(int16_t)x;
+            small[0] = x; small[1] = y;
+        } else if (o->ip == 0x01E2) {
+            uint16_t x, y, z; XVAL(x); XVAL(y); XVAL(z);
+            if (XPICK(5) == 0) { x = 0x8000; y = 0x8000; }
+            small[0] = x; small[1] = y; small[2] = z;
+        } else if (o->ip == 0x0556 || o->ip == 0x0591) {
+            uint16_t a, b, c_; XVAL(a); XVAL(b); XVAL(c_);
+            if (XPICK(8) == 0) c_ = 0;
+            small[0] = a; small[1] = b; small[2] = c_;
+        } else if (o->ip == 0x05D3) {
+            uint16_t a, b, c_; XVAL(a); XVAL(b); XVAL(c_);
+            const uint16_t di = (uint16_t)(0x2000 + 2 * (XRAND() % 0x200));
+            small[0] = a; small[1] = b; small[2] = c_; small[3] = di;
+        } else {
+            XVAL(small[0]); XVAL(small[1]);
+        }
+#undef XVAL
 #undef XPICK
 #undef XRAND
 #undef XW16
