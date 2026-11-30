@@ -313,10 +313,10 @@
     "creditable_bytes": 165548,
     "supplemental": {
       "basis": "census plus executed and reviewed static code in all 17 game code files",
-      "bytes": 43750,
+      "bytes": 43414,
       "credited": 33424,
       "reviewed_static_bytes": 9455,
-      "original_reviewed_bytes": 794,
+      "original_reviewed_bytes": 1130,
       "by_module": {
         "ASOUND.117": {
           "bytes": 5846,
@@ -325,10 +325,10 @@
           "original_reviewed_bytes": 0
         },
         "ASOUND.LOG": {
-          "bytes": 3760,
+          "bytes": 3712,
           "credited": 3645,
           "reviewed_static_bytes": 0,
-          "original_reviewed_bytes": 0
+          "original_reviewed_bytes": 48
         },
         "DSWAP": {
           "bytes": 2210,
@@ -397,10 +397,10 @@
           "original_reviewed_bytes": 0
         },
         "RSOUND.LOG": {
-          "bytes": 3436,
+          "bytes": 3388,
           "credited": 3353,
           "reviewed_static_bytes": 0,
-          "original_reviewed_bytes": 0
+          "original_reviewed_bytes": 48
         },
         "SETUP": {
           "bytes": 4000,
@@ -415,10 +415,10 @@
           "original_reviewed_bytes": 0
         },
         "VGAME": {
-          "bytes": 8633,
+          "bytes": 8393,
           "credited": 6583,
           "reviewed_static_bytes": 1784,
-          "original_reviewed_bytes": 2
+          "original_reviewed_bytes": 242
         }
       },
       "other_modules_executed_bytes": {},
@@ -434,12 +434,12 @@
       "basis": "every instruction byte a validated route capture executes in the 17 game code files",
       "denominator": 163907,
       "matched_route_run": 160095,
-      "stays_original_reviewed": 2631,
-      "score": 0.9927946945523987,
+      "stays_original_reviewed": 2967,
+      "score": 0.994844637507855,
       "fixture_only": 34004,
-      "remaining": 1181,
+      "remaining": 845,
       "original_awaiting_review": 0,
-      "reviewed_entries": 1907,
+      "reviewed_entries": 1928,
       "checklist": {
         "bytes": 47952,
         "with_reviewed_entry": 47952,
@@ -472,10 +472,10 @@
         }
       },
       "crosscheck": {
-        "previous_scope_distinct": 209228,
-        "denominator_in_previous_scope": 161276,
-        "denominator_outside_previous_scope": 2631,
-        "previous_scope_occurrences": 209298,
+        "previous_scope_distinct": 208892,
+        "denominator_in_previous_scope": 160940,
+        "denominator_outside_previous_scope": 2967,
+        "previous_scope_occurrences": 208962,
         "previous_scope_shared_row_bytes": 70
       },
       "by_module": {
@@ -493,13 +493,13 @@
         "ASOUND.LOG": {
           "denominator": 2615,
           "matched_route_run": 2500,
-          "stays_original_reviewed": 0,
+          "stays_original_reviewed": 48,
           "fixture_only": 1145,
-          "remaining": 115,
+          "remaining": 67,
           "original_awaiting_review": 0,
           "not_in_denominator": 1145,
           "not_in_denominator_reviewed": 1145,
-          "in_previous_scope": 2615
+          "in_previous_scope": 2567
         },
         "DSWAP": {
           "denominator": 3661,
@@ -625,13 +625,13 @@
         "RSOUND.LOG": {
           "denominator": 2128,
           "matched_route_run": 2045,
-          "stays_original_reviewed": 0,
+          "stays_original_reviewed": 48,
           "fixture_only": 1308,
-          "remaining": 83,
+          "remaining": 35,
           "original_awaiting_review": 0,
           "not_in_denominator": 1308,
           "not_in_denominator_reviewed": 1308,
-          "in_previous_scope": 2128
+          "in_previous_scope": 2080
         },
         "SETUP": {
           "denominator": 3689,
@@ -658,13 +658,13 @@
         "VGAME": {
           "denominator": 72569,
           "matched_route_run": 71612,
-          "stays_original_reviewed": 633,
+          "stays_original_reviewed": 873,
           "fixture_only": 9561,
-          "remaining": 324,
+          "remaining": 84,
           "original_awaiting_review": 0,
           "not_in_denominator": 12105,
           "not_in_denominator_reviewed": 12105,
-          "in_previous_scope": 71936
+          "in_previous_scope": 71696
         }
       }
     }
