@@ -106218,21 +106218,30 @@ static int vgame_rotation_from_angles_alt(machine_t *m)
     return 1;
 }
 
-static int setup_int_set_ac8_ff(machine_t *m)
+static int int_set_byte_ff_iret(cpu_t *c, uint16_t seg_imm_ip, uint16_t dst_off)
 {
-    cpu_t *c = &m->cpu;
     if (!room(c, 8)) return 0;
-    const uint16_t dseg = seg_read16(c, c->seg[S_CS], 0x0C78);
+    const uint16_t dseg = seg_read16(c, c->seg[S_CS], seg_imm_ip);
     cpu_push16(c, c->seg[S_DS]);
     cpu_push16(c, c->r[R_AX]);
     c->r[R_AX] = dseg;
     c->seg[S_DS] = dseg;
-    mem_write8(c, phys(c->seg[S_DS], 0x0AC8), 0xFF);
+    mem_write8(c, phys(c->seg[S_DS], dst_off), 0xFF);
     c->r[R_AX] = cpu_pop16(c);
     c->seg[S_DS] = cpu_pop16(c);
     x86_iret(c);
     c->icount += 8;
     return 1;
+}
+
+static int setup_int_set_ac8_ff(machine_t *m)
+{
+    return int_set_byte_ff_iret(&m->cpu, 0x0C78, 0x0AC8);
+}
+
+static int vgame_int_set_2624_ff(machine_t *m)
+{
+    return int_set_byte_ff_iret(&m->cpu, 0x1BB6, 0x2624);
 }
 
 static int setup_timer_rate(machine_t *m)
@@ -106522,6 +106531,383 @@ static int setup_copy_14_words_to_df4(machine_t *m)
     c->icount += 4;
     return 1;
 }
+
+static int vgame_ai_engage_target(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 8)) return 0;
+    x86_enter(c, 8, 0);
+    cpu_push16(c, c->r[R_SI]);
+    alu_logic(c, mem_read8(c, phys(c->seg[S_DS], 0x9912)) & 0xFu, 0);
+    if (!(c->flags & F_ZF)) { c->icount += 5; goto done; }
+    c->icount += 4;
+    SM4_NEED(11, 0x5746);
+    {
+        uint16_t si = (uint16_t)x86_shift(c, 5, ds_get(c, 0xC0DE), 0xB, 1);
+        si = (uint16_t)x86_shift(c, 4, si, 4, 1);
+        c->r[R_SI] = si;
+        const uint16_t bx = (uint16_t)x86_shift(c, 5, ds_get(c, 0xC0D0), 0xB, 1);
+        c->r[R_BX] = bx;
+        alu_logic(c, mem_read8(c, phys(c->seg[S_DS], (uint16_t)(bx + si - 0x4E60))) & 0x10u, 0);
+        if (c->flags & F_ZF) { c->icount += 8; goto done; }
+        c->icount += 7;
+    }
+    SM4_NEED(6, 0x5761);
+    alu_sub(c, ds_get(c, 0x98A4), 0, 1, 0);
+    if (!(c->flags & F_ZF)) { c->icount += 3; goto done; }
+    c->icount += 2;
+    SM4_NEED(10, 0x576B);
+    set_r8(c, R_AL, mem_read8(c, phys(c->seg[S_DS], 0x9912)));
+    c->r[R_AX] = (uint16_t)alu_logic(c, c->r[R_AX] & 0x70u, 1);
+    c->r[R_AX] = (uint16_t)x86_shift(c, 7, c->r[R_AX], 4, 1);
+    bp_put(c, -4, c->r[R_AX]);
+    c->r[R_BX] = x86_imul3(c, c->r[R_AX], 0x1C);
+    alu_sub(c, ds_get(c, (uint16_t)(c->r[R_BX] + 0x3C48)), 0, 1, 0);
+    if (!(c->flags & F_ZF)) { c->icount += 8; goto done; }
+    cpu_push16(c, 0x800);
+    c->r[R_SI] = c->r[R_BX];
+    c->icount += 9;
+    if (!guest_call(m, 0xC88C, 0x578C)) return 1;
+    SM4_NEED(7, 0x578C);
+    c->r[R_BX] = cpu_pop16(c);
+    set_r8(c, R_CH, mem_read8(c, phys(c->seg[S_DS], 0xC0D1)));
+    c->r[R_CX] = (uint16_t)alu_logic(c, c->r[R_CX] & 0xF800u, 1);
+    c->r[R_AX] = (uint16_t)alu_add(c, c->r[R_AX], c->r[R_CX], 1, 0);
+    ds_put(c, (uint16_t)(c->r[R_SI] + 0x3C3A), c->r[R_AX]);
+    cpu_push16(c, 0x800);
+    c->icount += 6;
+    if (!guest_call(m, 0xC88C, 0x57A1)) return 1;
+    SM4_NEED(16, 0x57A1);
+    c->r[R_BX] = cpu_pop16(c);
+    set_r8(c, R_CH, mem_read8(c, phys(c->seg[S_DS], 0xC0DF)));
+    c->r[R_CX] = (uint16_t)alu_logic(c, c->r[R_CX] & 0xF800u, 1);
+    c->r[R_AX] = (uint16_t)alu_add(c, c->r[R_AX], c->r[R_CX], 1, 0);
+    c->r[R_BX] = x86_imul3(c, bp_get(c, -4), 0x1C);
+    ds_put(c, (uint16_t)(c->r[R_BX] + 0x3C3C), c->r[R_AX]);
+    c->r[R_AX] = (uint16_t)alu_sub(c, ds_get(c, 0xC0D0), ds_get(c, (uint16_t)(c->r[R_BX] + 0x3C3A)), 1, 0);
+    bp_put(c, -6, c->r[R_AX]);
+    c->r[R_CX] = (uint16_t)alu_sub(c, ds_get(c, 0xC0DE), ds_get(c, (uint16_t)(c->r[R_BX] + 0x3C3C)), 1, 0);
+    bp_put(c, -8, c->r[R_CX]);
+    cpu_push16(c, c->r[R_CX]);
+    cpu_push16(c, c->r[R_AX]);
+    c->r[R_SI] = c->r[R_BX];
+    c->icount += 15;
+    if (!guest_call(m, 0xC6B3, 0x57D0)) return 1;
+    SM4_NEED(10, 0x57D0);
+    c->r[R_BX] = cpu_pop16(c);
+    c->r[R_BX] = cpu_pop16(c);
+    set_r8(c, R_CH, (uint8_t)alu_sub(c, 4, mem_read8(c, phys(c->seg[S_DS], 0x3686)), 0, 0));
+    set_r8(c, R_CL, (uint8_t)alu_sub(c, 0, 0, 0, 0));
+    alu_sub(c, c->r[R_AX], c->r[R_CX], 1, 0);
+    c->icount += 7;
+    if (x86_cond(c, 6)) goto done;
+    SM4_NEED(9, 0x57DE);
+    ds_put(c, (uint16_t)(c->r[R_SI] + 0x3C3E), 0);
+    c->r[R_AX] = (uint16_t)x86_shift(c, 7, ds_get(c, 0x35F0), 6, 1);
+    ds_put(c, (uint16_t)(c->r[R_SI] + 0x3C40), c->r[R_AX]);
+    c->r[R_AX] = (uint16_t)alu_sub(c, 0, bp_get(c, -8), 1, 0);
+    cpu_push16(c, c->r[R_AX]);
+    cpu_push16(c, bp_get(c, -6));
+    c->icount += 8;
+    if (!guest_call(m, 0xC702, 0x57FA)) return 1;
+    SM4_NEED(12, 0x57FA);
+    c->r[R_BX] = cpu_pop16(c);
+    c->r[R_BX] = cpu_pop16(c);
+    ds_put(c, (uint16_t)(c->r[R_SI] + 0x3C42), c->r[R_AX]);
+    ds_put(c, (uint16_t)(c->r[R_SI] + 0x3C44), 0x2000);
+    c->r[R_AX] = ds_get(c, (uint16_t)(c->r[R_SI] + 0x3C40));
+    c->r[R_DX] = (c->r[R_AX] & 0x8000u) ? 0xFFFFu : 0x0000u;
+    cpu_push16(c, c->r[R_DX]);
+    cpu_push16(c, c->r[R_AX]);
+    c->r[R_AX] = ds_get(c, 0x35EE);
+    x86_imul16(c, ds_get(c, 0x368E));
+    set_r8(c, R_CL, 4);
+    c->icount += 11;
+    if (!guest_call(m, 0xEF68, 0x5819)) return 1;
+    SM4_NEED(3, 0x5819);
+    cpu_push16(c, c->r[R_DX]);
+    cpu_push16(c, c->r[R_AX]);
+    c->icount += 2;
+    if (!guest_call_pop(m, 0xEE9C, 0x581E, 8)) return 1;
+    SM4_NEED(6, 0x581E);
+    ds_put(c, (uint16_t)(c->r[R_SI] + 0x3C48), c->r[R_AX]);
+    ds_put(c, (uint16_t)(c->r[R_SI] + 0x3C4A), 0x21);
+    ds_put(c, (uint16_t)(c->r[R_SI] + 0x3C50), 1);
+    cpu_push16(c, 0x35E6);
+    cpu_push16(c, 0x98A6);
+    c->icount += 5;
+    if (!guest_call(m, 0xEB50, 0x5837)) return 1;
+    SM4_NEED(5, 0x5837);
+    c->r[R_BX] = cpu_pop16(c);
+    c->r[R_BX] = cpu_pop16(c);
+    cpu_push16(c, 0x3E27);
+    cpu_push16(c, 0x98A6);
+    c->icount += 4;
+    if (!guest_call(m, 0xEB10, 0x5842)) return 1;
+    SM4_NEED(4, 0x5842);
+    c->r[R_BX] = cpu_pop16(c);
+    c->r[R_BX] = cpu_pop16(c);
+    cpu_push16(c, 0x98A6);
+    c->icount += 3;
+    if (!guest_call(m, 0x8A4F, 0x584A)) return 1;
+    SM4_NEED(2, 0x584A);
+    c->r[R_BX] = cpu_pop16(c);
+    c->icount += 1;
+    if (!guest_call(m, 0x56BB, 0x584E)) return 1;
+done:
+    SM4_NEED(3, 0x584E);
+    c->r[R_SI] = cpu_pop16(c);
+    x86_leave(c);
+    near_ret(c);
+    c->icount += 3;
+    return 1;
+}
+
+static int vgame_span_fill_solid(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 8)) return 0;
+    const uint32_t c_lo = phys(c->seg[S_CS], 0x02B4);
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    cpu_push16(c, c->r[R_DI]);
+    cpu_push16(c, c->r[R_SI]);
+    cpu_push16(c, c->r[R_BP]);
+    cpu_push16(c, c->seg[S_DS]);
+    c->seg[S_ES] = cpu_pop16(c);
+    c->icount += 7;
+    if (!guest_call_far(m, 0x02BC, 0x02C1)) return 1;
+    SM4_NEED(4, 0x02C1);
+    cpu_push16(c, c->r[R_AX]);
+    c->r[R_BX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 6));
+    c->r[R_AX] = ds_get(c, c->r[R_BX]);
+    c->icount += 3;
+    if (!guest_call_far(m, 0x02C7, 0x02CC)) return 1;
+    SM4_NEED(2, 0x02CC);
+    set_r8(c, R_AH, mem_read8(c, phys(c->seg[S_DS], (uint16_t)(c->r[R_BX] + 6))));
+    c->icount += 1;
+    if (!guest_call_far(m, 0x02CF, 0x02D4)) return 1;
+    SM4_NEED(1, 0x02D4);
+    if (!guest_call(m, 0x051F, 0x02D7)) return 1;
+    SM4_NEED(11, 0x02D7);
+    uint16_t cx = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 0xE));
+    uint16_t si = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 0xA));
+    ds_put(c, 0x2617, cx);
+    ds_put(c, 0x2615, si);
+    cx = (uint16_t)alu_sub(c, cx, si, 1, 0);
+    cx = (uint16_t)alu_inc(c, cx, 1);
+    si = (uint16_t)x86_shift(c, 4, si, 1, 1);
+    c->r[R_SI] = si;
+    c->r[R_DI] = (uint16_t)alu_add(c, 0x22A1, si, 1, 0);
+    c->r[R_AX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 8));
+    c->r[R_CX] = cx;
+    c->r[R_DX] = cx;
+    c->icount += 11;
+    if (mem_rep_loop(c, 0x02F5, c_lo, 0x6C, STR_STOS, 1)) return 1;
+    SM4_NEED(4, 0x02F7);
+    c->r[R_CX] = c->r[R_DX];
+    c->r[R_DI] = (uint16_t)alu_add(c, 0x2459, c->r[R_SI], 1, 0);
+    c->r[R_AX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 0xC));
+    c->icount += 4;
+    if (mem_rep_loop(c, 0x0302, c_lo, 0x6C, STR_STOS, 1)) return 1;
+    SM4_NEED(4, 0x0304);
+    c->r[R_BX] = 0x22A1;
+    c->r[R_AX] = ds_get(c, 0x2615);
+    c->r[R_CX] = ds_get(c, 0x2617);
+    c->icount += 3;
+    if (!guest_call_far(m, 0x030E, 0x0313)) return 1;
+    SM4_NEED(2, 0x0313);
+    c->r[R_AX] = cpu_pop16(c);
+    c->icount += 1;
+    if (!guest_call_far(m, 0x0314, 0x0319)) return 1;
+    SM4_NEED(6, 0x0319);
+    c->r[R_BP] = cpu_pop16(c);
+    c->r[R_SI] = cpu_pop16(c);
+    c->r[R_DI] = cpu_pop16(c);
+    c->r[R_SP] = c->r[R_BP];
+    c->r[R_BP] = cpu_pop16(c);
+    near_ret(c);
+    c->icount += 6;
+    return 1;
+}
+
+static int vgame_104e_fixmul(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 6)) return 0;
+    const uint16_t bx = c->r[R_SP];
+    c->r[R_BX] = bx;
+    c->r[R_AX] = seg_read16(c, c->seg[S_SS], (uint16_t)(bx + 4));
+    x86_imul16(c, seg_read16(c, c->seg[S_SS], (uint16_t)(bx + 6)));
+    c->r[R_AX] = (uint16_t)x86_shift(c, 4, c->r[R_AX], 1, 1);
+    c->r[R_DX] = (uint16_t)x86_shift(c, 2, c->r[R_DX], 1, 1);
+    far_ret(c);
+    c->icount += 6;
+    return 1;
+}
+
+static int vgame_104e_div256_clamped(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 21)) return 0;
+    const uint16_t sp0 = c->r[R_SP];
+    c->r[R_BX] = sp0;
+    uint16_t ax = seg_read16(c, c->seg[S_SS], (uint16_t)(sp0 + 4));
+    uint16_t dx = (ax & 0x8000u) ? 0xFFFFu : 0x0000u;
+    dx = (uint16_t)((dx & 0xFF00u) | ((ax >> 8) & 0xFFu));
+    c->r[R_DX] = dx;
+    ax = (uint16_t)((ax << 8) & 0xFF00u);
+    alu_sub(c, 0, 0, 0, 0);
+    c->r[R_AX] = ax;
+    uint16_t bx = seg_read16(c, c->seg[S_SS], (uint16_t)(sp0 + 6));
+    c->r[R_BX] = bx;
+    alu_logic(c, bx, 1);
+    unsigned n = 9;
+    if (!x86_cond(c, 0xE)) {
+        c->r[R_CX] = dx;
+        alu_logic(c, dx, 1);
+        n += 3;
+        if (c->flags & F_SF) { c->r[R_CX] = (uint16_t)alu_sub(c, 0, dx, 1, 0); n++; }
+        bx = (uint16_t)x86_shift(c, 5, bx, 1, 1);
+        c->r[R_BX] = bx;
+        alu_sub(c, c->r[R_CX], bx, 1, 0);
+        n += 3;
+        if (c->flags & F_CF) {
+            bx = (uint16_t)x86_shift(c, 2, bx, 1, 1);
+            c->r[R_BX] = bx;
+            c->op_cs = c->seg[S_CS];
+            c->op_ip = 0x004A;
+            c->ip = 0x004C;
+            if (!x86_idiv16(c, bx, 0)) { c->icount += n + 2; return 1; }
+            far_ret(c);
+            c->icount += n + 3;
+            return 1;
+        }
+    }
+    c->r[R_AX] = 0x7FFF;
+    alu_logic(c, dx, 1);
+    n += 3;
+    if (c->flags & F_SF) { c->r[R_AX] = (uint16_t)alu_sub(c, 0, 0x7FFFu, 1, 0); n++; }
+    far_ret(c);
+    c->icount += n + 1;
+    return 1;
+}
+
+static int vgame_104e_muldiv(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 5)) return 0;
+    const uint16_t bx = c->r[R_SP];
+    c->r[R_BX] = bx;
+    c->r[R_AX] = seg_read16(c, c->seg[S_SS], (uint16_t)(bx + 4));
+    x86_imul16(c, seg_read16(c, c->seg[S_SS], (uint16_t)(bx + 6)));
+    c->op_cs = c->seg[S_CS];
+    c->op_ip = 0x0061;
+    c->ip = 0x0065;
+    if (!x86_idiv16(c, seg_read16(c, c->seg[S_SS], (uint16_t)(bx + 8)), 0)) {
+        c->icount += 4;
+        return 1;
+    }
+    far_ret(c);
+    c->icount += 5;
+    return 1;
+}
+
+static int vgame_hex4_xlat_2957(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 23)) return 0;
+    const uint16_t dx = c->r[R_AX];
+    c->r[R_DX] = dx;
+    c->r[R_BX] = 0x295C;
+    uint16_t ax = (uint16_t)x86_shift(c, 7, dx, 12, 1);
+    uint8_t al = mem_read8(c, phys(c->seg[S_DS], (uint16_t)(0x295C + (uint8_t)ax)));
+    mem_write8(c, phys(c->seg[S_DS], 0x2957), al);
+    ax = (uint16_t)alu_logic(c, dx & 0x0F00u, 1);
+    ax = (uint16_t)x86_shift(c, 7, ax, 8, 1);
+    al = mem_read8(c, phys(c->seg[S_DS], (uint16_t)(0x295C + (uint8_t)ax)));
+    mem_write8(c, phys(c->seg[S_DS], 0x2958), al);
+    ax = (uint16_t)alu_logic(c, dx & 0x00F0u, 1);
+    ax = (uint16_t)x86_shift(c, 7, ax, 4, 1);
+    al = mem_read8(c, phys(c->seg[S_DS], (uint16_t)(0x295C + (uint8_t)ax)));
+    mem_write8(c, phys(c->seg[S_DS], 0x2959), al);
+    ax = (uint16_t)alu_logic(c, dx & 0x000Fu, 1);
+    al = mem_read8(c, phys(c->seg[S_DS], (uint16_t)(0x295C + (uint8_t)ax)));
+    c->r[R_AX] = (uint16_t)((ax & 0xFF00u) | al);
+    set_r8(c, R_CL, 4);
+    mem_write8(c, phys(c->seg[S_DS], 0x295A), al);
+    near_ret(c);
+    c->icount += 23;
+    return 1;
+}
+
+static int vgame_11d8_pic_blit(machine_t *m, uint16_t entry)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 14)) return 0;
+    const uint16_t dseg = seg_read16(c, c->seg[S_CS], (uint16_t)(entry + 9));
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    cpu_push16(c, c->r[R_DI]);
+    cpu_push16(c, c->r[R_SI]);
+    cpu_push16(c, c->seg[S_ES]);
+    cpu_push16(c, c->r[R_BP]);
+    cpu_push16(c, c->seg[S_DS]);
+    c->seg[S_DS] = dseg;
+    c->r[R_AX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 6));
+    ds_put(c, 0x4662, c->r[R_AX]);
+    c->r[R_AX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 8));
+    c->seg[S_ES] = c->r[R_AX];
+    c->icount += 13;
+    if (!guest_call_far(m, (uint16_t)(entry + 0x18), (uint16_t)(entry + 0x1D))) return 1;
+    SM4_NEED(1, (uint16_t)(entry + 0x1D));
+    if (!guest_call(m, 0x0155, (uint16_t)(entry + 0x20))) return 1;
+    SM4_NEED(2, (uint16_t)(entry + 0x20));
+    ds_put(c, 0x466C, 0);
+    ds_put(c, 0x4664, 0xFA00);
+    c->icount += 2;
+    for (;;) {
+        SM4_NEED(2, (uint16_t)(entry + 0x2C));
+        c->r[R_DI] = ds_get(c, 0x466C);
+        c->icount += 1;
+        if (!guest_call_far(m, (uint16_t)(entry + 0x30), (uint16_t)(entry + 0x35))) return 1;
+        SM4_NEED(2, (uint16_t)(entry + 0x35));
+        ds_put(c, 0x4668, c->r[R_AX]);
+        c->icount += 1;
+        if (!guest_call_far(m, (uint16_t)(entry + 0x38), (uint16_t)(entry + 0x3D))) return 1;
+        SM4_NEED(4, (uint16_t)(entry + 0x3D));
+        c->r[R_DI] = ds_get(c, 0x4668);
+        c->r[R_BP] = 0x9546;
+        c->r[R_BX] = ds_get(c, 0x466C);
+        c->icount += 3;
+        if (!guest_call_far(m, (uint16_t)(entry + 0x48), (uint16_t)(entry + 0x4D))) return 1;
+        SM4_NEED(2, (uint16_t)(entry + 0x4D));
+        c->r[R_DI] = ds_get(c, 0x4668);
+        c->icount += 1;
+        if (!guest_call_far(m, (uint16_t)(entry + 0x51), (uint16_t)(entry + 0x56))) return 1;
+        SM4_NEED(3, (uint16_t)(entry + 0x56));
+        ds_put(c, 0x466C, (uint16_t)alu_inc(c, ds_get(c, 0x466C), 1));
+        const uint16_t rem = (uint16_t)alu_sub(c, ds_get(c, 0x4664), 0x140, 1, 0);
+        ds_put(c, 0x4664, rem);
+        c->icount += 3;
+        if (rem != 0) continue;
+        break;
+    }
+    SM4_NEED(8, (uint16_t)(entry + 0x62));
+    c->seg[S_DS] = cpu_pop16(c);
+    c->r[R_BP] = cpu_pop16(c);
+    c->seg[S_ES] = cpu_pop16(c);
+    c->r[R_SI] = cpu_pop16(c);
+    c->r[R_DI] = cpu_pop16(c);
+    c->r[R_SP] = c->r[R_BP];
+    c->r[R_BP] = cpu_pop16(c);
+    far_ret(c);
+    c->icount += 8;
+    return 1;
+}
+
+static int vgame_11d8_pic_blit_a(machine_t *m) { return vgame_11d8_pic_blit(m, 0x007F); }
+static int vgame_11d8_pic_blit_b(machine_t *m) { return vgame_11d8_pic_blit(m, 0x00EA); }
 
 
 
@@ -108222,6 +108608,15 @@ static const recomp_override MATCHED[] = {
     { "matched", "SETUP.EXE", SETUP_47304, 0x0000, 0x179E, setup_srand, "seed 32-bit PRNG state at DS:0EB4", 1 },
     { "matched", "SETUP.EXE", SETUP_47304, 0x0000, 0x194E, setup_ldiv_assign, "divide 32-bit DS target by divisor and store back", 1 },
     { "matched", "SETUP.EXE", SETUP_47304, 0x0237, 0x0127, setup_copy_14_words_to_df4, "copy 0x14 words from far ptr to DS:0DF4", 2 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x0000, 0x1BB3, vgame_int_set_2624_ff, "ISR stub setting DS:2624 to 0xFF and returning via IRET", 3 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x0000, 0x5737, vgame_ai_engage_target, "scan target slot and launch radar-guided engagement", 1 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x0FB2, 0x02B4, vgame_span_fill_solid, "fill uniform solid spans over row interval", 1 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x104E, 0x0016, vgame_104e_fixmul, "far Q15 fixed-point multiply returning DX:AX", 2 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x104E, 0x0025, vgame_104e_div256_clamped, "far signed arg0*256/arg1 divide clamped to +/-32767", 2 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x104E, 0x0057, vgame_104e_muldiv, "far signed (arg0*arg1)/arg2 multiply-divide", 2 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x1058, 0x0C60, vgame_hex4_xlat_2957, "format AX as 4 hex nibbles via XLATB table at DS:295C", 1 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x11D8, 0x007F, vgame_11d8_pic_blit_a, "blit 200 packed rows to graphics page (variant A)", 2 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x11D8, 0x00EA, vgame_11d8_pic_blit_b, "blit 200 packed rows to graphics page (variant B)", 2 },
 };
 
 void matched_register(void)
