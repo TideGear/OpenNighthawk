@@ -106663,11 +106663,12 @@ done:
     return 1;
 }
 
-static int vgame_span_fill_solid(machine_t *m)
+static int span_fill_solid_at(machine_t *m, uint16_t base, uint16_t arg_off, uint16_t helper,
+                              uint16_t y0_ds, uint16_t y1_ds, uint16_t x0_buf, uint16_t x1_buf)
 {
     cpu_t *c = &m->cpu;
     if (!room(c, 8)) return 0;
-    const uint32_t c_lo = phys(c->seg[S_CS], 0x02B4);
+    const uint32_t c_lo = phys(c->seg[S_CS], base);
     cpu_push16(c, c->r[R_BP]);
     c->r[R_BP] = c->r[R_SP];
     cpu_push16(c, c->r[R_DI]);
@@ -106676,51 +106677,51 @@ static int vgame_span_fill_solid(machine_t *m)
     cpu_push16(c, c->seg[S_DS]);
     c->seg[S_ES] = cpu_pop16(c);
     c->icount += 7;
-    if (!guest_call_far(m, 0x02BC, 0x02C1)) return 1;
-    SM4_NEED(4, 0x02C1);
+    if (!guest_call_far(m, (uint16_t)(base + 0x08), (uint16_t)(base + 0x0D))) return 1;
+    SM4_NEED(4, (uint16_t)(base + 0x0D));
     cpu_push16(c, c->r[R_AX]);
-    c->r[R_BX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 6));
+    c->r[R_BX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + arg_off));
     c->r[R_AX] = ds_get(c, c->r[R_BX]);
     c->icount += 3;
-    if (!guest_call_far(m, 0x02C7, 0x02CC)) return 1;
-    SM4_NEED(2, 0x02CC);
+    if (!guest_call_far(m, (uint16_t)(base + 0x13), (uint16_t)(base + 0x18))) return 1;
+    SM4_NEED(2, (uint16_t)(base + 0x18));
     set_r8(c, R_AH, mem_read8(c, phys(c->seg[S_DS], (uint16_t)(c->r[R_BX] + 6))));
     c->icount += 1;
-    if (!guest_call_far(m, 0x02CF, 0x02D4)) return 1;
-    SM4_NEED(1, 0x02D4);
-    if (!guest_call(m, 0x051F, 0x02D7)) return 1;
-    SM4_NEED(11, 0x02D7);
-    uint16_t cx = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 0xE));
-    uint16_t si = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 0xA));
-    ds_put(c, 0x2617, cx);
-    ds_put(c, 0x2615, si);
+    if (!guest_call_far(m, (uint16_t)(base + 0x1B), (uint16_t)(base + 0x20))) return 1;
+    SM4_NEED(1, (uint16_t)(base + 0x20));
+    if (!guest_call(m, helper, (uint16_t)(base + 0x23))) return 1;
+    SM4_NEED(11, (uint16_t)(base + 0x23));
+    uint16_t cx = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + arg_off + 8));
+    uint16_t si = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + arg_off + 4));
+    ds_put(c, y1_ds, cx);
+    ds_put(c, y0_ds, si);
     cx = (uint16_t)alu_sub(c, cx, si, 1, 0);
     cx = (uint16_t)alu_inc(c, cx, 1);
     si = (uint16_t)x86_shift(c, 4, si, 1, 1);
     c->r[R_SI] = si;
-    c->r[R_DI] = (uint16_t)alu_add(c, 0x22A1, si, 1, 0);
-    c->r[R_AX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 8));
+    c->r[R_DI] = (uint16_t)alu_add(c, x0_buf, si, 1, 0);
+    c->r[R_AX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + arg_off + 2));
     c->r[R_CX] = cx;
     c->r[R_DX] = cx;
     c->icount += 11;
-    if (mem_rep_loop(c, 0x02F5, c_lo, 0x6C, STR_STOS, 1)) return 1;
-    SM4_NEED(4, 0x02F7);
+    if (mem_rep_loop(c, (uint16_t)(base + 0x41), c_lo, 0x6C, STR_STOS, 1)) return 1;
+    SM4_NEED(4, (uint16_t)(base + 0x43));
     c->r[R_CX] = c->r[R_DX];
-    c->r[R_DI] = (uint16_t)alu_add(c, 0x2459, c->r[R_SI], 1, 0);
-    c->r[R_AX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 0xC));
+    c->r[R_DI] = (uint16_t)alu_add(c, x1_buf, c->r[R_SI], 1, 0);
+    c->r[R_AX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + arg_off + 6));
     c->icount += 4;
-    if (mem_rep_loop(c, 0x0302, c_lo, 0x6C, STR_STOS, 1)) return 1;
-    SM4_NEED(4, 0x0304);
-    c->r[R_BX] = 0x22A1;
-    c->r[R_AX] = ds_get(c, 0x2615);
-    c->r[R_CX] = ds_get(c, 0x2617);
+    if (mem_rep_loop(c, (uint16_t)(base + 0x4E), c_lo, 0x6C, STR_STOS, 1)) return 1;
+    SM4_NEED(4, (uint16_t)(base + 0x50));
+    c->r[R_BX] = x0_buf;
+    c->r[R_AX] = ds_get(c, y0_ds);
+    c->r[R_CX] = ds_get(c, y1_ds);
     c->icount += 3;
-    if (!guest_call_far(m, 0x030E, 0x0313)) return 1;
-    SM4_NEED(2, 0x0313);
+    if (!guest_call_far(m, (uint16_t)(base + 0x5A), (uint16_t)(base + 0x5F))) return 1;
+    SM4_NEED(2, (uint16_t)(base + 0x5F));
     c->r[R_AX] = cpu_pop16(c);
     c->icount += 1;
-    if (!guest_call_far(m, 0x0314, 0x0319)) return 1;
-    SM4_NEED(6, 0x0319);
+    if (!guest_call_far(m, (uint16_t)(base + 0x60), (uint16_t)(base + 0x65))) return 1;
+    SM4_NEED(6, (uint16_t)(base + 0x65));
     c->r[R_BP] = cpu_pop16(c);
     c->r[R_SI] = cpu_pop16(c);
     c->r[R_DI] = cpu_pop16(c);
@@ -106728,6 +106729,120 @@ static int vgame_span_fill_solid(machine_t *m)
     c->r[R_BP] = cpu_pop16(c);
     near_ret(c);
     c->icount += 6;
+    return 1;
+}
+
+static int vgame_span_fill_solid(machine_t *m)
+{
+    return span_fill_solid_at(m, 0x02B4, 6, 0x051F, 0x2615, 0x2617, 0x22A1, 0x2459);
+}
+
+static int end_span_fill_solid(machine_t *m)
+{
+    return span_fill_solid_at(m, 0x4A71, 4, 0x4A40, 0x4198, 0x419A, 0x419C, 0x4354);
+}
+
+static int start_span_fill_solid(machine_t *m)
+{
+    return span_fill_solid_at(m, 0x8AD1, 4, 0x8AA0, 0x8F82, 0x8F84, 0x8F86, 0x913E);
+}
+
+static const st3_flsbuf_t ST3_FLSBUF_DSWAP = { 0x1440, 0x2710, 0x27B0, 0x2718, 0x2720, 0x2730, 0x26D1, 0x1F22, 0x1C60, 0x0F7E };
+static const st3_flsbuf_t ST3_FLSBUF_PLAYER = { 0x200C, 0x1AD2, 0x1B72, 0x1ADA, 0x1AE2, 0x1AF2, 0x1A69, 0x20EC, 0x22C2, 0x2304 };
+static int dswap_flsbuf(machine_t *m) { return st3_flsbuf(m, &ST3_FLSBUF_DSWAP); }
+static int player_flsbuf(machine_t *m) { return st3_flsbuf(m, &ST3_FLSBUF_PLAYER); }
+
+static int nmsg_write_at(machine_t *m, uint16_t entry, uint16_t text_fn, uint16_t sig_ds, uint16_t hook_ds)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 5)) return 0;
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    cpu_push16(c, c->r[R_DI]);
+    cpu_push16(c, bp_get(c, 4));
+    c->icount += 4;
+    if (!guest_call_pop(m, text_fn, (uint16_t)(entry + 0x0A), 2)) return 1;
+    if (c->r[R_AX] == 0) {
+        SM4_NEED(2, (uint16_t)(entry + 0x0A));
+        alu_logic(c, 0, 1);
+        c->icount += 2;
+        goto done;
+    }
+    {
+        const unsigned k = scan_zero_count(c, c->r[R_AX]);
+        SM4_NEED(6 + k, (uint16_t)(entry + 0x0A));
+        alu_logic(c, c->r[R_AX], 1);
+        c->r[R_DX] = c->r[R_AX];
+        c->r[R_DI] = c->r[R_DX];
+        c->r[R_AX] = (uint16_t)alu_logic(c, 0, 1);
+        c->r[R_CX] = 0xFFFF;
+        rep_string(c, STR_SCAS, 0, 0, 1);
+        c->icount += 6 + k;
+    }
+    SM4_NEED(5, (uint16_t)(entry + 0x18));
+    c->r[R_CX] = (uint16_t)alu_dec(c, (uint16_t)~c->r[R_CX], 1);
+    c->r[R_BX] = 2;
+    alu_sub(c, ds_get(c, sig_ds), 0xD6D6, 1, 0);
+    c->icount += 5;
+    if (c->flags & F_ZF) {
+        SM4_NEED(1, (uint16_t)(entry + 0x26));
+        if (!guest_call(m, ds_get(c, hook_ds), (uint16_t)(entry + 0x2A))) return 1;
+    }
+    SM4_NEED(2, (uint16_t)(entry + 0x2A));
+    set_r8(c, R_AH, 0x40);
+    c->icount += 1;
+    if (!sm4_int(m, (uint16_t)(entry + 0x2C))) return 1;
+done:
+    SM4_NEED(4, (uint16_t)(entry + 0x2E));
+    c->r[R_DI] = cpu_pop16(c);
+    c->r[R_SP] = c->r[R_BP];
+    c->r[R_BP] = cpu_pop16(c);
+    near_ret(c);
+    c->r[R_SP] = (uint16_t)(c->r[R_SP] + 2);
+    c->icount += 4;
+    return 1;
+}
+
+static int dswap_nmsg_write(machine_t *m) { return nmsg_write_at(m, 0x13B5, 0x138A, 0x28D8, 0x28DA); }
+static int setup_nmsg_write(machine_t *m) { return nmsg_write_at(m, 0x1BED, 0x1BC2, 0x0EC0, 0x0EC2); }
+static int vgame_nmsg_write(machine_t *m) { return nmsg_write_at(m, 0xF097, 0xF06C, 0x9406, 0x9408); }
+
+static int end_create_write_close_far(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 11)) return 0;
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    c->r[R_SP] = (uint16_t)alu_op(c, 5, c->r[R_SP], 4, 1);
+    cpu_push16(c, bp_get(c, 0xA));
+    cpu_push16(c, bp_get(c, 8));
+    cpu_push16(c, bp_get(c, 6));
+    cpu_push16(c, bp_get(c, 0xC));
+    c->r[R_AX] = (uint16_t)alu_op(c, 5, c->r[R_AX], c->r[R_AX], 1);
+    cpu_push16(c, c->r[R_AX]);
+    cpu_push16(c, bp_get(c, 4));
+    c->icount += 10;
+    if (!guest_call(m, 0x4066, 0x10DC)) return 1;
+    SM4_NEED(5, 0x10DC);
+    c->r[R_BX] = cpu_pop16(c);
+    c->r[R_BX] = cpu_pop16(c);
+    bp_put(c, -4, c->r[R_AX]);
+    cpu_push16(c, c->r[R_AX]);
+    c->icount += 4;
+    if (!guest_call(m, 0x4199, 0x10E5)) return 1;
+    SM4_NEED(4, 0x10E5);
+    c->r[R_SP] = (uint16_t)alu_op(c, 0, c->r[R_SP], 0xA, 1);
+    bp_put(c, -2, c->r[R_AX]);
+    cpu_push16(c, bp_get(c, -4));
+    c->icount += 3;
+    if (!guest_call(m, 0x40BD, 0x10F1)) return 1;
+    SM4_NEED(5, 0x10F1);
+    c->r[R_BX] = cpu_pop16(c);
+    c->r[R_AX] = bp_get(c, -2);
+    c->r[R_SP] = c->r[R_BP];
+    c->r[R_BP] = cpu_pop16(c);
+    near_ret(c);
+    c->icount += 5;
     return 1;
 }
 
@@ -108617,6 +108732,14 @@ static const recomp_override MATCHED[] = {
     { "matched", "VGAME.EXE", VGAME_47304, 0x1058, 0x0C60, vgame_hex4_xlat_2957, "format AX as 4 hex nibbles via XLATB table at DS:295C", 1 },
     { "matched", "VGAME.EXE", VGAME_47304, 0x11D8, 0x007F, vgame_11d8_pic_blit_a, "blit 200 packed rows to graphics page (variant A)", 2 },
     { "matched", "VGAME.EXE", VGAME_47304, 0x11D8, 0x00EA, vgame_11d8_pic_blit_b, "blit 200 packed rows to graphics page (variant B)", 2 },
+    { "matched", "DSWAP.EXE", DSWAP_47304, 0x0000, 0x1440, dswap_flsbuf, "write a character to a full stream", 1 },
+    { "matched", "PLAYER.EXE", PLAYER_47304, 0x0000, 0x200C, player_flsbuf, "write a character to a full stream", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x4A71, end_span_fill_solid, "fill uniform solid spans over row interval", 1 },
+    { "matched", "START.EXE", START_47304, 0x0000, 0x8AD1, start_span_fill_solid, "fill uniform solid spans over row interval", 1 },
+    { "matched", "DSWAP.EXE", DSWAP_47304, 0x0000, 0x13B5, dswap_nmsg_write, "look up runtime message and write to stderr", 1 },
+    { "matched", "SETUP.EXE", SETUP_47304, 0x0000, 0x1BED, setup_nmsg_write, "look up runtime message and write to stderr", 1 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x0000, 0xF097, vgame_nmsg_write, "look up runtime message and write to stderr", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x10C1, end_create_write_close_far, "create a path, write caller far-buffer slice, and close handle", 1 },
 };
 
 void matched_register(void)

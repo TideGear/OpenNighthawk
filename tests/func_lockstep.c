@@ -1872,6 +1872,14 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "VGAME.EXE", 0x0C60, 0x0C60, 0x0031 },
     { "VGAME.EXE", 0x007F, 0x007F, 0x006B },
     { "VGAME.EXE", 0x00EA, 0x00EA, 0x006B },
+    { "DSWAP.EXE", 0x1440, 0x1440, 0x00E0 },
+    { "PLAYER.EXE", 0x200C, 0x200C, 0x00E0 },
+    { "END.EXE", 0x4A71, 0x4A71, 0x006C },
+    { "START.EXE", 0x8AD1, 0x8AD1, 0x006C },
+    { "DSWAP.EXE", 0x13B5, 0x13B5, 0x0035 },
+    { "SETUP.EXE", 0x1BED, 0x1BED, 0x0035 },
+    { "VGAME.EXE", 0xF097, 0xF097, 0x0035 },
+    { "END.EXE", 0x10C1, 0x10C1, 0x0038 },
 };
 static uint16_t g_from, g_span = 0x300; /* the routine under test's code: from g_from, g_span bytes */
 
@@ -2861,6 +2869,14 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "VGAME.EXE", 0x1058, 0x0C60, 0x0031, 23, 23, "format AX as 4 hex nibbles via XLATB table at DS:295C" },
     { "VGAME.EXE", 0x11D8, 0x007F, 0x006B, 38, 38, "blit 200 packed rows to graphics page (variant A)" },
     { "VGAME.EXE", 0x11D8, 0x00EA, 0x006B, 38, 38, "blit 200 packed rows to graphics page (variant B)" },
+    { "DSWAP.EXE", 0, 0x1440, 0x00E0, 100, 100, "write a character to a full stream" },
+    { "PLAYER.EXE", 0, 0x200C, 0x00E0, 100, 100, "write a character to a full stream" },
+    { "END.EXE", 0, 0x4A71, 0x006C, 44, 44, "fill uniform solid spans over row interval" },
+    { "START.EXE", 0, 0x8AD1, 0x006C, 44, 44, "fill uniform solid spans over row interval" },
+    { "DSWAP.EXE", 0, 0x13B5, 0x0035, 24, 24, "look up runtime message and write to stderr" },
+    { "SETUP.EXE", 0, 0x1BED, 0x0035, 24, 24, "look up runtime message and write to stderr" },
+    { "VGAME.EXE", 0, 0xF097, 0x0035, 24, 24, "look up runtime message and write to stderr" },
+    { "END.EXE", 0, 0x10C1, 0x0038, 25, 25, "create a path, write caller far-buffer slice, and close handle" },
 };
 /* Routines whose arms end the program: the named code sets AH = 4Ch and leaves the INT 21h at `end` to
  * the original code, where the machine's DOS ends the program (here the harness answers it and the
@@ -56979,7 +56995,171 @@ FL_NOINLINE static int fixture_chunk_34(fixture_ctx *fx)
     return 0;
 }
 
-static int (* const FIXTURE_CHUNKS[35])(fixture_ctx *) = {
+static int FL_NOINLINE fixture_chunk_35(fixture_ctx *fx)
+{
+    const recomp_override *const o = fx->o;
+    const uint64_t seed = fx->seed;
+    const int s = fx->s;
+    const uint16_t cs = fx->cs;
+    uint16_t *const r = fx->r;
+    uint16_t *const seg = fx->seg;
+    uint16_t *const small = fx->small;
+    uint16_t flags = fx->flags;
+    if ((!strcmp(o->module, "DSWAP.EXE") && o->seg == 0 && (o->ip == 0x1440 || o->ip == 0x13B5))
+        || (!strcmp(o->module, "PLAYER.EXE") && o->seg == 0 && o->ip == 0x200C)
+        || (!strcmp(o->module, "END.EXE") && o->seg == 0 && (o->ip == 0x4A71 || o->ip == 0x10C1))
+        || (!strcmp(o->module, "START.EXE") && o->seg == 0 && o->ip == 0x8AD1)
+        || (!strcmp(o->module, "SETUP.EXE") && o->seg == 0 && o->ip == 0x1BED)
+        || (!strcmp(o->module, "VGAME.EXE") && o->seg == 0 && o->ip == 0xF097)) {
+        const uint16_t dg = 0x5000u;
+        seg[S_DS] = dg;
+        uint32_t rng_ = (uint32_t)routine_seed(seed, o) + (uint32_t)s * 2654435761u;
+#define XRAND() (rng_ = rng_ * 1664525u + 1013904223u, rng_ >> 16)
+#define XPICK(n_) ((unsigned)(XRAND() % (unsigned)(n_)))
+#define XW8(s_, o_, v_) do { uint32_t a_ = phys((s_), (uint16_t)(o_)); g_pristine[a_] = g_mem[0][a_] = g_mem[1][a_] = (uint8_t)(v_); } while (0)
+#define XW16(s_, o_, v_) do { uint16_t vv_ = (uint16_t)(v_); XW8((s_), (o_), vv_); XW8((s_), (o_) + 1, vv_ >> 8); } while (0)
+        seg[S_SS] = XPICK(2) ? 0x6000 : dg;
+        r[R_SP] = 0xF000;
+        flags = (uint16_t)(flags & (0xFFFFu ^ F_DF));
+        g_fixture_args = 1;
+        for (unsigned j = 0; j < 0x200; j++) XW8(seg[S_SS], (uint16_t)(r[R_SP] - 0x200 + j), XRAND());
+        if ((!strcmp(o->module, "DSWAP.EXE") && o->ip == 0x1440)
+            || (!strcmp(o->module, "PLAYER.EXE") && o->ip == 0x200C)) {
+            const int is_dswap = !strcmp(o->module, "DSWAP.EXE");
+            const uint16_t fbase = is_dswap ? 0x2710u : 0x1AD2u;
+            const uint16_t fext  = is_dswap ? 0x27B0u : 0x1B72u;
+            const uint16_t fhf   = is_dswap ? 0x26D1u : 0x1A69u;
+            const uint16_t fmall = is_dswap ? 0x2060u : 0x222Au;
+            static const uint8_t fl_pick[8] = { 0x00, 0x42, 0x82, 0x83, 0x93, 0x8A, 0x8E, 0x86 };
+            static const uint16_t std_slots[4] = { 1, 2, 4, 0 };
+            const uint16_t slot = (s & 1) ? std_slots[(s >> 1) & 3] : (uint16_t)XPICK(20);
+            const uint16_t stream = (uint16_t)(fbase + 8u * slot);
+            const uint16_t buf_base = 0x4000u;
+            const uint16_t cnt = ((s >> 10) & 1) ? 0u : (uint16_t)(1u + XPICK(12));
+            const uint16_t ptr = (uint16_t)(buf_base + cnt);
+            const uint16_t bufsiz = (uint16_t)(16u + XPICK(32));
+            const uint8_t fl = fl_pick[(s >> 3) & 7];
+            const uint16_t ext_bit = (uint16_t)((s >> 6) & 1);
+            const uint8_t hf_val = (uint8_t)((((s >> 7) & 1) ? 0x20u : 0u) | (((s >> 8) & 1) ? 0x40u : 0u) | (((s >> 9) & 1) ? 0x80u : 0u));
+            for (unsigned j = 0; j < 0x40; j++) XW8(dg, (uint16_t)(buf_base + j), (uint8_t)('A' + (XRAND() & 15)));
+            for (unsigned j = 0; j < 0x140; j++) XW8(dg, (uint16_t)(fbase + j), XRAND());
+            XW16(dg, stream, ptr);
+            XW16(dg, (uint16_t)(stream + 2), 0);
+            XW16(dg, (uint16_t)(stream + 4), buf_base);
+            XW8(dg, (uint16_t)(stream + 6), fl);
+            XW8(dg, (uint16_t)(stream + 7), (uint8_t)slot);
+            XW16(dg, (uint16_t)(fext + 8u * slot), ext_bit);
+            XW16(dg, (uint16_t)(fext + 8u * slot + 2), bufsiz);
+            XW8(dg, (uint16_t)(fhf + slot), hf_val);
+            if (XPICK(2)) {
+                XW8(cs, fmall, 0xB8); XW16(cs, (uint16_t)(fmall + 1), 0x4000); XW8(cs, (uint16_t)(fmall + 3), 0xC3);
+            } else {
+                XW8(cs, fmall, 0x33); XW8(cs, (uint16_t)(fmall + 1), 0xC0); XW8(cs, (uint16_t)(fmall + 2), 0xC3);
+            }
+            g_dos = 1; g_dos_script_n = 4;
+            for (unsigned k = 0; k < 4; k++) {
+                g_dos_script[k].cf = (XPICK(6) == 0) ? 1u : 0u;
+                g_dos_script[k].ax = g_dos_script[k].cf ? 5u : (XPICK(3) == 0 ? 1u : cnt);
+                g_dos_script[k].put = 0;
+            }
+            small[0] = (uint16_t)XRAND();
+            small[1] = stream;
+            XW16(seg[S_SS], r[R_SP], small[0]);
+            XW16(seg[S_SS], (uint16_t)(r[R_SP] + 2), small[1]);
+        } else if ((!strcmp(o->module, "END.EXE") && o->ip == 0x4A71)
+                   || (!strcmp(o->module, "START.EXE") && o->ip == 0x8AD1)) {
+            const int is_end = !strcmp(o->module, "END.EXE");
+            const uint16_t y0_ds  = is_end ? 0x4198u : 0x8F82u;
+            const uint16_t y1_ds  = is_end ? 0x419Au : 0x8F84u;
+            const uint16_t buf_lo = is_end ? 0x419Cu : 0x8F86u;
+            static const uint16_t end_site[5]   = { 0x4A79, 0x4A84, 0x4A8C, 0x4ACB, 0x4AD1 };
+            static const uint16_t start_site[5] = { 0x8AD9, 0x8AE4, 0x8AEC, 0x8B2B, 0x8B31 };
+            static const uint16_t end_off[5]    = { 0x244A, 0x243B, 0x249A, 0x24C2, 0x2445 };
+            static const uint16_t start_off[5]  = { 0x6A08, 0x69F9, 0x6A58, 0x6A80, 0x6A03 };
+            const uint16_t *const site = is_end ? end_site : start_site;
+            const uint16_t *const toff = is_end ? end_off : start_off;
+            for (unsigned j = 0; j < 0x400; j++) XW8(dg, (uint16_t)(buf_lo - 0x20u + j), XRAND());
+            const uint16_t rec = (uint16_t)(0x3000u + XPICK(0x400));
+            for (unsigned j = 0; j < 8; j++) XW8(dg, (uint16_t)(rec + j), XRAND());
+            const uint16_t y0 = (uint16_t)(XPICK(8) == 0 ? 0xC7u : XPICK(0xB0));
+            const unsigned n = (XPICK(8) == 0) ? 0u : (1u + XPICK(24));
+            const uint16_t y1 = (uint16_t)(y0 + n - 1u);
+            small[0] = rec; small[1] = (uint16_t)XRAND(); small[2] = y0; small[3] = (uint16_t)XRAND();
+            XW16(seg[S_SS], (uint16_t)(r[R_SP] + 8), y1);
+            XW16(dg, y0_ds, y0); XW16(dg, y1_ds, y1);
+            XW16(dg, 0xF800, XRAND()); XW16(dg, 0xF802, 0);
+            for (unsigned k = 0; k < 5; k++) {
+                XW16(dg, (uint16_t)(0xF810 + 2 * k), XRAND());
+                XW16(dg, (uint16_t)(0xF820 + 2 * k), (XRAND() & 1) ? 0 : (uint16_t)XRAND());
+                const uint16_t sg = 0x3B00u, tsg = 0x3C00u;
+                unsigned out = 0x0100u + 0x60u * k;
+                XW8(sg, out++, (k == 2 && XPICK(4) == 0) ? 0xFD : 0x90);
+                static const uint8_t head[] = { 0x55, 0x53, 0x8B, 0xEC, 0x8B, 0x1E, 0x00, 0xF8, 0xD1, 0xC3, 0x81, 0xF3 };
+                for (unsigned j = 0; j < sizeof head; j++) XW8(sg, out++, head[j]);
+                XW16(sg, out, (uint16_t)(0x7A11u + 0x1357u * k)); out += 2;
+                static const uint8_t fold[] = { 0xD1, 0xC3, 0x33, 0xD8, 0xD1, 0xC3, 0x33, 0x5E, 0x00,
+                    0xD1, 0xC3, 0x33, 0xD9, 0xD1, 0xC3, 0x33, 0xDA, 0xD1, 0xC3, 0x33, 0xDE, 0xD1, 0xC3, 0x33, 0xDF,
+                    0xD1, 0xC3, 0x8C, 0xC5, 0x33, 0xDD, 0xD1, 0xC3, 0x9C, 0x5D, 0x33, 0xDD,
+                    0x89, 0x1E, 0x00, 0xF8, 0xFF, 0x06, 0x02, 0xF8, 0x5B, 0x33, 0x1E };
+                for (unsigned j = 0; j < sizeof fold; j++) XW8(sg, out++, fold[j]);
+                XW16(sg, out, (uint16_t)(0xF820 + 2 * k)); out += 2;
+                XW8(sg, out++, 0xA1); XW16(sg, out, (uint16_t)(0xF810 + 2 * k)); out += 2;
+                XW8(sg, out++, 0x5D); XW8(sg, out++, 0xCB);
+                XW8(tsg, toff[k], 0xEA);
+                XW16(tsg, (uint16_t)(toff[k] + 1), (uint16_t)(0x0100u + 0x60u * k));
+                XW16(tsg, (uint16_t)(toff[k] + 3), sg);
+                XW16(cs, (uint16_t)(site[k] + 3), tsg);
+            }
+        } else if ((!strcmp(o->module, "DSWAP.EXE") && o->ip == 0x13B5)
+                   || (!strcmp(o->module, "SETUP.EXE") && o->ip == 0x1BED)
+                   || (!strcmp(o->module, "VGAME.EXE") && o->ip == 0xF097)) {
+            const uint16_t tbl  = !strcmp(o->module, "DSWAP.EXE") ? 0x28FEu : (!strcmp(o->module, "SETUP.EXE") ? 0x0EE4u : 0x942Cu);
+            const uint16_t sig  = !strcmp(o->module, "DSWAP.EXE") ? 0x28D8u : (!strcmp(o->module, "SETUP.EXE") ? 0x0EC0u : 0x9406u);
+            const uint16_t hook = (uint16_t)(sig + 2u);
+            uint16_t p = tbl;
+            XW16(dg, p, 0); p += 2;
+            { const char m0[] = "M0"; for (unsigned j = 0; j < sizeof m0; j++) XW8(dg, p++, m0[j]); }
+            XW16(dg, p, 2); p += 2;
+            { const char m2[] = "MSG2_TEXT"; for (unsigned j = 0; j < sizeof m2; j++) XW8(dg, p++, m2[j]); }
+            XW16(dg, p, 9); p += 2;
+            XW8(dg, p++, 0);
+            XW16(dg, p, 0xFFFFu);
+            XW16(dg, sig, XPICK(2) ? 0xD6D6u : (uint16_t)(XRAND() | 1u));
+            XW8(cs, 0xF210, 0xC3);
+            XW16(dg, hook, 0xF210);
+            g_dos = 1; g_dos_script_n = 1;
+            g_dos_script[0].ax = (uint16_t)XRAND();
+            g_dos_script[0].cf = (uint8_t)XPICK(2);
+            g_dos_script[0].put = 0;
+            static const uint16_t mids[4] = { 0, 2, 9, 999 };
+            small[0] = mids[XPICK(4)];
+            XW16(seg[S_SS], r[R_SP], small[0]);
+        } else {
+            uint16_t path = (uint16_t)(0x0200 + (XRAND() & 0x7Fu)), off = 0x0400u;
+            uint16_t ds = (s & 2) ? 0x7000u : dg, disp = (uint16_t)(XRAND() & 7u), count = (uint16_t)(1u + XPICK(24));
+            uint16_t args[5] = { path, off, ds, disp, count };
+            const char text_[] = "P2STATIC.TMP";
+            for (unsigned j = 0; j < sizeof text_; j++) XW8(seg[S_SS], (uint16_t)(path + j), text_[j]);
+            for (unsigned j = 0; j < 0x80; j++) XW8(ds, (uint16_t)(off + j), XRAND());
+            for (unsigned j = 0; j < 5; j++) XW16(seg[S_SS], (uint16_t)(r[R_SP] + 2 * j), args[j]);
+            g_dos = 1; g_dos_script_n = 3;
+            g_dos_script[0].ax = (uint16_t)(0x5200u + (s & 0x00FFu)); g_dos_script[0].cf = 0; g_dos_script[0].put = 0;
+            g_dos_script[1].ax = count; g_dos_script[1].cf = 0; g_dos_script[1].put = 0;
+            g_dos_script[2].ax = 0xAC00u; g_dos_script[2].cf = 0; g_dos_script[2].put = 0;
+            g_decline_floor = 11;
+            g_room_n = 1; g_room_at[0] = 11; g_room_need[0] = 1; g_room_ip[0] = 0x10D9;
+            for (unsigned j = 0; j < 4; j++) small[j] = args[j];
+        }
+#undef XPICK
+#undef XRAND
+#undef XW16
+#undef XW8
+    }
+    fx->flags = flags;
+    return 0;
+}
+
+static int (* const FIXTURE_CHUNKS[36])(fixture_ctx *) = {
     fixture_chunk_00,
     fixture_chunk_01,
     fixture_chunk_02,
@@ -57014,7 +57194,8 @@ static int (* const FIXTURE_CHUNKS[35])(fixture_ctx *) = {
     fixture_chunk_31,
     fixture_chunk_32,
     fixture_chunk_33,
-    fixture_chunk_34
+    fixture_chunk_34,
+    fixture_chunk_35
 };
 
 int main(int argc, char **argv)
@@ -57282,7 +57463,7 @@ int main(int argc, char **argv)
                 r, seg, small, back, flags,
                 camera_gradients, objectives_panel, armament_screen, returning_arms, bind_entries, zero_loops, sprite_colour
             };
-            for (unsigned ci = 0; ci < 35; ci++) {
+            for (unsigned ci = 0; ci < sizeof FIXTURE_CHUNKS / sizeof FIXTURE_CHUNKS[0]; ci++) {
                 const int frc = FIXTURE_CHUNKS[ci](&fx);
                 if (frc) return frc;
             }
