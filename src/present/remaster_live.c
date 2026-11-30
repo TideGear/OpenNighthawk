@@ -2626,6 +2626,8 @@ void remaster_live_overlay_line(remaster_live *r, double x0, double y0, double x
     p->owner = 0xFFFFF7FFu;     /* serial FFFFFh, face 7FFh: no object's, and bit 11 CLEAR: with it set the rasteriser takes the polygon for ground, which never hides another object's lines, so every distant light showed through a margin puff */
     p->colour_word = (uint16_t)colour_word;
     p->colour_index = (uint8_t)(colour_word & 255);
+    /* Close models (missile / near aircraft) carry inv_depth_scale up to 64; set 128 for HUD symbols so they never clip behind a close face. */
+    if (colour_word & 0x10000u) p->inv_depth_scale = 128.0;
 }
 
 size_t remaster_live_prims(const remaster_live *r) { return r->frame.n; }
