@@ -43,7 +43,7 @@ static void fixture(int shared, int ordered)
         static const uint8_t material[] = {1,0,2,0x41,3,0,0x21,4,1,0x81,255,1,0,255,255};
         memcpy(bank + 0x500, material, sizeof material);
     }
-    put(ds, 0x7D50, 0x1000, 2); put(ds, 0x7D4E, 0x9000, 2); put(ds, 0x9002, 65535, 2);
+    put(ds, 0x7D50, 0x1000, 2); put(ds, 0x7D4E, 0x9000, 2); put(ds, 0x7D58, 2, 2); put(ds, 0x9002, 65535, 2);
     put(ds, 0x7D80, 0x9100, 2); ds[0x7D8A] = 37;
     for (unsigned k = 0; k < 256; k++) put(ds, 0x9100 + 2 * k, 0xA000 + k, 2);
     for (int k = 0; k < 3; k++) {

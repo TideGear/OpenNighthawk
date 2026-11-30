@@ -252,7 +252,7 @@ static F117_TLS struct { int valid; int32_t x, y; int16_t z; } g_proj_exact[RERU
  * [C62E] height; placed as model 11 through BB0D from 9E43, returning to 9E46, matched.c 34806) moved once a step and in whole map units (32 scene units).
  * Its exact position between the two steps, in scene units, for the copy's BB0D hook. */
 static F117_TLS struct { int valid; int32_t x, y; int16_t z; } g_flare_exact;
-static int fx_precise(void) { static int on = -1; if (on < 0) on = getenv("F117_WIDE_FX_PRECISE") != NULL; return on; }
+static int fx_precise(void) { static int on = -1; if (on < 0) { const char *e = getenv("F117_WIDE_FX_PRECISE"); on = !(e && atoi(e) == 0); } return on; }
 static void nudge_projectile(uint8_t *dst, uint16_t ds, uint16_t at,
                              const uint8_t *a, uint16_t ads, const uint8_t *b, uint16_t bds, double t)
 {
@@ -358,7 +358,7 @@ static int projectile_exact_exec(machine_t *m)
          * SP+8/A the 32-bit y, SP+C the height (matched.c, projectile loop and VGAME BB0D). Give it the exact interpolated position. */
         const uint16_t ss = c->seg[S_SS], sp = c->r[R_SP];
         const unsigned slot = c->r[R_SI] / 0x1C;
-        static int proj_on = -1; if (proj_on < 0) proj_on = getenv("F117_WIDE_PROJ_EXACT") != NULL;   /* the hook also serves the flare (F117_WIDE_FX_PRECISE) */
+        static int proj_on = -1; if (proj_on < 0) { const char *e = getenv("F117_WIDE_PROJ_EXACT"); proj_on = !(e && atoi(e) == 0); }   /* the hook also serves the flare (F117_WIDE_FX_PRECISE) */
         if (proj_on && rd16(m->mem, ss, sp) == 0x9DE1 && c->r[R_SI] % 0x1C == 0 && slot < RERUN_PROJECTILE_COUNT && g_proj_exact[slot].valid) {
             wr16(m->mem, ss, (uint16_t)(sp + 4), (uint16_t)g_proj_exact[slot].x);
             wr16(m->mem, ss, (uint16_t)(sp + 6), (uint16_t)((uint32_t)g_proj_exact[slot].x >> 16));
@@ -1994,7 +1994,8 @@ int rerun_hud_markers_precise(void)
     static int on = -1;
     if (on < 0) {
         const char *dots = getenv("F117_WIDE_DOTS");
-        on = getenv("F117_HUD_MARKERS_PRECISE") != NULL && !getenv("F117_WIDE_NO_AIR") && !(dots && dots[0] == '0');
+        const char *hm = getenv("F117_HUD_MARKERS_PRECISE");
+        on = !(hm && atoi(hm) == 0) && !getenv("F117_WIDE_NO_AIR") && !(dots && dots[0] == '0');
     }
     return on;
 }
@@ -2199,7 +2200,7 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
      * player's; 29h for the enemy's), and the game's own line is skipped in this render copy by moving the head's point behind the eye (the copy's hit tests
      * after it are discarded with the copy; the live game is untouched). */
     if ((ret == 0xA203 || ret == 0xA236) && !(view & 0x80) && g_collector.overlay_line) {
-        static int precise = -1; if (precise < 0) precise = getenv("F117_WIDE_TRACER_PRECISE") != NULL;
+        static int precise = -1; if (precise < 0) { const char *e = getenv("F117_WIDE_TRACER_PRECISE"); precise = !(e && atoi(e) == 0); }
         if (precise) {
             const int16_t x = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 2)), y = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 4)), alt = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 6));
             double fx, fy;
@@ -2218,7 +2219,7 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
         }
     }
     if (ret == 0x9F49 && !(view & 0x80) && g_collector.overlay_line) {
-        static int precise = -1; if (precise < 0) precise = getenv("F117_WIDE_BOX_PRECISE") != NULL;
+        static int precise = -1; if (precise < 0) { const char *e = getenv("F117_WIDE_BOX_PRECISE"); precise = !(e && atoi(e) == 0); }
         const int slot = (int16_t)rd16(m->mem, ss, (uint16_t)(m->cpu.r[R_BP] - 0x24));
         if (precise && slot >= 0 && slot < 12) {
             const int16_t x = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 2)), y = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 4)), alt = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 6));
@@ -2423,7 +2424,7 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
      * Projectile dots (the projectile loop, 9D89, a missile or shell too far for its model) the same way, in the game's pen (29h for slots 0-7, 0Dh for 8-11: matched.c 34773);
      * the routine marks a point behind the eye off screen ([4A10] = FFFFh), which the projectile loop skips (matched.c 34788). Flat-overlay audit, 27 Nov. */
     if ((ret == 0x9BDF || ret == 0x9D89) && !(view & 0x80) && (on || sx < 0 || sx > 0x13F || sy < 0 || sy > 199) && g_collector.overlay_rect) {
-        static int fine = -1; if (fine < 0) fine = getenv("F117_FAR_AIR_FINE") != NULL;
+        static int fine = -1; if (fine < 0) { const char *e = getenv("F117_FAR_AIR_FINE"); fine = !(e && atoi(e) == 0); }
         const double wx = (int16_t)rd16(m->mem, ds, 0xB082 + 4), wa = (int16_t)rd16(m->mem, ds, 0xB088 + 4), wy = (int16_t)rd16(m->mem, ds, 0xB08E + 4);
         const double l = sqrt(wx * wx + wa * wa + wy * wy);
         const int unit = (int16_t)rd16(m->mem, ss, (uint16_t)(m->cpu.r[R_BP] - 0x22));
@@ -2562,7 +2563,7 @@ static void far_air_project(machine_t *m, int i, int range, const int16_t *pt, u
         }
         /* F117_FAR_AIR_FINE=1 (owner R56, 26 Nov: distant aircraft dots shook between whole game pixels): the same projection without the integer divisions, so the dot
          * sits where the aircraft is at the fine picture's scale (the game's own dot is the whole pixel sx, sy; its centre is sx + 0.5) */
-        static int fine = -1; if (fine < 0) fine = getenv("F117_FAR_AIR_FINE") != NULL;
+        static int fine = -1; if (fine < 0) { const char *e = getenv("F117_FAR_AIR_FINE"); fine = !(e && atoi(e) == 0); }
         double fx = (double)sx + 0.5, fy = (double)sy + 0.5;
         if (fine) {
             const double qf = (double)comp[1] * 256.0 / (double)comp[2];
@@ -3094,12 +3095,13 @@ int rerun_begin(const rerun_snap *a, const rerun_snap *b, double t, rerun_list *
                         break;
                     }
             g_proj_k = -1;
-            if (g_air_k >= 0 && s->exec_hook_n < EXEC_HOOKS_MAX && (getenv("F117_WIDE_PROJ_EXACT") || fx_precise())) {   /* R52: the missile's exact position for this copy too (opt-in until the owner has looked, F117_WIDE_PROJ_EXACT=1) */
+            { const char *pe = getenv("F117_WIDE_PROJ_EXACT");
+            if (g_air_k >= 0 && s->exec_hook_n < EXEC_HOOKS_MAX && (!(pe && atoi(pe) == 0) || fx_precise())) {   /* R52: the missile's exact position for this copy too */
                 g_proj_k = (int)s->exec_hook_n;
                 s->exec_hook[s->exec_hook_n].cs = s->exec_hook[g_air_k].cs;
                 s->exec_hook[s->exec_hook_n].ip = 0xBB0D;
                 s->exec_hook_n++;
-            }
+            } }
             if (g_air_k >= 0 && (getenv("F117_WIDE_AIR_PROBE") || getenv("F117_WIDE_AIR_CULL_LOG")) && s->exec_hook_n < EXEC_HOOKS_MAX) {
                 g_air_ret_k = (int)s->exec_hook_n;
                 s->exec_hook[s->exec_hook_n].cs = s->exec_hook[g_air_k].cs;

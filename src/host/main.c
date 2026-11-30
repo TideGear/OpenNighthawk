@@ -1222,7 +1222,7 @@ static void vga_census(const machine_t *m, uint64_t icount)
  * moves it by the same amount in picture pixels. Returns the shift in picture pixels. */
 static int remaster_shake_px(int w)
 {
-    static int on = -1; if (on < 0) on = getenv("F117_REMASTER_SHAKE") != NULL;
+    static int on = -1; if (on < 0) { const char *e = getenv("F117_REMASTER_SHAKE"); on = !(e && atoi(e) == 0); }
     if (!on || H.frame.text) return 0;
     const int start = H.frame.start % 320;
     if (start <= 0 || start > 12) return 0;
@@ -3807,13 +3807,13 @@ int main(int argc, char **argv)
                         static remaster_live *projectile_scene;
                         if (hit_projectiles < 0) {
                             const char *e = getenv("F117_STAGE2_HIT_PROJECTILES");
-                            hit_projectiles = e && atoi(e) != 0;   /* opt-in until the owner has looked (R52, 26 Nov): F117_STAGE2_HIT_PROJECTILES=1 */
+                            hit_projectiles = !(e && atoi(e) == 0);   /* owner-approved default on (29 Nov; =0 disables) */
                         }
                         if (blended && hit_projectiles && have_view && plan.sa >= 0 && plan.sb >= 0) {
                             const rerun_snap *a = &g_live.step[plan.sa].snap, *b = &g_live.step[plan.sb].snap;
                             const unsigned slots = remaster_stage2_projectile_slots(g_s2.sc[ka], g_s2.sc[kb], &H.m);
                             if (slots) {
-                                g_pw.late_flash_palette = getenv("F117_STAGE2_HIT_PALETTE") != NULL;
+                                { const char *ep = getenv("F117_STAGE2_HIT_PALETTE"); g_pw.late_flash_palette = !(ep && atoi(ep) == 0); }
                                 if (!projectile_scene) projectile_scene = remaster_live_new(960, 720, ~0u, NULL);
                                 const uint64_t start = SDL_GetTicksNS();
                                 const rerun_snap *pose_a = a, *pose_b = b;

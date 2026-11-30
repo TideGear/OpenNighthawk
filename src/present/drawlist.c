@@ -601,7 +601,7 @@ static void hud_line(drawlist_page *p, int32_t x0, int32_t y0, int32_t x1, int32
     /* F117_WIDE_BOX_PRECISE=1: the game's weapon-in-flight box (B171 through 881F: four HUD lines in pen 11h for an enemy weapon, 0Ah for the player's, half-width 6 and
      * half-height 5, 3 and 3 on the small HUD; measured at the hit 27 Nov) stays in the coarse page, which the presentation checks against the game's own screen, but gets
      * no fine stroke: the render copy draws the precise box in its place (rerun.c). In pen 0Ah, the green HUD's pen too, only the exact box lengths are taken. */
-    static int precise = -1; if (precise < 0) precise = getenv("F117_WIDE_BOX_PRECISE") != NULL;
+    static int precise = -1; if (precise < 0) { const char *e = getenv("F117_WIDE_BOX_PRECISE"); precise = !(e && atoi(e) == 0); }
     const int bdx = abs(x1 - x0), bdy = abs(y1 - y0);
     const int box = precise && ((col == 0x11 && ((bdy == 0 && bdx <= 12) || (bdx == 0 && bdy <= 10))) ||
                                 (col == 0x0A && ((bdy == 0 && (bdx == 12 || bdx == 6)) || (bdx == 0 && (bdy == 10 || bdy == 6)))));

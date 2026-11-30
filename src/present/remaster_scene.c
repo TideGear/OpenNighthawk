@@ -348,7 +348,7 @@ static void build_part(const scene_mesh *mesh, scene_pose *p, unsigned k)
 static void complete_parts(const scene_mesh *mesh, scene_pose *p, const uint8_t *dsp)
 {
     static int on = -1, check = -1;
-    if (on < 0) { on = getenv("F117_REMASTER_PART_POSE") != NULL; check = getenv("F117_PART_POSE_CHECK") != NULL; }
+    if (on < 0) { const char *e = getenv("F117_REMASTER_PART_POSE"); on = !(e && atoi(e) == 0); check = getenv("F117_PART_POSE_CHECK") != NULL; }
     if ((!on && !check) || p->nparts < 2) return;
     int set = (int16_t)(dsp[0x7D58] | dsp[0x7D59] << 8);
     if (set < 1) set = 1;

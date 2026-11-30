@@ -1155,7 +1155,7 @@ int interp_inbetween_ex(const interp_frame *A, const interp_frame *B, const inte
     /* polygons handed to the span rasteriser (the sky and ground strips, the map's regions): by
      * colour and order, their corners moved; the fine refill follows the moved corners */
     static F117_TLS int fine_span_interp = -1;
-    if (fine_span_interp < 0) fine_span_interp = getenv("F117_SPAN_FINE_INTERP") != NULL;
+    if (fine_span_interp < 0) { const char *e = getenv("F117_SPAN_FINE_INTERP"); fine_span_interp = !(e && atoi(e) == 0); }
     for (int k = 0; k < S->nu; k++) {
         const ut_t *u = &S->u[k];
         if ((flags & INTERP_BANDS) && u->covered) continue;   /* held: the band state moves instead */
