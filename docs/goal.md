@@ -8,9 +8,9 @@ Preserve DOS F-117A Nighthawk Stealth Fighter 2.0 in a lockstep-verified Windows
 
 Start at the stopping point in [handoff.md](../handoff.md), which keeps tasks, settings and evidence; reconcile dated notes with code.
 
-**1. Owner-visible bugs and missed effects first.** Fix open rows in [owner-issues.md](owner-issues.md) before performance work, adding no per-picture cost 4K/60 cannot carry; prove each by "Picture correctness". Order: (a) R58, the missed-effects audit: confirm Remastered shows the original's colour 0Dh cycling, census palette and registers (`F117_VGA_CENSUS=1`) on the other suite flights, and list the original's hardware writes statically; (b) R57, screen shake on a hit: find what sets it (MGRAPHIC 019C:1251), script a flight that triggers it, add it; (c) the flat-overlay audit: every flat-drawn item (weapon box, tracers, puffs, blast sprites, dots) placed per picture at fine precision, opt-in, shown to the owner beside the original. The precise box draws once at 4K but sits off the near missile after the hit: explain that before its clip. (d) R55 (far scenery lights through a bank), R52, R51, R53. Opt-in until the owner's look: `F117_PREHUD=auto`, `F117_FAR_AIR_FINE`, `F117_WIDE_BOX_PRECISE`, `F117_STAGE2_HIT_PROJECTILES`. Review clips are headless.
+**1. Owner-visible bugs and missed effects first.** Fix open rows in [owner-issues.md](owner-issues.md) before performance work, adding no per-picture cost 4K/60 cannot carry; prove each by "Picture correctness". Order: (a) R58 VGA hardware-effect audit; (b) R57 screen shake; (c) flat-overlay precision audit; (d) R55, R52, R51, R53. Review clips are headless.
 
-**2. Then Remastered at 3840 × 2160 and 60 fps with plenty of headroom**, under light load too. At the missile hit (long flight, 14.1 G) the default shows 52-54 pictures a second: threads half busy, GPU span (submit to fence) is 15-18 ms vs 4-5 ms of GPU work: find why (vsync off, hit and steady flight). CPU options only after that ([gpu-compositor.md](gpu-compositor.md)). `F117_STEPA`, `F117_GPU_HUD` stay opt-in. Target, late flight and through the hit: every thread and the GPU span under about 10 ms, under 0.5% of frames over 20.9 ms, 60 pictures a second.
+**2. Then Remastered at 3840 × 2160 and 60 fps with headroom**, under light load too ([gpu-compositor.md](gpu-compositor.md)). `F117_STEPA` and `F117_GPU_HUD` stay opt-in. Target, late flight and through the hit: thread work and GPU span under ~10 ms, < 0.5% of frames over 20.9 ms, 60 pictures a second.
 
 **Baseline.** The DOS loop and Phase 1 translation are established; their parity gates are regression checks.
 
@@ -38,7 +38,7 @@ Use the [roadmap](roadmap.md) and topic records for the full inventory. Use `py 
 - Do not waste wall time. Iterate on hidden runs skipped to the moment, run independent checks side by side, overlap builds with long jobs and reuse evidence. Run timing alone; take the owner's screen only for visible timing that counts, and say so first.
 - Build from PowerShell with `cmd.exe /c ".\build.cmd"`. Keep captures on the scratch drive in fresh folders with isolated saves. Run long jobs in the background with a watcher. Check for leftover processes and stop only the PIDs identified as part of the run.
 - Record verified findings in the relevant audit, update owner-visible issue status, and keep the current handoff actionable. Record builds, inputs, commands, measurements and what remains unverified. Use `py tools/progress.py --title` for commit prefixes. Stage explicit paths, verify the staged diff, preserve owner edits, and commit and push verified changes under the owner's identity without AI attribution.
-- Bring picture comparisons to the owner before changing visual defaults. Release only with explicit owner approval.
+- Bring picture comparisons to the owner before changing visual defaults. Release only with explicit owner approval, always packaged properly for RecompLauncher via `tools/package-source.py` with a valid root `recomplauncher.json` checked against the RecompLauncher JSON Schema.
 
 ## Where the current facts live
 
