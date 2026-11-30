@@ -1801,6 +1801,19 @@ void remaster_live_placement_return(remaster_live *r, machine_t *m, int returned
     }
 }
 
+static double g_fe_sum[4][2], g_fe_mx[4], g_fe_vsum[4][2], g_fe_vmx[4];
+static unsigned long long g_fe_cnt[4], g_fe_vcnt[4];
+static void far_exact_atexit(void)
+{
+    for (int l = 0; l < 4; l++) if (g_fe_cnt[l]) {
+        fprintf(stderr, "[far-exact-final] ring %d: %llu objects, mean |off| %.5f %.5f px, max %.5f",
+                l + 1, g_fe_cnt[l], g_fe_sum[l][0] / g_fe_cnt[l], g_fe_sum[l][1] / g_fe_cnt[l], g_fe_mx[l]);
+        if (g_fe_vcnt[l]) fprintf(stderr, " | %llu verts, mean %.5f %.5f px, max %.5f",
+                g_fe_vcnt[l], g_fe_vsum[l][0] / g_fe_vcnt[l], g_fe_vsum[l][1] / g_fe_vcnt[l], g_fe_vmx[l]);
+        fprintf(stderr, "\n");
+    }
+}
+
 int remaster_live_native(remaster_live *r, machine_t *m, const void *spec)
 {
     const rerun_native *n = (const rerun_native *)spec;
@@ -1843,6 +1856,8 @@ int remaster_live_native(remaster_live *r, machine_t *m, const void *spec)
     uint8_t saved[TEMPLATE_LEN], keep48c4 = m->mem[(((uint32_t)ds << 4) + 0x48C4) & 0xFFFFF];
     memcpy(saved, dsp, TEMPLATE_LEN);
     memcpy(dsp, r->tmpl[t].bytes, TEMPLATE_LEN);
+    double exact_m[3][3], int_m[3][3];
+    int have_exact_m = 0;
     if (refresh) {
         memcpy(dsp, saved, 18);
         /* 120A:0392 calls 1452:0288 with orientation, camera, and output.
@@ -1855,8 +1870,12 @@ int remaster_live_native(remaster_live *r, machine_t *m, const void *spec)
                     const int16_t camera = (int16_t)peek16(m, ds, (uint16_t)(TEMPLATE_AT + 6 * k + 2 * col));
                     sum += (uint32_t)((int32_t)orientation * camera);
                 }
-                poke16(m, ds, (uint16_t)(0x7B4C + 6 * row + 2 * col), (uint16_t)(sum >> 15));
+                const uint16_t q = (uint16_t)(sum >> 15);
+                poke16(m, ds, (uint16_t)(0x7B4C + 6 * row + 2 * col), q);
+                exact_m[row][col] = (double)(int32_t)sum / 32768.0;
+                int_m[row][col] = (double)(int16_t)q;
             }
+        have_exact_m = 1;
     }
     for (int i = 0; i < 3; i++) poke16(m, ds, (uint16_t)(0x7CCC + 2 * i), (uint16_t)n->pos[i]);
     {   /* the eye: the position negated (120A:0317); with a base part also through the part's matrix at 7B5E (1452:021B, in place:
@@ -1987,19 +2006,54 @@ int remaster_live_native(remaster_live *r, machine_t *m, const void *spec)
                     const double dz = ex[2];
                     const double px = 256.0 * (nat[0] / nat[2] - ex[0] / ex[2]);
                     const double py = 256.0 * (nat[1] / nat[2] - ex[1] / ex[2]);
-                    if (xl >= 3 && ring >= 1 && ring <= 4)
+                    if (xl == 3 && ring >= 1 && ring <= 4)
                         fprintf(stderr, "[far-anchor] %llu model %u world %.0f %.0f %.0f eye %u %u %.0f screen %.6f %.6f\n",
                                 (unsigned long long)m->cpu.icount, (unsigned)n->model,
                                 (double)n->world[0] * ws, (double)n->world[1] * ws, (double)n->world[2] * ws,
                                 n->eye[0], n->eye[1], ez,
                                 r->origin[0] + 256.0 * ex[0] / ex[2], r->origin[1] + 256.0 * ex[1] / ex[2]);
-                    static double sum[4][2], mx[4]; static unsigned cnt[4], total;
+                    static unsigned long long total;
+                    static int registered;
+                    if (!registered) { registered = 1; atexit(far_exact_atexit); }
                     const int L = ring >= 1 && ring <= 4 ? ring - 1 : 0;   /* statistics by the object's own ring */
-                    sum[L][0] += fabs(px); sum[L][1] += fabs(py); cnt[L]++;
-                    if (fabs(px) > mx[L]) mx[L] = fabs(px); if (fabs(py) > mx[L]) mx[L] = fabs(py);
+                    g_fe_sum[L][0] += fabs(px); g_fe_sum[L][1] += fabs(py); g_fe_cnt[L]++;
+                    if (fabs(px) > g_fe_mx[L]) g_fe_mx[L] = fabs(px); if (fabs(py) > g_fe_mx[L]) g_fe_mx[L] = fabs(py);
+                    if (xl == 4 && have_exact_m) {
+                        /* R62 vertex check: recover each vertex's local offset through int_m^-1
+                         * and measure screen error from the >> 15 matrix refresh plus origin error. */
+                        double inv[3][3];
+                        for (int r0 = 0; r0 < 3; r0++)
+                            for (int c0 = 0; c0 < 3; c0++) {
+                                const int a1 = (c0 + 1) % 3, b1 = (c0 + 2) % 3;
+                                const int c1 = (r0 + 1) % 3, d1 = (r0 + 2) % 3;
+                                inv[r0][c0] = int_m[a1][c1] * int_m[b1][d1] - int_m[a1][d1] * int_m[b1][c1];
+                            }
+                        const double det = int_m[0][0] * inv[0][0] + int_m[0][1] * inv[1][0] + int_m[0][2] * inv[2][0];
+                        if (fabs(det) > 1e6) {
+                            for (size_t pi = first; pi < target->n; pi++) {
+                                const remaster_prim *pr = &target->prim[pi];
+                                for (int vi = 0; vi < pr->n; vi++) {
+                                    if (pr->v[vi].z <= 1) continue;
+                                    const double dv[3] = { (double)pr->v[vi].x - nat[0], (double)pr->v[vi].y - nat[1], (double)pr->v[vi].z - nat[2] };
+                                    double loc[3], ve[3];
+                                    for (int k = 0; k < 3; k++) loc[k] = (inv[0][k] * dv[0] + inv[1][k] * dv[1] + inv[2][k] * dv[2]) / det;
+                                    for (int k = 0; k < 3; k++) ve[k] = ex[k] + exact_m[0][k] * loc[0] + exact_m[1][k] * loc[1] + exact_m[2][k] * loc[2];
+                                    if (ve[2] <= 1.0) continue;
+                                    const double vpx = fabs(256.0 * ((double)pr->v[vi].x / (double)pr->v[vi].z - ve[0] / ve[2]));
+                                    const double vpy = fabs(256.0 * ((double)pr->v[vi].y / (double)pr->v[vi].z - ve[1] / ve[2]));
+                                    g_fe_vsum[L][0] += vpx; g_fe_vsum[L][1] += vpy; g_fe_vcnt[L]++;
+                                    if (vpx > g_fe_vmx[L]) g_fe_vmx[L] = vpx; if (vpy > g_fe_vmx[L]) g_fe_vmx[L] = vpy;
+                                }
+                            }
+                        }
+                    }
                     if (xl == 2) fprintf(stderr, "[far-exact] %llu model %u level %d shrink %d off %.4f %.4f depth %.0f\n", (unsigned long long)m->cpu.icount, (unsigned)n->model, n->level, n->shrink, px, py, dz);
                     if (++total % 20000 == 0)
-                        for (int l = 0; l < 4; l++) if (cnt[l]) fprintf(stderr, "[far-exact] ring %d: %u objects, mean |off| %.4f %.4f px, max %.4f\n", l + 1, cnt[l], sum[l][0] / cnt[l], sum[l][1] / cnt[l], mx[l]);
+                        for (int l = 0; l < 4; l++) if (g_fe_cnt[l]) {
+                            fprintf(stderr, "[far-exact] ring %d: %llu objects, mean |off| %.4f %.4f px, max %.4f", l + 1, g_fe_cnt[l], g_fe_sum[l][0] / g_fe_cnt[l], g_fe_sum[l][1] / g_fe_cnt[l], g_fe_mx[l]);
+                            if (g_fe_vcnt[l]) fprintf(stderr, " | %llu verts, mean %.5f %.5f px, max %.5f", g_fe_vcnt[l], g_fe_vsum[l][0] / g_fe_vcnt[l], g_fe_vsum[l][1] / g_fe_vcnt[l], g_fe_vmx[l]);
+                            fprintf(stderr, "\n");
+                        }
                 } else if (xl == 2) {
                     fprintf(stderr, "[far-exact] %llu model %u unprojectable depth %.0f %.0f\n", (unsigned long long)m->cpu.icount, (unsigned)n->model, nat[2], ex[2]);
                 }
@@ -3719,15 +3773,32 @@ int remaster_stage2_add_projectiles(remaster_live *r, const remaster_live *pass,
         fprintf(stderr, "[projectile-frame] primary %d,%d pass %d,%d complete %d prims %zu first slot %u clip %03x\n",
                 r->staged_origin[0], r->staged_origin[1], pass->origin[0], pass->origin[1], pass->frame_complete,
                 pass->frame.n, pass->frame.n ? pass->frame.prim[0].projectile : 0, pass->frame_projectiles.clipped);
-    if (!r || !r->have_staged || !pass || !pass->frame_complete ||
-        memcmp(r->staged_origin, pass->origin, sizeof pass->origin)) return 0;
+    if (!r || !r->have_staged || !pass || !pass->frame_complete) return 0;
     size_t add = 0;
     unsigned drawn = 0;
     for (size_t i = 0; i < pass->frame.n; i++) {
         const unsigned slot = pass->frame.prim[i].projectile;
         if (slot && (slots & (1u << (slot - 1)))) { drawn |= 1u << (slot - 1); add++; }
     }
-    if (!add) return 0;
+    if (add && memcmp(r->staged_origin, pass->origin, sizeof pass->origin)) return 0;
+    /* R52: when the restricted projectile copy completed cleanly with 0 drawn
+     * model primitives (the projectile left range/view at pose_t), strip any
+     * stale faces for those slots from the blended scene instead of returning 0
+     * and triggering a full synchronous legacy machine copy on the main thread. */
+    if (!add) {
+        remaster_frame *f = &r->staged;
+        size_t write = 0;
+        long hud = r->staged_hud_at;
+        for (size_t i = 0; i < f->n; i++) {
+            if ((long)i == r->staged_hud_at) hud = (long)write;
+            const remaster_prim *p = &f->prim[i];
+            if (p->projectile && (slots & (1u << (p->projectile - 1)))) continue;
+            f->prim[write++] = *p;
+        }
+        f->n = write;
+        if (r->staged_hud_at >= 0) r->staged_hud_at = hud > (long)write ? (long)write : hud;
+        return 1;
+    }
 
     remaster_frame *f = &r->staged;
     uint32_t owner[RERUN_PROJECTILE_COUNT] = {0};

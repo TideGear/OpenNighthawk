@@ -1010,6 +1010,33 @@ project through the same scene camera without interpolating across a
 target-ID change. In `r63-model9-compact-v2-20261129` (170 samples,
 guest hash `c01eff1f6dd658f9`), the compact model-9 probe matches the
 scene projection within 0.000002067 and 0.000001969 game pixel, and all
-66 compact `[marker-scene]` records (`A335`, `A4ED`, `AE8D`) align with
-no transition jump. Focused unit tests (`test_present_lines`,
+66 compact `[marker-scene]` records (`A335`, `A4ED`, `AE8D`) align with no transition jump. Focused unit tests (`test_present_lines`,
 `test_rerun`, `test_remaster_live`) pass.
+
+Controlled 8.10 G fractional-span replay (`codex_span_810_control.sh`,
+`D:/F117A-Scratch-Files/flicker/span810.6hH6eftP`, frozen
+`private/exe_codex_span_broad/f117a.exe`, `airair_type7`, 24 matching capture
+clocks 8100012931–8103462931, both arms exit 0 with identical guest hash
+`0b165de8690b8619`): both `off` and `on` (`F117_SPAN_FINE_INTERP=1`) stayed in
+Stage 2 `held use_t 1.000 ok 1 have_scenes 0` across all 27 `[s2-trace]` lines
+at 8.10 G. Comparing the center 1920×900 region across all 24 frames shows
+nearly identical A-B-A counts: `off` 10,643 total / 1,406 in the flagged box
+(x 960–1055, y 336–415; picture-1 spike 150) vs `on` 10,718 total / 1,483 in
+the flagged box (picture-1 spike 151); frame-to-frame differences between `off`
+and `on` are ~3,150–3,390 px, almost entirely in HUD/instrument spans
+(`y < 516`). This confirms the 8.10 G A-B-A regions are Stage 2 scene-timing
+behavior already present with `F117_SPAN_FINE_INTERP` off, not a regression
+from fractional span interpolation.
+
+R62 per-vertex exactness check (`F117_FAR_EXACT_LOG=4`, `F117_FAR_PAR=0`,
+`D:/F117A-Scratch-Files/r62-exact-20261129-clean`, `session-20261110-125342`
+12.50–13.64 G, exit 0) recovered each primitive vertex's local offset via
+`int_m^-1` and measured the combined error of integer origin placement and the
+`>> 15` `7B4C` matrix refresh in exact perspective screen pixels (`[far-exact-final]`
+at exit): ring 1 — 3,346,354 objects (mean 0.00002, 0.00002 px, max 0.05957),
+253,781,918 vertices (mean 0.00001, 0.00001 px, max 0.05586); ring 2 —
+1,806,848 objects (mean 0.00001, 0.00000 px, max 0.01638), 12,741,218 vertices
+(mean 0.00006, 0.00006 px, max 0.01647); ring 3 — 352,940 objects (mean
+0.00000, 0.00000 px, max 0.00001), 1,351,260 vertices (mean 0.00017, 0.00018 px,
+max 0.00344). Across 5,506,142 objects and 267,874,396 vertices, both origins
+and vertex transforms stay under 0.06 game px.
