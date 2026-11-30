@@ -872,10 +872,10 @@ void interp_project_markers(interp_list *list, const interp_marker_view *view)
         const interp_rec rec = list->rec[i];
         if (rec.kind != 'N' || rec.n != INTERP_MARKER_WORDS) continue;
         const int32_t *v = list->off[i] < 0 ? rec.v : list->pool + list->off[i];
-        /* Air models need the moving object's chosen path as well. */
-        if (v[7] != 0xA335 && v[7] != 0xA4ED && v[7] != 0xA9DD && v[7] != 0xB00B &&
-            v[7] != 0xA4BE && v[7] != 0xAE8D && v[7] != 0xAFE9) continue;
-        if ((v[16] & 3) != 2) continue; /* compact camera scale still needs verification */
+        if (v[7] != 0xA335 && v[7] != 0xA4BE && v[7] != 0xA4ED && v[7] != 0xA9DD &&
+            v[7] != 0xAADF && v[7] != 0xAD26 && v[7] != 0xADDF && v[7] != 0xAE8D &&
+            v[7] != 0xAFE9 && v[7] != 0xB00B) continue;
+        if (!(v[16] & 2) || (v[16] & 1) != (view->compact != 0)) continue; /* match scene compact mode */
         const int32_t *point = v + INTERP_MARKER_WORLD;
         /* Same east, height, reversed north axes as the native scene.
          * The HUD record stores guest north, whose scene value is 1M-y. */
@@ -1217,6 +1217,13 @@ int interp_inbetween_ex(const interp_frame *A, const interp_frame *B, const inte
             if (ra->n >= 17 && O->rec[ib[q]].n >= 17 && a[7] == bv[7] && a[16] == bv[16]) {
                 for (int c = 8; c <= 9; c++)
                     vals[c] = (int32_t)rnd(fmax(-2147483648.0, fmin(2147483647.0, lerp(a[c], bv[c], w))));
+                if (ra->n == INTERP_MARKER_WORDS && O->rec[ib[q]].n == INTERP_MARKER_WORDS) {
+                    for (int c = 0; c < 2; c++) {
+                        const int32_t d = (int32_t)((uint32_t)bv[INTERP_MARKER_WORLD + c] - (uint32_t)a[INTERP_MARKER_WORLD + c]);
+                        vals[INTERP_MARKER_WORLD + c] = (int32_t)((uint32_t)a[INTERP_MARKER_WORLD + c] + (uint32_t)(int32_t)rnd((double)d * w));
+                    }
+                    vals[INTERP_MARKER_WORLD + 2] = (int32_t)rnd(lerp(a[INTERP_MARKER_WORLD + 2], bv[INTERP_MARKER_WORLD + 2], w));
+                }
             }
             rep[ia[q]] = made.n;
             repn[ia[q]] = 1;

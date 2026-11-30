@@ -2856,9 +2856,9 @@ static void s2_mat_mul(const double x[3][3], const double y[3][3], double o[3][3
     for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) r[i][j] = x[i][0] * y[0][j] + x[i][1] * y[1][j] + x[i][2] * y[2][j];
     memcpy(o, r, sizeof r);
 }
-static double s2_ycol(const int16_t c[12])
+static double s2_col(const int16_t c[12], int axis)
 {
-    return sqrt((double)c[1] * c[1] + (double)c[4] * c[4] + (double)c[7] * c[7]) / 16384.0;
+    return sqrt((double)c[axis] * c[axis] + (double)c[3 + axis] * c[3 + axis] + (double)c[6 + axis] * c[6 + axis]) / 16384.0;
 }
 /* The camera of copy a moved t of the way to copy b's, as the rerun moves the angles (each by its own signed difference). */
 static void s2_cam_at(const int16_t a[12], const int16_t b[12], double t, s2_cam *o)
@@ -2873,8 +2873,12 @@ static void s2_cam_at(const int16_t a[12], const int16_t b[12], double t, s2_cam
     s2_mat_rot(1, ang[0], ry); s2_mat_rot(0, ang[1], rx); s2_mat_rot(2, ang[2], rz);
     s2_mat_mul(ry, rx, m); s2_mat_mul(m, rz, m);
     for (int j = 0; j < 3; j++) { o->R[0][j] = m[0][j]; o->R[1][j] = -m[1][j]; o->R[2][j] = -m[2][j]; }
-    o->s[0] = 1.0; o->s[2] = 1.0;
-    o->s[1] = s2_ycol(a) + t * (s2_ycol(b) - s2_ycol(a));
+    const double za = s2_col(a, 2), zb = s2_col(b, 2);
+    o->s[0] = 1.0;
+    o->s[1] = s2_col(a, 1) + t * (s2_col(b, 1) - s2_col(a, 1));
+    /* Normal mode keeps exact unit z-scale; compact mode ([294B] != 0) doubles
+     * column 2 in vgame_model_matrix so screen projections halve cleanly. */
+    o->s[2] = fabs(za - 1.0) > 0.05 || fabs(zb - 1.0) > 0.05 ? za + t * (zb - za) : 1.0;
 }
 static void s2_to_world(const s2_cam *c, const remaster_v3 *v, double w[3])
 {
@@ -3501,6 +3505,7 @@ static int s2_terrain_view(stage2_blend_job *j, const rerun_forward_view *view, 
         memcpy(marker_view->eye, src->eye, sizeof src->eye);
         marker_view->height = src->height < 2 ? 2 : src->height;
         memcpy(marker_view->origin, src->origin, sizeof src->origin);
+        marker_view->compact = fabs(s2_col(src->cam, 2) - 1.0) > 0.05;
         marker_view->valid = 1;
     }
     return 1;

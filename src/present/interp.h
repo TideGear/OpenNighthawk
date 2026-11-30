@@ -66,7 +66,7 @@ typedef struct {
     double matrix[3][3];
     double shift[3];
     uint32_t eye[2];
-    int height, origin[2], valid;
+    int height, origin[2], compact, valid;
 } interp_marker_view;
 enum { INTERP_MARKER_WORLD = 17, INTERP_MARKER_WORDS = 20 };
 void interp_project_markers(interp_list *list, const interp_marker_view *view);

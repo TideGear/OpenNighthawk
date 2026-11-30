@@ -162,6 +162,46 @@ int main(void)
     interp_project_markers(&moved, &camera);
     CHECK(moved.rec[0].v[8] == 169*65536 && moved.rec[0].v[9] == 57*65536);
     interp_list_free(&moved); interp_frame_free(af);
+
+    /* Compact mode ([294B] != 0) carries doubled z-scale in the scene camera
+     * and origin (159, 60), halving projected offsets cleanly. */
+    int32_t compact_rec[INTERP_MARKER_WORDS];
+    memcpy(compact_rec, stationary, sizeof compact_rec);
+    compact_rec[7] = 0xA335; compact_rec[16] = 3;
+    const interp_rec comp_arr[] = {{'N',0,compact_rec,INTERP_MARKER_WORDS}};
+    const interp_marker_view compact_cam = {
+        .matrix = {{1,0,0},{0,1,0},{0,0,2}},
+        .eye = {1000,2000}, .height = 100, .origin = {159,60}, .compact = 1, .valid = 1
+    };
+    af = interp_parse(comp_arr,1); CHECK(af);
+    CHECK(interp_inbetween(af,af,NULL,0,&moved,&skeleton,NULL) == 1);
+    interp_project_markers(&moved, &camera); /* mismatched mode leaves record unchanged */
+    CHECK(moved.rec[0].v[8] == 120*65536 && moved.rec[0].v[9] == 60*65536);
+    interp_project_markers(&moved, &compact_cam);
+    CHECK(moved.rec[0].v[8] == 164*65536 && moved.rec[0].v[9] == 62*65536 + 32768);
+    interp_list_free(&moved); interp_frame_free(af);
+
+    /* Moving air markers interpolate their world point between steps before
+     * projecting through the scene camera; a target-ID switch blocks lerp. */
+    int32_t air_a[INTERP_MARKER_WORDS], air_b[INTERP_MARKER_WORDS];
+    memcpy(air_a, stationary, sizeof air_a); memcpy(air_b, stationary, sizeof air_b);
+    air_a[7] = air_b[7] = 0xAADF; air_a[16] = air_b[16] = 2 | (1 << 2);
+    air_a[17] = 1010; air_b[17] = 1030; air_a[19] = 105; air_b[19] = 115;
+    const interp_rec air_aa[] = {{'N',0,air_a,INTERP_MARKER_WORDS}};
+    const interp_rec air_bb[] = {{'N',0,air_b,INTERP_MARKER_WORDS}};
+    af = interp_parse(air_aa,1); bf = interp_parse(air_bb,1); CHECK(af && bf);
+    pair = interp_pair(af, bf); CHECK(pair);
+    CHECK(interp_inbetween(af,bf,pair,0.5,&moved,&skeleton,NULL) == 1);
+    CHECK(moved.rec[0].v[17] == 1020 && moved.rec[0].v[19] == 110);
+    interp_project_markers(&moved, &camera);
+    CHECK(moved.rec[0].v[8] == 179*65536 && moved.rec[0].v[9] == 62*65536);
+    interp_list_free(&moved); interp_pairing_free(pair); interp_frame_free(bf);
+    air_b[16] = 2 | (2 << 2);
+    bf = interp_parse(air_bb,1); CHECK(bf);
+    pair = interp_pair(af, bf); CHECK(pair);
+    CHECK(interp_inbetween(af,bf,pair,0.25,&moved,&skeleton,NULL) == 1);
+    CHECK(moved.rec[0].v[17] == 1010 && moved.rec[0].v[19] == 105);
+    interp_list_free(&moved); interp_pairing_free(pair); interp_frame_free(af); interp_frame_free(bf);
     const int ends[][4] = {
         {10,10,30,15}, {10,10,15,30}, {30,10,10,15}, {15,10,10,30},
         {30,30,10,25}, {30,30,25,10}, {10,30,30,25}, {10,30,15,10},

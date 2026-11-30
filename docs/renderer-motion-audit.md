@@ -996,3 +996,20 @@ origin, not evidence for all faces, clipping, compact mode or moving
 objects. The replay's guest hash `e70646074d1e61d0` matches the same
 staged fixture without the probe. The probe adds a diagnostic dot and
 serial scenery collection was used to retain it through the sequence.
+
+Compact mode (`[294B] != 0`) doubles column 2 of `DS:7B28` in
+`vgame_model_matrix` and moves the viewport origin to `(159, 60)`.
+`s2_cam_at` previously hardcoded `o->s[2] = 1.0`; it now reads the
+actual z-column norm when it departs from unity (keeping normal mode
+bit-identical) and passes `marker_view->compact` so `interp_project_markers`
+skips the one-frame transition while Stage 2's cached scene still holds
+the prior mode. `interp_inbetween_ex` also linearly interpolates the
+stored world coordinates (`INTERP_MARKER_WORLD`) for matching target
+keys so moving air markers (`AADF`, `AD26`) and bomb impact (`ADDF`)
+project through the same scene camera without interpolating across a
+target-ID change. In `r63-model9-compact-v2-20261129` (170 samples,
+guest hash `c01eff1f6dd658f9`), the compact model-9 probe matches the
+scene projection within 0.000002067 and 0.000001969 game pixel, and all
+66 compact `[marker-scene]` records (`A335`, `A4ED`, `AE8D`) align with
+no transition jump. Focused unit tests (`test_present_lines`,
+`test_rerun`, `test_remaster_live`) pass.
