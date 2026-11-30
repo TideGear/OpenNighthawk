@@ -1855,6 +1855,14 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "VGAME.EXE", 0x0591, 0x0591, 0x0037 },
     { "VGAME.EXE", 0x05C8, 0x05C8, 0x000B },
     { "VGAME.EXE", 0x05D3, 0x05D3, 0x012C },
+    { "SETUP.EXE", 0x0C75, 0x0C75, 0x000F },
+    { "SETUP.EXE", 0x101F, 0x101F, 0x0018 },
+    { "SETUP.EXE", 0x1037, 0x1037, 0x0012 },
+    { "SETUP.EXE", 0x135C, 0x135C, 0x002B },
+    { "SETUP.EXE", 0x13EC, 0x13EC, 0x00D1 },
+    { "SETUP.EXE", 0x179E, 0x179E, 0x0011 },
+    { "SETUP.EXE", 0x194E, 0x194E, 0x001F },
+    { "SETUP.EXE", 0x0127, 0x0127, 0x0016 },
 };
 static uint16_t g_from, g_span = 0x300; /* the routine under test's code: from g_from, g_span bytes */
 
@@ -2827,6 +2835,14 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "VGAME.EXE", 0x1452, 0x0591, 0x0037, 29, 29, "signed 32-by-16 divide clamped to +/-32767" },
     { "VGAME.EXE", 0x1452, 0x05C8, 0x000B, 6, 6, "signed 16x16 multiply returning DX:AX" },
     { "VGAME.EXE", 0x1452, 0x05D3, 0x012C, 110, 110, "alternate rotation matrix from three Euler angles" },
+    { "SETUP.EXE", 0, 0x0C75, 0x000F, 8, 8, "ISR stub setting DS:0AC8 to 0xFF and returning via IRET" },
+    { "SETUP.EXE", 0, 0x101F, 0x0018, 8, 8, "timer tick rate: divider and PIT count" },
+    { "SETUP.EXE", 0, 0x1037, 0x0012, 5, 5, "timer tick rate of one: divider 1" },
+    { "SETUP.EXE", 0, 0x135C, 0x002B, 20, 20, "compare words at DS pointers stepping by 1 byte per step" },
+    { "SETUP.EXE", 0, 0x13EC, 0x00D1, 94, 94, "format integer in base 10, 2, or 16 to near buffer" },
+    { "SETUP.EXE", 0, 0x179E, 0x0011, 7, 7, "seed 32-bit PRNG state at DS:0EB4" },
+    { "SETUP.EXE", 0, 0x194E, 0x001F, 14, 14, "divide 32-bit DS target by divisor and store back" },
+    { "SETUP.EXE", 0x0237, 0x0127, 0x0016, 14, 14, "copy 0x14 words from far ptr to DS:0DF4" },
 };
 /* Routines whose arms end the program: the named code sets AH = 4Ch and leaves the INT 21h at `end` to
  * the original code, where the machine's DOS ends the program (here the harness answers it and the
@@ -56730,6 +56746,64 @@ FL_NOINLINE static int fixture_chunk_34(fixture_ctx *fx)
             XVAL(small[0]); XVAL(small[1]);
         }
 #undef XVAL
+#undef XPICK
+#undef XRAND
+#undef XW16
+#undef XW8
+    }
+    if (!strcmp(o->module, "SETUP.EXE") && (
+        (o->seg == 0 && (o->ip == 0x0C75 || o->ip == 0x101F || o->ip == 0x1037
+            || o->ip == 0x135C || o->ip == 0x13EC || o->ip == 0x179E || o->ip == 0x194E))
+        || (o->seg == 0x0237 && o->ip == 0x0127))) {
+#define XW8(s_,o_,v_) do { uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
+#define XW16(s_,o_,v_) do { uint16_t v__=(uint16_t)(v_);XW8((s_),(o_),v__);XW8((s_),(uint16_t)((o_)+1),v__>>8); } while(0)
+        uint32_t rng_ = (uint32_t)routine_seed(seed, o) + (uint32_t)s * 2654435761u;
+#define XRAND() (rng_ = rng_ * 1664525u + 1013904223u, rng_ >> 16)
+#define XPICK(n_) ((unsigned)(XRAND() % (n_)))
+        const uint16_t dg = 0x5000;
+        seg[S_DS] = dg; seg[S_SS] = (s & 4) ? 0x6000 : dg; r[R_SP] = 0xF000;
+        if (o->seg == 0 && o->ip == 0x0C75) seg[S_SS] = 0x6000;
+        flags = (uint16_t)(flags & (0xFFFFu ^ F_DF));
+        g_fixture_args = 1;
+        g_probe_sweep = (s & 15) == 1 ? 1 : 0;
+        if (o->ip == 0x101F) {
+            XW16(dg, 0x0E37, (uint16_t)(1 + XPICK(500)));
+            XW16(dg, 0x0E39, (uint16_t)XRAND());
+        } else if (o->ip == 0x1037) {
+            XW16(dg, 0x0E39, (uint16_t)XRAND());
+        } else if (o->ip == 0x135C) {
+            const uint16_t p1 = 0x2000, p2 = 0x2200, cnt = (uint16_t)(1 + XPICK(16));
+            for (unsigned j = 0; j < 24; j++) {
+                const uint8_t b = (uint8_t)XRAND();
+                XW8(dg, (uint16_t)(p1 + j), b);
+                XW8(dg, (uint16_t)(p2 + j), b);
+            }
+            if (XPICK(2) == 0) {
+                const unsigned diff_at = XPICK(cnt);
+                XW8(dg, (uint16_t)(p2 + diff_at), (uint8_t)(g_pristine[phys(dg, (uint16_t)(p2 + diff_at))] ^ 0x55));
+            }
+            small[0] = p1; small[1] = p2; small[2] = cnt;
+        } else if (o->ip == 0x13EC) {
+            static const uint16_t bases[4] = { 10, 2, 16, 8 };
+            const uint16_t base = bases[XPICK(4)];
+            uint16_t val = (uint16_t)XRAND();
+            if (XPICK(6) == 0) val = 0;
+            else if (XPICK(5) == 0) val = (uint16_t)(0x8000u + XPICK(0x7FFFu));
+            small[0] = val; small[1] = 0x2000; small[2] = base;
+        } else if (o->ip == 0x194E) {
+            XW16(dg, 0x2000, (uint16_t)XRAND());
+            XW16(dg, 0x2002, (uint16_t)XRAND());
+            small[0] = 0x2000;
+            small[1] = (uint16_t)(1 + XPICK(500));
+            small[2] = XPICK(4) ? 0 : (uint16_t)XRAND();
+        } else if (o->seg == 0x0237 && o->ip == 0x0127) {
+            const uint16_t src_s = XPICK(3) == 0 ? dg : 0x5200;
+            const uint16_t src_o = 0x2000;
+            for (unsigned j = 0; j < 0x14; j++) XW16(src_s, (uint16_t)(src_o + 2 * j), (uint16_t)XRAND());
+            small[0] = (uint16_t)XRAND(); small[1] = src_o; small[2] = src_s;
+        } else {
+            small[0] = (uint16_t)XRAND();
+        }
 #undef XPICK
 #undef XRAND
 #undef XW16
