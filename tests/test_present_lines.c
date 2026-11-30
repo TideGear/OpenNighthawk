@@ -106,6 +106,50 @@ int main(void)
     }
     CHECK(found_marker == 1);
     interp_list_free(&moved); interp_pairing_free(pair); interp_frame_free(af); interp_frame_free(bf);
+
+    /* A stationary marker draws through the scene camera for this
+     * picture without changing the published step's record. */
+    int32_t stationary[INTERP_MARKER_WORDS] = {
+        114,60,126,60,0,SEG,0,0xA335, 120*65536,60*65536,120,60,
+        114,60,126,60,2, 1010,0x100000-2000+256,105
+    };
+    const interp_rec still[] = {{'N',0,stationary,INTERP_MARKER_WORDS}};
+    af = interp_parse(still,1);
+    CHECK(af);
+    CHECK(interp_inbetween(af,af,NULL,0,&moved,&skeleton,NULL) == 1);
+    const interp_marker_view camera = {
+        .matrix = {{1,0,0},{0,1,0},{0,0,1}},
+        .eye = {1000,2000}, .height = 100, .origin = {159,52}, .valid = 1
+    };
+    interp_project_markers(&moved, &camera);
+    CHECK(moved.n == 1 && moved.rec[0].v[8] == 169*65536 && moved.rec[0].v[9] == 57*65536);
+    CHECK(stationary[8] == 120*65536 && stationary[9] == 60*65536);
+    CHECK(!memcmp(moved.rec[0].v, stationary, 8*sizeof(int32_t)));
+    interp_list_free(&moved);
+
+    /* An interpolated list already owns its marker payload. Rotate
+     * 90 degrees around depth and verify that projection updates it
+     * in place, without growing the shared record pool. */
+    pair = interp_pair(af, af);
+    CHECK(pair && interp_inbetween(af, af, pair, 0.25, &moved, &skeleton, NULL) == 1);
+    CHECK(moved.off[0] >= 0);
+    const int words = moved.pool_n;
+    const interp_marker_view rolled = {
+        .matrix = {{0,-1,0},{1,0,0},{0,0,1}},
+        .eye = {1000,2000}, .height = 100, .origin = {159,52}, .valid = 1
+    };
+    interp_project_markers(&moved, &rolled);
+    CHECK(moved.pool_n == words && moved.rec[0].v[8] == 154*65536 && moved.rec[0].v[9] == 62*65536);
+    interp_list_free(&moved); interp_pairing_free(pair); interp_frame_free(af);
+
+    /* The steering diamond uses its own world point through the same
+     * camera as the ground marker, even when both occupy one HUD group. */
+    stationary[7] = 0xAE8D;
+    af = interp_parse(still,1); CHECK(af);
+    CHECK(interp_inbetween(af,af,NULL,0,&moved,&skeleton,NULL) == 1);
+    interp_project_markers(&moved, &camera);
+    CHECK(moved.rec[0].v[8] == 169*65536 && moved.rec[0].v[9] == 57*65536);
+    interp_list_free(&moved); interp_frame_free(af);
     const int ends[][4] = {
         {10,10,30,15}, {10,10,15,30}, {30,10,10,15}, {15,10,10,30},
         {30,30,10,25}, {30,30,25,10}, {10,30,30,25}, {10,30,15,10},

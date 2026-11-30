@@ -1960,6 +1960,12 @@ int remaster_live_native(remaster_live *r, machine_t *m, const void *spec)
                     const double dz = ex[2];
                     const double px = 256.0 * (nat[0] / nat[2] - ex[0] / ex[2]);
                     const double py = 256.0 * (nat[1] / nat[2] - ex[1] / ex[2]);
+                    if (xl >= 3 && ring >= 1 && ring <= 4)
+                        fprintf(stderr, "[far-anchor] %llu model %u world %.0f %.0f %.0f eye %u %u %.0f screen %.6f %.6f\n",
+                                (unsigned long long)m->cpu.icount, (unsigned)n->model,
+                                (double)n->world[0] * ws, (double)n->world[1] * ws, (double)n->world[2] * ws,
+                                n->eye[0], n->eye[1], ez,
+                                r->origin[0] + 256.0 * ex[0] / ex[2], r->origin[1] + 256.0 * ex[1] / ex[2]);
                     static double sum[4][2], mx[4]; static unsigned cnt[4], total;
                     const int L = ring >= 1 && ring <= 4 ? ring - 1 : 0;   /* statistics by the object's own ring */
                     sum[L][0] += fabs(px); sum[L][1] += fabs(py); cnt[L]++;
@@ -3402,7 +3408,7 @@ static void stage2_blend_part(void *arg, int part)
 
 /* Reproject the cached terrain from its measured view matrix to the display plan's
  * own camera. The cache can be late while the snapshots of that camera are ready. */
-static int s2_terrain_view(stage2_blend_job *j, const rerun_forward_view *view)
+static int s2_terrain_view(stage2_blend_job *j, const rerun_forward_view *view, interp_marker_view *marker_view)
 {
     const remaster_frame_copy *src = j->nr;
     if (!view || !src->have_cam || !src->forward) return 0;
@@ -3441,6 +3447,13 @@ static int s2_terrain_view(stage2_blend_job *j, const rerun_forward_view *view)
     /* The coarsest ring uses 1/64 world units and the matrix has 14 fractional bits. */
     for (int axis = 0; axis < 3; axis++)
         j->view_shift[axis] = 256.0 * (to[axis][0] * delta[0] + to[axis][1] * delta[1] + to[axis][2] * delta[2]);
+    if (marker_view) {
+        memcpy(marker_view->matrix, to, sizeof to);
+        memcpy(marker_view->eye, view->eye, sizeof view->eye);
+        marker_view->height = view->height < 2 ? 2 : view->height;
+        memcpy(marker_view->origin, src->origin, sizeof src->origin);
+        marker_view->valid = 1;
+    }
     return 1;
 }
 
@@ -3526,8 +3539,9 @@ static void s2_path_report(const remaster_frame_copy *nr, const remaster_prim *o
 }
 static int s2_u64_cmp(const void *x, const void *y) { const uint64_t a = *(const uint64_t *)x, b = *(const uint64_t *)y; return a < b ? -1 : a > b; }
 int remaster_live_stage2_blend(remaster_live *r, const remaster_frame_copy *a, const remaster_frame_copy *b, const remaster_stage2_pairs *pr, double t,
-                               const rerun_forward_view *view)
+                               const rerun_forward_view *view, interp_marker_view *marker_view)
 {
+    if (marker_view) marker_view->valid = 0;
     if (!r || !r->deferred || !a || !b || !pr || !a->n || !b->n || pr->na != a->n || pr->nb != b->n) return 0;
     /* With a camera for the actual display time, keep the interval's older
      * scene until the boundary. An extrapolated picture already uses that
@@ -3553,7 +3567,7 @@ int remaster_live_stage2_blend(remaster_live *r, const remaster_frame_copy *a, c
     {   /* the blend of each primitive is independent of the others: on the host's helper threads when it gave them */
         stage2_blend_job job = { nr, fr, match, wf, o->prim, 0 };
         s2_job_reproj(&job, a, b, pr, t, nb);
-        have_view = job.have_view = s2_terrain_view(&job, view);
+        have_view = job.have_view = s2_terrain_view(&job, view, marker_view);
         {   /* F117_STAGE2_VIEW_STATIC=0: models that stay still in the world keep the scene-pair camera (the first version) */
             static int view_static = -1;
             if (view_static < 0) { const char *e = getenv("F117_STAGE2_VIEW_STATIC"); view_static = !(e && atoi(e) == 0); }

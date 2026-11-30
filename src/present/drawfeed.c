@@ -111,9 +111,9 @@ static void on_prim(void *user, uint64_t icount, char kind, const int32_t *v, in
     if (kind == 'Z') { f->want_seed = 0; fr->seeded = 1; }
     if (kind == 'D' && n >= 1 && v[0] == 44) f->presented = 1;
     if (kind == 'N' && n == 7 && f->marker_machine && rerun_hud_markers_precise()) {
-        int32_t tagged[17];
+        int32_t tagged[INTERP_MARKER_WORDS];
         if (rerun_hud_marker_record(f->marker_machine, v, tagged)) {
-            append(fr, kind, icount, tagged, 17);
+            append(fr, kind, icount, tagged, INTERP_MARKER_WORDS);
             return;
         }
     }
@@ -1124,6 +1124,7 @@ int drawlive_render(drawlive *r, const drawlive_plan *plan, present_frame *f)
                     interp_inbetween_ex(a->parsed, b->parsed, b->pair, plan->t,
                                         (r->scale ? INTERP_VERTICES : 0) | (r->scale > 1 ? INTERP_HUD | INTERP_BANDS | INTERP_HUD_HOLD : 0) | from_hud,
                                         &r->ilist, &sb, r->istats);
+                    if (plan->marker_view.valid) interp_project_markers(&r->ilist, &plan->marker_view);
                     const uint8_t *hp = draw_list_hud(r, sb ? b : a);
                     if (hp) {
                         memcpy(f->vram, hp, 64000);

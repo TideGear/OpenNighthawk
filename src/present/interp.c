@@ -860,6 +860,66 @@ static void out_resolve(interp_list *l)
         if (l->off[i] >= 0) l->rec[i].v = l->pool + l->off[i];
 }
 
+void interp_project_markers(interp_list *list, const interp_marker_view *view)
+{
+    if (!view || !view->valid) return;
+    static F117_TLS int audit = -1;
+    if (audit < 0) audit = getenv("F117_MARKER_AUDIT") != NULL;
+    const int count = list->n;
+    int32_t previous_source = 0, previous_key = 0;
+    int copied = 0;
+    for (int i = 0; i < count; i++) {
+        const interp_rec rec = list->rec[i];
+        if (rec.kind != 'N' || rec.n != INTERP_MARKER_WORDS) continue;
+        const int32_t *v = list->off[i] < 0 ? rec.v : list->pool + list->off[i];
+        /* Air models need the moving object's chosen path as well. */
+        if (v[7] != 0xA335 && v[7] != 0xA4ED && v[7] != 0xA9DD && v[7] != 0xB00B &&
+            v[7] != 0xA4BE && v[7] != 0xAE8D && v[7] != 0xAFE9) continue;
+        if ((v[16] & 3) != 2) continue; /* compact camera scale still needs verification */
+        const int32_t *point = v + INTERP_MARKER_WORLD;
+        /* Same east, height, reversed north axes as the native scene.
+         * The HUD record stores guest north, whose scene value is 1M-y. */
+        const double world[3] = {
+            (int32_t)((uint32_t)point[0] - view->eye[0]),
+            (double)point[2] - view->height,
+            (int32_t)((uint32_t)point[1] + view->eye[1] - 0x00100000u)
+        };
+        double p[3];
+        for (int axis = 0; axis < 3; axis++) {
+            const double *m = view->matrix[axis];
+            p[axis] = m[0] * world[0] + m[1] * world[1] + m[2] * world[2];
+        }
+        if (!(p[2] > 0.0)) continue;
+        const double x = view->origin[0] + 256.0 * p[0] / p[2];
+        const double y = view->origin[1] + 256.0 * p[1] / p[2];
+        if (!(fabs(x) < 32760 && fabs(y) < 32760)) continue;
+        if (audit && (v[7] != previous_source || v[16] != previous_key)) {
+            fprintf(stderr, "[marker-scene] source %04X key %d record %llu from %.6f %.6f to %.6f %.6f point %d %d %d depth %.6f\n",
+                    (unsigned)v[7], (int)(v[16] >> 2), (unsigned long long)rec.icount,
+                    v[8] / 65536.0, v[9] / 65536.0, x, y,
+                    (int)point[0], (int)point[1], (int)point[2], p[2]);
+            previous_source = v[7];
+            previous_key = v[16];
+        }
+        const int32_t fx = (int32_t)rnd(x * 65536.0), fy = (int32_t)rnd(y * 65536.0);
+        if (list->off[i] >= 0) {
+            list->pool[list->off[i] + 8] = fx;
+            list->pool[list->off[i] + 9] = fy;
+            continue;
+        }
+        int32_t values[INTERP_MARKER_WORDS];
+        memcpy(values, v, sizeof values);
+        values[8] = fx;
+        values[9] = fy;
+        out_pooled(list, rec.kind, rec.icount, values, rec.n);
+        list->rec[i] = list->rec[count];
+        list->off[i] = list->off[count];
+        list->n = count;
+        copied = 1;
+    }
+    if (copied) out_resolve(list);
+}
+
 void interp_list_free(interp_list *l)
 {
     free(l->rec); free(l->off); free(l->pool);

@@ -125,7 +125,7 @@ static int hud_sources(void)
             hud_word((uint16_t)(m.cpu.r[R_SP]+2),10);
             before=m; memcpy(saved,memory,MEM_SIZE);
             rerun_hud_marker_project(&m);
-            const int32_t line[7]={74,63,75,64,0,0xA000,4848}; int32_t record[17];
+            const int32_t line[7]={74,63,75,64,0,0xA000,4848}; int32_t record[INTERP_MARKER_WORDS];
             CHECK(rerun_hud_marker_record(&m,line,record));
             CHECK(!memcmp(record,line,sizeof line) && record[7] == (int32_t)cases[k][3]);
             CHECK(record[8] == 160*65536+32768 && record[9] == 52*65536+32768);

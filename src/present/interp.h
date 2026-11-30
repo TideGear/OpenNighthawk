@@ -60,6 +60,15 @@ typedef struct {
     int32_t *pool;
     int pool_n, pool_cap;
 } interp_list;
+
+/* Camera actually chosen for this picture, in the scene's axis order. */
+typedef struct {
+    double matrix[3][3];
+    uint32_t eye[2];
+    int height, origin[2], valid;
+} interp_marker_view;
+enum { INTERP_MARKER_WORLD = 17, INTERP_MARKER_WORDS = 20 };
+void interp_project_markers(interp_list *list, const interp_marker_view *view);
 int interp_inbetween(const interp_frame *a, const interp_frame *b, const interp_pairing *p, double t,
                      interp_list *out, int *skel_b, uint64_t *stats);
 

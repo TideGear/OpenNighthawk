@@ -898,10 +898,68 @@ This verifies the displayed transition for the staged ground lock.
 
 The first air-switch scouts did not verify a transition. N left the
 air lock on unit 0. B marks the air target for reselection in the
-original dispatcher, and the B scout stopped emitting AADF after
-25 projections of unit 0. No AADF record names unit 1. The fixture
-still needs a second aircraft that passes the original eligibility,
-range and camera bearing checks.
+original dispatcher. The B scout emitted 25 AADF projections, all
+for unit 0, including after the key. A read-only dump at 3280350000
+shows both staged position records and their eligibility words still
+present. The next fixture explicitly bounds the active table to two
+units to test whether the second slot was outside the original scan.
+The readback confirmed a count of two at 3281550000, but all 25
+projected locks still name unit 0. The table bound is therefore
+insufficient to make this fixture switch targets.
+
+The Stage 2 scene-camera candidate passes both stationary-point unit
+cases. A translated identity camera reprojects a borrowed record
+without changing the published source. A rolled camera updates an
+owned interpolated record in place, without growing its value pool.
+These cover projection and ownership. The integrated Stage 2 camera
+replay and same-build control both completed at 3285000000 with hash
+`55058b4a14bd0f23`. Their four shot pairs differ by
+4328/5358/6270/6270 pixels, all within marker regions. The scene
+projection moves the target centre about 1.6 game pixels left and
+0.35 up in this fixture. The inspected sheet shows the target box
+and detection ring shifted while the steering diamond retains its
+old path. This visible separation needs resolution before acceptance.
+The staged target is not tied to a visible scene object, so this does
+not independently prove its anchor. The marker-scene logs include
+world point and depth for comparison with a known model placement.
+
+The broader fractional-span scan's completed 7.10 G window has zero
+A-B-A regions, with 5,119 menu 1 and 3,695 menu 3 events, the same
+counts as the earlier gate. All 24 menu 1 captures match the earlier
+run byte for byte. Fifteen menu 3 captures match. The remaining nine
+show that event totals alone can miss picture differences.
+
+The broader run's 24 menu 3 captures at 7.60 G also match the
+short fractional-span run pixel for pixel in the instrument region.
+Compared with the archived menu 1 captures at the same clocks,
+the broader run has one separate 13-event flag at half-size
+x 16–31, y 720–735. Its 16-pixel dark dot moves two pixels left
+and one pixel down per capture in both menus. The first two
+menu 1 centroids exactly match menu 3 three captures later.
+The new menu 1 run has not reached this window, so the full
+scanner comparison remains pending. The current menu 1 run later
+completed the 7.60 G window. All 24 of its captures match the archived
+reference byte for byte, confirming the comparison for that window.
+
+At 8.10 G the broader run's 24 menu 3 captures give 46 A-B-A
+regions against the archived menu 1 source, with no PATCH flags
+when using the scanner's playback lag allowance. The worst regions
+include a diagonal shoreline and small lights above the cockpit.
+The strongest box (half-size x 960–1055, y 336–415) has 850
+raw events versus 466 in the earlier menu 3 run. Both builds
+show an opening spike in picture 1, and the candidate has more
+events in later pictures too. The crop cannot distinguish a change
+caused by the fractional spans from Stage 2 scene timing. Verify
+actual scene selection and compare controlled on/off repeats.
+
+The two broader replay processes completed with 120 captures each,
+identical capture clock lists and matching final guest hash
+`0b165de8690b8619` at 8103900000. The scanner's final report is
+separate from this capture and machine verification. It confirms 2,
+2, 0, 1 and 46 A-B-A regions at 6.10, 6.60, 7.10, 7.60 and
+8.10 G, respectively, plus the eight reported texture regions at
+6.60 G. The summary's count of 21 is capped by the number of regions
+the scanner prints per window. No PATCH flag was reported.
 
 The 7.60 G instrument trace completed and reproduced all 1,083
 scanner events in the flagged region. At the reversals, both
@@ -920,3 +978,5 @@ reported zero regions. In pictures 13–19 the same column now counts
 12, 12, 12, 13, 13, 13, 14 light-blue pixels. Both menus ended at
 7603900000 with guest hash `d3fe37f6f43ce8ed`. The switch remains
 opt-in pending broader span checks and visual review.
+The local review clip `private/codex-attitude-fractional-review.gif`
+shows all 24 matching clocks side by side at four pictures per second.

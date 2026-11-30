@@ -91,10 +91,10 @@ static void on_prim_audit(void *u, uint64_t icount, char kind, const int32_t *v,
     (void)u;
     marker_audit_prim(icount, kind, v, n);
     if (kind == 'N' && n == 7 && rerun_hud_markers_precise()) {
-        int32_t tagged[17];
+        int32_t tagged[INTERP_MARKER_WORDS];
         /* The projection context is set at this copy's B5DC entry. */
         if (rerun_hud_marker_record(rerun_marker_copy_machine(), v, tagged)) {
-            append(kind, icount, tagged, 17);
+            append(kind, icount, tagged, INTERP_MARKER_WORDS);
             return;
         }
     }
@@ -1966,6 +1966,7 @@ static F117_TLS struct { int valid; double x, y; } g_tracer_tail;
 typedef struct {
     const machine_t *machine, *view_machine;
     unsigned caller, target_key;
+    int32_t world[3];
     int front, have_view;
     double x, y;
     int16_t camera[9];
@@ -2115,6 +2116,9 @@ static void marker_projection_capture(marker_projection *p, const machine_t *m, 
         break;
     }
     if (ground_target >= 0) p->target_key = (unsigned)ground_target + 1;
+    p->world[0] = world_x;
+    p->world[1] = world_y;
+    p->world[2] = z;
     if (p->have_view && p->view_machine == m && rd16(m->mem, ds, 0xC0A6) == 0)
         p->front = fine_screen_point_camera(m, ds, world_x, world_y, z, zoom, p->camera, &p->x, &p->y, NULL);
 }
@@ -2131,7 +2135,7 @@ static int marker_copy_exec(void *user, machine_t *m, unsigned k)
     }
     return g_marker_next_exec ? g_marker_next_exec(user, m, k) : 0;
 }
-int rerun_hud_marker_record(const machine_t *m, const int32_t line[7], int32_t out[17])
+int rerun_hud_marker_record(const machine_t *m, const int32_t line[7], int32_t out[INTERP_MARKER_WORDS])
 {
     if (!m) return 0;
     const marker_projection *p = m == g_marker_live.machine ? &g_marker_live : &g_marker_audit;
@@ -2148,6 +2152,7 @@ int rerun_hud_marker_record(const machine_t *m, const int32_t line[7], int32_t o
     for (int k = 0; k < 4; k++) out[12 + k] = raw[k];
     out[16] = (m->mem[(((uint32_t)ds << 4) + 0x294B) & 0xFFFFF] != 0) |
               (front ? 2 : 0) | (int32_t)(p->target_key << 2);
+    memcpy(out + INTERP_MARKER_WORLD, p->world, sizeof p->world);
     return 1;
 }
 static unsigned marker_audit_prim(uint64_t icount, char kind, const int32_t *v, int n)

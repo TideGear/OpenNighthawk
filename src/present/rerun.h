@@ -154,7 +154,8 @@ void rerun_hud_marker_project(const machine_t *m); /* read-only live B5DC watch 
  * 7 source, 8/9 projected centre in 16.16, 10/11 original integer centre,
  * 12..15 original unclipped endpoints, 16 compact bit 0 / in-front bit 1 /
  * caller-specific target index plus one above bit 1 (zero when unknown).
+ * 17..19 hold the guest projection point in scene units.
  * Live and speculative projection contexts remain separate across slices. */
-int rerun_hud_marker_record(const machine_t *m, const int32_t line[7], int32_t out[17]);
+int rerun_hud_marker_record(const machine_t *m, const int32_t line[7], int32_t out[INTERP_MARKER_WORDS]);
 
 #endif

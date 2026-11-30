@@ -124,7 +124,7 @@ void remaster_live_set_blend_parallel(void (*run)(void (*)(void *, int), void *,
 /* The pairing's own helper pool (not the copy's, which the main thread's blend shares): run(fn, arg, parts) runs fn(arg, 0..parts-1), parts at most 8. */
 void remaster_live_set_stage2_pair_parallel(void (*run)(void (*)(void *, int), void *, int), int parts);
 int remaster_live_stage2_blend(remaster_live *r, const remaster_frame_copy *a, const remaster_frame_copy *b, const remaster_stage2_pairs *pairs, double t,
-                               const rerun_forward_view *view);
+                               const rerun_forward_view *view, interp_marker_view *marker_view);
 unsigned remaster_stage2_projectile_slots(const remaster_frame_copy *a, const remaster_frame_copy *b,
                                           const machine_t *live);
 int remaster_stage2_add_projectiles(remaster_live *r, const remaster_live *projectiles, unsigned slots);

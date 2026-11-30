@@ -3784,8 +3784,15 @@ int main(int argc, char **argv)
                         }
                         rerun_forward_view target_view;
                         const int have_view = ok && s2_target_view && drawlive_stage2_view(&g_live, &plan, &target_view);
+                        static int marker_scene = -1;
+                        if (marker_scene < 0) {
+                            /* Run a same-build control with the old HUD screen-centre blend. */
+                            const char *setting = getenv("F117_HUD_MARKERS_SCENE");
+                            marker_scene = rerun_hud_markers_precise() && (!setting || strcmp(setting, "0") != 0);
+                        }
                         int blended = ok && remaster_live_stage2_blend(g_rlive_copy, g_s2.sc[ka], g_s2.sc[kb], g_s2.pairs[kp], use_t,
-                                                                           have_view ? &target_view : NULL);
+                                                                           have_view ? &target_view : NULL,
+                                                                           marker_scene ? &plan.marker_view : NULL);
                         static int hit_projectiles = -1;
                         static remaster_live *projectile_scene;
                         if (hit_projectiles < 0) {
