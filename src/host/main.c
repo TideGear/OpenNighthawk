@@ -1633,7 +1633,11 @@ static void app_module_load(void *user, machine_t *m, const char *name, const ui
         }
         if (!SDL_strcasecmp(name, "VGAME.EXE")) {
             const char *spec = getenv("F117_REMASTER_FRAME");       /* N:FILE.ppm: write the Nth frame's geometry as a picture */
-            if (g_remaster && !g_rlive) { g_rlive = remaster_live_new(960, 720, ~0u, NULL); gpu_compose_start(); }
+            if (g_remaster && !g_rlive) {
+                g_rlive = remaster_live_new(960, 720, ~0u, NULL);
+                gpu_compose_start();
+                if (g_scale >= 1) { const int ww = wide_width(); if (ww) wide_prepare(ww); }
+            }
             if (spec && !g_rlive) {
                 const unsigned frame = (unsigned)strtoul(spec, NULL, 10);
                 const char *colon = strchr(spec, ':');

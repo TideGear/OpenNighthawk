@@ -71,7 +71,7 @@ typedef struct {
     Uint32 upb_cap;
     double setup_ms, gpu_ms, copy_ms, wait_ms;
     SDL_GPUFence *lazy_fence;               /* F117_GPU_LAZY_FENCE: the last compose on this set was submitted and not waited for; waited for before the set is used again */
-    int begun;                              /* gpu_compose_begin has run and gpu_compose_finish has not */
+    int begun, hw_used, hw_exported;        /* gpu_compose_begin has run and gpu_compose_finish has not; HW path state */
     gpu_compose_in params;                  /* the begun frame's replace parameters (the pointers in it are not kept) */
     Uint32 pbytes, game_bytes;
     size_t npix_game;
@@ -94,7 +94,7 @@ typedef struct {
 
 struct gpu_compose {
     char shader_dir[512];
-    struct { int tried, ok; SDL_GPUGraphicsPipeline *pipe[HK_N], *rpipe; SDL_GPUComputePipeline *pexport; SDL_GPUSampler *smp; } hw;
+    struct { int tried, ok; SDL_GPUGraphicsPipeline *pipe[HK_N], *rpipe; SDL_GPUComputePipeline *pexport, *preplace_tex; SDL_GPUSampler *smp; } hw;
     SDL_GPUDevice *dev;
     SDL_GPUComputePipeline *p_bands, *p_polys, *p_strokes, *p_replace, *p_present, *p_hud;
     int own_device;
@@ -298,6 +298,7 @@ void gpu_compose_destroy(gpu_compose *g)
         for (int k = 0; k < HK_N; k++) if (g->hw.pipe[k]) SDL_ReleaseGPUGraphicsPipeline(g->dev, g->hw.pipe[k]);
         if (g->hw.rpipe) SDL_ReleaseGPUGraphicsPipeline(g->dev, g->hw.rpipe);
         if (g->hw.pexport) SDL_ReleaseGPUComputePipeline(g->dev, g->hw.pexport);
+        if (g->hw.preplace_tex) SDL_ReleaseGPUComputePipeline(g->dev, g->hw.preplace_tex);
         if (g->hw.smp) SDL_ReleaseGPUSampler(g->dev, g->hw.smp);
         if (g->p_bands) SDL_ReleaseGPUComputePipeline(g->dev, g->p_bands);
         if (g->p_polys) SDL_ReleaseGPUComputePipeline(g->dev, g->p_polys);
@@ -1330,6 +1331,16 @@ static int hw_init(gpu_compose *g)
         SDL_free(code);
     }
     if (!g->hw.pexport) { fprintf(stderr, "[hw-raster] the export shader is missing or refused: the compute path is used\n"); return 0; }
+    snprintf(path, sizeof path, "%s/gpu_replace_hw_tex.dxil", dir);
+    code = SDL_LoadFile(path, &sz);
+    if (code) {
+        SDL_GPUComputePipelineCreateInfo ci; memset(&ci, 0, sizeof ci);
+        ci.code = (const Uint8 *)code; ci.code_size = sz; ci.entrypoint = "main"; ci.format = SDL_GPU_SHADERFORMAT_DXIL;
+        ci.num_readonly_storage_textures = 2; ci.num_readonly_storage_buffers = 4; ci.num_readwrite_storage_textures = 1; ci.num_uniform_buffers = 1;
+        ci.threadcount_x = 16; ci.threadcount_y = 16; ci.threadcount_z = 1;
+        g->hw.preplace_tex = SDL_CreateGPUComputePipeline(d, &ci);
+        SDL_free(code);
+    }
     SDL_GPUVertexBufferDescription vb = { 0, sizeof(hw_vtx), SDL_GPU_VERTEXINPUTRATE_VERTEX, 0 };
     SDL_GPUVertexAttribute at[6] = { { 0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, 0 }, { 1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT, 8 }, { 2, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, 12 },
                                      { 3, 0, SDL_GPU_VERTEXELEMENTFORMAT_UINT, 28 }, { 4, 0, SDL_GPU_VERTEXELEMENTFORMAT_UINT, 32 }, { 5, 0, SDL_GPU_VERTEXELEMENTFORMAT_UINT, 36 } };
@@ -1776,7 +1787,12 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
         SDL_EndGPURenderPass(rp);
     }
     profile_mark(g, cb, "hw_resolve_end");
-    {   /* export into the pixel buffers the replace step reads */
+    static int no_fused = -1;
+    if (no_fused < 0) { const char *e = getenv("F117_NO_FUSED_REPLACE"); no_fused = e && atoi(e) != 0; }
+    s->hw_used = 1;
+    s->hw_exported = 0;
+    if (no_fused || !g->hw.preplace_tex || !g->targets[0]) {
+        /* export into the pixel buffers the replace step reads */
         SDL_GPUStorageBufferReadWriteBinding rw[3] = { { s->colour.buf, false }, { s->invz.buf, false }, { s->strokez.buf, false } };
         SDL_GPUComputePass *c = SDL_BeginGPUComputePass(cb, NULL, 0, rw, 3);
         if (!c) { fprintf(stderr, "[hw-raster] export pass refused: %s\n", SDL_GetError()); SDL_CancelGPUCommandBuffer(cb); return 0; }
@@ -1787,6 +1803,7 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
         SDL_PushGPUComputeUniformData(cb, 0, u, sizeof u);
         SDL_DispatchGPUCompute(c, ((Uint32)tw + 15) / 16, ((Uint32)h + 15) / 16, 1);
         SDL_EndGPUComputePass(c);
+        s->hw_exported = 1;
     }
     profile_mark(g, cb, "hw_export_end");
     profile_resolve(g, cb);
@@ -1823,7 +1840,7 @@ int gpu_compose_begin(gpu_compose *g, const gpu_compose_in *in)
 #endif
     lazy_fence_wait(g);      /* the previous compose on this set may still be running on the GPU (F117_GPU_LAZY_FENCE) */
     faces_wait(SC(g));       /* a previous call on this set that returned early may have left the face list running */
-    GS(g)->begun = 0;
+    GS(g)->begun = 0; GS(g)->hw_used = 0; GS(g)->hw_exported = 0;
     const Uint64 t_start = SDL_GetTicksNS();
     if (hw_on() && hw_begin(g, in, t_start)) return 1;
     const int w = in->w, h = in->h, tw = in->tw;
@@ -2196,7 +2213,43 @@ int gpu_compose_finish(gpu_compose *g, const uint8_t *src, const uint8_t *tag, c
     }
     SDL_EndGPUCopyPass(cp);
     profile_mark(g, cb, "picture_upload_end");
+    static int split = -1, twice = -1, no_fused = -1;
+    if (split < 0) {
+        split = getenv("F117_GPU_PRESENT_SPLIT") != NULL;
+        twice = getenv("F117_GPU_PRESENT_TWICE") != NULL;
+        const char *nf = getenv("F117_NO_FUSED_REPLACE"); no_fused = nf && atoi(nf) != 0;
+    }
+    const int fused_hw = !no_fused && GS(g)->hw_used && !GS(g)->hw_exported && g->hw.preplace_tex &&
+                         g->targets[0] && !wide_out && GS(g)->hud_n == 0 && !split && !twice;
     SDL_GPUBuffer *b_colour = GS(g)->colour.buf, *b_invz = GS(g)->invz.buf, *b_strokez = GS(g)->strokez.buf, *b_out = GS(g)->outpix.buf;
+    if (fused_hw) {
+        SDL_GPUStorageTextureReadWriteBinding tb = { g->targets[g->cur_write], 0, 0, false };
+        SDL_GPUTexture *rt[2] = { GS(g)->hw.tout, GS(g)->hw.pt[3] };
+        SDL_GPUBuffer *ro[4] = { GS(g)->tf.buf, GS(g)->src.buf, GS(g)->tag.buf, GS(g)->dac.buf };
+        const int32_t u[12] = { w, h, tw, GS(g)->params.xoff, GS(g)->params.x0, GS(g)->params.x1, GS(g)->params.y0, GS(g)->params.y1, GS(g)->params.complete, 0, 0, 0 };
+        SDL_GPUComputePass *c = SDL_BeginGPUComputePass(cb, &tb, 1, NULL, 0);
+        SDL_BindGPUComputePipeline(c, g->hw.preplace_tex);
+        SDL_BindGPUComputeStorageTextures(c, 0, rt, 2);
+        SDL_BindGPUComputeStorageBuffers(c, 0, ro, 4);
+        SDL_PushGPUComputeUniformData(cb, 0, u, sizeof u);
+        SDL_DispatchGPUCompute(c, ((Uint32)tw + 15) / 16, ((Uint32)h + 15) / 16, 1);
+        SDL_EndGPUComputePass(c);
+        profile_mark(g, cb, "replace_end");
+        profile_mark(g, cb, "hud_end");
+        profile_mark(g, cb, "present_end");
+    } else {
+        if (GS(g)->hw_used && !GS(g)->hw_exported) {
+            SDL_GPUStorageBufferReadWriteBinding rw3[3] = { { b_colour, false }, { b_invz, false }, { b_strokez, false } };
+            SDL_GPUComputePass *ce = SDL_BeginGPUComputePass(cb, NULL, 0, rw3, 3);
+            SDL_BindGPUComputePipeline(ce, g->hw.pexport);
+            SDL_GPUTexture *rt[2] = { GS(g)->hw.tout, GS(g)->hw.pt[3] };
+            SDL_BindGPUComputeStorageTextures(ce, 0, rt, 2);
+            const Uint32 ue[4] = { (Uint32)tw, (Uint32)h, 0, 0 };
+            SDL_PushGPUComputeUniformData(cb, 0, ue, sizeof ue);
+            SDL_DispatchGPUCompute(ce, ((Uint32)tw + 15) / 16, ((Uint32)h + 15) / 16, 1);
+            SDL_EndGPUComputePass(ce);
+            GS(g)->hw_exported = 1;
+        }
     {   /* the replace step */
         SDL_GPUStorageBufferReadWriteBinding rw[4] = { { b_colour, false }, { b_invz, false }, { b_strokez, false }, { b_out, false } };
         SDL_GPUBuffer *ro[4] = { GS(g)->tf.buf, GS(g)->src.buf, GS(g)->tag.buf, GS(g)->dac.buf };
@@ -2251,7 +2304,6 @@ int gpu_compose_finish(gpu_compose *g, const uint8_t *src, const uint8_t *tag, c
         } else if (m) SDL_UnmapGPUTransferBuffer(g->dev, GS(g)->hud_up);
     }
     profile_mark(g, cb, "hud_end");
-    static int split = -1; if (split < 0) split = getenv("F117_GPU_PRESENT_SPLIT") != NULL;     /* diagnostic: the present pass in a command buffer of its own after the first one finished */
     if (split && g->targets[0] && g->p_present) {
         SDL_GPUFence *f1 = SDL_SubmitGPUCommandBufferAndAcquireFence(cb);
         if (!f1) return 0;
@@ -2269,7 +2321,6 @@ int gpu_compose_finish(gpu_compose *g, const uint8_t *src, const uint8_t *tag, c
         SDL_PushGPUComputeUniformData(cb, 0, u, sizeof u);
         SDL_DispatchGPUCompute(c, ((Uint32)tw + 15) / 16, ((Uint32)h + 15) / 16, 1);
         SDL_EndGPUComputePass(c);
-        static int twice = -1; if (twice < 0) twice = getenv("F117_GPU_PRESENT_TWICE") != NULL;     /* diagnostic: the same pass again into the other texture, to compare the two */
         if (twice) {
             SDL_GPUStorageTextureReadWriteBinding tb2 = { g->targets[g->cur_write ^ 1], 0, 0, false };
             SDL_GPUComputePass *c2 = SDL_BeginGPUComputePass(cb, &tb2, 1, NULL, 0);
@@ -2281,6 +2332,7 @@ int gpu_compose_finish(gpu_compose *g, const uint8_t *src, const uint8_t *tag, c
         }
     }
     profile_mark(g, cb, "present_end");
+    }
     if (wide_out) {
         cp = SDL_BeginGPUCopyPass(cb);
         SDL_GPUBufferRegion bk = { b_out, 0, pbytes }; SDL_GPUTransferBufferLocation into = { GS(g)->down, 0 }; SDL_DownloadFromGPUBuffer(cp, &bk, &into);
