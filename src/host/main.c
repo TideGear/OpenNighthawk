@@ -586,6 +586,9 @@ static int wide_make(SDL_Renderer *ren, int aspect)
  * writes go to a chip of their own (g_side_audio) at the main machine's clock, never earlier than the last write. */
 static sidecar_t *g_side;
 static int g_hook_flight;               /* the loaded program is the flight program: its sound 31 is the bay doors, not START's launch animation */
+static int g_vgame_start_hold;          /* R53: hold the last loading screen after VGAME.EXE loads until the first widescreen Remastered picture is ready */
+static uint64_t g_vgame_start_icount;
+static int g_hold_w, g_hold_h;
 static unsigned g_speed_hook = ~0u;
 static int g_stub_passed = -1;           /* the effect id the sound stub just let through to the driver, and when: not to be mirrored again at the driver entry */
 static uint64_t g_stub_passed_at;
@@ -1614,6 +1617,8 @@ static void app_module_load(void *user, machine_t *m, const char *name, const ui
         m->exec_hook_n = 0;
         g_speed_hook = ~0u;
         g_hook_flight = !SDL_strcasecmp(name, "VGAME.EXE");
+        g_vgame_start_hold = g_hook_flight;
+        g_vgame_start_icount = m->cpu.icount;
         if (g_mac || g_side || g_subtitles) {                                  /* each program's sound stub: a far jump slot the driver patches */
             static const struct { const char *name; uint16_t seg, ip; } slot[] = {
                 { "VGAME.EXE", 0x1E42, 0x0313 }, { "START.EXE", 0x0A95, 0x6BB1 }, { "END.EXE", 0x05FA, 0x25F3 },
@@ -3499,6 +3504,7 @@ int main(int argc, char **argv)
                 static present_frame fresh;
                 uint64_t bt0 = g_loop_timing ? SDL_GetTicksNS() : 0, bt1;
                 fresh = H.frame;
+                if (H.m.ips && !H.frame.text) drawfeed_flush_stale(&g_feed, H.m.cpu.icount, H.m.ips / 8);
                 if (g_live.thread) drawlive_collector_kick(&g_live, 1); else drawlive_collect(&g_live, &g_feed);
                 if (g_loop_timing) { bt1 = SDL_GetTicksNS(); g_bt[0] += bt1 - bt0; bt0 = bt1; }
                 /* Overlap (docs/gpu-compositor.md, step 5): while the worker still draws the previous picture, publish, plan and run the copy for the next one, and
@@ -3906,6 +3912,7 @@ int main(int argc, char **argv)
                     pev("main-release");
                 }
             } else {
+                if (H.m.ips && !H.frame.text) drawfeed_flush_stale(&g_feed, H.m.cpu.icount, H.m.ips / 8);
                 drawlive_update(&g_live, &g_feed);
                 got = drawlive_present_interp(&g_live, &H.m, &H.frame);
                 g_fine = remaster_apply(g_live.shown_hi);
@@ -3927,13 +3934,22 @@ int main(int argc, char **argv)
             pal_note(&g_pal_shown, H.frame.dac);
             if (H.m.scan_valid) pal_note(&g_pal_scanned, H.m.scan_dac);
         }
+        static int no_start_hold = -1;
+        if (no_start_hold < 0) { const char *e = getenv("F117_NO_START_HOLD"); no_start_hold = e && atoi(e) != 0; }
+        const int want_start_hold = !no_start_hold && g_vgame_start_hold && g_remaster && g_scale >= 1 &&
+                                    wide_width() > 0 && !compose_skipped() && g_hold_w > 0 && g_hold_h > 0;
+        if (g_vgame_start_hold && (!g_hook_flight || H.frame.text || compose_skipped() || (H.m.ips && H.m.cpu.icount - g_vgame_start_icount > H.m.ips * 3)))
+            g_vgame_start_hold = 0;
         if (g_fine && tex_fine && !H.frame.text) {           /* the finer picture, with the frame's palette */
             w = 320 * g_scale; h = 200 * g_scale;
             /* The wide composite already contains the centre, HUD and cockpit.
              * Converting and uploading a separate 4:3 texture here would be
              * unused work whenever that complete wide picture is displayed. */
             if (wide_make(ren, aspect)) {
+                g_vgame_start_hold = 0;
                 show = g_wshow ? g_wshow : g_wtex; w = g_ww; h = g_wh; wide = 1;
+            } else if (want_start_hold && g_vgame_start_hold) {
+                w = g_hold_w; h = g_hold_h; show = tex;
             } else {
                 if (!fine_ready) {
                     convert_fine(H.frame.dac, g_fine, fine_pixels, (size_t)w * h);
@@ -3943,11 +3959,14 @@ int main(int argc, char **argv)
                 SDL_UpdateTexture(tex_fine, &src, crt_view(fine_pixels, w, h), w * 4);
                 show = tex_fine;
             }
+        } else if (want_start_hold && g_vgame_start_hold) {
+            w = g_hold_w; h = g_hold_h; show = tex;
         } else {
             const uint64_t blink_ns = (paused ? pause_began : SDL_GetTicksNS()) - paused_ns;
             present_render(&H.frame, pixels, &w, &h, (int)((blink_ns / 266666666ull) & 1));
             SDL_Rect src = { 0, 0, w, h };
             SDL_UpdateTexture(tex, &src, crt_view(pixels, w, h), w * 4);
+            if (!g_hook_flight) { g_hold_w = w; g_hold_h = h; }
         }
         if (g_loop_timing) g_lt_upload += SDL_GetTicksNS() - lt_upload0;
         if (frame_hash_from && got && H.m.cpu.icount >= frame_hash_clock) {

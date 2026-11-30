@@ -46,6 +46,8 @@ typedef struct {
     unsigned       head, count;   /* the oldest closed frame and how many are closed */
     unsigned       open;          /* the open frame's slot, always (head + count) % DRAWFEED_FRAMES; kept apart so the observer reads it while the collector thread pops */
     int            presented;     /* the frame being collected has presented */
+    int            just_flushed;  /* R53: open frame was closed early during a blocking stall; allow next on_compose */
+    uint64_t       presented_at;  /* clock of the last D 44 present in the open frame */
     int            want_seed;     /* dump the pages at the next phase */
     uint64_t       closed, dropped;
     int            rerun;         /* snapshot the machine at each frame's view composition */
@@ -67,6 +69,10 @@ void drawfeed_set_rerun(drawfeed *f);
 
 /* Have the next phase bring the pages again. */
 void drawfeed_reseed(drawfeed *f);
+
+/* R53: close a presented open frame if the game has stalled past max_age
+ * clocks without starting the next phase (e.g., blocking speech playback). */
+int drawfeed_flush_stale(drawfeed *f, uint64_t icount, uint64_t max_age);
 
 /* Walk a frame's records from *at (start at 0): 0 at the end. */
 int drawfeed_next(const drawfeed_frame *fr, size_t *at, char *kind, uint64_t *icount, const int32_t **v, int *n);

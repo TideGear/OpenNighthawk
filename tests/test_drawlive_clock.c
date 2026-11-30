@@ -53,11 +53,46 @@ static void startup(int snapshots)
     }
 }
 
+static void static_hold_and_flush(void)
+{
+    static uint8_t fake_mem[0xB0000];
+    memset(&r, 0, sizeof r);
+    memset(&m, 0, sizeof m);
+    m.mem = fake_mem;
+    m.ips = 60000000; m.video_mode = 0x13;
+    m.nproc = 1; strcpy(m.procs[0].name, "VGAME.EXE");
+    r.shown = 1;
+    r.picture = r.blank;
+    r.picture_end = 1000000;
+    /* Past ips/4: static matching VRAM stays current; any direct VRAM change drops immediately. */
+    m.cpu.icount = r.picture_end + m.ips;
+    memset(r.blank, 0x2A, sizeof r.blank);
+    memset(m.mem + 0xA0000, 0x2A, 64000);
+    CHECK(drawlive_current(&r, &m) == 1);
+    m.mem[0xA0000 + 1234] = 0x0F;
+    CHECK(drawlive_current(&r, &m) == 0);
+    /* Presented open frame flushes after max_age and preserves next-frame compose capture. */
+    static drawfeed feed;
+    drawfeed_init(&feed, m.mem);
+    drawfeed_set_rerun(&feed);
+    const int32_t d44[5] = { 44, 64000, 0xA000, 0xA000, 0 };
+    feed.obs.frame_phase(feed.obs.user, 1000000);
+    feed.obs.prim(feed.obs.user, 1001000, 'D', d44, 5);
+    CHECK(feed.count == 0 && feed.presented == 1);
+    CHECK(drawfeed_flush_stale(&feed, 1001000 + m.ips / 16, m.ips / 8) == 0);
+    CHECK(drawfeed_flush_stale(&feed, 1001000 + m.ips / 8, m.ips / 8) == 1);
+    CHECK(feed.count == 1 && feed.presented == 0 && feed.just_flushed == 1);
+    feed.obs.frame_phase(feed.obs.user, 1001000 + m.ips);
+    CHECK(feed.just_flushed == 0);
+    drawfeed_free(&feed);
+}
+
 int main(void)
 {
     startup(1);
     startup(0);  /* copy unavailable: draw-list fallback uses the same clock */
+    static_hold_and_flush();
     if (failures) return 1;
-    puts("playback clock: startup and copy fallback remain monotonic");
+    puts("playback clock: startup, copy fallback, and static stall hold OK");
     return 0;
 }
