@@ -980,3 +980,19 @@ reported zero regions. In pictures 13–19 the same column now counts
 opt-in pending broader span checks and visual review.
 The local review clip `private/codex-attitude-fractional-review.gif`
 shows all 24 matching clocks side by side at four pictures per second.
+
+The scene-anchor diagnostic exposed a source-camera discrepancy in the
+first R63 candidate. For native model 9 at scene world (829312,962432,0),
+the actual Stage 2 terrain blend put its origin about (0.120,-0.089)
+game pixel from the candidate's direct target-camera projection. The
+source vertices use the guest's true camera, while the terrain blend
+undoes the fitted source camera before applying the fitted target camera.
+The revised opt-in marker projection now follows that same source camera,
+inverse and view translation. A probe placed at the model's native origin
+and blended as terrain compared 170 samples (including marker frames) in
+`codex-r63-model9-anchor-serial-20261129`: maximum absolute differences
+were 0.000002106 and 0.000001969 game pixel. This is a staged stationary
+origin, not evidence for all faces, clipping, compact mode or moving
+objects. The replay's guest hash `e70646074d1e61d0` matches the same
+staged fixture without the probe. The probe adds a diagnostic dot and
+serial scenery collection was used to retain it through the sequence.

@@ -887,7 +887,7 @@ void interp_project_markers(interp_list *list, const interp_marker_view *view)
         double p[3];
         for (int axis = 0; axis < 3; axis++) {
             const double *m = view->matrix[axis];
-            p[axis] = m[0] * world[0] + m[1] * world[1] + m[2] * world[2];
+            p[axis] = m[0] * world[0] + m[1] * world[1] + m[2] * world[2] + view->shift[axis];
         }
         if (!(p[2] > 0.0)) continue;
         const double x = view->origin[0] + 256.0 * p[0] / p[2];

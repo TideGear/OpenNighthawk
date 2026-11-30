@@ -142,6 +142,18 @@ int main(void)
     CHECK(moved.pool_n == words && moved.rec[0].v[8] == 154*65536 && moved.rec[0].v[9] == 62*65536);
     interp_list_free(&moved); interp_pairing_free(pair); interp_frame_free(af);
 
+    /* Source-view reprojection adds camera translation after transforming the
+     * world point; it cannot be folded into the source's eye coordinates. */
+    const interp_marker_view shifted = {
+        .matrix = {{1,0,0},{0,1,0},{0,0,1}}, .shift = {1, -1, 0},
+        .eye = {1000,2000}, .height = 100, .origin = {159,52}, .valid = 1
+    };
+    af = interp_parse(still,1); CHECK(af);
+    CHECK(interp_inbetween(af,af,NULL,0,&moved,&skeleton,NULL) == 1);
+    interp_project_markers(&moved, &shifted);
+    CHECK(moved.rec[0].v[8] == 170*65536 && moved.rec[0].v[9] == 56*65536);
+    interp_list_free(&moved); interp_frame_free(af);
+
     /* The steering diamond uses its own world point through the same
      * camera as the ground marker, even when both occupy one HUD group. */
     stationary[7] = 0xAE8D;

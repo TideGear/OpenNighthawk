@@ -1938,6 +1938,33 @@ int remaster_live_native(remaster_live *r, machine_t *m, const void *spec)
             cached->valid = 1;
         }
         finish_model(r->scene, target, first, n->shrink, ldexp(1.0, 2 * (4 - n->level)), cached->value, 1);
+        /* Diagnostic only: carry one real model origin through the same terrain
+         * primitive path as its faces, for comparison with a HUD target. */
+        {
+            static int probe = -1; static long px, py;
+            if (probe < 0) {
+                const char *s = getenv("F117_SCENE_ANCHOR_PROBE");
+                probe = s && sscanf(s, "%ld,%ld", &px, &py) == 2;
+            }
+            const int ring = probe ? n->level - n->shrink / 2 : 0;
+            const int64_t ws = ring >= 1 && ring <= 4 ? (int64_t)1 << (2 * (ring - 1)) : 0;
+            if (ws && (int64_t)n->world[0] * ws == px && (int64_t)n->world[1] * ws == py) {
+                int32_t origin[3]; remaster_scene_origin(r->scene, origin);
+                remaster_prim point = target->prim[first];
+                point.kind = SCENE_DOTS; point.n = 1; point.mesh_item = 0xFFFFFFFEu;
+                int32_t *xyz[3] = { &point.v[0].x, &point.v[0].y, &point.v[0].z };
+                for (int axis = 0; axis < 3; axis++) {
+                    const uint32_t bits = (uint32_t)origin[axis] + (uint32_t)cached->value[axis];
+                    *xyz[axis] = bits <= INT32_MAX ? (int32_t)bits : -(int32_t)(UINT32_MAX - bits) - 1;
+                }
+                if (target->n == target->cap) {
+                    const size_t cap = target->cap ? target->cap * 2 : 256;
+                    remaster_prim *p = realloc(target->prim, cap * sizeof *p);
+                    if (p) { target->prim = p; target->cap = cap; }
+                }
+                if (target->n < target->cap) target->prim[target->n++] = point;
+            }
+        }
         {   /* F117_FAR_EXACT_LOG=1|2 (diagnostic, R62): the object's origin as placed (integer position in level units through 7B28, plus the ring correction)
              * against the exact one (world - eye in level units, double, through the same matrix), in screen pixels; 1: running statistics per level, 2: every object */
             static int xl = -1; if (xl < 0) { const char *e = getenv("F117_FAR_EXACT_LOG"); xl = e ? atoi(e) : 0; }
@@ -2996,6 +3023,7 @@ int remaster_stage2_pair(remaster_stage2_pairs *pr, const remaster_frame_copy *a
 typedef struct { const remaster_frame_copy *nr, *fr; const int *match; double wf; remaster_prim *out; int parts;
     int reproj, near_is_a; double off; s2_cam cn, cf, ct; const remaster_stage2_pairs *pr;
     int have_view, view_static; double view_matrix[3][3], view_shift[3];
+    int probe_valid; double probe_x, probe_y;
     const uint8_t *obj_moving;           /* per primitive of the nearer step: its object's still (0) or moving (1) decision, 255 none (s2_rigid_objects); NULL: per face */
 } stage2_blend_job;
 static void (*g_s2_run)(void (*)(void *, int), void *, int);
@@ -3447,10 +3475,31 @@ static int s2_terrain_view(stage2_blend_job *j, const rerun_forward_view *view, 
     /* The coarsest ring uses 1/64 world units and the matrix has 14 fractional bits. */
     for (int axis = 0; axis < 3; axis++)
         j->view_shift[axis] = 256.0 * (to[axis][0] * delta[0] + to[axis][1] * delta[1] + to[axis][2] * delta[2]);
+    {
+        static int probe = -1; static long px, py;
+        if (probe < 0) { const char *s = getenv("F117_SCENE_ANCHOR_PROBE"); probe = s && sscanf(s, "%ld,%ld", &px, &py) == 2; }
+        if (probe) {
+            const double w[3] = { (double)px - src->eye[0], -(double)(src->height < 2 ? 2 : src->height), (double)src->eye[1] - py };
+            double old[3], p[3];
+            for (int axis = 0; axis < 3; axis++)
+                old[axis] = (src->cam[axis] * w[0] + src->cam[3 + axis] * w[1] + src->cam[6 + axis] * w[2]) / 16384.0;
+            for (int axis = 0; axis < 3; axis++)
+                p[axis] = j->view_matrix[axis][0] * old[0] + j->view_matrix[axis][1] * old[1] + j->view_matrix[axis][2] * old[2] + j->view_shift[axis] / 256.0;
+            if (p[2] > 0) { j->probe_valid = 1; j->probe_x = src->origin[0] + 256.0 * p[0] / p[2]; j->probe_y = src->origin[1] + 256.0 * p[1] / p[2]; }
+        }
+    }
     if (marker_view) {
-        memcpy(marker_view->matrix, to, sizeof to);
-        memcpy(marker_view->eye, view->eye, sizeof view->eye);
-        marker_view->height = view->height < 2 ? 2 : view->height;
+        /* The scene vertices start in the source's true guest matrix, then
+         * pass through view_matrix. Its fitted inverse deliberately cancels
+         * only the fitted source matrix, so projecting straight through `to`
+         * leaves the marker displaced from those vertices. */
+        double actual[3][3];
+        for (int axis = 0; axis < 3; axis++)
+            for (int world = 0; world < 3; world++) actual[axis][world] = src->cam[world * 3 + axis] / 16384.0;
+        s2_mat_mul(j->view_matrix, actual, marker_view->matrix);
+        for (int axis = 0; axis < 3; axis++) marker_view->shift[axis] = j->view_shift[axis] / 256.0;
+        memcpy(marker_view->eye, src->eye, sizeof src->eye);
+        marker_view->height = src->height < 2 ? 2 : src->height;
         memcpy(marker_view->origin, src->origin, sizeof src->origin);
         marker_view->valid = 1;
     }
@@ -3583,6 +3632,15 @@ int remaster_live_stage2_blend(remaster_live *r, const remaster_frame_copy *a, c
         if ((g_blend_run ? g_blend_run : g_s2_run) && g_s2_parts > 1 && nr->n >= 2048) (g_blend_run ? g_blend_run : g_s2_run)(stage2_blend_part, &job, g_s2_parts);
         else for (int part = 0; part < 1; part++) { job.parts = 1; stage2_blend_part(&job, part); }
         g_blend_t[1] = now_ms() - bt1;
+        if (job.probe_valid) for (size_t i = 0; i < nr->n; i++) {
+            const remaster_prim *p = &o->prim[i];
+            if (p->mesh_item == 0xFFFFFFFEu && p->n == 1 && p->v[0].z > 0) {
+                const double x = nr->origin[0] + 256.0 * p->v[0].x / p->v[0].z;
+                const double y = nr->origin[1] + 256.0 * p->v[0].y / p->v[0].z;
+                fprintf(stderr, "[scene-anchor] scene %.9f %.9f marker %.9f %.9f delta %.9f %.9f\n",
+                        x, y, job.probe_x, job.probe_y, x - job.probe_x, y - job.probe_y);
+            }
+        }
         if (path_log && g_s2_path) s2_path_report(nr, o->prim, g_s2_path, t, nb, view, &job);
     }
     o->n = nr->n;

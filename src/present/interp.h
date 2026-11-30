@@ -64,6 +64,7 @@ typedef struct {
 /* Camera actually chosen for this picture, in the scene's axis order. */
 typedef struct {
     double matrix[3][3];
+    double shift[3];
     uint32_t eye[2];
     int height, origin[2], valid;
 } interp_marker_view;
