@@ -850,15 +850,17 @@ int hires_guard_masked_tag_rows(const uint8_t *coarse, uint8_t *fine, int n, con
     int restored = 0;
     if (ylo < 1) ylo = 1;
     if (yhi > 199) yhi = 199;
-    for (int y = ylo; y < yhi; y++)
+    for (int y = ylo; y < yhi; y++) {
+        const uint8_t *r0 = coarse + (y - 1) * 320;
+        const uint8_t *r1 = coarse + y * 320;
+        const uint8_t *r2 = coarse + (y + 1) * 320;
         for (int x = 1; x < 319; x++) {
             const unsigned a = (unsigned)(y * 320 + x);
             if (strokes && ((strokes[a >> 3] >> (a & 7)) & 1)) continue;
-            const uint8_t v = coarse[y * 320 + x];
-            int same = 1;
-            for (int dy = -1; dy <= 1 && same; dy++)
-                for (int dx = -1; dx <= 1 && same; dx++) same = coarse[(y + dy) * 320 + x + dx] == v;
-            if (!same) continue;
+            const uint8_t v = r1[x];
+            if (((r0[x - 1] ^ v) | (r0[x] ^ v) | (r0[x + 1] ^ v) |
+                 (r1[x - 1] ^ v) | (r1[x + 1] ^ v) |
+                 (r2[x - 1] ^ v) | (r2[x] ^ v) | (r2[x + 1] ^ v)) != 0) continue;
             (*flat)++;
             int ok = 1;
             uint8_t *q = fine + (size_t)y * n * W + (size_t)x * n;
@@ -884,6 +886,7 @@ int hires_guard_masked_tag_rows(const uint8_t *coarse, uint8_t *fine, int n, con
             if (tag) for (int j = 0; j < n; j++) memset(tag + ((size_t)y * n + j) * W + (size_t)x * n, DT_GUARD, (size_t)n);
             restored++;
         }
+    }
     return restored;
 }
 

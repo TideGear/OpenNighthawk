@@ -2732,6 +2732,7 @@ static double stage2_move(const remaster_prim *p, const remaster_prim *q)
 }
 
 struct remaster_stage2_pairs { int *ab, *ba; size_t na, nb, cap_a, cap_b;
+    uint64_t gen;
     int ncls, have_delta; double cls[8], delta[8][3]; unsigned cnt[8];   /* reprojection: the camera's travel from step a to step b in each depth scale's units (median over paired primitives) */ };
 remaster_stage2_pairs *remaster_stage2_pairs_new(void) { return (remaster_stage2_pairs *)calloc(1, sizeof(remaster_stage2_pairs)); }
 void remaster_stage2_pairs_free(remaster_stage2_pairs *p) { if (p) { free(p->ab); free(p->ba); free(p); } }
@@ -3051,6 +3052,8 @@ int remaster_stage2_pair(remaster_stage2_pairs *pr, const remaster_frame_copy *a
     if (!pr || !a || !b || !a->n || !b->n) return 0;
     if (pr->cap_a < a->n) { int *q = (int *)realloc(pr->ab, a->n * sizeof *q); if (!q) return 0; pr->ab = q; pr->cap_a = a->n; }
     if (pr->cap_b < b->n) { int *q = (int *)realloc(pr->ba, b->n * sizeof *q); if (!q) return 0; pr->ba = q; pr->cap_b = b->n; }
+    static uint64_t s2_pair_gen;
+    pr->gen = ++s2_pair_gen;
     pr->na = a->n; pr->nb = b->n;
     static int mode = -1;                           /* 0 parallel, 1 serial, 2 parallel and checked against serial */
     if (mode < 0) mode = getenv("F117_STAGE2_PAIR_SERIAL") ? 1 : getenv("F117_STAGE2_PAIR_CHECK") ? 2 : 0;
@@ -3361,9 +3364,15 @@ static const uint8_t *s2_rigid_objects(const stage2_blend_job *j)
     if (on < 0) { const char *e = getenv("F117_STAGE2_RIGID"); on = !(e && atoi(e) == 0); }
     if (!on || !j->reproj || !j->have_view || !j->view_static) return NULL;
     static uint8_t *dec; static size_t cap;
+    static const remaster_frame_copy *c_nr, *c_fr;
+    static const remaster_stage2_pairs *c_pr;
+    static uint64_t c_gen; static int c_near_is_a; static size_t c_n;
     const remaster_frame_copy *nr = j->nr;
-    if (nr->n > cap) { free(dec); cap = nr->n + nr->n / 2; dec = (uint8_t *)malloc(cap); if (!dec) { cap = 0; return NULL; } }
+    if (dec && c_nr == nr && c_fr == j->fr && c_pr == j->pr && c_gen == j->pr->gen && c_near_is_a == j->near_is_a && c_n == nr->n)
+        return dec;
+    if (nr->n > cap) { free(dec); cap = nr->n + nr->n / 2; dec = (uint8_t *)malloc(cap); if (!dec) { cap = 0; c_pr = NULL; return NULL; } }
     memset(dec, 255, nr->n);
+    c_nr = nr; c_fr = j->fr; c_pr = j->pr; c_gen = j->pr->gen; c_near_is_a = j->near_is_a; c_n = nr->n;
     size_t i = 0;
     while (i < nr->n) {
         const remaster_prim *p = &nr->prim[i];

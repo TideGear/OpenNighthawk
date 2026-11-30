@@ -1501,3 +1501,7 @@ Isolated hidden 4K (`3840 × 2160`, scale 9, Maximum, `F117_NO_VSYNC=1`) profili
 | Baseline (`novsync`) | 45.3 fps (dt med 18.23, p95 53.00) | 49.5 fps (dt med 19.56, p95 24.05) | 17.3% / 16.9% | 12.33 / 16.74 ms |
 | `+ lazy_fence + early_slice` | 72.3 fps (dt med 12.66, p95 18.17) | 70.5 fps (dt med 13.05, p95 18.39) | 0.6% / 2.1% | 9.73 / 11.44 ms |
 | `+ hi pointer swap` (`opt3`, default) | **75.2 fps** (dt med 12.55, p95 17.39, max 17.71) | **75.8 fps** (dt med 12.49, p95 17.26, max 18.25) | **0.0% / 0.0%** | **9.18 / 11.03 ms** |
+| `+ s2_rigid cache + s_adapt blend reserve + branchless guard` (`opt4`) | **77.2 fps** (dt med 12.08, p95 16.65, `>16.7` 4.8%) | **77.7 fps** (dt med 12.02, p95 16.25, `>16.7` 1.0%) | **0.0% / 0.0%** | **9.29 / 11.31 ms** |
+| `+ F117_PREHUD=auto` default (`opt4-prehud`, 0 diff px) | **87.4 fps** (dt med 10.87, p95 14.73, max 15.69, `>16.7` **0.0%**) | **85.3 fps** (dt med 11.47, p95 14.90, max 15.93, `>16.7` **0.0%**) | **0.0% / 0.0%** | **6.89 / 9.67 ms** |
+
+With `F117_GPU_LAZY_FENCE` default on, `F117_PREHUD=auto`'s old steady-flight compose-fence tail is gone (`compose_ns` 1.20 ms median / 1.91 ms p95), and `prehud-opt4-ab-20261129` confirmed **0 differing pixels** across 4× 4K Tab shots (identical guest hash `79dd1fd1ee341948`). `F117_PREHUD=auto` is now the default (`F117_PREHUD=0` disables).

@@ -3707,7 +3707,7 @@ int main(int argc, char **argv)
                             double budget_ms = s_slice_ms;
                             if (s_adapt > 0) {
                                 const double spent = (double)(SDL_GetTicksNS() - g_iter_ns) / 1e6;
-                                budget_ms = s_adapt - spent;
+                                budget_ms = (s_adapt - 2.5) - spent;
                                 if (budget_ms < 1.5) budget_ms = 1.5;
                                 if (budget_ms > s_slice_ms) budget_ms = s_slice_ms;
                             }

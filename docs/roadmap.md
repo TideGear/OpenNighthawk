@@ -1010,6 +1010,11 @@ this project did not build. Not scored by `tools/progress.py` (owner, 15 Oct 202
       at run time (so a Remastered palette override can read them) and which replace code or art; how the dark
       nights interact with the lit-dots and far-light rules; whether the Original presentation stays unchanged.
       Reading the mod would first need the owner's own download.
+- [ ] **Planned: realistic night sky from mission date, time and theatre** (owner, 29 Nov 2026; not started, not scored yet).
+      Alongside the realistic lighting work above, render a physically accurate night sky (starfield, moon phase/position,
+      and twilight/night sky gradient) driven by the mission's actual date, time of day, and theatre latitude/longitude
+      (relying on Q18's date-rollover fix so campaign dates stay valid), combined with an open-source night-sky generator
+      or ephemeris library (permissive licence, code-only provenance). Remastered opt-in; Original presentation unchanged.
 
 ## Housekeeping
 

@@ -225,7 +225,7 @@ void drawlive_init(drawlive *r)
     drawlist_init(&r->list);
     drawlist_init(&r->pending_start);
     drawlist_init(&r->pending_prehud);
-    { const char *e = getenv("F117_PREHUD"); r->prehud_auto = e && !strcmp(e, "auto"); r->prehud_on = e && !r->prehud_auto && atoi(e) != 0; }
+    { const char *e = getenv("F117_PREHUD"); r->prehud_auto = !e || !strcmp(e, "auto"); r->prehud_on = e && !r->prehud_auto && atoi(e) != 0; }
     { const char *e = getenv("F117_STEPA"); r->stepa = e && atoi(e) != 0; r->gpu_hud = r->stepa && getenv("F117_GPU_HUD") && atoi(getenv("F117_GPU_HUD")) != 0; if (r->stepa) r->prehud_on = 1; r->stepa_check = getenv("F117_STEPA_CHECK") != NULL; }   /* opt-in: pixel-identical and keeps the long flight's hit at 60, but on the late flight it moves the cost into compose (p99 14 ms) and misses more frames (26 Nov, handoff) */
     r->ia = r->ib = r->newest = r->im = -1;
     r->picture = r->blank;
