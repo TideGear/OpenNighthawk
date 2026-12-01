@@ -297,14 +297,14 @@
     "_about": "Historical census from tools/reimp_names.py. matched_bytes: census bytes inside instructions matched code runs (lockstep and route evidence); matched_functions: rows wholly credited; partial_functions: rows in part. supplemental: executed and reviewed static instruction bytes outside those rows in all 17 game code files; added to numerator and denominator for scoring. Strictly validated SETUP XOR code is included by physical byte union; floating LZEXE decompressor and unreviewed static discoveries remain outside. gameplay (21 Oct 2026): the gameplay score's figures over the executed bytes only (denominator: every validated route-executed instruction byte; matched_route_run; stays_original_reviewed; fixture_only; remaining; checklist of previous-scope bytes outside the denominator with and without a docs/reference-reviewed.tsv entry). Refreshed by tools/progress.py --census FILE --named-cover DIR --route-cover DIR --data DIR.",
     "functions": 1535,
     "bytes": 179213,
-    "matched_functions": 1226,
-    "matched_bytes": 164323,
-    "partial_functions": 254,
+    "matched_functions": 1229,
+    "matched_bytes": 164485,
+    "partial_functions": 251,
     "classes": {
-      "credited": 164323,
+      "credited": 164485,
       "ran": 0,
-      "never_run": 1297,
-      "unreached": 170,
+      "never_run": 1268,
+      "unreached": 37,
       "slots": 5,
       "data": 7131,
       "original": 2455,
@@ -313,9 +313,9 @@
     "creditable_bytes": 165795,
     "supplemental": {
       "basis": "census plus executed and reviewed static code in all 17 game code files",
-      "bytes": 43298,
-      "credited": 38230,
-      "reviewed_static_bytes": 5068,
+      "bytes": 43315,
+      "credited": 39853,
+      "reviewed_static_bytes": 3462,
       "original_reviewed_bytes": 1262,
       "by_module": {
         "ASOUND.117": {
@@ -415,9 +415,9 @@
           "original_reviewed_bytes": 0
         },
         "VGAME": {
-          "bytes": 8393,
-          "credited": 6609,
-          "reviewed_static_bytes": 1784,
+          "bytes": 8410,
+          "credited": 8232,
+          "reviewed_static_bytes": 178,
           "original_reviewed_bytes": 242
         }
       },
@@ -436,21 +436,21 @@
       "matched_route_run": 160808,
       "stays_original_reviewed": 3099,
       "score": 1.0,
-      "fixture_only": 41673,
+      "fixture_only": 43458,
       "remaining": 0,
       "original_awaiting_review": 0,
-      "reviewed_entries": 1951,
+      "reviewed_entries": 1952,
       "checklist": {
-        "bytes": 48212,
-        "with_reviewed_entry": 48212,
+        "bytes": 48229,
+        "with_reviewed_entry": 48229,
         "without_reviewed_entry": 0,
         "by_class": {
           "credited": {
-            "with_reviewed_entry": 26921,
+            "with_reviewed_entry": 27083,
             "without_reviewed_entry": 0
           },
           "never_run": {
-            "with_reviewed_entry": 1296,
+            "with_reviewed_entry": 1267,
             "without_reviewed_entry": 0
           },
           "slots": {
@@ -458,24 +458,24 @@
             "without_reviewed_entry": 0
           },
           "supp-credited": {
-            "with_reviewed_entry": 14752,
+            "with_reviewed_entry": 16375,
             "without_reviewed_entry": 0
           },
           "supp-reviewed-static": {
-            "with_reviewed_entry": 5068,
+            "with_reviewed_entry": 3462,
             "without_reviewed_entry": 0
           },
           "unreached": {
-            "with_reviewed_entry": 170,
+            "with_reviewed_entry": 37,
             "without_reviewed_entry": 0
           }
         }
       },
       "crosscheck": {
-        "previous_scope_distinct": 209020,
+        "previous_scope_distinct": 209037,
         "denominator_in_previous_scope": 160808,
         "denominator_outside_previous_scope": 3099,
-        "previous_scope_occurrences": 209093,
+        "previous_scope_occurrences": 209110,
         "previous_scope_shared_row_bytes": 73
       },
       "by_module": {
@@ -659,11 +659,11 @@
           "denominator": 72569,
           "matched_route_run": 71696,
           "stays_original_reviewed": 873,
-          "fixture_only": 9614,
+          "fixture_only": 11399,
           "remaining": 0,
           "original_awaiting_review": 0,
-          "not_in_denominator": 12105,
-          "not_in_denominator_reviewed": 12105,
+          "not_in_denominator": 12122,
+          "not_in_denominator_reviewed": 12122,
           "in_previous_scope": 71696
         }
       }

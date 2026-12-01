@@ -115038,6 +115038,1305 @@ static int dswap_0000_1c5a(machine_t *m)
     return 1;
 }
 
+/* ---- Wave 3I: VGAME.EXE remaining standalone routines ---- */
+
+static int vgame_0000_ebe8(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 1)) return 0;
+    c->icount += 1;
+    c->ip = 0xEBEC;
+    return 1;
+}
+
+static int vgame_0000_f024(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 5)) return 0;
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    c->r[R_AX] = 0x00FCu;
+    cpu_push16(c, c->r[R_AX]);
+    c->icount += 4;
+    if (!guest_call(m, 0xF097, 0xF02E)) return 1;
+    if (!room(c, 2)) { c->ip = 0xF02E; return 1; }
+    alu_op(c, 7, ds_get(c, 0x92A2u), 0, 1);
+    c->icount += 2;
+    if (!(c->flags & F_ZF)) {
+        if (!room(c, 1)) { c->ip = 0xF035; return 1; }
+        uint16_t fn = ds_get(c, 0x92A2u);
+        if (!guest_call(m, fn, 0xF039)) return 1;
+    }
+    if (!room(c, 3)) { c->ip = 0xF039; return 1; }
+    c->r[R_AX] = 0x00FFu;
+    cpu_push16(c, c->r[R_AX]);
+    c->icount += 2;
+    if (!guest_call(m, 0xF097, 0xF040)) return 1;
+    if (!room(c, 3)) { c->ip = 0xF040; return 1; }
+    c->r[R_SP] = c->r[R_BP];
+    c->r[R_BP] = cpu_pop16(c);
+    c->icount += 3;
+    near_ret(c);
+    return 1;
+}
+
+static void vgame_11b8_epilogue(cpu_t *c)
+{
+    c->seg[S_DS] = cpu_pop16(c);
+    c->r[R_BP] = cpu_pop16(c);
+    c->seg[S_ES] = cpu_pop16(c);
+    c->r[R_SI] = cpu_pop16(c);
+    c->r[R_DI] = cpu_pop16(c);
+    c->r[R_SP] = c->r[R_BP];
+    c->r[R_BP] = cpu_pop16(c);
+    far_ret(c);
+}
+
+static void vgame_11b8_prologue(cpu_t *c, uint16_t reloc_ip)
+{
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    cpu_push16(c, c->r[R_DI]);
+    cpu_push16(c, c->r[R_SI]);
+    cpu_push16(c, c->seg[S_ES]);
+    cpu_push16(c, c->r[R_BP]);
+    cpu_push16(c, c->seg[S_DS]);
+    c->r[R_AX] = seg_read16(c, c->seg[S_CS], reloc_ip);
+    c->seg[S_DS] = c->r[R_AX];
+}
+
+static int vgame_11b8_0066(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 15)) return 0;
+    vgame_11b8_prologue(c, 0x006F);
+    set_r8(c, R_AH, 0x3Cu);
+    c->r[R_CX] = bp_get(c, 8);
+    c->r[R_BX] = c->seg[S_SS];
+    c->seg[S_DS] = c->r[R_BX];
+    c->r[R_DX] = bp_get(c, 6);
+    c->icount += 14;
+    if (!sm4_int(m, 0x007F)) return 1;
+    if (!room(c, 1)) { c->ip = 0x0081; return 1; }
+    c->icount += 1;
+    if (!(c->flags & F_CF)) {
+        if (!room(c, 9)) { c->ip = 0x00B5; return 1; }
+        ds_put(c, 0x4660u, 0x0200u);
+        c->icount += 9;
+        vgame_11b8_epilogue(c);
+        return 1;
+    }
+    if (!room(c, 2)) { c->ip = 0x0083; return 1; }
+    alu_op(c, 7, c->r[R_AX], 2, 1);
+    c->icount += 2;
+    if (c->flags & F_ZF) {
+    not_found:
+        if (!room(c, 4)) { c->ip = 0x0088; return 1; }
+        c->r[R_BX] = bp_get(c, 6);
+        c->r[R_AX] = 0x45F8u;
+        c->r[R_CX] = 0xFFFFu;
+        c->icount += 4;
+        goto fatal;
+    }
+    if (!room(c, 2)) { c->ip = 0x0094; return 1; }
+    alu_op(c, 7, c->r[R_AX], 3, 1);
+    c->icount += 2;
+    if (c->flags & F_ZF) goto not_found;
+    if (!room(c, 2)) { c->ip = 0x0099; return 1; }
+    alu_op(c, 7, c->r[R_AX], 4, 1);
+    c->icount += 2;
+    if (c->flags & F_ZF) {
+        if (!room(c, 4)) { c->ip = 0x009E; return 1; }
+        c->r[R_CX] = 0xFFFFu;
+        c->r[R_BX] = bp_get(c, 6);
+        c->r[R_AX] = 0x4608u;
+        c->icount += 4;
+        goto fatal;
+    }
+    if (!room(c, 4)) { c->ip = 0x00AA; return 1; }
+    c->r[R_CX] = c->r[R_AX];
+    c->r[R_AX] = 0x4623u;
+    c->r[R_BX] = bp_get(c, 6);
+    c->icount += 4;
+fatal:
+    if (!room(c, 3)) { c->ip = 0x01CD; return 1; }
+    cpu_push16(c, c->r[R_AX]);
+    c->r[R_AX] = 3;
+    c->icount += 2;
+    if (!sm4_int(m, 0x01D1)) return 1;
+    if (!room(c, 1)) { c->ip = 0x01D3; return 1; }
+    c->r[R_DI] = 0;
+    c->icount += 1;
+    for (;;) {
+        if (!room(c, 2)) { c->ip = 0x01D6; return 1; }
+        alu_op(c, 7, ds_get8(c, (uint16_t)(c->r[R_BX] + c->r[R_DI])), 0, 0);
+        c->icount += 2;
+        if (c->flags & F_ZF) break;
+        if (!room(c, 2)) { c->ip = 0x01DB; return 1; }
+        c->r[R_DI] = (uint16_t)alu_inc(c, c->r[R_DI], 1);
+        c->icount += 2;
+    }
+    if (!room(c, 4)) { c->ip = 0x01DE; return 1; }
+    ds_put8(c, (uint16_t)(c->r[R_BX] + c->r[R_DI]), 0x24u);
+    c->r[R_DX] = c->r[R_BX];
+    set_r8(c, R_AH, 9);
+    c->icount += 3;
+    if (!sm4_int(m, 0x01E5)) return 1;
+    if (!room(c, 3)) { c->ip = 0x01E7; return 1; }
+    c->r[R_DX] = cpu_pop16(c);
+    set_r8(c, R_AH, 9);
+    c->icount += 2;
+    if (!sm4_int(m, 0x01EA)) return 1;
+    if (!room(c, 2)) { c->ip = 0x01EC; return 1; }
+    alu_op(c, 7, c->r[R_CX], 0xFFFFu, 1);
+    c->icount += 2;
+    if (!(c->flags & F_ZF)) {
+        if (!room(c, 6)) { c->ip = 0x01F1; return 1; }
+        c->r[R_CX] = (uint16_t)alu_op(c, 0, c->r[R_CX], 0x30u, 1);
+        ds_put8(c, 0x43F6u, get_r8(c, R_CL));
+        ds_put8(c, 0x43F7u, 0x24u);
+        c->r[R_DX] = 0x43F6u;
+        set_r8(c, R_AH, 9);
+        c->icount += 5;
+        if (!sm4_int(m, 0x0202)) return 1;
+    }
+    if (!room(c, 1)) { c->ip = 0x0204; return 1; }
+    c->r[R_AX] = 0x4C00u;
+    c->icount += 1;
+    c->ip = 0x0207;
+    return 1;
+}
+
+static int vgame_11b8_00ec(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 16)) return 0;
+    vgame_11b8_prologue(c, 0x00F5);
+    set_r8(c, R_AH, 0x3Fu);
+    c->r[R_BX] = c->seg[S_SS];
+    c->seg[S_DS] = c->r[R_BX];
+    c->r[R_BX] = bp_get(c, 6);
+    c->r[R_CX] = bp_get(c, 8);
+    c->r[R_DX] = bp_get(c, 10);
+    c->icount += 15;
+    if (!sm4_int(m, 0x0108)) return 1;
+    if (!room(c, 1)) { c->ip = 0x010A; return 1; }
+    c->icount += 1;
+    if (c->flags & F_CF) {
+        if (!room(c, 3)) { c->ip = 0x010C; return 1; }
+        c->r[R_DX] = 0x4643u;
+        c->r[R_CX] = 0xFFFFu;
+        c->icount += 3;
+        c->ip = 0x01E8;
+        return 1;
+    }
+    if (!room(c, 8)) { c->ip = 0x0115; return 1; }
+    c->icount += 8;
+    vgame_11b8_epilogue(c);
+    return 1;
+}
+
+static int vgame_11b8_011e(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 17)) return 0;
+    vgame_11b8_prologue(c, 0x0127);
+    cpu_push16(c, c->seg[S_DS]);
+    set_r8(c, R_AH, 0x3Fu);
+    c->r[R_BX] = bp_get(c, 12);
+    c->seg[S_DS] = c->r[R_BX];
+    c->r[R_BX] = bp_get(c, 6);
+    c->r[R_CX] = bp_get(c, 8);
+    c->r[R_DX] = bp_get(c, 10);
+    c->icount += 16;
+    if (!sm4_int(m, 0x013C)) return 1;
+    if (!room(c, 2)) { c->ip = 0x013E; return 1; }
+    c->seg[S_DS] = cpu_pop16(c);
+    c->icount += 2;
+    if (c->flags & F_CF) {
+        if (!room(c, 3)) { c->ip = 0x0141; return 1; }
+        c->r[R_DX] = 0x4643u;
+        c->r[R_CX] = 0xFFFFu;
+        c->icount += 3;
+        c->ip = 0x01E8;
+        return 1;
+    }
+    if (!room(c, 8)) { c->ip = 0x014A; return 1; }
+    c->icount += 8;
+    vgame_11b8_epilogue(c);
+    return 1;
+}
+
+static int vgame_11b8_0174(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 12)) return 0;
+    vgame_11b8_prologue(c, 0x017D);
+    c->r[R_AX] = bp_get(c, 6);
+    ds_put(c, 0x4662u, c->r[R_AX]);
+    c->icount += 11;
+    if (!guest_call_far(m, 0x0187, 0x018C)) return 1;
+    if (!room(c, 8)) { c->ip = 0x018C; return 1; }
+    c->icount += 8;
+    vgame_11b8_epilogue(c);
+    return 1;
+}
+
+static int vgame_11b8_0195(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 18)) return 0;
+    vgame_11b8_prologue(c, 0x019E);
+    cpu_push16(c, c->seg[S_DS]);
+    set_r8(c, R_AH, 0x40u);
+    c->r[R_BX] = bp_get(c, 12);
+    c->seg[S_DS] = c->r[R_BX];
+    c->r[R_BX] = bp_get(c, 6);
+    c->r[R_CX] = bp_get(c, 8);
+    c->r[R_DX] = (uint16_t)alu_add(c, bp_get(c, 10), bp_get(c, 14), 1, 0);
+    c->icount += 17;
+    if (!sm4_int(m, 0x01B6)) return 1;
+    if (!room(c, 2)) { c->ip = 0x01B8; return 1; }
+    c->seg[S_DS] = cpu_pop16(c);
+    c->icount += 2;
+    if (c->flags & F_CF) {
+        if (!room(c, 3)) { c->ip = 0x01BB; return 1; }
+        c->r[R_DX] = 0x464Eu;
+        c->r[R_CX] = 0xFFFFu;
+        c->icount += 3;
+        c->ip = 0x01E8;
+        return 1;
+    }
+    if (!room(c, 8)) { c->ip = 0x01C4; return 1; }
+    c->icount += 8;
+    vgame_11b8_epilogue(c);
+    return 1;
+}
+
+static int vgame_120a_0dab(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 3)) return 0;
+    set_r8(c, R_AH, (uint8_t)alu_sub(c, get_r8(c, R_AH), get_r8(c, R_AH), 0, 0));
+    cpu_push16(c, c->r[R_AX]);
+    c->icount += 2;
+    if (!guest_call_far(m, 0x0DAE, 0x0DB3)) return 1;
+    if (!room(c, 10)) { c->ip = 0x0DB3; return 1; }
+    c->r[R_AX] = cpu_pop16(c);
+    c->r[R_SI] = cpu_pop16(c);
+    c->seg[S_ES] = cpu_pop16(c);
+    cpu_push16(c, c->r[R_SI]);
+    c->r[R_SI] = ds_get(c, 0x7D70u);
+    c->r[R_CX] = ds_get(c, 0x7D6Eu);
+    set_r8(c, R_AL, get_r8(c, R_AH));
+    set_r8(c, R_AH, (uint8_t)alu_sub(c, get_r8(c, R_AH), get_r8(c, R_AH), 0, 0));
+    cpu_push16(c, c->seg[S_ES]);
+    c->icount += 9;
+    if (!guest_call_far(m, 0x0DC4, 0x0DC9)) return 1;
+    if (!room(c, 1)) { c->ip = 0x0DC9; return 1; }
+    c->seg[S_ES] = cpu_pop16(c);
+    c->icount += 1;
+    for (;;) {
+        if (!room(c, 15)) { c->ip = 0x0DCA; return 1; }
+        uint8_t bl = mem_read8(c, phys(c->seg[S_ES], c->r[R_SI]));
+        c->r[R_SI] = (uint16_t)alu_inc(c, c->r[R_SI], 1);
+        set_r8(c, R_BL, bl);
+        set_r8(c, R_BH, (uint8_t)alu_sub(c, get_r8(c, R_BH), get_r8(c, R_BH), 0, 0));
+        uint16_t bx = c->r[R_BX];
+        bx = x86_shift(c, 4, bx, 1, 1);
+        bx = x86_shift(c, 4, bx, 1, 1);
+        bx = x86_shift(c, 4, bx, 1, 1);
+        c->r[R_AX] = bx;
+        bx = x86_shift(c, 4, bx, 1, 1);
+        bx = (uint16_t)alu_add(c, bx, c->r[R_AX], 1, 0);
+        c->r[R_BX] = bx;
+        cpu_push16(c, c->r[R_SI]);
+        c->r[R_SI] = (uint16_t)alu_add(c, 0x5EEAu, bx, 1, 0);
+        c->r[R_AX] = ds_get(c, (uint16_t)(c->r[R_SI] + 2u));
+        alu_logic(c, (uint32_t)(get_r8(c, R_AL) & 0x80u), 0);
+        c->icount += 15;
+        if (c->flags & F_ZF) {
+            if (!room(c, 3)) { c->ip = 0x0DEA; return 1; }
+            cpu_push16(c, c->seg[S_ES]);
+            cpu_push16(c, c->r[R_CX]);
+            c->icount += 2;
+            if (!guest_call_far(m, 0x0DEC, 0x0DF1)) return 1;
+            if (!room(c, 2)) { c->ip = 0x0DF1; return 1; }
+            c->r[R_CX] = cpu_pop16(c);
+            c->seg[S_ES] = cpu_pop16(c);
+            c->icount += 2;
+        }
+        if (!room(c, 2)) { c->ip = 0x0DF3; return 1; }
+        c->r[R_SI] = cpu_pop16(c);
+        c->r[R_CX]--;
+        c->icount += 2;
+        if (c->r[R_CX] == 0) break;
+    }
+    if (!room(c, 2)) { c->ip = 0x0DF6; return 1; }
+    c->r[R_SI] = cpu_pop16(c);
+    c->icount += 2;
+    c->ip = 0x0CE9;
+    return 1;
+}
+
+static int vgame_120a_0eee(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 16)) return 0;
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    cpu_push16(c, c->seg[S_ES]);
+    cpu_push16(c, c->r[R_SI]);
+    cpu_push16(c, c->r[R_DI]);
+    c->r[R_DI] = bp_get(c, 8);
+    ds_put(c, c->r[R_DI], 0);
+    ds_put(c, (uint16_t)(c->r[R_DI] + 2u), 0);
+    ds_put(c, (uint16_t)(c->r[R_DI] + 4u), 0);
+    c->r[R_AX] = ds_get(c, 0x8590u);
+    c->seg[S_ES] = c->r[R_AX];
+    c->r[R_SI] = (uint16_t)alu_sub(c, c->r[R_SI], c->r[R_SI], 1, 0);
+    c->r[R_AX] = seg_read16(c, c->seg[S_ES], c->r[R_SI]);
+    alu_sub(c, c->r[R_AX], bp_get(c, 6), 1, 0);
+    c->icount += 15;
+    if (!x86_cond(c, 7)) {
+        if (!room(c, 5)) { c->ip = 0x0F14; return 1; }
+        c->icount += 5;
+        goto epilogue;
+    }
+    if (!room(c, 13)) { c->ip = 0x0F19; return 1; }
+    c->r[R_BX] = bp_get(c, 6);
+    c->r[R_BX] = x86_shift(c, 4, c->r[R_BX], 1, 1);
+    c->r[R_SI] = seg_read16(c, c->seg[S_ES], (uint16_t)(c->r[R_BX] + 2u));
+    c->r[R_AX] = seg_read16(c, c->seg[S_ES], c->r[R_SI]);
+    c->r[R_SI] = seg_read16(c, c->seg[S_ES], (uint16_t)(c->r[R_SI] + 2u));
+    c->r[R_AX] = seg_read16(c, c->seg[S_ES], c->r[R_SI]);
+    c->r[R_SI] = (uint16_t)alu_add(c, c->r[R_SI], 2, 1, 0);
+    c->r[R_CX] = seg_read16(c, c->seg[S_ES], c->r[R_SI]);
+    c->r[R_SI] = (uint16_t)alu_add(c, c->r[R_SI], 2, 1, 0);
+    c->icount += 9;
+    if (!guest_call(m, 0x0317, 0x0F38)) return 1;
+    if (!room(c, 6)) { c->ip = 0x0F38; return 1; }
+    c->r[R_AX] = seg_read16(c, c->seg[S_ES], c->r[R_SI]);
+    c->r[R_SI] = (uint16_t)alu_add(c, c->r[R_SI], 2, 1, 0);
+    ds_put(c, 0x7D5Cu, c->r[R_AX]);
+    cpu_push16(c, c->r[R_DI]);
+    c->icount += 4;
+    if (!guest_call(m, 0x0561, 0x0F45)) return 1;
+    if (!room(c, 5)) { c->ip = 0x0F45; return 1; }
+    c->r[R_DI] = cpu_pop16(c);
+    c->r[R_CX] = ds_get(c, 0x7D5Cu);
+    alu_sub(c, c->r[R_CX], 0, 1, 0);
+    c->icount += 4;
+    if (x86_cond(c, 0xF)) {
+        for (;;) {
+            if (!room(c, 32)) { c->ip = 0x0F4F; return 1; }
+            c->r[R_AX] = seg_read16(c, c->seg[S_ES], c->r[R_SI]);
+            c->r[R_SI] = (uint16_t)alu_add(c, c->r[R_SI], 2, 1, 0);
+            alu_sub(c, c->r[R_AX], 0x8000u, 1, 0);
+            c->icount += 3;
+            if (!(c->flags & F_CF)) {
+                alu_sub(c, c->r[R_AX], 0x8010u, 1, 0);
+                c->icount += 2;
+                if (c->flags & F_CF) { c->icount += 1; continue; }
+            }
+            c->r[R_DX] = (c->r[R_AX] & 0x8000u) ? 0xFFFFu : 0u;
+            c->r[R_AX] = (uint16_t)alu_op(c, 6, c->r[R_AX], c->r[R_DX], 1);
+            c->r[R_AX] = (uint16_t)alu_sub(c, c->r[R_AX], c->r[R_DX], 1, 0);
+            alu_sub(c, c->r[R_AX], ds_get(c, c->r[R_DI]), 1, 0);
+            c->icount += 6;
+            if (c->flags & F_CF) { c->icount += 0; }
+            else if (!(c->flags & F_ZF)) { ds_put(c, c->r[R_DI], c->r[R_AX]); c->icount += 1; }
+
+            c->r[R_AX] = seg_read16(c, c->seg[S_ES], c->r[R_SI]);
+            c->r[R_SI] = (uint16_t)alu_add(c, c->r[R_SI], 2, 1, 0);
+            c->r[R_DX] = (c->r[R_AX] & 0x8000u) ? 0xFFFFu : 0u;
+            c->r[R_AX] = (uint16_t)alu_op(c, 6, c->r[R_AX], c->r[R_DX], 1);
+            c->r[R_AX] = (uint16_t)alu_sub(c, c->r[R_AX], c->r[R_DX], 1, 0);
+            alu_sub(c, c->r[R_AX], ds_get(c, (uint16_t)(c->r[R_DI] + 2u)), 1, 0);
+            c->icount += 7;
+            if (!(c->flags & F_CF) && !(c->flags & F_ZF)) {
+                ds_put(c, (uint16_t)(c->r[R_DI] + 2u), c->r[R_AX]);
+                c->icount += 1;
+            }
+
+            c->r[R_AX] = seg_read16(c, c->seg[S_ES], c->r[R_SI]);
+            c->r[R_SI] = (uint16_t)alu_add(c, c->r[R_SI], 2, 1, 0);
+            c->r[R_DX] = (c->r[R_AX] & 0x8000u) ? 0xFFFFu : 0u;
+            c->r[R_AX] = (uint16_t)alu_op(c, 6, c->r[R_AX], c->r[R_DX], 1);
+            c->r[R_AX] = (uint16_t)alu_sub(c, c->r[R_AX], c->r[R_DX], 1, 0);
+            alu_sub(c, c->r[R_AX], ds_get(c, (uint16_t)(c->r[R_DI] + 4u)), 1, 0);
+            c->icount += 7;
+            if (!(c->flags & F_CF) && !(c->flags & F_ZF)) {
+                ds_put(c, (uint16_t)(c->r[R_DI] + 4u), c->r[R_AX]);
+                c->icount += 1;
+            }
+            c->r[R_CX]--;
+            c->icount += 1;
+            if (c->r[R_CX] == 0) break;
+        }
+    }
+    if (!room(c, 5)) { c->ip = 0x0F92; return 1; }
+    c->icount += 5;
+epilogue:
+    c->r[R_DI] = cpu_pop16(c);
+    c->r[R_SI] = cpu_pop16(c);
+    c->seg[S_ES] = cpu_pop16(c);
+    c->r[R_BP] = cpu_pop16(c);
+    far_ret(c);
+    return 1;
+}
+
+static void vgame_130d_store_4dwords(cpu_t *c)
+{
+    c->r[R_SI] = 0x5EEAu;
+    for (unsigned k = 0; k < 4u; k++) {
+        c->r[R_AX] = bp_get(c, (uint16_t)(6u + k * 2u));
+        c->r[R_DX] = (c->r[R_AX] & 0x8000u) ? 0xFFFFu : 0u;
+        ds_put(c, (uint16_t)(c->r[R_SI] + k * 4u), c->r[R_AX]);
+        ds_put(c, (uint16_t)(c->r[R_SI] + k * 4u + 2u), c->r[R_DX]);
+    }
+    c->icount += 17;
+}
+
+static int vgame_130d_000e(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 22)) return 0;
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    cpu_push16(c, c->r[R_SI]);
+    c->icount += 3;
+    vgame_130d_store_4dwords(c);
+    if (!guest_call_far(m, 0x003D, 0x0042)) return 1;
+    if (!room(c, 1)) { c->ip = 0x0042; return 1; }
+    if (!guest_call_far(m, 0x0042, 0x0047)) return 1;
+    if (!room(c, 3)) { c->ip = 0x0047; return 1; }
+    c->r[R_SI] = cpu_pop16(c);
+    c->r[R_BP] = cpu_pop16(c);
+    c->icount += 3;
+    far_ret(c);
+    return 1;
+}
+
+static int vgame_130d_01bd(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 6)) return 0;
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    cpu_push16(c, c->r[R_SI]);
+    c->r[R_AX] = bp_get(c, 14);
+    cpu_push16(c, c->r[R_AX]);
+    c->icount += 5;
+    if (!guest_call_far(m, 0x01C5, 0x01CA)) return 1;
+    if (!room(c, 19)) { c->ip = 0x01CA; return 1; }
+    c->r[R_SP] = (uint16_t)alu_add(c, c->r[R_SP], 2, 1, 0);
+    c->icount += 1;
+    vgame_130d_store_4dwords(c);
+    if (!guest_call_far(m, 0x01F8, 0x01FD)) return 1;
+    if (!room(c, 1)) { c->ip = 0x01FD; return 1; }
+    if (!guest_call_far(m, 0x01FD, 0x0202)) return 1;
+    if (!room(c, 3)) { c->ip = 0x0202; return 1; }
+    c->r[R_SI] = cpu_pop16(c);
+    c->r[R_BP] = cpu_pop16(c);
+    c->icount += 3;
+    far_ret(c);
+    return 1;
+}
+
+static int vgame_130d_0205(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 4)) return 0;
+    c->r[R_AX] = ds_get(c, (uint16_t)(c->r[R_SI] + 2u));
+    alu_logic(c, (uint32_t)(get_r8(c, R_AL) & 0x80u), 0);
+    c->icount += 3;
+    if (c->flags & F_ZF) {
+        if (!room(c, 2)) { c->ip = 0x020C; return 1; }
+        cpu_push16(c, c->seg[S_ES]);
+        c->icount += 1;
+        if (!guest_call_far(m, 0x020D, 0x0212)) return 1;
+        if (!room(c, 2)) { c->ip = 0x0212; return 1; }
+        c->seg[S_ES] = cpu_pop16(c);
+        c->icount += 2;
+        far_ret(c);
+        return 1;
+    }
+    c->icount += 1;
+    far_ret(c);
+    return 1;
+}
+
+static int vgame_1377_00a0(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 6)) return 0;
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    set_r8(c, R_AH, 0x48u);
+    c->r[R_BX] = 0xFFFFu;
+    c->icount += 4;
+    if (!sm4_int(m, 0x00A8)) return 1;
+    if (!room(c, 1)) { c->ip = 0x00AA; return 1; }
+    c->icount += 1;
+    if (!(c->flags & F_CF)) {
+    fail_ret:
+        if (!room(c, 3)) { c->ip = 0x00BE; return 1; }
+        c->r[R_AX] = (uint16_t)alu_sub(c, c->r[R_AX], c->r[R_AX], 1, 0);
+        c->r[R_BP] = cpu_pop16(c);
+        c->icount += 3;
+        far_ret(c);
+        return 1;
+    }
+    if (!room(c, 3)) { c->ip = 0x00AC; return 1; }
+    c->r[R_BX] = (uint16_t)alu_sub(c, c->r[R_BX], 0x0400u, 1, 0);
+    alu_sub(c, c->r[R_BX], bp_get(c, 6), 1, 0);
+    c->icount += 3;
+    if (x86_cond(c, 7)) goto fail_ret;
+    if (!room(c, 3)) { c->ip = 0x00B5; return 1; }
+    c->r[R_BX] = bp_get(c, 6);
+    set_r8(c, R_AH, 0x48u);
+    c->icount += 2;
+    if (!sm4_int(m, 0x00BA)) return 1;
+    if (!room(c, 2)) { c->ip = 0x00BC; return 1; }
+    c->r[R_BP] = cpu_pop16(c);
+    c->icount += 2;
+    far_ret(c);
+    return 1;
+}
+
+static int vgame_1377_0180(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    alu_sub(c, ds_get(c, 0x85F4u), 0x0045u, 1, 0);
+    if (!(c->flags & F_ZF)) {
+        if (!room(c, 3)) return 0;
+        c->icount += 3;
+        far_ret(c);
+        return 1;
+    }
+    if (!room(c, 17 + IO_SLACK(6))) return 0;
+    c->r[R_DX] = 0x03C4u; c->r[R_AX] = 0x0F02u; c->icount += 4; x86_out(c, c->r[R_DX], 1); c->icount += 1;
+    c->r[R_DX] = 0x03CEu; c->r[R_AX] = 0x0001u; c->icount += 2; x86_out(c, c->r[R_DX], 1); c->icount += 1;
+    c->r[R_AX] = 0xFF08u; c->icount += 1; x86_out(c, c->r[R_DX], 1); c->icount += 1;
+    c->r[R_AX] = 0x0005u; c->icount += 1; x86_out(c, c->r[R_DX], 1); c->icount += 1;
+    c->r[R_AX] = 0x0003u; c->icount += 1; x86_out(c, c->r[R_DX], 1); c->icount += 1;
+    c->r[R_AX] = 0x0004u; c->icount += 1; x86_out(c, c->r[R_DX], 1); c->icount += 1;
+    c->icount += 1;
+    far_ret(c);
+    return 1;
+}
+
+static int vgame_1377_01a7(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 10)) return 0;
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    c->r[R_AX] = bp_get(c, 6);
+    ds_put(c, 0x85F6u, c->r[R_AX]);
+    c->r[R_BX] = x86_shift(c, 4, c->r[R_AX], 1, 1);
+    c->r[R_AX] = ds_get(c, (uint16_t)(c->r[R_BX] + 0x8612u));
+    ds_put(c, 0x861Au, c->r[R_AX]);
+    c->r[R_BP] = cpu_pop16(c);
+    c->icount += 10;
+    far_ret(c);
+    return 1;
+}
+
+static int vgame_1377_0204(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 15)) return 0;
+    ds_put(c, 0x8606u, c->r[R_AX]);
+    c->r[R_BX] = (uint16_t)alu_logic(c, c->r[R_AX] & 0x0Fu, 1);
+    c->r[R_AX] = ds_get(c, 0x861Au);
+    c->seg[S_ES] = c->r[R_AX];
+    set_r8(c, R_AL, ds_get8(c, (uint16_t)(c->r[R_BX] + 0x9198u)));
+    set_r8(c, R_AH, get_r8(c, R_AL));
+    ds_put(c, 0x917Au, c->r[R_AX]);
+    c->r[R_AX] = (uint16_t)alu_logic(c, c->r[R_AX] & 0x3333u, 1);
+    set_r8(c, R_AL, (uint8_t)x86_shift(c, 4, get_r8(c, R_AL), 1, 0));
+    set_r8(c, R_AL, (uint8_t)x86_shift(c, 4, get_r8(c, R_AL), 1, 0));
+    set_r8(c, R_AL, (uint8_t)alu_logic(c, (uint32_t)(get_r8(c, R_AL) | get_r8(c, R_AH)), 0));
+    set_r8(c, R_AH, get_r8(c, R_AL));
+    ds_put(c, 0x917Cu, c->r[R_AX]);
+    c->icount += 15;
+    near_ret(c);
+    return 1;
+}
+
+static int vgame_1377_0229(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 13)) return 0;
+    set_r8(c, R_AH, get_r8(c, R_AL));
+    ds_put(c, 0x8606u, c->r[R_AX]);
+    for (int k = 0; k < 4; k++)
+        set_r8(c, R_AL, (uint8_t)x86_shift(c, 4, get_r8(c, R_AL), 1, 0));
+    set_r8(c, R_AH, (uint8_t)alu_logic(c, (uint32_t)(get_r8(c, R_AH) & 0x0Fu), 0));
+    set_r8(c, R_AL, (uint8_t)alu_logic(c, (uint32_t)(get_r8(c, R_AL) | get_r8(c, R_AH)), 0));
+    set_r8(c, R_AH, get_r8(c, R_AL));
+    ds_put(c, 0x917Eu, c->r[R_AX]);
+    c->r[R_AX] = ds_get(c, 0x861Au);
+    c->seg[S_ES] = c->r[R_AX];
+    c->icount += 13;
+    near_ret(c);
+    return 1;
+}
+
+static int vgame_1377_0246(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 5)) return 0;
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    c->r[R_AX] = bp_get(c, 6);
+    alu_sub(c, c->r[R_AX], ds_get(c, 0x85FAu), 1, 0);
+    c->icount += 5;
+    if (x86_cond(c, 0xC)) {
+    oob:
+        if (!room(c, 2)) { c->ip = 0x0285; return 1; }
+        c->r[R_BP] = cpu_pop16(c);
+        c->icount += 2;
+        far_ret(c);
+        return 1;
+    }
+    if (!room(c, 2)) { c->ip = 0x0252; return 1; }
+    alu_sub(c, c->r[R_AX], ds_get(c, 0x85FEu), 1, 0);
+    c->icount += 2;
+    if (x86_cond(c, 0xF)) goto oob;
+    if (!room(c, 4)) { c->ip = 0x0258; return 1; }
+    ds_put(c, 0x9162u, c->r[R_AX]);
+    c->r[R_AX] = bp_get(c, 8);
+    alu_sub(c, c->r[R_AX], ds_get(c, 0x85FCu), 1, 0);
+    c->icount += 4;
+    if (x86_cond(c, 0xC)) goto oob;
+    if (!room(c, 2)) { c->ip = 0x0264; return 1; }
+    alu_sub(c, c->r[R_AX], ds_get(c, 0x8600u), 1, 0);
+    c->icount += 2;
+    if (x86_cond(c, 0xF)) goto oob;
+    if (!room(c, 3)) { c->ip = 0x026A; return 1; }
+    ds_put(c, 0x9164u, c->r[R_AX]);
+    c->r[R_AX] = bp_get(c, 10);
+    c->icount += 2;
+    if (!guest_call(m, 0x01BD, 0x0273)) return 1;
+    if (!room(c, 1)) { c->ip = 0x0273; return 1; }
+    if (!guest_call(m, 0x0356, 0x0276)) return 1;
+    if (!room(c, 9 + IO_SLACK(1))) { c->ip = 0x0276; return 1; }
+    x86_out(c, c->r[R_DX], 0);
+    set_r8(c, R_AH, mem_read8(c, phys(c->seg[S_ES], c->r[R_DI])));
+    set_r8(c, R_AL, 0x55u);
+    alu_logic(c, (uint32_t)(c->r[R_SI] & 2u), 1);
+    c->icount += 5;
+    if (!(c->flags & F_ZF)) {
+        set_r8(c, R_AL, (uint8_t)x86_shift(c, 0, get_r8(c, R_AL), 1, 0));
+        c->icount += 1;
+    }
+    vg4_stosb(c);
+    c->r[R_BP] = cpu_pop16(c);
+    c->icount += 3;
+    far_ret(c);
+    return 1;
+}
+
+static int vgame_1377_0287(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 5)) return 0;
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    c->r[R_AX] = bp_get(c, 6);
+    alu_sub(c, c->r[R_AX], ds_get(c, 0x85FAu), 1, 0);
+    c->icount += 5;
+    if (x86_cond(c, 0xC)) {
+    oob:
+        if (!room(c, 2)) { c->ip = 0x02C2; return 1; }
+        c->r[R_BP] = cpu_pop16(c);
+        c->icount += 2;
+        far_ret(c);
+        return 1;
+    }
+    if (!room(c, 2)) { c->ip = 0x0293; return 1; }
+    alu_sub(c, c->r[R_AX], ds_get(c, 0x85FEu), 1, 0);
+    c->icount += 2;
+    if (x86_cond(c, 0xF)) goto oob;
+    if (!room(c, 4)) { c->ip = 0x0299; return 1; }
+    ds_put(c, 0x9162u, c->r[R_AX]);
+    c->r[R_AX] = bp_get(c, 8);
+    alu_sub(c, c->r[R_AX], ds_get(c, 0x85FCu), 1, 0);
+    c->icount += 4;
+    if (x86_cond(c, 0xC)) goto oob;
+    if (!room(c, 2)) { c->ip = 0x02A5; return 1; }
+    alu_sub(c, c->r[R_AX], ds_get(c, 0x8600u), 1, 0);
+    c->icount += 2;
+    if (x86_cond(c, 0xF)) goto oob;
+    if (!room(c, 11)) { c->ip = 0x02AB; return 1; }
+    c->r[R_AX] = x86_shift(c, 4, c->r[R_AX], 1, 1);
+    c->r[R_BX] = c->r[R_AX];
+    c->r[R_AX] = ds_get(c, 0x861Au);
+    c->seg[S_ES] = c->r[R_AX];
+    c->r[R_DI] = ds_get(c, (uint16_t)(c->r[R_BX] + 0x861Cu));
+    c->r[R_DI] = (uint16_t)alu_add(c, c->r[R_DI], bp_get(c, 6), 1, 0);
+    c->r[R_AX] = bp_get(c, 10);
+    ds_put(c, 0x8606u, c->r[R_AX]);
+    vg4_stosb(c);
+    c->r[R_BP] = cpu_pop16(c);
+    c->icount += 11;
+    far_ret(c);
+    return 1;
+}
+
+static int vgame_1377_02c4(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 5)) return 0;
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    c->r[R_AX] = bp_get(c, 6);
+    alu_sub(c, c->r[R_AX], ds_get(c, 0x85FAu), 1, 0);
+    c->icount += 5;
+    if (x86_cond(c, 0xC)) {
+    oob:
+        if (!room(c, 2)) { c->ip = 0x030F; return 1; }
+        c->r[R_BP] = cpu_pop16(c);
+        c->icount += 2;
+        far_ret(c);
+        return 1;
+    }
+    if (!room(c, 2)) { c->ip = 0x02D0; return 1; }
+    alu_sub(c, c->r[R_AX], ds_get(c, 0x85FEu), 1, 0);
+    c->icount += 2;
+    if (x86_cond(c, 0xF)) goto oob;
+    if (!room(c, 3)) { c->ip = 0x02D6; return 1; }
+    c->r[R_BX] = bp_get(c, 8);
+    alu_sub(c, c->r[R_BX], ds_get(c, 0x85FCu), 1, 0);
+    c->icount += 3;
+    if (x86_cond(c, 0xC)) goto oob;
+    if (!room(c, 2)) { c->ip = 0x02DF; return 1; }
+    alu_sub(c, c->r[R_BX], ds_get(c, 0x8600u), 1, 0);
+    c->icount += 2;
+    if (x86_cond(c, 0xF)) goto oob;
+    if (!room(c, 9)) { c->ip = 0x02E5; return 1; }
+    c->r[R_BX] = x86_shift(c, 4, c->r[R_BX], 1, 1);
+    c->r[R_DI] = ds_get(c, 0x861Au);
+    c->seg[S_ES] = c->r[R_DI];
+    c->r[R_DI] = ds_get(c, (uint16_t)(c->r[R_BX] + 0x861Cu));
+    c->r[R_CX] = c->r[R_AX];
+    c->r[R_AX] = x86_shift(c, 7, c->r[R_AX], 1, 1);
+    c->r[R_AX] = x86_shift(c, 7, c->r[R_AX], 1, 1);
+    c->r[R_DI] = (uint16_t)alu_add(c, c->r[R_DI], c->r[R_AX], 1, 0);
+    c->icount += 8;
+    if (!guest_call(m, 0x0204, 0x02FC)) return 1;
+    if (!room(c, 10)) { c->ip = 0x02FC; return 1; }
+    c->r[R_CX] = (uint16_t)alu_logic(c, c->r[R_CX] & 3u, 1);
+    c->r[R_BX] = c->r[R_CX];
+    set_r8(c, R_AH, ds_get8(c, (uint16_t)(c->r[R_BX] + 0x9198u)));
+    set_r8(c, R_AL, (uint8_t)alu_logic(c, (uint32_t)(get_r8(c, R_AL) & get_r8(c, R_AH)), 0));
+    set_r8(c, R_AH, (uint8_t)~get_r8(c, R_AH));
+    set_r8(c, R_AH, (uint8_t)alu_logic(c, (uint32_t)(get_r8(c, R_AH) & mem_read8(c, phys(c->seg[S_ES], c->r[R_DI]))), 0));
+    set_r8(c, R_AL, (uint8_t)alu_logic(c, (uint32_t)(get_r8(c, R_AL) | get_r8(c, R_AH)), 0));
+    vg4_stosb(c);
+    c->r[R_BP] = cpu_pop16(c);
+    c->icount += 10;
+    far_ret(c);
+    return 1;
+}
+
+static int vgame_1377_0311(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 5)) return 0;
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    c->r[R_AX] = bp_get(c, 6);
+    alu_sub(c, c->r[R_AX], ds_get(c, 0x85FAu), 1, 0);
+    c->icount += 5;
+    if (x86_cond(c, 0xC)) {
+    oob:
+        if (!room(c, 2)) { c->ip = 0x0354; return 1; }
+        c->r[R_BP] = cpu_pop16(c);
+        c->icount += 2;
+        far_ret(c);
+        return 1;
+    }
+    if (!room(c, 2)) { c->ip = 0x031D; return 1; }
+    alu_sub(c, c->r[R_AX], ds_get(c, 0x85FEu), 1, 0);
+    c->icount += 2;
+    if (x86_cond(c, 0xF)) goto oob;
+    if (!room(c, 3)) { c->ip = 0x0323; return 1; }
+    c->r[R_BX] = bp_get(c, 8);
+    alu_sub(c, c->r[R_BX], ds_get(c, 0x85FCu), 1, 0);
+    c->icount += 3;
+    if (x86_cond(c, 0xC)) goto oob;
+    if (!room(c, 2)) { c->ip = 0x032C; return 1; }
+    alu_sub(c, c->r[R_BX], ds_get(c, 0x8600u), 1, 0);
+    c->icount += 2;
+    if (x86_cond(c, 0xF)) goto oob;
+    if (!room(c, 6)) { c->ip = 0x0332; return 1; }
+    c->r[R_BX] = x86_shift(c, 4, c->r[R_BX], 1, 1);
+    c->r[R_DI] = ds_get(c, (uint16_t)(c->r[R_BX] + 0x861Cu));
+    c->r[R_CX] = c->r[R_AX];
+    c->r[R_AX] = x86_shift(c, 7, c->r[R_AX], 1, 1);
+    c->r[R_DI] = (uint16_t)alu_add(c, c->r[R_DI], c->r[R_AX], 1, 0);
+    c->icount += 5;
+    if (!guest_call(m, 0x0229, 0x0341)) return 1;
+    if (!room(c, 11)) { c->ip = 0x0341; return 1; }
+    set_r8(c, R_AH, 0xF0u);
+    c->r[R_CX] = (uint16_t)alu_logic(c, c->r[R_CX] & 1u, 1);
+    c->icount += 3;
+    if (!(c->flags & F_ZF)) {
+        set_r8(c, R_AH, (uint8_t)~get_r8(c, R_AH));
+        c->icount += 1;
+    }
+    set_r8(c, R_AL, (uint8_t)alu_logic(c, (uint32_t)(get_r8(c, R_AL) & get_r8(c, R_AH)), 0));
+    set_r8(c, R_AH, (uint8_t)~get_r8(c, R_AH));
+    set_r8(c, R_AH, (uint8_t)alu_logic(c, (uint32_t)(get_r8(c, R_AH) & mem_read8(c, phys(c->seg[S_ES], c->r[R_DI]))), 0));
+    set_r8(c, R_AL, (uint8_t)alu_logic(c, (uint32_t)(get_r8(c, R_AL) | get_r8(c, R_AH)), 0));
+    vg4_stosb(c);
+    c->r[R_BP] = cpu_pop16(c);
+    c->icount += 7;
+    far_ret(c);
+    return 1;
+}
+
+static uint16_t vgame_1377_0517_abs(cpu_t *c, uint16_t v)
+{
+    c->r[R_AX] = v;
+    c->r[R_DX] = (v & 0x8000u) ? 0xFFFFu : 0u;
+    c->r[R_AX] = (uint16_t)alu_op(c, 6, c->r[R_AX], c->r[R_DX], 1);
+    c->r[R_AX] = (uint16_t)alu_sub(c, c->r[R_AX], c->r[R_DX], 1, 0);
+    return c->r[R_AX];
+}
+
+static void vgame_1377_0517_setup(cpu_t *c, unsigned *n)
+{
+    alu_sub(c, c->r[R_BP], c->r[R_BX], 1, 0);
+    *n += 2;
+    if (x86_cond(c, 0xC)) {
+        uint16_t t = c->r[R_BX]; c->r[R_BX] = c->r[R_BP]; c->r[R_BP] = t;
+        t = c->r[R_DI]; c->r[R_DI] = c->r[R_CX]; c->r[R_CX] = t;
+        *n += 2;
+    }
+    c->r[R_AX] = 2u;
+    alu_sub(c, c->r[R_CX], c->r[R_DI], 1, 0);
+    *n += 3;
+    if (x86_cond(c, 0xC)) {
+        c->r[R_AX] = (uint16_t)alu_sub(c, 0, c->r[R_AX], 1, 0);
+        *n += 1;
+    }
+    ds_put(c, 0x9178u, c->r[R_AX]);
+    c->r[R_DI] = x86_shift(c, 4, c->r[R_DI], 1, 1);
+    c->r[R_BP] = c->r[R_DI];
+    c->r[R_DI] = ds_get(c, (uint16_t)(c->r[R_DI] + 0x861Cu));
+    c->r[R_AX] = x86_shift(c, 5, x86_shift(c, 5, c->r[R_BX], 1, 1), 1, 1);
+    c->r[R_DI] = (uint16_t)alu_add(c, c->r[R_DI], c->r[R_AX], 1, 0);
+    c->r[R_CX] = (uint16_t)alu_inc(c, c->r[R_DX], 1);
+    c->r[R_BX] = (uint16_t)alu_logic(c, c->r[R_BX] & 3u, 1);
+    set_r8(c, R_AH, ds_get8(c, (uint16_t)(c->r[R_BX] + 0x9198u)));
+    set_r8(c, R_AL, get_r8(c, R_AH));
+    set_r8(c, R_AL, (uint8_t)alu_logic(c, (uint32_t)(get_r8(c, R_AL) & ds_get8(c, 0x917Cu)), 0));
+    set_r8(c, R_AH, (uint8_t)~get_r8(c, R_AH));
+    c->r[R_BX] = (uint16_t)alu_sub(c, 0, x86_shift(c, 5, c->r[R_CX], 1, 1), 1, 0);
+    *n += 18;
+}
+
+static int vgame_1377_0517(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 22)) return 0;
+    cpu_push16(c, c->r[R_SI]);
+    cpu_push16(c, c->r[R_DI]);
+    c->r[R_AX] = ds_get(c, 0x861Au);
+    c->seg[S_ES] = c->r[R_AX];
+    c->r[R_CX] = ds_get(c, (uint16_t)(c->r[R_SI] + 0x0Cu));
+    c->r[R_DI] = ds_get(c, (uint16_t)(c->r[R_SI] + 4u));
+    c->r[R_BP] = ds_get(c, (uint16_t)(c->r[R_SI] + 8u));
+    c->r[R_BX] = ds_get(c, c->r[R_SI]);
+    c->r[R_SI] = vgame_1377_0517_abs(c, (uint16_t)alu_sub(c, c->r[R_CX], c->r[R_DI], 1, 0));
+    c->r[R_DX] = vgame_1377_0517_abs(c, (uint16_t)alu_sub(c, c->r[R_BP], c->r[R_BX], 1, 0));
+    alu_sub(c, c->r[R_SI], c->r[R_DX], 1, 0);
+    c->icount += 22;
+    if (!x86_cond(c, 7)) {
+        if (!room(c, 26)) { c->ip = 0x0543; return 1; }
+        unsigned n = 0;
+        vgame_1377_0517_setup(c, &n);
+        c->icount += n;
+        for (;;) {
+            if (!room(c, 16)) { c->ip = 0x057F; return 1; }
+            uint32_t ea = phys(c->seg[S_ES], c->r[R_DI]);
+            mem_write8(c, ea, (uint8_t)alu_logic(c, (uint32_t)(mem_read8(c, ea) & get_r8(c, R_AH)), 0));
+            mem_write8(c, ea, (uint8_t)alu_logic(c, (uint32_t)(mem_read8(c, ea) | get_r8(c, R_AL)), 0));
+            set_r8(c, R_AL, (uint8_t)x86_shift(c, 1, get_r8(c, R_AL), 1, 0));
+            set_r8(c, R_AL, (uint8_t)x86_shift(c, 1, get_r8(c, R_AL), 1, 0));
+            set_r8(c, R_AH, (uint8_t)x86_shift(c, 1, get_r8(c, R_AH), 1, 0));
+            set_r8(c, R_AH, (uint8_t)x86_shift(c, 1, get_r8(c, R_AH), 1, 0));
+            unsigned ln = 7;
+            if (!(c->flags & F_CF)) {
+                c->r[R_DI] = (uint16_t)alu_inc(c, c->r[R_DI], 1);
+                ln++;
+            }
+            c->r[R_BX] = (uint16_t)alu_add(c, c->r[R_BX], c->r[R_SI], 1, 0);
+            ln += 2;
+            const int step_y = !(c->flags & F_SF);
+            if (step_y) {
+                c->r[R_DI] = (uint16_t)alu_sub(c, c->r[R_DI], ds_get(c, (uint16_t)(c->r[R_BP] + 0x861Cu)), 1, 0);
+                c->r[R_BP] = (uint16_t)alu_add(c, c->r[R_BP], ds_get(c, 0x9178u), 1, 0);
+                c->r[R_DI] = (uint16_t)alu_add(c, c->r[R_DI], ds_get(c, (uint16_t)(c->r[R_BP] + 0x861Cu)), 1, 0);
+                c->r[R_BX] = (uint16_t)alu_sub(c, c->r[R_BX], c->r[R_DX], 1, 0);
+                ln += 4;
+            }
+            c->r[R_CX]--;
+            ln++;
+            c->icount += ln;
+            if (c->r[R_CX] == 0) {
+                if (!step_y) {
+                    if (!room(c, 1)) { c->ip = 0x0596; return 1; }
+                    c->icount += 1;
+                }
+                break;
+            }
+        }
+    } else {
+        if (!room(c, 27)) { c->ip = 0x05AE; return 1; }
+        uint16_t tmp = c->r[R_SI]; c->r[R_SI] = c->r[R_DX]; c->r[R_DX] = tmp;
+        unsigned n = 1;
+        vgame_1377_0517_setup(c, &n);
+        c->icount += n;
+        for (;;) {
+            if (!room(c, 16)) { c->ip = 0x05EC; return 1; }
+            uint32_t ea = phys(c->seg[S_ES], c->r[R_DI]);
+            mem_write8(c, ea, (uint8_t)alu_logic(c, (uint32_t)(mem_read8(c, ea) & get_r8(c, R_AH)), 0));
+            mem_write8(c, ea, (uint8_t)alu_logic(c, (uint32_t)(mem_read8(c, ea) | get_r8(c, R_AL)), 0));
+            c->r[R_DI] = (uint16_t)alu_sub(c, c->r[R_DI], ds_get(c, (uint16_t)(c->r[R_BP] + 0x861Cu)), 1, 0);
+            c->r[R_BP] = (uint16_t)alu_add(c, c->r[R_BP], ds_get(c, 0x9178u), 1, 0);
+            c->r[R_DI] = (uint16_t)alu_add(c, c->r[R_DI], ds_get(c, (uint16_t)(c->r[R_BP] + 0x861Cu)), 1, 0);
+            c->r[R_BX] = (uint16_t)alu_add(c, c->r[R_BX], c->r[R_SI], 1, 0);
+            unsigned ln = 7;
+            int step_x = !(c->flags & F_SF);
+            if (step_x) {
+                set_r8(c, R_AL, (uint8_t)x86_shift(c, 1, get_r8(c, R_AL), 1, 0));
+                set_r8(c, R_AL, (uint8_t)x86_shift(c, 1, get_r8(c, R_AL), 1, 0));
+                set_r8(c, R_AH, (uint8_t)x86_shift(c, 1, get_r8(c, R_AH), 1, 0));
+                set_r8(c, R_AH, (uint8_t)x86_shift(c, 1, get_r8(c, R_AH), 1, 0));
+                ln += 5;
+                if (!(c->flags & F_CF)) {
+                    c->r[R_DI] = (uint16_t)alu_inc(c, c->r[R_DI], 1);
+                    ln++;
+                }
+                c->r[R_BX] = (uint16_t)alu_sub(c, c->r[R_BX], c->r[R_DX], 1, 0);
+                ln++;
+            }
+            c->r[R_CX]--;
+            ln++;
+            c->icount += ln;
+            if (c->r[R_CX] == 0) {
+                if (!room(c, 1)) { c->ip = step_x ? 0x0617 : 0x0606; return 1; }
+                c->icount += 1;
+                break;
+            }
+        }
+    }
+    if (!room(c, 3)) { c->ip = 0x05AB; return 1; }
+    c->r[R_DI] = cpu_pop16(c);
+    c->r[R_SI] = cpu_pop16(c);
+    c->icount += 3;
+    near_ret(c);
+    return 1;
+}
+
+static int vgame_1377_0846(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 10 + IO_SLACK(3))) return 0;
+    c->r[R_DX] = 0x03C4u; c->r[R_AX] = 0x0802u; c->icount += 2; x86_out(c, c->r[R_DX], 1); c->icount += 1;
+    c->r[R_DX] = 0x03CEu; c->r[R_AX] = 0x0001u; c->icount += 2; x86_out(c, c->r[R_DX], 1); c->icount += 1;
+    c->r[R_AX] = 0x0205u; c->icount += 1; x86_out(c, c->r[R_DX], 1); c->icount += 1;
+    ds_put8(c, 0x9176u, 0xFFu);
+    c->icount += 1;
+    if (!guest_call(m, 0x0886, 0x0860)) return 1;
+    if (!room(c, 8 + IO_SLACK(2))) { c->ip = 0x0860; return 1; }
+    ds_put8(c, 0x9176u, 0x00u);
+    c->r[R_DX] = 0x03C4u; c->r[R_AX] = 0x0F02u; c->icount += 3; x86_out(c, c->r[R_DX], 1); c->icount += 1;
+    c->r[R_DX] = 0x03CEu; c->r[R_AX] = 0x0005u; c->icount += 2; x86_out(c, c->r[R_DX], 1); c->icount += 1;
+    c->icount += 1;
+    near_ret(c);
+    return 1;
+}
+
+static int vgame_1377_0bc5(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 5)) return 0;
+    c->r[R_SI] = ds_get(c, 0x9160u);
+    alu_sub(c, c->r[R_SI], 0x7FFFu, 1, 0);
+    c->icount += 3;
+    if (!(c->flags & F_CF)) {
+    done:
+        if (!room(c, 2)) { c->ip = 0x0BD4; return 1; }
+        ds_put(c, 0x9160u, 0x7FFFu);
+        c->icount += 2;
+        near_ret(c);
+        return 1;
+    }
+    c->r[R_SI] = x86_shift(c, 4, c->r[R_SI], 1, 1);
+    c->icount += 2;
+    for (;;) {
+        if (!room(c, 58)) { c->ip = 0x0BDB; return 1; }
+        const uint16_t si = c->r[R_SI];
+        c->r[R_DI] = ds_get(c, (uint16_t)(si + VG4_ROW_PAGE));
+        c->r[R_BX] = ds_get(c, (uint16_t)(si + VG4_ROW_LEFT));
+        c->r[R_BP] = ds_get(c, (uint16_t)(si + VG4_ROW_RIGHT));
+        alu_sub(c, c->r[R_BX], 0x7FFFu, 1, 0);
+        unsigned n = 5;
+        if (c->flags & F_ZF) { c->icount += n; goto done; }
+        alu_sub(c, c->r[R_BX], ds_get(c, 0x85FEu), 1, 0);
+        n += 2;
+        if (x86_cond(c, 0xF)) {
+            n += 1;
+        } else {
+            alu_sub(c, c->r[R_BP], ds_get(c, 0x85FAu), 1, 0);
+            n += 2;
+            if (!x86_cond(c, 0xC)) {
+                alu_sub(c, c->r[R_BX], ds_get(c, 0x85FAu), 1, 0);
+                n += 2;
+                if (x86_cond(c, 0xC)) { c->r[R_BX] = ds_get(c, 0x85FAu); n++; }
+                alu_sub(c, c->r[R_BP], ds_get(c, 0x85FEu), 1, 0);
+                n += 2;
+                if (x86_cond(c, 0xF)) { c->r[R_BP] = ds_get(c, 0x85FEu); n++; }
+                c->r[R_AX] = c->r[R_BX];
+                c->r[R_CX] = c->r[R_BP];
+                c->r[R_AX] = x86_shift(c, 5, x86_shift(c, 5, c->r[R_AX], 1, 1), 1, 1);
+                c->r[R_CX] = x86_shift(c, 5, x86_shift(c, 5, c->r[R_CX], 1, 1), 1, 1);
+                c->r[R_BP] = (uint16_t)alu_logic(c, c->r[R_BP] & 3u, 1);
+                c->r[R_BX] = (uint16_t)alu_logic(c, c->r[R_BX] & 3u, 1);
+                c->r[R_DI] = (uint16_t)alu_add(c, c->r[R_DI], c->r[R_AX], 1, 0);
+                c->r[R_CX] = (uint16_t)alu_sub(c, c->r[R_CX], c->r[R_AX], 1, 0);
+                n += 11;
+                if (c->flags & F_ZF) {
+                    set_r8(c, R_AL, ds_get8(c, 0x917Au));
+                    alu_logic(c, si & 2u, 1);
+                    n += 3;
+                    if (!(c->flags & F_ZF)) {
+                        set_r8(c, R_AL, (uint8_t)x86_shift(c, 0, get_r8(c, R_AL), 1, 0));
+                        set_r8(c, R_AL, (uint8_t)x86_shift(c, 0, get_r8(c, R_AL), 1, 0));
+                        n += 2;
+                    }
+                    set_r8(c, R_AH, (uint8_t)alu_logic(c, (uint32_t)(ds_get8(c, (uint16_t)(c->r[R_BX] + 0x9198u)) & ds_get8(c, (uint16_t)(c->r[R_BP] + 0x9198u))), 0));
+                    set_r8(c, R_BH, (uint8_t)~get_r8(c, R_AH));
+                    set_r8(c, R_BL, (uint8_t)alu_logic(c, (uint32_t)(mem_read8(c, phys(c->seg[S_ES], c->r[R_DI])) & get_r8(c, R_BH)), 0));
+                    set_r8(c, R_AL, (uint8_t)alu_logic(c, (uint32_t)(get_r8(c, R_AL) & get_r8(c, R_AH)), 0));
+                    set_r8(c, R_AL, (uint8_t)alu_logic(c, (uint32_t)(get_r8(c, R_AL) | get_r8(c, R_BL)), 0));
+                    vg4_stosb(c);
+                    n += 10;
+                } else {
+                    set_r8(c, R_AL, ds_get8(c, 0x917Au));
+                    alu_logic(c, si & 2u, 1);
+                    n += 3;
+                    if (!(c->flags & F_ZF)) {
+                        set_r8(c, R_AL, (uint8_t)x86_shift(c, 0, get_r8(c, R_AL), 1, 0));
+                        set_r8(c, R_AL, (uint8_t)x86_shift(c, 0, get_r8(c, R_AL), 1, 0));
+                        n += 2;
+                    }
+                    set_r8(c, R_AH, ds_get8(c, (uint16_t)(c->r[R_BX] + 0x9198u)));
+                    set_r8(c, R_BL, mem_read8(c, phys(c->seg[S_ES], c->r[R_DI])));
+                    set_r8(c, R_BH, (uint8_t)~get_r8(c, R_AH));
+                    set_r8(c, R_AH, (uint8_t)alu_logic(c, (uint32_t)(get_r8(c, R_AH) & get_r8(c, R_AL)), 0));
+                    vg4_xchg_ahal(c);
+                    set_r8(c, R_BL, (uint8_t)alu_logic(c, (uint32_t)(get_r8(c, R_BL) & get_r8(c, R_BH)), 0));
+                    set_r8(c, R_AL, (uint8_t)alu_logic(c, (uint32_t)(get_r8(c, R_AL) | get_r8(c, R_BL)), 0));
+                    vg4_stosb(c);
+                    set_r8(c, R_AL, get_r8(c, R_AH));
+                    c->r[R_CX] = (uint16_t)alu_dec(c, c->r[R_CX], 1);
+                    n += 12;
+                    if (!(c->flags & F_ZF)) {
+                        alu_logic(c, c->r[R_DI] & 1u, 1);
+                        n += 2;
+                        if (!(c->flags & F_ZF)) {
+                            vg4_stosb(c);
+                            c->r[R_CX] = (uint16_t)alu_dec(c, c->r[R_CX], 1);
+                            n += 2;
+                        }
+                        c->r[R_CX] = x86_shift(c, 5, c->r[R_CX], 1, 1);
+                        n += 2;
+                        if (!(c->flags & F_ZF)) {
+                            c->icount += n;
+                            n = 0;
+                            if (!room(c, (unsigned)c->r[R_CX] + 20u)) { c->ip = 0x0C5A; return 1; }
+                            n = c->r[R_CX];
+                            while (c->r[R_CX]) { vg4_stosw(c); c->r[R_CX]--; }
+                        }
+                        n += 1;
+                        if (c->flags & F_CF) { vg4_stosb(c); n++; }
+                    }
+                    set_r8(c, R_AH, ds_get8(c, (uint16_t)(c->r[R_BP] + 0x9198u)));
+                    set_r8(c, R_BL, mem_read8(c, phys(c->seg[S_ES], c->r[R_DI])));
+                    set_r8(c, R_BH, (uint8_t)~get_r8(c, R_AH));
+                    set_r8(c, R_BL, (uint8_t)alu_logic(c, (uint32_t)(get_r8(c, R_BL) & get_r8(c, R_BH)), 0));
+                    set_r8(c, R_AL, (uint8_t)alu_logic(c, (uint32_t)(get_r8(c, R_AL) & get_r8(c, R_AH)), 0));
+                    set_r8(c, R_AL, (uint8_t)alu_logic(c, (uint32_t)(get_r8(c, R_AL) | get_r8(c, R_BL)), 0));
+                    vg4_stosb(c);
+                    n += 8;
+                }
+            }
+        }
+        vg4_row_empty(c, si);
+        c->r[R_SI] = (uint16_t)alu_add(c, si, 2, 1, 0);
+        alu_sub(c, c->r[R_SI], 0x0190u, 1, 0);
+        n += 5;
+        if (x86_cond(c, 7)) {
+            c->icount += n + 1;
+            goto done;
+        }
+        c->icount += n + 1;
+    }
+}
+
+static int vgame_1377_0cb3(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 5)) return 0;
+    c->r[R_SI] = ds_get(c, 0x9160u);
+    alu_sub(c, c->r[R_SI], 0x7FFFu, 1, 0);
+    c->icount += 3;
+    if (!(c->flags & F_CF)) {
+    done:
+        if (!room(c, 2)) { c->ip = 0x0CC2; return 1; }
+        ds_put(c, 0x9160u, 0x7FFFu);
+        c->icount += 2;
+        near_ret(c);
+        return 1;
+    }
+    c->r[R_SI] = x86_shift(c, 4, c->r[R_SI], 1, 1);
+    c->icount += 2;
+    for (;;) {
+        if (!room(c, 64)) { c->ip = 0x0CC9; return 1; }
+        const uint16_t si = c->r[R_SI];
+        c->r[R_DI] = ds_get(c, (uint16_t)(si + VG4_ROW_PAGE));
+        c->r[R_BX] = ds_get(c, (uint16_t)(si + VG4_ROW_LEFT));
+        c->r[R_BP] = ds_get(c, (uint16_t)(si + VG4_ROW_RIGHT));
+        alu_sub(c, c->r[R_BX], 0x7FFFu, 1, 0);
+        unsigned n = 5;
+        if (c->flags & F_ZF) { c->icount += n; goto done; }
+        alu_sub(c, c->r[R_BX], ds_get(c, 0x85FEu), 1, 0);
+        n += 2;
+        if (x86_cond(c, 0xF)) {
+            n += 1;
+        } else {
+            alu_sub(c, c->r[R_BP], ds_get(c, 0x85FAu), 1, 0);
+            n += 2;
+            if (!x86_cond(c, 0xC)) {
+                alu_sub(c, c->r[R_BX], ds_get(c, 0x85FAu), 1, 0);
+                n += 2;
+                if (x86_cond(c, 0xC)) { c->r[R_BX] = ds_get(c, 0x85FAu); n++; }
+                alu_sub(c, c->r[R_BP], ds_get(c, 0x85FEu), 1, 0);
+                n += 2;
+                if (x86_cond(c, 0xF)) { c->r[R_BP] = ds_get(c, 0x85FEu); n++; }
+                c->r[R_AX] = c->r[R_BX];
+                c->r[R_CX] = c->r[R_BP];
+                c->r[R_AX] = x86_shift(c, 5, c->r[R_AX], 1, 1);
+                c->r[R_CX] = x86_shift(c, 5, c->r[R_CX], 1, 1);
+                c->r[R_BP] = (uint16_t)alu_logic(c, c->r[R_BP] & 1u, 1);
+                c->r[R_BX] = (uint16_t)alu_logic(c, c->r[R_BX] & 1u, 1);
+                c->r[R_DI] = (uint16_t)alu_add(c, c->r[R_DI], c->r[R_AX], 1, 0);
+                c->r[R_CX] = (uint16_t)alu_sub(c, c->r[R_CX], c->r[R_AX], 1, 0);
+                n += 9;
+                if (c->flags & F_ZF) {
+                    set_r8(c, R_AH, 0x0Fu);
+                    alu_logic(c, (uint32_t)(get_r8(c, R_BL) & 1u), 0);
+                    n += 3;
+                    if (c->flags & F_ZF) {
+                        set_r8(c, R_AH, (uint8_t)~get_r8(c, R_AH));
+                        alu_logic(c, (uint32_t)(c->r[R_BP] & 1u), 1);
+                        n += 3;
+                        if (!(c->flags & F_ZF)) {
+                            set_r8(c, R_AH, (uint8_t)alu_logic(c, (uint32_t)(get_r8(c, R_AH) | 0x0Fu), 0));
+                            n += 1;
+                        }
+                    }
+                    set_r8(c, R_AL, ds_get8(c, 0x8606u));
+                    alu_logic(c, si & 2u, 1);
+                    n += 3;
+                    if (!(c->flags & F_ZF)) {
+                        for (int q = 0; q < 4; q++)
+                            set_r8(c, R_AL, (uint8_t)x86_shift(c, 0, get_r8(c, R_AL), 1, 0));
+                        n += 4;
+                    }
+                    set_r8(c, R_BH, (uint8_t)~get_r8(c, R_AH));
+                    set_r8(c, R_BL, (uint8_t)alu_logic(c, (uint32_t)(mem_read8(c, phys(c->seg[S_ES], c->r[R_DI])) & get_r8(c, R_BH)), 0));
+                    set_r8(c, R_AL, (uint8_t)alu_logic(c, (uint32_t)(get_r8(c, R_AL) & get_r8(c, R_AH)), 0));
+                    set_r8(c, R_AL, (uint8_t)alu_logic(c, (uint32_t)(get_r8(c, R_AL) | get_r8(c, R_BL)), 0));
+                    vg4_stosb(c);
+                    n += 8;
+                } else {
+                    set_r8(c, R_AL, ds_get8(c, 0x8606u));
+                    alu_logic(c, si & 2u, 1);
+                    n += 3;
+                    if (!(c->flags & F_ZF)) {
+                        for (int q = 0; q < 4; q++)
+                            set_r8(c, R_AL, (uint8_t)x86_shift(c, 0, get_r8(c, R_AL), 1, 0));
+                        n += 4;
+                    }
+                    set_r8(c, R_AH, 0x0Fu);
+                    alu_logic(c, (uint32_t)(get_r8(c, R_BL) & 1u), 0);
+                    n += 3;
+                    if (c->flags & F_ZF) { set_r8(c, R_AH, 0xFFu); n++; }
+                    set_r8(c, R_BL, mem_read8(c, phys(c->seg[S_ES], c->r[R_DI])));
+                    set_r8(c, R_BH, (uint8_t)~get_r8(c, R_AH));
+                    set_r8(c, R_AH, (uint8_t)alu_logic(c, (uint32_t)(get_r8(c, R_AH) & get_r8(c, R_AL)), 0));
+                    vg4_xchg_ahal(c);
+                    set_r8(c, R_BL, (uint8_t)alu_logic(c, (uint32_t)(get_r8(c, R_BL) & get_r8(c, R_BH)), 0));
+                    set_r8(c, R_AL, (uint8_t)alu_logic(c, (uint32_t)(get_r8(c, R_AL) | get_r8(c, R_BL)), 0));
+                    vg4_stosb(c);
+                    set_r8(c, R_AL, get_r8(c, R_AH));
+                    c->r[R_CX] = (uint16_t)alu_dec(c, c->r[R_CX], 1);
+                    n += 11;
+                    if (!(c->flags & F_ZF)) {
+                        alu_logic(c, c->r[R_DI] & 1u, 1);
+                        n += 2;
+                        if (!(c->flags & F_ZF)) {
+                            vg4_stosb(c);
+                            c->r[R_CX] = (uint16_t)alu_dec(c, c->r[R_CX], 1);
+                            n += 2;
+                        }
+                        c->r[R_CX] = x86_shift(c, 5, c->r[R_CX], 1, 1);
+                        n += 2;
+                        if (!(c->flags & F_ZF)) {
+                            c->icount += n;
+                            n = 0;
+                            if (!room(c, (unsigned)c->r[R_CX] + 20u)) { c->ip = 0x0D4D; return 1; }
+                            n = c->r[R_CX];
+                            while (c->r[R_CX]) { vg4_stosw(c); c->r[R_CX]--; }
+                        }
+                        n += 1;
+                        if (c->flags & F_CF) { vg4_stosb(c); n++; }
+                    }
+                    set_r8(c, R_AH, 0xF0u);
+                    alu_logic(c, (uint32_t)(c->r[R_BP] & 1u), 1);
+                    n += 3;
+                    if (!(c->flags & F_ZF)) { set_r8(c, R_AH, 0xFFu); n++; }
+                    set_r8(c, R_BL, mem_read8(c, phys(c->seg[S_ES], c->r[R_DI])));
+                    set_r8(c, R_BH, (uint8_t)~get_r8(c, R_AH));
+                    set_r8(c, R_BL, (uint8_t)alu_logic(c, (uint32_t)(get_r8(c, R_BL) & get_r8(c, R_BH)), 0));
+                    set_r8(c, R_AL, (uint8_t)alu_logic(c, (uint32_t)(get_r8(c, R_AL) & get_r8(c, R_AH)), 0));
+                    set_r8(c, R_AL, (uint8_t)alu_logic(c, (uint32_t)(get_r8(c, R_AL) | get_r8(c, R_BL)), 0));
+                    vg4_stosb(c);
+                    n += 7;
+                }
+            }
+        }
+        vg4_row_empty(c, si);
+        c->r[R_SI] = (uint16_t)alu_add(c, si, 2, 1, 0);
+        alu_sub(c, c->r[R_SI], 0x0190u, 1, 0);
+        n += 5;
+        if (x86_cond(c, 7)) {
+            c->icount += n + 1;
+            goto done;
+        }
+        c->icount += n + 1;
+    }
+}
+
 static const recomp_override MATCHED[] = {
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x00B4, asound_log_reload_status_and_sti, "ASOUND.LOG stores the PIT reload status, restores AX and reaches STI at 00C0", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x00AC, asound_log_pit0_reload_prefix, "ASOUND.LOG counter-0 low/high reload continuation through the high-byte PIT wake at 00B4", 1 },
@@ -117124,6 +118423,32 @@ static const recomp_override MATCHED[] = {
     { "matched", "DSWAP.EXE", DSWAP_47304, 0x0000, 0x16C6, dswap_0000_16c6, "MSC formatted stream output (_output)", 1 },
     { "matched", "DSWAP.EXE", DSWAP_47304, 0x0000, 0x1C24, dswap_0000_1c24, "MSC stack probe (__chkstk)", 1 },
     { "matched", "DSWAP.EXE", DSWAP_47304, 0x0000, 0x1C5A, dswap_0000_1c5a, "move AX=CX and jump to allocation failure at 0D46", 1 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x0000, 0xEBE8, vgame_0000_ebe8, "jump to getch body at EBEC", 1 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x0000, 0xF024, vgame_0000_f024, "emit runtime banner messages FC, callback [92A2], and FF", 1 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x11B8, 0x0066, vgame_11b8_0066, "create packed picture file or print filename and fatal DOS error", 2 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x11B8, 0x00EC, vgame_11b8_00ec, "DOS read file into SS buffer or jump to fatal error 01E8", 2 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x11B8, 0x011E, vgame_11b8_011e, "DOS read file into far segment buffer or jump to fatal error 01E8", 2 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x11B8, 0x0174, vgame_11b8_0174, "store file handle in [4662] and far call 11B8:0153", 2 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x11B8, 0x0195, vgame_11b8_0195, "DOS write far block to picture file or jump to fatal error 01E8", 2 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x120A, 0x0DAB, vgame_120a_0dab, "model stream alternate outline replay block jumping to 0CE9", 1 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x120A, 0x0EEE, vgame_120a_0eee, "compute max absolute x/y/z extent of shape vertices", 2 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x130D, 0x000E, vgame_130d_000e, "sign-extend 4 edge words into 5EEA, clip edge, and emit spans", 2 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x130D, 0x01BD, vgame_130d_01bd, "begin outline colour, clip edge 5EEA, and dispatch outline edge", 2 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x130D, 0x0205, vgame_130d_0205, "conditionally dispatch clipped edge [SI] to outline edge thunk", 2 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x1377, 0x0043, vgame_1377_dispatch_thunk, "far dispatch thunk via [85F2]+2", 2 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x1377, 0x00A0, vgame_1377_00a0, "DOS allocate paragraphs via INT 21h AH=48h with 1024 reserve", 2 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x1377, 0x0180, vgame_1377_0180, "reset EGA Sequencer and Graphics Controller ports if mode E", 2 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x1377, 0x01A7, vgame_1377_01a7, "select active graphics page index [85F6] and segment [861A]", 2 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x1377, 0x0204, vgame_1377_0204, "set 2bpp CGA dither pattern words [917A]/[917C] and ES=[861A]", 1 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x1377, 0x0229, vgame_1377_0229, "set 4bpp Tandy dither pattern word [917E] and ES=[861A]", 1 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x1377, 0x0246, vgame_1377_0246, "clip and plot planar dither pixel via 01BD and 0356", 2 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x1377, 0x0287, vgame_1377_0287, "clip and plot 8bpp MCGA pixel", 2 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x1377, 0x02C4, vgame_1377_02c4, "clip and plot 2bpp CGA pixel", 2 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x1377, 0x0311, vgame_1377_0311, "clip and plot 4bpp Tandy pixel", 2 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x1377, 0x0517, vgame_1377_0517, "draw 2bpp CGA Bresenham line between edge endpoints", 1 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x1377, 0x0846, vgame_1377_0846, "configure EGA plane-3 write mode and call planar polygon fill", 1 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x1377, 0x0BC5, vgame_1377_0bc5, "fill pending row spans in 2bpp CGA mode", 1 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x1377, 0x0CB3, vgame_1377_0cb3, "fill pending row spans in 4bpp Tandy mode", 1 },
 };
 
 void matched_register(void)
