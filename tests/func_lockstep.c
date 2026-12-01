@@ -376,6 +376,10 @@ static int int_h(cpu_t *c, uint8_t vec)
     io_note(s, 3, vec, 0, c->r[R_AX], c->icount);
     if (g_kbd_force && (vec == 0x16 || vec == 0x21)) { s->nread++; c->r[R_AX] = g_kbd_ax; c->flags = (uint16_t)((c->flags & ~(F_CF | F_ZF)) | (g_kbd_fl & (F_CF | F_ZF))); return 1; }
     if (g_vector_force && vec == 0x21 && get_r8(c,R_AH) == 0x35) { s->nread++; c->seg[S_ES]=g_vector_segment; c->r[R_BX]=g_vector_offset; return 1; }
+    if (g_p2fs_bios_cs && vec == 0x16 && g_p2fs_mode == 6) {
+        /* Drive A lets the post-prompt current-drive-equals-key-drive arm run. */
+        s->nread++; c->r[R_AX] = 0x0041; return 1;
+    }
     if (g_p2fs_bios_cs && vec == 0x21) {
         /* Exercise both FCB-find outcomes and drive selections. Other DOS
          * services here preserve the fixture's pointer and memory inputs. */
@@ -427,9 +431,11 @@ static int int_h(cpu_t *c, uint8_t vec)
         return 1;
     }
     if (g_p2fs_bios_cs && (vec == 0x10 || vec == 0x13)) {   /* private hunk (p2fs, SETUP 01E1 media check): scripted BIOS video and disk answers */
+        const uint8_t old_ah = get_r8(c, R_AH), old_al = get_r8(c, R_AL);
         s->nread++;
         const uint16_t k = (uint16_t)(seg_read16(c, g_p2fs_bios_cs, 0xFCF0) & 0x03FC);
         c->r[R_AX] = seg_read16(c, g_p2fs_bios_cs, (uint16_t)(0xF800 + k));
+        if (vec == 0x10 && old_ah == 0x0A && g_p2fs_mode == 6) set_r8(c, R_AL, old_al);
         set_flag(c, F_CF, mem_read8(c, phys(g_p2fs_bios_cs, (uint16_t)(0xF802 + k))) & 1);
         seg_write16(c, g_p2fs_bios_cs, 0xFCF0, (uint16_t)((k + 4) & 0x03FC));
         return 1;
@@ -4143,6 +4149,14 @@ static void nc_begin(uint8_t *map)
  * state the body leaves). */
 static int wait_prefix_boundary(const cpu_t *a, uint16_t cs, uint16_t entry_sp)
 {
+    /* SETUP's decoded media check hands successful execution to the original
+     * bootstrap at 0012, which re-encodes the region. Compare at that exact
+     * handoff, before the original changes bytes the matched body describes. */
+    if (entry_is("SETUP.EXE", 0x01E1, 0x0050))
+        return a->seg[S_CS] == cs && a->ip == 0x0012 && a->r[R_SP] == (uint16_t)(entry_sp - 0x10);
+    /* 022C is only MOV BX,1 / JMP 023E; the retry loop is original code. */
+    if (entry_is("SETUP.EXE", 0x01E1, 0x022C))
+        return a->seg[S_CS] == cs && a->ip == 0x023E && a->r[R_SP] == (uint16_t)(entry_sp - 2) && a->icount == 1002;
     if (entry_is("SETUP.EXE", 0x0000, 0x10B3))
         return a->seg[S_CS] == cs && a->r[R_SP] == entry_sp &&
                (a->ip == 0x10D3 || a->ip == 0x10E6 || a->ip == 0x1118);

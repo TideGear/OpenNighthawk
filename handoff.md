@@ -28,11 +28,14 @@ figures below are historical: Wave 3J-2d is already committed as `33ea4e4`.
   An existing SETUP `10B3` fixture variable-shadow bug was also fixed. The current `func_lockstep` was built in
   `private/p2-codex-build` with MSVC 19.51, RelWithDebInfo, generated source and one compiler; `test_progress.py`
   passed 18 tests, and `check_observer_collisions.py` passed (2,126 entries, 101 observer addresses).
-- Latest 64-state encoded smoke: zero mismatches, **21 skips** (18 self-write in `0050`, three long in `022C`);
-  `0141` covered 51/55 instructions, `01C2` 60/62, `0050` 56/59. Recent DOS fixture inputs increased coverage;
-  their results and the candidate are not yet accepted. The data-gap write at `00DC` is the FCB drive number;
-  the fixture allows that specific byte while whole-memory equality remains checked. Diagnose the new self-write
-  skips and long `022C` states, then close all instruction coverage, multiple seeds and mutation evidence.
+- The 256-state encoded smoke compares 2,781 states with **zero mismatches and zero skips**. The harness now
+  compares `0050` at its actual `0012` bootstrap handoff (before the bootstrap re-encodes the code) and `022C`
+  at its two-instruction handoff. `0050` covered 57/59 instructions, `0141` 51/55 and `01C2` 60/62; the latter
+  two missing instructions are separately covered by the `022C` entry. The other five missing offsets include
+  four padding NOPs plus `0050`'s `0090` padding and `00B0` call; verify indirect entry and certify padding,
+  and exercise the call. The next fixture edit attempts that call and is not yet built or tested. The data-gap
+  write at `00DC` is the FCB drive number; the fixture allows only that byte while final memory equality is checked.
+  Multi-seed, mutation, optimized and full-gate evidence remains required; the candidate is not accepted.
 - Next: complete SETUP proof, integrate/review saved front-end and VGAME candidates, close the entire dynamic
   entry/static ledger, then run the full gate once on the final snapshot and reconcile the audit. Preserve owner
   edits `tools/sound_board_page.py`, `tools/sound_board_template.html`, untracked `1`, and `docs/p2-completion-plan.md`.
