@@ -1,6 +1,7 @@
 @echo off
-rem Configure and build with MSVC + Ninja. Usage: build.cmd [extra cmake -D args]
+rem Configure and build with MSVC + Ninja. Usage: tools\build.cmd [extra cmake -D args]
 setlocal enabledelayedexpansion
+for %%I in ("%~dp0..") do set "ROOT=%%~fI"
 rem The compiler the project was proven with (Visual Studio 2026 Build Tools) is used when it is there. F117R_VCVARS names another
 rem vcvars64.bat; failing both, vswhere finds any Visual Studio with the C++ tools (a different compiler than the proven one: say so).
 set "PROVEN_VCVARS=C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
@@ -13,14 +14,14 @@ if not exist "%VCVARS%" ( echo ERROR: vcvars64.bat not found; install the Visual
 :havevc
 if /i not "%VCVARS%"=="%PROVEN_VCVARS%" echo [build] using %VCVARS%, not the compiler the project was proven with
 call "%VCVARS%" >nul
-cd /d "%~dp0"
+cd /d "%ROOT%"
 rem The working copy lives in a synced folder and build output does not
 rem belong there: the sync client locks objects mid-build and uploads every
 rem one. `build` is a junction to local disk, made here on first use.
 if not exist build\ (
     rem Separate checkouts need separate CMake caches. Pass the source path
     rem through the environment so spaces and quotes are never executable.
-    set "F117R_SOURCE_ROOT=%~dp0"
+    set "F117R_SOURCE_ROOT=%ROOT%\"
     for /f %%H in ('powershell -NoProfile -Command "$h=[System.Security.Cryptography.SHA256]::Create(); [BitConverter]::ToString($h.ComputeHash([Text.Encoding]::UTF8.GetBytes($env:F117R_SOURCE_ROOT.ToLowerInvariant()))).Replace('-','').Substring(0,12)"') do set "F117R_BUILD_KEY=%%H"
     if not defined F117R_BUILD_KEY ( echo ERROR: cannot identify checkout & exit /b 1 )
     set "F117R_BUILD_LOCAL=%USERPROFILE%\f117-recomp-local\build-!F117R_BUILD_KEY!"
@@ -30,7 +31,7 @@ if not exist build\ (
 )
 rem The log lives in this checkout's own build directory: a shared temp file let a build in another
 rem worktree overwrite it, and a scan of the wrong log printed BUILD OK.
-set "LOG=%~dp0build\f117r-build.log"
+set "LOG=%ROOT%\build\f117r-build.log"
 del /q build\*.old.* 2>nul
 
 rem F117R_BUILD_TARGET=f117a builds only that target (experiment cycles: the 60 test executables are not relinked); unset, everything is built, as the gate needs.
