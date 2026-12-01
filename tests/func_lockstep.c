@@ -2081,6 +2081,15 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "START.EXE", 0x9BA5, 0x9BA5, 0x0048 },
     { "START.EXE", 0x9D7B, 0x9D7B, 0x00C3 },
     { "START.EXE", 0xA8FA, 0xA8FA, 0x0004 },
+    { "PLAYER.EXE", 0x0560, 0x0560, 0x001B },
+    { "PLAYER.EXE", 0x0FFF, 0x0FFF, 0x0005 },
+    { "PLAYER.EXE", 0x14EE, 0x14EE, 0x0032 },
+    { "PLAYER.EXE", 0x1588, 0x1588, 0x0029 },
+    { "PLAYER.EXE", 0x1AF3, 0x1AF3, 0x00A8 },
+    { "PLAYER.EXE", 0x1F8E, 0x1F8E, 0x000A },
+    { "PLAYER.EXE", 0x21BE, 0x21BE, 0x0029 },
+    { "PLAYER.EXE", 0x224B, 0x224B, 0x0006 },
+    { "PLAYER.EXE", 0x24C0, 0x24C0, 0x0003 },
 };
 static uint16_t g_from, g_span = 0x300; /* the routine under test's code: from g_from, g_span bytes */
 
@@ -3289,6 +3298,55 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "START.EXE", 0x0000, 0xA4D7, 0x0006, 3, 3, "push CX, clear AX, jump to 8FA4" },
     { "START.EXE", 0x0000, 0xA897, 0x0005, 2, 2, "heap grow retry DX==FFF0h check" },
     { "START.EXE", 0x0000, 0xA8FA, 0x0004, 2, 2, "DOS INT 21h AH=4Ah resize at A8FA" },
+    { "PLAYER.EXE", 0x0000, 0x0560, 0x001B, 18, 18, "ISR prologue saving regs and setting [2092h]=3" },
+    { "PLAYER.EXE", 0x0000, 0x057B, 0x0008, 8, 8, "ISR epilogue restoring regs and IRET" },
+    { "PLAYER.EXE", 0x0000, 0x0908, 0x0007, 2, 2, "reset textbuf write cursor [1E56h] to 1DF2h" },
+    { "PLAYER.EXE", 0x0000, 0x0910, 0x0019, 10, 10, "append one char to textbuf at [1E56h]" },
+    { "PLAYER.EXE", 0x0000, 0x092A, 0x002A, 12, 12, "append NUL-terminated string to textbuf" },
+    { "PLAYER.EXE", 0x0000, 0x0954, 0x002E, 19, 19, "pad textbuf with spaces to field width" },
+    { "PLAYER.EXE", 0x0000, 0x0984, 0x0033, 27, 27, "append signed decimal 16-bit number to textbuf" },
+    { "PLAYER.EXE", 0x0000, 0x09B8, 0x0036, 28, 28, "append 32-bit hex number to textbuf" },
+    { "PLAYER.EXE", 0x0000, 0x09EE, 0x0032, 22, 22, "append aligned decimal field to textbuf" },
+    { "PLAYER.EXE", 0x0000, 0x0A20, 0x0164, 150, 150, "format status line into textbuf and double-space to ES:DI" },
+    { "PLAYER.EXE", 0x0000, 0x0D5F, 0x0051, 45, 45, "grayscale-summed VGA palette upload loop" },
+    { "PLAYER.EXE", 0x0000, 0x0F0C, 0x0004, 3, 3, "OUT palette fade byte loop at 0F0C" },
+    { "PLAYER.EXE", 0x0000, 0x0FC5, 0x0012, 10, 10, "free DOS memory block (flag 0 entry)" },
+    { "PLAYER.EXE", 0x0000, 0x0FDD, 0x0008, 4, 4, "free DOS memory block INT 21h AH=49h" },
+    { "PLAYER.EXE", 0x0000, 0x0FE5, 0x0009, 4, 4, "free DOS memory block failure message arm" },
+    { "PLAYER.EXE", 0x0000, 0x0FEF, 0x0009, 4, 4, "free DOS memory block epilogue" },
+    { "PLAYER.EXE", 0x0000, 0x0FFF, 0x0005, 2, 2, "DOS exit AX=4C00h INT 21h at 0FFF" },
+    { "PLAYER.EXE", 0x0000, 0x116E, 0x0007, 3, 3, "pop/push AX and indirect call SS:[1CB8h]" },
+    { "PLAYER.EXE", 0x0000, 0x11C0, 0x0005, 3, 3, "set DS=SS and jump to 15DA" },
+    { "PLAYER.EXE", 0x0000, 0x1200, 0x001F, 12, 12, "decode ASCII-'A' nibble pairs into 1A69h table" },
+    { "PLAYER.EXE", 0x0000, 0x128E, 0x0004, 1, 1, "indirect call DS:[1CBAh] at 128E" },
+    { "PLAYER.EXE", 0x0000, 0x12B7, 0x0005, 1, 1, "store 0x00FF in [bp+4] at 12B7" },
+    { "PLAYER.EXE", 0x0000, 0x14EE, 0x0032, 20, 20, "signed 32-bit divide (_ldiv) sign-normalization head" },
+    { "PLAYER.EXE", 0x0000, 0x1588, 0x0029, 14, 14, "32-bit multiply (_lmul) head" },
+    { "PLAYER.EXE", 0x0000, 0x15DA, 0x0006, 2, 2, "runtime error code 2 jump to 115E" },
+    { "PLAYER.EXE", 0x0000, 0x18AC, 0x0004, 2, 2, "dosmaperr share violation AL=5 arm" },
+    { "PLAYER.EXE", 0x0000, 0x1AF3, 0x0034, 15, 15, "printf format flags arm" },
+    { "PLAYER.EXE", 0x0000, 0x1B27, 0x002C, 16, 16, "printf format width arm" },
+    { "PLAYER.EXE", 0x0000, 0x1B53, 0x0008, 2, 2, "printf format precision reset arm" },
+    { "PLAYER.EXE", 0x0000, 0x1B5B, 0x0029, 15, 15, "printf format precision arm" },
+    { "PLAYER.EXE", 0x0000, 0x1B84, 0x0017, 7, 7, "printf format size prefix arm" },
+    { "PLAYER.EXE", 0x0000, 0x1F8E, 0x000A, 5, 5, "ltoa negative-sign emit and negate" },
+    { "PLAYER.EXE", 0x0000, 0x2006, 0x0005, 2, 2, "alloc failure AX=CX jump to 115E" },
+    { "PLAYER.EXE", 0x0000, 0x210A, 0x0004, 1, 1, "indirect call DS:[1CB6h] at 210A" },
+    { "PLAYER.EXE", 0x0000, 0x2197, 0x0006, 2, 2, "call 1FD0 with AX=0xFFFC at 2197" },
+    { "PLAYER.EXE", 0x0000, 0x21BE, 0x0029, 12, 12, "write flush error and Ctrl-Z short-write check" },
+    { "PLAYER.EXE", 0x0000, 0x220A, 0x0004, 2, 2, "set AH=9 and jump to 21F2" },
+    { "PLAYER.EXE", 0x0000, 0x2212, 0x0017, 8, 8, "text-mode Ctrl-Z short-write check at 2212" },
+    { "PLAYER.EXE", 0x0000, 0x224B, 0x0006, 3, 3, "raise SIGINT DOS exit tail at 224B" },
+    { "PLAYER.EXE", 0x0000, 0x241C, 0x0002, 1, 1, "heap grow jump to 2440" },
+    { "PLAYER.EXE", 0x0000, 0x243B, 0x000A, 4, 4, "heap grow retry DX==FFF0h check" },
+    { "PLAYER.EXE", 0x0000, 0x24C0, 0x0003, 1, 1, "load SI=[bx+6] at 24C0" },
+    { "PLAYER.EXE", 0x0000, 0x24DE, 0x009D, 45, 45, "signal() handler registration" },
+    { "PLAYER.EXE", 0x0000, 0x25C7, 0x002A, 21, 21, "signal chain stub 025C7" },
+    { "PLAYER.EXE", 0x0000, 0x25F1, 0x002C, 28, 28, "signal dispatch stub 025F1" },
+    { "PLAYER.EXE", 0x0000, 0x261D, 0x0001, 1, 1, "far return tail at 261D" },
+    { "PLAYER.EXE", 0x0000, 0x261E, 0x0005, 1, 1, "indirect far jump SS:[1CCCh] at 261E" },
+    { "PLAYER.EXE", 0x0000, 0x2623, 0x001A, 16, 16, "signal handler dispatch wrapper at 2623" },
+    { "PLAYER.EXE", 0x0000, 0x28EC, 0x0007, 2, 2, "clear timer resync flag [1A1Ah] and jump to 2920" },
 };
 /* Routines whose arms end the program: the named code sets AH = 4Ch and leaves the INT 21h at `end` to
  * the original code, where the machine's DOS ends the program (here the harness answers it and the
@@ -3305,6 +3363,8 @@ static const struct { const char *module; uint16_t seg, ip, end; } PROGRAM_ENDS[
     { "END.EXE", 0x0000, 0x41CA, 0x4204 },      /* the fatal-error screen: MOV AX,4C00h / INT 21h at 4204 */
     { "START.EXE", 0x0000, 0x86A1, 0x86A4 },    /* free DOS block failure exit: MOV AX,4C00h / INT 21h */
     { "SETUP.EXE", 0x0000, 0x0A9F, 0x0BA0 },    /* the overlay loader's error arms: MOV AX,4C00h / INT 21h */
+    { "PLAYER.EXE", 0x0000, 0x0FFF, 0x1002 },   /* free DOS block failure exit: MOV AX,4C00h / INT 21h */
+    { "PLAYER.EXE", 0x0000, 0x224B, 0x224F },   /* raise SIGINT DOS exit: JAE 22BB; MOV AH,4Ch; INT 21h */
 };
 /* Routines with an arm that jumps out of the named code to a run-time exit that never returns: the
  * named code ends with that JMP and leaves the machine at its target, the original's code (the
@@ -58659,7 +58719,200 @@ static int fixture_chunk_41(fixture_ctx *fx)
     return 0;
 }
 
-static int (* const FIXTURE_CHUNKS[42])(fixture_ctx *) = {
+static int fixture_chunk_42(fixture_ctx *fx)
+{
+    const recomp_override * const o = fx->o;
+    const uint64_t seed = fx->seed;
+    const uint16_t cs = fx->cs;
+    const int s = fx->s;
+    uint16_t * const r = fx->r;
+    uint16_t * const seg = fx->seg;
+    uint16_t flags = fx->flags;
+#define XW8(s_,o_,v_) do { const uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
+#define XW16(s_,o_,v_) do { const uint16_t v__=(uint16_t)(v_);const uint16_t o__=(uint16_t)(o_);XW8((s_),o__,v__);XW8((s_),(uint16_t)(o__+1),v__>>8); } while(0)
+#define XRAND() (rng_ = rng_ * 1664525u + 1013904223u, rng_ >> 16)
+#define XSTUB_BX_AX(tgt_, sa_, da_, bxv_, axv_) do { \
+        static const uint8_t st_[] = { 0xBB,0,0, 0xB8,0,0, 0xC3 }; \
+        for (unsigned q_ = 0; q_ < sizeof st_; q_++) XW8(cs, (uint16_t)((sa_) + q_), st_[q_]); \
+        XW16(cs, (uint16_t)((sa_) + 1), (bxv_)); \
+        XW16(cs, (uint16_t)((sa_) + 4), (axv_)); \
+        XW8(cs, (tgt_), 0xE9); \
+        XW16(cs, (uint16_t)((tgt_) + 1), (uint16_t)((sa_) - ((tgt_) + 3))); \
+        (void)(da_); \
+    } while (0)
+#define XJMP_RET(tgt_) do { \
+    XW8(cs, (uint16_t)(tgt_), 0xC3); \
+    g_nend = 1; g_end_lo[0] = (uint16_t)(tgt_); g_end_hi[0] = (uint16_t)((tgt_) + 1); \
+} while (0)
+    uint32_t rng_ = (uint32_t)routine_seed(seed, o) + (uint32_t)s * 2654435761u;
+
+    if (!strcmp(o->module, "PLAYER.EXE") && o->seg == 0) {
+        if (o->ip == 0x0560) {
+            seg[S_SS] = 0x6000; r[R_SP] = 0x7F00;
+            XW16(cs, 0x056D, 0x5000);
+            XW8(cs, 0x057B, 0xC3);
+            g_nend = 1; g_end_lo[0] = 0x057B; g_end_hi[0] = 0x057C;
+        } else if (o->ip == 0x057B) {
+            seg[S_SS] = 0x6000; r[R_SP] = 0x7F00;
+        } else if (o->ip == 0x0908 || o->ip == 0x0910) {
+            seg[S_DS] = 0x5000; XW16(seg[S_DS], 0x1E56, 0x1DF2);
+        } else if (o->ip == 0x092A) {
+            seg[S_SS] = 0x6000; r[R_BP] = 0x8000; r[R_SP] = 0x7F00; seg[S_DS] = 0x5000;
+            XW16(seg[S_SS], (uint16_t)(r[R_SP] + 2), 0x3000);
+            XW16(seg[S_DS], 0x1E56, 0x1DF2);
+            const unsigned len = (unsigned)(s % 5);
+            for (unsigned q_ = 0; q_ < len; q_++) XW8(seg[S_DS], (uint16_t)(0x3000 + q_), (uint8_t)('A' + q_));
+            XW8(seg[S_DS], (uint16_t)(0x3000 + len), 0);
+        } else if (o->ip == 0x0954) {
+            seg[S_SS] = 0x6000; r[R_BP] = 0x8000; r[R_SP] = 0x7F00; seg[S_DS] = 0x5000;
+            XW16(seg[S_DS], 0x1E56, 0x1DF2);
+            const uint16_t idx = (uint16_t)(s % 4);
+            XW16(seg[S_SS], (uint16_t)(r[R_SP] + 4), idx);
+            XW16(seg[S_SS], (uint16_t)(r[R_SP] + 2), 10);
+            for (uint16_t q_ = 0; q_ < 5; q_++) XW16(seg[S_DS], (uint16_t)(0x0172 + 2 * q_), (uint16_t)(10 + (s & 1 ? 2 : -2)));
+        } else if (o->ip == 0x0984 || o->ip == 0x09B8) {
+            seg[S_SS] = 0x6000; r[R_BP] = 0x8000; r[R_SP] = 0x7F00; seg[S_DS] = 0x5000;
+            XW16(seg[S_DS], 0x1E56, 0x1DF2);
+            XW8(seg[S_DS], 0x1DF2, (uint8_t)'1'); XW8(seg[S_DS], 0x1DF3, (uint8_t)'2'); XW8(seg[S_DS], 0x1DF4, 0);
+            XSTUB_BX_AX(0x135A, 0xF200, 0xF800, XRAND(), XRAND());
+            XSTUB_BX_AX(0x1376, 0xF220, 0xF804, XRAND(), XRAND());
+        } else if (o->ip == 0x09EE) {
+            seg[S_SS] = 0x6000; r[R_BP] = 0x8000; r[R_SP] = 0x7F00; seg[S_DS] = 0x5000;
+            XW16(seg[S_DS], 0x1E56, 0x1DF2);
+            XW8(seg[S_DS], 0x1DF2, 0);
+            XW16(seg[S_SS], (uint16_t)(r[R_SP] + 4), (s & 1) ? 2u : (s & 2) ? 0xFFFEu : 0u);
+            for (uint16_t q_ = 0; q_ < 5; q_++) XW16(seg[S_DS], (uint16_t)(0x0172 + 2 * q_), 0);
+            XSTUB_BX_AX(0x135A, 0xF200, 0xF800, XRAND(), XRAND());
+        } else if (o->ip == 0x0A20) {
+            seg[S_SS] = 0x6000; r[R_BP] = 0x8000; r[R_SP] = 0x7F00; seg[S_DS] = 0x5000;
+            XW16(seg[S_SS], (uint16_t)(r[R_SP] + 2), 0x3000); XW16(seg[S_SS], (uint16_t)(r[R_SP] + 4), 0x4000);
+            for (uint16_t q_ = 0x0170; q_ < 0x01C0; q_++) XW8(seg[S_DS], q_, 0);
+            XW16(seg[S_DS], 0x1E56, 0x1DF2);
+            XSTUB_BX_AX(0x135A, 0xF200, 0xF800, XRAND(), XRAND());
+            XSTUB_BX_AX(0x1376, 0xF220, 0xF804, XRAND(), XRAND());
+            XSTUB_BX_AX(0x1588, 0xF240, 0xF808, XRAND(), XRAND());
+            XSTUB_BX_AX(0x14EE, 0xF260, 0xF80C, XRAND(), XRAND());
+        } else if (o->ip == 0x0D5F) {
+            seg[S_DS] = 0x5000; seg[S_ES] = 0x4000; r[R_SI] = 0x1000; r[R_DI] = 0x2000;
+            r[R_CX] = (uint16_t)(1u + (s % 3));
+            XW16(seg[S_ES], 0x13D4, (s & 1) ? 1u : 0u);
+        } else if (o->ip == 0x0F0C) {
+            seg[S_DS] = 0x5000; r[R_SI] = 0x1000; r[R_CX] = (uint16_t)(1u + (s % 4));
+            r[R_DX] = 0x03C9;
+            XJMP_RET(0x0F10);
+        } else if (o->ip == 0x0FC5) {
+            seg[S_DS] = 0x5000; XJMP_RET(0x0FDD);
+        } else if (o->ip == 0x0FDD) {
+            seg[S_DS] = 0x5000; g_dos = 1; g_dos_script_n = 1;
+            g_dos_script[0].cf = (s & 1) ? 0u : 1u; g_dos_script[0].ax = XRAND(); g_dos_script[0].put = 0;
+            XW8(cs, 0x0FEF, 0xC3); XJMP_RET(0x0FE5);
+        } else if (o->ip == 0x0FE5) {
+            seg[S_DS] = 0x5000; g_dos = 1; XJMP_RET(0x0FFF);
+        } else if (o->ip == 0x0FEF) {
+            seg[S_DS] = 0x5000;
+            XW8(seg[S_DS], 0x19E0, (uint8_t)(s & 1));
+            XW8(cs, 0x0FF8, 0xC3);
+            g_nend = 1; g_end_lo[0] = 0x0FF8; g_end_hi[0] = 0x0FF9;
+        } else if (o->ip == 0x0FFF || o->ip == 0x224B) {
+            g_dos = 1;
+            if (o->ip == 0x224B) { XW8(cs, 0x22BB, 0xC3); g_nend = 1; g_end_lo[0] = 0x22BB; g_end_hi[0] = 0x22BC; }
+        } else if (o->ip == 0x116E || o->ip == 0x128E || o->ip == 0x210A) {
+            seg[S_SS] = 0x6000; seg[S_DS] = 0x5000;
+            XW8(cs, 0xF200, 0xC3);
+            XW16(seg[S_SS], 0x1CB8, 0xF200);
+            XW16(seg[S_DS], 0x1CBA, 0xF200);
+            XW16(seg[S_DS], 0x1CB6, 0xF200);
+            XJMP_RET((uint16_t)(o->ip + (o->ip == 0x116E ? 7 : 4)));
+        } else if (o->ip == 0x11C0 || o->ip == 0x15DA || o->ip == 0x2006) {
+            XJMP_RET(o->ip == 0x11C0 ? 0x15DAu : 0x115Eu);
+        } else if (o->ip == 0x1200) {
+            seg[S_DS] = 0x5000; seg[S_ES] = 0x4000; seg[S_SS] = 0x6000; r[R_DI] = 0x2000;
+            const unsigned n = (unsigned)(s % 4);
+            for (unsigned q_ = 0; q_ < 2 * n; q_++) XW8(seg[S_ES], (uint16_t)(0x2000 + q_), (uint8_t)('A' + (q_ & 7)));
+            XW8(seg[S_ES], (uint16_t)(0x2000 + 2 * n), 0);
+            XJMP_RET(0x121F);
+        } else if (o->ip == 0x12B7) {
+            seg[S_SS] = 0x6000; r[R_BP] = 0x8000; XJMP_RET(0x12BC);
+        } else if (o->ip == 0x14EE) {
+            seg[S_SS] = 0x6000; r[R_BP] = 0x8000; r[R_SP] = 0x7F00;
+            XW8(cs, 0x1520, 0xC3); XW8(cs, 0x1526, 0xC3);
+            g_nend = 1; g_end_lo[0] = 0x1520; g_end_hi[0] = 0x1527;
+        } else if (o->ip == 0x1588) {
+            seg[S_SS] = 0x6000; r[R_BP] = 0x8000; r[R_SP] = 0x7F00;
+            if (s & 1) { XW16(seg[S_SS], (uint16_t)(r[R_BP] + 6), 0); XW16(seg[S_SS], (uint16_t)(r[R_BP] + 10), 0); }
+            XJMP_RET(0x15B1);
+        } else if (o->ip == 0x18AC) {
+            XJMP_RET(0x18B6);
+        } else if (o->ip == 0x1AF3 || o->ip == 0x1B27 || o->ip == 0x1B53 || o->ip == 0x1B5B || o->ip == 0x1B84) {
+            static const uint8_t fch[] = { '-', '+', ' ', '#', '0' };
+            static const uint8_t wch[] = { '*', '0', '5', '9' };
+            static const uint8_t sch[] = { 'l', 'F', 'x' };
+            seg[S_SS] = 0x6000; r[R_BP] = 0x8000; r[R_SP] = 0x7F00;
+            uint8_t ch = fch[s % 5];
+            if (o->ip == 0x1B27 || o->ip == 0x1B5B) ch = wch[s % 4];
+            else if (o->ip == 0x1B84) ch = sch[s % 3];
+            XW8(seg[S_SS], (uint16_t)(r[R_BP] - 2), ch);
+            XSTUB_BX_AX(0x1E88, 0xF200, 0xF800, XRAND(), (s & 1) ? (uint16_t)(-5) : 5u);
+            XW8(cs, 0x1A91, 0xC3); XW8(cs, 0x1BB3, 0xC3); XW8(cs, 0x1B9B, 0xC3);
+            const uint16_t tgt = (o->ip == 0x1B84) ? 0x1B9Bu : 0x1A91u;
+            g_nend = 1; g_end_lo[0] = tgt; g_end_hi[0] = (uint16_t)(tgt + 1);
+        } else if (o->ip == 0x1F8E) {
+            seg[S_ES] = 0x4000; XJMP_RET(0x1F98);
+        } else if (o->ip == 0x2197) {
+            XSTUB_BX_AX(0x1FD0, 0xF200, 0xF800, XRAND(), XRAND());
+            XJMP_RET(0x219D);
+        } else if (o->ip == 0x21BE || o->ip == 0x220A || o->ip == 0x2212) {
+            seg[S_SS] = 0x6000; r[R_BP] = 0x8000; r[R_SP] = 0x7F00; seg[S_DS] = 0x5000;
+            r[R_BX] = 0x1000; r[R_DX] = 0x2000;
+            XW16(seg[S_SS], (uint16_t)(r[R_BP] - 2), (s & 1) ? 1u : 0u);
+            XW8(seg[S_DS], 0x2A69, (s & 2) ? 0x40u : 0u);
+            XW16(seg[S_SS], (uint16_t)(r[R_BP] + 6), 0x2000);
+            XW8(seg[S_DS], 0x2000, (s & 4) ? 0x1Au : 0u);
+            XW8(cs, 0x21E7, 0xC3); XW8(cs, 0x21ED, 0xC3); XW8(cs, 0x21F2, 0xC3);
+            const uint16_t tgt = (o->ip == 0x21BE) ? 0x21EDu : 0x21F2u;
+            g_nend = 1; g_end_lo[0] = tgt; g_end_hi[0] = (uint16_t)(tgt + 1);
+        } else if (o->ip == 0x241C) {
+            XW8(cs, 0x2440, 0xC3);
+            g_nend = 1; g_end_lo[0] = 0x2440; g_end_hi[0] = 0x2441;
+        } else if (o->ip == 0x243B) {
+            r[R_DX] = (s & 1) ? 0xFFF0u : (uint16_t)XRAND();
+            XW8(cs, 0x2445, 0xC3); XW8(cs, 0x2427, 0xC3);
+            g_nend = 1; g_end_lo[0] = 0x2427; g_end_hi[0] = 0x2428;
+        } else if (o->ip == 0x24C0) {
+            seg[S_DS] = 0x5000; XJMP_RET(0x24C3);
+        } else if (o->ip == 0x24DE) {
+            seg[S_SS] = 0x6000; r[R_BP] = 0x8000; r[R_SP] = 0x7F00; seg[S_DS] = 0x5000;
+            XW16(seg[S_SS], (uint16_t)(r[R_SP] + 2), (s % 3 == 0) ? 8u : (s % 3 == 1) ? 2u : 3u);
+            XW16(seg[S_SS], (uint16_t)(r[R_SP] + 4), (s & 4) ? 1u : 3u);
+            XW16(seg[S_DS], 0x1C8E, 0);
+            XW16(seg[S_DS], 0x1CC4, 0xF240); XW16(seg[S_DS], 0x1CC6, cs); XW8(cs, 0xF240, 0xCB);
+            XSTUB_BX_AX(0x257B, 0xF200, 0xF800, 0x3000, XRAND());
+            XW16(seg[S_DS], 0x3000, (uint16_t)(s % 3));
+            g_dos = 1; XW8(cs, 0x1883, 0xC3);
+        } else if (o->ip == 0x25C7 || o->ip == 0x25F1 || o->ip == 0x261D || o->ip == 0x2623) {
+            seg[S_SS] = 0x6000; r[R_SP] = 0x7F00; seg[S_DS] = 0x5000;
+            XW8(cs, 0xF200, 0xC3);
+            XW16(seg[S_DS], 0x3000, 0xF200);
+            XSTUB_BX_AX(0x257B, 0xF220, 0xF800, 0x3000, XRAND());
+            r[R_AX] = 0xF200;
+        } else if (o->ip == 0x261E) {
+            seg[S_SS] = 0x6000;
+            XW16(seg[S_SS], 0x1CCC, 0xF200); XW16(seg[S_SS], 0x1CCE, cs); XW8(cs, 0xF200, 0xC3);
+            g_nend = 1; g_end_lo[0] = 0xF200; g_end_hi[0] = 0xF201;
+        } else if (o->ip == 0x28EC) {
+            seg[S_DS] = 0x5000; XJMP_RET(0x2920);
+        }
+    }
+#undef XJMP_RET
+#undef XSTUB_BX_AX
+#undef XRAND
+#undef XW16
+#undef XW8
+    fx->flags = flags;
+    return 0;
+}
+
+static int (* const FIXTURE_CHUNKS[43])(fixture_ctx *) = {
     fixture_chunk_00,
     fixture_chunk_01,
     fixture_chunk_02,
@@ -58701,7 +58954,8 @@ static int (* const FIXTURE_CHUNKS[42])(fixture_ctx *) = {
     fixture_chunk_38,
     fixture_chunk_39,
     fixture_chunk_40,
-    fixture_chunk_41
+    fixture_chunk_41,
+    fixture_chunk_42
 };
 
 int main(int argc, char **argv)
