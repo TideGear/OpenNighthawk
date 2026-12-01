@@ -12733,9 +12733,9 @@ static int mps_logo_itoa(machine_t *m) { return sm4_itoa(m, 0x1A7C, 1); }
 /* VGAME 0x0F85F, _write's flush of its text-mode buffer (called with _write's
  * frame): the bytes from DX up to DI go to the handle at [bp+4] by DOS
  * function 40h, their count is added to the total at [bp-2], and DI goes back
- * to DX; AX, BX and CX are kept. A failed or short write leaves through
- * _write's own ending, which the original code runs from 0x0F880. */
-static int sm4_write_flush(machine_t *m, uint16_t entry, int far)
+ * to DX; AX, BX and CX are kept. A failed or short write unwinds through
+ * _write's own ending (SM4_AT(0x21)..SM4_AT(0x55) into sm4_dos_end). */
+static int sm4_write_flush(machine_t *m, uint16_t entry, uint16_t flags, uint16_t x, int far)
 {
     cpu_t *c = &m->cpu;
     if (!room(c, 11)) return 0;
@@ -12753,11 +12753,11 @@ static int sm4_write_flush(machine_t *m, uint16_t entry, int far)
         SM4_NEED(10, SM4_AT(0x11));
         c->r[R_CX] = cpu_pop16(c);
         c->icount += 2;
-        if (c->flags & F_CF) { c->ip = SM4_AT(0x21); return 1; }  /* the error: the original's way out */
+        if (c->flags & F_CF) goto unwind;
         bp_put(c, -2, (uint16_t)alu_add(c, bp_get(c, -2), c->r[R_AX], 1, 0));
         alu_sub(c, c->r[R_CX], c->r[R_AX], 1, 0);
         c->icount += 3;
-        if (x86_cond(c, 0x7)) { c->ip = SM4_AT(0x21); return 1; } /* ja: a short write */
+        if (x86_cond(c, 0x7)) goto unwind;                    /* ja: a short write */
     }
     c->r[R_CX] = cpu_pop16(c);
     c->r[R_BX] = cpu_pop16(c);
@@ -12766,11 +12766,45 @@ static int sm4_write_flush(machine_t *m, uint16_t entry, int far)
     c->icount += 5;
     near_ret(c);
     return 1;
+unwind:
+    SM4_NEED(18, SM4_AT(0x21));
+    set_r8(c, R_AH, (uint8_t)((c->flags & 0xD5u) | 0x02u));
+    c->r[R_SP] = (uint16_t)alu_add(c, c->r[R_SP], 8, 1, 0);
+    alu_sub(c, bp_get(c, -2), 0, 1, 0);
+    c->icount += 4;
+    if (!(c->flags & F_ZF)) {
+        c->r[R_AX] = (uint16_t)alu_sub(c, bp_get(c, -2), bp_get(c, -4), 1, 0);
+        c->icount += 2;
+    } else {
+        c->flags = (uint16_t)((c->flags & ~0xD5u) | (get_r8(c, R_AH) & 0xD5u));
+        c->icount += 2;
+        if (c->flags & F_CF) {
+            set_r8(c, R_AH, 9);
+            c->icount += 2;
+        } else {
+            alu_logic(c, ds_get8(c, (uint16_t)(flags + c->r[R_BX])) & 0x40, 0);
+            c->icount += 2;
+            int eof = 0;
+            if (!(c->flags & F_ZF)) {
+                c->r[R_BX] = bp_get(c, far ? 8 : 6);
+                alu_sub(c, ds_get8(c, c->r[R_BX]), 0x1A, 0, 0);
+                c->icount += 3;
+                eof = (c->flags & F_ZF) != 0;
+            }
+            if (eof) { set_flag(c, F_CF, 0); c->icount += 2; }
+            else { set_flag(c, F_CF, 1); c->r[R_AX] = 0x1C00; c->icount += 3; }
+        }
+    }
+    c->r[R_SP] = bp_get(c, -8);
+    c->r[R_SI] = cpu_pop16(c);
+    c->r[R_DI] = cpu_pop16(c);
+    c->icount += 4;
+    return sm4_dos_end(m, x, SM4_KEEP, far);
 }
-static int vgame_write_flush(machine_t *m) { return sm4_write_flush(m, 0xF85F, 0); }
-static int player_write_flush(machine_t *m) { return sm4_write_flush(m, 0x219D, 0); }
-static int mps_logo_write_flush(machine_t *m) { return sm4_write_flush(m, 0x16AE, 1); }
-static int dswap_write_flush(machine_t *m) { return sm4_write_flush(m, 0x1FD3, 0); }
+static int vgame_write_flush(machine_t *m) { return sm4_write_flush(m, 0xF85F, 0x9271, 0xF0CC, 0); }
+static int player_write_flush(machine_t *m) { return sm4_write_flush(m, 0x219D, 0x1A69, 0x186E, 0); }
+static int mps_logo_write_flush(machine_t *m) { return sm4_write_flush(m, 0x16AE, 0x0207, 0x0B3E, 1); }
+static int dswap_write_flush(machine_t *m) { return sm4_write_flush(m, 0x1FD3, 0x26D1, 0x13EA, 0); }
 
 /* VGAME 0x0F7AE, _write(fd, buf, n), the KEEP ending's answer the bytes
  * written. A handle past [nfile] fails with error 9. The console hook is
@@ -12979,7 +13013,7 @@ static int vgame_write(machine_t *m) { return sm4_write(m, &SM4_WRITE_VGAME); }
 static int player_write(machine_t *m) { return sm4_write(m, &SM4_WRITE_PLAYER); }
 static int dswap_write(machine_t *m) { return sm4_write(m, &SM4_WRITE_DSWAP); }
 static int end_write(machine_t *m) { return sm4_write(m, &SM4_WRITE_END); }
-static int end_write_flush(machine_t *m) { return sm4_write_flush(m, 0x5D1D, 0); }
+static int end_write_flush(machine_t *m) { return sm4_write_flush(m, 0x5D1D, 0x5131, 0x5482, 0); }
 
 /* VGAME 0x0E876, the run-time's exit with its three other entries: exit(code)
  * at +0 (CX 0), _exit(code) at +7 (CX 1), _cexit() at +0Fh (CX 100h, SI and
@@ -113583,7 +113617,7 @@ static int mps_logo_0146_1adc(machine_t *m)
             return 1;
         }
         set_r8(c, R_AH, 0x4C);
-        c->icount += 1;
+        c->icount += 2;
         if (!sm4_int(m, 0x1AF1)) return 1;
         if (!room(c, 10)) { c->ip = 0x1AF3; return 1; }
     }

@@ -190,3 +190,10 @@ SETUP	0x02429	1	pad: padding NOP 0x90 (1 byte) after jmp short (bytes 7f eb 26) 
 SETUP	0x02440	1	pad: padding NOP 0x90 (1 byte) after jmp short (bytes c0 eb 0f) before code at +1; no branch, operand, word or far pair targets it; MASM jump-shrink NOP / alignment fill
 SETUP	0x0246D	1	pad: padding NOP 0x90 (1 byte) after jmp short (bytes d0 eb 0e) before code at +1; no branch, operand, word or far pair targets it; MASM jump-shrink NOP / alignment fill
 VGAME	0x244D9	70	zero fill inside DGROUP after the last variable; no run, named, census, reviewed or dead range touches it and no walk decodes an instruction start there; repeated `add [bx+si],al` decoding of zeros is not code evidence (static review, 21 Oct)
+END	0x00D15	21	jumptable: tail 21 bytes of 12-word near jump table at 0x0D12..0x0D29 referenced by jmp word ptr cs:[bx+0x0D12] (bytes 2e ff a7 12 0d after cmp ax, 0x0B; ja +0x20; shl ax, 1; xchg ax, bx)
+START	0x04E3E	18	jumptable: 9-word near jump table at 0x4E3E..0x4E4F referenced by jmp word ptr cs:[bx+0x4E3E] at 0x04E3A (bytes 2e ff a7 3e 4e after cmp ax, 8; ja +0x1A; shl ax, 1; xchg ax, bx); entries 4E14/4E50/4E24
+END	0x05667	17	jumptable: 1-byte 0x00 alignment pad after ret at 0x05666 plus 8-word near jump table at 0x05668..0x05677 referenced by jmp word ptr cs:[bx+0x5668] at 0x056CA (bytes 2e ff a7 68 56)
+PLAYER	0x0222D	13	jumptable: 1-byte 0x00 alignment pad after jmp at 0x0222C plus 6-word near jump table at 0x0222E..0x02239 referenced by jmp word ptr cs:[bx+0x222E] at 0x02278 (bytes 2e ff a7 2e 22)
+START	0x02853	11	jumptable: tail 11 bytes of 8-word near jump table at 0x284E..0x285D referenced by jmp word ptr cs:[bx+0x284E] (bytes 2e ff a7 4e 28 after ja +0x18; shl ax, 1; xchg ax, bx)
+END	0x05E09	1	pad: 1-byte 0x00 alignment pad after pop di; pop si; pop bp; ret (5f 5e 5d c3) before next routine
+PLAYER	0x01FCF	1	pad: 1-byte 0x00 alignment pad after pop di; pop si; mov sp, bp; pop bp; ret (5f 5e 8b e5 5d c3) before next routine
