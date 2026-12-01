@@ -53,7 +53,9 @@ path is fixed and tested against encoded, decoded and modified memory.
 
 The candidate runtime guard now checks the complete reviewed decoded rows at
 the nine registered entries. A separate real-dispatch integration check passed
-for encoded, decoded and deliberately modified memory. A 64-state smoke then
-compared all nine routines without a mismatch, but 15 states still skipped and
-several branches were not covered. This is not acceptance evidence; expanded
-fixtures and the required seed, mutation and gate checks remain in progress.
+for encoded, decoded and deliberately modified memory. Five 2,000-state runs
+on the pinned source and executable listed in `handoff.md` had no mismatches or
+skips; their logs and instruction coverage are in `p2-encoded-evidence/`.
+Five NOPs after unconditional transfers still need entry analysis and strict
+classification. This is not acceptance evidence: mutation, optimized and
+full-gate checks remain in progress.

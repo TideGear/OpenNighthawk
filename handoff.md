@@ -28,14 +28,19 @@ figures below are historical: Wave 3J-2d is already committed as `33ea4e4`.
   An existing SETUP `10B3` fixture variable-shadow bug was also fixed. The current `func_lockstep` was built in
   `private/p2-codex-build` with MSVC 19.51, RelWithDebInfo, generated source and one compiler; `test_progress.py`
   passed 18 tests, and `check_observer_collisions.py` passed (2,126 entries, 101 observer addresses).
-- The 256-state encoded smoke compares 2,781 states with **zero mismatches and zero skips**. The harness now
+- Five 2,000-state encoded runs (seeds `0x5EED0F117A`, 1, 2, 3, 4) compare 21,777–21,805 states each with
+  **zero mismatches and zero skips**; logs and named coverage are in `docs/p2-encoded-evidence/`. Built executable
+  SHA-256 `f77789ee23b1b14ea79d0e088c99de716e1380bca3d1f616538abe5abdb0aa26`; source hashes `matched.c`
+  `930c7870c4317765ba4152623c5ea18eeb8da8feff63738c293621fc8484c29eb`, `recomp.c`
+  `535a4429cac867248df6409953eeb113403d9b714e08a7ed6d98579caadb6124`, and `func_lockstep.c`
+  `483fd9b83d94536e6e9706d6339753d07afc0cd1165047351c8690ad1cf7c171`. The harness now
   compares `0050` at its actual `0012` bootstrap handoff (before the bootstrap re-encodes the code) and `022C`
-  at its two-instruction handoff. `0050` covered 57/59 instructions, `0141` 51/55 and `01C2` 60/62; the latter
-  two missing instructions are separately covered by the `022C` entry. The other five missing offsets include
-  four padding NOPs plus `0050`'s `0090` padding and `00B0` call; verify indirect entry and certify padding,
-  and exercise the call. The next fixture edit attempts that call and is not yet built or tested. The data-gap
+  at its two-instruction handoff. `0050` covered 58/59 instructions, `0141` 51/55 and `01C2` 60/62; the latter
+  two missing instructions are separately covered by the `022C` entry. The remaining five missing offsets are
+  NOPs after unconditional transfers; verify indirect entries and use a strict certificate before excluding them.
+  The previously missing `00B0` call is exercised. The data-gap
   write at `00DC` is the FCB drive number; the fixture allows only that byte while final memory equality is checked.
-  Multi-seed, mutation, optimized and full-gate evidence remains required; the candidate is not accepted.
+  Mutation, optimized and full-gate evidence remains required; the candidate is not accepted.
 - Next: complete SETUP proof, integrate/review saved front-end and VGAME candidates, close the entire dynamic
   entry/static ledger, then run the full gate once on the final snapshot and reconcile the audit. Preserve owner
   edits `tools/sound_board_page.py`, `tools/sound_board_template.html`, untracked `1`, and `docs/p2-completion-plan.md`.

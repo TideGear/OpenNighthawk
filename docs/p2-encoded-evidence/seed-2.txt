@@ -1,0 +1,28 @@
+SETUP.EXE  01E1:0050 media check (decoded): drive, sector-1 reads with retries, disk check, prompts; bootstrap's second pass or exit 4CFFh   2496 states compared,    0 skipped, equal
+  media check (decoded) 0050 instructions run by compared states: 58, by states completing the named region: 0 (of 59)
+  skipped: 0 fault, 0 long run, 0 bad return, 0 code written, 0 declined, 0 unfinished
+SETUP.EXE  01E1:0141 media check (decoded): save the DOS vector, media byte, volume label name, unusual-sector checks   2395 states compared,    0 skipped, equal
+  media check (decoded) 0141 instructions run by compared states: 51, by states completing the named region: 51 (of 55)
+  skipped: 0 fault, 0 long run, 0 bad return, 0 code written, 0 declined, 0 unfinished
+SETUP.EXE  01E1:01C2 media check (decoded): read the unusual sector with size code 6, reread sector 3, compare, reset and retry   2433 states compared,    0 skipped, equal
+  media check (decoded) 01C2 instructions run by compared states: 60, by states completing the named region: 60 (of 62)
+  skipped: 0 fault, 0 long run, 0 bad return, 0 code written, 0 declined, 0 unfinished
+SETUP.EXE  01E1:022C media check (decoded): failure code 1 arm into the reset-and-retry tail   2000 states compared,    0 skipped, equal
+  media check (decoded) 022C instructions run by compared states: 2, by states completing the named region: 0 (of 2)
+  skipped: 0 fault, 0 long run, 0 bad return, 0 code written, 0 declined, 0 unfinished
+SETUP.EXE  01E1:024C media check (decoded): ask for the key disk's drive letter   2499 states compared,    0 skipped, equal
+  media check (decoded) 024C instructions run by compared states: 4, by states completing the named region: 4 (of 4)
+  skipped: 0 fault, 0 long run, 0 bad return, 0 code written, 0 declined, 0 unfinished
+SETUP.EXE  01E1:0256 media check (decoded): ask for the play disk   2500 states compared,    0 skipped, equal
+  media check (decoded) 0256 instructions run by compared states: 3, by states completing the named region: 3 (of 3)
+  skipped: 0 fault, 0 long run, 0 bad return, 0 code written, 0 declined, 0 unfinished
+SETUP.EXE  01E1:025D media check (decoded): save the DOS vector, show a prompt, read and upper-case a key, restore the video mode   2497 states compared,    0 skipped, equal
+  media check (decoded) 025D instructions run by compared states: 41, by states completing the named region: 41 (of 41)
+  skipped: 0 fault, 0 long run, 0 bad return, 0 code written, 0 declined, 0 unfinished
+SETUP.EXE  01E1:02BB media check (decoded): show cursor-positioned prompt records with BIOS teletype   2498 states compared,    0 skipped, equal
+  media check (decoded) 02BB instructions run by compared states: 18, by states completing the named region: 18 (of 18)
+  skipped: 0 fault, 0 long run, 0 bad return, 0 code written, 0 declined, 0 unfinished
+SETUP.EXE  01E1:02DA media check (decoded): monochrome mode control and CRTC table reset   2468 states compared,    0 skipped, equal
+  media check (decoded) 02DA instructions run by compared states: 26, by states completing the named region: 26 (of 26)
+  skipped: 0 fault, 0 long run, 0 bad return, 0 code written, 0 declined, 0 unfinished
+matched routines: 2126, 21786 states compared (4000 finished by the original code), 0 skipped, 0 mismatching
