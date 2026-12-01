@@ -95,6 +95,13 @@ negative signed inputs. For example, `FFFFh` passes `JG` and doubles to `FFFEh`,
 before the table. The command producers and any external callers must establish the actual input domain, or
 the extra targets must be analysed; the table cannot be closed solely by the scanner's reported bound.
 
+A separate inventory membership check converted each of the 46 listed table targets to a module-linear address
+and compared its first byte with the census, validated route captures and reviewed inventories used by this
+scan. All 46 targets in each table are distinct; **6 ASOUND, 36 ISOUND and 41 RSOUND target starts** fall outside
+those inventories. This is a start-address check, not a count of complete routines or proof that the remaining
+targets are matched. It confirms that segment aliases alone do not explain away the missing work. Inputs were
+`D:/f117-gate/census.tsv`, `D:/f117-gate/route-cover-20261020b`, and the installed images used for the scan.
+
 ## Limits
 
 Writers are matched by direct `[disp16]` addressing and address-taken immediates; a store through a computed

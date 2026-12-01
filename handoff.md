@@ -20,7 +20,9 @@ figures below are historical: Wave 3J-2d is already committed as `33ea4e4`.
   `tools/closure_review.py`, and `docs/static-code-review.md`; the completeness and same-day critical-path
   checklist is `docs/p2-final-audit.md`. The scan reports **323 unresolved sites and 4,076 discovered bytes**
   outside the inventory and has known coverage limits. The three `.117` sound dispatchers use signed `JG`:
-  negative commands pass the upper bound, so trace their callers before closing their target sets.
+  negative commands pass the upper bound, so trace their callers before closing their target sets. A module-linear
+  membership check found 6 ASOUND, 36 ISOUND and 41 RSOUND distinct table target starts outside the inventory;
+  this counts starts, not complete routines or matched bytes.
 - SETUP candidate code, fixtures, XOR-score support and tests are included as **unverified WIP**. Existing
   runtime dispatch checked encoded entry bytes, so it would decline all nine decoded bodies. The candidate
   `src/recomp/recomp.c` guard checks both decoded code rows; `tests/test_encoded_dispatch.c` passed against the
