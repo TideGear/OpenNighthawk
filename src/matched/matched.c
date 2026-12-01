@@ -111322,6 +111322,546 @@ static int setup_arm_00c1e(machine_t *m)
     return 1;
 }
 
+/* SETUP 0B9D: the run-time's terminal error exit, MOV AX,4C00h / INT 21h (end
+ * the program with code 0). The DOS errors of the overlay loader (0A9F), the
+ * block free (0BFB) and the copy (0BA2's callers) jump here. The INT runs as
+ * original code; DOS does not come back from it, and should it, the next byte
+ * (0BA2) is where the machine stands. */
+static int p2fs_setup_dos_exit_00b9d(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 1)) return 0;
+    c->r[R_AX] = 0x4C00;
+    c->icount += 1;
+    if (!sm4_int(m, 0x0BA0)) return 1;
+    c->ip = 0x0BA2;
+    return 1;
+}
+
+/* SETUP 01E1:0050..030B: the media (key-disk) check. The shipped file holds these bytes XORed with the low
+ * byte of their offset (docs/census-encoded-code.json); the plain bootstrap at 01E1:0000 undoes that before it
+ * jumps to 0050 and does it again at 0012 afterwards. These bodies are the decoded routines; their lockstep
+ * fixtures decode the block from the loaded image the bootstrap's way. Nothing in the shipped program enters
+ * 01E1 (no reference or relocation names the segment): the copy-protection call is gone from this release.
+ * DS is CS throughout (the bootstrap sets it), except where a routine loads 0 to read the vector table. */
+
+/* 01E1:02DA: put a monochrome adapter back in text mode: mode control 1 at 3BFh, 2 at 3B8h, the twelve CRTC
+ * registers 0-11 from the table at DS:SI = 030C (index at 3B4h, value at 3B5h), then mode control 0Ah. Each
+ * OUT is followed by a JMP $+2. */
+static int p2fs_media_crtc_reset_02da(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 10)) return 0;
+    c->r[R_DX] = 0x03BF; set_r8(c, R_AL, 1); c->icount += 2;
+    x86_out(c, c->r[R_DX], 0); c->icount += 2;
+    c->r[R_DX] = 0x03B8; set_r8(c, R_AL, 2); c->icount += 2;
+    x86_out(c, c->r[R_DX], 0); c->icount += 2;
+    c->r[R_SI] = 0x030C;
+    set_r8(c, R_CL, (uint8_t)alu_logic(c, 0, 0));
+    c->icount += 2;
+    for (;;) {                                                    /* 02EF */
+        SM4_NEED(11, 0x02EF);
+        c->r[R_DX] = 0x03B4; set_r8(c, R_AL, get_r8(c, R_CL)); c->icount += 2;
+        x86_out(c, c->r[R_DX], 0); c->icount += 2;
+        c->r[R_DX] = (uint16_t)alu_inc(c, c->r[R_DX], 1);
+        set_r8(c, R_AL, ds_get8(c, c->r[R_SI]));
+        c->r[R_SI] = (uint16_t)(c->r[R_SI] + sm4_step(c));
+        c->icount += 2;
+        x86_out(c, c->r[R_DX], 0); c->icount += 2;
+        set_r8(c, R_CL, (uint8_t)alu_inc(c, get_r8(c, R_CL), 0));
+        alu_sub(c, get_r8(c, R_CL), 0x0C, 0, 0);
+        c->icount += 3;
+        if (!(c->flags & F_CF)) break;                            /* jb 02EF */
+    }
+    SM4_NEED(5, 0x0303);
+    c->r[R_DX] = 0x03B8; set_r8(c, R_AL, 0x0A); c->icount += 2;
+    x86_out(c, c->r[R_DX], 0); c->icount += 2;
+    near_ret(c);
+    c->icount += 1;
+    return 1;
+}
+
+/* 01E1:02BB: show prompt records from DS:SI: each is a row and a column byte (BIOS cursor, INT 10h AH=2, page 0)
+ * and a zero-terminated text written by teletype (INT 10h AH=0Eh); a word FFFFh ends the list. */
+static int p2fs_media_print_records_02bb(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 3)) return 0;
+    goto head;
+record:
+    SM4_NEED(3, 0x02BB);
+head:
+    c->r[R_AX] = ds_get(c, c->r[R_SI]);
+    c->r[R_AX] = (uint16_t)alu_inc(c, c->r[R_AX], 1);
+    c->icount += 3;                                               /* mov, inc, je 02D9 */
+    if (c->flags & F_ZF) {
+        SM4_NEED(1, 0x02D9);
+        near_ret(c);
+        c->icount += 1;
+        return 1;
+    }
+    SM4_NEED(6, 0x02C0);
+    set_r8(c, R_AH, 2);
+    c->r[R_BX] = (uint16_t)alu_logic(c, 0, 1);
+    set_r8(c, R_AL, ds_get8(c, c->r[R_SI])); c->r[R_SI] = (uint16_t)(c->r[R_SI] + sm4_step(c));
+    set_r8(c, R_DH, get_r8(c, R_AL));
+    set_r8(c, R_AL, ds_get8(c, c->r[R_SI])); c->r[R_SI] = (uint16_t)(c->r[R_SI] + sm4_step(c));
+    set_r8(c, R_DL, get_r8(c, R_AL));
+    c->icount += 6;
+    if (!sm4_int(m, 0x02CA)) return 1;
+    for (;;) {                                                    /* 02CC */
+        SM4_NEED(3, 0x02CC);
+        set_r8(c, R_AL, ds_get8(c, c->r[R_SI])); c->r[R_SI] = (uint16_t)(c->r[R_SI] + sm4_step(c));
+        alu_logic(c, get_r8(c, R_AL), 0);
+        c->icount += 3;
+        if (c->flags & F_ZF) goto record;                         /* je 02BB */
+        SM4_NEED(2, 0x02D1);
+        set_r8(c, R_AH, 0x0E);
+        c->r[R_BX] = (uint16_t)alu_logic(c, 0, 1);
+        c->icount += 2;
+        if (!sm4_int(m, 0x02D5)) return 1;
+        SM4_NEED(1, 0x02D7);
+        c->icount += 1;                                           /* jmp 02CC */
+    }
+}
+
+/* 01E1:025D: the prompt. The DOS vector (0000:0084) is saved at CS:003B for the bootstrap's far jump; the video
+ * mode is read (INT 10h AH=0Fh) and, unless it is 7 (monochrome), mode 1 is set; the records at SI are shown
+ * (02BB), the bell sounds (teletype 07h), a key is read (INT 16h AH=0), echoed (INT 10h AH=0Ah, one character),
+ * and its code, a-z made upper case, is kept in BP. The saved mode is set again; mode 7 also gets the CRTC reset
+ * (02DA). */
+static int p2fs_media_prompt_025d(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t cs = c->seg[S_CS];
+    if (!room(c, 11)) return 0;
+    cpu_push16(c, c->seg[S_DS]);
+    c->r[R_BX] = (uint16_t)alu_logic(c, 0, 1);
+    c->seg[S_DS] = c->r[R_BX];
+    c->r[R_BX] = 0x0080;
+    c->r[R_BX] = ds_get(c, (uint16_t)(c->r[R_BX] + 4));
+    seg_write16(c, cs, 0x003B, c->r[R_BX]);
+    c->r[R_BX] = 0x0080;
+    c->r[R_BX] = ds_get(c, (uint16_t)(c->r[R_BX] + 6));
+    seg_write16(c, cs, 0x003D, c->r[R_BX]);
+    c->seg[S_DS] = cpu_pop16(c);
+    set_r8(c, R_AH, 0x0F);
+    c->icount += 11;
+    if (!sm4_int(m, 0x027B)) return 1;
+    SM4_NEED(5, 0x027D);
+    set_r8(c, R_AH, (uint8_t)alu_logic(c, 0, 0));
+    cpu_push16(c, c->r[R_AX]);
+    alu_sub(c, c->r[R_AX], 7, 1, 0);
+    c->icount += 4;
+    if (!(c->flags & F_ZF)) { c->r[R_AX] = 1; c->icount += 1; }
+    if (!sm4_int(m, 0x0288)) return 1;
+    SM4_NEED(1, 0x028A);
+    if (!guest_call(m, 0x02BB, 0x028D)) return 1;
+    SM4_NEED(2, 0x028D);
+    c->r[R_AX] = 0x0E07;
+    c->r[R_BX] = (uint16_t)alu_logic(c, 0, 1);
+    c->icount += 2;
+    if (!sm4_int(m, 0x0292)) return 1;
+    SM4_NEED(1, 0x0294);
+    c->r[R_AX] = (uint16_t)alu_logic(c, 0, 1);
+    c->icount += 1;
+    if (!sm4_int(m, 0x0296)) return 1;
+    SM4_NEED(3, 0x0298);
+    set_r8(c, R_AH, 0x0A);
+    c->r[R_BX] = (uint16_t)alu_logic(c, 0, 1);
+    c->r[R_CX] = 1;
+    c->icount += 3;
+    if (!sm4_int(m, 0x029F)) return 1;
+    SM4_NEED(8, 0x02A1);
+    alu_sub(c, get_r8(c, R_AL), 0x61, 0, 0);
+    c->icount += 2;
+    if (!(c->flags & F_CF)) {                                     /* jb 02AB not taken */
+        alu_sub(c, get_r8(c, R_AL), 0x7A, 0, 0);
+        c->icount += 2;
+        if (!x86_cond(c, 7)) {                                    /* ja 02AB not taken */
+            set_r8(c, R_AL, (uint8_t)alu_sub(c, get_r8(c, R_AL), 0x20, 0, 0));
+            c->icount += 1;
+        }
+    }
+    set_r8(c, R_AH, (uint8_t)alu_logic(c, 0, 0));
+    c->r[R_BP] = c->r[R_AX];
+    c->r[R_AX] = cpu_pop16(c);
+    c->icount += 3;
+    if (!sm4_int(m, 0x02B0)) return 1;
+    SM4_NEED(3, 0x02B2);
+    alu_sub(c, c->r[R_AX], 7, 1, 0);
+    c->icount += 2;
+    if (c->flags & F_ZF) {
+        if (!guest_call(m, 0x02DA, 0x02BA)) return 1;
+        SM4_NEED(1, 0x02BA);
+    }
+    near_ret(c);
+    c->icount += 1;
+    return 1;
+}
+
+/* 01E1:024C: prompt with the records at 031A (insert the key disk, type its drive letter): the key's code less
+ * 41h ('A') becomes the drive in BP. */
+static int p2fs_media_ask_drive_024c(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 2)) return 0;
+    c->r[R_SI] = 0x031A;
+    c->icount += 1;
+    if (!guest_call(m, 0x025D, 0x0252)) return 1;
+    SM4_NEED(2, 0x0252);
+    c->r[R_BP] = (uint16_t)alu_sub(c, c->r[R_BP], 0x41, 1, 0);
+    near_ret(c);
+    c->icount += 2;
+    return 1;
+}
+
+/* 01E1:0256: prompt with the records at 041B (remove the key disk, insert the play disk). */
+static int p2fs_media_ask_swap_0256(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 2)) return 0;
+    c->r[R_SI] = 0x041B;
+    c->icount += 1;
+    if (!guest_call(m, 0x025D, 0x025C)) return 1;
+    SM4_NEED(1, 0x025C);
+    near_ret(c);
+    c->icount += 1;
+    return 1;
+}
+
+/* 01E1:022C: BX = 1 and on to the sector check's reset-and-retry tail (023E). No decoded branch names this
+ * arm; it is entered here in 01C2's frame (its loop count under the return address). */
+static int p2fs_media_sector_code1_022c(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 2)) return 0;
+    c->r[R_BX] = 1;
+    c->icount += 2;                                               /* mov bx,1 / jmp 023E */
+    c->ip = 0x023E;
+    return 1;
+}
+
+/* 01E1:01C2: read the key disk's unusual sector. ES is moved up to the next 4K boundary past ES+200h when that is
+ * higher (the read buffer); then up to three times: the disk parameter table (INT 1Eh vector) gets sector size
+ * code 6 for a read of sector 1 at track/head SI (INT 13h AH=2, drive BP), then size code 2 again. The read must
+ * fail with AH = 10h (a data error); a plain read of sector 3 must then succeed and the words at ES:0000 and
+ * ES:0300 agree, which returns AX = 0. Otherwise BX = 2, 3 or 4, the drive is reset (INT 13h AH=0) and the loop
+ * goes on; at the end AX = SI with AL = BX. */
+static int p2fs_media_sector_check_01c2(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 8)) return 0;
+    c->r[R_AX] = c->seg[S_ES];
+    c->r[R_BX] = c->seg[S_ES];
+    c->r[R_AX] = (uint16_t)alu_add(c, c->r[R_AX], 0x0200, 1, 0);
+    c->r[R_AX] = (uint16_t)alu_logic(c, c->r[R_AX] & 0xF000, 1);
+    alu_sub(c, c->r[R_AX], c->r[R_BX], 1, 0);
+    c->icount += 6;
+    if (!x86_cond(c, 6)) { c->seg[S_ES] = c->r[R_AX]; c->icount += 1; }   /* jbe 01D2 not taken */
+    c->r[R_CX] = 3;
+    c->icount += 1;
+    for (;;) {                                                    /* 01D5 */
+        SM4_NEED(13, 0x01D5);
+        cpu_push16(c, c->r[R_CX]);
+        cpu_push16(c, c->seg[S_DS]);
+        c->r[R_BX] = (uint16_t)alu_logic(c, 0, 1);
+        c->seg[S_DS] = c->r[R_BX];
+        c->r[R_BX] = 0x0078;
+        {
+            const uint16_t off = ds_get(c, c->r[R_BX]), seg = ds_get(c, (uint16_t)(c->r[R_BX] + 2));
+            c->r[R_BX] = off; c->seg[S_DS] = seg;
+        }
+        ds_put8(c, (uint16_t)(c->r[R_BX] + 3), 6);
+        c->seg[S_DS] = cpu_pop16(c);
+        c->r[R_AX] = 0x0201;
+        c->r[R_BX] = 0;
+        c->r[R_CX] = c->r[R_SI];
+        set_r8(c, R_CL, 1);
+        c->r[R_DX] = c->r[R_BP];
+        c->icount += 13;
+        if (!sm4_int(m, 0x01F1)) return 1;
+        SM4_NEED(14, 0x01F3);
+        cpu_push16(c, c->seg[S_DS]);
+        c->r[R_BX] = (uint16_t)alu_logic(c, 0, 1);
+        c->seg[S_DS] = c->r[R_BX];
+        c->r[R_BX] = 0x0078;
+        {
+            const uint16_t off = ds_get(c, c->r[R_BX]), seg = ds_get(c, (uint16_t)(c->r[R_BX] + 2));
+            c->r[R_BX] = off; c->seg[S_DS] = seg;
+        }
+        ds_put8(c, (uint16_t)(c->r[R_BX] + 3), 2);
+        c->seg[S_DS] = cpu_pop16(c);
+        alu_sub(c, get_r8(c, R_AH), 0x10, 0, 0);
+        c->icount += 9;
+        if (!(c->flags & F_ZF)) {                                 /* jne 0231 */
+            c->r[R_BX] = 2;
+            c->icount += 2;
+            goto reset;
+        }
+        c->r[R_AX] = 0x0201;
+        c->r[R_BX] = 0;
+        c->r[R_CX] = c->r[R_SI];
+        set_r8(c, R_CL, 3);
+        c->r[R_DX] = c->r[R_BP];
+        c->icount += 5;
+        if (!sm4_int(m, 0x0213)) return 1;
+        SM4_NEED(10, 0x0215);
+        c->icount += 1;                                           /* jb 0236 */
+        if (c->flags & F_CF) {
+            c->r[R_BX] = 3;
+            c->icount += 2;
+            goto reset;
+        }
+        c->r[R_BX] = 0;
+        c->r[R_AX] = seg_read16(c, c->seg[S_ES], c->r[R_BX]);
+        c->r[R_BX] = 0x0300;
+        c->r[R_CX] = seg_read16(c, c->seg[S_ES], c->r[R_BX]);
+        alu_sub(c, c->r[R_AX], c->r[R_CX], 1, 0);
+        c->icount += 6;
+        if (c->flags & F_ZF) {
+            c->r[R_CX] = cpu_pop16(c);
+            c->r[R_AX] = 0;
+            near_ret(c);
+            c->icount += 3;
+            return 1;
+        }
+        c->r[R_BX] = 4;
+        c->icount += 1;
+reset:
+        SM4_NEED(2, 0x023E);
+        set_r8(c, R_AH, 0);
+        c->r[R_DX] = c->r[R_BP];
+        c->icount += 2;
+        if (!sm4_int(m, 0x0242)) return 1;
+        SM4_NEED(5, 0x0244);
+        c->r[R_CX] = cpu_pop16(c);
+        c->r[R_CX] = (uint16_t)(c->r[R_CX] - 1);
+        c->icount += 2;
+        if (c->r[R_CX]) continue;                                 /* loop 01D5 */
+        c->r[R_AX] = c->r[R_SI];
+        set_r8(c, R_AL, get_r8(c, R_BL));
+        near_ret(c);
+        c->icount += 3;
+        return 1;
+    }
+}
+
+/* 01E1:0141: check the disk in drive BP. The DOS vector is saved at CS:003B; INT 21h AH=1Ch (drive BP+1)
+ * leaves the media byte at DS:BX (read with DS still 0, as the original does). The volume label is searched for
+ * with the extended FCB at 00D5 and the DTA at 0101 (AH=1Ah, AH=11h); it must be found and its name match the
+ * zero-terminated one at 00CE. Media F9h checks the sector at track/head 4E01h, FDh at 2601h, then the next head
+ * (SI + 100h) when the first passes (01C2). AX: 0 for a good disk, else the failure (AH = 1, or 01C2's answer). */
+static int p2fs_media_check_disk_0141(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t cs = c->seg[S_CS];
+    if (!room(c, 12)) return 0;
+    c->r[R_AX] = 0x1C00;
+    c->r[R_DX] = c->r[R_BP];
+    set_r8(c, R_DL, (uint8_t)alu_add(c, get_r8(c, R_DL), 1, 0, 0));
+    cpu_push16(c, c->seg[S_DS]);
+    c->r[R_BX] = (uint16_t)alu_logic(c, 0, 1);
+    c->seg[S_DS] = c->r[R_BX];
+    c->r[R_BX] = 0x0080;
+    c->r[R_BX] = ds_get(c, (uint16_t)(c->r[R_BX] + 4));
+    seg_write16(c, cs, 0x003B, c->r[R_BX]);
+    c->r[R_BX] = 0x0080;
+    c->r[R_BX] = ds_get(c, (uint16_t)(c->r[R_BX] + 6));
+    seg_write16(c, cs, 0x003D, c->r[R_BX]);
+    c->icount += 12;
+    if (!sm4_int(m, 0x0164)) return 1;
+    SM4_NEED(7, 0x0166);
+    set_r8(c, R_CL, ds_get8(c, c->r[R_BX]));
+    c->seg[S_DS] = cpu_pop16(c);
+    c->r[R_AX] = c->r[R_BP];
+    c->r[R_AX] = (uint16_t)alu_inc(c, c->r[R_AX], 1);
+    ds_put8(c, 0x00DC, get_r8(c, R_AL));
+    set_r8(c, R_AH, 0x1A);
+    c->r[R_DX] = 0x0101;
+    c->icount += 7;
+    if (!sm4_int(m, 0x0174)) return 1;
+    SM4_NEED(2, 0x0176);
+    set_r8(c, R_AH, 0x11);
+    c->r[R_DX] = 0x00D5;
+    c->icount += 2;
+    if (!sm4_int(m, 0x017B)) return 1;
+    SM4_NEED(5, 0x017D);
+    set_r8(c, R_AH, 1);
+    alu_logic(c, get_r8(c, R_AL), 0);
+    c->icount += 3;
+    if (!(c->flags & F_ZF)) goto leave;                           /* jne 01C1 */
+    set_r8(c, R_AH, (uint8_t)alu_logic(c, 0, 0));
+    c->r[R_BX] = 0xFFFF;
+    c->icount += 2;
+    for (;;) {                                                    /* 0188 */
+        SM4_NEED(8, 0x0188);
+        c->r[R_BX] = (uint16_t)alu_inc(c, c->r[R_BX], 1);
+        set_r8(c, R_AL, ds_get8(c, (uint16_t)(c->r[R_BX] + 0x00CE)));
+        alu_logic(c, get_r8(c, R_AL), 0);
+        c->icount += 4;
+        if (c->flags & F_ZF) break;                               /* je 019A */
+        set_r8(c, R_AL, (uint8_t)alu_sub(c, get_r8(c, R_AL), ds_get8(c, (uint16_t)(c->r[R_BX] + 0x0109)), 0, 0));
+        c->icount += 2;
+        if (!(c->flags & F_ZF)) { c->icount += 1; goto leave; }   /* jmp 01C1 */
+    }
+    SM4_NEED(6, 0x019A);
+    alu_sub(c, get_r8(c, R_CL), 0xFD, 0, 0);
+    c->icount += 2;
+    if (c->flags & F_ZF) {
+        c->r[R_SI] = 0x2601;
+        c->icount += 2;
+    } else {
+        alu_sub(c, get_r8(c, R_CL), 0xF9, 0, 0);
+        c->icount += 2;
+        if (!(c->flags & F_ZF)) { c->icount += 1; goto leave; }   /* jmp 01C1 */
+        c->r[R_SI] = 0x4E01;
+        c->icount += 2;
+    }
+    SM4_NEED(1, 0x01B3);
+    if (!guest_call(m, 0x01C2, 0x01B6)) return 1;
+    SM4_NEED(4, 0x01B6);
+    alu_logic(c, c->r[R_AX], 1);
+    c->icount += 2;
+    if (!(c->flags & F_ZF)) goto leave;                           /* jne 01C1 */
+    c->r[R_SI] = (uint16_t)alu_add(c, c->r[R_SI], 0x0100, 1, 0);
+    c->icount += 1;
+    if (!guest_call(m, 0x01C2, 0x01C1)) return 1;
+    SM4_NEED(1, 0x01C1);
+leave:
+    near_ret(c);
+    c->icount += 1;
+    return 1;
+}
+
+/* 01E1:0050: the media check, entered from the bootstrap (DS = CS, the eight saved registers on the stack). The
+ * default drive's media byte (INT 21h AH=1Bh, read at DS:BX) F8h means a fixed disk: drive 0 (A:); else the
+ * current drive (AH=19h). Up to five rounds: a drive above B: is refused (AX = 0101h); otherwise sector 1 of
+ * track 0 is read (INT 13h AH=2, three tries with a reset between) and the disk checked (0141), a failed read
+ * giving AX = 0202h; a failure asks for the key disk's drive (024C) and goes round again. When a prompt was shown
+ * and the current drive is the key disk's, 0256 asks for the play disk. Success (AX = 0) jumps to the bootstrap's
+ * second pass (0012), which loads the overlay with AX = 4B03h; failure ends the program: AX = 4CFFh and a far
+ * jump through the saved DOS vector at CS:003B. */
+static int p2fs_media_verify_0050(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 2)) return 0;
+    cpu_push16(c, c->seg[S_DS]);
+    set_r8(c, R_AH, 0x1B);
+    c->icount += 2;
+    if (!sm4_int(m, 0x0053)) return 1;
+    SM4_NEED(4, 0x0055);
+    alu_sub(c, ds_get8(c, c->r[R_BX]), 0xF8, 0, 0);
+    c->seg[S_DS] = cpu_pop16(c);
+    c->r[R_BP] = 0;
+    c->icount += 4;
+    if (!(c->flags & F_ZF)) {                                     /* je 0066 not taken */
+        SM4_NEED(1, 0x005E);
+        set_r8(c, R_AH, 0x19);
+        c->icount += 1;
+        if (!sm4_int(m, 0x0060)) return 1;
+        SM4_NEED(2, 0x0062);
+        set_r8(c, R_AH, (uint8_t)alu_logic(c, 0, 0));
+        c->r[R_BP] = c->r[R_AX];
+        c->icount += 2;
+    }
+    SM4_NEED(1, 0x0066);
+    c->r[R_DI] = 5;
+    c->icount += 1;
+    for (;;) {                                                    /* 0069 */
+        SM4_NEED(3, 0x0069);
+        alu_sub(c, c->r[R_BP], 2, 1, 0);
+        c->r[R_AX] = 0x0101;
+        c->icount += 3;
+        if (c->flags & F_CF) {                                    /* jae 0098 not taken: a floppy drive */
+            SM4_NEED(1, 0x0071);
+            c->r[R_SI] = 3;
+            c->icount += 1;
+            for (;;) {                                            /* 0074 */
+                SM4_NEED(4, 0x0074);
+                c->r[R_AX] = 0x0201;
+                c->r[R_BX] = (uint16_t)alu_logic(c, 0, 1);
+                c->r[R_CX] = 1;
+                c->r[R_DX] = c->r[R_BP];
+                c->icount += 4;
+                if (!sm4_int(m, 0x007E)) return 1;
+                SM4_NEED(3, 0x0080);
+                c->icount += 1;                                   /* jae 0091 */
+                if (!(c->flags & F_CF)) goto read_ok;
+                set_r8(c, R_AH, (uint8_t)alu_logic(c, 0, 0));
+                c->r[R_DX] = c->r[R_BP];
+                c->icount += 2;
+                if (!sm4_int(m, 0x0086)) return 1;
+                SM4_NEED(4, 0x0088);
+                c->r[R_SI] = (uint16_t)alu_dec(c, c->r[R_SI], 1);
+                c->icount += 2;
+                if (c->flags & F_ZF) break;                       /* jne 0074 not taken */
+            }
+            c->r[R_AX] = 0x0202;
+            c->icount += 2;                                       /* mov ax,0202 / jmp 0098 */
+            goto failed;
+read_ok:
+            SM4_NEED(1, 0x0091);
+            if (!guest_call(m, 0x0141, 0x0094)) return 1;
+            SM4_NEED(2, 0x0094);
+            alu_logic(c, c->r[R_AX], 1);
+            c->icount += 2;
+            if (c->flags & F_ZF) goto done;                       /* je 00A0 */
+        }
+failed:
+        SM4_NEED(3, 0x0098);
+        c->r[R_DI] = (uint16_t)alu_dec(c, c->r[R_DI], 1);
+        c->icount += 2;
+        if (c->flags & F_ZF) goto done;                           /* je 00A0 */
+        if (!guest_call(m, 0x024C, 0x009E)) return 1;
+        SM4_NEED(1, 0x009E);
+        c->icount += 1;                                           /* jmp 0069 */
+    }
+done:
+    SM4_NEED(4, 0x00A0);
+    alu_sub(c, c->r[R_DI], 5, 1, 0);
+    c->icount += 2;
+    if (!(c->flags & F_ZF)) {                                     /* je 00B4 not taken: a prompt was shown */
+        cpu_push16(c, c->r[R_AX]);
+        set_r8(c, R_AH, 0x19);
+        c->icount += 2;
+        if (!sm4_int(m, 0x00A8)) return 1;
+        SM4_NEED(4, 0x00AA);
+        set_r8(c, R_AH, (uint8_t)alu_logic(c, 0, 0));
+        alu_sub(c, c->r[R_AX], c->r[R_BP], 1, 0);
+        c->icount += 3;
+        if (c->flags & F_ZF) {
+            if (!guest_call(m, 0x0256, 0x00B3)) return 1;
+            SM4_NEED(1, 0x00B3);
+        }
+        c->r[R_AX] = cpu_pop16(c);
+        c->icount += 1;
+    }
+    SM4_NEED(11, 0x00B4);
+    alu_logic(c, c->r[R_AX], 1);
+    c->r[R_AX] = 0xFCB4;
+    c->icount += 3;
+    if (c->flags & F_ZF) {                                        /* jne 00BE not taken: the disk passed */
+        c->icount += 1;                                           /* jmp 0012 */
+        c->ip = 0x0012;
+        return 1;
+    }
+    set_r8(c, R_DL, 0xB2);
+    c->r[R_DX] = (uint16_t)~c->r[R_DX];
+    set_r8(c, R_DH, (uint8_t)alu_sub(c, get_r8(c, R_DH), get_r8(c, R_DH), 0, 0));
+    { const uint8_t dl = get_r8(c, R_DL); set_r8(c, R_DL, get_r8(c, R_DH)); set_r8(c, R_DH, dl); }
+    { const uint16_t t = c->r[R_DX]; c->r[R_DX] = c->r[R_AX]; c->r[R_AX] = t; }
+    c->r[R_AX] = (uint16_t)alu_dec(c, c->r[R_AX], 1);
+    c->r[R_BX] = 0x003B;
+    {
+        const uint16_t cs = c->seg[S_CS];
+        const uint16_t ip = seg_read16(c, cs, c->r[R_BX]), seg = seg_read16(c, cs, (uint16_t)(c->r[R_BX] + 2));
+        c->ip = ip; c->seg[S_CS] = seg;
+    }
+    c->icount += 8;
+    return 1;
+}
+
 static int setup_fn_00d85(machine_t *m)
 {
     cpu_t *c = &m->cpu;
@@ -116844,6 +117384,7 @@ static const recomp_override MATCHED[] = {
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x005E, asound_117_detect_sound_card, "Sound card detection: AdLib timer test on 388h, Sound Blaster Pro mixer test, Pro Audio Spectrum port test; stores the card type in cs:[5B] and [17F2], resets the voices (018F); stops after the STI at 0179 (the mov ax,0 and common exit at 017A stay original on that path)", 1 },
     { "matched", "SETUP.EXE", SETUP_47304, 0x024C, 0x0A72, setup_patched_far_jump_thunk, "jump-table entry: far jump through the operand the loader patched in", 2 },
     { "matched", "SETUP.EXE", SETUP_47304, 0x024C, 0x0A77, setup_patched_far_jump_thunk, "jump-table entry: far jump through the operand the loader patched in", 2 },
+    { "matched", "SETUP.EXE", SETUP_47304, 0x024C, 0x0991, setup_patched_far_jump_thunk, "jump-table entry: far jump through the operand the loader patched in", 2 },
     { "matched", "PLAYER.EXE", PLAYER_47304, 0x02A3, 0x13B9, player_patched_far_jump_thunk, "jump-table entry: far jump through the operand the loader patched in", 2 },
     { "matched", "PLAYER.EXE", PLAYER_47304, 0x02A3, 0x13C3, player_patched_far_jump_thunk, "jump-table entry: far jump through the operand the loader patched in", 2 },
     { "matched", "PLAYER.EXE", PLAYER_47304, 0x02A3, 0x13C8, player_patched_far_jump_thunk, "jump-table entry: far jump through the operand the loader patched in", 2 },
@@ -118767,6 +119308,16 @@ static const recomp_override MATCHED[] = {
     { "matched", "SETUP.EXE", SETUP_47304, 0x0000, 0x0A67, setup_fn_00a67, "call 11DE, push AX, call 179E, pop BX and return", 1 },
     { "matched", "SETUP.EXE", SETUP_47304, 0x0000, 0x0A70, setup_random_range_00a70, "scaled random range via 17B0, 1870 and 1942", 1 },
     { "matched", "SETUP.EXE", SETUP_47304, 0x0000, 0x0C1E, setup_arm_00c1e, "DOS AH=09h print arm at 0C1E", 1 },
+    { "matched", "SETUP.EXE", SETUP_47304, 0x0000, 0x0B9D, p2fs_setup_dos_exit_00b9d, "terminal error exit: DOS 4C00h at 0B9D", 1 },
+    { "matched", "SETUP.EXE", SETUP_47304, 0x01E1, 0x0050, p2fs_media_verify_0050, "media check (decoded): drive, sector-1 reads with retries, disk check, prompts; bootstrap's second pass or exit 4CFFh", 1 },
+    { "matched", "SETUP.EXE", SETUP_47304, 0x01E1, 0x0141, p2fs_media_check_disk_0141, "media check (decoded): save the DOS vector, media byte, volume label name, unusual-sector checks", 1 },
+    { "matched", "SETUP.EXE", SETUP_47304, 0x01E1, 0x01C2, p2fs_media_sector_check_01c2, "media check (decoded): read the unusual sector with size code 6, reread sector 3, compare, reset and retry", 1 },
+    { "matched", "SETUP.EXE", SETUP_47304, 0x01E1, 0x022C, p2fs_media_sector_code1_022c, "media check (decoded): failure code 1 arm into the reset-and-retry tail", 1 },
+    { "matched", "SETUP.EXE", SETUP_47304, 0x01E1, 0x024C, p2fs_media_ask_drive_024c, "media check (decoded): ask for the key disk's drive letter", 1 },
+    { "matched", "SETUP.EXE", SETUP_47304, 0x01E1, 0x0256, p2fs_media_ask_swap_0256, "media check (decoded): ask for the play disk", 1 },
+    { "matched", "SETUP.EXE", SETUP_47304, 0x01E1, 0x025D, p2fs_media_prompt_025d, "media check (decoded): save the DOS vector, show a prompt, read and upper-case a key, restore the video mode", 1 },
+    { "matched", "SETUP.EXE", SETUP_47304, 0x01E1, 0x02BB, p2fs_media_print_records_02bb, "media check (decoded): show cursor-positioned prompt records with BIOS teletype", 1 },
+    { "matched", "SETUP.EXE", SETUP_47304, 0x01E1, 0x02DA, p2fs_media_crtc_reset_02da, "media check (decoded): monochrome mode control and CRTC table reset", 1 },
     { "matched", "SETUP.EXE", SETUP_47304, 0x0000, 0x0D85, setup_fn_00d85, "forward 3 args to 0E97 and return", 1 },
     { "matched", "SETUP.EXE", SETUP_47304, 0x0000, 0x0DC7, setup_dos_open_create, "DOS open file (INT 21h AH=3Dh) and error dispatch", 1 },
     { "matched", "SETUP.EXE", SETUP_47304, 0x0000, 0x0E1E, setup_dos_open_create, "DOS create file (INT 21h AH=3Ch) and error dispatch", 1 },

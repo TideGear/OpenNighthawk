@@ -179,6 +179,7 @@ static const struct { const char *module; uint16_t seg, ip; } PATCHED_FAR_JUMPS[
     { "PLAYER.EXE", 0x02A3, 0x13C8 },
     { "SETUP.EXE", 0x024C, 0x0A72 },
     { "SETUP.EXE", 0x024C, 0x0A77 },
+    { "SETUP.EXE", 0x024C, 0x0991 },   /* p2fs: slot 47 (MGRAPHIC entry 47), called far from 05CE, 070A and 0811 */
     { "VGAME.EXE", 0x1E42, 0x02DC },
     { "VGAME.EXE", 0x1E42, 0x02E1 },
     { "VGAME.EXE", 0x1E42, 0x0313 },
@@ -347,6 +348,8 @@ static unsigned long long g_gradient_full;
 static unsigned long long g_sprite_zero, g_sprite_skip;
 static unsigned long long g_iret_full, g_iret_special;
 static int g_dos;                  /* the routine under test is in DOS_STUBS: INT 21h is answered here */
+static uint16_t g_p2fs_bios_cs;    /* private hunk (p2fs): SETUP's media check answers INT 10h/13h from the script at this CS:F800 */
+static unsigned g_p2fs_mode;
 static struct { uint16_t ax; uint8_t cf; uint16_t put; } g_dos_script[16];   /* a fixture may fix the first answers of INT 21h (AX, CF);
                                                                                put 100h|b: a read (3Fh) stores byte b at DS:DX */
 static unsigned g_dos_script_n;
@@ -373,6 +376,16 @@ static int int_h(cpu_t *c, uint8_t vec)
     io_note(s, 3, vec, 0, c->r[R_AX], c->icount);
     if (g_kbd_force && (vec == 0x16 || vec == 0x21)) { s->nread++; c->r[R_AX] = g_kbd_ax; c->flags = (uint16_t)((c->flags & ~(F_CF | F_ZF)) | (g_kbd_fl & (F_CF | F_ZF))); return 1; }
     if (g_vector_force && vec == 0x21 && get_r8(c,R_AH) == 0x35) { s->nread++; c->seg[S_ES]=g_vector_segment; c->r[R_BX]=g_vector_offset; return 1; }
+    if (g_p2fs_bios_cs && vec == 0x21) {
+        /* Exercise both FCB-find outcomes and drive selections. Other DOS
+         * services here preserve the fixture's pointer and memory inputs. */
+        const uint8_t ah = get_r8(c, R_AH);
+        s->nread++;
+        if (ah == 0x11) set_r8(c, R_AL, g_p2fs_mode < 4 ? 0 : 0xFF);
+        else if (ah == 0x19) set_r8(c, R_AL, (uint8_t)(g_p2fs_mode % 3));
+        set_flag(c, F_CF, (g_p2fs_mode >> 1) & 1);
+        return 1;
+    }
     if (g_dos && vec == 0x21) {     /* a DOS that answers: AX (and DX), and CF one time in four */
         s->nread++;
         const uint8_t ah_in = get_r8(c, R_AH);
@@ -411,6 +424,14 @@ static int int_h(cpu_t *c, uint8_t vec)
         const uint64_t v = mix(0x5000000ull | vec, s->nread);
         if (c->r[R_AX] == 3) { c->r[R_BX] = (uint16_t)(v & 7); c->r[R_CX] = (uint16_t)(v >> 8); c->r[R_DX] = (uint16_t)(v >> 24); }
         else if (c->r[R_AX] == 0) c->r[R_AX] = (v & 0x100) ? 0xFFFF : 0;
+        return 1;
+    }
+    if (g_p2fs_bios_cs && (vec == 0x10 || vec == 0x13)) {   /* private hunk (p2fs, SETUP 01E1 media check): scripted BIOS video and disk answers */
+        s->nread++;
+        const uint16_t k = (uint16_t)(seg_read16(c, g_p2fs_bios_cs, 0xFCF0) & 0x03FC);
+        c->r[R_AX] = seg_read16(c, g_p2fs_bios_cs, (uint16_t)(0xF800 + k));
+        set_flag(c, F_CF, mem_read8(c, phys(g_p2fs_bios_cs, (uint16_t)(0xF802 + k))) & 1);
+        seg_write16(c, g_p2fs_bios_cs, 0xFCF0, (uint16_t)((k + 4) & 0x03FC));
         return 1;
     }
     if (vec == 0x10 && g_native_int10) { s->nread++; if (g_int10_force && get_r8(c, R_AH) == 0x0F) set_r8(c, R_AL, g_int10_al); return 1; }   /* the BIOS video calls leave the registers alone (private hunk: or answer the video mode in AL) */
@@ -522,6 +543,10 @@ static const interrupt_frame_fixture *interrupt_frame(const recomp_override *o)
  * do not overwrite locals it reads later. Its RET still comes with SP back at the return address. */
 static const struct { const char *module; uint16_t seg, ip, frame; } LIVE_FRAMES[] = {
     { "SETUP.EXE", 0x0237, 0x0094, 0x000E }, /* joystick poll after its STI, in 005C's frame: seven saved registers */
+    { "SETUP.EXE", 0x0000, 0x174B, 0x0006 }, /* p2fs: exit's returning tail in _cexit's frame: saved DI, SI, BP under the return address */
+    { "SETUP.EXE", 0x0000, 0x172B, 0x0002 }, /* p2fs: exit's null-check arm: its saved CX word sits under the return address */
+    { "SETUP.EXE", 0x01E1, 0x0050, 0x0010 }, /* p2fs: media check, entered from the bootstrap: its eight saved registers */
+    { "SETUP.EXE", 0x01E1, 0x022C, 0x0002 }, /* p2fs: media sector check's code-1 arm, in 01C2's frame: the loop count */
     { "RSOUND.LOG", 0x0000, 0x027C, 0x0002 },   /* timer installer's tail: the AX saved at 0266 sits under the return address */
     { "RSOUND.LOG", 0x0000, 0x0289, 0x0002 },   /* timer installer's tail: the AX saved at 0266 sits under the return address */
     { "END.EXE", 0x0000, 0x34EA, 0x0012 },   /* debrief score step: saved BP, 0Eh bytes of locals, SI */
@@ -1089,6 +1114,7 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "ASOUND.117", 0x005E, 0x005E, 0x0125 },
     { "SETUP.EXE", 0x0A72, 0x0A72, 0x0005 },
     { "SETUP.EXE", 0x0A77, 0x0A77, 0x0005 },
+    { "SETUP.EXE", 0x0991, 0x0991, 0x0005 },
     { "PLAYER.EXE", 0x13B9, 0x13B9, 0x0005 },
     { "PLAYER.EXE", 0x13C3, 0x13C3, 0x0005 },
     { "PLAYER.EXE", 0x13C8, 0x13C8, 0x0005 },
@@ -2109,6 +2135,7 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "PLAYER.EXE", 0x224B, 0x224B, 0x0006 },
     { "PLAYER.EXE", 0x24C0, 0x24C0, 0x0003 },
     { "SETUP.EXE", 0x0C1E, 0x0C1E, 0x0004 },
+    { "SETUP.EXE", 0x0B9D, 0x0B9D, 0x0005 },
     { "SETUP.EXE", 0x0F52, 0x0F52, 0x0029 },
     { "SETUP.EXE", 0x0F83, 0x0F83, 0x003C },
     { "SETUP.EXE", 0x10F0, 0x10F0, 0x0008 },
@@ -2993,6 +3020,7 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "PLAYER.EXE", 0x02A3, 0x13C8, 0x0005, 1, 1, "jump-table entry: far jump through the operand the loader patched in" },
     { "SETUP.EXE", 0x024C, 0x0A72, 0x0005, 1, 1, "jump-table entry: far jump through the operand the loader patched in" },
     { "SETUP.EXE", 0x024C, 0x0A77, 0x0005, 1, 1, "jump-table entry: far jump through the operand the loader patched in" },
+    { "SETUP.EXE", 0x024C, 0x0991, 0x0005, 1, 1, "jump-table entry: far jump through the operand the loader patched in" },
     { "ASOUND.117", 0x01B6, 0x005E, 0x0125, 114, 114, "Sound card detection: AdLib timer test on 388h, Sound Blaster Pro mixer test, Pro Audio Spectrum port test; stores the card type in cs:[5B] and [17F2], resets the voices (018F); stops after the STI at 0179 (the mov ax,0 and common exit at 017A stay original on that path)" },
     { "ASOUND.117", 0x01B6, 0x0A17, 0x001C, 14, 14, "AdLib overlay: run the PIT/AdLib set-up routine 0A5B, start the speaker timer with control byte 94h and counter byte 96h (0B57), then latch PIT counter 2 (control 80h) and read it until the reading rises above the one before (the counter wrapped), and return with interrupts off" },
     { "RSOUND.117", 0x023E, 0x0D07, 0x0033, 24, 24, "Roland overlay MPU-401 reset: with interrupts off, up to five times send FFh to port 331h and wait for status bit 7 clear (65535 reads), read 330h for the acknowledge FEh; on an acknowledge pause DS:[1524h] LOOP passes and AX = 0, else AX = 52h; STI and stop there (POPF_STOPS); the RET at 0D3A stays original continuation code" },
@@ -3391,6 +3419,16 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "SETUP.EXE", 0x0000, 0x0A67, 0x0009, 4, 4, "call 11DE, push AX, call 179E, pop BX and return" },
     { "SETUP.EXE", 0x0000, 0x0A70, 0x001C, 12, 12, "scaled random range via 17B0, 1870 and 1942" },
     { "SETUP.EXE", 0x0000, 0x0C1E, 0x0004, 2, 2, "DOS AH=09h print arm at 0C1E" },
+    { "SETUP.EXE", 0x0000, 0x0B9D, 0x0005, 2, 2, "terminal error exit: DOS 4C00h at 0B9D" },
+    { "SETUP.EXE", 0x01E1, 0x0050, 0x007E, 59, 1, "media check (decoded) 0050" },
+    { "SETUP.EXE", 0x01E1, 0x0141, 0x0081, 55, 1, "media check (decoded) 0141" },
+    { "SETUP.EXE", 0x01E1, 0x01C2, 0x008A, 62, 1, "media check (decoded) 01C2" },
+    { "SETUP.EXE", 0x01E1, 0x022C, 0x0005, 2, 1, "media check (decoded) 022C" },
+    { "SETUP.EXE", 0x01E1, 0x024C, 0x000A, 4, 1, "media check (decoded) 024C" },
+    { "SETUP.EXE", 0x01E1, 0x0256, 0x0007, 3, 1, "media check (decoded) 0256" },
+    { "SETUP.EXE", 0x01E1, 0x025D, 0x005E, 41, 1, "media check (decoded) 025D" },
+    { "SETUP.EXE", 0x01E1, 0x02BB, 0x001F, 18, 1, "media check (decoded) 02BB" },
+    { "SETUP.EXE", 0x01E1, 0x02DA, 0x0032, 26, 1, "media check (decoded) 02DA" },
     { "SETUP.EXE", 0x0000, 0x0D85, 0x0013, 8, 8, "forward 3 args to 0E97 and return" },
     { "SETUP.EXE", 0x0000, 0x0DC7, 0x0057, 30, 30, "DOS open file (INT 21h AH=3Dh) and error dispatch" },
     { "SETUP.EXE", 0x0000, 0x0E1E, 0x0057, 30, 30, "DOS create file (INT 21h AH=3Ch) and error dispatch" },
@@ -4063,6 +4101,33 @@ static FILE *nc_out;
 static const uint8_t *g_nc_img;         /* the program as loaded, before fixtures and test patches */
 static uint32_t g_nc_at, g_nc_size;
 
+/* p2fs: SETUP's media check (01E1:0050..00CD and 0141..030B, docs/census-encoded-code.json) is stored XORed with
+ * the low byte of each offset and runs decoded (the bootstrap at 01E1:0000 decodes it). Its instructions count
+ * here only for a routine of segment 01E1, only inside those two rows, only when the program's decoded rows hash
+ * to the pinned value (FNV-1a 64 of image ^ low offset byte over the 585 row bytes), and only while every one of
+ * the 585 bytes in memory equals that decoded transform of the loaded image. tools/encoded_code.py checks the
+ * same rows against their SHA-256 pins before the score credits them. */
+#define P2FS_ENC_BASE 0x1E10u
+#define P2FS_ENC_PIN 0x1a288325b35a1de4ULL
+static int g_nc_enc;
+static int p2fs_enc_row(uint16_t ip) { return (ip >= 0x0050 && ip < 0x00CE) || (ip >= 0x0141 && ip < 0x030C); }
+static int p2fs_enc_pinned(const uint8_t *img, uint32_t size)
+{
+    if (size < P2FS_ENC_BASE + 0x030C) return 0;
+    uint64_t h = 0xCBF29CE484222325ULL;
+    for (unsigned k = 0x0050; k < 0x030C; k++)
+        if (p2fs_enc_row((uint16_t)k)) h = (h ^ (uint8_t)(img[P2FS_ENC_BASE + k] ^ (k & 0xFF))) * 0x100000001B3ULL;
+    return h == P2FS_ENC_PIN;
+}
+static int p2fs_nc_encoded(const cpu_t *a, uint16_t from_cs, uint16_t here, uint32_t lin)
+{
+    if (!g_nc_enc || lin != P2FS_ENC_BASE + here || !p2fs_enc_row(here)) return 0;
+    for (unsigned k = 0x0050; k < 0x030C; k++)
+        if (p2fs_enc_row((uint16_t)k) && a->mem[phys(from_cs, (uint16_t)k)] != (uint8_t)(g_nc_img[P2FS_ENC_BASE + k] ^ (k & 0xFF)))
+            return 0;
+    return 1;
+}
+
 static void nc_begin(uint8_t *map)
 {
     memset(map, 0, 0x2000);
@@ -4083,6 +4148,10 @@ static int wait_prefix_boundary(const cpu_t *a, uint16_t cs, uint16_t entry_sp)
                (a->ip == 0x10D3 || a->ip == 0x10E6 || a->ip == 0x1118);
     if (entry_is("END.EXE", 0x0000, 0x4393))
         return a->seg[S_CS] == cs && a->ip == 0x4399 && a->icount == 1000 + 5 && a->r[R_SP] == (uint16_t)(entry_sp - 2);
+    /* p2fs: SETUP 1214 compares only the first characters again and again (no pointer step): equal non-zero
+     * first characters spin forever. The prefix ends at the second arrival at 121F, 14 clocks after the entry. */
+    if (entry_is("SETUP.EXE", 0x0000, 0x1214))
+        return a->seg[S_CS] == cs && a->ip == 0x121F && a->icount == 1000 + 14 && a->r[R_SP] == (uint16_t)(entry_sp - 2);
     if (entry_is("START.EXE", 0x0000, 0x8427))
         return a->seg[S_CS] == cs && a->ip == 0x842D && a->icount == 1000 + 5 && a->r[R_SP] == (uint16_t)(entry_sp - 2);
     return entry_is("ASOUND.117", 0x01B6, 0x025A) && a->seg[S_CS] == cs &&
@@ -4203,7 +4272,8 @@ static int run_to_ret(cpu_t *a, uint16_t entry_sp, int kind, int *steps, uint16_
                     !(entry_is("VGAME.EXE", 0x0000, 0xEE8E) && here >= 0xF0CC && here < 0xF0F4))
                     patched_end = 1;
             if (!g_nc_in_callee && (!depth_before || (kind == 3 && depth_before == 1)) && !patched_end &&
-                from_cs == cs && lin < g_nc_size && a->mem[phys(from_cs, here)] == g_nc_img[lin]) {
+                from_cs == cs && lin < g_nc_size &&
+                (a->mem[phys(from_cs, here)] == g_nc_img[lin] || p2fs_nc_encoded(a, from_cs, here, lin))) {
                 g_nc_track[here >> 3] |= (uint8_t)(1u << (here & 7));
                 const uint8_t modrm = a->mem[phys(from_cs, (uint16_t)(here + 1))];
                 nc_call = op == 0xE8 || op == 0x9A || (op == 0xFF && ((modrm >> 3) & 7) >= 2 && ((modrm >> 3) & 7) <= 3);
@@ -54464,6 +54534,12 @@ static const uint8_t stub1_[] = {0x9C,0x50,0x53,0x51,0x52,0x55,0x89,0xE5,0x2E,0x
 #undef XW16
 #undef XW8
     }
+    if (!strcmp(o->module,"SETUP.EXE") && o->seg==0x0237 && o->ip==0x005C && (s & 31) == 31) {
+        /* p2fs: one state in 32 holds an axis bit of the game port set at every read, so the LOOPNE from CX 0 runs
+         * all 65536 reads and the give-up arm (0237:008B) makes both counts FFFFh; about 655,000 clocks. */
+        g_io_force[0].port = 0x0201; g_io_force[0].and_ = 0xFFFF; g_io_force[0].or_ = (uint16_t)(1u + ((unsigned)s >> 5) % 3u);
+        g_cap_hint = 800000;
+    }
     if (!strcmp(o->module,"SETUP.EXE") && o->seg==0x0237 && o->ip==0x0094) {
         uint32_t rng_=(uint32_t)routine_seed(seed,o)+(uint32_t)s*2654435761u;
 #define XRAND() (rng_=rng_*1664525u+1013904223u,rng_>>16)
@@ -56426,7 +56502,7 @@ if (!strcmp(o->module, "SETUP.EXE") && o->seg == 0 && o->ip == 0x10B3) {
     r[R_SP] = 0xE000;
     flags = (uint16_t)(flags & (uint16_t)~(F_DF | F_TF));
     for (unsigned j_ = 0; j_ < 0x200; j_++) XW8(seg[S_SS], (uint16_t)(r[R_SP] - 0x200 + j_), XRAND());
-    for (unsigned j_ = 0; j_ < 4; j_++) { const uint16_t w_ = (uint16_t)XRAND(); XW16(seg[S_SS], (uint16_t)(r[R_SP] + 2 * j_), w_); small[j_] = w_; }
+    for (unsigned j_ = 0; j_ < 4; j_++) { const uint16_t word = (uint16_t)XRAND(); XW16(seg[S_SS], (uint16_t)(r[R_SP] + 2 * j_), word); small[j_] = word; }
     /* Exercise the countdown exit, sync-off exit, STI boundary and retrace-set exit. */
     XW8(dg_, 0x0E36, mode_ == 0 ? 0 : mode_ == 4 ? 2 : 1);
     XW8(dg_, 0x0E3D, mode_ == 1 ? 0 : 1);
@@ -59211,6 +59287,9 @@ static int fixture_chunk_43(fixture_ctx *fx)
             XSTUB_BX_AX(0x1942, 0xF240, 0xF808, XRAND(), XRAND());
         } else if (o->ip == 0x0C1E) {
             g_dos = 1; XJMP_RET(0x0C22);
+        } else if (o->ip == 0x0B9D) {
+            /* p2fs: DOS 4Ch is answered here and returns; the next byte (0BA2) becomes the RET */
+            g_dos = 1; XJMP_RET(0x0BA2);
         } else if (o->ip == 0x0D85) {
             seg[S_SS] = 0x6000; r[R_BP] = 0x8000; r[R_SP] = 0x7F00;
             XSTUB_BX_AX(0x0E97, 0xF200, 0xF800, XRAND(), XRAND());
@@ -59277,8 +59356,18 @@ static int fixture_chunk_43(fixture_ctx *fx)
             seg[S_SS] = 0x6000; r[R_BP] = 0x8000; r[R_SP] = 0x7F00; seg[S_DS] = 0x5000;
             XW16(seg[S_SS], (uint16_t)(r[R_SP] + 2), 0x2000);
             XW16(seg[S_SS], (uint16_t)(r[R_SP] + 4), 0x2100);
+            /* p2fs: the arguments sit just above the return address the harness pushes ([bp+4] = SP, [bp+6] =
+             * SP+2), and the harness's small words land there in half the states: name both strings in both. */
+            XW16(seg[S_SS], r[R_SP], 0x2000); XW16(seg[S_SS], (uint16_t)(r[R_SP] + 2), 0x2100);
+            fx->small[0] = 0x2000; fx->small[1] = 0x2100;
             XW8(seg[S_DS], 0x2000, (s & 1) ? 0 : (uint8_t)'A'); XW8(seg[S_DS], 0x2001, 0);
             XW8(seg[S_DS], 0x2100, (s & 2) ? 0 : (uint8_t)'B'); XW8(seg[S_DS], 0x2101, 0);
+            /* p2fs: state bit 2 with both strings non-empty gives equal first characters: the original's loop has
+             * no pointer step there and spins at 121F (a prefix proof, wait_prefix_boundary) */
+            if ((s & 7) == 4) {
+                XW8(seg[S_DS], 0x2100, (uint8_t)'A');
+                g_step_cap = 15;   /* both sides stop at the prefix's end: the body's room runs out at its second 121F (this chunk runs after the cap is chosen) */
+            }
         } else if (o->ip == 0x12D5) {
             seg[S_SS] = 0x6000; r[R_BP] = 0x8000; r[R_SP] = 0x7F00; seg[S_DS] = 0x5000;
             XW16(seg[S_SS], (uint16_t)(r[R_SP] + 2), 0x2000);
@@ -59303,7 +59392,16 @@ static int fixture_chunk_43(fixture_ctx *fx)
         } else if (o->ip == 0x172B || o->ip == 0x1735) {
             seg[S_SS] = 0x6000; r[R_BP] = 0x8000; r[R_SP] = 0x7F00;
             XW16(seg[S_SS], (uint16_t)(r[R_BP] + 4), (s & 1) ? 0u : 1u);
-            XJMP_RET(0x173C);
+            if (o->ip == 0x172B) {
+                /* p2fs: the word 172B pops is exit's saved CX (a LIVE_FRAMES word under the return address); with CH
+                 * clear (exit, not _cexit) the code test at 1731 runs. 173C becomes POP AX / RET, which takes the
+                 * saved word off again and returns to the harness. */
+                XW16(seg[S_SS], (uint16_t)(r[R_SP] - 4), (s & 6) == 2 ? (XRAND() & 0xFFu) : XRAND());
+                XW8(cs, 0x173C, 0x58); XW8(cs, 0x173D, 0xC3);
+                g_nend = 1; g_end_lo[0] = 0x173C; g_end_hi[0] = 0x173E;
+            } else {
+                XJMP_RET(0x173C);
+            }
         } else if (o->ip == 0x174B) {
             seg[S_SS] = 0x6000; r[R_SP] = 0x7F00;
         } else if (o->ip == 0x196E) {
@@ -59316,6 +59414,102 @@ static int fixture_chunk_43(fixture_ctx *fx)
             XW8(cs, 0x1CB5, 0xC3); XW8(cs, 0x1CB0, 0xC3);
             g_nend = 1; g_end_lo[0] = 0x1CB0; g_end_hi[0] = 0x1CB1;
         }
+    }
+    if (!strcmp(o->module, "SETUP.EXE") && o->seg == 0x01E1) {
+        /* p2fs: SETUP's media check runs decoded: the block 01E1:0050..0563 gets the bootstrap's own transform
+         * (each byte XOR the low byte of its offset) from the loaded image, as 01E1:0012..001C does it. Nothing else
+         * in the rows is touched; stubs and data live outside them. DS = CS (the bootstrap's) in most states.
+         * INT 10h and 13h are answered by the harness (g_p2fs_bios_cs): each call takes the next of 256 four-byte
+         * answers at CS:F800 (AX, then CF from bit 0 of the third byte; the index at CS:FCF0). The vectors also
+         * name a stub at CS:FD00 that would do the same (never reached). INT 1Eh's table is 5000:0100;
+         * the DOS vector (read and saved by 0141 and 025D) is CS:FF00, where the bootstrap's far jump ends a run:
+         * CMP AH,4Ch / JNE / ADD SP,10h (the exit leaves the eight saved words) / RET. DOS (21h) and the keyboard
+         * (16h) are answered by the harness. */
+        const uint32_t at_ = fx->at;
+        for (unsigned k = 0x0050; k < 0x0564; k++)
+            XW8(cs, (uint16_t)k, (uint8_t)(g_loaded_image[phys(cs, (uint16_t)k) - at_] ^ (k & 0xFF)));
+        const unsigned mode = (unsigned)(s & 7), sub = (unsigned)((s >> 3) & 7);
+        g_p2fs_mode = mode;
+        seg[S_SS] = 0x6000; r[R_SP] = 0x7F00;
+        seg[S_DS] = (mode == 7 && (o->ip == 0x0141 || o->ip == 0x01C2 || o->ip == 0x022C || o->ip == 0x02BB)) ? 0x5000 : cs;
+        seg[S_ES] = (uint16_t)(0x3000 + (XRAND() & 0x1FFF));
+        flags = (uint16_t)(flags & (0xFFFFu ^ F_DF));
+        if (o->ip == 0x02DA && (sub & 1)) flags |= F_DF;
+        XW16(cs, 0x0039, 1);                                       /* the bootstrap's pass count after its first pass */
+        g_p2fs_bios_cs = cs;
+        XW16(cs, 0x003B, 0xFF00); XW16(cs, 0x003D, cs);
+        XW16(0, 0x0040, 0xFD00); XW16(0, 0x0042, cs);              /* INT 10h */
+        XW16(0, 0x004C, 0xFD00); XW16(0, 0x004E, cs);              /* INT 13h */
+        XW16(0, 0x0078, 0x0100); XW16(0, 0x007A, 0x5000);          /* INT 1Eh: the disk parameter table */
+        XW16(0, 0x0084, 0xFF00); XW16(0, 0x0086, cs);              /* INT 21h */
+        for (unsigned k = 0; k < 16; k++) XW8(0x5000, (uint16_t)(0x0100 + k), XRAND());
+        {
+            static const uint8_t stub_[] = { 0x53, 0x2E,0x8B,0x1E,0xF0,0xFC, 0x2E,0x83,0x06,0xF0,0xFC,0x04,
+                0x2E,0x81,0x26,0xF0,0xFC,0xFC,0x03, 0x2E,0x8B,0x87,0x00,0xF8, 0x2E,0x8A,0x9F,0x02,0xF8,
+                0xD0,0xEB, 0x5B, 0xCA,0x02,0x00 };
+            static const uint8_t end_[] = { 0x80,0xFC,0x4C, 0x75,0x03, 0x83,0xC4,0x10, 0xC3 };
+            for (unsigned k = 0; k < sizeof stub_; k++) XW8(cs, (uint16_t)(0xFD00 + k), stub_[k]);
+            for (unsigned k = 0; k < sizeof end_; k++) XW8(cs, (uint16_t)(0xFF00 + k), end_[k]);
+            g_nend = 1; g_end_lo[0] = 0xFF00; g_end_hi[0] = (uint16_t)(0xFF00 + sizeof end_);
+            XW16(cs, 0xFCF0, 0);
+        }
+        /* The answers. A good-disk state (mode 0, 1) reads well and gives the unusual sector's data error (AH 10h)
+         * then a clean sector 3, for as long as the run asks; the others mix AH 10h, 0 and noise, carry half the
+         * time, and AL 7 (monochrome) often for the video-mode calls. */
+        for (unsigned k = 0; k < 256; k++) {
+            uint16_t ax; uint8_t cf;
+            if (mode <= 1) {
+                static const uint16_t good_ax[3] = { 0x0000, 0x1000, 0x0000 };
+                static const uint8_t good_cf[3] = { 0, 1, 0 };
+                const unsigned j = o->ip == 0x0050 ? (k == 0 ? 0u : 1u + (k - 1) % 2u) : k % 2u + 1u;
+                ax = good_ax[j]; cf = good_cf[j];
+                if (mode == 1 && k == 3) cf = 1;                    /* one retry of the sector-3 read */
+            } else {
+                const unsigned pick = XRAND() % 8;
+                ax = (uint16_t)(pick < 3 ? 0x1000 | (XRAND() & 0xFF) : pick < 5 ? (XRAND() & 0xFF) : pick == 5 ? 0x0007 : XRAND());
+                cf = (uint8_t)(XRAND() & 1);
+            }
+            XW16(cs, (uint16_t)(0xF800 + 4 * k), ax); XW8(cs, (uint16_t)(0xF802 + 4 * k), cf); XW8(cs, (uint16_t)(0xF803 + 4 * k), 0);
+        }
+        /* The volume label the find-first would bring: the DTA (0101) name field equals the decoded name at 00CE
+         * (good disks, and half the rest), else one byte differs. The media byte 0141 reads at 0000:BX, BX being
+         * the DOS vector's segment word (the AH=1Ch answer leaves BX), and the default drive's at DS:BX for 0050. */
+        {
+            const uint16_t dts = seg[S_DS] == cs ? cs : 0x5000;
+            for (unsigned k = 0; k < 8; k++) {
+                const uint8_t nb = (uint8_t)(g_loaded_image[phys(cs, (uint16_t)(0x00CE + k)) - at_] ^ ((0x00CE + k) & 0xFF));
+                XW8(dts, (uint16_t)(0x0109 + k), nb);
+                if (dts != cs) XW8(dts, (uint16_t)(0x00CE + k), nb);
+            }
+            if (mode > 1 && (sub & 1)) XW8(dts, (uint16_t)(0x0109 + (XRAND() % 6)), XRAND());
+            static const uint8_t media_[4] = { 0xFD, 0xF9, 0xF8, 0xF0 };
+            XW8(0, cs, mode <= 1 ? media_[sub & 1] : media_[XRAND() % 4]);
+            r[R_BX] = (uint16_t)(0xE000 + (XRAND() & 0x3FF));
+            XW8(seg[S_DS], r[R_BX], mode <= 1 || (sub & 2) ? 0xF8 : 0xF0);   /* F8h: a fixed disk, so drive A: */
+        }
+        /* The read buffer's two words: equal on good disks. */
+        {
+            uint16_t es_ = (uint16_t)((seg[S_ES] + 0x0200) & 0xF000);
+            if (es_ <= seg[S_ES]) es_ = seg[S_ES];
+            const uint16_t w_ = (uint16_t)XRAND();
+            XW16(es_, 0x0000, w_); XW16(es_, 0x0300, mode <= 1 || (sub & 4) ? w_ : (uint16_t)(w_ ^ 1));
+        }
+        r[R_BP] = (uint16_t)(mode <= 1 ? (sub & 1) : (XRAND() % 4));
+        r[R_SI] = (uint16_t)((sub & 1) ? 0x2601 : 0x4E01);
+        if (o->ip == 0x025D || o->ip == 0x02BB) r[R_SI] = (sub & 2) ? 0x041B : 0x031A;
+        if (o->ip == 0x02BB && seg[S_DS] != cs) {                   /* a short list of our own */
+            static const uint8_t rec_[] = { 3, 4, 'O', 'K', 0, 5, 6, 0, 0xFF, 0xFF };
+            for (unsigned k = 0; k < sizeof rec_; k++) XW8(0x5000, (uint16_t)(0x2000 + k), rec_[k]);
+            r[R_SI] = 0x2000;
+        }
+        if (o->ip == 0x0050) {
+            /* The eight words the bootstrap pushed (DX lowest): the CX word is where it stores SP, in scratch. */
+            const uint16_t words_[8] = { (uint16_t)XRAND(), (uint16_t)(0x7000 + (XRAND() & 0x1FE)), (uint16_t)XRAND(),
+                (uint16_t)XRAND(), (uint16_t)XRAND(), (uint16_t)XRAND(), (uint16_t)XRAND(), (uint16_t)XRAND() };
+            for (unsigned k = 0; k < 8; k++) XW16(seg[S_SS], (uint16_t)(r[R_SP] - 0x12 + 2 * k), words_[k]);
+        }
+        if (o->ip == 0x022C)
+            XW16(seg[S_SS], (uint16_t)(r[R_SP] - 4), 1 + XRAND() % 3);   /* 01C2's loop count */
     }
 #undef XJMP_RET
 #undef XSTUB_BX_AX
@@ -60433,6 +60627,7 @@ int main(int argc, char **argv)
         }
         memcpy(g_loaded_image, g_pristine + at, m->size);
         g_nc_img = g_loaded_image; g_nc_at = at; g_nc_size = m->size;
+        g_nc_enc = !strcmp(o->module, "SETUP.EXE") && o->seg == 0x01E1 && p2fs_enc_pinned(g_loaded_image, m->size);
         stub_driver_thunks(g_pristine, at, m, o);
         patch_image_for(g_pristine, o);
         memcpy(g_mem[0], g_pristine, MEM_SIZE);
@@ -60505,6 +60700,7 @@ int main(int argc, char **argv)
                 }
                 memcpy(g_loaded_image, g_pristine + at, m->size);
                 g_nc_img = g_loaded_image; g_nc_at = at; g_nc_size = m->size;
+                g_nc_enc = !strcmp(o->module, "SETUP.EXE") && o->seg == 0x01E1 && p2fs_enc_pinned(g_loaded_image, m->size);
                 stub_driver_thunks(g_pristine, at, m, o);
                 patch_image_for(g_pristine, o);
                 memcpy(g_mem[0], g_pristine, MEM_SIZE);
@@ -60525,7 +60721,7 @@ int main(int argc, char **argv)
                 memcpy(g_mem[1], g_pristine, MEM_SIZE);
             }
             /* batch bg: isolate optional fixture controls for this state. */
-            memset(g_io_force, 0, sizeof g_io_force); g_cap_hint = 0; g_stop_delta_on = 0;
+            memset(g_io_force, 0, sizeof g_io_force); g_cap_hint = 0; g_p2fs_bios_cs = 0; g_stop_delta_on = 0;
             uint16_t r[8], seg[4];
             for (int k = 0; k < 8; k++) r[k] = (uint16_t)rnd();
             for (int k = 0; k < 4; k++) seg[k] = (uint16_t)rnd();
@@ -60726,6 +60922,15 @@ int main(int argc, char **argv)
             const size_t window = (!strcmp(o->module, "F117.COM") && o->seg == 0 && o->ip == 0x03CB) ? (size_t)g_span :   /* its variables follow the code at 04E5 and are written when DS = CS */
             (reach + 8u > g_span ? (size_t)reach + 8u : g_span);
             int self_changed = memcmp(g_mem[0] + self, g_pristine + self, window) != 0;
+            if (self_changed && g_nc_enc && entry_is("SETUP.EXE", 0x01E1, 0x0050)) {
+                /* The media check writes its drive number to the extended
+                 * FCB at 00DC, in the gap between the decoded code rows.
+                 * The normal whole-memory comparison still checks its value. */
+                const uint32_t cell = phys(cs, 0x00DC);
+                self_changed = 0;
+                for (size_t k = 0; k < window && !self_changed; k++)
+                    if (self + k != cell && g_mem[0][self + k] != g_pristine[self + k]) self_changed = 1;
+            }
             if (self_changed && !strcmp(o->module, "ISOUND.LOG") && o->seg == 0 && o->ip == 0x0253) {
                 /* the call counter at cs:0251 lies inside the window and is written on every call */
                 const uint32_t cell = phys(cs, 0x0251);

@@ -79,6 +79,82 @@ class CoverTests(unittest.TestCase):
                                  {("START", 0x1000), ("END", 0x0010)}, set())
 
 
+class EncodedCoverTests(unittest.TestCase):
+    """SETUP's media-check rows run decoded: named credit there reads the validated decoded image, only at a pinned
+    row's exact instruction start in segment 01E1; any other address in the rows fails, data outside stays raw."""
+
+    def setUp(self):
+        import hashlib, json
+        from modules import Module
+        from encoded_code import decoded_view
+        sha = lambda blob: hashlib.sha256(blob).hexdigest()
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        root = Path(self.folder.name)
+        raw = b"synthetic file identity"
+        (root / "SETUP.EXE").write_bytes(raw)
+        image = bytearray(0x2400)
+        base = 0x1E10
+        image[base + 0x4F] = 0xCB                                   # RETF just below the transform
+        image[base + 0x50:base + 0x54] = bytes.fromhex("b83412c3")  # MOV AX,1234 / RET, decoded form
+        image[base + 0x54:base + 0x56] = bytes.fromhex("9090")      # transformed data after the row
+        decoded = bytes(image)
+        for ip in range(0x50, 0x564):
+            image[base + ip] ^= ip & 255
+        self.mod = Module("SETUP.EXE", 0, "exe", bytes(image), set())
+        spec = dict(module="SETUP", encoding="xor-ip-low", segment="01E1", start="0050", end_exclusive="0564",
+                    file_sha256=sha(raw), image_sha256=sha(image), bootstrap_sha256=sha(image[base:base + 0x39]),
+                    block_sha256=sha(image[base:base + 0x564]), transform_raw_sha256=sha(image[base + 0x50:base + 0x564]),
+                    decoded_block_sha256=sha(decoded[base:base + 0x564]), rows=[dict(
+                        ip="0050", length=4, count=2, raw_sha256=sha(image[base + 0x50:base + 0x54]),
+                        decoded_sha256=sha(decoded[base + 0x50:base + 0x54]),
+                        purpose="synthetic return", review="independent synthetic review")])
+        self.path = root / "review.json"
+        self.path.write_text(json.dumps(spec))
+        self.spec, self.root = spec, root
+        self.view = decoded_view({"SETUP": self.mod}, root, self.path)
+        self.insn = progress.encoded_insn({"SETUP": self.mod}, self.view)
+
+    def test_row_starts_decode_the_decoded_bytes(self):
+        self.assertEqual(self.insn("SETUP", 0x01E1, 0x0050).length, 3)
+        self.assertEqual(self.insn("SETUP", 0x01E1, 0x0053).kind, K_RET)
+        covered = progress.cover_bytes(["SETUP.EXE 01E1 0050 9: 0050 0053 |\n"], self.insn, {("SETUP", 0x1E60)}, set())
+        self.assertEqual(covered["SETUP"], set(range(0x1E60, 0x1E64)))
+
+    def test_any_other_address_in_a_row_is_refused(self):
+        from x86dec import DecodeError
+        for seg, ip in ((0x01E1, 0x0051), (0x01E1, 0x0052), (0x0000, 0x1E60), (0x01E0, 0x0060)):
+            with self.subTest(seg=seg, ip=ip), self.assertRaises(DecodeError):
+                self.insn("SETUP", seg, ip)
+        with self.assertRaises(DecodeError):
+            progress.cover_bytes(["SETUP.EXE 0000 1E60 9: 1E60 |\n"], self.insn, {("SETUP", 0x1E60)}, set())
+
+    def test_outside_the_rows_the_shipped_image_decodes_as_before(self):
+        from x86dec import decode
+        self.assertEqual(self.insn("SETUP", 0x01E1, 0x004F).kind, K_RET)          # bootstrap: plain bytes
+        for ip in (0x0056, 0x0100):                                                # transformed data, past the row
+            with self.subTest(ip=ip):
+                self.assertEqual(self.insn("SETUP", 0x01E1, ip).length, decode(self.mod.image, 0x1E10 + ip, ip).length)
+
+    def test_a_shipped_instruction_running_into_a_row_is_refused(self):
+        from x86dec import DecodeError
+        image = bytearray(self.mod.image)
+        image[0x1E5E] = 0xB8                                                       # MOV AX,imm16 over 1E5E..1E60
+        mod = type(self.mod)("SETUP.EXE", 0, "exe", bytes(image), set())
+        insn = progress.encoded_insn({"SETUP": mod}, self.view)
+        with self.assertRaises(DecodeError):
+            insn("SETUP", 0x01E1, 0x004E)
+
+    def test_the_view_keeps_every_hash_check(self):
+        import copy, json
+        from encoded_code import decoded_view
+        spec = copy.deepcopy(self.spec)
+        spec["rows"][0]["decoded_sha256"] = "0" * 64
+        self.path.write_text(json.dumps(spec))
+        with self.assertRaisesRegex(ValueError, "hash differs"):
+            decoded_view({"SETUP": self.mod}, self.root, self.path)
+
+
 class RefreshTests(unittest.TestCase):
     def refresh(self, rows, covered):
         with tempfile.TemporaryDirectory() as folder:

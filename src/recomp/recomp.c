@@ -377,6 +377,22 @@ static int shadow_run(machine_t *m, const recomp_override *o)
     return 1;                                                     /* the machine now holds the original's result */
 }
 
+/* SETUP's media check is stored XOR-encoded and made executable by its
+ * bootstrap. These overrides describe the decoded rows, so require the whole
+ * reviewed code to be in that state before dispatching any of them. The file
+ * hash and registered segment identify the one supported representation. */
+static int setup_media_decoded(const instance *in, const cpu_t *c)
+{
+    const uint32_t base = 0x1E10u;
+    if (!in->mod || in->mod->size < base + 0x030Cu) return 0;
+    for (unsigned ip = 0x0050; ip < 0x030C; ip++) {
+        if (ip >= 0x00CE && ip < 0x0141) continue;
+        if (c->mem[phys(c->seg[S_CS], (uint16_t)ip)] !=
+            (uint8_t)(in->mod->image[base + ip] ^ (ip & 0xFFu))) return 0;
+    }
+    return 1;
+}
+
 int recomp_override_step(machine_t *m)
 {
     cpu_t *c = &m->cpu;
@@ -428,7 +444,11 @@ int recomp_override_step(machine_t *m)
          * file's own bytes. */
         {
             const uint32_t at = lin - in->lo;
-            if (in->mod && at < in->mod->size) {
+            if (is_parity(o) && o->file_hash == SETUP_47304 && o->seg == 0x01E1 &&
+                ((o->ip >= 0x0050 && o->ip < 0x00CE) ||
+                 (o->ip >= 0x0141 && o->ip < 0x030C))) {
+                if (!setup_media_decoded(in, c)) return 0;
+            } else if (in->mod && at < in->mod->size) {
                 if (c->mem[lin] != in->mod->image[at]) return 0;
             } else if (in->img && at < in->img_len && c->mem[lin] != in->img[at]) return 0;
         }

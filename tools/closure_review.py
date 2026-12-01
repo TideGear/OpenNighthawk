@@ -1,0 +1,910 @@
+#!/usr/bin/env python3
+"""closure_review.py - enumerate every entry mechanism the P2 inventory must close (docs/closure-review.md).
+
+    py -I tools/closure_review.py --data D:/GOG/F-117A --census D:/f117-gate/census.tsv
+                                  --route-cover D:/f117-gate/route-cover-20261020b --out DIR
+
+Read-only. Needs the unpacked images (recompiler/modules.py; set F117R_CPU_DLL to a copy of
+f117cpu_api.dll when build/ has none). Writes DIR/sites.tsv (one row per site, with the mechanical
+evidence) and DIR/summary.txt. The verdicts in docs/closure-review.md are this listing plus the
+hand-checked notes in REVIEWED below; a site the script finds that REVIEWED does not name is
+reported as `unresolved` with its reason; a stale REVIEWED key fails the run.
+
+Known code is every instruction decoded from an inventory source, with its real code segment:
+  - the module's declared entries and every validated route-capture instruction, walked under near
+    and far control flow (recompiler/discover.py, heuristics off: no gap or prologue guesses);
+  - census row entries, docs/census-code.tsv entries and non-data docs/reference-reviewed.tsv entries.
+Encoded reviewed bytes are included in the inventory, but are not decoded and walked by this tool.
+Inventory bytes are those sources' byte ranges (census rows, executed bytes, reviewed static, encoded
+rows, reference entries, dead tables); a target is `in` when it starts an instruction of known code
+inside them.
+
+Sites, per module:
+  ind-mem / ind-reg   FF /2 /3 /4 /5 (near and far, memory and register forms)
+  retf-dispatch       RET/RETF/IRET straight after a PUSH (a pushed address used as a jump)
+  vector-set          INT 21h with AH=25h; MOV to [0000:4n] through a segment register loaded with 0
+  vector-get          INT 21h with AH=35h (the old handler a chain far-jump reaches)
+  mouse-callback      INT 33h with AX=000Ch / 0014h
+  cs-write            a store through a CS override, or through ES/DS/SS loaded from CS (PUSH CS; POP r /
+                      MOV r,CS), and REP MOVS/STOS with ES from CS: writes into a code segment
+  slot-table          runs of EA 0000:0000 entry slots (filled by the segment binder at start-up)
+  changed-capture     a route capture whose bytes differ from the image (run-time modified code)
+"""
+import argparse
+import collections
+import glob
+import hashlib
+import json
+import os
+import struct
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(ROOT, "recompiler"))
+
+import census_classify as cc  # noqa: E402
+import progress  # noqa: E402
+from discover import Discovery  # noqa: E402
+from x86dec import (DecodeError, K_CALLIND, K_INVALID, K_JMPIND, K_RET, S_CS, S_DS, S_ES, S_SS,  # noqa: E402
+                    decode)
+
+SEGREG = {0: "ES", 1: "CS", 2: "SS", 3: "DS"}
+
+
+def load(data_dir):
+    from modules import load_all
+    return {progress.module_key(m.name): m for m in load_all(data_dir)}
+
+
+def route_starts(route_dir, mods):
+    """Accepted capture instructions {(module): {(seg, ip)}} and the changed ones, by the rules of
+    census_classify.route_instructions (identity, image bytes outside relocations, bound slots and
+    reviewed runtime jumps)."""
+    rj = cc.read_runtime_jumps(mods)
+    slots = {n: cc.slot_bytes(m.image) for n, m in mods.items()}
+    reloc = {n: m.reloc_bytes() for n, m in mods.items()}
+    records = collections.defaultdict(set)
+    for path in sorted(glob.glob(os.path.join(route_dir, "*.cov"))):
+        route = os.path.basename(path)[:-4]
+        with open(path, encoding="utf-8") as source:
+            for line in source:
+                if not line.strip() or line.startswith("#"):
+                    continue
+                a = line.split()
+                records[(progress.module_key(a[0]), int(a[1], 16), int(a[2], 16), int(a[3], 16),
+                         bytes.fromhex(a[4]))].add(route)
+    ok, changed = collections.defaultdict(set), []
+    for (name, h, seg, ip, raw), routes in sorted(records.items()):
+        mod = mods.get(name)
+        if mod is None or mod.file_hash != h:
+            changed.append((name, seg, ip, raw, "identity", routes))
+            continue
+        off = mod.off(seg, ip)
+        try:
+            ins = decode(mod.image, off, ip)
+        except DecodeError:
+            ins = None
+        if ins is None or ins.kind == K_INVALID or off + ins.length > len(mod.image):
+            changed.append((name, seg, ip, raw, "decode", routes))
+            continue
+        bound = mod.image[off:off + 5] == cc.SLOT and off in slots[name] and raw[0] == 0xEA
+        reviewed = (name, seg, ip) in rj and mod.image[off:off + 5] == cc.SLOT and raw[0] == 0xEA
+        if not (bound or reviewed) and any(mod.image[off + k] != raw[k] for k in range(min(4, ins.length))
+                                           if off + k not in reloc[name]):
+            changed.append((name, seg, ip, raw, "changed", routes))
+            continue
+        ok[name].add((seg, ip))
+    return ok, changed
+
+
+def inventory(mods, census, data_dir, starts):
+    """{module: set of linear bytes} for every inventory source, and the seeds of known code."""
+    inv, data_like, seeds = collections.defaultdict(set), collections.defaultdict(set), collections.defaultdict(list)
+    for module, pairs in starts.items():
+        mod = mods[module]
+        for seg, ip in pairs:
+            ins = decode(mod.image, mod.off(seg, ip), ip)
+            inv[module].update(range(seg * 16 + ip, seg * 16 + ip + ins.length))
+    rows = cc.load_rows(census)
+    for module, linear, size in rows:
+        inv[module].update(range(linear, linear + size))
+        if size:                    # a zero-byte row is an entry the census walk could not decode: listed, not seeded
+            seeds[module].append((linear, "census"))
+    static = cc.reviewed_code_bytes(mods)
+    for module, span in static.items():
+        inv[module] |= span
+    with open(cc.CODE_TABLE, encoding="utf-8") as source:
+        for line in source:
+            if line.strip() and not line.startswith("#"):
+                f = line.split("\t")
+                seeds[f[0]].append((int(f[1], 16) * 16 + int(f[2], 16), "census-code", int(f[1], 16)))
+    from encoded_code import reviewed_bytes
+    for module, span in reviewed_bytes(mods, data_dir, os.path.join(ROOT, "docs", "census-encoded-code.json"),
+                                       static).items():
+        inv[module] |= span
+    for e in cc.read_reference_reviewed():
+        span = range(e["start"], e["start"] + e["bytes"])
+        if e["status"] == "data":
+            data_like[e["module"]].update(span)
+        else:
+            inv[e["module"]].update(span)
+            seeds[e["module"]].append((e["start"], "reference"))
+    for module, span in cc.read_data_table().items():
+        data_like[module] |= span
+    executed = {m: set() for m in inv}
+    for module, pairs in starts.items():
+        mod = mods[module]
+        for seg, ip in pairs:
+            executed[module].update(range(seg * 16 + ip, seg * 16 + ip + decode(mod.image, mod.off(seg, ip), ip).length))
+    for module in list(inv):            # data a person has read is not code, unless a route executed it
+        inv[module] -= data_like[module] - executed.get(module, set())
+        seeds[module] = [s for s in seeds[module] if s[0] not in data_like[module] or s[0] in executed[module]]
+    dead = cc.read_dead_ranges()
+    return rows, inv, data_like, dead, seeds
+
+
+class Known:
+    """Known code of one module: Discovery from entries, captures and inventory seeds, no heuristics. add() seeds
+    further targets (resolved indirect targets, installed handlers) and walks them."""
+
+    def __init__(self, mod, starts, seeds):
+        self.m = mod
+        d = Discovery(mod, log=lambda *a: None)
+        d.run(coverage=sorted(starts), heuristics=False)
+        self.d = d
+        self.segs = sorted(set(d.code_segs) | {s for s, _ in starts})
+        self.add([(item[2] if len(item) > 2 else None, item[0], item[1]) for item in seeds])
+
+    def add(self, items):
+        """items: (seg or None, linear, why). Returns the number of new instructions."""
+        before = len(self.d.owner)
+        for seg, linear, why in items:
+            if seg is None:
+                seg = self.seg_for(linear)
+            if seg is None:
+                continue
+            ip = linear - seg * 16
+            if 0 <= ip <= 0xFFFF:
+                self.d.add_seed(seg, ip, why)
+        self.d.drain()
+        self.insns = {}             # linear -> (seg, ip, ins), first spelling wins
+        for (seg, ip), r in sorted(self.d.owner.items()):
+            self.insns.setdefault(seg * 16 + ip, (seg, ip, r.insns[ip]))
+        return len(self.d.owner) - before
+
+    def seg_for(self, linear):
+        return max((s for s in self.segs if s * 16 <= linear and linear - s * 16 <= 0xFFFF), default=None)
+
+
+def word(mod, seg, ip):
+    o = mod.off(seg, ip)
+    if 0 <= o and o + 2 <= len(mod.image):
+        return struct.unpack("<H", mod.image[o:o + 2])[0]
+    return None
+
+
+# ---- instruction semantics (capstone gives operand access; x86dec gives the project's lengths) -------------------
+
+_CS = None
+
+
+def cs_insn(ins):
+    global _CS
+    import capstone
+    if _CS is None:
+        _CS = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_16)
+        _CS.detail = True
+    got = list(_CS.disasm(bytes(ins.raw), ins.ip))
+    return got[0] if got and got[0].size == ins.length else None
+
+
+def text(ins):
+    c = cs_insn(ins)
+    return ("%s %s" % (c.mnemonic, c.op_str)).strip() if c else ins.raw.hex()
+
+
+def direct_mem(ins):
+    """(offset, segment register name or None, width) of a [disp16] operand (mod 0 rm 6, or A0-A3 moffs)."""
+    if ins.op in (0xA0, 0xA1, 0xA2, 0xA3):
+        return ins.imm, SEGREG.get(ins.seg_ovr, "DS"), 1 + (ins.op & 1)
+    m = ins.modrm
+    if m is not None and not m.is_reg and m.mod == 0 and m.rm == 6:
+        return m.disp, SEGREG.get(ins.seg_ovr, "DS"), None
+    return None
+
+
+def writes_memory(ins):
+    """True when the instruction writes its modrm/moffs memory operand."""
+    import capstone
+    from capstone import x86 as X
+    c = cs_insn(ins)
+    if c is None:
+        return False
+    if ins.op in (0xA2, 0xA3):
+        return True
+    for o in c.operands:
+        if o.type == X.X86_OP_MEM and (o.access & capstone.CS_AC_WRITE):
+            return True
+    return False
+
+
+class Module:
+    """Known code of one module in linear order, with helpers for cells, writers and look-backs."""
+
+    def __init__(self, name, mod, known, inv):
+        self.name, self.m, self.k, self.inv = name, mod, known, inv
+        self.lins = sorted(known.insns)
+        self.index = {lin: i for i, lin in enumerate(self.lins)}
+        self.ds = known.d.dgroup if mod.kind == "exe" else None
+        self.starts = set(known.insns)
+        self._writers = None
+
+    def ins(self, lin):
+        return self.k.insns[lin]
+
+    def back(self, lin, n=8):
+        """Up to n preceding instructions in linear order that fall through into each other."""
+        out, i = [], self.index[lin]
+        cur = lin
+        while i > 0 and len(out) < n:
+            p = self.lins[i - 1]
+            s, ip, pi = self.k.insns[p]
+            if p + pi.length != cur:
+                break
+            out.append((p, s, ip, pi))
+            cur, i = p, i - 1
+        return out
+
+    def seg_value(self, seg_name, seg):
+        if seg_name == "CS":
+            return seg
+        if seg_name in ("DS", "SS"):
+            return self.ds
+        return None
+
+    def writers(self):
+        """{offset: [(lin, seg, ip, ins, segname)]} of every known instruction writing a [disp16] operand."""
+        if self._writers is None:
+            w = collections.defaultdict(list)
+            for lin in self.lins:
+                seg, ip, ins = self.k.insns[lin]
+                d = direct_mem(ins)
+                if d and writes_memory(ins):
+                    w[d[0]].append((lin, seg, ip, ins, d[1]))
+                    if (ins.op & 1) or ins.op in (0x8C, 0x8F, 0xC7, 0xA3) or ins.op in (0xC4, 0xC5):
+                        w[(d[0] + 1) & 0xFFFF].append((lin, seg, ip, ins, d[1]))
+            self._writers = w
+        return self._writers
+
+    def address_taken(self, off):
+        """Known instructions with a 16-bit immediate equal to the cell offset (MOV reg/mem, PUSH, arithmetic)."""
+        out = []
+        for lin in self.lins:
+            seg, ip, ins = self.k.insns[lin]
+            if ins.imm_size == 2 and ins.imm == off and ins.op not in (0xE8, 0xE9, 0x9A, 0xEA):
+                out.append((lin, seg, ip, ins))
+            elif ins.op == 0x8D and ins.modrm and ins.modrm.mod == 0 and ins.modrm.rm == 6 and ins.modrm.disp == off:
+                out.append((lin, seg, ip, ins))
+        return out
+
+    def static_word(self, seg, off):
+        if seg is None:
+            return None
+        o = self.m.off(seg, off)
+        if 0 <= o and o + 2 <= len(self.m.image):
+            return struct.unpack("<H", self.m.image[o:o + 2])[0], (o in self.m.relocs)
+        return None
+
+    def value_written(self, lin):
+        """What a writer stores: ('imm', v), ('cs', seg), ('oldvec', ah35 int), or ('computed', text)."""
+        seg, ip, ins = self.k.insns[lin]
+        if ins.op in (0xC7, 0xC6):
+            return ("imm", ins.imm)
+        if ins.op == 0x8C and ins.modrm.reg == 1:
+            return ("cs", seg)
+        src = None
+        if ins.op in (0x89, 0x88):
+            src = ins.modrm.reg
+        elif ins.op in (0xA3, 0xA2):
+            src = 0
+        elif ins.op == 0x8C:
+            sreg = ins.modrm.reg
+            for p, s, pip, pi in self.back(lin):
+                if pi.op == 0xCD and pi.imm == 0x21:
+                    ah = self.ah_before(p)
+                    if ah == 0x35:
+                        return ("oldvec", self.al_before(p))
+                    break
+                if pi.op == 0x0E and sreg in (0, 3):   # push cs ... pop es/ds
+                    return ("cs", s)
+            return ("computed", text(ins))
+        if src is not None:
+            for p, s, pip, pi in self.back(lin):
+                if pi.op == 0xB8 + src:
+                    return ("imm", pi.imm) if (self.m.off(s, pip) + 1) not in self.m.relocs else ("seg", pi.imm)
+                if pi.op == 0x8C and pi.modrm.is_reg and pi.modrm.rm == src and pi.modrm.reg == 1:
+                    return ("cs", s)
+                if pi.op == 0xCD and pi.imm == 0x21 and src == 3 and self.ah_before(p) == 0x35:
+                    return ("oldvec", self.al_before(p))
+                if self.sets_reg(pi, src):
+                    break
+        return ("computed", text(ins))
+
+    @staticmethod
+    def sets_reg(ins, r):
+        c = cs_insn(ins)
+        if c is None:
+            return True
+        try:
+            _read, written = c.regs_access()
+        except Exception:
+            return True
+        names = {0: ("ax", "al", "ah"), 1: ("cx", "cl", "ch"), 2: ("dx", "dl", "dh"), 3: ("bx", "bl", "bh"),
+                 4: ("sp",), 5: ("bp",), 6: ("si",), 7: ("di",)}[r]
+        return any(c.reg_name(x) in names for x in written) or ins.op in (0xCD, 0xE8, 0x9A) or ins.kind != "normal"
+
+    def ah_before(self, lin):
+        for p, s, ip, pi in self.back(lin, 6):
+            if pi.op == 0xB0:
+                continue
+            if pi.op == 0xB4:
+                return pi.imm
+            if pi.op == 0xB8:
+                return pi.imm >> 8
+            if self.sets_reg(pi, 0):
+                return None
+        return None
+
+    def al_before(self, lin):
+        for p, s, ip, pi in self.back(lin, 6):
+            if pi.op == 0xB4:
+                continue
+            if pi.op == 0xB0:
+                return pi.imm
+            if pi.op == 0xB8:
+                return pi.imm & 0xFF
+            if self.sets_reg(pi, 0):
+                return None
+        return None
+
+
+# ---- indirect transfer analysis -------------------------------------------------------------------------------------
+
+REGS16 = ("ax", "cx", "dx", "bx", "sp", "bp", "si", "di")
+
+
+def describe_cell(M, seg, off, segname, far):
+    """Static value and writers of a [disp16] pointer cell. Returns (evidence text, value list or None)."""
+    base = M.seg_value(segname, seg)
+    words = [off] + ([(off + 2) & 0xFFFF] if far else [])
+    ev, values = [], []
+    known = True
+    for k, w in enumerate(words):
+        st = M.static_word(base, w)
+        part = "seg" if k else "off"
+        if st is None:
+            ev.append("%s %s:%04X static ?" % (part, segname, w))
+            known = False
+            vals = []
+        else:
+            ev.append("%s %s:%04X static %04X%s" % (part, segname, w, st[0], " (reloc)" if st[1] else ""))
+            vals = [("static", st[0])]
+        for lin, s, ip, ins, sn in M.writers().get(w, []):
+            d = direct_mem(ins)
+            if d[0] != w:          # a word write that starts one byte below
+                pass
+            v = M.value_written(lin)
+            ev.append("  writer %04X:%04X %s [%s:] -> %s" % (s, ip, text(ins), sn, "%s %s" % (v[0], v[1] if not isinstance(v[1], int) else "%04X" % v[1])))
+            vals.append(v)
+            if v[0] == "computed":
+                known = False
+        taken = [a for a in M.address_taken(w) if not (direct_mem(a[3]) and direct_mem(a[3])[0] == w)]
+        if taken:
+            ev.append("  address-taken %s" % ", ".join("%04X:%04X %s" % (a[1], a[2], text(a[3])) for a in taken[:6]))
+        values.append(vals)
+    return ev, values, known
+
+
+def reg_source(M, lin, r):
+    """The instruction that last set register r before lin in straight-line code, or None."""
+    for p, s, ip, pi in M.back(lin, 12):
+        if M.sets_reg(pi, r):
+            return p, s, ip, pi
+    return None
+
+
+def table_bound(M, lin, r):
+    for p, s, ip, pi in M.back(lin, 10):
+        if pi.op in (0x81, 0x83) and pi.modrm and pi.modrm.is_reg and pi.modrm.reg == 7 and pi.modrm.rm == r:
+            n = pi.imm if pi.op == 0x81 else (pi.imm - 256 if pi.imm >= 0x80 else pi.imm)
+            return n, "%04X:%04X %s" % (s, ip, text(pi))
+        if pi.op == 0x3D and r == 0:
+            return pi.imm, "%04X:%04X %s" % (s, ip, text(pi))
+        if pi.op in (0x80,) and pi.modrm and pi.modrm.is_reg and pi.modrm.reg == 7 and (pi.modrm.rm & 3) == r:
+            return pi.imm, "%04X:%04X %s" % (s, ip, text(pi))
+        if pi.op == 0x3C and r == 0:
+            return pi.imm, "%04X:%04X %s" % (s, ip, text(pi))
+    return None, None
+
+
+def seg_from_cs(M, lin, sreg):
+    """True when segment register sreg (0 ES, 3 DS, 2 SS) holds CS at lin: PUSH CS / POP sreg, or MOV r,CS ...
+    MOV sreg,r, in the straight-line code before lin."""
+    for p, s, ip, pi in M.back(lin, 16):
+        if pi.op == 0x8E and pi.modrm.reg == sreg:
+            if not pi.modrm.is_reg:
+                return False
+            src = reg_source(M, p, pi.modrm.rm)
+            return bool(src and src[3].op == 0x8C and src[3].modrm.is_reg and src[3].modrm.reg == 1)
+        if pi.op in (0x07, 0x1F, 0x17) and {0x07: 0, 0x1F: 3, 0x17: 2}[pi.op] == sreg:
+            prev = M.back(p, 1)
+            return bool(prev and prev[0][3].op == 0x0E)
+        if (pi.op == 0xC4 and sreg == 0) or (pi.op == 0xC5 and sreg == 3):
+            return False
+    return False
+
+
+def seg_value_at(M, lin, sreg):
+    """The module segment sreg holds at lin when straight-line code shows it: CS, or a relocated immediate."""
+    if seg_from_cs(M, lin, sreg):
+        return M.ins(lin)[0]
+    for p, s, ip, pi in M.back(lin, 16):
+        if pi.op == 0x8E and pi.modrm.reg == sreg:
+            if not pi.modrm.is_reg:
+                return None
+            src = reg_source(M, p, pi.modrm.rm)
+            if src and 0xB8 <= src[3].op <= 0xBF and (M.m.off(src[1], src[2]) + 1) in M.m.relocs:
+                return src[3].imm
+            return None
+        if pi.op in (0x07, 0x1F, 0x17) and {0x07: 0, 0x1F: 3, 0x17: 2}[pi.op] == sreg:
+            return None
+        if (pi.op == 0xC4 and sreg == 0) or (pi.op == 0xC5 and sreg == 3):
+            return None
+    return None
+
+
+def seg_is_zero(M, lin, sreg):
+    """True when sreg was loaded with zero (XOR r,r or MOV r,0 then MOV sreg,r) in the straight-line code."""
+    for p, s, ip, pi in M.back(lin, 16):
+        if pi.op == 0x8E and pi.modrm.reg == sreg:
+            if not pi.modrm.is_reg:
+                return False
+            src = reg_source(M, p, pi.modrm.rm)
+            if not src:
+                return False
+            si = src[3]
+            if 0xB8 <= si.op <= 0xBF and si.imm == 0 and (M.m.off(src[1], src[2]) + 1) not in M.m.relocs:
+                return True
+            return si.op in (0x31, 0x33, 0x29, 0x2B) and si.modrm.is_reg and si.modrm.reg == si.modrm.rm
+        if pi.op in (0x07, 0x1F, 0x17) and {0x07: 0, 0x1F: 3, 0x17: 2}[pi.op] == sreg:
+            return False
+        if (pi.op == 0xC4 and sreg == 0) or (pi.op == 0xC5 and sreg == 3):
+            return False
+    return False
+
+
+# ---- target resolution ------------------------------------------------------------------------------------------------
+# A target is ('code', seg, ip), ('null', why), ('external', why) or ('unknown', why).
+
+
+def cell_targets(M, seg, d, far, values):
+    """Targets of a pointer cell from its static value and writer values (describe_cell). A null target counts
+    only when nothing writes the word; whether the call is guarded is shown by guard()."""
+    offs = values[0]
+    off_written = any(v[0] != "static" for v in offs)
+    out = []
+    if not far:
+        for v in offs:
+            if v[0] == "static":
+                out.append(("null", "static 0") if v[1] == 0 else ("code", seg, v[1]))
+            elif v[0] == "imm":
+                out.append(("code", seg, v[1]))
+            elif v[0] == "oldvec":
+                out.append(("external", "old INT %02Xh vector" % v[1] if v[1] is not None else "old vector"))
+            else:
+                out.append(("unknown", v[1]))
+        return out
+    segs = []
+    for v in values[1]:
+        if v[0] == "static":
+            st = M.static_word(M.seg_value(d[1], seg), (d[0] + 2) & 0xFFFF)
+            if st and st[1]:
+                segs.append(("seg", v[1]))
+            elif v[1] == 0:
+                segs.append(("null", 0))
+            else:
+                segs.append(("unknown", "unrelocated segment %04X" % v[1]))
+        elif v[0] in ("cs", "seg"):
+            segs.append(("seg", v[1]))
+        elif v[0] == "oldvec":
+            segs.append(("external", "old INT %02Xh vector" % v[1] if v[1] is not None else "old vector"))
+        else:
+            segs.append(("unknown", v[1]))
+    for o in offs:
+        for sg in segs:
+            if o[0] == "oldvec" or sg[0] == "external":
+                out.append(("external", sg[1] if sg[0] == "external" else "old vector"))
+            elif o[0] == "static" and o[1] == 0 and not off_written:
+                out.append(("null", "offset word static 0, never written"))
+            elif sg[0] == "null":
+                out.append(("null", "segment word static 0") if o[0] == "static" else ("unknown", "offset written, segment 0"))
+            elif o[0] in ("static", "imm") and sg[0] == "seg":
+                out.append(("code", sg[1], o[1]))
+            else:
+                out.append(("unknown", "%s / %s" % (o[1], sg[1])))
+    return out
+
+
+def vector_targets(M, lin):
+    """INT 21h AH=25h: DS:DX when DX is an immediate and DS holds CS; a restore from a saved cell is external."""
+    seg, ip, ins = M.ins(lin)
+    dx = reg_source(M, lin, 2)
+    if dx is None:
+        return [("unknown", "DX not set in straight-line code")]
+    di = dx[3]
+    ds = seg_value_at(M, lin, 3)
+    if di.op == 0xBA and ds is not None:
+        return [("code", ds, di.imm)]
+    if di.op == 0xC5:                       # lds dx, [cell]: restoring a vector saved by AH=35h
+        d = direct_mem(di)
+        if d is None:
+            return [("unknown", "DS:DX from %s" % text(di))]
+        vals = [M.value_written(w[0]) for k in (0, 2) for w in M.writers().get((d[0] + k) & 0xFFFF, [])]
+        if not vals:
+            base = M.seg_value(d[1], seg)
+            off, sg = M.static_word(base, d[0]), M.static_word(base, (d[0] + 2) & 0xFFFF)
+            if off and sg and sg[1]:
+                return [("code", sg[0], off[0])]
+            return [("unknown", "DS:DX from %s, static %s:%s, never written" % (
+                text(di), "%04X" % sg[0] if sg else "?", "%04X" % off[0] if off else "?"))]
+        if vals and all(v[0] == "oldvec" for v in vals):
+            return [("external", "restores the vector saved by INT 21h AH=35h (%s)" % text(di))]
+        return [("unknown", "DS:DX from %s, writers %s" % (text(di), sorted(set(v[0] for v in vals))))]
+    if di.op == 0xBA:
+        return [("unknown", "DX=%04X with DS not shown to be CS" % di.imm)]
+    return [("unknown", "DX from %s" % text(di))]
+
+
+def table_targets(M, lin, ins):
+    """jmp/call word [CS:] [bx+disp] with a bound found: the table words (index already doubled by the code)."""
+    seg = M.ins(lin)[0]
+    m = ins.modrm
+    r = {7: 3, 4: 6, 5: 7}.get(m.rm)
+    if r is None or m.mod != 2 or ins.modrm.reg not in (2, 4):
+        return None, "not a word table form"
+    tseg = seg if ins.seg_ovr == S_CS else M.seg_value(SEGREG.get(ins.seg_ovr, "DS"), seg)
+    n, why = table_bound(M, lin, r)
+    if n is None or tseg is None:
+        return None, "no bound found"
+    out = []
+    for k in range(n + 1):
+        w = M.static_word(tseg, (m.disp + 2 * k) & 0xFFFF)
+        if w is None:
+            return None, "table outside image"
+        out.append(("code", seg, w[0]))
+    return out, "%d entries at %04X:%04X, bound %s" % (n + 1, tseg, m.disp, why)
+
+
+def guard(M, lin, off):
+    """A zero test of the cell word before the site: CMP [off],0 or MOV CX,[off] ... JCXZ, in the 24 instructions
+    before it."""
+    i = M.index[lin]
+    for p in M.lins[max(0, i - 24):i]:
+        s, ip, pi = M.k.insns[p]
+        d = direct_mem(pi)
+        if d and d[0] == off and pi.op in (0x83, 0x81, 0x80) and pi.modrm.reg == 7 and pi.imm == 0:
+            return "%04X:%04X %s" % (s, ip, text(pi))
+        if d and d[0] == off and pi.op == 0x8B and pi.modrm.reg == 1:
+            nxt = M.lins[M.index[p] + 1]
+            if M.k.insns[nxt][2].op == 0xE3:
+                return "%04X:%04X %s; jcxz" % (s, ip, text(pi))
+    return None
+
+
+def code_bytes_of(K):
+    out = set()
+    for lin, (s, ip, ins) in K.insns.items():
+        out.update(range(lin, lin + ins.length))
+    return out
+
+
+def auto_verdict(site, inv, K, M, codeset):
+    """closed when every target is inventoried code that starts a known instruction, an external (DOS/BIOS) vector,
+    or a null pointer word nothing writes behind a zero test; else None (needs a reviewed entry)."""
+    kind = site["kind"]
+    if kind == "vector-get":
+        return "closed", "reads a vector; no transfer"
+    if kind == "cs-write":
+        dm = site.get("operand")
+        if dm is not None and not any((dm + k) in codeset for k in range(site.get("width", 2))):
+            return "closed", "data-in-code: the operand %04X:%04X is no instruction byte of known code" % (site["seg"], dm - site["seg"] * 16)
+        return None
+    tg = site["targets"]
+    if not tg:
+        return None
+    notes = []
+    for t in tg:
+        if t[0] == "code":
+            lin = t[1] * 16 + t[2]
+            if lin not in inv or lin not in K.insns:
+                return None
+            notes.append("%04X:%04X" % (t[1], t[2]))
+        elif t[0] == "external":
+            notes.append(t[1])
+        elif t[0] == "null":
+            g = site.get("guard")
+            if not g:
+                return None
+            notes.append("null (%s; zero test %s)" % (t[1], g))
+        else:
+            return None
+    return "closed", "; ".join(sorted(set(notes)))
+
+
+RAN = {}
+
+
+def enumerate_sites(mods, known, inv, changed):
+    """Every site of known code, as dicts with the mechanical evidence."""
+    sites = []
+
+    def site(name, lin, seg, ip, kind, form, txt, evidence, auto="review", targets=None):
+        sites.append(dict(module=name, lin=lin, seg=seg, ip=ip, kind=kind, form=form, text=txt,
+                          ran=lin in RAN.get(name, ()), in_inventory=lin in inv.get(name, ()),
+                          evidence=evidence, targets=targets or [], auto=auto))
+
+    for name in sorted(known):
+        K = known[name]
+        M = Module(name, mods[name], K, inv[name])
+        for lin in M.lins:
+            seg, ip, ins = K.insns[lin]
+
+            def add(kind, form, evidence, auto="review", targets=None):
+                site(name, lin, seg, ip, kind, form, text(ins), evidence, auto, targets)
+
+            if ins.kind in (K_JMPIND, K_CALLIND):
+                m = ins.modrm
+                far = m.reg in (3, 5)
+                form = ("far " if far else "near ") + ("call" if m.reg in (2, 3) else "jmp")
+                if m.is_reg:
+                    src = reg_source(M, lin, m.rm)
+                    ev, tg = ["reg %s" % REGS16[m.rm]], None
+                    if src:
+                        ev.append("set by %04X:%04X %s" % (src[1], src[2], text(src[3])))
+                        d = direct_mem(src[3])
+                        if d and src[3].op in (0x8B, 0xA1):
+                            e2, vals, ok = describe_cell(M, src[1], d[0], d[1], False)
+                            ev += e2
+                            tg = cell_targets(M, seg, d, False, vals)
+                    add("ind-reg", form, ev, "review", tg)
+                    if tg:
+                        sites[-1]["guard"] = guard(M, src[0], d[0]) or (
+                            "jcxz" if M.k.insns[M.lins[M.index[src[0]] + 1]][2].op == 0xE3 else None)
+                    continue
+                d = direct_mem(ins)
+                if d:
+                    ev, vals, ok = describe_cell(M, seg, d[0], d[1], far)
+                    add("ind-cell", form, ev, "known-writers" if ok else "computed-writer",
+                        cell_targets(M, seg, d, far, vals))
+                    sites[-1]["guard"] = guard(M, lin, d[0])
+                    continue
+                tt, why = table_targets(M, lin, ins)
+                add("ind-mem", form, [why], "table" if tt else "review", tt)
+            elif ins.kind == K_RET:
+                b = M.back(lin, 1)
+                if b and (0x50 <= b[0][3].op <= 0x57 or b[0][3].op in (0x06, 0x0E, 0x16, 0x1E, 0x68, 0x6A)
+                          or (b[0][3].op == 0xFF and b[0][3].modrm.reg == 6)):
+                    add("retf-dispatch", text(ins), ["%04X:%04X %s" % (x[1], x[2], text(x[3])) for x in M.back(lin, 6)])
+            elif ins.op == 0xCD and ins.imm == 0x21:
+                ah = M.ah_before(lin)
+                if ah in (0x25, 0x35):
+                    al = M.al_before(lin)
+                    ev = ["AH=%02X AL=%s" % (ah, "%02X" % al if al is not None else "?")]
+                    if ah == 0x25:
+                        dx = reg_source(M, lin, 2)
+                        ev.append("DX set by %s; DS=CS %s" % ("%04X:%04X %s" % (dx[1], dx[2], text(dx[3])) if dx
+                                                               else "?", seg_from_cs(M, lin, 3)))
+                        add("vector-set", "int 21h", ev, "review", vector_targets(M, lin))
+                    else:
+                        add("vector-get", "int 21h", ev)
+            elif ins.op == 0xCD and ins.imm == 0x33:
+                ax = None
+                for p, s, ip2, pi in M.back(lin, 6):
+                    if pi.op == 0xB8:
+                        ax = pi.imm
+                        break
+                    if M.sets_reg(pi, 0):
+                        break
+                if ax is None or ax in (0x0C, 0x14, 0x18):
+                    add("mouse-callback", "int 33h", ["AX=%s" % ("%04X" % ax if ax is not None else "?")])
+            stringop = ins.op in (0xAA, 0xAB, 0xA4, 0xA5)
+            if stringop or writes_memory(ins):
+                m = ins.modrm
+                if stringop:
+                    sreg = 0
+                elif ins.seg_ovr >= 0:
+                    sreg = ins.seg_ovr
+                elif m is not None and not m.is_reg and (m.rm in (2, 3) or (m.rm == 6 and m.mod)):
+                    sreg = 2
+                else:
+                    sreg = 3
+                dm = direct_mem(ins)
+                if sreg == 1 or (sreg in (0, 3) and seg_from_cs(M, lin, sreg)):
+                    add("cs-write", "%s via %s" % ("string store" if stringop else "store", SEGREG[sreg]),
+                        ["operand %s" % ("CS:%04X" % dm[0] if dm else "computed")])
+                    if dm:
+                        sites[-1]["operand"] = seg * 16 + dm[0]
+                        sites[-1]["width"] = 1 if (ins.op & 1) == 0 and ins.op not in (0x8C, 0x8F) else 2
+                elif sreg in (0, 3) and seg_is_zero(M, lin, sreg) and (dm is None or dm[0] < 0x400):
+                    add("ivt-write", "store via %s=0" % SEGREG[sreg],
+                        ["operand %s" % ("0000:%04X (INT %02Xh)" % (dm[0], dm[0] // 4) if dm else "computed")])
+        img = mods[name].image
+        slots = sorted(cc.slot_bytes(img, minimum=1))
+        start = prev = None
+        for o in slots + [None]:
+            if o is not None and prev is not None and o == prev + 1:
+                prev = o
+                continue
+            if start is not None:
+                lin = start + mods[name].origin
+                site(name, lin, None, None, "slot-table", "%d slots" % ((prev + 1 - start) // 5), "EA 0000:0000", [])
+            start = prev = o
+    for name, seg, ip, raw, why, routes in changed:
+        site(name, seg * 16 + ip, seg, ip, "changed-capture", why, raw.hex(), sorted(routes)[:3])
+    return sites
+
+
+def flow_gaps(known, inv):
+    """Runs of known instructions outside every inventory source: {module: [(seg, linear, bytes, instructions)]}."""
+    out = {}
+    for name, K in known.items():
+        runs = []
+        for lin in sorted(K.insns):
+            if lin in inv[name]:
+                continue
+            s, ip, ins = K.insns[lin]
+            if runs and runs[-1][1] + runs[-1][2] >= lin:
+                runs[-1][2] = max(runs[-1][2], lin + ins.length - runs[-1][1])
+                runs[-1][3] += 1
+            else:
+                runs.append([s, lin, ins.length, 1])
+        out[name] = runs
+    return out
+
+
+UNRESOLVED_WHY = {
+    "ind-cell": "a writer stores a computed value, or a static null has no zero test",
+    "ind-mem": "table or pointer without a mechanically found bound or writer set",
+    "ind-reg": "register target not traced to a closed cell",
+    "retf-dispatch": "pushed target not traced",
+    "vector-set": "handler address not traced to a closed value",
+    "ivt-write": "direct vector-table store; value not traced",
+    "mouse-callback": "INT 33h registration; ES:DX not traced",
+    "cs-write": "computed store into a code segment, or a store onto instruction bytes",
+    "slot-table": "per-slot binder and caller closure not established here",
+    "changed-capture": "captured bytes differ from the image",
+}
+
+
+def capture_verdict(s, mods):
+    stub = next((m.image for m in mods.values() if m.kind == "floating"), b"")
+    raw = bytes.fromhex(s["text"])
+    if s["ip"] >= 14 and stub[s["ip"]:s["ip"] + 4] == raw:
+        return "closed", "LZEXE 0.91 stub before its copy (packed representation, rejected by census_classify)"
+    if raw == bytes(4):
+        return "not-code", "zero window: unbacked capture from the damaged-driver route, rejected"
+    return None
+
+
+def site_key(s):
+    return "%s %s %s" % (s["module"], s["kind"], "%04X:%04X" % (s["seg"], s["ip"]) if s["seg"] is not None
+                         else "L%05X" % s["lin"])
+
+
+def analyse(data_dir, census, route_dir):
+    global RAN
+    mods = load(data_dir)
+    starts, changed = route_starts(route_dir, mods)
+    rows, inv, data_like, dead, seeds = inventory(mods, census, data_dir, starts)
+    RAN = {}
+    for name, pairs in starts.items():
+        m = mods[name]
+        RAN[name] = set()
+        for seg, ip in pairs:
+            RAN[name].update(range(seg * 16 + ip, seg * 16 + ip + decode(m.image, m.off(seg, ip), ip).length))
+    known = {n: Known(m, starts.get(n, set()), seeds.get(n, [])) for n, m in mods.items() if m.kind != "floating"}
+    extra = collections.defaultdict(list)
+    for key, (verdict, note, targets) in REVIEWED.items():
+        name = key.split()[0]
+        for seg, ip in targets:
+            extra[name].append((seg, seg * 16 + ip, "reviewed target"))
+    for name, items in extra.items():
+        known[name].add(items)
+    while True:
+        sites = enumerate_sites(mods, known, inv, changed)
+        new = 0
+        per = collections.defaultdict(list)
+        for s in sites:
+            for t in s["targets"]:
+                if t[0] == "code":
+                    per[s["module"]].append((t[1], t[1] * 16 + t[2], "resolved target"))
+        for name, items in per.items():
+            new += known[name].add(items)
+        if not new:
+            break
+    helpers = {n: Module(n, mods[n], known[n], inv[n]) for n in known}
+    codesets = {n: code_bytes_of(known[n]) for n in known}
+    for s in sites:
+        key = site_key(s)
+        if key in REVIEWED:
+            s["verdict"], s["note"] = REVIEWED[key][0], REVIEWED[key][1]
+            s["reviewed"] = True
+            continue
+        s["reviewed"] = False
+        name = s["module"]
+        av = auto_verdict(s, inv[name], known[name], helpers[name], codesets[name]) if name in known else None
+        if av is None and s["kind"] == "changed-capture":
+            av = capture_verdict(s, mods)
+        s["verdict"], s["note"] = av if av else ("unresolved", UNRESOLVED_WHY[s["kind"]])
+    stale = sorted(set(REVIEWED) - {site_key(s) for s in sites})
+    return dict(mods=mods, sites=sites, known=known, inv=inv, data_like=data_like, dead=dead, rows=rows,
+                gaps=flow_gaps(known, inv), stale=stale, changed=changed)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--data", required=True)
+    ap.add_argument("--census", required=True)
+    ap.add_argument("--route-cover", required=True)
+    ap.add_argument("--out", required=True)
+    a = ap.parse_args()
+    os.makedirs(a.out, exist_ok=True)
+    r = analyse(a.data, a.census, a.route_cover)
+    sites = r["sites"]
+    with open(os.path.join(a.out, "sites.tsv"), "w", encoding="utf-8") as f:
+        f.write("module\tkind\tseg:ip\tlinear\tform\tinstruction\tran\tin_inventory\tverdict\tnote\ttargets\tevidence\n")
+        for s in sites:
+            tg = "; ".join("%04X:%04X" % (t[1], t[2]) if t[0] == "code" else "%s:%s" % t for t in s["targets"])
+            f.write("\t".join([s["module"], s["kind"], site_key(s).split()[-1], "%05X" % s["lin"], s["form"], s["text"],
+                               str(int(s["ran"])), str(int(s["in_inventory"])), s["verdict"], s["note"], tg,
+                               " | ".join(s["evidence"])]) + "\n")
+    with open(os.path.join(a.out, "flow-gaps.tsv"), "w", encoding="utf-8") as f:
+        f.write("module\tseg:ip\tlinear\tbytes\tinstructions\tverdict\n")
+        for name, runs in sorted(r["gaps"].items()):
+            for seg, lin, n, k in runs:
+                key = "%s gap %04X:%04X" % (name, seg, lin - seg * 16)
+                f.write("%s\t%04X:%04X\t%05X\t%d\t%d\t%s\n" % (name, seg, lin - seg * 16, lin, n, k,
+                                                             GAPS.get(key, ("unresolved",))[0]))
+    counts = collections.Counter((s["kind"], s["verdict"]) for s in sites)
+    lines = ["sites by kind and verdict"]
+    for (kind, verdict), n in sorted(counts.items()):
+        lines.append("  %-16s %-26s %5d" % (kind, verdict, n))
+    gap_counts = collections.Counter()
+    for name, runs in r["gaps"].items():
+        for seg, lin, n, k in runs:
+            gap_counts[GAPS.get("%s gap %04X:%04X" % (name, seg, lin - seg * 16), ("unresolved",))[0]] += n
+    lines.append("known code outside the inventory, bytes by verdict: %s" % dict(sorted(gap_counts.items())))
+    if r["stale"]:
+        lines.append("stale reviewed keys (no such site): %s" % ", ".join(r["stale"]))
+    unrev = [site_key(s) for s in sites if s["verdict"] == "unresolved"]
+    lines.append("unresolved sites: %d (each listed with its reason in sites.tsv)" % len(unrev))
+    open(os.path.join(a.out, "summary.txt"), "w", encoding="utf-8").write("\n".join(lines) + "\n")
+    print("\n".join(lines[:60]))
+    return 1 if r["stale"] else 0
+
+
+# Hand-checked verdicts: key -> (verdict, note, extra code targets to walk [(seg, ip)]). Verdicts: closed,
+# closed-by-route-only, not-code, unresolved.
+REVIEWED = {
+    "VGAME changed-capture 0000:8D0B": ("not-code", "wrong-program record: the window is START's, not VGAME's "
+                                         "(docs/progress.md, rejected records)", []),
+}
+
+# Hand-checked flow gaps: "MODULE gap SEG:IP" -> (verdict, note).
+GAPS = {}
+
+
+if __name__ == "__main__":
+    sys.exit(main())

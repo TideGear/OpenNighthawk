@@ -1,11 +1,41 @@
 # Handoff
 
-## Current state: 30 November 2026 (read first)
+## Current state: 1 December 2026 (read first)
 
 This section is the only current one. Replace it; do not stack a new "read first" section above it. The previous one (10 and 11 November: the audit, R41 to R44, the margin dots, the
 sprite proofs, many staged findings) is archived unedited in [docs/archive/handoff-log-20261111.md](docs/archive/handoff-log-20261111.md); the one before it in
 [docs/archive/handoff-log-20261110.md](docs/archive/handoff-log-20261110.md). Every owner report is a row in [docs/owner-issues.md](docs/owner-issues.md); the margin work's facts, proofs and limits are in
 [docs/wide-margin-audit.md](docs/wide-margin-audit.md) (read its last sections first); renderer measurements are the end of [docs/gpu-compositor.md](docs/gpu-compositor.md).
+
+**P2 checkpoint, 1 December afternoon: work in progress, not accepted.** The owner requests verified 100% today,
+no new subagents without permission, and frequent commits/pushes and handoff updates. The last accepted base is
+`516f5c7` (P2 **99.83%**); do not score or merge this checkpoint as completed work. The earlier Wave 3J-2c
+figures below are historical: Wave 3J-2d is already committed as `33ea4e4`.
+
+- The interrupted Claude session is `C:/Users/Tideg/.claude/projects/c--Dev-F-117A-Recomp/041028bd-7fc6-4a66-a4bb-dfc563d5095c.jsonl`.
+  Unfinished front-end and VGAME/DSWAP work remains in `D:/f117-wt/p2f-front` and `D:/f117-wt/p2f-vgame`;
+  SETUP work came from `D:/f117-wt/p2f-setup` (small-gaps commit `492666e` plus its uncommitted candidate).
+  Preserve these worktrees. The front-end log contains a `1CB8` clock mismatch; VGAME had skipped states.
+- The reproducible closure scan and independent stub review are now in `docs/closure-review.md`,
+  `tools/closure_review.py`, and `docs/static-code-review.md`; the completeness and same-day critical-path
+  checklist is `docs/p2-final-audit.md`. The scan reports **323 unresolved sites and 4,076 discovered bytes**
+  outside the inventory and has known coverage limits. The three `.117` sound dispatchers use signed `JG`:
+  negative commands pass the upper bound, so trace their callers before closing their target sets.
+- SETUP candidate code, fixtures, XOR-score support and tests are included as **unverified WIP**. Existing
+  runtime dispatch checked encoded entry bytes, so it would decline all nine decoded bodies. The candidate
+  `src/recomp/recomp.c` guard checks both decoded code rows; `tests/test_encoded_dispatch.c` passed against the
+  installed SETUP file for encoded, decoded and changed memory. Production/acceptance tests are still required.
+  An existing SETUP `10B3` fixture variable-shadow bug was also fixed. The current `func_lockstep` was built in
+  `private/p2-codex-build` with MSVC 19.51, RelWithDebInfo, generated source and one compiler; `test_progress.py`
+  passed 18 tests, and `check_observer_collisions.py` passed (2,126 entries, 101 observer addresses).
+- Latest 64-state encoded smoke: zero mismatches, **21 skips** (18 self-write in `0050`, three long in `022C`);
+  `0141` covered 51/55 instructions, `01C2` 60/62, `0050` 56/59. Recent DOS fixture inputs increased coverage;
+  their results and the candidate are not yet accepted. The data-gap write at `00DC` is the FCB drive number;
+  the fixture allows that specific byte while whole-memory equality remains checked. Diagnose the new self-write
+  skips and long `022C` states, then close all instruction coverage, multiple seeds and mutation evidence.
+- Next: complete SETUP proof, integrate/review saved front-end and VGAME candidates, close the entire dynamic
+  entry/static ledger, then run the full gate once on the final snapshot and reconcile the audit. Preserve owner
+  edits `tools/sound_board_page.py`, `tools/sound_board_template.html`, untracked `1`, and `docs/p2-completion-plan.md`.
 
 **Current stopping point (1 December 2026, Wave 3J-2c `MPS_LOGO` `_output` conversion arms + `PLAYER 24DE` complete and verified; final tail sweep & Wave 3F-2 next).**
 - **Release & UX additions completed and pushed:**

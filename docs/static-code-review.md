@@ -93,3 +93,41 @@ evidence: `static-review-20261021/followup-review-report.md` and
 `static-route-verify-20261021/setup-xor-independent-report.md`. Five synthetic
 validator tests cover altered hashes, phase/bounds errors, overlaps,
 relocations, partial instructions, wrong counts and absent review evidence.
+
+## Packer stub (LZEXE 0.91)
+
+Seven programs are LZEXE 0.91 packed (`LZ91` at file offset 1Ch): SETUP, MPS_LOGO, PLAYER, DSWAP, START, VGAME and
+END. Each carries the same decompressor after its packed image (`recompiler/modules.py`, `lzexe_stub`, loaded as the
+floating module `LZEXE091.STUB`). Measured 1 Dec 2026 from the shipped files (stub offsets relative to the stub's own
+segment, the header's CS):
+
+| Part | Stub offsets | Bytes | Instructions | SHA-256 |
+|---|---|---:|---:|---|
+| Copy up, then decompress | `000E..00F6` | 233 | 121 | `0b10ab4f...c6f983ed` |
+| Signature `*FAB*` (data) | `00F7..00FB` | 5 | - | - |
+| Relocate, set SS:SP, jump to the program | `00FC..0157` | 92 | 42 | `9dda8285...5ebafaae` |
+
+The 330 bytes `000E..0157` are byte-identical in all seven files (SHA-256 `50b9a005...99da237a6e`). The first
+14 bytes (the program's CS:IP, SS:SP and sizes) and the relocation records from `0158` differ per program and are
+data. Flow: copy the whole stub upward with a backward `rep movsb`, `retf` into the copy at `002B`; move the packed
+image up in 64 KB steps; decompress (bit stream, literal and back-reference runs; a zero length byte ends it at
+`00FC`, one segment-normalises both pointers); add the load segment to each relocated word; set SS:SP from the
+header; `jmp far cs:[bx]` with BX = 0 (the relocated CS:IP at stub offset 0) to the program's entry. It never returns.
+
+**Design rule `packer stub`.** It stays original: it runs only in the packed representation, before the unpacked
+program exists; it moves its own code and ends in a far jump, so no lockstep state can bring it back to a caller
+(the same reason the C start-up stays original). It belongs to the packed files, not to any unpacked image, so its
+addresses are never credited as program code: `tools/census_classify.py` rejects its 112 route records (the
+packed-bootstrap class) and gives it no score, and it is in no P2 denominator. Phase 1 translates it like the rest
+of the code, and the parity routes run it for every program start.
+
+Second read (1 Dec 2026, independent reader): re-derived from the shipped files with a separate script
+(`D:/f117-gate/p2-closure-20261201/stub_check.py`, output `stub-second-read.txt`), not from `modules.py`. Exactly the
+seven programs named carry `LZ91` at 1Ch (the overlays, drivers and F117.COM do not); in each, the stub at header CS
+has `000E..0157` byte-identical, `*FAB*` at `00F7..00FB`, and the three SHA-256 values above; x86dec decodes 121
+instructions ending exactly at `00F7` and 42 ending exactly at `0158`; Capstone agrees on the flow (backward
+`rep movsb`, `retf` to `002B`, 1000h-paragraph moves, zero length byte to `00FC`, value 1 normalises, relocation
+loop, SS:SP, far jump). Correction: the second part's hash ends `5ebafaae`, not `0ebafaae`; the final jump is
+`jmp far cs:[bx]` with BX = 0. The 112 rejected records are the 16 pre-copy instructions `000E..002A` per program,
+recorded under the program's name and rejected as changed code; no capture names the copy after `002B`.
+`modules_scope()` excludes the floating module, so it is in no P2 denominator.

@@ -1,15 +1,26 @@
 """Strict review validation for SETUP's media-check XOR representation.
 
-Only hashes, instruction counts and address sets leave this function. Decoded
+Only hashes, instruction counts and address sets leave reviewed_bytes. Decoded
 bytes stay in memory; the installed file and the module image are never edited.
-This establishes workload, not reachability or matched credit.
+reviewed_bytes establishes workload, not reachability or matched credit.
+
+decoded_view gives the score the one way to read the decoded rows: after the
+same validation (file, image, bootstrap, block, transform and decoded hashes,
+each row's raw and decoded SHA-256, whole instructions, exact counts), the
+in-memory decoded image, the exact instruction starts of the pinned rows and
+the rows' bytes (domain). Named-cover credit may decode an instruction inside
+the rows only at one of those starts (tools/progress.py); any other address in
+them is refused. The transformed data outside the rows is decoded as before.
 """
 import hashlib
 import json
+from collections import namedtuple
 from pathlib import Path
 
+EncodedView = namedtuple("EncodedView", "module seg image starts domain rows")
 
-def reviewed_bytes(mods, data_dir, manifest_path, plain=None):
+
+def _validated(mods, data_dir, manifest_path, plain=None):
     from x86dec import DecodeError, K_INVALID, decode
 
     def require(condition, message):
@@ -39,7 +50,7 @@ def reviewed_bytes(mods, data_dir, manifest_path, plain=None):
     for ip in range(start, end):
         decoded[base + ip] ^= ip & 0xFF
     require(digest(decoded[base:stop]) == spec["decoded_block_sha256"], "decoded block hash differs")
-    out = set()
+    out, starts, rows = set(), {}, []
     require(bool(spec["rows"]), "empty code review")
     for row in spec["rows"]:
         ip, size, count = int(row["ip"], 16), row["length"], row["count"]
@@ -50,16 +61,28 @@ def reviewed_bytes(mods, data_dir, manifest_path, plain=None):
         require(digest(decoded[base + ip:base + ip + size]) == row["decoded_sha256"], "row decoded hash differs")
         span = set(range(seg * 16 + ip, seg * 16 + ip + size))
         require(not (span & (out | set((plain or {}).get("SETUP", ())))), "overlapping code reviews")
-        pos, found = ip, 0
+        pos, found, here = ip, 0, {}
         try:
             while pos < ip + size:
                 ins = decode(decoded, base + pos, pos)
                 require(ins.kind != K_INVALID and 0 < ins.length <= ip + size - pos,
                         "invalid or partial instruction")
+                here[pos] = ins.length
                 pos += ins.length
                 found += 1
         except DecodeError as error:
             raise ValueError("encoded code review: undecodable instruction") from error
         require(found == count, "instruction count differs")
         out.update(span)
-    return {"SETUP": out}
+        starts.update(here)
+        rows.append((ip, size))
+    return EncodedView("SETUP", seg, bytes(decoded), starts, frozenset(out), tuple(rows)), out
+
+
+def reviewed_bytes(mods, data_dir, manifest_path, plain=None):
+    return {"SETUP": _validated(mods, data_dir, manifest_path, plain)[1]}
+
+
+def decoded_view(mods, data_dir, manifest_path):
+    """The validated decoded image and the pinned rows' exact instruction starts (see the module note)."""
+    return _validated(mods, data_dir, manifest_path)[0]

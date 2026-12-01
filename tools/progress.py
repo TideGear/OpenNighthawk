@@ -85,8 +85,33 @@ def named_bytes(cover_dir, data_dir, route_dir):
             parts = line.split()
             if len(parts) >= 4:   # by segment and offset: a packed program's unpacker shares linear addresses
                 routed.add((module_key(parts[0]), int(parts[2], 16), int(parts[3], 16)))
-    return cover_bytes(lines, lambda module, seg, ip: decode(mods[module].image, mods[module].off(seg, ip), ip),
-                       matched_addresses(), routed)
+    from encoded_code import decoded_view
+    enc = decoded_view(mods, data_dir, os.path.join(ROOT, "docs", "census-encoded-code.json"))
+    return cover_bytes(lines, encoded_insn(mods, enc), matched_addresses(), routed)
+
+
+def encoded_insn(mods, enc):
+    """The decoder the cover reads with. SETUP's pinned media-check rows (enc: encoded_code.decoded_view, already
+    checked against every pinned hash; enc.domain is the rows' 585 bytes) execute decoded, so an instruction there is
+    read from the decoded image, and only at an exact instruction start of a row in the transform's own segment: any
+    other address inside the rows (another segment's alias, the middle of an instruction) raises DecodeError, which
+    ends a walk and fails a named-cover line. Everything else, the block's data included, decodes from the shipped
+    image as before."""
+    from x86dec import DecodeError, decode
+
+    def insn(module, seg, ip):
+        mod = mods[module]
+        if module == enc.module and mod.off(seg, ip) + mod.origin in enc.domain:
+            if seg != enc.seg or ip not in enc.starts:
+                raise DecodeError("%s %04X:%04X is inside a pinned media-check row but not a decoded instruction start"
+                                  % (module, seg, ip))
+            return decode(enc.image, mod.off(seg, ip), ip)
+        ins = decode(mod.image, mod.off(seg, ip), ip)
+        if module == enc.module and any(seg * 16 + ip + k in enc.domain for k in range(ins.length)):
+            raise DecodeError("%s %04X:%04X: a shipped-image instruction that runs into a pinned media-check row"
+                              % (module, seg, ip))
+        return ins
+    return insn
 
 
 def own_walk(insn, module, seg, entry, stops, limit=4000):

@@ -1,0 +1,102 @@
+# Phase 2 closure review: entry mechanisms
+
+The question (docs/progress.md, "Phase 2 completion requirements"): can any code be entered that the P2 inventory
+does not contain? Inventory here means census rows, validated route-executed instructions, `census-code.tsv`,
+`census-encoded-code.json`, every non-data `reference-reviewed.tsv` entry, with `census-data.tsv` and data-status
+reference entries subtracted unless a route executed them. **Status (1 December 2026, first closure pass): not
+closed.** 913 sites were enumerated; 402 close, 188 are not code, 323 remain unresolved, and the discovery walk
+found 4,076 bytes of known code outside every inventory source. The walk includes declared entries and resolved
+targets as well as inventoried code, so that total is not limited to flow from inventoried code. None of this
+changes a score.
+
+## Method
+
+`py -I tools/closure_review.py --data D:/GOG/F-117A --census D:/f117-gate/census.tsv --route-cover
+D:/f117-gate/route-cover-20261020b --out DIR` (set `F117R_CPU_DLL` to a copy of `f117cpu_api.dll` when `build/`
+has none). Read-only; about 6 s. Known code is `recompiler/discover.py` with heuristics off, seeded from declared
+entries, accepted capture instructions and the inventory sources (zero-byte census rows are listed, not seeded),
+then re-seeded with every resolved target until nothing new appears. Each site carries its mechanical evidence:
+
+- **Pointer cells** (`[disp16]`, near and far): the static image value (relocated segment words noted) and every
+  writer of each word in all known code, matched by offset whatever the segment override, with the value written
+  (immediate, `MOV r,imm` before it, `MOV [x],CS`, or the ES:BX of an INT 21h AH=35h); plus instructions that take
+  the cell's address as an immediate. A null word counts only when nothing writes it and a zero test precedes the
+  site.
+- **Tables**: `jmp/call word [CS:][bx+disp]` with a `CMP reg,N` bound in the straight-line code before it.
+- **Vectors**: INT 21h AH=25h with DX an immediate and DS from CS or a relocated immediate; `LDS DX,[cell]`
+  restoring a value only AH=35h wrote is external; direct stores through a segment register loaded with 0.
+- **Code-segment writes**: stores through CS:, or ES/DS loaded from CS. A direct operand that is no instruction
+  byte of known code is data in the code segment.
+- **Captures**: every route record whose bytes differ from the image (the rule of `census_classify.py`).
+
+Verdicts: `closed` (every target is inventoried code at a known instruction start, an external DOS/BIOS vector,
+or a guarded never-written null), `not-code`, `unresolved` (with its reason). Route observation alone closes
+nothing: there is no `closed-by-route-only` verdict in this pass because no target set was closed from captures.
+
+Output: `D:/f117-gate/p2-closure-20261201/out/` — `sites.tsv` (913 rows, SHA-256 `c777fb14...69e22147`),
+`flow-gaps.tsv` (`abdb7950...e83c76ed`), `summary.txt`; working scripts beside it.
+The scan was independently rerun on the current `516f5c7` tree on 1 December; both TSV files matched the original
+outputs byte for byte. Reproduction does not independently validate the scanner's classifications or remove the
+limits below.
+
+## Result by kind
+
+| Kind | Sites | Closed | Not code | Unresolved |
+|---|---:|---:|---:|---:|
+| Pointer-cell calls/jumps (`ind-cell`) | 119 | 79 | - | 40 |
+| Table/struct/stack calls/jumps (`ind-mem`) | 54 | 0 | - | 54 |
+| Register calls/jumps (`ind-reg`) | 28 | 0 | - | 28 |
+| PUSH then RET/RETF (`retf-dispatch`) | 9 | 0 | - | 9 |
+| INT 21h AH=25h (`vector-set`) | 44 | 27 | - | 17 |
+| INT 21h AH=35h (`vector-get`, read only) | 15 | 15 | - | - |
+| Direct IVT stores (`ivt-write`) | 58 | 0 | - | 58 |
+| INT 33h callbacks (`mouse-callback`) | 3 | 0 | - | 3 |
+| Code-segment writes (`cs-write`) | 193 | 169 | - | 24 |
+| EA 0000:0000 slot runs (`slot-table`) | 90 | 0 | - | 90 |
+| Changed capture records | 300 | 112 | 188 | 0 |
+| **Total** | **913** | **402** | **188** | **323** |
+
+Closed cells are mostly the Microsoft C run-time hooks in the seven programs: `0D6D6h`-guarded floating-point hooks
+that point at a `RET`, the `_amsg_exit`/termination cells, never-written far hooks behind `CMP [x],0`, and the
+game's own near function-pointer cells (DSWAP `[2470]`, END `[3F80]`, START `[8D6A]`, four immediate writers each).
+The 112 closed capture records are the LZEXE stub before its copy (see static-code-review.md); the 187 zero windows
+are the damaged-driver route's unbacked captures and one record is START's window filed as VGAME.
+
+## Unresolved findings
+
+Each row of `sites.tsv` with verdict `unresolved` names its reason. The substantive groups:
+
+| Finding | Evidence | Why open |
+|---|---|---|
+| Installed INT 23h handlers outside the inventory | PLAYER `0000:254E` installs `0000:25A2` (37 bytes); MPS_LOGO `0146:1D32` installs `0146:1D8D` (41 bytes); both registrations are reviewed `unreached-held` code | The handler bytes are in no inventory source |
+| Sound-driver dispatch tables reach uninventoried code | `cmp bx,2Dh` bound, 46-word tables at ASOUND.117 `01B6:0911`, ISOUND.117 `019C:05CA`, RSOUND.117 `023E:119D`; three-word tables in the three `.LOG` drivers; 2,999 bytes of the three `.117` drivers in flow gaps | Entries no route ran; the function numbers callers can pass are not closed here, nor is the bound's doubling checked |
+| Overlay entry tables | MGRAPHIC declared entries at `019C:01B3`, `046F`, `0480`, `0486`, `056D`, `07C2`, `07E0`, `07E8`, `1122`, `11DE`, `12C2`, `12DE` (205 bytes incl. fall-through); NSOUND.117 entry `0006:000E` (3 bytes) | Not executed or reviewed; reachability depends on which programs bind and name the matching slots |
+| Entry slots outside the inventory but named by inventoried far calls | SETUP `024C:0AC2`; DSWAP `0225:09E0`, `09EA`, `0AA3`; START `0A95:6ABC`, `6AD0`, `6B89`; VGAME `1E42:021E`, `0228`, `02EB`; END `05FA:24FE`, `2508`, `25CB` | Slot bytes are code (a bound far jump) in no inventory source; targets need the binder's per-slot table |
+| MPS_LOGO thunk dispatcher modifies its own instructions | `00DA:0015 pop cs:[001F]` and `00DA:0026 pop cs:[0038]` rewrite the displacement of `jmp far cs:[..]` at `001C` and `call far cs:[..]` at `0035`; the far pointer read is the thunk's own words, filled by binder `00DA:0491`; thunks `00DA:0088`, `00B9`, `0129` (56 bytes) are outside the inventory | Target set is the `.LOG` headers' eleven entries; not tied to inventory here |
+| Inventory holes at row boundaries | END `0276`+3, `14CF`+2, `4182`+2, `4F92`+2; PLAYER `15B1`+2; START `85C9`+3; VGAME `E8DD`+7, `E8F3`+1; SETUP `1E3B`+14; MPS_LOGO `0146:0102`+15 | Instruction bytes fall-through-reachable from inventoried code but in no source |
+| Bytes after calls that may not return | SETUP `15F0`+16, PLAYER `117D`+3 (relocated DGROUP word), START `8FC3`+3, END `4EB9`+4, VGAME `E79D`+14 | Likely data after `_amsg_exit`; the callees' non-return is not proved here |
+| Stack-built and parameter pointers | `lcall [bp-0Eh]`/`[bp-10h]` (int86/intdos thunks) in DSWAP, PLAYER, START, VGAME, END; `call [bp+6]`, `call [bx]` in START/END; signal tables (`call/lcall [bx]`, `[bp-4]`) in PLAYER/MPS_LOGO | Callers and table writers not enumerated |
+| Switch and formatter tables without a found bound | 14 `jmp cs:[bx+disp]` sites in START, END, VGAME, PLAYER, MPS_LOGO, DSWAP and the drivers; VGAME `1377:0047..0062` graphics table through a writable pointer (static-code-review.md group A) | Bounds come from earlier byte tables or a pointer cell |
+| Run-time chain jumps and vector stores | Driver INT 8/INT 0Ah chains (`ljmp cs:[48]`, `[541]`) and 58 direct IVT stores (VGAME `0FB2` INT 0 swaps, `1132` INT 9, `120A`, drivers) | Values copied from the IVT or computed; the timer/keyboard `EA` operands themselves are pinned by `census-runtime-jumps.tsv` |
+| Launcher far calls | F117.COM `021C`, `025A`, `03C2` through cells filled from the loaded driver header and the child's PSP | Target set is the drivers' header entries; launcher stays original |
+| Mouse callbacks | SETUP `0237:0021`; MPS_LOGO `00DA:0500`, `0611` (callback `00DA:0677` per static-code-review.md) | ES:DX not traced by the tool |
+| Slot runs | 90 runs (66 are MPS_LOGO's 7-byte thunks) | `D:/f117-gate/slots-review-20261021/` covers binding and naming of dead slots, not every live slot's target |
+
+The encoded SETUP rows (`01E1:0050..030C`) were not decoded into known code by this tool; their bootstrap XOR pass
+is itself a code-segment write and its unresolved entry paths stand as recorded in static-code-review.md.
+
+### Sound command bound: signed values remain open
+
+An additional direct disassembly check on 1 December confirmed that all three `.117` command dispatchers load
+`BX` from `[BP+6]`, compare it with `002Dh`, use signed `JG` to reject larger values, and double `BX` before
+the word-table call: ASOUND `01B6:0B9B..0BAD`, ISOUND `019C:0091..00A3`, RSOUND `023E:1228..123C`. Thus the
+46 listed table entries describe inputs 0 through 45, but this upper-bound check alone does **not** exclude
+negative signed inputs. For example, `FFFFh` passes `JG` and doubles to `FFFEh`, selecting a word immediately
+before the table. The command producers and any external callers must establish the actual input domain, or
+the extra targets must be analysed; the table cannot be closed solely by the scanner's reported bound.
+
+## Limits
+
+Writers are matched by direct `[disp16]` addressing and address-taken immediates; a store through a computed
+pointer that aliases a cell is not excluded. Cross-module writes (an overlay writing a program's data) are not
+modelled. A route capture is a set of instructions, not edges, so it cannot supply a target set.
