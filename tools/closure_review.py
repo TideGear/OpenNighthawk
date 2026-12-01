@@ -757,20 +757,29 @@ def enumerate_sites(mods, known, inv, changed):
 
 
 def flow_gaps(known, inv):
-    """Runs of known instructions outside every inventory source: {module: [(seg, linear, bytes, instructions)]}."""
+    """Runs of distinct known instruction bytes outside every inventory source.
+
+    An instruction can straddle an inventory boundary or overlap another
+    instruction. Count each uncovered byte once, including uncovered tails of
+    instructions whose first byte is already inventoried.
+    """
     out = {}
     for name, K in known.items():
-        runs = []
+        missing = {}
         for lin in sorted(K.insns):
-            if lin in inv[name]:
-                continue
             s, ip, ins = K.insns[lin]
-            if runs and runs[-1][1] + runs[-1][2] >= lin:
-                runs[-1][2] = max(runs[-1][2], lin + ins.length - runs[-1][1])
-                runs[-1][3] += 1
+            for byte in range(lin, lin + ins.length):
+                if byte not in inv[name]:
+                    missing.setdefault(byte, []).append((s, lin))
+        runs = []
+        for byte, owners in sorted(missing.items()):
+            seg = owners[0][0]
+            if runs and runs[-1][0] == seg and runs[-1][1] + runs[-1][2] == byte:
+                runs[-1][2] += 1
+                runs[-1][3].update(lin for _, lin in owners)
             else:
-                runs.append([s, lin, ins.length, 1])
-        out[name] = runs
+                runs.append([seg, byte, 1, {lin for _, lin in owners}])
+        out[name] = [[seg, lin, size, len(instructions)] for seg, lin, size, instructions in runs]
     return out
 
 

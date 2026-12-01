@@ -114542,7 +114542,7 @@ static int mps_logo_0146_1cb8(machine_t *m)
             if (x86_cond(c, 6)) {
                 c->r[R_AX] = 0x1600u;
                 c->flags |= 1u;
-                c->icount += 2;                                   /* mov, stc, jmp 0B53 */
+                c->icount += 3;                                   /* mov, stc, jmp 0B53 */
                 c->ip = 0x0B53;
                 return 1;
             }

@@ -18,11 +18,14 @@ figures below are historical: Wave 3J-2d is already committed as `33ea4e4`.
   Preserve these worktrees. The front-end log contains a `1CB8` clock mismatch; VGAME had skipped states.
 - The reproducible closure scan and independent stub review are now in `docs/closure-review.md`,
   `tools/closure_review.py`, and `docs/static-code-review.md`; the completeness and same-day critical-path
-  checklist is `docs/p2-final-audit.md`. The scan reports **323 unresolved sites and 4,076 discovered bytes**
+  checklist is `docs/p2-final-audit.md`. The corrected scan reports **323 unresolved sites and 4,066 distinct discovered bytes**
   outside the inventory and has known coverage limits. The three `.117` sound dispatchers use signed `JG`:
   negative commands pass the upper bound, so trace their callers before closing their target sets. A module-linear
   membership check found 6 ASOUND, 36 ISOUND and 41 RSOUND distinct table target starts outside the inventory;
   this counts starts, not complete routines or matched bytes.
+- The first scan's 4,076-byte figure overcounted boundary-crossing instruction spans. `flow_gaps` now counts a
+  byte union minus the inventory, with boundary/overlap unit tests; the corrected output is
+  `private/p2-closure-byte-exact/flow-gaps.tsv`. It remains a first-pass discovery, not a complete denominator.
 - SETUP candidate code, fixtures, XOR-score support and tests are included as **unverified WIP**. Existing
   runtime dispatch checked encoded entry bytes, so it would decline all nine decoded bodies. The candidate
   `src/recomp/recomp.c` guard checks both decoded code rows; `tests/test_encoded_dispatch.c` passed against the
@@ -48,9 +51,10 @@ figures below are historical: Wave 3J-2d is already committed as `33ea4e4`.
   edits `tools/sound_board_page.py`, `tools/sound_board_template.html`, untracked `1`, and `docs/p2-completion-plan.md`.
 - **Integration checkpoint:** the saved front-end and VGAME/DSWAP diffs have now been applied to the checkpoint
   branch without removing their worktrees. The combined registration/observer collision check passes. A fresh
-  single-compiler combined `func_lockstep` build is running in `private/p2-codex-build`; no combined proofs or
-  acceptance have run. In particular recheck the front-end `MPS_LOGO 0146:1CB8` mismatch and the VGAME skipped
-  states before trusting or integrating those candidates. Earlier SETUP evidence pins its prior source snapshot.
+  single-compiler combined `func_lockstep` build passed in `private/p2-codex-build`. A 64-state selected smoke
+  found 14 skips in VGAME and reproduced the front-end `MPS_LOGO 0146:1CB8` clock mismatch. Verbose trace showed
+  the `1CFA` path undercounted `MOV/STC/JMP` by one instruction; a one-clock candidate fix is unbuilt and untested.
+  No combined acceptance has run. Earlier SETUP evidence pins its prior source snapshot.
 
 **Current stopping point (1 December 2026, Wave 3J-2c `MPS_LOGO` `_output` conversion arms + `PLAYER 24DE` complete and verified; final tail sweep & Wave 3F-2 next).**
 - **Release & UX additions completed and pushed:**

@@ -5,7 +5,7 @@ does not contain? Inventory here means census rows, validated route-executed ins
 `census-encoded-code.json`, every non-data `reference-reviewed.tsv` entry, with `census-data.tsv` and data-status
 reference entries subtracted unless a route executed them. **Status (1 December 2026, first closure pass): not
 closed.** 913 sites were enumerated; 402 close, 188 are not code, 323 remain unresolved, and the discovery walk
-found 4,076 bytes of known code outside every inventory source. The walk includes declared entries and resolved
+found 4,066 distinct bytes of known code outside every inventory source. The walk includes declared entries and resolved
 targets as well as inventoried code, so that total is not limited to flow from inventoried code. None of this
 changes a score.
 
@@ -33,11 +33,13 @@ Verdicts: `closed` (every target is inventoried code at a known instruction star
 or a guarded never-written null), `not-code`, `unresolved` (with its reason). Route observation alone closes
 nothing: there is no `closed-by-route-only` verdict in this pass because no target set was closed from captures.
 
-Output: `D:/f117-gate/p2-closure-20261201/out/` — `sites.tsv` (913 rows, SHA-256 `c777fb14...69e22147`),
-`flow-gaps.tsv` (`abdb7950...e83c76ed`), `summary.txt`; working scripts beside it.
-The scan was independently rerun on the current `516f5c7` tree on 1 December; both TSV files matched the original
-outputs byte for byte. Reproduction does not independently validate the scanner's classifications or remove the
-limits below.
+Original output: `D:/f117-gate/p2-closure-20261201/out/`; its `sites.tsv` (913 rows, SHA-256
+`c777fb14...69e22147`) reproduced byte for byte on the `516f5c7` tree. The original `flow-gaps.tsv` counted
+4,076 bytes, but included inventoried bytes when an instruction crossed an inventory boundary and could omit
+uncovered instruction tails. A corrected byte-union recount gives 4,066; its fresh output is
+`private/p2-closure-byte-exact/flow-gaps.tsv` (SHA-256 `29da61d9...d8152dc4`), and its sites file is unchanged.
+Boundary and overlap tests are in `tests/test_closure_review.py`. Reproduction does not independently validate
+the scanner's classifications or remove the limits below.
 
 ## Result by kind
 
