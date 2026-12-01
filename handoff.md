@@ -64,7 +64,18 @@ figures below are historical: Wave 3J-2d is already committed as `33ea4e4`.
   and MPS_LOGO entries each recorded 31,926–32,041 comparisons with zero skips and zero mismatches.
   All seven met their instruction coverage floors. Timer coverage reached 41 of 42 decoded instructions
   (the remaining instruction is a NOP after an unconditional jump). Local evidence: `private/p2-codex-build/coverage-3-*.{log,cov}`.
-  Resync and END exit boundary coverage, mutation checks, inventory closure and final acceptance remain open.
+  The later combined run below supersedes this seven-entry run.
+- **Stopping checkpoint.** Added the VGAME retrace and END exit coverage rows, fixed coverage attribution
+  at both decoded SETUP `0050` exits and at `022C`, and kept the PLAYER `0DAA` fixture stack out of the image.
+  The integrated harness rebuilt successfully. Five 4,000-state runs (default seed and 1–4) over 21 selected
+  entries each recorded 96,007–96,143 comparisons, with zero skips and zero mismatches. All declared floors
+  passed. Module rules, I/O rules and observer collisions also passed. Local logs and named coverage are
+  `private/p2-codex-build/coverage-5-*.{log,cov}`. Harness SHA-256 is
+  `677e7e4ad1200aaee270c325900adbaf108f8aabe65872220028f345d0a7f62c`.
+- The union of named coverage for the encoded SETUP rows leaves only `0090`, `0199`, `01A6`, `01AC`
+  and `01B2`. Each is a NOP immediately after an unconditional jump. Check incoming edges and certify
+  the padding before excluding it. Then finish changed-routine mutations and optimized checks, resolve
+  the inventory findings, and run final acceptance on the resulting revision. The published score is 99.83%.
 
 **Current stopping point (1 December 2026, Wave 3J-2c `MPS_LOGO` `_output` conversion arms + `PLAYER 24DE` complete and verified; final tail sweep & Wave 3F-2 next).**
 - **Release & UX additions completed and pushed:**

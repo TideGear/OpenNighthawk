@@ -3402,7 +3402,7 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "PLAYER.EXE", 0x0000, 0x0FEF, 0x0009, 4, 4, "free DOS memory block epilogue" },
     { "PLAYER.EXE", 0x0000, 0x0FFF, 0x0005, 2, 2, "DOS exit AX=4C00h INT 21h at 0FFF" },
     { "PLAYER.EXE", 0x0000, 0x0DAA, 0x0006, 6, 6, "palette upload loop's ending after its STI: pop ES, DS, DI, SI and BP, return" },
-    { "END.EXE", 0x0000, 0x4640, 0x0005, 2, 2, "DOS exit AX=4C00h INT 21h at 4640" },
+    { "END.EXE", 0x0000, 0x4640, 0x0005, 2, 2, "DOS exit AX=4C00h INT 21h at 4640", 0x4645, 2 },
     { "PLAYER.EXE", 0x0000, 0x116E, 0x0007, 3, 3, "pop/push AX and indirect call SS:[1CB8h]" },
     { "PLAYER.EXE", 0x0000, 0x11C0, 0x0005, 3, 3, "set DS=SS and jump to 15DA" },
     { "PLAYER.EXE", 0x0000, 0x1200, 0x001F, 12, 12, "decode ASCII-'A' nibble pairs into 1A69h table" },
@@ -3439,10 +3439,10 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "SETUP.EXE", 0x0000, 0x0A70, 0x001C, 12, 12, "scaled random range via 17B0, 1870 and 1942" },
     { "SETUP.EXE", 0x0000, 0x0C1E, 0x0004, 2, 2, "DOS AH=09h print arm at 0C1E" },
     { "SETUP.EXE", 0x0000, 0x0B9D, 0x0005, 2, 2, "terminal error exit: DOS 4C00h at 0B9D" },
-    { "SETUP.EXE", 0x01E1, 0x0050, 0x007E, 59, 1, "media check (decoded) 0050" },
+    { "SETUP.EXE", 0x01E1, 0x0050, 0x007E, 59, 58, "media check (decoded) 0050" },
     { "SETUP.EXE", 0x01E1, 0x0141, 0x0081, 55, 1, "media check (decoded) 0141" },
     { "SETUP.EXE", 0x01E1, 0x01C2, 0x008A, 62, 1, "media check (decoded) 01C2" },
-    { "SETUP.EXE", 0x01E1, 0x022C, 0x0005, 2, 1, "media check (decoded) 022C" },
+    { "SETUP.EXE", 0x01E1, 0x022C, 0x0005, 2, 2, "media check (decoded) 022C", 0x023E, 2 },
     { "SETUP.EXE", 0x01E1, 0x024C, 0x000A, 4, 1, "media check (decoded) 024C" },
     { "SETUP.EXE", 0x01E1, 0x0256, 0x0007, 3, 1, "media check (decoded) 0256" },
     { "SETUP.EXE", 0x01E1, 0x025D, 0x005E, 41, 1, "media check (decoded) 025D" },
@@ -3591,6 +3591,8 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "VGAME.EXE", 0x0000, 0x1DA8, 0x0074, 42, 41, "accumulate frame timing and calculate the timer rate", 0x1E1C, 0xFFFFFFFFu },
     { "DSWAP.EXE", 0x0000, 0x0E45, 0x0072, 39, 39, "run the full returning cleanup" },
     { "DSWAP.EXE", 0x0000, 0x0E4F, 0x0068, 29, 29, "run the short returning cleanup" },
+    { "VGAME.EXE", 0x0000, 0x1D2E, 0x000D, 6, 6, "check the colour retrace phase", 0x1D87, 0xFFFFFFFFu },
+    { "VGAME.EXE", 0x0000, 0x1D42, 0x000B, 5, 5, "check the mono retrace phase", 0x1D87, 0xFFFFFFFFu },
 };
 /* Routines whose arms end the program: the named code sets AH = 4Ch and leaves the INT 21h at `end` to
  * the original code, where the machine's DOS ends the program (here the harness answers it and the
@@ -4180,7 +4182,9 @@ static int wait_prefix_boundary(const cpu_t *a, uint16_t cs, uint16_t entry_sp)
      * bootstrap at 0012, which re-encodes the region. Compare at that exact
      * handoff, before the original changes bytes the matched body describes. */
     if (entry_is("SETUP.EXE", 0x01E1, 0x0050))
-        return a->seg[S_CS] == cs && a->ip == 0x0012 && a->r[R_SP] == (uint16_t)(entry_sp - 0x10);
+        return a->seg[S_CS] == cs && a->r[R_SP] == (uint16_t)(entry_sp - 0x10) &&
+               (a->ip == 0x0012 ||
+                (a->ip == seg_read16(a, cs, 0x003B) && cs == seg_read16(a, cs, 0x003D) && a->r[R_AX] == 0x4CFF));
     /* 022C is only MOV BX,1 / JMP 023E; the retry loop is original code. */
     if (entry_is("SETUP.EXE", 0x01E1, 0x022C))
         return a->seg[S_CS] == cs && a->ip == 0x023E && a->r[R_SP] == (uint16_t)(entry_sp - 2) && a->icount == 1002;
@@ -59104,7 +59108,7 @@ static int fixture_chunk_42(fixture_ctx *fx)
             XW16(cs, 0x056D, 0x5000);
             for (unsigned q_ = 0; q_ < sizeof pop7_ret; q_++) XW8(cs, (uint16_t)(0x057Bu + q_), pop7_ret[q_]);
             g_nend = 1; g_end_lo[0] = 0x057B; g_end_hi[0] = 0x0583;
-        } else if (o->ip == 0x057B) {
+        } else if (o->ip == 0x057B || o->ip == 0x0DAA) {
             seg[S_SS] = 0x6000; r[R_SP] = 0x7F00;
         } else if (o->ip == 0x0908 || o->ip == 0x0910) {
             seg[S_DS] = 0x5000; XW16(seg[S_DS], 0x1E56, 0x1DF2);
@@ -61371,7 +61375,8 @@ int main(int argc, char **argv)
              * machine partway through it, as the original would be; the run
              * loop then finishes it with the original code, and so does this. */
             const int whole = g_m.cpu.seg[S_CS] == cs && g_m.cpu.ip == back;
-            const int covered_region = !g_callee_finished && (whole || (g_cov >= 0 && COVERED[g_cov].boundary &&
+            const int setup_media_end = g_p2fs_bios_cs && o->ip == 0x0050 && wait_prefix_boundary(&g_m.cpu, cs, entry_sp);
+            const int covered_region = !g_callee_finished && (whole || setup_media_end || (g_cov >= 0 && COVERED[g_cov].boundary &&
                 g_m.cpu.seg[S_CS] == cs && g_m.cpu.ip == COVERED[g_cov].boundary &&
                 (COVERED[g_cov].clocks == 0xFFFFFFFFu ||
                  g_m.cpu.icount == 1000 + COVERED[g_cov].clocks)) ||
