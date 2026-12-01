@@ -59,6 +59,12 @@ figures below are historical: Wave 3J-2d is already committed as `33ea4e4`.
   reviewed instruction boundaries, and every skip needs a reason. This is smoke evidence only: multi-seed,
   full-instruction coverage, mutation and combined acceptance have not run. Earlier SETUP five-seed evidence
   pins its own source/executable snapshot and must be refreshed on the integrated source before acceptance.
+- The lockstep harness now compares timer divide handoffs before the faulting instruction and uses consistent
+  joystick calibration data and a stack outside the code image. Five 4,000-state runs on seven VGAME, DSWAP
+  and MPS_LOGO entries each recorded 31,926–32,041 comparisons with zero skips and zero mismatches.
+  All seven met their instruction coverage floors. Timer coverage reached 41 of 42 decoded instructions
+  (the remaining instruction is a NOP after an unconditional jump). Local evidence: `private/p2-codex-build/coverage-3-*.{log,cov}`.
+  Resync and END exit boundary coverage, mutation checks, inventory closure and final acceptance remain open.
 
 **Current stopping point (1 December 2026, Wave 3J-2c `MPS_LOGO` `_output` conversion arms + `PLAYER 24DE` complete and verified; final tail sweep & Wave 3F-2 next).**
 - **Release & UX additions completed and pushed:**

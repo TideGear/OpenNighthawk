@@ -3521,7 +3521,7 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "MPS_LOGO.EXE", 0x0146, 0x1BF6, 0x0002, 1, 1, "jump to heap block grow at 1C1A" },
     { "MPS_LOGO.EXE", 0x0146, 0x1C15, 0x000A, 4, 3, "heap grow retry DX==FFF0h check" },
     { "MPS_LOGO.EXE", 0x0146, 0x1C9A, 0x0003, 1, 1, "load heap descriptor SI from [BX+6]" },
-    { "MPS_LOGO.EXE", 0x0146, 0x1CB8, 0x00AE, 74, 20, "signal(sig, func) handler registration" },
+    { "MPS_LOGO.EXE", 0x0146, 0x1CB8, 0x00AE, 73, 73, "signal(sig, func) handler registration", 0x0B53, 0xFFFFFFFFu },
     { "MPS_LOGO.EXE", 0x0146, 0x1DB6, 0x002A, 22, 22, "INT 23h Ctrl-Break chain helper" },
     { "MPS_LOGO.EXE", 0x0146, 0x1DE0, 0x002C, 27, 27, "INT 23h Ctrl-Break signal trampoline" },
     { "MPS_LOGO.EXE", 0x0146, 0x1E0C, 0x0001, 1, 1, "far no-op signal handler" },
@@ -3584,6 +3584,13 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "VGAME.EXE", 0x1377, 0x0846, 0x002E, 18, 12, "configure EGA plane-3 write mode and call planar polygon fill" },
     { "VGAME.EXE", 0x1377, 0x0BC5, 0x00EE, 95, 30, "fill pending row spans in 2bpp CGA mode" },
     { "VGAME.EXE", 0x1377, 0x0CB3, 0x0103, 98, 30, "fill pending row spans in 4bpp Tandy mode" },
+    { "VGAME.EXE", 0x1058, 0x0C94, 0x000B, 6, 6, "centre the joystick after the port read" },
+    { "VGAME.EXE", 0x1058, 0x0CB5, 0x000C, 5, 5, "scale the joystick axes after the port read" },
+    { "VGAME.EXE", 0x1058, 0x0CF9, 0x0010, 10, 10, "store joystick counts and restore registers after STI" },
+    /* The linear range includes a padding NOP at 1DF0 after JMP 1DFF. */
+    { "VGAME.EXE", 0x0000, 0x1DA8, 0x0074, 42, 41, "accumulate frame timing and calculate the timer rate", 0x1E1C, 0xFFFFFFFFu },
+    { "DSWAP.EXE", 0x0000, 0x0E45, 0x0072, 39, 39, "run the full returning cleanup" },
+    { "DSWAP.EXE", 0x0000, 0x0E4F, 0x0068, 29, 29, "run the short returning cleanup" },
 };
 /* Routines whose arms end the program: the named code sets AH = 4Ch and leaves the INT 21h at `end` to
  * the original code, where the machine's DOS ends the program (here the harness answers it and the
@@ -4163,6 +4170,12 @@ static void nc_begin(uint8_t *map)
  * state the body leaves). */
 static int wait_prefix_boundary(const cpu_t *a, uint16_t cs, uint16_t entry_sp)
 {
+    /* Timer calibration leaves a faulting DIV to the interpreter. Compare
+     * the full state before that instruction, using the original operands. */
+    if (entry_is("VGAME.EXE", 0x0000, 0x1DA8) && a->seg[S_CS] == cs) {
+        if (a->ip == 0x1DCA) return a->r[R_DX] >= a->r[R_CX];
+        if (a->ip == 0x1E11) return a->r[R_DX] >= seg_read16(a, a->seg[S_DS], 0x2636);
+    }
     /* SETUP's decoded media check hands successful execution to the original
      * bootstrap at 0012, which re-encodes the region. Compare at that exact
      * handoff, before the original changes bytes the matched body describes. */
@@ -60557,8 +60570,27 @@ static int p2fv_fixture(fixture_ctx *fx)
         P2FV_W16(seg[S_DS], 0x263D, (s & 4) ? (uint16_t)(P2FV_RAND() & 0x0Fu) : hi_[(s >> 3) & 7]);
         P2FV_W16(seg[S_DS], 0x2636, (s & 32) ? 1u : (s & 64) ? 0u : (uint16_t)(P2FV_RAND() % 9u));
     }
-    /* joystick_port after its STI (0CF9): the counts are stored through DS, kept apart from the code. */
-    if (vg && o->seg == 0x1058 && o->ip == 0x0CF9 && seg[S_DS] == cs) seg[S_DS] = 0x5000u;   /* (no fixture write) */
+    /* Joystick counts and calibration use DGROUP, outside the loaded code image. */
+    if (vg && o->seg == 0x1058 && (o->ip == 0x0C94 || o->ip == 0x0CB5 || o->ip == 0x0CF9)) {
+        seg[S_DS] = 0x5000u;
+        if (seg[S_SS] < 0x6000u || seg[S_SS] > 0xE000u) seg[S_SS] = 0x6000u;
+    }
+    if (vg && o->seg == 0x1058 && o->ip == 0x0CB5) {
+        /* Keep the saved spans consistent with the calibration extrema.
+         * Exercise centre, both in-range divisions and both range updates. */
+        for (uint16_t axis = 0; axis < 2; ++axis) {
+            const uint16_t off = (uint16_t)(axis * 2);
+            const uint16_t centre = (uint16_t)(0x4000u + (P2FV_RAND() & 0x1FFFu));
+            const uint16_t span = (uint16_t)(0x0100u + (P2FV_RAND() & 0x07FFu));
+            const int delta[] = { 0, -(int)span / 2, (int)span / 2, -(int)span - 1, (int)span + 1 };
+            P2FV_W16(seg[S_DS], 0x2CA2u + off, centre - span);
+            P2FV_W16(seg[S_DS], 0x2CAAu + off, centre + span);
+            P2FV_W16(seg[S_DS], 0x2CB2u + off, centre);
+            P2FV_W16(seg[S_DS], 0x2CBAu + off, span);
+            P2FV_W16(seg[S_DS], 0x2CC2u + off, span);
+            P2FV_W16(seg[S_DS], 0x2CCAu + off, (int)centre + delta[(s + axis) % 5u]);
+        }
+    }
     /* joystick_port (0CC1): one state in 32 holds an axis bit up on every read, so the count runs out (65536
      * reads) and both counts become FFFFh; the step cap allows the whole wait. */
     if (vg && o->seg == 0x1058 && o->ip == 0x0CC1 && (s & 31) == 5) {
