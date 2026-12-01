@@ -313,20 +313,20 @@
     "creditable_bytes": 165548,
     "supplemental": {
       "basis": "census plus executed and reviewed static code in all 17 game code files",
-      "bytes": 43414,
-      "credited": 33696,
+      "bytes": 43398,
+      "credited": 33975,
       "reviewed_static_bytes": 9183,
-      "original_reviewed_bytes": 1130,
+      "original_reviewed_bytes": 1158,
       "by_module": {
         "ASOUND.117": {
-          "bytes": 5846,
-          "credited": 5740,
+          "bytes": 5827,
+          "credited": 5827,
           "reviewed_static_bytes": 0,
-          "original_reviewed_bytes": 0
+          "original_reviewed_bytes": 28
         },
         "ASOUND.LOG": {
-          "bytes": 3712,
-          "credited": 3645,
+          "bytes": 3715,
+          "credited": 3715,
           "reviewed_static_bytes": 0,
           "original_reviewed_bytes": 48
         },
@@ -350,13 +350,13 @@
         },
         "ISOUND.117": {
           "bytes": 1528,
-          "credited": 1500,
+          "credited": 1528,
           "reviewed_static_bytes": 0,
           "original_reviewed_bytes": 0
         },
         "ISOUND.LOG": {
           "bytes": 1517,
-          "credited": 1359,
+          "credited": 1413,
           "reviewed_static_bytes": 0,
           "original_reviewed_bytes": 0
         },
@@ -392,13 +392,13 @@
         },
         "RSOUND.117": {
           "bytes": 2462,
-          "credited": 2457,
+          "credited": 2462,
           "reviewed_static_bytes": 0,
           "original_reviewed_bytes": 0
         },
         "RSOUND.LOG": {
           "bytes": 3388,
-          "credited": 3353,
+          "credited": 3388,
           "reviewed_static_bytes": 0,
           "original_reviewed_bytes": 48
         },
@@ -433,17 +433,17 @@
     "gameplay": {
       "basis": "every instruction byte a validated route capture executes in the 17 game code files",
       "denominator": 163907,
-      "matched_route_run": 160095,
-      "stays_original_reviewed": 2967,
-      "score": 0.994844637507855,
-      "fixture_only": 35597,
-      "remaining": 845,
+      "matched_route_run": 160362,
+      "stays_original_reviewed": 2995,
+      "score": 0.9966444386145802,
+      "fixture_only": 35609,
+      "remaining": 550,
       "original_awaiting_review": 0,
-      "reviewed_entries": 1928,
+      "reviewed_entries": 1929,
       "checklist": {
-        "bytes": 47952,
+        "bytes": 47964,
         "with_reviewed_entry": 47952,
-        "without_reviewed_entry": 0,
+        "without_reviewed_entry": 12,
         "by_class": {
           "credited": {
             "with_reviewed_entry": 24976,
@@ -459,7 +459,7 @@
           },
           "supp-credited": {
             "with_reviewed_entry": 10621,
-            "without_reviewed_entry": 0
+            "without_reviewed_entry": 12
           },
           "supp-reviewed-static": {
             "with_reviewed_entry": 9183,
@@ -472,32 +472,32 @@
         }
       },
       "crosscheck": {
-        "previous_scope_distinct": 208892,
-        "denominator_in_previous_scope": 160940,
-        "denominator_outside_previous_scope": 2967,
-        "previous_scope_occurrences": 208962,
+        "previous_scope_distinct": 208876,
+        "denominator_in_previous_scope": 160912,
+        "denominator_outside_previous_scope": 2995,
+        "previous_scope_occurrences": 208946,
         "previous_scope_shared_row_bytes": 70
       },
       "by_module": {
         "ASOUND.117": {
           "denominator": 5373,
-          "matched_route_run": 5267,
-          "stays_original_reviewed": 0,
-          "fixture_only": 473,
-          "remaining": 106,
+          "matched_route_run": 5345,
+          "stays_original_reviewed": 28,
+          "fixture_only": 482,
+          "remaining": 0,
           "original_awaiting_review": 0,
-          "not_in_denominator": 473,
+          "not_in_denominator": 482,
           "not_in_denominator_reviewed": 473,
-          "in_previous_scope": 5373
+          "in_previous_scope": 5345
         },
         "ASOUND.LOG": {
           "denominator": 2615,
-          "matched_route_run": 2500,
+          "matched_route_run": 2567,
           "stays_original_reviewed": 48,
-          "fixture_only": 1145,
-          "remaining": 67,
+          "fixture_only": 1148,
+          "remaining": 0,
           "original_awaiting_review": 0,
-          "not_in_denominator": 1145,
+          "not_in_denominator": 1148,
           "not_in_denominator_reviewed": 1145,
           "in_previous_scope": 2567
         },
@@ -536,10 +536,10 @@
         },
         "ISOUND.117": {
           "denominator": 1200,
-          "matched_route_run": 1172,
+          "matched_route_run": 1200,
           "stays_original_reviewed": 0,
           "fixture_only": 328,
-          "remaining": 28,
+          "remaining": 0,
           "original_awaiting_review": 0,
           "not_in_denominator": 328,
           "not_in_denominator_reviewed": 328,
@@ -547,10 +547,10 @@
         },
         "ISOUND.LOG": {
           "denominator": 1167,
-          "matched_route_run": 1009,
+          "matched_route_run": 1063,
           "stays_original_reviewed": 0,
           "fixture_only": 350,
-          "remaining": 158,
+          "remaining": 104,
           "original_awaiting_review": 0,
           "not_in_denominator": 350,
           "not_in_denominator_reviewed": 350,
@@ -613,10 +613,10 @@
         },
         "RSOUND.117": {
           "denominator": 2213,
-          "matched_route_run": 2208,
+          "matched_route_run": 2213,
           "stays_original_reviewed": 0,
           "fixture_only": 249,
-          "remaining": 5,
+          "remaining": 0,
           "original_awaiting_review": 0,
           "not_in_denominator": 249,
           "not_in_denominator_reviewed": 249,
@@ -624,10 +624,10 @@
         },
         "RSOUND.LOG": {
           "denominator": 2128,
-          "matched_route_run": 2045,
+          "matched_route_run": 2080,
           "stays_original_reviewed": 48,
           "fixture_only": 1308,
-          "remaining": 35,
+          "remaining": 0,
           "original_awaiting_review": 0,
           "not_in_denominator": 1308,
           "not_in_denominator_reviewed": 1308,

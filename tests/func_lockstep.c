@@ -531,6 +531,13 @@ static const struct { const char *module; uint16_t seg, ip, frame; } LIVE_FRAMES
     { "ASOUND.LOG", 0x0000, 0x042C, 0x0002 },
     { "ASOUND.LOG", 0x0000, 0x00AC, 0x0002 }, /* reload tail inside timer-uninstall's saved-AX frame */
     { "ASOUND.LOG", 0x0000, 0x00B4, 0x0002 }, /* status/STI tail inside timer-uninstall's saved-AX frame */
+    { "ISOUND.LOG", 0x0000, 0x0573, 0x0002 }, /* pop ax / iret tail: saved AX sits below FLAGS/CS/IP */
+    { "ISOUND.LOG", 0x0000, 0x059C, 0x0002 }, /* pop ax / iret tail: saved AX sits below FLAGS/CS/IP */
+    { "RSOUND.117", 0x023E, 0x0AFA, 0x0002 }, /* sub bx,dx / pop cx / ret tail: saved CX sits below return addr */
+    { "RSOUND.LOG", 0x0000, 0x00DF, 0x0008 }, /* uninstall PIT low reload: DS, CX, BX, AX sit below return addr */
+    { "RSOUND.LOG", 0x0000, 0x00E5, 0x0008 }, /* uninstall PIT high reload: DS, CX, BX, AX sit below return addr */
+    { "RSOUND.LOG", 0x0000, 0x00EB, 0x0008 }, /* uninstall finish tail: DS, CX, BX, AX sit below return addr */
+    { "RSOUND.LOG", 0x0000, 0x0129, 0x0002 }, /* sub bx,dx / pop cx / ret tail: saved CX sits below return addr */
 };
 
 /* The routine's entry state: registers, and the stack as a caller leaves it
@@ -1885,6 +1892,34 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "END.EXE", 0x5D1D, 0x5D1D, 0x0021 },
     { "END.EXE", 0x5DE1, 0x5DE1, 0x0028 },
     { "END.EXE", 0x5E0A, 0x5E0A, 0x007C },
+    { "ASOUND.117", 0x017A, 0x017A, 0x0009 },
+    { "ASOUND.117", 0x096D, 0x096D, 0x0008 },
+    { "ASOUND.117", 0x097F, 0x097F, 0x0018 },
+    { "ASOUND.117", 0x0998, 0x0998, 0x0008 },
+    { "ASOUND.117", 0x09A1, 0x09A1, 0x0008 },
+    { "ASOUND.117", 0x09F2, 0x09F2, 0x0024 },
+    { "ASOUND.117", 0x0B00, 0x0B00, 0x0001 },
+    { "ASOUND.LOG", 0x00C0, 0x00C0, 0x0001 },
+    { "ASOUND.LOG", 0x00FE, 0x00FE, 0x0042 },
+    { "ASOUND.LOG", 0x05D1, 0x05D1, 0x0003 },
+    { "ISOUND.117", 0x06EF, 0x06EF, 0x0007 },
+    { "ISOUND.117", 0x070B, 0x070B, 0x0007 },
+    { "ISOUND.117", 0x0720, 0x0720, 0x0007 },
+    { "ISOUND.117", 0x072E, 0x072E, 0x0007 },
+    { "ISOUND.LOG", 0x0138, 0x0138, 0x0009 },
+    { "ISOUND.LOG", 0x0573, 0x0573, 0x0002 },
+    { "ISOUND.LOG", 0x0581, 0x0581, 0x0029 },
+    { "ISOUND.LOG", 0x059C, 0x059C, 0x0002 },
+    { "ISOUND.LOG", 0x05DA, 0x05DA, 0x0002 },
+    { "ISOUND.LOG", 0x066B, 0x066B, 0x0002 },
+    { "RSOUND.117", 0x0AFA, 0x0AFA, 0x0004 },
+    { "RSOUND.117", 0x0D3A, 0x0D3A, 0x0001 },
+    { "RSOUND.LOG", 0x00DF, 0x00DF, 0x001E },
+    { "RSOUND.LOG", 0x00E5, 0x00E5, 0x0018 },
+    { "RSOUND.LOG", 0x00EB, 0x00EB, 0x0012 },
+    { "RSOUND.LOG", 0x00FC, 0x00FC, 0x0001 },
+    { "RSOUND.LOG", 0x0129, 0x0129, 0x0004 },
+    { "RSOUND.LOG", 0x03D8, 0x03D8, 0x0001 },
 };
 static uint16_t g_from, g_span = 0x300; /* the routine under test's code: from g_from, g_span bytes */
 
@@ -2888,6 +2923,34 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "END.EXE", 0, 0x5DE1, 0x0028, 21, 21, "allocate from the near heap" },
     { "END.EXE", 0, 0x5E0A, 0x007C, 63, 63, "near-heap free-block search" },
     { "MPS_LOGO.EXE", 0x0146, 0x0C62, 0x00E3, 103, 103, "write a character to a full stream" },
+    { "ASOUND.117", 0x01B6, 0x017A, 0x0009, 5, 5, "detect sound card via reset 018F" },
+    { "ASOUND.117", 0x01B6, 0x096D, 0x0008, 3, 3, "speech command 096D: set AX=1F40, BX=09AA and jump to 09F2" },
+    { "ASOUND.117", 0x01B6, 0x097F, 0x0018, 8, 8, "speech command 097F: select 09BA or 09C8 by CS:[000E] bit 0 and jump to 09F2" },
+    { "ASOUND.117", 0x01B6, 0x0998, 0x0008, 3, 3, "speech command 0998: set AX=1F40, BX=09D6 and jump to 09F2" },
+    { "ASOUND.117", 0x01B6, 0x09A1, 0x0008, 3, 3, "speech command 09A1: set AX=1F40, BX=09E4 and jump to 09F2" },
+    { "ASOUND.117", 0x01B6, 0x09F2, 0x0024, 14, 14, "speech dispatch 09F2: Sound Blaster command 6 or AdLib counter-2 sequence" },
+    { "ASOUND.117", 0x01B6, 0x0B00, 0x0001, 1, 1, "near return tail at 0B00" },
+    { "ASOUND.LOG", 0x0000, 0x00C0, 0x0001, 1, 1, "near return tail at 00C0" },
+    { "ASOUND.LOG", 0x0000, 0x00FE, 0x0042, 26, 26, "calibrate PIT timing thresholds [03D2] and [03D4] over 16 counter-0 samples" },
+    { "ASOUND.LOG", 0x0000, 0x05D1, 0x0003, 1, 1, "jump tail to 019A at 05D1" },
+    { "ISOUND.117", 0x019C, 0x06EF, 0x0007, 2, 2, "select word effect record 01C8h and jump to 0443" },
+    { "ISOUND.117", 0x019C, 0x070B, 0x0007, 2, 2, "select word effect record 0208h and jump to 0443" },
+    { "ISOUND.117", 0x019C, 0x0720, 0x0007, 2, 2, "select word effect record 022Ch and jump to 0443" },
+    { "ISOUND.117", 0x019C, 0x072E, 0x0007, 2, 2, "select word effect record 0244h and jump to 0443" },
+    { "ISOUND.LOG", 0x0000, 0x0138, 0x0009, 3, 3, "PC-speaker driver init: reset speaker state, hook timer, enter wait loop at 05DC" },
+    { "ISOUND.LOG", 0x0000, 0x0573, 0x0002, 2, 2, "timer ISR pop AX and IRET tail at 0573" },
+    { "ISOUND.LOG", 0x0000, 0x0581, 0x0029, 22, 22, "PC-speaker secondary timer ISR: step sequencer, send PIC EOI or chain old INT8" },
+    { "ISOUND.LOG", 0x0000, 0x059C, 0x0002, 2, 2, "secondary timer ISR pop AX and IRET tail at 059C" },
+    { "ISOUND.LOG", 0x0000, 0x05DA, 0x0001, 1, 1, "enable interrupts before shared RET at 05DA" },
+    { "ISOUND.LOG", 0x0000, 0x066B, 0x0001, 1, 1, "enable interrupts before RET at 066B" },
+    { "RSOUND.117", 0x023E, 0x0AFA, 0x0004, 3, 3, "PIT delta tail: subtract DX from BX, restore CX and return" },
+    { "RSOUND.117", 0x023E, 0x0D3A, 0x0001, 1, 1, "near return tail at 0D3A" },
+    { "RSOUND.LOG", 0x0000, 0x00DF, 0x0006, 3, 3, "uninstall PIT counter 0 reload low byte (out 40h,0)", 0x00E5, 3 },
+    { "RSOUND.LOG", 0x0000, 0x00E5, 0x0006, 3, 3, "uninstall PIT counter 0 reload high byte (out 40h,0)", 0x00EB, 3 },
+    { "RSOUND.LOG", 0x0000, 0x00EB, 0x0011, 8, 8, "clear installed flags, restore DS/CX/BX/AX, enable interrupts at 00FB" },
+    { "RSOUND.LOG", 0x0000, 0x00FC, 0x0001, 1, 1, "near return tail at 00FC" },
+    { "RSOUND.LOG", 0x0000, 0x0129, 0x0004, 3, 3, "PIT delta tail: subtract DX from BX, restore CX and return" },
+    { "RSOUND.LOG", 0x0000, 0x03D8, 0x0001, 1, 1, "near return tail at 03D8" },
 };
 /* Routines whose arms end the program: the named code sets AH = 4Ch and leaves the INT 21h at `end` to
  * the original code, where the machine's DOS ends the program (here the harness answers it and the
@@ -3153,6 +3216,18 @@ static const struct { const char *module; uint16_t seg, ip, target; } FATAL_JUMP
     { "SETUP.EXE", 0x0000, 0x10B3, 0x10E6 },
     { "SETUP.EXE", 0x0000, 0x10B3, 0x1118 },
     { "ISOUND.LOG", 0x0000, 0x0545, 0xF900 }, /* saved INT8 fixture target for timer-handler LJMP */
+    { "ASOUND.117", 0x01B6, 0x096D, 0x09F2 },
+    { "ASOUND.117", 0x01B6, 0x097F, 0x09F2 },
+    { "ASOUND.117", 0x01B6, 0x0998, 0x09F2 },
+    { "ASOUND.117", 0x01B6, 0x09A1, 0x09F2 },
+    { "ASOUND.117", 0x01B6, 0x09F2, 0x0A33 },
+    { "ASOUND.LOG", 0x0000, 0x05D1, 0x019A },
+    { "ISOUND.117", 0x019C, 0x06EF, 0x0443 },
+    { "ISOUND.117", 0x019C, 0x070B, 0x0443 },
+    { "ISOUND.117", 0x019C, 0x0720, 0x0443 },
+    { "ISOUND.117", 0x019C, 0x072E, 0x0443 },
+    { "ISOUND.LOG", 0x0000, 0x0138, 0x05DC },
+    { "ISOUND.LOG", 0x0000, 0x0581, 0xF900 },
 };
 /* Routines whose named code ends with a POPF that restores the caller's IF: the POPF clears the run
  * limit so the run loop can take an interrupt, so the body stops after it with the machine at `stop`
@@ -3182,6 +3257,9 @@ static const struct { const char *module; uint16_t seg, ip, stop; } POPF_STOPS[]
     { "ASOUND.117", 0x01B6, 0x0B74, 0x0B75 },
     { "ASOUND.LOG", 0x0000, 0x00DA, 0x00FA },
     { "ASOUND.LOG", 0x0000, 0x042C, 0x042E },
+    { "ISOUND.LOG", 0x0000, 0x05DA, 0x05DB },
+    { "ISOUND.LOG", 0x0000, 0x066B, 0x066C },
+    { "RSOUND.LOG", 0x0000, 0x00EB, 0x00FC },
 };
 /* Any routine whose own code writes a port that wakes the run loop (port_wakes: an EOI or mask to the
  * PIC, a counter 0 control word or reload to the PIT) stops at the boundary right after that write, as
@@ -57483,7 +57561,113 @@ static int FL_NOINLINE fixture_chunk_36(fixture_ctx *fx)
     return 0;
 }
 
-static int (* const FIXTURE_CHUNKS[37])(fixture_ctx *) = {
+FL_NOINLINE static int fixture_chunk_37(fixture_ctx *fx)
+{
+    const recomp_override * const o = fx->o;
+    const uint64_t seed = fx->seed;
+    const uint16_t cs = fx->cs;
+    const int s = fx->s;
+    uint16_t * const r = fx->r;
+    uint16_t * const seg = fx->seg;
+    uint16_t * const small = fx->small;
+    uint16_t flags = fx->flags;
+
+    if ((!strcmp(o->module, "ASOUND.117") && o->seg == 0x01B6 &&
+         (o->ip == 0x017A || o->ip == 0x096D || o->ip == 0x097F || o->ip == 0x0998 || o->ip == 0x09A1 || o->ip == 0x09F2)) ||
+        (!strcmp(o->module, "ASOUND.LOG") && o->seg == 0 && (o->ip == 0x00FE || o->ip == 0x05D1)) ||
+        (!strcmp(o->module, "ISOUND.117") && o->seg == 0x019C &&
+         (o->ip == 0x06EF || o->ip == 0x070B || o->ip == 0x0720 || o->ip == 0x072E)) ||
+        (!strcmp(o->module, "ISOUND.LOG") && o->seg == 0 &&
+         (o->ip == 0x0138 || o->ip == 0x0581 || o->ip == 0x05DA || o->ip == 0x066B)) ||
+        (!strcmp(o->module, "RSOUND.LOG") && o->seg == 0 &&
+         (o->ip == 0x00DF || o->ip == 0x00E5 || o->ip == 0x00EB))) {
+#define XW8(s_,o_,v_) do { const uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
+#define XW16(s_,o_,v_) do { const uint16_t v__=(uint16_t)(v_);const uint16_t o__=(uint16_t)(o_);XW8((s_),o__,v__);XW8((s_),(uint16_t)(o__+1),v__>>8); } while(0)
+        uint32_t rng_ = (uint32_t)routine_seed(seed, o) + (uint32_t)s * 2654435761u;
+#define XRAND() (rng_ = rng_ * 1664525u + 1013904223u, rng_ >> 16)
+#define XSTUB_BX_AX(entry_, stub_, cell_, bxv_, axv_) do { \
+    const uint16_t b_ = (uint16_t)(bxv_), a_ = (uint16_t)(axv_); \
+    uint8_t cb_[] = { \
+        0xFF,0x06,(uint8_t)(cell_),(uint8_t)((cell_)>>8), \
+        0x31,0x1E,(uint8_t)((cell_)+2),(uint8_t)(((cell_)+2)>>8), \
+        0xBB,(uint8_t)b_,(uint8_t)(b_>>8), \
+        0xB8,(uint8_t)a_,(uint8_t)(a_>>8), \
+        0xC3 \
+    }; \
+    XW8(cs,(entry_),0xE9); \
+    XW16(cs,(uint16_t)((entry_)+1),(uint16_t)((stub_)-((entry_)+3))); \
+    for(unsigned q_=0;q_<sizeof cb_;q_++) XW8(cs,(uint16_t)((stub_)+q_),cb_[q_]); \
+} while(0)
+#define XJMP_RET(tgt_) do { \
+    XW8(cs, (uint16_t)(tgt_), 0xC3); \
+    g_nend = 1; g_end_lo[0] = (uint16_t)(tgt_); g_end_hi[0] = (uint16_t)((tgt_) + 1); \
+} while(0)
+        const uint16_t dg = seg[S_DS];
+        if (!strcmp(o->module, "ASOUND.117") && o->ip == 0x017A) {
+            XW16(dg, 0xF800, 0); XW16(dg, 0xF802, XRAND());
+            XSTUB_BX_AX(0x018F, 0xF200, 0xF800, XRAND(), XRAND());
+        } else if (!strcmp(o->module, "ASOUND.117") &&
+                   (o->ip == 0x096D || o->ip == 0x097F || o->ip == 0x0998 || o->ip == 0x09A1)) {
+            if (o->ip == 0x097F) XW16(cs, 0x000E, (uint16_t)((XRAND() & ~1u) | ((unsigned)s & 1u)));
+            XJMP_RET(0x09F2);
+        } else if (!strcmp(o->module, "ASOUND.117") && o->ip == 0x09F2) {
+            const uint16_t mode_ = (s % 4 == 0) ? 1u : (s % 4 == 1) ? 2u : (uint16_t)(XRAND() & ~3u);
+            XW16(dg, 0x17F2, mode_);
+            XW16(dg, 0xF800, 0); XW16(dg, 0xF802, XRAND());
+            XW16(dg, 0xF804, 0); XW16(dg, 0xF806, XRAND());
+            XW16(dg, 0xF808, 0); XW16(dg, 0xF80A, XRAND());
+            XW16(dg, 0xF80C, 0); XW16(dg, 0xF80E, XRAND());
+            XSTUB_BX_AX(0x18C8, 0xF200, 0xF800, XRAND(), XRAND());
+            XSTUB_BX_AX(0x025A, 0xF240, 0xF804, XRAND(), XRAND());
+            XSTUB_BX_AX(0x0A17, 0xF280, 0xF808, XRAND(), XRAND());
+            XSTUB_BX_AX(0x0B01, 0xF2C0, 0xF80C, XRAND(), XRAND());
+            XJMP_RET(0x0A33);
+        } else if (!strcmp(o->module, "ASOUND.LOG") && o->ip == 0x00FE) {
+            const uint16_t bxv_ = (s & 1) ? (uint16_t)(0x0B00u + (XRAND() & 0x3FFu))
+                                          : (uint16_t)(1u + (XRAND() & 0x01FFu));
+            XW16(dg, 0xF800, 0); XW16(dg, 0xF802, XRAND());
+            XSTUB_BX_AX(0x00DA, 0xF200, 0xF800, bxv_, XRAND());
+        } else if (!strcmp(o->module, "ASOUND.LOG") && o->ip == 0x05D1) {
+            XJMP_RET(0x019A);
+        } else if (!strcmp(o->module, "ISOUND.117")) {
+            XJMP_RET(0x0443);
+        } else if (!strcmp(o->module, "ISOUND.LOG") && o->ip == 0x0138) {
+            XW16(dg, 0xF800, 0); XW16(dg, 0xF802, XRAND());
+            XW16(dg, 0xF804, 0); XW16(dg, 0xF806, XRAND());
+            XSTUB_BX_AX(0x0161, 0xF200, 0xF800, XRAND(), XRAND());
+            XSTUB_BX_AX(0x060E, 0xF240, 0xF804, XRAND(), XRAND());
+            XJMP_RET(0x05DC);
+        } else if (!strcmp(o->module, "ISOUND.LOG") && o->ip == 0x0581) {
+            const uint16_t data_seg_ = (uint16_t)(g_pristine[phys(cs, 0x0584)] |
+                ((uint16_t)g_pristine[phys(cs, 0x0585)] << 8));
+            g_m.ips = MACHINE_APP_IPS;
+            XW16(cs, 0x0541, 0xF900); XW16(cs, 0x0543, cs);
+            XW8(cs, 0xF900, 0xCF);
+            XW8(data_seg_, 0x0053, (s & 1) ? 1u : (uint8_t)(2u + (XRAND() & 3u)));
+            XW16(data_seg_, 0xF800, 0); XW16(data_seg_, 0xF802, XRAND());
+            XSTUB_BX_AX(0x0253, 0xF200, 0xF800, XRAND(), XRAND());
+        } else if (!strcmp(o->module, "ISOUND.LOG") && (o->ip == 0x05DA || o->ip == 0x066B)) {
+            flags = (uint16_t)(flags & (uint16_t)~F_IF);
+        } else if (!strcmp(o->module, "RSOUND.LOG") && (o->ip == 0x00DF || o->ip == 0x00E5 || o->ip == 0x00EB)) {
+            seg[S_DS] = 0x5000;
+            seg[S_SS] = (s & 4) ? 0x6000 : seg[S_DS];
+            r[R_SP] = 0xF000;
+            flags = (uint16_t)(flags & (uint16_t)~F_IF);
+            for (unsigned j_ = 0; j_ < 0x40; j_++) XW8(seg[S_SS], (uint16_t)(r[R_SP] - 0x40 + j_), XRAND());
+            if (o->ip != 0x00EB) g_m.ips = MACHINE_APP_IPS;
+        }
+#undef XJMP_RET
+#undef XSTUB_BX_AX
+#undef XRAND
+#undef XW16
+#undef XW8
+    }
+    (void)r; (void)small;
+    fx->flags = flags;
+    return 0;
+}
+
+static int (* const FIXTURE_CHUNKS[38])(fixture_ctx *) = {
     fixture_chunk_00,
     fixture_chunk_01,
     fixture_chunk_02,
@@ -57520,7 +57704,8 @@ static int (* const FIXTURE_CHUNKS[37])(fixture_ctx *) = {
     fixture_chunk_33,
     fixture_chunk_34,
     fixture_chunk_35,
-    fixture_chunk_36
+    fixture_chunk_36,
+    fixture_chunk_37
 };
 
 int main(int argc, char **argv)
@@ -58015,7 +58200,7 @@ int main(int argc, char **argv)
             if (o->matched == 3 && (g_m.cpu.seg[S_CS] != cs ||
                 (g_m.cpu.ip != back && !(!strcmp(o->module, "VGAME.EXE") && o->seg == 0x120A && o->ip == 0x0971 && g_m.cpu.ip == 0x0981) &&
                  !(!strcmp(o->module, "PLAYER.EXE") && o->seg == 0x026B && o->ip == 0x01A3 && g_cov >= 0 && program_end_reached(o, &g_m.cpu, cs)) &&
-                 !(!strcmp(o->module, "ISOUND.LOG") && o->seg == 0 && o->ip == 0x0545 && g_cov >= 0 &&
+                 !(!strcmp(o->module, "ISOUND.LOG") && o->seg == 0 && (o->ip == 0x0545 || o->ip == 0x0581) && g_cov >= 0 &&
                    (wake_stop_reached(&g_m.cpu, cs) || program_end_reached(o, &g_m.cpu, cs)))))) {
                 printf("  MISMATCH %s+%05X (%04X:%04X): IRET resumed at %04X:%04X, the original at %04X:%04X\n",
                        o->module, ((uint32_t)o->seg << 4) + ip, o->seg, ip, g_m.cpu.seg[S_CS], g_m.cpu.ip, cs, back);

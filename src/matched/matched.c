@@ -107063,7 +107063,312 @@ static int vgame_11d8_pic_blit(machine_t *m, uint16_t entry)
 static int vgame_11d8_pic_blit_a(machine_t *m) { return vgame_11d8_pic_blit(m, 0x007F); }
 static int vgame_11d8_pic_blit_b(machine_t *m) { return vgame_11d8_pic_blit(m, 0x00EA); }
 
+/* --- Wave 3A: remaining executed sound-driver routines --- */
 
+static int st4_near_ret_only(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 1)) return 0;
+    near_ret(c);
+    c->icount += 1;
+    return 1;
+}
+
+static int st4_sti_only(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 1)) return 0;
+    x86_sti(c);
+    c->ip = (uint16_t)(c->ip + 1);
+    c->icount += 1;
+    return 1;
+}
+
+static int st4_pop_ax_iret(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 2)) return 0;
+    c->r[R_AX] = cpu_pop16(c);
+    x86_iret(c);
+    c->icount += 2;
+    return 1;
+}
+
+static int st4_sub_bx_dx_pop_cx_ret(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 3)) return 0;
+    c->r[R_BX] = (uint16_t)alu_sub(c, c->r[R_BX], c->r[R_DX], 1, 0);
+    c->r[R_CX] = cpu_pop16(c);
+    near_ret(c);
+    c->icount += 3;
+    return 1;
+}
+
+static int asound_117_detect_sound_card_ok(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+#define RUN(call_) do { const uint64_t until_ = m->run_until; if (m->run_until > c->stop_at) m->run_until = c->stop_at; const int returned_ = (call_); m->run_until = until_; if (!returned_) return 1; } while (0)
+    if (!room(c, 3)) return 0;
+    c->r[R_AX] = 0;
+    x86_push_reg(c, R_AX);
+    c->icount += 2;
+    SM4_NEED(1, 0x017E);
+    RUN(guest_call_pop(m, 0x018F, 0x0181, 0));
+    SM4_NEED(2, 0x0181);
+    c->r[R_AX] = cpu_pop16(c);
+    near_ret(c);
+    c->icount += 2;
+    return 1;
+#undef RUN
+}
+
+static int asound_117_speech_1f40_stub(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 3)) return 0;
+    uint16_t bx = 0x09AA;
+    if (c->ip == 0x0998) bx = 0x09D6;
+    else if (c->ip == 0x09A1) bx = 0x09E4;
+    c->r[R_AX] = 0x1F40;
+    c->r[R_BX] = bx;
+    c->ip = 0x09F2;
+    c->icount += 3;
+    return 1;
+}
+
+static int asound_117_speech_097f_stub(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 6)) return 0;
+    c->r[R_AX] = 0x1F40;
+    uint16_t bx = (uint16_t)alu_op(c, 4, seg_read16(c, c->seg[S_CS], 0x000E), 1, 1);
+    c->r[R_BX] = x86_cond(c, 5) ? 0x09C8 : 0x09BA;
+    (void)bx;
+    c->ip = 0x09F2;
+    c->icount += 6;
+    return 1;
+}
+
+static int asound_117_cmd_09f2(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+#define RUN(call_) do { const uint64_t until_ = m->run_until; if (m->run_until > c->stop_at) m->run_until = c->stop_at; const int returned_ = (call_); m->run_until = until_; if (!returned_) return 1; } while (0)
+    if (!room(c, 2)) return 0;
+    (void)alu_op(c, 7, ds_get(c, 0x17F2), 1, 1);
+    c->icount += 2;
+    if (x86_cond(c, 4)) goto sb_path;
+    SM4_NEED(2, 0x09F9);
+    (void)alu_op(c, 7, ds_get(c, 0x17F2), 2, 1);
+    c->icount += 2;
+    if (x86_cond(c, 5)) goto opl_path;
+sb_path:
+    SM4_NEED(2, 0x0A00);
+    c->r[R_AX] = c->r[R_BX];
+    c->r[R_BX] = 6;
+    c->icount += 2;
+    SM4_NEED(1, 0x0A05);
+    RUN(guest_call_pop(m, 0x18C8, 0x0A08, 0));
+    SM4_NEED(1, 0x0A08);
+    near_ret(c);
+    c->icount += 1;
+    return 1;
+opl_path:
+    SM4_NEED(1, 0x0A09);
+    x86_push_reg(c, R_BX);
+    c->icount += 1;
+    SM4_NEED(1, 0x0A0A);
+    RUN(guest_call_pop(m, 0x025A, 0x0A0D, 0));
+    SM4_NEED(1, 0x0A0D);
+    RUN(guest_call_pop(m, 0x0A17, 0x0A10, 0));
+    SM4_NEED(1, 0x0A10);
+    c->r[R_BX] = cpu_pop16(c);
+    c->icount += 1;
+    SM4_NEED(1, 0x0A11);
+    RUN(guest_call_pop(m, 0x0B01, 0x0A14, 0));
+    SM4_NEED(1, 0x0A14);
+    c->ip = 0x0A33;
+    c->icount += 1;
+    return 1;
+#undef RUN
+}
+
+static int asound_log_cmd_05d1(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 1)) return 0;
+    c->ip = 0x019A;
+    c->icount += 1;
+    return 1;
+}
+
+static int asound_log_pit_calibrate(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+#define RUN(call_) do { const uint64_t until_ = m->run_until; if (m->run_until > c->stop_at) m->run_until = c->stop_at; const int returned_ = (call_); m->run_until = until_; if (!returned_) return 1; } while (0)
+    if (!room(c, 3)) return 0;
+    ds_put(c, 0x03D0, 0);
+    c->r[R_CX] = 0x0010;
+    c->icount += 2;
+    for (;;) {
+        SM4_NEED(1, 0x0107);
+        RUN(guest_call_pop(m, 0x00DA, 0x010A, 0));
+        SM4_NEED(2, 0x010A);
+        ds_put(c, 0x03D0, (uint16_t)alu_op(c, 0, ds_get(c, 0x03D0), c->r[R_BX], 1));
+        c->r[R_CX] = (uint16_t)(c->r[R_CX] - 1);
+        c->icount += 2;
+        if (c->r[R_CX] != 0) continue;
+        break;
+    }
+    SM4_NEED(7, 0x0110);
+    uint16_t bx = ds_get(c, 0x03D0);
+    for (int k = 0; k < 4; k++) bx = x86_shift(c, 5, bx, 1, 1);
+    c->r[R_BX] = bx;
+    (void)alu_op(c, 7, bx, 0x0A28, 1);
+    c->icount += 7;
+    if (!x86_cond(c, 14)) {
+        SM4_NEED(1, 0x0122);
+        c->r[R_BX] = 0x0A28;
+        c->icount += 1;
+    }
+    SM4_NEED(13, 0x0125);
+    c->r[R_DX] = 0;
+    c->r[R_AX] = 0x5140;
+    c->ip = 0x012D;
+    if (!x86_div16(c, c->r[R_BX])) { c->icount += 3; return 1; }
+    c->r[R_AX] = (uint16_t)alu_inc(c, c->r[R_AX], 1);
+    set_r8(c, R_AH, 0);
+    ds_put(c, 0x03D2, c->r[R_AX]);
+    for (int k = 0; k < 3; k++) c->r[R_AX] = x86_shift(c, 5, c->r[R_AX], 1, 1);
+    c->r[R_AX] = (uint16_t)alu_inc(c, c->r[R_AX], 1);
+    set_r8(c, R_AH, 0);
+    ds_put(c, 0x03D4, c->r[R_AX]);
+    near_ret(c);
+    c->icount += 13;
+    return 1;
+#undef RUN
+}
+
+static int isound_117_word_effect_0443(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 2)) return 0;
+    uint16_t bx = 0x01C8;
+    if (c->ip == 0x070B) bx = 0x0208;
+    else if (c->ip == 0x0720) bx = 0x022C;
+    else if (c->ip == 0x072E) bx = 0x0244;
+    c->r[R_BX] = bx;
+    c->ip = 0x0443;
+    c->icount += 2;
+    return 1;
+}
+
+static int isound_log_driver_init_138(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+#define RUN(call_) do { const uint64_t until_ = m->run_until; if (m->run_until > c->stop_at) m->run_until = c->stop_at; const int returned_ = (call_); m->run_until = until_; if (!returned_) return 1; } while (0)
+    if (!room(c, 1)) return 0;
+    RUN(guest_call_pop(m, 0x0161, 0x013B, 0));
+    SM4_NEED(1, 0x013B);
+    RUN(guest_call_pop(m, 0x060E, 0x013E, 0));
+    SM4_NEED(1, 0x013E);
+    c->ip = 0x05DC;
+    c->icount += 1;
+    return 1;
+#undef RUN
+}
+
+static int isound_log_timer_isr_fast(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+#define RUN(call_) do { const uint64_t until_ = m->run_until; if (m->run_until > c->stop_at) m->run_until = c->stop_at; const int returned_ = (call_); m->run_until = until_; if (!returned_) return 1; } while (0)
+    if (!room(c, 8)) return 0;
+    const uint16_t data_seg = seg_read16(c, c->seg[S_CS], 0x0584);
+    cpu_push16(c, c->r[R_AX]);
+    cpu_push16(c, c->seg[S_DS]);
+    c->r[R_AX] = data_seg;
+    c->seg[S_DS] = data_seg;
+    x86_push_reg(c, R_DX);
+    x86_push_reg(c, R_BX);
+    x86_push_reg(c, R_CX);
+    c->icount += 7;
+    SM4_NEED(1, 0x058B);
+    RUN(guest_call_pop(m, 0x0253, 0x058E, 0));
+    SM4_NEED(5, 0x058E);
+    c->r[R_CX] = cpu_pop16(c);
+    c->r[R_BX] = cpu_pop16(c);
+    c->r[R_DX] = cpu_pop16(c);
+    ds_put8(c, 0x0053, (uint8_t)alu_dec(c, ds_get8(c, 0x0053), 0));
+    c->icount += 5;
+    if (x86_cond(c, 4)) {
+        SM4_NEED(4, 0x059E);
+        ds_put8(c, 0x0053, 3);
+        c->seg[S_DS] = cpu_pop16(c);
+        c->r[R_AX] = cpu_pop16(c);
+        const uint16_t old_cs = c->seg[S_CS];
+        c->ip = seg_read16(c, old_cs, 0x0541);
+        c->seg[S_CS] = seg_read16(c, old_cs, 0x0543);
+        c->icount += 4;
+        return 1;
+    }
+    SM4_NEED(3 + IO_SLACK(1), 0x0597);
+    c->seg[S_DS] = cpu_pop16(c);
+    set_r8(c, R_AL, 0x20);
+    c->icount += 2;
+    c->op_cs = c->seg[S_CS];
+    c->op_ip = 0x059A;
+    x86_out(c, 0x20, 0);
+    c->icount += 1;
+    c->ip = 0x059C;
+    return 1;
+#undef RUN
+}
+
+static int rsound_log_uninstall_pit_lo(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    c->op_cs = c->seg[S_CS];
+    if (!room(c, 3 + IO_SLACK(1))) return 0;
+    c->r[R_AX] = (uint16_t)alu_op(c, 6, c->r[R_AX], c->r[R_AX], 1);
+    c->icount += 2;
+    c->op_ip = 0x00E3;
+    x86_out(c, 0x40, 0);
+    c->icount += 1;
+    c->ip = 0x00E5;
+    return 1;
+}
+
+static int rsound_log_uninstall_pit_hi(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    c->op_cs = c->seg[S_CS];
+    if (!room(c, 3 + IO_SLACK(1))) return 0;
+    set_r8(c, R_AL, get_r8(c, R_AH));
+    c->icount += 2;
+    c->op_ip = 0x00E9;
+    x86_out(c, 0x40, 0);
+    c->icount += 1;
+    c->ip = 0x00EB;
+    return 1;
+}
+
+static int rsound_log_uninstall_finish_sti(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 7)) return 0;
+    mem_write8(c, phys(c->seg[S_CS], 0x0051), get_r8(c, R_AL));
+    mem_write8(c, phys(c->seg[S_CS], 0x0054), 0x00);
+    c->seg[S_DS] = cpu_pop16(c);
+    c->r[R_CX] = cpu_pop16(c);
+    c->r[R_BX] = cpu_pop16(c);
+    c->r[R_AX] = cpu_pop16(c);
+    c->icount += 7;
+    SM4_NEED(1, 0x00FB);
+    x86_sti(c);
+    c->icount += 1;
+    c->ip = 0x00FC;
+    return 1;
+}
 
 static const recomp_override MATCHED[] = {
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x00B4, asound_log_reload_status_and_sti, "ASOUND.LOG stores the PIT reload status, restores AX and reaches STI at 00C0", 1 },
@@ -108784,6 +109089,34 @@ static const recomp_override MATCHED[] = {
     { "matched", "END.EXE", END_47304, 0x0000, 0x5DE1, end_nmalloc, "allocate from the near heap", 1 },
     { "matched", "END.EXE", END_47304, 0x0000, 0x5E0A, heap_search, "near-heap free-block search", 1 },
     { "matched", "MPS_LOGO.EXE", MPS_LOGO_47304, 0x0146, 0x0C62, mps_logo_flsbuf, "write a character to a full stream", 2 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x017A, asound_117_detect_sound_card_ok, "detect sound card via reset 018F", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x096D, asound_117_speech_1f40_stub, "speech command 096D: set AX=1F40, BX=09AA and jump to 09F2", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x097F, asound_117_speech_097f_stub, "speech command 097F: select 09BA or 09C8 by CS:[000E] bit 0 and jump to 09F2", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x0998, asound_117_speech_1f40_stub, "speech command 0998: set AX=1F40, BX=09D6 and jump to 09F2", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x09A1, asound_117_speech_1f40_stub, "speech command 09A1: set AX=1F40, BX=09E4 and jump to 09F2", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x09F2, asound_117_cmd_09f2, "speech dispatch 09F2: Sound Blaster command 6 or AdLib counter-2 sequence", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x0B00, st4_near_ret_only, "near return tail at 0B00", 1 },
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x00C0, st4_near_ret_only, "near return tail at 00C0", 1 },
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x00FE, asound_log_pit_calibrate, "calibrate PIT timing thresholds [03D2] and [03D4] over 16 counter-0 samples", 1 },
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x05D1, asound_log_cmd_05d1, "jump tail to 019A at 05D1", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x06EF, isound_117_word_effect_0443, "select word effect record 01C8h and jump to 0443", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x070B, isound_117_word_effect_0443, "select word effect record 0208h and jump to 0443", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0720, isound_117_word_effect_0443, "select word effect record 022Ch and jump to 0443", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x072E, isound_117_word_effect_0443, "select word effect record 0244h and jump to 0443", 1 },
+    { "matched", "ISOUND.LOG", ISOUND_LOG_47304, 0x0000, 0x0138, isound_log_driver_init_138, "PC-speaker driver init: reset speaker state, hook timer, enter wait loop at 05DC", 1 },
+    { "matched", "ISOUND.LOG", ISOUND_LOG_47304, 0x0000, 0x0573, st4_pop_ax_iret, "timer ISR pop AX and IRET tail at 0573", 3 },
+    { "matched", "ISOUND.LOG", ISOUND_LOG_47304, 0x0000, 0x0581, isound_log_timer_isr_fast, "PC-speaker secondary timer ISR: step sequencer, send PIC EOI or chain old INT8", 3 },
+    { "matched", "ISOUND.LOG", ISOUND_LOG_47304, 0x0000, 0x059C, st4_pop_ax_iret, "secondary timer ISR pop AX and IRET tail at 059C", 3 },
+    { "matched", "ISOUND.LOG", ISOUND_LOG_47304, 0x0000, 0x05DA, st4_sti_only, "enable interrupts before shared RET at 05DA", 1 },
+    { "matched", "ISOUND.LOG", ISOUND_LOG_47304, 0x0000, 0x066B, st4_sti_only, "enable interrupts before RET at 066B", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0AFA, st4_sub_bx_dx_pop_cx_ret, "PIT delta tail: subtract DX from BX, restore CX and return", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0D3A, st4_near_ret_only, "near return tail at 0D3A", 1 },
+    { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x00DF, rsound_log_uninstall_pit_lo, "uninstall PIT counter 0 reload low byte (out 40h,0)", 1 },
+    { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x00E5, rsound_log_uninstall_pit_hi, "uninstall PIT counter 0 reload high byte (out 40h,0)", 1 },
+    { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x00EB, rsound_log_uninstall_finish_sti, "clear installed flags, restore DS/CX/BX/AX, enable interrupts at 00FB", 1 },
+    { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x00FC, st4_near_ret_only, "near return tail at 00FC", 1 },
+    { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x0129, st4_sub_bx_dx_pop_cx_ret, "PIT delta tail: subtract DX from BX, restore CX and return", 1 },
+    { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x03D8, st4_near_ret_only, "near return tail at 03D8", 1 },
 };
 
 void matched_register(void)
