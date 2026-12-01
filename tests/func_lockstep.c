@@ -555,6 +555,14 @@ static const struct { const char *module; uint16_t seg, ip, frame; } LIVE_FRAMES
     { "VGAME.EXE", 0x1132, 0x006A, 0x0002 },  /* pop ds; retf */
     { "VGAME.EXE", 0x120A, 0x0981, 0x0002 },  /* pop bp; iret */
     { "VGAME.EXE", 0x14C2, 0x00D8, 0x0004 },  /* pop di; pop bp; retf */
+    { "END.EXE", 0x0000, 0x5009, 0x0002 },    /* pop bp; ret */
+    { "END.EXE", 0x0000, 0x25AF, 0x0002 },    /* pop si; ret */
+    { "END.EXE", 0x0000, 0x40AF, 0x000A },    /* pop bp/es/si/di; mov sp,bp; pop bp; ret */
+    { "END.EXE", 0x0000, 0x41C2, 0x000A },    /* pop bp/es/si/di; mov sp,bp; pop bp; ret */
+    { "END.EXE", 0x0000, 0x4404, 0x000E },    /* sub bp/not bp/sub di/not di -> 0x440D */
+    { "END.EXE", 0x0000, 0x440D, 0x000E },    /* pop bp/di/si/dx/cx/bx/ax; ret */
+    { "END.EXE", 0x0000, 0x4630, 0x000C },    /* pop bp/ds/es/si/di; mov sp,bp; pop bp; ret */
+    { "END.EXE", 0x0000, 0x4EAA, 0x0002 },    /* pop ax; push ax; call [533C] */
 };
 
 /* The routine's entry state: registers, and the stack as a caller leaves it
@@ -1990,6 +1998,79 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "VGAME.EXE", 0x0313, 0x0313, 0x0005 },
     { "VGAME.EXE", 0x031D, 0x031D, 0x0005 },
     { "VGAME.EXE", 0x0322, 0x0322, 0x0005 },
+    { "F117.COM", 0x04E3, 0x04E3, 0x0002 },
+    { "END.EXE", 0x0273, 0x0273, 0x0003 },
+    { "END.EXE", 0x1039, 0x1039, 0x0001 },
+    { "END.EXE", 0x1061, 0x1061, 0x0001 },
+    { "END.EXE", 0x1089, 0x1089, 0x0003 },
+    { "END.EXE", 0x14CE, 0x14CE, 0x0001 },
+    { "END.EXE", 0x4181, 0x4181, 0x0001 },
+    { "END.EXE", 0x4F91, 0x4F91, 0x0001 },
+    { "END.EXE", 0x5DAE, 0x5DAE, 0x0001 },
+    { "END.EXE", 0x5E31, 0x5E31, 0x0001 },
+    { "END.EXE", 0x441C, 0x441C, 0x0001 },
+    { "END.EXE", 0x5E08, 0x5E08, 0x0001 },
+    { "END.EXE", 0x5F62, 0x5F62, 0x0001 },
+    { "END.EXE", 0x5009, 0x5009, 0x0002 },
+    { "END.EXE", 0x5DAA, 0x5DAA, 0x0003 },
+    { "END.EXE", 0x5EC8, 0x5EC8, 0x0002 },
+    { "END.EXE", 0x29D7, 0x29D7, 0x0003 },
+    { "END.EXE", 0x53FA, 0x53FA, 0x0006 },
+    { "END.EXE", 0x54C0, 0x54C0, 0x0004 },
+    { "END.EXE", 0x5B5F, 0x5B5F, 0x0006 },
+    { "END.EXE", 0x5F6C, 0x5F6C, 0x0003 },
+    { "END.EXE", 0x4C80, 0x4C80, 0x0007 },
+    { "END.EXE", 0x4597, 0x4597, 0x000F },
+    { "END.EXE", 0x2B8C, 0x2B8C, 0x0005 },
+    { "END.EXE", 0x3699, 0x3699, 0x0007 },
+    { "END.EXE", 0x36A0, 0x36A0, 0x0007 },
+    { "END.EXE", 0x36A7, 0x36A7, 0x0007 },
+    { "END.EXE", 0x36AE, 0x36AE, 0x0007 },
+    { "END.EXE", 0x36B5, 0x36B5, 0x0007 },
+    { "END.EXE", 0x24D1, 0x24D1, 0x000B },
+    { "END.EXE", 0x251C, 0x251C, 0x000B },
+    { "END.EXE", 0x25AF, 0x25AF, 0x0011 },
+    { "END.EXE", 0x40CD, 0x40CD, 0x0009 },
+    { "END.EXE", 0x40F8, 0x40F8, 0x0009 },
+    { "END.EXE", 0x4126, 0x4126, 0x0009 },
+    { "END.EXE", 0x41B9, 0x41B9, 0x0008 },
+    { "END.EXE", 0x5D3E, 0x5D3E, 0x0004 },
+    { "END.EXE", 0x5813, 0x5813, 0x0012 },
+    { "END.EXE", 0x5534, 0x5534, 0x0007 },
+    { "END.EXE", 0x5EA9, 0x5EA9, 0x0009 },
+    { "END.EXE", 0x5EE7, 0x5EE7, 0x000A },
+    { "END.EXE", 0x40AF, 0x40AF, 0x000E },
+    { "END.EXE", 0x41C2, 0x41C2, 0x0008 },
+    { "END.EXE", 0x4404, 0x4404, 0x0019 },
+    { "END.EXE", 0x440D, 0x440D, 0x0010 },
+    { "END.EXE", 0x1C87, 0x1C87, 0x0014 },
+    { "END.EXE", 0x202A, 0x202A, 0x0007 },
+    { "END.EXE", 0x2032, 0x2032, 0x0017 },
+    { "END.EXE", 0x398F, 0x398F, 0x0041 },
+    { "END.EXE", 0x3A14, 0x3A14, 0x0029 },
+    { "END.EXE", 0x3A44, 0x3A44, 0x0007 },
+    { "END.EXE", 0x3A52, 0x3A52, 0x001B },
+    { "END.EXE", 0x3A78, 0x3A78, 0x000F },
+    { "END.EXE", 0x3A8E, 0x3A8E, 0x0018 },
+    { "END.EXE", 0x3ACC, 0x3ACC, 0x0008 },
+    { "END.EXE", 0x4066, 0x4066, 0x0030 },
+    { "END.EXE", 0x4199, 0x4199, 0x0020 },
+    { "END.EXE", 0x43C6, 0x43C6, 0x000F },
+    { "END.EXE", 0x460E, 0x460E, 0x000A },
+    { "END.EXE", 0x461E, 0x461E, 0x0008 },
+    { "END.EXE", 0x4626, 0x4626, 0x0009 },
+    { "END.EXE", 0x4630, 0x4630, 0x0010 },
+    { "END.EXE", 0x4E8A, 0x4E8A, 0x0014 },
+    { "END.EXE", 0x4EAA, 0x4EAA, 0x0007 },
+    { "END.EXE", 0x4F93, 0x4F93, 0x0006 },
+    { "END.EXE", 0x4FA3, 0x4FA3, 0x0008 },
+    { "END.EXE", 0x55DB, 0x55DB, 0x004A },
+    { "END.EXE", 0x56ED, 0x56ED, 0x0034 },
+    { "END.EXE", 0x5721, 0x5721, 0x002C },
+    { "END.EXE", 0x574D, 0x574D, 0x0008 },
+    { "END.EXE", 0x5755, 0x5755, 0x0029 },
+    { "END.EXE", 0x577E, 0x577E, 0x0032 },
+    { "END.EXE", 0x5F12, 0x5F12, 0x0051 },
 };
 static uint16_t g_from, g_span = 0x300; /* the routine under test's code: from g_from, g_span bytes */
 
@@ -3074,6 +3155,79 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "VGAME.EXE", 0x1E42, 0x0313, 0x0005, 1, 1, "jump-table entry: far jump through the operand the loader patched in" },
     { "VGAME.EXE", 0x1E42, 0x031D, 0x0005, 1, 1, "jump-table entry: far jump through the operand the loader patched in" },
     { "VGAME.EXE", 0x1E42, 0x0322, 0x0005, 1, 1, "jump-table entry: far jump through the operand the loader patched in" },
+    { "F117.COM", 0x0000, 0x04E3, 0x0002, 1, 1, "DOS exit INT 21h at 04E3" },
+    { "END.EXE", 0x0000, 0x0273, 0x0003, 2, 2, "frame prologue push bp; mov bp,sp at 0273" },
+    { "END.EXE", 0x0000, 0x1039, 0x0001, 1, 1, "push bp prologue at 1039" },
+    { "END.EXE", 0x0000, 0x1061, 0x0001, 1, 1, "push bp prologue at 1061" },
+    { "END.EXE", 0x0000, 0x1089, 0x0003, 2, 2, "frame prologue push bp; mov bp,sp at 1089" },
+    { "END.EXE", 0x0000, 0x14CE, 0x0001, 1, 1, "push bp prologue at 14CE" },
+    { "END.EXE", 0x0000, 0x4181, 0x0001, 1, 1, "push bp prologue at 4181" },
+    { "END.EXE", 0x0000, 0x4F91, 0x0001, 1, 1, "push bp prologue at 4F91" },
+    { "END.EXE", 0x0000, 0x5DAE, 0x0001, 1, 1, "pop cx entry at 5DAE" },
+    { "END.EXE", 0x0000, 0x5E31, 0x0001, 1, 1, "nop at 5E31" },
+    { "END.EXE", 0x0000, 0x441C, 0x0001, 1, 1, "near return tail at 441C" },
+    { "END.EXE", 0x0000, 0x5E08, 0x0001, 1, 1, "near return tail at 5E08" },
+    { "END.EXE", 0x0000, 0x5F62, 0x0001, 1, 1, "near return tail at 5F62" },
+    { "END.EXE", 0x0000, 0x5009, 0x0002, 2, 2, "pop bp; ret epilogue at 5009" },
+    { "END.EXE", 0x0000, 0x5DAA, 0x0003, 1, 1, "malloc jump thunk to 5DE1" },
+    { "END.EXE", 0x0000, 0x5EC8, 0x0002, 1, 1, "heap grow jump to 5EEC" },
+    { "END.EXE", 0x0000, 0x29D7, 0x0003, 1, 1, "rank badges jump to 2927" },
+    { "END.EXE", 0x0000, 0x53FA, 0x0006, 2, 2, "_fptrap stub: mov ax,2; jmp 4E9A" },
+    { "END.EXE", 0x0000, 0x54C0, 0x0004, 2, 2, "dosmaperror shared EACCES arm" },
+    { "END.EXE", 0x0000, 0x5B5F, 0x0006, 3, 3, "stack overflow fatal jump to 4E9A" },
+    { "END.EXE", 0x0000, 0x5F6C, 0x0003, 1, 1, "load [bx+6] into SI at 5F6C" },
+    { "END.EXE", 0x0000, 0x4C80, 0x0007, 2, 2, "clear [50E1] and jump to 4CBA" },
+    { "END.EXE", 0x0000, 0x4597, 0x000F, 8, 8, "Ctrl-Break ISR: set [2608]=1 and IRET" },
+    { "END.EXE", 0x0000, 0x2B8C, 0x0005, 2, 2, "promotion rank-5 gate: cmp di,63h; jne 2B19" },
+    { "END.EXE", 0x0000, 0x3699, 0x0007, 2, 2, "debrief message switch arm at 3699" },
+    { "END.EXE", 0x0000, 0x36A0, 0x0007, 2, 2, "debrief message switch arm at 36A0" },
+    { "END.EXE", 0x0000, 0x36A7, 0x0007, 2, 2, "debrief message switch arm at 36A7" },
+    { "END.EXE", 0x0000, 0x36AE, 0x0007, 2, 2, "debrief message switch arm at 36AE" },
+    { "END.EXE", 0x0000, 0x36B5, 0x0007, 2, 2, "debrief message switch arm at 36B5" },
+    { "END.EXE", 0x0000, 0x24D1, 0x000B, 2, 2, "awards ribbon threshold arm at 24D1" },
+    { "END.EXE", 0x0000, 0x251C, 0x000B, 2, 2, "awards ribbon threshold arm at 251C" },
+    { "END.EXE", 0x0000, 0x25AF, 0x0011, 5, 5, "award 6 score > 1200 arm" },
+    { "END.EXE", 0x0000, 0x40CD, 0x0009, 3, 3, "DOS close failure report arm" },
+    { "END.EXE", 0x0000, 0x40F8, 0x0009, 3, 3, "DOS read failure report arm" },
+    { "END.EXE", 0x0000, 0x4126, 0x0009, 3, 3, "DOS far-read failure report arm" },
+    { "END.EXE", 0x0000, 0x41B9, 0x0008, 3, 3, "DOS write failure report arm" },
+    { "END.EXE", 0x0000, 0x5D3E, 0x0004, 2, 2, "write flush result tail: lahf; add sp,8" },
+    { "END.EXE", 0x0000, 0x5813, 0x0012, 8, 8, "formatter string null/ES check arm" },
+    { "END.EXE", 0x0000, 0x5534, 0x0007, 2, 2, "flsbuf device bit 40h test" },
+    { "END.EXE", 0x0000, 0x5EA9, 0x0009, 4, 4, "heap grow overflow fallback at 5EA9" },
+    { "END.EXE", 0x0000, 0x5EE7, 0x000A, 4, 4, "heap grow resize retry at 5EE7" },
+    { "END.EXE", 0x0000, 0x40AF, 0x000E, 8, 8, "DOS create success epilogue at 40AF" },
+    { "END.EXE", 0x0000, 0x41C2, 0x0008, 7, 7, "DOS write success epilogue at 41C2" },
+    { "END.EXE", 0x0000, 0x4404, 0x0009, 5, 5, "joystick timeout FFFFh arm" },
+    { "END.EXE", 0x0000, 0x440D, 0x0010, 10, 10, "joystick store result and return epilogue" },
+    { "END.EXE", 0x0000, 0x1C87, 0x0014, 8, 8, "push globals [721D..7214] and clear AX" },
+    { "END.EXE", 0x0000, 0x202A, 0x0007, 4, 4, "call 3F44 with 0 and pop BX" },
+    { "END.EXE", 0x0000, 0x2032, 0x0017, 10, 10, "poll far 05FA:25BC and call 05FA:25C1 until non-zero" },
+    { "END.EXE", 0x0000, 0x398F, 0x0041, 29, 29, "draw closing-remark icon by [bx+20h]" },
+    { "END.EXE", 0x0000, 0x3A14, 0x0029, 10, 10, "closing remark check [720E] and [bx+36h]" },
+    { "END.EXE", 0x0000, 0x3A44, 0x0007, 2, 2, "closing remark branch on [720E]" },
+    { "END.EXE", 0x0000, 0x3A52, 0x001B, 7, 7, "closing remark check [55E6] and [643A]" },
+    { "END.EXE", 0x0000, 0x3A78, 0x000F, 4, 4, "closing remark check [bx+20h]==6 variant A" },
+    { "END.EXE", 0x0000, 0x3A8E, 0x0018, 6, 6, "closing remark check [bx+20h]==6 variant B" },
+    { "END.EXE", 0x0000, 0x3ACC, 0x0008, 2, 2, "closing remark set [55C0]=4AEBh" },
+    { "END.EXE", 0x0000, 0x4066, 0x0030, 21, 21, "DOS create file (INT 21h AH=3Ch) and error dispatch" },
+    { "END.EXE", 0x0000, 0x4199, 0x0020, 16, 16, "DOS write handle far (INT 21h AH=40h)" },
+    { "END.EXE", 0x0000, 0x43C6, 0x000F, 6, 6, "read both joystick axes via 43D5 and 441D" },
+    { "END.EXE", 0x0000, 0x460E, 0x000A, 3, 3, "free DOS memory block (flag 0 entry)" },
+    { "END.EXE", 0x0000, 0x461E, 0x0008, 4, 4, "free DOS memory block INT 21h AH=49h" },
+    { "END.EXE", 0x0000, 0x4626, 0x0009, 4, 4, "free DOS memory block failure message arm" },
+    { "END.EXE", 0x0000, 0x4630, 0x0010, 10, 10, "free DOS memory block epilogue" },
+    { "END.EXE", 0x0000, 0x4E8A, 0x0014, 6, 6, "INT 0 divide-error terminate prologue" },
+    { "END.EXE", 0x0000, 0x4EAA, 0x0007, 3, 3, "INT 0 handler call SS:[533Ch] arm" },
+    { "END.EXE", 0x0000, 0x4F93, 0x0006, 3, 3, "read port DX and set CX=1 at 4F93" },
+    { "END.EXE", 0x0000, 0x4FA3, 0x0008, 5, 5, "frame prologue and CX=0101h at 4FA3" },
+    { "END.EXE", 0x0000, 0x55DB, 0x004A, 25, 25, "allocate standard stdio buffer (_stbuf)" },
+    { "END.EXE", 0x0000, 0x56ED, 0x0034, 15, 15, "printf format flags arm" },
+    { "END.EXE", 0x0000, 0x5721, 0x002C, 16, 16, "printf format width arm" },
+    { "END.EXE", 0x0000, 0x574D, 0x0008, 2, 2, "printf format precision reset arm" },
+    { "END.EXE", 0x0000, 0x5755, 0x0029, 15, 15, "printf format precision arm" },
+    { "END.EXE", 0x0000, 0x577E, 0x0032, 15, 15, "printf format size prefix arm" },
+    { "END.EXE", 0x0000, 0x5F12, 0x0051, 37, 37, "DOS heap resize via INT 21h AH=4Ah" },
 };
 /* Routines whose arms end the program: the named code sets AH = 4Ch and leaves the INT 21h at `end` to
  * the original code, where the machine's DOS ends the program (here the harness answers it and the
@@ -3357,6 +3511,57 @@ static const struct { const char *module; uint16_t seg, ip, target; } FATAL_JUMP
     { "PLAYER.EXE", 0x026B, 0x0231, 0x022A },
     { "SETUP.EXE", 0x0000, 0x10D3, 0x10CC },
     { "SETUP.EXE", 0x0000, 0x10E6, 0x10F8 },
+    { "END.EXE", 0x0000, 0x5DAA, 0x5DE1 },
+    { "END.EXE", 0x0000, 0x5EC8, 0x5EEC },
+    { "END.EXE", 0x0000, 0x29D7, 0x2927 },
+    { "END.EXE", 0x0000, 0x53FA, 0x4E9A },
+    { "END.EXE", 0x0000, 0x54C0, 0x54CA },
+    { "END.EXE", 0x0000, 0x5B5F, 0x4E9A },
+    { "END.EXE", 0x0000, 0x4C80, 0x4CBA },
+    { "END.EXE", 0x0000, 0x2B8C, 0x2B19 },
+    { "END.EXE", 0x0000, 0x3699, 0x36D6 },
+    { "END.EXE", 0x0000, 0x36A0, 0x36D6 },
+    { "END.EXE", 0x0000, 0x36A7, 0x36D6 },
+    { "END.EXE", 0x0000, 0x36AE, 0x36D6 },
+    { "END.EXE", 0x0000, 0x36B5, 0x36D6 },
+    { "END.EXE", 0x0000, 0x40CD, 0x41E5 },
+    { "END.EXE", 0x0000, 0x40F8, 0x41E5 },
+    { "END.EXE", 0x0000, 0x4126, 0x41E5 },
+    { "END.EXE", 0x0000, 0x41B9, 0x41E5 },
+    { "END.EXE", 0x0000, 0x5813, 0x5825 },
+    { "END.EXE", 0x0000, 0x5813, 0x59F7 },
+    { "END.EXE", 0x0000, 0x5534, 0x5558 },
+    { "END.EXE", 0x0000, 0x5EA9, 0x5EE0 },
+    { "END.EXE", 0x0000, 0x5EA9, 0x5EF1 },
+    { "END.EXE", 0x0000, 0x5EE7, 0x5EF1 },
+    { "END.EXE", 0x0000, 0x5EE7, 0x5ED3 },
+    { "END.EXE", 0x0000, 0x3A14, 0x3A3D },
+    { "END.EXE", 0x0000, 0x3A14, 0x3AE8 },
+    { "END.EXE", 0x0000, 0x3A44, 0x3A6D },
+    { "END.EXE", 0x0000, 0x3A52, 0x3A6D },
+    { "END.EXE", 0x0000, 0x3A52, 0x3A31 },
+    { "END.EXE", 0x0000, 0x3A78, 0x3A87 },
+    { "END.EXE", 0x0000, 0x3A78, 0x3A9B },
+    { "END.EXE", 0x0000, 0x3A8E, 0x3AA6 },
+    { "END.EXE", 0x0000, 0x3A8E, 0x3AE3 },
+    { "END.EXE", 0x0000, 0x3ACC, 0x3ABA },
+    { "END.EXE", 0x0000, 0x4066, 0x40AF },
+    { "END.EXE", 0x0000, 0x4066, 0x41CA },
+    { "END.EXE", 0x0000, 0x4199, 0x41C2 },
+    { "END.EXE", 0x0000, 0x460E, 0x461E },
+    { "END.EXE", 0x0000, 0x461E, 0x4630 },
+    { "END.EXE", 0x0000, 0x4626, 0x4640 },
+    { "END.EXE", 0x0000, 0x4E8A, 0x4E9E },
+    { "END.EXE", 0x0000, 0x4EAA, 0x4EB1 },
+    { "END.EXE", 0x0000, 0x4F93, 0x4FAB },
+    { "END.EXE", 0x0000, 0x4FA3, 0x4FAB },
+    { "END.EXE", 0x0000, 0x55DB, 0x5623 },
+    { "END.EXE", 0x0000, 0x55DB, 0x5625 },
+    { "END.EXE", 0x0000, 0x56ED, 0x568B },
+    { "END.EXE", 0x0000, 0x5721, 0x568B },
+    { "END.EXE", 0x0000, 0x574D, 0x568B },
+    { "END.EXE", 0x0000, 0x5755, 0x568B },
+    { "END.EXE", 0x0000, 0x577E, 0x568B },
 };
 /* Routines whose named code ends with a POPF that restores the caller's IF: the POPF clears the run
  * limit so the run loop can take an interrupt, so the body stops after it with the machine at `stop`
@@ -3390,6 +3595,7 @@ static const struct { const char *module; uint16_t seg, ip, stop; } POPF_STOPS[]
     { "ISOUND.LOG", 0x0000, 0x066B, 0x066C },
     { "RSOUND.LOG", 0x0000, 0x00EB, 0x00FC },
     { "SETUP.EXE", 0x0000, 0x1108, 0x1119 },
+    { "END.EXE", 0x0000, 0x4404, 0x440D },
 };
 /* Any routine whose own code writes a port that wakes the run loop (port_wakes: an EOI or mask to the
  * PIC, a counter 0 control word or reload to the PIT) stops at the boundary right after that write, as
@@ -57949,7 +58155,265 @@ FL_NOINLINE static int fixture_chunk_38(fixture_ctx *fx)
     return 0;
 }
 
-static int (* const FIXTURE_CHUNKS[39])(fixture_ctx *) = {
+FL_NOINLINE static int fixture_chunk_39(fixture_ctx *fx)
+{
+    const recomp_override * const o = fx->o;
+    const uint64_t seed = fx->seed;
+    const uint16_t cs = fx->cs;
+    const int s = fx->s;
+    uint16_t * const r = fx->r;
+    uint16_t * const seg = fx->seg;
+    uint16_t flags = fx->flags;
+
+#define XW8(s_,o_,v_) do { const uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
+#define XW16(s_,o_,v_) do { const uint16_t v__=(uint16_t)(v_);const uint16_t o__=(uint16_t)(o_);XW8((s_),o__,v__);XW8((s_),(uint16_t)(o__+1),v__>>8); } while(0)
+#define XRAND() (rng_ = rng_ * 1664525u + 1013904223u, rng_ >> 16)
+#define XJMP_RET(tgt_) do { \
+    XW8(cs, (uint16_t)(tgt_), 0xC3); \
+    g_nend = 1; g_end_lo[0] = (uint16_t)(tgt_); g_end_hi[0] = (uint16_t)((tgt_) + 1); \
+} while(0)
+    uint32_t rng_ = (uint32_t)routine_seed(seed, o) + (uint32_t)s * 2654435761u;
+    if (!strcmp(o->module, "F117.COM") && o->seg == 0 && o->ip == 0x04E3) {
+        XJMP_RET(0x04E5);
+    } else if (!strcmp(o->module, "END.EXE") && o->seg == 0) {
+        if (o->ip == 0x0273 || o->ip == 0x1089) {
+            XW8(cs, (uint16_t)(o->ip + 3), 0x5D); XW8(cs, (uint16_t)(o->ip + 4), 0xC3);
+            g_nend = 1; g_end_lo[0] = (uint16_t)(o->ip + 3); g_end_hi[0] = (uint16_t)(o->ip + 5);
+        } else if (o->ip == 0x5F6C) {
+            XJMP_RET((uint16_t)(o->ip + 3));
+        } else if (o->ip == 0x1039 || o->ip == 0x1061 || o->ip == 0x14CE ||
+                   o->ip == 0x4181 || o->ip == 0x4F91) {
+            XW8(cs, (uint16_t)(o->ip + 1), 0x5D); XW8(cs, (uint16_t)(o->ip + 2), 0xC3);
+            g_nend = 1; g_end_lo[0] = (uint16_t)(o->ip + 1); g_end_hi[0] = (uint16_t)(o->ip + 3);
+        } else if (o->ip == 0x5E31) {
+            XJMP_RET((uint16_t)(o->ip + 1));
+        } else if (o->ip == 0x5DAE) {
+            XW8(cs, 0x5DAF, 0x51); XW8(cs, 0x5DB0, 0xC3);
+            g_nend = 1; g_end_lo[0] = 0x5DAF; g_end_hi[0] = 0x5DB1;
+        } else if (o->ip == 0x5DAA) { XJMP_RET(0x5DE1);
+        } else if (o->ip == 0x5EC8) { XJMP_RET(0x5EEC);
+        } else if (o->ip == 0x29D7) { XJMP_RET(0x2927);
+        } else if (o->ip == 0x53FA || o->ip == 0x5B5F) { XJMP_RET(0x4E9A);
+        } else if (o->ip == 0x54C0) { XJMP_RET(0x54CA);
+        } else if (o->ip == 0x4C80) { XJMP_RET(0x4CBA);
+        } else if (o->ip == 0x40CD || o->ip == 0x40F8 || o->ip == 0x4126 || o->ip == 0x41B9) {
+            XJMP_RET(0x41E5);
+        } else if (o->ip == 0x4597) {
+            XW16(cs, 0x459A, 0x5000);
+        } else if (o->ip == 0x2B8C) {
+            r[R_DI] = (s & 1) ? 0x0063u : (uint16_t)XRAND();
+            XW8(cs, 0x2B19, 0xC3);
+            XJMP_RET(0x2B91);
+        } else if (o->ip == 0x3699 || o->ip == 0x36A0 || o->ip == 0x36A7 ||
+                   o->ip == 0x36AE || o->ip == 0x36B5) {
+            seg[S_SS] = 0x6000; r[R_BP] = 0x8000; r[R_SP] = 0x7F00;
+            XJMP_RET(0x36D6);
+        } else if (o->ip == 0x24D1 || o->ip == 0x251C) {
+            seg[S_ES] = 0x4000; r[R_BX] = 0x1000;
+            XJMP_RET((uint16_t)(o->ip + 11));
+        } else if (o->ip == 0x25AF) {
+            XW16(seg[S_DS], 0x55DE, 0x1000);
+            XW16(seg[S_DS], 0x55E0, 0x4000);
+        } else if (o->ip == 0x5D3E) {
+            XW8(cs, 0x5D42, 0x83); XW8(cs, 0x5D43, 0xEC); XW8(cs, 0x5D44, 0x08); XW8(cs, 0x5D45, 0xC3);
+            g_nend = 1; g_end_lo[0] = 0x5D42; g_end_hi[0] = 0x5D46;
+        } else if (o->ip == 0x5813) {
+            seg[S_ES] = (s & 1) ? 0u : 0x4000u;
+            XW8(cs, 0x5825, 0xC3);
+            XJMP_RET(0x59F7);
+        } else if (o->ip == 0x5534) {
+            r[R_BX] = (uint16_t)(XRAND() & 0x0FFFu);
+            XW8(seg[S_DS], (uint16_t)(r[R_BX] + 0x5131), (s & 1) ? 0x40u : 0x00u);
+            XW8(cs, 0x5558, 0xC3);
+            XJMP_RET(0x553B);
+        } else if (o->ip == 0x5EA9) {
+            r[R_CX] = (s & 1) ? 0u : (uint16_t)(1u + (XRAND() & 0xFFu));
+            XW8(cs, 0x5EE0, 0xC3);
+            XJMP_RET(0x5EF1);
+        } else if (o->ip == 0x5EE7) {
+            r[R_DX] = (s & 1) ? 0xFFF0u : (uint16_t)XRAND();
+            XW8(cs, 0x5ED3, 0xC3);
+            XJMP_RET(0x5EF1);
+        } else if (o->ip == 0x40AF || o->ip == 0x41C2) {
+            XW16(seg[S_SS], (uint16_t)(r[R_SP] - 12), (uint16_t)(r[R_SP] - 4));
+        } else if (o->ip == 0x4404) {
+            flags = (uint16_t)(flags & (uint16_t)~F_IF);
+        }
+    }
+#undef XJMP_RET
+#undef XRAND
+#undef XW16
+#undef XW8
+    fx->flags = flags;
+    return 0;
+}
+
+FL_NOINLINE static int fixture_chunk_40(fixture_ctx *fx)
+{
+    const recomp_override * const o = fx->o;
+    const uint64_t seed = fx->seed;
+    const uint16_t cs = fx->cs;
+    const int s = fx->s;
+    uint16_t * const r = fx->r;
+    uint16_t * const seg = fx->seg;
+    uint16_t flags = fx->flags;
+
+#define XW8(s_,o_,v_) do { const uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
+#define XW16(s_,o_,v_) do { const uint16_t v__=(uint16_t)(v_);const uint16_t o__=(uint16_t)(o_);XW8((s_),o__,v__);XW8((s_),(uint16_t)(o__+1),v__>>8); } while(0)
+#define XRAND() (rng_ = rng_ * 1664525u + 1013904223u, rng_ >> 16)
+#define XSTUB_BX_AX(entry_, stub_, cell_, bxv_, axv_) do { \
+    const uint16_t b_ = (uint16_t)(bxv_), a_ = (uint16_t)(axv_); \
+    uint8_t cb_[] = { \
+        0xFF,0x06,(uint8_t)(cell_),(uint8_t)((cell_)>>8), \
+        0x31,0x1E,(uint8_t)((cell_)+2),(uint8_t)(((cell_)+2)>>8), \
+        0xBB,(uint8_t)b_,(uint8_t)(b_>>8), \
+        0xB8,(uint8_t)a_,(uint8_t)(a_>>8), \
+        0xC3 \
+    }; \
+    XW8(cs,(entry_),0xE9); \
+    XW16(cs,(uint16_t)((entry_)+1),(uint16_t)((stub_)-((entry_)+3))); \
+    for(unsigned q_=0;q_<sizeof cb_;q_++) XW8(cs,(uint16_t)((stub_)+q_),cb_[q_]); \
+} while(0)
+#define XJMP_RET(tgt_) do { \
+    XW8(cs, (uint16_t)(tgt_), 0xC3); \
+    g_nend = 1; g_end_lo[0] = (uint16_t)(tgt_); g_end_hi[0] = (uint16_t)((tgt_) + 1); \
+} while(0)
+    uint32_t rng_ = (uint32_t)routine_seed(seed, o) + (uint32_t)s * 2654435761u;
+    if (!strcmp(o->module, "END.EXE") && o->seg == 0) {
+        if (o->ip == 0x1C87) {
+            XW8(cs, 0x1C9B, 0x83); XW8(cs, 0x1C9C, 0xC4); XW8(cs, 0x1C9D, 0x08); XW8(cs, 0x1C9E, 0xC3);
+            g_nend = 1; g_end_lo[0] = 0x1C9B; g_end_hi[0] = 0x1C9F;
+        } else if (o->ip == 0x202A) {
+            XSTUB_BX_AX(0x3F44, 0xF200, 0xF800, XRAND(), XRAND());
+            XJMP_RET(0x2031);
+        } else if (o->ip == 0x2032) {
+            const uint16_t axv = (s & 1) ? 1u : 0u;
+            XW16(cs, 0x203D, 0xF200); XW16(cs, 0x203F, cs);
+            XW8(cs, 0xF200, 0xB8); XW16(cs, 0xF201, axv); XW8(cs, 0xF203, 0xCB);
+            if (!axv) {
+                XW16(cs, 0x2038, 0xF240); XW16(cs, 0x203A, cs);
+                XW8(cs, 0xF240, 0xB8); XW16(cs, 0xF241, 1); XW8(cs, 0xF243, 0xCB);
+                /* After first loop iteration, second call at 203C returns 1: */
+                XW8(cs, 0xF201, 0);
+                /* Actually increment [F800] so first call returns 0 and second returns 1: */
+                uint8_t cb2[] = { 0xFF,0x06,0x00,0xF8, 0xA1,0x00,0xF8, 0x48, 0xCB };
+                XW16(seg[S_DS], 0xF800, 0);
+                for (unsigned q_ = 0; q_ < sizeof cb2; q_++) XW8(cs, (uint16_t)(0xF200 + q_), cb2[q_]);
+            }
+        } else if (o->ip == 0x398F) {
+            XSTUB_BX_AX(0x100D, 0xF200, 0xF800, XRAND(), XRAND());
+            XW16(seg[S_DS], 0x55DE, 0x1000); XW16(seg[S_DS], 0x55E0, 0x4000);
+            XW16(cs, 0x39C8, 0xF240); XW16(cs, 0x39CA, cs); XW8(cs, 0xF240, 0xCB);
+        } else if (o->ip == 0x3A14 || o->ip == 0x3A44 || o->ip == 0x3A52 ||
+                   o->ip == 0x3A78 || o->ip == 0x3A8E || o->ip == 0x3ACC) {
+            seg[S_SS] = 0x6000; r[R_BP] = 0x8000; r[R_SP] = 0x7F00;
+            seg[S_ES] = 0x4000; r[R_BX] = 0x1000;
+            XW8(seg[S_DS], 0x720E, (uint8_t)(s & 1));
+            XW8(seg[S_DS], 0x55E6, (uint8_t)((s >> 1) & 1));
+            XW8(seg[S_DS], 0x643A, (uint8_t)((s >> 2) & 1));
+            XW16(seg[S_DS], 0x55DE, 0x1000); XW16(seg[S_DS], 0x55E0, 0x4000);
+            XW16(0x4000, 0x1036, (s & 2) ? 0x0063u : (uint16_t)XRAND());
+            XW16(0x4000, 0x1020, (s & 2) ? 6u : (uint16_t)XRAND());
+            uint16_t tgt = 0x3AE8;
+            if (o->ip == 0x3A14) { XW8(cs, 0x3A3D, 0xC3); XW8(cs, 0x3AE8, 0xC3); tgt = 0x3AE8; }
+            else if (o->ip == 0x3A44) { XW8(cs, 0x3A4B, 0xC3); XW8(cs, 0x3A6D, 0xC3); tgt = 0x3A4B; }
+            else if (o->ip == 0x3A52) { XW8(cs, 0x3A6D, 0xC3); XW8(cs, 0x3A31, 0xC3); tgt = 0x3A31; }
+            else if (o->ip == 0x3A78) { XW8(cs, 0x3A87, 0xC3); XW8(cs, 0x3A9B, 0xC3); tgt = 0x3A9B; }
+            else if (o->ip == 0x3A8E) { XW8(cs, 0x3AA6, 0xC3); XW8(cs, 0x3AE3, 0xC3); tgt = 0x3AE3; }
+            else { XW8(cs, 0x3ABA, 0xC3); tgt = 0x3ABA; }
+            g_nend = 1; g_end_lo[0] = tgt; g_end_hi[0] = (uint16_t)(tgt + 1);
+        } else if (o->ip == 0x4066 || o->ip == 0x4199) {
+            static const uint8_t epi[8] = { 0x5D, 0x07, 0x5E, 0x5F, 0x8B, 0xE5, 0x5D, 0xC3 };
+            const uint16_t t1 = (o->ip == 0x4066) ? 0x40AFu : 0x41C2u;
+            const uint16_t t2 = (o->ip == 0x4066) ? 0x4096u : 0x41B9u;
+            for (unsigned q_ = 0; q_ < 8; q_++) {
+                XW8(cs, (uint16_t)(t1 + q_), epi[q_]);
+                XW8(cs, (uint16_t)(t2 + q_), epi[q_]);
+                if (o->ip == 0x4066) XW8(cs, (uint16_t)(0x41CA + q_), epi[q_]);
+            }
+            g_dos = 1; g_dos_script_n = 1;
+            g_dos_script[0].cf = (s & 1) ? 0u : 1u;
+            g_dos_script[0].ax = (s % 4 == 1) ? 2u : (s % 4 == 3) ? 3u : 5u;
+            g_dos_script[0].put = 0;
+            g_nend = 1; g_end_lo[0] = t2; g_end_hi[0] = (uint16_t)(t2 + 8);
+        } else if (o->ip == 0x43C6) {
+            XSTUB_BX_AX(0x43D5, 0xF200, 0xF800, XRAND(), XRAND());
+            XSTUB_BX_AX(0x441D, 0xF240, 0xF804, XRAND(), XRAND());
+        } else if (o->ip == 0x460E) {
+            XJMP_RET(0x461E);
+        } else if (o->ip == 0x461E) {
+            g_dos = 1; g_dos_script_n = 1;
+            g_dos_script[0].cf = (s & 1) ? 0u : 1u;
+            g_dos_script[0].ax = XRAND();
+            g_dos_script[0].put = 0;
+            XW8(cs, 0x4630, 0xC3);
+            XJMP_RET(0x4626);
+        } else if (o->ip == 0x4626) {
+            g_dos = 1;
+            XJMP_RET(0x4640);
+        } else if (o->ip == 0x4630) {
+            XW8(seg[S_DS], 0x2612, (uint8_t)(s & 1));
+            XW16(seg[S_SS], (uint16_t)(r[R_SP] - 14), (uint16_t)(r[R_SP] - 4));
+        } else if (o->ip == 0x4E8A) {
+            XW16(cs, 0x4EB9, 0x5000);
+            XSTUB_BX_AX(0x53DA, 0xF200, 0xF800, XRAND(), XRAND());
+            XW8(cs, 0x4E9E, 0x5B); XW8(cs, 0x4E9F, 0xC3);
+            g_nend = 1; g_end_lo[0] = 0x4E9E; g_end_hi[0] = 0x4EA0;
+        } else if (o->ip == 0x4EAA) {
+            XW16(seg[S_SS], 0x533C, 0xF200);
+            XW8(cs, 0xF200, 0xC3);
+            XW8(cs, 0x4EB1, 0x5B); XW8(cs, 0x4EB2, 0xC3);
+            g_nend = 1; g_end_lo[0] = 0x4EB1; g_end_hi[0] = 0x4EB3;
+        } else if (o->ip == 0x4F93 || o->ip == 0x4FA3) {
+            if (o->ip == 0x4FA3) {
+                XW8(cs, 0x4FAB, 0x5F); XW8(cs, 0x4FAC, 0x5E); XW8(cs, 0x4FAD, 0x5D); XW8(cs, 0x4FAE, 0xC3);
+                g_nend = 1; g_end_lo[0] = 0x4FAB; g_end_hi[0] = 0x4FAF;
+            } else {
+                XJMP_RET(0x4FAB);
+            }
+        } else if (o->ip == 0x55DB) {
+            const uint16_t si_ = (uint16_t)(0x5172u + 8u * (unsigned)(s % 5));
+            const uint16_t di_ = (uint16_t)(0x5212u + 8u * (unsigned)(s % 5));
+            r[R_SI] = si_;
+            r[R_BX] = 0x4000;
+            XW8(seg[S_DS], (uint16_t)(si_ + 6), (s & 1) ? 0x0Cu : 0x00u);
+            XW8(seg[S_DS], di_, (s & 2) ? 0x01u : 0x00u);
+            XW16(seg[S_DS], r[R_BX], (s & 4) ? 0u : 0x3000u);
+            XSTUB_BX_AX(0x5DAA, 0xF200, 0xF800, XRAND(), (s & 8) ? 0u : 0x3200u);
+            XW8(cs, 0x5623, 0xC3);
+            XJMP_RET(0x5625);
+        } else if (o->ip == 0x56ED || o->ip == 0x5721 || o->ip == 0x574D || o->ip == 0x5755 || o->ip == 0x577E) {
+            static const uint8_t fch[] = { '-', '+', ' ', '#', '0' };
+            static const uint8_t wch[] = { '*', '0', '5', '9' };
+            static const uint8_t sch[] = { 'l', 'F', 'N', 'L', 'h' };
+            seg[S_SS] = 0x6000; r[R_BP] = 0x8000; r[R_SP] = 0x7F00;
+            uint8_t ch = fch[s % 5];
+            if (o->ip == 0x5721 || o->ip == 0x5755) ch = wch[s % 4];
+            else if (o->ip == 0x577E) ch = sch[s % 5];
+            XW8(seg[S_SS], (uint16_t)(r[R_BP] - 2), ch);
+            XSTUB_BX_AX(0x5A82, 0xF200, 0xF800, XRAND(), (s & 1) ? (uint16_t)(-5) : 5u);
+            XJMP_RET(0x568B);
+        } else if (o->ip == 0x5F12) {
+            seg[S_DS] = 0x4000;
+            r[R_BX] = (uint16_t)(0x2000u + 2u * (XRAND() & 0xFFu));
+            XW8(seg[S_DS], (uint16_t)(r[R_BX] + 2), (s & 1) ? 4u : 0u);
+            XW16(seg[S_DS], 0x5128, 0x4000);
+            g_dos = 1; g_dos_script_n = 1;
+            g_dos_script[0].cf = (s & 2) ? 0u : 1u;
+            g_dos_script[0].ax = XRAND();
+            g_dos_script[0].put = 0;
+        }
+    }
+#undef XJMP_RET
+#undef XSTUB_BX_AX
+#undef XRAND
+#undef XW16
+#undef XW8
+    fx->flags = flags;
+    return 0;
+}
+
+static int (* const FIXTURE_CHUNKS[41])(fixture_ctx *) = {
     fixture_chunk_00,
     fixture_chunk_01,
     fixture_chunk_02,
@@ -57988,7 +58452,9 @@ static int (* const FIXTURE_CHUNKS[39])(fixture_ctx *) = {
     fixture_chunk_35,
     fixture_chunk_36,
     fixture_chunk_37,
-    fixture_chunk_38
+    fixture_chunk_38,
+    fixture_chunk_39,
+    fixture_chunk_40
 };
 
 int main(int argc, char **argv)

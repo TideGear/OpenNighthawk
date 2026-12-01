@@ -107832,6 +107832,1009 @@ static int vgame_1377_dispatch_thunk(machine_t *m)
     return 1;
 }
 
+static int st4_push_bp_fallthrough(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 1)) return 0;
+    x86_push_reg(c, R_BP);
+    c->icount += 1;
+    c->ip = (uint16_t)(c->ip + 1);
+    return 1;
+}
+
+static int st4_push_bp_mov_bp_sp_fallthrough(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 2)) return 0;
+    x86_push_reg(c, R_BP);
+    c->r[R_BP] = c->r[R_SP];
+    c->icount += 2;
+    c->ip = (uint16_t)(c->ip + 3);
+    return 1;
+}
+
+static int st4_nop_fallthrough(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 1)) return 0;
+    c->icount += 1;
+    c->ip = (uint16_t)(c->ip + 1);
+    return 1;
+}
+
+static int st4_pop_bp_ret(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 2)) return 0;
+    c->r[R_BP] = cpu_pop16(c);
+    c->icount += 2;
+    near_ret(c);
+    return 1;
+}
+
+static int st4_jmp_rel16_only(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 1)) return 0;
+    const uint8_t op = mem_read8(c, phys(c->seg[S_CS], c->ip));
+    c->icount += 1;
+    if (op == 0xEB) {
+        const int8_t rel8 = (int8_t)mem_read8(c, phys(c->seg[S_CS], (uint16_t)(c->ip + 1)));
+        c->ip = (uint16_t)(c->ip + 2 + (uint16_t)(int16_t)rel8);
+    } else {
+        const int16_t rel16 = (int16_t)seg_read16(c, c->seg[S_CS], (uint16_t)(c->ip + 1));
+        c->ip = (uint16_t)(c->ip + 3 + (uint16_t)rel16);
+    }
+    return 1;
+}
+
+static int end_r6002_stub(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 2)) return 0;
+    c->r[R_AX] = 2;
+    c->icount += 2;
+    c->ip = 0x4E9A;
+    return 1;
+}
+
+static int end_dosmaperror_share(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 2)) return 0;
+    set_r8(c, R_AL, 5);
+    c->icount += 2;
+    c->ip = 0x54CA;
+    return 1;
+}
+
+static int end_arm_05b5f(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 3)) return 0;
+    x86_push_reg(c, R_CX);
+    c->r[R_AX] = (uint16_t)alu_op(c, 6, c->r[R_AX], c->r[R_AX], 1);
+    c->icount += 3;
+    c->ip = 0x4E9A;
+    return 1;
+}
+
+static int end_last_block_wrap(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 1)) return 0;
+    c->r[R_SI] = ds_get(c, (uint16_t)(c->r[R_BX] + 6));
+    c->icount += 1;
+    c->ip = 0x5F6F;
+    return 1;
+}
+
+static int end_timer_resync_timeout(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 2)) return 0;
+    ds_put8(c, 0x50E1, 0);
+    c->icount += 2;
+    c->ip = 0x4CBA;
+    return 1;
+}
+
+static int end_ctrl_break_isr(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 8)) return 0;
+    cpu_push16(c, c->seg[S_DS]);
+    x86_push_reg(c, R_AX);
+    c->r[R_AX] = seg_read16(c, c->seg[S_CS], 0x459A);
+    c->seg[S_DS] = c->r[R_AX];
+    ds_put8(c, 0x2608, 1);
+    c->r[R_AX] = cpu_pop16(c);
+    c->seg[S_DS] = cpu_pop16(c);
+    c->icount += 8;
+    c->ip = cpu_pop16(c);
+    c->seg[S_CS] = cpu_pop16(c);
+    c->flags = cpu_pop16(c);
+    if (c->int_depth) c->int_depth--;
+    cpu_irq_state_changed(c);
+    return 1;
+}
+
+static int end_promote_rank5_gate_field36_is_99(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 2)) return 0;
+    alu_op(c, 7, c->r[R_DI], 0x0063, 1);
+    c->icount += 2;
+    c->ip = x86_cond(c, 5) ? 0x2B19 : 0x2B91;
+    return 1;
+}
+
+static int end_debrief_msg_mov_bp2_jmp(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 2)) return 0;
+    const uint16_t imm = seg_read16(c, c->seg[S_CS], (uint16_t)(c->ip + 3));
+    bp_put(c, -2, imm);
+    c->icount += 2;
+    c->ip = 0x36D6;
+    return 1;
+}
+
+static int end_awards_ribbon_set(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 2)) return 0;
+    const uint8_t disp = mem_read8(c, phys(c->seg[S_CS], (uint16_t)(c->ip + 3)));
+    const uint8_t val = (c->ip == 0x24D1) ? 1 : 3;
+    mem_write16(c, phys(c->seg[S_ES], (uint16_t)(c->r[R_BX] + disp)), 1);
+    ds_put8(c, 0x55E2, val);
+    c->icount += 2;
+    c->ip = (uint16_t)(c->ip + 11);
+    return 1;
+}
+
+static int end_award6_score_over_1200_arm(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 5)) return 0;
+    ds_put8(c, 0x643A, 6);
+    c->r[R_BX] = ds_get(c, 0x55DE);
+    c->seg[S_ES] = ds_get(c, 0x55E0);
+    mem_write16(c, phys(c->seg[S_ES], (uint16_t)(c->r[R_BX] + 0x2C)), 1);
+    c->r[R_SI] = cpu_pop16(c);
+    c->icount += 5;
+    near_ret(c);
+    return 1;
+}
+
+static int end_dos_fail_41e5(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 3)) return 0;
+    c->r[R_DX] = seg_read16(c, c->seg[S_CS], (uint16_t)(c->ip + 1));
+    c->r[R_CX] = 0xFFFF;
+    c->icount += 3;
+    c->ip = 0x41E5;
+    return 1;
+}
+
+static int end_write_flush_lahf_add_sp(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 2)) return 0;
+    const uint8_t ah = (uint8_t)((c->flags & (F_CF | F_PF | F_AF | F_ZF | F_SF)) | 0x02u);
+    set_r8(c, R_AH, ah);
+    c->r[R_SP] = (uint16_t)alu_op(c, 0, c->r[R_SP], 8, 1);
+    c->icount += 2;
+    c->ip = 0x5D42;
+    return 1;
+}
+
+static int end_arm_05813(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 3)) return 0;
+    c->r[R_AX] = c->seg[S_ES];
+    c->r[R_AX] = (uint16_t)alu_op(c, 1, c->r[R_AX], c->r[R_AX], 1);
+    c->icount += 3;
+    if (x86_cond(c, 5)) {
+        c->ip = 0x5825;
+        return 1;
+    }
+    SM4_NEED(5, 0x5819);
+    cpu_push16(c, c->seg[S_DS]);
+    c->seg[S_ES] = cpu_pop16(c);
+    c->r[R_DI] = 0x5313;
+    c->r[R_CX] = ds_get(c, 0x5319);
+    c->icount += 5;
+    c->ip = 0x59F7;
+    return 1;
+}
+
+static int end_flsbuf_device_test(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 2)) return 0;
+    alu_op(c, 4, ds_get8(c, (uint16_t)(c->r[R_BX] + 0x5131)), 0x40, 0);
+    c->icount += 2;
+    c->ip = x86_cond(c, 4) ? 0x5558 : 0x553B;
+    return 1;
+}
+
+static int end_heap_grow_fallback_05ea9(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const uint32_t need = (c->r[R_CX] == 0) ? 3u : 4u;
+    if (!room(c, need)) return 0;
+    c->r[R_AX] = (uint16_t)alu_op(c, 6, c->r[R_AX], c->r[R_AX], 1);
+    c->r[R_DX] = 0xFFF0;
+    c->icount += need;
+    c->ip = (c->r[R_CX] == 0) ? 0x5EE0 : 0x5EF1;
+    return 1;
+}
+
+static int end_heap_grow_retry_05ee7(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 2)) return 0;
+    alu_op(c, 7, c->r[R_DX], 0xFFF0, 1);
+    c->icount += 2;
+    if (x86_cond(c, 4)) {
+        c->ip = 0x5EF1;
+        return 1;
+    }
+    SM4_NEED(2, 0x5EEC);
+    c->r[R_AX] = 0x0010;
+    c->icount += 2;
+    c->ip = 0x5ED3;
+    return 1;
+}
+
+static int end_dos_create_ok_040af(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 8)) return 0;
+    ds_put(c, 0x1EDF, 0x0200);
+    c->r[R_BP] = cpu_pop16(c);
+    c->seg[S_ES] = cpu_pop16(c);
+    c->r[R_SI] = cpu_pop16(c);
+    c->r[R_DI] = cpu_pop16(c);
+    c->r[R_SP] = c->r[R_BP];
+    c->r[R_BP] = cpu_pop16(c);
+    c->icount += 8;
+    near_ret(c);
+    return 1;
+}
+
+static int end_dos_write_ok_041c2(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 7)) return 0;
+    c->r[R_BP] = cpu_pop16(c);
+    c->seg[S_ES] = cpu_pop16(c);
+    c->r[R_SI] = cpu_pop16(c);
+    c->r[R_DI] = cpu_pop16(c);
+    c->r[R_SP] = c->r[R_BP];
+    c->r[R_BP] = cpu_pop16(c);
+    c->icount += 7;
+    near_ret(c);
+    return 1;
+}
+
+static int end_joystick_timeout_arm(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 5)) return 0;
+    c->r[R_BP] = (uint16_t)alu_op(c, 5, c->r[R_BP], c->r[R_BP], 1);
+    c->r[R_BP] = (uint16_t)~c->r[R_BP];
+    c->r[R_DI] = (uint16_t)alu_op(c, 5, c->r[R_DI], c->r[R_DI], 1);
+    c->r[R_DI] = (uint16_t)~c->r[R_DI];
+    c->icount += 4;
+    x86_sti(c);
+    c->icount += 1;
+    c->ip = 0x440D;
+    return 1;
+}
+
+static int end_push_7214_721d_01c87(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 8)) return 0;
+    set_r8(c, R_AL, ds_get8(c, 0x721D));
+    set_r8(c, R_AH, (uint8_t)alu_op(c, 5, get_r8(c, R_AH), get_r8(c, R_AH), 0));
+    x86_push_reg(c, R_AX);
+    set_r8(c, R_AL, ds_get8(c, 0x721C));
+    x86_push_reg(c, R_AX);
+    cpu_push16(c, ds_get(c, 0x7216));
+    cpu_push16(c, ds_get(c, 0x7214));
+    c->r[R_AX] = (uint16_t)alu_op(c, 5, c->r[R_AX], c->r[R_AX], 1);
+    c->icount += 8;
+    c->ip = 0x1C9B;
+    return 1;
+}
+
+static int end_call_3f44_0202a(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 3)) return 0;
+    c->r[R_AX] = (uint16_t)alu_op(c, 5, c->r[R_AX], c->r[R_AX], 1);
+    x86_push_reg(c, R_AX);
+    c->icount += 2;
+    const uint64_t until_ = m->run_until;
+    if (m->run_until > c->stop_at) m->run_until = c->stop_at;
+    const int ret_ = guest_call_pop(m, 0x3F44, 0x2030, 0);
+    m->run_until = until_;
+    if (!ret_) return 1;
+    SM4_NEED(1, 0x2030);
+    c->r[R_BX] = cpu_pop16(c);
+    c->icount += 1;
+    c->ip = 0x2031;
+    return 1;
+}
+
+static int end_fn_02032(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 3)) return 0;
+    frame_open(c, 0);
+    c->icount += 3;
+    for (;;) {
+        SM4_NEED(1, 0x203C);
+        const uint16_t f1_ip = seg_read16(c, c->seg[S_CS], 0x203D);
+        const uint16_t f1_cs = seg_read16(c, c->seg[S_CS], 0x203F);
+        const uint64_t until_ = m->run_until;
+        if (m->run_until > c->stop_at) m->run_until = c->stop_at;
+        const int r1_ = guest_call_far_to(m, f1_cs, f1_ip, 0x2041);
+        m->run_until = until_;
+        if (!r1_) return 1;
+        SM4_NEED(2, 0x2041);
+        c->r[R_AX] = (uint16_t)alu_op(c, 1, c->r[R_AX], c->r[R_AX], 1);
+        c->icount += 2;
+        if (!x86_cond(c, 4)) break;
+        SM4_NEED(1, 0x2037);
+        const uint16_t f2_ip = seg_read16(c, c->seg[S_CS], 0x2038);
+        const uint16_t f2_cs = seg_read16(c, c->seg[S_CS], 0x203A);
+        if (m->run_until > c->stop_at) m->run_until = c->stop_at;
+        const int r2_ = guest_call_far_to(m, f2_cs, f2_ip, 0x203C);
+        m->run_until = until_;
+        if (!r2_) return 1;
+    }
+    SM4_NEED(3, 0x2045);
+    c->r[R_SP] = c->r[R_BP];
+    c->r[R_BP] = cpu_pop16(c);
+    c->icount += 3;
+    near_ret(c);
+    return 1;
+}
+
+static int end_draw_item_by_field20_0398f(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 5)) return 0;
+    c->r[R_AX] = 2;
+    x86_push_reg(c, R_AX);
+    c->r[R_CX] = 0x1028;
+    x86_push_reg(c, R_CX);
+    c->icount += 4;
+    const uint64_t until_ = m->run_until;
+    if (m->run_until > c->stop_at) m->run_until = c->stop_at;
+    const int r1_ = guest_call_pop(m, 0x100D, 0x399A, 0);
+    m->run_until = until_;
+    if (!r1_) return 1;
+    SM4_NEED(23, 0x399A);
+    c->r[R_BX] = cpu_pop16(c);
+    c->r[R_BX] = cpu_pop16(c);
+    c->r[R_AX] = 7; x86_push_reg(c, R_AX);
+    c->r[R_AX] = 8; x86_push_reg(c, R_AX);
+    c->r[R_AX] = 0x6F; x86_push_reg(c, R_AX);
+    c->r[R_AX] = 0x113; x86_push_reg(c, R_AX);
+    c->r[R_AX] = (uint16_t)alu_op(c, 5, c->r[R_AX], c->r[R_AX], 1); x86_push_reg(c, R_AX);
+    c->r[R_AX] = 0x9C; x86_push_reg(c, R_AX);
+    set_r8(c, R_CL, 3);
+    c->r[R_BX] = ds_get(c, 0x55DE);
+    c->seg[S_ES] = ds_get(c, 0x55E0);
+    c->r[R_AX] = (uint16_t)x86_shift(c, 4, mem_read16(c, phys(c->seg[S_ES], (uint16_t)(c->r[R_BX] + 0x20))), 3, 1);
+    c->r[R_AX] = (uint16_t)alu_op(c, 0, c->r[R_AX], 0x00F1, 1);
+    x86_push_reg(c, R_AX);
+    c->r[R_AX] = 2; x86_push_reg(c, R_AX);
+    c->icount += 22;
+    const uint16_t f_ip = seg_read16(c, c->seg[S_CS], 0x39C8);
+    const uint16_t f_cs = seg_read16(c, c->seg[S_CS], 0x39CA);
+    if (m->run_until > c->stop_at) m->run_until = c->stop_at;
+    const int r2_ = guest_call_far_to(m, f_cs, f_ip, 0x39CC);
+    m->run_until = until_;
+    if (!r2_) return 1;
+    SM4_NEED(2, 0x39CC);
+    c->r[R_SP] = (uint16_t)alu_op(c, 0, c->r[R_SP], 0x10, 1);
+    c->icount += 2;
+    near_ret(c);
+    return 1;
+}
+
+static int end_closing_remark_03a14(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 2)) return 0;
+    alu_op(c, 7, ds_get8(c, 0x720E), 0, 0);
+    c->icount += 2;
+    if (x86_cond(c, 5)) { c->ip = 0x3A3D; return 1; }
+    SM4_NEED(3, 0x3A1B);
+    c->r[R_BX] = ds_get(c, 0x55DE);
+    c->seg[S_ES] = ds_get(c, 0x55E0);
+    alu_op(c, 7, mem_read16(c, phys(c->seg[S_ES], (uint16_t)(c->r[R_BX] + 0x36))), 0x63, 1);
+    c->icount += 3;
+    if (x86_cond(c, 4)) { c->ip = 0x3A3D; return 1; }
+    SM4_NEED(5, 0x3A26);
+    ds_put(c, 0x55C0, 0x48E7);
+    ds_put8(c, 0x55BE, 8);
+    bp_put8(c, -4, 0);
+    bp_put(c, -2, 0x398F);
+    c->icount += 5;
+    c->ip = 0x3AE8;
+    return 1;
+}
+
+static int end_closing_remark_03a44(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 2)) return 0;
+    alu_op(c, 7, ds_get8(c, 0x720E), 0, 0);
+    c->icount += 2;
+    c->ip = x86_cond(c, 4) ? 0x3A6D : 0x3A4B;
+    return 1;
+}
+
+static int end_closing_remark_03a52(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 2)) return 0;
+    alu_op(c, 7, ds_get8(c, 0x55E6), 0, 0);
+    c->icount += 2;
+    if (x86_cond(c, 5)) { c->ip = 0x3A6D; return 1; }
+    SM4_NEED(2, 0x3A59);
+    alu_op(c, 7, ds_get8(c, 0x643A), 0, 0);
+    c->icount += 2;
+    if (x86_cond(c, 5)) { c->ip = 0x3A6D; return 1; }
+    SM4_NEED(3, 0x3A60);
+    ds_put(c, 0x55C0, 0x4510);
+    ds_put8(c, 0x55BE, 7);
+    c->icount += 3;
+    c->ip = 0x3A31;
+    return 1;
+}
+
+static int end_closing_remark_03a78(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 2)) return 0;
+    alu_op(c, 7, mem_read16(c, phys(c->seg[S_ES], (uint16_t)(c->r[R_BX] + 0x20))), 6, 1);
+    c->icount += 2;
+    if (x86_cond(c, 5)) { c->ip = 0x3A87; return 1; }
+    SM4_NEED(2, 0x3A7F);
+    ds_put(c, 0x55C0, 0x4A4A);
+    c->icount += 2;
+    c->ip = 0x3A9B;
+    return 1;
+}
+
+static int end_closing_remark_03a8e(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 2)) return 0;
+    alu_op(c, 7, mem_read16(c, phys(c->seg[S_ES], (uint16_t)(c->r[R_BX] + 0x20))), 6, 1);
+    c->icount += 2;
+    if (x86_cond(c, 4)) { c->ip = 0x3AA6; return 1; }
+    SM4_NEED(4, 0x3A95);
+    ds_put(c, 0x55C0, 0x4E53);
+    ds_put8(c, 0x55BE, 4);
+    bp_put8(c, -4, 2);
+    c->icount += 4;
+    c->ip = 0x3AE3;
+    return 1;
+}
+
+static int end_closing_remark_03acc(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 2)) return 0;
+    ds_put(c, 0x55C0, 0x4AEB);
+    c->icount += 2;
+    c->ip = 0x3ABA;
+    return 1;
+}
+
+static int end_dos_create_04066(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 11)) return 0;
+    frame_open(c, 0);
+    x86_push_reg(c, R_DI);
+    x86_push_reg(c, R_SI);
+    cpu_push16(c, c->seg[S_ES]);
+    x86_push_reg(c, R_BP);
+    set_r8(c, R_AH, 0x3C);
+    c->r[R_CX] = bp_get(c, 6);
+    c->r[R_BX] = c->seg[S_SS];
+    c->seg[S_DS] = c->r[R_BX];
+    c->r[R_DX] = bp_get(c, 4);
+    c->icount += 11;
+    if (!sm4_int(m, 0x4079)) return 1;
+    SM4_NEED(1, 0x407B);
+    c->icount += 1;
+    if (!x86_cond(c, 2)) { c->ip = 0x40AF; return 1; }
+    SM4_NEED(2, 0x407D);
+    alu_op(c, 7, c->r[R_AX], 2, 1);
+    c->icount += 2;
+    if (!x86_cond(c, 5)) {
+        SM4_NEED(4, 0x4082);
+        c->r[R_BX] = bp_get(c, 4);
+        c->r[R_AX] = 0x1E77;
+        c->r[R_CX] = 0xFFFF;
+        c->icount += 4;
+        c->ip = 0x41CA;
+        return 1;
+    }
+    SM4_NEED(2, 0x408E);
+    alu_op(c, 7, c->r[R_AX], 3, 1);
+    c->icount += 2;
+    if (x86_cond(c, 4)) {
+        SM4_NEED(4, 0x4082);
+        c->r[R_BX] = bp_get(c, 4);
+        c->r[R_AX] = 0x1E77;
+        c->r[R_CX] = 0xFFFF;
+        c->icount += 4;
+        c->ip = 0x41CA;
+        return 1;
+    }
+    SM4_NEED(1, 0x4093);
+    alu_op(c, 7, c->r[R_AX], 4, 1);
+    c->icount += 1;
+    c->ip = 0x4096;
+    return 1;
+}
+
+static int end_dos_write_04199(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 15)) return 0;
+    frame_open(c, 0);
+    x86_push_reg(c, R_DI);
+    x86_push_reg(c, R_SI);
+    cpu_push16(c, c->seg[S_ES]);
+    x86_push_reg(c, R_BP);
+    cpu_push16(c, c->seg[S_DS]);
+    set_r8(c, R_AH, 0x40);
+    c->r[R_BX] = bp_get(c, 10);
+    c->seg[S_DS] = c->r[R_BX];
+    c->r[R_BX] = bp_get(c, 4);
+    c->r[R_CX] = bp_get(c, 6);
+    c->r[R_DX] = bp_get(c, 8);
+    c->r[R_DX] = (uint16_t)alu_op(c, 0, c->r[R_DX], bp_get(c, 12), 1);
+    c->icount += 14;
+    if (!sm4_int(m, 0x41B4)) return 1;
+    SM4_NEED(2, 0x41B6);
+    c->seg[S_DS] = cpu_pop16(c);
+    c->icount += 2;
+    c->ip = !x86_cond(c, 2) ? 0x41C2 : 0x41B9;
+    return 1;
+}
+
+static int end_joystick_read_both(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 1)) return 0;
+    const uint64_t until_ = m->run_until;
+    if (m->run_until > c->stop_at) m->run_until = c->stop_at;
+    const int r1_ = guest_call_pop(m, 0x43D5, 0x43C9, 0);
+    m->run_until = until_;
+    if (!r1_) return 1;
+    SM4_NEED(2, 0x43C9);
+    c->r[R_SI] = (uint16_t)alu_op(c, 5, c->r[R_SI], c->r[R_SI], 1);
+    c->icount += 1;
+    if (m->run_until > c->stop_at) m->run_until = c->stop_at;
+    const int r2_ = guest_call_pop(m, 0x441D, 0x43CE, 0);
+    m->run_until = until_;
+    if (!r2_) return 1;
+    SM4_NEED(2, 0x43CE);
+    c->r[R_SI] = 1;
+    c->icount += 1;
+    if (m->run_until > c->stop_at) m->run_until = c->stop_at;
+    const int r3_ = guest_call_pop(m, 0x441D, 0x43D4, 0);
+    m->run_until = until_;
+    if (!r3_) return 1;
+    SM4_NEED(1, 0x43D4);
+    c->icount += 1;
+    near_ret(c);
+    return 1;
+}
+
+static int end_free_block_0460e(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 3)) return 0;
+    c->r[R_AX] = bp_get(c, 4);
+    ds_put8(c, 0x2612, 0);
+    c->icount += 3;
+    c->ip = 0x461E;
+    return 1;
+}
+
+static int end_free_block_0461e(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 2)) return 0;
+    c->seg[S_ES] = c->r[R_AX];
+    set_r8(c, R_AH, 0x49);
+    c->icount += 2;
+    if (!sm4_int(m, 0x4622)) return 1;
+    SM4_NEED(1, 0x4624);
+    c->icount += 1;
+    c->ip = !x86_cond(c, 2) ? 0x4630 : 0x4626;
+    return 1;
+}
+
+static int end_free_block_04626(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 2)) return 0;
+    c->r[R_DX] = 0x2617;
+    set_r8(c, R_AH, 9);
+    c->icount += 2;
+    if (!sm4_int(m, 0x462B)) return 1;
+    SM4_NEED(1, 0x462D);
+    c->icount += 1;
+    c->ip = 0x4640;
+    return 1;
+}
+
+static int end_free_block_04630(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 2)) return 0;
+    alu_op(c, 7, ds_get8(c, 0x2612), 0, 0);
+    c->icount += 2;
+    if (x86_cond(c, 5)) {
+        SM4_NEED(1, 0x463F);
+        c->icount += 1;
+        near_ret(c);
+        return 1;
+    }
+    SM4_NEED(8, 0x4637);
+    c->r[R_BP] = cpu_pop16(c);
+    c->seg[S_DS] = cpu_pop16(c);
+    c->seg[S_ES] = cpu_pop16(c);
+    c->r[R_SI] = cpu_pop16(c);
+    c->r[R_DI] = cpu_pop16(c);
+    c->r[R_SP] = c->r[R_BP];
+    c->r[R_BP] = cpu_pop16(c);
+    c->icount += 8;
+    near_ret(c);
+    return 1;
+}
+
+static int end_int0_handler_04e8a(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 6)) return 0;
+    c->r[R_AX] = seg_read16(c, c->seg[S_CS], 0x4EB9);
+    c->seg[S_DS] = c->r[R_AX];
+    c->r[R_AX] = 3;
+    mem_write16(c, phys(c->seg[S_SS], 0x50EA), 0x4F8A);
+    x86_push_reg(c, R_AX);
+    c->icount += 5;
+    const uint64_t until_ = m->run_until;
+    if (m->run_until > c->stop_at) m->run_until = c->stop_at;
+    const int ret_ = guest_call_pop(m, 0x53DA, 0x4E9E, 0);
+    m->run_until = until_;
+    if (!ret_) return 1;
+    c->ip = 0x4E9E;
+    return 1;
+}
+
+static int end_int0_call_533c_04eaa(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 3)) return 0;
+    c->r[R_AX] = cpu_pop16(c);
+    x86_push_reg(c, R_AX);
+    c->icount += 2;
+    const uint16_t tgt = mem_read16(c, phys(c->seg[S_SS], 0x533C));
+    const uint64_t until_ = m->run_until;
+    if (m->run_until > c->stop_at) m->run_until = c->stop_at;
+    const int ret_ = guest_call_pop(m, tgt, 0x4EB1, 0);
+    m->run_until = until_;
+    if (!ret_) return 1;
+    c->ip = 0x4EB1;
+    return 1;
+}
+
+static int end_fn_04f93(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    c->op_cs = c->seg[S_CS];
+    if (!room(c, 3)) return 0;
+    c->op_ip = 0x4F93;
+    x86_in(c, c->r[R_DX], 0);
+    c->r[R_CX] = 1;
+    c->icount += 3;
+    c->ip = 0x4FAB;
+    return 1;
+}
+
+static int end_fn_04fa3(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 5)) return 0;
+    frame_open(c, 0);
+    x86_push_reg(c, R_SI);
+    x86_push_reg(c, R_DI);
+    c->r[R_CX] = 0x0101;
+    c->icount += 5;
+    c->ip = 0x4FAB;
+    return 1;
+}
+
+static int end_stbuf_std_055db(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 5)) return 0;
+    c->r[R_DI] = c->r[R_SI];
+    c->r[R_DI] = (uint16_t)alu_op(c, 5, c->r[R_DI], 0x5172, 1);
+    c->r[R_DI] = (uint16_t)alu_op(c, 0, c->r[R_DI], 0x5212, 1);
+    alu_op(c, 4, ds_get8(c, (uint16_t)(c->r[R_SI] + 6)), 0x0C, 0);
+    c->icount += 5;
+    if (x86_cond(c, 5)) { c->ip = 0x5623; return 1; }
+    SM4_NEED(2, 0x55EB);
+    alu_op(c, 4, ds_get8(c, c->r[R_DI]), 0x01, 0);
+    c->icount += 2;
+    if (x86_cond(c, 5)) { c->ip = 0x5623; return 1; }
+    SM4_NEED(3, 0x55F0);
+    c->r[R_AX] = ds_get(c, c->r[R_BX]);
+    c->r[R_AX] = (uint16_t)alu_op(c, 1, c->r[R_AX], c->r[R_AX], 1);
+    c->icount += 3;
+    if (x86_cond(c, 4)) {
+        SM4_NEED(3, 0x5611);
+        x86_push_reg(c, R_BX);
+        c->r[R_AX] = 0x0200;
+        x86_push_reg(c, R_AX);
+        c->icount += 3;
+        const uint64_t until_ = m->run_until;
+        if (m->run_until > c->stop_at) m->run_until = c->stop_at;
+        const int ret_ = guest_call_pop(m, 0x5DAA, 0x5619, 0);
+        m->run_until = until_;
+        if (!ret_) return 1;
+        SM4_NEED(4, 0x5619);
+        c->r[R_BX] = cpu_pop16(c);
+        c->r[R_BX] = cpu_pop16(c);
+        c->r[R_AX] = (uint16_t)alu_op(c, 1, c->r[R_AX], c->r[R_AX], 1);
+        c->icount += 4;
+        if (x86_cond(c, 4)) { c->ip = 0x5623; return 1; }
+        SM4_NEED(2, 0x561F);
+        ds_put(c, c->r[R_BX], c->r[R_AX]);
+        c->icount += 2;
+    }
+    SM4_NEED(8, 0x55F6);
+    ds_put(c, (uint16_t)(c->r[R_SI] + 4), c->r[R_AX]);
+    ds_put(c, c->r[R_SI], c->r[R_AX]);
+    ds_put(c, (uint16_t)(c->r[R_SI] + 2), 0x0200);
+    ds_put(c, (uint16_t)(c->r[R_DI] + 2), 0x0200);
+    ds_put8(c, (uint16_t)(c->r[R_SI] + 6), (uint8_t)alu_op(c, 1, ds_get8(c, (uint16_t)(c->r[R_SI] + 6)), 0x02, 0));
+    ds_put8(c, c->r[R_DI], 0x11);
+    c->r[R_AX] = 1;
+    c->icount += 8;
+    c->ip = 0x5625;
+    return 1;
+}
+
+static int end_heap_dos_resize_05f12(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 3)) return 0;
+    c->r[R_DX] = c->r[R_AX];
+    alu_op(c, 4, ds_get8(c, (uint16_t)(c->r[R_BX] + 2)), 0x04, 0);
+    c->icount += 3;
+    if (!x86_cond(c, 4)) {
+        SM4_NEED(5, 0x5F1A);
+        c->r[R_DX] = (uint16_t)alu_dec(c, c->r[R_DX], 1);
+        c->r[R_SI] = ds_get(c, (uint16_t)(c->r[R_BX] + 4));
+        c->r[R_SI] = (uint16_t)alu_dec(c, c->r[R_SI], 1);
+        alu_op(c, 7, c->r[R_DX], c->r[R_SI], 1);
+        c->icount += 5;
+        if (!x86_cond(c, 2)) {
+            SM4_NEED(2, 0x5F23);
+            alu_op(c, 7, ds_get(c, (uint16_t)(c->r[R_BX] - 2)), c->r[R_DX], 1);
+            c->icount += 2;
+            if (!x86_cond(c, 2)) {
+                SM4_NEED(2, 0x5F5E);
+                set_flag(c, F_CF, 0);
+                c->icount += 2;
+                c->ip = 0x5F62;
+                return 1;
+            }
+        }
+        SM4_NEED(1, 0x5F28);
+        c->r[R_DX] = (uint16_t)alu_inc(c, c->r[R_DX], 1);
+        c->icount += 1;
+    }
+    SM4_NEED(7, 0x5F29);
+    x86_push_reg(c, R_BX);
+    x86_push_reg(c, R_CX);
+    c->r[R_SI] = c->seg[S_DS];
+    c->seg[S_ES] = c->r[R_SI];
+    set_r8(c, R_CL, 4);
+    c->r[R_AX] = (uint16_t)x86_shift(c, 5, c->r[R_AX], 4, 1);
+    c->icount += 7;
+    if (x86_cond(c, 4)) {
+        SM4_NEED(1, 0x5F35);
+        c->r[R_AX] = 0x1000;
+        c->icount += 1;
+    }
+    SM4_NEED(2, 0x5F38);
+    alu_op(c, 4, ds_get8(c, (uint16_t)(c->r[R_BX] + 2)), 0x04, 0);
+    c->icount += 2;
+    if (!x86_cond(c, 4)) {
+        SM4_NEED(4, 0x5F3E);
+        c->r[R_AX] = (uint16_t)alu_op(c, 0, c->r[R_AX], c->r[R_SI], 1);
+        c->r[R_BX] = ds_get(c, 0x5128);
+        c->r[R_AX] = (uint16_t)alu_op(c, 5, c->r[R_AX], c->r[R_BX], 1);
+        c->seg[S_ES] = c->r[R_BX];
+        c->icount += 4;
+    }
+    SM4_NEED(2, 0x5F48);
+    c->r[R_BX] = c->r[R_AX];
+    set_r8(c, R_AH, 0x4A);
+    c->icount += 2;
+    if (!sm4_int(m, 0x5F4C)) return 1;
+    SM4_NEED(3, 0x5F4E);
+    c->r[R_CX] = cpu_pop16(c);
+    c->r[R_BX] = cpu_pop16(c);
+    c->icount += 3;
+    if (x86_cond(c, 2)) { c->ip = 0x5F62; return 1; }
+    SM4_NEED(3, 0x5F52);
+    c->r[R_AX] = c->r[R_DX];
+    alu_op(c, 4, ds_get8(c, (uint16_t)(c->r[R_BX] + 2)), 0x04, 0);
+    c->icount += 3;
+    if (!x86_cond(c, 4)) {
+        SM4_NEED(2, 0x5F5A);
+        c->r[R_DX] = (uint16_t)alu_dec(c, c->r[R_DX], 1);
+        ds_put(c, (uint16_t)(c->r[R_BX] - 2), c->r[R_DX]);
+        c->icount += 2;
+    }
+    SM4_NEED(2, 0x5F5E);
+    set_flag(c, F_CF, 0);
+    c->icount += 2;
+    c->ip = 0x5F62;
+    return 1;
+}
+
+static int end_printf_flag_width_056ed(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 1)) return 0;
+    const uint16_t entry = c->ip;
+    if (entry == 0x56ED) {
+        set_r8(c, R_AL, bp_get8(c, -2));
+        c->icount += 1;
+        static const struct { uint8_t ch, bit; uint16_t cmp_ip, hit_ip; } F[] = {
+            {'-', 4, 0x56F0, 0x56F4},
+            {'+', 1, 0x56FA, 0x56FE},
+            {' ', 2, 0x5704, 0x5708},
+            {'#', 0x80, 0x570F, 0x5713},
+        };
+        for (unsigned k = 0; k < 4; k++) {
+            SM4_NEED(2, F[k].cmp_ip);
+            alu_op(c, 7, get_r8(c, R_AL), F[k].ch, 0);
+            c->icount += 2;
+            if (x86_cond(c, 4)) {
+                SM4_NEED(2, F[k].hit_ip);
+                bp_put8(c, -4, (uint8_t)alu_op(c, 1, bp_get8(c, -4), F[k].bit, 0));
+                c->icount += 2;
+                c->ip = 0x568B;
+                return 1;
+            }
+        }
+        SM4_NEED(2, 0x571A);
+        bp_put8(c, -4, (uint8_t)alu_op(c, 1, bp_get8(c, -4), 8, 0));
+        c->icount += 2;
+        c->ip = 0x568B;
+        return 1;
+    }
+    if (entry == 0x5721 || entry == 0x5755) {
+        const int is_prec = (entry == 0x5755);
+        const int8_t off = is_prec ? -12 : -10;
+        set_r8(c, R_CL, bp_get8(c, -2));
+        c->icount += 1;
+        SM4_NEED(2, (uint16_t)(entry + 3));
+        alu_op(c, 7, get_r8(c, R_CL), '*', 0);
+        c->icount += 2;
+        if (x86_cond(c, 4)) {
+            const uint16_t ret_ip = is_prec ? 0x5760u : 0x572Cu;
+            const uint64_t until_ = m->run_until;
+            if (m->run_until > c->stop_at) m->run_until = c->stop_at;
+            const int r_ = guest_call_pop(m, 0x5A82, ret_ip, 0);
+            m->run_until = until_;
+            if (!r_) return 1;
+            SM4_NEED(2, ret_ip);
+            c->r[R_AX] = (uint16_t)alu_op(c, 1, c->r[R_AX], c->r[R_AX], 1);
+            c->icount += 2;
+            if (!x86_cond(c, 9)) {
+                SM4_NEED(is_prec ? 2 : 3, (uint16_t)(ret_ip + 4));
+                if (is_prec) { c->r[R_AX] = 0xFFFF; c->icount += 2; }
+                else {
+                    c->r[R_AX] = (uint16_t)alu_op(c, 5, 0, c->r[R_AX], 1);
+                    bp_put8(c, -4, (uint8_t)alu_op(c, 1, bp_get8(c, -4), 4, 0));
+                    c->icount += 3;
+                }
+            }
+        } else {
+            SM4_NEED(6, (uint16_t)(is_prec ? 0x5769u : 0x5738u));
+            set_r8(c, R_CL, (uint8_t)alu_op(c, 5, get_r8(c, R_CL), '0', 0));
+            set_r8(c, R_CH, (uint8_t)alu_op(c, 6, get_r8(c, R_CH), get_r8(c, R_CH), 0));
+            c->r[R_AX] = bp_get(c, off);
+            c->r[R_BX] = 10;
+            const uint32_t prod = (uint32_t)c->r[R_AX] * (uint32_t)c->r[R_BX];
+            c->r[R_AX] = (uint16_t)prod;
+            c->r[R_DX] = (uint16_t)(prod >> 16);
+            set_flag(c, F_CF, c->r[R_DX] != 0);
+            set_flag(c, F_OF, c->r[R_DX] != 0);
+            c->r[R_AX] = (uint16_t)alu_op(c, 0, c->r[R_AX], c->r[R_CX], 1);
+            c->icount += 6;
+        }
+        SM4_NEED(2, (uint16_t)(entry + (is_prec ? 35 : 38)));
+        bp_put(c, off, c->r[R_AX]);
+        c->icount += 2;
+        c->ip = 0x568B;
+        return 1;
+    }
+    if (entry == 0x574D) {
+        if (!room(c, 2)) return 0;
+        bp_put(c, -12, 0);
+        c->icount += 2;
+        c->ip = 0x568B;
+        return 1;
+    }
+    set_r8(c, R_AL, bp_get8(c, -2));
+    c->icount += 1;
+    static const struct { uint8_t ch; int8_t off; uint8_t bit; } S[] = {
+        {'l', -4, 0x10}, {'F', -4, 0x20}, {'N', -3, 0x10}, {'L', -3, 4}
+    };
+    for (unsigned k = 0; k < 4; k++) {
+        SM4_NEED(2, (uint16_t)(0x5781 + 10 * k));
+        alu_op(c, 7, get_r8(c, R_AL), S[k].ch, 0);
+        c->icount += 2;
+        if (x86_cond(c, 4)) {
+            SM4_NEED(3, (uint16_t)(0x5785 + 10 * k));
+            bp_put8(c, S[k].off, (uint8_t)alu_op(c, 1, bp_get8(c, S[k].off), S[k].bit, 0));
+            c->icount += 3;
+            c->ip = 0x568B;
+            return 1;
+        }
+    }
+    SM4_NEED(2, 0x57A9);
+    bp_put8(c, -3, (uint8_t)alu_op(c, 1, bp_get8(c, -3), 8, 0));
+    c->icount += 2;
+    c->ip = 0x568B;
+    return 1;
+}
+
+static int end_joystick_store_result_0440d(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 10)) return 0;
+    ds_put(c, 0x23EC, c->r[R_BP]);
+    ds_put(c, 0x23EE, c->r[R_DI]);
+    c->r[R_BP] = cpu_pop16(c);
+    c->r[R_DI] = cpu_pop16(c);
+    c->r[R_SI] = cpu_pop16(c);
+    c->r[R_DX] = cpu_pop16(c);
+    c->r[R_CX] = cpu_pop16(c);
+    c->r[R_BX] = cpu_pop16(c);
+    c->r[R_AX] = cpu_pop16(c);
+    c->icount += 10;
+    near_ret(c);
+    return 1;
+}
+
 static const recomp_override MATCHED[] = {
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x00B4, asound_log_reload_status_and_sti, "ASOUND.LOG stores the PIT reload status, restores AX and reaches STI at 00C0", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x00AC, asound_log_pit0_reload_prefix, "ASOUND.LOG counter-0 low/high reload continuation through the high-byte PIT wake at 00B4", 1 },
@@ -109632,6 +110635,79 @@ static const recomp_override MATCHED[] = {
     { "matched", "VGAME.EXE", VGAME_47304, 0x1E42, 0x0313, dswap_patched_far_jump_thunk, "jump-table entry: far jump through the operand the loader patched in", 2 },
     { "matched", "VGAME.EXE", VGAME_47304, 0x1E42, 0x031D, dswap_patched_far_jump_thunk, "jump-table entry: far jump through the operand the loader patched in", 2 },
     { "matched", "VGAME.EXE", VGAME_47304, 0x1E42, 0x0322, dswap_patched_far_jump_thunk, "jump-table entry: far jump through the operand the loader patched in", 2 },
+    { "matched", "F117.COM", F117_COM_47304, 0x0000, 0x04E3, st4_int21_only, "DOS exit INT 21h at 04E3", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x0273, st4_push_bp_mov_bp_sp_fallthrough, "frame prologue push bp; mov bp,sp at 0273", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x1039, st4_push_bp_fallthrough, "push bp prologue at 1039", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x1061, st4_push_bp_fallthrough, "push bp prologue at 1061", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x1089, st4_push_bp_mov_bp_sp_fallthrough, "frame prologue push bp; mov bp,sp at 1089", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x14CE, st4_push_bp_fallthrough, "push bp prologue at 14CE", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x4181, st4_push_bp_fallthrough, "push bp prologue at 4181", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x4F91, st4_push_bp_fallthrough, "push bp prologue at 4F91", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x5DAE, st4_pop_cx_fallthrough, "pop cx entry at 5DAE", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x5E31, st4_nop_fallthrough, "nop at 5E31", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x441C, st4_near_ret_only, "near return tail at 441C", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x5E08, st4_near_ret_only, "near return tail at 5E08", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x5F62, st4_near_ret_only, "near return tail at 5F62", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x5009, st4_pop_bp_ret, "pop bp; ret epilogue at 5009", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x5DAA, st4_jmp_rel16_only, "malloc jump thunk to 5DE1", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x5EC8, st4_jmp_rel16_only, "heap grow jump to 5EEC", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x29D7, st4_jmp_rel16_only, "rank badges jump to 2927", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x53FA, end_r6002_stub, "_fptrap stub: mov ax,2; jmp 4E9A", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x54C0, end_dosmaperror_share, "dosmaperror shared EACCES arm", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x5B5F, end_arm_05b5f, "stack overflow fatal jump to 4E9A", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x5F6C, end_last_block_wrap, "load [bx+6] into SI at 5F6C", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x4C80, end_timer_resync_timeout, "clear [50E1] and jump to 4CBA", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x4597, end_ctrl_break_isr, "Ctrl-Break ISR: set [2608]=1 and IRET", 3 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x2B8C, end_promote_rank5_gate_field36_is_99, "promotion rank-5 gate: cmp di,63h; jne 2B19", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x3699, end_debrief_msg_mov_bp2_jmp, "debrief message switch arm at 3699", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x36A0, end_debrief_msg_mov_bp2_jmp, "debrief message switch arm at 36A0", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x36A7, end_debrief_msg_mov_bp2_jmp, "debrief message switch arm at 36A7", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x36AE, end_debrief_msg_mov_bp2_jmp, "debrief message switch arm at 36AE", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x36B5, end_debrief_msg_mov_bp2_jmp, "debrief message switch arm at 36B5", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x24D1, end_awards_ribbon_set, "awards ribbon threshold arm at 24D1", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x251C, end_awards_ribbon_set, "awards ribbon threshold arm at 251C", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x25AF, end_award6_score_over_1200_arm, "award 6 score > 1200 arm", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x40CD, end_dos_fail_41e5, "DOS close failure report arm", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x40F8, end_dos_fail_41e5, "DOS read failure report arm", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x4126, end_dos_fail_41e5, "DOS far-read failure report arm", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x41B9, end_dos_fail_41e5, "DOS write failure report arm", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x5D3E, end_write_flush_lahf_add_sp, "write flush result tail: lahf; add sp,8", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x5813, end_arm_05813, "formatter string null/ES check arm", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x5534, end_flsbuf_device_test, "flsbuf device bit 40h test", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x5EA9, end_heap_grow_fallback_05ea9, "heap grow overflow fallback at 5EA9", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x5EE7, end_heap_grow_retry_05ee7, "heap grow resize retry at 5EE7", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x40AF, end_dos_create_ok_040af, "DOS create success epilogue at 40AF", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x41C2, end_dos_write_ok_041c2, "DOS write success epilogue at 41C2", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x4404, end_joystick_timeout_arm, "joystick timeout FFFFh arm", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x440D, end_joystick_store_result_0440d, "joystick store result and return epilogue", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x1C87, end_push_7214_721d_01c87, "push globals [721D..7214] and clear AX", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x202A, end_call_3f44_0202a, "call 3F44 with 0 and pop BX", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x2032, end_fn_02032, "poll far 05FA:25BC and call 05FA:25C1 until non-zero", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x398F, end_draw_item_by_field20_0398f, "draw closing-remark icon by [bx+20h]", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x3A14, end_closing_remark_03a14, "closing remark check [720E] and [bx+36h]", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x3A44, end_closing_remark_03a44, "closing remark branch on [720E]", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x3A52, end_closing_remark_03a52, "closing remark check [55E6] and [643A]", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x3A78, end_closing_remark_03a78, "closing remark check [bx+20h]==6 variant A", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x3A8E, end_closing_remark_03a8e, "closing remark check [bx+20h]==6 variant B", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x3ACC, end_closing_remark_03acc, "closing remark set [55C0]=4AEBh", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x4066, end_dos_create_04066, "DOS create file (INT 21h AH=3Ch) and error dispatch", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x4199, end_dos_write_04199, "DOS write handle far (INT 21h AH=40h)", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x43C6, end_joystick_read_both, "read both joystick axes via 43D5 and 441D", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x460E, end_free_block_0460e, "free DOS memory block (flag 0 entry)", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x461E, end_free_block_0461e, "free DOS memory block INT 21h AH=49h", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x4626, end_free_block_04626, "free DOS memory block failure message arm", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x4630, end_free_block_04630, "free DOS memory block epilogue", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x4E8A, end_int0_handler_04e8a, "INT 0 divide-error terminate prologue", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x4EAA, end_int0_call_533c_04eaa, "INT 0 handler call SS:[533Ch] arm", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x4F93, end_fn_04f93, "read port DX and set CX=1 at 4F93", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x4FA3, end_fn_04fa3, "frame prologue and CX=0101h at 4FA3", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x55DB, end_stbuf_std_055db, "allocate standard stdio buffer (_stbuf)", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x56ED, end_printf_flag_width_056ed, "printf format flags arm", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x5721, end_printf_flag_width_056ed, "printf format width arm", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x574D, end_printf_flag_width_056ed, "printf format precision reset arm", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x5755, end_printf_flag_width_056ed, "printf format precision arm", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x577E, end_printf_flag_width_056ed, "printf format size prefix arm", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x5F12, end_heap_dos_resize_05f12, "DOS heap resize via INT 21h AH=4Ah", 1 },
 };
 
 void matched_register(void)
