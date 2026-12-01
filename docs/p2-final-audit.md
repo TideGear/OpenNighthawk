@@ -7,9 +7,11 @@ an isolated fixture result does not close an item.
 
 ## Same-day critical path
 
-1. Finish the fresh single-compiler SETUP build, run a small multi-branch
-   smoke, and test the real encoded dispatch before investing in its full
-   proof. Repair failures against the original bytes, not by relaxing checks.
+1. The fresh integrated single-compiler build, selected 64-state smoke, and
+   real encoded-dispatch check have run. Resolve the 14 VGAME skips, complete
+   instruction-boundary coverage for newly registered candidates, then refresh
+   the SETUP multi-seed proof and finish its NOP-entry, mutation and optimized
+   checks. Repair failures against the original bytes, not by relaxing checks.
 2. Review and integrate the saved front-end and VGAME/DSWAP candidates with
    SETUP in one controlled source snapshot. Re-run changed-body proofs,
    required seeds, coverage and mutations against their actual inputs; inspect
@@ -43,14 +45,6 @@ same-day finish; report a missed deadline rather than lower the criteria.
 
 ## Current candidate warning
 
-The SETUP media-check candidate was copied from the interrupted worktree for
-verification. Its routines describe the decoded bytes, but the current runtime
-override guard compares each entry against the encoded image. All nine entry
-opcodes differ between those representations. Therefore direct routine
-lockstep cannot establish that these routines dispatch correctly, and neither
-the candidate coverage nor score changes may be accepted until the dispatch
-path is fixed and tested against encoded, decoded and modified memory.
-
 The candidate runtime guard now checks the complete reviewed decoded rows at
 the nine registered entries. A separate real-dispatch integration check passed
 for encoded, decoded and deliberately modified memory. Five 2,000-state runs
@@ -59,3 +53,11 @@ skips; their logs and instruction coverage are in `p2-encoded-evidence/`.
 Five NOPs after unconditional transfers still need entry analysis and strict
 classification. This is not acceptance evidence: mutation, optimized and
 full-gate checks remain in progress.
+
+The combined front-end and VGAME/DSWAP candidates compile on the integrated
+source. A selected 64-state smoke compared 820 states with no mismatches, but
+VGAME `0000:1DA8` and `1058:0CB5` still skipped 9 and 5 states respectively;
+all 14 reasons remain unclassified. `MPS_LOGO 0146:1CB8` no longer shows the
+previous one-clock mismatch in this smoke, but reached only 68 of 74 named
+instructions. The new VGAME/DSWAP entries also need manual `COVERED` rows with
+verified instruction boundaries. These results do not establish acceptance.

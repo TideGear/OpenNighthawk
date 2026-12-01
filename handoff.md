@@ -51,10 +51,14 @@ figures below are historical: Wave 3J-2d is already committed as `33ea4e4`.
   edits `tools/sound_board_page.py`, `tools/sound_board_template.html`, untracked `1`, and `docs/p2-completion-plan.md`.
 - **Integration checkpoint:** the saved front-end and VGAME/DSWAP diffs have now been applied to the checkpoint
   branch without removing their worktrees. The combined registration/observer collision check passes. A fresh
-  single-compiler combined `func_lockstep` build passed in `private/p2-codex-build`. A 64-state selected smoke
-  found 14 skips in VGAME and reproduced the front-end `MPS_LOGO 0146:1CB8` clock mismatch. Verbose trace showed
-  the `1CFA` path undercounted `MOV/STC/JMP` by one instruction; a one-clock candidate fix is unbuilt and untested.
-  No combined acceptance has run. Earlier SETUP evidence pins its prior source snapshot.
+  single-compiler combined `func_lockstep` build passed in `private/p2-codex-build` after correcting the
+  `MPS_LOGO 0146:1CB8` path's `1CFA` MOV/STC/JMP timing by one clock. A fresh 64-state selected smoke covered
+  12 newly registered entries: 820 comparisons, 0 mismatches. It still had 14 VGAME skips (9 at `0000:1DA8`,
+  5 at `1058:0CB5`); other selected entries had 0 skips. `1CB8` no longer mismatched, but its named-region
+  coverage reached 68/74 instructions. The added VGAME/DSWAP entries still need `COVERED` declarations with
+  reviewed instruction boundaries, and every skip needs a reason. This is smoke evidence only: multi-seed,
+  full-instruction coverage, mutation and combined acceptance have not run. Earlier SETUP five-seed evidence
+  pins its own source/executable snapshot and must be refreshed on the integrated source before acceptance.
 
 **Current stopping point (1 December 2026, Wave 3J-2c `MPS_LOGO` `_output` conversion arms + `PLAYER 24DE` complete and verified; final tail sweep & Wave 3F-2 next).**
 - **Release & UX additions completed and pushed:**
