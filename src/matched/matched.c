@@ -111128,7 +111128,7 @@ static int player_signal_stub_025f1(machine_t *m)
     const int r_ = guest_call_pop(m, tgt, 0x260F, 0);
     m->run_until = until_;
     if (!r_) return 1;
-    SM4_NEED(13, 0x260F);
+    SM4_NEED(14, 0x260F);
     c->r[R_AX] = cpu_pop16(c);
     c->r[R_BX] = cpu_pop16(c);
     c->r[R_CX] = cpu_pop16(c);
@@ -111144,7 +111144,7 @@ static int player_signal_stub_025f1(machine_t *m)
     c->r[R_AX] = cpu_pop16(c);
     set_flag(c, F_CF, 0);
     far_ret(c);
-    c->icount += 13;
+    c->icount += 14;
     return 1;
 }
 
@@ -111460,7 +111460,7 @@ static int setup_dos_read_write_far(machine_t *m)
 {
     cpu_t *c = &m->cpu;
     const int is_wr = (c->ip == 0x0F52);
-    if (!room(c, 14)) return 0;
+    if (!room(c, is_wr ? 15 : 14)) return 0;
     frame_open(c, 0);
     x86_push_reg(c, R_DI);
     x86_push_reg(c, R_SI);
@@ -111474,7 +111474,7 @@ static int setup_dos_read_write_far(machine_t *m)
     c->r[R_CX] = bp_get(c, 6);
     c->r[R_DX] = bp_get(c, 8);
     if (is_wr) c->r[R_DX] = (uint16_t)alu_op(c, 0, c->r[R_DX], bp_get(c, 0x0C), 1);
-    c->icount += 13;
+    c->icount += is_wr ? 14 : 13;
     if (!sm4_int(m, is_wr ? 0x0F6Du : 0x0EDAu)) return 1;
     const uint16_t after = is_wr ? 0x0F6Fu : 0x0EDCu;
     SM4_NEED(2, after);
@@ -118312,7 +118312,7 @@ static const recomp_override MATCHED[] = {
     { "matched", "PLAYER.EXE", PLAYER_47304, 0x0000, 0x24C0, player_heap_si_024c0, "load SI=[bx+6] at 24C0", 1 },
     { "matched", "PLAYER.EXE", PLAYER_47304, 0x0000, 0x24DE, player_signal_set_024de, "signal() handler registration", 1 },
     { "matched", "PLAYER.EXE", PLAYER_47304, 0x0000, 0x25C7, player_signal_stub_025c7, "signal chain stub 025C7", 2 },
-    { "matched", "PLAYER.EXE", PLAYER_47304, 0x0000, 0x25F1, player_signal_stub_025f1, "signal dispatch stub 025F1", 1 },
+    { "matched", "PLAYER.EXE", PLAYER_47304, 0x0000, 0x25F1, player_signal_stub_025f1, "signal dispatch stub 025F1", 2 },
     { "matched", "PLAYER.EXE", PLAYER_47304, 0x0000, 0x261D, player_signal_retf_0261d, "far return tail at 261D", 2 },
     { "matched", "PLAYER.EXE", PLAYER_47304, 0x0000, 0x261E, player_signal_ljmp_0261e, "indirect far jump SS:[1CCCh] at 261E", 1 },
     { "matched", "PLAYER.EXE", PLAYER_47304, 0x0000, 0x2623, player_signal_dispatch_02623, "signal handler dispatch wrapper at 2623", 2 },
