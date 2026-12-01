@@ -113351,7 +113351,7 @@ static int mps_logo_0146_1cb8(machine_t *m)
     }
     c->icount += 1;
     if (!guest_call_far_to(m, c->seg[S_CS], 0x1D66, 0x1CDB)) return 1;
-    if (!room(c, 32)) { c->ip = 0x1CDB; return 1; }
+    if (!room(c, 34)) { c->ip = 0x1CDB; return 1; }
     if (c->flags & 1u) {
         c->r[R_AX] = 0x1600u;
         c->flags |= 1u;
@@ -113431,7 +113431,7 @@ static int mps_logo_0146_1cb8(machine_t *m)
             if (x86_cond(c, 2)) {
                 c->r[R_AX] = 0x1E0Du;
                 c->icount += 2;
-                if (c->r[R_CX] != 0) c->r[R_AX] = 0x1E0Cu;
+                if (c->r[R_CX] != 0) { c->r[R_AX] = 0x1E0Cu; c->icount += 1; }
             }
         }
         c->r[R_DX] = c->seg[S_CS];
