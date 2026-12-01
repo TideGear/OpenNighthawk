@@ -314,8 +314,8 @@
     "supplemental": {
       "basis": "census plus executed and reviewed static code in all 17 game code files",
       "bytes": 43315,
-      "credited": 41869,
-      "reviewed_static_bytes": 1446,
+      "credited": 42410,
+      "reviewed_static_bytes": 905,
       "original_reviewed_bytes": 1262,
       "by_module": {
         "ASOUND.117": {
@@ -374,8 +374,8 @@
         },
         "MPS_LOGO": {
           "bytes": 1672,
-          "credited": 1107,
-          "reviewed_static_bytes": 565,
+          "credited": 1641,
+          "reviewed_static_bytes": 31,
           "original_reviewed_bytes": 0
         },
         "NSOUND.117": {
@@ -386,8 +386,8 @@
         },
         "PLAYER": {
           "bytes": 1320,
-          "credited": 1232,
-          "reviewed_static_bytes": 88,
+          "credited": 1239,
+          "reviewed_static_bytes": 81,
           "original_reviewed_bytes": 0
         },
         "RSOUND.117": {
@@ -436,7 +436,7 @@
       "matched_route_run": 160808,
       "stays_original_reviewed": 3099,
       "score": 1.0,
-      "fixture_only": 45999,
+      "fixture_only": 46540,
       "remaining": 0,
       "original_awaiting_review": 0,
       "reviewed_entries": 1952,
@@ -458,11 +458,11 @@
             "without_reviewed_entry": 0
           },
           "supp-credited": {
-            "with_reviewed_entry": 18391,
+            "with_reviewed_entry": 18932,
             "without_reviewed_entry": 0
           },
           "supp-reviewed-static": {
-            "with_reviewed_entry": 1446,
+            "with_reviewed_entry": 905,
             "without_reviewed_entry": 0
           },
           "unreached": {
@@ -582,7 +582,7 @@
           "denominator": 6808,
           "matched_route_run": 6639,
           "stays_original_reviewed": 169,
-          "fixture_only": 4215,
+          "fixture_only": 4749,
           "remaining": 0,
           "original_awaiting_review": 0,
           "not_in_denominator": 4848,
@@ -604,7 +604,7 @@
           "denominator": 6506,
           "matched_route_run": 6350,
           "stays_original_reviewed": 156,
-          "fixture_only": 3275,
+          "fixture_only": 3282,
           "remaining": 0,
           "original_awaiting_review": 0,
           "not_in_denominator": 3406,

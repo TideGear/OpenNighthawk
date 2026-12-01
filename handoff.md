@@ -7,16 +7,16 @@ sprite proofs, many staged findings) is archived unedited in [docs/archive/hando
 [docs/archive/handoff-log-20261110.md](docs/archive/handoff-log-20261110.md). Every owner report is a row in [docs/owner-issues.md](docs/owner-issues.md); the margin work's facts, proofs and limits are in
 [docs/wide-margin-audit.md](docs/wide-margin-audit.md) (read its last sections first); renderer measurements are the end of [docs/gpu-compositor.md](docs/gpu-compositor.md).
 
-**Current stopping point (1 December 2026, Wave 3J-2b `.cov` / unwind / `SETUP 0F52`/`0F83` complete and verified; Wave 3J-2c & Wave 3F-2 next).**
+**Current stopping point (1 December 2026, Wave 3J-2c `MPS_LOGO` `_output` conversion arms + `PLAYER 24DE` complete and verified; final tail sweep & Wave 3F-2 next).**
 - **Release & UX additions completed and pushed:**
   - All 11 Remastered visual switches enabled by default (`tests/test_remaster_scene.c` updated), verified **74/74** presentation/GPU CTests, **12/12** `tools/host_acceptance.py` scenarios, and 4K/60 throughput (`0.0% > 16.7 ms` at SA-N-4 hit).
   - Moved `build.cmd` -> `tools/build.cmd` (so `setup.cmd` is the only `.cmd` in repo root) and added Option A GPU CRT shader + scanline options.
-- **P2 Completion Progress (`docs/progress.json` after Wave 3J-2b):**
-  - **P1:** `100.00%` | **P2:** `99.66%` | **P3:** `93.40%` | **All:** `98.23%`
-  - Tooling `100.0%`, Code outside routes `100.00%` (`48,229 / 48,229` B, `1,952` entries), Matched gameplay `100.00%` (`163,907` B, `0` remaining), Routines named & explained `98.93%` (`206,880 / 209,110` creditable B, `2,230` B remaining; census `165,011 / 165,795`, `1,242` whole / `242` partial).
-  - **Completed & pushed waves (5-seed `func_lockstep` + `.cov` + `test_progress.py`):** Wave 3C (`F117.COM` + `END.EXE`, `da8da89`), Wave 3D (`START.EXE`, `448b849`), Wave 3E (`PLAYER.EXE`, `97063dd`), Wave 3F-1 (`SETUP.EXE` non-encoded, `cc39aa7`), Wave 3G (`MPS_LOGO.EXE`, `7bb6aff`), Wave 3H (`DSWAP.EXE`, `8690124`), Wave 3I (`VGAME.EXE`, `7f56f95`), Wave 3J-1 (`.cov` tracking & 46 0-cov/IRET/timing fixes, `8177ed1`), Wave 3J-2a (13-target fixture branch coverage sweep, `b4e4218`), Wave 3J-2b (`run_to_ret` internal helper `.cov` for `DSWAP 16C6`, `patched_end` fix for `VGAME F85F`/`DSWAP 1FD3`, `LIVE_FRAMES[]` + `25F1` icount/kind + `MPS_LOGO 1DE0`, `SETUP F3A`/`F52` icount/`F83` `PROGRAM_ENDS` RET -> 9/9 passing across default seed + seeds 1–4, `wave3j2b_branches.cov`, `+483` P2 bytes).
-- **Remaining P2 work to 100.00% (`2,230` creditable B remaining):**
-  1. Wave 3J-2c (`547 B` unmatched `MPS_LOGO` `_output` conversion arms `0146:108E..111D` & `0146:11BA..134E`, remaining partial branches/tails, and `24 B` non-code/overlay entries).
+- **P2 Completion Progress (`docs/progress.json` after Wave 3J-2c):**
+  - **P1:** `100.00%` | **P2:** `99.75%` | **P3:** `93.40%` | **All:** `98.25%`
+  - Tooling `100.0%`, Code outside routes `100.00%` (`48,229 / 48,229` B, `1,952` entries), Matched gameplay `100.00%` (`163,907` B, `0` remaining), Routines named & explained `99.19%` (`207,421 / 209,110` creditable B, `1,689` B remaining; census `165,011 / 165,795`, `1,242` whole / `242` partial).
+  - **Completed & pushed waves (5-seed `func_lockstep` + `.cov` + `test_progress.py`):** Wave 3C (`da8da89`), Wave 3D (`448b849`), Wave 3E (`97063dd`), Wave 3F-1 (`cc39aa7`), Wave 3G (`7bb6aff`), Wave 3H (`8690124`), Wave 3I (`7f56f95`), Wave 3J-1 (`8177ed1`), Wave 3J-2a (`b4e4218`), Wave 3J-2b (`4e0c19b`), Wave 3J-2c (7 `MPS_LOGO` `_output` conversion-arm functions / 12 `MATCHED[]` entries `0x108E`..`0x12E6` covering `547 B` + `PLAYER 24DE` 4-byte `0x1883` unwind stub -> 13/13 passing across default seed + seeds 1–4 with `0` skipped, `wave3j2c_mps_output.cov`, `+541` P2 bytes, `2,115` total `MATCHED[]` entries).
+- **Remaining P2 work to 100.00% (`1,689` creditable B remaining = `784 B` census + `905 B` outside census):**
+  1. Wave 3J-2d (residual partial-branch / tail / fixture sweep across remaining ~1,080 creditable B + `24 B` non-code/overlay entries).
   2. Wave 3F-2 (`SETUP.EXE` XOR-encoded media-verification `585 B`: `0x1E60..0x1EDE` `126 B` + `0x1F51..0x211C` `459 B`, still the final wave) + `tools/progress.py` XOR decoding support.
   3. Final Phase C audit & release gate: full `.\tools\build.cmd`, full `ctest --test-dir build --output-on-failure`, `py tools/check_observer_collisions.py`, `.\build\func_lockstep.exe --check-module-rules`, multi-seed lockstep checks, `py -m unittest tests/test_progress.py`.
 - Owner's unrelated working-tree files (`tools/sound_board_page.py`, `tools/sound_board_template.html`, `1`, `docs/p2-completion-plan.md`) remain untouched.
