@@ -484,6 +484,9 @@ void observe_frame_compose(machine_t *m)
 void observe_poly_edge(machine_t *m) { hook_poly_edge(m); }
 void observe_span_polygon(machine_t *m) { hook_span_polygon(m); }
 void observe_poly_fill(machine_t *m) { hook_poly_fill(m); }
+void observe_outline_begin(machine_t *m) { hook_outline_begin(m); }
+void observe_outline_edge(machine_t *m) { hook_outline_edge(m); }
+void observe_fill_rows(machine_t *m) { hook_fill_rows(m); }
 
 /* 1377:005E, the fill paints: the span rows as they stand once the fill
  * entry has added the near-clip join and the border runs - the ground truth

@@ -297,12 +297,12 @@
     "_about": "Historical census from tools/reimp_names.py. matched_bytes: census bytes inside instructions matched code runs (lockstep and route evidence); matched_functions: rows wholly credited; partial_functions: rows in part. supplemental: executed and reviewed static instruction bytes outside those rows in all 17 game code files; added to numerator and denominator for scoring. Strictly validated SETUP XOR code is included by physical byte union; floating LZEXE decompressor and unreviewed static discoveries remain outside. gameplay (21 Oct 2026): the gameplay score's figures over the executed bytes only (denominator: every validated route-executed instruction byte; matched_route_run; stays_original_reviewed; fixture_only; remaining; checklist of previous-scope bytes outside the denominator with and without a docs/reference-reviewed.tsv entry). Refreshed by tools/progress.py --census FILE --named-cover DIR --route-cover DIR --data DIR.",
     "functions": 1535,
     "bytes": 179213,
-    "matched_functions": 1146,
-    "matched_bytes": 162065,
-    "partial_functions": 296,
+    "matched_functions": 1166,
+    "matched_bytes": 162375,
+    "partial_functions": 284,
     "classes": {
-      "credited": 162065,
-      "ran": 310,
+      "credited": 162375,
+      "ran": 0,
       "never_run": 2947,
       "unreached": 221,
       "slots": 5,
@@ -314,7 +314,7 @@
     "supplemental": {
       "basis": "census plus executed and reviewed static code in all 17 game code files",
       "bytes": 43398,
-      "credited": 33975,
+      "credited": 34111,
       "reviewed_static_bytes": 9183,
       "original_reviewed_bytes": 1158,
       "by_module": {
@@ -332,13 +332,13 @@
         },
         "DSWAP": {
           "bytes": 2210,
-          "credited": 200,
+          "credited": 201,
           "reviewed_static_bytes": 2009,
           "original_reviewed_bytes": 0
         },
         "END": {
           "bytes": 798,
-          "credited": 434,
+          "credited": 435,
           "reviewed_static_bytes": 363,
           "original_reviewed_bytes": 2
         },
@@ -374,7 +374,7 @@
         },
         "MPS_LOGO": {
           "bytes": 1671,
-          "credited": 294,
+          "credited": 298,
           "reviewed_static_bytes": 1373,
           "original_reviewed_bytes": 0
         },
@@ -386,7 +386,7 @@
         },
         "PLAYER": {
           "bytes": 1320,
-          "credited": 34,
+          "credited": 79,
           "reviewed_static_bytes": 1241,
           "original_reviewed_bytes": 0
         },
@@ -404,19 +404,19 @@
         },
         "SETUP": {
           "bytes": 4000,
-          "credited": 2479,
+          "credited": 2535,
           "reviewed_static_bytes": 1465,
           "original_reviewed_bytes": 102
         },
         "START": {
           "bytes": 2514,
-          "credited": 1565,
+          "credited": 1568,
           "reviewed_static_bytes": 946,
           "original_reviewed_bytes": 0
         },
         "VGAME": {
           "bytes": 8393,
-          "credited": 6583,
+          "credited": 6609,
           "reviewed_static_bytes": 1784,
           "original_reviewed_bytes": 242
         }
@@ -433,11 +433,11 @@
     "gameplay": {
       "basis": "every instruction byte a validated route capture executes in the 17 game code files",
       "denominator": 163907,
-      "matched_route_run": 160362,
+      "matched_route_run": 160808,
       "stays_original_reviewed": 2995,
-      "score": 0.9966444386145802,
+      "score": 0.9993654938471206,
       "fixture_only": 35609,
-      "remaining": 550,
+      "remaining": 104,
       "original_awaiting_review": 0,
       "reviewed_entries": 1929,
       "checklist": {
@@ -503,10 +503,10 @@
         },
         "DSWAP": {
           "denominator": 3661,
-          "matched_route_run": 3503,
+          "matched_route_run": 3505,
           "stays_original_reviewed": 156,
           "fixture_only": 2309,
-          "remaining": 2,
+          "remaining": 0,
           "original_awaiting_review": 0,
           "not_in_denominator": 4710,
           "not_in_denominator_reviewed": 4710,
@@ -514,10 +514,10 @@
         },
         "END": {
           "denominator": 15043,
-          "matched_route_run": 14692,
+          "matched_route_run": 14755,
           "stays_original_reviewed": 288,
           "fixture_only": 6691,
-          "remaining": 63,
+          "remaining": 0,
           "original_awaiting_review": 0,
           "not_in_denominator": 7774,
           "not_in_denominator_reviewed": 7774,
@@ -580,10 +580,10 @@
         },
         "MPS_LOGO": {
           "denominator": 6808,
-          "matched_route_run": 6621,
+          "matched_route_run": 6639,
           "stays_original_reviewed": 169,
           "fixture_only": 2870,
-          "remaining": 18,
+          "remaining": 0,
           "original_awaiting_review": 0,
           "not_in_denominator": 4846,
           "not_in_denominator_reviewed": 4846,
@@ -602,10 +602,10 @@
         },
         "PLAYER": {
           "denominator": 6506,
-          "matched_route_run": 6194,
+          "matched_route_run": 6350,
           "stays_original_reviewed": 156,
           "fixture_only": 1878,
-          "remaining": 156,
+          "remaining": 0,
           "original_awaiting_review": 0,
           "not_in_denominator": 3406,
           "not_in_denominator_reviewed": 3406,
@@ -635,10 +635,10 @@
         },
         "SETUP": {
           "denominator": 3689,
-          "matched_route_run": 3379,
+          "matched_route_run": 3436,
           "stays_original_reviewed": 253,
           "fixture_only": 3142,
-          "remaining": 57,
+          "remaining": 0,
           "original_awaiting_review": 0,
           "not_in_denominator": 4723,
           "not_in_denominator_reviewed": 4723,
@@ -646,10 +646,10 @@
         },
         "START": {
           "denominator": 36796,
-          "matched_route_run": 36442,
+          "matched_route_run": 36508,
           "stays_original_reviewed": 288,
           "fixture_only": 4638,
-          "remaining": 66,
+          "remaining": 0,
           "original_awaiting_review": 0,
           "not_in_denominator": 5931,
           "not_in_denominator_reviewed": 5931,
@@ -657,10 +657,10 @@
         },
         "VGAME": {
           "denominator": 72569,
-          "matched_route_run": 71612,
+          "matched_route_run": 71696,
           "stays_original_reviewed": 873,
           "fixture_only": 9614,
-          "remaining": 84,
+          "remaining": 0,
           "original_awaiting_review": 0,
           "not_in_denominator": 12105,
           "not_in_denominator_reviewed": 12105,

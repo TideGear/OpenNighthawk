@@ -105,6 +105,9 @@ void observe_game_draw(machine_t *m);   /* VGAME 1450: the frame phase and the p
 void observe_poly_edge(machine_t *m);
 void observe_poly_fill(machine_t *m);
 void observe_span_polygon(machine_t *m);   /* fill_polygon's entry: the corners handed to the span rasteriser ('U') */
+void observe_outline_begin(machine_t *m);
+void observe_outline_edge(machine_t *m);
+void observe_fill_rows(machine_t *m);
 
 /* Called by the matched HUD pass (matched.c) at its entry: the state the pass starts from, as an 'h' record
  * when the observer asks for one. Reads guest memory directly; changes nothing. */

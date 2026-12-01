@@ -107370,6 +107370,468 @@ static int rsound_log_uninstall_finish_sti(machine_t *m)
     return 1;
 }
 
+static int st4_int21_only(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 1)) return 0;
+    const uint64_t until_ = m->run_until;
+    if (m->run_until > c->stop_at) m->run_until = c->stop_at;
+    sm4_int(m, c->ip);
+    m->run_until = until_;
+    return 1;
+}
+
+static int st4_pop_es_di_si_bp_retf(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 6)) return 0;
+    c->icount += 6;
+    c->seg[S_ES] = cpu_pop16(c);
+    c->r[R_DI] = cpu_pop16(c);
+    c->r[R_SI] = cpu_pop16(c);
+    c->r[R_SP] = c->r[R_BP];
+    c->r[R_BP] = cpu_pop16(c);
+    far_ret(c);
+    return 1;
+}
+
+static int st4_pop_cx_fallthrough(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 1)) return 0;
+    c->r[R_CX] = cpu_pop16(c);
+    c->icount += 1;
+    c->ip = (uint16_t)(c->ip + 1);
+    return 1;
+}
+
+static int st4_pop_ds_retf(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 2)) return 0;
+    c->icount += 2;
+    c->seg[S_DS] = cpu_pop16(c);
+    far_ret(c);
+    return 1;
+}
+
+static int st4_pop_si_di_leave_ret(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 4)) return 0;
+    c->icount += 4;
+    c->r[R_SI] = cpu_pop16(c);
+    c->r[R_DI] = cpu_pop16(c);
+    c->r[R_SP] = c->r[R_BP];
+    c->r[R_BP] = cpu_pop16(c);
+    near_ret(c);
+    return 1;
+}
+
+static int st4_pop_di_bp_retf(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 3)) return 0;
+    c->icount += 3;
+    c->r[R_DI] = cpu_pop16(c);
+    c->r[R_BP] = cpu_pop16(c);
+    far_ret(c);
+    return 1;
+}
+
+static int st4_dac_wait_prefix(machine_t *m, uint16_t flag_off, uint16_t wait_ip)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 3)) return 0;
+    x86_push_reg(c, R_SI);
+    c->r[R_AX] = (uint16_t)alu_op(c, 6, c->r[R_AX], c->r[R_AX], 1);
+    ds_put8(c, flag_off, get_r8(c, R_AL));
+    c->icount += 3;
+    SM4_NEED(2, wait_ip);
+    alu_op(c, 4, ds_get8(c, flag_off), 0xFF, 0);
+    c->icount += 2;
+    if (x86_cond(c, 4)) {
+        c->ip = wait_ip;
+        return 1;
+    }
+    c->ip = (uint16_t)(wait_ip + 7);
+    return 1;
+}
+static int end_dac_wait_prefix(machine_t *m) { return st4_dac_wait_prefix(m, 0x50CC, 0x4399); }
+static int start_dac_wait_prefix(machine_t *m) { return st4_dac_wait_prefix(m, 0xADFC, 0x842D); }
+
+static int st4_dac_upload_loop(machine_t *m, uint16_t table_off, uint16_t count_off, uint16_t loop_ip, uint16_t done_ip)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 1)) return 0;
+    c->r[R_SI] = table_off;
+    c->icount += 1;
+    for (;;) {
+        SM4_NEED(2, loop_ip);
+        alu_op(c, 4, ds_get8(c, count_off), 0xFF, 0);
+        c->icount += 2;
+        if (x86_cond(c, 4)) break;
+        SM4_NEED(7, (uint16_t)(loop_ip + 7));
+        c->r[R_AX] = c->seg[S_DS];
+        c->seg[S_ES] = c->r[R_AX];
+        c->r[R_BX] = ds_get(c, c->r[R_SI]);
+        c->r[R_CX] = ds_get(c, (uint16_t)(c->r[R_SI] + 4));
+        c->r[R_DX] = ds_get(c, (uint16_t)(c->r[R_SI] + 2));
+        c->r[R_AX] = 0x1012;
+        c->icount += 6;
+        if (!sm4_int(m, (uint16_t)(loop_ip + 0x16))) return 1;
+        SM4_NEED(3, (uint16_t)(loop_ip + 0x18));
+        c->r[R_SI] = (uint16_t)alu_op(c, 0, c->r[R_SI], 6, 1);
+        ds_put8(c, count_off, (uint8_t)alu_dec(c, ds_get8(c, count_off), 0));
+        c->icount += 3;
+    }
+    SM4_NEED(2, done_ip);
+    c->r[R_SI] = cpu_pop16(c);
+    c->icount += 2;
+    near_ret(c);
+    return 1;
+}
+static int end_dac_upload_loop(machine_t *m) { return st4_dac_upload_loop(m, 0x1EE8, 0x1F24, 0x43A3, 0x43C4); }
+static int start_dac_upload_loop(machine_t *m) { return st4_dac_upload_loop(m, 0x64A6, 0x64E2, 0x8437, 0x8458); }
+
+static int st4_call_or_di_jne(machine_t *m, uint16_t callee, uint16_t ret_ip, uint16_t fall_ip, uint16_t jne_ip)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 1)) return 0;
+    const uint64_t until_ = m->run_until;
+    if (m->run_until > c->stop_at) m->run_until = c->stop_at;
+    const int ret_ = guest_call_pop(m, callee, ret_ip, 0);
+    m->run_until = until_;
+    if (!ret_) return 1;
+    SM4_NEED(2, ret_ip);
+    c->r[R_DI] = (uint16_t)alu_op(c, 1, c->r[R_DI], c->r[R_DI], 1);
+    c->icount += 2;
+    c->ip = x86_cond(c, 5) ? jne_ip : fall_ip;
+    return 1;
+}
+static int end_call_or_di_jne(machine_t *m) { return st4_call_or_di_jne(m, 0x5A96, 0x580F, 0x5813, 0x5825); }
+static int start_call_or_di_jne(machine_t *m) { return st4_call_or_di_jne(m, 0xA124, 0x9E9D, 0x9EA1, 0x9EB3); }
+
+static int start_call_a188_jmp(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 1)) return 0;
+    const uint64_t until_ = m->run_until;
+    if (m->run_until > c->stop_at) m->run_until = c->stop_at;
+    const int ret_ = guest_call_pop(m, 0xA188, 0x9D65, 0);
+    m->run_until = until_;
+    if (!ret_) return 1;
+    c->ip = 0x9D65;
+    return 1;
+}
+
+static int st4_retrace_poll_tail(machine_t *m, uint16_t loop_ip, uint16_t exit_ip)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 3)) return 0;
+    set_r8(c, R_AL, (uint8_t)alu_op(c, 4, get_r8(c, R_AL), 0x01, 0));
+    alu_op(c, 7, get_r8(c, R_AL), get_r8(c, R_BL), 0);
+    c->icount += 3;
+    if (x86_cond(c, 4)) {
+        c->ip = loop_ip;
+        return 1;
+    }
+    SM4_NEED(2, (uint16_t)(c->ip + 6));
+    set_r8(c, R_BL, (uint8_t)alu_op(c, 6, get_r8(c, R_BL), 0x01, 0));
+    c->r[R_CX] = (uint16_t)(c->r[R_CX] - 1);
+    c->icount += 2;
+    c->ip = c->r[R_CX] ? loop_ip : exit_ip;
+    return 1;
+}
+static int setup_retrace_poll_tail(machine_t *m) { return st4_retrace_poll_tail(m, 0x10CC, 0x10DE); }
+static int player_retrace_poll_tail(machine_t *m) { return st4_retrace_poll_tail(m, 0x022A, 0x023C); }
+
+static int setup_timer_cmp_branch(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 3)) return 0;
+    c->r[R_DX] = ds_get(c, 0x0E30);
+    alu_op(c, 7, c->r[R_DX], ds_get(c, 0x0E2E), 1);
+    c->icount += 3;
+    c->ip = x86_cond(c, 4) ? 0x10F8 : 0x10F0;
+    return 1;
+}
+
+static int setup_pit_ctrl_wake(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    c->op_cs = c->seg[S_CS];
+    if (!room(c, 2 + IO_SLACK(1))) return 0;
+    set_r8(c, R_AL, 0x36);
+    c->icount += 1;
+    c->op_ip = 0x10FA;
+    x86_out(c, 0x43, 0);
+    c->icount += 1;
+    c->ip = 0x10FC;
+    return 1;
+}
+
+static int setup_pit_reload_wake(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    c->op_cs = c->seg[S_CS];
+    if (!room(c, 6 + IO_SLACK(2))) return 0;
+    set_r8(c, R_AL, get_r8(c, R_DL));
+    c->icount += 2;
+    c->op_ip = 0x1100;
+    x86_out(c, 0x40, 0);
+    set_r8(c, R_AL, get_r8(c, R_DH));
+    c->icount += 3;
+    c->op_ip = 0x1106;
+    x86_out(c, 0x40, 0);
+    c->icount += 1;
+    c->ip = 0x1108;
+    return 1;
+}
+
+static int setup_timer_count_sti(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 4)) return 0;
+    ds_put(c, 0x0E32, (uint16_t)alu_inc(c, ds_get(c, 0x0E32), 1));
+    c->r[R_CX] = (uint16_t)alu_op(c, 5, 0, c->r[R_CX], 1);
+    ds_put(c, 0x0E40, c->r[R_CX]);
+    c->icount += 4;
+    if (!x86_cond(c, 4)) {
+        SM4_NEED(1, 0x1114);
+        ds_put(c, 0x0E3E, (uint16_t)alu_inc(c, ds_get(c, 0x0E3E), 1));
+        c->icount += 1;
+    }
+    SM4_NEED(1, 0x1118);
+    x86_sti(c);
+    c->icount += 1;
+    c->ip = 0x1119;
+    return 1;
+}
+
+static int player_set_13d2_pop_si_ret(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 3)) return 0;
+    ds_put(c, 0x13D2, c->r[R_CX]);
+    c->r[R_SI] = cpu_pop16(c);
+    c->icount += 3;
+    near_ret(c);
+    return 1;
+}
+
+static int player_init_114e(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 4)) return 0;
+    c->r[R_AX] = seg_read16(c, c->seg[S_CS], 0x117D);
+    c->seg[S_DS] = c->r[R_AX];
+    c->r[R_AX] = 3;
+    mem_write16(c, phys(c->seg[S_SS], 0x1A22), 0x124E);
+    c->icount += 4;
+    c->ip = 0x115E;
+    return 1;
+}
+
+static int player_fmt_lit_arm(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 3)) return 0;
+    set_r8(c, R_DL, bp_get8(c, -2));
+    c->r[R_CX] = 1;
+    c->icount += 2;
+    const uint64_t until_ = m->run_until;
+    if (m->run_until > c->stop_at) m->run_until = c->stop_at;
+    const int ret_ = guest_call_pop(m, 0x1F00, 0x1ADD, 0);
+    m->run_until = until_;
+    if (!ret_) return 1;
+    SM4_NEED(1, 0x1ADD);
+    c->icount += 1;
+    c->ip = 0x1A91;
+    return 1;
+}
+
+static int player_fmt_neg_arm(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 8)) return 0;
+    c->r[R_AX] = (uint16_t)alu_op(c, 6, c->r[R_AX], c->r[R_AX], 1);
+    bp_put(c, -0x10, c->r[R_AX]);
+    bp_put(c, -0x0A, c->r[R_AX]);
+    bp_put(c, -0x12, c->r[R_AX]);
+    bp_put(c, -0x04, c->r[R_AX]);
+    c->r[R_AX] = (uint16_t)alu_dec(c, c->r[R_AX], 1);
+    bp_put(c, -0x0C, c->r[R_AX]);
+    c->icount += 8;
+    c->ip = 0x1A91;
+    return 1;
+}
+
+static int player_timer_isr_body(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 7)) return 0;
+    c->r[R_AX] = seg_read16(c, c->seg[S_CS], 0x01B8);
+    c->seg[S_DS] = c->r[R_AX];
+    c->r[R_AX] = ds_get(c, 0x1A0A);
+    ds_put(c, 0x1A04, (uint16_t)alu_op(c, 0, ds_get(c, 0x1A04), c->r[R_AX], 1));
+    ds_put(c, 0x1A06, (uint16_t)alu_op(c, 2, ds_get(c, 0x1A06), 0, 1));
+    ds_put(c, 0x1A16, (uint16_t)alu_dec(c, ds_get(c, 0x1A16), 1));
+    c->icount += 7;
+    if (!x86_cond(c, 5)) {
+        SM4_NEED(4, 0x01CE);
+        c->r[R_AX] = ds_get(c, 0x1A0E);
+        ds_put(c, 0x1A16, c->r[R_AX]);
+        c->icount += 2;
+        const uint64_t until_ = m->run_until;
+        if (m->run_until > c->stop_at) m->run_until = c->stop_at;
+        const int r1_ = guest_call_pop(m, 0x0211, 0x01D7, 0);
+        m->run_until = until_;
+        if (!r1_) return 1;
+        SM4_NEED(1, 0x01D7);
+        const uint16_t f1_ip = seg_read16(c, c->seg[S_CS], 0x01D8);
+        const uint16_t f1_cs = seg_read16(c, c->seg[S_CS], 0x01DA);
+        if (m->run_until > c->stop_at) m->run_until = c->stop_at;
+        const int r2_ = guest_call_far_to(m, f1_cs, f1_ip, 0x01DC);
+        m->run_until = until_;
+        if (!r2_) return 1;
+    }
+    SM4_NEED(2, 0x01DC);
+    alu_op(c, 7, ds_get(c, 0x1A0E), 1, 1);
+    c->icount += 2;
+    if (!x86_cond(c, 4)) {
+        SM4_NEED(1, 0x01E3);
+        const uint16_t f2_ip = seg_read16(c, c->seg[S_CS], 0x01E4);
+        const uint16_t f2_cs = seg_read16(c, c->seg[S_CS], 0x01E6);
+        const uint64_t until_ = m->run_until;
+        if (m->run_until > c->stop_at) m->run_until = c->stop_at;
+        const int r3_ = guest_call_far_to(m, f2_cs, f2_ip, 0x01E8);
+        m->run_until = until_;
+        if (!r3_) return 1;
+    }
+    SM4_NEED(2, 0x01E8);
+    alu_op(c, 7, ds_get(c, 0x1A06), 0, 1);
+    c->icount += 2;
+    if (x86_cond(c, 5)) {
+        SM4_NEED(11, 0x01FE);
+        ds_put(c, 0x1A06, (uint16_t)alu_dec(c, ds_get(c, 0x1A06), 1));
+        c->r[R_AX] = cpu_pop16(c);
+        c->seg[S_SS] = cpu_pop16(c);
+        c->r[R_SP] = c->r[R_AX];
+        c->seg[S_DS] = cpu_pop16(c);
+        c->r[R_DX] = cpu_pop16(c);
+        c->r[R_CX] = cpu_pop16(c);
+        c->r[R_BX] = cpu_pop16(c);
+        c->r[R_AX] = cpu_pop16(c);
+        x86_cli(c);
+        const uint16_t old_cs = c->seg[S_CS];
+        c->ip = seg_read16(c, old_cs, 0x020D);
+        c->seg[S_CS] = seg_read16(c, old_cs, 0x020F);
+        c->icount += 11;
+        return 1;
+    }
+    SM4_NEED(3 + IO_SLACK(1), 0x01EF);
+    x86_cli(c);
+    set_r8(c, R_AL, 0x20);
+    c->icount += 2;
+    c->op_cs = c->seg[S_CS];
+    c->op_ip = 0x01F2;
+    x86_out(c, 0x20, 0);
+    c->icount += 1;
+    c->ip = 0x01F4;
+    return 1;
+}
+
+static int player_timer_isr_iret(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 9)) return 0;
+    c->r[R_AX] = cpu_pop16(c);
+    c->seg[S_SS] = cpu_pop16(c);
+    c->r[R_SP] = c->r[R_AX];
+    c->inhibit_at = c->icount + 2;
+    c->seg[S_DS] = cpu_pop16(c);
+    c->r[R_DX] = cpu_pop16(c);
+    c->r[R_CX] = cpu_pop16(c);
+    c->r[R_BX] = cpu_pop16(c);
+    c->r[R_AX] = cpu_pop16(c);
+    c->icount += 9;
+    c->ip = cpu_pop16(c);
+    c->seg[S_CS] = cpu_pop16(c);
+    c->flags = cpu_pop16(c);
+    if (c->int_depth) c->int_depth--;
+    cpu_irq_state_changed(c);
+    return 1;
+}
+
+static int vgame_lcall_1039_jmp(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 2)) return 0;
+    const uint16_t f_ip = seg_read16(c, c->seg[S_CS], 0x01BA);
+    const uint16_t f_cs = seg_read16(c, c->seg[S_CS], 0x01BC);
+    const uint64_t until_ = m->run_until;
+    if (m->run_until > c->stop_at) m->run_until = c->stop_at;
+    const int ret_ = guest_call_far_to(m, f_cs, f_ip, 0x01BE);
+    m->run_until = until_;
+    if (!ret_) return 1;
+    SM4_NEED(1, 0x01BE);
+    c->icount += 1;
+    c->ip = 0x01C1;
+    return 1;
+}
+
+static int vgame_idiv_cx_iret(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 7)) return 0;
+    const int16_t den = (int16_t)c->r[R_CX];
+    const int32_t num = (int32_t)(((uint32_t)c->r[R_DX] << 16) | c->r[R_AX]);
+    if (den == 0 || (num == INT32_MIN && den == -1)) return 0;
+    const int32_t q = num / den;
+    if (q < -32768 || q > 32767) return 0;
+    const int32_t rem = num % den;
+    c->r[R_AX] = (uint16_t)(int16_t)q;
+    c->r[R_DX] = (uint16_t)(int16_t)rem;
+    c->r[R_DX] = (c->r[R_AX] & 0x8000u) ? 0xFFFFu : 0u;
+    set_r8(c, R_DL, get_r8(c, R_AH));
+    set_r8(c, R_AH, get_r8(c, R_AL));
+    set_r8(c, R_AL, 0);
+    c->r[R_BP] = cpu_pop16(c);
+    c->icount += 7;
+    c->ip = cpu_pop16(c);
+    c->seg[S_CS] = cpu_pop16(c);
+    c->flags = cpu_pop16(c);
+    if (c->int_depth) c->int_depth--;
+    cpu_irq_state_changed(c);
+    return 1;
+}
+
+static int vgame_1377_dispatch_thunk(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 2)) return 0;
+    const uint16_t entry = c->ip;
+    if (g_f117_observer) {
+        if (entry == 0x004C) observe_outline_begin(m);
+        else if (entry == 0x0055) observe_outline_edge(m);
+        else if (entry == 0x005E) observe_fill_rows(m);
+    }
+    const uint8_t disp = mem_read8(c, phys(c->seg[S_CS], (uint16_t)(entry + 7)));
+    c->r[R_BX] = ds_get(c, 0x85F2);
+    c->icount += 1;
+    const uint16_t tgt = seg_read16(c, c->seg[S_CS], (uint16_t)(c->r[R_BX] + disp));
+    const uint64_t until_ = m->run_until;
+    if (m->run_until > c->stop_at) m->run_until = c->stop_at;
+    const int ret_ = guest_call_pop(m, tgt, (uint16_t)(entry + 8), 0);
+    m->run_until = until_;
+    if (!ret_) return 1;
+    SM4_NEED(1, (uint16_t)(entry + 8));
+    c->icount += 1;
+    far_ret(c);
+    return 1;
+}
+
 static const recomp_override MATCHED[] = {
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x00B4, asound_log_reload_status_and_sti, "ASOUND.LOG stores the PIT reload status, restores AX and reaches STI at 00C0", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x00AC, asound_log_pit0_reload_prefix, "ASOUND.LOG counter-0 low/high reload continuation through the high-byte PIT wake at 00B4", 1 },
@@ -109117,6 +109579,59 @@ static const recomp_override MATCHED[] = {
     { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x00FC, st4_near_ret_only, "near return tail at 00FC", 1 },
     { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x0129, st4_sub_bx_dx_pop_cx_ret, "PIT delta tail: subtract DX from BX, restore CX and return", 1 },
     { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x03D8, st4_near_ret_only, "near return tail at 03D8", 1 },
+    { "matched", "DSWAP.EXE", DSWAP_47304, 0x0000, 0x078E, st4_int21_only, "DOS exit INT 21h at 078E", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x4393, end_dac_wait_prefix, "clear timer flag 50CC and enter vertical-retrace wait", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x43A0, end_dac_upload_loop, "upload queued VGA DAC palette blocks via INT 10h 1012h", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x4D50, st4_near_ret_only, "near return tail at 4D50", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x4DD1, st4_near_ret_only, "near return tail at 4DD1", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x5005, st4_int21_only, "DOS exit INT 21h at 5005", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x580C, end_call_or_di_jne, "formatter string arm: call 5A96 and branch if DI non-zero", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x5B4E, st4_pop_cx_fallthrough, "pop return address into CX before _chkstk", 1 },
+    { "matched", "MPS_LOGO.EXE", MPS_LOGO_47304, 0x0006, 0x0387, st4_pop_es_di_si_bp_retf, "restore ES/DI/SI/BP and far-return after palette write", 2 },
+    { "matched", "MPS_LOGO.EXE", MPS_LOGO_47304, 0x0006, 0x03DD, st4_pop_es_di_si_bp_retf, "restore ES/DI/SI/BP and far-return after palette read", 2 },
+    { "matched", "MPS_LOGO.EXE", MPS_LOGO_47304, 0x00DA, 0x043B, st4_int21_only, "DOS exit INT 21h at 00DA:043B", 1 },
+    { "matched", "MPS_LOGO.EXE", MPS_LOGO_47304, 0x0146, 0x0250, st4_int21_only, "DOS exit INT 21h at 0146:0250", 1 },
+    { "matched", "PLAYER.EXE", PLAYER_47304, 0x0000, 0x0E06, player_set_13d2_pop_si_ret, "store CX into [13D2], pop SI and return", 1 },
+    { "matched", "PLAYER.EXE", PLAYER_47304, 0x0000, 0x114E, player_init_114e, "load DS from CS:[117D], set AX=3 and SS:[1A22]=124Eh", 1 },
+    { "matched", "PLAYER.EXE", PLAYER_47304, 0x0000, 0x1AD4, player_fmt_lit_arm, "formatter literal character arm", 1 },
+    { "matched", "PLAYER.EXE", PLAYER_47304, 0x0000, 0x1ADF, player_fmt_neg_arm, "formatter negative/prefix reset arm", 1 },
+    { "matched", "PLAYER.EXE", PLAYER_47304, 0x026B, 0x01B7, player_timer_isr_body, "clock timer ISR body: advance tick counters, run clock hook and sound driver, EOI or chain", 3 },
+    { "matched", "PLAYER.EXE", PLAYER_47304, 0x026B, 0x01F4, player_timer_isr_iret, "clock timer ISR epilogue: restore SS:SP, DS/DX/CX/BX/AX and IRET", 3 },
+    { "matched", "PLAYER.EXE", PLAYER_47304, 0x026B, 0x0231, player_retrace_poll_tail, "VGA retrace polling tail", 1 },
+    { "matched", "PLAYER.EXE", PLAYER_47304, 0x026B, 0x0271, st4_near_ret_only, "near return tail at 026B:0271", 1 },
+    { "matched", "PLAYER.EXE", PLAYER_47304, 0x026B, 0x0335, st4_near_ret_only, "near return tail at 026B:0335", 1 },
+    { "matched", "SETUP.EXE", SETUP_47304, 0x0000, 0x10D3, setup_retrace_poll_tail, "VGA retrace polling tail", 1 },
+    { "matched", "SETUP.EXE", SETUP_47304, 0x0000, 0x10E6, setup_timer_cmp_branch, "compare cached PIT divisor [0E30] against target [0E2E]", 1 },
+    { "matched", "SETUP.EXE", SETUP_47304, 0x0000, 0x10F8, setup_pit_ctrl_wake, "write PIT counter-0 mode-3 control byte 36h to port 43h", 1 },
+    { "matched", "SETUP.EXE", SETUP_47304, 0x0000, 0x10FC, setup_pit_reload_wake, "write PIT counter-0 low and high divisor bytes to port 40h", 1 },
+    { "matched", "SETUP.EXE", SETUP_47304, 0x0000, 0x1108, setup_timer_count_sti, "update timer calibration counters and enable interrupts", 1 },
+    { "matched", "SETUP.EXE", SETUP_47304, 0x0000, 0x1119, st4_near_ret_only, "near return tail at 1119", 1 },
+    { "matched", "SETUP.EXE", SETUP_47304, 0x0000, 0x11AE, st4_near_ret_only, "near return tail at 11AE", 1 },
+    { "matched", "SETUP.EXE", SETUP_47304, 0x0000, 0x11DD, st4_near_ret_only, "near return tail at 11DD", 1 },
+    { "matched", "START.EXE", START_47304, 0x0000, 0x8427, start_dac_wait_prefix, "clear timer flag ADFC and enter vertical-retrace wait", 1 },
+    { "matched", "START.EXE", START_47304, 0x0000, 0x8434, start_dac_upload_loop, "upload queued VGA DAC palette blocks via INT 10h 1012h", 1 },
+    { "matched", "START.EXE", START_47304, 0x0000, 0x8E6C, st4_near_ret_only, "near return tail at 8E6C", 1 },
+    { "matched", "START.EXE", START_47304, 0x0000, 0x8EDB, st4_near_ret_only, "near return tail at 8EDB", 1 },
+    { "matched", "START.EXE", START_47304, 0x0000, 0x910F, st4_int21_only, "DOS exit INT 21h at 910F", 1 },
+    { "matched", "START.EXE", START_47304, 0x0000, 0x9D62, start_call_a188_jmp, "formatter arm: call A188 and jump to 9D65", 1 },
+    { "matched", "START.EXE", START_47304, 0x0000, 0x9E9A, start_call_or_di_jne, "formatter string arm: call A124 and branch if DI non-zero", 1 },
+    { "matched", "START.EXE", START_47304, 0x0000, 0xA4C6, st4_pop_cx_fallthrough, "pop return address into CX before _chkstk", 1 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x0000, 0x01B9, vgame_lcall_1039_jmp, "far call 1039:0000 then jump to 01C1", 1 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x0000, 0x1D87, st4_near_ret_only, "near return tail at 1D87", 1 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x0000, 0x1E71, st4_near_ret_only, "near return tail at 1E71", 1 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x0000, 0x7590, st4_pop_si_di_leave_ret, "restore SI/DI/BP and near return at 7590", 1 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x1132, 0x0050, st4_pop_ds_retf, "restore DS and far return at 1132:0050", 2 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x1132, 0x006A, st4_pop_ds_retf, "restore DS and far return at 1132:006A", 2 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x120A, 0x0981, vgame_idiv_cx_iret, "signed divide DX:AX by CX, pack quotient into DX:AX and IRET", 3 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x1377, 0x004C, vgame_1377_dispatch_thunk, "far dispatch thunk via [85F2]+4", 2 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x1377, 0x0055, vgame_1377_dispatch_thunk, "far dispatch thunk via [85F2]+6", 2 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x1377, 0x005E, vgame_1377_dispatch_thunk, "far dispatch thunk via [85F2]+8", 2 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x14C2, 0x00D8, st4_pop_di_bp_retf, "restore DI/BP and far return at 14C2:00D8", 2 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x1E42, 0x02DC, dswap_patched_far_jump_thunk, "jump-table entry: far jump through the operand the loader patched in", 2 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x1E42, 0x02E1, dswap_patched_far_jump_thunk, "jump-table entry: far jump through the operand the loader patched in", 2 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x1E42, 0x0313, dswap_patched_far_jump_thunk, "jump-table entry: far jump through the operand the loader patched in", 2 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x1E42, 0x031D, dswap_patched_far_jump_thunk, "jump-table entry: far jump through the operand the loader patched in", 2 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x1E42, 0x0322, dswap_patched_far_jump_thunk, "jump-table entry: far jump through the operand the loader patched in", 2 },
 };
 
 void matched_register(void)

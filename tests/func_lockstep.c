@@ -179,6 +179,11 @@ static const struct { const char *module; uint16_t seg, ip; } PATCHED_FAR_JUMPS[
     { "PLAYER.EXE", 0x02A3, 0x13C8 },
     { "SETUP.EXE", 0x024C, 0x0A72 },
     { "SETUP.EXE", 0x024C, 0x0A77 },
+    { "VGAME.EXE", 0x1E42, 0x02DC },
+    { "VGAME.EXE", 0x1E42, 0x02E1 },
+    { "VGAME.EXE", 0x1E42, 0x0313 },
+    { "VGAME.EXE", 0x1E42, 0x031D },
+    { "VGAME.EXE", 0x1E42, 0x0322 },
 };
 static int patched_far_jump_row(const char *module, uint16_t seg, uint16_t ip)
 {
@@ -538,6 +543,18 @@ static const struct { const char *module; uint16_t seg, ip, frame; } LIVE_FRAMES
     { "RSOUND.LOG", 0x0000, 0x00E5, 0x0008 }, /* uninstall PIT high reload: DS, CX, BX, AX sit below return addr */
     { "RSOUND.LOG", 0x0000, 0x00EB, 0x0008 }, /* uninstall finish tail: DS, CX, BX, AX sit below return addr */
     { "RSOUND.LOG", 0x0000, 0x0129, 0x0002 }, /* sub bx,dx / pop cx / ret tail: saved CX sits below return addr */
+    { "END.EXE", 0x0000, 0x43A0, 0x0002 },    /* DAC upload loop: saved SI sits below return addr */
+    { "START.EXE", 0x0000, 0x8434, 0x0002 },  /* DAC upload loop: saved SI sits below return addr */
+    { "MPS_LOGO.EXE", 0x0006, 0x0387, 0x0008 }, /* pop es/di/si; mov sp,bp; pop bp; retf */
+    { "MPS_LOGO.EXE", 0x0006, 0x03DD, 0x0008 }, /* pop es/di/si; mov sp,bp; pop bp; retf */
+    { "PLAYER.EXE", 0x0000, 0x0E06, 0x0002 }, /* pop si; ret */
+    { "PLAYER.EXE", 0x026B, 0x01B7, 0x000E }, /* timer ISR body: saved AX/SS/DS/DX/CX/BX/AX on stack */
+    { "PLAYER.EXE", 0x026B, 0x01F4, 0x000E }, /* timer ISR epilogue: saved AX/SS/DS/DX/CX/BX/AX below IRET frame */
+    { "VGAME.EXE", 0x0000, 0x7590, 0x0006 },  /* pop si; pop di; leave; ret */
+    { "VGAME.EXE", 0x1132, 0x0050, 0x0002 },  /* pop ds; retf */
+    { "VGAME.EXE", 0x1132, 0x006A, 0x0002 },  /* pop ds; retf */
+    { "VGAME.EXE", 0x120A, 0x0981, 0x0002 },  /* pop bp; iret */
+    { "VGAME.EXE", 0x14C2, 0x00D8, 0x0004 },  /* pop di; pop bp; retf */
 };
 
 /* The routine's entry state: registers, and the stack as a caller leaves it
@@ -1920,6 +1937,59 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "RSOUND.LOG", 0x00FC, 0x00FC, 0x0001 },
     { "RSOUND.LOG", 0x0129, 0x0129, 0x0004 },
     { "RSOUND.LOG", 0x03D8, 0x03D8, 0x0001 },
+    { "DSWAP.EXE", 0x078E, 0x078E, 0x0002 },
+    { "END.EXE", 0x4393, 0x4393, 0x000D },
+    { "END.EXE", 0x43A0, 0x43A0, 0x0026 },
+    { "END.EXE", 0x4D50, 0x4D50, 0x0001 },
+    { "END.EXE", 0x4DD1, 0x4DD1, 0x0001 },
+    { "END.EXE", 0x5005, 0x5005, 0x0002 },
+    { "END.EXE", 0x580C, 0x580C, 0x0007 },
+    { "END.EXE", 0x5B4E, 0x5B4E, 0x0001 },
+    { "MPS_LOGO.EXE", 0x0387, 0x0387, 0x0007 },
+    { "MPS_LOGO.EXE", 0x03DD, 0x03DD, 0x0007 },
+    { "MPS_LOGO.EXE", 0x043B, 0x043B, 0x0002 },
+    { "MPS_LOGO.EXE", 0x0250, 0x0250, 0x0002 },
+    { "PLAYER.EXE", 0x0E06, 0x0E06, 0x0006 },
+    { "PLAYER.EXE", 0x114E, 0x114E, 0x0010 },
+    { "PLAYER.EXE", 0x1AD4, 0x1AD4, 0x000B },
+    { "PLAYER.EXE", 0x1ADF, 0x1ADF, 0x0014 },
+    { "PLAYER.EXE", 0x01B7, 0x01B7, 0x005A },
+    { "PLAYER.EXE", 0x01F4, 0x01F4, 0x000A },
+    { "PLAYER.EXE", 0x0231, 0x0231, 0x000B },
+    { "PLAYER.EXE", 0x0271, 0x0271, 0x0001 },
+    { "PLAYER.EXE", 0x0335, 0x0335, 0x0001 },
+    { "SETUP.EXE", 0x10D3, 0x10D3, 0x000B },
+    { "SETUP.EXE", 0x10E6, 0x10E6, 0x000A },
+    { "SETUP.EXE", 0x10F8, 0x10F8, 0x0022 },
+    { "SETUP.EXE", 0x10FC, 0x10FC, 0x001E },
+    { "SETUP.EXE", 0x1108, 0x1108, 0x0012 },
+    { "SETUP.EXE", 0x1119, 0x1119, 0x0001 },
+    { "SETUP.EXE", 0x11AE, 0x11AE, 0x0001 },
+    { "SETUP.EXE", 0x11DD, 0x11DD, 0x0001 },
+    { "START.EXE", 0x8427, 0x8427, 0x000D },
+    { "START.EXE", 0x8434, 0x8434, 0x0026 },
+    { "START.EXE", 0x8E6C, 0x8E6C, 0x0001 },
+    { "START.EXE", 0x8EDB, 0x8EDB, 0x0001 },
+    { "START.EXE", 0x910F, 0x910F, 0x0002 },
+    { "START.EXE", 0x9D62, 0x9D62, 0x0003 },
+    { "START.EXE", 0x9E9A, 0x9E9A, 0x0007 },
+    { "START.EXE", 0xA4C6, 0xA4C6, 0x0001 },
+    { "VGAME.EXE", 0x01B9, 0x01B9, 0x0008 },
+    { "VGAME.EXE", 0x1D87, 0x1D87, 0x0001 },
+    { "VGAME.EXE", 0x1E71, 0x1E71, 0x0001 },
+    { "VGAME.EXE", 0x7590, 0x7590, 0x0004 },
+    { "VGAME.EXE", 0x0050, 0x0050, 0x0002 },
+    { "VGAME.EXE", 0x006A, 0x006A, 0x0002 },
+    { "VGAME.EXE", 0x0981, 0x0981, 0x000B },
+    { "VGAME.EXE", 0x004C, 0x004C, 0x0009 },
+    { "VGAME.EXE", 0x0055, 0x0055, 0x0009 },
+    { "VGAME.EXE", 0x005E, 0x005E, 0x0009 },
+    { "VGAME.EXE", 0x00D8, 0x00D8, 0x0003 },
+    { "VGAME.EXE", 0x02DC, 0x02DC, 0x0005 },
+    { "VGAME.EXE", 0x02E1, 0x02E1, 0x0005 },
+    { "VGAME.EXE", 0x0313, 0x0313, 0x0005 },
+    { "VGAME.EXE", 0x031D, 0x031D, 0x0005 },
+    { "VGAME.EXE", 0x0322, 0x0322, 0x0005 },
 };
 static uint16_t g_from, g_span = 0x300; /* the routine under test's code: from g_from, g_span bytes */
 
@@ -2951,6 +3021,59 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "RSOUND.LOG", 0x0000, 0x00FC, 0x0001, 1, 1, "near return tail at 00FC" },
     { "RSOUND.LOG", 0x0000, 0x0129, 0x0004, 3, 3, "PIT delta tail: subtract DX from BX, restore CX and return" },
     { "RSOUND.LOG", 0x0000, 0x03D8, 0x0001, 1, 1, "near return tail at 03D8" },
+    { "DSWAP.EXE", 0x0000, 0x078E, 0x0002, 1, 1, "DOS exit INT 21h at 078E" },
+    { "END.EXE", 0x0000, 0x4393, 0x000D, 5, 5, "clear timer flag 50CC and enter vertical-retrace wait", 0x4399, 5 },
+    { "END.EXE", 0x0000, 0x43A0, 0x0026, 14, 14, "upload queued VGA DAC palette blocks via INT 10h 1012h" },
+    { "END.EXE", 0x0000, 0x4D50, 0x0001, 1, 1, "near return tail at 4D50" },
+    { "END.EXE", 0x0000, 0x4DD1, 0x0001, 1, 1, "near return tail at 4DD1" },
+    { "END.EXE", 0x0000, 0x5005, 0x0002, 1, 1, "DOS exit INT 21h at 5005" },
+    { "END.EXE", 0x0000, 0x580C, 0x0007, 3, 3, "formatter string arm: call 5A96 and branch if DI non-zero" },
+    { "END.EXE", 0x0000, 0x5B4E, 0x0001, 1, 1, "pop return address into CX before _chkstk" },
+    { "MPS_LOGO.EXE", 0x0006, 0x0387, 0x0007, 6, 6, "restore ES/DI/SI/BP and far-return after palette write" },
+    { "MPS_LOGO.EXE", 0x0006, 0x03DD, 0x0007, 6, 6, "restore ES/DI/SI/BP and far-return after palette read" },
+    { "MPS_LOGO.EXE", 0x00DA, 0x043B, 0x0002, 1, 1, "DOS exit INT 21h at 00DA:043B" },
+    { "MPS_LOGO.EXE", 0x0146, 0x0250, 0x0002, 1, 1, "DOS exit INT 21h at 0146:0250" },
+    { "PLAYER.EXE", 0x0000, 0x0E06, 0x0006, 3, 3, "store CX into [13D2], pop SI and return" },
+    { "PLAYER.EXE", 0x0000, 0x114E, 0x0010, 4, 4, "load DS from CS:[117D], set AX=3 and SS:[1A22]=124Eh" },
+    { "PLAYER.EXE", 0x0000, 0x1AD4, 0x000B, 4, 4, "formatter literal character arm" },
+    { "PLAYER.EXE", 0x0000, 0x1ADF, 0x0014, 8, 8, "formatter negative/prefix reset arm" },
+    { "PLAYER.EXE", 0x026B, 0x01B7, 0x005A, 32, 32, "clock timer ISR body: advance tick counters, run clock hook and sound driver, EOI or chain" },
+    { "PLAYER.EXE", 0x026B, 0x01F4, 0x000A, 9, 9, "clock timer ISR epilogue: restore SS:SP, DS/DX/CX/BX/AX and IRET" },
+    { "PLAYER.EXE", 0x026B, 0x0231, 0x000B, 5, 5, "VGA retrace polling tail" },
+    { "PLAYER.EXE", 0x026B, 0x0271, 0x0001, 1, 1, "near return tail at 026B:0271" },
+    { "PLAYER.EXE", 0x026B, 0x0335, 0x0001, 1, 1, "near return tail at 026B:0335" },
+    { "SETUP.EXE", 0x0000, 0x10D3, 0x000B, 5, 5, "VGA retrace polling tail" },
+    { "SETUP.EXE", 0x0000, 0x10E6, 0x000A, 3, 3, "compare cached PIT divisor [0E30] against target [0E2E]" },
+    { "SETUP.EXE", 0x0000, 0x10F8, 0x0004, 2, 2, "write PIT counter-0 mode-3 control byte 36h to port 43h", 0x10FC, 2 },
+    { "SETUP.EXE", 0x0000, 0x10FC, 0x000C, 6, 6, "write PIT counter-0 low and high divisor bytes to port 40h", 0x1108, 6 },
+    { "SETUP.EXE", 0x0000, 0x1108, 0x0011, 6, 6, "update timer calibration counters and enable interrupts" },
+    { "SETUP.EXE", 0x0000, 0x1119, 0x0001, 1, 1, "near return tail at 1119" },
+    { "SETUP.EXE", 0x0000, 0x11AE, 0x0001, 1, 1, "near return tail at 11AE" },
+    { "SETUP.EXE", 0x0000, 0x11DD, 0x0001, 1, 1, "near return tail at 11DD" },
+    { "START.EXE", 0x0000, 0x8427, 0x000D, 5, 5, "clear timer flag ADFC and enter vertical-retrace wait", 0x842D, 5 },
+    { "START.EXE", 0x0000, 0x8434, 0x0026, 14, 14, "upload queued VGA DAC palette blocks via INT 10h 1012h" },
+    { "START.EXE", 0x0000, 0x8E6C, 0x0001, 1, 1, "near return tail at 8E6C" },
+    { "START.EXE", 0x0000, 0x8EDB, 0x0001, 1, 1, "near return tail at 8EDB" },
+    { "START.EXE", 0x0000, 0x910F, 0x0002, 1, 1, "DOS exit INT 21h at 910F" },
+    { "START.EXE", 0x0000, 0x9D62, 0x0003, 2, 2, "formatter arm: call A188 and jump to 9D65" },
+    { "START.EXE", 0x0000, 0x9E9A, 0x0007, 3, 3, "formatter string arm: call A124 and branch if DI non-zero" },
+    { "START.EXE", 0x0000, 0xA4C6, 0x0001, 1, 1, "pop return address into CX before _chkstk" },
+    { "VGAME.EXE", 0x0000, 0x01B9, 0x0008, 2, 2, "far call 1039:0000 then jump to 01C1" },
+    { "VGAME.EXE", 0x0000, 0x1D87, 0x0001, 1, 1, "near return tail at 1D87" },
+    { "VGAME.EXE", 0x0000, 0x1E71, 0x0001, 1, 1, "near return tail at 1E71" },
+    { "VGAME.EXE", 0x0000, 0x7590, 0x0004, 4, 4, "restore SI/DI/BP and near return at 7590" },
+    { "VGAME.EXE", 0x1132, 0x0050, 0x0002, 2, 2, "restore DS and far return at 1132:0050" },
+    { "VGAME.EXE", 0x1132, 0x006A, 0x0002, 2, 2, "restore DS and far return at 1132:006A" },
+    { "VGAME.EXE", 0x120A, 0x0981, 0x000B, 7, 7, "signed divide DX:AX by CX, pack quotient into DX:AX and IRET" },
+    { "VGAME.EXE", 0x1377, 0x004C, 0x0009, 3, 3, "far dispatch thunk via [85F2]+4" },
+    { "VGAME.EXE", 0x1377, 0x0055, 0x0009, 3, 3, "far dispatch thunk via [85F2]+6" },
+    { "VGAME.EXE", 0x1377, 0x005E, 0x0009, 3, 3, "far dispatch thunk via [85F2]+8" },
+    { "VGAME.EXE", 0x14C2, 0x00D8, 0x0003, 3, 3, "restore DI/BP and far return at 14C2:00D8" },
+    { "VGAME.EXE", 0x1E42, 0x02DC, 0x0005, 1, 1, "jump-table entry: far jump through the operand the loader patched in" },
+    { "VGAME.EXE", 0x1E42, 0x02E1, 0x0005, 1, 1, "jump-table entry: far jump through the operand the loader patched in" },
+    { "VGAME.EXE", 0x1E42, 0x0313, 0x0005, 1, 1, "jump-table entry: far jump through the operand the loader patched in" },
+    { "VGAME.EXE", 0x1E42, 0x031D, 0x0005, 1, 1, "jump-table entry: far jump through the operand the loader patched in" },
+    { "VGAME.EXE", 0x1E42, 0x0322, 0x0005, 1, 1, "jump-table entry: far jump through the operand the loader patched in" },
 };
 /* Routines whose arms end the program: the named code sets AH = 4Ch and leaves the INT 21h at `end` to
  * the original code, where the machine's DOS ends the program (here the harness answers it and the
@@ -3228,6 +3351,12 @@ static const struct { const char *module; uint16_t seg, ip, target; } FATAL_JUMP
     { "ISOUND.117", 0x019C, 0x072E, 0x0443 },
     { "ISOUND.LOG", 0x0000, 0x0138, 0x05DC },
     { "ISOUND.LOG", 0x0000, 0x0581, 0xF900 },
+    { "END.EXE", 0x0000, 0x580C, 0x5825 },
+    { "START.EXE", 0x0000, 0x9E9A, 0x9EB3 },
+    { "PLAYER.EXE", 0x026B, 0x01B7, 0xF900 },
+    { "PLAYER.EXE", 0x026B, 0x0231, 0x022A },
+    { "SETUP.EXE", 0x0000, 0x10D3, 0x10CC },
+    { "SETUP.EXE", 0x0000, 0x10E6, 0x10F8 },
 };
 /* Routines whose named code ends with a POPF that restores the caller's IF: the POPF clears the run
  * limit so the run loop can take an interrupt, so the body stops after it with the machine at `stop`
@@ -3260,6 +3389,7 @@ static const struct { const char *module; uint16_t seg, ip, stop; } POPF_STOPS[]
     { "ISOUND.LOG", 0x0000, 0x05DA, 0x05DB },
     { "ISOUND.LOG", 0x0000, 0x066B, 0x066C },
     { "RSOUND.LOG", 0x0000, 0x00EB, 0x00FC },
+    { "SETUP.EXE", 0x0000, 0x1108, 0x1119 },
 };
 /* Any routine whose own code writes a port that wakes the run loop (port_wakes: an EOI or mask to the
  * PIC, a counter 0 control word or reload to the PIT) stops at the boundary right after that write, as
@@ -3430,6 +3560,10 @@ static int wait_prefix_boundary(const cpu_t *a, uint16_t cs, uint16_t entry_sp)
     if (entry_is("SETUP.EXE", 0x0000, 0x10B3))
         return a->seg[S_CS] == cs && a->r[R_SP] == entry_sp &&
                (a->ip == 0x10D3 || a->ip == 0x10E6 || a->ip == 0x1118);
+    if (entry_is("END.EXE", 0x0000, 0x4393))
+        return a->seg[S_CS] == cs && a->ip == 0x4399 && a->icount == 1000 + 5 && a->r[R_SP] == (uint16_t)(entry_sp - 2);
+    if (entry_is("START.EXE", 0x0000, 0x8427))
+        return a->seg[S_CS] == cs && a->ip == 0x842D && a->icount == 1000 + 5 && a->r[R_SP] == (uint16_t)(entry_sp - 2);
     return entry_is("ASOUND.117", 0x01B6, 0x025A) && a->seg[S_CS] == cs &&
            a->ip == 0x02CA && a->icount == 1000 + 356 && a->r[R_SP] == entry_sp;
 }
@@ -3454,7 +3588,7 @@ static int run_to_ret(cpu_t *a, uint16_t entry_sp, int kind, int *steps, uint16_
         entry_is("VGAME.EXE", 0x0000, 0x79BE) ||
         entry_is("VGAME.EXE", 0x0000, 0x8A90)) ? g_span : 0x300u + g_below;
     while ((unsigned)*steps < g_step_cap) {
-        if (wait_prefix_boundary(a, cs, entry_sp) && a->r[R_SP] == entry_sp) return 1;
+        if (wait_prefix_boundary(a, cs, entry_sp)) return 1;
         if (prefix_runaway(a)) { *steps = (int)g_step_cap; return 0; }          /* a slide through prefix bytes: a long run, not a comparison */
         if (watching && !g_self_written && memcmp(a->mem + watch, g_pristine + watch, watch_bytes)) g_self_written = 1;
         if (g_trace) printf("      %04X:%04X clk %llu sp %04X\n", a->seg[S_CS], a->ip, (unsigned long long)a->icount, a->r[R_SP]);
@@ -56715,7 +56849,7 @@ g_room_probe_k[2]=5; g_room_probe_e[2]=4;
     g_step_cap = g_cap_hint ? g_cap_hint : (!strcmp(o->module,"START.EXE") && o->seg==0 && o->ip==0x7904) ? 2000000 : (bind_entries && (s == 1 || s == 2)) || (zero_loops && s == 1) ? 500000 : 100000;
     g_native_int1a = (!strcmp(o->module,"START.EXE") && o->seg==0 && o->ip==0x8607) || (!strcmp(o->module,"END.EXE") && o->seg==0 && o->ip==0x45A6) || (!strcmp(o->module,"ISOUND.117") && o->seg==0x019C && o->ip==0x0045) || (!strcmp(o->module,"ASOUND.117") && o->seg==0x01B6 && o->ip==0x0BD4) || (!strcmp(o->module,"ISOUND.LOG") && o->seg==0 && o->ip==0x0082 && !g_int1a_by_vector);   /* ISOUND.LOG 0082 reads the RTC through INT 1Ah function 2 */
     g_vector_force = !strcmp(o->module,"PLAYER.EXE") && o->seg==0 && o->ip==0x14B8;
-    g_native_int10 = (!strcmp(o->module, "SETUP.EXE") && o->seg == 0 && o->ip == 0x14BE) || (!strcmp(o->module, "VGAME.EXE") && o->seg == 0x11B8 && o->ip == 0x0008) || (!strcmp(o->module, "DSWAP.EXE") && o->seg == 0 && o->ip == 0x0754) || (!strcmp(o->module, "END.EXE") && o->seg == 0 && o->ip == 0x41CA) || (!strcmp(o->module, "MGRAPHIC.EXE") && o->seg == 0x019C && (o->ip == 0x04B6 || o->ip == 0x04FE)) || (!strcmp(o->module,"MPS_LOGO.EXE") && o->seg==0x0006 && o->ip==0x03E4);
+    g_native_int10 = (!strcmp(o->module, "SETUP.EXE") && o->seg == 0 && o->ip == 0x14BE) || (!strcmp(o->module, "VGAME.EXE") && o->seg == 0x11B8 && o->ip == 0x0008) || (!strcmp(o->module, "DSWAP.EXE") && o->seg == 0 && o->ip == 0x0754) || (!strcmp(o->module, "END.EXE") && o->seg == 0 && (o->ip == 0x41CA || o->ip == 0x43A0)) || (!strcmp(o->module, "START.EXE") && o->seg == 0 && o->ip == 0x8434) || (!strcmp(o->module, "MGRAPHIC.EXE") && o->seg == 0x019C && (o->ip == 0x04B6 || o->ip == 0x04FE)) || (!strcmp(o->module,"MPS_LOGO.EXE") && o->seg==0x0006 && o->ip==0x03E4);
     if (bind_entries && ((s & 7) == 1 || (s & 7) == 2)) {
         const unsigned mode = (s >> 3) & 7;
         static const uint16_t counts[] = {1,2,255,16384,255,7,8,3};
@@ -57667,7 +57801,155 @@ FL_NOINLINE static int fixture_chunk_37(fixture_ctx *fx)
     return 0;
 }
 
-static int (* const FIXTURE_CHUNKS[38])(fixture_ctx *) = {
+FL_NOINLINE static int fixture_chunk_38(fixture_ctx *fx)
+{
+    const recomp_override * const o = fx->o;
+    const uint64_t seed = fx->seed;
+    const uint16_t cs = fx->cs;
+    const int s = fx->s;
+    uint16_t * const r = fx->r;
+    uint16_t * const seg = fx->seg;
+    uint16_t flags = fx->flags;
+
+#define XW8(s_,o_,v_) do { const uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
+#define XW16(s_,o_,v_) do { const uint16_t v__=(uint16_t)(v_);const uint16_t o__=(uint16_t)(o_);XW8((s_),o__,v__);XW8((s_),(uint16_t)(o__+1),v__>>8); } while(0)
+#define XRAND() (rng_ = rng_ * 1664525u + 1013904223u, rng_ >> 16)
+#define XSTUB_BX_AX(entry_, stub_, cell_, bxv_, axv_) do { \
+    const uint16_t b_ = (uint16_t)(bxv_), a_ = (uint16_t)(axv_); \
+    uint8_t cb_[] = { \
+        0xFF,0x06,(uint8_t)(cell_),(uint8_t)((cell_)>>8), \
+        0x31,0x1E,(uint8_t)((cell_)+2),(uint8_t)(((cell_)+2)>>8), \
+        0xBB,(uint8_t)b_,(uint8_t)(b_>>8), \
+        0xB8,(uint8_t)a_,(uint8_t)(a_>>8), \
+        0xC3 \
+    }; \
+    XW8(cs,(entry_),0xE9); \
+    XW16(cs,(uint16_t)((entry_)+1),(uint16_t)((stub_)-((entry_)+3))); \
+    for(unsigned q_=0;q_<sizeof cb_;q_++) XW8(cs,(uint16_t)((stub_)+q_),cb_[q_]); \
+} while(0)
+#define XJMP_RET(tgt_) do { \
+    XW8(cs, (uint16_t)(tgt_), 0xC3); \
+    g_nend = 1; g_end_lo[0] = (uint16_t)(tgt_); g_end_hi[0] = (uint16_t)((tgt_) + 1); \
+} while(0)
+    uint32_t rng_ = (uint32_t)routine_seed(seed, o) + (uint32_t)s * 2654435761u;
+    if ((!strcmp(o->module, "DSWAP.EXE") && o->seg == 0 && o->ip == 0x078E) ||
+        (!strcmp(o->module, "END.EXE") && o->seg == 0 && o->ip == 0x5005) ||
+        (!strcmp(o->module, "START.EXE") && o->seg == 0 && o->ip == 0x910F) ||
+        (!strcmp(o->module, "MPS_LOGO.EXE") && o->seg == 0x00DA && o->ip == 0x043B) ||
+        (!strcmp(o->module, "MPS_LOGO.EXE") && o->seg == 0x0146 && o->ip == 0x0250)) {
+        XJMP_RET((uint16_t)(o->ip + 2));
+    } else if ((!strcmp(o->module, "END.EXE") && o->seg == 0 && (o->ip == 0x4393 || o->ip == 0x43A0)) ||
+               (!strcmp(o->module, "START.EXE") && o->seg == 0 && (o->ip == 0x8427 || o->ip == 0x8434))) {
+        seg[S_DS] = 0x5000;
+        seg[S_SS] = (s & 1) ? 0x6000 : 0x5000;
+        r[R_SP] = 0xF000;
+        if (o->ip == 0x43A0 || o->ip == 0x8434) {
+            const uint16_t cnt_off = (o->ip == 0x43A0) ? 0x1F24u : 0x64E2u;
+            const uint16_t tbl_off = (o->ip == 0x43A0) ? 0x1EE8u : 0x64A6u;
+            const uint8_t cnt = (uint8_t)(s % 5);
+            XW8(seg[S_DS], cnt_off, cnt);
+            for (unsigned j_ = 0; j_ < (unsigned)cnt * 6u; j_++)
+                XW8(seg[S_DS], (uint16_t)(tbl_off + j_), (uint8_t)XRAND());
+        }
+    } else if ((!strcmp(o->module, "END.EXE") && o->seg == 0 && o->ip == 0x580C) ||
+               (!strcmp(o->module, "START.EXE") && o->seg == 0 && o->ip == 0x9E9A)) {
+        const uint16_t callee = (o->ip == 0x580C) ? 0x5A96u : 0xA124u;
+        const uint16_t fall_ip = (o->ip == 0x580C) ? 0x5813u : 0x9EA1u;
+        const uint16_t jne_ip = (o->ip == 0x580C) ? 0x5825u : 0x9EB3u;
+        XSTUB_BX_AX(callee, 0xF200, 0xF800, XRAND(), XRAND());
+        r[R_DI] = (s & 1) ? 0u : (uint16_t)(1u + (XRAND() & 0x7FFFu));
+        XW8(cs, jne_ip, 0xC3);
+        XJMP_RET(fall_ip);
+    } else if ((!strcmp(o->module, "END.EXE") && o->seg == 0 && o->ip == 0x5B4E) ||
+               (!strcmp(o->module, "START.EXE") && o->seg == 0 && o->ip == 0xA4C6)) {
+        XW8(cs, (uint16_t)(o->ip + 1), 0x51);
+        XW8(cs, (uint16_t)(o->ip + 2), 0xC3);
+        g_nend = 1; g_end_lo[0] = (uint16_t)(o->ip + 1); g_end_hi[0] = (uint16_t)(o->ip + 3);
+    } else if ((!strcmp(o->module, "MPS_LOGO.EXE") && o->seg == 0x0006 && (o->ip == 0x0387 || o->ip == 0x03DD))) {
+        r[R_BP] = (uint16_t)(r[R_SP] - 6);
+    } else if (!strcmp(o->module, "VGAME.EXE") && o->seg == 0 && o->ip == 0x7590) {
+        r[R_BP] = (uint16_t)(r[R_SP] - 4);
+    } else if (!strcmp(o->module, "START.EXE") && o->seg == 0 && o->ip == 0x9D62) {
+        XSTUB_BX_AX(0xA188, 0xF200, 0xF800, XRAND(), XRAND());
+        XJMP_RET(0x9D65);
+    } else if (!strcmp(o->module, "PLAYER.EXE") && o->seg == 0 && o->ip == 0x114E) {
+        XW16(cs, 0x117D, (uint16_t)(0x4000u + (XRAND() & 0x0FFFu)));
+        XJMP_RET(0x115E);
+    } else if (!strcmp(o->module, "PLAYER.EXE") && o->seg == 0 && (o->ip == 0x1AD4 || o->ip == 0x1ADF)) {
+        XJMP_RET(0x1A91);
+        if (o->ip == 0x1AD4) XSTUB_BX_AX(0x1F00, 0xF200, 0xF800, XRAND(), XRAND());
+        seg[S_SS] = 0x6000;
+        r[R_BP] = 0x8000;
+        r[R_SP] = 0x7F00;
+        XW8(seg[S_SS], (uint16_t)(r[R_BP] - 2), (uint8_t)XRAND());
+    } else if (!strcmp(o->module, "PLAYER.EXE") && o->seg == 0x026B && (o->ip == 0x01B7 || o->ip == 0x01F4)) {
+        const uint16_t saved_sp = (uint16_t)(r[R_SP] - 16);
+        XW16(seg[S_SS], (uint16_t)(r[R_SP] - 20), saved_sp);
+        XW16(seg[S_SS], (uint16_t)(r[R_SP] - 18), seg[S_SS]);
+        flags = (uint16_t)(flags & (uint16_t)~F_IF);
+        if (o->ip == 0x01B7) {
+            const uint16_t dseg = 0x5000;
+            XW16(cs, 0x01B8, dseg);
+            XW16(dseg, 0x1A0A, (uint16_t)XRAND());
+            XW16(dseg, 0x1A04, (uint16_t)XRAND());
+            XW16(dseg, 0x1A06, (s & 1) ? 0u : (uint16_t)(1u + (XRAND() & 3u)));
+            XW16(dseg, 0x1A16, (s & 2) ? 1u : (uint16_t)(2u + (XRAND() & 3u)));
+            XW16(dseg, 0x1A0E, (s & 4) ? 1u : (uint16_t)(2u + (XRAND() & 3u)));
+            XW8(cs, 0x0211, 0xC3);
+            XW16(cs, 0x01D8, 0xF240); XW16(cs, 0x01DA, cs); XW8(cs, 0xF240, 0xCB);
+            XW16(cs, 0x01E4, 0xF280); XW16(cs, 0x01E6, cs); XW8(cs, 0xF280, 0xCB);
+            XW16(cs, 0x020D, 0xF900); XW16(cs, 0x020F, cs); XW8(cs, 0xF900, 0xCF);
+            g_m.ips = MACHINE_APP_IPS;
+        }
+    } else if (!strcmp(o->module, "PLAYER.EXE") && o->seg == 0x026B && o->ip == 0x0231) {
+        r[R_CX] = (s & 1) ? 1u : (uint16_t)(2u + (XRAND() & 3u));
+        XW8(cs, 0x022A, 0xC3);
+        XJMP_RET(0x023C);
+    } else if (!strcmp(o->module, "SETUP.EXE") && o->seg == 0 && o->ip == 0x10D3) {
+        r[R_CX] = (s & 1) ? 1u : (uint16_t)(2u + (XRAND() & 3u));
+        XW8(cs, 0x10CC, 0xC3);
+        XJMP_RET(0x10DE);
+    } else if (!strcmp(o->module, "SETUP.EXE") && o->seg == 0 && o->ip == 0x10E6) {
+        const uint16_t v_ = (uint16_t)XRAND();
+        XW16(seg[S_DS], 0x0E2E, v_);
+        XW16(seg[S_DS], 0x0E30, (s & 1) ? v_ : (uint16_t)(v_ ^ 1u));
+        XW8(cs, 0x10F8, 0xC3);
+        XJMP_RET(0x10F0);
+    } else if (!strcmp(o->module, "SETUP.EXE") && o->seg == 0 &&
+               (o->ip == 0x10F8 || o->ip == 0x10FC || o->ip == 0x1108)) {
+        flags = (uint16_t)(flags & (uint16_t)~F_IF);
+        if (o->ip == 0x1108) r[R_CX] = (s & 1) ? 0u : (uint16_t)(1u + (XRAND() & 0xFFu));
+        else g_m.ips = MACHINE_APP_IPS;
+    } else if (!strcmp(o->module, "VGAME.EXE") && o->seg == 0 && o->ip == 0x01B9) {
+        XW16(cs, 0x01BA, 0xF200); XW16(cs, 0x01BC, cs); XW8(cs, 0xF200, 0xCB);
+        XJMP_RET(0x01C1);
+    } else if (!strcmp(o->module, "VGAME.EXE") && o->seg == 0x120A && o->ip == 0x0981) {
+        const int16_t den = (int16_t)((s & 1) ? (1 + (XRAND() & 0x7Fu)) : -(1 + (XRAND() & 0x7Fu)));
+        const int16_t q = (int16_t)((XRAND() & 0xFFu) - 0x80);
+        const int32_t prod = (int32_t)q * (int32_t)den + (int32_t)((XRAND() % 3u) - 1);
+        r[R_CX] = (uint16_t)den;
+        r[R_AX] = (uint16_t)(uint32_t)prod;
+        r[R_DX] = (uint16_t)((uint32_t)prod >> 16);
+    } else if (!strcmp(o->module, "VGAME.EXE") && o->seg == 0x1377 &&
+               (o->ip == 0x004C || o->ip == 0x0055 || o->ip == 0x005E)) {
+        XW16(seg[S_DS], 0x85F2, 0x8600);
+        XW16(cs, 0x8604, 0xF200); XW16(cs, 0x8606, 0xF240); XW16(cs, 0x8608, 0xF280);
+        XW8(cs, 0xF200, 0xC3); XW8(cs, 0xF240, 0xC3); XW8(cs, 0xF280, 0xC3);
+    } else if (!strcmp(o->module, "VGAME.EXE") && o->seg == 0x1E42 &&
+               (o->ip == 0x02DC || o->ip == 0x02E1 || o->ip == 0x0313 || o->ip == 0x031D || o->ip == 0x0322)) {
+        XW16(cs, (uint16_t)(o->ip + 1), 0xF200); XW16(cs, (uint16_t)(o->ip + 3), cs);
+        XW8(cs, 0xF200, 0xCB);
+    }
+#undef XJMP_RET
+#undef XSTUB_BX_AX
+#undef XRAND
+#undef XW16
+#undef XW8
+    fx->flags = flags;
+    return 0;
+}
+
+static int (* const FIXTURE_CHUNKS[39])(fixture_ctx *) = {
     fixture_chunk_00,
     fixture_chunk_01,
     fixture_chunk_02,
@@ -57705,7 +57987,8 @@ static int (* const FIXTURE_CHUNKS[38])(fixture_ctx *) = {
     fixture_chunk_34,
     fixture_chunk_35,
     fixture_chunk_36,
-    fixture_chunk_37
+    fixture_chunk_37,
+    fixture_chunk_38
 };
 
 int main(int argc, char **argv)
@@ -58103,7 +58386,7 @@ int main(int argc, char **argv)
                 (!strcmp(o->module, "MPS_LOGO.EXE") && o->seg == 0x0146 && o->ip == 0x08CC);   /* returns by JMP with the vector left on the stack */
             const int mg03e8_ = entry_is("MGRAPHIC.EXE", 0x019C, 0x03E8) && popped == (uint16_t)0xFFFE;   /* JMP SI with the return word popped and two words pushed */
             const int wflush_ = entry_is("END.EXE", 0x0000, 0x5D1D) && popped == 0x16u;
-            if ((unsigned)steps >= g_step_cap || ((popped < 2 || popped > 18) && !(popped == 0 && wait_prefix_boundary(a, cs, entry_sp)) && !(setargv_ && (uint16_t)(0u - popped) < 0x400u) && !stackchk_ && !mg03e8_ && !wflush_)) { if (getenv("FLWHY") && o->ip == 0x0815) printf("why1 s=%d steps=%d popped=%u\n", s, steps, popped); if (g_cov >= 0) g_cov_skips[(unsigned)steps >= g_step_cap ? 1 : 2]++; ms++; restore(); continue; }
+            if ((unsigned)steps >= g_step_cap || ((popped < 2 || popped > 18) && !wait_prefix_boundary(a, cs, entry_sp) && !(setargv_ && (uint16_t)(0u - popped) < 0x400u) && !stackchk_ && !mg03e8_ && !wflush_)) { if (getenv("FLWHY") && o->ip == 0x0815) printf("why1 s=%d steps=%d popped=%u\n", s, steps, popped); if (g_cov >= 0) g_cov_skips[(unsigned)steps >= g_step_cap ? 1 : 2]++; ms++; restore(); continue; }
             /* A random state that makes the original write over its own code
              * (a copy aimed at the routine) runs instructions it was not; the
              * game never does, and no equivalent can follow it. The window is
@@ -58199,7 +58482,7 @@ int main(int argc, char **argv)
              * PLAYER 026B:01A3 stops right after its STI (a POPF_STOPS row, a program end). */
             if (o->matched == 3 && (g_m.cpu.seg[S_CS] != cs ||
                 (g_m.cpu.ip != back && !(!strcmp(o->module, "VGAME.EXE") && o->seg == 0x120A && o->ip == 0x0971 && g_m.cpu.ip == 0x0981) &&
-                 !(!strcmp(o->module, "PLAYER.EXE") && o->seg == 0x026B && o->ip == 0x01A3 && g_cov >= 0 && program_end_reached(o, &g_m.cpu, cs)) &&
+                 !(!strcmp(o->module, "PLAYER.EXE") && o->seg == 0x026B && (o->ip == 0x01A3 || o->ip == 0x01B7) && g_cov >= 0 && (wake_stop_reached(&g_m.cpu, cs) || program_end_reached(o, &g_m.cpu, cs))) &&
                  !(!strcmp(o->module, "ISOUND.LOG") && o->seg == 0 && (o->ip == 0x0545 || o->ip == 0x0581) && g_cov >= 0 &&
                    (wake_stop_reached(&g_m.cpu, cs) || program_end_reached(o, &g_m.cpu, cs)))))) {
                 printf("  MISMATCH %s+%05X (%04X:%04X): IRET resumed at %04X:%04X, the original at %04X:%04X\n",
