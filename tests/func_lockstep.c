@@ -563,6 +563,19 @@ static const struct { const char *module; uint16_t seg, ip, frame; } LIVE_FRAMES
     { "END.EXE", 0x0000, 0x440D, 0x000E },    /* pop bp/di/si/dx/cx/bx/ax; ret */
     { "END.EXE", 0x0000, 0x4630, 0x000C },    /* pop bp/ds/es/si/di; mov sp,bp; pop bp; ret */
     { "END.EXE", 0x0000, 0x4EAA, 0x0002 },    /* pop ax; push ax; call [533C] */
+    { "START.EXE", 0x0000, 0x8228, 0x000A },  /* pop bp/es/si/di; mov sp,bp; pop bp; ret */
+    { "START.EXE", 0x0000, 0x8425, 0x0002 },  /* pop si; ret */
+    { "START.EXE", 0x0000, 0x8498, 0x000E },  /* joystick timeout -> 84A1: 7 pops + ret */
+    { "START.EXE", 0x0000, 0x84A1, 0x000E },  /* pop bp/di/si/dx/cx/bx/ax; ret */
+    { "START.EXE", 0x0000, 0x9113, 0x0002 },  /* pop bp; ret */
+    { "PLAYER.EXE", 0x0000, 0x0D5F, 0x000A }, /* pop es/ds/di/si/bp; ret */
+    { "PLAYER.EXE", 0x0000, 0x25C7, 0x0008 }, /* signal stub: 4-word shift + 4 pops before retf */
+    { "SETUP.EXE", 0x0000, 0x0F38, 0x0002 },  /* pop ds; ret */
+    { "SETUP.EXE", 0x0000, 0x0F7B, 0x000A },  /* pop bp/es/si/di; mov sp,bp; pop bp; ret */
+    { "MPS_LOGO.EXE", 0x00DA, 0x000E, 0x0006 }, /* overlay thunk pops 1 or 3 words */
+    { "MPS_LOGO.EXE", 0x0146, 0x1A70, 0x0006 }, /* ltoa/ultoa: saved bp/si/di */
+    { "MPS_LOGO.EXE", 0x0146, 0x1B57, 0x0002 }, /* default signal abort: mov sp,bp; pop bp; retf */
+    { "MPS_LOGO.EXE", 0x0146, 0x1DB6, 0x0008 }, /* INT 23h chain: 4-word shift + 4 pops before retf */
 };
 
 /* The routine's entry state: registers, and the stack as a caller leaves it
@@ -2075,7 +2088,7 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "END.EXE", 0x577E, 0x577E, 0x0032 },
     { "END.EXE", 0x5F12, 0x5F12, 0x0051 },
     { "START.EXE", 0x3E65, 0x3E65, 0x0007 },
-    { "START.EXE", 0x81FF, 0x81FF, 0x0028 },
+    { "START.EXE", 0x81FF, 0x81FF, 0x0031 },
     { "START.EXE", 0x8254, 0x8254, 0x0013 },
     { "START.EXE", 0x86A1, 0x86A1, 0x0005 },
     { "START.EXE", 0x86A8, 0x86A8, 0x0072 },
@@ -4182,8 +4195,11 @@ static int run_to_ret(cpu_t *a, uint16_t entry_sp, int kind, int *steps, uint16_
         if (g_nc_track) {
             if (g_nc_in_callee && sp_before >= g_nc_callee_sp) g_nc_in_callee = 0;   /* back from the call */
             const uint32_t lin = phys(from_cs, here) - g_nc_at;   /* only the program's own bytes: not a fixture stub or a test patch */
-            if (!g_nc_in_callee && !depth_before && from_cs == cs && lin + 2 < g_nc_size &&
-                !memcmp(a->mem + phys(from_cs, here), g_nc_img + lin, 3)) {
+            int patched_end = 0;
+            for (int k = 0; k < g_nend && !patched_end; k++)
+                if (from_cs == cs && here >= g_end_lo[k] && here < g_end_hi[k]) patched_end = 1;
+            if (!g_nc_in_callee && (!depth_before || (kind == 3 && depth_before == 1)) && !patched_end &&
+                from_cs == cs && lin < g_nc_size && a->mem[phys(from_cs, here)] == g_nc_img[lin]) {
                 g_nc_track[here >> 3] |= (uint8_t)(1u << (here & 7));
                 const uint8_t modrm = a->mem[phys(from_cs, (uint16_t)(here + 1))];
                 nc_call = op == 0xE8 || op == 0x9A || (op == 0xFF && ((modrm >> 3) & 7) >= 2 && ((modrm >> 3) & 7) <= 3);
@@ -57353,9 +57369,9 @@ g_room_probe_k[2]=5; g_room_probe_e[2]=4;
      * original zero-count LOOP to complete all 65,536 iterations. */
     g_fixture_args = (bind_entries || sprite_colour) && (s & 7) == 1;
     g_step_cap = g_cap_hint ? g_cap_hint : (!strcmp(o->module,"START.EXE") && o->seg==0 && o->ip==0x7904) ? 2000000 : (bind_entries && (s == 1 || s == 2)) || (zero_loops && s == 1) ? 500000 : 100000;
-    g_native_int1a = (!strcmp(o->module,"START.EXE") && o->seg==0 && o->ip==0x8607) || (!strcmp(o->module,"END.EXE") && o->seg==0 && o->ip==0x45A6) || (!strcmp(o->module,"ISOUND.117") && o->seg==0x019C && o->ip==0x0045) || (!strcmp(o->module,"ASOUND.117") && o->seg==0x01B6 && o->ip==0x0BD4) || (!strcmp(o->module,"ISOUND.LOG") && o->seg==0 && o->ip==0x0082 && !g_int1a_by_vector);   /* ISOUND.LOG 0082 reads the RTC through INT 1Ah function 2 */
+    g_native_int1a = (!strcmp(o->module,"START.EXE") && o->seg==0 && o->ip==0x8607) || (!strcmp(o->module,"END.EXE") && o->seg==0 && o->ip==0x45A6) || (!strcmp(o->module,"ISOUND.117") && o->seg==0x019C && o->ip==0x0045) || (!strcmp(o->module,"ASOUND.117") && o->seg==0x01B6 && o->ip==0x0BD4) || (!strcmp(o->module,"ISOUND.LOG") && o->seg==0 && o->ip==0x0082 && !g_int1a_by_vector) || (!strcmp(o->module,"SETUP.EXE") && o->seg==0 && (o->ip==0x11DE || o->ip==0x0A67));   /* ISOUND.LOG 0082 reads the RTC through INT 1Ah function 2 */
     g_vector_force = !strcmp(o->module,"PLAYER.EXE") && o->seg==0 && o->ip==0x14B8;
-    g_native_int10 = (!strcmp(o->module, "SETUP.EXE") && o->seg == 0 && o->ip == 0x14BE) || (!strcmp(o->module, "VGAME.EXE") && o->seg == 0x11B8 && o->ip == 0x0008) || (!strcmp(o->module, "DSWAP.EXE") && o->seg == 0 && o->ip == 0x0754) || (!strcmp(o->module, "END.EXE") && o->seg == 0 && (o->ip == 0x41CA || o->ip == 0x43A0)) || (!strcmp(o->module, "START.EXE") && o->seg == 0 && o->ip == 0x8434) || (!strcmp(o->module, "MGRAPHIC.EXE") && o->seg == 0x019C && (o->ip == 0x04B6 || o->ip == 0x04FE)) || (!strcmp(o->module,"MPS_LOGO.EXE") && o->seg==0x0006 && o->ip==0x03E4);
+    g_native_int10 = (!strcmp(o->module, "SETUP.EXE") && o->seg == 0 && o->ip == 0x14BE) || (!strcmp(o->module, "VGAME.EXE") && o->seg == 0x11B8 && o->ip == 0x0008) || (!strcmp(o->module, "DSWAP.EXE") && o->seg == 0 && o->ip == 0x0754) || (!strcmp(o->module, "END.EXE") && o->seg == 0 && (o->ip == 0x41CA || o->ip == 0x43A0)) || (!strcmp(o->module, "START.EXE") && o->seg == 0 && (o->ip == 0x8352 || o->ip == 0x8434)) || (!strcmp(o->module, "MGRAPHIC.EXE") && o->seg == 0x019C && (o->ip == 0x04B6 || o->ip == 0x04FE)) || (!strcmp(o->module,"MPS_LOGO.EXE") && o->seg==0x0006 && o->ip==0x03E4);
     if (bind_entries && ((s & 7) == 1 || (s & 7) == 2)) {
         const unsigned mode = (s >> 3) & 7;
         static const uint16_t counts[] = {1,2,255,16384,255,7,8,3};
@@ -58785,7 +58801,7 @@ static int fixture_chunk_41(fixture_ctx *fx)
             g_dos_script[0].put = 0;
             XW8(cs, 0x8091, 0xC3); XW8(cs, 0x8230, 0xC3);
             g_nend = 1; g_end_lo[0] = 0x8230; g_end_hi[0] = 0x8231;
-        } else if (o->ip == 0x81C6 || o->ip == 0x81E7 || o->ip == 0x81FF || o->ip == 0x8228) {
+        } else if (o->ip == 0x81C6 || o->ip == 0x81E7 || o->ip == 0x81FF) {
             seg[S_SS] = 0x6000; r[R_BP] = 0x8000; r[R_SP] = 0x7F00;
             seg[S_DS] = 0x5000;
             XW16(cs, 0x81CA, 0x5000);
@@ -58794,8 +58810,10 @@ static int fixture_chunk_41(fixture_ctx *fx)
             g_dos_script[0].ax = XRAND();
             g_dos_script[0].put = 0;
             XW8(cs, 0x824B, 0xC3);
-            if (o->ip == 0x81FF) XJMP_RET(0x8228);
-            else if (o->ip == 0x81C6) { g_nend = 1; g_end_lo[0] = 0x824B; g_end_hi[0] = 0x824C; }
+            if (o->ip == 0x81C6) { g_nend = 1; g_end_lo[0] = 0x824B; g_end_hi[0] = 0x824C; }
+        } else if (o->ip == 0x8228) {
+            seg[S_SS] = 0x6000; r[R_SP] = 0x7F00;
+            XW16(seg[S_SS], (uint16_t)(r[R_SP] - 12u), (uint16_t)(r[R_SP] - 4u));
         } else if (o->ip == 0x8254) {
             seg[S_DS] = 0x5000; g_dos = 1; XJMP_RET(0x8267);
         } else if (o->ip == 0x8352) {
@@ -58804,12 +58822,16 @@ static int fixture_chunk_41(fixture_ctx *fx)
             XSTUB_BX_AX(0x8469, 0xF200, 0xF800, XRAND(), XRAND());
             XSTUB_BX_AX(0x84B1, 0xF240, 0xF804, XRAND(), XRAND());
         } else if (o->ip == 0x8498 || o->ip == 0x84A1) {
-            seg[S_DS] = 0x5000; XJMP_RET(0x84B0);
+            seg[S_DS] = 0x5000;
         } else if (o->ip == 0x85F8) {
             seg[S_SS] = 0x6000; r[R_SP] = 0xF000;
             XW16(cs, 0x85FB, 0x5000);
         } else if (o->ip == 0x8667) {
-            seg[S_DS] = 0x5000; XJMP_RET(0x867F);
+            seg[S_DS] = 0x5000;
+            g_dos = 1; g_dos_script_n = 1;
+            g_dos_script[0].cf = 0u;
+            g_dos_script[0].ax = XRAND();
+            g_dos_script[0].put = 0;
         } else if (o->ip == 0x867F) {
             seg[S_DS] = 0x5000;
             g_dos = 1; g_dos_script_n = 1;
@@ -58824,10 +58846,11 @@ static int fixture_chunk_41(fixture_ctx *fx)
             XW16(seg[S_SS], (uint16_t)(r[R_SP] - 14), (uint16_t)(r[R_SP] - 4));
         } else if (o->ip == 0x86A1) {
             g_dos = 1;
+            XJMP_RET(0x86A6);
         } else if (o->ip == 0x86A8 || o->ip == 0x871A || o->ip == 0x87F6) {
+            g_cap_hint = 32000;
             seg[S_DS] = 0x5000;
-            XSTUB_BX_AX(0x885E, 0xF200, 0xF800, XRAND(), XRAND());
-            XSTUB_BX_AX(0x885F, 0xF220, 0xF804, XRAND(), XRAND());
+            XW8(cs, 0x885E, 0xC3); XW8(cs, 0x885F, 0xC3);
             XW8(cs, 0xF240, 0xCB);
             const uint16_t lp = (o->ip == 0x86A8) ? 0x86DEu : (uint16_t)(o->ip + 0x2C);
             if (o->ip == 0x86A8) {
@@ -58847,8 +58870,11 @@ static int fixture_chunk_41(fixture_ctx *fx)
             seg[S_DS] = 0x5000; XJMP_RET(0x8DD6);
         } else if (o->ip == 0x93EC || o->ip == 0x940E) {
             XJMP_RET(o->ip == 0x93EC ? 0x939Fu : 0x940Fu);
-        } else if (o->ip == 0x9820 || o->ip == 0xA4D7) {
+        } else if (o->ip == 0x9820) {
             XJMP_RET(0x8FA4);
+        } else if (o->ip == 0xA4D7) {
+            XW8(cs, 0x8FA4, 0x59); XW8(cs, 0x8FA5, 0xC3);
+            g_nend = 1; g_end_lo[0] = 0x8FA4; g_end_hi[0] = 0x8FA6;
         } else if (o->ip == 0x98E6) {
             XJMP_RET(0x98F0);
         } else if (o->ip == 0x99EE) {
@@ -58926,10 +58952,11 @@ static int fixture_chunk_42(fixture_ctx *fx)
 
     if (!strcmp(o->module, "PLAYER.EXE") && o->seg == 0) {
         if (o->ip == 0x0560) {
+            static const uint8_t pop7_ret[] = { 0x5E, 0x5D, 0x5B, 0x5B, 0x5A, 0x59, 0x58, 0xC3 };
             seg[S_SS] = 0x6000; r[R_SP] = 0x7F00;
             XW16(cs, 0x056D, 0x5000);
-            XW8(cs, 0x057B, 0xC3);
-            g_nend = 1; g_end_lo[0] = 0x057B; g_end_hi[0] = 0x057C;
+            for (unsigned q_ = 0; q_ < sizeof pop7_ret; q_++) XW8(cs, (uint16_t)(0x057Bu + q_), pop7_ret[q_]);
+            g_nend = 1; g_end_lo[0] = 0x057B; g_end_hi[0] = 0x0583;
         } else if (o->ip == 0x057B) {
             seg[S_SS] = 0x6000; r[R_SP] = 0x7F00;
         } else if (o->ip == 0x0908 || o->ip == 0x0910) {
@@ -58971,6 +58998,7 @@ static int fixture_chunk_42(fixture_ctx *fx)
             XSTUB_BX_AX(0x1588, 0xF240, 0xF808, XRAND(), XRAND());
             XSTUB_BX_AX(0x14EE, 0xF260, 0xF80C, XRAND(), XRAND());
         } else if (o->ip == 0x0D5F) {
+            seg[S_SS] = 0x6000; r[R_SP] = 0x7F00;
             seg[S_DS] = 0x5000; seg[S_ES] = 0x4000; r[R_SI] = 0x1000; r[R_DI] = 0x2000;
             r[R_CX] = (uint16_t)(1u + (s % 3));
             XW16(seg[S_ES], 0x13D4, (s & 1) ? 1u : 0u);
@@ -58979,7 +59007,9 @@ static int fixture_chunk_42(fixture_ctx *fx)
             r[R_DX] = 0x03C9;
             XJMP_RET(0x0F10);
         } else if (o->ip == 0x0FC5) {
-            seg[S_DS] = 0x5000; XJMP_RET(0x0FDD);
+            seg[S_DS] = 0x5000;
+            g_dos = 1; g_dos_script_n = 1;
+            g_dos_script[0].cf = 0u; g_dos_script[0].ax = XRAND(); g_dos_script[0].put = 0;
         } else if (o->ip == 0x0FDD) {
             seg[S_DS] = 0x5000; g_dos = 1; g_dos_script_n = 1;
             g_dos_script[0].cf = (s & 1) ? 0u : 1u; g_dos_script[0].ax = XRAND(); g_dos_script[0].put = 0;
@@ -58993,7 +59023,8 @@ static int fixture_chunk_42(fixture_ctx *fx)
             g_nend = 1; g_end_lo[0] = 0x0FF8; g_end_hi[0] = 0x0FF9;
         } else if (o->ip == 0x0FFF || o->ip == 0x224B) {
             g_dos = 1;
-            if (o->ip == 0x224B) { XW8(cs, 0x22BB, 0xC3); g_nend = 1; g_end_lo[0] = 0x22BB; g_end_hi[0] = 0x22BC; }
+            if (o->ip == 0x0FFF) { XW8(cs, 0x1004, 0xC3); g_nend = 1; g_end_lo[0] = 0x1004; g_end_hi[0] = 0x1005; }
+            else { XW8(cs, 0x22BB, 0xC3); g_nend = 1; g_end_lo[0] = 0x22BB; g_end_hi[0] = 0x22BC; }
         } else if (o->ip == 0x116E || o->ip == 0x128E || o->ip == 0x210A) {
             seg[S_SS] = 0x6000; seg[S_DS] = 0x5000;
             XW8(cs, 0xF200, 0xC3);
@@ -59012,9 +59043,12 @@ static int fixture_chunk_42(fixture_ctx *fx)
         } else if (o->ip == 0x12B7) {
             seg[S_SS] = 0x6000; r[R_BP] = 0x8000; XJMP_RET(0x12BC);
         } else if (o->ip == 0x14EE) {
+            static const uint8_t ep_[] = { 0x5B, 0x5E, 0x5F, 0x8B, 0xE5, 0x5D, 0xC3 };
             seg[S_SS] = 0x6000; r[R_BP] = 0x8000; r[R_SP] = 0x7F00;
-            XW8(cs, 0x1520, 0xC3); XW8(cs, 0x1526, 0xC3);
-            g_nend = 1; g_end_lo[0] = 0x1520; g_end_hi[0] = 0x1527;
+            for (unsigned q_ = 0; q_ < sizeof ep_; q_++) XW8(cs, (uint16_t)(0xF200u + q_), ep_[q_]);
+            XW8(cs, 0x1520, 0xE9); XW16(cs, 0x1521, (uint16_t)(0xF200u - 0x1523u));
+            XW8(cs, 0x1526, 0xE9); XW16(cs, 0x1527, (uint16_t)(0xF200u - 0x1529u));
+            g_nend = 2; g_end_lo[0] = 0x1520; g_end_hi[0] = 0x1529; g_end_lo[1] = 0xF200; g_end_hi[1] = 0xF207;
         } else if (o->ip == 0x1588) {
             seg[S_SS] = 0x6000; r[R_BP] = 0x8000; r[R_SP] = 0x7F00;
             if (s & 1) { XW16(seg[S_SS], (uint16_t)(r[R_BP] + 6), 0); XW16(seg[S_SS], (uint16_t)(r[R_BP] + 10), 0); }
@@ -59046,9 +59080,17 @@ static int fixture_chunk_42(fixture_ctx *fx)
             XW8(seg[S_DS], 0x2A69, (s & 2) ? 0x40u : 0u);
             XW16(seg[S_SS], (uint16_t)(r[R_BP] + 6), 0x2000);
             XW8(seg[S_DS], 0x2000, (s & 4) ? 0x1Au : 0u);
-            XW8(cs, 0x21E7, 0xC3); XW8(cs, 0x21ED, 0xC3); XW8(cs, 0x21F2, 0xC3);
-            const uint16_t tgt = (o->ip == 0x21BE) ? 0x21EDu : 0x21F2u;
-            g_nend = 1; g_end_lo[0] = tgt; g_end_hi[0] = (uint16_t)(tgt + 1);
+            if (o->ip == 0x21BE) {
+                static const uint8_t sub8_ret[] = { 0x83, 0xEC, 0x08, 0xC3 };
+                for (unsigned q_ = 0; q_ < sizeof sub8_ret; q_++) {
+                    XW8(cs, (uint16_t)(0x21E7u + q_), sub8_ret[q_]);
+                    XW8(cs, (uint16_t)(0x21EDu + q_), sub8_ret[q_]);
+                }
+                g_nend = 1; g_end_lo[0] = 0x21E7; g_end_hi[0] = 0x21F1;
+            } else {
+                XW8(cs, 0x21E7, 0xC3); XW8(cs, 0x21ED, 0xC3); XW8(cs, 0x21F2, 0xC3);
+                g_nend = 1; g_end_lo[0] = 0x21F2; g_end_hi[0] = 0x21F3;
+            }
         } else if (o->ip == 0x241C) {
             XW8(cs, 0x2440, 0xC3);
             g_nend = 1; g_end_lo[0] = 0x2440; g_end_hi[0] = 0x2441;
@@ -59071,6 +59113,8 @@ static int fixture_chunk_42(fixture_ctx *fx)
             seg[S_SS] = 0x6000; r[R_SP] = 0x7F00; seg[S_DS] = 0x5000;
             XW8(cs, 0xF200, 0xC3);
             XW16(seg[S_DS], 0x3000, 0xF200);
+            XW16(seg[S_SS], 0x3000, 0xF200);
+            if (o->ip == 0x25C7) { XW16(seg[S_DS], 0x1C90, fx->back); XW16(seg[S_DS], 0x1C8E, cs); }
             XSTUB_BX_AX(0x257B, 0xF220, 0xF800, 0x3000, XRAND());
             r[R_AX] = 0xF200;
         } else if (o->ip == 0x261E) {
@@ -59138,10 +59182,14 @@ static int fixture_chunk_43(fixture_ctx *fx)
             g_dos_script[0].cf = (s & 1) ? 0u : 1u;
             g_dos_script[0].ax = (s % 4 == 0) ? 2u : (s % 4 == 2) ? 3u : (s % 8 == 4) ? 4u : 5u;
             g_dos_script[0].put = 0;
-            XW8(cs, 0x0F83, 0xC3); XW8(cs, 0x0F9E, 0xC3); XW8(cs, 0x0F7B, 0xC3); XW8(cs, 0x0F38, 0xC3);
+            XW8(cs, 0x0F83, 0xC3); XW8(cs, 0x0F9E, 0xC3); XW8(cs, 0x0F7B, 0xC3);
+            if (o->ip != 0x0F19) XW8(cs, 0x0F38, 0xC3);
             if (o->ip == 0x0DC7 || o->ip == 0x0E1E) { g_nend = 1; g_end_lo[0] = 0x0F83; g_end_hi[0] = 0x0F84; }
             else if (o->ip == 0x0E75 || o->ip == 0x0E97 || o->ip == 0x0EC2 || o->ip == 0x0F19) { g_nend = 1; g_end_lo[0] = 0x0F9E; g_end_hi[0] = 0x0F9F; }
             else if (o->ip == 0x0F52) { g_nend = 1; g_end_lo[0] = 0x0F7B; g_end_hi[0] = 0x0F7C; }
+        } else if (o->ip == 0x0F7B) {
+            seg[S_SS] = 0x6000; r[R_SP] = 0x7F00;
+            XW16(seg[S_SS], (uint16_t)(r[R_SP] - 12u), (uint16_t)(r[R_SP] - 4u));
         } else if (o->ip == 0x0EF0) {
             seg[S_DS] = 0x5000; seg[S_SS] = 0x6000;
             XW16(seg[S_SS], 0x0DEA, 0x4000);
@@ -59253,13 +59301,21 @@ static int fixture_chunk_44(fixture_ctx *fx)
             XW16(seg[S_SS], (uint16_t)(r[R_BP] - 4u), 4u);
             XW16(seg[S_SS], (uint16_t)(r[R_BP] - 6u), buf_off);
         } else if (o->seg == 0x00DA && o->ip == 0x000E) {
+            seg[S_SS] = 0x6000; r[R_SP] = 0x7F00; seg[S_DS] = 0x5000;
             XW8(seg[S_DS], 0x007B, (s & 1) ? 1u : 0u);
-            XW16(cs, 0x0000, 0x0700); XW16(cs, 0x0002, cs);
+            XW16(seg[S_SS], (uint16_t)(r[R_SP] - 10u), 0x0000u);
+            XW16(cs, 0x0002, cs);
+            if (s & 1) {
+                XW16(cs, 0x0000, 0x0700);
+                XW16(seg[S_SS], (uint16_t)(r[R_SP] - 8u), 0x0700);
+                XW16(seg[S_SS], (uint16_t)(r[R_SP] - 6u), cs);
+            } else {
+                XW16(cs, 0x0000, 0x0702);
+            }
             XW8(cs, 0x0700, 0xCB);
-            XW16(seg[S_DS], 0x007C, 0x0702); XW16(seg[S_DS], 0x007E, cs);
-            XW8(cs, 0x0702, 0xCB);
+            XW8(cs, 0x0702, 0x83); XW8(cs, 0x0703, 0xC4); XW8(cs, 0x0704, 0x04); XW8(cs, 0x0705, 0xCB);
             XW8(cs, 0x0636, 0xC3);
-            g_nend = 1; g_end_lo[0] = 0x0700; g_end_hi[0] = 0x0703;
+            g_nend = 1; g_end_lo[0] = 0x0700; g_end_hi[0] = 0x0706;
         } else if (o->seg == 0x00DA && o->ip == 0x04DA) {
             XW16(0x0000, 0x00CC, (s & 1) ? 0x1234u : 0u);
             XW16(0x0000, 0x00CE, 0u);
@@ -59273,14 +59329,14 @@ static int fixture_chunk_44(fixture_ctx *fx)
             XW8(cs, 0x00B9, 0xCB);
             XW8(cs, 0x0088, 0xCB);
         } else if (o->seg == 0x0146 && o->ip == 0x01DA) {
-            XW8(cs, 0x01F4, 0x5D); XW8(cs, 0x01F5, 0xCB);
+            XW8(cs, 0x01F4, 0x5D); XW8(cs, 0x01F5, 0xC3);
             g_nend = 1; g_end_lo[0] = 0x01F4; g_end_hi[0] = 0x01F6;
         } else if (o->seg == 0x0146 && o->ip == 0x02A9) {
             XW16(seg[S_DS], 0x022E, (s & 1) ? 0xFFFFu : 0x0700u);
             XW16(seg[S_DS], 0x0230, cs);
-            XW8(cs, 0x00E9, 0xCB);
-            XW8(cs, 0x0700, 0xCB);
-            g_nend = 1; g_end_lo[0] = 0x00E9; g_end_hi[0] = 0x0701;
+            XW8(cs, 0x00E9, 0x59); XW8(cs, 0x00EA, 0x5A); XW8(cs, 0x00EB, 0xC3);
+            XW8(cs, 0x0700, 0x59); XW8(cs, 0x0701, 0x5A); XW8(cs, 0x0702, 0xC3);
+            g_nend = 2; g_end_lo[0] = 0x00E9; g_end_hi[0] = 0x00EC; g_end_lo[1] = 0x0700; g_end_hi[1] = 0x0703;
         } else if (o->seg == 0x0146 && o->ip == 0x06DC) {
             XW8(cs, 0x0B94, 0xCB);
             XW8(cs, 0x0F0C, 0xCB);
@@ -59342,26 +59398,36 @@ static int fixture_chunk_44(fixture_ctx *fx)
             XW8(cs, 0x1ADC, 0xCB);
             XW8(cs, 0x01DA, 0xCB);
         } else if (o->seg == 0x0146 && o->ip == 0x1A70) {
-            XW16(seg[S_SS], (uint16_t)(r[R_BP] + 0x0Cu), (s & 1) ? 16u : 10u);
-            XW16(seg[S_SS], (uint16_t)(r[R_BP] + 0x0Au), 0x2000u);
-            XW16(seg[S_SS], (uint16_t)(r[R_BP] + 0x06u), (uint16_t)(XRAND() & 0xFFu));
-            XW16(seg[S_SS], (uint16_t)(r[R_BP] + 0x08u), (s & 2) ? 0xFFFFu : 0u);
+            seg[S_DS] = 0x5000; seg[S_SS] = 0x6000; r[R_SP] = 0x7F00;
+            r[R_BP] = (uint16_t)(r[R_SP] - 6u);
+            fx->small[0] = (uint16_t)(XRAND() & 0xFFu);
+            fx->small[1] = (s & 2) ? 0xFFFFu : 0u;
+            fx->small[2] = 0x2000u;
+            fx->small[3] = (s & 1) ? 16u : 10u;
+            for (unsigned q_ = 0; q_ < 4u; q_++) XW16(seg[S_SS], (uint16_t)(r[R_BP] + 6u + 2u * q_), fx->small[q_]);
             r[R_AX] = (s & 4) ? 1u : 0u;
         } else if (o->seg == 0x0146 && o->ip == 0x1ADC) {
-            XW16(seg[S_SS], (uint16_t)(r[R_SP] + 0u), (s & 1) ? 8u : 3u);
+            seg[S_DS] = 0x5000; seg[S_SS] = 0x6000; r[R_SP] = 0x7F00;
+            fx->small[0] = (s & 1) ? 8u : 3u;
+            XW16(seg[S_SS], (uint16_t)(r[R_SP] + 0u), fx->small[0]);
             XW16(seg[S_DS], 0x0478, (s & 2) ? 0x0700u : 0u);
             XW16(seg[S_DS], 0x047A, (s & 2) ? cs : 0u);
             XW8(cs, 0x0700, 0xCB);
+            XW8(cs, 0x0702, 0x8B); XW8(cs, 0x0703, 0xE5); XW8(cs, 0x0704, 0x5D); XW8(cs, 0x0705, 0xCB);
+            g_nend = 1; g_end_lo[0] = 0x0700; g_end_hi[0] = 0x0706;
             XW8(cs, 0x1D66, 0xBB); XW16(cs, 0x1D67, 0x2100);
             XW8(cs, 0x1D69, 0xF8); XW8(cs, 0x1D6A, 0xCB);
             XW16(seg[S_DS], 0x2100, (s & 4) ? 1u : 0x0700u);
             XW16(seg[S_DS], 0x2102, (s & 4) ? 0u : cs);
-            for (uint16_t k = 0; k < 20u; k++) XW16(cs, (uint16_t)(0x1AD0u + k * 2u), 0x0700u);
+            r[R_CX] = (uint16_t)(s % 6u);
+            for (uint16_t k = 0; k < 6u; k++) XW16(cs, (uint16_t)(0x1AD0u + k * 2u), 0x0702u);
         } else if (o->seg == 0x0146 && o->ip == 0x1B4F) {
             XW16(seg[S_SS], 0x0480, 0x0700u); XW16(seg[S_SS], 0x0482, cs);
             XW8(cs, 0x0700, 0xCB);
             XW8(cs, 0x1B57, 0xC3);
         } else if (o->seg == 0x0146 && o->ip == 0x1B57) {
+            seg[S_SS] = 0x6000; r[R_SP] = 0x7F00;
+            r[R_BP] = (uint16_t)(r[R_SP] - 6u);
             XW8(cs, 0x01DA, 0xCB);
         } else if (o->seg == 0x0146 && o->ip == 0x1BF6) {
             XW8(cs, 0x1C1A, 0xC3);
@@ -59388,7 +59454,9 @@ static int fixture_chunk_44(fixture_ctx *fx)
             XW8(cs, 0x0B53, 0xCB);
             g_nend = 1; g_end_lo[0] = 0x0B53; g_end_hi[0] = 0x0B54;
         } else if (o->seg == 0x0146 && o->ip == 0x1DB6) {
-            r[R_SP] = (uint16_t)(r[R_SP] - 10u);
+            seg[S_DS] = 0x5000; seg[S_SS] = 0x6000; r[R_SP] = 0x7F00;
+            XW16(seg[S_DS], 0x0442, fx->back);
+            XW16(seg[S_DS], 0x0440, cs);
         } else if (o->seg == 0x0146 && o->ip == 0x1DE0) {
             r[R_SP] = (uint16_t)(r[R_SP] - 8u);
             r[R_AX] = 0x0700u; r[R_DX] = cs;
