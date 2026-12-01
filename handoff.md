@@ -7,18 +7,18 @@ sprite proofs, many staged findings) is archived unedited in [docs/archive/hando
 [docs/archive/handoff-log-20261110.md](docs/archive/handoff-log-20261110.md). Every owner report is a row in [docs/owner-issues.md](docs/owner-issues.md); the margin work's facts, proofs and limits are in
 [docs/wide-margin-audit.md](docs/wide-margin-audit.md) (read its last sections first); renderer measurements are the end of [docs/gpu-compositor.md](docs/gpu-compositor.md).
 
-**Current stopping point (30 November 2026, Wave 3G `MPS_LOGO.EXE` complete and verified; Wave 3H `DSWAP.EXE` next).**
+**Current stopping point (1 December 2026, Wave 3H `DSWAP.EXE` complete and verified; Wave 3I `VGAME.EXE` next).**
 - **Release & UX additions completed and pushed:**
   - All 11 Remastered visual switches enabled by default (`tests/test_remaster_scene.c` updated), verified **74/74** presentation/GPU CTests, **12/12** `tools/host_acceptance.py` scenarios, and 4K/60 throughput (`0.0% > 16.7 ms` at SA-N-4 hit).
   - Moved `build.cmd` -> `tools/build.cmd` (so `setup.cmd` is the only `.cmd` in repo root) and added Option A GPU CRT shader + scanline options.
-- **P2 Completion Progress (`docs/progress.json` after Wave 3G):**
-  - **P1:** `100.00%` | **P2:** `98.79%` | **P3:** `93.40%` | **All:** `97.96%`
-  - Tooling `100.0%`, Code outside routes `100.00%` (`47,964 / 47,964` B), Matched gameplay `100.00%` (`163,907` B, `0` remaining), Routines named & explained `96.16%` (`200,822 / 208,844` creditable B).
-  - **Completed & pushed waves (5-seed `func_lockstep` + `.cov` + `test_progress.py`):** Wave 3C (`F117.COM` + `END.EXE`, 73 entries, 1,043 B, `da8da89`), Wave 3D (`START.EXE`, 51 entries, 1,264 B, `448b849`), Wave 3E (`PLAYER.EXE`, 49 entries, 1,511 B, `97063dd`), Wave 3F-1 (`SETUP.EXE` non-encoded, 36 entries, 995 B, `cc39aa7`), Wave 3G (`MPS_LOGO.EXE`, 46 entries, 1,975 B, 5-seed verified + `wave3g_mps_logo.cov`).
+- **P2 Completion Progress (`docs/progress.json` after Wave 3H):**
+  - **P1:** `100.00%` | **P2:** `99.01%` | **P3:** `93.40%` | **All:** `98.03%`
+  - Tooling `100.0%`, Code outside routes `100.00%` (`48,212 / 48,212` B, `1,951` entries), Matched gameplay `100.00%` (`163,907` B, `0` remaining), Routines named & explained `96.87%` (`202,553 / 209,093` creditable B).
+  - **Completed & pushed waves (5-seed `func_lockstep` + `.cov` + `test_progress.py`):** Wave 3C (`F117.COM` + `END.EXE`, 73 entries, 1,043 B, `da8da89`), Wave 3D (`START.EXE`, 51 entries, 1,264 B, `448b849`), Wave 3E (`PLAYER.EXE`, 49 entries, 1,511 B, `97063dd`), Wave 3F-1 (`SETUP.EXE` non-encoded, 36 entries, 995 B, `cc39aa7`), Wave 3G (`MPS_LOGO.EXE`, 46 entries, 1,975 B, `7bb6aff`), Wave 3H (`DSWAP.EXE`, 31 new entries + 13 blind-reviewed static TSV rows, 5-seed verified + `wave3h_dswap.cov`, `DS`/`SS` clamped to `[0x0400..0xE000]` in `fixture_chunk_45`).
 - **Remaining P2 work to 100.00%:**
-  1. Wave 3H (`DSWAP.EXE`, 2,401 B): disassemble via `scratch/disasm_mod.py DSWAP`, implement, 5-seed lockstep, capture `.cov`, commit & push.
-  2. Wave 3I (`VGAME.EXE`, 2,489 B): disassemble via `scratch/disasm_mod.py VGAME`, implement, 5-seed lockstep, capture `.cov`, commit & push.
-  3. Wave 3F-2 / Final (`SETUP.EXE` XOR-encoded media-verification `585 B`: `01E60`, `01F51` + remaining ~`92 B`, see `docs/census-encoded-code.json` / `tools/encoded_code.py`) to reach `100.00%` P2.
+  1. Wave 3I (`VGAME.EXE`, 26 standalone routines = `1,925 B` + `stub_driver_thunks` `0000:94AD`/`94E1`): prepped in `scratch/wave_vgame_disasm.txt`; implement, 5-seed lockstep, capture `.cov`, commit & push.
+  2. Wave 3J (`func_lockstep.c` `.cov` bugs at lines `4150-4151` + unhit/0-compared fixture sweep across `DSWAP`, `END`, `F117.COM`, `MPS_LOGO`, `PLAYER`, `SETUP`, `START`, `VGAME` + `13 B` unmatched + `92 B` already-reviewed `data`/`dead-certified` promotion).
+  3. Wave 3F-2 (`SETUP.EXE` XOR-encoded media-verification `585 B`: `01E1:0050` + `01E1:0141`) + `tools/progress.py` `named_bytes()` XOR decoding via `encoded_code.py` to reach `100.00%` P2.
   4. Final Phase C audit & release gate: full `.\tools\build.cmd`, full `ctest --test-dir build --output-on-failure`, `py tools/check_observer_collisions.py`, `py -m unittest tests/test_progress.py`.
 - Owner's unrelated working-tree files (`tools/sound_board_page.py`, `tools/sound_board_template.html`, `1`, `docs/p2-completion-plan.md`) remain untouched.
 

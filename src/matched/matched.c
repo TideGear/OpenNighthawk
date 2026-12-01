@@ -113575,6 +113575,1469 @@ static int mps_logo_0146_1e12(machine_t *m)
     return 1;
 }
 
+static int dswap_0000_0219(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 16)) return 0;
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    c->icount += 2;
+    if (!guest_call_far(m, 0x021C, 0x0221)) return 1;
+    if (!room(c, 8)) { c->ip = 0x0221; return 1; }
+    alu_op(c, 7, seg_read16(c, c->seg[S_DS], 0x2BF4u), 0, 1);
+    c->icount += 2;
+    if (!x86_cond(c, 4)) {
+        cpu_push16(c, seg_read16(c, c->seg[S_DS], 0x2BF4u));
+        c->icount += 1;
+        if (!guest_call(m, 0x04BF, 0x022F)) return 1;
+        if (!room(c, 4)) { c->ip = 0x022F; return 1; }
+        c->r[R_BX] = cpu_pop16(c);
+        c->icount += 1;
+    }
+    if (!guest_call(m, 0x0546, 0x0233)) return 1;
+    if (!room(c, 4)) { c->ip = 0x0233; return 1; }
+    cpu_push16(c, seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4u)));
+    c->icount += 1;
+    if (!guest_call(m, 0x0E36, 0x0239)) return 1;
+    if (!room(c, 4)) { c->ip = 0x0239; return 1; }
+    c->r[R_BX] = cpu_pop16(c);
+    c->r[R_SP] = c->r[R_BP];
+    c->r[R_BP] = cpu_pop16(c);
+    c->icount += 4;
+    near_ret(c);
+    return 1;
+}
+
+static int dswap_0000_030a(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 8)) return 0;
+    alu_op(c, 7, seg_read8(c, c->seg[S_DS], 0x00C8u), 0, 0);
+    c->icount += 2;
+    if (x86_cond(c, 4)) {
+        c->icount += 1;
+        near_ret(c);
+        return 1;
+    }
+    if (!guest_call(m, 0x0546, 0x0314)) return 1;
+    if (!room(c, 2)) { c->ip = 0x0314; return 1; }
+    if (!guest_call(m, 0x031F, 0x0317)) return 1;
+    if (!room(c, 4)) { c->ip = 0x0317; return 1; }
+    c->r[R_AX] = (uint16_t)alu_op(c, 5, c->r[R_AX], c->r[R_AX], 1);
+    cpu_push16(c, c->r[R_AX]);
+    c->icount += 2;
+    if (!guest_call(m, 0x0219, 0x031D)) return 1;
+    if (!room(c, 2)) { c->ip = 0x031D; return 1; }
+    c->r[R_BX] = cpu_pop16(c);
+    c->icount += 2;
+    near_ret(c);
+    return 1;
+}
+
+static int dswap_0000_031f(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 16)) return 0;
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    c->r[R_SP] = (uint16_t)alu_op(c, 5, c->r[R_SP], 0x0Eu, 1);
+    seg_write8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x0Du), 0);
+    seg_write8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x0Eu), 3);
+    c->r[R_AX] = (uint16_t)(c->r[R_BP] - 0x0Eu);
+    cpu_push16(c, c->r[R_AX]);
+    cpu_push16(c, c->r[R_AX]);
+    c->r[R_AX] = 0x10u;
+    cpu_push16(c, c->r[R_AX]);
+    c->icount += 10;
+    if (!guest_call(m, 0x0FFC, 0x0339)) return 1;
+    if (!room(c, 3)) { c->ip = 0x0339; return 1; }
+    c->r[R_SP] = c->r[R_BP];
+    c->r[R_BP] = cpu_pop16(c);
+    c->icount += 3;
+    near_ret(c);
+    return 1;
+}
+
+static int dswap_0000_033e(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 16)) return 0;
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    c->r[R_SP] = (uint16_t)alu_op(c, 5, c->r[R_SP], 4, 1);
+    cpu_push16(c, seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 8u)));
+    cpu_push16(c, seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 6u)));
+    c->r[R_AX] = 0xFFFFu;
+    cpu_push16(c, c->r[R_AX]);
+    c->r[R_AX] = (uint16_t)alu_op(c, 5, c->r[R_AX], c->r[R_AX], 1);
+    cpu_push16(c, c->r[R_AX]);
+    cpu_push16(c, seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4u)));
+    c->icount += 10;
+    if (!guest_call(m, 0x0599, 0x0357)) return 1;
+    if (!room(c, 8)) { c->ip = 0x0357; return 1; }
+    c->r[R_BX] = cpu_pop16(c);
+    c->r[R_BX] = cpu_pop16(c);
+    seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 4u), c->r[R_AX]);
+    cpu_push16(c, c->r[R_AX]);
+    c->icount += 4;
+    if (!guest_call(m, 0x0693, 0x0360)) return 1;
+    if (!room(c, 6)) { c->ip = 0x0360; return 1; }
+    c->r[R_SP] = (uint16_t)alu_op(c, 0, c->r[R_SP], 8, 1);
+    seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 2u), c->r[R_AX]);
+    cpu_push16(c, seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 4u)));
+    c->icount += 3;
+    if (!guest_call(m, 0x0647, 0x036C)) return 1;
+    if (!room(c, 6)) { c->ip = 0x036C; return 1; }
+    c->r[R_BX] = cpu_pop16(c);
+    c->r[R_AX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 2u));
+    c->r[R_SP] = c->r[R_BP];
+    c->r[R_BP] = cpu_pop16(c);
+    c->icount += 5;
+    near_ret(c);
+    return 1;
+}
+
+static int dswap_0000_0374(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 16)) return 0;
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    c->r[R_SP] = (uint16_t)alu_op(c, 5, c->r[R_SP], 4, 1);
+    cpu_push16(c, seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 6u)));
+    c->r[R_AX] = 0xFFFFu;
+    cpu_push16(c, c->r[R_AX]);
+    c->r[R_AX] = (uint16_t)alu_op(c, 5, c->r[R_AX], c->r[R_AX], 1);
+    cpu_push16(c, c->r[R_AX]);
+    cpu_push16(c, seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4u)));
+    c->icount += 9;
+    if (!guest_call(m, 0x0599, 0x038A)) return 1;
+    if (!room(c, 8)) { c->ip = 0x038A; return 1; }
+    c->r[R_BX] = cpu_pop16(c);
+    c->r[R_BX] = cpu_pop16(c);
+    seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 4u), c->r[R_AX]);
+    cpu_push16(c, c->r[R_AX]);
+    c->icount += 4;
+    if (!guest_call(m, 0x0668, 0x0393)) return 1;
+    if (!room(c, 6)) { c->ip = 0x0393; return 1; }
+    c->r[R_SP] = (uint16_t)alu_op(c, 0, c->r[R_SP], 6, 1);
+    seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 2u), c->r[R_AX]);
+    cpu_push16(c, seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 4u)));
+    c->icount += 3;
+    if (!guest_call(m, 0x0647, 0x039F)) return 1;
+    if (!room(c, 6)) { c->ip = 0x039F; return 1; }
+    c->r[R_BX] = cpu_pop16(c);
+    c->r[R_AX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 2u));
+    c->r[R_SP] = c->r[R_BP];
+    c->r[R_BP] = cpu_pop16(c);
+    c->icount += 5;
+    near_ret(c);
+    return 1;
+}
+
+static int dswap_003d3_003fb_common(machine_t *m, uint16_t tgt, uint16_t ret1, uint16_t ret2, uint16_t ret3)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 16)) return 0;
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    c->r[R_SP] = (uint16_t)alu_op(c, 5, c->r[R_SP], 2, 1);
+    cpu_push16(c, seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 6u)));
+    c->r[R_AX] = (uint16_t)alu_op(c, 5, c->r[R_AX], c->r[R_AX], 1);
+    cpu_push16(c, c->r[R_AX]);
+    cpu_push16(c, seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4u)));
+    c->icount += 7;
+    if (!guest_call(m, 0x0599, ret1)) return 1;
+    if (!room(c, 8)) { c->ip = ret1; return 1; }
+    c->r[R_BX] = cpu_pop16(c);
+    c->r[R_BX] = cpu_pop16(c);
+    seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 2u), c->r[R_AX]);
+    cpu_push16(c, c->r[R_AX]);
+    c->icount += 4;
+    if (!guest_call(m, tgt, ret2)) return 1;
+    if (!room(c, 6)) { c->ip = ret2; return 1; }
+    c->r[R_BX] = cpu_pop16(c);
+    c->r[R_BX] = cpu_pop16(c);
+    cpu_push16(c, seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 2u)));
+    c->icount += 3;
+    if (!guest_call(m, 0x0647, ret3)) return 1;
+    if (!room(c, 5)) { c->ip = ret3; return 1; }
+    c->r[R_BX] = cpu_pop16(c);
+    c->r[R_SP] = c->r[R_BP];
+    c->r[R_BP] = cpu_pop16(c);
+    c->icount += 4;
+    near_ret(c);
+    return 1;
+}
+
+static int dswap_0000_03d3(machine_t *m) { return dswap_003d3_003fb_common(m, 0x0966, 0x03E5, 0x03EE, 0x03F6); }
+static int dswap_0000_03fb(machine_t *m) { return dswap_003d3_003fb_common(m, 0x0A42, 0x040D, 0x0416, 0x041E); }
+
+static int dswap_0000_0423(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 16)) return 0;
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    c->r[R_SP] = (uint16_t)alu_op(c, 5, c->r[R_SP], 2, 1);
+    c->r[R_AX] = (uint16_t)alu_op(c, 5, c->r[R_AX], c->r[R_AX], 1);
+    cpu_push16(c, c->r[R_AX]);
+    cpu_push16(c, seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 0x0Au)));
+    cpu_push16(c, seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 8u)));
+    cpu_push16(c, c->r[R_AX]);
+    cpu_push16(c, seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4u)));
+    c->icount += 9;
+    if (!guest_call(m, 0x0599, 0x0439)) return 1;
+    if (!room(c, 8)) { c->ip = 0x0439; return 1; }
+    c->r[R_BX] = cpu_pop16(c);
+    c->r[R_BX] = cpu_pop16(c);
+    seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 2u), c->r[R_AX]);
+    cpu_push16(c, c->r[R_AX]);
+    c->icount += 4;
+    if (!guest_call(m, 0x0F7E, 0x0442)) return 1;
+    if (!room(c, 6)) { c->ip = 0x0442; return 1; }
+    c->r[R_SP] = (uint16_t)alu_op(c, 0, c->r[R_SP], 8, 1);
+    cpu_push16(c, seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 6u)));
+    cpu_push16(c, seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 2u)));
+    c->icount += 3;
+    if (!guest_call(m, 0x0A42, 0x044E)) return 1;
+    if (!room(c, 6)) { c->ip = 0x044E; return 1; }
+    c->r[R_BX] = cpu_pop16(c);
+    c->r[R_BX] = cpu_pop16(c);
+    cpu_push16(c, seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 2u)));
+    c->icount += 3;
+    if (!guest_call(m, 0x0647, 0x0456)) return 1;
+    if (!room(c, 5)) { c->ip = 0x0456; return 1; }
+    c->r[R_BX] = cpu_pop16(c);
+    c->r[R_SP] = c->r[R_BP];
+    c->r[R_BP] = cpu_pop16(c);
+    c->icount += 4;
+    near_ret(c);
+    return 1;
+}
+
+static int dswap_0000_045b(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 16)) return 0;
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    c->r[R_SP] = (uint16_t)alu_op(c, 5, c->r[R_SP], 4, 1);
+    cpu_push16(c, seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 0x0Au)));
+    cpu_push16(c, seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 8u)));
+    cpu_push16(c, seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 6u)));
+    cpu_push16(c, seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 0x0Cu)));
+    c->r[R_AX] = (uint16_t)alu_op(c, 5, c->r[R_AX], c->r[R_AX], 1);
+    cpu_push16(c, c->r[R_AX]);
+    cpu_push16(c, seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4u)));
+    c->icount += 10;
+    if (!guest_call(m, 0x05F0, 0x0476)) return 1;
+    if (!room(c, 8)) { c->ip = 0x0476; return 1; }
+    c->r[R_BX] = cpu_pop16(c);
+    c->r[R_BX] = cpu_pop16(c);
+    seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 4u), c->r[R_AX]);
+    cpu_push16(c, c->r[R_AX]);
+    c->icount += 4;
+    if (!guest_call(m, 0x0723, 0x047F)) return 1;
+    if (!room(c, 6)) { c->ip = 0x047F; return 1; }
+    c->r[R_SP] = (uint16_t)alu_op(c, 0, c->r[R_SP], 0x0Au, 1);
+    seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 2u), c->r[R_AX]);
+    cpu_push16(c, seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 4u)));
+    c->icount += 3;
+    if (!guest_call(m, 0x0647, 0x048B)) return 1;
+    if (!room(c, 6)) { c->ip = 0x048B; return 1; }
+    c->r[R_BX] = cpu_pop16(c);
+    c->r[R_AX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 2u));
+    c->r[R_SP] = c->r[R_BP];
+    c->r[R_BP] = cpu_pop16(c);
+    c->icount += 5;
+    near_ret(c);
+    return 1;
+}
+
+static int dswap_0000_04bf(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 8)) return 0;
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    cpu_push16(c, seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4u)));
+    c->icount += 3;
+    if (!guest_call(m, 0x0506, 0x04C8)) return 1;
+    if (!room(c, 8)) { c->ip = 0x04C8; return 1; }
+    c->r[R_BX] = cpu_pop16(c);
+    c->r[R_AX] = (uint16_t)alu_op(c, 1, c->r[R_AX], c->r[R_AX], 1);
+    c->icount += 3;
+    if (!x86_cond(c, 4)) {
+        c->r[R_AX] = 0x00B2u;
+        cpu_push16(c, c->r[R_AX]);
+        c->icount += 2;
+        if (!guest_call(m, 0x0F42, 0x04D4)) return 1;
+        if (!room(c, 6)) { c->ip = 0x04D4; return 1; }
+        c->r[R_BX] = cpu_pop16(c);
+        c->r[R_AX] = (uint16_t)alu_op(c, 5, c->r[R_AX], c->r[R_AX], 1);
+        cpu_push16(c, c->r[R_AX]);
+        c->icount += 3;
+        if (!guest_call(m, 0x0219, 0x04DB)) return 1;
+        if (!room(c, 5)) { c->ip = 0x04DB; return 1; }
+        c->r[R_BX] = cpu_pop16(c);
+        c->icount += 1;
+    }
+    c->r[R_SP] = c->r[R_BP];
+    c->r[R_BP] = cpu_pop16(c);
+    c->icount += 3;
+    near_ret(c);
+    return 1;
+}
+
+static int dswap_0000_0563(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 8)) return 0;
+    cpu_push16(c, c->seg[S_DS]);
+    cpu_push16(c, c->r[R_AX]);
+    c->r[R_AX] = seg_read16(c, c->seg[S_CS], 0x0566u);
+    c->seg[S_DS] = c->r[R_AX];
+    seg_write8(c, c->seg[S_DS], 0x00C8u, 0xFFu);
+    c->r[R_AX] = cpu_pop16(c);
+    c->seg[S_DS] = cpu_pop16(c);
+    c->ip = cpu_pop16(c);
+    c->seg[S_CS] = cpu_pop16(c);
+    c->flags = cpu_pop16(c);
+    if (c->int_depth > 0) c->int_depth--;
+    c->icount += 8;
+    return 1;
+}
+
+static int dswap_0000_0572(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 6)) return 0;
+    set_r8(c, R_AH, 0x1A);
+    c->r[R_DX] = 0x0105u;
+    c->icount += 2;
+    if (!sm4_int(m, 0x0577)) return 1;
+    if (!room(c, 5)) { c->ip = 0x0579; return 1; }
+    set_r8(c, R_AH, 0x11);
+    c->r[R_DX] = 0x00D9u;
+    c->icount += 2;
+    if (!sm4_int(m, 0x057E)) return 1;
+    if (!room(c, 6)) { c->ip = 0x0580; return 1; }
+    set_r8(c, R_AL, (uint8_t)alu_op(c, 1, get_r8(c, R_AL), get_r8(c, R_AL), 0));
+    c->icount += 2;
+    if (!x86_cond(c, 4)) { c->icount += 1; near_ret(c); return 1; }
+    set_r8(c, R_AH, (uint8_t)alu_op(c, 6, get_r8(c, R_AH), get_r8(c, R_AH), 0));
+    c->r[R_BX] = 0xFFFFu;
+    c->icount += 2;
+    for (;;) {
+        if (!room(c, 7)) { c->ip = 0x0589; return 1; }
+        c->r[R_BX] = (uint16_t)alu_inc(c, c->r[R_BX], 1);
+        uint8_t al = seg_read8(c, c->seg[S_DS], (uint16_t)(c->r[R_BX] + 0x00D2u));
+        set_r8(c, R_AL, al);
+        al = (uint8_t)alu_op(c, 1, al, al, 0);
+        set_r8(c, R_AL, al);
+        c->icount += 4;
+        if (x86_cond(c, 4)) break;
+        uint8_t b = seg_read8(c, c->seg[S_DS], (uint16_t)(c->r[R_BX] + 0x010Du));
+        al = (uint8_t)alu_op(c, 5, al, b, 0);
+        set_r8(c, R_AL, al);
+        c->icount += 2;
+        if (!x86_cond(c, 4)) break;
+    }
+    c->icount += 1;
+    near_ret(c);
+    return 1;
+}
+
+static int dswap_0000_05f0(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 16)) return 0;
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    cpu_push16(c, c->r[R_DI]);
+    cpu_push16(c, c->r[R_SI]);
+    cpu_push16(c, c->seg[S_ES]);
+    cpu_push16(c, c->r[R_BP]);
+    set_r8(c, R_AH, 0x3C);
+    c->r[R_CX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 6u));
+    c->r[R_BX] = c->seg[S_SS];
+    c->seg[S_DS] = c->r[R_BX];
+    c->r[R_DX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4u));
+    c->icount += 11;
+    if (!sm4_int(m, 0x0603)) return 1;
+    if (!room(c, 12)) { c->ip = 0x0605; return 1; }
+    c->icount += 1;
+    if (!(c->flags & 1u)) {
+        seg_write16(c, c->seg[S_DS], 0x03EFu, 0x0200u);
+        c->r[R_BP] = cpu_pop16(c);
+        c->seg[S_ES] = cpu_pop16(c);
+        c->r[R_SI] = cpu_pop16(c);
+        c->r[R_DI] = cpu_pop16(c);
+        c->r[R_SP] = c->r[R_BP];
+        c->r[R_BP] = cpu_pop16(c);
+        c->icount += 8;
+        near_ret(c);
+        return 1;
+    }
+    alu_op(c, 7, c->r[R_AX], 2, 1);
+    c->icount += 2;
+    if (x86_cond(c, 4)) {
+    err_387:
+        c->r[R_BX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4u));
+        c->r[R_AX] = 0x0387u;
+        c->r[R_CX] = 0xFFFFu;
+        c->icount += 4;
+        c->ip = 0x0754;
+        return 1;
+    }
+    alu_op(c, 7, c->r[R_AX], 3, 1);
+    c->icount += 2;
+    if (x86_cond(c, 4)) goto err_387;
+    alu_op(c, 7, c->r[R_AX], 4, 1);
+    c->icount += 2;
+    if (x86_cond(c, 4)) {
+        c->r[R_CX] = 0xFFFFu;
+        c->r[R_BX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4u));
+        c->r[R_AX] = 0x0397u;
+        c->icount += 4;
+        c->ip = 0x0754;
+        return 1;
+    }
+    c->r[R_CX] = c->r[R_AX];
+    c->r[R_AX] = 0x03B2u;
+    c->r[R_BX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4u));
+    c->icount += 4;
+    c->ip = 0x0754;
+    return 1;
+}
+
+static int dswap_0000_0693(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 16)) return 0;
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    cpu_push16(c, c->r[R_DI]);
+    cpu_push16(c, c->r[R_SI]);
+    cpu_push16(c, c->seg[S_ES]);
+    cpu_push16(c, c->r[R_BP]);
+    cpu_push16(c, c->seg[S_DS]);
+    set_r8(c, R_AH, 0x3F);
+    c->r[R_BX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 0x0Au));
+    c->seg[S_DS] = c->r[R_BX];
+    c->r[R_BX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4u));
+    c->r[R_CX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 6u));
+    c->r[R_DX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 8u));
+    c->icount += 13;
+    if (!sm4_int(m, 0x06AB)) return 1;
+    if (!room(c, 10)) { c->ip = 0x06AD; return 1; }
+    c->seg[S_DS] = cpu_pop16(c);
+    c->icount += 2;
+    if (c->flags & 1u) {
+        c->r[R_DX] = 0x03D2u;
+        c->r[R_CX] = 0xFFFFu;
+        c->icount += 3;
+        c->ip = 0x076F;
+        return 1;
+    }
+    c->r[R_BP] = cpu_pop16(c);
+    c->seg[S_ES] = cpu_pop16(c);
+    c->r[R_SI] = cpu_pop16(c);
+    c->r[R_DI] = cpu_pop16(c);
+    c->r[R_SP] = c->r[R_BP];
+    c->r[R_BP] = cpu_pop16(c);
+    c->icount += 7;
+    near_ret(c);
+    return 1;
+}
+
+static int dswap_0000_06c1(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 18)) return 0;
+    cpu_push16(c, c->seg[S_DS]);
+    cpu_push16(c, c->seg[S_ES]);
+    cpu_push16(c, c->r[R_SI]);
+    cpu_push16(c, c->r[R_DI]);
+    c->r[R_AX] = c->seg[S_DS];
+    c->seg[S_ES] = c->r[R_AX];
+    c->seg[S_DS] = seg_read16(c, c->seg[S_SS], 0x03E9u);
+    c->r[R_CX] = 0x0100u;
+    c->r[R_SI] = seg_read16(c, c->seg[S_SS], 0x03EBu);
+    c->r[R_DI] = 0x0187u;
+    c->icount += 10;
+    while (c->r[R_CX]) {
+        if (!room(c, 6)) { c->ip = 0x06D9; return 1; }
+        uint16_t w = seg_read16(c, c->seg[S_DS], c->r[R_SI]);
+        seg_write16(c, c->seg[S_ES], c->r[R_DI], w);
+        int delta = (c->flags & 0x0400u) ? -2 : 2;
+        c->r[R_SI] = (uint16_t)(c->r[R_SI] + delta);
+        c->r[R_DI] = (uint16_t)(c->r[R_DI] + delta);
+        c->r[R_CX]--;
+        c->icount += 1;
+    }
+    if (!room(c, 8)) { c->ip = 0x06DB; return 1; }
+    uint16_t eb = seg_read16(c, c->seg[S_SS], 0x03EBu);
+    seg_write16(c, c->seg[S_SS], 0x03EBu, (uint16_t)alu_op(c, 0, eb, 0x0200u, 1));
+    c->r[R_AX] = 0x0200u;
+    c->r[R_DI] = cpu_pop16(c);
+    c->r[R_SI] = cpu_pop16(c);
+    c->seg[S_ES] = cpu_pop16(c);
+    c->seg[S_DS] = cpu_pop16(c);
+    c->icount += 7;
+    near_ret(c);
+    return 1;
+}
+
+static int dswap_0000_070b(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 12)) return 0;
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    cpu_push16(c, c->r[R_DI]);
+    cpu_push16(c, c->r[R_SI]);
+    cpu_push16(c, c->seg[S_ES]);
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_AX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4u));
+    seg_write16(c, c->seg[S_DS], 0x03F1u, c->r[R_AX]);
+    c->icount += 8;
+    if (!guest_call(m, 0x06EA, 0x071B)) return 1;
+    if (!room(c, 8)) { c->ip = 0x071B; return 1; }
+    c->r[R_BP] = cpu_pop16(c);
+    c->seg[S_ES] = cpu_pop16(c);
+    c->r[R_SI] = cpu_pop16(c);
+    c->r[R_DI] = cpu_pop16(c);
+    c->r[R_SP] = c->r[R_BP];
+    c->r[R_BP] = cpu_pop16(c);
+    c->icount += 7;
+    near_ret(c);
+    return 1;
+}
+
+static int dswap_0000_0723(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 16)) return 0;
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    cpu_push16(c, c->r[R_DI]);
+    cpu_push16(c, c->r[R_SI]);
+    cpu_push16(c, c->seg[S_ES]);
+    cpu_push16(c, c->r[R_BP]);
+    cpu_push16(c, c->seg[S_DS]);
+    set_r8(c, R_AH, 0x40);
+    c->r[R_BX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 0x0Au));
+    c->seg[S_DS] = c->r[R_BX];
+    c->r[R_BX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4u));
+    c->r[R_CX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 6u));
+    c->r[R_DX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 8u));
+    c->r[R_DX] = (uint16_t)alu_op(c, 0, c->r[R_DX], seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 0x0Cu)), 1);
+    c->icount += 14;
+    if (!sm4_int(m, 0x073E)) return 1;
+    if (!room(c, 10)) { c->ip = 0x0740; return 1; }
+    c->seg[S_DS] = cpu_pop16(c);
+    c->icount += 2;
+    if (c->flags & 1u) {
+        c->r[R_DX] = 0x03DDu;
+        c->r[R_CX] = 0xFFFFu;
+        c->icount += 3;
+        c->ip = 0x076F;
+        return 1;
+    }
+    c->r[R_BP] = cpu_pop16(c);
+    c->seg[S_ES] = cpu_pop16(c);
+    c->r[R_SI] = cpu_pop16(c);
+    c->r[R_DI] = cpu_pop16(c);
+    c->r[R_SP] = c->r[R_BP];
+    c->r[R_BP] = cpu_pop16(c);
+    c->icount += 7;
+    near_ret(c);
+    return 1;
+}
+
+static int dswap_008b3_008c6_common(machine_t *m, int from_8c6)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 16)) return 0;
+    if (!from_8c6) {
+        cpu_push16(c, c->r[R_BP]);
+        c->r[R_BP] = c->r[R_SP];
+        cpu_push16(c, c->r[R_DI]);
+        cpu_push16(c, c->r[R_SI]);
+        cpu_push16(c, c->seg[S_ES]);
+        cpu_push16(c, c->seg[S_DS]);
+        cpu_push16(c, c->r[R_BP]);
+        c->r[R_AX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4u));
+        seg_write8(c, c->seg[S_DS], 0x0B02u, 0);
+        c->icount += 10;
+    } else {
+        seg_write8(c, c->seg[S_DS], 0x0B02u, 1);
+        c->icount += 1;
+    }
+    c->seg[S_ES] = c->r[R_AX];
+    set_r8(c, R_AH, 0x49);
+    c->icount += 2;
+    if (!sm4_int(m, 0x08CF)) return 1;
+    if (!room(c, 12)) { c->ip = 0x08D1; return 1; }
+    c->icount += 1;
+    if (c->flags & 1u) {
+        c->r[R_DX] = 0x0B07u;
+        set_r8(c, R_AH, 9);
+        c->icount += 2;
+        if (!sm4_int(m, 0x08D8)) return 1;
+        if (!room(c, 4)) { c->ip = 0x08DA; return 1; }
+        c->r[R_AX] = 0x4C00u;
+        c->icount += 2;
+        if (!sm4_int(m, 0x08F0)) return 1;
+        c->ip = 0x08F2;
+        return 1;
+    }
+    alu_op(c, 7, seg_read8(c, c->seg[S_DS], 0x0B02u), 0, 0);
+    c->icount += 2;
+    if (x86_cond(c, 4)) {
+        c->r[R_BP] = cpu_pop16(c);
+        c->seg[S_DS] = cpu_pop16(c);
+        c->seg[S_ES] = cpu_pop16(c);
+        c->r[R_SI] = cpu_pop16(c);
+        c->r[R_DI] = cpu_pop16(c);
+        c->r[R_SP] = c->r[R_BP];
+        c->r[R_BP] = cpu_pop16(c);
+        c->icount += 7;
+    }
+    c->icount += 1;
+    near_ret(c);
+    return 1;
+}
+
+static int dswap_0000_08b3(machine_t *m) { return dswap_008b3_008c6_common(m, 0); }
+static int dswap_0000_08c6(machine_t *m) { return dswap_008b3_008c6_common(m, 1); }
+
+static int dswap_pic_decode_common(machine_t *m, int mode)
+{
+    /* mode 0: 00966, mode 1: 009CE, mode 2: 00A42 */
+    cpu_t *c = &m->cpu;
+    if (!room(c, 20)) return 0;
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    cpu_push16(c, c->r[R_DI]);
+    cpu_push16(c, c->r[R_SI]);
+    cpu_push16(c, c->seg[S_ES]);
+    cpu_push16(c, c->r[R_BP]);
+    if (mode == 1) {
+        c->r[R_AX] = 0x06C1u;
+        seg_write16(c, c->seg[S_DS], 0x2470u, c->r[R_AX]);
+        seg_write16(c, c->seg[S_DS], 0x03EFu, 0x0200u);
+        seg_write16(c, c->seg[S_DS], 0x03EBu, 0);
+        c->r[R_AX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4u));
+        seg_write16(c, c->seg[S_DS], 0x03E9u, c->r[R_AX]);
+        c->icount += 12;
+    } else {
+        c->r[R_AX] = 0x06EAu;
+        seg_write16(c, c->seg[S_DS], 0x2470u, c->r[R_AX]);
+        c->r[R_AX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4u));
+        seg_write16(c, c->seg[S_DS], 0x03F1u, c->r[R_AX]);
+        c->icount += 10;
+    }
+    c->r[R_AX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 6u));
+    c->seg[S_ES] = c->r[R_AX];
+    c->icount += 2;
+    uint16_t call_0a03 = (mode == 0) ? 0x097Eu : (mode == 1) ? 0x09F2u : 0x0A5Au;
+    uint16_t ret_0a03  = (mode == 0) ? 0x0983u : (mode == 1) ? 0x09F7u : 0x0A5Fu;
+    if (!guest_call_far(m, call_0a03, ret_0a03)) return 1;
+    if (!room(c, 4)) { c->ip = ret_0a03; return 1; }
+    uint16_t ret_aaa = (uint16_t)(ret_0a03 + 3u);
+    if (!guest_call(m, 0x0AAA, ret_aaa)) return 1;
+    if (!room(c, 10)) { c->ip = ret_aaa; return 1; }
+    seg_write16(c, c->seg[S_DS], 0x246Eu, 0);
+    seg_write16(c, c->seg[S_DS], 0x2466u, 0xFA00u);
+    c->icount += 2;
+    uint16_t loop_ip  = (mode == 0) ? 0x0992u : (mode == 1) ? 0x0A06u : 0x0A6Eu;
+    uint16_t call_9fe = (uint16_t)(loop_ip + 4u);
+    uint16_t ret_9fe  = (uint16_t)(loop_ip + 9u);
+    uint16_t ret_aab  = (uint16_t)(ret_9fe + 6u);
+    uint16_t call_9db = (uint16_t)(ret_aab + 11u);
+    uint16_t ret_9db  = (uint16_t)(call_9db + 5u);
+    uint16_t call_9ef = (uint16_t)(ret_9db + 4u);
+    uint16_t ret_9ef  = (uint16_t)(call_9ef + 5u);
+    for (;;) {
+        if (!room(c, 4)) { c->ip = loop_ip; return 1; }
+        c->r[R_DI] = seg_read16(c, c->seg[S_DS], 0x246Eu);
+        c->icount += 1;
+        if (!guest_call_far(m, call_9fe, ret_9fe)) return 1;
+        if (!room(c, 4)) { c->ip = ret_9fe; return 1; }
+        seg_write16(c, c->seg[S_DS], 0x246Au, c->r[R_AX]);
+        c->icount += 1;
+        if (!guest_call(m, 0x0AAB, ret_aab)) return 1;
+        if (!room(c, 6)) { c->ip = ret_aab; return 1; }
+        c->r[R_DI] = seg_read16(c, c->seg[S_DS], 0x246Au);
+        c->r[R_BP] = 0x2326u;
+        c->r[R_BX] = seg_read16(c, c->seg[S_DS], 0x246Eu);
+        c->icount += 3;
+        if (!guest_call_far(m, call_9db, ret_9db)) return 1;
+        if (!room(c, 4)) { c->ip = ret_9db; return 1; }
+        c->r[R_DI] = seg_read16(c, c->seg[S_DS], 0x246Au);
+        c->icount += 1;
+        if (!guest_call_far(m, call_9ef, ret_9ef)) return 1;
+        if (!room(c, 10)) { c->ip = ret_9ef; return 1; }
+        uint16_t row = (uint16_t)alu_inc(c, seg_read16(c, c->seg[S_DS], 0x246Eu), 1);
+        seg_write16(c, c->seg[S_DS], 0x246Eu, row);
+        uint16_t rem = (uint16_t)alu_op(c, 5, seg_read16(c, c->seg[S_DS], 0x2466u), 0x0140u, 1);
+        seg_write16(c, c->seg[S_DS], 0x2466u, rem);
+        c->icount += 3;
+        if (x86_cond(c, 4)) break;
+    }
+    c->r[R_BP] = cpu_pop16(c);
+    c->seg[S_ES] = cpu_pop16(c);
+    c->r[R_SI] = cpu_pop16(c);
+    c->r[R_DI] = cpu_pop16(c);
+    c->r[R_SP] = c->r[R_BP];
+    c->r[R_BP] = cpu_pop16(c);
+    c->icount += 7;
+    near_ret(c);
+    return 1;
+}
+
+static int dswap_0000_0966(machine_t *m) { return dswap_pic_decode_common(m, 0); }
+static int dswap_0000_09ce(machine_t *m) { return dswap_pic_decode_common(m, 1); }
+static int dswap_0000_0a42(machine_t *m) { return dswap_pic_decode_common(m, 2); }
+
+static int dswap_0000_0d46(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 4)) return 0;
+    cpu_push16(c, c->r[R_AX]);
+    c->icount += 1;
+    if (!guest_call(m, 0x1136, 0x0D4A)) return 1;
+    if (!room(c, 2)) { c->ip = 0x0D4A; return 1; }
+    if (!guest_call(m, 0x13B5, 0x0D4D)) return 1;
+    if (!room(c, 10)) { c->ip = 0x0D4D; return 1; }
+    alu_op(c, 7, seg_read16(c, c->seg[S_SS], 0x28D8u), 0xD6D6u, 1);
+    c->icount += 2;
+    if (x86_cond(c, 4)) {
+        c->r[R_AX] = cpu_pop16(c);
+        cpu_push16(c, c->r[R_AX]);
+        uint16_t fn = seg_read16(c, c->seg[S_SS], 0x28DCu);
+        c->icount += 2;
+        if (!guest_call(m, fn, 0x0D5D)) return 1;
+        if (!room(c, 6)) { c->ip = 0x0D5D; return 1; }
+    }
+    c->r[R_AX] = 0x00FFu;
+    cpu_push16(c, c->r[R_AX]);
+    uint16_t fn2 = seg_read16(c, c->seg[S_DS], 0x268Au);
+    c->icount += 2;
+    if (!guest_call(m, fn2, 0x0D65)) return 1;
+    if (!room(c, 2)) { c->ip = 0x0D65; return 1; }
+    c->r[R_AX] = (uint16_t)alu_op(c, 4, c->r[R_AX], 2, 1);
+    c->icount += 1;
+    c->ip = 0x0D68;
+    return 1;
+}
+
+static int dswap_0000_0ffc(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 27)) return 0;
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    cpu_push16(c, c->r[R_SI]);
+    cpu_push16(c, c->r[R_DI]);
+    c->r[R_SP] = (uint16_t)alu_op(c, 5, c->r[R_SP], 0x0Au, 1);
+    seg_write8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x0Au), 0xCDu);
+    c->r[R_AX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4u));
+    seg_write8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 9u), (uint8_t)c->r[R_AX]);
+    c->icount += 8;
+    alu_op(c, 7, (uint8_t)c->r[R_AX], 0x25u, 0);
+    c->icount += 2;
+    int need_popf = x86_cond(c, 4);
+    if (!need_popf) {
+        alu_op(c, 7, (uint8_t)c->r[R_AX], 0x26u, 0);
+        c->icount += 2;
+        need_popf = x86_cond(c, 4);
+    }
+    if (need_popf) {
+        seg_write8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 6u), 0xCBu);
+        seg_write8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 7u), 0x44u);
+        seg_write8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 8u), 0x44u);
+        c->icount += 3;
+    } else {
+        seg_write8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 8u), 0xCBu);
+        c->icount += 2;
+    }
+    seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x0Cu), c->seg[S_SS]);
+    c->r[R_AX] = (uint16_t)(c->r[R_BP] - 0x0Au);
+    seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x0Eu), c->r[R_AX]);
+    c->r[R_DI] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 6u));
+    c->r[R_AX] = seg_read16(c, c->seg[S_DS], c->r[R_DI]);
+    c->r[R_BX] = seg_read16(c, c->seg[S_DS], (uint16_t)(c->r[R_DI] + 2u));
+    c->r[R_CX] = seg_read16(c, c->seg[S_DS], (uint16_t)(c->r[R_DI] + 4u));
+    c->r[R_DX] = seg_read16(c, c->seg[S_DS], (uint16_t)(c->r[R_DI] + 6u));
+    c->r[R_SI] = seg_read16(c, c->seg[S_DS], (uint16_t)(c->r[R_DI] + 8u));
+    c->r[R_DI] = seg_read16(c, c->seg[S_DS], (uint16_t)(c->r[R_DI] + 0x0Au));
+    cpu_push16(c, c->r[R_BP]);
+    uint16_t tgt_off = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x0Eu));
+    uint16_t tgt_seg = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x0Cu));
+    c->icount += 11;
+    if (!guest_call_far_to(m, tgt_seg, tgt_off, 0x1049)) return 1;
+    if (!room(c, 22)) { c->ip = 0x1049; return 1; }
+    c->r[R_BP] = cpu_pop16(c);
+    c->flags &= (uint16_t)~0x0400u;
+    cpu_push16(c, c->r[R_DI]);
+    c->r[R_DI] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 8u));
+    seg_write16(c, c->seg[S_DS], c->r[R_DI], c->r[R_AX]);
+    seg_write16(c, c->seg[S_DS], (uint16_t)(c->r[R_DI] + 2u), c->r[R_BX]);
+    seg_write16(c, c->seg[S_DS], (uint16_t)(c->r[R_DI] + 4u), c->r[R_CX]);
+    seg_write16(c, c->seg[S_DS], (uint16_t)(c->r[R_DI] + 6u), c->r[R_DX]);
+    seg_write16(c, c->seg[S_DS], (uint16_t)(c->r[R_DI] + 8u), c->r[R_SI]);
+    seg_write16(c, c->seg[S_DS], (uint16_t)(c->r[R_DI] + 0x0Au), cpu_pop16(c));
+    c->icount += 11;
+    if (c->flags & 1u) {
+        if (!guest_call(m, 0x140C, 0x1069)) return 1;
+        if (!room(c, 10)) { c->ip = 0x1069; return 1; }
+        c->r[R_SI] = 1u;
+        c->r[R_AX] = seg_read16(c, c->seg[S_DS], c->r[R_DI]);
+        c->icount += 2;
+    } else {
+        c->r[R_SI] = (uint16_t)alu_op(c, 6, c->r[R_SI], c->r[R_SI], 1);
+        c->icount += 2;
+    }
+    seg_write16(c, c->seg[S_DS], (uint16_t)(c->r[R_DI] + 0x0Cu), c->r[R_SI]);
+    c->r[R_SP] = (uint16_t)alu_op(c, 0, c->r[R_SP], 0x0Au, 1);
+    c->r[R_DI] = cpu_pop16(c);
+    c->r[R_SI] = cpu_pop16(c);
+    c->r[R_SP] = c->r[R_BP];
+    c->r[R_BP] = cpu_pop16(c);
+    c->icount += 7;
+    near_ret(c);
+    return 1;
+}
+
+static int dswap_0000_10d8(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 8)) return 0;
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    set_r8(c, R_DL, seg_read8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4u)));
+    c->r[R_DX] = (uint16_t)alu_dec(c, c->r[R_DX], 1);
+    set_r8(c, R_AH, 0x0Eu);
+    c->icount += 5;
+    if (!sm4_int(m, 0x10E1)) return 1;
+    if (!room(c, 4)) { c->ip = 0x10E3; return 1; }
+    set_r8(c, R_AH, 0x19u);
+    c->icount += 1;
+    if (!sm4_int(m, 0x10E5)) return 1;
+    if (!room(c, 8)) { c->ip = 0x10E7; return 1; }
+    c->r[R_AX] = (uint16_t)alu_inc(c, c->r[R_AX], 1);
+    alu_op(c, 7, get_r8(c, R_AL), seg_read8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4u)), 0);
+    c->r[R_AX] = 0xFFFFu;
+    c->icount += 4;
+    if (x86_cond(c, 4)) {
+        c->r[R_AX] = (uint16_t)alu_inc(c, c->r[R_AX], 1);
+        c->icount += 1;
+    }
+    c->r[R_BP] = cpu_pop16(c);
+    c->icount += 2;
+    near_ret(c);
+    return 1;
+}
+
+static int dswap_0000_1120(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 8)) return 0;
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    set_r8(c, R_DL, seg_read8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4u)));
+    c->r[R_DX] = (uint16_t)alu_dec(c, c->r[R_DX], 1);
+    set_r8(c, R_AH, 0x0Eu);
+    c->icount += 5;
+    if (!sm4_int(m, 0x1129)) return 1;
+    if (!room(c, 8)) { c->ip = 0x112B; return 1; }
+    set_r8(c, R_AH, 0);
+    c->r[R_BX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 6u));
+    seg_write16(c, c->seg[S_DS], c->r[R_BX], c->r[R_AX]);
+    c->r[R_AX] = (uint16_t)alu_op(c, 6, c->r[R_AX], c->r[R_AX], 1);
+    c->r[R_BP] = cpu_pop16(c);
+    c->icount += 6;
+    near_ret(c);
+    return 1;
+}
+
+static int dswap_0000_1136(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 6)) return 0;
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    c->r[R_AX] = 0x00FCu;
+    cpu_push16(c, c->r[R_AX]);
+    c->icount += 4;
+    if (!guest_call(m, 0x13B5, 0x1140)) return 1;
+    if (!room(c, 4)) { c->ip = 0x1140; return 1; }
+    alu_op(c, 7, seg_read16(c, c->seg[S_DS], 0x26F8u), 0, 1);
+    c->icount += 2;
+    if (!x86_cond(c, 4)) {
+        uint16_t fn = seg_read16(c, c->seg[S_DS], 0x26F8u);
+        if (!guest_call(m, fn, 0x114B)) return 1;
+        if (!room(c, 4)) { c->ip = 0x114B; return 1; }
+    }
+    c->r[R_AX] = 0x00FFu;
+    cpu_push16(c, c->r[R_AX]);
+    c->icount += 2;
+    if (!guest_call(m, 0x13B5, 0x1152)) return 1;
+    if (!room(c, 4)) { c->ip = 0x1152; return 1; }
+    c->r[R_SP] = c->r[R_BP];
+    c->r[R_BP] = cpu_pop16(c);
+    c->icount += 3;
+    near_ret(c);
+    return 1;
+}
+
+static int dswap_0000_1156(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 2)) return 0;
+    c->r[R_AX] = 2u;
+    c->icount += 2;
+    c->ip = 0x0D46;
+    return 1;
+}
+
+static int dswap_out_putc(machine_t *m, uint8_t ch, uint16_t ret_ip)
+{
+    cpu_t *c = &m->cpu;
+    c->r[R_AX] = (uint16_t)(int16_t)(int8_t)ch;
+    cpu_push16(c, c->r[R_DI]);
+    c->r[R_BX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 4u));
+    uint16_t cnt = (uint16_t)alu_dec(c, seg_read16(c, c->seg[S_DS], (uint16_t)(c->r[R_BX] + 2u)), 1);
+    seg_write16(c, c->seg[S_DS], (uint16_t)(c->r[R_BX] + 2u), cnt);
+    c->icount += 5;
+    if (cnt & 0x8000u) {
+        cpu_push16(c, c->seg[S_ES]);
+        cpu_push16(c, c->r[R_CX]);
+        cpu_push16(c, c->r[R_DX]);
+        cpu_push16(c, c->r[R_BX]);
+        cpu_push16(c, c->r[R_AX]);
+        c->icount += 6;
+        if (!guest_call(m, 0x1440, 0x1B1D)) return 0;
+        if (!room(c, 8)) { c->ip = 0x1B1D; return 0; }
+        c->r[R_SP] = (uint16_t)alu_op(c, 0, c->r[R_SP], 4, 1);
+        c->r[R_DX] = cpu_pop16(c);
+        c->r[R_CX] = cpu_pop16(c);
+        c->seg[S_ES] = cpu_pop16(c);
+        alu_op(c, 7, c->r[R_AX], 0xFFFFu, 1);
+        c->icount += 6;
+        if (x86_cond(c, 4)) {
+            c->r[R_DI] = cpu_pop16(c);
+            c->icount += 2;
+            (void)ret_ip;
+            return 1;
+        }
+    } else {
+        uint16_t ptr = seg_read16(c, c->seg[S_DS], c->r[R_BX]);
+        seg_write16(c, c->seg[S_DS], c->r[R_BX], (uint16_t)alu_inc(c, ptr, 1));
+        seg_write8(c, c->seg[S_DS], ptr, get_r8(c, R_AL));
+        c->icount += 4;
+    }
+    c->r[R_AX] = (uint16_t)alu_op(c, 6, c->r[R_AX], c->r[R_AX], 1);
+    c->r[R_DI] = cpu_pop16(c);
+    c->icount += 3;
+    return 1;
+}
+
+static int dswap_out_write_str(machine_t *m, uint16_t ret_ip)
+{
+    cpu_t *c = &m->cpu;
+    if (!c->r[R_CX]) { c->icount += 2; return 1; }
+    c->r[R_SI] = c->r[R_DI];
+    uint16_t tot = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 8u));
+    seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 8u), (uint16_t)alu_op(c, 0, tot, c->r[R_CX], 1));
+    cpu_push16(c, c->r[R_DI]);
+    c->r[R_DI] = (uint16_t)alu_op(c, 6, c->r[R_DI], c->r[R_DI], 1);
+    c->icount += 5;
+    while (c->r[R_CX]) {
+        if (!room(c, 22)) { c->ip = 0x1B34; return 0; }
+        uint8_t ch = seg_read8(c, c->seg[S_ES], c->r[R_SI]);
+        if (c->flags & 0x0400u) c->r[R_SI]--; else c->r[R_SI]++;
+        c->icount += 2;
+        if (!dswap_out_putc(m, ch, 0x1B39)) return 0;
+        c->r[R_DI] = (uint16_t)alu_op(c, 1, c->r[R_DI], c->r[R_AX], 1);
+        c->r[R_CX]--;
+        c->icount += 2;
+    }
+    c->r[R_DI] = (uint16_t)alu_op(c, 1, c->r[R_DI], c->r[R_DI], 1);
+    c->r[R_DI] = cpu_pop16(c);
+    c->icount += 3;
+    if (!x86_cond(c, 4)) {
+        seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 8u), 0xFFFFu);
+        c->icount += 1;
+    }
+    c->icount += 1;
+    (void)ret_ip;
+    return 1;
+}
+
+static int dswap_out_write_pad(machine_t *m, uint16_t ret_ip)
+{
+    cpu_t *c = &m->cpu;
+    if (!c->r[R_CX]) { c->icount += 2; return 1; }
+    uint16_t tot = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 8u));
+    seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 8u), (uint16_t)alu_op(c, 0, tot, c->r[R_CX], 1));
+    cpu_push16(c, c->r[R_DI]);
+    c->r[R_DI] = (uint16_t)alu_op(c, 6, c->r[R_DI], c->r[R_DI], 1);
+    c->icount += 4;
+    while (c->r[R_CX]) {
+        if (!room(c, 22)) { c->ip = 0x1B50; return 0; }
+        c->icount += 2;
+        if (!dswap_out_putc(m, get_r8(c, R_DL), 0x1B55)) return 0;
+        c->r[R_DI] = (uint16_t)alu_op(c, 1, c->r[R_DI], c->r[R_AX], 1);
+        c->r[R_CX]--;
+        c->icount += 2;
+    }
+    c->r[R_DI] = (uint16_t)alu_op(c, 1, c->r[R_DI], c->r[R_DI], 1);
+    c->r[R_DI] = cpu_pop16(c);
+    c->icount += 3;
+    if (!x86_cond(c, 4)) {
+        seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 8u), 0xFFFFu);
+        c->icount += 1;
+    }
+    c->icount += 1;
+    (void)ret_ip;
+    return 1;
+}
+
+static uint16_t dswap_out_get16(cpu_t *c)
+{
+    uint16_t si = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 8u));
+    uint16_t v = seg_read16(c, c->seg[S_DS], si);
+    c->r[R_SI] = (uint16_t)(si + ((c->flags & 0x0400u) ? -2 : 2));
+    seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 8u), c->r[R_SI]);
+    c->r[R_AX] = v;
+    c->icount += 5;
+    return v;
+}
+
+static void dswap_out_get32(cpu_t *c)
+{
+    uint16_t si = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 8u));
+    int d = (c->flags & 0x0400u) ? -2 : 2;
+    uint16_t lo = seg_read16(c, c->seg[S_DS], si);
+    si = (uint16_t)(si + d);
+    uint16_t hi = seg_read16(c, c->seg[S_DS], si);
+    si = (uint16_t)(si + d);
+    c->r[R_SI] = si;
+    c->r[R_AX] = lo;
+    c->r[R_DX] = hi;
+    seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 8u), si);
+    c->icount += 7;
+}
+
+static void dswap_out_getptr(cpu_t *c)
+{
+    if (seg_read8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 4u)) & 0x20u) {
+        dswap_out_get32(c);
+        c->seg[S_ES] = c->r[R_DX];
+        c->r[R_DI] = c->r[R_AX];
+        c->icount += 4;
+    } else {
+        uint16_t ax = dswap_out_get16(c);
+        c->r[R_DI] = ax;
+        ax = (uint16_t)alu_op(c, 1, ax, ax, 1);
+        c->icount += 3;
+        if (x86_cond(c, 4)) c->seg[S_ES] = ax;
+        else c->seg[S_ES] = c->seg[S_DS];
+        c->icount += 2;
+    }
+}
+
+static void dswap_out_digits(cpu_t *c)
+{
+    c->flags |= 0x0400u;
+    cpu_push16(c, c->r[R_DI]);
+    uint16_t tmp = c->r[R_BX]; c->r[R_BX] = c->r[R_AX]; c->r[R_AX] = tmp;
+    c->icount += 4;
+    while ((int16_t)c->r[R_SI] > 0 || c->r[R_BX] != 0 || c->r[R_DX] != 0) {
+        uint32_t hi = c->r[R_DX];
+        uint32_t qh = hi / c->r[R_CX];
+        uint32_t rh = hi % c->r[R_CX];
+        uint32_t lo = (rh << 16) | c->r[R_BX];
+        uint32_t ql = lo / c->r[R_CX];
+        uint32_t rl = lo % c->r[R_CX];
+        c->r[R_DX] = (uint16_t)qh;
+        c->r[R_BX] = (uint16_t)ql;
+        uint8_t dig = (uint8_t)(rl + 0x30u);
+        if (dig > 0x39u) dig = (uint8_t)(dig + seg_read8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 1u)));
+        seg_write8(c, c->seg[S_ES], c->r[R_DI], dig);
+        c->r[R_DI]--;
+        c->r[R_AX] = c->r[R_DX];
+        c->r[R_SI]--;
+        c->icount += 14;
+    }
+    uint16_t orig = cpu_pop16(c);
+    c->r[R_CX] = (uint16_t)alu_op(c, 5, orig, c->r[R_DI], 1);
+    c->r[R_DI] = (uint16_t)alu_inc(c, c->r[R_DI], 1);
+    c->flags &= (uint16_t)~0x0400u;
+    c->icount += 5;
+}
+
+static int dswap_0000_16c6(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 16)) return 0;
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    c->r[R_AX] = 0x0171u;
+    c->icount += 3;
+    if (!guest_call(m, 0x1C24, 0x16CF)) return 1;
+    if (!room(c, 16)) { c->ip = 0x16CF; return 1; }
+    cpu_push16(c, c->r[R_SI]);
+    cpu_push16(c, c->r[R_DI]);
+    c->r[R_AX] = 0;
+    seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 8u), 0);
+    seg_write8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 5u), 0);
+    c->icount += 5;
+    for (;;) {
+        if (!room(c, 32)) { c->ip = 0x16D9; return 1; }
+        uint16_t fmt = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 6u));
+        uint8_t ch = seg_read8(c, c->seg[S_DS], fmt);
+        c->r[R_SI] = (uint16_t)(fmt + ((c->flags & 0x0400u) ? -1 : 1));
+        seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 6u), c->r[R_SI]);
+        seg_write8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 2u), ch);
+        set_r8(c, R_AL, ch);
+        c->icount += 6;
+        if (ch == 0 || (int16_t)seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 8u)) < 0) {
+            c->r[R_AX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 8u));
+            c->r[R_DI] = cpu_pop16(c);
+            c->r[R_SI] = cpu_pop16(c);
+            c->r[R_SP] = c->r[R_BP];
+            c->r[R_BP] = cpu_pop16(c);
+            c->icount += 7;
+            near_ret(c);
+            return 1;
+        }
+        uint8_t idx = (uint8_t)(ch - 0x20u);
+        uint8_t cls = (idx <= 0x58u) ? (seg_read8(c, c->seg[S_DS], (uint16_t)(0x2858u + idx)) & 0x0Fu) : 0;
+        uint8_t st = seg_read8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 5u));
+        uint8_t next_st = (uint8_t)(seg_read8(c, c->seg[S_DS], (uint16_t)(0x2858u + ((cls << 3) + st))) >> 4);
+        seg_write8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 5u), next_st);
+        c->r[R_AX] = next_st;
+        c->r[R_BX] = (uint16_t)(next_st << 1);
+        c->icount += 14;
+        switch (next_st) {
+        case 0:
+            set_r8(c, R_DL, ch);
+            c->r[R_CX] = 1;
+            if (!dswap_out_write_pad(m, 0x1725)) return 1;
+            continue;
+        case 1:
+            seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x10u), 0);
+            seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x0Au), 0);
+            seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x12u), 0);
+            seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 4u), 0);
+            seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x0Cu), 0xFFFFu);
+            c->r[R_AX] = 0xFFFFu;
+            c->icount += 8;
+            continue;
+        case 2: {
+            uint8_t f = seg_read8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 4u));
+            if (ch == '-') f |= 4;
+            else if (ch == '+') f |= 1;
+            else if (ch == ' ') f |= 2;
+            else if (ch == '#') f |= 0x80;
+            else f |= 8;
+            seg_write8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 4u), f);
+            c->icount += 4;
+            continue;
+        }
+        case 3:
+            if (ch == '*') {
+                int16_t w = (int16_t)dswap_out_get16(c);
+                if (w < 0) {
+                    w = (int16_t)(-w);
+                    seg_write8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 4u),
+                               (uint8_t)(seg_read8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 4u)) | 4u));
+                }
+                c->r[R_AX] = (uint16_t)w;
+            } else {
+                uint16_t w = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x0Au));
+                c->r[R_AX] = (uint16_t)(w * 10u + (ch - '0'));
+            }
+            seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x0Au), c->r[R_AX]);
+            c->icount += 6;
+            continue;
+        case 4:
+            seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x0Cu), 0);
+            c->icount += 2;
+            continue;
+        case 5:
+            if (ch == '*') {
+                int16_t p = (int16_t)dswap_out_get16(c);
+                c->r[R_AX] = (p < 0) ? 0xFFFFu : (uint16_t)p;
+            } else {
+                uint16_t p = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x0Cu));
+                c->r[R_AX] = (uint16_t)(p * 10u + (ch - '0'));
+            }
+            seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x0Cu), c->r[R_AX]);
+            c->icount += 6;
+            continue;
+        case 6: {
+            uint8_t fl = seg_read8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 4u));
+            uint8_t fh = seg_read8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 3u));
+            if (ch == 'l') fl |= 0x10u;
+            else if (ch == 'F') fl |= 0x20u;
+            else if (ch == 'N') fh |= 0x10u;
+            else if (ch == 'L') fh |= 4u;
+            else fh |= 8u;
+            seg_write8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 4u), fl);
+            seg_write8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 3u), fh);
+            c->icount += 5;
+            continue;
+        }
+        case 7:
+            break;
+        }
+        uint8_t fl = seg_read8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 4u));
+        uint8_t fh = seg_read8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 3u));
+        int do_num = 0, do_pad_emit = 0;
+        if (ch == 'd' || ch == 'i') {
+            fl |= 0x40u; seg_write8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 4u), fl);
+            seg_write8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 6u), 10u);
+            do_num = 1;
+        } else if (ch == 'u') {
+            seg_write8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 6u), 10u);
+            do_num = 1;
+        } else if (ch == 'X' || ch == 'x') {
+            uint8_t add = (ch == 'X') ? 7u : 0x27u;
+            seg_write8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 1u), add);
+            if (fl & 0x80u) {
+                seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x10u), 2u);
+                seg_write8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x0Eu), '0');
+                seg_write8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x0Du), (uint8_t)(0x51u + add));
+            }
+            seg_write8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 6u), 16u);
+            do_num = 1;
+        } else if (ch == 'o') {
+            if (fl & 0x80u) {
+                fh |= 2u; seg_write8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 3u), fh);
+            }
+            seg_write8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 6u), 8u);
+            do_num = 1;
+        } else if (ch == 'c') {
+            uint16_t v = dswap_out_get16(c);
+            c->r[R_DI] = (uint16_t)(c->r[R_BP] - 0x0171u);
+            c->seg[S_ES] = c->seg[S_SS];
+            seg_write8(c, c->seg[S_ES], c->r[R_DI], (uint8_t)v);
+            c->r[R_CX] = 1u;
+            do_pad_emit = 1;
+        } else if (ch == 's') {
+            dswap_out_getptr(c);
+            if (c->r[R_DI] == 0 && c->seg[S_ES] == 0) {
+                c->seg[S_ES] = c->seg[S_DS];
+                c->r[R_DI] = 0x28B1u;
+                c->r[R_CX] = seg_read16(c, c->seg[S_DS], 0x28B7u);
+            } else {
+                uint16_t maxp = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x0Cu));
+                uint16_t start_di = c->r[R_DI];
+                uint16_t len = 0;
+                while (len < maxp) {
+                    if (seg_read8(c, c->seg[S_ES], (uint16_t)(start_di + len)) == 0) break;
+                    len++;
+                }
+                c->r[R_DI] = start_di;
+                c->r[R_CX] = len;
+            }
+            do_pad_emit = 1;
+        } else if (ch == 'n') {
+            dswap_out_getptr(c);
+            seg_write16(c, c->seg[S_ES], c->r[R_DI], seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 8u)));
+            if (fl & 0x10u) seg_write16(c, c->seg[S_ES], (uint16_t)(c->r[R_DI] + 2u), 0);
+            c->icount += 6;
+            continue;
+        } else if (ch == 'p') {
+            if (!(fl & 0x30u)) {
+                dswap_out_get16(c);
+                seg_write8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 1u), 7u);
+                c->r[R_CX] = 0x10u; c->seg[S_ES] = c->seg[S_SS]; c->r[R_DX] = 0;
+                c->r[R_DI] = (uint16_t)(c->r[R_BP] - 0x016Eu); c->r[R_SI] = 4u;
+                dswap_out_digits(c);
+                c->r[R_CX] = 4u;
+            } else {
+                dswap_out_get32(c);
+                if (fh & 0x18u) {
+                    seg_write8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 1u), 7u);
+                    c->r[R_CX] = 0x10u; c->seg[S_ES] = c->seg[S_SS]; c->r[R_DX] = 0;
+                    c->r[R_DI] = (uint16_t)(c->r[R_BP] - 0x016Eu); c->r[R_SI] = 4u;
+                    dswap_out_digits(c);
+                    c->r[R_CX] = 4u;
+                } else {
+                    uint16_t lo = c->r[R_AX], hi = c->r[R_DX];
+                    seg_write8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 1u), 7u);
+                    c->r[R_CX] = 0x10u; c->seg[S_ES] = c->seg[S_SS];
+                    c->r[R_AX] = hi; c->r[R_DX] = 0;
+                    c->r[R_DI] = (uint16_t)(c->r[R_BP] - 0x0169u); c->r[R_SI] = 4u;
+                    dswap_out_digits(c);
+                    c->r[R_CX] = 0x10u; c->r[R_AX] = lo; c->r[R_DX] = 0;
+                    c->r[R_DI] = (uint16_t)(c->r[R_BP] - 0x016Eu); c->r[R_SI] = 4u;
+                    dswap_out_digits(c);
+                    seg_write8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x016Du), ':');
+                    c->r[R_CX] = 9u;
+                }
+            }
+            c->r[R_DI] = (uint16_t)(c->r[R_BP] - 0x0171u);
+            do_pad_emit = 1;
+        } else {
+            if (ch == 'E' || ch == 'G') {
+                uint16_t cap = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x12u));
+                seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x12u), (uint16_t)(cap + 1u));
+            }
+            fl |= 0x40u; seg_write8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 4u), fl);
+            c->r[R_SI] = (uint16_t)(ch | 0x20u);
+            int16_t prec = (int16_t)seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x0Cu));
+            if (prec < 0) seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x0Cu), 6u);
+            else if (prec == 0 && c->r[R_SI] == 'g') seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x0Cu), 1u);
+            c->r[R_DI] = (uint16_t)(c->r[R_BP] - 0x0171u);
+            cpu_push16(c, seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x12u)));
+            cpu_push16(c, seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x0Cu)));
+            cpu_push16(c, c->r[R_SI]);
+            cpu_push16(c, c->r[R_DI]);
+            uint16_t ap = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 8u));
+            cpu_push16(c, ap);
+            uint16_t fn = seg_read16(c, c->seg[S_DS], (fh & 4u) ? 0x28CAu : 0x28C0u);
+            seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 8u), (uint16_t)(ap + ((fh & 4u) ? 10u : 8u)));
+            c->icount += 14;
+            if (!guest_call(m, fn, 0x194D)) return 1;
+            if (!room(c, 12)) { c->ip = 0x194D; return 1; }
+            c->r[R_SP] = (uint16_t)(c->r[R_SP] + 0x0Au);
+            if ((fl & 0x80u) && seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x0Cu)) == 0) {
+                cpu_push16(c, c->r[R_DI]);
+                if (!guest_call(m, seg_read16(c, c->seg[S_DS], 0x28C6u), 0x1961)) return 1;
+                if (!room(c, 6)) { c->ip = 0x1961; return 1; }
+                c->r[R_SP] = (uint16_t)(c->r[R_SP] + 2u);
+            }
+            if (c->r[R_SI] == 'g' && !(fl & 0x80u)) {
+                cpu_push16(c, c->r[R_DI]);
+                if (!guest_call(m, seg_read16(c, c->seg[S_DS], 0x28C2u), 0x1975)) return 1;
+                if (!room(c, 6)) { c->ip = 0x1975; return 1; }
+                c->r[R_SP] = (uint16_t)(c->r[R_SP] + 2u);
+            }
+            c->seg[S_ES] = c->seg[S_SS];
+            if (seg_read8(c, c->seg[S_ES], c->r[R_DI]) == '-') {
+                c->r[R_DI]++;
+                fh |= 1u;
+                seg_write8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 3u), fh);
+            }
+            uint16_t len = 0;
+            while (seg_read8(c, c->seg[S_ES], (uint16_t)(c->r[R_DI] + len)) != 0) len++;
+            c->r[R_CX] = len;
+            do_pad_emit = 1;
+        }
+        if (do_num) {
+            if (fl & 0x10u) dswap_out_get32(c);
+            else {
+                dswap_out_get16(c);
+                c->r[R_DX] = (fl & 0x40u) ? ((c->r[R_AX] & 0x8000u) ? 0xFFFFu : 0u) : 0u;
+            }
+            if ((fl & 0x40u) && (int16_t)c->r[R_DX] < 0) {
+                fh |= 1u;
+                seg_write8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 3u), fh);
+                uint32_t v = (uint32_t)(((uint32_t)c->r[R_DX] << 16) | c->r[R_AX]);
+                v = (uint32_t)(0u - v);
+                c->r[R_AX] = (uint16_t)v;
+                c->r[R_DX] = (uint16_t)(v >> 16);
+            }
+            int16_t prec = (int16_t)seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x0Cu));
+            if (prec < 0) seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x0Cu), 1u);
+            else { fl &= (uint8_t)~8u; seg_write8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 4u), fl); }
+            if (c->r[R_AX] == 0 && c->r[R_DX] == 0) seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x10u), 0);
+            c->r[R_DI] = (uint16_t)(c->r[R_BP] - 0x15u);
+            c->seg[S_ES] = c->seg[S_SS];
+            c->r[R_CX] = seg_read8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 6u));
+            c->r[R_SI] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x0Cu));
+            dswap_out_digits(c);
+            if ((fh & 2u) && (c->r[R_CX] == 0 || seg_read8(c, c->seg[S_ES], c->r[R_DI]) != '0')) {
+                c->r[R_DI]--;
+                seg_write8(c, c->seg[S_ES], c->r[R_DI], '0');
+                c->r[R_CX]++;
+            }
+            do_pad_emit = 1;
+        }
+        if (do_pad_emit) {
+            if (fl & 0x40u) {
+                if (fh & 1u) {
+                    seg_write8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x0Eu), '-');
+                    seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x10u), 1u);
+                } else if (fl & 1u) {
+                    seg_write8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x0Eu), '+');
+                    seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x10u), 1u);
+                } else if (fl & 2u) {
+                    seg_write8(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x0Eu), ' ');
+                    seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x10u), 1u);
+                }
+            }
+            int16_t pad = (int16_t)(seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x0Au)) - c->r[R_CX] - seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x10u)));
+            if (pad < 0) pad = 0;
+            c->r[R_AX] = (uint16_t)pad;
+            uint16_t sav_es = c->seg[S_ES], sav_di = c->r[R_DI], sav_cx = c->r[R_CX];
+            if (!(fl & 0x0Cu)) {
+                c->r[R_CX] = c->r[R_AX]; set_r8(c, R_DL, ' ');
+                if (!dswap_out_write_pad(m, 0x1A98)) return 1;
+            }
+            c->seg[S_ES] = c->seg[S_SS];
+            c->r[R_DI] = (uint16_t)(c->r[R_BP] - 0x0Eu);
+            c->r[R_CX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x10u));
+            if (!dswap_out_write_str(m, 0x1AA4)) return 1;
+            if ((fl & 8u) && !(fl & 4u)) {
+                c->r[R_CX] = c->r[R_AX]; set_r8(c, R_DL, '0');
+                if (!dswap_out_write_pad(m, 0x1AB8)) return 1;
+            }
+            c->seg[S_ES] = sav_es; c->r[R_DI] = sav_di; c->r[R_CX] = sav_cx;
+            if (!dswap_out_write_str(m, 0x1ABF)) return 1;
+            if (fl & 4u) {
+                c->r[R_CX] = c->r[R_AX]; set_r8(c, R_DL, ' ');
+                if (!dswap_out_write_pad(m, 0x1ACD)) return 1;
+            }
+            c->icount += 8;
+        }
+    }
+}
+
+static int dswap_0000_1c24(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 8)) return 0;
+    c->r[R_CX] = cpu_pop16(c);
+    c->r[R_BX] = c->r[R_SP];
+    c->r[R_BX] = (uint16_t)alu_op(c, 5, c->r[R_BX], c->r[R_AX], 1);
+    c->icount += 4;
+    if (!x86_cond(c, 2)) {
+        alu_op(c, 7, c->r[R_BX], seg_read16(c, c->seg[S_DS], 0x28BCu), 1);
+        c->icount += 2;
+        if (!x86_cond(c, 2)) {
+            c->r[R_SP] = c->r[R_BX];
+            c->icount += 2;
+            c->ip = c->r[R_CX];
+            return 1;
+        }
+    }
+    cpu_push16(c, c->r[R_CX]);
+    c->r[R_AX] = (uint16_t)alu_op(c, 6, c->r[R_AX], c->r[R_AX], 1);
+    c->icount += 3;
+    c->ip = 0x0D46;
+    return 1;
+}
+
+static int dswap_0000_1c5a(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 2)) return 0;
+    c->r[R_AX] = c->r[R_CX];
+    c->icount += 2;
+    c->ip = 0x0D46;
+    return 1;
+}
+
 static const recomp_override MATCHED[] = {
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x00B4, asound_log_reload_status_and_sti, "ASOUND.LOG stores the PIT reload status, restores AX and reaches STI at 00C0", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x00AC, asound_log_pit0_reload_prefix, "ASOUND.LOG counter-0 low/high reload continuation through the high-byte PIT wake at 00B4", 1 },
@@ -115630,6 +117093,37 @@ static const recomp_override MATCHED[] = {
     { "matched", "MPS_LOGO.EXE", MPS_LOGO_47304, 0x0146, 0x1E0C, mps_logo_0146_1e0c, "far no-op signal handler", 2 },
     { "matched", "MPS_LOGO.EXE", MPS_LOGO_47304, 0x0146, 0x1E0D, mps_logo_0146_1e0d, "far jump to default signal handler SS:0480", 1 },
     { "matched", "MPS_LOGO.EXE", MPS_LOGO_47304, 0x0146, 0x1E12, mps_logo_0146_1e12, "hardware exception signal dispatch", 2 },
+    { "matched", "DSWAP.EXE", DSWAP_47304, 0x0000, 0x0219, dswap_0000_0219, "exit program freeing work buffer and calling _exit", 1 },
+    { "matched", "DSWAP.EXE", DSWAP_47304, 0x0000, 0x030A, dswap_0000_030a, "abort swap prompt if Ctrl+Break flag set", 1 },
+    { "matched", "DSWAP.EXE", DSWAP_47304, 0x0000, 0x031F, dswap_0000_031f, "set 80x25 text video mode via INT 10h AH=0 mode 3", 1 },
+    { "matched", "DSWAP.EXE", DSWAP_47304, 0x0000, 0x033E, dswap_0000_033e, "open, far-read whole file, and close handle", 1 },
+    { "matched", "DSWAP.EXE", DSWAP_47304, 0x0000, 0x0374, dswap_0000_0374, "open, near-read whole file, and close handle", 1 },
+    { "matched", "DSWAP.EXE", DSWAP_47304, 0x0000, 0x03D3, dswap_0000_03d3, "open picture file, decode mode 0, and close", 1 },
+    { "matched", "DSWAP.EXE", DSWAP_47304, 0x0000, 0x03FB, dswap_0000_03fb, "open picture file, decode mode 2, and close", 1 },
+    { "matched", "DSWAP.EXE", DSWAP_47304, 0x0000, 0x0423, dswap_0000_0423, "open, seek picture file, decode mode 2, and close", 1 },
+    { "matched", "DSWAP.EXE", DSWAP_47304, 0x0000, 0x045B, dswap_0000_045b, "create file, write far buffer, and close", 1 },
+    { "matched", "DSWAP.EXE", DSWAP_47304, 0x0000, 0x04BF, dswap_0000_04bf, "free work buffer or exit on DOS free failure", 1 },
+    { "matched", "DSWAP.EXE", DSWAP_47304, 0x0000, 0x0563, dswap_0000_0563, "Ctrl+Break interrupt handler setting break flag 00C8h", 3 },
+    { "matched", "DSWAP.EXE", DSWAP_47304, 0x0000, 0x0572, dswap_0000_0572, "FCB find-first match comparing filename suffix", 1 },
+    { "matched", "DSWAP.EXE", DSWAP_47304, 0x0000, 0x05F0, dswap_0000_05f0, "create DOS file via INT 21h AH=3Ch or fatal error", 1 },
+    { "matched", "DSWAP.EXE", DSWAP_47304, 0x0000, 0x0693, dswap_0000_0693, "read far buffer via DOS INT 21h AH=3Fh or fatal error", 1 },
+    { "matched", "DSWAP.EXE", DSWAP_47304, 0x0000, 0x06C1, dswap_0000_06c1, "read 512-byte picture block from memory buffer", 1 },
+    { "matched", "DSWAP.EXE", DSWAP_47304, 0x0000, 0x070B, dswap_0000_070b, "read picture block for specified file handle", 1 },
+    { "matched", "DSWAP.EXE", DSWAP_47304, 0x0000, 0x0723, dswap_0000_0723, "write far buffer via DOS INT 21h AH=40h or fatal error", 1 },
+    { "matched", "DSWAP.EXE", DSWAP_47304, 0x0000, 0x08B3, dswap_0000_08b3, "free DOS segment and return or exit on error", 1 },
+    { "matched", "DSWAP.EXE", DSWAP_47304, 0x0000, 0x08C6, dswap_0000_08c6, "free DOS segment returning directly on success", 1 },
+    { "matched", "DSWAP.EXE", DSWAP_47304, 0x0000, 0x0966, dswap_0000_0966, "decode picture file to page via 06EA block reader", 1 },
+    { "matched", "DSWAP.EXE", DSWAP_47304, 0x0000, 0x09CE, dswap_0000_09ce, "decode picture from memory via 06C1 block reader", 1 },
+    { "matched", "DSWAP.EXE", DSWAP_47304, 0x0000, 0x0A42, dswap_0000_0a42, "decode picture file to page (alternate row pass)", 1 },
+    { "matched", "DSWAP.EXE", DSWAP_47304, 0x0000, 0x0D46, dswap_0000_0d46, "CRT runtime failure banner and handler dispatch", 1 },
+    { "matched", "DSWAP.EXE", DSWAP_47304, 0x0000, 0x0FFC, dswap_0000_0ffc, "MSC int86 software interrupt invoker", 1 },
+    { "matched", "DSWAP.EXE", DSWAP_47304, 0x0000, 0x10D8, dswap_0000_10d8, "select and verify DOS current drive", 1 },
+    { "matched", "DSWAP.EXE", DSWAP_47304, 0x0000, 0x1120, dswap_0000_1120, "select DOS default drive storing drive count", 1 },
+    { "matched", "DSWAP.EXE", DSWAP_47304, 0x0000, 0x1136, dswap_0000_1136, "print runtime message banner around user hook", 1 },
+    { "matched", "DSWAP.EXE", DSWAP_47304, 0x0000, 0x1156, dswap_0000_1156, "set AX=2 and jump to runtime error exit 0D46", 1 },
+    { "matched", "DSWAP.EXE", DSWAP_47304, 0x0000, 0x16C6, dswap_0000_16c6, "MSC formatted stream output (_output)", 1 },
+    { "matched", "DSWAP.EXE", DSWAP_47304, 0x0000, 0x1C24, dswap_0000_1c24, "MSC stack probe (__chkstk)", 1 },
+    { "matched", "DSWAP.EXE", DSWAP_47304, 0x0000, 0x1C5A, dswap_0000_1c5a, "move AX=CX and jump to allocation failure at 0D46", 1 },
 };
 
 void matched_register(void)
