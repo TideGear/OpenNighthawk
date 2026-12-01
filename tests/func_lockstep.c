@@ -493,6 +493,7 @@ static int g_stop_delta_on;
 static unsigned g_stop_delta;
 /* Authored cases also run at s % 4 == 1, where mid-run stops are probed. */
 static int g_fixture_args;
+static uint16_t p2ff_frame;            /* a fixture's per-state live frame (bytes below the return address), for tails whose arms differ in what they pop */
 
 static void restore(void)
 {
@@ -558,6 +559,8 @@ static const struct { const char *module; uint16_t seg, ip, frame; } LIVE_FRAMES
     { "END.EXE", 0x0000, 0x34EA, 0x0012 },   /* debrief score step: saved BP, 0Eh bytes of locals, SI */
     { "END.EXE", 0x0000, 0x099D, 0x000E },   /* icon placement in 0880's frame: 8 bytes of locals, DI, SI */
     { "VGAME.EXE", 0x0000, 0x4657, 0x0008 }, /* countermeasure release in 462E's frame (ENTER 6,0) */
+    { "VGAME.EXE", 0x0000, 0x1DA8, 0x0004 }, /* timer_calibrate frame loop: BX saved at 1DA4 above the PUSHF word */
+    { "VGAME.EXE", 0x1058, 0x0CF9, 0x000E }, /* joystick_port after its STI: seven saved registers */
     { "START.EXE", 0x0000, 0x0B49, 0x0006 }, /* arms hover change in 0B01's frame: saved BP, the item, SI */
     { "END.EXE", 0x0000, 0x2430, 0x0010 },   /* ribbon draw in 23D6's frame: saved BP, 0Eh bytes of locals */
     { "END.EXE", 0x0000, 0x36D6, 0x0004 },   /* death message box draw in 3682's frame: saved BP, one local word */
@@ -600,6 +603,11 @@ static const struct { const char *module; uint16_t seg, ip, frame; } LIVE_FRAMES
     { "START.EXE", 0x0000, 0x84A1, 0x000E },  /* pop bp/di/si/dx/cx/bx/ax; ret */
     { "START.EXE", 0x0000, 0x9113, 0x0002 },  /* pop bp; ret */
     { "PLAYER.EXE", 0x0000, 0x0D5F, 0x000A }, /* pop es/ds/di/si/bp; ret */
+    { "PLAYER.EXE", 0x0000, 0x0DAA, 0x000A }, /* the same ending entered on its own: pop es/ds/di/si/bp; ret */
+    { "PLAYER.EXE", 0x0000, 0x057B, 0x000E }, /* ISR ending: SI, BP, BX, BX, DX, CX, AX sit below IP/CS/FLAGS */
+    { "START.EXE", 0x0000, 0x0446, 0x0002 },  /* pop di; ret */
+    { "MPS_LOGO.EXE", 0x0146, 0x0254, 0x0002 }, /* pop bp; retf */
+    { "MPS_LOGO.EXE", 0x0146, 0x16CF, 0x0008 }, /* lahf; add sp,8: four words sit below the return address */
     { "PLAYER.EXE", 0x0000, 0x25C7, 0x0008 }, /* signal stub: 4-word shift + 4 pops before retf */
     { "SETUP.EXE", 0x0000, 0x0F38, 0x0002 },  /* pop ds; ret */
     { "SETUP.EXE", 0x0000, 0x0F7B, 0x000A },  /* pop bp/es/si/di; mov sp,bp; pop bp; ret */
@@ -638,6 +646,7 @@ static void setup_side(cpu_t *c, const recomp_override *o, uint16_t cs, uint16_t
     for (unsigned k = 0; k < sizeof LIVE_FRAMES / sizeof LIVE_FRAMES[0]; k++)
         if (!strcmp(LIVE_FRAMES[k].module, o->module) && LIVE_FRAMES[k].seg == o->seg && LIVE_FRAMES[k].ip == o->ip)
             c->r[R_SP] = (uint16_t)(c->r[R_SP] - LIVE_FRAMES[k].frame);
+    c->r[R_SP] = (uint16_t)(c->r[R_SP] - p2ff_frame);
     c->stop_at = c->icount + (g_stop_delta_on ? g_stop_delta : g_step_cap);
 }
 
@@ -2133,6 +2142,8 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "START.EXE", 0xA8FA, 0xA8FA, 0x0004 },
     { "PLAYER.EXE", 0x0560, 0x0560, 0x001B },
     { "PLAYER.EXE", 0x0FFF, 0x0FFF, 0x0005 },
+    { "PLAYER.EXE", 0x0DAA, 0x0DAA, 0x0006 },
+    { "END.EXE", 0x4640, 0x4640, 0x0005 },
     { "PLAYER.EXE", 0x14EE, 0x14EE, 0x0032 },
     { "PLAYER.EXE", 0x1588, 0x1588, 0x0029 },
     { "PLAYER.EXE", 0x1AF3, 0x1AF3, 0x00A8 },
@@ -3390,6 +3401,8 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "PLAYER.EXE", 0x0000, 0x0FE5, 0x0009, 4, 4, "free DOS memory block failure message arm" },
     { "PLAYER.EXE", 0x0000, 0x0FEF, 0x0009, 4, 4, "free DOS memory block epilogue" },
     { "PLAYER.EXE", 0x0000, 0x0FFF, 0x0005, 2, 2, "DOS exit AX=4C00h INT 21h at 0FFF" },
+    { "PLAYER.EXE", 0x0000, 0x0DAA, 0x0006, 6, 6, "palette upload loop's ending after its STI: pop ES, DS, DI, SI and BP, return" },
+    { "END.EXE", 0x0000, 0x4640, 0x0005, 2, 2, "DOS exit AX=4C00h INT 21h at 4640" },
     { "PLAYER.EXE", 0x0000, 0x116E, 0x0007, 3, 3, "pop/push AX and indirect call SS:[1CB8h]" },
     { "PLAYER.EXE", 0x0000, 0x11C0, 0x0005, 3, 3, "set DS=SS and jump to 15DA" },
     { "PLAYER.EXE", 0x0000, 0x1200, 0x001F, 12, 12, "decode ASCII-'A' nibble pairs into 1A69h table" },
@@ -3591,6 +3604,7 @@ static const struct { const char *module; uint16_t seg, ip, end; } PROGRAM_ENDS[
     { "START.EXE", 0x0000, 0x86A1, 0x86A4 },    /* free DOS block failure exit: MOV AX,4C00h / INT 21h */
     { "SETUP.EXE", 0x0000, 0x0A9F, 0x0BA0 },    /* the overlay loader's error arms: MOV AX,4C00h / INT 21h */
     { "PLAYER.EXE", 0x0000, 0x0FFF, 0x1002 },   /* free DOS block failure exit: MOV AX,4C00h / INT 21h */
+    { "END.EXE", 0x0000, 0x4640, 0x4643 },      /* free DOS block failure exit: MOV AX,4C00h / INT 21h */
     { "PLAYER.EXE", 0x0000, 0x224B, 0x224F },   /* raise SIGINT DOS exit: JAE 22BB; MOV AH,4Ch; INT 21h */
     { "SETUP.EXE", 0x0000, 0x0F83, 0x0FBD },    /* fatal DOS I/O error screen: MOV AX,4C00h / INT 21h */
 };
@@ -57464,6 +57478,7 @@ g_room_probe_k[2]=5; g_room_probe_e[2]=4;
     /* Author-written overlay headers. Separate memory also permits the
      * original zero-count LOOP to complete all 65,536 iterations. */
     g_fixture_args = (bind_entries || sprite_colour) && (s & 7) == 1;
+    p2ff_frame = 0;
     g_step_cap = g_cap_hint ? g_cap_hint : (!strcmp(o->module,"START.EXE") && o->seg==0 && o->ip==0x7904) ? 2000000 : (bind_entries && (s == 1 || s == 2)) || (zero_loops && s == 1) ? 500000 : 100000;
     g_native_int1a = (!strcmp(o->module,"START.EXE") && o->seg==0 && o->ip==0x8607) || (!strcmp(o->module,"END.EXE") && o->seg==0 && o->ip==0x45A6) || (!strcmp(o->module,"ISOUND.117") && o->seg==0x019C && o->ip==0x0045) || (!strcmp(o->module,"ASOUND.117") && o->seg==0x01B6 && o->ip==0x0BD4) || (!strcmp(o->module,"ISOUND.LOG") && o->seg==0 && o->ip==0x0082 && !g_int1a_by_vector) || (!strcmp(o->module,"SETUP.EXE") && o->seg==0 && (o->ip==0x11DE || o->ip==0x0A67));   /* ISOUND.LOG 0082 reads the RTC through INT 1Ah function 2 */
     g_vector_force = !strcmp(o->module,"PLAYER.EXE") && o->seg==0 && o->ip==0x14B8;
@@ -58646,6 +58661,7 @@ FL_NOINLINE static int fixture_chunk_39(fixture_ctx *fx)
             r[R_DX] = (s & 1) ? 0xFFF0u : (uint16_t)XRAND();
             XW8(cs, 0x5ED3, 0xC3);
             XJMP_RET(0x5EF1);
+            g_nend = 2; g_end_lo[1] = 0x5ED3; g_end_hi[1] = 0x5ED4;   /* the retry arm's JMP 5ED3 */
         } else if (o->ip == 0x40AF || o->ip == 0x41C2) {
             XW16(seg[S_SS], (uint16_t)(r[R_SP] - 12), (uint16_t)(r[R_SP] - 4));
         } else if (o->ip == 0x4404) {
@@ -58746,8 +58762,11 @@ FL_NOINLINE static int fixture_chunk_40(fixture_ctx *fx)
             g_dos = 1; g_dos_script_n = 1;
             g_dos_script[0].cf = (s & 1) ? 0u : 1u;
             g_dos_script[0].ax = (s % 4 == 1) ? 2u : (s % 4 == 3) ? 3u : 5u;
+            if (o->ip == 0x4066 && !(s & 1) && (s & 16)) g_dos_script[0].ax = (s & 32) ? 3u : 2u;   /* create failing: file or path not found */
             g_dos_script[0].put = 0;
             g_nend = 1; g_end_lo[0] = t2; g_end_hi[0] = (uint16_t)(t2 + 8);
+            g_nend = 2; g_end_lo[1] = t1; g_end_hi[1] = (uint16_t)(t1 + 8);   /* the success arm's epilogue planted at 40AF / 41C2 */
+            if (o->ip == 0x4066) { g_nend = 3; g_end_lo[2] = 0x41CA; g_end_hi[2] = 0x41D2; }   /* the fatal-screen arm runs the epilogue planted at 41CA */
         } else if (o->ip == 0x43C6) {
             XSTUB_BX_AX(0x43D5, 0xF200, 0xF800, XRAND(), XRAND());
             XSTUB_BX_AX(0x441D, 0xF240, 0xF804, XRAND(), XRAND());
@@ -58763,6 +58782,9 @@ FL_NOINLINE static int fixture_chunk_40(fixture_ctx *fx)
         } else if (o->ip == 0x4626) {
             g_dos = 1;
             XJMP_RET(0x4640);
+        } else if (o->ip == 0x4640) {
+            g_dos = 1;
+            XJMP_RET(0x4645);
         } else if (o->ip == 0x4630) {
             XW8(seg[S_DS], 0x2612, (uint8_t)(s & 1));
             XW16(seg[S_SS], (uint16_t)(r[R_SP] - 14), (uint16_t)(r[R_SP] - 4));
@@ -58916,6 +58938,9 @@ static int fixture_chunk_41(fixture_ctx *fx)
             if (o->ip == 0x81C6) {
                 XW8(cs, 0x824B, 0x1F); XW8(cs, 0x824C, 0xC3);
                 g_nend = 1; g_end_lo[0] = 0x824B; g_end_hi[0] = 0x824D;
+            } else if (o->ip == 0x81FF) {
+                XW8(cs, 0x824B, 0x8B); XW8(cs, 0x824C, 0xE5); XW8(cs, 0x824D, 0x5D); XW8(cs, 0x824E, 0xC3);   /* mov sp,bp; pop bp; ret */
+                if (g_nend < 4) { g_end_lo[g_nend] = 0x824B; g_end_hi[g_nend++] = 0x824F; }
             } else {
                 XW8(cs, 0x824B, 0xC3);
             }
@@ -58952,6 +58977,7 @@ static int fixture_chunk_41(fixture_ctx *fx)
             seg[S_DS] = 0x5000;
             XW8(seg[S_DS], 0x73FC, (uint8_t)(s & 1));
             XW16(seg[S_SS], (uint16_t)(r[R_SP] - 14), (uint16_t)(r[R_SP] - 4));
+            if (!(s & 1)) p2ff_frame = 0x000C;   /* pop bp/ds/es/si/di; mov sp,bp; pop bp; ret */
         } else if (o->ip == 0x86A1) {
             g_dos = 1;
             XJMP_RET(0x86A6);
@@ -59105,6 +59131,10 @@ static int fixture_chunk_42(fixture_ctx *fx)
             XSTUB_BX_AX(0x1376, 0xF220, 0xF804, XRAND(), XRAND());
             XSTUB_BX_AX(0x1588, 0xF240, 0xF808, XRAND(), XRAND());
             XSTUB_BX_AX(0x14EE, 0xF260, 0xF80C, XRAND(), XRAND());
+            if (s & 8) {   /* [1E70] = [2096]: the low words decide */
+                XW16(seg[S_DS], 0x1E70, 0x0012); XW16(seg[S_DS], 0x2096, 0x0012);
+                XW16(seg[S_DS], 0x2094, 0x0200); XW16(seg[S_DS], 0x1E6E, (s & 16) ? 0x0100u : 0x0300u);
+            }
         } else if (o->ip == 0x0D5F) {
             seg[S_SS] = 0x6000; r[R_SP] = 0x7F00;
             seg[S_DS] = 0x5000; seg[S_ES] = 0x4000; r[R_SI] = 0x1000; r[R_DI] = 0x2000;
@@ -59129,6 +59159,7 @@ static int fixture_chunk_42(fixture_ctx *fx)
             XW8(seg[S_DS], 0x19E0, (uint8_t)(s & 1));
             XW8(cs, 0x0FF8, 0xC3);
             g_nend = 1; g_end_lo[0] = 0x0FF8; g_end_hi[0] = 0x0FF9;
+            if (!(s & 1)) p2ff_frame = 0x0004;   /* pop bp; pop ds before the fixture's RET at 0FF8 */
         } else if (o->ip == 0x0FFF || o->ip == 0x224B) {
             g_dos = 1;
             if (o->ip == 0x0FFF) { XW8(cs, 0x1004, 0xC3); g_nend = 1; g_end_lo[0] = 0x1004; g_end_hi[0] = 0x1005; }
@@ -59581,6 +59612,10 @@ static int fixture_chunk_44(fixture_ctx *fx)
             }
             XW8(cs, 0x0700, 0xCB);
             XW8(cs, 0x0702, 0x83); XW8(cs, 0x0703, 0xC4); XW8(cs, 0x0704, 0x04); XW8(cs, 0x0705, 0xCB);
+            if ((s & 3) == 3) {   /* the called code raises the count [7A]: the 003A loop calls 0636 once more */
+                XW16(cs, 0x0000, 0x0706);
+                XW8(cs, 0x0706, 0xFE); XW8(cs, 0x0707, 0x06); XW16(cs, 0x0708, 0x007A); XW8(cs, 0x070A, 0xCB);
+            }
             XW8(cs, 0x0636, 0xC3);
             g_nend = 1; g_end_lo[0] = 0x0700; g_end_hi[0] = 0x0706;
         } else if (o->seg == 0x00DA && o->ip == 0x04DA) {
@@ -59628,6 +59663,7 @@ static int fixture_chunk_44(fixture_ctx *fx)
             XW8(cs, 0x0700, 0xC3);
         } else if (o->seg == 0x0146 && o->ip == 0x0B60) {
             XW8(cs, 0x0B66, 0xC3);
+            g_nend = 0;   /* 0B60-0B65 is the routine itself, inside the shared ending 0B3E-0B66; its RETF is its own */
         } else if (o->seg == 0x0146 && o->ip == 0x0B7C) {
             XW8(cs, 0x0B86, 0xC3);
         } else if (o->seg == 0x0146 && o->ip == 0x0B94) {
@@ -59721,11 +59757,13 @@ static int fixture_chunk_44(fixture_ctx *fx)
             r[R_DX] = 0u;
             r[R_BX] = r[R_AX];
             r[R_CX] = (s & 1) ? 16u : 10u;
+            if ((s & 7) == 7) { r[R_AX] = 0x03AF; r[R_BX] = 0x03AF; }   /* hex digits F and A: the add of [bp-1] at 14A6 */
             r[R_SI] = (uint16_t)((s % 3u) + 1u);
             seg[S_ES] = 0x3000u; r[R_DI] = 0x0100u;
             XW8(seg[S_SS], (uint16_t)(r[R_BP] - 1u), 7u);
         } else if (o->seg == 0x0146 && o->ip == 0x16CF) {
             XW8(cs, 0x16D3, 0xC3);
+            g_nend = 1; g_end_lo[0] = 0x16D3; g_end_hi[0] = 0x16D4;
         } else if (o->seg == 0x0146 && o->ip == 0x1756) {
             XW8(cs, 0x0B07, 0xCA); XW8(cs, 0x0B08, 0x02); XW8(cs, 0x0B09, 0x00);
             XW8(cs, 0x1ADC, 0xCB);
@@ -59745,8 +59783,11 @@ static int fixture_chunk_44(fixture_ctx *fx)
             fx->small[0] = sigs_[s % 3u];
             XW16(seg[S_SS], (uint16_t)(r[R_SP] + 0u), fx->small[0]);
             XW16(0, 0x008Cu, 0x0100u); XW16(0, 0x008Eu, 0x7000u);
-            XW8(0x7000u, 0x0100u, (s & 8u) ? 0xF9u : 0xF8u);
-            XW8(0x7000u, 0x0101u, 0xCAu); XW16(0x7000u, 0x0102u, 2u);
+            {   /* push bp; mov bp,sp; or/and byte [bp+6] (the saved flags' CF); pop bp; iret */
+                static const uint8_t h23_[9] = { 0x55, 0x8B, 0xEC, 0x80, 0x4E, 0x06, 0x01, 0x5D, 0xCF };
+                for (unsigned q_ = 0; q_ < 9u; q_++) XW8(0x7000u, (uint16_t)(0x0100u + q_), h23_[q_]);
+                if (!(s & 8u)) { XW8(0x7000u, 0x0104u, 0x66); XW8(0x7000u, 0x0106u, 0xFE); }
+            }
             g_dos = 1; g_dos_script_n = 1;
             g_dos_script[0].cf = 0u; g_dos_script[0].ax = 0u; g_dos_script[0].put = 0u;
             XW16(seg[S_DS], 0x0478, (s & 2) ? 0x0700u : 0u);
@@ -59776,6 +59817,7 @@ static int fixture_chunk_44(fixture_ctx *fx)
         } else if (o->seg == 0x0146 && o->ip == 0x1C15) {
             r[R_DX] = (s & 1) ? 0xFFF0u : 0x1234u;
             XW8(cs, 0x1C1F, 0xC3); XW8(cs, 0x1C01, 0xC3);
+            g_nend = 2; g_end_lo[0] = 0x1C1F; g_end_hi[0] = 0x1C20; g_end_lo[1] = 0x1C01; g_end_hi[1] = 0x1C02;
         } else if (o->seg == 0x0146 && o->ip == 0x1C9A) {
             r[R_BX] = 0x2000u;
             XW16(seg[S_DS], 0x2006, 0x1234u);
@@ -59799,12 +59841,12 @@ static int fixture_chunk_44(fixture_ctx *fx)
             }
             XW8(cs, 0x0700, 0xCB);
             XW8(cs, 0x1D66, 0xBB); XW16(cs, 0x1D67, 0x2100);
-            XW8(cs, 0x1D69, 0xF8); XW8(cs, 0x1D6A, 0xCB);
+            XW8(cs, 0x1D69, ((s / 24) & 1) ? 0xF9 : 0xF8); XW8(cs, 0x1D6A, 0xCB);   /* STC: the slot lookup fails, JB 1CD0 */
             XW16(seg[S_DS], 0x2100, 0x0700u); XW16(seg[S_DS], 0x2102, cs);
             XW16(seg[S_DS], 0x0440, 0x0000u);
-            XW8(cs, 0x0B53, 0xCB);
+            XW8(cs, 0x0B53, 0x8B); XW8(cs, 0x0B54, 0xE5); XW8(cs, 0x0B55, 0x5D); XW8(cs, 0x0B56, 0xCB);   /* mov sp,bp; pop bp; retf */
             g_dos = 1;
-            g_nend = 1; g_end_lo[0] = 0x0B53; g_end_hi[0] = 0x0B54;
+            g_nend = 1; g_end_lo[0] = 0x0B53; g_end_hi[0] = 0x0B57;
         } else if (o->seg == 0x0146 && o->ip == 0x1DB6) {
             seg[S_DS] = 0x5000; seg[S_SS] = 0x6000; r[R_SP] = 0x7F00;
             XW16(seg[S_DS], 0x0442, fx->back);
@@ -59952,8 +59994,8 @@ static int fixture_chunk_45(fixture_ctx *fx)
             XW16(ss_, 0x28F0u, 0xF210u); XW16(ss_, 0x28F2u, cs);
             XW8(cs, 0xF200, (s & 4) ? 0xF9u : 0xF8u); XW8(cs, 0xF201, 0xCBu);
             XW8(cs, 0xF210, 0xCBu);
-            XW8(cs, 0x1156, 0xC3u); XW8(cs, 0x0EF3, 0xC3u); XW8(cs, 0x0EE4, 0xC3u);
-            g_nend = 1; g_end_lo[0] = 0x1156; g_end_hi[0] = 0x1157;
+            XW8(cs, 0x0D46, 0xC3u); XW8(cs, 0x0EF3, 0xC3u); XW8(cs, 0x0EE4, 0xC3u);   /* the message exit returns */
+            g_nend = 1; g_end_lo[0] = 0x0D46; g_end_hi[0] = 0x0D47;
         } else if (o->ip == 0x0FFC) {
             uint8_t intno = ((s & 3) == 0) ? 0x25u : ((s & 3) == 1) ? 0x26u : 0x10u;
             XW16(seg[S_SS], (uint16_t)(r[R_SP] + 0u), intno);
@@ -60195,8 +60237,8 @@ static int fixture_chunk_46(fixture_ctx *fx)
             XW16(dg, 0x9416u, (s % 3 == 0) ? 0u : 0xF200u);
             XW16(dg, 0x9418u, (s & 8) ? 0u : cs);
             XW8(cs, 0xF200u, (s & 1) ? 0xF8u : 0xF9u); XW8(cs, 0xF201u, 0xCBu);
-            XW8(cs, 0xE933u, 0xC3u); XW8(cs, 0xE924u, 0xC3u); XW8(cs, 0xF044u, 0xC3u);
-            g_nend = 1; g_end_lo[0] = 0xF044u; g_end_hi[0] = 0xF045u;
+            XW8(cs, 0xE933u, 0xC3u); XW8(cs, 0xE924u, 0xC3u); XW8(cs, 0xE786u, 0xC3u);   /* the message exit returns */
+            g_nend = 1; g_end_lo[0] = 0xE786u; g_end_hi[0] = 0xE787u;
             g_dos = 1; g_dos_script_n = 7;
             for (unsigned j = 0; j < 7u; j++) {
                 g_dos_script[j].ax = (uint16_t)XRAND();
@@ -60466,6 +60508,263 @@ static int fixture_chunk_46(fixture_ctx *fx)
 #undef XW8
 #undef XADDR
     fx->flags = flags;
+    return 0;
+}
+
+/* p2f VGAME/DSWAP tail: states for arms no other fixture reaches. Runs after every chunk, so it may override
+ * their per-state choices (g_step_cap, g_fixture_args, the DOS script); each block names its routine. */
+static int p2fv_fixture(fixture_ctx *fx)
+{
+    const recomp_override *o = fx->o;
+    const int s = fx->s;
+    const uint16_t cs = fx->cs, cs_base = (uint16_t)(cs - o->seg);
+    uint16_t *r = fx->r, *seg = fx->seg;
+    uint32_t h_ = (uint32_t)fx->seed ^ ((uint32_t)s * 2654435761u) ^ ((uint32_t)o->ip << 16);
+#define P2FV_RAND() (h_ = h_ * 1664525u + 1013904223u, (uint16_t)(h_ >> 16))
+#define P2FV_W8(sg_, of_, v_) do { uint32_t a_ = phys((sg_), (uint16_t)(of_)); g_pristine[a_] = g_mem[0][a_] = g_mem[1][a_] = (uint8_t)(v_); } while (0)
+#define P2FV_W16(sg_, of_, v_) do { uint16_t v__ = (uint16_t)(v_); P2FV_W8((sg_), (of_), v__); P2FV_W8((sg_), (uint16_t)((of_) + 1u), v__ >> 8); } while (0)
+    /* a code stub a block plants in some states is put back from the loaded image in the others */
+#define P2FV_RESTORE(sg_, of_, n_) do { for (unsigned q_ = 0; q_ < (unsigned)(n_); q_++) { const uint32_t a_ = phys((sg_), (uint16_t)((of_) + q_));         g_pristine[a_] = g_mem[0][a_] = g_mem[1][a_] = g_loaded_image[a_ - fx->at]; } } while (0)
+    if (strcmp(o->module, "VGAME.EXE") && strcmp(o->module, "DSWAP.EXE")) return 0;
+    const int vg = !strcmp(o->module, "VGAME.EXE");
+    /* timer_resync's wait after each STI (1D2E colour, 1D42 mono): status in AL, phase in BL, a LOOP count
+     * that is spent at once in a quarter of the states, the status port; the data segment apart from the code. */
+    if (vg && o->seg == 0 && (o->ip == 0x1D2E || o->ip == 0x1D42)) {
+        g_m.ips = MACHINE_APP_IPS;
+        seg[S_DS] = 0x5000u;
+        if (seg[S_SS] < 0x6000u || seg[S_SS] > 0xE000u) seg[S_SS] = 0x6000u;
+        if (r[R_SP] < 0x1000u || r[R_SP] > 0xE000u) r[R_SP] = 0x8000u;
+        r[R_AX] = P2FV_RAND();
+        r[R_BX] = (uint16_t)((r[R_BX] & 0xFF00u) | ((s & 8) ? (P2FV_RAND() & 0xFFu) : (P2FV_RAND() & 1u)));
+        r[R_CX] = (s & 3) == 0 ? 1u : (s & 3) == 1 ? 2u : (s & 3) == 2 ? (uint16_t)(P2FV_RAND() % 8u + 1u) : P2FV_RAND();
+        r[R_DX] = (s & 4) ? (o->ip == 0x1D42 ? 0x03BAu : 0x03DAu) : P2FV_RAND();
+        P2FV_W16(seg[S_DS], 0x2630, P2FV_RAND()); P2FV_W16(seg[S_DS], 0x2632, (s & 16) ? P2FV_RAND() : 0u);
+        P2FV_W8(seg[S_DS], 0x263F, 1);
+    }
+    /* timer_calibrate's frame loop (1DA8): BX saved above the PUSHF, a LOOP count of 1..3, the sums near the
+     * believed band (3..5 high words) or anywhere, [2636] 1 or not, the status port as 1D88's fixture. */
+    if (vg && o->seg == 0 && o->ip == 0x1DA8) {
+        g_m.ips = MACHINE_APP_IPS;
+        seg[S_DS] = 0x5000u;
+        if (seg[S_SS] < 0x6000u || seg[S_SS] > 0xE000u) seg[S_SS] = 0x6000u;
+        if (r[R_SP] < 0x1000u || r[R_SP] > 0xE000u) r[R_SP] = 0x8000u;
+        P2FV_W16(0u, 0x0463u, (s & 1) ? 0x03B4u : 0x03D4u);
+        P2FV_W16(seg[S_SS], (uint16_t)(r[R_SP] - 6u), P2FV_RAND());                 /* the BX pushed at 1DA4 */
+        P2FV_W16(seg[S_SS], (uint16_t)(r[R_SP] - 4u), (uint16_t)((P2FV_RAND() & 0x0ED5u) | 0x0002u));   /* the PUSHF word: no TF, no DF */
+        r[R_CX] = (uint16_t)((s & 2) ? 1u : (P2FV_RAND() % 3u + 1u));
+        static const uint16_t hi_[8] = { 3, 4, 5, 4, 0, 1, 15, 16 };
+        P2FV_W16(seg[S_DS], 0x263B, P2FV_RAND());
+        P2FV_W16(seg[S_DS], 0x263D, (s & 4) ? (uint16_t)(P2FV_RAND() & 0x0Fu) : hi_[(s >> 3) & 7]);
+        P2FV_W16(seg[S_DS], 0x2636, (s & 32) ? 1u : (s & 64) ? 0u : (uint16_t)(P2FV_RAND() % 9u));
+    }
+    /* joystick_port after its STI (0CF9): the counts are stored through DS, kept apart from the code. */
+    if (vg && o->seg == 0x1058 && o->ip == 0x0CF9 && seg[S_DS] == cs) seg[S_DS] = 0x5000u;   /* (no fixture write) */
+    /* joystick_port (0CC1): one state in 32 holds an axis bit up on every read, so the count runs out (65536
+     * reads) and both counts become FFFFh; the step cap allows the whole wait. */
+    if (vg && o->seg == 0x1058 && o->ip == 0x0CC1 && (s & 31) == 5) {
+        g_io_force[0].port = 0x201; g_io_force[0].and_ = 0xFFFFu; g_io_force[0].or_ = (s & 32) ? 0x02u : 0x01u;
+        g_step_cap = 1000000;
+    }
+    /* 1039:00E8 (256 colours from D4A): the driver's unbound slot 14C2:0000 returns, so the ADD SP and RETF run. */
+    if (vg && o->seg == 0x1039 && o->ip == 0x00E8) P2FV_W8((uint16_t)(cs_base + 0x14C2u), 0x0000, 0xCB);
+    /* 11B8:0066 (create): DOS error 4 with the carry (the fixture's table gives 4 only without it). */
+    if (vg && o->seg == 0x11B8 && o->ip == 0x0066 && s % 12 == 9) g_dos_script[0].ax = 4;
+    /* asin: v = 8000h answers C000h at once. */
+    if (vg && o->seg == 0 && o->ip == 0x2ED9 && s % 8 == 3) {
+        fx->small[0] = 0x8000u;   /* written by the harness into each side, not into the shared memory */
+        g_fixture_args = 1;
+    }
+    /* nav_bar (927F): in odd states the box (0FB2:0246) and the pen (886A) return, the value is above the 86h stub,
+     * and the page flag [40B6] is clear or set. */
+    if (vg && o->seg == 0 && o->ip == 0x927F && (s & 1)) {
+        seg[S_DS] = 0x5000u;   /* (fixture writes stay out of the image) */
+        P2FV_W8((uint16_t)(cs_base + 0x0FB2u), 0x0246, 0xCB); P2FV_W8(cs, 0x886A, 0xC3);
+        fx->small[0] = (uint16_t)(0x100u + P2FV_RAND() % 9000u); fx->small[1] = P2FV_RAND() & 0xFFu;
+        g_fixture_args = 1;
+        P2FV_W8(seg[S_DS], 0x40B6, (s & 2) ? 0u : 1u);
+    } else if (vg && o->seg == 0 && o->ip == 0x927F) {
+        P2FV_RESTORE((uint16_t)(cs_base + 0x0FB2u), 0x0246, 1); P2FV_RESTORE(cs, 0x886A, 1);
+    }
+    /* seeker_lamp_cross (B27E): in odd states the panel is shown ([368C]), [43E0] clear or set, and the pen (886A)
+     * and the map line (87FD) return. */
+    if (vg && o->seg == 0 && o->ip == 0xB27E && (s & 1)) {
+        seg[S_DS] = 0x5000u;   /* (fixture writes stay out of the image) */
+        P2FV_W8(cs, 0x886A, 0xC3); P2FV_W8(cs, 0x87FD, 0xC3);
+        P2FV_W16(seg[S_DS], 0x368C, 1u); P2FV_W16(seg[S_DS], 0x43E0, (s & 2) ? 1u : 0u);
+        P2FV_W16(seg[S_DS], 0x430E, P2FV_RAND() % 6u);
+    } else if (vg && o->seg == 0 && o->ip == 0xB27E) {
+        P2FV_RESTORE(cs, 0x886A, 1); P2FV_RESTORE(cs, 0x87FD, 1);
+    }
+    /* cockpit_gauge_text (D667): in odd states the driver's glyph call (1E42:01EC) returns and the text mixes
+     * digits with other characters. */
+    if (vg && o->seg == 0 && o->ip == 0xD667 && (s & 1)) {
+        seg[S_DS] = 0x5000u;   /* (fixture writes stay out of the image) */
+        P2FV_W8((uint16_t)(cs_base + 0x1E42u), 0x01EC, 0xCB);
+        const uint16_t g_ = (uint16_t)(P2FV_RAND() % 4u);
+        static const char txt_[] = "1A9 /:0";
+        for (unsigned j = 0; j < sizeof txt_; j++) P2FV_W8(seg[S_DS], (uint16_t)(0x2400u + j), (uint8_t)txt_[j]);
+        P2FV_W16(seg[S_DS], (uint16_t)(0x4688u + 6u * g_), (uint16_t)(P2FV_RAND() % 9u));
+        fx->small[0] = P2FV_RAND(); fx->small[1] = g_; fx->small[2] = 0x2400u;
+        g_fixture_args = 1;
+    } else if (vg && o->seg == 0 && o->ip == 0xD667) {
+        P2FV_RESTORE((uint16_t)(cs_base + 0x1E42u), 0x01EC, 1);
+    }
+    /* getch (EBEA): no character pushed back, the console hook ([9406] = D6D6h, [9408]) present and returning,
+     * the DOS read answered. */
+    if (vg && o->seg == 0 && o->ip == 0xEBEA) {
+        g_kbd_force = (s & 1);
+        if (s & 1) {
+            seg[S_DS] = 0x5000u;   /* (fixture writes stay out of the image) */
+            P2FV_W16(seg[S_DS], 0x929C, (s & 2) ? 0xFFFFu : 0x0100u);
+            P2FV_W16(seg[S_DS], 0x9406, 0xD6D6u); P2FV_W16(seg[S_DS], 0x9408, 0xF300u); P2FV_W8(cs, 0xF300, 0xC3);
+            g_kbd_ax = P2FV_RAND(); g_kbd_fl = 0;
+        }
+    }
+    /* bioskey (EE6A): a status request on an empty buffer (ZF, answer 0), and a read answering 0. */
+    if (vg && o->seg == 0 && o->ip == 0xEE6A) {
+        g_kbd_force = (s & 1);
+        if (s & 1) {
+            static const uint16_t cmd_[4] = { 0x01, 0x11, 0x00, 0x10 };
+            fx->small[0] = cmd_[(s >> 1) & 3]; g_fixture_args = 1;
+            g_kbd_ax = (s & 8) ? 0u : P2FV_RAND(); g_kbd_fl = (s & 16) ? F_ZF : 0;
+        }
+    }
+    /* the DOS error mapper (VGAME F0F4, DSWAP 1412): codes 20h and 21h on DOS 3 or later map to 5. */
+    if (o->seg == 0 && ((vg && o->ip == 0xF0F4) || (!vg && o->ip == 0x1412)) && (s & 3) == 1) {
+        seg[S_DS] = 0x5000u;   /* (fixture writes stay out of the image) */
+        r[R_AX] = (s & 4) ? 0x0021u : 0x0020u;
+        P2FV_W8(seg[S_DS], vg ? 0x926A : 0x26CA, (s & 8) ? 3u : 5u);
+    }
+    /* filelength (EC90): the first lseek fails (-1 in DX:AX). */
+    if (vg && o->seg == 0 && o->ip == 0xEC90 && (s & 3) == 3) { g_dos_script[0].cf = 1; g_dos_script[0].ax = 6; }
+    /* int86x (ED10): INT 21h with the carry set comes back through the error mapper (F0EE). */
+    if (vg && o->seg == 0 && o->ip == 0xED10) {
+        g_kbd_force = (s & 1);
+        if (s & 1) {
+            seg[S_DS] = 0x5000u; seg[S_SS] = 0x5000u;
+            if (r[R_SP] < 0x4000u || r[R_SP] > 0xE000u) r[R_SP] = 0x8000u;
+            for (unsigned j = 0; j < 12u; j += 2u) P2FV_W16(seg[S_DS], (uint16_t)(0x2000u + j), P2FV_RAND());
+            P2FV_W16(seg[S_DS], 0x2020, 0x5000u); P2FV_W16(seg[S_DS], 0x2026, 0x5000u);
+            fx->small[0] = 0x21u; fx->small[1] = 0x2000u; fx->small[2] = 0x2010u; fx->small[3] = 0x2020u;
+            g_fixture_args = 1;
+            g_kbd_ax = (uint16_t)(P2FV_RAND() % 0x24u); g_kbd_fl = (s & 2) ? F_CF : 0;
+        }
+    }
+    /* DSWAP _output (16C6): %i and an integer precision. */
+    if (!vg && o->seg == 0 && o->ip == 0x16C6 && s % 12 == 0 && (s & 32)) {
+        static const char f_[] = "%i %.3d";
+        for (unsigned j = 0; j < sizeof f_; j++) P2FV_W8(seg[S_DS], (uint16_t)(0x2400u + j), (uint8_t)f_[j]);
+        P2FV_W16(seg[S_DS], 0x2480, 0xFFFBu); P2FV_W16(seg[S_DS], 0x2482, 42u);
+    }
+    /* exit (VGAME E876; DSWAP E36, and _cexit/_c_exit at E45/E4F): the table walkers and the vector restore
+     * return, the console hook ([sig] = D6D6h, [sig+6]) present and returning in odd states, the null-pointer
+     * check answering nonzero or zero, the code 0 or not; the closing INT 21h (CH clear) returns. */
+    if (o->seg == 0 && ((vg && o->ip == 0xE876) || (!vg && (o->ip == 0x0E36 || o->ip == 0x0E45 || o->ip == 0x0E4F)))) {
+        const uint16_t e_ = vg ? 0xE876u : 0x0E36u, sig_ = vg ? 0x9406u : 0x28D8u, nul_ = vg ? 0xF04Au : 0x115Cu;
+        const uint16_t stub_ = vg ? 0xF300u : 0x2500u;
+        seg[S_DS] = 0x5000u;   /* (fixture writes stay out of the image) */
+        if (seg[S_SS] < 0x6000u || seg[S_SS] > 0xE000u) seg[S_SS] = 0x6000u;
+        if (r[R_SP] < 0x1000u || r[R_SP] > 0xE000u) r[R_SP] = 0x8000u;
+        P2FV_W8(cs, (uint16_t)(e_ + 0xAEu), 0xC3); P2FV_W8(cs, (uint16_t)(e_ + 0xBDu), 0xC3);
+        P2FV_W8(cs, (uint16_t)(e_ + 0x81u), 0xC3); P2FV_W8(cs, stub_, 0xC3);
+        if (s & 2) { P2FV_W8(cs, nul_, 0xB8); P2FV_W16(cs, (uint16_t)(nul_ + 1u), (s & 8) ? 0x0001u : 0x0100u); P2FV_W8(cs, (uint16_t)(nul_ + 3u), 0xC3); }
+        else { P2FV_W8(cs, nul_, 0x33); P2FV_W8(cs, (uint16_t)(nul_ + 1u), 0xC0); P2FV_W8(cs, (uint16_t)(nul_ + 2u), 0xC3); }
+        P2FV_W8(cs, (uint16_t)(e_ + 0x7Bu), 0x5D); P2FV_W8(cs, (uint16_t)(e_ + 0x7Cu), 0xC3);   /* the INT 21h, 4Ch: POP BP, RET */
+        g_nend = 1; g_end_lo[0] = (uint16_t)(e_ + 0x7Bu); g_end_hi[0] = (uint16_t)(e_ + 0x7Du);
+        P2FV_W16(seg[S_DS], sig_, (s & 1) ? 0xD6D6u : 0u);
+        P2FV_W16(seg[S_DS], (uint16_t)(sig_ + 6u), stub_);
+        fx->small[0] = (s & 4) ? 0u : (uint16_t)(P2FV_RAND() & 0x00FFu);
+        g_fixture_args = 1;
+    }
+    /* heap_grow (VGAME F9E4, as DSWAP 20C0's fixture): the heap record at 3000h, the block search (FAC1) and the
+     * DOS resize (FA70) as stubs, the resize failing in half the states; DSWAP's adds a zero growth unit. */
+    if (vg && o->seg == 0 && o->ip == 0xF9E4) {
+        static const uint16_t units_[4] = { 0x2000u, 0x0008u, 0x0010u, 0x4000u };
+        seg[S_DS] = 0x5000u; seg[S_SS] = 0x6000u;
+        if (r[R_SP] < 0x1000u || r[R_SP] > 0xE000u) r[R_SP] = 0x8000u;
+        fx->flags = (uint16_t)(fx->flags & (uint16_t)~F_DF);
+        r[R_BX] = 0x3000u;
+        P2FV_W8(seg[S_DS], 0x3002u, (s % 11u == 0u) ? 0u : 1u);
+        const uint16_t top_ = (s & 16) ? 0xFFE0u : 0x4000u;
+        P2FV_W16(seg[S_DS], 0x3004u, top_);
+        P2FV_W16(seg[S_DS], 0x3008u, 0x3800u);
+        P2FV_W16(seg[S_DS], 0x300Au, 0x3810u);
+        P2FV_W16(seg[S_DS], 0x3810u, (s & 1) ? 0x0021u : 0x0020u);
+        r[R_CX] = (s & 16) ? ((s & 32) ? 0x001Eu : 0x0024u) : (uint16_t)(4u + (s & 0x1Eu));
+        P2FV_W16(seg[S_SS], 0x9402u, (s & 64) ? 0u : units_[(s >> 2) & 3u]);
+        P2FV_W8(cs, 0xFAC1, 0xBE); P2FV_W16(cs, 0xFAC2, 0x3810u); P2FV_W8(cs, 0xFAC4, 0xC3u);
+        P2FV_W8(cs, 0xFA70, 0xB8); P2FV_W16(cs, 0xFA71, (uint16_t)(top_ + 0x0100u));
+        P2FV_W8(cs, 0xFA73, (s & 2) ? 0xF9u : 0xF8u); P2FV_W8(cs, 0xFA74, 0xC3u);
+    }
+    if (!vg && o->seg == 0 && o->ip == 0x20C0 && (s & 64)) P2FV_W16(seg[S_SS], 0x28D4u, 0u);
+    /* camera_effect_point (B5DC): in odd states the body-axis transform (B792) is a stub answering, for axis k, the
+     * long at DS:2600 + 4k: x and y highs within 3 of 0, z behind or in front, so both frustum arms are met. */
+    if (vg && o->seg == 0 && o->ip == 0xB5DC && (s & 1)) {
+        seg[S_DS] = 0x5000u;   /* (fixture writes stay out of the image) */
+        static const uint8_t ax_[] = { 0x55, 0x8B, 0xEC, 0x8B, 0x5E, 0x04, 0xD1, 0xE3, 0xD1, 0xE3,
+                                       0x8B, 0x87, 0x00, 0x26, 0x8B, 0x97, 0x02, 0x26, 0x5D, 0xC3 };
+        for (unsigned j = 0; j < sizeof ax_; j++) P2FV_W8(cs, (uint16_t)(0xB792u + j), ax_[j]);
+        for (unsigned k = 0; k < 3; k++) {
+            P2FV_W16(seg[S_DS], (uint16_t)(0x2600u + 4u * k), P2FV_RAND());
+            const int hi_ = k == 2 ? -(int)(P2FV_RAND() % 4u) - ((s & 2) ? 0 : 1) : (int)(P2FV_RAND() % 7u) - 3;
+            P2FV_W16(seg[S_DS], (uint16_t)(0x2602u + 4u * k), (uint16_t)hi_);
+        }
+    } else if (vg && o->seg == 0 && o->ip == 0xB5DC) {
+        P2FV_RESTORE(cs, 0xB792, 20);
+    }
+    /* model_draw (120A:00CF): in odd states the planes pass (0561) leaves [7D5A] = 100h, the transform leaves the
+     * distance [7CDC] 0 and the reach test is skipped ([7D8E] set), so the tail can find [7D8C] clear. */
+    if (vg && o->seg == 0x120A && o->ip == 0x00CF && (s & 1)) {
+        static const uint8_t pl_[] = { 0xC7, 0x06, 0x5A, 0x7D, 0x00, 0x01, 0xC3 };
+        for (unsigned j = 0; j < sizeof pl_; j++) P2FV_W8(cs, (uint16_t)(0x0561u + j), pl_[j]);
+        static const uint8_t tf_[] = { 0xC7, 0x06, 0xDC, 0x7C, 0x00, 0x00, 0xCB };   /* the transform (1452:0330): distance word [7CDC] 0 */
+        for (unsigned j = 0; j < sizeof tf_; j++) P2FV_W8((uint16_t)(cs_base + 0x1452u), (uint16_t)(0x0330u + j), tf_[j]);
+        if (seg[S_DS] < 0x5000u || seg[S_DS] > 0xE000u) seg[S_DS] = 0x5000u;   /* (fixture writes stay out of the image) */
+        P2FV_W8(seg[S_DS], 0x7D8E, 1);
+    } else if (vg && o->seg == 0x120A && o->ip == 0x00CF) {
+        P2FV_RESTORE(cs, 0x0561, 7);
+        P2FV_RESTORE((uint16_t)(cs_base + 0x1452u), 0x0330, 7);
+    }
+    /* HUD pass (1058:0016): in a set of the HUD-world states the box thunk (1E42:01B5) also sets [294A] to 2, so
+     * the altitude mode test after it (0160) finds a mode that is neither 0 nor 1 and goes to the frame. */
+    if (vg && o->seg == 0x1058 && o->ip == 0x0016 && (s & 7) == 1 && (s & 64)) {
+        P2FV_W8((uint16_t)(cs_base + 0x1E42u), 0x01B5, 0xEA); P2FV_W16((uint16_t)(cs_base + 0x1E42u), 0x01B6, 0x0000u);
+        P2FV_W16((uint16_t)(cs_base + 0x1E42u), 0x01B8, 0x9F00u);
+        static const uint8_t md_[] = { 0xC6, 0x06, 0x4A, 0x29, 0x02, 0xCB };
+        for (unsigned j = 0; j < sizeof md_; j++) P2FV_W8(0x9F00u, j, md_[j]);
+    } else if (vg && o->seg == 0x1058 && o->ip == 0x0016) {
+        P2FV_W8((uint16_t)(cs_base + 0x1E42u), 0x01B5, 0xCB);       /* the plain returning thunk */
+    }
+    /* _write (VGAME F7AE, DSWAP 1F22) in text mode with a newline: in one state in 16 the stack has 40h bytes left,
+     * below the A8h the translation buffer needs, so the stack check (F8F0, 1C24) is called with -4. */
+    if (o->seg == 0 && ((vg && o->ip == 0xF7AE) || (!vg && o->ip == 0x1F22))) {
+        /* the stack check, as END's fixture has it: a JMP to the shared ending's MOV SP,BP / POP BP / RET (x+1Eh) */
+        const uint16_t chk_ = vg ? 0xF8F0u : 0x1C24u, end_ = vg ? 0xF0EAu : 0x1408u;
+        if (s % 16 == 6) {
+            P2FV_W16(seg[S_DS], vg ? 0x93FEu : 0x28BCu, (uint16_t)(r[R_SP] - 0x10u - 0x40u));
+            P2FV_W8(cs, chk_, 0xE9); P2FV_W16(cs, (uint16_t)(chk_ + 1u), (uint16_t)(end_ - (chk_ + 3u)));
+            if (g_nend < 4) { g_end_lo[g_nend] = chk_; g_end_hi[g_nend] = (uint16_t)(chk_ + 3u); g_nend++; }
+        } else P2FV_RESTORE(cs, chk_, 3);
+    }
+    /* _write's flush (VGAME F85F, DSWAP 1FD3): the caller's buffer argument [bp+6] is the fixture's buffer, so
+     * a device write that wrote nothing can meet its leading Ctrl+Z (1Ah). */
+    if (o->seg == 0 && ((vg && o->ip == 0xF85F) || (!vg && o->ip == 0x1FD3)))
+        P2FV_W16(seg[S_SS], (uint16_t)(r[R_BP] + 6u), 0x2000u);
+    /* the span fills (1377:0BC5 CGA, 1377:0CB3 Tandy): in a set of states the pending rows start at 198 and run past
+     * the last row (200) with no end mark, and their spans have random ends (odd and even counts). */
+    if (vg && o->seg == 0x1377 && (o->ip == 0x0BC5 || o->ip == 0x0CB3) && s % 5 == 2 && (s & 8)) {
+        P2FV_W16(seg[S_DS], 0x9160u, 198u);
+        for (uint16_t row_ = 198u; row_ <= 201u; row_++) {
+            const uint16_t l_ = (uint16_t)(P2FV_RAND() % 150u);
+            P2FV_W16(seg[S_DS], (uint16_t)(0x89DCu + 2u * row_), l_);
+            P2FV_W16(seg[S_DS], (uint16_t)(0x8D9Eu + 2u * row_), (uint16_t)(l_ + 1u + P2FV_RAND() % 120u));
+        }
+    }
+#undef P2FV_RESTORE
+#undef P2FV_W16
+#undef P2FV_W8
+#undef P2FV_RAND
+    (void)cs_base;
     return 0;
 }
 
@@ -60797,6 +61096,7 @@ int main(int argc, char **argv)
                 const int frc = FIXTURE_CHUNKS[ci](&fx);
                 if (frc) return frc;
             }
+            { const int frc = p2fv_fixture(&fx); if (frc) return frc; }
             flags = fx.flags;
             for (int k = 0; k < 2; k++)
                 setup_side(k ? &g_m.cpu : &g_cpu[0], o, cs, ip, r, seg, flags, back, s, small);

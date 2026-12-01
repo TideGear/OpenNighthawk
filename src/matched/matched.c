@@ -13005,9 +13005,9 @@ binary:                                                           /* 0x0F8B7 */
     c->icount += 1;                                               /* jmp to the ending */
     return sm4_dos_end(m, w->x, SM4_KEEP, 0);
 }
-static const sm4_write_t SM4_WRITE_VGAME = { 0xF7AE, 0x926F, 0x9271, 0x9408, 0xF0CC, 0xF908, 0 };
+static const sm4_write_t SM4_WRITE_VGAME = { 0xF7AE, 0x926F, 0x9271, 0x9408, 0xF0CC, 0xF908, 0xF8F0 };
 static const sm4_write_t SM4_WRITE_PLAYER = { 0x20EC, 0x1A67, 0x1A69, 0x1CB6, 0x186E, 0x237E, 0 };
-static const sm4_write_t SM4_WRITE_DSWAP = { 0x1F22, 0x26CF, 0x26D1, 0x28DA, 0x13EA, 0x2064, 0 };
+static const sm4_write_t SM4_WRITE_DSWAP = { 0x1F22, 0x26CF, 0x26D1, 0x28DA, 0x13EA, 0x2064, 0x1C24 };
 static const sm4_write_t SM4_WRITE_END = { 0x5C6C, 0x512F, 0x5131, 0x533A, 0x5482, 0x5DAE, 0x5B4E };
 static int vgame_write(machine_t *m) { return sm4_write(m, &SM4_WRITE_VGAME); }
 static int player_write(machine_t *m) { return sm4_write(m, &SM4_WRITE_PLAYER); }
@@ -13113,6 +13113,8 @@ static int player_exit(machine_t *m) { return sm4_exit(m, &SM4_EXIT_PLAYER, 0); 
 static int player_cexit(machine_t *m) { return sm4_exit(m, &SM4_EXIT_PLAYER, 2); }
 static int player_c_exit(machine_t *m) { return sm4_exit(m, &SM4_EXIT_PLAYER, 3); }
 static int dswap_exit(machine_t *m) { return sm4_exit(m, &SM4_EXIT_DSWAP, 0); }
+static int p2fv_dswap_cexit(machine_t *m) { return sm4_exit(m, &SM4_EXIT_DSWAP, 2); }
+static int p2fv_dswap_c_exit(machine_t *m) { return sm4_exit(m, &SM4_EXIT_DSWAP, 3); }
 static int setup_exit(machine_t *m) { return sm4_exit(m, &SM4_EXIT_SETUP, 0); }
 
 /* REPE CMPSB (DS:SI against ES:DI) as the interpreter steps it: one clock an
@@ -13137,15 +13139,16 @@ static unsigned sm4_repe_cmpsb(cpu_t *c)
 /* VGAME 0x0E7A8, the run-time's start-up (_cinit): the divide-error vector
  * is saved at [div0] and pointed at the handler (entry - 32h, in CS); the
  * far hook at [hook], when set, is called twice (BX 0, then 3, with DX:AX
- * from [hook+4] and [hook+8]; a carry from the first ends the program,
- * which is left to the original code from 0x0E7E8). The environment (its
+ * from [hook+4] and [hook+8]; a carry from the first ends the program:
+ * DS = SS, then JMP to MOV AX, 2 and JMP to the message exit at [amsg],
+ * which is left to the original code). The environment (its
  * segment at PSP:2Ch) is searched for the variable named at [name]
  * (thirteen bytes, "_C_FILE_INFO=" in the file): its value, letters from
  * A taken two to a byte, becomes the handles' flag bytes at [flags]. Each
  * of handles 4..0 then has flag 40h cleared, and set again when DOS 4400h
  * reports a device. The far and near initialiser tables (both empty at
  * [table]) run last. Room is checked at each turn of either walk. */
-typedef struct { uint16_t entry, div0, hook, psp, name, flags, table; } sm4_cinit_t;
+typedef struct { uint16_t entry, div0, hook, psp, name, flags, table, amsg; } sm4_cinit_t;
 
 static int sm4_cinit(machine_t *m, const sm4_cinit_t *s)
 {
@@ -13183,7 +13186,15 @@ static int sm4_cinit(machine_t *m, const sm4_cinit_t *s)
                                seg_read16(c, c->seg[S_SS], s->hook), SM4_AT(0x3E))) return 1;
         SM4_NEED(5, SM4_AT(0x3E));
         c->icount += 1;                                           /* jae */
-        if (c->flags & F_CF) { c->ip = SM4_AT(0x40); return 1; } /* the end: the original's way */
+        if (c->flags & F_CF) {                                    /* 0x0E7E8: the end */
+            SM4_NEED(5, SM4_AT(0x40));
+            cpu_push16(c, c->seg[S_SS]);
+            c->seg[S_DS] = cpu_pop16(c);
+            c->r[R_AX] = 2;                                       /* JMP to MOV AX, 2 (0x0F044) and JMP on */
+            c->icount += 5;
+            c->ip = s->amsg;                                      /* the message exit (it ends the program) */
+            return 1;
+        }
         c->r[R_AX] = seg_read16(c, c->seg[S_SS], (uint16_t)(s->hook + 8));
         c->seg[S_DS] = seg_read16(c, c->seg[S_SS], (uint16_t)(s->hook + 0x0A));
         c->r[R_DX] = c->seg[S_DS];
@@ -13303,10 +13314,10 @@ static int sm4_cinit(machine_t *m, const sm4_cinit_t *s)
     near_ret(c);
     return 1;
 }
-static const sm4_cinit_t SM4_CINIT_VGAME = { 0xE7A8, 0x9254, 0x9416, 0x9268, 0x9246, 0x9271, 0x9422 };
-static const sm4_cinit_t SM4_CINIT_PLAYER = { 0x1180, 0x1A4C, 0x1CC4, 0x1A60, 0x1A3E, 0x1A69, 0x1CD0 };
-static const sm4_cinit_t SM4_CINIT_DSWAP = { 0x0D68, 0x26B4, 0x28E8, 0x26C8, 0x26A6, 0x26D1, 0x28F4 };
-static const sm4_cinit_t SM4_CINIT_SETUP = { 0x1600, 0x0E70, 0x0ED0, 0x0E84, 0x0E62, 0x0E8D, 0x0EDC };
+static const sm4_cinit_t SM4_CINIT_VGAME = { 0xE7A8, 0x9254, 0x9416, 0x9268, 0x9246, 0x9271, 0x9422, 0xE786 };
+static const sm4_cinit_t SM4_CINIT_PLAYER = { 0x1180, 0x1A4C, 0x1CC4, 0x1A60, 0x1A3E, 0x1A69, 0x1CD0, 0x115E };
+static const sm4_cinit_t SM4_CINIT_DSWAP = { 0x0D68, 0x26B4, 0x28E8, 0x26C8, 0x26A6, 0x26D1, 0x28F4, 0x0D46 };
+static const sm4_cinit_t SM4_CINIT_SETUP = { 0x1600, 0x0E70, 0x0ED0, 0x0E84, 0x0E62, 0x0E8D, 0x0EDC, 0x15DE };
 static int vgame_cinit(machine_t *m) { return sm4_cinit(m, &SM4_CINIT_VGAME); }
 static int player_cinit(machine_t *m) { return sm4_cinit(m, &SM4_CINIT_PLAYER); }
 static int dswap_cinit(machine_t *m) { return sm4_cinit(m, &SM4_CINIT_DSWAP); }
@@ -31528,6 +31539,7 @@ done:
         x86_div16(c, d_);                                                             \
     } while (0)
 
+static int p2fv_calibrate_finish(machine_t *m);
 /* VGAME 0x01D88, timer_calibrate: with interrupts off, the timer rate is
  * set from the screen's refresh. 17 retrace readings of the PIT (0x01E1D)
  * give 16 frame lengths, summed into [263B..263D] (and the run total
@@ -31564,6 +31576,14 @@ static int vgame_timer_calibrate(machine_t *m)
         c->r[R_CX]--;
         c->icount += 6;
     } while (c->r[R_CX]);
+    return p2fv_calibrate_finish(m);
+}
+
+/* timer_calibrate from 0x01DB8, after its 16 frames: the average, the rate
+ * and the POPF (see below). The caller has claimed the room for all of it. */
+static int p2fv_calibrate_finish(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
     c->r[R_AX] = ds_get(c, 0x263B);
     c->r[R_DX] = ds_get(c, 0x263D);
     ds_put(c, 0x262C, (uint16_t)alu_add(c, ds_get(c, 0x262C), c->r[R_AX], 1, 0));
@@ -31609,6 +31629,34 @@ static int vgame_timer_calibrate(machine_t *m)
     c->icount += 1;
     c->ip = 0x1E1C;
     return 1;
+}
+
+/* VGAME 0x01DA8, timer_calibrate's frame loop where each PIT reading
+ * (0x01E1D, which stops after its POPF) comes back: the reading before it
+ * is popped, the frame length (that minus AX) added to [263B..263D], AX
+ * kept, and the LOOP count CX run down - to the next reading, or, spent,
+ * to the average and the rate (0x01DB8, as timer_calibrate ends: it stops
+ * after its POPF). Inside the routine's frame: BX saved at 0x01DA4 above
+ * the routine's PUSHF. Room 40: this stretch and the finish, the longest
+ * path (as at the loop's last turn in timer_calibrate). */
+static int p2fv_calibrate_frame(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 40)) return 0;
+    for (;;) {
+        c->r[R_BX] = cpu_pop16(c);
+        c->r[R_BX] = (uint16_t)alu_sub(c, c->r[R_BX], c->r[R_AX], 1, 0);
+        ds_put(c, 0x263B, (uint16_t)alu_add(c, ds_get(c, 0x263B), c->r[R_BX], 1, 0));
+        ds_put(c, 0x263D, (uint16_t)alu_add(c, ds_get(c, 0x263D), 0, 1, (c->flags & F_CF) ? 1u : 0u));
+        c->r[R_BX] = c->r[R_AX];
+        c->r[R_CX]--;
+        c->icount += 6;
+        if (!c->r[R_CX]) break;
+        cpu_push16(c, c->r[R_BX]);                                /* 1DA4 */
+        c->icount += 1;
+        VG3_NEAR(0x1E1D, 0x1DA8, 40);
+    }
+    return p2fv_calibrate_finish(m);
 }
 
 /* VGAME 1039:0000, palette_build, far: the palette for the view. Unless
@@ -31812,6 +31860,58 @@ static int vgame_joystick_port(machine_t *m)
     x86_sti(c);
     c->icount += 1;
     c->ip = 0x0CF9;
+    return 1;
+}
+
+/* VGAME 1058:0CF9, joystick_port after its STI (the body above stops
+ * there): the two counts, BP (axis 0) and DI (axis 1), go to [2CCA] and
+ * [2CCC]; the seven registers saved at entry are popped (BP, DI, SI, DX,
+ * CX, BX, AX) and it returns near. No flag changes. In 0CC1's frame. */
+static int p2fv_joystick_port_finish(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 10)) return 0;
+    ds_put(c, 0x2CCA, c->r[R_BP]);
+    ds_put(c, 0x2CCC, c->r[R_DI]);
+    static const int SAVED[7] = { R_BP, R_DI, R_SI, R_DX, R_CX, R_BX, R_AX };
+    for (int k = 0; k < 7; k++) c->r[SAVED[k]] = cpu_pop16(c);
+    c->icount += 9;
+    near_ret(c);
+    c->icount += 1;
+    return 1;
+}
+
+/* VGAME 1058:0C94 and 1058:0CB5, far: stick_centre and stick_read where the
+ * port read (1058:0CC1, which stops after its STI) comes back - the rest as
+ * in the bodies above: SI 0, the axis routine, SI 2 (centre: INC SI twice)
+ * or 1 (read: MOV SI, 1), the axis routine again, RETF. */
+static int p2fv_stick_centre_tail(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 1 + 1)) return 0;
+    c->r[R_SI] = (uint16_t)alu_sub(c, c->r[R_SI], c->r[R_SI], 1, 0);
+    c->icount += 1;
+    VG3_NEAR(0x0C9F, 0x0C99, 3);
+    c->r[R_SI] = (uint16_t)alu_inc(c, c->r[R_SI], 1);
+    c->r[R_SI] = (uint16_t)alu_inc(c, c->r[R_SI], 1);
+    c->icount += 2;
+    VG3_NEAR(0x0C9F, 0x0C9E, 1);
+    c->icount += 1;
+    far_ret(c);
+    return 1;
+}
+static int p2fv_stick_read_tail(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 1 + 1)) return 0;
+    c->r[R_SI] = (uint16_t)alu_sub(c, c->r[R_SI], c->r[R_SI], 1, 0);
+    c->icount += 1;
+    VG3_NEAR(0x0D09, 0x0CBA, 2);
+    c->r[R_SI] = 1;
+    c->icount += 1;
+    VG3_NEAR(0x0D09, 0x0CC0, 1);
+    c->icount += 1;
+    far_ret(c);
     return 1;
 }
 
@@ -32113,6 +32213,56 @@ static int vgame_timer_resync(machine_t *m)
     c->ip = mono ? 0x1D42 : 0x1D2E;
     return 1;
 }
+
+/* timer_resync's retrace wait, one read from 0x01D27 (colour: bit 3 of the
+ * status) or 0x01D3B (mono: bit 7 clear): CLI, IN AL,DX, TEST; in the
+ * retrace the timer is reprogrammed (0x01D54, it stops after the control
+ * word), else the STI turns interrupts on and the wait stops there (at
+ * 0x01D2E or 0x01D42, the next entry). The IN is charged at its own clock. */
+static int p2fv_resync_read(machine_t *m, int mono)
+{
+    cpu_t *c = &m->cpu;
+    x86_cli(c);
+    c->icount += 1;
+    x86_in(c, c->r[R_DX], 0);
+    alu_logic(c, get_r8(c, R_AL) & (mono ? 0x80 : 0x08), 0);
+    if ((c->flags & F_ZF) == (mono ? F_ZF : 0)) return vg4_timer_program(m, 3);   /* in the retrace */
+    c->icount += 3;                                               /* in, test, jcc */
+    x86_sti(c);
+    c->icount += 1;
+    c->ip = mono ? 0x1D42 : 0x1D2E;
+    return 1;
+}
+
+/* VGAME 0x01D2E (colour) and 0x01D42 (mono), timer_resync's wait after each
+ * STI: the status bit 0 (AL) against the phase BL - unchanged, the colour
+ * read again (both arms JE to 0x01D27); changed, BL flips and the LOOP count
+ * CX runs down: to the next read (0x01D27 colour, 0x01D3B mono) or, spent,
+ * the calibration is no longer believed ([263F] = 0) and the routine ends
+ * with STI at 0x01D86 (it stops after it). Longest path: five, CLI, IN,
+ * TEST, Jcc and timer_program's seven to its OUT. */
+static int p2fv_resync_pass(machine_t *m, int mono)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 16 + IO_SLACK(2))) return 0;
+    set_r8(c, R_AL, (uint8_t)alu_logic(c, get_r8(c, R_AL) & 1, 0));
+    alu_sub(c, get_r8(c, R_AL), get_r8(c, R_BL), 0, 0);
+    c->icount += 3;                                               /* and, cmp, je */
+    if (c->flags & F_ZF) return p2fv_resync_read(m, 0);           /* je 1D27 */
+    set_r8(c, R_BL, (uint8_t)alu_logic(c, get_r8(c, R_BL) ^ 1, 0));
+    c->r[R_CX] = (uint16_t)(c->r[R_CX] - 1);                     /* LOOP leaves the flags */
+    c->icount += 2;
+    if (c->r[R_CX]) return p2fv_resync_read(m, mono);
+    if (!mono) c->icount += 1;                                    /* 1D39: jmp 1D4D */
+    VG3_SETDS8(0x263F, 0);                                        /* 1D4D */
+    c->icount += 2;                                               /* mov, jmp 1D86 */
+    x86_sti(c);
+    c->icount += 1;
+    c->ip = 0x1D87;
+    return 1;
+}
+static int p2fv_resync_colour_pass(machine_t *m) { return p2fv_resync_pass(m, 0); }
+static int p2fv_resync_mono_pass(machine_t *m) { return p2fv_resync_pass(m, 1); }
 /* VG4-END */
 
 /* DSWAP 0494: allocate the requested bytes and keep the result in the
@@ -108547,6 +108697,18 @@ static int end_free_block_04626(machine_t *m)
     return 1;
 }
 
+/* END 0x04640, the free-block failure's exit (after the message at 4626): MOV AX,4C00h / INT 21h. */
+static int p2ff_end_dos_exit_04640(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 2)) return 0;
+    c->r[R_AX] = 0x4C00;
+    c->icount += 1;
+    if (!sm4_int(m, 0x4643)) return 1;
+    c->ip = 0x4645;
+    return 1;
+}
+
 static int end_free_block_04630(machine_t *m)
 {
     cpu_t *c = &m->cpu;
@@ -110505,6 +110667,22 @@ static int player_free_block_00fef(machine_t *m)
     c->seg[S_DS] = cpu_pop16(c);
     c->icount += 2;
     c->ip = 0x0FF8;
+    return 1;
+}
+
+/* PLAYER 0x00DAA, the grey palette loop's ending, which 0D5F hands back after the STI of its last turn:
+ * POP ES, DS, DI, SI and BP, then RET. */
+static int p2ff_player_pal_gray_tail_00daa(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 6)) return 0;
+    c->seg[S_ES] = cpu_pop16(c);
+    c->seg[S_DS] = cpu_pop16(c);
+    c->r[R_DI] = cpu_pop16(c);
+    c->r[R_SI] = cpu_pop16(c);
+    c->r[R_BP] = cpu_pop16(c);
+    c->icount += 6;
+    near_ret(c);
     return 1;
 }
 
@@ -112914,8 +113092,9 @@ static int mps_logo_00da_000e(machine_t *m)
         seg_write8(c, c->seg[S_DS], 0x007Au, cnt);
         c->icount += 2;
         if (x86_cond(c, 4)) break;
-        c->icount += 1;
-        if (!guest_call(m, 0x0636, 0x0043)) return 1;
+        if (!guest_call(m, 0x0636, 0x0043)) return 1;             /* (the CALL's clock is guest_call's) */
+        if (!room(c, 1)) { c->ip = 0x0043; return 1; }
+        c->icount += 1;                                           /* jmp 003A, after the call returns */
     }
     uint16_t jmp_off = seg_read16(c, c->seg[S_DS], 0x007Cu);
     uint16_t jmp_seg = seg_read16(c, c->seg[S_DS], 0x007Eu);
@@ -114331,7 +114510,7 @@ static int mps_logo_0146_1cb8(machine_t *m)
         if (x86_cond(c, 4)) {
             c->r[R_AX] = 0x1600u;
             c->flags |= 1u;
-            c->icount += 2;
+            c->icount += 3;                                       /* mov, stc, jmp 0B53 */
             c->ip = 0x0B53;
             return 1;
         }
@@ -114342,7 +114521,7 @@ static int mps_logo_0146_1cb8(machine_t *m)
     if (c->flags & 1u) {
         c->r[R_AX] = 0x1600u;
         c->flags |= 1u;
-        c->icount += 2;
+        c->icount += 4;                                           /* jb 1CD0, mov, stc, jmp 0B53 */
         c->ip = 0x0B53;
         return 1;
     }
@@ -114363,7 +114542,7 @@ static int mps_logo_0146_1cb8(machine_t *m)
             if (x86_cond(c, 6)) {
                 c->r[R_AX] = 0x1600u;
                 c->flags |= 1u;
-                c->icount += 2;
+                c->icount += 2;                                   /* mov, stc, jmp 0B53 */
                 c->ip = 0x0B53;
                 return 1;
             }
@@ -117076,7 +117255,7 @@ static int vgame_1377_0bc5(machine_t *m)
     c->r[R_SI] = x86_shift(c, 4, c->r[R_SI], 1, 1);
     c->icount += 2;
     for (;;) {
-        if (!room(c, 58)) { c->ip = 0x0BDB; return 1; }
+        if (!room(c, 65)) { c->ip = 0x0BDB; return 1; }   /* the longest row: both clamps, an odd start, no REP, the odd tail and the loop jump */
         const uint16_t si = c->r[R_SI];
         c->r[R_DI] = ds_get(c, (uint16_t)(si + VG4_ROW_PAGE));
         c->r[R_BX] = ds_get(c, (uint16_t)(si + VG4_ROW_LEFT));
@@ -117204,7 +117383,7 @@ static int vgame_1377_0cb3(machine_t *m)
     c->r[R_SI] = x86_shift(c, 4, c->r[R_SI], 1, 1);
     c->icount += 2;
     for (;;) {
-        if (!room(c, 64)) { c->ip = 0x0CC9; return 1; }
+        if (!room(c, 71)) { c->ip = 0x0CC9; return 1; }   /* the longest row: both clamps, an odd start, no REP, both edge masks and the loop jump */
         const uint16_t si = c->r[R_SI];
         c->r[R_DI] = ds_get(c, (uint16_t)(si + VG4_ROW_PAGE));
         c->r[R_BX] = ds_get(c, (uint16_t)(si + VG4_ROW_LEFT));
@@ -118843,6 +119022,7 @@ static const recomp_override MATCHED[] = {
     { "matched", "VGAME.EXE", VGAME_47304, 0x1452, 0x07B7, vgame_read_dac, "read the whole DAC", 2 },
     { "matched", "VGAME.EXE", VGAME_47304, 0x0000, 0x1E1D, vgame_retrace_timer, "timer count at a retrace", 1 },
     { "matched", "VGAME.EXE", VGAME_47304, 0x0000, 0x1D88, vgame_timer_calibrate, "set the timer rate from the refresh", 1 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x0000, 0x1DA8, p2fv_calibrate_frame, "set the timer rate from the refresh: each frame after its PIT reading, then the rate", 1 },
     { "matched", "VGAME.EXE", VGAME_47304, 0x0000, 0x1C0E, vgame_isrclock_init, "hook the timer tick vector", 1 },
     { "matched", "VGAME.EXE", VGAME_47304, 0x0000, 0xBAA2, vgame_init_models, "copy a model-type's byte table", 1 },
     { "matched", "VGAME.EXE", VGAME_47304, 0x0000, 0x1E72, vgame_frame_mission_start, "sample the BIOS tick count's low word", 1 },
@@ -118850,9 +119030,14 @@ static const recomp_override MATCHED[] = {
     { "matched", "VGAME.EXE", VGAME_47304, 0x1039, 0x0000, vgame_palette_build, "build the view's palette", 2 },
     { "matched", "VGAME.EXE", VGAME_47304, 0x120A, 0x0E5B, vgame_model_depth_order, "a model's faces in depth order", 1 },
     { "matched", "VGAME.EXE", VGAME_47304, 0x1058, 0x0CC1, vgame_joystick_port, "time both joystick axes", 1 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x1058, 0x0CF9, p2fv_joystick_port_finish, "joystick port read, after its STI: store both counts, restore the registers and return", 1 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x1058, 0x0C94, p2fv_stick_centre_tail, "centre the joystick calibration, after the port read", 2 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x1058, 0x0CB5, p2fv_stick_read_tail, "read both joystick axes, after the port read", 2 },
     { "matched", "VGAME.EXE", VGAME_47304, 0x1377, 0x037B, vgame_planar_line, "a line in the planar modes", 1 },
     { "matched", "VGAME.EXE", VGAME_47304, 0x0000, 0xB435, vgame_panel_seeker_lamp, "the seeker on the panel", 1 },
     { "matched", "VGAME.EXE", VGAME_47304, 0x0000, 0x1D01, vgame_timer_resync, "resynchronise the timer", 1 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x0000, 0x1D2E, p2fv_resync_colour_pass, "resynchronise the timer: the colour retrace wait after its STI", 1 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x0000, 0x1D42, p2fv_resync_mono_pass, "resynchronise the timer: the mono retrace wait after its STI", 1 },
     { "matched", "DSWAP.EXE", DSWAP_47304, 0x0000, 0x0B20, dswap_lzw_reset, "reset the LZW table", 1 },
     { "matched", "PLAYER.EXE", PLAYER_47304, 0x0000, 0x1F1C, player_format_digits, "the formatter's digits", 1 },
     { "matched", "MPS_LOGO.EXE", MPS_LOGO_47304, 0x0146, 0x14BC, mps_logo_free_stream, "first free stream", 2 },
@@ -118977,6 +119162,8 @@ static const recomp_override MATCHED[] = {
     { "matched", "PLAYER.EXE", PLAYER_47304, 0x0000, 0x125D, player_cexit, "the exit's clean-up, returning", 1 },
     { "matched", "PLAYER.EXE", PLAYER_47304, 0x0000, 0x1267, player_c_exit, "the exit's short clean-up, returning", 1 },
     { "matched", "DSWAP.EXE", DSWAP_47304, 0x0000, 0x0E36, dswap_exit, "end the program", 1 },
+    { "matched", "DSWAP.EXE", DSWAP_47304, 0x0000, 0x0E45, p2fv_dswap_cexit, "the exit's clean-up, returning", 1 },
+    { "matched", "DSWAP.EXE", DSWAP_47304, 0x0000, 0x0E4F, p2fv_dswap_c_exit, "the exit's short clean-up, returning", 1 },
     { "matched", "SETUP.EXE", SETUP_47304, 0x0000, 0x16CE, setup_exit, "end the program", 1 },
     { "matched", "VGAME.EXE", VGAME_47304, 0x0000, 0xFE40, vgame_far_to_fe50, "far entry to 0x0FE50", 2 },
     { "matched", "VGAME.EXE", VGAME_47304, 0x0000, 0xE7A8, vgame_cinit, "the run-time's start-up", 1 },
@@ -119194,6 +119381,7 @@ static const recomp_override MATCHED[] = {
     { "matched", "END.EXE", END_47304, 0x0000, 0x461E, end_free_block_0461e, "free DOS memory block INT 21h AH=49h", 1 },
     { "matched", "END.EXE", END_47304, 0x0000, 0x4626, end_free_block_04626, "free DOS memory block failure message arm", 1 },
     { "matched", "END.EXE", END_47304, 0x0000, 0x4630, end_free_block_04630, "free DOS memory block epilogue", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x4640, p2ff_end_dos_exit_04640, "DOS exit AX=4C00h INT 21h at 4640", 1 },
     { "matched", "END.EXE", END_47304, 0x0000, 0x4E8A, end_int0_handler_04e8a, "INT 0 divide-error terminate prologue", 1 },
     { "matched", "END.EXE", END_47304, 0x0000, 0x4EAA, end_int0_call_533c_04eaa, "INT 0 handler call SS:[533Ch] arm", 1 },
     { "matched", "END.EXE", END_47304, 0x0000, 0x4F93, end_fn_04f93, "read port DX and set CX=1 at 4F93", 1 },
@@ -119257,7 +119445,7 @@ static const recomp_override MATCHED[] = {
     { "matched", "START.EXE", START_47304, 0x0000, 0xA897, start_heap_retry_0a897, "heap grow retry DX==FFF0h check", 1 },
     { "matched", "START.EXE", START_47304, 0x0000, 0xA8FA, start_dos_4a_0a8fa, "DOS INT 21h AH=4Ah resize at A8FA", 1 },
     { "matched", "PLAYER.EXE", PLAYER_47304, 0x0000, 0x0560, player_isr_00560, "ISR prologue saving regs and setting [2092h]=3", 1 },
-    { "matched", "PLAYER.EXE", PLAYER_47304, 0x0000, 0x057B, player_isr_tail_0057b, "ISR epilogue restoring regs and IRET", 1 },
+    { "matched", "PLAYER.EXE", PLAYER_47304, 0x0000, 0x057B, player_isr_tail_0057b, "ISR epilogue restoring regs and IRET", 3 },
     { "matched", "PLAYER.EXE", PLAYER_47304, 0x0000, 0x0908, player_textbuf_reset_00908, "reset textbuf write cursor [1E56h] to 1DF2h", 1 },
     { "matched", "PLAYER.EXE", PLAYER_47304, 0x0000, 0x0910, player_textbuf_putc_00910, "append one char to textbuf at [1E56h]", 1 },
     { "matched", "PLAYER.EXE", PLAYER_47304, 0x0000, 0x092A, player_textbuf_puts_0092a, "append NUL-terminated string to textbuf", 1 },
@@ -119267,6 +119455,7 @@ static const recomp_override MATCHED[] = {
     { "matched", "PLAYER.EXE", PLAYER_47304, 0x0000, 0x09EE, player_textbuf_put_dec_009ee, "append aligned decimal field to textbuf", 1 },
     { "matched", "PLAYER.EXE", PLAYER_47304, 0x0000, 0x0A20, player_format_status_00a20, "format status line into textbuf and double-space to ES:DI", 1 },
     { "matched", "PLAYER.EXE", PLAYER_47304, 0x0000, 0x0D5F, player_pal_gray_00d5f, "grayscale-summed VGA palette upload loop", 1 },
+    { "matched", "PLAYER.EXE", PLAYER_47304, 0x0000, 0x0DAA, p2ff_player_pal_gray_tail_00daa, "palette upload loop's ending after its STI: pop ES, DS, DI, SI and BP, return", 1 },
     { "matched", "PLAYER.EXE", PLAYER_47304, 0x0000, 0x0F0C, player_fade_loop_00f0c, "OUT palette fade byte loop at 0F0C", 1 },
     { "matched", "PLAYER.EXE", PLAYER_47304, 0x0000, 0x0FC5, player_free_block_00fc5, "free DOS memory block (flag 0 entry)", 1 },
     { "matched", "PLAYER.EXE", PLAYER_47304, 0x0000, 0x0FDD, player_free_block_00fdd, "free DOS memory block INT 21h AH=49h", 1 },

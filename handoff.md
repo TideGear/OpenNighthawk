@@ -44,6 +44,11 @@ figures below are historical: Wave 3J-2d is already committed as `33ea4e4`.
 - Next: complete SETUP proof, integrate/review saved front-end and VGAME candidates, close the entire dynamic
   entry/static ledger, then run the full gate once on the final snapshot and reconcile the audit. Preserve owner
   edits `tools/sound_board_page.py`, `tools/sound_board_template.html`, untracked `1`, and `docs/p2-completion-plan.md`.
+- **Integration checkpoint:** the saved front-end and VGAME/DSWAP diffs have now been applied to the checkpoint
+  branch without removing their worktrees. The combined registration/observer collision check passes. A fresh
+  single-compiler combined `func_lockstep` build is running in `private/p2-codex-build`; no combined proofs or
+  acceptance have run. In particular recheck the front-end `MPS_LOGO 0146:1CB8` mismatch and the VGAME skipped
+  states before trusting or integrating those candidates. Earlier SETUP evidence pins its prior source snapshot.
 
 **Current stopping point (1 December 2026, Wave 3J-2c `MPS_LOGO` `_output` conversion arms + `PLAYER 24DE` complete and verified; final tail sweep & Wave 3F-2 next).**
 - **Release & UX additions completed and pushed:**
