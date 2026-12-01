@@ -12,6 +12,34 @@ no new subagents without permission, and frequent commits/pushes and handoff upd
 `516f5c7` (P2 **99.83%**); do not score or merge this checkpoint as completed work. The earlier Wave 3J-2c
 figures below are historical: Wave 3J-2d is already committed as `33ea4e4`.
 
+### When Phase 2 work resumes
+
+The session ending at `d690b30` added **0 accepted bytes**. It combined 21 entries and repeatedly rebuilt and
+tested their shared harness while the inventory audit also expanded. The resulting coverage evidence is
+reusable, but no batch completed acceptance. The last published score is **99.83%**.
+
+1. **Pick one batch that can earn credit.** Start by checking MPS_LOGO `0146:1CB8` against the current
+   scoring inventory and saved coverage. Its timing fix is already in the checkpoint. Record the currently
+   uncredited bytes it could earn and the missing acceptance checks. If it earns zero or requires another
+   batch to qualify, choose the smallest independently creditable batch before spending time on a build.
+2. **Run the missing check first.** Read the stopping checkpoint below and the relevant rows in
+   `docs/p2-final-audit.md`. Use the existing build and evidence where the inputs still match. Inspect a
+   failing entry or a short log excerpt. Keep full traces on disk. Run the required mutation, optimized and
+   acceptance checks for the chosen batch before opening another.
+3. **Make a stall visible early.** As a working default, after 20 minutes without closing a missing check,
+   or after a second run fails for the same reason, pause that approach. Report the accepted-byte delta,
+   the exact blocker and the cheapest check that would settle it. Repeat an expensive run only when an
+   input changed or the run answers a new question.
+4. **Publish the measured result.** After acceptance, regenerate progress and compare credited bytes and
+   the displayed percentage with the accepted baseline. A small byte gain can round to the same percentage.
+   Record both deltas, the tested revision, checks and evidence paths here, then commit and push the batch.
+   If blocked or interrupted, commit and push a clearly marked checkpoint with the next command and its
+   expected result.
+
+Verified 100% still requires reconciling the 323 unresolved sites and 4,066 discovered bytes with the
+inventory, resolving any further gaps identified by the audit, and passing final acceptance on the same
+revision used to generate the score. The displayed percentage alone cannot establish closure.
+
 - The interrupted Claude session is `C:/Users/Tideg/.claude/projects/c--Dev-F-117A-Recomp/041028bd-7fc6-4a66-a4bb-dfc563d5095c.jsonl`.
   Unfinished front-end and VGAME/DSWAP work remains in `D:/f117-wt/p2f-front` and `D:/f117-wt/p2f-vgame`;
   SETUP work came from `D:/f117-wt/p2f-setup` (small-gaps commit `492666e` plus its uncommitted candidate).
