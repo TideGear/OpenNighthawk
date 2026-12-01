@@ -2096,6 +2096,11 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "SETUP.EXE", 0x10F0, 0x10F0, 0x0008 },
     { "SETUP.EXE", 0x1680, 0x1680, 0x001F },
     { "SETUP.EXE", 0x172B, 0x172B, 0x0011 },
+    { "MPS_LOGO.EXE", 0x02A9, 0x00E9, 0x0200 },
+    { "MPS_LOGO.EXE", 0x08A2, 0x00E9, 0x0800 },
+    { "MPS_LOGO.EXE", 0x105A, 0x0FF8, 0x0100 },
+    { "MPS_LOGO.EXE", 0x11A7, 0x0FF8, 0x0200 },
+    { "MPS_LOGO.EXE", 0x1CB8, 0x0B53, 0x1300 },
 };
 static uint16_t g_from, g_span = 0x300; /* the routine under test's code: from g_from, g_span bytes */
 
@@ -3389,6 +3394,52 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "SETUP.EXE", 0x0000, 0x198E, 0x0006, 2, 2, "runtime error code 2 jump to 15DE" },
     { "SETUP.EXE", 0x0000, 0x1C40, 0x0005, 2, 2, "alloc failure AX=CX jump to 15DE" },
     { "SETUP.EXE", 0x0000, 0x1CAB, 0x0005, 2, 2, "heap grow retry DX==FFF0h check" },
+    { "MPS_LOGO.EXE", 0x0000, 0x0000, 0x002F, 17, 17, "far alloc wrapper calling 0146:0296 and 0045:01FE" },
+    { "MPS_LOGO.EXE", 0x006D, 0x0000, 0x0001, 1, 1, "far no-op return" },
+    { "MPS_LOGO.EXE", 0x006D, 0x0084, 0x005A, 38, 30, "recolour format-1 sprite pixels via 4x palette lookup table" },
+    { "MPS_LOGO.EXE", 0x006D, 0x00DE, 0x0033, 21, 15, "recolour format-1 sprite inner pixel loop entry" },
+    { "MPS_LOGO.EXE", 0x00DA, 0x000E, 0x003B, 17, 6, "overlay/mouse critical-section far call thunk" },
+    { "MPS_LOGO.EXE", 0x00DA, 0x04DA, 0x0049, 24, 7, "detect and initialize INT 33h mouse driver and callback" },
+    { "MPS_LOGO.EXE", 0x00DA, 0x0523, 0x0010, 7, 5, "shut down mouse driver via INT 33h AX=0" },
+    { "MPS_LOGO.EXE", 0x00DA, 0x0533, 0x0017, 10, 10, "set mouse cursor hotspot and sprite pointer" },
+    { "MPS_LOGO.EXE", 0x00DA, 0x054A, 0x0026, 15, 10, "set mouse cursor position via INT 33h AX=4" },
+    { "MPS_LOGO.EXE", 0x00DA, 0x0570, 0x0007, 3, 3, "atomically read and clear accumulated mouse button flags" },
+    { "MPS_LOGO.EXE", 0x00DA, 0x0577, 0x0030, 15, 3, "show mouse cursor sprite if hidden" },
+    { "MPS_LOGO.EXE", 0x00DA, 0x05A7, 0x0019, 8, 3, "hide mouse cursor sprite if visible" },
+    { "MPS_LOGO.EXE", 0x00DA, 0x05C1, 0x0025, 12, 5, "begin cursor-protected region saving visibility state" },
+    { "MPS_LOGO.EXE", 0x00DA, 0x0668, 0x000F, 7, 7, "install far mouse user callback pointer" },
+    { "MPS_LOGO.EXE", 0x0146, 0x01DA, 0x0008, 4, 4, "exit entry setting CX=1 and jumping to 01F4" },
+    { "MPS_LOGO.EXE", 0x0146, 0x0254, 0x0002, 2, 2, "pop BP and return far" },
+    { "MPS_LOGO.EXE", 0x0146, 0x02A9, 0x0011, 8, 6, "floating-point hook check at DS:022Eh" },
+    { "MPS_LOGO.EXE", 0x0146, 0x06DC, 0x002F, 18, 18, "format runtime error message to stderr and abort" },
+    { "MPS_LOGO.EXE", 0x0146, 0x0745, 0x0001, 1, 1, "decrement AX before falling into 0746" },
+    { "MPS_LOGO.EXE", 0x0146, 0x0880, 0x0022, 14, 13, "emit exit error 252/255 and invoke cleanup callback" },
+    { "MPS_LOGO.EXE", 0x0146, 0x08A2, 0x0006, 2, 2, "set AX=2 and jump to runtime error exit 00E9" },
+    { "MPS_LOGO.EXE", 0x0146, 0x0B07, 0x0036, 25, 10, "write runtime error string by number to stderr" },
+    { "MPS_LOGO.EXE", 0x0146, 0x0B60, 0x0006, 3, 3, "clear AH and call 0B66 far" },
+    { "MPS_LOGO.EXE", 0x0146, 0x0B7C, 0x0004, 2, 2, "set AL=5 and jump to 0B86" },
+    { "MPS_LOGO.EXE", 0x0146, 0x0B94, 0x0038, 25, 25, "vsprintf-like stream formatter wrapper" },
+    { "MPS_LOGO.EXE", 0x0146, 0x105A, 0x002E, 19, 5, "formatter flag character arm" },
+    { "MPS_LOGO.EXE", 0x0146, 0x11A7, 0x0011, 8, 6, "formatter %n pointer writeback arm" },
+    { "MPS_LOGO.EXE", 0x0146, 0x134E, 0x0016, 10, 3, "formatter octal zero-prefix arm" },
+    { "MPS_LOGO.EXE", 0x0146, 0x13F7, 0x000C, 7, 7, "consume 32-bit dword from formatter varargs" },
+    { "MPS_LOGO.EXE", 0x0146, 0x1484, 0x0031, 29, 13, "format 32-bit integer digits in reverse into ES:DI" },
+    { "MPS_LOGO.EXE", 0x0146, 0x148B, 0x002A, 25, 10, "format 32-bit integer digit loop entry" },
+    { "MPS_LOGO.EXE", 0x0146, 0x16CF, 0x0004, 2, 2, "load flags to AH and pop 8 bytes off stack" },
+    { "MPS_LOGO.EXE", 0x0146, 0x1756, 0x001F, 14, 14, "abort with floating-point error 10 and SIGABRT" },
+    { "MPS_LOGO.EXE", 0x0146, 0x1A70, 0x005F, 52, 42, "ltoa/ultoa 32-bit integer to ASCII conversion" },
+    { "MPS_LOGO.EXE", 0x0146, 0x1ADC, 0x0073, 46, 15, "raise(sig) signal dispatch" },
+    { "MPS_LOGO.EXE", 0x0146, 0x1B4F, 0x0008, 2, 2, "invoke SS:0480 default signal handler" },
+    { "MPS_LOGO.EXE", 0x0146, 0x1B57, 0x0013, 9, 9, "default signal abort exit(3)" },
+    { "MPS_LOGO.EXE", 0x0146, 0x1BF6, 0x0002, 1, 1, "jump to heap block grow at 1C1A" },
+    { "MPS_LOGO.EXE", 0x0146, 0x1C15, 0x000A, 4, 3, "heap grow retry DX==FFF0h check" },
+    { "MPS_LOGO.EXE", 0x0146, 0x1C9A, 0x0003, 1, 1, "load heap descriptor SI from [BX+6]" },
+    { "MPS_LOGO.EXE", 0x0146, 0x1CB8, 0x00AE, 74, 20, "signal(sig, func) handler registration" },
+    { "MPS_LOGO.EXE", 0x0146, 0x1DB6, 0x002A, 22, 22, "INT 23h Ctrl-Break chain helper" },
+    { "MPS_LOGO.EXE", 0x0146, 0x1DE0, 0x002C, 27, 27, "INT 23h Ctrl-Break signal trampoline" },
+    { "MPS_LOGO.EXE", 0x0146, 0x1E0C, 0x0001, 1, 1, "far no-op signal handler" },
+    { "MPS_LOGO.EXE", 0x0146, 0x1E0D, 0x0005, 1, 1, "far jump to default signal handler SS:0480" },
+    { "MPS_LOGO.EXE", 0x0146, 0x1E12, 0x001C, 16, 16, "hardware exception signal dispatch" },
 };
 /* Routines whose arms end the program: the named code sets AH = 4Ch and leaves the INT 21h at `end` to
  * the original code, where the machine's DOS ends the program (here the harness answers it and the
@@ -59084,7 +59135,200 @@ static int fixture_chunk_43(fixture_ctx *fx)
     return 0;
 }
 
-static int (* const FIXTURE_CHUNKS[44])(fixture_ctx *) = {
+static int fixture_chunk_44(fixture_ctx *fx)
+{
+    const recomp_override *o = fx->o;
+    const uint32_t s = (uint32_t)fx->s;
+    const uint16_t cs = fx->cs;
+    const uint16_t cs_base = (uint16_t)(cs - o->seg);
+    uint16_t *r = fx->r;
+    uint16_t *seg = fx->seg;
+    uint16_t flags = fx->flags;
+    uint64_t seed = fx->seed;
+#define XADDR(sg_, of_) ((((uint32_t)(sg_) << 4) + (uint16_t)(of_)) & 0xFFFFFu)
+#define XW8(sg_, of_, v_) do { uint32_t a_ = XADDR((sg_), (of_)); g_pristine[a_] = g_mem[0][a_] = g_mem[1][a_] = (uint8_t)(v_); } while (0)
+#define XW16(sg_, of_, v_) do { uint16_t vv_ = (uint16_t)(v_); XW8((sg_), (of_), vv_); XW8((sg_), (uint16_t)((of_) + 1u), vv_ >> 8); } while (0)
+#define XRAND() (seed = seed * 6364136223846793005ULL + 1442695040888963407ULL, (uint16_t)(seed >> 32))
+    if (!strcmp(o->module, "MPS_LOGO.EXE")) {
+        if (seg[S_DS] < 0x0400u || seg[S_DS] > 0xE000u) seg[S_DS] = 0x0400u;
+        if (seg[S_SS] < 0x0400u || seg[S_SS] > 0xE000u) seg[S_SS] = 0x0500u;
+        if (o->seg == 0x0000 && o->ip == 0x0000) {
+            XW8((uint16_t)(cs_base + 0x0146u), 0x0296, 0xCB);
+            XW8((uint16_t)(cs_base + 0x0045u), 0x01FE, 0xCB);
+        } else if (o->seg == 0x006D && (o->ip == 0x0084 || o->ip == 0x00DE)) {
+            uint16_t buf_seg = 0x3000u, buf_off = 0x0000u;
+            XW16(seg[S_SS], (uint16_t)(r[R_SP] + 0u), buf_off);
+            XW16(seg[S_SS], (uint16_t)(r[R_SP] + 2u), buf_seg);
+            XW8(buf_seg, 0x0000, 0xF9); XW8(buf_seg, 0x0001, 0x01); XW8(buf_seg, 0x0002, 0xFC);
+            XW8(buf_seg, 0x0003, 0xFE); XW8(buf_seg, 0x0004, 0xFD); XW8(buf_seg, 0x0005, 0x00);
+            XW8(buf_seg, 0x0006, 0x02); XW8(buf_seg, 0x0007, 0xFF);
+            seg[S_ES] = buf_seg;
+            r[R_DI] = 0x0004u;
+            r[R_BX] = 4u;
+            XW16(seg[S_SS], (uint16_t)(r[R_BP] - 2u), buf_seg);
+            XW16(seg[S_SS], (uint16_t)(r[R_BP] - 4u), 4u);
+            XW16(seg[S_SS], (uint16_t)(r[R_BP] - 6u), buf_off);
+        } else if (o->seg == 0x00DA && o->ip == 0x000E) {
+            XW8(seg[S_DS], 0x007B, (s & 1) ? 1u : 0u);
+            XW16(cs, 0x0000, 0x0700); XW16(cs, 0x0002, cs);
+            XW8(cs, 0x0700, 0xCB);
+            XW16(seg[S_DS], 0x007C, 0x0702); XW16(seg[S_DS], 0x007E, cs);
+            XW8(cs, 0x0702, 0xCB);
+            XW8(cs, 0x0636, 0xC3);
+            g_nend = 1; g_end_lo[0] = 0x0700; g_end_hi[0] = 0x0703;
+        } else if (o->seg == 0x00DA && o->ip == 0x04DA) {
+            XW16(0x0000, 0x00CC, (s & 1) ? 0x1234u : 0u);
+            XW16(0x0000, 0x00CE, 0u);
+        } else if (o->seg == 0x00DA && o->ip == 0x0523) {
+            XW8(seg[S_DS], 0x01B1, (s & 1) ? 1u : 0u);
+        } else if (o->seg == 0x00DA && (o->ip == 0x054A || o->ip == 0x0577 || o->ip == 0x05A7 || o->ip == 0x05C1)) {
+            XW8(seg[S_DS], 0x01B1, (s & 1) ? 1u : 0u);
+            XW16(seg[S_DS], 0x01AA, (s & 2) ? 1u : 0u);
+            XW8(seg[S_DS], 0x007B, (s & 4) ? 1u : 0u);
+            XW8(cs, 0x0129, 0xCB);
+            XW8(cs, 0x00B9, 0xCB);
+            XW8(cs, 0x0088, 0xCB);
+        } else if (o->seg == 0x0146 && o->ip == 0x01DA) {
+            XW8(cs, 0x01F4, 0x5D); XW8(cs, 0x01F5, 0xCB);
+            g_nend = 1; g_end_lo[0] = 0x01F4; g_end_hi[0] = 0x01F6;
+        } else if (o->seg == 0x0146 && o->ip == 0x02A9) {
+            XW16(seg[S_DS], 0x022E, (s & 1) ? 0xFFFFu : 0x0700u);
+            XW16(seg[S_DS], 0x0230, cs);
+            XW8(cs, 0x00E9, 0xCB);
+            XW8(cs, 0x0700, 0xCB);
+            g_nend = 1; g_end_lo[0] = 0x00E9; g_end_hi[0] = 0x0701;
+        } else if (o->seg == 0x0146 && o->ip == 0x06DC) {
+            XW8(cs, 0x0B94, 0xCB);
+            XW8(cs, 0x0F0C, 0xCB);
+            XW8(cs, 0x1756, 0xCB);
+        } else if (o->seg == 0x0146 && o->ip == 0x0745) {
+            XW8(cs, 0x0746, 0xC3);
+        } else if (o->seg == 0x0146 && o->ip == 0x0880) {
+            XW8(cs, 0x0B07, 0xCA); XW8(cs, 0x0B08, 0x02); XW8(cs, 0x0B09, 0x00);
+            XW16(seg[S_DS], 0x0262, (s & 1) ? cs : 0u);
+            XW16(seg[S_DS], 0x0260, 0x0700u);
+            XW8(cs, 0x0700, 0xCB);
+        } else if (o->seg == 0x0146 && o->ip == 0x08A2) {
+            XW8(cs, 0x00E9, 0xC3);
+            g_nend = 1; g_end_lo[0] = 0x00E9; g_end_hi[0] = 0x00EA;
+        } else if (o->seg == 0x0146 && o->ip == 0x0B07) {
+            if (seg[S_DS] < 0x0400u || seg[S_DS] > 0xE000u) seg[S_DS] = 0x0400u;
+            if (s & 1) { XW8(cs, 0x0ADC, 0xB8); XW16(cs, 0x0ADD, 0x2000); XW8(cs, 0x0ADF, 0xCB); }
+            else { XW8(cs, 0x0ADC, 0x33); XW8(cs, 0x0ADD, 0xC0); XW8(cs, 0x0ADE, 0xCB); }
+            XW8(seg[S_DS], 0x2000, 'E'); XW8(seg[S_DS], 0x2001, 'R'); XW8(seg[S_DS], 0x2002, 0);
+            XW16(seg[S_DS], 0x0468, (s & 2) ? 0xD6D6u : 0u);
+            XW16(seg[S_DS], 0x046A, 0x0700u);
+            XW8(cs, 0x0700, 0xC3);
+        } else if (o->seg == 0x0146 && o->ip == 0x0B60) {
+            XW8(cs, 0x0B66, 0xC3);
+        } else if (o->seg == 0x0146 && o->ip == 0x0B7C) {
+            XW8(cs, 0x0B86, 0xC3);
+        } else if (o->seg == 0x0146 && o->ip == 0x0B94) {
+            XW8(cs, 0x0E5A, 0xC3);
+            XW8(cs, 0x0FE4, 0xCB);
+            XW8(cs, 0x0ECD, 0xC3);
+        } else if (o->seg == 0x0146 && o->ip == 0x105A) {
+            static const uint8_t chs[5] = { '-', '+', ' ', '#', '0' };
+            XW8(seg[S_SS], (uint16_t)(r[R_BP] - 2u), chs[s % 5u]);
+            XW8(seg[S_SS], (uint16_t)(r[R_BP] - 4u), 0);
+            XW8(cs, 0x0FF8, 0xC3);
+        } else if (o->seg == 0x0146 && o->ip == 0x11A7) {
+            XW8(cs, 0x1403, 0xC3);
+            seg[S_ES] = 0x3000u; r[R_DI] = 0x0010u;
+            XW8(seg[S_SS], (uint16_t)(r[R_BP] - 4u), (s & 1) ? 0x10u : 0u);
+            XW8(cs, 0x0FF8, 0xC3);
+        } else if (o->seg == 0x0146 && o->ip == 0x134E) {
+            XW8(seg[S_SS], (uint16_t)(r[R_BP] - 3u), (s & 1) ? 2u : 0u);
+            r[R_CX] = (s & 2) ? 0u : 2u;
+            seg[S_ES] = 0x3000u; r[R_DI] = 0x0010u;
+            XW8(0x3000u, 0x0010u, (s & 4) ? '0' : '1');
+            XW8(cs, 0x1364, 0xC3);
+        } else if (o->seg == 0x0146 && (o->ip == 0x1484 || o->ip == 0x148B)) {
+            r[R_AX] = (uint16_t)(XRAND() & 0x3FFu);
+            r[R_DX] = 0u;
+            r[R_BX] = r[R_AX];
+            r[R_CX] = (s & 1) ? 16u : 10u;
+            r[R_SI] = (uint16_t)((s % 3u) + 1u);
+            seg[S_ES] = 0x3000u; r[R_DI] = 0x0100u;
+            XW8(seg[S_SS], (uint16_t)(r[R_BP] - 1u), 7u);
+        } else if (o->seg == 0x0146 && o->ip == 0x16CF) {
+            XW8(cs, 0x16D3, 0xC3);
+        } else if (o->seg == 0x0146 && o->ip == 0x1756) {
+            XW8(cs, 0x0B07, 0xCA); XW8(cs, 0x0B08, 0x02); XW8(cs, 0x0B09, 0x00);
+            XW8(cs, 0x1ADC, 0xCB);
+            XW8(cs, 0x01DA, 0xCB);
+        } else if (o->seg == 0x0146 && o->ip == 0x1A70) {
+            XW16(seg[S_SS], (uint16_t)(r[R_BP] + 0x0Cu), (s & 1) ? 16u : 10u);
+            XW16(seg[S_SS], (uint16_t)(r[R_BP] + 0x0Au), 0x2000u);
+            XW16(seg[S_SS], (uint16_t)(r[R_BP] + 0x06u), (uint16_t)(XRAND() & 0xFFu));
+            XW16(seg[S_SS], (uint16_t)(r[R_BP] + 0x08u), (s & 2) ? 0xFFFFu : 0u);
+            r[R_AX] = (s & 4) ? 1u : 0u;
+        } else if (o->seg == 0x0146 && o->ip == 0x1ADC) {
+            XW16(seg[S_SS], (uint16_t)(r[R_SP] + 0u), (s & 1) ? 8u : 3u);
+            XW16(seg[S_DS], 0x0478, (s & 2) ? 0x0700u : 0u);
+            XW16(seg[S_DS], 0x047A, (s & 2) ? cs : 0u);
+            XW8(cs, 0x0700, 0xCB);
+            XW8(cs, 0x1D66, 0xBB); XW16(cs, 0x1D67, 0x2100);
+            XW8(cs, 0x1D69, 0xF8); XW8(cs, 0x1D6A, 0xCB);
+            XW16(seg[S_DS], 0x2100, (s & 4) ? 1u : 0x0700u);
+            XW16(seg[S_DS], 0x2102, (s & 4) ? 0u : cs);
+            for (uint16_t k = 0; k < 20u; k++) XW16(cs, (uint16_t)(0x1AD0u + k * 2u), 0x0700u);
+        } else if (o->seg == 0x0146 && o->ip == 0x1B4F) {
+            XW16(seg[S_SS], 0x0480, 0x0700u); XW16(seg[S_SS], 0x0482, cs);
+            XW8(cs, 0x0700, 0xCB);
+            XW8(cs, 0x1B57, 0xC3);
+        } else if (o->seg == 0x0146 && o->ip == 0x1B57) {
+            XW8(cs, 0x01DA, 0xCB);
+        } else if (o->seg == 0x0146 && o->ip == 0x1BF6) {
+            XW8(cs, 0x1C1A, 0xC3);
+        } else if (o->seg == 0x0146 && o->ip == 0x1C15) {
+            r[R_DX] = (s & 1) ? 0xFFF0u : 0x1234u;
+            XW8(cs, 0x1C1F, 0xC3); XW8(cs, 0x1C01, 0xC3);
+        } else if (o->seg == 0x0146 && o->ip == 0x1C9A) {
+            r[R_BX] = 0x2000u;
+            XW16(seg[S_DS], 0x2006, 0x1234u);
+            XW8(cs, 0x1C9D, 0xC3);
+        } else if (o->seg == 0x0146 && o->ip == 0x1CB8) {
+            if (seg[S_DS] < 0x0400u || seg[S_DS] > 0xE000u) seg[S_DS] = 0x0400u;
+            if (seg[S_SS] < 0x0400u || seg[S_SS] > 0xE000u) seg[S_SS] = 0x0500u;
+            XW16(seg[S_SS], (uint16_t)(r[R_SP] + 0u), (s & 1) ? 8u : 3u);
+            XW16(seg[S_SS], (uint16_t)(r[R_SP] + 2u), 0x0700u);
+            XW16(seg[S_SS], (uint16_t)(r[R_SP] + 4u), cs);
+            XW16(seg[S_DS], 0x0478, (s & 2) ? 0x0700u : 0u);
+            XW16(seg[S_DS], 0x047A, (s & 2) ? cs : 0u);
+            XW8(cs, 0x0700, 0xCB);
+            XW8(cs, 0x1D66, 0xBB); XW16(cs, 0x1D67, 0x2100);
+            XW8(cs, 0x1D69, 0xF8); XW8(cs, 0x1D6A, 0xCB);
+            XW16(seg[S_DS], 0x2100, 0x0700u); XW16(seg[S_DS], 0x2102, cs);
+            XW16(seg[S_DS], 0x0440, 0x0000u);
+            XW8(cs, 0x0B53, 0xCB);
+            g_nend = 1; g_end_lo[0] = 0x0B53; g_end_hi[0] = 0x0B54;
+        } else if (o->seg == 0x0146 && o->ip == 0x1DB6) {
+            r[R_SP] = (uint16_t)(r[R_SP] - 10u);
+        } else if (o->seg == 0x0146 && o->ip == 0x1DE0) {
+            r[R_SP] = (uint16_t)(r[R_SP] - 8u);
+            r[R_AX] = 0x0700u; r[R_DX] = cs;
+            XW8(cs, 0x0700, 0xCB);
+        } else if (o->seg == 0x0146 && o->ip == 0x1E0D) {
+            XW16(seg[S_SS], 0x0480, 0x0700u); XW16(seg[S_SS], 0x0482, cs);
+            XW8(cs, 0x0700, 0xC3);
+            g_nend = 1; g_end_lo[0] = 0x0700; g_end_hi[0] = 0x0701;
+        } else if (o->seg == 0x0146 && o->ip == 0x1E12) {
+            XW8(cs, 0x1D66, 0xBB); XW16(cs, 0x1D67, 0x2100);
+            XW8(cs, 0x1D69, 0xF8); XW8(cs, 0x1D6A, 0xCB);
+            XW16(seg[S_SS], 0x2100, 0x0700u); XW16(seg[S_SS], 0x2102, cs);
+            XW8(cs, 0x0700, 0xCB);
+        }
+    }
+#undef XRAND
+#undef XW16
+#undef XW8
+#undef XADDR
+    fx->flags = flags;
+    return 0;
+}
+
+static int (* const FIXTURE_CHUNKS[45])(fixture_ctx *) = {
     fixture_chunk_00,
     fixture_chunk_01,
     fixture_chunk_02,
@@ -59128,7 +59372,8 @@ static int (* const FIXTURE_CHUNKS[44])(fixture_ctx *) = {
     fixture_chunk_40,
     fixture_chunk_41,
     fixture_chunk_42,
-    fixture_chunk_43
+    fixture_chunk_43,
+    fixture_chunk_44
 };
 
 int main(int argc, char **argv)
