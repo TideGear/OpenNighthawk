@@ -297,13 +297,13 @@
     "_about": "Historical census from tools/reimp_names.py. matched_bytes: census bytes inside instructions matched code runs (lockstep and route evidence); matched_functions: rows wholly credited; partial_functions: rows in part. supplemental: executed and reviewed static instruction bytes outside those rows in all 17 game code files; added to numerator and denominator for scoring. Strictly validated SETUP XOR code is included by physical byte union; floating LZEXE decompressor and unreviewed static discoveries remain outside. gameplay (21 Oct 2026): the gameplay score's figures over the executed bytes only (denominator: every validated route-executed instruction byte; matched_route_run; stays_original_reviewed; fixture_only; remaining; checklist of previous-scope bytes outside the denominator with and without a docs/reference-reviewed.tsv entry). Refreshed by tools/progress.py --census FILE --named-cover DIR --route-cover DIR --data DIR.",
     "functions": 1535,
     "bytes": 179213,
-    "matched_functions": 1204,
-    "matched_bytes": 163396,
-    "partial_functions": 257,
+    "matched_functions": 1206,
+    "matched_bytes": 163488,
+    "partial_functions": 256,
     "classes": {
-      "credited": 163396,
+      "credited": 163488,
       "ran": 0,
-      "never_run": 1971,
+      "never_run": 1879,
       "unreached": 176,
       "slots": 5,
       "data": 7131,
@@ -314,8 +314,8 @@
     "supplemental": {
       "basis": "census plus executed and reviewed static code in all 17 game code files",
       "bytes": 43294,
-      "credited": 35782,
-      "reviewed_static_bytes": 7512,
+      "credited": 36332,
+      "reviewed_static_bytes": 6962,
       "original_reviewed_bytes": 1262,
       "by_module": {
         "ASOUND.117": {
@@ -404,8 +404,8 @@
         },
         "SETUP": {
           "bytes": 4000,
-          "credited": 2535,
-          "reviewed_static_bytes": 1465,
+          "credited": 3085,
+          "reviewed_static_bytes": 915,
           "original_reviewed_bytes": 102
         },
         "START": {
@@ -436,7 +436,7 @@
       "matched_route_run": 160808,
       "stays_original_reviewed": 3099,
       "score": 1.0,
-      "fixture_only": 38301,
+      "fixture_only": 38943,
       "remaining": 0,
       "original_awaiting_review": 0,
       "reviewed_entries": 1938,
@@ -446,11 +446,11 @@
         "without_reviewed_entry": 0,
         "by_class": {
           "credited": {
-            "with_reviewed_entry": 25997,
+            "with_reviewed_entry": 26089,
             "without_reviewed_entry": 0
           },
           "never_run": {
-            "with_reviewed_entry": 1970,
+            "with_reviewed_entry": 1878,
             "without_reviewed_entry": 0
           },
           "slots": {
@@ -458,11 +458,11 @@
             "without_reviewed_entry": 0
           },
           "supp-credited": {
-            "with_reviewed_entry": 12304,
+            "with_reviewed_entry": 12854,
             "without_reviewed_entry": 0
           },
           "supp-reviewed-static": {
-            "with_reviewed_entry": 7512,
+            "with_reviewed_entry": 6962,
             "without_reviewed_entry": 0
           },
           "unreached": {
@@ -637,7 +637,7 @@
           "denominator": 3689,
           "matched_route_run": 3436,
           "stays_original_reviewed": 253,
-          "fixture_only": 3142,
+          "fixture_only": 3784,
           "remaining": 0,
           "original_awaiting_review": 0,
           "not_in_denominator": 4723,

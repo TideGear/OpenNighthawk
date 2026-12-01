@@ -2090,6 +2090,12 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "PLAYER.EXE", 0x21BE, 0x21BE, 0x0029 },
     { "PLAYER.EXE", 0x224B, 0x224B, 0x0006 },
     { "PLAYER.EXE", 0x24C0, 0x24C0, 0x0003 },
+    { "SETUP.EXE", 0x0C1E, 0x0C1E, 0x0004 },
+    { "SETUP.EXE", 0x0F52, 0x0F52, 0x0029 },
+    { "SETUP.EXE", 0x0F83, 0x0F83, 0x003C },
+    { "SETUP.EXE", 0x10F0, 0x10F0, 0x0008 },
+    { "SETUP.EXE", 0x1680, 0x1680, 0x001F },
+    { "SETUP.EXE", 0x172B, 0x172B, 0x0011 },
 };
 static uint16_t g_from, g_span = 0x300; /* the routine under test's code: from g_from, g_span bytes */
 
@@ -3347,6 +3353,42 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "PLAYER.EXE", 0x0000, 0x261E, 0x0005, 1, 1, "indirect far jump SS:[1CCCh] at 261E" },
     { "PLAYER.EXE", 0x0000, 0x2623, 0x001A, 16, 16, "signal handler dispatch wrapper at 2623" },
     { "PLAYER.EXE", 0x0000, 0x28EC, 0x0007, 2, 2, "clear timer resync flag [1A1Ah] and jump to 2920" },
+    { "SETUP.EXE", 0x0000, 0x0A67, 0x0009, 4, 4, "call 11DE, push AX, call 179E, pop BX and return" },
+    { "SETUP.EXE", 0x0000, 0x0A70, 0x001C, 12, 12, "scaled random range via 17B0, 1870 and 1942" },
+    { "SETUP.EXE", 0x0000, 0x0C1E, 0x0004, 2, 2, "DOS AH=09h print arm at 0C1E" },
+    { "SETUP.EXE", 0x0000, 0x0D85, 0x0013, 8, 8, "forward 3 args to 0E97 and return" },
+    { "SETUP.EXE", 0x0000, 0x0DC7, 0x0057, 30, 30, "DOS open file (INT 21h AH=3Dh) and error dispatch" },
+    { "SETUP.EXE", 0x0000, 0x0E1E, 0x0057, 30, 30, "DOS create file (INT 21h AH=3Ch) and error dispatch" },
+    { "SETUP.EXE", 0x0000, 0x0E75, 0x0021, 16, 16, "DOS close file (INT 21h AH=3Eh)" },
+    { "SETUP.EXE", 0x0000, 0x0E97, 0x002B, 20, 20, "DOS read near buffer (INT 21h AH=3Fh)" },
+    { "SETUP.EXE", 0x0000, 0x0EC2, 0x002E, 21, 21, "DOS read far buffer (INT 21h AH=3Fh)" },
+    { "SETUP.EXE", 0x0000, 0x0EF0, 0x0029, 25, 25, "copy 512-byte sector from SS:[0DEAh:0DECh] to 0B88h" },
+    { "SETUP.EXE", 0x0000, 0x0F19, 0x001E, 13, 13, "read 512-byte sector from handle [0DF2h] to 0B88h" },
+    { "SETUP.EXE", 0x0000, 0x0F38, 0x0002, 2, 2, "pop DS and return at 0F38" },
+    { "SETUP.EXE", 0x0000, 0x0F3A, 0x0018, 16, 16, "store handle [bp+4] into [0DF2h] and call 0F19" },
+    { "SETUP.EXE", 0x0000, 0x0F52, 0x0029, 17, 17, "DOS write far buffer (INT 21h AH=40h)" },
+    { "SETUP.EXE", 0x0000, 0x0F7B, 0x0008, 7, 7, "restore BP/ES/SI/DI and return epilogue at 0F7B" },
+    { "SETUP.EXE", 0x0000, 0x0F83, 0x003C, 25, 25, "fatal DOS I/O error screen and exit(0)" },
+    { "SETUP.EXE", 0x0000, 0x10DE, 0x0007, 2, 2, "clear timer resync flag [0E3Dh] and jump to 1118" },
+    { "SETUP.EXE", 0x0000, 0x10F0, 0x0008, 2, 2, "copy [0E2Eh] to [0E30h] at 10F0" },
+    { "SETUP.EXE", 0x0000, 0x11DE, 0x0007, 4, 4, "read BIOS RTC ticks via INT 1Ah AH=00h" },
+    { "SETUP.EXE", 0x0000, 0x11E6, 0x000E, 8, 8, "write byte [bp+6] to I/O port [bp+4]" },
+    { "SETUP.EXE", 0x0000, 0x11F4, 0x0020, 12, 12, "uppercase ASCII string in-place (_strupr)" },
+    { "SETUP.EXE", 0x0000, 0x1214, 0x0030, 16, 16, "compare two ASCII strings for equality" },
+    { "SETUP.EXE", 0x0000, 0x12D5, 0x0023, 12, 12, "find first occurrence of char in string (_strchr)" },
+    { "SETUP.EXE", 0x0000, 0x1429, 0x002B, 20, 20, "format signed 16-bit integer as decimal string" },
+    { "SETUP.EXE", 0x0000, 0x1454, 0x0048, 33, 33, "format 16-bit integer as 4-nibble digit string" },
+    { "SETUP.EXE", 0x0000, 0x149C, 0x0021, 16, 16, "format 16-bit integer as 16-char binary string" },
+    { "SETUP.EXE", 0x0000, 0x1640, 0x0005, 3, 3, "set DS=SS and jump to 198E" },
+    { "SETUP.EXE", 0x0000, 0x1680, 0x001F, 12, 12, "decode ASCII-'A' nibble pairs into 0E8Dh table" },
+    { "SETUP.EXE", 0x0000, 0x170E, 0x0004, 1, 1, "indirect call DS:[0EC6h] at 170E" },
+    { "SETUP.EXE", 0x0000, 0x172B, 0x000A, 5, 5, "exit null-pointer check forcing code FFh" },
+    { "SETUP.EXE", 0x0000, 0x1735, 0x0007, 2, 2, "exit null-pointer force code FFh arm" },
+    { "SETUP.EXE", 0x0000, 0x174B, 0x0004, 4, 4, "pop DI/SI/BP and return at 174B" },
+    { "SETUP.EXE", 0x0000, 0x196E, 0x0020, 12, 12, "emit FF runtime message banner via 1BED" },
+    { "SETUP.EXE", 0x0000, 0x198E, 0x0006, 2, 2, "runtime error code 2 jump to 15DE" },
+    { "SETUP.EXE", 0x0000, 0x1C40, 0x0005, 2, 2, "alloc failure AX=CX jump to 15DE" },
+    { "SETUP.EXE", 0x0000, 0x1CAB, 0x0005, 2, 2, "heap grow retry DX==FFF0h check" },
 };
 /* Routines whose arms end the program: the named code sets AH = 4Ch and leaves the INT 21h at `end` to
  * the original code, where the machine's DOS ends the program (here the harness answers it and the
@@ -3365,6 +3407,7 @@ static const struct { const char *module; uint16_t seg, ip, end; } PROGRAM_ENDS[
     { "SETUP.EXE", 0x0000, 0x0A9F, 0x0BA0 },    /* the overlay loader's error arms: MOV AX,4C00h / INT 21h */
     { "PLAYER.EXE", 0x0000, 0x0FFF, 0x1002 },   /* free DOS block failure exit: MOV AX,4C00h / INT 21h */
     { "PLAYER.EXE", 0x0000, 0x224B, 0x224F },   /* raise SIGINT DOS exit: JAE 22BB; MOV AH,4Ch; INT 21h */
+    { "SETUP.EXE", 0x0000, 0x0F83, 0x0FBD },    /* fatal DOS I/O error screen: MOV AX,4C00h / INT 21h */
 };
 /* Routines with an arm that jumps out of the named code to a run-time exit that never returns: the
  * named code ends with that JMP and leaves the machine at its target, the original's code (the
@@ -58912,7 +58955,136 @@ static int fixture_chunk_42(fixture_ctx *fx)
     return 0;
 }
 
-static int (* const FIXTURE_CHUNKS[43])(fixture_ctx *) = {
+static int fixture_chunk_43(fixture_ctx *fx)
+{
+    const recomp_override * const o = fx->o;
+    const uint64_t seed = fx->seed;
+    const uint16_t cs = fx->cs;
+    const int s = fx->s;
+    uint16_t * const r = fx->r;
+    uint16_t * const seg = fx->seg;
+    uint16_t flags = fx->flags;
+#define XW8(s_,o_,v_) do { const uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
+#define XW16(s_,o_,v_) do { const uint16_t v__=(uint16_t)(v_);const uint16_t o__=(uint16_t)(o_);XW8((s_),o__,v__);XW8((s_),(uint16_t)(o__+1),v__>>8); } while(0)
+#define XRAND() (rng_ = rng_ * 1664525u + 1013904223u, rng_ >> 16)
+#define XSTUB_BX_AX(tgt_, sa_, da_, bxv_, axv_) do { \
+        static const uint8_t st_[] = { 0xBB,0,0, 0xB8,0,0, 0xC3 }; \
+        for (unsigned q_ = 0; q_ < sizeof st_; q_++) XW8(cs, (uint16_t)((sa_) + q_), st_[q_]); \
+        XW16(cs, (uint16_t)((sa_) + 1), (bxv_)); \
+        XW16(cs, (uint16_t)((sa_) + 4), (axv_)); \
+        XW8(cs, (tgt_), 0xE9); \
+        XW16(cs, (uint16_t)((tgt_) + 1), (uint16_t)((sa_) - ((tgt_) + 3))); \
+        (void)(da_); \
+    } while (0)
+#define XJMP_RET(tgt_) do { \
+    XW8(cs, (uint16_t)(tgt_), 0xC3); \
+    g_nend = 1; g_end_lo[0] = (uint16_t)(tgt_); g_end_hi[0] = (uint16_t)((tgt_) + 1); \
+} while (0)
+    uint32_t rng_ = (uint32_t)routine_seed(seed, o) + (uint32_t)s * 2654435761u;
+
+    if (!strcmp(o->module, "SETUP.EXE") && o->seg == 0) {
+        if (o->ip == 0x0A67) {
+            g_dos = 1;
+            XSTUB_BX_AX(0x179E, 0xF200, 0xF800, XRAND(), XRAND());
+        } else if (o->ip == 0x0A70) {
+            seg[S_SS] = 0x6000; r[R_BP] = 0x8000; r[R_SP] = 0x7F00;
+            XSTUB_BX_AX(0x17B0, 0xF200, 0xF800, XRAND(), XRAND());
+            XSTUB_BX_AX(0x1870, 0xF220, 0xF804, XRAND(), XRAND());
+            XSTUB_BX_AX(0x1942, 0xF240, 0xF808, XRAND(), XRAND());
+        } else if (o->ip == 0x0C1E) {
+            g_dos = 1; XJMP_RET(0x0C22);
+        } else if (o->ip == 0x0D85) {
+            seg[S_SS] = 0x6000; r[R_BP] = 0x8000; r[R_SP] = 0x7F00;
+            XSTUB_BX_AX(0x0E97, 0xF200, 0xF800, XRAND(), XRAND());
+        } else if (o->ip == 0x0DC7 || o->ip == 0x0E1E || o->ip == 0x0E75 || o->ip == 0x0E97 || o->ip == 0x0EC2 || o->ip == 0x0F19 || o->ip == 0x0F3A || o->ip == 0x0F52) {
+            seg[S_SS] = 0x6000; r[R_BP] = 0x8000; r[R_SP] = 0x7F00; seg[S_DS] = 0x5000;
+            XW16(cs, 0x0F1D, 0x5000);
+            g_dos = 1; g_dos_script_n = 1;
+            g_dos_script[0].cf = (s & 1) ? 0u : 1u;
+            g_dos_script[0].ax = (s % 4 == 0) ? 2u : (s % 4 == 2) ? 3u : (s % 8 == 4) ? 4u : 5u;
+            g_dos_script[0].put = 0;
+            XW8(cs, 0x0F83, 0xC3); XW8(cs, 0x0F9E, 0xC3); XW8(cs, 0x0F7B, 0xC3); XW8(cs, 0x0F38, 0xC3);
+            if (o->ip == 0x0DC7 || o->ip == 0x0E1E) { g_nend = 1; g_end_lo[0] = 0x0F83; g_end_hi[0] = 0x0F84; }
+            else if (o->ip == 0x0E75 || o->ip == 0x0E97 || o->ip == 0x0EC2 || o->ip == 0x0F19) { g_nend = 1; g_end_lo[0] = 0x0F9E; g_end_hi[0] = 0x0F9F; }
+            else if (o->ip == 0x0F52) { g_nend = 1; g_end_lo[0] = 0x0F7B; g_end_hi[0] = 0x0F7C; }
+        } else if (o->ip == 0x0EF0) {
+            seg[S_DS] = 0x5000; seg[S_SS] = 0x6000;
+            XW16(seg[S_SS], 0x0DEA, 0x4000);
+            XW16(seg[S_SS], 0x0DEC, 0x1000);
+        } else if (o->ip == 0x0F83) {
+            seg[S_DS] = 0x5000; r[R_BX] = 0x1000;
+            const unsigned n = (unsigned)(s % 5);
+            for (unsigned q_ = 0; q_ < n; q_++) XW8(seg[S_DS], (uint16_t)(0x1000 + q_), (uint8_t)('A' + q_));
+            XW8(seg[S_DS], (uint16_t)(0x1000 + n), 0);
+            r[R_CX] = (s & 1) ? 0xFFFFu : (uint16_t)(s & 7);
+            g_dos = 1;
+        } else if (o->ip == 0x10DE) {
+            seg[S_DS] = 0x5000; XJMP_RET(0x1118);
+        } else if (o->ip == 0x10F0) {
+            seg[S_DS] = 0x5000; XJMP_RET(0x10F8);
+        } else if (o->ip == 0x11DE) {
+            g_dos = 1;
+        } else if (o->ip == 0x11F4) {
+            seg[S_SS] = 0x6000; r[R_BP] = 0x8000; r[R_SP] = 0x7F00; seg[S_DS] = 0x5000;
+            XW16(seg[S_SS], (uint16_t)(r[R_SP] + 2), 0x2000);
+            static const char *strs[] = { "", "abc", "AbC1z!", "hello" };
+            const char *st = strs[s % 4];
+            for (unsigned q_ = 0; st[q_]; q_++) XW8(seg[S_DS], (uint16_t)(0x2000 + q_), (uint8_t)st[q_]);
+            XW8(seg[S_DS], (uint16_t)(0x2000 + strlen(st)), 0);
+        } else if (o->ip == 0x1214) {
+            seg[S_SS] = 0x6000; r[R_BP] = 0x8000; r[R_SP] = 0x7F00; seg[S_DS] = 0x5000;
+            XW16(seg[S_SS], (uint16_t)(r[R_SP] + 2), 0x2000);
+            XW16(seg[S_SS], (uint16_t)(r[R_SP] + 4), 0x2100);
+            XW8(seg[S_DS], 0x2000, (s & 1) ? 0 : (uint8_t)'A'); XW8(seg[S_DS], 0x2001, 0);
+            XW8(seg[S_DS], 0x2100, (s & 2) ? 0 : (uint8_t)'B'); XW8(seg[S_DS], 0x2101, 0);
+        } else if (o->ip == 0x12D5) {
+            seg[S_SS] = 0x6000; r[R_BP] = 0x8000; r[R_SP] = 0x7F00; seg[S_DS] = 0x5000;
+            XW16(seg[S_SS], (uint16_t)(r[R_SP] + 2), 0x2000);
+            XW16(seg[S_SS], (uint16_t)(r[R_SP] + 4), (uint16_t)'C');
+            static const char *strs[] = { "", "AB", "ABC", "XC" };
+            const char *st = strs[s % 4];
+            for (unsigned q_ = 0; st[q_]; q_++) XW8(seg[S_DS], (uint16_t)(0x2000 + q_), (uint8_t)st[q_]);
+            XW8(seg[S_DS], (uint16_t)(0x2000 + strlen(st)), 0);
+        } else if (o->ip == 0x1429 || o->ip == 0x1454 || o->ip == 0x149C) {
+            seg[S_SS] = 0x6000; r[R_BP] = 0x8000; r[R_SP] = 0x7F00; seg[S_DS] = 0x5000; r[R_BX] = 0x2000;
+        } else if (o->ip == 0x1640 || o->ip == 0x198E || o->ip == 0x1C40) {
+            XJMP_RET(o->ip == 0x1640 ? 0x198Eu : 0x15DEu);
+        } else if (o->ip == 0x1680) {
+            seg[S_DS] = 0x5000; seg[S_ES] = 0x4000; seg[S_SS] = 0x6000; r[R_DI] = 0x2000;
+            const unsigned n = (unsigned)(s % 4);
+            for (unsigned q_ = 0; q_ < 2 * n; q_++) XW8(seg[S_ES], (uint16_t)(0x2000 + q_), (uint8_t)('A' + (q_ & 7)));
+            XW8(seg[S_ES], (uint16_t)(0x2000 + 2 * n), 0);
+            XJMP_RET(0x169F);
+        } else if (o->ip == 0x170E) {
+            seg[S_DS] = 0x5000; XW8(cs, 0xF200, 0xC3); XW16(seg[S_DS], 0x0EC6, 0xF200);
+            XJMP_RET(0x1712);
+        } else if (o->ip == 0x172B || o->ip == 0x1735) {
+            seg[S_SS] = 0x6000; r[R_BP] = 0x8000; r[R_SP] = 0x7F00;
+            XW16(seg[S_SS], (uint16_t)(r[R_BP] + 4), (s & 1) ? 0u : 1u);
+            XJMP_RET(0x173C);
+        } else if (o->ip == 0x174B) {
+            seg[S_SS] = 0x6000; r[R_SP] = 0x7F00;
+        } else if (o->ip == 0x196E) {
+            seg[S_DS] = 0x5000;
+            XSTUB_BX_AX(0x1BED, 0xF200, 0xF800, XRAND(), XRAND());
+            XW8(cs, 0xF220, 0xC3);
+            XW16(seg[S_DS], 0x0EB8, (s & 1) ? 0xF220u : 0u);
+        } else if (o->ip == 0x1CAB) {
+            r[R_DX] = (s & 1) ? 0xFFF0u : (uint16_t)XRAND();
+            XW8(cs, 0x1CB5, 0xC3); XW8(cs, 0x1CB0, 0xC3);
+            g_nend = 1; g_end_lo[0] = 0x1CB0; g_end_hi[0] = 0x1CB1;
+        }
+    }
+#undef XJMP_RET
+#undef XSTUB_BX_AX
+#undef XRAND
+#undef XW16
+#undef XW8
+    fx->flags = flags;
+    return 0;
+}
+
+static int (* const FIXTURE_CHUNKS[44])(fixture_ctx *) = {
     fixture_chunk_00,
     fixture_chunk_01,
     fixture_chunk_02,
@@ -58955,7 +59127,8 @@ static int (* const FIXTURE_CHUNKS[43])(fixture_ctx *) = {
     fixture_chunk_39,
     fixture_chunk_40,
     fixture_chunk_41,
-    fixture_chunk_42
+    fixture_chunk_42,
+    fixture_chunk_43
 };
 
 int main(int argc, char **argv)
