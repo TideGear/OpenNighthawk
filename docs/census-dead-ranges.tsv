@@ -45,3 +45,4 @@ SETUP	0x00BB4	6	ALTENTRY: flag-1 arm `nop; mov byte [078E],1` after `mov byte [0
 SETUP	0x00C0D	6	ALTENTRY: flag-1 arm `nop; mov byte [078E],1` after `mov byte [078E],0; jmp +6`: alternate entry variant (cf. END 045C3); no branch or pointer targets it
 SETUP	0x016D5	26	ALTENTRY: exit-routine entry variants (_exit / _cexit / _c_exit stubs: push bp; mov bp,sp; [push si; push di;] mov cx,flags; jmp shared body) at 16D5/16DD/16E7 (shared body); exit() entry 16CE is the run one; the only data word equal to 16D
 SETUP	0x01D25	1	DEADINSN: `stc` skipped by `clc; jmp +1` (bytes f8 eb 01 f9 c3): the only predecessor jumps over it; no branch or pointer targets it; the next instruction is `ret`
+PLAYER	0x01D58	53	PRINTF: MS C _output radix setup for %X/%x/%o (bytes c646ff07eb04...c646fa08, jmp targets 1D58/1D5E/1D7F from dead _output conversion switch 1BD2/1BD9/1BE0); PLAYER formats contain only %s/%d, identical to END 0x05948 and START 0x09FD6 in docs/census-dead.tsv

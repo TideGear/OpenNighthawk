@@ -7,14 +7,14 @@ sprite proofs, many staged findings) is archived unedited in [docs/archive/hando
 [docs/archive/handoff-log-20261110.md](docs/archive/handoff-log-20261110.md). Every owner report is a row in [docs/owner-issues.md](docs/owner-issues.md); the margin work's facts, proofs and limits are in
 [docs/wide-margin-audit.md](docs/wide-margin-audit.md) (read its last sections first); renderer measurements are the end of [docs/gpu-compositor.md](docs/gpu-compositor.md).
 
-**P2 checkpoint, 1 December afternoon (baseline refreshed + `sm4_cinit` fix): P2 99.78%.**
-Full 8-shard `func_lockstep` run on `private/p2-codex-build/func_lockstep.exe` (`4,020,119` states across all 2,136 `MATCHED[]` entries) caught 1 mismatch on `START.EXE 0000:8FC6` and 331 unfinished skips on `END.EXE 0000:4EBC` because `sm4_cinit` did not guard `s->amsg == 0` when `CF` was set. Fixed `sm4_cinit` in `src/matched/matched.c` (`if (!s->amsg) { c->ip = SM4_AT(0x40); return 1; }`), rebuilt `build/func_lockstep.exe`, and verified 5 seeds (`0x5EED0F117A`, 1–4) at `--states 4000` on `START.EXE:8FC6` and `END.EXE:4EBC` (5,000 states each, 0 skipped, 0 mismatches, 84/84 instructions).
-- Refreshed `docs/progress.json` from fresh full named coverage (`private/p2-codex-build/named-cover-full/`):
-  - **P1:** `100.00%` | **P2:** `99.78%` | **P3:** `93.40%` | **All:** `98.27%`
-  - **Gameplay:** `99.86%` (`163,680 / 163,907`; `227` remaining route-run bytes in timer wake hand-backs `START 0x8CE6/0x8DA4`, `END 0x4BCA/0x4C88`, `VGAME 0x1C0E/0x1D54`, `PLAYER 0x26FD`, `SETUP 0x0FFE`, plus `END 0x4204`, `START 0x9D65`, plus 6 bytes in `VGAME 0xE8F1/0x11D87/0x146F5` — previously masked by stale `previous.cov` from before `wake_arm` commit `e3428bb2`).
-  - **Accounted for:** `99.77%` (`47,997 / 48,107`, `110` without reviewed entry).
-  - **All-code naming:** `99.62%` (`208,202 / 208,988` creditable bytes; `786` B remaining: `774` census + `12` supplemental).
-- Next: close all remaining uncredited bytes (`~786` B + `110` reference-reviewed bytes + `227` route-run wake/tail bytes) in clean batches, then run the final acceptance gate. Preserve owner edits `tools/sound_board_page.py`, `tools/sound_board_template.html`, untracked `1`, and `docs/p2-completion-plan.md`.
+**P2 checkpoint, 1 December afternoon (Batch 1 classification & reference review): P2 99.82%.**
+Classified verified non-code pads/relocs in `docs/census-data.tsv` (`START 0x081E4` 1B NOP, `MPS_LOGO 0x02ECF` 1B pad, `SETUP 0x027AE` 1463->1464B trailing NUL, `PLAYER 0x0117D` 3B and `END 0x04EB9` 3B relocated DGROUP pointers after non-returning `_amsg_exit`), certified dead `_output` `%X`/`%x`/`%o` radix setup `PLAYER 0x01D58` (53B) in `docs/census-dead-ranges.tsv`, and added 18 verified entries (110B) to `docs/reference-reviewed.tsv` after cleaning stale `START:8FC6`/`END:4EBC` lines from `shard_0.cov`/`shard_7.cov`.
+- Verified `py -m unittest tests/test_progress.py tests/test_census_classify.py tests/test_encoded_code.py tests/test_closure_review.py` (89/89 OK) and refreshed `docs/progress.json` from `private/p2-codex-build/named-cover-full/`:
+  - **P1:** `100.00%` | **P2:** `99.82%` | **P3:** `93.40%` | **All:** `98.28%`
+  - **Gameplay:** `99.86%` (`163,680 / 163,907`; `227` remaining route-run bytes in timer wake hand-backs + `END 0x4204`, `START 0x9D65`, `VGAME 0xE8F1/0x11D87/0x146F5`).
+  - **Accounted for:** `100.00%` (`48,045 / 48,045`, `0` without reviewed entry, `1,970` entries).
+  - **All-code naming:** `99.65%` (`208,202 / 208,926` creditable bytes; `724` B remaining: `712` census + `12` supplemental).
+- Next: Batch 2 — close remaining timer wake-split continuations, `_write`/`abort`/rank-badge fixture gaps, and final acceptance gate. Preserve owner edits `tools/sound_board_page.py`, `tools/sound_board_template.html`, untracked `1`, and `docs/p2-completion-plan.md`.
 
 ### When Phase 2 work resumes
 

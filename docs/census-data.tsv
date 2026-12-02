@@ -2,7 +2,7 @@
 # Phase 2 denominator (tools/census_classify.py). A byte that a route ran or a matched body covers is never
 # excluded by this table. Add a range only after reading it; when in doubt leave it out, which keeps the byte
 # in the denominator. Columns: module, first linear address, length in bytes, what it is and how it was checked.
-SETUP	0x027AE	1463	screen and message text with box-drawing characters, a word table of characters (0x2C2E) and C-runtime messages; read in full, 0x027AE..0x02D64
+SETUP	0x027AE	1464	screen and message text with box-drawing characters, a word table of characters (0x2C2E) and C-runtime messages; read in full, 0x027AE..0x02D65 (including trailing NUL of "memory$")
 PLAYER	0x040C8	1070	zero fill, the C runtime's messages ("Error releasing overlay memory", "_C_FILE_INFO=", "Assertion failed"), and small tables; read in full
 DSWAP	0x03DF3	2924	zero fill plus the C runtime's messages, "_C_FILE_INFO=" and small tables; read in full (the census lists it as a function)
 DSWAP	0x02920	518	a lookup table: zero fill, then an arithmetic sequence of byte values with flag bytes 40/80/C0/00; the census rows 0x02920 and 0x029E6 overlap it; read in full, 0x02920..0x02B25
@@ -197,3 +197,7 @@ PLAYER	0x0222D	13	jumptable: 1-byte 0x00 alignment pad after jmp at 0x0222C plus
 START	0x02853	11	jumptable: tail 11 bytes of 8-word near jump table at 0x284E..0x285D referenced by jmp word ptr cs:[bx+0x284E] (bytes 2e ff a7 4e 28 after ja +0x18; shl ax, 1; xchg ax, bx)
 END	0x05E09	1	pad: 1-byte 0x00 alignment pad after pop di; pop si; pop bp; ret (5f 5e 5d c3) before next routine
 PLAYER	0x01FCF	1	pad: 1-byte 0x00 alignment pad after pop di; pop si; mov sp, bp; pop bp; ret (5f 5e 8b e5 5d c3) before next routine
+START	0x081E4	1	pad: padding NOP 0x90 (1 byte) after jmp short (bytes ff eb 67) before pop ds; ret (1f c3); no branch, operand, word or far pair targets it; MASM jump-shrink NOP / alignment fill
+MPS_LOGO	0x02ECF	1	pad: padding byte 0x00 (1 byte) after jmp far (ea 6a 1b 46 01) before next routine prologue (8b 4e 0c); no branch, operand, word or far pair targets it
+PLAYER	0x0117D	3	data: relocated DGROUP segment word + 0x00 pad (a3 02 00, reloc at 0x117D..0x117E) immediately after non-returning call [_amsg_exit] (ff 16 22 1a) before _cinit at 0x01180
+END	0x04EB9	3	data: relocated DGROUP segment word + 0x00 pad (fa 05 00, reloc at 0x4EB9..0x4EBA) immediately after non-returning call [_amsg_exit] (ff 16 ea 50) before _cinit at 0x04EBC

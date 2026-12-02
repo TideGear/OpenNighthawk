@@ -303,14 +303,14 @@
     "classes": {
       "credited": 164883,
       "ran": 224,
-      "never_run": 492,
-      "unreached": 58,
+      "never_run": 486,
+      "unreached": 2,
       "slots": 0,
-      "data": 7213,
+      "data": 7222,
       "original": 2424,
-      "dead": 3919
+      "dead": 3972
     },
-    "creditable_bytes": 165657,
+    "creditable_bytes": 165595,
     "supplemental": {
       "basis": "census plus executed and reviewed static code in all 17 game code files",
       "bytes": 43331,
@@ -439,39 +439,39 @@
       "fixture_only": 47548,
       "remaining": 227,
       "original_awaiting_review": 0,
-      "reviewed_entries": 1952,
+      "reviewed_entries": 1970,
       "checklist": {
-        "bytes": 48107,
-        "with_reviewed_entry": 47997,
-        "without_reviewed_entry": 110,
+        "bytes": 48045,
+        "with_reviewed_entry": 48045,
+        "without_reviewed_entry": 0,
         "by_class": {
           "credited": {
-            "with_reviewed_entry": 27629,
-            "without_reviewed_entry": 75
+            "with_reviewed_entry": 27704,
+            "without_reviewed_entry": 0
           },
           "never_run": {
-            "with_reviewed_entry": 492,
+            "with_reviewed_entry": 486,
             "without_reviewed_entry": 0
           },
           "supp-credited": {
-            "with_reviewed_entry": 19809,
-            "without_reviewed_entry": 35
+            "with_reviewed_entry": 19844,
+            "without_reviewed_entry": 0
           },
           "supp-reviewed-static": {
             "with_reviewed_entry": 9,
             "without_reviewed_entry": 0
           },
           "unreached": {
-            "with_reviewed_entry": 58,
+            "with_reviewed_entry": 2,
             "without_reviewed_entry": 0
           }
         }
       },
       "crosscheck": {
-        "previous_scope_distinct": 208915,
+        "previous_scope_distinct": 208853,
         "denominator_in_previous_scope": 160808,
         "denominator_outside_previous_scope": 3099,
-        "previous_scope_occurrences": 208988,
+        "previous_scope_occurrences": 208926,
         "previous_scope_shared_row_bytes": 73
       },
       "by_module": {
@@ -505,7 +505,7 @@
           "remaining": 0,
           "original_awaiting_review": 0,
           "not_in_denominator": 4985,
-          "not_in_denominator_reviewed": 4956,
+          "not_in_denominator_reviewed": 4985,
           "in_previous_scope": 3505
         },
         "END": {
@@ -515,8 +515,8 @@
           "fixture_only": 7506,
           "remaining": 59,
           "original_awaiting_review": 0,
-          "not_in_denominator": 7712,
-          "not_in_denominator_reviewed": 7710,
+          "not_in_denominator": 7709,
+          "not_in_denominator_reviewed": 7709,
           "in_previous_scope": 14755
         },
         "F117.COM": {
@@ -560,7 +560,7 @@
           "remaining": 0,
           "original_awaiting_review": 0,
           "not_in_denominator": 483,
-          "not_in_denominator_reviewed": 474,
+          "not_in_denominator_reviewed": 483,
           "in_previous_scope": 3237
         },
         "MISC": {
@@ -581,8 +581,8 @@
           "fixture_only": 4763,
           "remaining": 0,
           "original_awaiting_review": 0,
-          "not_in_denominator": 4786,
-          "not_in_denominator_reviewed": 4781,
+          "not_in_denominator": 4785,
+          "not_in_denominator_reviewed": 4785,
           "in_previous_scope": 6639
         },
         "NSOUND.117": {
@@ -603,8 +603,8 @@
           "fixture_only": 3229,
           "remaining": 21,
           "original_awaiting_review": 0,
-          "not_in_denominator": 3396,
-          "not_in_denominator_reviewed": 3392,
+          "not_in_denominator": 3340,
+          "not_in_denominator_reviewed": 3340,
           "in_previous_scope": 6350
         },
         "RSOUND.117": {
@@ -636,8 +636,8 @@
           "fixture_only": 4697,
           "remaining": 29,
           "original_awaiting_review": 0,
-          "not_in_denominator": 4725,
-          "not_in_denominator_reviewed": 4723,
+          "not_in_denominator": 4724,
+          "not_in_denominator_reviewed": 4724,
           "in_previous_scope": 3436
         },
         "START": {
@@ -647,8 +647,8 @@
           "fixture_only": 5854,
           "remaining": 59,
           "original_awaiting_review": 0,
-          "not_in_denominator": 5866,
-          "not_in_denominator_reviewed": 5847,
+          "not_in_denominator": 5865,
+          "not_in_denominator_reviewed": 5865,
           "in_previous_scope": 36508
         },
         "VGAME": {
@@ -659,7 +659,7 @@
           "remaining": 59,
           "original_awaiting_review": 0,
           "not_in_denominator": 12159,
-          "not_in_denominator_reviewed": 12119,
+          "not_in_denominator_reviewed": 12159,
           "in_previous_scope": 71696
         }
       }
