@@ -300,3 +300,15 @@ RSOUND.117	023E	12D5	32	15	8abc61d65a7d0b11edd036bd0bf2d1480adb7597645934c092997
 RSOUND.117	023E	12F5	20	11	6d4b7219a67794340e71f0bca63da0d85bbe11ce2f6262b0cb0a283518f77810	RSOUND.117 Matched and five-seed lockstep proved (Wave C3).
 ISOUND.117	019C	09E9	32	15	8abc61d65a7d0b11edd036bd0bf2d1480adb7597645934c092997eb784bd5b39	ISOUND.117 Matched and five-seed lockstep proved (Wave C3).
 ISOUND.117	019C	0A09	20	11	6d4b7219a67794340e71f0bca63da0d85bbe11ce2f6262b0cb0a283518f77810	ISOUND.117 Matched and five-seed lockstep proved (Wave C3).
+ISOUND.117	019C	0A1D	46	21	4e1e2e0cebdafa6f1c157e5facbbdcdacb58de5c25cf63c7d6f0516e93d83aa5	ISOUND.117 sound-effect engine timer set-up / rate. Matched and five-seed lockstep proved (Wave C3).
+ISOUND.117	019C	0A4B	35	16	e4065cd1a2e4510a923bfb9b4313ae77210817a6e428d88a4be4a0aea95b8739	ISOUND.117 sound-effect engine timer set-up / rate. Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	0843	46	21	8e55c99b48c141d167fe89cb99ecaa9c031f69b7360a57da8038ffd0344e9532	RSOUND.117 sound-effect engine timer set-up / rate. Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	0871	35	16	b2b560521d8395ca4eff1a39d1d4bb30b4ba1bf75183ac9c1cff842b2cf235ea	RSOUND.117 sound-effect engine timer set-up / rate. Matched and five-seed lockstep proved (Wave C3).
+ISOUND.117	019C	0AE6	92	32	b3b53236ca9805936f2fdb87540f51b5e4806e2b7d1aba7df3615dc92c3e3cfc	ISOUND.117 sound-effect engine start / tail / shutdown. Matched and five-seed lockstep proved (Wave C3).
+ISOUND.117	019C	0B42	21	10	062ea47710c56c258f97fc560765cb161e468fcf5c894400aad3a9b025ff446f	ISOUND.117 sound-effect engine start / tail / shutdown. Matched and five-seed lockstep proved (Wave C3).
+ISOUND.117	019C	0B5C	21	9	fbc17f2ef16374b1dca79444be6fd925365bda8569824f56e451ae68c30e43af	ISOUND.117 sound-effect engine start / tail / shutdown. Matched and five-seed lockstep proved (Wave C3).
+ISOUND.117	019C	0B71	75	34	33d9e315e413da48f3735f2586b9f325fb53484495685d981bc0f6a9f5a24aae	ISOUND.117 sound-effect engine start / tail / shutdown. Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	090C	92	32	b90669333dbc4d4f5fd27024ea42c3c03ffe475d57d91e3e7b5fc896a49208d1	RSOUND.117 sound-effect engine start / tail / shutdown. Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	0968	21	10	062ea47710c56c258f97fc560765cb161e468fcf5c894400aad3a9b025ff446f	RSOUND.117 sound-effect engine start / tail / shutdown. Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	0982	21	9	ddfdafed374b831f2d086ad7d9d154c1ba277947e2873855c640f1701ba065da	RSOUND.117 sound-effect engine start / tail / shutdown. Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	0997	75	34	c39457d8be72a6ee79e1a7ced2114c8874faca81ed161bcd44904da12938971a	RSOUND.117 sound-effect engine start / tail / shutdown. Matched and five-seed lockstep proved (Wave C3).

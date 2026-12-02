@@ -1324,6 +1324,18 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "ASOUND.117", 0x0C08, 0x0C08, 0x0014 },
     { "ASOUND.117", 0x0BD4, 0x0BD4, 0x0020 },
     { "ISOUND.117", 0x0045, 0x0045, 0x0020 },
+    { "ISOUND.117", 0x0AE6, 0x0AE6, 0x0076 },
+    { "ISOUND.117", 0x0B42, 0x0B42, 0x0016 },
+    { "ISOUND.117", 0x0B5C, 0x0B5C, 0x0015 },
+    { "ISOUND.117", 0x0B71, 0x0B71, 0x004B },
+    { "RSOUND.117", 0x090C, 0x090C, 0x0076 },
+    { "RSOUND.117", 0x0968, 0x0968, 0x0016 },
+    { "RSOUND.117", 0x0982, 0x0982, 0x0015 },
+    { "RSOUND.117", 0x0997, 0x0997, 0x004B },
+    { "ISOUND.117", 0x0A1D, 0x0A1D, 0x002E },
+    { "ISOUND.117", 0x0A4B, 0x0A4B, 0x0036 },
+    { "RSOUND.117", 0x0843, 0x0843, 0x002E },
+    { "RSOUND.117", 0x0871, 0x0871, 0x0036 },
     { "ISOUND.117", 0x09E9, 0x09E9, 0x0020 },
     { "RSOUND.117", 0x080F, 0x080F, 0x0020 },
     { "RSOUND.117", 0x12D5, 0x12D5, 0x0020 },
@@ -3053,6 +3065,18 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "RSOUND.117", 0x023E, 0x0C2D, 0x0016, 7, 7, "Roland overlay: once-only set-up guarded by the flag DS:[151Eh]: when it is zero run 112F and 0CF5 and set the flag to FFh" },
     { "RSOUND.LOG", 0x0000, 0x03FA, 0x0012, 10, 10, "Roland driver far entry: with the driver data segment loaded, send the word argument's low byte through the MPU byte writer 0310 and return far" },
     { "ISOUND.117", 0x019C, 0x0079, 0x0015, 10, 10, "PC-speaker overlay far entry: with the driver data segment loaded, reset the playback state and speaker (0163), write [77] to port 61h, and set the DOS time from the BIOS clock (0045), then return far" },
+    { "ISOUND.117", 0x019C, 0x0A1D, 0x002E, 21, 21, "sound-effect engine timer set-up: save the INT 8 vector, read the PIC mask and port 61h, program PIT channel 0 and switch the speaker gate on" },
+    { "ISOUND.117", 0x019C, 0x0A4B, 0x0023, 15, 15, "sound-effect engine rate: store AX, divide 0013536Ch by it and pick the tick step from the quotient", 0x0A76, 0xFFFFFFFFu },
+    { "RSOUND.117", 0x023E, 0x0843, 0x002E, 21, 21, "sound-effect engine timer set-up: save the INT 8 vector, read the PIC mask and port 61h, program PIT channel 0 and switch the speaker gate on" },
+    { "RSOUND.117", 0x023E, 0x0871, 0x0023, 15, 15, "sound-effect engine rate: store AX, divide 0013536Ch by it and pick the tick step from the quotient", 0x089C, 0xFFFFFFFFu },
+    { "ISOUND.117", 0x019C, 0x0AE6, 0x005C, 32, 32, "sound-effect engine start: patch the timer handler from the song record, hook INT 8 and set up the timer; the PIC mask write wakes the run loop and the original takes the last block", 0x0B42, 0xFFFFFFFFu },
+    { "ISOUND.117", 0x019C, 0x0B42, 0x0015, 10, 10, "sound-effect engine start, last block: CLD, DX = 42h, BH = 20h, BL = 80h, CL = 0, SI and AX from the patched immediates, DS = AX, STI; hands back at the wait loop", 0x0B57, 10 },
+    { "ISOUND.117", 0x019C, 0x0B5C, 0x0015, 9, 9, "sound-effect engine start, after the wait loop: call the shutdown with the saved argument, restore DS and clear the active flag" },
+    { "ISOUND.117", 0x019C, 0x0B71, 0x004B, 34, 34, "sound-effect engine shutdown (far): reprogram the PIT and PIC and the speaker gate, restore the INT 8 vector, set the DOS time and clear the active flag" },
+    { "RSOUND.117", 0x023E, 0x090C, 0x005C, 32, 32, "sound-effect engine start: patch the timer handler from the song record, hook INT 8 and set up the timer; the PIC mask write wakes the run loop and the original takes the last block", 0x0968, 0xFFFFFFFFu },
+    { "RSOUND.117", 0x023E, 0x0968, 0x0015, 10, 10, "sound-effect engine start, last block: CLD, DX = 42h, BH = 20h, BL = 80h, CL = 0, SI and AX from the patched immediates, DS = AX, STI; hands back at the wait loop", 0x097D, 10 },
+    { "RSOUND.117", 0x023E, 0x0982, 0x0015, 9, 9, "sound-effect engine start, after the wait loop: call the shutdown with the saved argument, restore DS and clear the active flag" },
+    { "RSOUND.117", 0x023E, 0x0997, 0x004B, 34, 34, "sound-effect engine shutdown (far): reprogram the PIT and PIC and the speaker gate, restore the INT 8 vector, set the DOS time and clear the active flag" },
     { "ISOUND.117", 0x019C, 0x0045, 0x0020, 15, 15, "PC-speaker overlay: read the BIOS real-time clock (INT 1Ah function 2), convert hours, minutes and seconds from packed BCD to binary (0065) and set the DOS time (INT 21h function 2Dh, hundredths 0)" },
     { "ISOUND.117", 0x019C, 0x09E9, 0x0020, 15, 15, "PC-speaker overlay: read the BIOS real-time clock (INT 1Ah function 2), convert hours, minutes and seconds from packed BCD to binary (0065) and set the DOS time (INT 21h function 2Dh, hundredths 0)" },
     { "RSOUND.117", 0x023E, 0x080F, 0x0020, 15, 15, "PC-speaker overlay: read the BIOS real-time clock (INT 1Ah function 2), convert hours, minutes and seconds from packed BCD to binary (0065) and set the DOS time (INT 21h function 2Dh, hundredths 0)" },
@@ -3882,6 +3906,7 @@ static const struct { const char *module; uint16_t seg, ip, boundary; } COVERED_
     { "PLAYER.EXE", 0x0000, 0x25A2, 0x25F1 }, { "PLAYER.EXE", 0x0000, 0x25A2, 0x2616 },
     { "MPS_LOGO.EXE", 0x0146, 0x1D8D, 0x1DE0 }, { "MPS_LOGO.EXE", 0x0146, 0x1D8D, 0x1E05 },
     { "ISOUND.117", 0x019C, 0x0735, 0x0772 },
+
     { "RSOUND.117", 0x023E, 0x0F2C, 0x0F2B }, { "RSOUND.117", 0x023E, 0x0F40, 0x0F2B },
 };
 static int covered_extra_boundary(int cov, uint16_t ip)
@@ -4537,6 +4562,12 @@ static int wait_prefix_boundary(const cpu_t *a, uint16_t cs, uint16_t entry_sp)
         return a->seg[S_CS] == cs && a->ip == 0x121F && a->icount == 1000 + 14 && a->r[R_SP] == (uint16_t)(entry_sp - 2);
     if (entry_is("START.EXE", 0x0000, 0x8427))
         return a->seg[S_CS] == cs && a->ip == 0x842D && a->icount == 1000 + 5 && a->r[R_SP] == (uint16_t)(entry_sp - 2);
+    /* ISOUND.117 0AE6 / RSOUND.117 090C: the sound-effect engine start ends in a wait loop (CMP CL,0 / JE) only the timer handler can end; the
+     * prefix is compared at the loop's first instruction, with the entry's saved DS word on the stack. */
+    if (entry_is("ISOUND.117", 0x019C, 0x0AE6) || entry_is("RSOUND.117", 0x023E, 0x090C))
+        return a->seg[S_CS] == cs && a->ip == (entry_is("ISOUND.117", 0x019C, 0x0AE6) ? 0x0B57 : 0x097D) && a->r[R_SP] == (uint16_t)(entry_sp - 2);
+    if (entry_is("ISOUND.117", 0x019C, 0x0B42) || entry_is("RSOUND.117", 0x023E, 0x0968))
+        return a->seg[S_CS] == cs && a->ip == (entry_is("ISOUND.117", 0x019C, 0x0B42) ? 0x0B57 : 0x097D) && a->r[R_SP] == entry_sp;
     return entry_is("ASOUND.117", 0x01B6, 0x025A) && a->seg[S_CS] == cs &&
            a->ip == 0x02CA && a->icount == 1000 + 356 && a->r[R_SP] == entry_sp;
 }
@@ -4751,6 +4782,8 @@ static int run_to_ret(cpu_t *a, uint16_t entry_sp, int kind, int *steps, uint16_
          * answered here, or on the CH-set arm, its RET runs two words above the entry's stack. */
         /* the sound-effect rate tails pop two saved words (BX, AX) that the entry state supplies above the return word: their RET runs at entry_sp + 4 */
         if (kind == 1 && is_ret && (entry_is("ISOUND.117", 0x019C, 0x0A6E) || entry_is("RSOUND.117", 0x023E, 0x0894)) && sp_before == (uint16_t)(entry_sp + 4)) return inside;
+        /* the sound-effect engine's tail (0B5C / 0732) pops the saved DS word before its RET: it runs at entry_sp + 2 */
+        if (kind == 1 && is_ret && (entry_is("ISOUND.117", 0x019C, 0x0B5C) || entry_is("RSOUND.117", 0x023E, 0x0732)) && sp_before == (uint16_t)(entry_sp + 2)) return inside;
         if (kind == 1 && entry_is("START.EXE", 0x0000, 0x9094) && here == 0x9114 && op == 0xC3 && sp_before == (uint16_t)(entry_sp + 4)) return inside;
         /* PLAYER's quick-exit entry (1255): the shared exit code never returns on its CH-clear arm; past the INT 21h/4Ch
          * answered here its pops (DI and SI it never saved) and RET at 12CE run two words above the entry's stack. */
@@ -48473,6 +48506,109 @@ FL_NOINLINE static int fixture_chunk_27(fixture_ctx *fx)
 #undef XW16
 #undef XW8
     }
+    if ((!strcmp(o->module,"ISOUND.117") && o->seg==0x019C && (o->ip==0x0A1D || o->ip==0x0A4B)) || (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && (o->ip==0x0843 || o->ip==0x0871))) {
+#define XW8(s_,o_,v_) do { uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
+#define XW16(s_,o_,v_) do { uint16_t v__=(uint16_t)(v_);uint16_t o__=(uint16_t)(o_);XW8((s_),o__,v__);XW8((s_),(uint16_t)(o__+1),v__>>8); } while(0)
+        uint32_t rng_=(uint32_t)routine_seed(seed,o)+(uint32_t)s*2654435761u;
+#define XRAND() (rng_=rng_*1664525u+1013904223u,rng_>>16)
+#define XPICK(n_) ((unsigned)(XRAND()%(n_)))
+        /* The timer set-up and the rate: DS in 4000/5000, the stack in 6000/7000, random registers and cells (the INT 8 save callee runs as its matched
+         * or original body on both sides); the rate's AX picks one of the three quotient arms (and now and then a value that faults the divide). */
+        seg[S_DS]=XPICK(2)?0x4000:0x5000;
+        seg[S_SS]=XPICK(2)?0x6000:0x7000;
+        r[R_SP]=(uint16_t)(0x3000+2*XPICK(0x1000));
+        flags=(uint16_t)(flags & (0xFFFFu^F_DF));
+        if(XPICK(2))flags|=F_IF;else flags=(uint16_t)(flags & ~F_IF);
+        for(unsigned j=0;j<0x40;j++)XW8(seg[S_SS],(uint16_t)(r[R_SP]-0x40+j),XRAND());
+        for(unsigned j=0;j<4;j++){small[j]=(uint16_t)XRAND();XW16(seg[S_SS],(uint16_t)(r[R_SP]+2*j),small[j]);}
+        r[R_AX]=(uint16_t)XRAND();r[R_BX]=(uint16_t)XRAND();r[R_CX]=(uint16_t)XRAND();r[R_DX]=(uint16_t)XRAND();
+        r[R_SI]=(uint16_t)XRAND();r[R_DI]=(uint16_t)XRAND();r[R_BP]=(uint16_t)XRAND();seg[S_ES]=(uint16_t)XRAND();
+        for(unsigned j=0;j<0x20;j++)XW8(seg[S_DS],(uint16_t)((o->module[0]=='I'?0x1970:0x1310)+j),XRAND());
+        XW8(cs,(uint16_t)(o->module[0]=='I'?0x0748:0x0568),XPICK(3)?0x66:(uint8_t)XRAND());
+        XW8(cs,(uint16_t)(o->module[0]=='I'?0x0747:0x0567),XRAND());
+        if(o->ip==0x0A4B||o->ip==0x0871){
+            const unsigned u_=XPICK(16);
+            r[R_AX]=u_==0?(uint16_t)XPICK(0x14):u_<6?(uint16_t)(9895+XPICK(50000)):u_<11?(uint16_t)(6088+XPICK(3800)):(uint16_t)(20+XPICK(6060));
+        }
+#undef XPICK
+#undef XRAND
+#undef XW16
+#undef XW8
+    }
+    if ((!strcmp(o->module,"ISOUND.117") && o->seg==0x019C && (o->ip==0x0AE6 || o->ip==0x0B5C || o->ip==0x0B71 || o->ip==0x0B42)) || (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && (o->ip==0x090C || o->ip==0x0732 || o->ip==0x0797 || o->ip==0x0968))) {
+#define XW8(s_,o_,v_) do { uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
+#define XW16(s_,o_,v_) do { uint16_t v__=(uint16_t)(v_);uint16_t o__=(uint16_t)(o_);XW8((s_),o__,v__);XW8((s_),(uint16_t)(o__+1),v__>>8); } while(0)
+        uint32_t rng_=(uint32_t)routine_seed(seed,o)+(uint32_t)s*2654435761u;
+#define XRAND() (rng_=rng_*1664525u+1013904223u,rng_>>16)
+#define XPICK(n_) ((unsigned)(XRAND()%(n_)))
+        /* The sound-effect engine's start (prefix to the wait loop), its tail and the far shutdown. DS is the data segment (4000/5000), the stack
+         * sits in 6000/7000 with random words, the cells and the data bytes the routines read are random, the rate routine's AX is mostly a valid
+         * divisor. The tail's stack holds the saved DS word, then the return word; the shutdown reads its argument at [BP+6]. The BIOS clock
+         * (INT 1Ah function 2) is the harness's, as for the DOS-time routine. */
+        const int isnd_=o->module[0]=='I';
+        const unsigned part_=(o->ip==0x0AE6||o->ip==0x090C)?0:(o->ip==0x0B5C||o->ip==0x0732)?1:(o->ip==0x0B42||o->ip==0x0968)?3:2;
+        const uint16_t bb_=(uint16_t)(isnd_?0x0AE6:0x090C);
+        seg[S_DS]=XPICK(2)?0x4000:0x5000;
+        seg[S_SS]=XPICK(2)?0x6000:0x7000;
+        r[R_SP]=(uint16_t)(0x3000+2*XPICK(0x1000));
+        flags=(uint16_t)(flags & (0xFFFFu^F_DF));
+        if(XPICK(2))flags|=F_IF;else flags=(uint16_t)(flags & ~F_IF);
+        for(unsigned j=0;j<0x40;j++)XW8(seg[S_SS],(uint16_t)(r[R_SP]-0x40+j),XRAND());
+        for(unsigned j=0;j<4;j++){small[j]=(uint16_t)XRAND();XW16(seg[S_SS],(uint16_t)(r[R_SP]+2*j),small[j]);}
+        r[R_AX]=(uint16_t)(XPICK(16)?20+XPICK(60000):XPICK(20));r[R_BX]=(uint16_t)XRAND();r[R_CX]=(uint16_t)XRAND();r[R_DX]=(uint16_t)XRAND();
+        r[R_SI]=(uint16_t)XRAND();r[R_DI]=(uint16_t)XRAND();r[R_BP]=(uint16_t)XRAND();seg[S_ES]=(uint16_t)XRAND();
+        for(unsigned j=0;j<0x20;j++)XW8(seg[S_DS],(uint16_t)((isnd_?0x1970:0x1310)+j),XRAND());
+        for(unsigned j=0;j<0x20;j++)XW8(cs,(uint16_t)((isnd_?0x0740:0x0560)+j),XRAND());
+        XW8(cs,(uint16_t)(isnd_?0x0748:0x0568),XPICK(3)?0x66:(uint8_t)XRAND());
+        XW16(0,0x0020,XRAND());XW16(0,0x0022,XRAND());
+        if(part_==0||part_==1){
+            /* The callees are counted register-logging stubs written over their entries (the engine's own port writes are then the only wake): the rate
+             * (part 0), the timer set-up (part 0) and, for the tail, the far shutdown. Each folds the registers, flags, segments and the frame it was
+             * called with into a log word, counts itself, clobbers some registers and returns with its own flags. */
+            const uint16_t CELL=0xF100,CNT=0xF102;
+            XW16(cs,CELL,XRAND());for(unsigned k=0;k<8;k++)XW16(cs,(uint16_t)(CNT+2*k),0);
+#define XE(b_) (b_cb[nb_++]=(uint8_t)(b_))
+#define XE16(w_) do { const uint16_t w__=(uint16_t)(w_);XE(w__);XE(w__>>8); } while(0)
+#define XFOLD(reg_) do { XE(0x2E);XE(0xD1);XE(0x06);XE16(CELL); XE(0x2E);XE(0x31);XE(0x06|((reg_)<<3));XE16(CELL); } while(0)
+#define XSTUB(far_,entry_,stub_,cnt_,id_,clob_) do { \
+    uint8_t b_cb[640]; unsigned nb_=0; \
+    XW8(cs,(entry_),0xE9);XW16(cs,(uint16_t)((entry_)+1),(uint16_t)((stub_)-((entry_)+3))); \
+    XFOLD(0);XFOLD(3);XFOLD(1);XFOLD(2);XFOLD(6);XFOLD(7);XFOLD(5); \
+    XE(0x9C);XE(0x58);XFOLD(0); \
+    XE(0x8B);XE(0xC4);XFOLD(0); \
+    XE(0x8C);XE(0xD8);XFOLD(0); \
+    XE(0x8C);XE(0xD0);XFOLD(0); \
+    XE(0x8C);XE(0xC0);XFOLD(0); \
+    XE(0x8B);XE(0xDC); \
+    for(unsigned w_=0;w_<6;w_++){ XE(0x8B);XE(0x47);XE(2*w_);XFOLD(0); } \
+    XE(0xB8);XE16(id_);XFOLD(0); \
+    XE(0x2E);XE(0xFF);XE(0x06);XE16(cnt_); \
+    if((clob_)&1){XE(0xB9);XE16(XRAND());} \
+    if((clob_)&2){XE(0xBB);XE16(XRAND());} \
+    if((clob_)&4){XE(0xBA);XE16(XRAND());} \
+    if((clob_)&8){XE(0xBE);XE16(XRAND());XE(0xBF);XE16(XRAND());XE(0xBD);XE16(XRAND());} \
+    XE(0xB8);XE16(XRAND());XE(0x03);XE(0xC2); \
+    XE((far_)?0xCB:0xC3); \
+    for(unsigned k_=0;k_<nb_;k_++)XW8(cs,(uint16_t)((stub_)+k_),b_cb[k_]); } while(0)
+            if(part_==0){ XSTUB(0,(uint16_t)(bb_-0x9B),0xF300,CNT,0x0A01,XPICK(16)); XSTUB(0,(uint16_t)(bb_-0xC9),0xF600,CNT+2,0x0A02,XPICK(16)); }
+            else XSTUB(1,(uint16_t)(bb_+0x8B),0xF300,CNT,0x0A03,XPICK(16));
+#undef XSTUB
+#undef XFOLD
+#undef XE16
+#undef XE
+        }
+        if(part_==3){ XW16(cs,(uint16_t)(bb_+0x69),XRAND());XW16(cs,(uint16_t)(bb_+0x6C),XRAND()); }
+        if(part_==1){ XW16(seg[S_SS],r[R_SP],fx->back); small[0]=fx->back; }   /* the harness's return word sits below: the tail pops it into DS, then returns through this one */
+        {
+            uint8_t hh_=(uint8_t)(((XPICK(3))<<4)|XPICK(10)),mm_=(uint8_t)(((XPICK(6))<<4)|XPICK(10)),ss2_=(uint8_t)(((XPICK(6))<<4)|XPICK(10));
+            g_int1a_cx=(uint16_t)((hh_<<8)|mm_);g_int1a_dx=(uint16_t)((ss2_<<8)|(uint8_t)XPICK(2));
+            g_int1a_al=(uint8_t)XRAND();
+        }
+#undef XPICK
+#undef XRAND
+#undef XW16
+#undef XW8
+    }
     if (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && (o->ip==0x0577 || o->ip==0x0580 || o->ip==0x0589 || o->ip==0x05A1 || o->ip==0x05AA)) {
 #define XW8(s_,o_,v_) do { uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
 #define XW16(s_,o_,v_) do { uint16_t v__=(uint16_t)(v_);uint16_t o__=(uint16_t)(o_);XW8((s_),o__,v__);XW8((s_),(uint16_t)(o__+1),v__>>8); } while(0)
@@ -58427,7 +58563,7 @@ g_room_probe_k[2]=5; g_room_probe_e[2]=4;
     g_fixture_args = (bind_entries || sprite_colour) && (s & 7) == 1;
     p2ff_frame = 0;
     g_step_cap = g_cap_hint ? g_cap_hint : (!strcmp(o->module,"START.EXE") && o->seg==0 && o->ip==0x7904) ? 2000000 : (bind_entries && (s == 1 || s == 2)) || (zero_loops && s == 1) ? 500000 : 100000;
-    g_native_int1a = (!strcmp(o->module,"START.EXE") && o->seg==0 && o->ip==0x8607) || (!strcmp(o->module,"END.EXE") && o->seg==0 && o->ip==0x45A6) || (!strcmp(o->module,"ISOUND.117") && o->seg==0x019C && (o->ip==0x0045 || o->ip==0x09E9)) || (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && (o->ip==0x080F || o->ip==0x12D5)) || (!strcmp(o->module,"ASOUND.117") && o->seg==0x01B6 && o->ip==0x0BD4) || (!strcmp(o->module,"ISOUND.LOG") && o->seg==0 && o->ip==0x0082 && !g_int1a_by_vector) || (!strcmp(o->module,"SETUP.EXE") && o->seg==0 && (o->ip==0x11DE || o->ip==0x0A67));   /* ISOUND.LOG 0082 reads the RTC through INT 1Ah function 2 */
+    g_native_int1a = (!strcmp(o->module,"ISOUND.117") && o->seg==0x019C && (o->ip==0x0B5C || o->ip==0x0B71)) || (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && (o->ip==0x0732 || o->ip==0x0797)) || (!strcmp(o->module,"START.EXE") && o->seg==0 && o->ip==0x8607) || (!strcmp(o->module,"END.EXE") && o->seg==0 && o->ip==0x45A6) || (!strcmp(o->module,"ISOUND.117") && o->seg==0x019C && (o->ip==0x0045 || o->ip==0x09E9)) || (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && (o->ip==0x080F || o->ip==0x12D5)) || (!strcmp(o->module,"ASOUND.117") && o->seg==0x01B6 && o->ip==0x0BD4) || (!strcmp(o->module,"ISOUND.LOG") && o->seg==0 && o->ip==0x0082 && !g_int1a_by_vector) || (!strcmp(o->module,"SETUP.EXE") && o->seg==0 && (o->ip==0x11DE || o->ip==0x0A67));   /* ISOUND.LOG 0082 reads the RTC through INT 1Ah function 2 */
     g_vector_force = !strcmp(o->module,"PLAYER.EXE") && o->seg==0 && o->ip==0x14B8;
     g_native_int10 = (!strcmp(o->module, "SETUP.EXE") && o->seg == 0 && o->ip == 0x14BE) || (!strcmp(o->module, "VGAME.EXE") && o->seg == 0x11B8 && o->ip == 0x0008) || (!strcmp(o->module, "DSWAP.EXE") && o->seg == 0 && o->ip == 0x0754) || (!strcmp(o->module, "END.EXE") && o->seg == 0 && (o->ip == 0x41CA || o->ip == 0x43A0)) || (!strcmp(o->module, "START.EXE") && o->seg == 0 && (o->ip == 0x8352 || o->ip == 0x8434)) || (!strcmp(o->module, "MGRAPHIC.EXE") && o->seg == 0x019C && (o->ip == 0x04B6 || o->ip == 0x04FE)) || (!strcmp(o->module,"MPS_LOGO.EXE") && o->seg==0x0006 && o->ip==0x03E4);
     if (bind_entries && ((s & 7) == 1 || (s & 7) == 2)) {
@@ -62472,6 +62608,14 @@ int main(int argc, char **argv)
                 self_changed = 0;
                 for (size_t k = 0; k < window && !self_changed; k++)
                     if (self + k != cell && g_mem[0][self + k] != g_pristine[self + k]) self_changed = 1;
+            }
+            if (self_changed && (entry_is("ISOUND.117", 0x019C, 0x0AE6) || entry_is("RSOUND.117", 0x023E, 0x090C))) {
+                /* the start patches the two immediates of its own MOV SI / MOV AX at b+69h..b+6Dh (the timer handler's cells lie outside the window);
+                 * every other byte of the window must stay as it was, and the whole-memory comparison still checks the patched values */
+                const uint32_t cell = phys(cs, (uint16_t)(ip + 0x69));
+                self_changed = 0;
+                for (size_t k = 0; k < window && !self_changed; k++)
+                    if (!(self + k >= cell && self + k < cell + 5) && g_mem[0][self + k] != g_pristine[self + k]) self_changed = 1;
             }
             if (self_changed && !strcmp(o->module, "ISOUND.LOG") && o->seg == 0 && o->ip == 0x0253) {
                 /* the call counter at cs:0251 lies inside the window and is written on every call */

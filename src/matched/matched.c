@@ -91726,6 +91726,248 @@ static int rsound_117_voice_compare_entries(machine_t *m)
     return 1;
 }
 
+/* ISOUND.117 0A1D / RSOUND.117 0843 and ISOUND.117 0A4B / RSOUND.117 0871 (the sound-effect engine's timer set-up and rate calculation, the same
+ * source with different cells).
+ *   init (46 bytes): call the INT 8 vector save (0BC4 / 09EA); DS:[pic] = port 21h (the PIC mask); port 43h = 14h; port 40h = DS:[count];
+ *     port 43h = 90h; CS:[spk] = port 61h; port 61h = that | 3; return. The delay jumps between the port writes are JMP $+2 (one instruction each).
+ *   rate (35 bytes): CS:[rate] = AX; save AX and BX; BX = AX; DX:AX = 0013536Ch / BX (a divide fault is the original's: handed back at the DIV);
+ *     BX = 1; AX <= 80h: continue at the store (0A76 / 089C); else BX = 2, and AX <= D0h: AX >>= 1 and the store; else the three-by-three tail
+ *     (0A6E / 0894). The tail routines already matched take over at the hand-back address. */
+typedef struct { uint16_t ip, save, pic, count, spk, rate; } sfx_timer_cells;
+static const sfx_timer_cells sfx_timer_tab[] = {
+    { 0x0A1D, 0x0BC4, 0x1981, 0x197A, 0x0747, 0x074C },
+    { 0x0843, 0x09EA, 0x131B, 0x1314, 0x0567, 0x056C } };
+static int sfx_timer_init(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t b = c->ip;
+    const sfx_timer_cells *k = 0;
+    for (unsigned i = 0; i < sizeof sfx_timer_tab / sizeof sfx_timer_tab[0]; i++) if (sfx_timer_tab[i].ip == b) k = &sfx_timer_tab[i];
+    if (!k || !room(c, 24 + IO_SLACK(6))) return 0;
+    SM4_NEED(1, b);
+    {   const uint64_t until_ = m->run_until;
+        if (m->run_until > c->stop_at) m->run_until = c->stop_at;
+        const int returned_ = guest_call_pop(m, k->save, (uint16_t)(b + 3), 0);
+        m->run_until = until_;
+        if (!returned_) return 1; }
+    SM4_NEED(4 + IO_SLACK(2), (uint16_t)(b + 3));
+    c->icount += 0; x86_in(c, 0x21, 0); c->icount += 1;                           /* in al,21h */
+    ds_put8(c, k->pic, get_r8(c, R_AL)); c->icount += 1;                          /* mov [pic],al */
+    set_r8(c, R_AL, 0x14); c->icount += 1;                                        /* mov al,14h */
+    x86_out(c, 0x43, 0); c->icount += 1;                                          /* out 43h,al */
+    SM4_NEED(4 + IO_SLACK(1), (uint16_t)(b + 12));
+    c->icount += 2;                                                               /* jmp / jmp */
+    set_r8(c, R_AL, ds_get8(c, k->count)); c->icount += 1;                        /* mov al,[count] */
+    x86_out(c, 0x40, 0); c->icount += 1;                                          /* out 40h,al */
+    SM4_NEED(4 + IO_SLACK(1), (uint16_t)(b + 0x15));
+    c->icount += 2;
+    set_r8(c, R_AL, 0x90); c->icount += 1;
+    x86_out(c, 0x43, 0); c->icount += 1;
+    SM4_NEED(6 + IO_SLACK(2), (uint16_t)(b + 0x1D));
+    c->icount += 2;                                                               /* jmp / jmp */
+    x86_in(c, 0x61, 0); c->icount += 1;                                           /* in al,61h */
+    mem_write8(c, phys(c->seg[S_CS], k->spk), get_r8(c, R_AL)); c->icount += 1;   /* mov cs:[spk],al */
+    set_r8(c, R_AL, (uint8_t)alu_op(c, 1, get_r8(c, R_AL), 0x03, 0)); c->icount += 1;   /* or al,3 */
+    x86_out(c, 0x61, 0); c->icount += 1;                                          /* out 61h,al */
+    SM4_NEED(2, (uint16_t)(b + 0x2B));
+    c->icount += 1;                                                               /* jmp */
+    near_ret(c); c->icount += 1;                                                  /* ret */
+    return 1;
+}
+
+static int sfx_rate_set(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t b = c->ip;
+    const sfx_timer_cells *k = 0;
+    for (unsigned i = 0; i < sizeof sfx_timer_tab / sizeof sfx_timer_tab[0]; i++) if (sfx_timer_tab[i].ip == (uint16_t)(b - 0x2E)) k = &sfx_timer_tab[i];
+    if (!k || !room(c, 8)) return 0;
+    SM4_NEED(7, b);
+    seg_write16(c, c->seg[S_CS], k->rate, c->r[R_AX]);
+    x86_push_reg(c, R_AX); x86_push_reg(c, R_BX);
+    c->r[R_BX] = c->r[R_AX];
+    c->r[R_DX] = 0x0013;
+    c->r[R_AX] = 0x536C;
+    c->icount += 7;                                                               /* through the DIV */
+    c->ip = (uint16_t)(b + 0x10);                                                 /* a fault pushes the address after the DIV, as the original */
+    if (!x86_div16(c, c->r[R_BX])) return 1;                                      /* div bx (a fault is the original's) */
+    SM4_NEED(3, (uint16_t)(b + 0x10));
+    c->r[R_BX] = 1;
+    alu_op(c, 7, c->r[R_AX], 0x0080, 1);
+    c->icount += 3;                                                               /* mov bx,1 / cmp ax,80h / jbe */
+    if (x86_cond(c, 6)) { c->ip = (uint16_t)(b + 0x2B); return 1; }
+    SM4_NEED(3, (uint16_t)(b + 0x18));
+    c->r[R_BX] = (uint16_t)alu_inc(c, c->r[R_BX], 1);
+    alu_op(c, 7, c->r[R_AX], 0x00D0, 1);
+    c->icount += 3;                                                               /* inc bx / cmp ax,D0h / ja */
+    if (x86_cond(c, 7)) { c->ip = (uint16_t)(b + 0x23); return 1; }
+    SM4_NEED(2, (uint16_t)(b + 0x1E));
+    c->r[R_AX] = (uint16_t)x86_shift(c, 5, c->r[R_AX], 1, 1);
+    c->icount += 2;                                                               /* shr ax,1 / jmp */
+    c->ip = (uint16_t)(b + 0x2B);
+    return 1;
+}
+
+/* ISOUND.117 0AE6 / 0B5C / 0B71 and RSOUND.117 090C / 0732 / 0797: the sound-effect engine's start (prefix), the tail after its wait loop and the
+ * far shutdown that reprograms the timer. The same source in two drivers (every code address differs by 01DAh, the cells by fixed amounts).
+ *   start (b): near, BX = the song record. Calls the rate routine (b-9Bh); pushes DS; CS:[rate_bx] = BX, CS:[active] = 1, CX = DS:[dseg_tab],
+ *     CS:[seg_copy] = CX; DS = CS; patches the timer handler and its own immediates: CX + [BX+4] into the immediate at b+6Ch, [BX+2] into
+ *     the one at b+69h, [BX] into the handler's AX cell, BX + 6 into its BX cell, CS:[spk_cfg] into its AL cell; restores DS, CLI, calls the
+ *     timer set-up (b-0C9h), points INT 8 at the handler (the two immediates at b+4Ah, b+51h), masks the PIC (port 21h = FEh), CLD, DX = 42h,
+ *     BH = 20h, BL = 80h, CL = 0, SI and AX from the patched immediates, DS = AX and STI. Then comes the wait loop CMP CL,0 / JE (b+71h), which only
+ *     the timer handler can end: the routine hands back there (a wait prefix).
+ *   tail (b+76h): CLI, AX = the immediate at b+78h, PUSH AX, far call the shutdown (b+8Bh), POP AX, STI, POP DS, CS:[active] = 0, RET.
+ *   shutdown (b+8Bh, far): saves BP and DS, DS = the immediate at b+90h; port 43h = 36h; port 40h = [BP+6] low then high byte; port 43h = B6h;
+ *     port 21h = DS:[dseg_pic]; port 61h = CS:[spk61] (JMP $+2 delays between); calls the INT 8 restore (b+10Dh), restores DS and BP, sets the
+ *     DOS time (b-0FDh), CS:[active] = 0 and returns far. */
+typedef struct { uint16_t b, dseg_tab, dseg_pic, rate_bx, active, seg_copy, spk_cfg, spk61, isr_ax, isr_bx, isr_al; } sfx_start_cells;
+static const sfx_start_cells sfx_start_tab[] = {
+    { 0x0AE6, 0x197B, 0x1981, 0x0752, 0x0749, 0x0754, 0x074B, 0x0747, 0x08F5, 0x0906, 0x08EF },
+    { 0x090C, 0x1315, 0x131B, 0x0572, 0x0569, 0x0574, 0x056B, 0x0567, 0x071B, 0x072C, 0x0715 } };
+#define SFX_RUN(call_) do { const uint64_t until_ = m->run_until; \
+    if (m->run_until > c->stop_at) m->run_until = c->stop_at; \
+    const int returned_ = (call_); m->run_until = until_; if (!returned_) return 1; } while (0)
+static const sfx_start_cells *sfx_start_find(uint16_t entry, unsigned *part)
+{
+    for (unsigned i = 0; i < sizeof sfx_start_tab / sizeof sfx_start_tab[0]; i++) {
+        if (sfx_start_tab[i].b == entry) { *part = 0; return &sfx_start_tab[i]; }
+        if ((uint16_t)(sfx_start_tab[i].b + 0x76) == entry) { *part = 1; return &sfx_start_tab[i]; }
+        if ((uint16_t)(sfx_start_tab[i].b + 0x8B) == entry) { *part = 2; return &sfx_start_tab[i]; }
+        if ((uint16_t)(sfx_start_tab[i].b + 0x5C) == entry) { *part = 3; return &sfx_start_tab[i]; }
+    }
+    return 0;
+}
+static int sfx_start_entry(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    unsigned part;
+    const sfx_start_cells *k = sfx_start_find(c->ip, &part);
+    if (!k) return 0;
+    const uint16_t b = k->b;
+    const uint16_t cs = c->seg[S_CS];
+    if (part == 0) {
+        if (!room(c, 3)) return 0;
+        SM4_NEED(1, b);
+        SFX_RUN(guest_call_pop(m, (uint16_t)(b - 0x9B), (uint16_t)(b + 3), 0));
+        SM4_NEED(20, (uint16_t)(b + 3));
+        cpu_push16(c, c->seg[S_DS]);                                                  /* push ds */
+        seg_write16(c, cs, k->rate_bx, c->r[R_BX]);                                   /* mov cs:[rate_bx],bx */
+        seg_write16(c, cs, k->active, 0x0001);                                        /* mov word cs:[active],1 */
+        c->r[R_CX] = ds_get(c, k->dseg_tab);                                          /* mov cx,[dseg_tab] */
+        seg_write16(c, cs, k->seg_copy, c->r[R_CX]);                                  /* mov cs:[seg_copy],cx */
+        cpu_push16(c, c->seg[S_DS]);                                                  /* push ds */
+        c->r[R_AX] = cs;                                                              /* mov ax,cs */
+        c->seg[S_DS] = c->r[R_AX];                                                    /* mov ds,ax */
+        c->r[R_CX] = (uint16_t)alu_op(c, 0, c->r[R_CX], seg_read16(c, c->seg[S_DS], (uint16_t)(c->r[R_BX] + 4)), 1);   /* add cx,[bx+4] */
+        seg_write16(c, c->seg[S_DS], (uint16_t)(b + 0x6C), c->r[R_CX]);               /* mov [imm],cx */
+        c->r[R_AX] = seg_read16(c, c->seg[S_DS], (uint16_t)(c->r[R_BX] + 2));         /* mov ax,[bx+2] */
+        seg_write16(c, c->seg[S_DS], (uint16_t)(b + 0x69), c->r[R_AX]);
+        c->r[R_AX] = seg_read16(c, c->seg[S_DS], c->r[R_BX]);                         /* mov ax,[bx] */
+        seg_write16(c, c->seg[S_DS], k->isr_ax, c->r[R_AX]);
+        seg_write16(c, c->seg[S_DS], k->isr_bx, c->r[R_BX]);                          /* mov [isr_bx],bx */
+        {   const uint16_t at = k->isr_bx;                                           /* add word [isr_bx],6 */
+            const uint16_t v = (uint16_t)alu_op(c, 0, seg_read16(c, c->seg[S_DS], at), 0x0006, 1);
+            seg_write16(c, c->seg[S_DS], at, v); }
+        set_r8(c, R_AL, mem_read8(c, phys(c->seg[S_DS], k->spk_cfg)));               /* mov al,[spk_cfg] */
+        mem_write8(c, phys(c->seg[S_DS], k->isr_al), get_r8(c, R_AL));               /* mov [isr_al],al */
+        c->seg[S_DS] = cpu_pop16(c);                                                  /* pop ds */
+        x86_cli(c);                                                                   /* cli */
+        c->icount += 20;
+        SM4_NEED(1, (uint16_t)(b + 0x41));
+        SFX_RUN(guest_call_pop(m, (uint16_t)(b - 0xC9), (uint16_t)(b + 0x44), 0));
+        SM4_NEED(10 + IO_SLACK(1), (uint16_t)(b + 0x44));
+        cpu_push16(c, c->seg[S_ES]);                                                  /* push es */
+        c->r[R_AX] = (uint16_t)alu_op(c, 6, c->r[R_AX], c->r[R_AX], 1);               /* xor ax,ax */
+        c->seg[S_ES] = c->r[R_AX];                                                    /* mov es,ax */
+        c->r[R_AX] = seg_read16(c, cs, (uint16_t)(b + 0x4A));                         /* mov ax,imm (the code segment) */
+        seg_write16(c, c->seg[S_ES], 0x0022, c->r[R_AX]);
+        c->r[R_AX] = seg_read16(c, cs, (uint16_t)(b + 0x51));                         /* mov ax,imm (the handler) */
+        seg_write16(c, c->seg[S_ES], 0x0020, c->r[R_AX]);
+        c->seg[S_ES] = cpu_pop16(c);                                                  /* pop es */
+        set_r8(c, R_AL, 0xFE);                                                        /* mov al,0FEh */
+        c->icount += 9;
+        x86_out(c, 0x21, 0); c->icount += 1;                                          /* out 21h,al */
+    }
+    if (part == 0 || part == 3) {
+        if (part == 3 && !room(c, 10)) return 0;
+        SM4_NEED(10, (uint16_t)(b + 0x5C));
+        c->flags = (uint16_t)(c->flags & ~F_DF);                                      /* cld */
+        c->r[R_DX] = 0x0042; set_r8(c, R_BH, 0x20); set_r8(c, R_BL, 0x80); set_r8(c, R_CL, 0x00);
+        c->r[R_SI] = seg_read16(c, cs, (uint16_t)(b + 0x69));                         /* mov si,imm (patched above) */
+        c->r[R_AX] = seg_read16(c, cs, (uint16_t)(b + 0x6C));                         /* mov ax,imm (patched above) */
+        c->seg[S_DS] = c->r[R_AX];
+        c->icount += 9;
+        x86_sti(c); c->icount += 1;                                                   /* sti */
+        c->ip = (uint16_t)(b + 0x71);                                                 /* the wait loop: only the timer handler ends it */
+        return 1;
+    }
+    if (part == 1) {
+        if (!room(c, 9)) return 0;
+        SM4_NEED(3, (uint16_t)(b + 0x76));
+        x86_cli(c);
+        c->r[R_AX] = seg_read16(c, cs, (uint16_t)(b + 0x78));
+        x86_push_reg(c, R_AX);
+        c->icount += 3;
+        SM4_NEED(1, (uint16_t)(b + 0x7B));
+        SFX_RUN(guest_call_far(m, (uint16_t)(b + 0x7B), (uint16_t)(b + 0x80)));
+        SM4_NEED(5, (uint16_t)(b + 0x80));
+        c->r[R_AX] = cpu_pop16(c);                                                    /* pop ax */
+        c->icount += 1;
+        x86_sti(c); c->icount += 1;                                                   /* sti */
+        c->seg[S_DS] = cpu_pop16(c);                                                  /* pop ds */
+        seg_write16(c, cs, k->active, 0x0000);                                        /* mov word cs:[active],0 */
+        near_ret(c);
+        c->icount += 3;
+        return 1;
+    }
+    if (!room(c, 8 + IO_SLACK(1))) return 0;
+    SM4_NEED(7 + IO_SLACK(1), (uint16_t)(b + 0x8B));
+    x86_push_reg(c, R_BP);
+    c->r[R_BP] = c->r[R_SP];
+    cpu_push16(c, c->seg[S_DS]);
+    c->r[R_AX] = seg_read16(c, cs, (uint16_t)(b + 0x90));
+    c->seg[S_DS] = c->r[R_AX];
+    set_r8(c, R_AL, 0x36);
+    c->icount += 6;
+    x86_out(c, 0x43, 0); c->icount += 1;
+    SM4_NEED(4 + IO_SLACK(1), (uint16_t)(b + 0x98));
+    c->icount += 2;
+    c->r[R_AX] = bp_get(c, 0x06);
+    c->icount += 1; x86_out(c, 0x40, 0); c->icount += 1;                                              /* mov ax,[bp+6] / out 40h,al */
+    SM4_NEED(4 + IO_SLACK(1), (uint16_t)(b + 0xA1));
+    c->icount += 2;
+    set_r8(c, R_AL, get_r8(c, R_AH));
+    c->icount += 1; x86_out(c, 0x40, 0); c->icount += 1;
+    SM4_NEED(4 + IO_SLACK(1), (uint16_t)(b + 0xA9));
+    c->icount += 2;
+    set_r8(c, R_AL, 0xB6);
+    c->icount += 1; x86_out(c, 0x43, 0); c->icount += 1;
+    SM4_NEED(4 + IO_SLACK(1), (uint16_t)(b + 0xB1));
+    c->icount += 2;
+    set_r8(c, R_AL, ds_get8(c, k->dseg_pic));
+    c->icount += 1; x86_out(c, 0x21, 0); c->icount += 1;
+    SM4_NEED(4 + IO_SLACK(1), (uint16_t)(b + 0xBA));
+    c->icount += 2;
+    set_r8(c, R_AL, mem_read8(c, phys(cs, k->spk61)));
+    c->icount += 1; x86_out(c, 0x61, 0); c->icount += 1;
+    SM4_NEED(1, (uint16_t)(b + 0xC4));
+    c->icount += 1;                                                                   /* jmp $+2 */
+    SM4_NEED(1, (uint16_t)(b + 0xC6));
+    SFX_RUN(guest_call_pop(m, (uint16_t)(b + 0x10D), (uint16_t)(b + 0xC9), 0));      /* call (the INT 8 restore) */
+    SM4_NEED(2, (uint16_t)(b + 0xC9));
+    c->seg[S_DS] = cpu_pop16(c);
+    c->r[R_BP] = cpu_pop16(c);
+    c->icount += 2;
+    SM4_NEED(1, (uint16_t)(b + 0xCB));
+    SFX_RUN(guest_call_pop(m, (uint16_t)(b - 0xFD), (uint16_t)(b + 0xCE), 0));       /* call (set the DOS time) */
+    SM4_NEED(2, (uint16_t)(b + 0xCE));
+    seg_write16(c, cs, k->active, 0x0000);
+    far_ret(c);
+    c->icount += 2;
+    return 1;
+}
+#undef SFX_RUN
+
 static int isound_log_reset_state_and_speaker_off(machine_t *m)
 {
     cpu_t *c = &m->cpu;
@@ -119384,6 +119626,18 @@ static const recomp_override MATCHED[] = {
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0F2C, rsound_117_voice_compare_entries, "Roland overlay voice start entry 0F2C (compare CX with a record cell, jump to a voice starter or the RET at 0F2B; 0F62 sets the field +16h of seven records)", 1 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0F40, rsound_117_voice_compare_entries, "Roland overlay voice start entry 0F40 (compare CX with a record cell, jump to a voice starter or the RET at 0F2B; 0F62 sets the field +16h of seven records)", 1 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0F62, rsound_117_voice_compare_entries, "Roland overlay voice start entry 0F62 (compare CX with a record cell, jump to a voice starter or the RET at 0F2B; 0F62 sets the field +16h of seven records)", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0A1D, sfx_timer_init, "sound-effect engine timer set-up: save the INT 8 vector, read the PIC mask and port 61h, program PIT channel 0 (mode 14h / 90h writes) and switch the speaker gate on", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0A4B, sfx_rate_set, "sound-effect engine rate: store AX, divide 0013536Ch by it and pick the tick step (1, 2 or the divide-by-three tail) from the quotient", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0843, sfx_timer_init, "sound-effect engine timer set-up: save the INT 8 vector, read the PIC mask and port 61h, program PIT channel 0 (mode 14h / 90h writes) and switch the speaker gate on", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0871, sfx_rate_set, "sound-effect engine rate: store AX, divide 0013536Ch by it and pick the tick step (1, 2 or the divide-by-three tail) from the quotient", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0AE6, sfx_start_entry, "sound-effect engine start: patch the timer handler from the song record, hook INT 8, set up the timer and enable interrupts; hands back at the wait loop that only the timer handler ends", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0B5C, sfx_start_entry, "sound-effect engine start, after the wait loop: call the shutdown with the saved argument, restore DS and clear the active flag", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0B71, sfx_start_entry, "sound-effect engine shutdown (far): reprogram the PIT and PIC and the speaker gate, restore the INT 8 vector, set the DOS time and clear the active flag", 2 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x090C, sfx_start_entry, "sound-effect engine start: patch the timer handler from the song record, hook INT 8, set up the timer and enable interrupts; hands back at the wait loop that only the timer handler ends", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0982, sfx_start_entry, "sound-effect engine start, after the wait loop: call the shutdown with the saved argument, restore DS and clear the active flag", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0997, sfx_start_entry, "sound-effect engine shutdown (far): reprogram the PIT and PIC and the speaker gate, restore the INT 8 vector, set the DOS time and clear the active flag", 2 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0B42, sfx_start_entry, "sound-effect engine start, last block: CLD, DX = 42h, BH = 20h, BL = 80h, CL = 0, SI and AX from the patched immediates, DS = AX, STI; hands back at the wait loop", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0968, sfx_start_entry, "sound-effect engine start, last block: CLD, DX = 42h, BH = 20h, BL = 80h, CL = 0, SI and AX from the patched immediates, DS = AX, STI; hands back at the wait loop", 1 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x04E1, rsound_117_send_channel_pan, "Roland overlay: send a MIDI control change, status B0h OR the channel [23A0h] (resent only when it differs from the last status [130Ch]), controller 10 (pan) and the stacked argument as value, through the MPU byte writer 0C7C", 1 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0490, rsound_117_send_channel_volume, "Roland overlay: send a MIDI control change, status B0h OR the channel [23A0h] (resent only when it differs from the last status [130Ch]), controller 7 (volume) and the stacked argument as value, through the MPU byte writer 0C7C", 1 },
     { "matched", "ISOUND.LOG", ISOUND_LOG_47304, 0x0000, 0x066C, isound_log_return_after_restore_sti, "near return after the PC-speaker driver's timer restore STI hand-back, including wrapped stack words", 1 },
