@@ -1358,6 +1358,8 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "ISOUND.LOG", 0x060D, 0x060D, 0x0001 },
     { "ISOUND.LOG", 0x0603, 0x0603, 0x000B },
     { "RSOUND.LOG", 0x0860, 0x0860, 0x005D },
+    { "RSOUND.LOG", 0x07A6, 0x07A6, 0x005D },
+    { "RSOUND.LOG", 0x0804, 0x0804, 0x005C },
     { "RSOUND.LOG", 0x0754, 0x0754, 0x0051 },
     { "RSOUND.LOG", 0x06F4, 0x06F4, 0x0060 },
     { "RSOUND.LOG", 0x063C, 0x063C, 0x00B8 },
@@ -1372,6 +1374,9 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "RSOUND.117", 0x0490, 0x0490, 0x0029 },
     { "ISOUND.LOG", 0x066C, 0x066C, 0x0001 },
     { "ISOUND.LOG", 0x0161, 0x0161, 0x0053 },
+    { "ISOUND.LOG", 0x0141, 0x0141, 0x0020 },
+    { "ASOUND.LOG", 0x0559, 0x0559, 0x0036 },
+    { "RSOUND.LOG", 0x0458, 0x0458, 0x0036 },
     { "ISOUND.LOG", 0x006E, 0x006E, 0x0014 },
     { "ASOUND.117", 0x0BF4, 0x0BF4, 0x0014 },
     { "ASOUND.117", 0x08B0, 0x05C0, 0x02F6 },
@@ -2820,6 +2825,8 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "RSOUND.LOG", 0x0000, 0x063C, 0x00B8, 68, 68, "Roland driver: send note-off (note-on with velocity 0) for each held note of the current channel and free its slot" },
     { "RSOUND.LOG", 0x0000, 0x06F4, 0x0060, 35, 35, "Roland driver: send a MIDI note-on message (status 90h with running status, key, velocity) through the far byte-out routine" },
     { "RSOUND.LOG", 0x0000, 0x0754, 0x0051, 30, 30, "Roland driver: send a MIDI program-change message (status C0h with running status, program) through the far byte-out routine" },
+    { "RSOUND.LOG", 0x0000, 0x07A6, 0x005D, 34, 34, "Roland driver: send a MIDI control-change message for controller 07h, volume (status B0h with running status) through the far byte-out routine" },
+    { "RSOUND.LOG", 0x0000, 0x0804, 0x005C, 34, 34, "Roland driver: send a MIDI pitch-bend message (status E0h with running status, data byte 00h, then the stacked argument) through the far byte-out routine" },
     { "RSOUND.LOG", 0x0000, 0x0860, 0x005D, 34, 34, "Roland driver: send a MIDI control-change message for controller 0Ah, pan (status B0h with running status) through the far byte-out routine" },
     { "ISOUND.LOG", 0x0000, 0x0603, 0x0009, 4, 4, "PC-speaker driver: send the counter-0 reload 4C90h (low then high byte) to port 40h, stop at the STI" },
     { "ISOUND.LOG", 0x0000, 0x060D, 0x0001, 1, 1, "near return after the PC-speaker driver's timer install STI hand-back, including wrapped stack words" },
@@ -3201,6 +3208,9 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "ISOUND.117", 0x019C, 0x0720, 0x0007, 2, 2, "select word effect record 022Ch and jump to 0443" },
     { "ISOUND.117", 0x019C, 0x072E, 0x0007, 2, 2, "select word effect record 0244h and jump to 0443" },
     { "ISOUND.LOG", 0x0000, 0x0138, 0x0009, 3, 3, "PC-speaker driver init: reset speaker state, hook timer, enter wait loop at 05DC" },
+    { "ASOUND.LOG", 0x0000, 0x0559, 0x0036, 16, 16, "AdLib driver: set field 0Ch of the seven voice records to 0100h" },
+    { "RSOUND.LOG", 0x0000, 0x0458, 0x0036, 16, 16, "Roland driver: set field 16h of the seven voice records to 0050h" },
+    { "ISOUND.LOG", 0x0000, 0x0141, 0x0020, 7, 7, "PC-speaker driver: note pointer [5Bh] = 0118h, clear the sequencer position cells and flag" },
     { "ISOUND.LOG", 0x0000, 0x0573, 0x0002, 2, 2, "timer ISR pop AX and IRET tail at 0573" },
     { "ISOUND.LOG", 0x0000, 0x0581, 0x0029, 22, 22, "PC-speaker secondary timer ISR: step sequencer, send PIC EOI or chain old INT8" },
     { "ISOUND.LOG", 0x0000, 0x059C, 0x0002, 2, 2, "secondary timer ISR pop AX and IRET tail at 059C" },
@@ -46430,7 +46440,19 @@ FL_NOINLINE static int fixture_chunk_26(fixture_ctx *fx)
 #undef XPICK
 #undef XRAND
     }
-    if (!strcmp(o->module,"ISOUND.LOG") && o->seg==0 && o->ip==0x0161) {
+    if ((!strcmp(o->module,"ASOUND.LOG") && o->seg==0 && o->ip==0x0559) || (!strcmp(o->module,"RSOUND.LOG") && o->seg==0 && o->ip==0x0458)) {
+        /* seven record fields stored from CX: a random DS of its own, random bytes over the whole record area so a store
+         * to a wrong field, record or width shows, and a stack the RET reads from. */
+        uint32_t rng_=(uint32_t)routine_seed(seed,o)+(uint32_t)s*2654435761u;
+        const uint16_t dss_[3]={0x5000,0x6000,0x5800};
+        seg[S_DS]=dss_[s%3];
+        seg[S_SS]=(s&1)?seg[S_DS]:0x7000; r[R_SP]=(uint16_t)(0xF300-2*(unsigned)(s%64));
+        flags=(uint16_t)(flags & (0xFFFFu^F_DF));
+        for(unsigned j=0x300;j<0x520;j++){rng_=rng_*1664525u+1013904223u;const uint32_t a_=phys(seg[S_DS],(uint16_t)j);g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(rng_>>16);}
+        for(unsigned j=0;j<8;j++){rng_=rng_*1664525u+1013904223u;const uint32_t a_=phys(seg[S_SS],(uint16_t)(r[R_SP]+j));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(rng_>>16);}
+        r[R_BX]=(uint16_t)(rng_>>3); r[R_CX]=(uint16_t)(rng_>>7);
+    }
+    if (!strcmp(o->module,"ISOUND.LOG") && o->seg==0 && (o->ip==0x0161 || o->ip==0x0141)) {
         uint32_t rng_=(uint32_t)routine_seed(seed,o)+(uint32_t)s*2654435761u;
 #define XRAND() (rng_=rng_*1664525u+1013904223u,rng_>>16)
 #define XPICK(n_) ((unsigned)(XRAND()%(n_)))
@@ -47210,7 +47232,7 @@ FL_NOINLINE static int fixture_chunk_26(fixture_ctx *fx)
 #undef XW16
 #undef XW8
     }
-    if (!strcmp(o->module,"RSOUND.LOG") && o->seg==0 && o->ip==0x0860) {
+    if (!strcmp(o->module,"RSOUND.LOG") && o->seg==0 && (o->ip==0x0860 || o->ip==0x07A6 || o->ip==0x0804)) {
 #define XW8(s_,o_,v_) do { uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
 #define XW16(s_,o_,v_) do { uint16_t v__=(uint16_t)(v_);uint16_t o__=(uint16_t)(o_);XW8((s_),o__,v__);XW8((s_),(uint16_t)(o__+1),v__>>8); } while(0)
         uint32_t rng_=(uint32_t)routine_seed(seed,o)+(uint32_t)s*2654435761u;
@@ -47240,7 +47262,7 @@ FL_NOINLINE static int fixture_chunk_26(fixture_ctx *fx)
             const unsigned ck_=XPICK(6);
             const uint8_t ch_=(ck_<2)?(uint8_t)XPICK(16):(ck_<4)?(uint8_t)(0x10*XPICK(16)+XPICK(16)):(ck_<5)?(uint8_t)0xFF:(uint8_t)XRAND();
             XW8(seg[S_DS],0x0492,ch_);XW8(ds_new,0x0492,ch_);
-            const uint8_t want_=(uint8_t)(ch_|0xB0);
+            const uint8_t want_=(uint8_t)(ch_|(o->ip==0x0804?0xE0:0xB0));
             const unsigned sk_=XPICK(8);
             const uint8_t last_=(sk_<4)?want_:(sk_<6)?(uint8_t)(want_^(1u<<XPICK(8))):(uint8_t)XRAND();
             XW8(seg[S_DS],0x0376,last_);XW8(ds_new,0x0376,(uint8_t)XRAND());
@@ -47248,7 +47270,7 @@ FL_NOINLINE static int fixture_chunk_26(fixture_ctx *fx)
         }
         /* The far callee: the real routine's entry becomes a JMP to the stub, both in the segment the call
          * instructions name (read from the loaded code). */
-        const uint16_t cseg=(uint16_t)(g_pristine[phys(cs,0x0890+3)]|g_pristine[phys(cs,0x0890+4)]<<8);
+        const uint16_t cseg=(uint16_t)(g_pristine[phys(cs,(uint16_t)(o->ip+0x30+3))]|g_pristine[phys(cs,(uint16_t)(o->ip+0x30+4))]<<8);
         const uint16_t CELL=0xF100,CNT=0xF102;
         XW16(cseg,CELL,XRAND());XW16(cseg,CNT,0);
         const uint16_t stub=(uint16_t)(0xF300+0x40*XPICK(4));

@@ -25,3 +25,5 @@ The last accepted baseline at the start of this audit was 99.83% (commit `516f5c
 | Harness `--states 4000` note | Full-table `--states 4000` on seed `0x5EED0F117A` showed `0` code divergences after fixing `END 0000:3A52`, while `143` pre-existing Wave 2–3 hand-back `COVERED[]` entries without `.boundary` triggered `line 61909` (`fixtures reached too little of the routine` when `states >= 4000`; `#57 func_lockstep --states 2000` does not trip that check). |
 
 **Wave C1 checkpoint (1 December 2026, late):** PLAYER `25A2`, MPS_LOGO `1D8D`, SETUP `1E3B` and NSOUND.117 `000E` matched and adopted after five-seed `--states 4000` lockstep (0 mismatching); unresolved closure sites 288, flow-gap bytes 3,933; `.117` caller domain audit in `tools/sound_caller_audit.py`. Details in [closure-review.md](closure-review.md).
+
+**Wave C2 checkpoint 1 (1 December 2026, late):** ISOUND.LOG `0141`, ASOUND.LOG `0559`, RSOUND.LOG `0458`/`07A6`/`0804` matched and adopted after five-seed `--states 4000` lockstep (0 mismatching); unresolved closure sites 285, flow-gap bytes 3,608. See [closure-review.md](closure-review.md).

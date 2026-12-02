@@ -90780,6 +90780,50 @@ static int isound_log_bcd_byte_to_binary(machine_t *m)
  * Every port access is made at the clock the original makes it (the IN is the 14th instruction, the OUT
  * the 16th); port 61h is the speaker port, which wakes neither the PIC nor the PIT handling. No callee;
  * the driver's code is not read, so the load base does not matter. */
+/* ISOUND.LOG 0141 (32 bytes): point the note pointer [5Bh] at the record table 0118h and clear the sequencer's position
+ * words [57h], [88h], [8Ah] and the flag byte [8Eh]; near return. */
+static int isound_log_reset_sequence_0141(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 7)) return 0;
+    c->r[R_BX] = 0x0118;
+    ds_put(c, 0x005B, c->r[R_BX]);
+    ds_put(c, 0x0057, 0x0000);
+    ds_put(c, 0x0088, 0x0000);
+    ds_put8(c, 0x008E, 0x00);
+    ds_put(c, 0x008A, 0x0000);
+    c->ip = cpu_pop16(c);
+    c->icount += 7;
+    return 1;
+}
+
+/* ASOUND.LOG 0559 and RSOUND.LOG 0458 (54 bytes each): store one constant into the same word field of the seven voice
+ * records of the driver (CX = value, then for each record LEA BX,record / MOV [BX+field],CX), and return. The AdLib driver
+ * sets field 0Ch to 0100h; the Roland driver sets field 16h to 0050h. No flag is touched. */
+static int log_set_record_field(machine_t *m, uint16_t value, const uint16_t records[7], uint16_t field)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 16)) return 0;
+    c->r[R_CX] = value;
+    for (unsigned k = 0; k < 7; k++) {
+        c->r[R_BX] = records[k];
+        ds_put(c, (uint16_t)(records[k] + field), c->r[R_CX]);
+    }
+    c->ip = cpu_pop16(c);
+    c->icount += 16;
+    return 1;
+}
+static int asound_log_set_record_cadence_0559(machine_t *m)
+{
+    static const uint16_t records[7] = { 0x043C, 0x0456, 0x0470, 0x048A, 0x04A4, 0x04BE, 0x04D8 };
+    return log_set_record_field(m, 0x0100, records, 0x000C);
+}
+static int rsound_log_set_record_volume_0458(machine_t *m)
+{
+    static const uint16_t records[7] = { 0x0382, 0x03A4, 0x03C6, 0x03E8, 0x040A, 0x042C, 0x044E };
+    return log_set_record_field(m, 0x0050, records, 0x0016);
+}
+
 static int isound_log_reset_state_and_speaker_off(machine_t *m)
 {
     cpu_t *c = &m->cpu;
@@ -91455,6 +91499,70 @@ static int rsound_log_send_pan_message(machine_t *m)
 #undef XRUN
 #undef XB
 }
+
+/* RSOUND.LOG 07A6 (volume, controller 07h, status B0h) and 0804 (pitch bend, status E0h, data byte 00h): the two
+ * siblings of the pan message at 0860. Each builds status = channel [0492h] OR `status_or`, sends it through the far byte-out
+ * routine 03FAh only when it differs from the last one sent [0376h], then sends one fixed data byte and the stacked
+ * argument. 0804 clears AX with XOR AX,AX (two bytes), so every later address of it is one lower (`d`). */
+static int rsound_log_send_status_message(machine_t *m, uint16_t entry, uint16_t status_or, uint16_t data, int xor_form)
+{
+    cpu_t *c = &m->cpu;
+#define XB(n_, at_) do { SM4_NEED((n_), (at_)); c->icount += (n_); } while (0)
+#define XRUN(call_) do { const uint64_t until_ = m->run_until;     if (m->run_until > c->stop_at) m->run_until = c->stop_at;     const int returned_ = (call_); m->run_until = until_; if (!returned_) return 1; } while (0)
+#define AND_FF() (c->r[R_AX] = (uint16_t)alu_op(c, 4, c->r[R_AX], 0x00FF, 1))
+#define DROP2() (c->r[R_SP] = (uint16_t)alu_op(c, 0, c->r[R_SP], 0x0002, 1))
+    enum { CHANNEL = 0x0492, STATUS_NEW = 0x0377, STATUS_SENT = 0x0376 };
+    const uint16_t d = xor_form ? 1u : 0u;
+    if (!room(c, 15)) return 0;
+    XB(15, entry);
+    frame_open(c, 2);
+    set_r8(c, R_AL, ds_get8(c, CHANNEL));
+    AND_FF();
+    c->r[R_AX] = (uint16_t)alu_op(c, 1, c->r[R_AX], status_or, 1);
+    ds_put8(c, STATUS_NEW, get_r8(c, R_AL));
+    set_r8(c, R_AL, ds_get8(c, STATUS_NEW));
+    AND_FF();
+    bp_put(c, -2, c->r[R_AX]);
+    set_r8(c, R_AL, ds_get8(c, STATUS_SENT));
+    AND_FF();
+    c->r[R_CX] = bp_get(c, -2);
+    (void)alu_op(c, 7, c->r[R_CX], c->r[R_AX], 1);
+    if (!x86_cond(c, 4)) {
+        XB(3, (uint16_t)(entry + 0x29));
+        set_r8(c, R_AL, ds_get8(c, STATUS_NEW));
+        AND_FF();
+        x86_push_reg(c, R_AX);
+        SM4_NEED(1, (uint16_t)(entry + 0x30));
+        XRUN(guest_call_far(m, (uint16_t)(entry + 0x30), (uint16_t)(entry + 0x35)));
+        XB(3, (uint16_t)(entry + 0x35));
+        DROP2();
+        set_r8(c, R_AL, ds_get8(c, STATUS_NEW));
+        ds_put8(c, STATUS_SENT, get_r8(c, R_AL));
+    }
+    XB(2, (uint16_t)(entry + 0x3E));
+    if (xor_form) c->r[R_AX] = (uint16_t)alu_op(c, 6, c->r[R_AX], c->r[R_AX], 1);
+    else c->r[R_AX] = data;
+    x86_push_reg(c, R_AX);
+    SM4_NEED(1, (uint16_t)(entry + 0x42 - d));
+    XRUN(guest_call_far(m, (uint16_t)(entry + 0x42 - d), (uint16_t)(entry + 0x47 - d)));
+    XB(4, (uint16_t)(entry + 0x47 - d));
+    DROP2();
+    set_r8(c, R_AL, bp_get8(c, 4));
+    AND_FF();
+    x86_push_reg(c, R_AX);
+    SM4_NEED(1, (uint16_t)(entry + 0x51 - d));
+    XRUN(guest_call_far(m, (uint16_t)(entry + 0x51 - d), (uint16_t)(entry + 0x56 - d)));
+    XB(4, (uint16_t)(entry + 0x56 - d));
+    DROP2();
+    frame_close_ret(c);
+    return 1;
+#undef DROP2
+#undef AND_FF
+#undef XRUN
+#undef XB
+}
+static int rsound_log_send_volume_message(machine_t *m) { return rsound_log_send_status_message(m, 0x07A6, 0x00B0, 0x0007, 0); }
+static int rsound_log_send_pitch_bend_message(machine_t *m) { return rsound_log_send_status_message(m, 0x0804, 0x00E0, 0x0000, 1); }
 
 /* ISOUND.LOG 0603 (near, interior entry): the second half of the PC-speaker driver's timer reprogramming, after
  * its counter-0 control word has been written to port 43h. AX is loaded with the reload value (4C90h),
@@ -118069,6 +118177,8 @@ static const recomp_override MATCHED[] = {
     { "matched", "ISOUND.LOG", ISOUND_LOG_47304, 0x0000, 0x0635, isound_log_restore_timer_vector, "put the old INT8 chain back once in the PC-speaker driver, stop immediately after the counter-0 control word", 1 },
     { "matched", "ISOUND.LOG", ISOUND_LOG_47304, 0x0000, 0x060D, isound_log_return_after_install_sti, "near return after the PC-speaker driver's timer install STI hand-back, including wrapped stack words", 1 },
     { "matched", "ISOUND.LOG", ISOUND_LOG_47304, 0x0000, 0x0603, isound_log_reload_timer_speaker_rate, "PC-speaker driver: send the counter-0 reload 4C90h (low then high byte) to port 40h, stop at the STI", 1 },
+    { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x07A6, rsound_log_send_volume_message, "Roland driver: send a MIDI control-change message for controller 07h, volume (status B0h with running status) through the far byte-out routine", 1 },
+    { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x0804, rsound_log_send_pitch_bend_message, "Roland driver: send a MIDI pitch-bend message (status E0h with running status, data byte 00h, then the stacked argument) through the far byte-out routine", 1 },
     { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x0860, rsound_log_send_pan_message, "Roland driver: send a MIDI control-change message for controller 0Ah, pan (status B0h with running status) through the far byte-out routine", 1 },
     { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x0754, rsound_log_send_program_change_message, "Roland driver: send a MIDI program-change message (status C0h with running status, program) through the far byte-out routine", 1 },
     { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x06F4, rsound_log_send_note_on_message, "Roland driver: send a MIDI note-on message (status 90h with running status, key, velocity) through the far byte-out routine", 1 },
@@ -119537,6 +119647,9 @@ static const recomp_override MATCHED[] = {
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x070B, isound_117_word_effect_0443, "select word effect record 0208h and jump to 0443", 1 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0720, isound_117_word_effect_0443, "select word effect record 022Ch and jump to 0443", 1 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x072E, isound_117_word_effect_0443, "select word effect record 0244h and jump to 0443", 1 },
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x0559, asound_log_set_record_cadence_0559, "AdLib driver: set field 0Ch of the seven voice records to 0100h", 1 },
+    { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x0458, rsound_log_set_record_volume_0458, "Roland driver: set field 16h of the seven voice records to 0050h", 1 },
+    { "matched", "ISOUND.LOG", ISOUND_LOG_47304, 0x0000, 0x0141, isound_log_reset_sequence_0141, "PC-speaker driver: note pointer [5Bh] = 0118h, clear the sequencer position cells [57h] [88h] [8Ah] and flag [8Eh]", 1 },
     { "matched", "ISOUND.LOG", ISOUND_LOG_47304, 0x0000, 0x0138, isound_log_driver_init_138, "PC-speaker driver init: reset speaker state, hook timer, enter wait loop at 05DC", 1 },
     { "matched", "ISOUND.LOG", ISOUND_LOG_47304, 0x0000, 0x0573, st4_pop_ax_iret, "timer ISR pop AX and IRET tail at 0573", 3 },
     { "matched", "ISOUND.LOG", ISOUND_LOG_47304, 0x0000, 0x0581, isound_log_timer_isr_fast, "PC-speaker secondary timer ISR: step sequencer, send PIC EOI or chain old INT8", 3 },

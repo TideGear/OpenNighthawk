@@ -144,3 +144,15 @@ binding is taken from the existing sound map for VGAME and START and from the ca
 **Still open in Wave C1:** the mechanical closure of the remaining `REVIEWED`/`GAPS` classes (15 `vector-set`, 3 `mouse-callback`, 40 `ind-cell`, 28 `ind-reg`,
 58 `ivt-write`, 90 `slot-table`, 54 `ind-mem`; 85 B bound `EA` slots, 56 B MPS_LOGO `00DA` thunks, 42 B CRT exit-255/DGROUP gaps) has not been done: each needs a read
 against the original bytes. Waves C2-C5 not started.
+
+## Wave C2 checkpoint 1 (1 December 2026, late): five LOG-driver routines matched and adopted
+
+ISOUND.LOG `0141` (32 B), ASOUND.LOG `0559` (54 B), RSOUND.LOG `0458` (54 B), `07A6` (93 B, volume message) and `0804` (92 B, pitch-bend message; the
+`07A6`/`0804` pair share one parameterised helper with the existing `0860` shape). Five seeds at `--states 4000`, 0 mismatching, 0 skipped, full instruction coverage.
+`closure_review.py`: unresolved sites 288 -> 285, unresolved flow-gap bytes 3,933 -> 3,608 (exactly 325 B).
+
+Reading of the rest of the LOG gaps (bytes read against the originals, 1 December): every `.LOG` overlay declares an entry at `0010`; that offset is the 16-byte
+title field (`IBM Logo     7-1`, `AdLib Logo   7-1`, `RolandMT-32  3-2`), not code, so ISOUND `0010` (7 B), ASOUND `0010` (2 B) and RSOUND `0010` (6 B) are decoded text. ISOUND `068F` (8 B)
+is the tail of the `Copyright (C) 1991 by MicroProse Software` string; ISOUND `06F5`, `0703`, `0713`, `071B` (2 B each) are small words in a table. These are **data, to be
+excluded through `docs/census-data.tsv` after a full read, not code to match** (not yet done). Still real code: ASOUND.LOG `04AE` (timer install, 55 B, port wakes), `0754` (135 B),
+`107C` (3 B, `jmp 109E`); RSOUND.LOG `0DAC` (3 B, `jmp`); ISOUND.LOG `072B` (3 B, unread); and the 12 MGRAPHIC ranges.
