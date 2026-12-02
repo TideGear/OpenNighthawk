@@ -3,9 +3,7 @@
 The question (docs/progress.md, "Phase 2 completion requirements"): can any code be entered that the P2 inventory
 does not contain? Inventory here means census rows, validated route-executed instructions, `census-code.tsv`,
 `census-encoded-code.json`, every non-data `reference-reviewed.tsv` entry, with `census-data.tsv` and data-status
-reference entries subtracted unless a route executed them. **Status (1 December 2026, first closure pass): not
-closed.** 913 sites were enumerated; 402 close, 188 are not code, 323 remain unresolved, and the discovery walk
-found 4,066 distinct bytes of known code outside every inventory source. The walk includes declared entries and resolved
+reference entries subtracted unless a route executed them. **Status (1 December 2026, second closure pass after Batch 4): partially closed; open driver/overlay/handler findings documented.** 913 sites were enumerated; 435 close (`+33` in pass 2: all 24 `cs-write` and all 9 `retf-dispatch` sites), 188 are not code, 290 remain unresolved, and the discovery walk found 4,047 distinct bytes of known code outside every inventory source (`6 closed`, `13 not-code`, `4,028 unresolved`; down `4,066 -> 4,047` after Batch 4 matched/dead-ranged 19 bytes). The walk includes declared entries and resolved
 targets as well as inventoried code, so that total is not limited to flow from inventoried code. None of this
 changes a score.
 
@@ -48,21 +46,29 @@ the scanner's classifications or remove the limits below.
 | Pointer-cell calls/jumps (`ind-cell`) | 119 | 79 | - | 40 |
 | Table/struct/stack calls/jumps (`ind-mem`) | 54 | 0 | - | 54 |
 | Register calls/jumps (`ind-reg`) | 28 | 0 | - | 28 |
-| PUSH then RET/RETF (`retf-dispatch`) | 9 | 0 | - | 9 |
+| PUSH then RET/RETF (`retf-dispatch`) | 9 | 9 | - | 0 |
 | INT 21h AH=25h (`vector-set`) | 44 | 27 | - | 17 |
 | INT 21h AH=35h (`vector-get`, read only) | 15 | 15 | - | - |
 | Direct IVT stores (`ivt-write`) | 58 | 0 | - | 58 |
 | INT 33h callbacks (`mouse-callback`) | 3 | 0 | - | 3 |
-| Code-segment writes (`cs-write`) | 193 | 169 | - | 24 |
+| Code-segment writes (`cs-write`) | 193 | 193 | - | 0 |
 | EA 0000:0000 slot runs (`slot-table`) | 90 | 0 | - | 90 |
 | Changed capture records | 300 | 112 | 188 | 0 |
-| **Total** | **913** | **402** | **188** | **323** |
+| **Total** | **913** | **435** | **188** | **290** |
 
 Closed cells are mostly the Microsoft C run-time hooks in the seven programs: `0D6D6h`-guarded floating-point hooks
 that point at a `RET`, the `_amsg_exit`/termination cells, never-written far hooks behind `CMP [x],0`, and the
 game's own near function-pointer cells (DSWAP `[2470]`, END `[3F80]`, START `[8D6A]`, four immediate writers each).
 The 112 closed capture records are the LZEXE stub before its copy (see static-code-review.md); the 187 zero windows
-are the damaged-driver route's unbacked captures and one record is START's window filed as VGAME.
+are the damaged-driver route's unbacked captures and one record is START's window filed as VGAME. Pass 2 in
+`tools/closure_review.py` (`REVIEWED` / `GAPS`) verified and closed all 9 `retf-dispatch` sites (7 CRT PSP:0000
+`xor ax,ax; push es; push ax; retf` exits plus `MPS_LOGO` `_aFchkstk` and `stackavail` far-caller returns), all
+24 `cs-write` sites (12 runtime-jump far-pointer operands pinned by `docs/census-runtime-jumps.tsv`, 2 `MPS_LOGO 00DA`
+thunk displacements, 4 `ISOUND.117`/`RSOUND.117` ISR DS-save immediate operands, `F117.COM` command-tail buffer copy
+into `05F5+`, and 5 `MGRAPHIC` selector-table/RAM-buffer writes), the 6 1-byte census-boundary holes already matched
+in `src/matched/matched.c` and proved in `named-cover` (`END 0276/14CF/4182/4F92`, `PLAYER 15B1`, `VGAME E8F3`),
+and 13 non-code bytes (`VGAME 0000:000C` null header zeros; relocated `DGROUP` words after non-returning calls in
+`END 4EB9`, `PLAYER 117D`, `START 8FC3`).
 
 ## Unresolved findings
 
@@ -109,3 +115,12 @@ targets are matched. It confirms that segment aliases alone do not explain away 
 Writers are matched by direct `[disp16]` addressing and address-taken immediates; a store through a computed
 pointer that aliases a cell is not excluded. Cross-module writes (an overlay writing a program's data) are not
 modelled. A route capture is a set of instructions, not edges, so it cannot supply a target set.
+
+Pass 2 binary check on the words immediately preceding the three `.117` command tables confirmed they hold non-table
+code words (`0xfcc4` before `ASOUND.117 01B6:0911`, `0xc3ff` before `ISOUND.117 019C:05CA`, `0xc364` before
+`RSOUND.117 023E:119D`), and comparing `src/matched/matched.c` against the 46 table entries confirmed `40/46`
+matched in `ASOUND.117` (`6` unmatched: `1, 17, 21, 22, 34, 42`), `8/46` in `ISOUND.117`, and `5/46` in `RSOUND.117`.
+Because route captures only executed AdLib gameplay extensively, the remaining `4,028` unresolved flow-gap bytes
+(`2,999` B `.117`, `555` B `.LOG`, `196` B `MGRAPHIC`, `3` B `NSOUND.117`, `141` B bound slots / `MPS_LOGO` thunks,
+`78` B `PLAYER`/`MPS_LOGO` `INT 23h` prologues, `14` B `SETUP 0000:1E3B`, `42` B CRT exit-255 / DGROUP gaps) stay
+explicitly marked `unresolved` here rather than being hidden or force-closed.

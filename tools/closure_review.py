@@ -909,10 +909,59 @@ def main():
 REVIEWED = {
     "VGAME changed-capture 0000:8D0B": ("not-code", "wrong-program record: the window is START's, not VGAME's "
                                          "(docs/progress.md, rejected records)", []),
+    # Nine retf-dispatch sites: 7 MSVC CRT PSP DOS-exit tails (xor ax,ax; push es; push ax; retf -> PSP:0000 INT 20h)
+    # and 2 MPS_LOGO medium-model stack helpers returning to far callers (push dx; push cx; retf).
+    "DSWAP retf-dispatch 0000:0C8A": ("closed", "CRT _exit PSP:0000 INT 20h return (xor ax,ax; push es; push ax; retf)", []),
+    "END retf-dispatch 0000:4DDE": ("closed", "CRT _exit PSP:0000 INT 20h return (xor ax,ax; push es; push ax; retf)", []),
+    "MPS_LOGO retf-dispatch 0146:0022": ("closed", "CRT _exit PSP:0000 INT 20h return (xor ax,ax; push es; push ax; retf)", []),
+    "PLAYER retf-dispatch 0000:10A2": ("closed", "CRT _exit PSP:0000 INT 20h return (xor ax,ax; push es; push ax; retf)", []),
+    "SETUP retf-dispatch 0000:1522": ("closed", "CRT _exit PSP:0000 INT 20h return (xor ax,ax; push es; push ax; retf)", []),
+    "START retf-dispatch 0000:8EE8": ("closed", "CRT _exit PSP:0000 INT 20h return (xor ax,ax; push es; push ax; retf)", []),
+    "VGAME retf-dispatch 0000:E6CA": ("closed", "CRT _exit PSP:0000 INT 20h return (xor ax,ax; push es; push ax; retf)", []),
+    "MPS_LOGO retf-dispatch 0146:02A8": ("closed", "_aFchkstk returns to far caller (push dx; push cx; retf)", []),
+    "MPS_LOGO retf-dispatch 0146:1A5F": ("closed", "stackavail returns to far caller (push dx; push cx; retf)", []),
+    # All 24 cs-write sites: 12 pinned runtime far-jump operands (docs/census-runtime-jumps.tsv),
+    # 2 MPS_LOGO 00DA thunk displacement writes, 4 sound ISR immediate DS-save operand writes,
+    # F117.COM data buffer write (05F5+ in 04E5..07B9 data area), and 5 MGRAPHIC scratch table/buffer writes.
+    "END cs-write 0000:4BAD": ("closed", "writes saved INT 8 chain far-jump operand at CS:4C51 (census-runtime-jumps.tsv)", []),
+    "END cs-write 0000:4BB2": ("closed", "writes saved INT 8 chain far-jump operand at CS:4C53 (census-runtime-jumps.tsv)", []),
+    "PLAYER cs-write 026B:0036": ("closed", "writes saved INT 8 chain far-jump operand at CS:020D (census-runtime-jumps.tsv)", []),
+    "PLAYER cs-write 026B:003B": ("closed", "writes saved INT 8 chain far-jump operand at CS:020F (census-runtime-jumps.tsv)", []),
+    "SETUP cs-write 0000:0FE1": ("closed", "writes saved INT 8 chain far-jump operand at CS:10AF (census-runtime-jumps.tsv)", []),
+    "SETUP cs-write 0000:0FE6": ("closed", "writes saved INT 8 chain far-jump operand at CS:10B1 (census-runtime-jumps.tsv)", []),
+    "START cs-write 0000:8CC9": ("closed", "writes saved INT 8 chain far-jump operand at CS:8D6D (census-runtime-jumps.tsv)", []),
+    "START cs-write 0000:8CCE": ("closed", "writes saved INT 8 chain far-jump operand at CS:8D6F (census-runtime-jumps.tsv)", []),
+    "VGAME cs-write 0000:1C2F": ("closed", "writes saved INT 8 chain far-jump operand at CS:1CFD (census-runtime-jumps.tsv)", []),
+    "VGAME cs-write 0000:1C34": ("closed", "writes saved INT 8 chain far-jump operand at CS:1CFF (census-runtime-jumps.tsv)", []),
+    "VGAME cs-write 1132:003B": ("closed", "writes saved INT 9 chain far-jump operand at CS:0181 (census-runtime-jumps.tsv)", []),
+    "VGAME cs-write 1132:003F": ("closed", "writes saved INT 9 chain far-jump operand at CS:0183 (census-runtime-jumps.tsv)", []),
+    "MPS_LOGO cs-write 00DA:0015": ("closed", "thunk dispatcher writes disp16 operand of ljmp cs:[disp] at 00DA:001F", []),
+    "MPS_LOGO cs-write 00DA:0026": ("closed", "thunk dispatcher writes disp16 operand of lcall cs:[disp] at 00DA:0038", []),
+    "ISOUND.117 cs-write 019C:0B07": ("closed", "writes 16-bit immediate operand of mov ax,imm inside ISR at 019C:0B52", []),
+    "ISOUND.117 cs-write 019C:0B0E": ("closed", "writes 16-bit immediate operand of mov si,imm inside ISR at 019C:0B4F", []),
+    "RSOUND.117 cs-write 023E:092D": ("closed", "writes 16-bit immediate operand of mov ax,imm inside ISR at 023E:0978", []),
+    "RSOUND.117 cs-write 023E:0934": ("closed", "writes 16-bit immediate operand of mov si,imm inside ISR at 023E:0975", []),
+    "F117.COM cs-write 0000:01E2": ("closed", "copies command-tail driver path into F117.COM data area 05F5+ (DS=CS)", []),
+    "MGRAPHIC cs-write 019C:079D": ("closed", "writes MGRAPHIC selector word table CS:[bx*2+0x787] (table in CS data)", []),
+    "MGRAPHIC cs-write 019C:0DA7": ("closed", "clears MGRAPHIC RAM row buffer ES:DI starting at 0868 (ES set dynamically)", []),
+    "MGRAPHIC cs-write 019C:0DAB": ("closed", "copies into MGRAPHIC RAM row buffer ES:DI at 0868 (ES set dynamically)", []),
+    "MGRAPHIC cs-write 019C:0DAF": ("closed", "zero-pads MGRAPHIC RAM row buffer ES:DI at 0868 (ES set dynamically)", []),
+    "MGRAPHIC cs-write 019C:12CE": ("closed", "writes MGRAPHIC selector word table CS:[bx*2+0x787] (table in CS data)", []),
 }
 
 # Hand-checked flow gaps: "MODULE gap SEG:IP" -> (verdict, note).
-GAPS = {}
+GAPS = {
+    "END gap 0000:0276": ("closed", "1-byte census boundary slip (sub sp,4 at 0276..0278); matched in matched.c & named-cover"),
+    "END gap 0000:14CF": ("closed", "1-byte census boundary slip (mov bp,sp at 14CF..14D0); matched in matched.c & named-cover"),
+    "END gap 0000:4182": ("closed", "1-byte census boundary slip (mov bp,sp at 4182..4183); matched in matched.c & named-cover"),
+    "END gap 0000:4F92": ("closed", "1-byte census boundary slip (mov bp,sp at 4F92..4F93); matched in matched.c & named-cover"),
+    "PLAYER gap 0000:15B1": ("closed", "1-byte census boundary slip (mul cx at 15B1..15B2); matched in matched.c & named-cover"),
+    "VGAME gap 0000:E8F3": ("closed", "1-byte census boundary slip (pop di at E8F3 before E8F4..E8F6); matched in matched.c & named-cover"),
+    "VGAME gap 0000:000C": ("not-code", "zero padding bytes (00 00 00 00) in CRT null header 0000..000F"),
+    "END gap 0000:4EB9": ("not-code", "relocated DGROUP segment data (fa 05 00) after non-returning call [_exit] before 4EBC"),
+    "PLAYER gap 0000:117D": ("not-code", "3-byte CRT DGROUP word (a3 02 00) after non-returning call [_exit] before 1180"),
+    "START gap 0000:8FC3": ("not-code", "relocated DGROUP segment data (95 0a 00) after non-returning call [_exit] before 8FC6"),
+}
 
 
 if __name__ == "__main__":
