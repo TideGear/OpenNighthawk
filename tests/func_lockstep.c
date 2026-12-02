@@ -681,6 +681,7 @@ static const struct { const char *module; uint16_t seg, ip; uint8_t reg; uint16_
     { "VGAME.EXE", 0x0000, 0x4E5F, PLANT_ABS, 0x9912, 0x0020 },
     { "VGAME.EXE", 0x0000, 0x4E5F, PLANT_ABS, 0x9912, 0x0010 },
     { "VGAME.EXE", 0x0000, 0x4E5F, PLANT_ABS, 0x9912, 0x0040 },
+    { "VGAME.EXE", 0x0000, 0x4E5F, PLANT_ABS, 0x9912, 0x0001 },
     { "VGAME.EXE", 0x0000, 0x4E5F, PLANT_ABS, 0x43DC, 0x0000 },   /* ... with the cycle enabled */
     { "END.EXE", 0x0000, 0x48AA, PLANT_ABS, 0x3F84, 0x4197 },   /* pic_rle_row: the private stack live, ... */
     { "END.EXE", 0x0000, 0x48AA, PLANT_ABS, 0x3F86, 0x0002 },   /* ... so the LZW step runs its body, briefly */
@@ -2254,6 +2255,7 @@ static const struct { const char *module; uint16_t seg, lo, hi; } SHARED_ENDINGS
     { "VGAME.EXE", 0x0000, 0xF0CC, 0xF0F4 },
     { "VGAME.EXE", 0x0000, 0xD3F8, 0xD3F9 },    /* the key dispatcher's one RET, reached from every arm through the common exit C8FA */
     { "PLAYER.EXE", 0x0000, 0x186E, 0x1896 },
+    { "PLAYER.EXE", 0x0000, 0x22BB, 0x22C1 },
     { "MPS_LOGO.EXE", 0x0146, 0x0B3E, 0x0B66 },
     { "DSWAP.EXE", 0x0000, 0x13EA, 0x1412 },
     { "VGAME.EXE", 0x0000, 0xF542, 0xF5A2 },
@@ -2266,7 +2268,7 @@ static const struct { const char *module; uint16_t seg, lo, hi; } SHARED_ENDINGS
     { "ISOUND.LOG", 0x0000, 0xF900, 0xF901 }, /* the old INT8 fixture IRET after the timer-handler LJMP */
     { "END.EXE", 0x0000, 0x5482, 0x54AA },
 };
-static uint16_t g_end_lo[4], g_end_hi[4];   /* the routine's module's shared code */
+static uint16_t g_end_lo[8], g_end_hi[8];   /* the routine's module's shared code */
 static int g_nend;
 
 /* A matched routine's call into original code, run here by plain stepping:
@@ -3142,7 +3144,7 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "START.EXE", 0, 0x8BA0, 0x001A, 15, 15, "zero bytes in DS via rep stosb" },
     { "START.EXE", 0, 0x8BBA, 0x0018, 14, 14, "fill words in DS via rep stosw" },
     { "START.EXE", 0, 0x8BD2, 0x0018, 16, 16, "copy words from far src to far dst via rep movsw" },
-    { "VGAME.EXE", 0x1452, 0x0190, 0x0052, 42, 41, "2D Euclidean magnitude using quarter-square table" },
+    { "VGAME.EXE", 0x1452, 0x0190, 0x0052, 41, 41, "2D Euclidean magnitude using quarter-square table" },
     { "VGAME.EXE", 0x1452, 0x01E2, 0x0039, 29, 29, "3D Euclidean magnitude using two 2D steps" },
     { "VGAME.EXE", 0x1452, 0x0544, 0x0012, 10, 10, "Q15 fixed-point multiply returning DX:AX" },
     { "VGAME.EXE", 0x1452, 0x0556, 0x003B, 30, 30, "signed mul-div with zero/overflow guard" },
@@ -3614,7 +3616,7 @@ static const struct { const char *module; uint16_t seg, ip, end; } PROGRAM_ENDS[
     { "SETUP.EXE", 0x0000, 0x0A9F, 0x0BA0 },    /* the overlay loader's error arms: MOV AX,4C00h / INT 21h */
     { "PLAYER.EXE", 0x0000, 0x0FFF, 0x1002 },   /* free DOS block failure exit: MOV AX,4C00h / INT 21h */
     { "END.EXE", 0x0000, 0x4640, 0x4643 },      /* free DOS block failure exit: MOV AX,4C00h / INT 21h */
-    { "PLAYER.EXE", 0x0000, 0x224B, 0x224F },   /* raise SIGINT DOS exit: JAE 22BB; MOV AH,4Ch; INT 21h */
+    { "PLAYER.EXE", 0x0000, 0x224B, 0x2251 },   /* raise SIGINT DOS exit: JAE 22BB; MOV AH,4Ch; INT 21h (sm4_int lands at 2251) */
     { "SETUP.EXE", 0x0000, 0x0F83, 0x0FBD },    /* fatal DOS I/O error screen: MOV AX,4C00h / INT 21h */
 };
 /* Routines with an arm that jumps out of the named code to a run-time exit that never returns: the
@@ -4317,7 +4319,14 @@ static int run_to_ret(cpu_t *a, uint16_t entry_sp, int kind, int *steps, uint16_
                     !(entry_is("VGAME.EXE", 0x0000, 0xEE8E) && here >= 0xF0CC && here < 0xF0F4) &&
                     !(entry_is("END.EXE", 0x0000, 0x5C6C) && here >= 0x5D3E && here < 0x5DAA) &&
                     !((entry_is("PLAYER.EXE", 0x0000, 0x135A) || entry_is("PLAYER.EXE", 0x0000, 0x1376)) &&
-                      here >= 0x1F70 && here < 0x1FD0))
+                      here >= 0x1F70 && here < 0x1FD0) &&
+                    !(entry_is("DSWAP.EXE", 0x0000, 0x140C) && here >= 0x140C && here < 0x1412) &&
+                    !(entry_is("DSWAP.EXE", 0x0000, 0x1F22) && here >= 0x13EA && here < 0x13FF) &&
+                    !(entry_is("PLAYER.EXE", 0x0000, 0x1890) && here >= 0x1890 && here < 0x1896) &&
+                    !((entry_is("PLAYER.EXE", 0x0000, 0x200C) || entry_is("PLAYER.EXE", 0x0000, 0x24DE)) && here >= 0x1883 && here < 0x1890) &&
+                    !(entry_is("PLAYER.EXE", 0x0000, 0x224B) && here >= 0x22BB && here < 0x22C1) &&
+                    !((entry_is("VGAME.EXE", 0x0000, 0xEB9E) || entry_is("VGAME.EXE", 0x0000, 0xEBBA)) &&
+                      here >= 0xF542 && here < 0xF5A2))
                     patched_end = 1;
             if (!g_nc_in_callee && (!depth_before || (kind == 3 && depth_before == 1)) && !patched_end &&
                 from_cs == cs && lin < g_nc_size &&
@@ -57641,6 +57650,7 @@ FL_NOINLINE static int fixture_chunk_34(fixture_ctx *fx)
             uint16_t x, y; XVAL(x); XVAL(y);
             if (XPICK(6) == 0) y = x;
             else if (XPICK(6) == 1) y = (uint16_t)-(int16_t)x;
+            else if (XPICK(6) == 2) { x = 0xFFFFu; y = (uint16_t)(0xFFFEu - XPICK(0x20)); }
             small[0] = x; small[1] = y;
         } else if (o->ip == 0x01E2) {
             uint16_t x, y, z; XVAL(x); XVAL(y); XVAL(z);
@@ -59181,9 +59191,20 @@ static int fixture_chunk_42(fixture_ctx *fx)
             g_nend = 1; g_end_lo[0] = 0x0FF8; g_end_hi[0] = 0x0FF9;
             if (!(s & 1)) p2ff_frame = 0x0004;   /* pop bp; pop ds before the fixture's RET at 0FF8 */
         } else if (o->ip == 0x0FFF || o->ip == 0x224B) {
-            g_dos = 1;
-            if (o->ip == 0x0FFF) { XW8(cs, 0x1004, 0xC3); g_nend = 1; g_end_lo[0] = 0x1004; g_end_hi[0] = 0x1005; }
-            else { XW8(cs, 0x22BB, 0xC3); g_nend = 1; g_end_lo[0] = 0x22BB; g_end_hi[0] = 0x22BC; }
+            if (o->ip == 0x0FFF) { g_dos = 1; XW8(cs, 0x1004, 0xC3); g_nend = 1; g_end_lo[0] = 0x1004; g_end_hi[0] = 0x1005; }
+            else if (s & 1) {
+                g_dos = 1; flags |= F_CF;
+                XW8(cs, 0x2251, 0xC3);
+                if (g_nend > 4) g_nend = 4;
+                g_end_lo[g_nend] = 0x2251; g_end_hi[g_nend++] = 0x2252;
+            } else {
+                g_dos = 0;
+                const uint32_t p_ = phys(cs, 0x2251u);
+                g_pristine[p_] = g_mem[0][p_] = g_mem[1][p_] = g_loaded_image[p_ - fx->at];
+                seg[S_SS] = 0x6000u; r[R_SP] = 0xF000u; r[R_BP] = (uint16_t)(r[R_SP] - 4u);
+                flags &= (uint16_t)~F_CF;
+                if (g_nend > 4) g_nend = 4;
+            }
         } else if (o->ip == 0x116E || o->ip == 0x128E || o->ip == 0x210A) {
             seg[S_SS] = 0x6000; seg[S_DS] = 0x5000;
             XW8(cs, 0xF200, 0xC3);
@@ -59287,8 +59308,8 @@ static int fixture_chunk_42(fixture_ctx *fx)
             XW16(seg[S_DS], 0x3000, (uint16_t)(s % 3));
             g_dos = 1; g_dos_script_n = 2;
             for (unsigned j = 0; j < 2u; j++) { g_dos_script[j].ax = 0u; g_dos_script[j].cf = 0u; g_dos_script[j].put = 0u; }
-            XW8(cs, 0x1883, 0x8B); XW8(cs, 0x1884, 0xE5); XW8(cs, 0x1885, 0x5D); XW8(cs, 0x1886, 0xC3);
-            g_nend = 1; g_end_lo[0] = 0x1883; g_end_hi[0] = 0x1887;
+            XW8(cs, 0x1896, 0xC3);
+            g_nend = 1; g_end_lo[0] = 0x1896; g_end_hi[0] = 0x1897;
         } else if (o->ip == 0x25C7 || o->ip == 0x25F1 || o->ip == 0x261D || o->ip == 0x2623) {
             seg[S_SS] = 0x6000; r[R_SP] = 0x7F00; seg[S_DS] = 0x5000;
             XW8(cs, 0xF200, 0xC3);
@@ -60059,7 +60080,7 @@ static int fixture_chunk_45(fixture_ctx *fx)
             static const char *const fmts[12] = {
                 "hi %d %u", "%05x %#X", "%-8s %c", "%.3s %p",
                 "%ld %lo", "%+d % d", "%*.*s", "%n %Fp",
-                "%#o %ln %Fs", "%Np %hp", "%f %E %#.0f", "%.0g %G %Lf"
+                "%#o %ln %Fs", "%Np %hp", "%f %E %#.0f", "%.0g %G %Lf %z"
             };
             static const uint8_t fneg[22] = { 0x55,0x8B,0xEC,0x8B,0x5E,0x06,0x36,0xC6,0x07,0x2D,0x36,0xC6,0x47,0x01,0x31,0x36,0xC6,0x47,0x02,0x00,0x5D,0xC3 };
             static const uint8_t fpos[17] = { 0x55,0x8B,0xEC,0x8B,0x5E,0x06,0x36,0xC6,0x07,0x31,0x36,0xC6,0x47,0x01,0x00,0x5D,0xC3 };
@@ -60145,7 +60166,7 @@ static int fixture_chunk_45(fixture_ctx *fx)
             XW16(dg, 0x28D8u, (s & 32) ? 0xD6D6u : 0u);
             XW16(dg, 0x28DAu, 0xF200u);
             XW8(cs, 0xF200, 0xC3u);
-            for (unsigned j = 0; j < n_; j++) XW8(dg, (uint16_t)(buf_ + j), (uint8_t)((j == 0 && (s & 64)) ? 0x1Au : ((j == 0 || j == 127u) && (s & 2) && !(s & 64)) ? 0x0Au : 0x41u));
+            for (unsigned j = 0; j < n_; j++) XW8(dg, (uint16_t)(buf_ + j), (uint8_t)((j == 0 && (s & 64)) ? 0x1Au : ((j == 0 || j == 126u) && (s & 2) && !(s & 64)) ? 0x0Au : 0x41u));
             const uint16_t arg_[4] = { fd_, buf_, n_, (uint16_t)XRAND() };
             for (unsigned j = 0; j < 4u; j++) { XW16(seg[S_SS], (uint16_t)(r[R_SP] + 2u * j), arg_[j]); fx->small[j] = arg_[j]; }
             g_dos = 1; g_dos_script_n = 4;
@@ -60197,7 +60218,7 @@ static int fixture_chunk_46(fixture_ctx *fx)
         fx->small[0] = 0x0100u; fx->small[1] = 0x4000u;
         XW16(seg[S_SS], (uint16_t)(r[R_SP] + 0u), fx->small[0]);
         XW16(seg[S_SS], (uint16_t)(r[R_SP] + 2u), fx->small[1]);
-        static const uint8_t s0[] = { 0xF9u, 0x05u, 0x02u, 0xFEu, 0x01u, 0xFCu, 0x01u, 0xFEu, 0x00u, 0xFFu };
+        static const uint8_t s0[] = { 0xF9u, 0x05u, 0x02u, 0xFEu, 0x01u, 0xFCu, 0x01u, 0xFEu, 0x00u, 0xF9u, 0x01u, 0xFDu, 0xFFu };
         for (unsigned j = 0; j < sizeof s0; j++) XW8(0x4000u, (uint16_t)(0x0100u + j), (s & 1) && j == 0 ? 0x00u : s0[j]);
         for (unsigned j = 0; j < 0x40u; j++) XW8(seg[S_DS], (uint16_t)(0x0670u + j), (uint8_t)j);
     }
@@ -60316,7 +60337,7 @@ static int fixture_chunk_46(fixture_ctx *fx)
             XW16(dg, 0x9406u, (s & 32) ? 0xD6D6u : 0u);
             XW16(dg, 0x9408u, 0xF200u);
             XW8(cs, 0xF200, 0xC3u);
-            for (unsigned j = 0; j < n_; j++) XW8(dg, (uint16_t)(buf_ + j), (uint8_t)((j == 0 && (s & 64)) ? 0x1Au : ((j == 0 || j == 127u) && (s & 2) && !(s & 64)) ? 0x0Au : 0x41u));
+            for (unsigned j = 0; j < n_; j++) XW8(dg, (uint16_t)(buf_ + j), (uint8_t)((j == 0 && (s & 64)) ? 0x1Au : ((j == 0 || j == 126u) && (s & 2) && !(s & 64)) ? 0x0Au : 0x41u));
             const uint16_t arg_[4] = { fd_, buf_, n_, (uint16_t)XRAND() };
             for (unsigned j = 0; j < 4u; j++) { XW16(seg[S_SS], (uint16_t)(r[R_SP] + 2u * j), arg_[j]); fx->small[j] = arg_[j]; }
             g_dos = 1; g_dos_script_n = 4;
@@ -60349,7 +60370,7 @@ static int fixture_chunk_46(fixture_ctx *fx)
         } else if (o->seg == 0x0000 && o->ip == 0xEC90) {
             g_dos = 1; g_dos_script_n = 3;
             g_dos_script[0].cf = 0; g_dos_script[0].ax = 0; g_dos_script[0].put = 0;
-            g_dos_script[1].cf = (uint8_t)(s & 1); g_dos_script[1].ax = 0xFFFFu; g_dos_script[1].put = 0;
+            g_dos_script[1].cf = (uint8_t)(s & 1); g_dos_script[1].ax = (s & 2) ? 0u : 0xFFFFu; g_dos_script[1].put = 0;
             g_dos_script[2].cf = 0; g_dos_script[2].ax = 0; g_dos_script[2].put = 0;
         } else if (o->seg == 0x0000 && o->ip == 0xC89C) {
             XW16(seg[S_DS], 0x9924u, 0x2000u); XW16(seg[S_DS], 0x9926u, 0x4000u);
@@ -60545,7 +60566,10 @@ static int p2fv_fixture(fixture_ctx *fx)
 #define P2FV_W16(sg_, of_, v_) do { uint16_t v__ = (uint16_t)(v_); P2FV_W8((sg_), (of_), v__); P2FV_W8((sg_), (uint16_t)((of_) + 1u), v__ >> 8); } while (0)
     /* a code stub a block plants in some states is put back from the loaded image in the others */
 #define P2FV_RESTORE(sg_, of_, n_) do { for (unsigned q_ = 0; q_ < (unsigned)(n_); q_++) { const uint32_t a_ = phys((sg_), (uint16_t)((of_) + q_));         g_pristine[a_] = g_mem[0][a_] = g_mem[1][a_] = g_loaded_image[a_ - fx->at]; } } while (0)
-    if (strcmp(o->module, "VGAME.EXE") && strcmp(o->module, "DSWAP.EXE")) return 0;
+    if (strcmp(o->module, "VGAME.EXE") && strcmp(o->module, "DSWAP.EXE") &&
+        strcmp(o->module, "START.EXE") && strcmp(o->module, "END.EXE") &&
+        strcmp(o->module, "PLAYER.EXE") && strcmp(o->module, "MPS_LOGO.EXE") &&
+        strcmp(o->module, "SETUP.EXE")) return 0;
     const int vg = !strcmp(o->module, "VGAME.EXE");
     /* timer_resync's wait after each STI (1D2E colour, 1D42 mono): status in AL, phase in BL, a LOOP count
      * that is spent at once in a quarter of the states, the status port; the data segment apart from the code. */
@@ -60754,10 +60778,10 @@ static int p2fv_fixture(fixture_ctx *fx)
     /* model_draw (120A:00CF): in odd states the planes pass (0561) leaves [7D5A] = 100h, the transform leaves the
      * distance [7CDC] 0 and the reach test is skipped ([7D8E] set), so the tail can find [7D8C] clear. */
     if (vg && o->seg == 0x120A && o->ip == 0x00CF && (s & 1)) {
-        static const uint8_t pl_[] = { 0xC7, 0x06, 0x5A, 0x7D, 0x00, 0x01, 0xC3 };
+        static const uint8_t pl_[] = { 0xC7, 0x06, 0x5A, 0x7D, 0x04, 0x00, 0xC3 };
         for (unsigned j = 0; j < sizeof pl_; j++) P2FV_W8(cs, (uint16_t)(0x0561u + j), pl_[j]);
-        static const uint8_t tf_[] = { 0xC7, 0x06, 0xDC, 0x7C, 0x00, 0x00, 0xCB };   /* the transform (1452:0330): distance word [7CDC] 0 */
-        for (unsigned j = 0; j < sizeof tf_; j++) P2FV_W8((uint16_t)(cs_base + 0x1452u), (uint16_t)(0x0330u + j), tf_[j]);
+        static const uint8_t tf_[] = { 0xC7, 0x06, 0xDC, 0x7C, 0x00, 0x00, 0xCB };   /* the transform (1452:0330): distance word [7CDC] 0 or 4 */
+        for (unsigned j = 0; j < sizeof tf_; j++) P2FV_W8((uint16_t)(cs_base + 0x1452u), (uint16_t)(0x0330u + j), (j == 4 && (s & 2)) ? 4u : tf_[j]);
         if (seg[S_DS] < 0x5000u || seg[S_DS] > 0xE000u) seg[S_DS] = 0x5000u;   /* (fixture writes stay out of the image) */
         P2FV_W8(seg[S_DS], 0x7D8E, 1);
     } else if (vg && o->seg == 0x120A && o->ip == 0x00CF) {
@@ -60798,6 +60822,164 @@ static int p2fv_fixture(fixture_ctx *fx)
             P2FV_W16(seg[S_DS], (uint16_t)(0x89DCu + 2u * row_), l_);
             P2FV_W16(seg[S_DS], (uint16_t)(0x8D9Eu + 2u * row_), (uint16_t)(l_ + 1u + P2FV_RAND() % 120u));
         }
+    }
+    /* Batch 3 coverage completions: DSWAP 1FD3, END 28ED/2476, VGAME EBBA/BAA2/120A:04F5, START 1B37/9873,
+     * END 5047, SETUP 177C/1D27, PLAYER 125D, and the remaining st3_heap_grow copies. */
+    if (!vg && o->seg == 0 && o->ip == 0x1FD3) {
+        seg[S_DS] = 0x5000u;
+        const uint16_t fd_ = seg_read16(&g_m.cpu, seg[S_SS], (uint16_t)(r[R_BP] + 4u));
+        if (s & 64) P2FV_W8(0x5000u, (uint16_t)(0x26D1u + fd_), 0xC0u);
+        if (s & 32) P2FV_W8(0x5000u, 0x2000u, 0x1Au);
+    }
+    if (!strcmp(o->module, "END.EXE") && o->seg == 0 && o->ip == 0x28ED) {
+        seg[S_DS] = 0x5000u;
+        P2FV_W16(0x5000u, 0x55DEu, 0x2000u); P2FV_W16(0x5000u, 0x55E0u, 0x5000u);
+        P2FV_W16(0x5000u, 0x2020u, (uint16_t)(s % 8u));
+    }
+    if (!strcmp(o->module, "END.EXE") && o->seg == 0 && o->ip == 0x2476) {
+        seg[S_DS] = 0x5000u;
+        P2FV_W16(0x5000u, 0x55DEu, 0x2000u); P2FV_W16(0x5000u, 0x55E0u, 0x5000u);
+        P2FV_W16(0x5000u, 0x7222u, 0x3000u); P2FV_W16(0x5000u, 0x7224u, 0x5000u);
+        P2FV_W16(0x5000u, 0x202Cu, (s & 1) ? 0u : 1u);
+        P2FV_W16(0x5000u, 0x3030u, (s & 2) ? 0x0500u : ((s & 8) ? 0x0100u : 0u));
+        P2FV_W8(0x5000u, 0x6982u, (s & 4) ? 1u : 0u);
+    }
+    if (vg && o->seg == 0 && o->ip == 0xEBBA) {
+        seg[S_DS] = 0x5000u; seg[S_SS] = 0x6000u; r[R_SP] = 0xF000u;
+        fx->flags = (uint16_t)(fx->flags & (uint16_t)~F_DF);
+        fx->small[0] = (s & 2) ? 0x5678u : 0xFFFFu;
+        fx->small[1] = (s & 2) ? 0x1234u : 0x0001u;
+        fx->small[2] = 0x2000u;
+        fx->small[3] = (s & 1) ? 16u : 10u;
+        g_fixture_args = 1;
+    }
+    if (vg && o->seg == 0 && o->ip == 0xBAA2 && (s & 1)) {
+        seg[S_DS] = 0x5000u;
+        P2FV_W8(cs, 0xE586u, 0x33u); P2FV_W8(cs, 0xE587u, 0xC0u); P2FV_W8(cs, 0xE588u, 0xC3u);
+        P2FV_W8(cs, 0x0CDDu, 0xC3u);
+    } else if (vg && o->seg == 0 && o->ip == 0xBAA2) {
+        P2FV_RESTORE(cs, 0xE586u, 3); P2FV_RESTORE(cs, 0x0CDDu, 1);
+    }
+    if (vg && o->seg == 0x120A && o->ip == 0x0561 && (s & 1)) {
+        seg[S_DS] = 0x5000u; seg[S_ES] = 0x3200u; seg[S_SS] = 0x6000u; r[R_SP] = 0xF000u;
+        fx->flags = (uint16_t)(fx->flags & (uint16_t)~F_DF);
+        r[R_SI] = 0x1000u;
+        P2FV_W16(0x5000u, 0x7D4Eu, 0x4000u); P2FV_W16(0x5000u, 0x4000u, 0u);
+        P2FV_W16(0x3200u, 0x1000u, 1u);
+        P2FV_W16(0x3200u, 0x1002u, 0x8100u);
+        P2FV_W8(0x3200u, 0x1004u, 0u); P2FV_W8(0x3200u, 0x1005u, (s & 2) ? 1u : 0u);
+        P2FV_W16(0x3200u, 0x1006u, 0u);
+        for (uint16_t k_ = 0x1008u; k_ < 0x1020u; k_ += 2u) P2FV_W16(0x3200u, k_, 0u);
+        P2FV_W8(cs, 0x0654u, 0xC3u); P2FV_W8(cs, 0x0674u, 0xC3u);
+    } else if (vg && o->seg == 0x120A && o->ip == 0x0561) {
+        P2FV_RESTORE(cs, 0x0654u, 1); P2FV_RESTORE(cs, 0x0674u, 1);
+    }
+    if (!vg && o->seg == 0 && o->ip == 0x107A && (s & 1)) {
+        static const uint8_t z_[] = { 0xC7, 0x06, 0xDA, 0x29, 0x00, 0x00, 0xC3 };
+        seg[S_DS] = 0x5000u; seg[S_SS] = 0x6000u;
+        for (unsigned j_ = 0; j_ < sizeof z_; j_++) P2FV_W8(cs, (uint16_t)(0x16C6u + j_), z_[j_]);
+        P2FV_W8(cs, 0x1440u, 0xC3u);
+    } else if (!vg && o->seg == 0 && o->ip == 0x107A) {
+        P2FV_RESTORE(cs, 0x16C6u, 7); P2FV_RESTORE(cs, 0x1440u, 1);
+    }
+    if (!strcmp(o->module, "START.EXE") && o->seg == 0 && o->ip == 0x1B37 && (s & 1)) {
+        seg[S_DS] = 0x5000u; seg[S_SS] = 0x6000u; r[R_SP] = 0xF000u;
+        fx->small[0] = (uint16_t)(((s >> 1) & 15u) == 10u ? 8u : ((s >> 1) % 12u));
+        g_fixture_args = 1;
+        P2FV_W8(cs, 0x8A32u, 0xC3u);
+    } else if (!strcmp(o->module, "START.EXE") && o->seg == 0 && o->ip == 0x1B37) {
+        P2FV_RESTORE(cs, 0x8A32u, 1);
+    }
+    if (!strcmp(o->module, "START.EXE") && o->seg == 0 && o->ip == 0x9873 && (s & 1)) {
+        seg[S_DS] = 0x5000u; seg[S_ES] = 0x5000u; seg[S_SS] = 0x6000u;
+        P2FV_W8(0x5000u, 0x2000u, 'h'); P2FV_W8(0x5000u, 0x2001u, 'i'); P2FV_W8(0x5000u, 0x2002u, 0u);
+        P2FV_W8(cs, 0x9848u, 0xB8u); P2FV_W16(cs, 0x9849u, 0x2000u); P2FV_W8(cs, 0x984Bu, 0xBAu);
+        P2FV_W16(cs, 0x984Cu, 0x5000u); P2FV_W8(cs, 0x984Eu, 0xC2u); P2FV_W16(cs, 0x984Fu, 0x0002u);
+        P2FV_W16(0x5000u, 0xB170u, 0xD6D6u); P2FV_W16(0x5000u, 0xB172u, 0xF200u); P2FV_W8(cs, 0xF200u, 0xC3u);
+        g_dos = 1; g_dos_script_n = 1; g_dos_script[0].cf = 0; g_dos_script[0].ax = 2; g_dos_script[0].put = 0;
+    } else if (!strcmp(o->module, "START.EXE") && o->seg == 0 && o->ip == 0x9873) {
+        P2FV_RESTORE(cs, 0x9848u, 9); P2FV_RESTORE(cs, 0xF200u, 1);
+    }
+    if (!strcmp(o->module, "END.EXE") && o->seg == 0 && o->ip == 0x5047 && (s & 1)) {
+        seg[S_DS] = 0x5000u; r[R_SI] = 0x2000u; r[R_DI] = 0x2008u;
+        P2FV_W16(0x5000u, 0x2000u, 0u); P2FV_W16(0x5000u, 0x2002u, 0u);
+        P2FV_W16(0x5000u, 0x2004u, 0xF200u); P2FV_W16(0x5000u, 0x2006u, cs);
+        P2FV_W8(cs, 0xF200u, 0xCBu);
+    } else if (!strcmp(o->module, "END.EXE") && o->seg == 0 && o->ip == 0x5047) {
+        P2FV_RESTORE(cs, 0xF200u, 1);
+    }
+    if (!strcmp(o->module, "SETUP.EXE") && o->seg == 0 && o->ip == 0x177C && (s & 1)) {
+        seg[S_DS] = 0x5000u; r[R_SI] = 0x2000u; r[R_DI] = 0x2004u;
+        P2FV_W16(0x5000u, 0x2000u, 0u); P2FV_W16(0x5000u, 0x2002u, 0xF200u);
+        P2FV_W8(cs, 0xF200u, 0xC3u);
+    } else if (!strcmp(o->module, "SETUP.EXE") && o->seg == 0 && o->ip == 0x177C) {
+        P2FV_RESTORE(cs, 0xF200u, 1);
+    }
+    if (!strcmp(o->module, "SETUP.EXE") && o->seg == 0 && o->ip == 0x1D27 && (s & 1)) {
+        seg[S_DS] = 0x5000u; r[R_BX] = 0x3000u;
+        P2FV_W16(0x5000u, 0x3006u, 0x3100u); P2FV_W16(0x5000u, 0x3008u, 0x3200u);
+        P2FV_W16(0x5000u, 0x300Au, (s & 2) ? 0x3200u : 0x3204u);
+        P2FV_W16(0x5000u, 0x3100u, 0xFFFEu); P2FV_W16(0x5000u, 0x3200u, 0xFFFEu);
+    }
+    if (!strcmp(o->module, "PLAYER.EXE") && o->seg == 0 && o->ip == 0x124E && (s & 1)) {
+        seg[S_DS] = 0x5000u; seg[S_SS] = 0x6000u; r[R_SP] = 0xF000u;
+        fx->flags = (uint16_t)(fx->flags & (uint16_t)~F_DF);
+        fx->small[0] = (s & 2) ? 0u : 1u;
+        g_fixture_args = 1; g_dos = 1;
+        uint8_t x_ = 0;
+        for (uint16_t q_ = 0; q_ < 0x41u; q_++) { const uint8_t b_ = (uint8_t)P2FV_RAND(); P2FV_W8(0x5000u, q_, b_); x_ ^= b_; }
+        P2FV_W8(0x5000u, 0x0041u, (uint8_t)(x_ ^ ((s & 4) ? 0x54u : 0x55u)));
+        P2FV_W16(0x5000u, 0x1CC6u, 0u);
+        P2FV_W16(0x5000u, 0x1CB4u, 0u);
+        P2FV_W8(cs, 0x12FCu, 0xC3u); P2FV_W8(cs, 0x130Bu, 0xC3u);
+        P2FV_W8(cs, 0x15BAu, 0xC3u); P2FV_W8(cs, 0x1839u, 0xC2u); P2FV_W16(cs, 0x183Au, 0x0002u);
+    } else if (!strcmp(o->module, "PLAYER.EXE") && o->seg == 0 && o->ip == 0x124E) {
+        P2FV_RESTORE(cs, 0x12FCu, 1); P2FV_RESTORE(cs, 0x130Bu, 1);
+        P2FV_RESTORE(cs, 0x15BAu, 1); P2FV_RESTORE(cs, 0x1839u, 3);
+    }
+    if (!strcmp(o->module, "PLAYER.EXE") && o->seg == 0 && o->ip == 0x125D && (s & 1)) {
+        seg[S_DS] = 0x5000u; seg[S_SS] = 0x6000u; r[R_SP] = 0xF000u;
+        fx->small[0] = (s & 2) ? 0u : 1u;
+        g_fixture_args = 1;
+        g_dos = 1;
+        P2FV_W8(0x5000u, 0x0000u, 0x00u);
+        P2FV_W16(0x5000u, 0x1CB4u, 0u); P2FV_W16(0x5000u, 0x1ABAu, 0u); P2FV_W16(0x5000u, 0x1A62u, 0x5000u);
+        P2FV_W8(cs, 0x1839u, 0xC2u); P2FV_W16(cs, 0x183Au, 0x0002u);
+        P2FV_W8(cs, 0x12FCu, 0xC3u); P2FV_W8(cs, 0x130Bu, 0xC3u);
+    } else if (!strcmp(o->module, "PLAYER.EXE") && o->seg == 0 && o->ip == 0x125D) {
+        P2FV_RESTORE(cs, 0x1839u, 3); P2FV_RESTORE(cs, 0x12FCu, 1); P2FV_RESTORE(cs, 0x130Bu, 1);
+    }
+    if ((!strcmp(o->module, "END.EXE") && o->seg == 0 && o->ip == 0x5E86) ||
+        (!strcmp(o->module, "PLAYER.EXE") && o->seg == 0 && o->ip == 0x23DA) ||
+        (!strcmp(o->module, "MPS_LOGO.EXE") && o->seg == 0x0146 && o->ip == 0x1BB4) ||
+        (!strcmp(o->module, "SETUP.EXE") && o->seg == 0 && o->ip == 0x1C4A)) {
+        const uint16_t ucell = !strcmp(o->module, "END.EXE") ? 0x5334u :
+            !strcmp(o->module, "PLAYER.EXE") ? 0x1C94u :
+            !strcmp(o->module, "MPS_LOGO.EXE") ? 0x0448u : 0x0EBCu;
+        const uint16_t search_ip = !strcmp(o->module, "END.EXE") ? 0x5F63u :
+            !strcmp(o->module, "PLAYER.EXE") ? 0x24B7u :
+            !strcmp(o->module, "MPS_LOGO.EXE") ? 0x1C91u : 0x1D27u;
+        const uint16_t resize_ip = !strcmp(o->module, "END.EXE") ? 0x5F12u :
+            !strcmp(o->module, "PLAYER.EXE") ? 0x2466u :
+            !strcmp(o->module, "MPS_LOGO.EXE") ? 0x1C40u : 0x1CD6u;
+        static const uint16_t units_[5] = { 0x2000u, 0x0008u, 0x0010u, 0x4000u, 0x9000u };
+        seg[S_DS] = 0x5000u; seg[S_SS] = 0x6000u;
+        if (r[R_SP] < 0x1000u || r[R_SP] > 0xE000u) r[R_SP] = 0x8000u;
+        fx->flags = (uint16_t)(fx->flags & (uint16_t)~F_DF);
+        r[R_BX] = 0x3000u;
+        P2FV_W8(0x5000u, 0x3002u, (s % 11u == 0u) ? 0u : 1u);
+        const uint16_t top_ = (s & 16) ? 0xFFE0u : 0x4000u;
+        P2FV_W16(0x5000u, 0x3004u, top_);
+        P2FV_W16(0x5000u, 0x3008u, 0x3800u);
+        P2FV_W16(0x5000u, 0x300Au, 0x3810u);
+        P2FV_W16(0x5000u, 0x3810u, (s & 1) ? 0x0021u : 0x0020u);
+        r[R_CX] = (s & 16) ? ((s & 32) ? 0x001Eu : 0x0024u) : (uint16_t)(4u + (s & 0x1Eu));
+        P2FV_W16(seg[S_SS], ucell, (s & 64) ? 0u : units_[(s >> 2) % 5u]);
+        P2FV_W8(cs, search_ip, 0xBEu); P2FV_W16(cs, (uint16_t)(search_ip + 1u), 0x3810u);
+        P2FV_W8(cs, (uint16_t)(search_ip + 3u), 0xC3u);
+        P2FV_W8(cs, resize_ip, 0xB8u); P2FV_W16(cs, (uint16_t)(resize_ip + 1u), (uint16_t)(top_ + 0x0100u));
+        P2FV_W8(cs, (uint16_t)(resize_ip + 3u), (s & 2) ? 0xF9u : 0xF8u);
+        P2FV_W8(cs, (uint16_t)(resize_ip + 4u), 0xC3u);
     }
 #undef P2FV_RESTORE
 #undef P2FV_W16
@@ -61026,7 +61208,7 @@ int main(int argc, char **argv)
         for (unsigned k = 0; k < sizeof DOS_STUBS / sizeof DOS_STUBS[0]; k++)
             if (!strcmp(DOS_STUBS[k].module, o->module) && DOS_STUBS[k].ip == o->ip) g_dos = 1;
         g_nend = 0;
-        for (unsigned k = 0; k < sizeof SHARED_ENDINGS / sizeof SHARED_ENDINGS[0] && g_nend < 4; k++)
+        for (unsigned k = 0; k < sizeof SHARED_ENDINGS / sizeof SHARED_ENDINGS[0] && g_nend < 8; k++)
             if (!strcmp(SHARED_ENDINGS[k].module, o->module) && SHARED_ENDINGS[k].seg == o->seg &&
                 !(o->ip == 0x1A70 && SHARED_ENDINGS[k].lo == 0x1A70)) {
                 g_end_lo[g_nend] = SHARED_ENDINGS[k].lo; g_end_hi[g_nend++] = SHARED_ENDINGS[k].hi;

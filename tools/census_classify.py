@@ -355,7 +355,7 @@ def classify(rows, covered, ran, mods, original, reviewed=None, dead=(), dead_ra
                 kind = "data"
             elif b in slot:
                 kind = "dead" if b in dead_ranges.get(module, ()) else "slots"
-            elif b in cd and (module, linear) in dead:
+            elif b in cd and ((module, linear) in dead or b in dead_ranges.get(module, ())):
                 kind = "dead"
             elif b in cd:
                 kind = "never_run"
@@ -383,7 +383,7 @@ def modules_scope():
     return {progress.module_key(name) for name in CODE_FILES}
 
 
-def supplemental_scope(rows, covered, ran, reviewed=None, scope_bytes=None, original=None):
+def supplemental_scope(rows, covered, ran, reviewed=None, scope_bytes=None, original=None, dead_ranges=None):
     """Executed and reviewed code outside the old census, across all game code files.
 
     Keep the historical rows intact. Add each outside byte once if a validated
@@ -401,6 +401,7 @@ def supplemental_scope(rows, covered, ran, reviewed=None, scope_bytes=None, orig
     inside = collections.defaultdict(set)
     reviewed = reviewed or {}
     original = original or {}
+    dead_ranges = dead_ranges or {}
     for module, linear, size in rows:
         inside[module].update(range(linear, linear + size))
     by_module = {}
@@ -411,7 +412,8 @@ def supplemental_scope(rows, covered, ran, reviewed=None, scope_bytes=None, orig
         executed = ran.get(module, set()) | named
         extra = (executed | reviewed.get(module, set())) - census
         stays = (extra & original.get(module, set())) - named
-        extra -= stays
+        dead_supp = (extra & dead_ranges.get(module, set())) - executed
+        extra -= stays | dead_supp
         by_module[module] = dict(bytes=len(extra), credited=len(extra & named),
                                 reviewed_static_bytes=len(extra - executed), original_reviewed_bytes=len(stays))
         if scope_bytes is not None:
@@ -570,8 +572,9 @@ def run(census, cover_dir, route_dir, data_dir, scope=None, detail=None):
     audit = {}
     ran = route_instructions(route_dir, mods, audit, runtime_jumps=read_runtime_jumps(mods))
     scope_bytes = {} if detail is not None else None
+    dead_r = read_dead_ranges()
     totals, per_row = classify(rows, covered, ran, mods, read_original(), read_data_table(), dead=read_dead(),
-                               dead_ranges=read_dead_ranges(), scope_bytes=scope_bytes)
+                               dead_ranges=dead_r, scope_bytes=scope_bytes)
     if scope is not None:
         from encoded_code import reviewed_bytes
         static = reviewed_code_bytes(mods)
@@ -584,7 +587,7 @@ def run(census, cover_dir, route_dir, data_dir, scope=None, detail=None):
         for e in entries:
             if e["status"] == "stays-original":
                 stays[e["module"]].update(range(e["start"], e["start"] + e["bytes"]))
-        scope.update(supplemental_scope(rows, covered, ran, static, scope_bytes=scope_bytes, original=stays))
+        scope.update(supplemental_scope(rows, covered, ran, static, scope_bytes=scope_bytes, original=stays, dead_ranges=dead_r))
         scope["route_records"] = audit
     if detail is not None:
         detail.update(rows=rows, covered=covered, ran=ran, scope_bytes=scope_bytes)

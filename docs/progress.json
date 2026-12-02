@@ -297,20 +297,20 @@
     "_about": "Historical census from tools/reimp_names.py. matched_bytes: census bytes inside instructions matched code runs (lockstep and route evidence); matched_functions: rows wholly credited; partial_functions: rows in part. supplemental: executed and reviewed static instruction bytes outside those rows in all 17 game code files; added to numerator and denominator for scoring. Strictly validated SETUP XOR code is included by physical byte union; floating LZEXE decompressor and unreviewed static discoveries remain outside. gameplay (21 Oct 2026): the gameplay score's figures over the executed bytes only (denominator: every validated route-executed instruction byte; matched_route_run; stays_original_reviewed; fixture_only; remaining; checklist of previous-scope bytes outside the denominator with and without a docs/reference-reviewed.tsv entry). Refreshed by tools/progress.py --census FILE --named-cover DIR --route-cover DIR --data DIR.",
     "functions": 1535,
     "bytes": 179213,
-    "matched_functions": 1274,
-    "matched_bytes": 165071,
-    "partial_functions": 210,
+    "matched_functions": 1292,
+    "matched_bytes": 165346,
+    "partial_functions": 193,
     "classes": {
-      "credited": 165071,
+      "credited": 165346,
       "ran": 224,
-      "never_run": 298,
-      "unreached": 2,
+      "never_run": 21,
+      "unreached": 0,
       "slots": 0,
       "data": 7222,
       "original": 2424,
-      "dead": 3972
+      "dead": 3976
     },
-    "creditable_bytes": 165595,
+    "creditable_bytes": 165591,
     "supplemental": {
       "basis": "census plus executed and reviewed static code in all 17 game code files",
       "bytes": 43331,
@@ -436,21 +436,21 @@
       "matched_route_run": 160581,
       "stays_original_reviewed": 3099,
       "score": 0.9986150683009267,
-      "fixture_only": 47736,
+      "fixture_only": 48011,
       "remaining": 227,
       "original_awaiting_review": 0,
       "reviewed_entries": 1970,
       "checklist": {
-        "bytes": 48045,
-        "with_reviewed_entry": 48045,
+        "bytes": 48041,
+        "with_reviewed_entry": 48041,
         "without_reviewed_entry": 0,
         "by_class": {
           "credited": {
-            "with_reviewed_entry": 27892,
+            "with_reviewed_entry": 28167,
             "without_reviewed_entry": 0
           },
           "never_run": {
-            "with_reviewed_entry": 298,
+            "with_reviewed_entry": 21,
             "without_reviewed_entry": 0
           },
           "supp-credited": {
@@ -460,18 +460,14 @@
           "supp-reviewed-static": {
             "with_reviewed_entry": 9,
             "without_reviewed_entry": 0
-          },
-          "unreached": {
-            "with_reviewed_entry": 2,
-            "without_reviewed_entry": 0
           }
         }
       },
       "crosscheck": {
-        "previous_scope_distinct": 208853,
+        "previous_scope_distinct": 208849,
         "denominator_in_previous_scope": 160808,
         "denominator_outside_previous_scope": 3099,
-        "previous_scope_occurrences": 208926,
+        "previous_scope_occurrences": 208922,
         "previous_scope_shared_row_bytes": 73
       },
       "by_module": {
@@ -501,18 +497,18 @@
           "denominator": 3661,
           "matched_route_run": 3505,
           "stays_original_reviewed": 156,
-          "fixture_only": 4957,
+          "fixture_only": 4983,
           "remaining": 0,
           "original_awaiting_review": 0,
-          "not_in_denominator": 4985,
-          "not_in_denominator_reviewed": 4985,
+          "not_in_denominator": 4983,
+          "not_in_denominator_reviewed": 4983,
           "in_previous_scope": 3505
         },
         "END": {
           "denominator": 15043,
           "matched_route_run": 14696,
           "stays_original_reviewed": 288,
-          "fixture_only": 7609,
+          "fixture_only": 7709,
           "remaining": 59,
           "original_awaiting_review": 0,
           "not_in_denominator": 7709,
@@ -578,7 +574,7 @@
           "denominator": 6808,
           "matched_route_run": 6639,
           "stays_original_reviewed": 169,
-          "fixture_only": 4763,
+          "fixture_only": 4779,
           "remaining": 0,
           "original_awaiting_review": 0,
           "not_in_denominator": 4785,
@@ -600,7 +596,7 @@
           "denominator": 6506,
           "matched_route_run": 6329,
           "stays_original_reviewed": 156,
-          "fixture_only": 3314,
+          "fixture_only": 3331,
           "remaining": 21,
           "original_awaiting_review": 0,
           "not_in_denominator": 3340,
@@ -633,7 +629,7 @@
           "denominator": 3689,
           "matched_route_run": 3407,
           "stays_original_reviewed": 253,
-          "fixture_only": 4697,
+          "fixture_only": 4719,
           "remaining": 29,
           "original_awaiting_review": 0,
           "not_in_denominator": 4724,
@@ -644,7 +640,7 @@
           "denominator": 36796,
           "matched_route_run": 36449,
           "stays_original_reviewed": 288,
-          "fixture_only": 5854,
+          "fixture_only": 5865,
           "remaining": 59,
           "original_awaiting_review": 0,
           "not_in_denominator": 5865,
@@ -655,11 +651,11 @@
           "denominator": 72569,
           "matched_route_run": 71637,
           "stays_original_reviewed": 873,
-          "fixture_only": 12064,
+          "fixture_only": 12147,
           "remaining": 59,
           "original_awaiting_review": 0,
-          "not_in_denominator": 12159,
-          "not_in_denominator_reviewed": 12159,
+          "not_in_denominator": 12157,
+          "not_in_denominator_reviewed": 12157,
           "in_previous_scope": 71696
         }
       }
