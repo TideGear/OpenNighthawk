@@ -91798,6 +91798,43 @@ static int sfx_timer_init(machine_t *m)
     return 1;
 }
 
+/* Continuations after each waking port write in the timer setup. */
+static int sfx_timer_init_tail(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    uint16_t ip = c->ip;
+    const sfx_timer_cells *k = ip >= 0x0A00 ? &sfx_timer_tab[0] : &sfx_timer_tab[1];
+    uint16_t b = k->ip;
+    if (ip == (uint16_t)(b + 0x0C)) {
+        if (!room(c, 4 + IO_SLACK(1))) return 0;
+        c->icount += 2;
+        set_r8(c, R_AL, ds_get8(c, k->count)); c->icount++;
+        x86_out(c, 0x40, 0); c->icount++;
+        c->ip = (uint16_t)(b + 0x15); return 1;
+    }
+    if (ip == (uint16_t)(b + 0x15)) {
+        if (!room(c, 4 + IO_SLACK(1))) return 0;
+        c->icount += 2;
+        set_r8(c, R_AL, 0x90); c->icount++;
+        x86_out(c, 0x43, 0); c->icount++;
+        c->ip = (uint16_t)(b + 0x1D); return 1;
+    }
+    if (ip == (uint16_t)(b + 0x1D)) {
+        if (!room(c, 6 + IO_SLACK(2))) return 0;
+        c->icount += 2;
+        x86_in(c, 0x61, 0); c->icount++;
+        mem_write8(c, phys(c->seg[S_CS], k->spk), get_r8(c, R_AL)); c->icount++;
+        set_r8(c, R_AL, (uint8_t)alu_op(c, 1, get_r8(c, R_AL), 3, 0)); c->icount++;
+        x86_out(c, 0x61, 0); c->icount++;
+        c->ip = (uint16_t)(b + 0x2B); return 1;
+    }
+    if (ip == (uint16_t)(b + 0x2B)) {
+        if (!room(c, 2)) return 0;
+        c->icount++; near_ret(c); c->icount++; return 1;
+    }
+    return 0;
+}
+
 static int sfx_rate_set(machine_t *m)
 {
     cpu_t *c = &m->cpu;
@@ -121000,8 +121037,16 @@ static const recomp_override MATCHED[] = {
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0F40, rsound_117_voice_compare_entries, "Roland overlay voice start entry 0F40 (compare CX with a record cell, jump to a voice starter or the RET at 0F2B; 0F62 sets the field +16h of seven records)", 1 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0F62, rsound_117_voice_compare_entries, "Roland overlay voice start entry 0F62 (compare CX with a record cell, jump to a voice starter or the RET at 0F2B; 0F62 sets the field +16h of seven records)", 1 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0A1D, sfx_timer_init, "sound-effect engine timer set-up: save the INT 8 vector, read the PIC mask and port 61h, program PIT channel 0 (mode 14h / 90h writes) and switch the speaker gate on", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0A29, sfx_timer_init_tail, "timer setup: write counter zero", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0A32, sfx_timer_init_tail, "timer setup: write control 90h", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0A3A, sfx_timer_init_tail, "timer setup: enable speaker gate", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0A48, sfx_timer_init_tail, "timer setup: return", 1 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0A4B, sfx_rate_set, "sound-effect engine rate: store AX, divide 0013536Ch by it and pick the tick step (1, 2 or the divide-by-three tail) from the quotient", 1 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0843, sfx_timer_init, "sound-effect engine timer set-up: save the INT 8 vector, read the PIC mask and port 61h, program PIT channel 0 (mode 14h / 90h writes) and switch the speaker gate on", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x084F, sfx_timer_init_tail, "timer setup: write counter zero", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0858, sfx_timer_init_tail, "timer setup: write control 90h", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0860, sfx_timer_init_tail, "timer setup: enable speaker gate", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x086E, sfx_timer_init_tail, "timer setup: return", 1 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0871, sfx_rate_set, "sound-effect engine rate: store AX, divide 0013536Ch by it and pick the tick step (1, 2 or the divide-by-three tail) from the quotient", 1 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0AE6, sfx_start_entry, "sound-effect engine start: patch the timer handler from the song record, hook INT 8, set up the timer and enable interrupts; hands back at the wait loop that only the timer handler ends", 1 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0B5C, sfx_start_entry, "sound-effect engine start, after the wait loop: call the shutdown with the saved argument, restore DS and clear the active flag", 1 },
