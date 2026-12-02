@@ -156,3 +156,15 @@ title field (`IBM Logo     7-1`, `AdLib Logo   7-1`, `RolandMT-32  3-2`), not co
 is the tail of the `Copyright (C) 1991 by MicroProse Software` string; ISOUND `06F5`, `0703`, `0713`, `071B` (2 B each) are small words in a table. These are **data, to be
 excluded through `docs/census-data.tsv` after a full read, not code to match** (not yet done). Still real code: ASOUND.LOG `04AE` (timer install, 55 B, port wakes), `0754` (135 B),
 `107C` (3 B, `jmp 109E`); RSOUND.LOG `0DAC` (3 B, `jmp`); ISOUND.LOG `072B` (3 B, unread); and the 12 MGRAPHIC ranges.
+
+## Wave C2 checkpoint 2 (1 December 2026, late): AdLib timer installer, voice frequency writer, two switch defaults; data text excluded
+
+Matched and adopted (five seeds, `--states 4000`, exit 0, 0 mismatching, 0-3 random-state skips): ASOUND.LOG `0754` (135 B, voice frequency writer through the register writer `02F6`),
+`04AE`/`04D9`/`04E2`/`04E4` (55 B, the one-shot INT8 timer installer, split at the PIT-loading OUTs and the STI exactly like RSOUND.LOG `0251..028D`, with `LIVE_FRAMES`, `POPF_STOPS`
+and `COVERED` boundaries), and the two three-byte switch defaults ASOUND.LOG `107C` (`jmp 109E`) and RSOUND.LOG `0DAC` (`jmp 0DD4`), which the existing channel-tick bodies
+(`0D1A`, `08BE`) used to hand back at; they now execute the jump themselves and both bodies still pass at 4000 states. Unresolved flow-gap bytes 3,608 -> 3,412.
+
+Title field and string text excluded as data (`docs/census-data.tsv`): ISOUND.LOG `0010` (7 B) and `068F` (8 B), ASOUND.LOG `0010` (2 B), RSOUND.LOG `0010` (6 B). `tools/closure_review.py`
+`flow_gaps` now takes the unexecuted data bytes a person has read (`data_like` minus route-executed) and leaves no gap there (unit test added); bytes 3,412 -> 3,389.
+Still open in the LOG drivers: ISOUND.LOG `06F5`, `0703`, `0713`, `071B` (2 B each) and `072B` (3 B), table words and note-record bytes that no direct operand references (not yet read to a proof).
+Open in Wave C2: the 12 MGRAPHIC ranges (196 B).

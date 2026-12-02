@@ -27,3 +27,5 @@ The last accepted baseline at the start of this audit was 99.83% (commit `516f5c
 **Wave C1 checkpoint (1 December 2026, late):** PLAYER `25A2`, MPS_LOGO `1D8D`, SETUP `1E3B` and NSOUND.117 `000E` matched and adopted after five-seed `--states 4000` lockstep (0 mismatching); unresolved closure sites 288, flow-gap bytes 3,933; `.117` caller domain audit in `tools/sound_caller_audit.py`. Details in [closure-review.md](closure-review.md).
 
 **Wave C2 checkpoint 1 (1 December 2026, late):** ISOUND.LOG `0141`, ASOUND.LOG `0559`, RSOUND.LOG `0458`/`07A6`/`0804` matched and adopted after five-seed `--states 4000` lockstep (0 mismatching); unresolved closure sites 285, flow-gap bytes 3,608. See [closure-review.md](closure-review.md).
+
+**Wave C2 checkpoint 2 (1 December 2026, late):** ASOUND.LOG `0754`, `04AE..04E4`, `107C` and RSOUND.LOG `0DAC` matched and adopted (five-seed `--states 4000`, 0 mismatching); title and copyright text excluded as data; unresolved flow-gap bytes 3,389, sites 285. MGRAPHIC and 11 B of ISOUND.LOG table bytes open. See [closure-review.md](closure-review.md).

@@ -25,6 +25,14 @@ class FlowGapsTests(unittest.TestCase):
         })}
         self.assertEqual(flow_gaps(known, {"M": set()})["M"], [[1, 17, 4, 2]])
 
+    def test_bytes_read_as_data_leave_no_gap(self):
+        known = {"M": SimpleNamespace(insns={
+            17: (1, 1, SimpleNamespace(length=3)),
+            19: (1, 3, SimpleNamespace(length=2)),
+        })}
+        self.assertEqual(flow_gaps(known, {"M": set()}, {"M": {17, 18, 19}})["M"], [[1, 20, 1, 1]])
+        self.assertEqual(flow_gaps(known, {"M": set()}, {"M": {17, 18, 19, 20}})["M"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

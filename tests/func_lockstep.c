@@ -572,6 +572,8 @@ static const struct { const char *module; uint16_t seg, ip, frame; } LIVE_FRAMES
     { "ASOUND.LOG", 0x0000, 0x042C, 0x0002 },
     { "ASOUND.LOG", 0x0000, 0x00AC, 0x0002 }, /* reload tail inside timer-uninstall's saved-AX frame */
     { "ASOUND.LOG", 0x0000, 0x00B4, 0x0002 }, /* status/STI tail inside timer-uninstall's saved-AX frame */
+    { "ASOUND.LOG", 0x0000, 0x04D9, 0x0002 }, /* one-shot timer installer's tail: the AX saved at 04C3 sits under the return address */
+    { "ASOUND.LOG", 0x0000, 0x04E2, 0x0002 }, /* one-shot timer installer's tail: the AX saved at 04C3 sits under the return address */
     { "ISOUND.LOG", 0x0000, 0x0573, 0x0002 }, /* pop ax / iret tail: saved AX sits below FLAGS/CS/IP */
     { "ISOUND.LOG", 0x0000, 0x059C, 0x0002 }, /* pop ax / iret tail: saved AX sits below FLAGS/CS/IP */
     { "RSOUND.117", 0x023E, 0x0AFA, 0x0002 }, /* sub bx,dx / pop cx / ret tail: saved CX sits below return addr */
@@ -1376,6 +1378,11 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "ISOUND.LOG", 0x0161, 0x0161, 0x0053 },
     { "ISOUND.LOG", 0x0141, 0x0141, 0x0020 },
     { "ASOUND.LOG", 0x0559, 0x0559, 0x0036 },
+    { "ASOUND.LOG", 0x0754, 0x0754, 0x0087 },
+    { "ASOUND.LOG", 0x04E4, 0x04E4, 0x0001 },
+    { "ASOUND.LOG", 0x04E2, 0x04E2, 0x0003 },
+    { "ASOUND.LOG", 0x04D9, 0x04D9, 0x000C },
+    { "ASOUND.LOG", 0x04AE, 0x04AE, 0x0037 },
     { "RSOUND.LOG", 0x0458, 0x0458, 0x0036 },
     { "ISOUND.LOG", 0x006E, 0x006E, 0x0014 },
     { "ASOUND.117", 0x0BF4, 0x0BF4, 0x0014 },
@@ -3208,6 +3215,11 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "ISOUND.117", 0x019C, 0x0720, 0x0007, 2, 2, "select word effect record 022Ch and jump to 0443" },
     { "ISOUND.117", 0x019C, 0x072E, 0x0007, 2, 2, "select word effect record 0244h and jump to 0443" },
     { "ISOUND.LOG", 0x0000, 0x0138, 0x0009, 3, 3, "PC-speaker driver init: reset speaker state, hook timer, enter wait loop at 05DC" },
+    { "ASOUND.LOG", 0x0000, 0x04AE, 0x002B, 15, 15, "AdLib driver one-shot INT8 timer install prefix: guard, flags, vector and PIT0 mode-3 control; hand back at the port wake", 0x04D9, 0xFFFFFFFFu },
+    { "ASOUND.LOG", 0x0000, 0x04D9, 0x0009, 4, 4, "AdLib driver one-shot INT8 timer install: write the PIT0 reload 0F88h low then high; stop after the second write", 0x04E2, 4 },
+    { "ASOUND.LOG", 0x0000, 0x04E2, 0x0002, 2, 2, "AdLib driver one-shot INT8 timer install: POP AX, STI; stop after the STI", 0x04E4, 2 },
+    { "ASOUND.LOG", 0x0000, 0x04E4, 0x0001, 1, 1, "near return tail at 04E4" },
+    { "ASOUND.LOG", 0x0000, 0x0754, 0x0087, 51, 51, "AdLib driver: write the A0h+voice and B0h+voice frequency registers of one voice through the register writer 02F6" },
     { "ASOUND.LOG", 0x0000, 0x0559, 0x0036, 16, 16, "AdLib driver: set field 0Ch of the seven voice records to 0100h" },
     { "RSOUND.LOG", 0x0000, 0x0458, 0x0036, 16, 16, "Roland driver: set field 16h of the seven voice records to 0050h" },
     { "ISOUND.LOG", 0x0000, 0x0141, 0x0020, 7, 7, "PC-speaker driver: note pointer [5Bh] = 0118h, clear the sequencer position cells and flag" },
@@ -3996,6 +4008,7 @@ static const struct { const char *module; uint16_t seg, ip, stop; } POPF_STOPS[]
     { "ISOUND.LOG", 0x0000, 0x060E, 0x0634 }, /* save the timer chain, stop immediately after STI */
     { "RSOUND.LOG", 0x0000, 0x005B, 0x00AD }, /* both installer paths stop immediately after STI */
     { "RSOUND.LOG", 0x0000, 0x0289, 0x028D }, /* timer installer tail stops immediately after STI */
+    { "ASOUND.LOG", 0x0000, 0x04E2, 0x04E4 }, /* one-shot timer installer tail stops immediately after STI */
     { "RSOUND.LOG", 0x0000, 0x00AE, 0x00FC }, /* timer uninstaller stops immediately after STI */
     { "RSOUND.117", 0x023E, 0x0A6B, 0x0A9E }, /* hook interrupt 0Ah once: the install path stops immediately after STI */
     { "SETUP.EXE", 0x0000, 0x111A, 0x11AE },   /* timer calibrate */
@@ -47232,6 +47245,65 @@ FL_NOINLINE static int fixture_chunk_26(fixture_ctx *fx)
 #undef XW16
 #undef XW8
     }
+    if (!strcmp(o->module,"ASOUND.LOG") && o->seg==0 && o->ip==0x0754) {
+#define XW8(s_,o_,v_) do { uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
+#define XW16(s_,o_,v_) do { uint16_t v__=(uint16_t)(v_);uint16_t o__=(uint16_t)(o_);XW8((s_),o__,v__);XW8((s_),(uint16_t)(o__+1),v__>>8); } while(0)
+        uint32_t rng_=(uint32_t)routine_seed(seed,o)+(uint32_t)s*2654435761u;
+#define XRAND() (rng_=rng_*1664525u+1013904223u,rng_>>16)
+#define XPICK(n_) ((unsigned)(XRAND()%(n_)))
+        /* ASOUND.LOG 0754: the voice number [0512h], the shadow table at 0516h (reg + 516h, reg = A0h + voice and B0h + voice),
+         * the record pointer [0672h] and the signed byte at [pointer + 1]. The register writer 02F6 is a stub (near, two
+         * stacked arguments) folding its arguments, return offset, SP, DS, SS and FLAGS into a log word and counting its
+         * calls; it clobbers AX, BX, CX and DX as the real one does. A wrong register, value, order or cleanup changes the log. */
+        const uint16_t dsel[]={0x4000,0x4400,0x5200,0x7000};
+        seg[S_DS]=dsel[XPICK(4)];
+        flags=(uint16_t)(flags & (0xFFFFu^F_DF));
+        const unsigned ssel_=XPICK(3);
+        if(ssel_==0){seg[S_SS]=seg[S_DS];r[R_SP]=(uint16_t)(0x2000+2*XPICK(0x3000));}
+        else {seg[S_SS]=(ssel_&1)?0x6000:0x5800;r[R_SP]=(uint16_t)(0x0200+2*XPICK(0x7000));}
+        for(unsigned j=0;j<0x100;j++)XW8(seg[S_SS],(uint16_t)(r[R_SP]-0x100+j),XRAND());
+        for(unsigned j=0;j<8;j++)XW8(seg[S_SS],(uint16_t)(r[R_SP]+j),XRAND());
+        for(unsigned j=0;j<0x200;j++)XW8(seg[S_DS],(uint16_t)(0x0500+j),XRAND());
+        {
+            const unsigned vk_=XPICK(6);
+            const uint8_t voice_=(vk_<3)?(uint8_t)XPICK(9):(vk_<4)?(uint8_t)(0xF0+XPICK(16)):(uint8_t)XRAND();
+            XW8(seg[S_DS],0x0512,voice_);
+            const uint16_t ptr_=(uint16_t)(0x0600+XPICK(0x80));
+            XW16(seg[S_DS],0x0672,(XPICK(8)==0)?(uint16_t)(0xFFFF-XPICK(2)):ptr_);
+        }
+        const uint16_t CELL=0xF100,CNT=0xF102;
+        XW16(cs,CELL,XRAND());XW16(cs,CNT,0);
+        const uint16_t stub=(uint16_t)(0xF300+0x40*XPICK(4));
+        XW8(cs,0x02F6,0xE9);XW16(cs,0x02F7,(uint16_t)(stub-0x02F9));
+#define XE(b_) (b_cb[nb++]=(uint8_t)(b_))
+#define XE16(w_) do { const uint16_t w__=(uint16_t)(w_);XE(w__);XE(w__>>8); } while(0)
+#define XFOLD() do { XE(0x33);XE(0xD0);XE(0xD1);XE(0xC2); } while(0)   /* xor dx,ax / rol dx,1 */
+        {
+            uint8_t b_cb[160]; unsigned nb=0;
+            XE(0x9C);XE(0x5A);                              /* pushf / pop dx: flags at entry */
+            XE(0x55);XE(0x8B);XE(0xEC);                     /* push bp / mov bp,sp */
+            XE(0x8B);XE(0x46);XE(0x04);XFOLD();            /* mov ax,[bp+4]: the register */
+            XE(0x8B);XE(0x46);XE(0x06);XFOLD();            /* mov ax,[bp+6]: the value */
+            XE(0x8B);XE(0x46);XE(0x02);XFOLD();            /* mov ax,[bp+2]: the return offset */
+            XE(0x8B);XE(0xC5);XFOLD();                      /* sp */
+            XE(0x8C);XE(0xD8);XFOLD();                      /* ds */
+            XE(0x8C);XE(0xD0);XFOLD();                      /* ss */
+            XE(0x2E);XE(0xA1);XE16(CELL);XE(0xD1);XE(0xC0);XE(0x33);XE(0xC2);XE(0x2E);XE(0xA3);XE16(CELL);   /* log = rol(log) ^ dx */
+            XE(0x2E);XE(0xFF);XE(0x06);XE16(CNT);           /* inc count */
+            XE(0xB9);XE16(XRAND());                          /* mov cx,value (the callee clobbers CX) */
+            XE(0xBB);XE16(XRAND());                          /* mov bx,value */
+            XE(0xB8);XE16(XRAND());XE(0x03);XE(0xC2);       /* mov ax,value / add ax,dx */
+            XE(0x5D);XE(0xC3);                              /* pop bp / ret */
+            for(unsigned k_=0;k_<nb;k_++)XW8(cs,(uint16_t)(stub+k_),b_cb[k_]);
+        }
+#undef XFOLD
+#undef XE16
+#undef XE
+#undef XPICK
+#undef XRAND
+#undef XW16
+#undef XW8
+    }
     if (!strcmp(o->module,"RSOUND.LOG") && o->seg==0 && (o->ip==0x0860 || o->ip==0x07A6 || o->ip==0x0804)) {
 #define XW8(s_,o_,v_) do { uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
 #define XW16(s_,o_,v_) do { uint16_t v__=(uint16_t)(v_);uint16_t o__=(uint16_t)(o_);XW8((s_),o__,v__);XW8((s_),(uint16_t)(o__+1),v__>>8); } while(0)
@@ -47600,6 +47672,34 @@ FL_NOINLINE static int fixture_chunk_27(fixture_ctx *fx)
         /* Current (about-to-be-replaced) real-vector-table cells for INT8/INT0A. */
         XW16(0,0x0020,XRAND());XW16(0,0x0022,XRAND());
         XW16(0,0x0028,XRAND());XW16(0,0x002A,XRAND());
+        for(unsigned j=0;j<0x40;j++)XW8(seg[S_SS],(uint16_t)(r[R_SP]-0x40+j),XRAND());
+        for(unsigned j=0;j<4;j++)XW16(seg[S_SS],(uint16_t)(r[R_SP]+2*j),XRAND());
+        for(unsigned j=0;j<4;j++)small[j]=(uint16_t)XRAND();
+#undef XRAND
+#undef XW16
+#undef XW8
+    }
+    if (!strcmp(o->module,"ASOUND.LOG") && o->seg==0 && (o->ip==0x04AE || o->ip==0x04D9 || o->ip==0x04E2 || o->ip==0x04E4)) {
+#define XW8(s_,o_,v_) do { uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
+#define XW16(s_,o_,v_) do { uint16_t v__=(uint16_t)(v_);uint16_t o__=(uint16_t)(o_);XW8((s_),o__,v__);XW8((s_),(uint16_t)(o__+1),v__>>8); } while(0)
+        uint32_t rng_=(uint32_t)routine_seed(seed,o)+(uint32_t)s*2654435761u;
+#define XRAND() (rng_=rng_*1664525u+1013904223u,rng_>>16)
+        /* The AdLib driver's one-shot timer installer (same shapes as RSOUND.LOG 0251..028D): a data segment of its own, a
+         * stack in DS, in segment 0 well clear of the vector (the install writes 0000:0020/0022) or separate, random
+         * registers, IF in half the states, the one-shot guard CS:004C FFh in half the states, the vector cells random. */
+        seg[S_DS]=(uint16_t)(0x4000+(XRAND()&0x1FF));
+        seg[S_SS]=(s&4)?0:((s&8)?seg[S_DS]:0x6000);
+        r[R_SP]=(seg[S_SS]==0)?(uint16_t)(0x0100+2*(XRAND()%5)):(uint16_t)(0x3000+2*(XRAND()%0x1000));
+        flags=(uint16_t)((flags & ~F_DF) | ((s&2)?F_IF:0));
+        if (!(s&2)) flags=(uint16_t)(flags & ~F_IF);
+        r[R_AX]=(uint16_t)XRAND();
+        r[R_BX]=(uint16_t)XRAND();
+        r[R_CX]=(uint16_t)XRAND();
+        if (o->ip==0x04AE) {
+            XW8(cs,0x004C,(s&1)?0xFF:(uint8_t)(XRAND()%255));
+            XW8(cs,0x004D,(uint8_t)XRAND());
+            XW16(0,0x0020,XRAND());XW16(0,0x0022,XRAND());
+        }
         for(unsigned j=0;j<0x40;j++)XW8(seg[S_SS],(uint16_t)(r[R_SP]-0x40+j),XRAND());
         for(unsigned j=0;j<4;j++)XW16(seg[S_SS],(uint16_t)(r[R_SP]+2*j),XRAND());
         for(unsigned j=0;j<4;j++)small[j]=(uint16_t)XRAND();

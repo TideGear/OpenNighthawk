@@ -756,12 +756,15 @@ def enumerate_sites(mods, known, inv, changed):
     return sites
 
 
-def flow_gaps(known, inv):
+def flow_gaps(known, inv, data=None):
     """Runs of distinct known instruction bytes outside every inventory source.
 
     An instruction can straddle an inventory boundary or overlap another
     instruction. Count each uncovered byte once, including uncovered tails of
     instructions whose first byte is already inventoried.
+
+    `data` ({module: bytes}) is what a person has read as data (docs/census-data.tsv, reviewed data rows) and no route
+    executed: a walk that decoded text or a table as instructions leaves no gap there.
     """
     out = {}
     for name, K in known.items():
@@ -769,7 +772,7 @@ def flow_gaps(known, inv):
         for lin in sorted(K.insns):
             s, ip, ins = K.insns[lin]
             for byte in range(lin, lin + ins.length):
-                if byte not in inv[name]:
+                if byte not in inv[name] and byte not in (data or {}).get(name, ()):
                     missing.setdefault(byte, []).append((s, lin))
         runs = []
         for byte, owners in sorted(missing.items()):
@@ -859,7 +862,7 @@ def analyse(data_dir, census, route_dir):
         s["verdict"], s["note"] = av if av else ("unresolved", UNRESOLVED_WHY[s["kind"]])
     stale = sorted(set(REVIEWED) - {site_key(s) for s in sites})
     return dict(mods=mods, sites=sites, known=known, inv=inv, data_like=data_like, dead=dead, rows=rows,
-                gaps=flow_gaps(known, inv), stale=stale, changed=changed)
+                gaps=flow_gaps(known, inv, {n: data_like[n] - RAN.get(n, set()) for n in data_like}), stale=stale, changed=changed)
 
 
 def main():

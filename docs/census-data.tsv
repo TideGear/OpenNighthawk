@@ -201,3 +201,7 @@ START	0x081E4	1	pad: padding NOP 0x90 (1 byte) after jmp short (bytes ff eb 67) 
 MPS_LOGO	0x02ECF	1	pad: padding byte 0x00 (1 byte) after jmp far (ea 6a 1b 46 01) before next routine prologue (8b 4e 0c); no branch, operand, word or far pair targets it
 PLAYER	0x0117D	3	data: relocated DGROUP segment word + 0x00 pad (a3 02 00, reloc at 0x117D..0x117E) immediately after non-returning call [_amsg_exit] (ff 16 22 1a) before _cinit at 0x01180
 END	0x04EB9	3	data: relocated DGROUP segment word + 0x00 pad (fa 05 00, reloc at 0x4EB9..0x4EBA) immediately after non-returning call [_amsg_exit] (ff 16 ea 50) before _cinit at 0x04EBC
+ISOUND.LOG	0x00010	7	first seven bytes of the overlay title field "IBM Logo     7-1" (16 ASCII bytes at 0x10..0x1F; the declared overlay entry 0000:0010 is this name field, not code); read in full against the original
+ISOUND.LOG	0x0068F	8	a NUL pad byte and "Copyrig", the start of the string "Copyright (C) 1991 by MicroProse Software, All Rights Reserved." at 0x690; read in full against the original
+ASOUND.LOG	0x00010	2	first two bytes ("Ad") of the overlay title field "AdLib Logo   7-1" at 0x10..0x1F (the declared overlay entry 0000:0010 is this name field, not code); read against the original
+RSOUND.LOG	0x00010	6	first six bytes ("Roland") of the overlay title field "RolandMT-32  3-2" at 0x10..0x1F (the declared overlay entry 0000:0010 is this name field, not code); read against the original

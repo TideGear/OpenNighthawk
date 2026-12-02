@@ -90824,6 +90824,150 @@ static int rsound_log_set_record_volume_0458(machine_t *m)
     return log_set_record_field(m, 0x0050, records, 0x0016);
 }
 
+/* ASOUND.LOG 0754 (135 bytes): write the two frequency registers of one AdLib voice through the register writer 02F6.
+ * With voice = [0512h] AND FFh: reg_lo = A0h + voice and reg_hi = reg_lo + 10h (B0h + voice). The shadow bytes at
+ * [reg + 516h] give the block/key bits; the new low byte is (shadow[reg_lo] + signed [[0672h] + 1]) and the high byte is
+ * (shadow[reg_hi] AND 20h) OR (the carry byte of the sum >> 8), each sent as writer(reg, value). Locals [BP-2] reg_lo,
+ * [BP-4] reg_hi, [BP-6] the sum, [BP-8] the high value byte, [BP-0Ah] a spill. */
+static int asound_log_set_voice_frequency_0754(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+#define XB(n_, at_) do { SM4_NEED((n_), (at_)); c->icount += (n_); } while (0)
+#define XRUN(call_) do { const uint64_t until_ = m->run_until;     if (m->run_until > c->stop_at) m->run_until = c->stop_at;     const int returned_ = (call_); m->run_until = until_; if (!returned_) return 1; } while (0)
+#define AND_FF() (c->r[R_AX] = (uint16_t)alu_op(c, 4, c->r[R_AX], 0x00FF, 1))
+#define DROP4() (c->r[R_SP] = (uint16_t)alu_op(c, 0, c->r[R_SP], 0x0004, 1))
+    enum { VOICE = 0x0512, SHADOW = 0x0516, RECORD = 0x0672 };
+    if (!room(c, 31)) return 0;
+    XB(31, 0x0754);
+    frame_open(c, 10);
+    set_r8(c, R_AL, ds_get8(c, VOICE));
+    AND_FF();
+    c->r[R_AX] = (uint16_t)alu_op(c, 0, c->r[R_AX], 0x00A0, 1);
+    bp_put(c, -2, c->r[R_AX]);
+    c->r[R_AX] = (uint16_t)alu_op(c, 0, c->r[R_AX], 0x0010, 1);
+    bp_put(c, -4, c->r[R_AX]);
+    c->r[R_BX] = c->r[R_AX];
+    set_r8(c, R_AL, ds_get8(c, (uint16_t)(c->r[R_BX] + SHADOW)));
+    c->r[R_AX] = (uint16_t)alu_op(c, 4, c->r[R_AX], 0x001F, 1);
+    c->r[R_CX] = 8;
+    c->r[R_AX] = x86_shift(c, 4, c->r[R_AX], get_r8(c, R_CL), 1);
+    bp_put(c, -6, c->r[R_AX]);
+    c->r[R_BX] = bp_get(c, -2);
+    set_r8(c, R_AL, ds_get8(c, (uint16_t)(c->r[R_BX] + SHADOW)));
+    AND_FF();
+    c->r[R_BX] = ds_get(c, RECORD);
+    set_r8(c, R_CL, ds_get8(c, (uint16_t)(c->r[R_BX] + 1)));
+    bp_put(c, -10, c->r[R_AX]);
+    c->r[R_AX] = c->r[R_CX];
+    c->r[R_AX] = (uint16_t)(int16_t)(int8_t)get_r8(c, R_AL);                      /* cbw */
+    c->r[R_CX] = bp_get(c, -10);
+    c->r[R_CX] = (uint16_t)alu_op(c, 0, c->r[R_CX], c->r[R_AX], 1);
+    bp_put(c, -6, (uint16_t)alu_op(c, 0, bp_get(c, -6), c->r[R_CX], 1));
+    c->r[R_AX] = bp_get(c, -6);
+    AND_FF();
+    x86_push_reg(c, R_AX);
+    c->r[R_AX] = bp_get(c, -2);
+    x86_push_reg(c, R_AX);
+    SM4_NEED(1, 0x07A8);
+    XRUN(guest_call_pop(m, 0x02F6, 0x07AB, 0));
+    XB(14, 0x07AB);
+    DROP4();
+    c->r[R_BX] = bp_get(c, -4);
+    set_r8(c, R_AL, ds_get8(c, (uint16_t)(c->r[R_BX] + SHADOW)));
+    c->r[R_AX] = (uint16_t)alu_op(c, 4, c->r[R_AX], 0x0020, 1);
+    bp_put8(c, -8, get_r8(c, R_AL));
+    c->r[R_CX] = 8;
+    c->r[R_AX] = bp_get(c, -6);
+    c->r[R_AX] = x86_shift(c, 5, c->r[R_AX], get_r8(c, R_CL), 1);
+    bp_put8(c, -8, (uint8_t)alu_op(c, 1, bp_get8(c, -8), get_r8(c, R_AL), 0));
+    set_r8(c, R_AL, bp_get8(c, -8));
+    AND_FF();
+    x86_push_reg(c, R_AX);
+    c->r[R_AX] = bp_get(c, -4);
+    x86_push_reg(c, R_AX);
+    SM4_NEED(1, 0x07D1);
+    XRUN(guest_call_pop(m, 0x02F6, 0x07D4, 0));
+    XB(4, 0x07D4);
+    DROP4();
+    frame_close_ret(c);
+    return 1;
+#undef DROP4
+#undef AND_FF
+#undef XRUN
+#undef XB
+}
+
+/* ASOUND.LOG 04AE..04E4 (55 bytes): the AdLib driver's one-shot INT8 timer installer, in four entries split where the
+ * machine must look at events (each OUT that loads the PIT, and the STI).
+ *   04AE  If CS:004C is FFh the timer is installed already: go to the RET at 04E4. Otherwise disable interrupts,
+ *         mark it (CS:004C = FFh, CS:004D = 10h), save AX and DS, point the real INT8 vector (0000:0020/0022) at
+ *         CS:042Fh, restore DS and send the counter-0 mode-3 control byte 36h to port 43h; stop there (04D9).
+ *   04D9  AX = 0F88h (the reload); its low byte, then AL = AH its high byte, to port 40h; stop after the second
+ *         write, which loads counter 0 (04E2).
+ *   04E2  Restore AX (saved at 04C3), STI; stop after the STI (04E4).
+ *   04E4  The near RET. */
+static int asound_log_install_timer_prefix_04ae(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    c->op_cs = c->seg[S_CS];
+    if (!room(c, 2)) return 0;
+    (void)alu_op(c, 7, mem_read8(c, phys(c->seg[S_CS], 0x004C)), 0xFF, 0);
+    c->icount += 2;
+    if (x86_cond(c, 4)) { c->ip = 0x04E4; return 1; }
+    SM4_NEED(12, 0x04B6);
+    x86_cli(c);
+    mem_write8(c, phys(c->seg[S_CS], 0x004C), 0xFF);
+    mem_write8(c, phys(c->seg[S_CS], 0x004D), 0x10);
+    x86_push_reg(c, R_AX);
+    cpu_push16(c, c->seg[S_DS]);
+    c->r[R_AX] = (uint16_t)alu_op(c, 5, c->r[R_AX], c->r[R_AX], 1);
+    c->seg[S_DS] = c->r[R_AX];
+    c->r[R_AX] = 0x042F;
+    seg_write16(c, c->seg[S_DS], 0x0020, c->r[R_AX]);
+    seg_write16(c, c->seg[S_DS], 0x0022, c->seg[S_CS]);
+    c->seg[S_DS] = cpu_pop16(c);
+    set_r8(c, R_AL, 0x36);
+    c->icount += 12;
+    SM4_NEED(1 + IO_SLACK(1), 0x04D7);
+    c->op_ip = 0x04D7;
+    x86_out(c, 0x43, 0);
+    c->icount += 1;
+    c->ip = 0x04D9;
+    return 1;
+}
+
+static int asound_log_install_timer_reload_04d9(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    c->op_cs = c->seg[S_CS];
+    if (!room(c, 4 + IO_SLACK(2))) return 0;
+    c->r[R_AX] = 0x0F88;
+    c->icount += 1;
+    c->op_ip = 0x04DC;
+    x86_out(c, 0x40, 0);
+    c->icount += 1;
+    set_r8(c, R_AL, get_r8(c, R_AH));
+    c->icount += 1;
+    c->op_ip = 0x04E0;
+    x86_out(c, 0x40, 0);
+    c->icount += 1;
+    c->ip = 0x04E2;
+    return 1;
+}
+
+static int asound_log_install_timer_restore_and_enable_04e2(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    c->op_cs = c->seg[S_CS];
+    if (!room(c, 2)) return 0;
+    c->r[R_AX] = cpu_pop16(c);
+    c->icount += 1;
+    x86_sti(c);
+    c->icount += 1;
+    c->ip = 0x04E4;
+    return 1;
+}
+
 static int isound_log_reset_state_and_speaker_off(machine_t *m)
 {
     cpu_t *c = &m->cpu;
@@ -97853,7 +97997,8 @@ static int asound_log_channel_tick(machine_t *m)
     if (x86_cond(c, 6)) goto L107F; goto L107C;
     /* 107C */
     L107C:
-    c->ip = 0x107C; return 1; /* unclaimed range-check fallback; original continues */
+    XB(1, 0x107C);                      /* 107C jmp 0x109e: a command above the table range ends the command */
+    goto L109E;
     /* 107F */
     L107F:
     XB(3, 0x107F);
@@ -99531,7 +99676,8 @@ static int rsound_log_channel_tick(machine_t *m)
     (void)alu_op(c, 7, c->r[R_AX], 0x000D, 1); /* 0DA7 cmp ax, 0xd */
     if (x86_cond(c, 6)) goto L0DAF; goto L0DAC; /* 0DAA jbe 0xdaf */
     L0DAC:
-    c->ip = 0x0DAC; return 1; /* unclaimed range-check fallback; original continues */
+    XB(1, 0x0DAC);                      /* 0DAC jmp 0xdd4: a command above the table range ends the command */
+    goto L0DD4;
     L0DAF:
     XB(3, 0x0DAF);
     c->r[R_AX] = (uint16_t)(x86_shift(c, 4, c->r[R_AX], 1, 1)); /* 0DAF shl ax, 1 */
@@ -119649,6 +119795,11 @@ static const recomp_override MATCHED[] = {
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x072E, isound_117_word_effect_0443, "select word effect record 0244h and jump to 0443", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x0559, asound_log_set_record_cadence_0559, "AdLib driver: set field 0Ch of the seven voice records to 0100h", 1 },
     { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x0458, rsound_log_set_record_volume_0458, "Roland driver: set field 16h of the seven voice records to 0050h", 1 },
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x0754, asound_log_set_voice_frequency_0754, "AdLib driver: write the A0h+voice and B0h+voice frequency registers of one voice through the register writer 02F6", 1 },
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x04AE, asound_log_install_timer_prefix_04ae, "AdLib driver one-shot INT8 timer install prefix: guard, flags, vector and PIT0 mode-3 control; hand back at the port wake", 1 },
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x04D9, asound_log_install_timer_reload_04d9, "AdLib driver one-shot INT8 timer install: write the PIT0 reload 0F88h low then high; stop after the second write", 1 },
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x04E2, asound_log_install_timer_restore_and_enable_04e2, "AdLib driver one-shot INT8 timer install: POP AX, STI; stop after the STI", 1 },
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x04E4, st4_near_ret_only, "near return tail at 04E4", 1 },
     { "matched", "ISOUND.LOG", ISOUND_LOG_47304, 0x0000, 0x0141, isound_log_reset_sequence_0141, "PC-speaker driver: note pointer [5Bh] = 0118h, clear the sequencer position cells [57h] [88h] [8Ah] and flag [8Eh]", 1 },
     { "matched", "ISOUND.LOG", ISOUND_LOG_47304, 0x0000, 0x0138, isound_log_driver_init_138, "PC-speaker driver init: reset speaker state, hook timer, enter wait loop at 05DC", 1 },
     { "matched", "ISOUND.LOG", ISOUND_LOG_47304, 0x0000, 0x0573, st4_pop_ax_iret, "timer ISR pop AX and IRET tail at 0573", 3 },
