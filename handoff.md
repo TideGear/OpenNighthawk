@@ -21,6 +21,27 @@ Completed Phase 2 across all scored inventories and merged `codex/p2-completion-
 - **Remaining open notes (outside scored inventories, documented in `docs/p2-final-audit.md` & `docs/closure-review.md`):** `290` unresolved closure sites and `4,028` unresolved flow-gap bytes (primarily unexecuted `.117`/`.LOG` sound drivers, `MGRAPHIC`, `NSOUND.117`, bound slots/thunks, `PLAYER`/`MPS_LOGO` `INT 23h` prologues, `SETUP 1E3B`); plus `143` pre-existing Wave 2–3 hand-back `COVERED[]` entries without `.boundary` fail `line 61909` only under full-table `--states 4000` (`0` code mismatches).
 - Owner edits `tools/sound_board_page.py`, `tools/sound_board_template.html`, untracked `1`, and `docs/p2-completion-plan.md` remain untouched.
 
+### Whole-binary P2 closure plan (4,028 B + 290 sites + 143 `--states 4000` floors)
+
+If strict whole-binary closure across all 17 shipped binaries is wanted beyond the scored `100.00%` P2 inventories, execute in five independent waves so every commit stays buildable, lockstep-proved, and at `P2 100.00%`:
+
+- **Safety & efficiency guardrails:**
+  - Always match and lockstep-prove new routines across 5 seeds (`0x5EED0F117A, 1..4`) at `--states 4000` *before* adding their addresses to `docs/census-code.tsv` (never regress `master` below `P2 100.00%`).
+  - Repair mismatches strictly against original binary bytes (`docs/census-dead-ranges.tsv` / `census-data.tsv` / `census-original.tsv` only when disassembled/proved), never by relaxing lockstep checks.
+  - Iterate with `F117R_BUILD_TARGET=func_lockstep` (1 build per wave, not per routine). Run parallel shards (`--jobs 24` on 32 CPUs) using `tempfile.TemporaryFile` (avoiding Windows `subprocess.PIPE` deadlocks) and separate per-shard `F117_NAMED_COVER` files (`seed_<seed>_shard_<k>.cov`) to prevent concurrent write interleaving. Keep `tools/sound_board_page.py`, `tools/sound_board_template.html`, `1`, `docs/p2-completion-plan.md`, and `D:/f117-wt/*` untouched.
+- **Wave C1 — Main-EXE + `NSOUND.117` code (`95` B) & mechanical site closure (`290` sites, `183` B slots/thunks/CRT):**
+  - Match and 5-seed prove the 4 tiny routines (`PLAYER 0000:25A2` 37 B and `MPS_LOGO 0146:1D8D` 41 B `INT 23h` prologues, `SETUP 0000:1E3B` 14 B exit path, `NSOUND.117 0006:000E` 3 B `xor ax,ax; retf`), then adopt into `docs/census-code.tsv`.
+  - Verify and record `REVIEWED` / `GAPS` entries in `tools/closure_review.py` & `docs/closure-review.md` (`17` `vector-set` saved-vector restores/handlers, `3` `mouse-callback` ES:DX registrations, `40` `ind-cell`, `28` `ind-reg` CRT init/signal tables, `58` `ivt-write` timer/keyboard/INT 0 stores, `90` `slot-table` runs via `D:/f117-gate/slots-review-20261021/`, `54` `ind-mem` bound switch/formatter/`int86` thunks, plus `85` B bound `EA` slots, `56` B `MPS_LOGO 00DA` thunks, and `42` B CRT exit-255/`DGROUP` gaps).
+  - Statically audit `.117` dispatcher callers across all 7 EXEs to establish the `[BP+6]` domain (`0..45`, closing negative signed inputs past `cmp bx, 2Dh; jg`).
+- **Wave C2 — Unexecuted overlay paths (`751` B):**
+  - One batched pass per module (`MGRAPHIC.EXE` 196 B, `ISOUND.LOG` 58 B, `RSOUND.LOG` 248 B, `ASOUND.LOG` 249 B), reusing existing matched helpers and verifying with 5-seed `--states 4000`, `check_observer_collisions.py`, and `--check-module-rules` before adopting into `docs/census-code.tsv`.
+- **Wave C3 — `.117` sound-effect drivers (`2,999` B):**
+  - Collapse repetitive command wrappers (`lea bx/cx, [msg/seq]; jmp helper`, flag toggles) into parameterized table-driven helpers in `src/matched/matched.c` across three module batches: `ASOUND.117` (695 B, 6/46 cmds), `ISOUND.117` (749 B, 36/46 cmds), and `RSOUND.117` (1,555 B, 41/46 cmds). Preserve exact PIT/OPL/MPU-401 port I/O & `POPF_STOPS` timing (`--check-io-rules`); prove 5 seeds × `--states 4000` before adding to `docs/census-code.tsv`.
+- **Wave C4 — Harness `--states 4000` floor hygiene (`143` pre-existing Wave 2–3 `COVERED[]` entries):**
+  - Generate hand-back `.boundary`/`.clocks` mechanically from `src/matched/matched.c` for the `143` pre-existing entries in `tests/func_lockstep.c`, fix any `0`-state skipped fixtures (such as `MPS_LOGO 0146:148B` / `006D:00DE`), and confirm a clean 24-shard whole-table `--states 4000` run (`0` mismatches, `0` floor failures).
+- **Wave C5 — Final Whole-Binary Acceptance Gate:**
+  - Full `tools\build.cmd` (all targets), `closure_review.py` (`0` unresolved sites & flow-gap bytes), `check_observer_collisions.py`, `--check-module-rules`, `--check-io-rules`, full `ctest -j 8`, `test_fix_defaults.py` (`--app`/`--runner`), Python unit tests, fresh clean-dir 5-seed 24-shard `--states 4000` lockstep -> `progress.py` (`P2 100.00%`, `0` remaining), update `docs/closure-review.md`, `docs/p2-final-audit.md`, `handoff.md`, commit & push `master`.
+
 ### When Phase 2 work resumes
 
 The session ending at `d690b30` added **0 accepted bytes**. It combined 21 entries and repeatedly rebuilt and
