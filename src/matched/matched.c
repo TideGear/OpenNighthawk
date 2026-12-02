@@ -92687,6 +92687,43 @@ static int sfx_isr_iret(cpu_t *c)
     c->icount += 1;
     return 1;
 }
+/* Second keyboard handler: acknowledge the keyboard, then the PIC. */
+static int sfx_keyboard_isr(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t b = c->ip >= 0x0900 ? 0x09BF : 0x07E5;
+    const uint16_t flag = b == 0x09BF ? 0x0756 : 0x0576;
+    if (c->ip == (uint16_t)(b + 0x24)) {
+        if (!room(c, 4)) return 0;
+        c->icount += 2; c->r[R_AX] = cpu_pop16(c); c->icount++;
+        return sfx_isr_iret(c);
+    }
+    if (c->ip != b || !room(c, 6 + IO_SLACK(1))) return 0;
+    x86_cli(c); x86_push_reg(c, R_AX); c->icount += 2;
+    x86_in(c, 0x60, 0); c->icount++;
+    alu_op(c, 1, get_r8(c, R_AL), get_r8(c, R_AL), 0); c->icount += 2;
+    if (!x86_cond(c, 8)) {
+        SM4_NEED(1, (uint16_t)(b + 8));
+        mem_write8(c, phys(c->seg[S_CS], flag), 0xFF); c->icount++;
+    }
+    SM4_NEED(12 + IO_SLACK(4), (uint16_t)(b + 0x0E));
+    x86_in(c, 0x61, 0); c->icount++;
+    set_r8(c, R_AL, (uint8_t)alu_op(c, 1, get_r8(c, R_AL), 0x80, 0)); c->icount++;
+    x86_out(c, 0x61, 0); c->icount++;
+    c->icount += 2;
+    set_r8(c, R_AL, (uint8_t)alu_op(c, 6, get_r8(c, R_AL), 0x80, 0)); c->icount++;
+    x86_out(c, 0x61, 0); c->icount++;
+    c->icount += 2; set_r8(c, R_AL, 0x20); c->icount++;
+    x86_out(c, 0x20, 0); c->icount++;
+    c->ip = (uint16_t)(b + 0x24); return 1;
+}
+static int sfx_isr_finished_record(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 2)) return 0;
+    c->r[R_CX] = 0xFFFF; c->ip = (uint16_t)(c->ip - 0x34); c->icount += 2;
+    return 1;
+}
 static int sfx_isr_group(machine_t *m)
 {
     cpu_t *c = &m->cpu;
@@ -121171,12 +121208,18 @@ static const recomp_override MATCHED[] = {
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0DB0, rsound_117_channel_restore, "Roland overlay channel message: [130Ch] = BL, send BL, 07h and BH through the byte writer 0C7C (the last is a tail jump)", 1 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0DC1, rsound_117_channel_restore, "Roland overlay channel restore: for the eight channel records send B1h..B7h, B9h with the record byte [DI+0Ch] through 0DB0, then clear [152Fh]", 1 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x08BC, sfx_isr_group, "sound-effect engine song end: default timer handler back on INT 8, active flag set", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x09BF, sfx_keyboard_isr, "sound-effect keyboard handler: acknowledge keyboard and PIC", 3 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x092D, sfx_isr_finished_record, "sound-effect timer handler: mark record finished", 3 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x09E3, sfx_keyboard_isr, "sound-effect keyboard handler: restore AX and IRET", 3 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x08DC, sfx_isr_group, "sound-effect engine default timer handler: EOI, then the tail", 3 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x08E1, sfx_isr_group, "sound-effect engine default timer handler tail: POP AX, IRET", 3 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x08E7, sfx_isr_group, "sound-effect engine sequencer timer handler: step the speaker sequencer on the interrupted registers, EOI", 3 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x08FE, sfx_isr_group, "sound-effect engine sequencer timer handler tail: IRET", 3 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0901, sfx_isr_group, "sound-effect engine sequencer record chunk: next record, patch the handler cells", 3 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x06E2, sfx_isr_group, "sound-effect engine song end: default timer handler back on INT 8, active flag set", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x07E5, sfx_keyboard_isr, "sound-effect keyboard handler: acknowledge keyboard and PIC", 3 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0753, sfx_isr_finished_record, "sound-effect timer handler: mark record finished", 3 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0809, sfx_keyboard_isr, "sound-effect keyboard handler: restore AX and IRET", 3 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0702, sfx_isr_group, "sound-effect engine default timer handler: EOI, then the tail", 3 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0707, sfx_isr_group, "sound-effect engine default timer handler tail: POP AX, IRET", 3 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x070D, sfx_isr_group, "sound-effect engine sequencer timer handler: step the speaker sequencer on the interrupted registers, EOI", 3 },
