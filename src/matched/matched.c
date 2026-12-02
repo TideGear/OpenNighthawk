@@ -107733,6 +107733,105 @@ static int asound_117_detect_sound_card_ok(machine_t *m)
 #undef RUN
 }
 
+/* ASOUND.117 02E6 and 02F6: the two operator-level helpers that load the shadow byte of register AL (AH = 0, DI = AX, BL =
+ * [DI + 1A06h]), merge it with a mask (02E6: OR 3Fh; 02F6: BH xor 3Fh, then keep BL's top two bits and OR BH), set AH = 8
+ * and jump to the register writer 036B, where the matched writer takes over. */
+static int asound_117_shadow_merge_then_write(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t entry = c->ip;
+    const int second = entry == 0x02F6;
+    if (!room(c, second ? 8 : 6)) return 0;
+    if (second) set_r8(c, R_BH, (uint8_t)alu_op(c, 6, get_r8(c, R_BH), 0x3F, 0));
+    set_r8(c, R_AH, 0);
+    c->r[R_DI] = c->r[R_AX];
+    set_r8(c, R_BL, ds_get8(c, (uint16_t)(c->r[R_DI] + 0x1A06)));
+    if (second) {
+        set_r8(c, R_BL, (uint8_t)alu_op(c, 4, get_r8(c, R_BL), 0x00C0, 0));
+        set_r8(c, R_BL, (uint8_t)alu_op(c, 1, get_r8(c, R_BL), get_r8(c, R_BH), 0));
+    } else {
+        set_r8(c, R_BL, (uint8_t)alu_op(c, 1, get_r8(c, R_BL), 0x003F, 0));
+    }
+    set_r8(c, R_AH, 8);
+    c->icount += second ? 8 : 6;
+    c->ip = 0x036B;
+    return 1;
+}
+
+/* ASOUND.117 033E: the second entry of the slow register write. It saves AX and builds the port DX = AH + CS:[0058] (the
+ * card's base port), then falls into the shared tail at 0348 that the 033A body owns; hand back there. */
+static int asound_117_adlib_write_register_slow_dx_entry(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 4)) return 0;
+    x86_push_reg(c, R_AX);
+    set_r8(c, R_DL, get_r8(c, R_AH));
+    set_r8(c, R_DH, 0);
+    c->r[R_DX] = (uint16_t)alu_op(c, 0, c->r[R_DX], seg_read16(c, c->seg[S_CS], 0x0058), 1);
+    c->icount += 4;
+    c->ip = 0x0348;
+    return 1;
+}
+
+/* ASOUND.117 0320: the AdLib register write that reads the status back. DX = AH + CS:[0058]; AX saved; the port is read 30
+ * times (a delay), AX restored, the register number AL written to DX, the port read 5 times, then INC DX and one more IN
+ * (AL = the data port's byte, no data written) and RET. Port accesses are made at the clocks the original makes them; a
+ * stretch that would cross the run loop's limit stops at its IN, exactly as 033A does. */
+static int asound_117_adlib_read_register_status(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    c->op_cs = c->seg[S_CS];
+    if (!room(c, 5)) return 0;
+    set_r8(c, R_DL, get_r8(c, R_AH));
+    set_r8(c, R_DH, 0);
+    c->r[R_DX] = (uint16_t)alu_op(c, 0, c->r[R_DX], seg_read16(c, c->seg[S_CS], 0x0058), 1);
+    x86_push_reg(c, R_AX);
+    c->r[R_CX] = 0x001E;
+    c->icount += 5;
+    for (;;) {
+        if (!room(c, 2 + IO_SLACK(1))) { c->ip = 0x032D; return 1; }
+        c->op_ip = 0x032D;
+        x86_in(c, c->r[R_DX], 0);
+        c->icount += 1;
+        c->r[R_CX] = (uint16_t)(c->r[R_CX] - 1);
+        c->icount += 1;
+        if (c->r[R_CX] == 0) break;
+    }
+    if (!room(c, 2 + IO_SLACK(1))) { c->ip = 0x0330; return 1; }
+    c->r[R_AX] = cpu_pop16(c);
+    c->icount += 1;
+    c->op_ip = 0x0331;
+    x86_out(c, c->r[R_DX], 0);
+    c->icount += 1;
+    if (!room(c, 8 + IO_SLACK(6))) { c->ip = 0x0332; return 1; }
+    for (unsigned k = 0; k < 5; k++) {
+        c->op_ip = (uint16_t)(0x0332 + k);
+        x86_in(c, c->r[R_DX], 0);
+        c->icount += 1;
+    }
+    c->r[R_DX] = (uint16_t)alu_inc(c, c->r[R_DX], 1);
+    c->icount += 1;
+    c->op_ip = 0x0338;
+    x86_in(c, c->r[R_DX], 0);
+    c->icount += 1;
+    c->ip = cpu_pop16(c);
+    c->icount += 1;
+    return 1;
+}
+
+/* ASOUND.117 063A and 08C5: command handlers that select a data offset in CX (0EACh, 0F68h) and jump to a voice-record
+ * thunk (05C0, 05DC), as their siblings 0640 and 08D3 do. */
+static int asound_117_command_data_to_record_thunk(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t entry = c->ip;
+    if (!room(c, 2)) return 0;
+    c->r[R_CX] = entry == 0x063A ? 0x0EAC : 0x0F68;
+    c->icount += 2;
+    c->ip = entry == 0x063A ? 0x05C0 : 0x05DC;
+    return 1;
+}
+
 static int asound_117_speech_1f40_stub(machine_t *m)
 {
     cpu_t *c = &m->cpu;
@@ -107740,6 +107839,7 @@ static int asound_117_speech_1f40_stub(machine_t *m)
     uint16_t bx = 0x09AA;
     if (c->ip == 0x0998) bx = 0x09D6;
     else if (c->ip == 0x09A1) bx = 0x09E4;
+    else if (c->ip == 0x0976) bx = 0x09B2;
     c->r[R_AX] = 0x1F40;
     c->r[R_BX] = bx;
     c->ip = 0x09F2;
@@ -119950,6 +120050,13 @@ static const recomp_override MATCHED[] = {
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x0998, asound_117_speech_1f40_stub, "speech command 0998: set AX=1F40, BX=09D6 and jump to 09F2", 1 },
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x09A1, asound_117_speech_1f40_stub, "speech command 09A1: set AX=1F40, BX=09E4 and jump to 09F2", 1 },
     { "matched", "NSOUND.117", NSOUND_117_47304, 0x0006, 0x000E, nsound_117_return_zero_0000e, "silent driver stub: xor ax,ax; retf", 2 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x02E6, asound_117_shadow_merge_then_write, "AdLib overlay: BL = shadow byte of register AL OR 3Fh, AH = 8, hand back at the register writer 036B", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x02F6, asound_117_shadow_merge_then_write, "AdLib overlay: BH xor 3Fh, BL = (shadow byte of register AL AND C0h) OR BH, AH = 8, hand back at the register writer 036B", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x033E, asound_117_adlib_write_register_slow_dx_entry, "AdLib register write, second entry: save AX, DX = AH + CS:[0058], hand back at the shared tail 0348", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x0320, asound_117_adlib_read_register_status, "AdLib register select with status read-back: DX = AH + CS:[0058], 30 delay reads, register AL out, 5 reads, INC DX, one more read, return", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x063A, asound_117_command_data_to_record_thunk, "AdLib command: load CX with data offset 0EACh and hand back at the 19A0h record thunk 05C0h", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x08C5, asound_117_command_data_to_record_thunk, "AdLib command: load CX with data offset 0F68h and hand back at the 1928h record thunk 05DCh", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x0976, asound_117_speech_1f40_stub, "speech command 0976: set AX=1F40, BX=09B2 and jump to 09F2", 1 },
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x09F2, asound_117_cmd_09f2, "speech dispatch 09F2: Sound Blaster command 6 or AdLib counter-2 sequence", 1 },
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x0B00, st4_near_ret_only, "near return tail at 0B00", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x00C0, st4_near_ret_only, "near return tail at 00C0", 1 },

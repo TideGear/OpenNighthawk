@@ -180,3 +180,18 @@ Five seeds at `--states 4000`, exit 0, 0 mismatching, 0 skipped. Continuations a
 
 **Open from Wave C2:** ISOUND.LOG `06F5 0703 0713 071B` (2 B each, words 0001, 0007, 0200, 1200) and `072B` (3 B, `ff 68 2c`, the start of 8-byte note-record bytes `ff 68 2c 30 3a 7e 04 d1 | 01 62 04 00 00 7e 04 b9 ...`).
 No direct operand references them and their consumer was not identified, so they were not classified as data without proof.
+
+## Wave C3 checkpoint 1 (1 December 2026, late): first seven ASOUND.117 pieces, 172E certified dead
+
+Matched and adopted (five seeds, `--states 4000`, exit 0, 0 mismatching; the 0976 floor needed its `POPF_STOPS` credit row like its siblings): ASOUND.117 `02E6` and `02F6`
+(shadow-byte merge, then hand back at the register writer `036B`), `033E` (second entry of the slow register write, falls into the `0348` tail the `033A` body owns), `0320`
+(register select with status read-back, 30 delay reads and the port clocks of its sibling `033A`), `063A` and `08C5` (data-offset commands handing back at the record thunks `05C0`/`05DC`),
+`0976` (speech stub, `BX = 09B2`). 92 B.
+
+ASOUND.117 `172E` (3 B, `jmp 1754`) is certified dead (`docs/census-dead-ranges.tsv`, proof in the row): the switch at `1726` is entered only from `13D2` after `13B4` (bit 7 set) and `13BF/13C2` (signed byte
+above -14) so the byte is `F3h..FFh`, `AX - FFF3h` is `0..0Ch` and the `jbe` always jumps. `tools/closure_review.py` `flow_gaps` now also skips certified-dead bytes no route executed.
+Unresolved flow-gap bytes 3,193 -> 3,098; sites unchanged at 285.
+
+**Open in ASOUND.117 (603 B):** `0761` (three routines, 215 B: the seven-record field store, and the two voice-register save/restore walks that call `02E6`/`02F6`/`05A5`; they need register-logging near-callee stubs in
+the fixture), `195D`/`1968` (Sound Blaster DSP write/read with status polling loops), `19B3` (DMA test with a 4000h-iteration flag loop and four callees), `1A48`/`1A73` (DMA controller setup, port writes),
+`1AA5` (148 B), `1C3B`. **Open in ISOUND.117 (749 B) and RSOUND.117 (1,555 B):** not started. Waves C4 and C5 not started.

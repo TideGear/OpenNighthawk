@@ -763,8 +763,9 @@ def flow_gaps(known, inv, data=None):
     instruction. Count each uncovered byte once, including uncovered tails of
     instructions whose first byte is already inventoried.
 
-    `data` ({module: bytes}) is what a person has read as data (docs/census-data.tsv, reviewed data rows) and no route
-    executed: a walk that decoded text or a table as instructions leaves no gap there.
+    `data` ({module: bytes}) is what a person has read as data (docs/census-data.tsv, reviewed data rows) or certified
+    unreachable (docs/census-dead-ranges.tsv) and no route executed: a walk that decoded text, a table or a dead arm
+    as instructions leaves no gap there.
     """
     out = {}
     for name, K in known.items():
@@ -862,7 +863,7 @@ def analyse(data_dir, census, route_dir):
         s["verdict"], s["note"] = av if av else ("unresolved", UNRESOLVED_WHY[s["kind"]])
     stale = sorted(set(REVIEWED) - {site_key(s) for s in sites})
     return dict(mods=mods, sites=sites, known=known, inv=inv, data_like=data_like, dead=dead, rows=rows,
-                gaps=flow_gaps(known, inv, {n: data_like[n] - RAN.get(n, set()) for n in data_like}), stale=stale, changed=changed)
+                gaps=flow_gaps(known, inv, {n: (data_like.get(n, set()) | dead.get(n, set())) - RAN.get(n, set()) for n in set(data_like) | set(dead)}), stale=stale, changed=changed)
 
 
 def main():

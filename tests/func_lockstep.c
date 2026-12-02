@@ -1338,6 +1338,13 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "ASOUND.117", 0x0887, 0x05C0, 0x02CE },
     { "ASOUND.117", 0x0B57, 0x0B57, 0x001F },
     { "ASOUND.117", 0x033A, 0x033A, 0x0022 },
+    { "ASOUND.117", 0x033E, 0x033E, 0x001E },
+    { "ASOUND.117", 0x0320, 0x0320, 0x001A },
+    { "ASOUND.117", 0x02E6, 0x02E6, 0x000F },
+    { "ASOUND.117", 0x02F6, 0x02F6, 0x0014 },
+    { "ASOUND.117", 0x063A, 0x05C0, 0x0080 },
+    { "ASOUND.117", 0x08C5, 0x05C0, 0x030C },
+    { "ASOUND.117", 0x0976, 0x0976, 0x0008 },
     { "ASOUND.117", 0x193E, 0x193E, 0x001F },
     { "ASOUND.117", 0x1929, 0x1929, 0x0015 },
     { "ISOUND.117", 0x05B7, 0x05B7, 0x0013 },
@@ -3246,6 +3253,13 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "MPS_LOGO.EXE", 0x0146, 0x0C62, 0x00E3, 103, 103, "write a character to a full stream" },
     { "ASOUND.117", 0x01B6, 0x017A, 0x0009, 5, 5, "detect sound card via reset 018F" },
     { "ASOUND.117", 0x01B6, 0x096D, 0x0008, 3, 3, "speech command 096D: set AX=1F40, BX=09AA and jump to 09F2" },
+    { "ASOUND.117", 0x01B6, 0x0976, 0x0008, 3, 3, "speech command 0976: set AX=1F40, BX=09B2 and jump to 09F2" },
+    { "ASOUND.117", 0x01B6, 0x02E6, 0x000F, 6, 6, "AdLib overlay: BL = shadow byte of register AL OR 3Fh, AH = 8, hand back at the register writer 036B", 0x036B, 6 },
+    { "ASOUND.117", 0x01B6, 0x02F6, 0x0014, 8, 8, "AdLib overlay: BH xor 3Fh, BL = (shadow byte of register AL AND C0h) OR BH, AH = 8, hand back at the register writer 036B", 0x036B, 8 },
+    { "ASOUND.117", 0x01B6, 0x033E, 0x000A, 4, 4, "AdLib register write, second entry: save AX, DX = AH + CS:[0058], hand back at the shared tail 0348", 0x0348, 4 },
+    { "ASOUND.117", 0x01B6, 0x0320, 0x001A, 17, 17, "AdLib register select with status read-back: DX = AH + CS:[0058], 30 delay reads, register AL out, 5 reads, INC DX, one more read, return" },
+    { "ASOUND.117", 0x01B6, 0x063A, 0x0006, 2, 2, "AdLib command: load CX with data offset 0EACh and hand back at the 19A0h record thunk 05C0h", 0x05C0, 2 },
+    { "ASOUND.117", 0x01B6, 0x08C5, 0x0007, 2, 2, "AdLib command: load CX with data offset 0F68h and hand back at the 1928h record thunk 05DCh", 0x05DC, 2 },
     { "ASOUND.117", 0x01B6, 0x097F, 0x0018, 8, 8, "speech command 097F: select 09BA or 09C8 by CS:[000E] bit 0 and jump to 09F2" },
     { "ASOUND.117", 0x01B6, 0x0998, 0x0008, 3, 3, "speech command 0998: set AX=1F40, BX=09D6 and jump to 09F2" },
     { "ASOUND.117", 0x01B6, 0x09A1, 0x0008, 3, 3, "speech command 09A1: set AX=1F40, BX=09E4 and jump to 09F2" },
@@ -3971,6 +3985,7 @@ static const struct { const char *module; uint16_t seg, ip, target; } FATAL_JUMP
     { "SETUP.EXE", 0x0000, 0x10B3, 0x1118 },
     { "ISOUND.LOG", 0x0000, 0x0545, 0xF900 }, /* saved INT8 fixture target for timer-handler LJMP */
     { "ASOUND.117", 0x01B6, 0x096D, 0x09F2 },
+    { "ASOUND.117", 0x01B6, 0x0976, 0x09F2 },
     { "ASOUND.117", 0x01B6, 0x097F, 0x09F2 },
     { "ASOUND.117", 0x01B6, 0x0998, 0x09F2 },
     { "ASOUND.117", 0x01B6, 0x09A1, 0x09F2 },
@@ -48049,7 +48064,28 @@ FL_NOINLINE static int fixture_chunk_27(fixture_ctx *fx)
 #undef XW16
 #undef XW8
     }
-    if (!strcmp(o->module,"ASOUND.117") && o->seg==0x01B6 && o->ip==0x033A) {
+    if (!strcmp(o->module,"ASOUND.117") && o->seg==0x01B6 && (o->ip==0x02E6 || o->ip==0x02F6)) {
+#define XW8(s_,o_,v_) do { uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
+#define XW16(s_,o_,v_) do { uint16_t v__=(uint16_t)(v_);uint16_t o__=(uint16_t)(o_);XW8((s_),o__,v__);XW8((s_),(uint16_t)(o__+1),v__>>8); } while(0)
+        uint32_t rng_=(uint32_t)routine_seed(seed,o)+(uint32_t)s*2654435761u;
+#define XRAND() (rng_=rng_*1664525u+1013904223u,rng_>>16)
+        /* The shadow table at DS:1A06 (256 bytes, indexed by AL) holds random bytes; AL, BH and the flags are random, AH too
+         * (it is cleared first). The register writer 036B is replaced by a RET so the hand-back is compared at its entry. */
+        seg[S_DS]=(uint16_t)(0x4000+(XRAND()&0x1FF));
+        seg[S_SS]=(XRAND()&1)?seg[S_DS]:0x6000;
+        r[R_SP]=(uint16_t)(0x3000+2*(XRAND()%0x1000));
+        flags=(uint16_t)(flags & (0xFFFFu^F_DF));
+        for(unsigned j=0;j<0x100;j++)XW8(seg[S_DS],(uint16_t)(0x1A06+j),XRAND());
+        for(unsigned j=0;j<0x40;j++)XW8(seg[S_SS],(uint16_t)(r[R_SP]-0x40+j),XRAND());
+        for(unsigned j=0;j<4;j++){small[j]=(uint16_t)XRAND();XW16(seg[S_SS],(uint16_t)(r[R_SP]+2*j),small[j]);}
+        r[R_AX]=(uint16_t)XRAND();r[R_BX]=(uint16_t)XRAND();r[R_CX]=(uint16_t)XRAND();r[R_DX]=(uint16_t)XRAND();r[R_DI]=(uint16_t)XRAND();
+        XW8(cs,0x036B,0xC3);
+        g_nend=1;g_end_lo[0]=0x036B;g_end_hi[0]=0x036C;
+#undef XRAND
+#undef XW16
+#undef XW8
+    }
+    if (!strcmp(o->module,"ASOUND.117") && o->seg==0x01B6 && (o->ip==0x033A || o->ip==0x033E || o->ip==0x0320)) {
 #define XW8(s_,o_,v_) do { uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
 #define XW16(s_,o_,v_) do { uint16_t v__=(uint16_t)(v_);uint16_t o__=(uint16_t)(o_);XW8((s_),o__,v__);XW8((s_),(uint16_t)(o__+1),v__>>8); } while(0)
         uint32_t rng_=(uint32_t)routine_seed(seed,o)+(uint32_t)s*2654435761u;
@@ -48195,7 +48231,7 @@ FL_NOINLINE static int fixture_chunk_27(fixture_ctx *fx)
 #undef XW16
 #undef XW8
     }
-    if (!strcmp(o->module,"ASOUND.117") && o->seg==0x01B6 && o->ip==0x08D3) {
+    if (!strcmp(o->module,"ASOUND.117") && o->seg==0x01B6 && (o->ip==0x08D3 || o->ip==0x063A || o->ip==0x08C5)) {
 #define XW8(s_,o_,v_) do { uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
 #define XW16(s_,o_,v_) do { uint16_t v__=(uint16_t)(v_);uint16_t o__=(uint16_t)(o_);XW8((s_),o__,v__);XW8((s_),(uint16_t)(o__+1),v__>>8); } while(0)
         uint32_t rng_=(uint32_t)routine_seed(seed,o)+(uint32_t)s*2654435761u;
@@ -58634,7 +58670,7 @@ FL_NOINLINE static int fixture_chunk_37(fixture_ctx *fx)
     uint16_t flags = fx->flags;
 
     if ((!strcmp(o->module, "ASOUND.117") && o->seg == 0x01B6 &&
-         (o->ip == 0x017A || o->ip == 0x096D || o->ip == 0x097F || o->ip == 0x0998 || o->ip == 0x09A1 || o->ip == 0x09F2)) ||
+         (o->ip == 0x017A || o->ip == 0x096D || o->ip == 0x0976 || o->ip == 0x097F || o->ip == 0x0998 || o->ip == 0x09A1 || o->ip == 0x09F2)) ||
         (!strcmp(o->module, "ASOUND.LOG") && o->seg == 0 && (o->ip == 0x00FE || o->ip == 0x05D1)) ||
         (!strcmp(o->module, "ISOUND.117") && o->seg == 0x019C &&
          (o->ip == 0x06EF || o->ip == 0x070B || o->ip == 0x0720 || o->ip == 0x072E)) ||
@@ -58668,7 +58704,7 @@ FL_NOINLINE static int fixture_chunk_37(fixture_ctx *fx)
             XW16(dg, 0xF800, 0); XW16(dg, 0xF802, XRAND());
             XSTUB_BX_AX(0x018F, 0xF200, 0xF800, XRAND(), XRAND());
         } else if (!strcmp(o->module, "ASOUND.117") &&
-                   (o->ip == 0x096D || o->ip == 0x097F || o->ip == 0x0998 || o->ip == 0x09A1)) {
+                   (o->ip == 0x096D || o->ip == 0x0976 || o->ip == 0x097F || o->ip == 0x0998 || o->ip == 0x09A1)) {
             if (o->ip == 0x097F) XW16(cs, 0x000E, (uint16_t)((XRAND() & ~1u) | ((unsigned)s & 1u)));
             XJMP_RET(0x09F2);
         } else if (!strcmp(o->module, "ASOUND.117") && o->ip == 0x09F2) {
