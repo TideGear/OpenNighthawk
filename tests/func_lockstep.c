@@ -1487,6 +1487,7 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "ISOUND.117", 0x06B3, 0x06B3, 0x0007 },
     { "ISOUND.117", 0x06BA, 0x06BA, 0x0007 },
     { "ISOUND.117", 0x0B57, 0x0B57, 0x0005 },
+    { "RSOUND.117", 0x097D, 0x097D, 0x0005 },
     { "ASOUND.117", 0x19D3, 0x19D3, 0x000C },
     { "ISOUND.117", 0x06C1, 0x06C1, 0x0007 },
     { "ISOUND.117", 0x06F6, 0x06F6, 0x0007 },
@@ -3031,6 +3032,7 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "ASOUND.117", 0x01B6, 0x1B90, 0x000A, 10, 10, "Sound Blaster block IRQ: restore the registers, IRET" },
     { "ASOUND.117", 0x01B6, 0x19D3, 0x000C, 4, 2, "Sound Blaster driver: wait for the flag byte [190Dh] to become non-zero (at most 4000h passes), AX = 3 when it did not", 0x19DF, 0xFFFFFFFFu },
     { "ISOUND.117", 0x019C, 0x0B57, 0x0005, 2, 2, "sound-effect engine start: wait for CL to become non-zero (the interrupt handlers set it)", 0x0B5C, 0xFFFFFFFFu },
+    { "RSOUND.117", 0x023E, 0x097D, 0x0005, 2, 2, "Roland sound-effect engine: wait for CL to become non-zero", 0x0982, 0xFFFFFFFFu },
     { "ISOUND.117", 0x019C, 0x0844, 0x0005, 2, 2, "PC-speaker driver: read the saved timer-chain word" },
     { "RSOUND.117", 0x023E, 0x066A, 0x0005, 2, 2, "Roland driver: read the saved timer-chain word" },
     { "ASOUND.LOG", 0x0000, 0x0633, 0x0001, 1, 1, "ASOUND.LOG: bare RETF between the driver header getters" },
@@ -4790,6 +4792,7 @@ static int wait_prefix_boundary(const cpu_t *a, uint16_t cs, uint16_t entry_sp)
     if (entry_is("RSOUND.LOG", 0x0000, 0x0DAC)) return a->seg[S_CS] == cs && a->ip == 0x0DD4 && a->r[R_SP] == entry_sp;
     if (entry_is("ASOUND.117", 0x01B6, 0x19D3)) return a->seg[S_CS] == cs && a->ip == 0x19DF && a->r[R_SP] == entry_sp;
     if (entry_is("ISOUND.117", 0x019C, 0x0B57)) return a->seg[S_CS] == cs && a->ip == 0x0B5C && a->r[R_SP] == entry_sp;
+    if (entry_is("RSOUND.117", 0x023E, 0x097D)) return a->seg[S_CS] == cs && a->ip == 0x0982 && a->r[R_SP] == entry_sp;
     if (entry_is("ISOUND.117", 0x019C, 0x06BA)) return a->seg[S_CS] == cs && a->ip == 0x0443 && a->r[R_SP] == entry_sp;
     if (entry_is("ISOUND.117", 0x019C, 0x0A6D)) return a->seg[S_CS] == cs && a->ip == 0x0A6E && a->r[R_SP] == entry_sp;
     if (entry_is("RSOUND.117", 0x023E, 0x0893)) return a->seg[S_CS] == cs && a->ip == 0x0894 && a->r[R_SP] == entry_sp;

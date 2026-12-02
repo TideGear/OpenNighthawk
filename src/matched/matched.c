@@ -93310,6 +93310,17 @@ static int isound_117_wait_cl(machine_t *m)
         if (!(c->flags & F_ZF)) { c->ip = 0x0B5C; return 1; }
     }
 }
+/* Roland's corresponding wait has the same two instructions at 097D. */
+static int rsound_117_wait_cl(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    for (;;) {
+        if (!room(c, 2)) { c->ip = 0x097D; return 1; }
+        alu_op(c, 7, get_r8(c, R_CL), 0, 0);
+        c->icount += 2;
+        if (!(c->flags & F_ZF)) { c->ip = 0x0982; return 1; }
+    }
+}
 static int rsound_mpu_irq_tail(machine_t *m)
 {
     cpu_t *c = &m->cpu;
@@ -121118,6 +121129,7 @@ static const recomp_override MATCHED[] = {
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x1B90, asound_117_sb_block_irq, "Sound Blaster block IRQ: restore the registers, IRET", 3 },
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x19D3, asound_117_wait_190d, "Sound Blaster driver: wait for the flag byte [190Dh] to become non-zero (at most 4000h passes), AX = 3 when it did not", 1 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0B57, isound_117_wait_cl, "sound-effect engine start: wait for CL to become non-zero (the interrupt handlers set it)", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x097D, rsound_117_wait_cl, "Roland sound-effect engine: wait for CL to become non-zero", 1 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0844, sfx_timer_word_near, "PC-speaker driver: read the saved timer-chain word", 1 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x066A, sfx_timer_word_near, "Roland driver: read the saved timer-chain word", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x0633, sfx_bare_retf, "ASOUND.LOG: bare RETF between the driver header getters", 2 },
