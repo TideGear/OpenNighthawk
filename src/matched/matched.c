@@ -91112,6 +91112,123 @@ static int asound_log_install_timer_restore_and_enable_04e2(machine_t *m)
     return 1;
 }
 
+/* ISOUND.117: the PC-speaker overlay's small command entries that earlier batches did not claim.
+ *   LEA BX,K / JMP T   (26 entries, 0635..0727): BX = the effect record K, then the shared record acceptor (0443, or 04DD for
+ *                      the first three); the matched routine at the target takes over
+ *   MOV BYTE [x],v / RET   06C8 06CE 06E3 06E9: set the byte [0082] or [0252] to 0 or FFh
+ *   06D4   clamp the stacked word [BP+6] to at most 02BCh (signed) and store it at [0250]; RET
+ *   MOV AX,1F40h / MOV BX,K / JMP AE6   (six speech stubs, 0757..0784)
+ *   0735   CS:[0002] bit 0 selects the speech stub 0769 or 0772 */
+static int isound_117_lea_bx_jump(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    static const struct { uint16_t ip, k, t; } e[] = {
+        { 0x0635, 0x13F2, 0x04DD },
+        { 0x063C, 0x17F4, 0x04DD },
+        { 0x0643, 0x0EAC, 0x04DD },
+        { 0x064A, 0x0090, 0x0443 },
+        { 0x0651, 0x009C, 0x0443 },
+        { 0x0658, 0x00A8, 0x0443 },
+        { 0x065F, 0x00B4, 0x0443 },
+        { 0x0666, 0x00E0, 0x0443 },
+        { 0x066D, 0x00FC, 0x0443 },
+        { 0x0674, 0x0108, 0x0443 },
+        { 0x067B, 0x0114, 0x0443 },
+        { 0x0682, 0x0120, 0x0443 },
+        { 0x0689, 0x012C, 0x0443 },
+        { 0x0690, 0x0138, 0x0443 },
+        { 0x0697, 0x0144, 0x0443 },
+        { 0x069E, 0x0150, 0x0443 },
+        { 0x06A5, 0x015C, 0x0443 },
+        { 0x06AC, 0x0178, 0x0443 },
+        { 0x06B3, 0x0184, 0x0443 },
+        { 0x06C1, 0x01BC, 0x0443 },
+        { 0x06F6, 0x01D4, 0x0443 },
+        { 0x06FD, 0x01E0, 0x0443 },
+        { 0x0704, 0x01EC, 0x0443 },
+        { 0x0712, 0x0214, 0x0443 },
+        { 0x0719, 0x0220, 0x0443 },
+        { 0x0727, 0x0238, 0x0443 }
+    };
+    const uint16_t entry = c->ip;
+    if (!room(c, 2)) return 0;
+    for (unsigned i = 0; i < sizeof e / sizeof e[0]; i++) {
+        if (e[i].ip != entry) continue;
+        c->r[R_BX] = e[i].k;
+        c->icount += 2;
+        c->ip = e[i].t;
+        return 1;
+    }
+    return 0;
+}
+
+static int isound_117_set_flag_byte_and_return(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t entry = c->ip;
+    if (!room(c, 2)) return 0;
+    const uint16_t cell = (entry == 0x06C8 || entry == 0x06CE) ? 0x0082 : 0x0252;
+    const uint8_t val = (entry == 0x06CE || entry == 0x06E3) ? 0xFF : 0x00;
+    ds_put8(c, cell, val);
+    c->ip = cpu_pop16(c);
+    c->icount += 2;
+    return 1;
+}
+
+static int isound_117_clamp_stacked_word_to_2bc(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 3)) return 0;
+    c->r[R_AX] = bp_get(c, 6);
+    alu_op(c, 7, c->r[R_AX], 0x02BC, 1);
+    c->icount += 3;
+    if (!x86_cond(c, 12)) {
+        SM4_NEED(1, 0x06DC);
+        c->r[R_AX] = 0x02BC;
+        c->icount += 1;
+    }
+    SM4_NEED(2, 0x06DF);
+    ds_put(c, 0x0250, c->r[R_AX]);
+    c->ip = cpu_pop16(c);
+    c->icount += 2;
+    return 1;
+}
+
+static int isound_117_speech_stub_to_ae6(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    static const struct { uint16_t ip, bx; } e[] = {
+        { 0x0757, 0x078D },
+        { 0x0760, 0x0795 },
+        { 0x0769, 0x079D },
+        { 0x0772, 0x07AB },
+        { 0x077B, 0x07B3 },
+        { 0x0784, 0x07C1 }
+    };
+    const uint16_t entry = c->ip;
+    if (!room(c, 3)) return 0;
+    for (unsigned i = 0; i < sizeof e / sizeof e[0]; i++) {
+        if (e[i].ip != entry) continue;
+        c->r[R_AX] = 0x1F40;
+        c->r[R_BX] = e[i].bx;
+        c->icount += 3;
+        c->ip = 0x0AE6;
+        return 1;
+    }
+    return 0;
+}
+
+static int isound_117_speech_select_by_cs_bit0(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 4)) return 0;
+    c->r[R_AX] = seg_read16(c, c->seg[S_CS], 0x0002);
+    c->r[R_AX] = (uint16_t)alu_op(c, 4, c->r[R_AX], 0x0001, 1);
+    c->icount += 4;
+    c->ip = x86_cond(c, 4) ? 0x0772 : 0x0769;
+    return 1;
+}
+
 static int isound_log_reset_state_and_speaker_off(machine_t *m)
 {
     cpu_t *c = &m->cpu;
@@ -118403,6 +118520,44 @@ static const recomp_override MATCHED[] = {
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x0A5B, asound_117_adlib_pit_setup_prefix, "AdLib OPL setup and PIT0 mode-control prefix; hand back after the wake at 0AC4", 1 },
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x0A48, asound_117_sound_effect_restore_tail, "Sound-effect restore tail: restore speaker gate, program and zero PIT counter 2, enable interrupts, and return", 1 },
     { "matched", "SETUP.EXE", SETUP_47304, 0x0000, 0x0CB2, setup_open_create_close_request, "call the open, create and close request helpers, preserving their stack arguments and return values", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0635, isound_117_lea_bx_jump, "PC-speaker command: BX = effect record 13F2h, hand back at 04DD", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x063C, isound_117_lea_bx_jump, "PC-speaker command: BX = effect record 17F4h, hand back at 04DD", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0643, isound_117_lea_bx_jump, "PC-speaker command: BX = effect record 0EACh, hand back at 04DD", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x064A, isound_117_lea_bx_jump, "PC-speaker command: BX = effect record 0090h, hand back at 0443", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0651, isound_117_lea_bx_jump, "PC-speaker command: BX = effect record 009Ch, hand back at 0443", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0658, isound_117_lea_bx_jump, "PC-speaker command: BX = effect record 00A8h, hand back at 0443", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x065F, isound_117_lea_bx_jump, "PC-speaker command: BX = effect record 00B4h, hand back at 0443", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0666, isound_117_lea_bx_jump, "PC-speaker command: BX = effect record 00E0h, hand back at 0443", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x066D, isound_117_lea_bx_jump, "PC-speaker command: BX = effect record 00FCh, hand back at 0443", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0674, isound_117_lea_bx_jump, "PC-speaker command: BX = effect record 0108h, hand back at 0443", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x067B, isound_117_lea_bx_jump, "PC-speaker command: BX = effect record 0114h, hand back at 0443", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0682, isound_117_lea_bx_jump, "PC-speaker command: BX = effect record 0120h, hand back at 0443", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0689, isound_117_lea_bx_jump, "PC-speaker command: BX = effect record 012Ch, hand back at 0443", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0690, isound_117_lea_bx_jump, "PC-speaker command: BX = effect record 0138h, hand back at 0443", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0697, isound_117_lea_bx_jump, "PC-speaker command: BX = effect record 0144h, hand back at 0443", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x069E, isound_117_lea_bx_jump, "PC-speaker command: BX = effect record 0150h, hand back at 0443", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x06A5, isound_117_lea_bx_jump, "PC-speaker command: BX = effect record 015Ch, hand back at 0443", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x06AC, isound_117_lea_bx_jump, "PC-speaker command: BX = effect record 0178h, hand back at 0443", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x06B3, isound_117_lea_bx_jump, "PC-speaker command: BX = effect record 0184h, hand back at 0443", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x06C1, isound_117_lea_bx_jump, "PC-speaker command: BX = effect record 01BCh, hand back at 0443", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x06F6, isound_117_lea_bx_jump, "PC-speaker command: BX = effect record 01D4h, hand back at 0443", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x06FD, isound_117_lea_bx_jump, "PC-speaker command: BX = effect record 01E0h, hand back at 0443", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0704, isound_117_lea_bx_jump, "PC-speaker command: BX = effect record 01ECh, hand back at 0443", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0712, isound_117_lea_bx_jump, "PC-speaker command: BX = effect record 0214h, hand back at 0443", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0719, isound_117_lea_bx_jump, "PC-speaker command: BX = effect record 0220h, hand back at 0443", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0727, isound_117_lea_bx_jump, "PC-speaker command: BX = effect record 0238h, hand back at 0443", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x06C8, isound_117_set_flag_byte_and_return, "PC-speaker command: set the byte [0082] to 00h and return", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x06CE, isound_117_set_flag_byte_and_return, "PC-speaker command: set the byte [0082] to FFh and return", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x06E3, isound_117_set_flag_byte_and_return, "PC-speaker command: set the byte [0252] to FFh and return", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x06E9, isound_117_set_flag_byte_and_return, "PC-speaker command: set the byte [0252] to 00h and return", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x06D4, isound_117_clamp_stacked_word_to_2bc, "PC-speaker command: clamp the stacked word [BP+6] to at most 02BCh and store it at [0250]", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0757, isound_117_speech_stub_to_ae6, "speech command 0757: set AX=1F40, BX=078D and jump to 0AE6", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0760, isound_117_speech_stub_to_ae6, "speech command 0760: set AX=1F40, BX=0795 and jump to 0AE6", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0769, isound_117_speech_stub_to_ae6, "speech command 0769: set AX=1F40, BX=079D and jump to 0AE6", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0772, isound_117_speech_stub_to_ae6, "speech command 0772: set AX=1F40, BX=07AB and jump to 0AE6", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x077B, isound_117_speech_stub_to_ae6, "speech command 077B: set AX=1F40, BX=07B3 and jump to 0AE6", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0784, isound_117_speech_stub_to_ae6, "speech command 0784: set AX=1F40, BX=07C1 and jump to 0AE6", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0735, isound_117_speech_select_by_cs_bit0, "speech command 0735: CS:[0002] bit 0 selects the stub 0769 or 0772", 1 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x07E9, isound_117_volume_table_scale, "Sound-effects driver: scale every byte of the volume table b -> (b>>1)*9/16+1, for the whole 64 KB segments cs:[0750h] and the last cs:[074Eh] bytes starting at segment DS:[197Bh]", 1 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x026C, isound_117_speaker_sequencer_tick, "PC-speaker overlay sequencer tick: count the tick in cs:[2], then for an active driver step the engine noise, the envelope countdown or the note (duration, repeat, vibrato or slide, next record) and send the noisy divisor to speaker counter 2", 1 },
     { "matched", "ISOUND.LOG", ISOUND_LOG_47304, 0x0000, 0x0545, isound_log_timer_interrupt_handler, "PC-speaker timer interrupt: advance the sequencer cadence, send PIC EOI or chain to saved INT8", 3 },

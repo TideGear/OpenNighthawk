@@ -35,3 +35,5 @@ The last accepted baseline at the start of this audit was 99.83% (commit `516f5c
 **Wave C3 checkpoint 1 (1 December 2026, late):** ASOUND.117 `02E6 02F6 033E 0320 063A 08C5 0976` matched and adopted (five-seed `--states 4000`, 0 mismatching), `172E` certified dead; unresolved flow-gap bytes 3,098, sites 285. ASOUND.117 603 B, ISOUND.117 749 B and RSOUND.117 1,555 B remain; Waves C4 and C5 not started. See [closure-review.md](closure-review.md).
 
 **Wave C3 checkpoint 2 (1 December 2026, late):** ASOUND.117 `0761 0782 07C7` matched and adopted (five-seed `--states 4000`, 0 mismatching); unresolved flow-gap bytes 2,883, sites 284. ASOUND.117 388 B, ISOUND.117 749 B and RSOUND.117 1,555 B remain. See [closure-review.md](closure-review.md).
+
+**Wave C3 checkpoint 3 (1 December 2026, late):** ISOUND.117 38 small command entries (290 B) matched and adopted (five-seed `--states 4000`, 0 mismatching); unresolved flow-gap bytes 2,593, sites 283. ASOUND.117 388 B, ISOUND.117 459 B and RSOUND.117 1,555 B remain. See [closure-review.md](closure-review.md).

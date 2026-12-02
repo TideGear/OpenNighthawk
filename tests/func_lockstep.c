@@ -1345,6 +1345,44 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "ASOUND.117", 0x063A, 0x05C0, 0x0080 },
     { "ASOUND.117", 0x08C5, 0x05C0, 0x030C },
     { "ASOUND.117", 0x0976, 0x0976, 0x0008 },
+    { "ISOUND.117", 0x0635, 0x0635, 0x0007 },
+    { "ISOUND.117", 0x063C, 0x063C, 0x0007 },
+    { "ISOUND.117", 0x0643, 0x0643, 0x0007 },
+    { "ISOUND.117", 0x064A, 0x064A, 0x0007 },
+    { "ISOUND.117", 0x0651, 0x0651, 0x0007 },
+    { "ISOUND.117", 0x0658, 0x0658, 0x0007 },
+    { "ISOUND.117", 0x065F, 0x065F, 0x0007 },
+    { "ISOUND.117", 0x0666, 0x0666, 0x0007 },
+    { "ISOUND.117", 0x066D, 0x066D, 0x0007 },
+    { "ISOUND.117", 0x0674, 0x0674, 0x0007 },
+    { "ISOUND.117", 0x067B, 0x067B, 0x0007 },
+    { "ISOUND.117", 0x0682, 0x0682, 0x0007 },
+    { "ISOUND.117", 0x0689, 0x0689, 0x0007 },
+    { "ISOUND.117", 0x0690, 0x0690, 0x0007 },
+    { "ISOUND.117", 0x0697, 0x0697, 0x0007 },
+    { "ISOUND.117", 0x069E, 0x069E, 0x0007 },
+    { "ISOUND.117", 0x06A5, 0x06A5, 0x0007 },
+    { "ISOUND.117", 0x06AC, 0x06AC, 0x0007 },
+    { "ISOUND.117", 0x06B3, 0x06B3, 0x0007 },
+    { "ISOUND.117", 0x06C1, 0x06C1, 0x0007 },
+    { "ISOUND.117", 0x06F6, 0x06F6, 0x0007 },
+    { "ISOUND.117", 0x06FD, 0x06FD, 0x0007 },
+    { "ISOUND.117", 0x0704, 0x0704, 0x0007 },
+    { "ISOUND.117", 0x0712, 0x0712, 0x0007 },
+    { "ISOUND.117", 0x0719, 0x0719, 0x0007 },
+    { "ISOUND.117", 0x0727, 0x0727, 0x0007 },
+    { "ISOUND.117", 0x06C8, 0x06C8, 0x0006 },
+    { "ISOUND.117", 0x06CE, 0x06CE, 0x0006 },
+    { "ISOUND.117", 0x06E3, 0x06E3, 0x0006 },
+    { "ISOUND.117", 0x06E9, 0x06E9, 0x0006 },
+    { "ISOUND.117", 0x06D4, 0x06D4, 0x000F },
+    { "ISOUND.117", 0x0757, 0x0757, 0x0009 },
+    { "ISOUND.117", 0x0760, 0x0760, 0x0009 },
+    { "ISOUND.117", 0x0769, 0x0769, 0x0009 },
+    { "ISOUND.117", 0x0772, 0x0772, 0x0009 },
+    { "ISOUND.117", 0x077B, 0x077B, 0x0009 },
+    { "ISOUND.117", 0x0784, 0x0784, 0x0009 },
+    { "ISOUND.117", 0x0735, 0x0735, 0x000F },
     { "ASOUND.117", 0x0761, 0x0761, 0x0021 },
     { "ASOUND.117", 0x0782, 0x0782, 0x0045 },
     { "ASOUND.117", 0x07C7, 0x07C7, 0x0072 },
@@ -3257,6 +3295,44 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "ASOUND.117", 0x01B6, 0x017A, 0x0009, 5, 5, "detect sound card via reset 018F" },
     { "ASOUND.117", 0x01B6, 0x096D, 0x0008, 3, 3, "speech command 096D: set AX=1F40, BX=09AA and jump to 09F2" },
     { "ASOUND.117", 0x01B6, 0x0976, 0x0008, 3, 3, "speech command 0976: set AX=1F40, BX=09B2 and jump to 09F2" },
+    { "ISOUND.117", 0x019C, 0x0635, 0x0007, 2, 2, "PC-speaker command: BX = effect record 13F2h, hand back at 04DD", 0x04DD, 2 },
+    { "ISOUND.117", 0x019C, 0x063C, 0x0007, 2, 2, "PC-speaker command: BX = effect record 17F4h, hand back at 04DD", 0x04DD, 2 },
+    { "ISOUND.117", 0x019C, 0x0643, 0x0007, 2, 2, "PC-speaker command: BX = effect record 0EACh, hand back at 04DD", 0x04DD, 2 },
+    { "ISOUND.117", 0x019C, 0x064A, 0x0007, 2, 2, "PC-speaker command: BX = effect record 0090h, hand back at 0443", 0x0443, 2 },
+    { "ISOUND.117", 0x019C, 0x0651, 0x0007, 2, 2, "PC-speaker command: BX = effect record 009Ch, hand back at 0443", 0x0443, 2 },
+    { "ISOUND.117", 0x019C, 0x0658, 0x0007, 2, 2, "PC-speaker command: BX = effect record 00A8h, hand back at 0443", 0x0443, 2 },
+    { "ISOUND.117", 0x019C, 0x065F, 0x0007, 2, 2, "PC-speaker command: BX = effect record 00B4h, hand back at 0443", 0x0443, 2 },
+    { "ISOUND.117", 0x019C, 0x0666, 0x0007, 2, 2, "PC-speaker command: BX = effect record 00E0h, hand back at 0443", 0x0443, 2 },
+    { "ISOUND.117", 0x019C, 0x066D, 0x0007, 2, 2, "PC-speaker command: BX = effect record 00FCh, hand back at 0443", 0x0443, 2 },
+    { "ISOUND.117", 0x019C, 0x0674, 0x0007, 2, 2, "PC-speaker command: BX = effect record 0108h, hand back at 0443", 0x0443, 2 },
+    { "ISOUND.117", 0x019C, 0x067B, 0x0007, 2, 2, "PC-speaker command: BX = effect record 0114h, hand back at 0443", 0x0443, 2 },
+    { "ISOUND.117", 0x019C, 0x0682, 0x0007, 2, 2, "PC-speaker command: BX = effect record 0120h, hand back at 0443", 0x0443, 2 },
+    { "ISOUND.117", 0x019C, 0x0689, 0x0007, 2, 2, "PC-speaker command: BX = effect record 012Ch, hand back at 0443", 0x0443, 2 },
+    { "ISOUND.117", 0x019C, 0x0690, 0x0007, 2, 2, "PC-speaker command: BX = effect record 0138h, hand back at 0443", 0x0443, 2 },
+    { "ISOUND.117", 0x019C, 0x0697, 0x0007, 2, 2, "PC-speaker command: BX = effect record 0144h, hand back at 0443", 0x0443, 2 },
+    { "ISOUND.117", 0x019C, 0x069E, 0x0007, 2, 2, "PC-speaker command: BX = effect record 0150h, hand back at 0443", 0x0443, 2 },
+    { "ISOUND.117", 0x019C, 0x06A5, 0x0007, 2, 2, "PC-speaker command: BX = effect record 015Ch, hand back at 0443", 0x0443, 2 },
+    { "ISOUND.117", 0x019C, 0x06AC, 0x0007, 2, 2, "PC-speaker command: BX = effect record 0178h, hand back at 0443", 0x0443, 2 },
+    { "ISOUND.117", 0x019C, 0x06B3, 0x0007, 2, 2, "PC-speaker command: BX = effect record 0184h, hand back at 0443", 0x0443, 2 },
+    { "ISOUND.117", 0x019C, 0x06C1, 0x0007, 2, 2, "PC-speaker command: BX = effect record 01BCh, hand back at 0443", 0x0443, 2 },
+    { "ISOUND.117", 0x019C, 0x06F6, 0x0007, 2, 2, "PC-speaker command: BX = effect record 01D4h, hand back at 0443", 0x0443, 2 },
+    { "ISOUND.117", 0x019C, 0x06FD, 0x0007, 2, 2, "PC-speaker command: BX = effect record 01E0h, hand back at 0443", 0x0443, 2 },
+    { "ISOUND.117", 0x019C, 0x0704, 0x0007, 2, 2, "PC-speaker command: BX = effect record 01ECh, hand back at 0443", 0x0443, 2 },
+    { "ISOUND.117", 0x019C, 0x0712, 0x0007, 2, 2, "PC-speaker command: BX = effect record 0214h, hand back at 0443", 0x0443, 2 },
+    { "ISOUND.117", 0x019C, 0x0719, 0x0007, 2, 2, "PC-speaker command: BX = effect record 0220h, hand back at 0443", 0x0443, 2 },
+    { "ISOUND.117", 0x019C, 0x0727, 0x0007, 2, 2, "PC-speaker command: BX = effect record 0238h, hand back at 0443", 0x0443, 2 },
+    { "ISOUND.117", 0x019C, 0x06C8, 0x0006, 2, 2, "PC-speaker command: set the byte [0082] to 00h and return" },
+    { "ISOUND.117", 0x019C, 0x06CE, 0x0006, 2, 2, "PC-speaker command: set the byte [0082] to FFh and return" },
+    { "ISOUND.117", 0x019C, 0x06E3, 0x0006, 2, 2, "PC-speaker command: set the byte [0252] to FFh and return" },
+    { "ISOUND.117", 0x019C, 0x06E9, 0x0006, 2, 2, "PC-speaker command: set the byte [0252] to 00h and return" },
+    { "ISOUND.117", 0x019C, 0x06D4, 0x000F, 6, 6, "PC-speaker command: clamp the stacked word [BP+6] to at most 02BCh and store it at [0250]" },
+    { "ISOUND.117", 0x019C, 0x0757, 0x0009, 3, 3, "speech command 0757: set AX=1F40, BX=078D and jump to 0AE6", 0x0AE6, 3 },
+    { "ISOUND.117", 0x019C, 0x0760, 0x0009, 3, 3, "speech command 0760: set AX=1F40, BX=0795 and jump to 0AE6", 0x0AE6, 3 },
+    { "ISOUND.117", 0x019C, 0x0769, 0x0009, 3, 3, "speech command 0769: set AX=1F40, BX=079D and jump to 0AE6", 0x0AE6, 3 },
+    { "ISOUND.117", 0x019C, 0x0772, 0x0009, 3, 3, "speech command 0772: set AX=1F40, BX=07AB and jump to 0AE6", 0x0AE6, 3 },
+    { "ISOUND.117", 0x019C, 0x077B, 0x0009, 3, 3, "speech command 077B: set AX=1F40, BX=07B3 and jump to 0AE6", 0x0AE6, 3 },
+    { "ISOUND.117", 0x019C, 0x0784, 0x0009, 3, 3, "speech command 0784: set AX=1F40, BX=07C1 and jump to 0AE6", 0x0AE6, 3 },
+    { "ISOUND.117", 0x019C, 0x0735, 0x000F, 5, 5, "speech command 0735: CS:[0002] bit 0 selects the stub 0769 or 0772", 0x0769, 0xFFFFFFFFu },
     { "ASOUND.117", 0x01B6, 0x0761, 0x0021, 9, 9, "AdLib overlay: CX = 0E9Ah stored into one field of each of the seven voice records at [BX + 191Ah ..]" },
     { "ASOUND.117", 0x01B6, 0x0782, 0x0045, 25, 25, "AdLib overlay: save and clear the noise state bytes, [17EC] = FFFFh, write the seven operator-level registers through 02E6" },
     { "ASOUND.117", 0x01B6, 0x07C7, 0x0071, 38, 38, "AdLib overlay: write the seven operator-level registers from the voice records through 02F6, restore the noise state, arm the effect flags, hand back at the RET 0838", 0x0838, 0xFFFFFFFFu },
@@ -3699,6 +3775,7 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
 static const struct { const char *module; uint16_t seg, ip, boundary; } COVERED_EXTRA_BOUNDARIES[] = {
     { "PLAYER.EXE", 0x0000, 0x25A2, 0x25F1 }, { "PLAYER.EXE", 0x0000, 0x25A2, 0x2616 },
     { "MPS_LOGO.EXE", 0x0146, 0x1D8D, 0x1DE0 }, { "MPS_LOGO.EXE", 0x0146, 0x1D8D, 0x1E05 },
+    { "ISOUND.117", 0x019C, 0x0735, 0x0772 },
 };
 static int covered_extra_boundary(int cov, uint16_t ip)
 {
@@ -48093,6 +48170,38 @@ FL_NOINLINE static int fixture_chunk_27(fixture_ctx *fx)
         else if(nsel_<8) g_io_force_n=513+XRAND()%20;
         else g_io_force_n=1+XRAND()%510;
         g_probe_tail=1;
+#undef XRAND
+#undef XW16
+#undef XW8
+    }
+    if (!strcmp(o->module,"ISOUND.117") && o->seg==0x019C && (o->ip==0x0635 || o->ip==0x063C || o->ip==0x0643 || o->ip==0x064A || o->ip==0x0651 || o->ip==0x0658 || o->ip==0x065F || o->ip==0x0666 || o->ip==0x066D || o->ip==0x0674 || o->ip==0x067B || o->ip==0x0682 || o->ip==0x0689 || o->ip==0x0690 || o->ip==0x0697 || o->ip==0x069E || o->ip==0x06A5 || o->ip==0x06AC || o->ip==0x06B3 || o->ip==0x06C1 || o->ip==0x06F6 || o->ip==0x06FD || o->ip==0x0704 || o->ip==0x0712 || o->ip==0x0719 || o->ip==0x0727 || o->ip==0x06C8 || o->ip==0x06CE || o->ip==0x06E3 || o->ip==0x06E9 || o->ip==0x06D4 || o->ip==0x0757 || o->ip==0x0760 || o->ip==0x0769 || o->ip==0x0772 || o->ip==0x077B || o->ip==0x0784 || o->ip==0x0735)) {
+#define XW8(s_,o_,v_) do { uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
+#define XW16(s_,o_,v_) do { uint16_t v__=(uint16_t)(v_);uint16_t o__=(uint16_t)(o_);XW8((s_),o__,v__);XW8((s_),(uint16_t)(o__+1),v__>>8); } while(0)
+        uint32_t rng_=(uint32_t)routine_seed(seed,o)+(uint32_t)s*2654435761u;
+#define XRAND() (rng_=rng_*1664525u+1013904223u,rng_>>16)
+        /* The PC-speaker overlay's small commands: a data segment of its own with random bytes over the cells they set, a
+         * stack in 5000/6000 with random contents, BP inside it for the stacked-word clamp (values around 02BCh, signed edges),
+         * random registers. The shared targets (0443, 04DD, 0AE6, 0769, 0772) are replaced by a RET: each routine is compared
+         * at the hand-back and the targets are proved on their own entries. CS:[0002] bit 0 is random. */
+        seg[S_DS]=(uint16_t)(0x4000+(XRAND()&0x1FF));
+        seg[S_SS]=(XRAND()&1)?0x5000:0x6000;
+        r[R_SP]=(uint16_t)(0x3000+2*(XRAND()%0x1000));
+        flags=(uint16_t)(flags & (0xFFFFu^F_DF));
+        for(unsigned j=0;j<0x40;j++)XW8(seg[S_SS],(uint16_t)(r[R_SP]-0x40+j),XRAND());
+        for(unsigned j=0;j<8;j++){uint16_t w=(uint16_t)XRAND();XW16(seg[S_SS],(uint16_t)(r[R_SP]+2*j),w);if(j<4)small[j]=w;}
+        for(unsigned j=0;j<0x40;j++){XW8(seg[S_DS],(uint16_t)(0x0240+j),XRAND());XW8(seg[S_DS],(uint16_t)(0x0070+j),XRAND());}
+        r[R_AX]=(uint16_t)XRAND();r[R_BX]=(uint16_t)XRAND();r[R_CX]=(uint16_t)XRAND();r[R_DX]=(uint16_t)XRAND();
+        r[R_BP]=(uint16_t)(r[R_SP]+0x10+2*(XRAND()%0x20));
+        if(o->ip==0x06D4){
+            static const uint16_t vals[]={0x02BB,0x02BC,0x02BD,0x0000,0x7FFF,0x8000,0xFFFF,0x8001,0x0100,0x0300};
+            XW16(seg[S_SS],(uint16_t)(r[R_BP]+6),(XRAND()&1)?vals[XRAND()%10]:(uint16_t)XRAND());
+        }
+        XW16(cs,0x0002,XRAND());
+        XW8(cs,0x0443,0xC3);XW8(cs,0x04DD,0xC3);XW8(cs,0x0AE6,0xC3);
+        if(o->ip==0x0735){XW8(cs,0x0769,0xC3);XW8(cs,0x0772,0xC3);}   /* the stubs are entries themselves: plant only under 0735 */
+        g_nend=(o->ip==0x0735)?5:3;
+        g_end_lo[0]=0x0443;g_end_hi[0]=0x0444;g_end_lo[1]=0x04DD;g_end_hi[1]=0x04DE;g_end_lo[2]=0x0AE6;g_end_hi[2]=0x0AE7;
+        g_end_lo[3]=0x0769;g_end_hi[3]=0x076A;g_end_lo[4]=0x0772;g_end_hi[4]=0x0773;
 #undef XRAND
 #undef XW16
 #undef XW8

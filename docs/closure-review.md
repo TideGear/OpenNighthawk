@@ -205,3 +205,11 @@ registers are compared. The stub must not use POPF: a POPF makes the run loop lo
 
 **Open in ASOUND.117 (388 B):** `195D`/`1968` (Sound Blaster DSP write/read with status polling), `19B3`/`19E7` (DMA test with a 4000h-iteration flag loop and callees), `1A48`/`1A73` (DMA controller port setup),
 `1AA5`/`1AF6` (IRQ vector install and restore: IVT writes and PIC mask writes, 148 B), `1C3B`. ISOUND.117 (749 B) and RSOUND.117 (1,555 B) not started; C4 and C5 not started.
+
+## Wave C3 checkpoint 3 (1 December 2026, late): ISOUND.117 small command entries (290 B, 38 entries)
+
+26 `LEA BX,record / JMP target` entries (`0635..0727`; targets `0443` and `04DD`), four flag-byte setters (`06C8 06CE 06E3 06E9`), the signed clamp `06D4`, six speech stubs (`0757..0784`, to `0AE6`) and the bit-0 selector `0735`
+(hand-back at `0769` or `0772`; the second exit is a `COVERED_EXTRA_BOUNDARIES` row) matched and adopted with table-driven helpers. Five seeds at `--states 4000`, exit 0, 0 mismatching, 0 skipped. In the fixture the shared
+targets are replaced by a RET; the `0769`/`0772` plants are made only under `0735` (they are entry points themselves: the first smoke run overwrote them and showed it as a mismatch). Unresolved flow-gap bytes 2,883 -> 2,593, sites 284 -> 283.
+
+**Open in ISOUND.117 (459 B):** `09E9` (132 B), `0A6E` (19 B, the tail of a divide-by-3 routine), `0AE6` (214 B) and `0BC4` (94 B). ASOUND.117 388 B and RSOUND.117 1,555 B open; C4 and C5 not started.
