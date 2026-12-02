@@ -92168,6 +92168,331 @@ static int rsound_117_channel_restore(machine_t *m)
 #undef XB
 }
 
+/* ASOUND.117 Sound Blaster support (the AdLib overlay's DSP, DMA and IRQ routines, all near). Port reads and writes are made at the clock the original
+ * makes them (IO_SLACK); the polling loops run a pass at a time and hand back at the pass when the run limit is short.
+ *   195D: AH = AL; wait until the port DX reads with bit 7 clear (IN / OR AL,AL / JS), then write AH to it.
+ *   1968: read a DSP byte: DX = [0058h] + 0Eh, wait for bit 7 set (JNS), DX - 4, IN AL,DX; DX restored.
+ *   1A48: DMA channel 1 set-up: ports 0Ah=5, 0Ch=0, 0Bh=DH, 02h=BL, 02h=BH, 83h=DL, 03h=CL, 03h=CH, 0Ah=1 (AX and BX saved; BX = AX).
+ *   1A73: the segment:offset in DX:AX to a 20-bit address: DX = the page, AX = the offset.
+ *   1AA5 / 1AEA: hook the card's IRQ once: when [190Bh] is clear, save the vector (IVT entry of [005Ah] + 8) in [1912h]/[1914h], point it at AX:CS,
+ *     unmask the IRQ at the PIC (the mask write wakes the run loop: the tail 1AEA is a separate entry) and set [190Bh] = 1; the tail pops the saved
+ *     registers and flags (POPF: hand back at the RET).
+ *   1AF6 / 1B0D: unhook it: when [190Bh] is set, mask the IRQ (wake); 1B0D puts the vector back, clears [190Eh] and [190Bh] and ends with POPF.
+ *   1C3B: DMA channel 1 for a read (DH = 49h, 1A48) then the DSP command 40h, 83h, 14h and the count CL, CH through 195D.
+ *   19B3 / 19DC / 19DF: the DMA test: prefix to the wait loop at 19D3 (the loop on [190Dh] only the IRQ handler can end; it stays original), and the
+ *     suffix: AX = 3 on a time-out, push it, unhook (1AF6), pop and OR AX,AX.
+ *   19E7: DSP probe: for a card type 1 or 2, write E1h (version), read two bytes, BX = 1 when the version word is below 0103h (else 0), AX = BX. */
+#define ASB_RUN(call_) do { const uint64_t until_ = m->run_until; if (m->run_until > c->stop_at) m->run_until = c->stop_at; \
+    const int returned_ = (call_); m->run_until = until_; if (!returned_) return 1; } while (0)
+#define ASB_B(n, at) do { SM4_NEED((n), (at)); c->icount += (n); } while (0)
+static int asound_117_dsp_write(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 7 + IO_SLACK(2))) return 0;
+    ASB_B(1, 0x195D);
+    set_r8(c, R_AH, get_r8(c, R_AL));
+    for (;;) {
+        SM4_NEED(3 + IO_SLACK(1), 0x195F);
+        x86_in(c, c->r[R_DX], 0); c->icount += 1;
+        set_r8(c, R_AL, (uint8_t)alu_op(c, 1, get_r8(c, R_AL), get_r8(c, R_AL), 0)); c->icount += 1;
+        c->icount += 1;
+        if (!x86_cond(c, 8)) break;
+    }
+    SM4_NEED(3 + IO_SLACK(1), 0x1964);
+    set_r8(c, R_AL, get_r8(c, R_AH)); c->icount += 1;
+    x86_out(c, c->r[R_DX], 0); c->icount += 1;
+    near_ret(c); c->icount += 1;
+    return 1;
+}
+
+static int asound_117_dsp_read(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 8 + IO_SLACK(2))) return 0;
+    ASB_B(3, 0x1968);
+    x86_push_reg(c, R_DX);
+    c->r[R_DX] = ds_get(c, 0x0058);
+    set_r8(c, R_DL, (uint8_t)alu_op(c, 0, get_r8(c, R_DL), 0x0E, 0));
+    for (;;) {
+        SM4_NEED(3 + IO_SLACK(1), 0x1970);
+        x86_in(c, c->r[R_DX], 0); c->icount += 1;
+        set_r8(c, R_AL, (uint8_t)alu_op(c, 1, get_r8(c, R_AL), get_r8(c, R_AL), 0)); c->icount += 1;
+        c->icount += 1;
+        if (!x86_cond(c, 9)) break;
+    }
+    SM4_NEED(4 + IO_SLACK(1), 0x1975);
+    set_r8(c, R_DL, (uint8_t)alu_op(c, 5, get_r8(c, R_DL), 0x04, 0)); c->icount += 1;
+    x86_in(c, c->r[R_DX], 0); c->icount += 1;
+    c->r[R_DX] = cpu_pop16(c); c->icount += 1;
+    near_ret(c); c->icount += 1;
+    return 1;
+}
+
+static int asound_117_dma_setup(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 24 + IO_SLACK(9))) return 0;
+    SM4_NEED(24 + IO_SLACK(9), 0x1A48);
+    x86_push_reg(c, R_AX); x86_push_reg(c, R_BX);
+    c->r[R_BX] = c->r[R_AX];
+    c->icount += 3;
+#define ASB_OUT(prep_, port_) do { prep_; c->icount += 1; x86_out(c, (port_), 0); c->icount += 1; } while (0)
+    ASB_OUT(set_r8(c, R_AL, 0x05), 0x0A);
+    ASB_OUT(set_r8(c, R_AL, (uint8_t)alu_op(c, 5, get_r8(c, R_AL), get_r8(c, R_AL), 0)), 0x0C);
+    ASB_OUT(set_r8(c, R_AL, get_r8(c, R_DH)), 0x0B);
+    ASB_OUT(set_r8(c, R_AL, get_r8(c, R_BL)), 0x02);
+    ASB_OUT(set_r8(c, R_AL, get_r8(c, R_BH)), 0x02);
+    ASB_OUT(set_r8(c, R_AL, get_r8(c, R_DL)), 0x83);
+    ASB_OUT(set_r8(c, R_AL, get_r8(c, R_CL)), 0x03);
+    ASB_OUT(set_r8(c, R_AL, get_r8(c, R_CH)), 0x03);
+    ASB_OUT(set_r8(c, R_AL, 0x01), 0x0A);
+#undef ASB_OUT
+    c->r[R_BX] = cpu_pop16(c); c->r[R_AX] = cpu_pop16(c);
+    near_ret(c);
+    c->icount += 3;
+    return 1;
+}
+
+static int asound_117_segment_to_linear(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 10)) return 0;
+    SM4_NEED(10, 0x1A73);
+    x86_push_reg(c, R_CX);
+    set_r8(c, R_CL, 0x04);
+    c->r[R_DX] = (uint16_t)x86_shift(c, 0, c->r[R_DX], get_r8(c, R_CL), 1);
+    c->r[R_CX] = c->r[R_DX];
+    c->r[R_DX] = (uint16_t)alu_op(c, 4, c->r[R_DX], 0x000F, 1);
+    c->r[R_CX] = (uint16_t)alu_op(c, 4, c->r[R_CX], 0xFFF0, 1);
+    c->r[R_AX] = (uint16_t)alu_op(c, 0, c->r[R_AX], c->r[R_CX], 1);
+    c->r[R_DX] = (uint16_t)alu_op(c, 2, c->r[R_DX], 0x0000, 1);
+    c->r[R_CX] = cpu_pop16(c);
+    near_ret(c);
+    c->icount += 10;
+    return 1;
+}
+
+static int asound_117_irq_hook(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t cs = c->seg[S_CS];
+    if (c->ip == 0x1AA5) {
+        if (!room(c, 8)) return 0;
+        SM4_NEED(8, 0x1AA5);
+        x86_pushf(c);
+        x86_push_reg(c, R_AX); x86_push_reg(c, R_BX); x86_push_reg(c, R_CX); x86_push_reg(c, R_DX);
+        x86_cli(c);
+        alu_op(c, 7, ds_get(c, 0x190B), 0x0000, 1);
+        c->icount += 8;
+        if (!x86_cond(c, 4)) { c->ip = 0x1AF0; return 1; }
+        SM4_NEED(24 + IO_SLACK(2), 0x1AB2);
+        c->r[R_DX] = c->r[R_AX];
+        set_r8(c, R_AL, ds_get8(c, 0x005A));
+        set_r8(c, R_AL, (uint8_t)alu_op(c, 0, get_r8(c, R_AL), 0x08, 0));
+        c->r[R_AX] = (uint16_t)(int16_t)(int8_t)get_r8(c, R_AL);
+        c->r[R_AX] = (uint16_t)x86_shift(c, 4, c->r[R_AX], 1, 1);
+        c->r[R_AX] = (uint16_t)x86_shift(c, 4, c->r[R_AX], 1, 1);
+        c->r[R_BX] = c->r[R_AX];
+        cpu_push16(c, c->seg[S_ES]);
+        c->r[R_AX] = (uint16_t)alu_op(c, 6, c->r[R_AX], c->r[R_AX], 1);
+        c->seg[S_ES] = c->r[R_AX];
+        c->r[R_AX] = seg_read16(c, c->seg[S_ES], c->r[R_BX]);
+        ds_put(c, 0x1912, c->r[R_AX]);
+        seg_write16(c, c->seg[S_ES], c->r[R_BX], c->r[R_DX]);
+        c->r[R_AX] = seg_read16(c, c->seg[S_ES], (uint16_t)(c->r[R_BX] + 2));
+        ds_put(c, 0x1914, c->r[R_AX]);
+        seg_write16(c, c->seg[S_ES], (uint16_t)(c->r[R_BX] + 2), cs);
+        c->seg[S_ES] = cpu_pop16(c);
+        set_r8(c, R_CL, ds_get8(c, 0x005A));
+        set_r8(c, R_AH, 0x01);
+        set_r8(c, R_AH, (uint8_t)x86_shift(c, 4, get_r8(c, R_AH), get_r8(c, R_CL), 0));
+        set_r8(c, R_AH, (uint8_t)~get_r8(c, R_AH));
+        c->icount += 21;
+        x86_in(c, 0x21, 0); c->icount += 1;
+        set_r8(c, R_AL, (uint8_t)alu_op(c, 4, get_r8(c, R_AL), get_r8(c, R_AH), 0)); c->icount += 1;
+        x86_out(c, 0x21, 0); c->icount += 1;
+    }
+    if (!room(c, 7)) { c->ip = 0x1AEA; return 1; }
+    SM4_NEED(7, 0x1AEA);
+    ds_put(c, 0x190B, 0x0001);
+    c->r[R_DX] = cpu_pop16(c); c->r[R_CX] = cpu_pop16(c); c->r[R_BX] = cpu_pop16(c); c->r[R_AX] = cpu_pop16(c);
+    x86_popf(c);
+    c->icount += 6;
+    c->ip = 0x1AF5;
+    return 1;
+}
+
+static int asound_117_irq_unhook(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (c->ip == 0x1AF6) {
+        if (!room(c, 4)) return 0;
+        SM4_NEED(4, 0x1AF6);
+        x86_pushf(c);
+        x86_cli(c);
+        alu_op(c, 7, ds_get(c, 0x190B), 0x0000, 1);
+        c->icount += 4;
+        if (x86_cond(c, 4)) { c->ip = 0x1B37; return 1; }
+        SM4_NEED(6 + IO_SLACK(2), 0x1AFF);
+        set_r8(c, R_CL, ds_get8(c, 0x005A));
+        set_r8(c, R_AH, 0x01);
+        set_r8(c, R_AH, (uint8_t)x86_shift(c, 4, get_r8(c, R_AH), get_r8(c, R_CL), 0));
+        c->icount += 3;
+        x86_in(c, 0x21, 0); c->icount += 1;
+        set_r8(c, R_AL, (uint8_t)alu_op(c, 1, get_r8(c, R_AL), get_r8(c, R_AH), 0)); c->icount += 1;
+        x86_out(c, 0x21, 0); c->icount += 1;
+    }
+    if (!room(c, 16)) { c->ip = 0x1B0D; return 1; }
+    SM4_NEED(16, 0x1B0D);
+    set_r8(c, R_AL, ds_get8(c, 0x005A));
+    set_r8(c, R_AL, (uint8_t)alu_op(c, 0, get_r8(c, R_AL), 0x08, 0));
+    c->r[R_AX] = (uint16_t)(int16_t)(int8_t)get_r8(c, R_AL);
+    c->r[R_AX] = (uint16_t)x86_shift(c, 4, c->r[R_AX], 1, 1);
+    c->r[R_AX] = (uint16_t)x86_shift(c, 4, c->r[R_AX], 1, 1);
+    c->r[R_DI] = c->r[R_AX];
+    cpu_push16(c, c->seg[S_ES]);
+    c->r[R_AX] = (uint16_t)alu_op(c, 5, c->r[R_AX], c->r[R_AX], 1);
+    c->seg[S_ES] = c->r[R_AX];
+    c->r[R_AX] = ds_get(c, 0x1912);
+    seg_write16(c, c->seg[S_ES], c->r[R_DI], c->r[R_AX]);
+    c->r[R_AX] = ds_get(c, 0x1914);
+    seg_write16(c, c->seg[S_ES], (uint16_t)(c->r[R_DI] + 2), c->r[R_AX]);
+    c->seg[S_ES] = cpu_pop16(c);
+    ds_put8(c, 0x190E, 0x00);
+    ds_put(c, 0x190B, 0x0000);
+    c->icount += 16;
+    c->ip = 0x1B37;                                                                    /* the POPF / RET join, shared with the 1AF6 early exit, stays original */
+    return 1;
+}
+
+static int asound_117_dma_read_program(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    static const uint8_t cmd[3] = { 0x40, 0x83, 0x14 };
+    if (!room(c, 4)) return 0;
+    SM4_NEED(1, 0x1C3B);
+    set_r8(c, R_DH, 0x49);
+    c->icount += 1;
+    SM4_NEED(1, 0x1C3D);
+    ASB_RUN(guest_call_pop(m, 0x1A48, 0x1C40, 0));
+    SM4_NEED(3, 0x1C40);
+    c->r[R_DX] = ds_get(c, 0x0058);
+    set_r8(c, R_DL, (uint8_t)alu_op(c, 0, get_r8(c, R_DL), 0x0C, 0));
+    set_r8(c, R_AL, cmd[0]);
+    c->icount += 3;
+    for (unsigned k = 0; k < 5; k++) {
+        const uint16_t at = (uint16_t)(0x1C49 + 5 * k);
+        SM4_NEED(1, at);
+        ASB_RUN(guest_call_pop(m, 0x195D, (uint16_t)(at + 3), 0));
+        SM4_NEED(1, (uint16_t)(at + 3));
+        if (k < 2) set_r8(c, R_AL, cmd[k + 1]);
+        else if (k == 2) set_r8(c, R_AL, get_r8(c, R_CL));
+        else if (k == 3) set_r8(c, R_AL, get_r8(c, R_CH));
+        if (k < 4) c->icount += 1;
+    }
+    SM4_NEED(3, 0x1C60);
+    c->r[R_AX] = 0xFFFF;
+    c->r[R_AX] = (uint16_t)alu_op(c, 1, c->r[R_AX], c->r[R_AX], 1);
+    near_ret(c);
+    c->icount += 3;
+    return 1;
+}
+
+static int asound_117_dma_test(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (c->ip == 0x19B3) {
+        if (!room(c, 4)) return 0;
+        SM4_NEED(2, 0x19B3);
+        ds_put8(c, 0x190D, 0x00);
+        c->r[R_AX] = 0x1B39;
+        c->icount += 2;
+        SM4_NEED(1, 0x19BC);
+        ASB_RUN(guest_call_pop(m, 0x1AA5, 0x19BF, 0));
+        SM4_NEED(2, 0x19BF);
+        c->r[R_DX] = c->seg[S_CS];
+        c->r[R_AX] = 0x1910;
+        c->icount += 2;
+        SM4_NEED(1, 0x19C5);
+        ASB_RUN(guest_call_pop(m, 0x1A73, 0x19C8, 0));
+        SM4_NEED(1, 0x19C8);
+        c->r[R_CX] = 0x0001;
+        c->icount += 1;
+        SM4_NEED(1, 0x19CB);
+        ASB_RUN(guest_call_pop(m, 0x1C3B, 0x19CE, 0));
+        SM4_NEED(3, 0x19CE);
+        c->r[R_AX] = (uint16_t)alu_op(c, 5, c->r[R_AX], c->r[R_AX], 1);
+        c->r[R_CX] = 0x4000;
+        c->icount += 2;
+        c->ip = 0x19D3;                                                                 /* the wait loop: only the IRQ handler ends it */
+        return 1;
+    }
+    if (!room(c, 6)) return 0;
+    if (c->ip == 0x19DC) {
+        SM4_NEED(1, 0x19DC);
+        c->r[R_AX] = 0x0003;
+        c->icount += 1;
+    }
+    SM4_NEED(1, 0x19DF);
+    x86_push_reg(c, R_AX);
+    c->icount += 1;
+    SM4_NEED(1, 0x19E0);
+    ASB_RUN(guest_call_pop(m, 0x1AF6, 0x19E3, 0));
+    SM4_NEED(3, 0x19E3);
+    c->r[R_AX] = cpu_pop16(c);
+    c->r[R_AX] = (uint16_t)alu_op(c, 1, c->r[R_AX], c->r[R_AX], 1);
+    near_ret(c);
+    c->icount += 3;
+    return 1;
+}
+
+static int asound_117_dsp_probe(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 8)) return 0;
+    SM4_NEED(2, 0x19E7);
+    alu_op(c, 7, ds_get(c, 0x005B), 0x0001, 1);
+    c->icount += 2;
+    if (!x86_cond(c, 4)) {
+        SM4_NEED(2, 0x19EE);
+        alu_op(c, 7, ds_get(c, 0x005B), 0x0002, 1);
+        c->icount += 2;
+        if (x86_cond(c, 5)) goto zero;
+    }
+    SM4_NEED(3, 0x19F5);
+    c->r[R_DX] = ds_get(c, 0x0058);
+    set_r8(c, R_DL, (uint8_t)alu_op(c, 0, get_r8(c, R_DL), 0x0C, 0));
+    set_r8(c, R_AL, 0xE1);
+    c->icount += 3;
+    SM4_NEED(1, 0x19FE);
+    ASB_RUN(guest_call_pop(m, 0x195D, 0x1A01, 0));
+    SM4_NEED(1, 0x1A01);
+    ASB_RUN(guest_call_pop(m, 0x1968, 0x1A04, 0));
+    SM4_NEED(1, 0x1A04);
+    set_r8(c, R_AH, get_r8(c, R_AL));
+    c->icount += 1;
+    SM4_NEED(1, 0x1A06);
+    ASB_RUN(guest_call_pop(m, 0x1968, 0x1A09, 0));
+    SM4_NEED(3, 0x1A09);
+    c->r[R_BX] = 0x0001;
+    alu_op(c, 7, c->r[R_AX], 0x0103, 1);
+    c->icount += 3;
+    if (x86_cond(c, 2)) goto done;
+zero:
+    SM4_NEED(1, 0x1A11);
+    c->r[R_BX] = (uint16_t)alu_op(c, 6, c->r[R_BX], c->r[R_BX], 1);
+    c->icount += 1;
+done:
+    SM4_NEED(3, 0x1A13);
+    c->r[R_AX] = c->r[R_BX];
+    c->r[R_AX] = (uint16_t)alu_op(c, 1, c->r[R_AX], c->r[R_AX], 1);
+    near_ret(c);
+    c->icount += 3;
+    return 1;
+}
+#undef ASB_B
+#undef ASB_RUN
+
 static int isound_log_reset_state_and_speaker_off(machine_t *m)
 {
     cpu_t *c = &m->cpu;
@@ -119884,6 +120209,18 @@ static const recomp_override MATCHED[] = {
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x05DC, asound_117_reset_record_1928, "AdLib overlay: load BX with the voice record at 1928h and jump to the record reset at 05E7 (handed back there)", 1 },
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x05E3, asound_117_reset_record_190a, "AdLib overlay: load BX with the voice record at 190Ah and fall into the record reset at 05E7 (handed back there)", 1 },
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x05E7, asound_117_reset_voice_record, "AdLib overlay: reset the voice record at BX (flag byte 1, level 40h, the four word fields = CX, word [BX+1Ah] = AX, the rest zero; 0FFh at +0Ah), keeping the word [17EC] across the reset", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x195D, asound_117_dsp_write, "Sound Blaster: wait for the DSP write port to be ready (bit 7 clear) and write AH = AL", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x1968, asound_117_dsp_read, "Sound Blaster: wait for DSP data (bit 7 set at base + 0Eh) and read it at base + 0Ah", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x1A48, asound_117_dma_setup, "Sound Blaster: program DMA channel 1 (mask, clear flip-flop, mode, address, page, count)", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x1A73, asound_117_segment_to_linear, "Sound Blaster: convert the segment:offset in DX:AX to a page (DX) and offset (AX)", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x1AA5, asound_117_irq_hook, "Sound Blaster: hook the card IRQ once (save the vector, point it at AX, unmask the IRQ at the PIC)", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x1AEA, asound_117_irq_hook, "Sound Blaster IRQ hook, last block: set the hooked flag, restore the registers and flags", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x1AF6, asound_117_irq_unhook, "Sound Blaster: unhook the card IRQ (mask it at the PIC, restore the vector, clear the flags)", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x1B0D, asound_117_irq_unhook, "Sound Blaster IRQ unhook, last block: restore the saved vector and clear the flags", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x1C3B, asound_117_dma_read_program, "Sound Blaster: DMA channel 1 for a read and the DSP commands 40h 83h 14h with the count in CX", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x19B3, asound_117_dma_test, "Sound Blaster DMA test, prefix: hook the IRQ, address, start the transfer; hands back at the wait loop on [190Dh]", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x19DC, asound_117_dma_test, "Sound Blaster DMA test, time-out: AX = 3 then the common tail", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x19E7, asound_117_dsp_probe, "Sound Blaster: read the DSP version for card types 1 and 2 and set BX = 1 when it is below 1.03", 1 },
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x0B90, asound_117_store_command_word_17e2, "AdLib overlay command handler: store the command's argument word [BP+8] in the word [17E2]", 1 },
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x03D5, asound_117_load_rate_argument, "AdLib overlay command entry: load BX from the command's argument word [BP+8], then hand back to the clamped-rate routine at 03D8", 1 },
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x03D8, asound_117_set_clamped_rate, "AdLib overlay: clamp the signed value in BX to at most 0301h and store it in [17F4]; zero stores 0 in [17E6], any other value stores (value & 0FFFEh) + 0883h in [17E8]", 1 },
