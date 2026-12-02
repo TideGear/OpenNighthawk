@@ -585,6 +585,8 @@ static const struct { const char *module; uint16_t seg, ip, frame; } LIVE_FRAMES
     { "PLAYER.EXE", 0x026B, 0x0066, 0x0002 }, /* timer restore tail after 2nd OUT 40h: saved DS pushed at 004D */
     { "PLAYER.EXE", 0x0000, 0x22AF, 0x0006 },/* raise()'s exit(3) tail in 223A's frame: saved BP, 4 bytes of locals */
     { "ASOUND.LOG", 0x0000, 0x00FA, 0x0002 },
+    { "ISOUND.117", 0x019C, 0x08B8, 0x0002 },
+    { "RSOUND.117", 0x023E, 0x06DE, 0x0002 },
     { "ASOUND.LOG", 0x0000, 0x0423, 0x0002 },
     { "ASOUND.LOG", 0x0000, 0x042C, 0x0002 },
     { "ASOUND.LOG", 0x0000, 0x00AC, 0x0002 }, /* reload tail inside timer-uninstall's saved-AX frame */
@@ -1494,6 +1496,20 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "ISOUND.117", 0x06AC, 0x06AC, 0x0007 },
     { "ISOUND.117", 0x06B3, 0x06B3, 0x0007 },
     { "ISOUND.117", 0x06BA, 0x06BA, 0x0007 },
+    { "ISOUND.117", 0x0849, 0x0849, 0x0004 },
+    { "ISOUND.117", 0x084D, 0x084D, 0x0009 },
+    { "ISOUND.117", 0x0856, 0x0856, 0x0006 },
+    { "ISOUND.117", 0x0890, 0x0890, 0x0006 },
+    { "ISOUND.117", 0x0896, 0x0896, 0x0015 },
+    { "ISOUND.117", 0x08AB, 0x08AB, 0x000D },
+    { "ISOUND.117", 0x08B8, 0x08B8, 0x0004 },
+    { "RSOUND.117", 0x066F, 0x066F, 0x0004 },
+    { "RSOUND.117", 0x0673, 0x0673, 0x0009 },
+    { "RSOUND.117", 0x067C, 0x067C, 0x0006 },
+    { "RSOUND.117", 0x06B6, 0x06B6, 0x0006 },
+    { "RSOUND.117", 0x06BC, 0x06BC, 0x0015 },
+    { "RSOUND.117", 0x06D1, 0x06D1, 0x000D },
+    { "RSOUND.117", 0x06DE, 0x06DE, 0x0004 },
     { "ISOUND.117", 0x0B57, 0x0B57, 0x0005 },
     { "RSOUND.117", 0x097D, 0x097D, 0x0005 },
     { "ASOUND.117", 0x19D3, 0x19D3, 0x000C },
@@ -3039,6 +3055,20 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "ASOUND.117", 0x01B6, 0x1B8C, 0x0004, 2, 2, "Sound Blaster block IRQ: EOI", 0x1B90, 2 },
     { "ASOUND.117", 0x01B6, 0x1B90, 0x000A, 10, 10, "Sound Blaster block IRQ: restore the registers, IRET" },
     { "ASOUND.117", 0x01B6, 0x19D3, 0x000C, 4, 2, "Sound Blaster driver: wait for the flag byte [190Dh] to become non-zero (at most 4000h passes), AX = 3 when it did not", 0x19DF, 0xFFFFFFFFu },
+    { "ISOUND.117", 0x019C, 0x0849, 0x0004, 2, 2, "program PIT calibration mode", 0x084D, 0xFFFFFFFFu },
+    { "ISOUND.117", 0x019C, 0x084D, 0x0009, 4, 4, "write first calibration reload byte", 0x0856, 0xFFFFFFFFu },
+    { "ISOUND.117", 0x019C, 0x0856, 0x0006, 3, 3, "write second calibration reload byte", 0x085C, 0xFFFFFFFFu },
+    { "ISOUND.117", 0x019C, 0x0890, 0x0006, 4, 4, "begin PIT sample", 0x0896, 0xFFFFFFFFu },
+    { "ISOUND.117", 0x019C, 0x0896, 0x0015, 10, 10, "sample PIT and wait 256 passes", 0x08AB, 0xFFFFFFFFu },
+    { "ISOUND.117", 0x019C, 0x08AB, 0x000D, 7, 7, "finish PIT sample and enable interrupts", 0x08B8, 0xFFFFFFFFu },
+    { "ISOUND.117", 0x019C, 0x08B8, 0x0004, 3, 3, "subtract PIT samples and return" },
+    { "RSOUND.117", 0x023E, 0x066F, 0x0004, 2, 2, "program PIT calibration mode", 0x0673, 0xFFFFFFFFu },
+    { "RSOUND.117", 0x023E, 0x0673, 0x0009, 4, 4, "write first calibration reload byte", 0x067C, 0xFFFFFFFFu },
+    { "RSOUND.117", 0x023E, 0x067C, 0x0006, 3, 3, "write second calibration reload byte", 0x0682, 0xFFFFFFFFu },
+    { "RSOUND.117", 0x023E, 0x06B6, 0x0006, 4, 4, "begin PIT sample", 0x06BC, 0xFFFFFFFFu },
+    { "RSOUND.117", 0x023E, 0x06BC, 0x0015, 10, 10, "sample PIT and wait 256 passes", 0x06D1, 0xFFFFFFFFu },
+    { "RSOUND.117", 0x023E, 0x06D1, 0x000D, 7, 7, "finish PIT sample and enable interrupts", 0x06DE, 0xFFFFFFFFu },
+    { "RSOUND.117", 0x023E, 0x06DE, 0x0004, 3, 3, "subtract PIT samples and return" },
     { "ISOUND.117", 0x019C, 0x0B57, 0x0005, 2, 2, "sound-effect engine start: wait for CL to become non-zero (the interrupt handlers set it)", 0x0B5C, 0xFFFFFFFFu },
     { "RSOUND.117", 0x023E, 0x097D, 0x0005, 2, 2, "Roland sound-effect engine: wait for CL to become non-zero", 0x0982, 0xFFFFFFFFu },
     { "ISOUND.117", 0x019C, 0x0844, 0x0005, 2, 2, "PC-speaker driver: read the saved timer-chain word" },
@@ -4807,6 +4837,18 @@ static int wait_prefix_boundary(const cpu_t *a, uint16_t cs, uint16_t entry_sp)
     if (entry_is("RSOUND.LOG", 0x0000, 0x0DA0)) return a->seg[S_CS] == cs && a->ip == 0x0DD4 && a->r[R_SP] == entry_sp;
     if (entry_is("RSOUND.LOG", 0x0000, 0x0DAC)) return a->seg[S_CS] == cs && a->ip == 0x0DD4 && a->r[R_SP] == entry_sp;
     if (entry_is("ASOUND.117", 0x01B6, 0x19D3)) return a->seg[S_CS] == cs && a->ip == 0x19DF && a->r[R_SP] == entry_sp;
+    if (entry_is("ISOUND.117", 0x019C, 0x0849)) return a->seg[S_CS] == cs && a->ip == 0x084D && a->r[R_SP] == entry_sp;
+    if (entry_is("ISOUND.117", 0x019C, 0x084D)) return a->seg[S_CS] == cs && a->ip == 0x0856 && a->r[R_SP] == entry_sp;
+    if (entry_is("ISOUND.117", 0x019C, 0x0856)) return a->seg[S_CS] == cs && a->ip == 0x085C && a->r[R_SP] == entry_sp;
+    if (entry_is("ISOUND.117", 0x019C, 0x0890)) return a->seg[S_CS] == cs && a->ip == 0x0896 && a->r[R_SP] == (uint16_t)(entry_sp - 2);
+    if (entry_is("ISOUND.117", 0x019C, 0x0896)) return a->seg[S_CS] == cs && a->ip == 0x08AB && a->r[R_SP] == entry_sp;
+    if (entry_is("ISOUND.117", 0x019C, 0x08AB)) return a->seg[S_CS] == cs && a->ip == 0x08B8 && a->r[R_SP] == entry_sp;
+    if (entry_is("RSOUND.117", 0x023E, 0x066F)) return a->seg[S_CS] == cs && a->ip == 0x0673 && a->r[R_SP] == entry_sp;
+    if (entry_is("RSOUND.117", 0x023E, 0x0673)) return a->seg[S_CS] == cs && a->ip == 0x067C && a->r[R_SP] == entry_sp;
+    if (entry_is("RSOUND.117", 0x023E, 0x067C)) return a->seg[S_CS] == cs && a->ip == 0x0682 && a->r[R_SP] == entry_sp;
+    if (entry_is("RSOUND.117", 0x023E, 0x06B6)) return a->seg[S_CS] == cs && a->ip == 0x06BC && a->r[R_SP] == (uint16_t)(entry_sp - 2);
+    if (entry_is("RSOUND.117", 0x023E, 0x06BC)) return a->seg[S_CS] == cs && a->ip == 0x06D1 && a->r[R_SP] == entry_sp;
+    if (entry_is("RSOUND.117", 0x023E, 0x06D1)) return a->seg[S_CS] == cs && a->ip == 0x06DE && a->r[R_SP] == entry_sp;
     if (entry_is("ISOUND.117", 0x019C, 0x0B57)) return a->seg[S_CS] == cs && a->ip == 0x0B5C && a->r[R_SP] == entry_sp;
     if (entry_is("RSOUND.117", 0x023E, 0x097D)) return a->seg[S_CS] == cs && a->ip == 0x0982 && a->r[R_SP] == entry_sp;
     if (entry_is("ISOUND.117", 0x019C, 0x0A29) || entry_is("RSOUND.117", 0x023E, 0x084F)) return a->seg[S_CS] == cs && a->ip == (entry_is("ISOUND.117", 0x019C, 0x0A29) ? 0x0A32 : 0x0858) && a->r[R_SP] == entry_sp;

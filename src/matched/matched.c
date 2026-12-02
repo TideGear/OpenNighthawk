@@ -91835,6 +91835,72 @@ static int sfx_timer_init_tail(machine_t *m)
     return 0;
 }
 
+/* Mirrored PIT calibration setup and sample, split at port writes and STI. */
+static int sfx_calibration_parts(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t ip = c->ip;
+    const uint16_t b = ip >= 0x0800 ? 0x0849 : 0x066F;
+    const uint16_t d = (uint16_t)(ip - b);
+    c->op_cs = c->seg[S_CS];
+    if (d == 0) {
+        if (!room(c, 2 + IO_SLACK(1))) return 0;
+        set_r8(c, R_AL, 0x36); c->icount++;
+        c->op_ip = (uint16_t)(b + 2); x86_out(c, 0x43, 0); c->icount++;
+        c->ip = (uint16_t)(b + 4); return 1;
+    }
+    if (d == 4) {
+        if (!room(c, 4 + IO_SLACK(1))) return 0;
+        c->icount += 2; c->r[R_AX] = 0; c->icount++;
+        c->op_ip = (uint16_t)(b + 0x0B); x86_out(c, 0x40, 0); c->icount++;
+        c->ip = (uint16_t)(b + 0x0D); return 1;
+    }
+    if (d == 0x0D) {
+        if (!room(c, 3 + IO_SLACK(1))) return 0;
+        c->icount += 2;
+        c->op_ip = (uint16_t)(b + 0x11); x86_out(c, 0x40, 0); c->icount++;
+        c->ip = (uint16_t)(b + 0x13); return 1;
+    }
+    if (d == 0x47) {
+        if (!room(c, 4 + IO_SLACK(1))) return 0;
+        x86_push_reg(c, R_CX); x86_cli(c); set_r8(c, R_AL, 0); c->icount += 3;
+        c->op_ip = (uint16_t)(b + 0x4B); x86_out(c, 0x43, 0); c->icount++;
+        c->ip = (uint16_t)(b + 0x4D); return 1;
+    }
+    if (d == 0x4D) {
+        if (!room(c, 8 + IO_SLACK(2))) return 0;
+        c->icount += 2;
+        c->op_ip = (uint16_t)(b + 0x51); x86_in(c, 0x40, 0); c->icount++;
+        set_r8(c, R_BL, get_r8(c, R_AL)); c->icount++;
+        c->op_ip = (uint16_t)(b + 0x55); x86_in(c, 0x40, 0); c->icount++;
+        set_r8(c, R_BH, get_r8(c, R_AL)); c->r[R_CX] = 0x100; c->icount += 2;
+        do {
+            if (!room(c, 1)) { c->ip = (uint16_t)(b + 0x5C); return 1; }
+            c->r[R_CX]--; c->icount++;
+        } while (c->r[R_CX]);
+        if (!room(c, 2 + IO_SLACK(1))) { c->ip = (uint16_t)(b + 0x5E); return 1; }
+        set_r8(c, R_AL, 0); c->icount++;
+        c->op_ip = (uint16_t)(b + 0x60); x86_out(c, 0x43, 0); c->icount++;
+        c->ip = (uint16_t)(b + 0x62); return 1;
+    }
+    if (d == 0x62) {
+        if (!room(c, 7 + IO_SLACK(2))) return 0;
+        c->icount += 2;
+        c->op_ip = (uint16_t)(b + 0x66); x86_in(c, 0x40, 0); c->icount++;
+        set_r8(c, R_DL, get_r8(c, R_AL)); c->icount++;
+        c->op_ip = (uint16_t)(b + 0x6A); x86_in(c, 0x40, 0); c->icount++;
+        set_r8(c, R_DH, get_r8(c, R_AL)); c->icount++;
+        x86_sti(c); c->icount++;
+        c->ip = (uint16_t)(b + 0x6F); return 1;
+    }
+    if (d == 0x6F) {
+        if (!room(c, 3)) return 0;
+        c->r[R_BX] = (uint16_t)alu_op(c, 5, c->r[R_BX], c->r[R_DX], 1);
+        c->r[R_CX] = cpu_pop16(c); near_ret(c); c->icount += 3; return 1;
+    }
+    return 0;
+}
+
 static int sfx_rate_set(machine_t *m)
 {
     cpu_t *c = &m->cpu;
@@ -121175,6 +121241,20 @@ static const recomp_override MATCHED[] = {
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x19D3, asound_117_wait_190d, "Sound Blaster driver: wait for the flag byte [190Dh] to become non-zero (at most 4000h passes), AX = 3 when it did not", 1 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0B57, isound_117_wait_cl, "sound-effect engine start: wait for CL to become non-zero (the interrupt handlers set it)", 1 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x097D, rsound_117_wait_cl, "Roland sound-effect engine: wait for CL to become non-zero", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0849, sfx_calibration_parts, "program PIT calibration mode", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x084D, sfx_calibration_parts, "write first calibration reload byte", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0856, sfx_calibration_parts, "write second calibration reload byte", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0890, sfx_calibration_parts, "begin PIT sample", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0896, sfx_calibration_parts, "sample PIT and wait 256 passes", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x08AB, sfx_calibration_parts, "finish PIT sample and enable interrupts", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x08B8, sfx_calibration_parts, "subtract PIT samples and return", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x066F, sfx_calibration_parts, "program PIT calibration mode", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0673, sfx_calibration_parts, "write first calibration reload byte", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x067C, sfx_calibration_parts, "write second calibration reload byte", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x06B6, sfx_calibration_parts, "begin PIT sample", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x06BC, sfx_calibration_parts, "sample PIT and wait 256 passes", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x06D1, sfx_calibration_parts, "finish PIT sample and enable interrupts", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x06DE, sfx_calibration_parts, "subtract PIT samples and return", 1 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0844, sfx_timer_word_near, "PC-speaker driver: read the saved timer-chain word", 1 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x066A, sfx_timer_word_near, "Roland driver: read the saved timer-chain word", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x0633, sfx_bare_retf, "ASOUND.LOG: bare RETF between the driver header getters", 2 },
