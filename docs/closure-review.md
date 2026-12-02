@@ -291,3 +291,5 @@ Unresolved sites 282 -> 193.
 - *F117.COM* far calls: the launcher stays original; the cells are filled from the loaded child's header words.
 - *ISOUND.LOG `072B`*: data cells.
 Three assumptions a reviewer may want to re-check: that "no E8/E9/9A or word reference" also excludes entries reached from other overlays (the searches covered the whole module image), that the static `[0E34]`/`[85F2]` initial values are as read, and the E/C/T mode letters in VGAME.
+
+Final gate (2 December 2026): five-seed full-table lockstep (--states 4000) and the clean-directory 24-shard named-cover run are clean (0 mismatching); progress.py reports P2 100.00% with 0 remaining executed unmatched bytes.

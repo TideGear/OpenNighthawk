@@ -60239,6 +60239,10 @@ FL_NOINLINE static int fixture_chunk_39(fixture_ctx *fx)
             XJMP_RET(0x59F7);
         } else if (o->ip == 0x5534) {
             r[R_BX] = (uint16_t)(XRAND() & 0x0FFFu);
+            /* the flag byte is written at DS:BX+5131h: when DS is the code segment and that address falls on the routine's own bytes (5534..553A) or on the
+             * return stub at 5558, the write rewrites the instruction the original is about to run (seed 0x5EED0F117B state hit BX = 0403h), which no
+             * body can follow; the fixture moves the flag byte clear of the code. */
+            if (seg[S_DS] == cs && (uint16_t)(r[R_BX] + 0x5131u) >= 0x5530u && (uint16_t)(r[R_BX] + 0x5131u) < 0x5560u) r[R_BX] = (uint16_t)(r[R_BX] + 0x40u);
             XW8(seg[S_DS], (uint16_t)(r[R_BX] + 0x5131), (s & 1) ? 0x40u : 0x00u);
             XW8(cs, 0x5558, 0xC3);
             XJMP_RET(0x553B);
