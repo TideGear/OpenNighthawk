@@ -82763,7 +82763,8 @@ static int mgraphic_cs_word_to_ax(machine_t *m)
     const uint16_t entry = c->ip;
     if (!room(c, 2)) return 0;
     const uint16_t cell = entry == 0x0480 ? 0x0472 : entry == 0x0486 ? 0x0474 : entry == 0x048B ? 0x0476 :
-                          entry == 0x0490 ? 0x0478 : entry == 0x07E8 ? 0x0196 : 0x07E1;
+                          entry == 0x0490 ? 0x0478 : entry == 0x0495 ? 0x047A : entry == 0x049A ? 0x047C : entry == 0x049F ? 0x047E :
+                          entry == 0x07E8 ? 0x0196 : 0x07E1;
     c->r[R_AX] = seg_read16(c, c->seg[S_CS], cell);
     far_ret(c);
     c->icount += 2;
@@ -91163,6 +91164,7 @@ static int isound_117_lea_bx_jump(machine_t *m)
         { 0x06A5, 0x015C, 0x0443 },
         { 0x06AC, 0x0178, 0x0443 },
         { 0x06B3, 0x0184, 0x0443 },
+        { 0x06BA, 0x0190, 0x0443 },
         { 0x06C1, 0x01BC, 0x0443 },
         { 0x06F6, 0x01D4, 0x0443 },
         { 0x06FD, 0x01E0, 0x0443 },
@@ -92899,6 +92901,414 @@ static int asound_117_sb_halt_and_chip_off(machine_t *m)       /* 1CBF: 1C81, th
     return 1;
 }
 #undef ASP_RUN
+
+/* ASOUND.117 Sound Blaster driver: the small routines and entries the playback group left (P2v2, 2 December 2026).
+ *   0183  DS:[BX..BX+3] = AL (four MOV [BX+k],AL); RET
+ *   05B9  BX = 19BEh; jump to 05E7 (a command entry in the LEA BX / JMP style)
+ *   0C29  AX = CS:[000Eh]; RETF (a far entry that reads a word of the driver header)
+ *   1721  NOP; jump to 1754 (the padding byte in front of an arm of the command interpreter)
+ *   1AF5  RET after the IRQ hook's POPF; 1B37 POPF, 1B38 RET: the join the IRQ unhook falls into (the POPF may raise IF, so it is its own entry)
+ *   1A18  DSP command write with a time-out: AH = D0h; BX = 190Eh (the state byte); CX = 0; DX = [58] + 0Ch (the DSP write-status port); SI = 1000h;
+ *         loop: STI (its own entry: pending interrupts are taken after it), CMP CL,[BX] (state zero: done), CLI, IN AL,DX; bit 7 set: wait for it clear
+ *         (1A3D) and OUT DX,AL with AL = AH; else DEC SI and retry until SI is zero; 1A45 POP SI, POPF (own entry), 1A47 RET. */
+static int asound_117_fill_four_bytes(machine_t *m)            /* 0183 */
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 5)) return 0;
+    for (unsigned k = 0; k < 4; k++) ds_put8(c, (uint16_t)(c->r[R_BX] + k), get_r8(c, R_AL));
+    near_ret(c);
+    c->icount += 5;
+    return 1;
+}
+static int asound_117_lea_bx_19be_jump(machine_t *m)           /* 05B9 */
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 2)) return 0;
+    c->r[R_BX] = 0x19BE;
+    c->icount += 2;
+    c->ip = 0x05E7;
+    return 1;
+}
+static int asound_117_get_header_word_far(machine_t *m)        /* 0C29 */
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 2)) return 0;
+    c->r[R_AX] = seg_read16(c, c->seg[S_CS], 0x000E);
+    far_ret(c);
+    c->icount += 2;
+    return 1;
+}
+static int asound_117_nop_jump_1754(machine_t *m)              /* 1721 */
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 2)) return 0;
+    c->icount += 2;
+    c->ip = 0x1754;
+    return 1;
+}
+static int asound_117_ret_after_popf(machine_t *m)             /* 1AF5, 1B38: RET; 1B37: POPF, then the RET at 1B38 */
+{
+    cpu_t *c = &m->cpu;
+    if (c->ip == 0x1B37) {
+        if (!room(c, 1)) return 0;
+        x86_popf(c);
+        c->icount += 1;
+        c->ip = 0x1B38;
+        return 1;
+    }
+    if (!room(c, 1)) return 0;
+    near_ret(c);
+    c->icount += 1;
+    return 1;
+}
+static int asound_117_dsp_command_write(machine_t *m)          /* 1A18, 1A2C, 1A2D, 1A3D, 1A45, 1A47 */
+{
+    cpu_t *c = &m->cpu;
+    switch (c->ip) {
+    case 0x1A18:
+        if (!room(c, 9)) return 0;
+        x86_pushf(c);
+        x86_push_reg(c, R_SI);
+        set_r8(c, R_AH, 0xD0);
+        c->r[R_BX] = 0x190E;
+        c->r[R_CX] = (uint16_t)alu_op(c, 5, c->r[R_CX], c->r[R_CX], 1);
+        c->r[R_DX] = ds_get(c, 0x0058);
+        set_r8(c, R_DL, (uint8_t)alu_op(c, 0, get_r8(c, R_DL), 0x0C, 0));
+        c->r[R_SI] = 0x1000;
+        c->icount += 8;
+        x86_sti(c);                                               /* the interrupt shadow starts at the STI's own clock */
+        c->icount += 1;
+        c->ip = 0x1A2D;
+        return 1;
+    case 0x1A2C:
+        if (!room(c, 1)) return 0;
+        x86_sti(c);
+        c->icount += 1;
+        c->ip = 0x1A2D;
+        return 1;
+    case 0x1A2D:
+        if (!room(c, 6 + IO_SLACK(1))) return 0;
+        alu_op(c, 7, get_r8(c, R_CL), ds_get8(c, c->r[R_BX]), 0);
+        c->icount += 2;                                           /* cmp cl,[bx] / je 1A45 */
+        if (x86_cond(c, 4)) { c->ip = 0x1A45; return 1; }
+        x86_cli(c);
+        c->icount += 1;
+        x86_in(c, c->r[R_DX], 0);
+        c->icount += 1;
+        set_r8(c, R_AL, (uint8_t)alu_op(c, 1, get_r8(c, R_AL), get_r8(c, R_AL), 0));
+        c->icount += 2;                                           /* or al,al / js 1A3D */
+        if (x86_cond(c, 8)) { c->ip = 0x1A3D; return 1; }
+        if (!room(c, 2)) { c->ip = 0x1A37; return 1; }
+        c->r[R_SI] = (uint16_t)alu_dec(c, c->r[R_SI], 1);
+        c->icount += 2;                                           /* dec si / jne 1A2C */
+        if (x86_cond(c, 5)) { c->ip = 0x1A2C; return 1; }
+        if (!room(c, 1)) { c->ip = 0x1A3A; return 1; }
+        c->icount += 1;                                           /* jmp 1A45 */
+        c->ip = 0x1A45;
+        return 1;
+    case 0x1A3D:
+        if (!room(c, 3 + IO_SLACK(1))) return 0;
+        for (;;) {
+            SM4_NEED(3 + IO_SLACK(1), 0x1A3D);
+            x86_in(c, c->r[R_DX], 0);
+            set_r8(c, R_AL, (uint8_t)alu_op(c, 1, get_r8(c, R_AL), get_r8(c, R_AL), 0));
+            c->icount += 3;                                       /* in / or / js 1A3D */
+            if (!x86_cond(c, 8)) break;
+        }
+        SM4_NEED(2 + IO_SLACK(1), 0x1A42);
+        set_r8(c, R_AL, get_r8(c, R_AH));
+        c->icount += 1;
+        x86_out(c, c->r[R_DX], 0);
+        c->icount += 1;
+        c->ip = 0x1A45;
+        return 1;
+    case 0x1A45:
+        if (!room(c, 2)) return 0;
+        c->r[R_SI] = cpu_pop16(c);
+        x86_popf(c);
+        c->icount += 2;
+        c->ip = 0x1A47;
+        return 1;
+    default:                                                      /* 1A47 */
+        if (!room(c, 1)) return 0;
+        near_ret(c);
+        c->icount += 1;
+        return 1;
+    }
+}
+
+/* ASOUND.117 Sound Blaster interrupt handlers (the driver's code segment is its data segment):
+ *   1B39  the card's IRQ during the DMA test: PUSH AX, DX; DX = CS:[0058h] + 0Eh; IN AL,DX (acknowledge); CS:[190Dh] = 1; AL = 20h; OUT 20h,AL (the EOI wakes the
+ *         run loop); 1B4E POP DX, AX; IRET
+ *   1B51  the card's IRQ during playback: save nine registers, CLD, STI (own entry); DS = ES = CS; acknowledge; when the block count [1924h] is not zero, clear it and
+ *         start the next transfer through 1C3Bh with DL = [1926h] + 1; else 1BE3 takes the next block and, when the list ends (ZF set), 1AF6 unhooks; then the
+ *         EOI (AL = 20h, OUT 20h,AL: the wake), 1B90 restores the nine registers and IRETs. Callees: 1C3B, 1BE3, 1AF6 (original code or fixture stubs). */
+#define ASI_RUN(call_) do { const uint64_t until_ = m->run_until; if (m->run_until > c->stop_at) m->run_until = c->stop_at; \
+    const int returned_ = (call_); m->run_until = until_; if (!returned_) return 1; } while (0)
+static int asound_117_sb_irq_acknowledge(machine_t *m)         /* 1B39, 1B4E */
+{
+    cpu_t *c = &m->cpu;
+    if (c->ip == 0x1B39) {
+        if (!room(c, 8 + IO_SLACK(2))) return 0;
+        x86_push_reg(c, R_AX);
+        x86_push_reg(c, R_DX);
+        c->r[R_DX] = seg_read16(c, c->seg[S_CS], 0x0058);
+        set_r8(c, R_DL, (uint8_t)alu_op(c, 0, get_r8(c, R_DL), 0x0E, 0));
+        c->icount += 4;
+        x86_in(c, c->r[R_DX], 0);
+        mem_write8(c, phys(c->seg[S_CS], 0x190D), 0x01);
+        set_r8(c, R_AL, 0x20);
+        c->icount += 3;
+        x86_out(c, 0x20, 0);
+        c->icount += 1;
+        c->ip = 0x1B4E;
+        if (!room(c, 4)) return 1;
+    } else if (!room(c, 4)) {
+        return 0;
+    }
+    c->r[R_DX] = cpu_pop16(c);
+    c->r[R_AX] = cpu_pop16(c);
+    c->icount += 2;
+    return sfx_isr_iret(c);
+}
+static int asound_117_sb_block_irq(machine_t *m)               /* 1B51, 1B5C, 1B84, 1B8C, 1B90 */
+{
+    cpu_t *c = &m->cpu;
+    switch (c->ip) {
+    case 0x1B51:
+        if (!room(c, 11)) return 0;
+        cpu_push16(c, c->seg[S_DS]);
+        cpu_push16(c, c->seg[S_ES]);
+        x86_push_reg(c, R_AX); x86_push_reg(c, R_BX); x86_push_reg(c, R_CX); x86_push_reg(c, R_DX);
+        x86_push_reg(c, R_DI); x86_push_reg(c, R_SI); x86_push_reg(c, R_BP);
+        c->flags = (uint16_t)(c->flags & (uint16_t)~F_DF);
+        c->icount += 10;
+        x86_sti(c);                                               /* the interrupt shadow starts at the STI's own clock */
+        c->icount += 1;
+        c->ip = 0x1B5C;
+        return 1;
+    case 0x1B5C:
+        if (!room(c, 6 + IO_SLACK(1))) return 0;
+        c->r[R_AX] = c->seg[S_CS];
+        c->seg[S_DS] = c->r[R_AX];
+        c->seg[S_ES] = c->r[R_AX];
+        c->r[R_DX] = ds_get(c, 0x0058);
+        set_r8(c, R_DL, (uint8_t)alu_op(c, 0, get_r8(c, R_DL), 0x0E, 0));
+        c->icount += 5;                                           /* mov ax,cs / mov ds,ax / mov es,ax / mov dx / add dl */
+        x86_in(c, c->r[R_DX], 0);
+        c->icount += 1;
+        SM4_NEED(3, 0x1B6A);
+        c->r[R_CX] = ds_get(c, 0x1924);
+        c->r[R_CX] = (uint16_t)alu_op(c, 1, c->r[R_CX], c->r[R_CX], 1);
+        c->icount += 3;                                           /* mov cx,[1924] / or cx,cx / je 1B84 */
+        if (!x86_cond(c, 4)) {
+            SM4_NEED(4, 0x1B72);
+            c->r[R_AX] = 0;
+            ds_put(c, 0x1924, c->r[R_AX]);
+            c->r[R_DX] = ds_get(c, 0x1926);
+            set_r8(c, R_DL, (uint8_t)alu_inc(c, get_r8(c, R_DL), 0));
+            c->icount += 4;
+            SM4_NEED(1, 0x1B7E);
+            ASI_RUN(guest_call_pop(m, 0x1C3B, 0x1B81, 0));
+            SM4_NEED(1, 0x1B81);
+            c->icount += 1;                                       /* jmp 1B8C */
+            goto eoi;
+        }
+        c->ip = 0x1B84;
+        /* fall into the block-list arm */
+    case 0x1B84:
+        if (!room(c, 1)) return 0;
+        ASI_RUN(guest_call_pop(m, 0x1BE3, 0x1B87, 0));
+        SM4_NEED(1, 0x1B87);
+        c->icount += 1;                                           /* jne 1B8C */
+        if (!x86_cond(c, 5)) {
+            SM4_NEED(1, 0x1B89);
+            ASI_RUN(guest_call_pop(m, 0x1AF6, 0x1B8C, 0));
+        }
+        goto eoi;
+    case 0x1B8C:
+        if (!room(c, 2 + IO_SLACK(1))) return 0;
+    eoi:
+        SM4_NEED(2 + IO_SLACK(1), 0x1B8C);
+        set_r8(c, R_AL, 0x20);
+        c->icount += 1;
+        x86_out(c, 0x20, 0);                                      /* the EOI wakes the run loop */
+        c->icount += 1;
+        c->ip = 0x1B90;
+        if (!room(c, 10)) return 1;
+        goto restore;
+    default:                                                      /* 1B90 */
+        if (!room(c, 10)) return 0;
+    restore:
+        c->r[R_BP] = cpu_pop16(c); c->r[R_SI] = cpu_pop16(c); c->r[R_DI] = cpu_pop16(c); c->r[R_DX] = cpu_pop16(c);
+        c->r[R_CX] = cpu_pop16(c); c->r[R_BX] = cpu_pop16(c); c->r[R_AX] = cpu_pop16(c);
+        c->seg[S_ES] = cpu_pop16(c);
+        c->seg[S_DS] = cpu_pop16(c);
+        c->icount += 9;
+        return sfx_isr_iret(c);
+    }
+}
+#undef ASI_RUN
+
+/* P2v2 batch 2 (2 December 2026): the small entries of the sound drivers that earlier batches left.
+ *   far getters   MOV AX,CS:[word]; RETF (the driver headers' words) and the bare RETFs between them
+ *   jump stubs    a lone JMP rel16 in front of a switch arm (ASOUND.LOG 1070 107C, RSOUND.LOG 0DA0 0DAC)
+ *   NOP entries   the padding byte in front of an arm
+ *   speaker off   IN AL,61h; AND AL,0FCh; OUT 61h,AL; JMP $+2; RET (ISOUND.117 07E0, RSOUND.117 0606)
+ *   0C22          ISOUND.117: the BIOS keyboard buffer test (AX = [0040:001A], compare with [0040:001C]; ZF set when empty)
+ *   0C19          RSOUND.117: when [1522h] is not FFFFh set [1522h] and [1520h] to FFFFh
+ *   0E9E          RSOUND.117: NOP, DX = 7, BX = 235Ch, jump to 0EE2;  1246: AX = [152Ah], jump to 1252
+ *   MPU tail      POP AX, DX, DS; IRET (RSOUND.117 0D56, RSOUND.LOG 03F6): the last block of the MPU-401 handler after its EOI wake */
+static int sfx_cs_word_far(machine_t *m, uint16_t off)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 2)) return 0;
+    c->r[R_AX] = seg_read16(c, c->seg[S_CS], off);
+    far_ret(c);
+    c->icount += 2;
+    return 1;
+}
+static int isound_117_get_header_word_far(machine_t *m) { return sfx_cs_word_far(m, 0x0002); }
+static int isound_log_get_cs_word_0251(machine_t *m) { return sfx_cs_word_far(m, 0x0251); }
+static int asound_log_get_cs_word_0050(machine_t *m) { return sfx_cs_word_far(m, 0x0050); }
+static int rsound_log_get_cs_word_0059(machine_t *m) { return sfx_cs_word_far(m, 0x0059); }
+static int sfx_bare_retf(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 1)) return 0;
+    far_ret(c);
+    c->icount += 1;
+    return 1;
+}
+static int sfx_nop_entry(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 1)) return 0;
+    c->icount += 1;
+    c->ip = (uint16_t)(c->ip + 1);
+    return 1;
+}
+#define SFX_JMP_STUB(fn_, target_) static int fn_(machine_t *m) { cpu_t *c = &m->cpu; if (!room(c, 1)) return 0; c->icount += 1; c->ip = (target_); return 1; }
+SFX_JMP_STUB(asound_log_jmp_109e, 0x109E)
+SFX_JMP_STUB(rsound_log_jmp_0dd4, 0x0DD4)
+#undef SFX_JMP_STUB
+static int sfx_speaker_off(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 5 + IO_SLACK(2))) return 0;
+    x86_in(c, 0x61, 0);
+    c->icount += 1;
+    set_r8(c, R_AL, (uint8_t)alu_op(c, 4, get_r8(c, R_AL), 0xFC, 0));
+    c->icount += 1;
+    x86_out(c, 0x61, 0);
+    c->icount += 2;                                               /* out / jmp $+2 */
+    near_ret(c);
+    c->icount += 1;
+    return 1;
+}
+static int isound_117_keyboard_buffer_empty(machine_t *m)      /* 0C22 */
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 7)) return 0;
+    cpu_push16(c, c->seg[S_ES]);
+    c->r[R_AX] = (uint16_t)alu_op(c, 6, c->r[R_AX], c->r[R_AX], 1);
+    c->seg[S_ES] = c->r[R_AX];
+    c->r[R_AX] = seg_read16(c, c->seg[S_ES], 0x041A);
+    alu_op(c, 7, c->r[R_AX], seg_read16(c, c->seg[S_ES], 0x041C), 1);
+    c->seg[S_ES] = cpu_pop16(c);
+    near_ret(c);
+    c->icount += 7;
+    return 1;
+}
+static int rsound_117_clear_flags_1520_1522(machine_t *m)      /* 0C19 */
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 5)) return 0;
+    alu_op(c, 7, ds_get(c, 0x1522), 0xFFFF, 1);
+    c->icount += 2;                                               /* cmp / je 0C2C */
+    if (!x86_cond(c, 4)) {
+        ds_put(c, 0x1522, 0xFFFF);
+        ds_put(c, 0x1520, 0xFFFF);
+        c->icount += 2;
+    }
+    near_ret(c);
+    c->icount += 1;
+    return 1;
+}
+static int rsound_117_nop_dx7_bx235c_jump(machine_t *m)        /* 0E9E */
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 4)) return 0;
+    c->r[R_DX] = 0x0007;
+    c->r[R_BX] = 0x235C;
+    c->icount += 4;
+    c->ip = 0x0EE2;
+    return 1;
+}
+static int rsound_117_ax_from_152a_jump(machine_t *m)          /* 1246 */
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 2)) return 0;
+    c->r[R_AX] = ds_get(c, 0x152A);
+    c->icount += 2;
+    c->ip = 0x1252;
+    return 1;
+}
+static int isound_log_pop_bx_ax_ret(machine_t *m)              /* 00DA */
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 3)) return 0;
+    c->r[R_BX] = cpu_pop16(c);
+    c->r[R_AX] = cpu_pop16(c);
+    near_ret(c);
+    c->icount += 3;
+    return 1;
+}
+/* Two driver wait loops (each pass is charged as the original runs it; when the room runs out the body parks
+ * at the loop head and the original goes on, so interrupts are taken at the same clock):
+ *   ASOUND.117 19D3  CMP BYTE [190Dh],0 / JNE 19DF / LOOP 19D3 (CX passes), then AX = 3 and on to 19DF
+ *   ISOUND.117 0B57  CMP CL,0 / JE 0B57, after the engine start's STI; the interrupt handlers end it, so it
+ *                    ends here when CL is not zero and otherwise parks */
+static int asound_117_wait_190d(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    for (;;) {
+        if (!room(c, 3)) { c->ip = 0x19D3; return 1; }
+        alu_op(c, 7, ds_get8(c, 0x190D), 0, 0);
+        c->icount += 1;
+        if (!(c->flags & F_ZF)) { c->icount += 1; c->ip = 0x19DF; return 1; }       /* jne taken */
+        c->icount += 1;
+        c->r[R_CX] = (uint16_t)(c->r[R_CX] - 1);
+        c->icount += 1;
+        if (c->r[R_CX] == 0) {
+            if (!room(c, 1)) { c->ip = 0x19DC; return 1; }
+            c->r[R_AX] = 3;
+            c->icount += 1;
+            c->ip = 0x19DF;
+            return 1;
+        }
+    }
+}
+static int isound_117_wait_cl(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    for (;;) {
+        if (!room(c, 2)) { c->ip = 0x0B57; return 1; }
+        alu_op(c, 7, get_r8(c, R_CL), 0, 0);
+        c->icount += 2;
+        if (!(c->flags & F_ZF)) { c->ip = 0x0B5C; return 1; }
+    }
+}
+static int rsound_mpu_irq_tail(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 4)) return 0;
+    c->r[R_AX] = cpu_pop16(c);
+    c->r[R_DX] = cpu_pop16(c);
+    c->seg[S_DS] = cpu_pop16(c);
+    c->icount += 3;
+    return sfx_isr_iret(c);
+}
 
 /* ISOUND.LOG 0000:0161 (near, no arguments): reset the PC-speaker driver's state and silence the speaker.
  * DS is the driver's data segment. The routine clears, in this order, the words [78], [82], the bytes
@@ -120675,6 +121085,63 @@ static const recomp_override MATCHED[] = {
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x1C94, asound_117_sb_pause, "Sound Blaster driver pause: when playing, the DSP pause write", 1 },
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x1CA4, asound_117_sb_resume, "Sound Blaster driver resume: when playing, DSP command D4h", 1 },
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x1CBF, asound_117_sb_halt_and_chip_off, "Sound Blaster driver close: halt, then the chip command with AL = 0", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x0183, asound_117_fill_four_bytes, "Sound Blaster driver: set the four bytes at DS:BX to AL", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x05B9, asound_117_lea_bx_19be_jump, "Sound Blaster driver command: BX = 19BEh, hand back at 05E7", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x0C29, asound_117_get_header_word_far, "Sound Blaster driver far entry: AX = the header word CS:[000Eh]", 2 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x1721, asound_117_nop_jump_1754, "Sound Blaster driver command interpreter: the padding NOP in front of an arm, jump to 1754", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x1AF5, asound_117_ret_after_popf, "Sound Blaster IRQ hook: the RET after the POPF", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x1B37, asound_117_ret_after_popf, "Sound Blaster IRQ unhook: the POPF of the join, hand back at the RET", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x1B38, asound_117_ret_after_popf, "Sound Blaster IRQ unhook: the RET of the join", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x1A18, asound_117_dsp_command_write, "Sound Blaster: DSP command write with a time-out, prefix up to the STI", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x1A2C, asound_117_dsp_command_write, "Sound Blaster DSP command write: the loop-head STI", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x1A2D, asound_117_dsp_command_write, "Sound Blaster DSP command write: state test, status read and retry count", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x1A3D, asound_117_dsp_command_write, "Sound Blaster DSP command write: wait for the status bit to clear, write the command", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x1A45, asound_117_dsp_command_write, "Sound Blaster DSP command write: POP SI, POPF", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x1A47, asound_117_dsp_command_write, "Sound Blaster DSP command write: RET", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x1B39, asound_117_sb_irq_acknowledge, "Sound Blaster IRQ during the DMA test: acknowledge, set [190Dh], EOI, IRET", 3 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x1B4E, asound_117_sb_irq_acknowledge, "Sound Blaster IRQ during the DMA test: POP DX, AX, IRET", 3 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x1B51, asound_117_sb_block_irq, "Sound Blaster block IRQ: save the registers, CLD, STI", 3 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x1B5C, asound_117_sb_block_irq, "Sound Blaster block IRQ: acknowledge; start the next transfer or take the next block", 3 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x1B84, asound_117_sb_block_irq, "Sound Blaster block IRQ: take the next block through 1BE3, unhook through 1AF6 when the list ends", 3 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x1B8C, asound_117_sb_block_irq, "Sound Blaster block IRQ: EOI", 3 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x1B90, asound_117_sb_block_irq, "Sound Blaster block IRQ: restore the registers, IRET", 3 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x19D3, asound_117_wait_190d, "Sound Blaster driver: wait for the flag byte [190Dh] to become non-zero (at most 4000h passes), AX = 3 when it did not", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0B57, isound_117_wait_cl, "sound-effect engine start: wait for CL to become non-zero (the interrupt handlers set it)", 1 },
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x0633, sfx_bare_retf, "ASOUND.LOG: bare RETF between the driver header getters", 2 },
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x0634, sfx_bare_retf, "ASOUND.LOG: bare RETF between the driver header getters", 2 },
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x0639, sfx_bare_retf, "ASOUND.LOG: bare RETF between the driver header getters", 2 },
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x063A, sfx_bare_retf, "ASOUND.LOG: bare RETF between the driver header getters", 2 },
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x063B, sfx_bare_retf, "ASOUND.LOG: bare RETF between the driver header getters", 2 },
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x063C, sfx_bare_retf, "ASOUND.LOG: bare RETF between the driver header getters", 2 },
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x0635, asound_log_get_cs_word_0050, "ASOUND.LOG far entry: AX = the header word CS:[0050h]", 2 },
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x1070, asound_log_jmp_109e, "ASOUND.LOG: lone JMP to 109E in front of a switch arm", 1 },
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x107C, asound_log_jmp_109e, "ASOUND.LOG: switch default arm, JMP to 109E", 1 },
+    { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x062F, sfx_bare_retf, "RSOUND.LOG: bare RETF between the driver header getters", 2 },
+    { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x0630, sfx_bare_retf, "RSOUND.LOG: bare RETF between the driver header getters", 2 },
+    { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x0635, sfx_bare_retf, "RSOUND.LOG: bare RETF between the driver header getters", 2 },
+    { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x0636, sfx_bare_retf, "RSOUND.LOG: bare RETF between the driver header getters", 2 },
+    { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x0637, sfx_bare_retf, "RSOUND.LOG: bare RETF between the driver header getters", 2 },
+    { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x0638, sfx_bare_retf, "RSOUND.LOG: bare RETF between the driver header getters", 2 },
+    { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x0631, rsound_log_get_cs_word_0059, "RSOUND.LOG far entry: AX = the header word CS:[0059h]", 2 },
+    { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x0DA0, rsound_log_jmp_0dd4, "RSOUND.LOG: lone JMP to 0DD4 in front of a switch arm", 1 },
+    { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x0DAC, rsound_log_jmp_0dd4, "RSOUND.LOG: switch default arm, JMP to 0DD4", 1 },
+    { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x03F6, rsound_mpu_irq_tail, "RSOUND.LOG MPU-401 handler tail: POP AX, DX, DS, IRET", 3 },
+    { "matched", "ISOUND.LOG", ISOUND_LOG_47304, 0x0000, 0x00D5, isound_log_get_cs_word_0251, "ISOUND.LOG far entry: AX = the header word CS:[0251h]", 2 },
+    { "matched", "ISOUND.LOG", ISOUND_LOG_47304, 0x0000, 0x00DA, isound_log_pop_bx_ax_ret, "ISOUND.LOG: POP BX, POP AX, RET", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x00AD, isound_117_get_header_word_far, "PC-speaker driver far entry: AX = the header word CS:[0002h]", 2 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x06BA, isound_117_lea_bx_jump, "PC-speaker command: BX = effect record 0190h, hand back at 0443", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x07E0, sfx_speaker_off, "PC-speaker driver: speaker off (port 61h bits 0 and 1 cleared), RET", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0A6D, sfx_nop_entry, "PC-speaker driver: padding NOP", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0C22, isound_117_keyboard_buffer_empty, "PC-speaker driver: BIOS keyboard buffer test, ZF set when empty", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0606, sfx_speaker_off, "Roland driver: speaker off (port 61h bits 0 and 1 cleared), RET", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0893, sfx_nop_entry, "Roland driver: padding NOP", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0C19, rsound_117_clear_flags_1520_1522, "Roland driver: when [1522h] is not FFFFh set [1522h] and [1520h] to FFFFh", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0D56, rsound_mpu_irq_tail, "RSOUND.117 MPU-401 handler tail: POP AX, DX, DS, IRET", 3 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0E9E, rsound_117_nop_dx7_bx235c_jump, "Roland driver command: DX = 7, BX = 235Ch, hand back at 0EE2", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x1246, rsound_117_ax_from_152a_jump, "Roland driver: AX = [152Ah], hand back at 1252", 1 },
+    { "matched", "MGRAPHIC.EXE", MGRAPHIC_47304, 0x019C, 0x0495, mgraphic_cs_word_to_ax, "far: AX = the library code-segment word at CS:[047A], then return", 2 },
+    { "matched", "MGRAPHIC.EXE", MGRAPHIC_47304, 0x019C, 0x049A, mgraphic_cs_word_to_ax, "far: AX = the library code-segment word at CS:[047C], then return", 2 },
+    { "matched", "MGRAPHIC.EXE", MGRAPHIC_47304, 0x019C, 0x049F, mgraphic_cs_word_to_ax, "far: AX = the library code-segment word at CS:[047E], then return", 2 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x0321, asound_log_write_voice_frequency_pair, "AdLib driver: write voice frequency registers A0h+voice and B0h+voice (key-on bit set) through the register write 0300", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x0A00, asound_log_write_depth_flag, "write the depth register 08h: 40h when the flag byte [0402] is non-zero, else 0", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x0AEC, asound_log_write_sustain_release, "write the sustain/release register: 80h + voice offset, record byte 2 as the high nibble, byte 3 low nibble", 1 },

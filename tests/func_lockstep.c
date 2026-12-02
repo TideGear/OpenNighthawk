@@ -549,6 +549,19 @@ static const interrupt_frame_fixture *interrupt_frame(const recomp_override *o)
  * bytes below it (saved BP, locals, saved registers), which the fixture fills, so its own pushes
  * do not overwrite locals it reads later. Its RET still comes with SP back at the return address. */
 static const struct { const char *module; uint16_t seg, ip, frame; } LIVE_FRAMES[] = {
+    { "RSOUND.LOG", 0x0000, 0x03F6, 6 },
+    { "ISOUND.LOG", 0x0000, 0x00DA, 4 },
+    { "RSOUND.117", 0x023E, 0x0D56, 6 },
+    { "ASOUND.117", 0x01B6, 0x1B37, 2 },
+    { "ASOUND.117", 0x01B6, 0x1A2C, 4 },
+    { "ASOUND.117", 0x01B6, 0x1A2D, 4 },
+    { "ASOUND.117", 0x01B6, 0x1A3D, 4 },
+    { "ASOUND.117", 0x01B6, 0x1A45, 4 },
+    { "ASOUND.117", 0x01B6, 0x1B4E, 4 },
+    { "ASOUND.117", 0x01B6, 0x1B5C, 18 },
+    { "ASOUND.117", 0x01B6, 0x1B84, 18 },
+    { "ASOUND.117", 0x01B6, 0x1B8C, 18 },
+    { "ASOUND.117", 0x01B6, 0x1B90, 18 },
     { "SETUP.EXE", 0x0237, 0x0094, 0x000E }, /* joystick poll after its STI, in 005C's frame: seven saved registers */
     { "SETUP.EXE", 0x0000, 0x174B, 0x0006 }, /* p2fs: exit's returning tail in _cexit's frame: saved DI, SI, BP under the return address */
     { "SETUP.EXE", 0x0000, 0x172B, 0x0002 }, /* p2fs: exit's null-check arm: its saved CX word sits under the return address */
@@ -1090,6 +1103,15 @@ static const struct { const char *module; uint16_t seg, ip, from, span; } SPANS_
 
 static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "ASOUND.LOG", 0x00B4, 0x00B4, 0x000D },
+    { "ASOUND.117", 0x0183, 0x0183, 0x000C },
+    { "ASOUND.117", 0x05B9, 0x05B9, 0x0006 },
+    { "ASOUND.117", 0x0C29, 0x0C29, 0x0005 },
+    { "ASOUND.117", 0x1721, 0x1721, 0x0004 },
+    { "ASOUND.117", 0x1AF5, 0x1AF5, 0x0001 },
+    { "ASOUND.117", 0x1B37, 0x1B37, 0x0002 },
+    { "ASOUND.117", 0x1A18, 0x1A18, 0x0030 },
+    { "ASOUND.117", 0x1B39, 0x1B39, 0x0018 },
+    { "ASOUND.117", 0x1B51, 0x1B51, 0x004A },
     { "ASOUND.LOG", 0x00AC, 0x00AC, 0x0015 },
     { "ASOUND.117", 0x0AC4, 0x0AC4, 0x003D },
     { "SETUP.EXE", 0x0DAE, 0x0DAE, 0x0019 },
@@ -1463,6 +1485,9 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "ISOUND.117", 0x06A5, 0x06A5, 0x0007 },
     { "ISOUND.117", 0x06AC, 0x06AC, 0x0007 },
     { "ISOUND.117", 0x06B3, 0x06B3, 0x0007 },
+    { "ISOUND.117", 0x06BA, 0x06BA, 0x0007 },
+    { "ISOUND.117", 0x0B57, 0x0B57, 0x0005 },
+    { "ASOUND.117", 0x19D3, 0x19D3, 0x000C },
     { "ISOUND.117", 0x06C1, 0x06C1, 0x0007 },
     { "ISOUND.117", 0x06F6, 0x06F6, 0x0007 },
     { "ISOUND.117", 0x06FD, 0x06FD, 0x0007 },
@@ -1603,6 +1628,7 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "ASOUND.117", 0x05A5, 0x05A5, 0x0014 },
     { "ISOUND.117", 0x0626, 0x0626, 0x0008 },
     { "ISOUND.117", 0x05A4, 0x05A4, 0x0026 },
+    { "ISOUND.117", 0x00AD, 0x00AD, 0x0005 },
     { "RSOUND.117", 0x0E2A, 0x0E2A, 0x0022 },
     { "ASOUND.117", 0x0839, 0x0839, 0x001E },
     { "ISOUND.117", 0x0102, 0x00CB, 0x0075 },
@@ -2983,6 +3009,63 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "ASOUND.117", 0x01B6, 0x1C94, 0x0010, 6, 6, "Sound Blaster driver pause: when playing, the DSP pause write" },
     { "ASOUND.117", 0x01B6, 0x1CA4, 0x001B, 10, 10, "Sound Blaster driver resume: when playing, DSP command D4h" },
     { "ASOUND.117", 0x01B6, 0x1CBF, 0x000B, 5, 5, "Sound Blaster driver close: halt, then the chip command with AL = 0" },
+    { "ASOUND.117", 0x01B6, 0x0183, 0x000C, 5, 5, "Sound Blaster driver: set the four bytes at DS:BX to AL" },
+    { "ASOUND.117", 0x01B6, 0x05B9, 0x0006, 2, 2, "Sound Blaster driver command: BX = 19BEh, hand back at 05E7", 0x05E7, 2 },
+    { "ASOUND.117", 0x01B6, 0x0C29, 0x0005, 2, 2, "Sound Blaster driver far entry: AX = the header word CS:[000Eh]" },
+    { "ASOUND.117", 0x01B6, 0x1721, 0x0004, 2, 2, "Sound Blaster command interpreter: the padding NOP in front of an arm, jump to 1754", 0x1754, 2 },
+    { "ASOUND.117", 0x01B6, 0x1AF5, 0x0001, 1, 1, "Sound Blaster IRQ hook: the RET after the POPF" },
+    { "ASOUND.117", 0x01B6, 0x1B37, 0x0001, 1, 1, "Sound Blaster IRQ unhook: the POPF of the join, hand back at the RET", 0x1B38, 1 },
+    { "ASOUND.117", 0x01B6, 0x1B38, 0x0001, 1, 1, "Sound Blaster IRQ unhook: the RET of the join" },
+    { "ASOUND.117", 0x01B6, 0x1A18, 0x0015, 9, 9, "Sound Blaster: DSP command write with a time-out, prefix up to the STI", 0x1A2D, 9 },
+    { "ASOUND.117", 0x01B6, 0x1A2C, 0x0001, 1, 1, "Sound Blaster DSP command write: the loop-head STI", 0x1A2D, 1 },
+    { "ASOUND.117", 0x01B6, 0x1A2D, 0x000F, 9, 9, "Sound Blaster DSP command write: state test, status read and retry count", 0x1A45, 0xFFFFFFFFu },
+    { "ASOUND.117", 0x01B6, 0x1A3D, 0x0008, 5, 5, "Sound Blaster DSP command write: wait for the status bit to clear, write the command", 0x1A45, 0xFFFFFFFFu },
+    { "ASOUND.117", 0x01B6, 0x1A45, 0x0002, 2, 2, "Sound Blaster DSP command write: POP SI, POPF", 0x1A47, 2 },
+    { "ASOUND.117", 0x01B6, 0x1A47, 0x0001, 1, 1, "Sound Blaster DSP command write: RET" },
+    { "ASOUND.117", 0x01B6, 0x1B39, 0x0018, 11, 11, "Sound Blaster IRQ during the DMA test: acknowledge, set [190Dh], EOI, IRET" },
+    { "ASOUND.117", 0x01B6, 0x1B4E, 0x0003, 3, 3, "Sound Blaster IRQ during the DMA test: POP DX, AX, IRET" },
+    { "ASOUND.117", 0x01B6, 0x1B51, 0x000B, 11, 11, "Sound Blaster block IRQ: save the registers, CLD, STI", 0x1B5C, 11 },
+    { "ASOUND.117", 0x01B6, 0x1B5C, 0x0027, 15, 15, "Sound Blaster block IRQ: acknowledge; start the next transfer or take the next block", 0x1B8C, 0xFFFFFFFFu },
+    { "ASOUND.117", 0x01B6, 0x1B84, 0x0008, 3, 3, "Sound Blaster block IRQ: take the next block through 1BE3, unhook through 1AF6 when the list ends", 0x1B8C, 0xFFFFFFFFu },
+    { "ASOUND.117", 0x01B6, 0x1B8C, 0x0004, 2, 2, "Sound Blaster block IRQ: EOI", 0x1B90, 2 },
+    { "ASOUND.117", 0x01B6, 0x1B90, 0x000A, 10, 10, "Sound Blaster block IRQ: restore the registers, IRET" },
+    { "ASOUND.117", 0x01B6, 0x19D3, 0x000C, 4, 2, "Sound Blaster driver: wait for the flag byte [190Dh] to become non-zero (at most 4000h passes), AX = 3 when it did not", 0x19DF, 0xFFFFFFFFu },
+    { "ISOUND.117", 0x019C, 0x0B57, 0x0005, 2, 2, "sound-effect engine start: wait for CL to become non-zero (the interrupt handlers set it)", 0x0B5C, 0xFFFFFFFFu },
+    { "ASOUND.LOG", 0x0000, 0x0633, 0x0001, 1, 1, "ASOUND.LOG: bare RETF between the driver header getters" },
+    { "ASOUND.LOG", 0x0000, 0x0634, 0x0001, 1, 1, "ASOUND.LOG: bare RETF between the driver header getters" },
+    { "ASOUND.LOG", 0x0000, 0x0639, 0x0001, 1, 1, "ASOUND.LOG: bare RETF between the driver header getters" },
+    { "ASOUND.LOG", 0x0000, 0x063A, 0x0001, 1, 1, "ASOUND.LOG: bare RETF between the driver header getters" },
+    { "ASOUND.LOG", 0x0000, 0x063B, 0x0001, 1, 1, "ASOUND.LOG: bare RETF between the driver header getters" },
+    { "ASOUND.LOG", 0x0000, 0x063C, 0x0001, 1, 1, "ASOUND.LOG: bare RETF between the driver header getters" },
+    { "ASOUND.LOG", 0x0000, 0x0635, 0x0004, 1, 1, "ASOUND.LOG far entry: AX = the header word CS:[0050h]" },
+    { "ASOUND.LOG", 0x0000, 0x1070, 0x0003, 1, 1, "ASOUND.LOG: lone JMP to 109E in front of a switch arm", 0x109E, 1 },
+    { "ASOUND.LOG", 0x0000, 0x107C, 0x0003, 1, 1, "ASOUND.LOG: switch default arm, JMP to 109E", 0x109E, 1 },
+    { "RSOUND.LOG", 0x0000, 0x062F, 0x0001, 1, 1, "RSOUND.LOG: bare RETF between the driver header getters" },
+    { "RSOUND.LOG", 0x0000, 0x0630, 0x0001, 1, 1, "RSOUND.LOG: bare RETF between the driver header getters" },
+    { "RSOUND.LOG", 0x0000, 0x0635, 0x0001, 1, 1, "RSOUND.LOG: bare RETF between the driver header getters" },
+    { "RSOUND.LOG", 0x0000, 0x0636, 0x0001, 1, 1, "RSOUND.LOG: bare RETF between the driver header getters" },
+    { "RSOUND.LOG", 0x0000, 0x0637, 0x0001, 1, 1, "RSOUND.LOG: bare RETF between the driver header getters" },
+    { "RSOUND.LOG", 0x0000, 0x0638, 0x0001, 1, 1, "RSOUND.LOG: bare RETF between the driver header getters" },
+    { "RSOUND.LOG", 0x0000, 0x0631, 0x0004, 1, 1, "RSOUND.LOG far entry: AX = the header word CS:[0059h]" },
+    { "RSOUND.LOG", 0x0000, 0x0DA0, 0x0003, 1, 1, "RSOUND.LOG: lone JMP to 0DD4 in front of a switch arm", 0x0DD4, 1 },
+    { "RSOUND.LOG", 0x0000, 0x0DAC, 0x0003, 1, 1, "RSOUND.LOG: switch default arm, JMP to 0DD4", 0x0DD4, 1 },
+    { "RSOUND.LOG", 0x0000, 0x03F6, 0x0004, 4, 4, "RSOUND.LOG MPU-401 handler tail: POP AX, DX, DS, IRET" },
+    { "ISOUND.LOG", 0x0000, 0x00D5, 0x0005, 2, 2, "ISOUND.LOG far entry: AX = the header word CS:[0251h]" },
+    { "ISOUND.LOG", 0x0000, 0x00DA, 0x0003, 3, 3, "ISOUND.LOG: POP BX, POP AX, RET" },
+    { "ISOUND.117", 0x019C, 0x00AD, 0x0005, 2, 2, "PC-speaker driver far entry: AX = the header word CS:[0002h]" },
+    { "ISOUND.117", 0x019C, 0x06BA, 0x0007, 2, 2, "PC-speaker command: BX = effect record 0190h, hand back at 0443", 0x0443, 2 },
+    { "ISOUND.117", 0x019C, 0x07E0, 0x0009, 5, 5, "PC-speaker driver: speaker off (port 61h bits 0 and 1 cleared), RET" },
+    { "ISOUND.117", 0x019C, 0x0A6D, 0x0001, 1, 1, "PC-speaker driver: padding NOP", 0x0A6E, 1 },
+    { "ISOUND.117", 0x019C, 0x0C22, 0x0010, 7, 7, "PC-speaker driver: BIOS keyboard buffer test, ZF set when empty" },
+    { "RSOUND.117", 0x023E, 0x0606, 0x0009, 5, 5, "Roland driver: speaker off (port 61h bits 0 and 1 cleared), RET" },
+    { "RSOUND.117", 0x023E, 0x0893, 0x0001, 1, 1, "Roland driver: padding NOP", 0x0894, 1 },
+    { "RSOUND.117", 0x023E, 0x0C19, 0x0014, 5, 5, "Roland driver: when [1522h] is not FFFFh set [1522h] and [1520h] to FFFFh" },
+    { "RSOUND.117", 0x023E, 0x0D56, 0x0004, 4, 4, "RSOUND.117 MPU-401 handler tail: POP AX, DX, DS, IRET" },
+    { "RSOUND.117", 0x023E, 0x0E9E, 0x000A, 4, 4, "Roland driver command: DX = 7, BX = 235Ch, hand back at 0EE2", 0x0EE2, 4 },
+    { "RSOUND.117", 0x023E, 0x1246, 0x0005, 2, 2, "Roland driver: AX = [152Ah], hand back at 1252", 0x1252, 2 },
+    { "MGRAPHIC.EXE", 0x019C, 0x0495, 0x0005, 2, 2, "far: AX = the library code-segment word at CS:[047A], then return" },
+    { "MGRAPHIC.EXE", 0x019C, 0x049A, 0x0005, 2, 2, "far: AX = the library code-segment word at CS:[047C], then return" },
+    { "MGRAPHIC.EXE", 0x019C, 0x049F, 0x0005, 2, 2, "far: AX = the library code-segment word at CS:[047E], then return" },
     { "ASOUND.LOG", 0x0000, 0x0321, 0x0012, 9, 9, "AdLib driver: write voice frequency registers A0h+voice and B0h+voice (key-on bit set) through the register write 0300" },
     { "ASOUND.LOG", 0x0000, 0x0A00, 0x001C, 12, 12, "write the depth register 08h: 40h when the flag byte [0402] is non-zero, else 0" },
     { "ASOUND.LOG", 0x0000, 0x07DC, 0x0028, 17, 17, "key-off write: register B0h + voice, the shadow byte with the key-on bit cleared" },
@@ -3996,6 +4079,10 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
  * them (at a variable clock) credits the covered region exactly as the row's own boundary does. */
 static const struct { const char *module; uint16_t seg, ip, boundary; } COVERED_EXTRA_BOUNDARIES[] = {
     { "ASOUND.117", 0x01B6, 0x1BE3, 0x1C63 },
+    { "ASOUND.117", 0x01B6, 0x1A2D, 0x1A3D }, { "ASOUND.117", 0x01B6, 0x1A2D, 0x1A2C },
+    { "ASOUND.117", 0x01B6, 0x1A3D, 0x1A45 },
+    { "ASOUND.117", 0x01B6, 0x1B5C, 0x1B84 },
+    { "ASOUND.117", 0x01B6, 0x1B84, 0x1B8C },
     { "PLAYER.EXE", 0x0000, 0x25A2, 0x25F1 }, { "PLAYER.EXE", 0x0000, 0x25A2, 0x2616 },
     { "MPS_LOGO.EXE", 0x0146, 0x1D8D, 0x1DE0 }, { "MPS_LOGO.EXE", 0x0146, 0x1D8D, 0x1E05 },
     { "ISOUND.117", 0x019C, 0x0735, 0x0772 },
@@ -4387,6 +4474,11 @@ static const struct { const char *module; uint16_t seg, ip, target; } FATAL_JUMP
  * has completed its named region. */
 static const struct { const char *module; uint16_t seg, ip, stop; } POPF_STOPS[] = {
     { "ASOUND.117", 0x01B6, 0x005E, 0x017A }, /* sound card detection stops after STI */
+    { "ASOUND.117", 0x01B6, 0x1B37, 0x1B38 }, /* the unhook join's POPF */
+    { "ASOUND.117", 0x01B6, 0x1A18, 0x1A2D }, /* the DSP command write stops right after its STI */
+    { "ASOUND.117", 0x01B6, 0x1A2C, 0x1A2D },
+    { "ASOUND.117", 0x01B6, 0x1B51, 0x1B5C }, /* the block IRQ stops right after its STI */
+    { "ASOUND.117", 0x01B6, 0x1A45, 0x1A47 }, /* the DSP command write's POPF */
     { "RSOUND.117", 0x023E, 0x0D07, 0x0D3A }, /* MPU-401 reset stops after STI */
     { "RSOUND.LOG", 0x0000, 0x03A2, 0x03D8 }, /* MPU-401 reset stops after STI */
     { "ASOUND.LOG", 0x0000, 0x005A, 0x0089 }, /* timer installer stops immediately after STI */
@@ -4688,6 +4780,19 @@ static int wait_prefix_boundary(const cpu_t *a, uint16_t cs, uint16_t entry_sp)
     /* ASOUND.117 19B3: the Sound Blaster DMA test ends its prefix at the wait loop on [190Dh] (19D3), which only the IRQ handler can end;
      * 1B0D: the IRQ unhook's last block stops before the POPF that pops the harness's return word as a flags word. */
     if (entry_is("ASOUND.117", 0x01B6, 0x19B3)) return a->seg[S_CS] == cs && a->ip == 0x19D3 && a->r[R_SP] == entry_sp;
+    if (entry_is("ASOUND.117", 0x01B6, 0x1721)) return a->seg[S_CS] == cs && a->ip == 0x1754 && a->r[R_SP] == entry_sp;
+    if (entry_is("ASOUND.117", 0x01B6, 0x05B9)) return a->seg[S_CS] == cs && a->ip == 0x05E7 && a->r[R_SP] == entry_sp;
+    if (entry_is("ASOUND.LOG", 0x0000, 0x1070)) return a->seg[S_CS] == cs && a->ip == 0x109E && a->r[R_SP] == entry_sp;
+    if (entry_is("ASOUND.LOG", 0x0000, 0x107C)) return a->seg[S_CS] == cs && a->ip == 0x109E && a->r[R_SP] == entry_sp;
+    if (entry_is("RSOUND.LOG", 0x0000, 0x0DA0)) return a->seg[S_CS] == cs && a->ip == 0x0DD4 && a->r[R_SP] == entry_sp;
+    if (entry_is("RSOUND.LOG", 0x0000, 0x0DAC)) return a->seg[S_CS] == cs && a->ip == 0x0DD4 && a->r[R_SP] == entry_sp;
+    if (entry_is("ASOUND.117", 0x01B6, 0x19D3)) return a->seg[S_CS] == cs && a->ip == 0x19DF && a->r[R_SP] == entry_sp;
+    if (entry_is("ISOUND.117", 0x019C, 0x0B57)) return a->seg[S_CS] == cs && a->ip == 0x0B5C && a->r[R_SP] == entry_sp;
+    if (entry_is("ISOUND.117", 0x019C, 0x06BA)) return a->seg[S_CS] == cs && a->ip == 0x0443 && a->r[R_SP] == entry_sp;
+    if (entry_is("ISOUND.117", 0x019C, 0x0A6D)) return a->seg[S_CS] == cs && a->ip == 0x0A6E && a->r[R_SP] == entry_sp;
+    if (entry_is("RSOUND.117", 0x023E, 0x0893)) return a->seg[S_CS] == cs && a->ip == 0x0894 && a->r[R_SP] == entry_sp;
+    if (entry_is("RSOUND.117", 0x023E, 0x0E9E)) return a->seg[S_CS] == cs && a->ip == 0x0EE2 && a->r[R_SP] == entry_sp;
+    if (entry_is("RSOUND.117", 0x023E, 0x1246)) return a->seg[S_CS] == cs && a->ip == 0x1252 && a->r[R_SP] == entry_sp;
     if (entry_is("ASOUND.117", 0x01B6, 0x1B0D)) return a->seg[S_CS] == cs && a->ip == 0x1B37 && a->r[R_SP] == entry_sp;
     if (entry_is("ISOUND.117", 0x019C, 0x0B42) || entry_is("RSOUND.117", 0x023E, 0x0968))
         return a->seg[S_CS] == cs && a->ip == (entry_is("ISOUND.117", 0x019C, 0x0B42) ? 0x0B57 : 0x097D) && a->r[R_SP] == entry_sp;
@@ -48522,7 +48627,7 @@ FL_NOINLINE static int fixture_chunk_27(fixture_ctx *fx)
 #undef XW16
 #undef XW8
     }
-    if (!strcmp(o->module,"ISOUND.117") && o->seg==0x019C && (o->ip==0x0635 || o->ip==0x063C || o->ip==0x0643 || o->ip==0x064A || o->ip==0x0651 || o->ip==0x0658 || o->ip==0x065F || o->ip==0x0666 || o->ip==0x066D || o->ip==0x0674 || o->ip==0x067B || o->ip==0x0682 || o->ip==0x0689 || o->ip==0x0690 || o->ip==0x0697 || o->ip==0x069E || o->ip==0x06A5 || o->ip==0x06AC || o->ip==0x06B3 || o->ip==0x06C1 || o->ip==0x06F6 || o->ip==0x06FD || o->ip==0x0704 || o->ip==0x0712 || o->ip==0x0719 || o->ip==0x0727 || o->ip==0x06C8 || o->ip==0x06CE || o->ip==0x06E3 || o->ip==0x06E9 || o->ip==0x06D4 || o->ip==0x0757 || o->ip==0x0760 || o->ip==0x0769 || o->ip==0x0772 || o->ip==0x077B || o->ip==0x0784 || o->ip==0x0735)) {
+    if (!strcmp(o->module,"ISOUND.117") && o->seg==0x019C && (o->ip==0x06BA || o->ip==0x0635 || o->ip==0x063C || o->ip==0x0643 || o->ip==0x064A || o->ip==0x0651 || o->ip==0x0658 || o->ip==0x065F || o->ip==0x0666 || o->ip==0x066D || o->ip==0x0674 || o->ip==0x067B || o->ip==0x0682 || o->ip==0x0689 || o->ip==0x0690 || o->ip==0x0697 || o->ip==0x069E || o->ip==0x06A5 || o->ip==0x06AC || o->ip==0x06B3 || o->ip==0x06C1 || o->ip==0x06F6 || o->ip==0x06FD || o->ip==0x0704 || o->ip==0x0712 || o->ip==0x0719 || o->ip==0x0727 || o->ip==0x06C8 || o->ip==0x06CE || o->ip==0x06E3 || o->ip==0x06E9 || o->ip==0x06D4 || o->ip==0x0757 || o->ip==0x0760 || o->ip==0x0769 || o->ip==0x0772 || o->ip==0x077B || o->ip==0x0784 || o->ip==0x0735)) {
 #define XW8(s_,o_,v_) do { uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
 #define XW16(s_,o_,v_) do { uint16_t v__=(uint16_t)(v_);uint16_t o__=(uint16_t)(o_);XW8((s_),o__,v__);XW8((s_),(uint16_t)(o__+1),v__>>8); } while(0)
         uint32_t rng_=(uint32_t)routine_seed(seed,o)+(uint32_t)s*2654435761u;
@@ -52561,6 +52666,74 @@ static const uint8_t stub2_[] = {0x9C,0x50,0x53,0x51,0x52,0x55,0x89,0xE5,0x2E,0x
 #undef XFOLD
 #undef XE16
 #undef XE
+#undef XPICK
+#undef XRAND
+#undef XW16
+#undef XW8
+    }
+    if (!strcmp(o->module,"ASOUND.117") && o->seg==0x01B6 && (o->ip==0x1A18 || o->ip==0x1A2C || o->ip==0x1A2D || o->ip==0x1A3D || o->ip==0x1A45 ||
+                                                              o->ip==0x1B39 || o->ip==0x1B4E || o->ip==0x1B51 || o->ip==0x1B5C || o->ip==0x1B84 || o->ip==0x1B8C || o->ip==0x1B90)) {
+#define XW8(s_,o_,v_) do { uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
+#define XW16(s_,o_,v_) do { uint16_t v__=(uint16_t)(v_);uint16_t o__=(uint16_t)(o_);XW8((s_),o__,v__);XW8((s_),(uint16_t)(o__+1),v__>>8); } while(0)
+        uint32_t rng_=(uint32_t)routine_seed(seed,o)+(uint32_t)s*2654435761u;
+#define XRAND() (rng_=rng_*1664525u+1013904223u,rng_>>16)
+#define XPICK(n_) ((unsigned)(XRAND()%(n_)))
+        /* ASOUND.117 Sound Blaster DSP command write and interrupt handlers: the card's base port is the word [58h] (in DS, and in CS for the handlers),
+         * the state byte [190Eh] is 0, 1 or other, the block count [1924h] is zero or not; the status port answers from a script (bit 7 set a few times,
+         * then clear), the callees of the block handler are counted stubs. */
+        seg[S_DS]=XPICK(2)?0x5000:0x4000;
+        seg[S_SS]=(XRAND()&1)?0x6000:0x7000;
+        r[R_SP]=(uint16_t)(0x3000+2*(XRAND()%0x1000));
+        flags=(uint16_t)(flags & (0xFFFFu^F_DF));
+        if(XRAND()&1)flags|=F_IF;else flags=(uint16_t)(flags & ~F_IF);
+        for(unsigned j=0;j<0x40;j++)XW8(seg[S_SS],(uint16_t)(r[R_SP]-0x40+j),XRAND());
+        for(unsigned j=0;j<4;j++){small[j]=(uint16_t)XRAND();XW16(seg[S_SS],(uint16_t)(r[R_SP]+2*j),small[j]);}
+        r[R_AX]=(uint16_t)XRAND();r[R_BX]=(uint16_t)XRAND();r[R_CX]=(uint16_t)XRAND();r[R_DX]=(uint16_t)XRAND();
+        r[R_SI]=(uint16_t)XRAND();r[R_DI]=(uint16_t)XRAND();r[R_BP]=(uint16_t)XRAND();seg[S_ES]=(uint16_t)XRAND();
+        {   static const uint16_t bases_[7]={0x0220,0x0230,0x0240,0x0210,0x0250,0x0260,0x02F4};
+            const uint16_t base_=bases_[XPICK(7)];
+            const uint16_t port_=(o->ip>=0x1B39)?(uint16_t)((base_&0xFF00)|((base_+0x0E)&0xFF)):(uint16_t)((base_&0xFF00)|((base_+0x0C)&0xFF));
+            XW16(seg[S_DS],0x0058,base_); XW16(cs,0x0058,base_);
+            { const unsigned st_=XPICK(8); XW8(seg[S_DS],0x190E,(st_<3)?0:(st_<6)?1:(uint8_t)XRAND()); }
+            XW16(cs,0x1924,XPICK(2)?0:(uint16_t)(1+XPICK(0xFFFF))); XW16(cs,0x1926,(uint16_t)XRAND());
+            if(o->ip==0x1A2D || o->ip==0x1A3D){
+                r[R_DX]=port_;
+                if(XPICK(4))r[R_BX]=0x190E;
+                r[R_SI]=XPICK(3)?(uint16_t)(1+XPICK(3)):(uint16_t)XRAND();
+            }
+            if(o->ip==0x1A2D){
+                const uint8_t cur_=g_pristine[phys(seg[S_DS],(uint16_t)(r[R_BX]))];
+                if(XPICK(2))r[R_CX]=(uint16_t)((r[R_CX]&0xFF00)|cur_);
+            }
+            g_port_script.port=port_; g_port_script.n=1+XPICK(6);
+            for(unsigned k=0;k<g_port_script.n;k++)g_port_script.v[k]=(uint8_t)((XPICK(3)?0x80:0)|(XRAND()&0x7F));
+            if(o->ip==0x1A3D)g_port_script.v[g_port_script.n-1]=(uint8_t)(XRAND()&0x7F);
+        }
+        if(o->ip==0x1B51 || o->ip==0x1B5C || o->ip==0x1B84){
+            const uint16_t CELL=0xF100,CNT=0xF102;
+            XW16(cs,CELL,XRAND());for(unsigned k=0;k<8;k++)XW16(cs,CNT+2*k,0);
+#define XE(b_) (b_cb[nb_++]=(uint8_t)(b_))
+#define XE16(w_) do { const uint16_t w__=(uint16_t)(w_);XE(w__);XE(w__>>8); } while(0)
+#define XFOLD(reg_) do { XE(0x2E);XE(0xD1);XE(0x06);XE16(CELL); XE(0x2E);XE(0x31);XE(0x06|((reg_)<<3));XE16(CELL); } while(0)
+#define XSTUB(entry_,stub_,cnt_,id_,tail_) do { \
+    uint8_t b_cb[256]; unsigned nb_=0; \
+    XW8(cs,(entry_),0xE9);XW16(cs,(uint16_t)((entry_)+1),(uint16_t)((stub_)-((entry_)+3))); \
+    XFOLD(0);XFOLD(3);XFOLD(1);XFOLD(2);XFOLD(6);XFOLD(7);XFOLD(5); \
+    XE(0xB8);XE16(id_);XFOLD(0); \
+    XE(0x2E);XE(0xFF);XE(0x06);XE16(cnt_); \
+    if((tail_)==0){XE(0x31);XE(0xC0);} \
+    else if((tail_)==1){XE(0xB8);XE16(XRAND());XE(0x0D);XE16(0x0001);} \
+    else {XE(0xB8);XE16(XRAND());XE(0x03);XE(0xC2);} \
+    XE(0xC3); \
+    for(unsigned k_=0;k_<nb_;k_++)XW8(cs,(uint16_t)((stub_)+k_),b_cb[k_]); } while(0)
+            XSTUB(0x1C3B,0xF500,CNT,0x0711,2);
+            XSTUB(0x1BE3,0xF700,CNT+2,0x0712,XPICK(2));
+            XSTUB(0x1AF6,0xF900,CNT+4,0x0713,2);
+#undef XSTUB
+#undef XFOLD
+#undef XE16
+#undef XE
+        }
 #undef XPICK
 #undef XRAND
 #undef XW16
@@ -63239,7 +63412,8 @@ int main(int argc, char **argv)
                    (wake_stop_reached(&g_m.cpu, cs) || program_end_reached(o, &g_m.cpu, cs))) &&
                  !(((!strcmp(o->module, "ISOUND.117") && o->seg == 0x019C && (o->ip == 0x08DC || o->ip == 0x08E7 || o->ip == 0x0901)) ||
                     (!strcmp(o->module, "RSOUND.117") && o->seg == 0x023E && (o->ip == 0x0702 || o->ip == 0x070D || o->ip == 0x0727)) || (!strcmp(o->module, "RSOUND.117") && o->seg == 0x023E && o->ip == 0x0D3B) ||
-                    (!strcmp(o->module, "RSOUND.LOG") && o->seg == 0 && o->ip == 0x03D9)) && g_cov >= 0 &&
+                    (!strcmp(o->module, "RSOUND.LOG") && o->seg == 0 && o->ip == 0x03D9) ||
+                    (!strcmp(o->module, "ASOUND.117") && o->seg == 0x01B6 && (o->ip == 0x1B39 || o->ip == 0x1B4E || o->ip == 0x1B51 || o->ip == 0x1B5C || o->ip == 0x1B84 || o->ip == 0x1B8C || o->ip == 0x1B90))) && g_cov >= 0 &&
                    (wake_stop_reached(&g_m.cpu, cs) || program_end_reached(o, &g_m.cpu, cs) ||
                     /* the record chunk's song-end call stops after the STI inside it (the RET of e0, b+1Fh) */
                     (g_m.cpu.seg[S_CS] == cs && (g_m.cpu.ip == 0x08DB || g_m.cpu.ip == 0x0701) && g_m.cpu.stop_at == 0)))))) {
