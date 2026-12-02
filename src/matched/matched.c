@@ -88867,6 +88867,35 @@ static int asound_log_write_sustain_release(machine_t *m)
  *  - Pushes the value, then the register number 8 (through AX), calls the register write at 02F6 (plain RET) and
  *    removes the two words with `add sp,4`.
  * Callees: 02F6 (plain ret, no pops). */
+/* ASOUND.LOG 0321, near: write one AdLib voice's two frequency registers: PUSH AX; AL += A0h (register A0h + voice); CALL 0300 (the register
+ * write, value BL); POP AX; AL += B0h; BL = BH OR 20h (the key-on bit); CALL 0300; RET (at 0332). Callee 0300 (matched). */
+static int asound_log_write_voice_frequency_pair(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+#define XB(n_, at_) do { SM4_NEED((n_), (at_)); c->icount += (n_); } while (0)
+#define XRUN(call_) do { const uint64_t until_ = m->run_until;     if (m->run_until > c->stop_at) m->run_until = c->stop_at;     const int returned_ = (call_); m->run_until = until_; if (!returned_) return 1; } while (0)
+    if (!room(c, 3)) return 0;
+    x86_push_reg(c, R_AX);
+    set_r8(c, R_AL, (uint8_t)alu_op(c, 0, get_r8(c, R_AL), 0xA0, 0));
+    c->icount += 2;                                               /* push ax / add al,0A0h */
+    SM4_NEED(1, 0x0324);
+    XRUN(guest_call_pop(m, 0x0300, 0x0327, 0));                   /* call 0300 */
+    SM4_NEED(4, 0x0327);
+    c->r[R_AX] = cpu_pop16(c);
+    set_r8(c, R_AL, (uint8_t)alu_op(c, 0, get_r8(c, R_AL), 0xB0, 0));
+    set_r8(c, R_BL, get_r8(c, R_BH));
+    set_r8(c, R_BL, (uint8_t)alu_op(c, 1, get_r8(c, R_BL), 0x20, 0));
+    c->icount += 4;                                               /* pop ax / add al,0B0h / mov bl,bh / or bl,20h */
+    SM4_NEED(1, 0x032F);
+    XRUN(guest_call_pop(m, 0x0300, 0x0332, 0));                   /* call 0300 */
+    SM4_NEED(1, 0x0332);
+    c->icount += 1;
+    near_ret(c);
+    return 1;
+#undef XRUN
+#undef XB
+}
+
 static int asound_log_write_depth_flag(machine_t *m)
 {
     cpu_t *c = &m->cpu;
@@ -92637,6 +92666,56 @@ static int sfx_isr_group(machine_t *m)
     }
 }
 #undef ISR_RUN
+
+/* The Roland driver's MPU-401 interrupt handlers (RSOUND.117 0D3B; RSOUND.LOG 03D9, the same code with the port from the cell [00FFh:00FAh] + 1):
+ * PUSH DS, DX, AX; AX = DS = the driver's relocated data segment (the immediate at entry+4); DX = 0331h (the log driver: the word [DS:00FAh] + 1); IN AL,DX (the status port); JMP $+2; AND AL,80h;
+ * JNE to the EOI (the data port holds nothing to read); else DEC DX; IN AL,DX (read the data byte); JMP $+2; CLI; AL = 20h; OUT 20h,AL (the wake);
+ * POP AX, DX, DS; IRET. */
+static int rsound_mpu_irq_handler(machine_t *m, unsigned log)
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t e = c->ip;
+    const unsigned d = log ? 1u : 0u;
+#define AT_(o_) ((uint16_t)(e + (o_) + 2 * d))                                         /* the log driver's head is two bytes longer (MOV DX,[mem] is 4 bytes and INC DX follows) */
+    if (!room(c, 6 + d)) return 0;
+    cpu_push16(c, c->seg[S_DS]);
+    x86_push_reg(c, R_DX);
+    x86_push_reg(c, R_AX);
+    c->r[R_AX] = seg_read16(c, c->seg[S_CS], (uint16_t)(e + 4));                      /* mov ax,imm: a relocated segment word */
+    c->seg[S_DS] = c->r[R_AX];
+    if (log) {
+        c->r[R_DX] = seg_read16(c, c->seg[S_DS], 0x00FA);
+        c->r[R_DX] = (uint16_t)alu_inc(c, c->r[R_DX], 1);
+    } else {
+        c->r[R_DX] = 0x0331;
+    }
+    c->icount += 6 + d;
+    SM4_NEED(4 + IO_SLACK(1), AT_(0x0B));
+    x86_in(c, c->r[R_DX], 0); c->icount += 1;
+    c->icount += 1;                                                                   /* jmp $+2 */
+    set_r8(c, R_AL, (uint8_t)alu_op(c, 4, get_r8(c, R_AL), 0x80, 0)); c->icount += 1;
+    c->icount += 1;                                                                   /* jne */
+    if (x86_cond(c, 4)) {
+        SM4_NEED(3 + IO_SLACK(1), AT_(0x12));
+        c->r[R_DX] = (uint16_t)alu_dec(c, c->r[R_DX], 1); c->icount += 1;
+        x86_in(c, c->r[R_DX], 0); c->icount += 1;
+        c->icount += 1;                                                               /* jmp $+2 */
+    }
+    SM4_NEED(3 + IO_SLACK(1), AT_(0x16));
+    x86_cli(c); c->icount += 1;
+    set_r8(c, R_AL, 0x20); c->icount += 1;
+    x86_out(c, 0x20, 0); c->icount += 1;
+    c->ip = AT_(0x1B);
+    if (!room(c, 4)) return 1;
+    c->r[R_AX] = cpu_pop16(c);
+    c->r[R_DX] = cpu_pop16(c);
+    c->seg[S_DS] = cpu_pop16(c);
+    c->icount += 3;
+    return sfx_isr_iret(c);
+#undef AT_
+}
+static int rsound_117_mpu_irq(machine_t *m) { return rsound_mpu_irq_handler(m, 0); }
+static int rsound_log_mpu_irq(machine_t *m) { return rsound_mpu_irq_handler(m, 1); }
 
 static int isound_log_reset_state_and_speaker_off(machine_t *m)
 {
@@ -120395,6 +120474,9 @@ static const recomp_override MATCHED[] = {
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x09B6, asound_log_write_rhythm_depth, "write the rhythm/depth register BDh: [05D3] low six bits plus 80h and 40h for the two depth flags", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x0BB8, asound_log_write_waveform_select, "write the waveform select register: 0E0h + voice offset, record byte 8 masked to 2 bits", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x07DC, asound_log_write_key_off, "key-off write: register B0h + voice, the shadow byte with the key-on bit cleared", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0D3B, rsound_117_mpu_irq, "Roland driver MPU-401 interrupt handler: read the status and data ports, EOI, IRET", 3 },
+    { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x03D9, rsound_log_mpu_irq, "Roland driver MPU-401 interrupt handler (log driver): read the status and data ports, EOI, IRET", 3 },
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x0321, asound_log_write_voice_frequency_pair, "AdLib driver: write voice frequency registers A0h+voice and B0h+voice (key-on bit set) through the register write 0300", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x0A00, asound_log_write_depth_flag, "write the depth register 08h: 40h when the flag byte [0402] is non-zero, else 0", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x0AEC, asound_log_write_sustain_release, "write the sustain/release register: 80h + voice offset, record byte 2 as the high nibble, byte 3 low nibble", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x0AAA, asound_log_write_attack_decay, "write the attack/decay register: 60h + voice offset, record byte 0 as the high nibble, byte 1 low nibble", 1 },

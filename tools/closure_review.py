@@ -568,6 +568,69 @@ def vector_targets(M, lin):
     return [("unknown", "DX from %s" % text(di))]
 
 
+def vec_read_source(M, lin):
+    """True when the store at lin writes a register last loaded from the vector table (a [disp] below 400h with DS/ES zero, or
+    ES:[bx] / ES:[bx+2] with ES zero): a saved vector."""
+    seg, ip, ins = M.ins(lin)
+    src = ins.modrm.reg if ins.op == 0x89 else (0 if ins.op == 0xA3 else None)
+    if src is None:
+        return False
+    r = reg_source(M, lin, src)
+    if r is None or r[3].op not in (0x8B, 0xA1) or r[3].modrm is None and r[3].op != 0xA1:
+        return False
+    li = r[3]
+    d = direct_mem(li)
+    sreg = li.seg_ovr if li.seg_ovr >= 0 else 3
+    if d and d[0] < 0x400 and sreg in (0, 3) and seg_is_zero(M, r[0], sreg):
+        return True
+    m = li.modrm
+    return bool(m is not None and not m.is_reg and m.rm == 7 and sreg == 0 and seg_is_zero(M, r[0], 0))
+
+
+def ivt_targets(M, lin):
+    """A direct vector-table store: the segment half is CS or a relocated segment; the offset half is an immediate or LEA
+    (a handler, which must be inventoried code), a register restored from a cell that only saves vector-table words, or a
+    word popped after the same operand was pushed earlier in the routine."""
+    seg, ip, ins = M.ins(lin)
+    if ins.op == 0x8C and ins.modrm.reg == 1:
+        return [("external", "segment half: CS, the handler's own code segment")]
+    if ins.op == 0xC7:
+        end = M.m.off(seg, ip) + ins.length - 2
+        if end in M.m.relocs:
+            return [("external", "segment half: relocated segment word %04X (the module's code segment)" % ins.imm)]
+        return None
+    if ins.op == 0x8F:
+        m = ins.modrm
+        for p in reversed(M.lins[max(0, M.index[lin] - 60):M.index[lin]]):
+            ps, pip, pi = M.k.insns[p]
+            if pi.op == 0xFF and pi.modrm is not None and pi.modrm.reg == 6 and not pi.modrm.is_reg and                     (pi.modrm.mod, pi.modrm.rm, pi.modrm.disp, pi.seg_ovr) == (m.mod, m.rm, m.disp, ins.seg_ovr):
+                return [("external", "restores the vector word pushed at %04X:%04X (%s)" % (ps, pip, text(pi)))]
+        return None
+    src = ins.modrm.reg if ins.op == 0x89 else (0 if ins.op == 0xA3 else None)
+    if src is None:
+        return None
+    r = reg_source(M, lin, src)
+    if r is None:
+        return None
+    pi = r[3]
+    if 0xB8 <= pi.op <= 0xBF:
+        if (M.m.off(r[1], r[2]) + 1) in M.m.relocs:
+            return [("external", "segment half: relocated segment word %04X (the module's code segment)" % pi.imm)]
+        return [("code", seg, pi.imm)]
+    if pi.op == 0x8D and pi.modrm is not None and pi.modrm.mod == 0 and pi.modrm.rm == 6:
+        return [("code", seg, pi.modrm.disp)]
+    if pi.op == 0x8C and pi.modrm.is_reg and pi.modrm.reg == 1:
+        return [("external", "segment half: CS")]
+    if pi.op in (0x8B, 0xA1):
+        d = direct_mem(pi)
+        if d:
+            ws = M.writers().get(d[0], [])
+            if ws and all(vec_read_source(M, w[0]) for w in ws if w[0] != lin):
+                return [("external", "restores the vector saved in the cell %04X (every writer stores a word read from the vector table: %s)" % (
+                    d[0], ", ".join("%04X:%04X" % (w[1], w[2]) for w in ws)))]
+    return None
+
+
 def table_targets(M, lin, ins):
     """jmp/call word [CS:] [bx+disp] with a bound found: the table words (index already doubled by the code)."""
     seg = M.ins(lin)[0]
@@ -851,7 +914,8 @@ def enumerate_sites(mods, known, inv, changed):
                         sites[-1]["width"] = 1 if (ins.op & 1) == 0 and ins.op not in (0x8C, 0x8F) else 2
                 elif sreg in (0, 3) and seg_is_zero(M, lin, sreg) and (dm is None or dm[0] < 0x400):
                     add("ivt-write", "store via %s=0" % SEGREG[sreg],
-                        ["operand %s" % ("0000:%04X (INT %02Xh)" % (dm[0], dm[0] // 4) if dm else "computed")])
+                        ["operand %s" % ("0000:%04X (INT %02Xh)" % (dm[0], dm[0] // 4) if dm else "computed")],
+                        "review", ivt_targets(M, lin))
         img = mods[name].image
         slots = sorted(cc.slot_bytes(img, minimum=1))
         start = prev = None
@@ -1093,6 +1157,7 @@ GAPS = {
     "END gap 05FA:2508": ("closed", "binder-filled far-jump slot 54 of the overlay table at DGROUP:23FA (EA 0000:0000 template, 5 bytes each): the binder writes the overlay header entry offsets into it at load (MGRAPHIC entry 54); the target is a matched/closed overlay entry"),
     "END gap 05FA:25CB": ("closed", "binder-filled far-jump slot 93 of the overlay table at DGROUP:23FA (EA 0000:0000 template, 5 bytes each): the binder writes the overlay header entry offsets into it at load (MISC entry 3); the target is a matched/closed overlay entry"),
     "ISOUND.117 gap 019C:0B57": ("closed", "hardware wait loop (design rule, docs/census-original.tsv): CMP CL,0 / JE spins until the timer handler sets CL; the start (0AE6, 0B42) and its tail (0B5C) are matched and proved, the loop stays original code"),
+    "ASOUND.LOG gap 0000:042F": ("closed", "STI-first timer interrupt (design rule, docs/census-original.tsv: VGAME 01C9B, START 08D0B, END 04BEF): the AdLib driver's INT 8 handler opens with STI, so the run loop admits one more instruction after it and a body cannot do more than the original; its work is matched and proved in the routines it calls (the two frequency-pair writes 0321, the noise step 0333, the tick service 0344) and the handler body stays original code"),
     "ISOUND.LOG gap 0000:06F5": ("not-code", "initialised data cells in the driver data area after the copyright string (zero fill with isolated cell values 01h 07h 02h 12h and the logo note bytes); no known code transfers control to or addresses these bytes"),
     "ISOUND.LOG gap 0000:0703": ("not-code", "initialised data cells in the driver data area after the copyright string (zero fill with isolated cell values 01h 07h 02h 12h and the logo note bytes); no known code transfers control to or addresses these bytes"),
     "ISOUND.LOG gap 0000:0713": ("not-code", "initialised data cells in the driver data area after the copyright string (zero fill with isolated cell values 01h 07h 02h 12h and the logo note bytes); no known code transfers control to or addresses these bytes"),

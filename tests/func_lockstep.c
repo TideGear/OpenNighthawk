@@ -1583,6 +1583,9 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "ASOUND.LOG", 0x09B6, 0x09B6, 0x004A },
     { "ASOUND.LOG", 0x0BB8, 0x0BB8, 0x0029 },
     { "ASOUND.LOG", 0x07DC, 0x07DC, 0x0028 },
+    { "RSOUND.117", 0x0D3B, 0x0D3B, 0x001F },
+    { "RSOUND.LOG", 0x03D9, 0x03D9, 0x0021 },
+    { "ASOUND.LOG", 0x0321, 0x0321, 0x0012 },
     { "ASOUND.LOG", 0x0A00, 0x0A00, 0x001C },
     { "ASOUND.LOG", 0x0AEC, 0x0AEC, 0x0043 },
     { "ASOUND.LOG", 0x0AAA, 0x0AAA, 0x0042 },
@@ -2962,6 +2965,9 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "ASOUND.LOG", 0x0000, 0x0A62, 0x0047, 27, 27, "write the feedback/connection register: 0C0h + voice offset, record byte shifted left plus a flag for a zero second byte" },
     { "ASOUND.LOG", 0x0000, 0x0AAA, 0x0042, 26, 26, "write the attack/decay register: 60h + voice offset, record byte 0 as the high nibble, byte 1 low nibble" },
     { "ASOUND.LOG", 0x0000, 0x0AEC, 0x0043, 26, 26, "write the sustain/release register: 80h + voice offset, record byte 2 as the high nibble, byte 3 low nibble" },
+    { "RSOUND.117", 0x023E, 0x0D3B, 0x001F, 20, 20, "Roland driver MPU-401 interrupt handler: read the status and data ports, EOI (the wake)", 0x0D56, 0xFFFFFFFFu },
+    { "RSOUND.LOG", 0x0000, 0x03D9, 0x0021, 21, 21, "Roland driver MPU-401 interrupt handler (log driver): read the status and data ports, EOI (the wake)", 0x03F6, 0xFFFFFFFFu },
+    { "ASOUND.LOG", 0x0000, 0x0321, 0x0012, 9, 9, "AdLib driver: write voice frequency registers A0h+voice and B0h+voice (key-on bit set) through the register write 0300" },
     { "ASOUND.LOG", 0x0000, 0x0A00, 0x001C, 12, 12, "write the depth register 08h: 40h when the flag byte [0402] is non-zero, else 0" },
     { "ASOUND.LOG", 0x0000, 0x07DC, 0x0028, 17, 17, "key-off write: register B0h + voice, the shadow byte with the key-on bit cleared" },
     { "ASOUND.LOG", 0x0000, 0x0BB8, 0x0029, 17, 17, "write the waveform select register: 0E0h + voice offset, record byte 8 masked to 2 bits" },
@@ -44472,6 +44478,87 @@ FL_NOINLINE static int fixture_chunk_24(fixture_ctx *fx)
 #undef XW16
 #undef XW8
     }
+    if ((!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && o->ip==0x0D3B) || (!strcmp(o->module,"RSOUND.LOG") && o->seg==0 && o->ip==0x03D9)) {
+#define XW8(s_,o_,v_) do { uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
+#define XW16(s_,o_,v_) do { uint16_t v__=(uint16_t)(v_);uint16_t o__=(uint16_t)(o_);XW8((s_),o__,v__);XW8((s_),(uint16_t)(o__+1),v__>>8); } while(0)
+        uint32_t rng_=(uint32_t)routine_seed(seed,o)+(uint32_t)s*2654435761u;
+#define XRAND() (rng_=rng_*1664525u+1013904223u,rng_>>16)
+        /* The MPU-401 interrupt handlers: random registers and stack, the interrupted code's DS random (the handler reloads it). The log driver
+         * reads its base port from the word at 00FFh:00FAh: one of a few device bases (never the PIC, PIT or keyboard ports). */
+        seg[S_DS]=(XRAND()&1)?0x4000:0x5000;
+        seg[S_SS]=(XRAND()&1)?0x6000:0x7000;
+        r[R_SP]=(uint16_t)(0x3000+2*(XRAND()%0x1000));
+        flags=(uint16_t)(flags & (0xFFFFu^F_DF));
+        if(XRAND()&1)flags|=F_IF;else flags=(uint16_t)(flags & ~F_IF);
+        for(unsigned j=0;j<0x40;j++)XW8(seg[S_SS],(uint16_t)(r[R_SP]-0x40+j),XRAND());
+        for(unsigned j=0;j<4;j++){small[j]=(uint16_t)XRAND();XW16(seg[S_SS],(uint16_t)(r[R_SP]+2*j),small[j]);}
+        r[R_AX]=(uint16_t)XRAND();r[R_BX]=(uint16_t)XRAND();r[R_CX]=(uint16_t)XRAND();r[R_DX]=(uint16_t)XRAND();
+        r[R_SI]=(uint16_t)XRAND();r[R_DI]=(uint16_t)XRAND();r[R_BP]=(uint16_t)XRAND();seg[S_ES]=(uint16_t)XRAND();
+        {   /* the status port's reading: bit 7 set (nothing to read) half of the time */
+            uint16_t port_=0x0331;
+            if(o->ip==0x03D9){
+                static const uint16_t ports_[5]={0x0330,0x0300,0x0220,0x0388,0x0210};
+                const uint16_t base_=ports_[XRAND()%5];
+                XW16((uint16_t)(g_pristine[phys(cs,0x03DD)]|g_pristine[phys(cs,0x03DE)]<<8),0x00FA,base_);
+                port_=(uint16_t)(base_+1);
+            }
+            g_port_script.port=port_; g_port_script.n=1;
+            g_port_script.v[0]=(XRAND()&1)?(uint8_t)(XRAND()&0x7F):(uint8_t)(0x80|(XRAND()&0x7F));
+        }
+#undef XRAND
+#undef XW16
+#undef XW8
+    }
+    if (!strcmp(o->module,"ASOUND.LOG") && o->seg==0 && o->ip==0x0321) {
+#define XW8(s_,o_,v_) do { uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
+#define XW16(s_,o_,v_) do { uint16_t v__=(uint16_t)(v_);uint16_t o__=(uint16_t)(o_);XW8((s_),o__,v__);XW8((s_),(uint16_t)(o__+1),v__>>8); } while(0)
+        uint32_t rng_=(uint32_t)routine_seed(seed,o)+(uint32_t)s*2654435761u;
+#define XRAND() (rng_=rng_*1664525u+1013904223u,rng_>>16)
+        /* The driver's data segment is the relocated word at 035Fh: read it from the loaded code. */
+        const uint16_t dseg=(uint16_t)(g_pristine[phys(cs,0x035F)]|g_pristine[phys(cs,0x0360)]<<8);
+        const unsigned dsel_=XRAND()%10;
+        const uint16_t dsx=(dsel_<7)?dseg:(dsel_<9)?0x4000:0x4400;
+        seg[S_DS]=dsx;
+        flags=(uint16_t)(flags & (0xFFFFu^F_DF));
+        const unsigned same_=(XRAND()%3==0);
+        seg[S_SS]=same_?dsx:((XRAND()&1)?0x6000:0x5400);
+        r[R_SP]=same_?(uint16_t)(0x1000+2*(XRAND()%0x300)):(uint16_t)(0x2000+2*(XRAND()%0x3000));
+        for(unsigned j=0;j<0x100;j++)XW8(seg[S_SS],(uint16_t)(r[R_SP]-0x100+j),XRAND());
+        for(unsigned j=0;j<4;j++){small[j]=(uint16_t)XRAND();XW16(seg[S_SS],(uint16_t)(r[R_SP]+2*j),small[j]);}
+        for(unsigned j=0;j<0x100;j++)XW8(dsx,(uint16_t)(0x0500+j),XRAND());
+        r[R_AX]=(uint16_t)XRAND();r[R_BX]=(uint16_t)XRAND();r[R_CX]=(uint16_t)XRAND();r[R_DX]=(uint16_t)XRAND();
+        /* The register write (02F6, plain RET): replaced by a stub that folds the flags, AX..DX, SS, SP, DS, the return address
+         * and both stack words into a log cell and counts the call; it keeps every register and the flags. */
+        const uint16_t LOG=0xF7F0,CNT=0xF7F2;
+        XW16(cs,LOG,XRAND());XW16(cs,CNT,0);
+        {
+            unsigned out_=0xF200;
+#define EB(v_) do { XW8(cs,out_,(v_)); out_++; } while(0)
+#define EW(v_) do { const uint16_t w_=(uint16_t)(v_); EB(w_&0xFF); EB(w_>>8); } while(0)
+#define FOLD() do { EB(0x31);EB(0xC3);EB(0xD1);EB(0xC3); } while(0)             /* xor bx,ax / rol bx,1 */
+#define FOLDBP(d_) do { EB(0x8B);EB(0x46);EB(d_);FOLD(); } while(0)             /* mov ax,[bp+d] */
+            EB(0x9C);EB(0x50);EB(0x53);EB(0x51);EB(0x52);EB(0x55);       /* pushf / push ax,bx,cx,dx,bp */
+            EB(0x89);EB(0xE5);                                           /* mov bp,sp */
+            EB(0x2E);EB(0x8B);EB(0x1E);EW(LOG);                           /* mov bx,cs:[LOG] */
+            FOLDBP(10);FOLDBP(8);FOLDBP(6);FOLDBP(4);FOLDBP(2);FOLDBP(0);
+            FOLDBP(12);FOLDBP(14);FOLDBP(16);                             /* return address, register, value */
+            EB(0x8C);EB(0xD0);FOLD();                                    /* mov ax,ss */
+            EB(0x89);EB(0xE8);FOLD();                                    /* mov ax,bp */
+            EB(0x8C);EB(0xD8);FOLD();                                    /* mov ax,ds */
+            EB(0x81);EB(0xF3);EW(0x0321);                                 /* xor bx,id */
+            EB(0x2E);EB(0x89);EB(0x1E);EW(LOG);                           /* mov cs:[LOG],bx */
+            EB(0x2E);EB(0xFF);EB(0x06);EW(CNT);                           /* inc word cs:[CNT] */
+            EB(0x5D);EB(0x5A);EB(0x59);EB(0x5B);EB(0x58);EB(0x83);EB(0xC4);EB(0x02);EB(0xC3);   /* pop bp,dx,cx,bx,ax / add sp,2 (drops the pushed flags; the caller's next instruction rewrites them, and a POPF would wake the run) / ret */
+#undef FOLDBP
+#undef FOLD
+#undef EW
+#undef EB
+            XW8(cs,0x0300,0xE9);XW16(cs,0x0301,(uint16_t)(0xF200-0x0303));
+        }
+#undef XRAND
+#undef XW16
+#undef XW8
+    }
     if (!strcmp(o->module,"ASOUND.LOG") && o->seg==0 && o->ip==0x07DC) {
 #define XW8(s_,o_,v_) do { uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
 #define XW16(s_,o_,v_) do { uint16_t v__=(uint16_t)(v_);uint16_t o__=(uint16_t)(o_);XW8((s_),o__,v__);XW8((s_),(uint16_t)(o__+1),v__>>8); } while(0)
@@ -63057,7 +63144,8 @@ int main(int argc, char **argv)
                  !(!strcmp(o->module, "ISOUND.LOG") && o->seg == 0 && (o->ip == 0x0545 || o->ip == 0x0581) && g_cov >= 0 &&
                    (wake_stop_reached(&g_m.cpu, cs) || program_end_reached(o, &g_m.cpu, cs))) &&
                  !(((!strcmp(o->module, "ISOUND.117") && o->seg == 0x019C && (o->ip == 0x08DC || o->ip == 0x08E7 || o->ip == 0x0901)) ||
-                    (!strcmp(o->module, "RSOUND.117") && o->seg == 0x023E && (o->ip == 0x0702 || o->ip == 0x070D || o->ip == 0x0727))) && g_cov >= 0 &&
+                    (!strcmp(o->module, "RSOUND.117") && o->seg == 0x023E && (o->ip == 0x0702 || o->ip == 0x070D || o->ip == 0x0727)) || (!strcmp(o->module, "RSOUND.117") && o->seg == 0x023E && o->ip == 0x0D3B) ||
+                    (!strcmp(o->module, "RSOUND.LOG") && o->seg == 0 && o->ip == 0x03D9)) && g_cov >= 0 &&
                    (wake_stop_reached(&g_m.cpu, cs) || program_end_reached(o, &g_m.cpu, cs) ||
                     /* the record chunk's song-end call stops after the STI inside it (the RET of e0, b+1Fh) */
                     (g_m.cpu.seg[S_CS] == cs && (g_m.cpu.ip == 0x08DB || g_m.cpu.ip == 0x0701) && g_m.cpu.stop_at == 0)))))) {
