@@ -292,21 +292,21 @@
     "creditable_bytes": 165595,
     "supplemental": {
       "basis": "census plus executed and reviewed static code in all 17 game code files",
-      "bytes": 47626,
-      "credited": 47407,
-      "reviewed_static_bytes": 219,
+      "bytes": 47952,
+      "credited": 47750,
+      "reviewed_static_bytes": 202,
       "original_reviewed_bytes": 1262,
       "by_module": {
         "ASOUND.117": {
-          "bytes": 6716,
-          "credited": 6715,
-          "reviewed_static_bytes": 1,
+          "bytes": 6897,
+          "credited": 6897,
+          "reviewed_static_bytes": 0,
           "original_reviewed_bytes": 28
         },
         "ASOUND.LOG": {
-          "bytes": 3979,
-          "credited": 3976,
-          "reviewed_static_bytes": 3,
+          "bytes": 3992,
+          "credited": 3992,
+          "reviewed_static_bytes": 0,
           "original_reviewed_bytes": 48
         },
         "DSWAP": {
@@ -328,20 +328,20 @@
           "original_reviewed_bytes": 688
         },
         "ISOUND.117": {
-          "bytes": 2391,
-          "credited": 2289,
-          "reviewed_static_bytes": 102,
+          "bytes": 2438,
+          "credited": 2337,
+          "reviewed_static_bytes": 101,
           "original_reviewed_bytes": 0
         },
         "ISOUND.LOG": {
-          "bytes": 1445,
-          "credited": 1445,
+          "bytes": 1453,
+          "credited": 1453,
           "reviewed_static_bytes": 0,
           "original_reviewed_bytes": 104
         },
         "MGRAPHIC": {
-          "bytes": 3916,
-          "credited": 3916,
+          "bytes": 3931,
+          "credited": 3931,
           "reviewed_static_bytes": 0,
           "original_reviewed_bytes": 0
         },
@@ -370,15 +370,15 @@
           "original_reviewed_bytes": 0
         },
         "RSOUND.117": {
-          "bytes": 4162,
-          "credited": 4056,
-          "reviewed_static_bytes": 106,
+          "bytes": 4211,
+          "credited": 4110,
+          "reviewed_static_bytes": 101,
           "original_reviewed_bytes": 0
         },
         "RSOUND.LOG": {
-          "bytes": 3663,
-          "credited": 3656,
-          "reviewed_static_bytes": 7,
+          "bytes": 3676,
+          "credited": 3676,
+          "reviewed_static_bytes": 0,
           "original_reviewed_bytes": 48
         },
         "SETUP": {
@@ -415,14 +415,14 @@
       "matched_route_run": 160820,
       "stays_original_reviewed": 3087,
       "score": 1.0,
-      "fixture_only": 52080,
+      "fixture_only": 52423,
       "remaining": 0,
       "original_awaiting_review": 0,
       "reviewed_entries": 1970,
       "checklist": {
-        "bytes": 52328,
+        "bytes": 52654,
         "with_reviewed_entry": 48014,
-        "without_reviewed_entry": 4314,
+        "without_reviewed_entry": 4640,
         "by_class": {
           "credited": {
             "with_reviewed_entry": 28151,
@@ -434,19 +434,19 @@
           },
           "supp-credited": {
             "with_reviewed_entry": 19834,
-            "without_reviewed_entry": 4095
+            "without_reviewed_entry": 4438
           },
           "supp-reviewed-static": {
             "with_reviewed_entry": 0,
-            "without_reviewed_entry": 219
+            "without_reviewed_entry": 202
           }
         }
       },
       "crosscheck": {
-        "previous_scope_distinct": 213148,
+        "previous_scope_distinct": 213474,
         "denominator_in_previous_scope": 160820,
         "denominator_outside_previous_scope": 3087,
-        "previous_scope_occurrences": 213221,
+        "previous_scope_occurrences": 213547,
         "previous_scope_shared_row_bytes": 73
       },
       "by_module": {
@@ -454,10 +454,10 @@
           "denominator": 5373,
           "matched_route_run": 5345,
           "stays_original_reviewed": 28,
-          "fixture_only": 1370,
+          "fixture_only": 1552,
           "remaining": 0,
           "original_awaiting_review": 0,
-          "not_in_denominator": 1371,
+          "not_in_denominator": 1552,
           "not_in_denominator_reviewed": 482,
           "in_previous_scope": 5345
         },
@@ -465,10 +465,10 @@
           "denominator": 2615,
           "matched_route_run": 2567,
           "stays_original_reviewed": 48,
-          "fixture_only": 1409,
+          "fixture_only": 1425,
           "remaining": 0,
           "original_awaiting_review": 0,
-          "not_in_denominator": 1412,
+          "not_in_denominator": 1425,
           "not_in_denominator_reviewed": 1148,
           "in_previous_scope": 2567
         },
@@ -509,10 +509,10 @@
           "denominator": 1200,
           "matched_route_run": 1200,
           "stays_original_reviewed": 0,
-          "fixture_only": 1089,
+          "fixture_only": 1137,
           "remaining": 0,
           "original_awaiting_review": 0,
-          "not_in_denominator": 1191,
+          "not_in_denominator": 1238,
           "not_in_denominator_reviewed": 328,
           "in_previous_scope": 1200
         },
@@ -520,10 +520,10 @@
           "denominator": 1167,
           "matched_route_run": 1063,
           "stays_original_reviewed": 104,
-          "fixture_only": 382,
+          "fixture_only": 390,
           "remaining": 0,
           "original_awaiting_review": 0,
-          "not_in_denominator": 382,
+          "not_in_denominator": 390,
           "not_in_denominator_reviewed": 350,
           "in_previous_scope": 1063
         },
@@ -531,10 +531,10 @@
           "denominator": 3237,
           "matched_route_run": 3237,
           "stays_original_reviewed": 0,
-          "fixture_only": 679,
+          "fixture_only": 694,
           "remaining": 0,
           "original_awaiting_review": 0,
-          "not_in_denominator": 679,
+          "not_in_denominator": 694,
           "not_in_denominator_reviewed": 483,
           "in_previous_scope": 3237
         },
@@ -586,10 +586,10 @@
           "denominator": 2213,
           "matched_route_run": 2213,
           "stays_original_reviewed": 0,
-          "fixture_only": 1843,
+          "fixture_only": 1897,
           "remaining": 0,
           "original_awaiting_review": 0,
-          "not_in_denominator": 1949,
+          "not_in_denominator": 1998,
           "not_in_denominator_reviewed": 249,
           "in_previous_scope": 2213
         },
@@ -597,10 +597,10 @@
           "denominator": 2128,
           "matched_route_run": 2080,
           "stays_original_reviewed": 48,
-          "fixture_only": 1576,
+          "fixture_only": 1596,
           "remaining": 0,
           "original_awaiting_review": 0,
-          "not_in_denominator": 1583,
+          "not_in_denominator": 1596,
           "not_in_denominator_reviewed": 1308,
           "in_previous_scope": 2080
         },
@@ -644,12 +644,12 @@
       "universe": 222386,
       "excluded": 3059,
       "denominator": 219327,
-      "credited": 216529,
-      "remaining": 2798,
-      "score": 0.9872427927250179,
+      "credited": 216872,
+      "remaining": 2455,
+      "score": 0.9888066676697351,
       "kinds": {
         "matched_route": 160820,
-        "matched_fixture_only": 52080,
+        "matched_fixture_only": 52423,
         "original_by_design": 3629,
         "dead_certified": 3053,
         "data_reviewed": 6,
@@ -657,21 +657,21 @@
         "probable_dead": 0,
         "needs_route": 21,
         "other_reviewed": 24,
-        "unreviewed": 2753
+        "unreviewed": 2410
       },
       "by_module": {
         "ASOUND.117": {
           "matched_route": 5345,
-          "matched_fixture_only": 1370,
+          "matched_fixture_only": 1552,
           "original_by_design": 28,
           "dead_certified": 3,
-          "unreviewed": 306
+          "unreviewed": 124
         },
         "ASOUND.LOG": {
           "matched_route": 2567,
-          "matched_fixture_only": 1409,
+          "matched_fixture_only": 1425,
           "original_by_design": 48,
-          "unreviewed": 356
+          "unreviewed": 340
         },
         "DSWAP": {
           "matched_route": 3505,
@@ -698,19 +698,19 @@
         },
         "ISOUND.117": {
           "matched_route": 1200,
-          "matched_fixture_only": 1089,
-          "unreviewed": 598
+          "matched_fixture_only": 1137,
+          "unreviewed": 550
         },
         "ISOUND.LOG": {
           "matched_route": 1063,
-          "matched_fixture_only": 382,
+          "matched_fixture_only": 390,
           "original_by_design": 104,
-          "unreviewed": 92
+          "unreviewed": 84
         },
         "MGRAPHIC": {
           "matched_route": 3237,
-          "matched_fixture_only": 679,
-          "unreviewed": 85
+          "matched_fixture_only": 694,
+          "unreviewed": 70
         },
         "MISC": {
           "matched_route": 65
@@ -735,14 +735,14 @@
         },
         "RSOUND.117": {
           "matched_route": 2213,
-          "matched_fixture_only": 1843,
-          "unreviewed": 594
+          "matched_fixture_only": 1897,
+          "unreviewed": 540
         },
         "RSOUND.LOG": {
           "matched_route": 2080,
-          "matched_fixture_only": 1576,
+          "matched_fixture_only": 1596,
           "original_by_design": 48,
-          "unreviewed": 221
+          "unreviewed": 201
         },
         "SETUP": {
           "matched_route": 3436,
