@@ -92493,6 +92493,151 @@ done:
 #undef ASB_B
 #undef ASB_RUN
 
+/* The sound-effect engine's interrupt group (ISOUND.117 08BC..0932, RSOUND.117 06E2..; every code address differs by 01DAh, the cells by fixed amounts).
+ *   e0 = b: song end: CLI; IVT[8] = the default handler (b+20h) with the code segment (immediates at b+8 and b+0Fh); CS:[active] = FFFFh; STI; RET.
+ *   e1 = b+20h: default timer handler: PUSH AX; AL = 20h; OUT 20h,AL (the EOI wakes the run loop); e2 = b+25h: JMP $+2 twice; POP AX; IRET.
+ *   e3 = b+2Bh: the sequencer handler, which runs on the interrupted code's registers: OUT DX,BL; when CH-1 is zero CH = FFh, BL = [SI++] and a compare
+ *     of SI with the immediate patched at b+39h (equal: the record chunk e4); then (b+3Dh) AL = BH; CLI; OUT 20h,AL (wake); e5 = b+42h: JMP $+2; IRET.
+ *   e4 = b+45h: record chunk: DS = CS; SI = the immediate at b+4Bh; AX = [SI]; zero: call e0 and CX = FFFFh; else patch the compare immediate with AX,
+ *     AX = [SI+4] + CS:[cell], SI = [SI+2], the immediate at b+4Bh += 6, DS = AX; both end by the jump to b+3Dh. */
+typedef struct { uint16_t b, active, seg_cell, mark; } sfx_isr_cells;
+static const sfx_isr_cells sfx_isr_tab[] = { { 0x08BC, 0x0749, 0x0754, 0 }, { 0x06E2, 0x0569, 0x0574, 1 } };
+#define ISR_RUN(call_) do { const uint64_t until_ = m->run_until; if (m->run_until > c->stop_at) m->run_until = c->stop_at; \
+    const int returned_ = (call_); m->run_until = until_; if (!returned_) return 1; } while (0)
+static const sfx_isr_cells *sfx_isr_find(uint16_t entry, unsigned *part)
+{
+    static const uint16_t off[] = { 0x00, 0x20, 0x25, 0x2B, 0x42, 0x45 };
+    for (unsigned i = 0; i < sizeof sfx_isr_tab / sizeof sfx_isr_tab[0]; i++)
+        for (unsigned k = 0; k < sizeof off / sizeof off[0]; k++)
+            if ((uint16_t)(sfx_isr_tab[i].b + off[k]) == entry) { *part = k; return &sfx_isr_tab[i]; }
+    return 0;
+}
+static int sfx_isr_iret(cpu_t *c)
+{
+    c->ip = cpu_pop16(c);
+    c->seg[S_CS] = cpu_pop16(c);
+    c->flags = cpu_pop16(c);
+    if (c->int_depth) c->int_depth--;
+    cpu_irq_state_changed(c);
+    c->icount += 1;
+    return 1;
+}
+static int sfx_isr_group(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    unsigned part;
+    const sfx_isr_cells *k = sfx_isr_find(c->ip, &part);
+    if (!k) return 0;
+    const uint16_t b = k->b, cs = c->seg[S_CS];
+    if (part == 0) {                                                                  /* e0: song end */
+        if (!room(c, 14)) return 0;
+        SM4_NEED(14, b);
+        x86_cli(c);
+        cpu_push16(c, c->seg[S_ES]);
+        x86_push_reg(c, R_AX);
+        c->r[R_AX] = (uint16_t)alu_op(c, 6, c->r[R_AX], c->r[R_AX], 1);
+        c->seg[S_ES] = c->r[R_AX];
+        c->r[R_AX] = seg_read16(c, cs, (uint16_t)(b + 8));
+        seg_write16(c, c->seg[S_ES], 0x0022, c->r[R_AX]);
+        c->r[R_AX] = seg_read16(c, cs, (uint16_t)(b + 0x0F));
+        seg_write16(c, c->seg[S_ES], 0x0020, c->r[R_AX]);
+        seg_write16(c, cs, k->active, 0xFFFF);
+        c->r[R_AX] = cpu_pop16(c);
+        c->seg[S_ES] = cpu_pop16(c);
+        c->icount += 12;
+        x86_sti(c); c->icount += 1;
+        near_ret(c); c->icount += 1;
+        return 1;
+    }
+    if (part == 1) {                                                                  /* e1: default handler head */
+        if (!room(c, 3 + IO_SLACK(1))) return 0;
+        SM4_NEED(3 + IO_SLACK(1), (uint16_t)(b + 0x20));
+        x86_push_reg(c, R_AX); c->icount += 1;
+        set_r8(c, R_AL, 0x20); c->icount += 1;
+        x86_out(c, 0x20, 0); c->icount += 1;
+        c->ip = (uint16_t)(b + 0x25);
+        if (!room(c, 4)) return 1;
+        part = 2;
+    }
+    if (part == 2) {                                                                  /* e2: JMP, JMP, POP AX, IRET */
+        if (!room(c, 4)) return 0;
+        SM4_NEED(4, (uint16_t)(b + 0x25));
+        c->icount += 2;
+        c->r[R_AX] = cpu_pop16(c); c->icount += 1;
+        return sfx_isr_iret(c);
+    }
+    if (part == 4) {                                                                  /* e5: JMP $+2, IRET */
+        if (!room(c, 2)) return 0;
+        SM4_NEED(2, (uint16_t)(b + 0x42));
+        c->icount += 1;
+        return sfx_isr_iret(c);
+    }
+    int goto_8f9 = 0, goto_chunk = 0;
+    if (part == 3) {                                                                  /* e3: the sequencer handler */
+        if (!room(c, 4 + IO_SLACK(1))) return 0;
+        SM4_NEED(4 + IO_SLACK(1), (uint16_t)(b + 0x2B));
+        set_r8(c, R_AL, get_r8(c, R_BL)); c->icount += 1;
+        x86_out(c, c->r[R_DX], 0); c->icount += 1;
+        set_r8(c, R_CH, (uint8_t)alu_dec(c, get_r8(c, R_CH), 0)); c->icount += 1;
+        c->icount += 1;                                                               /* jne */
+        if (!x86_cond(c, 4)) goto_8f9 = 1;
+        else {
+            SM4_NEED(5, (uint16_t)(b + 0x2B + 7));
+            set_r8(c, R_CH, 0xFF);
+            x86_lods(c, 0, c->seg[S_DS]);
+            set_r8(c, R_BL, get_r8(c, R_AL));
+            alu_op(c, 7, c->r[R_SI], seg_read16(c, cs, (uint16_t)(b + 0x39)), 1);
+            c->icount += 5;
+            if (x86_cond(c, 4)) goto_chunk = 1; else goto_8f9 = 1;
+        }
+    }
+    if (part == 5 || goto_chunk) {                                                    /* e4: record chunk */
+        const uint16_t e4 = (uint16_t)(b + 0x45);
+        if (!room(c, 6)) { c->ip = e4; return 1; }
+        SM4_NEED(6, e4);
+        c->r[R_AX] = cs; c->seg[S_DS] = c->r[R_AX];
+        c->r[R_SI] = seg_read16(c, cs, (uint16_t)(e4 + 5));
+        c->r[R_AX] = seg_read16(c, c->seg[S_DS], c->r[R_SI]);
+        alu_op(c, 7, c->r[R_AX], 0x0000, 1);
+        c->icount += 6;
+        if (x86_cond(c, 4)) {
+            SM4_NEED(1, (uint16_t)(b + 0x6E));
+            ISR_RUN(guest_call_pop(m, b, (uint16_t)(b + 0x71), 0));
+            SM4_NEED(2, (uint16_t)(b + 0x71));
+            c->r[R_CX] = 0xFFFF;
+            c->icount += 2;                                                           /* mov cx,FFFFh / jmp */
+        } else {
+            SM4_NEED(9, (uint16_t)(e4 + 0x0E));
+            seg_write16(c, cs, (uint16_t)(b + 0x39), c->r[R_AX]);
+            c->r[R_AX] = seg_read16(c, c->seg[S_DS], (uint16_t)(c->r[R_SI] + 4));
+            c->r[R_AX] = (uint16_t)alu_op(c, 0, c->r[R_AX], seg_read16(c, cs, k->seg_cell), 1);
+            x86_push_reg(c, R_AX);
+            c->r[R_AX] = seg_read16(c, c->seg[S_DS], (uint16_t)(c->r[R_SI] + 2));
+            c->r[R_SI] = c->r[R_AX];
+            {   const uint16_t at = (uint16_t)(e4 + 5);
+                seg_write16(c, cs, at, (uint16_t)alu_op(c, 0, seg_read16(c, cs, at), 6, 1)); }
+            c->seg[S_DS] = cpu_pop16(c);
+            c->icount += 9;
+        }
+        goto_8f9 = 1;
+    }
+    /* b+3Dh: AL = BH; CLI; OUT 20h,AL (the EOI wakes the run loop: the tail e5 is its own entry) */
+    {
+        const uint16_t e8f9 = (uint16_t)(b + 0x3D);
+        if (!room(c, 3 + IO_SLACK(1))) { c->ip = e8f9; return 1; }
+        SM4_NEED(3 + IO_SLACK(1), e8f9);
+        set_r8(c, R_AL, get_r8(c, R_BH)); c->icount += 1;
+        x86_cli(c); c->icount += 1;
+        x86_out(c, 0x20, 0); c->icount += 1;
+        c->ip = (uint16_t)(b + 0x42);
+        if (!room(c, 2)) return 1;                                                    /* e5 follows when the wake left room */
+        SM4_NEED(2, (uint16_t)(b + 0x42));
+        c->icount += 1;
+        return sfx_isr_iret(c);
+    }
+}
+#undef ISR_RUN
+
 static int isound_log_reset_state_and_speaker_off(machine_t *m)
 {
     cpu_t *c = &m->cpu;
@@ -120173,6 +120318,18 @@ static const recomp_override MATCHED[] = {
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0D9F, rsound_117_channel_restore, "Roland overlay channel message: [130Ch] = BL, send BL, 07h and 00h through the byte writer 0C7C (the last is a tail jump)", 1 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0DB0, rsound_117_channel_restore, "Roland overlay channel message: [130Ch] = BL, send BL, 07h and BH through the byte writer 0C7C (the last is a tail jump)", 1 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0DC1, rsound_117_channel_restore, "Roland overlay channel restore: for the eight channel records send B1h..B7h, B9h with the record byte [DI+0Ch] through 0DB0, then clear [152Fh]", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x08BC, sfx_isr_group, "sound-effect engine song end: default timer handler back on INT 8, active flag set", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x08DC, sfx_isr_group, "sound-effect engine default timer handler: EOI, then the tail", 3 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x08E1, sfx_isr_group, "sound-effect engine default timer handler tail: POP AX, IRET", 3 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x08E7, sfx_isr_group, "sound-effect engine sequencer timer handler: step the speaker sequencer on the interrupted registers, EOI", 3 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x08FE, sfx_isr_group, "sound-effect engine sequencer timer handler tail: IRET", 3 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0901, sfx_isr_group, "sound-effect engine sequencer record chunk: next record, patch the handler cells", 3 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x06E2, sfx_isr_group, "sound-effect engine song end: default timer handler back on INT 8, active flag set", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0702, sfx_isr_group, "sound-effect engine default timer handler: EOI, then the tail", 3 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0707, sfx_isr_group, "sound-effect engine default timer handler tail: POP AX, IRET", 3 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x070D, sfx_isr_group, "sound-effect engine sequencer timer handler: step the speaker sequencer on the interrupted registers, EOI", 3 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0724, sfx_isr_group, "sound-effect engine sequencer timer handler tail: IRET", 3 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0727, sfx_isr_group, "sound-effect engine sequencer record chunk: next record, patch the handler cells", 3 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x04E1, rsound_117_send_channel_pan, "Roland overlay: send a MIDI control change, status B0h OR the channel [23A0h] (resent only when it differs from the last status [130Ch]), controller 10 (pan) and the stacked argument as value, through the MPU byte writer 0C7C", 1 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0490, rsound_117_send_channel_volume, "Roland overlay: send a MIDI control change, status B0h OR the channel [23A0h] (resent only when it differs from the last status [130Ch]), controller 7 (volume) and the stacked argument as value, through the MPU byte writer 0C7C", 1 },
     { "matched", "ISOUND.LOG", ISOUND_LOG_47304, 0x0000, 0x066C, isound_log_return_after_restore_sti, "near return after the PC-speaker driver's timer restore STI hand-back, including wrapped stack words", 1 },
