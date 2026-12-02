@@ -1073,6 +1073,9 @@ static const struct { const char *module; uint16_t seg, ip, from, span; } SPANS_
     { "VGAME.EXE", 0x120A, 0x0815, 0x07C8, 0x00F0 },   /* model vertex transform: the part-switch escape 07C8-0812 lies below the entry, and a stack that aliases it rewrites the code the original then runs */
     { "PLAYER.EXE", 0x026B, 0x0244, 0x0244, 0x002E },  /* program the timer chip (0000:0244 is another routine with its own span) */
     { "VGAME.EXE", 0x1058, 0x0012, 0x0012, 0x0004 },   /* far HUD layout entry (0FB2:0012 has its own span) */
+    { "END.EXE", 0x05FA, 0x251C, 0x251C, 0x0005 },     /* far-jump thunk slot (0000:251C has its own span) */
+    { "END.EXE", 0x0000, 0x251C, 0x251C, 0x000B },     /* awards ribbon threshold arm (05FA:251C has its own span) */
+    { "PLAYER.EXE", 0x0000, 0x24DE, 0x1883, 0x0E00 },   /* signal() error exit 24F6 -> jmp 1883 -> 1896 */
     { "VGAME.EXE", 0x104E, 0x0016, 0x0016, 0x000F },   /* far Q15 fixmul (1058:0016 has its own span) */
     { "MPS_LOGO.EXE", 0x0146, 0x0C62, 0x0C62, 0x00E3 },
     { "VGAME.EXE", 0x1377, 0x02C4, 0x02C4, 0x004D },   /* 2bpp CGA pixel plot (0000:02C4 has its own span) */
@@ -3293,8 +3296,8 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "END.EXE", 0x0000, 0x36A7, 0x0007, 2, 2, "debrief message switch arm at 36A7" },
     { "END.EXE", 0x0000, 0x36AE, 0x0007, 2, 2, "debrief message switch arm at 36AE" },
     { "END.EXE", 0x0000, 0x36B5, 0x0007, 2, 2, "debrief message switch arm at 36B5" },
-    { "END.EXE", 0x0000, 0x24D1, 0x000B, 2, 2, "awards ribbon threshold arm at 24D1" },
-    { "END.EXE", 0x0000, 0x251C, 0x000B, 2, 2, "awards ribbon threshold arm at 251C" },
+    { "END.EXE", 0x0000, 0x24D1, 0x000B, 2, 2, "awards ribbon threshold arm at 24D1", 0x24DC, 2 },
+    { "END.EXE", 0x0000, 0x251C, 0x000B, 2, 2, "awards ribbon threshold arm at 251C", 0x2527, 2 },
     { "END.EXE", 0x0000, 0x25AF, 0x0011, 5, 5, "award 6 score > 1200 arm" },
     { "END.EXE", 0x0000, 0x40CD, 0x0009, 3, 3, "DOS close failure report arm" },
     { "END.EXE", 0x0000, 0x40F8, 0x0009, 3, 3, "DOS read failure report arm" },
@@ -58676,7 +58679,7 @@ FL_NOINLINE static int fixture_chunk_39(fixture_ctx *fx)
                    o->ip == 0x36AE || o->ip == 0x36B5) {
             seg[S_SS] = 0x6000; r[R_BP] = 0x8000; r[R_SP] = 0x7F00;
             XJMP_RET(0x36D6);
-        } else if (o->ip == 0x24D1 || o->ip == 0x251C) {
+        } else if (o->seg == 0 && (o->ip == 0x24D1 || o->ip == 0x251C)) {
             seg[S_ES] = 0x4000; r[R_BX] = 0x1000;
             XJMP_RET((uint16_t)(o->ip + 11));
         } else if (o->ip == 0x25AF) {
@@ -58776,6 +58779,7 @@ FL_NOINLINE static int fixture_chunk_40(fixture_ctx *fx)
         } else if (o->ip == 0x3A14 || o->ip == 0x3A44 || o->ip == 0x3A52 ||
                    o->ip == 0x3A78 || o->ip == 0x3A8E || o->ip == 0x3ACC) {
             seg[S_SS] = 0x6000; r[R_BP] = 0x8000; r[R_SP] = 0x7F00;
+            seg[S_DS] = 0x5000;
             seg[S_ES] = 0x4000; r[R_BX] = 0x1000;
             XW8(seg[S_DS], 0x720E, (uint8_t)(s & 1));
             XW8(seg[S_DS], 0x55E6, (uint8_t)((s >> 1) & 1));
@@ -59320,6 +59324,7 @@ static int fixture_chunk_42(fixture_ctx *fx)
             g_dos = 1; g_dos_script_n = 2;
             for (unsigned j = 0; j < 2u; j++) { g_dos_script[j].ax = 0u; g_dos_script[j].cf = 0u; g_dos_script[j].put = 0u; }
             XW8(cs, 0x1896, 0xC3);
+            g_nend = 1; g_end_lo[0] = 0x1896; g_end_hi[0] = 0x1897;
             g_nend = 1; g_end_lo[0] = 0x1896; g_end_hi[0] = 0x1897;
         } else if (o->ip == 0x25C7 || o->ip == 0x25F1 || o->ip == 0x261D || o->ip == 0x2623) {
             seg[S_SS] = 0x6000; r[R_SP] = 0x7F00; seg[S_DS] = 0x5000;
@@ -60177,7 +60182,7 @@ static int fixture_chunk_45(fixture_ctx *fx)
             XW16(dg, 0x28D8u, (s & 32) ? 0xD6D6u : 0u);
             XW16(dg, 0x28DAu, 0xF200u);
             XW8(cs, 0xF200, 0xC3u);
-            for (unsigned j = 0; j < n_; j++) XW8(dg, (uint16_t)(buf_ + j), (uint8_t)((j == 0 && (s & 64)) ? 0x1Au : ((j == 0 || j == 126u) && (s & 2) && !(s & 64)) ? 0x0Au : 0x41u));
+            for (unsigned j = 0; j < n_; j++) XW8(dg, (uint16_t)(buf_ + j), (uint8_t)((j == 0 && (s & 64)) ? 0x1Au : ((j == 0 || ((s & 128) ? j == 127u : j == 126u)) && (s & 2) && !(s & 64)) ? 0x0Au : 0x41u));
             const uint16_t arg_[4] = { fd_, buf_, n_, (uint16_t)XRAND() };
             for (unsigned j = 0; j < 4u; j++) { XW16(seg[S_SS], (uint16_t)(r[R_SP] + 2u * j), arg_[j]); fx->small[j] = arg_[j]; }
             g_dos = 1; g_dos_script_n = 4;
@@ -60348,7 +60353,7 @@ static int fixture_chunk_46(fixture_ctx *fx)
             XW16(dg, 0x9406u, (s & 32) ? 0xD6D6u : 0u);
             XW16(dg, 0x9408u, 0xF200u);
             XW8(cs, 0xF200, 0xC3u);
-            for (unsigned j = 0; j < n_; j++) XW8(dg, (uint16_t)(buf_ + j), (uint8_t)((j == 0 && (s & 64)) ? 0x1Au : ((j == 0 || j == 126u) && (s & 2) && !(s & 64)) ? 0x0Au : 0x41u));
+            for (unsigned j = 0; j < n_; j++) XW8(dg, (uint16_t)(buf_ + j), (uint8_t)((j == 0 && (s & 64)) ? 0x1Au : ((j == 0 || ((s & 128) ? j == 127u : j == 126u)) && (s & 2) && !(s & 64)) ? 0x0Au : 0x41u));
             const uint16_t arg_[4] = { fd_, buf_, n_, (uint16_t)XRAND() };
             for (unsigned j = 0; j < 4u; j++) { XW16(seg[S_SS], (uint16_t)(r[R_SP] + 2u * j), arg_[j]); fx->small[j] = arg_[j]; }
             g_dos = 1; g_dos_script_n = 4;
@@ -60847,13 +60852,13 @@ static int p2fv_fixture(fixture_ctx *fx)
         P2FV_W16(0x5000u, 0x55DEu, 0x2000u); P2FV_W16(0x5000u, 0x55E0u, 0x5000u);
         P2FV_W16(0x5000u, 0x2020u, (uint16_t)(s % 8u));
     }
-    if (!strcmp(o->module, "END.EXE") && o->seg == 0 && o->ip == 0x2476) {
+    if (!strcmp(o->module, "END.EXE") && o->seg == 0 && o->ip == 0x2476 && (s & 1)) {
         seg[S_DS] = 0x5000u;
         P2FV_W16(0x5000u, 0x55DEu, 0x2000u); P2FV_W16(0x5000u, 0x55E0u, 0x5000u);
         P2FV_W16(0x5000u, 0x7222u, 0x3000u); P2FV_W16(0x5000u, 0x7224u, 0x5000u);
-        P2FV_W16(0x5000u, 0x202Cu, (s & 1) ? 0u : 1u);
-        P2FV_W16(0x5000u, 0x3030u, (s & 2) ? 0x0500u : ((s & 8) ? 0x0100u : 0u));
-        P2FV_W8(0x5000u, 0x6982u, (s & 4) ? 1u : 0u);
+        P2FV_W16(0x5000u, 0x202Cu, (s & 2) ? 0u : 1u);
+        P2FV_W16(0x5000u, 0x3030u, (s & 4) ? 0x0500u : ((s & 16) ? 0x0100u : 0u));
+        P2FV_W8(0x5000u, 0x6982u, (s & 8) ? 1u : 0u);
     }
     if (vg && o->seg == 0 && o->ip == 0xEBBA) {
         seg[S_DS] = 0x5000u; seg[S_SS] = 0x6000u; r[R_SP] = 0xF000u;
