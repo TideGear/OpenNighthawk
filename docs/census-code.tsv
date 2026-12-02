@@ -259,3 +259,44 @@ RSOUND.117	023E	05A1	9	3	c162c7dd98ff92d2202f507d2dd73b27c6446b163527cfee7f938cf
 RSOUND.117	023E	05AA	9	3	f42cb09f4a47c13cd9e455ee40df19ce348c5c33b17b37c9991c522b06e162cd	RSOUND.117 speech command: AX = 1F40h, BX = table offset, JMP 090C. Matched and five-seed lockstep proved (Wave C3).
 RSOUND.117	023E	0589	24	8	b4abac03eb1c68ea74d7f10b0c3e2971ff8021f1aa37a88d3c5066ea865c80b8	RSOUND.117 speech command: CS:[0A69] bit 0 selects BX = 05C3 or (tail 059B) 05D1, AX = 1F40h, JMP 090C. Matched and five-seed lockstep proved (Wave C3).
 RSOUND.117	023E	04B9	40	15	7c51c27066cfe962ec9647d6c647e146321f9073fe6307655cdaf184db48ff1e	RSOUND.117 Roland MIDI pitch-bend sender: status E0h OR the channel [23A0h] with running status, data bytes 00h and [BP+4], through the byte writer 0C7C. Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	060F	91	40	d1b2772fabde168715d2e0904a9dbfaaa843a9f183b8ff26db56a6205517c6e2	RSOUND.117 volume scaler / voice start entry. Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	05F5	17	11	7685cc82e56ed459e58f7b558dcdbcba6842e63dd590ed975506af402db8e56a	RSOUND.117 volume scaler / voice start entry. Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	1322	34	10	36ef3e8a8330bda4a556ac46b8ada8238beb299a5b3ffe17cab7303663952109	RSOUND.117 volume scaler / voice start entry. Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	1321	1	1	383e5d7d58caa41ce723cf16af471b38f6ee9065c032d07fa6bef1678cb72f1d	RSOUND.117 volume scaler / voice start entry. Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	0EA9	9	3	668a82cf72f9aaaccece9af8614861e980ea01d72d88286f982e557307371ab4	RSOUND.117 volume scaler / voice start entry. Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	10D6	7	2	197ffb3a5039fee21ce3f1a0c9e5403acb63b2caa9a3a7778c06f7c4c0d8f501	RSOUND.117 volume scaler / voice start entry. Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	10DD	7	2	d9893fdfe1adcf737e2be654286a765142aa6c828a5a047c7c8e30589151c935	RSOUND.117 volume scaler / voice start entry. Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	110B	7	2	4ba2756dffb2c94444e1ce3bfa91dbb5ec7291c516393c1277363860995ca7df	RSOUND.117 volume scaler / voice start entry. Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	1112	7	2	8cdcac6ea23131950fcc75b92b260d3cd87dcace6783bf68aefadd67d59affc7	RSOUND.117 volume scaler / voice start entry. Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	1033	15	4	84f4aff74434c15151b7c430c5fae10057d4d24471c8156f83f854138f846694	RSOUND.117 volume scaler / voice start entry. Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	10F5	22	7	5997bb6acb5e54e785476fdff857cb4d7e4c2a06e210c968409813b70d602f35	RSOUND.117 volume scaler / voice start entry. Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	0A9F	47	20	dd9a349ab59838969583208981b46657d19925001d74fb714b706ca603c2bce8	RSOUND.117 volume scaler / voice start entry. Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	104A	15	4	048cc98ca4c47b3d5580d70229824fc27cf2f9fa004ae7197628b84add862918	RSOUND.117 Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	0F2C	20	6	30877da355ced160df9012d0f3862ee436d0ee79737bb8d32f8c8e4c0b92f590	RSOUND.117 Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	0F40	20	6	50ade6f1d18e4b736b54a6fc7618b947a9cbe3ffeed1b75afcf399af32f465d3	RSOUND.117 Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	0F62	54	16	ae205ade0d1e65e0e587950e9418e80acf457e819f414deabfb1f6c6b74b2ba7	RSOUND.117 Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	0F54	7	2	32d265f66a7b42fdf40d1f6420b7e9fd3cb43d72f512bd203befcd59bf071d27	RSOUND.117 Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	0F5B	7	2	5ceb27e217b6b67103e30dc943e2438ea071e09448ad40547ae3e24ef1dcec61	RSOUND.117 Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	0FBB	28	8	5c9e4608c57c829b37c57db2b73fc05be8ef80de5f9427cb873ff500f32cc713	RSOUND.117 Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	0FD7	21	6	bb393db72a9738e61bf2b4d9f1212b8ea186884a7f6b68adc2646cf21f8742e0	RSOUND.117 Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	0FEC	35	10	cbb2a53b35d60fc10d84b938e79c1f77dfc6880937e78a77d3e95b9fdb49aa49	RSOUND.117 Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	100F	28	8	888c4ea21ebc072f2da773a776bda80d6578ac2928b55d1f6dafc9b70f0b4847	RSOUND.117 Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	1059	7	2	93c964a905e4d16b6aebd6aa8267859e60ad5002d08030e64878b624d2890116	RSOUND.117 Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	1060	7	2	99fe79919a74833db5cafa9aae3336d7c66640841e1e547f5b0bb42b446c4a66	RSOUND.117 Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	1067	14	4	7ba9fd1b4a8d0e4d1f1744554a10964cdb49178d08ac3c2334ada2fd071f0ec3	RSOUND.117 Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	1075	7	2	4a38b680cfdc8b0dc8b5192a04a962d430309a00a98efbb0f90dc9b71a1b4223	RSOUND.117 Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	107C	7	2	89c07840e393b35f2fc74b726bc23d5c1e63ce64a3230bca0425b1c84d9b87e9	RSOUND.117 Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	1083	7	2	d37284be10a8be17df90beb288cee3b044b6f8332ce6d1f88ac50300e8f947ce	RSOUND.117 Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	108A	7	2	065bb35c6e28426ab760e59cb93eb23d754f396b8951946080b0e352ff2f644e	RSOUND.117 Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	1091	7	2	e49a28d51cf0bf9a27e56733ee4b40a738e65036c3dda23ce37cc761855ee73d	RSOUND.117 Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	10AC	7	2	507b8c129571ed149dc4b5f9f196343266b847f461bd3e789a19c513d2315d9f	RSOUND.117 Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	10B3	7	2	24959d65a1c5c2fe23062ac252343f326dab6a3c3098756cdbe9b3448930a9ae	RSOUND.117 Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	10BA	7	2	de28cc13c58c8343013e8009bdce657502818189ff5b02d933449a5d3dae9b6c	RSOUND.117 Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	10C1	7	2	2321738ae50c2407a2772493964b6fd5cd911c9c4e8000631491fff004fa982e	RSOUND.117 Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	10C8	7	2	c61c0587fd58467dd0156a1f9dce219f21a1ffaa79c1ae8349183fc626c41ecb	RSOUND.117 Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	080F	32	15	8abc61d65a7d0b11edd036bd0bf2d1480adb7597645934c092997eb784bd5b39	RSOUND.117 Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	082F	20	11	6d4b7219a67794340e71f0bca63da0d85bbe11ce2f6262b0cb0a283518f77810	RSOUND.117 Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	12D5	32	15	8abc61d65a7d0b11edd036bd0bf2d1480adb7597645934c092997eb784bd5b39	RSOUND.117 Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	12F5	20	11	6d4b7219a67794340e71f0bca63da0d85bbe11ce2f6262b0cb0a283518f77810	RSOUND.117 Matched and five-seed lockstep proved (Wave C3).
+ISOUND.117	019C	09E9	32	15	8abc61d65a7d0b11edd036bd0bf2d1480adb7597645934c092997eb784bd5b39	ISOUND.117 Matched and five-seed lockstep proved (Wave C3).
+ISOUND.117	019C	0A09	20	11	6d4b7219a67794340e71f0bca63da0d85bbe11ce2f6262b0cb0a283518f77810	ISOUND.117 Matched and five-seed lockstep proved (Wave C3).

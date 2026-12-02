@@ -1102,6 +1102,41 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "ASOUND.117", 0x0A48, 0x0A48, 0x0013 },
     { "SETUP.EXE", 0x0CB2, 0x0CB2, 0x0033 },
     { "ISOUND.117", 0x07E9, 0x07E9, 0x005B },
+    { "RSOUND.117", 0x060F, 0x060F, 0x005B },
+    { "RSOUND.117", 0x0F54, 0x0E95, 0x00C6 },
+    { "RSOUND.117", 0x0F5B, 0x0E95, 0x00CD },
+    { "RSOUND.117", 0x0FBB, 0x0E95, 0x0142 },
+    { "RSOUND.117", 0x0FD7, 0x0E95, 0x0157 },
+    { "RSOUND.117", 0x0FEC, 0x0E95, 0x017A },
+    { "RSOUND.117", 0x100F, 0x0E95, 0x0196 },
+    { "RSOUND.117", 0x1059, 0x0E95, 0x01CB },
+    { "RSOUND.117", 0x1060, 0x0E95, 0x01D2 },
+    { "RSOUND.117", 0x1067, 0x0E95, 0x01E0 },
+    { "RSOUND.117", 0x1075, 0x0E95, 0x01E7 },
+    { "RSOUND.117", 0x107C, 0x0E95, 0x01EE },
+    { "RSOUND.117", 0x1083, 0x0E95, 0x01F5 },
+    { "RSOUND.117", 0x108A, 0x0E95, 0x01FC },
+    { "RSOUND.117", 0x1091, 0x0E95, 0x0203 },
+    { "RSOUND.117", 0x10AC, 0x0E95, 0x021E },
+    { "RSOUND.117", 0x10B3, 0x0E95, 0x0225 },
+    { "RSOUND.117", 0x10BA, 0x0E95, 0x022C },
+    { "RSOUND.117", 0x10C1, 0x0E95, 0x0233 },
+    { "RSOUND.117", 0x10C8, 0x0E95, 0x023A },
+    { "RSOUND.117", 0x0F2C, 0x0E95, 0x00AB },
+    { "RSOUND.117", 0x0F40, 0x0E95, 0x00BF },
+    { "RSOUND.117", 0x0F62, 0x0F62, 0x0036 },
+    { "RSOUND.117", 0x0A9F, 0x0A9F, 0x002F },
+    { "RSOUND.117", 0x0EA9, 0x0EA9, 0x0009 },
+    { "RSOUND.117", 0x10D6, 0x10D6, 0x0007 },
+    { "RSOUND.117", 0x10DD, 0x10DD, 0x0007 },
+    { "RSOUND.117", 0x110B, 0x110B, 0x0007 },
+    { "RSOUND.117", 0x1112, 0x1112, 0x0007 },
+    { "RSOUND.117", 0x1033, 0x1033, 0x000F },
+    { "RSOUND.117", 0x104A, 0x104A, 0x000F },
+    { "RSOUND.117", 0x10F5, 0x10F5, 0x0016 },
+    { "RSOUND.117", 0x05F5, 0x05F5, 0x0011 },
+    { "RSOUND.117", 0x1322, 0x1322, 0x0022 },
+    { "RSOUND.117", 0x1321, 0x1321, 0x0001 },
     { "ISOUND.117", 0x026C, 0x01B4, 0x0416 },
     { "ISOUND.LOG", 0x0545, 0x0545, 0x003B },
     { "SETUP.EXE", 0x10B3, 0x10B3, 0x0021 },
@@ -1289,6 +1324,9 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "ASOUND.117", 0x0C08, 0x0C08, 0x0014 },
     { "ASOUND.117", 0x0BD4, 0x0BD4, 0x0020 },
     { "ISOUND.117", 0x0045, 0x0045, 0x0020 },
+    { "ISOUND.117", 0x09E9, 0x09E9, 0x0020 },
+    { "RSOUND.117", 0x080F, 0x080F, 0x0020 },
+    { "RSOUND.117", 0x12D5, 0x12D5, 0x0020 },
     { "ISOUND.117", 0x0079, 0x0079, 0x0015 },
     { "RSOUND.LOG", 0x03FA, 0x03FA, 0x0012 },
     { "RSOUND.117", 0x0C2D, 0x0C2D, 0x0016 },
@@ -1402,6 +1440,9 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "ASOUND.117", 0x1929, 0x1929, 0x0015 },
     { "ISOUND.117", 0x05B7, 0x05B7, 0x0013 },
     { "ISOUND.117", 0x0065, 0x0065, 0x0014 },
+    { "ISOUND.117", 0x0A09, 0x0A09, 0x0014 },
+    { "RSOUND.117", 0x082F, 0x082F, 0x0014 },
+    { "RSOUND.117", 0x12F5, 0x12F5, 0x0014 },
     { "RSOUND.LOG", 0x028D, 0x028D, 0x0001 },
     { "RSOUND.LOG", 0x0289, 0x0289, 0x0005 },
     { "RSOUND.LOG", 0x027C, 0x027C, 0x0012 },
@@ -2957,6 +2998,9 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "RSOUND.LOG", 0x0000, 0x0289, 0x0004, 3, 3, "one-shot INT8 timer install: delay, POP AX, STI; stop after the STI" },
     { "RSOUND.LOG", 0x0000, 0x028D, 0x0001, 1, 1, "one-shot INT8 timer install: the final near RET" },
     { "ISOUND.117", 0x019C, 0x0065, 0x0014, 11, 11, "PC-speaker overlay: convert the packed-BCD byte in AL to binary (tens * 10 + units)" },
+    { "ISOUND.117", 0x019C, 0x0A09, 0x0014, 11, 11, "PC-speaker overlay: convert the packed-BCD byte in AL to binary (tens * 10 + units)" },
+    { "RSOUND.117", 0x023E, 0x082F, 0x0014, 11, 11, "PC-speaker overlay: convert the packed-BCD byte in AL to binary (tens * 10 + units)" },
+    { "RSOUND.117", 0x023E, 0x12F5, 0x0014, 11, 11, "PC-speaker overlay: convert the packed-BCD byte in AL to binary (tens * 10 + units)" },
     { "ISOUND.117", 0x019C, 0x05B7, 0x0013, 5, 5, "PC-speaker overlay: if the flag byte [7C] is not FFh, set it to FFh and the word [78] to FFFFh (marks the effect off/idle); either way return" },
     { "ASOUND.117", 0x01B6, 0x1929, 0x0015, 13, 13, "AdLib/DSP write: poll the status port DX up to 500 times for bit 7 clear, then write AH to DX; CF set on timeout" },
     { "ASOUND.117", 0x01B6, 0x193E, 0x001F, 17, 17, "DSP read: poll the status port [58]+0Eh up to 512 times for bit 7 set, then read the data port [58]+0Ah into AL; CF set on timeout" },
@@ -3010,6 +3054,9 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "RSOUND.LOG", 0x0000, 0x03FA, 0x0012, 10, 10, "Roland driver far entry: with the driver data segment loaded, send the word argument's low byte through the MPU byte writer 0310 and return far" },
     { "ISOUND.117", 0x019C, 0x0079, 0x0015, 10, 10, "PC-speaker overlay far entry: with the driver data segment loaded, reset the playback state and speaker (0163), write [77] to port 61h, and set the DOS time from the BIOS clock (0045), then return far" },
     { "ISOUND.117", 0x019C, 0x0045, 0x0020, 15, 15, "PC-speaker overlay: read the BIOS real-time clock (INT 1Ah function 2), convert hours, minutes and seconds from packed BCD to binary (0065) and set the DOS time (INT 21h function 2Dh, hundredths 0)" },
+    { "ISOUND.117", 0x019C, 0x09E9, 0x0020, 15, 15, "PC-speaker overlay: read the BIOS real-time clock (INT 1Ah function 2), convert hours, minutes and seconds from packed BCD to binary (0065) and set the DOS time (INT 21h function 2Dh, hundredths 0)" },
+    { "RSOUND.117", 0x023E, 0x080F, 0x0020, 15, 15, "PC-speaker overlay: read the BIOS real-time clock (INT 1Ah function 2), convert hours, minutes and seconds from packed BCD to binary (0065) and set the DOS time (INT 21h function 2Dh, hundredths 0)" },
+    { "RSOUND.117", 0x023E, 0x12D5, 0x0020, 15, 15, "PC-speaker overlay: read the BIOS real-time clock (INT 1Ah function 2), convert hours, minutes and seconds from packed BCD to binary (0065) and set the DOS time (INT 21h function 2Dh, hundredths 0)" },
     { "ASOUND.117", 0x01B6, 0x0BD4, 0x0020, 15, 15, "Sound driver: read the BIOS real-time clock (INT 1Ah function 2), convert hours, minutes and seconds from packed BCD to binary (0BF4) and set the DOS time (INT 21h function 2Dh, hundredths 0)" },
     { "ASOUND.117", 0x01B6, 0x0C08, 0x0014, 8, 8, "Far entry: save DS, load the relocated driver data segment, clear the word [17DC], run the routine at 0430 (which leaves its answer in [17DC]), return that word in AX and restore DS" },
     { "ASOUND.117", 0x01B6, 0x0B76, 0x001A, 15, 15, "Far entry with one word argument: save BP, SI, DI and DS, load the relocated driver data segment, store the argument in [17E2], run the routine at 005E and return far with everything restored" },
@@ -3196,6 +3243,41 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "SETUP.EXE", 0x0000, 0x10B3, 0x0020, 13, 13, "decrement the setup timer countdown, select retrace polling, and hand off at the first STI boundary or branch target", 0x10D3, 13 },
     { "ISOUND.LOG", 0x0000, 0x0545, 0x003B, 27, 27, "PC-speaker timer interrupt: advance the sequencer cadence, send PIC EOI or chain to saved INT8" },
     { "ISOUND.117", 0x019C, 0x026C, 0x0150, 111, 111, "PC-speaker overlay sequencer tick: count the tick in cs:[2], then for an active driver step the engine noise, the envelope countdown or the note (duration, repeat, vibrato or slide, next record) and send the noisy divisor to speaker counter 2" },
+    { "RSOUND.117", 0x023E, 0x0EA9, 0x0009, 3, 3, "Roland overlay voice start entry 0EA9: DX=6, BX=233Ah, jump 0EE2", 0x0EE2, 3 },
+    { "RSOUND.117", 0x023E, 0x10D6, 0x0007, 2, 2, "Roland overlay voice start entry 10D6: CX=7Ch, jump 0EB3", 0x0EB3, 2 },
+    { "RSOUND.117", 0x023E, 0x10DD, 0x0007, 2, 2, "Roland overlay voice start entry 10DD: CX=36h, jump 0EDB", 0x0EDB, 2 },
+    { "RSOUND.117", 0x023E, 0x110B, 0x0007, 2, 2, "Roland overlay voice start entry 110B: CX=56h, jump 0EDB", 0x0EDB, 2 },
+    { "RSOUND.117", 0x023E, 0x1112, 0x0007, 2, 2, "Roland overlay voice start entry 1112: CX=5Eh, jump 0EDB", 0x0EDB, 2 },
+    { "RSOUND.117", 0x023E, 0x1033, 0x000F, 4, 4, "Roland overlay voice start entry 1033: BX=[1531h]&6, CX=CS:[BX+102Bh], jump 0EC7", 0x0EC7, 4 },
+    { "RSOUND.117", 0x023E, 0x104A, 0x000F, 4, 4, "Roland overlay voice start entry 104A: BX=[1531h]&6, CX=CS:[BX+1042h], jump 0ED1", 0x0ED1, 4 },
+    { "RSOUND.117", 0x023E, 0x10F5, 0x0016, 7, 7, "Roland overlay voice start entry 10F5: far call 0B9C, AX&=0Fh, AL+=25h, [0046h]=AL, BX=42h, CX=BX, jump 0EDB", 0x0EDB, 0xFFFFFFFFu },
+    { "RSOUND.117", 0x023E, 0x0A9F, 0x002F, 20, 20, "Roland overlay: when the flag CS:[0A64] is set, put the saved INT 0Ah vector CS:[0A5C..0A5F] back into 0000:0028 and clear the flag (interrupts off meanwhile)", 0x0A9E, 2 },
+    { "RSOUND.117", 0x023E, 0x0F54, 0x0007, 2, 2, "Roland overlay voice start script 0F54 (LEA CX / CALL / JMP chain to the shared voice starters)", 0x0EBD, 2 },
+    { "RSOUND.117", 0x023E, 0x0F5B, 0x0007, 2, 2, "Roland overlay voice start script 0F5B (LEA CX / CALL / JMP chain to the shared voice starters)", 0x0EBD, 2 },
+    { "RSOUND.117", 0x023E, 0x0FBB, 0x001C, 8, 8, "Roland overlay voice start script 0FBB (LEA CX / CALL / JMP chain to the shared voice starters)", 0x0EBD, 0xFFFFFFFFu },
+    { "RSOUND.117", 0x023E, 0x0FD7, 0x0015, 6, 6, "Roland overlay voice start script 0FD7 (LEA CX / CALL / JMP chain to the shared voice starters)", 0x0EC7, 0xFFFFFFFFu },
+    { "RSOUND.117", 0x023E, 0x0FEC, 0x0023, 10, 10, "Roland overlay voice start script 0FEC (LEA CX / CALL / JMP chain to the shared voice starters)", 0x0E95, 0xFFFFFFFFu },
+    { "RSOUND.117", 0x023E, 0x100F, 0x001C, 8, 8, "Roland overlay voice start script 100F (LEA CX / CALL / JMP chain to the shared voice starters)", 0x0EBD, 0xFFFFFFFFu },
+    { "RSOUND.117", 0x023E, 0x1059, 0x0007, 2, 2, "Roland overlay voice start script 1059 (LEA CX / CALL / JMP chain to the shared voice starters)", 0x0EDB, 2 },
+    { "RSOUND.117", 0x023E, 0x1060, 0x0007, 2, 2, "Roland overlay voice start script 1060 (LEA CX / CALL / JMP chain to the shared voice starters)", 0x0EDB, 2 },
+    { "RSOUND.117", 0x023E, 0x1067, 0x000E, 4, 4, "Roland overlay voice start script 1067 (LEA CX / CALL / JMP chain to the shared voice starters)", 0x0EC7, 0xFFFFFFFFu },
+    { "RSOUND.117", 0x023E, 0x1075, 0x0007, 2, 2, "Roland overlay voice start script 1075 (LEA CX / CALL / JMP chain to the shared voice starters)", 0x0EDB, 2 },
+    { "RSOUND.117", 0x023E, 0x107C, 0x0007, 2, 2, "Roland overlay voice start script 107C (LEA CX / CALL / JMP chain to the shared voice starters)", 0x0ED1, 2 },
+    { "RSOUND.117", 0x023E, 0x1083, 0x0007, 2, 2, "Roland overlay voice start script 1083 (LEA CX / CALL / JMP chain to the shared voice starters)", 0x0EDB, 2 },
+    { "RSOUND.117", 0x023E, 0x108A, 0x0007, 2, 2, "Roland overlay voice start script 108A (LEA CX / CALL / JMP chain to the shared voice starters)", 0x0ED1, 2 },
+    { "RSOUND.117", 0x023E, 0x1091, 0x0007, 2, 2, "Roland overlay voice start script 1091 (LEA CX / CALL / JMP chain to the shared voice starters)", 0x0EDB, 2 },
+    { "RSOUND.117", 0x023E, 0x10AC, 0x0007, 2, 2, "Roland overlay voice start script 10AC (LEA CX / CALL / JMP chain to the shared voice starters)", 0x0EA9, 2 },
+    { "RSOUND.117", 0x023E, 0x10B3, 0x0007, 2, 2, "Roland overlay voice start script 10B3 (LEA CX / CALL / JMP chain to the shared voice starters)", 0x0ED1, 2 },
+    { "RSOUND.117", 0x023E, 0x10BA, 0x0007, 2, 2, "Roland overlay voice start script 10BA (LEA CX / CALL / JMP chain to the shared voice starters)", 0x0ED1, 2 },
+    { "RSOUND.117", 0x023E, 0x10C1, 0x0007, 2, 2, "Roland overlay voice start script 10C1 (LEA CX / CALL / JMP chain to the shared voice starters)", 0x0EC7, 2 },
+    { "RSOUND.117", 0x023E, 0x10C8, 0x0007, 2, 2, "Roland overlay voice start script 10C8 (LEA CX / CALL / JMP chain to the shared voice starters)", 0x0EB3, 2 },
+    { "RSOUND.117", 0x023E, 0x0F2C, 0x0014, 5, 5, "Roland overlay voice start entry 0F2C (compare CX with the record cell [232Ch], jump to 0EB3 or the RET at 0F2B)", 0x0EB3, 0xFFFFFFFFu },
+    { "RSOUND.117", 0x023E, 0x0F40, 0x0014, 5, 5, "Roland overlay voice start entry 0F40 (compare CX with the record cell [230Ah], jump to 0EBD or the RET at 0F2B)", 0x0EBD, 0xFFFFFFFFu },
+    { "RSOUND.117", 0x023E, 0x0F62, 0x0036, 16, 16, "Roland overlay: CX = A2h stored into the field +16h of the seven voice records at 2290h 22B2h 22D4h 22F6h 2318h 233Ah 235Ch" },
+    { "RSOUND.117", 0x023E, 0x060F, 0x005B, 40, 40, "Roland overlay: scale every byte of the volume table b -> (b>>1)*9/16+1, for the whole 64 KB segments cs:[0570h] and the last cs:[056Eh] bytes starting at segment DS:[1315h]" },
+    { "RSOUND.117", 0x023E, 0x05F5, 0x0011, 11, 11, "Roland overlay far entry: save DS and AX, load the driver data segment, run the volume-table scaler 060F and return far" },
+    { "RSOUND.117", 0x023E, 0x1322, 0x0022, 10, 10, "Roland overlay: take the volume-table parameters from the caller's frame ([BP+0Ch] -> cs:[0570h], [BP+0Ah] -> cs:[056Eh], [BP+8] -> DS:[1315h]) and, when the table segment is non-zero, run the far volume scaler 05F5" },
+    { "RSOUND.117", 0x023E, 0x1321, 0x0001, 1, 1, "far: bare RETF, no arguments, no effect" },
     { "ISOUND.117", 0x019C, 0x07E9, 0x005B, 40, 40, "Sound-effects driver: scale every byte of the volume table b -> (b>>1)*9/16+1, for the whole 64 KB segments cs:[0750h] and the last cs:[074Eh] bytes starting at segment DS:[197Bh]" },
     { "SETUP.EXE", 0x0000, 0x0CB2, 0x0033, 24, 24, "call the open, create and close request helpers, preserving their stack arguments and return values" },
     { "ASOUND.117", 0x01B6, 0x0A48, 0x0013, 10, 10, "Sound-effect restore tail: restore speaker gate, program and zero PIT counter 2, enable interrupts, and return" },
@@ -3800,6 +3882,7 @@ static const struct { const char *module; uint16_t seg, ip, boundary; } COVERED_
     { "PLAYER.EXE", 0x0000, 0x25A2, 0x25F1 }, { "PLAYER.EXE", 0x0000, 0x25A2, 0x2616 },
     { "MPS_LOGO.EXE", 0x0146, 0x1D8D, 0x1DE0 }, { "MPS_LOGO.EXE", 0x0146, 0x1D8D, 0x1E05 },
     { "ISOUND.117", 0x019C, 0x0735, 0x0772 },
+    { "RSOUND.117", 0x023E, 0x0F2C, 0x0F2B }, { "RSOUND.117", 0x023E, 0x0F40, 0x0F2B },
 };
 static int covered_extra_boundary(int cov, uint16_t ip)
 {
@@ -48062,7 +48145,7 @@ FL_NOINLINE static int fixture_chunk_27(fixture_ctx *fx)
 #undef XW16
 #undef XW8
     }
-    if (!strcmp(o->module,"ISOUND.117") && o->seg==0x019C && o->ip==0x0065) {
+    if ((!strcmp(o->module,"ISOUND.117") && o->seg==0x019C && (o->ip==0x0065 || o->ip==0x0A09)) || (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && (o->ip==0x082F || o->ip==0x12F5))) {
         uint32_t rng_=(uint32_t)routine_seed(seed,o)+(uint32_t)s*2654435761u;
 #define XRAND() (rng_=rng_*1664525u+1013904223u,rng_>>16)
 #define XPICK(n_) ((unsigned)(XRAND()%(n_)))
@@ -48266,6 +48349,126 @@ FL_NOINLINE static int fixture_chunk_27(fixture_ctx *fx)
                 XW16(seg[S_SS],(uint16_t)(r[R_SP]+2),fx->back); small[1]=fx->back;
             }
         }
+#undef XRAND
+#undef XW16
+#undef XW8
+    }
+    if (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && (o->ip==0x0EA9 || o->ip==0x10D6 || o->ip==0x10DD || o->ip==0x110B || o->ip==0x1112 || o->ip==0x1033 || o->ip==0x104A || o->ip==0x10F5)) {
+#define XW8(s_,o_,v_) do { uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
+#define XW16(s_,o_,v_) do { uint16_t v__=(uint16_t)(v_);uint16_t o__=(uint16_t)(o_);XW8((s_),o__,v__);XW8((s_),(uint16_t)(o__+1),v__>>8); } while(0)
+        uint32_t rng_=(uint32_t)routine_seed(seed,o)+(uint32_t)s*2654435761u;
+#define XRAND() (rng_=rng_*1664525u+1013904223u,rng_>>16)
+        /* The voice-start entries: a stack in 6000/7000, random registers, DS:[1531h] random (all four table arms of 1033), the table words
+         * CS:[102Bh..1033h] random, DS in 4000/5000. The jump targets 0EB3 0EC7 0EDB 0EE2 are replaced by RETs; the far routine 0B9C (10F5)
+         * is a counted stub that folds the registers and returns a random AX with random flags. */
+        seg[S_DS]=(XRAND()&1)?0x4000:0x5000;
+        seg[S_SS]=(XRAND()&1)?0x6000:0x7000;
+        r[R_SP]=(uint16_t)(0x3000+2*(XRAND()%0x1000));
+        flags=(uint16_t)(flags & (0xFFFFu^F_DF));
+        for(unsigned j=0;j<0x40;j++)XW8(seg[S_SS],(uint16_t)(r[R_SP]-0x40+j),XRAND());
+        for(unsigned j=0;j<4;j++){small[j]=(uint16_t)XRAND();XW16(seg[S_SS],(uint16_t)(r[R_SP]+2*j),small[j]);}
+        r[R_AX]=(uint16_t)XRAND();r[R_BX]=(uint16_t)XRAND();r[R_CX]=(uint16_t)XRAND();r[R_DX]=(uint16_t)XRAND();
+        r[R_SI]=(uint16_t)XRAND();r[R_DI]=(uint16_t)XRAND();r[R_BP]=(uint16_t)XRAND();
+        XW16(seg[S_DS],0x1531,XRAND());
+        for(unsigned j=0;j<4;j++)XW16(cs,(uint16_t)(0x102B+2*j),XRAND());
+        for(unsigned j=0;j<4;j++)XW16(cs,(uint16_t)(0x1042+2*j),XRAND());
+        for(unsigned j=0;j<0x10;j++)XW8(seg[S_DS],(uint16_t)(0x0040+j),XRAND());
+        { static const uint16_t tg_[4]={0x0EB3,0x0EC7,0x0EDB,0x0EE2};
+          g_nend=4; for(unsigned j=0;j<4;j++){ XW8(cs,tg_[j],0xC3); g_end_lo[j]=tg_[j]; g_end_hi[j]=(uint16_t)(tg_[j]+1); } }
+        if(o->ip==0x10F5){
+            const uint16_t CELL=0xF100,STUB=0xF300; unsigned nb_=0; uint8_t b_cb[128];
+#define XE(b_) (b_cb[nb_++]=(uint8_t)(b_))
+#define XE16(w_) do { const uint16_t w__=(uint16_t)(w_);XE(w__);XE(w__>>8); } while(0)
+            XW8(cs,0x0B9C,0xE9);XW16(cs,0x0B9D,(uint16_t)(STUB-(0x0B9C+3)));
+            XW16(cs,CELL,XRAND());
+            XE(0x2E);XE(0xD1);XE(0x06);XE16(CELL);XE(0x2E);XE(0x31);XE(0x1E);XE16(CELL);
+            XE(0x2E);XE(0xD1);XE(0x06);XE16(CELL);XE(0x2E);XE(0x31);XE(0x0E);XE16(CELL);
+            XE(0x2E);XE(0xD1);XE(0x06);XE16(CELL);XE(0x2E);XE(0x31);XE(0x16);XE16(CELL);
+            XE(0x9C);XE(0x58);XE(0x2E);XE(0xD1);XE(0x06);XE16(CELL);XE(0x2E);XE(0x31);XE(0x06);XE16(CELL);
+            XE(0x8B);XE(0xC4);XE(0x2E);XE(0xD1);XE(0x06);XE16(CELL);XE(0x2E);XE(0x31);XE(0x06);XE16(CELL);
+            XE(0xB8);XE16(XRAND());XE(0x03);XE(0xC2);XE(0xCB);
+            for(unsigned k_=0;k_<nb_;k_++)XW8(cs,(uint16_t)(STUB+k_),b_cb[k_]);
+#undef XE16
+#undef XE
+        }
+#undef XRAND
+#undef XW16
+#undef XW8
+    }
+    if (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && o->ip==0x0A9F) {
+#define XW8(s_,o_,v_) do { uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
+#define XW16(s_,o_,v_) do { uint16_t v__=(uint16_t)(v_);uint16_t o__=(uint16_t)(o_);XW8((s_),o__,v__);XW8((s_),(uint16_t)(o__+1),v__>>8); } while(0)
+        uint32_t rng_=(uint32_t)routine_seed(seed,o)+(uint32_t)s*2654435761u;
+#define XRAND() (rng_=rng_*1664525u+1013904223u,rng_>>16)
+        /* The INT 0Ah vector restore: the flag CS:[0A64] is zero in a third of the states (the jump to the RET at 0A9E), the saved vector words
+         * are random; DS random, the stack in 6000/7000 with random contents, IF random. */
+        seg[S_DS]=(XRAND()&1)?0x4000:0x5000;
+        seg[S_SS]=(XRAND()&1)?0x6000:0x7000;
+        r[R_SP]=(uint16_t)(0x3000+2*(XRAND()%0x1000));
+        flags=(uint16_t)(flags & (0xFFFFu^F_DF));
+        if(XRAND()&1)flags|=F_IF;else flags=(uint16_t)(flags & ~F_IF);
+        for(unsigned j=0;j<0x40;j++)XW8(seg[S_SS],(uint16_t)(r[R_SP]-0x40+j),XRAND());
+        for(unsigned j=0;j<4;j++){small[j]=(uint16_t)XRAND();XW16(seg[S_SS],(uint16_t)(r[R_SP]+2*j),small[j]);}
+        r[R_AX]=(uint16_t)XRAND();r[R_BX]=(uint16_t)XRAND();r[R_CX]=(uint16_t)XRAND();r[R_DX]=(uint16_t)XRAND();
+        XW8(cs,0x0A64,(XRAND()%3)?(uint8_t)(1+XRAND()%255):0);
+        XW16(cs,0x0A5C,XRAND());XW16(cs,0x0A5E,XRAND());
+        g_nend=1;g_end_lo[0]=0x0A9E;g_end_hi[0]=0x0A9F;
+#undef XRAND
+#undef XW16
+#undef XW8
+    }
+    if (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && (o->ip==0x0F2C || o->ip==0x0F40 || o->ip==0x0F62 || o->ip==0x0F54 || o->ip==0x0F5B || (o->ip>=0x0FBB && o->ip<=0x10C8 && o->ip!=0x1033 && o->ip!=0x10D6 && o->ip!=0x10DD && o->ip!=0x10F5 && o->ip!=0x104A && o->ip!=0x1098))) {
+#define XW8(s_,o_,v_) do { uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
+#define XW16(s_,o_,v_) do { uint16_t v__=(uint16_t)(v_);uint16_t o__=(uint16_t)(o_);XW8((s_),o__,v__);XW8((s_),(uint16_t)(o__+1),v__>>8); } while(0)
+        uint32_t rng_=(uint32_t)routine_seed(seed,o)+(uint32_t)s*2654435761u;
+#define XRAND() (rng_=rng_*1664525u+1013904223u,rng_>>16)
+        /* The voice-start scripts: random registers and stack, the record cells [232Ch] [230Ah] either equal to the script's CX (a half of the states)
+         * or random, the bytes [2318h] [22F6h] zero or not. The shared voice starters 0E95 0EA9 0EB3 0EBD 0EC7 0ED1 0EDB and the RET at 0F2B are RETs. */
+        seg[S_DS]=(XRAND()&1)?0x4400:0x5400;
+        seg[S_SS]=(XRAND()&1)?0x6000:0x7000;
+        r[R_SP]=(uint16_t)(0x3000+2*(XRAND()%0x1000));
+        flags=(uint16_t)(flags & (0xFFFFu^F_DF));
+        for(unsigned j=0;j<0x40;j++)XW8(seg[S_SS],(uint16_t)(r[R_SP]-0x40+j),XRAND());
+        for(unsigned j=0;j<4;j++){small[j]=(uint16_t)XRAND();XW16(seg[S_SS],(uint16_t)(r[R_SP]+2*j),small[j]);}
+        r[R_AX]=(uint16_t)XRAND();r[R_BX]=(uint16_t)XRAND();r[R_CX]=(uint16_t)XRAND();r[R_DX]=(uint16_t)XRAND();
+        r[R_SI]=(uint16_t)XRAND();r[R_DI]=(uint16_t)XRAND();r[R_BP]=(uint16_t)XRAND();
+        for(unsigned j=0;j<0x200;j++)XW8(seg[S_DS],(uint16_t)(0x2280+j),XRAND());
+        XW16(seg[S_DS],0x152F,XRAND());
+        XW16(seg[S_DS],0x232C,(XRAND()&1)?0x014C:(uint16_t)XRAND());
+        XW16(seg[S_DS],0x230A,(XRAND()&1)?0x0108:(uint16_t)XRAND());
+        if(XRAND()&1){XW8(seg[S_DS],0x2318,0);} if(XRAND()&1){XW8(seg[S_DS],0x22F6,0);}
+        const uint16_t CELL=0xF100,CNT=0xF102;
+        XW16(cs,CELL,XRAND());XW16(cs,CNT,0);
+#define XE(b_) (b_cb[nb++]=(uint8_t)(b_))
+#define XE16(w_) do { const uint16_t w__=(uint16_t)(w_);XE(w__);XE(w__>>8); } while(0)
+#define XFOLD(reg_) do { XE(0x2E);XE(0xD1);XE(0x06);XE16(CELL); XE(0x2E);XE(0x31);XE(0x06|((reg_)<<3));XE16(CELL); } while(0)
+#define XSTUB(entry_,stub_,id_) do { \
+    uint8_t b_cb[256]; unsigned nb=0; \
+    XW8(cs,(entry_),0xE9);XW16(cs,(uint16_t)((entry_)+1),(uint16_t)((stub_)-((entry_)+3))); \
+    XFOLD(0);XFOLD(3);XFOLD(1);XFOLD(2); \
+    XE(0x9C);XE(0x58);XFOLD(0); \
+    XE(0x8B);XE(0xC4);XFOLD(0); \
+    XE(0x8C);XE(0xD8);XFOLD(0); \
+    XE(0x8C);XE(0xD0);XFOLD(0); \
+    XE(0xA1);XE16(0x152F);XFOLD(0); \
+    XE(0xB8);XE16(id_);XFOLD(0); \
+    XE(0x2E);XE(0xFF);XE(0x06);XE16(CNT); \
+    XE(0xB9);XE16(XRAND()); \
+    XE(0xBB);XE16(XRAND()); \
+    XE(0xBA);XE16(XRAND()); \
+    XE(0xB8);XE16(XRAND());XE(0x03);XE(0xC2); \
+    XE(0xC3); \
+    for(unsigned k_=0;k_<nb;k_++)XW8(cs,(uint16_t)((stub_)+k_),b_cb[k_]); } while(0)
+        /* the four callees are counted logging stubs (as in the 0F98 fixture); the jump targets stay original code, the routine hands back at them */
+        XSTUB(0x0EDB,(uint16_t)0xF300,0xED01);
+        XSTUB(0x0ED1,(uint16_t)0xF500,0xED02);
+        XSTUB(0x0EC7,(uint16_t)0xF700,0xED03);
+        XSTUB(0x0EBD,(uint16_t)0xF900,0xED04);
+        g_nend=1;g_end_lo[0]=0xF300;g_end_hi[0]=0xFA00;   /* the stubs: a jump into a stubbed entry ends the run at the stub's RET */
+#undef XSTUB
+#undef XFOLD
+#undef XE16
+#undef XE
 #undef XRAND
 #undef XW16
 #undef XW8
@@ -50852,7 +51055,7 @@ FL_NOINLINE static int fixture_chunk_28(fixture_ctx *fx)
 #undef XPICK
 #undef XRAND
     }
-    if (!strcmp(o->module,"ISOUND.117") && o->seg==0x019C && o->ip==0x0045) {
+    if ((!strcmp(o->module,"ISOUND.117") && o->seg==0x019C && (o->ip==0x0045 || o->ip==0x09E9)) || (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && (o->ip==0x080F || o->ip==0x12D5))) {
         uint32_t rng_=(uint32_t)routine_seed(seed,o)+(uint32_t)s*2654435761u;
 #define XRAND() (rng_=rng_*1664525u+1013904223u,rng_>>16)
 #define XPICK(n_) ((unsigned)(XRAND()%(n_)))
@@ -51782,6 +51985,169 @@ static const uint8_t stub2_[] = {0x9C,0x50,0x53,0x51,0x52,0x55,0x89,0xE5,0x2E,0x
 #undef XFOLD
 #undef XE16
 #undef XE
+#undef XPICK
+#undef XRAND
+#undef XW16
+#undef XW8
+    }
+    if (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && o->ip==0x1322) {
+#define XW8(s_,o_,v_) do { uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
+#define XW16(s_,o_,v_) do { uint16_t v__=(uint16_t)(v_);uint16_t o__=(uint16_t)(o_);XW8((s_),o__,v__);XW8((s_),(uint16_t)(o__+1),v__>>8); } while(0)
+        uint32_t rng_=(uint32_t)routine_seed(seed,o)+(uint32_t)s*2654435761u;
+#define XRAND() (rng_=rng_*1664525u+1013904223u,rng_>>16)
+#define XPICK(n_) ((unsigned)(XRAND()%(n_)))
+        /* RSOUND.117 0023: BP is the caller's frame (the routine has no prologue): the fixture points BP into the stack so that [BP+8], [BP+0Ah] and [BP+0Ch]
+         * are random words; the far volume scaler 023E:05F5 is a counted stub written over its entry (folds the registers, the frame, cs:[074Eh],
+         * cs:[0750h] and DS:[197Bh]). The table segment is zero in a third of the states (the routine then returns without the call). */
+        {   const unsigned dsel_=XPICK(10);
+            seg[S_DS]=(dsel_<5)?0x5000:(dsel_<8)?0x4000:0x4800; }
+        flags=(uint16_t)(flags & (0xFFFFu^F_DF));
+        {   const unsigned ssel_=XPICK(5);
+            if(ssel_<2){seg[S_SS]=0x7800;r[R_SP]=(uint16_t)(0x4000+2*XPICK(0x3000));}
+            else {seg[S_SS]=(ssel_&1)?0x6800:0x2800;r[R_SP]=(uint16_t)(0x0200+2*XPICK(0x3800));} }
+        for(unsigned j=0;j<0x60;j++)XW8(seg[S_SS],(uint16_t)(r[R_SP]-0x30+j),XRAND());
+        for(unsigned j=0;j<4;j++){small[j]=(uint16_t)XRAND();XW16(seg[S_SS],(uint16_t)(r[R_SP]+2*j),small[j]);}
+        r[R_AX]=(uint16_t)XRAND(); r[R_BX]=(uint16_t)XRAND(); r[R_CX]=(uint16_t)XRAND(); r[R_DX]=(uint16_t)XRAND();
+        r[R_SI]=(uint16_t)XRAND(); r[R_DI]=(uint16_t)XRAND(); r[R_BP]=(uint16_t)XRAND(); seg[S_ES]=(uint16_t)XRAND();
+        if(XPICK(2))flags|=F_IF;else flags=(uint16_t)(flags & ~F_IF);
+        {   const unsigned q_=XPICK(3); r[R_BP]=(uint16_t)(r[R_SP]+0x10+2*XPICK(0x20)); (void)q_; }
+        for(unsigned j=0;j<0x20;j++)XW8(seg[S_SS],(uint16_t)(r[R_BP]+j),XRAND());
+        if(XPICK(3)==0)XW16(seg[S_SS],(uint16_t)(r[R_BP]+8),0);
+        for(unsigned j=0;j<0x10;j++)XW8(seg[S_DS],(uint16_t)(0x1310+j),XRAND());
+        XW16(cs,0x056E,XRAND());XW16(cs,0x0570,XRAND());
+        const uint16_t CELL=0xF100,CNT=0xF102;
+        XW16(cs,CELL,XRAND());for(unsigned k=0;k<8;k++)XW16(cs,CNT+2*k,0);
+#define XE(b_) (b_cb[nb_++]=(uint8_t)(b_))
+#define XE16(w_) do { const uint16_t w__=(uint16_t)(w_);XE(w__);XE(w__>>8); } while(0)
+#define XFOLD(reg_) do { XE(0x2E);XE(0xD1);XE(0x06);XE16(CELL); XE(0x2E);XE(0x31);XE(0x06|((reg_)<<3));XE16(CELL); } while(0)   /* rol cs:[CELL],1 / xor cs:[CELL],reg */
+#define XFOLDMEM(off_) do { XE(0xA1);XE16(off_);XFOLD(0); } while(0)          /* mov ax,[off] (DS) then fold */
+#define XFOLDCS(off_) do { XE(0x2E);XE(0xA1);XE16(off_);XFOLD(0); } while(0)  /* mov ax,cs:[off] then fold */
+#define XSTUB(far_,entry_,stub_,cnt_,id_,clob_) do { \
+    uint8_t b_cb[640]; unsigned nb_=0; \
+    XW8(cs,(entry_),0xE9);XW16(cs,(uint16_t)((entry_)+1),(uint16_t)((stub_)-((entry_)+3))); \
+    XFOLD(0);XFOLD(3);XFOLD(1);XFOLD(2);XFOLD(6);XFOLD(7);XFOLD(5); \
+    XE(0x9C);XE(0x58);XFOLD(0);                          /* pushf / pop ax: flags */ \
+    XE(0x8B);XE(0xC4);XFOLD(0);                          /* sp */ \
+    XE(0x8C);XE(0xD8);XFOLD(0);                          /* ds */ \
+    XE(0x8C);XE(0xD0);XFOLD(0);                          /* ss */ \
+    XE(0x8C);XE(0xC0);XFOLD(0);                          /* es */ \
+    XE(0x8B);XE(0xDC);                                   /* mov bx,sp */ \
+    for(unsigned w_=0;w_<6;w_++){ XE(0x8B);XE(0x47);XE(2*w_);XFOLD(0); }   /* [bx+0..10]: return address and the frame */ \
+    XFOLDCS(0x056E);XFOLDCS(0x0570);XFOLDMEM(0x1315); \
+    XE(0xB8);XE16(id_);XFOLD(0); \
+    XE(0x2E);XE(0xFF);XE(0x06);XE16(cnt_);               /* inc cs:[count] */ \
+    if((clob_)&1){XE(0xB9);XE16(XRAND());} \
+    if((clob_)&2){XE(0xBB);XE16(XRAND());} \
+    if((clob_)&4){XE(0xBA);XE16(XRAND());} \
+    if((clob_)&8){XE(0xBE);XE16(XRAND());XE(0xBF);XE16(XRAND());XE(0xBD);XE16(XRAND());} \
+    XE(0xB8);XE16(XRAND());XE(0x03);XE(0xC2);            /* mov ax,value / add ax,dx: flags */ \
+    XE((far_)?0xCB:0xC3);                                /* retf / ret */ \
+    for(unsigned k_=0;k_<nb_;k_++)XW8(cs,(uint16_t)((stub_)+k_),b_cb[k_]); } while(0)
+        {   const unsigned c1=XPICK(16); XSTUB(1,0x05F5,0xF300,CNT,0x0701,c1); }
+#undef XSTUB
+#undef XFOLDCS
+#undef XFOLDMEM
+#undef XFOLD
+#undef XE16
+#undef XE
+#undef XPICK
+#undef XRAND
+#undef XW16
+#undef XW8
+    }
+    if (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && o->ip==0x05F5) {
+#define XW8(s_,o_,v_) do { uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
+#define XW16(s_,o_,v_) do { uint16_t v__=(uint16_t)(v_);uint16_t o__=(uint16_t)(o_);XW8((s_),o__,v__);XW8((s_),(uint16_t)(o__+1),v__>>8); } while(0)
+        uint32_t rng_=(uint32_t)routine_seed(seed,o)+(uint32_t)s*2654435761u;
+#define XRAND() (rng_=rng_*1664525u+1013904223u,rng_>>16)
+#define XPICK(n_) ((unsigned)(XRAND()%(n_)))
+        /* RSOUND.117 05F5: the driver data segment is the relocated word at 05FBh (the fixture chooses it, as the loader would); the scaler 07E9 is a
+         * counted stub written over its entry: it folds the registers, the segments (DS must be the driver segment), the stack frame the entry built
+         * (saved AX, DS, BP and the far return address) and returns with a plain RET. */
+        {   const unsigned dq_=XPICK(10); const uint16_t dseg_=dq_<7?0x5000:dq_<9?0x4000:0x4400; XW16(cs,0x05FB,dseg_); }
+        {   const unsigned dsel_=XPICK(10);
+            seg[S_DS]=(dsel_<5)?0x5000:(dsel_<8)?0x4000:0x4800; }
+        flags=(uint16_t)(flags & (0xFFFFu^F_DF));
+        {   const unsigned ssel_=XPICK(5);
+            if(ssel_<2){seg[S_SS]=0x7800;r[R_SP]=(uint16_t)(0x4000+2*XPICK(0x3000));}
+            else {seg[S_SS]=(ssel_&1)?0x6800:0x2800;r[R_SP]=(uint16_t)(0x0200+2*XPICK(0x3800));} }
+        for(unsigned j=0;j<0x60;j++)XW8(seg[S_SS],(uint16_t)(r[R_SP]-0x30+j),XRAND());
+        for(unsigned j=0;j<4;j++){small[j]=(uint16_t)XRAND();XW16(seg[S_SS],(uint16_t)(r[R_SP]+2*j),small[j]);}
+        r[R_AX]=(uint16_t)XRAND(); r[R_BX]=(uint16_t)XRAND(); r[R_CX]=(uint16_t)XRAND(); r[R_DX]=(uint16_t)XRAND();
+        r[R_SI]=(uint16_t)XRAND(); r[R_DI]=(uint16_t)XRAND(); r[R_BP]=(uint16_t)XRAND(); seg[S_ES]=(uint16_t)XRAND();
+        if(XPICK(2))flags|=F_IF;else flags=(uint16_t)(flags & ~F_IF);
+        XW16(cs,0x056E,XRAND());XW16(cs,0x0570,XRAND());
+        for(unsigned j=0;j<0x10;j++)XW8(seg[S_DS],(uint16_t)(0x1310+j),XRAND());
+        const uint16_t CELL=0xF100,CNT=0xF102;
+        XW16(cs,CELL,XRAND());for(unsigned k=0;k<8;k++)XW16(cs,CNT+2*k,0);
+#define XE(b_) (b_cb[nb_++]=(uint8_t)(b_))
+#define XE16(w_) do { const uint16_t w__=(uint16_t)(w_);XE(w__);XE(w__>>8); } while(0)
+#define XFOLD(reg_) do { XE(0x2E);XE(0xD1);XE(0x06);XE16(CELL); XE(0x2E);XE(0x31);XE(0x06|((reg_)<<3));XE16(CELL); } while(0)   /* rol cs:[CELL],1 / xor cs:[CELL],reg */
+#define XFOLDMEM(off_) do { XE(0xA1);XE16(off_);XFOLD(0); } while(0)          /* mov ax,[off] (DS) then fold */
+#define XFOLDCS(off_) do { XE(0x2E);XE(0xA1);XE16(off_);XFOLD(0); } while(0)  /* mov ax,cs:[off] then fold */
+#define XSTUB(far_,entry_,stub_,cnt_,id_,clob_) do { \
+    uint8_t b_cb[640]; unsigned nb_=0; \
+    XW8(cs,(entry_),0xE9);XW16(cs,(uint16_t)((entry_)+1),(uint16_t)((stub_)-((entry_)+3))); \
+    XFOLD(0);XFOLD(3);XFOLD(1);XFOLD(2);XFOLD(6);XFOLD(7);XFOLD(5); \
+    XE(0x9C);XE(0x58);XFOLD(0);                          /* pushf / pop ax: flags */ \
+    XE(0x8B);XE(0xC4);XFOLD(0);                          /* sp */ \
+    XE(0x8C);XE(0xD8);XFOLD(0);                          /* ds */ \
+    XE(0x8C);XE(0xD0);XFOLD(0);                          /* ss */ \
+    XE(0x8C);XE(0xC0);XFOLD(0);                          /* es */ \
+    XE(0x8B);XE(0xDC);                                   /* mov bx,sp */ \
+    for(unsigned w_=0;w_<6;w_++){ XE(0x8B);XE(0x47);XE(2*w_);XFOLD(0); }   /* [bx+0..10]: return address and the frame */ \
+    XFOLDCS(0x056E);XFOLDCS(0x0570);XFOLDMEM(0x1315); \
+    XE(0xB8);XE16(id_);XFOLD(0); \
+    XE(0x2E);XE(0xFF);XE(0x06);XE16(cnt_);               /* inc cs:[count] */ \
+    if((clob_)&1){XE(0xB9);XE16(XRAND());} \
+    if((clob_)&2){XE(0xBB);XE16(XRAND());} \
+    if((clob_)&4){XE(0xBA);XE16(XRAND());} \
+    if((clob_)&8){XE(0xBE);XE16(XRAND());XE(0xBF);XE16(XRAND());XE(0xBD);XE16(XRAND());} \
+    XE(0xB8);XE16(XRAND());XE(0x03);XE(0xC2);            /* mov ax,value / add ax,dx: flags */ \
+    XE((far_)?0xCB:0xC3);                                /* retf / ret */ \
+    for(unsigned k_=0;k_<nb_;k_++)XW8(cs,(uint16_t)((stub_)+k_),b_cb[k_]); } while(0)
+        {   const unsigned c1=XPICK(16); XSTUB(0,0x060F,0xF300,CNT,0x0702,c1); }
+#undef XSTUB
+#undef XFOLDCS
+#undef XFOLDMEM
+#undef XFOLD
+#undef XE16
+#undef XE
+#undef XPICK
+#undef XRAND
+#undef XW16
+#undef XW8
+    }
+    if (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && o->ip==0x060F) {
+#define XW8(s_,o_,v_) do { uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
+#define XW16(s_,o_,v_) do { uint16_t v__=(uint16_t)(v_);uint16_t o__=(uint16_t)(o_);XW8((s_),o__,v__);XW8((s_),(uint16_t)(o__+1),v__>>8); } while(0)
+        uint32_t rng_=(uint32_t)routine_seed(seed,o)+(uint32_t)s*2654435761u;
+#define XRAND() (rng_=rng_*1664525u+1013904223u,rng_>>16)
+#define XPICK(n_) ((unsigned)(XRAND()%(n_)))
+        /* RSOUND.117 060F: the volume-table scaler. The byte count cs:[074Eh] is small (even and odd, never below 2: a pass over a whole segment takes
+         * 32768 turns), the segment count cs:[0750h] is zero in almost every state; in a few it is 1 or 2, which makes the routine rewrite whole 64 KB
+         * segments (the step cap is raised for those states). The table segment DX = DS:[197Bh] is 4000h or 5000h; the stack sits at 2800h or 7800h,
+         * away from every table byte the passes touch. */
+        {   const unsigned dsel_=XPICK(10);
+            seg[S_DS]=(dsel_<5)?0x5000:(dsel_<8)?0x4000:0x4800; }
+        flags=(uint16_t)(flags & (0xFFFFu^F_DF));
+        {   const unsigned ssel_=XPICK(5);
+            if(ssel_<2){seg[S_SS]=0x7800;r[R_SP]=(uint16_t)(0x4000+2*XPICK(0x3000));}
+            else {seg[S_SS]=(ssel_&1)?0x7800:0x2800;r[R_SP]=(uint16_t)(0x0200+2*XPICK(0x3800));} }
+        for(unsigned j=0;j<0x60;j++)XW8(seg[S_SS],(uint16_t)(r[R_SP]-0x30+j),XRAND());
+        for(unsigned j=0;j<4;j++){small[j]=(uint16_t)XRAND();XW16(seg[S_SS],(uint16_t)(r[R_SP]+2*j),small[j]);}
+        r[R_AX]=(uint16_t)XRAND(); r[R_BX]=(uint16_t)XRAND(); r[R_CX]=(uint16_t)XRAND(); r[R_DX]=(uint16_t)XRAND();
+        r[R_SI]=(uint16_t)XRAND(); r[R_DI]=(uint16_t)XRAND(); r[R_BP]=(uint16_t)XRAND(); seg[S_ES]=(uint16_t)XRAND();
+        if(XPICK(2))flags|=F_IF;else flags=(uint16_t)(flags & ~F_IF);
+        {   const unsigned q_=XPICK(100); const uint16_t tseg_=(XPICK(2))?0x4000:0x5000;
+            uint16_t cnt_=0; uint16_t last_; const unsigned lq_=XPICK(10);
+            if(q_<2)cnt_=1; else if(q_<3)cnt_=2;
+            last_=(lq_<3)?(uint16_t)(2+2*XPICK(3)):(lq_<5)?(uint16_t)(3+2*XPICK(3)):(lq_<7)?(uint16_t)(2+XPICK(0x7E)):(uint16_t)(2+XPICK(0x40));
+            XW16(seg[S_DS],0x1315,tseg_);
+            XW16(cs,0x056E,last_);XW16(cs,0x0570,cnt_);
+            for(unsigned k=0;k<0x100;k++){ const unsigned vq_=XPICK(8); XW8(tseg_,(uint16_t)k,(vq_<1)?0xFF:(vq_<2)?0x00:(vq_<3)?0x7F:(uint8_t)XRAND()); }
+            if(cnt_){ g_cap_hint=(cnt_==1)?1200000u:2400000u;
+                      for(unsigned sg_=1;sg_<=cnt_;sg_++)for(unsigned k=0;k<0x100;k++)XW8((uint16_t)(tseg_+0x1000*sg_),(uint16_t)k,XRAND()); } }
 #undef XPICK
 #undef XRAND
 #undef XW16
@@ -58061,7 +58427,7 @@ g_room_probe_k[2]=5; g_room_probe_e[2]=4;
     g_fixture_args = (bind_entries || sprite_colour) && (s & 7) == 1;
     p2ff_frame = 0;
     g_step_cap = g_cap_hint ? g_cap_hint : (!strcmp(o->module,"START.EXE") && o->seg==0 && o->ip==0x7904) ? 2000000 : (bind_entries && (s == 1 || s == 2)) || (zero_loops && s == 1) ? 500000 : 100000;
-    g_native_int1a = (!strcmp(o->module,"START.EXE") && o->seg==0 && o->ip==0x8607) || (!strcmp(o->module,"END.EXE") && o->seg==0 && o->ip==0x45A6) || (!strcmp(o->module,"ISOUND.117") && o->seg==0x019C && o->ip==0x0045) || (!strcmp(o->module,"ASOUND.117") && o->seg==0x01B6 && o->ip==0x0BD4) || (!strcmp(o->module,"ISOUND.LOG") && o->seg==0 && o->ip==0x0082 && !g_int1a_by_vector) || (!strcmp(o->module,"SETUP.EXE") && o->seg==0 && (o->ip==0x11DE || o->ip==0x0A67));   /* ISOUND.LOG 0082 reads the RTC through INT 1Ah function 2 */
+    g_native_int1a = (!strcmp(o->module,"START.EXE") && o->seg==0 && o->ip==0x8607) || (!strcmp(o->module,"END.EXE") && o->seg==0 && o->ip==0x45A6) || (!strcmp(o->module,"ISOUND.117") && o->seg==0x019C && (o->ip==0x0045 || o->ip==0x09E9)) || (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && (o->ip==0x080F || o->ip==0x12D5)) || (!strcmp(o->module,"ASOUND.117") && o->seg==0x01B6 && o->ip==0x0BD4) || (!strcmp(o->module,"ISOUND.LOG") && o->seg==0 && o->ip==0x0082 && !g_int1a_by_vector) || (!strcmp(o->module,"SETUP.EXE") && o->seg==0 && (o->ip==0x11DE || o->ip==0x0A67));   /* ISOUND.LOG 0082 reads the RTC through INT 1Ah function 2 */
     g_vector_force = !strcmp(o->module,"PLAYER.EXE") && o->seg==0 && o->ip==0x14B8;
     g_native_int10 = (!strcmp(o->module, "SETUP.EXE") && o->seg == 0 && o->ip == 0x14BE) || (!strcmp(o->module, "VGAME.EXE") && o->seg == 0x11B8 && o->ip == 0x0008) || (!strcmp(o->module, "DSWAP.EXE") && o->seg == 0 && o->ip == 0x0754) || (!strcmp(o->module, "END.EXE") && o->seg == 0 && (o->ip == 0x41CA || o->ip == 0x43A0)) || (!strcmp(o->module, "START.EXE") && o->seg == 0 && (o->ip == 0x8352 || o->ip == 0x8434)) || (!strcmp(o->module, "MGRAPHIC.EXE") && o->seg == 0x019C && (o->ip == 0x04B6 || o->ip == 0x04FE)) || (!strcmp(o->module,"MPS_LOGO.EXE") && o->seg==0x0006 && o->ip==0x03E4);
     if (bind_entries && ((s & 7) == 1 || (s & 7) == 2)) {

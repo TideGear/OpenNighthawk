@@ -41,3 +41,5 @@ The last accepted baseline at the start of this audit was 99.83% (commit `516f5c
 **Wave C3 checkpoint 4 (1 December 2026, late):** the shared sound-effect engine's INT 8 vector pair and rate tail (ISOUND.117 and RSOUND.117, 226 B) matched and adopted (five-seed `--states 4000`, 0 mismatching); unresolved flow-gap bytes 2,367, sites 283. Open: ASOUND.117 388 B, ISOUND.117 346 B, RSOUND.117 1,329 B. See [closure-review.md](closure-review.md).
 
 **Wave C3 checkpoint 5 (1 December 2026, late):** RSOUND.117 `0577 0580 0589 05A1 05AA 04B9` matched and adopted (five-seed `--states 4000`, 0 mismatching); unresolved flow-gap bytes 2,267, sites 283. Open: ASOUND.117 388 B, ISOUND.117 346 B, RSOUND.117 1,229 B. See [closure-review.md](closure-review.md).
+
+**Wave C3 checkpoint 6 (2 December 2026):** RSOUND.117 volume scaler, voice-start entries and scripts, and the DOS-time/BCD mirrors in ISOUND.117 and RSOUND.117 matched and adopted (five-seed `--states 4000`, 0 mismatching); unresolved flow-gap bytes 1,514, sites 283. See [closure-review.md](closure-review.md).

@@ -91360,6 +91360,372 @@ static int rsound_117_send_pitch_bend(machine_t *m)
 #undef XB
 }
 
+/* RSOUND.117 mirrors of the ISOUND.117 volume-table scaler: 060F (scaler), 05F5 (far entry), 1322 (argument store), 1321 (bare RETF). */
+/* RSOUND.117 023E:060F (near, no arguments; plain RET): the volume-table scaler. Every byte b of the table becomes (b>>1)*9/16 + 1.
+ * It reads the two code-segment words cs:[074Eh] (BX = the byte count of the last segment, rounded down to even) and cs:[0750h] (CX = the
+ * number of whole 64 KB segments before it) and the table's first segment DX = DS:[197Bh] (DS is the caller's data segment), and loads
+ * DS with DX. SI is saved and restored.
+ *  - For each of the CX whole segments (when CX is not zero SI starts at 0, so the pass begins at offset FFFEh) and then for the last
+ *    BX bytes, the table is walked down from the end two bytes at a time: SI -= 2, then the bytes DS:[SI] and DS:[SI+1] are each
+ *    AL = ((AL >> 1) * 9) / 16 + 1 (SHR, MUL BL with BL=9, DIV BL with BL=10h, INC AL; AH cleared first; each leaves its flags),
+ *    until SI is zero (CMP SI,0 / JNE). After a whole segment CX is decremented, DX += 1000h (the next segment) and DS = DX.
+ *  - SI is popped and the routine returns. AX, BX, CX, DX and the flags are the last values the loop leaves (BL = 10h, AH = remainder).
+ * A pass is one block of 22 instructions; the loop is run a pass at a time, and when the run loop must look at events first the routine
+ * hands back at the head of a pass (0807h) with every register as the original has it there. */
+static int rsound_117_volume_table_scale(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    enum { LAST_BYTES = 0x056E, COUNT = 0x0570, TABLE_SEG = 0x1315 };
+#define XB(n, at) do { SM4_NEED((n), (at)); c->icount += (n); } while (0)
+    if (!room(c, 6)) return 0;
+    XB(6, 0x060F);                                                          /* push si / mov bx,cs:[74Eh] / and bx,FFFEh / mov cx,cs:[750h] / mov dx,[197Bh] / mov ds,dx */
+    x86_push_reg(c, R_SI);
+    c->r[R_BX] = seg_read16(c, c->seg[S_CS], LAST_BYTES);
+    c->r[R_BX] = (uint16_t)alu_op(c, 4, c->r[R_BX], 0xFFFE, 1);
+    c->r[R_CX] = seg_read16(c, c->seg[S_CS], COUNT);
+    c->r[R_DX] = ds_get(c, TABLE_SEG);
+    c->seg[S_DS] = c->r[R_DX];
+segment:
+    XB(3, 0x0623);                                                          /* mov si,bx / cmp cx,0 / je 0807 */
+    c->r[R_SI] = c->r[R_BX];
+    alu_op(c, 7, c->r[R_CX], 0, 1);
+    if (!x86_cond(c, 4)) {
+        XB(1, 0x062A);                                                      /* mov si,0 */
+        c->r[R_SI] = 0;
+    }
+    do {
+        SM4_NEED(22, 0x062D);                                               /* one pass: hand back at its head if the room is short */
+        c->icount += 22;
+        c->r[R_SI] = (uint16_t)alu_dec(c, c->r[R_SI], 1);                   /* dec si */
+        c->r[R_SI] = (uint16_t)alu_dec(c, c->r[R_SI], 1);                   /* dec si */
+        set_r8(c, R_AH, 0x00);                                              /* mov ah,0 */
+        set_r8(c, R_AL, ds_get8(c, c->r[R_SI]));                            /* mov al,[si] */
+        set_r8(c, R_AL, (uint8_t)x86_shift(c, 5, get_r8(c, R_AL), 1, 0));   /* shr al,1 */
+        set_r8(c, R_BL, 0x09);                                              /* mov bl,9 */
+        x86_mul8(c, get_r8(c, R_BL));                                       /* mul bl */
+        set_r8(c, R_BL, 0x10);                                              /* mov bl,10h */
+        c->ip = 0x063D;
+        if (!x86_div8(c, get_r8(c, R_BL))) return 1;                        /* div bl */
+        set_r8(c, R_AL, (uint8_t)alu_inc(c, get_r8(c, R_AL), 0));           /* inc al */
+        ds_put8(c, c->r[R_SI], get_r8(c, R_AL));                            /* mov [si],al */
+        set_r8(c, R_AH, 0x00);                                              /* mov ah,0 */
+        set_r8(c, R_AL, ds_get8(c, (uint16_t)(c->r[R_SI] + 1)));            /* mov al,[si+1] */
+        set_r8(c, R_AL, (uint8_t)x86_shift(c, 5, get_r8(c, R_AL), 1, 0));   /* shr al,1 */
+        set_r8(c, R_BL, 0x09);                                              /* mov bl,9 */
+        x86_mul8(c, get_r8(c, R_BL));                                       /* mul bl */
+        set_r8(c, R_BL, 0x10);                                              /* mov bl,10h */
+        c->ip = 0x0650;
+        if (!x86_div8(c, get_r8(c, R_BL))) return 1;                        /* div bl */
+        set_r8(c, R_AL, (uint8_t)alu_inc(c, get_r8(c, R_AL), 0));           /* inc al */
+        ds_put8(c, (uint16_t)(c->r[R_SI] + 1), get_r8(c, R_AL));            /* mov [si+1],al */
+        alu_op(c, 7, c->r[R_SI], 0, 1);                                     /* cmp si,0 */
+    } while (x86_cond(c, 5));                                               /* jne 0807 */
+    XB(2, 0x065A);                                                          /* cmp cx,0 / je 0842 */
+    alu_op(c, 7, c->r[R_CX], 0, 1);
+    if (!x86_cond(c, 4)) {
+        XB(4, 0x065F);                                                      /* dec cx / add dx,1000h / mov ds,dx / jmp 07FD */
+        c->r[R_CX] = (uint16_t)alu_dec(c, c->r[R_CX], 1);
+        c->r[R_DX] = (uint16_t)alu_op(c, 0, c->r[R_DX], 0x1000, 1);
+        c->seg[S_DS] = c->r[R_DX];
+        goto segment;
+    }
+    XB(2, 0x0668);                                                          /* pop si / ret */
+    c->r[R_SI] = cpu_pop16(c);
+    near_ret(c);
+    return 1;
+#undef XB
+}
+
+/* RSOUND.117 023E:05F5 (far, no arguments; RETF): the volume scaler's far entry. It builds a BP frame, saves the caller's DS and AX,
+ * loads DS with the driver's data segment (the immediate of the MOV AX,imm at 07D4h is a relocated segment word, read from the loaded code at
+ * 07D5h, never baked in), calls the scaler 07E9 (near, plain RET, no arguments) and restores AX, DS and BP before the far return.
+ * The scaler goes through the registry (guest_call_pop), so it runs as its matched body when one is installed. */
+static int rsound_117_volume_scaler_far_entry(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    enum { DATA_SEG_IMM = 0x05FB, SCALER = 0x060F };
+#define XB(n, at) do { SM4_NEED((n), (at)); c->icount += (n); } while (0)
+#define XRUN(call_) do { const uint64_t until_ = m->run_until; \
+    if (m->run_until > c->stop_at) m->run_until = c->stop_at; \
+    const int returned_ = (call_); m->run_until = until_; if (!returned_) return 1; } while (0)
+    if (!room(c, 6)) return 0;
+    XB(6, 0x05F5);                                                          /* push bp / mov bp,sp / push ds / push ax / mov ax,imm / mov ds,ax */
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    cpu_push16(c, c->seg[S_DS]);
+    cpu_push16(c, c->r[R_AX]);
+    c->r[R_AX] = seg_read16(c, c->seg[S_CS], DATA_SEG_IMM);
+    c->seg[S_DS] = c->r[R_AX];
+    SM4_NEED(1, 0x05FF);
+    XRUN(guest_call_pop(m, SCALER, 0x0602, 0));                            /* call 07E9 */
+    XB(4, 0x0602);                                                          /* pop ax / pop ds / pop bp / retf */
+    c->r[R_AX] = cpu_pop16(c);
+    c->seg[S_DS] = cpu_pop16(c);
+    c->r[R_BP] = cpu_pop16(c);
+    far_ret(c);
+    return 1;
+#undef XB
+#undef XRUN
+}
+
+/* RSOUND.117 023E:1322 (near, no stacked arguments of its own; the caller's BP frame is in use): store the three volume-table
+ * parameters the caller left in its frame and, when the table segment is non-zero, run the volume scaler through the far routine 07CF.
+ * The routine has no prologue of its own: BP is the caller's frame pointer, and the words at SS:[BP+0Ch], [BP+0Ah] and [BP+8] are read
+ * (BX is the scratch register for all three):
+ *  - cs:[0750h] = [BP+0Ch]   (the number of whole 64 KB segments to scale)
+ *  - cs:[074Eh] = [BP+0Ah]   (the byte count in the last segment)
+ *  - DS:[197Bh] = [BP+8]     (the table's first segment; DS is the caller's data segment, whatever it is)
+ * CMP BX,0 / JE: a zero segment returns at once; otherwise the far routine 019C:07CF is called (the segment word of the far call is relocated and
+ * read from the loaded code by the registry), which scales the table in place. RET (near). */
+static int rsound_117_store_volume_table_args(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    enum { COUNT = 0x0570, LAST_BYTES = 0x056E, TABLE_SEG = 0x1315 };
+#define XB(n, at) do { SM4_NEED((n), (at)); c->icount += (n); } while (0)
+#define XRUN(call_) do { const uint64_t until_ = m->run_until; \
+    if (m->run_until > c->stop_at) m->run_until = c->stop_at; \
+    const int returned_ = (call_); m->run_until = until_; if (!returned_) return 1; } while (0)
+    if (!room(c, 8)) return 0;
+    XB(8, 0x1322);                                                          /* mov bx,[bp+0Ch] / mov cs:[750h],bx / mov bx,[bp+0Ah] / mov cs:[74Eh],bx / mov bx,[bp+8] / mov [197Bh],bx / cmp bx,0 / je 0044 */
+    c->r[R_BX] = bp_get(c, 0x0C);
+    seg_write16(c, c->seg[S_CS], COUNT, c->r[R_BX]);
+    c->r[R_BX] = bp_get(c, 0x0A);
+    seg_write16(c, c->seg[S_CS], LAST_BYTES, c->r[R_BX]);
+    c->r[R_BX] = bp_get(c, 0x08);
+    ds_put(c, TABLE_SEG, c->r[R_BX]);
+    alu_op(c, 7, c->r[R_BX], 0, 1);
+    if (!x86_cond(c, 4)) {
+        SM4_NEED(1, 0x133E);
+        XRUN(guest_call_far(m, 0x133E, 0x1343));                           /* lcall 019C:07CF */
+    }
+    XB(1, 0x1343);                                                          /* ret */
+    near_ret(c);
+    return 1;
+#undef XB
+#undef XRUN
+}
+
+/* RSOUND.117 voice-start entries that set a register and jump to the shared voice starters:
+ *   0EA9  DX = 6, BX = 233Ah, jump 0EE2          10D6  CX = 7Ch, jump 0EB3
+ *   10DD  CX = 36h, jump 0EDB                    110B  CX = 56h, jump 0EDB          1112  CX = 5Eh, jump 0EDB
+ *   1033  BX = [1531h] & 6, CX = CS:[BX+102Bh], jump 0EC7
+ *   10F5  far call 0B9C; AX &= 0Fh; AL += 25h; BX = 42h; [BX+4] = AL; CX = BX; jump 0EDB
+ * Each hands back at its jump target, which the matched or original code there takes over. */
+static int rsound_117_voice_start_entries(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    static const struct { uint16_t ip; uint8_t n; uint16_t target; } e[] = {
+        { 0x0EA9, 3, 0x0EE2 }, { 0x10D6, 2, 0x0EB3 }, { 0x10DD, 2, 0x0EDB }, { 0x110B, 2, 0x0EDB }, { 0x1112, 2, 0x0EDB },
+        { 0x1033, 4, 0x0EC7 }, { 0x104A, 4, 0x0ED1 }, { 0x10F5, 7, 0x0EDB }
+    };
+    const uint16_t entry = c->ip;
+    unsigned i;
+    for (i = 0; i < sizeof e / sizeof e[0]; i++) if (e[i].ip == entry) break;
+    if (i == sizeof e / sizeof e[0]) return 0;
+    if (!room(c, e[i].n + 1)) return 0;
+    switch (entry) {
+    case 0x0EA9: c->r[R_DX] = 0x0006; c->r[R_BX] = 0x233A; break;
+    case 0x10D6: c->r[R_CX] = 0x007C; break;
+    case 0x10DD: c->r[R_CX] = 0x0036; break;
+    case 0x110B: c->r[R_CX] = 0x0056; break;
+    case 0x1112: c->r[R_CX] = 0x005E; break;
+    case 0x1033:
+    case 0x104A:
+        c->r[R_BX] = ds_get(c, 0x1531);
+        c->r[R_BX] = (uint16_t)alu_op(c, 4, c->r[R_BX], 0x0006, 1);
+        c->r[R_CX] = seg_read16(c, c->seg[S_CS], (uint16_t)(c->r[R_BX] + (entry == 0x1033 ? 0x102B : 0x1042)));
+        break;
+    default: {
+        SM4_NEED(1, 0x10F5);
+        {   const uint64_t until_ = m->run_until;
+            if (m->run_until > c->stop_at) m->run_until = c->stop_at;
+            const int returned_ = guest_call_far(m, 0x10F5, 0x10FA);
+            m->run_until = until_;
+            if (!returned_) return 1; }
+        SM4_NEED(6, 0x10FA);
+        c->r[R_AX] = (uint16_t)alu_op(c, 4, c->r[R_AX], 0x000F, 1);
+        set_r8(c, R_AL, (uint8_t)alu_op(c, 0, get_r8(c, R_AL), 0x25, 0));
+        c->r[R_BX] = 0x0042;
+        ds_put8(c, 0x0046, get_r8(c, R_AL));
+        c->r[R_CX] = c->r[R_BX];
+        c->icount += 6;
+        c->ip = e[i].target;
+        return 1;
+    }
+    }
+    SM4_NEED(e[i].n, entry);
+    c->icount += e[i].n;
+    c->ip = e[i].target;
+    return 1;
+}
+
+/* RSOUND.117 0A9F (near, plain RET): put the saved INT 0Ah vector back once. When the flag byte CS:[0A64] is zero the routine jumps to the
+ * RET at 0A9E (the previous routine's last byte; hand back there). Otherwise: CLI, save AX BX CX DS, BX = CS:[0A5C], CX = CS:[0A5E], DS = 0,
+ * the vector words [0028h] = BX and [002Ah] = CX, CS:[0A64] = 0, restore DS CX BX AX, STI, RET. */
+static int rsound_117_restore_int0a_vector(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 20)) return 0;
+    SM4_NEED(2, 0x0A9F);
+    alu_op(c, 7, mem_read8(c, phys(c->seg[S_CS], 0x0A64)), 0x00, 0);
+    c->icount += 2;
+    if (x86_cond(c, 4)) { c->ip = 0x0A9E; return 1; }
+    SM4_NEED(18, 0x0AA7);
+    x86_cli(c);
+    x86_push_reg(c, R_AX); x86_push_reg(c, R_BX); x86_push_reg(c, R_CX); cpu_push16(c, c->seg[S_DS]);
+    c->r[R_BX] = seg_read16(c, c->seg[S_CS], 0x0A5C);
+    c->r[R_CX] = seg_read16(c, c->seg[S_CS], 0x0A5E);
+    c->r[R_AX] = (uint16_t)alu_op(c, 6, c->r[R_AX], c->r[R_AX], 1);
+    c->seg[S_DS] = c->r[R_AX];
+    seg_write16(c, 0, 0x0028, c->r[R_BX]);
+    seg_write16(c, 0, 0x002A, c->r[R_CX]);
+    mem_write8(c, phys(c->seg[S_CS], 0x0A64), 0x00);
+    c->seg[S_DS] = cpu_pop16(c); c->r[R_CX] = cpu_pop16(c); c->r[R_BX] = cpu_pop16(c); c->r[R_AX] = cpu_pop16(c);
+    c->icount += 16;
+    x86_sti(c);
+    c->icount += 1;
+    near_ret(c);
+    c->icount += 1;
+    return 1;
+}
+
+/* RSOUND.117 voice-start scripts: chains of LEA CX,imm / CALL t / JMP t (0F54 0F5B 0FBB 0FD7 0FEC 100F 1059 1060 1067 1075 107C 1083 108A
+ * 1091 10AC 10B3 10BA 10C1 10C8). Every call goes through the registry (guest_call_pop) to the shared voice starters 0EBD 0EC7 0ED1 0EDB; the
+ * final JMP hands back at its target. The table lists every instruction of every script, by address; an entry runs from its own address. */
+static int rsound_117_voice_scripts(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    static const struct { uint16_t ip; char kind; uint16_t arg, next; } t[] = {
+        { 0x0F54, 'L', 0x0116, 0x0F58 },
+        { 0x0F58, 'J', 0x0EBD, 0x0F5B },
+        { 0x0F5B, 'L', 0x0120, 0x0F5F },
+        { 0x0F5F, 'J', 0x0EBD, 0x0F62 },
+        { 0x0FBB, 'L', 0x11EA, 0x0FBF },
+        { 0x0FBF, 'C', 0x0EDB, 0x0FC2 },
+        { 0x0FC2, 'L', 0x122A, 0x0FC6 },
+        { 0x0FC6, 'C', 0x0ED1, 0x0FC9 },
+        { 0x0FC9, 'L', 0x126E, 0x0FCD },
+        { 0x0FCD, 'C', 0x0EC7, 0x0FD0 },
+        { 0x0FD0, 'L', 0x12B2, 0x0FD4 },
+        { 0x0FD4, 'J', 0x0EBD, 0x0FD7 },
+        { 0x0FD7, 'L', 0x1046, 0x0FDB },
+        { 0x0FDB, 'C', 0x0EDB, 0x0FDE },
+        { 0x0FDE, 'L', 0x10E2, 0x0FE2 },
+        { 0x0FE2, 'C', 0x0ED1, 0x0FE5 },
+        { 0x0FE5, 'L', 0x1172, 0x0FE9 },
+        { 0x0FE9, 'J', 0x0EC7, 0x0FEC },
+        { 0x0FEC, 'L', 0x0E7E, 0x0FF0 },
+        { 0x0FF0, 'C', 0x0EDB, 0x0FF3 },
+        { 0x0FF3, 'L', 0x0F46, 0x0FF7 },
+        { 0x0FF7, 'C', 0x0ED1, 0x0FFA },
+        { 0x0FFA, 'L', 0x0F7C, 0x0FFE },
+        { 0x0FFE, 'C', 0x0EC7, 0x1001 },
+        { 0x1001, 'L', 0x0FB4, 0x1005 },
+        { 0x1005, 'C', 0x0EBD, 0x1008 },
+        { 0x1008, 'L', 0x1006, 0x100C },
+        { 0x100C, 'J', 0x0E95, 0x100F },
+        { 0x100F, 'L', 0x0C30, 0x1013 },
+        { 0x1013, 'C', 0x0EDB, 0x1016 },
+        { 0x1016, 'L', 0x0CE4, 0x101A },
+        { 0x101A, 'C', 0x0ED1, 0x101D },
+        { 0x101D, 'L', 0x0DA0, 0x1021 },
+        { 0x1021, 'C', 0x0EC7, 0x1024 },
+        { 0x1024, 'L', 0x0E46, 0x1028 },
+        { 0x1028, 'J', 0x0EBD, 0x102B },
+        { 0x1059, 'L', 0x00F4, 0x105D },
+        { 0x105D, 'J', 0x0EDB, 0x1060 },
+        { 0x1060, 'L', 0x0100, 0x1064 },
+        { 0x1064, 'J', 0x0EDB, 0x1067 },
+        { 0x1067, 'L', 0x0156, 0x106B },
+        { 0x106B, 'C', 0x0EBD, 0x106E },
+        { 0x106E, 'L', 0x016E, 0x1072 },
+        { 0x1072, 'J', 0x0EC7, 0x1075 },
+        { 0x1075, 'L', 0x00E2, 0x1079 },
+        { 0x1079, 'J', 0x0EDB, 0x107C },
+        { 0x107C, 'L', 0x012A, 0x1080 },
+        { 0x1080, 'J', 0x0ED1, 0x1083 },
+        { 0x1083, 'L', 0x0132, 0x1087 },
+        { 0x1087, 'J', 0x0EDB, 0x108A },
+        { 0x108A, 'L', 0x0142, 0x108E },
+        { 0x108E, 'J', 0x0ED1, 0x1091 },
+        { 0x1091, 'L', 0x013A, 0x1095 },
+        { 0x1095, 'J', 0x0EDB, 0x1098 },
+        { 0x10AC, 'L', 0x0198, 0x10B0 },
+        { 0x10B0, 'J', 0x0EA9, 0x10B3 },
+        { 0x10B3, 'L', 0x01AA, 0x10B7 },
+        { 0x10B7, 'J', 0x0ED1, 0x10BA },
+        { 0x10BA, 'L', 0x008C, 0x10BE },
+        { 0x10BE, 'J', 0x0ED1, 0x10C1 },
+        { 0x10C1, 'L', 0x004A, 0x10C5 },
+        { 0x10C5, 'J', 0x0EC7, 0x10C8 },
+        { 0x10C8, 'L', 0x0074, 0x10CC },
+        { 0x10CC, 'J', 0x0EB3, 0x10CF }
+    };
+    const unsigned n = sizeof t / sizeof t[0];
+    uint16_t ip = c->ip;
+    if (!room(c, 12)) return 0;
+    for (;;) {
+        unsigned i;
+        for (i = 0; i < n; i++) if (t[i].ip == ip) break;
+        if (i == n) { c->ip = ip; return 1; }
+        SM4_NEED(1, ip);
+        if (t[i].kind == 'L') {
+            c->r[R_CX] = t[i].arg;
+            c->icount += 1;
+            ip = t[i].next;
+            c->ip = ip;
+        } else if (t[i].kind == 'J') {
+            c->icount += 1;
+            c->ip = t[i].arg;
+            return 1;
+        } else {
+            const uint64_t until_ = m->run_until;
+            if (m->run_until > c->stop_at) m->run_until = c->stop_at;
+            const int returned_ = guest_call_pop(m, t[i].arg, t[i].next, 0);
+            m->run_until = until_;
+            if (!returned_) return 1;
+            ip = t[i].next;
+        }
+    }
+}
+
+/* RSOUND.117 0F2C and 0F40: CX = 14Ch (0F40: 108h); when CX differs from the word [232Ch] ([230Ah]) jump to 0EB3 (0EBD); otherwise, when the byte
+ * [2318h] ([22F6h]) is non-zero, jump to the RET at 0F2B (hand back there), else the same jump. 0F62: CX = A2h and the word [BX+16h] = CX for the seven
+ * records BX = 2290h 22B2h 22D4h 22F6h 2318h 233Ah 235Ch; RET. */
+static int rsound_117_voice_compare_entries(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t entry = c->ip;
+    if (entry == 0x0F62) {
+        static const uint16_t rec[] = { 0x2290, 0x22B2, 0x22D4, 0x22F6, 0x2318, 0x233A, 0x235C };
+        if (!room(c, 16)) return 0;
+        SM4_NEED(16, 0x0F62);
+        c->r[R_CX] = 0x00A2;
+        for (unsigned i = 0; i < 7; i++) { c->r[R_BX] = rec[i]; ds_put(c, (uint16_t)(rec[i] + 0x16), c->r[R_CX]); }
+        c->icount += 15;
+        near_ret(c);
+        c->icount += 1;
+        return 1;
+    }
+    if (entry != 0x0F2C && entry != 0x0F40) return 0;
+    if (!room(c, 6)) return 0;
+    const int first = entry == 0x0F2C;
+    SM4_NEED(3, entry);
+    c->r[R_CX] = first ? 0x014C : 0x0108;
+    alu_op(c, 7, c->r[R_CX], ds_get(c, first ? 0x232C : 0x230A), 1);
+    c->icount += 3;
+    if (!x86_cond(c, 5)) {                                          /* equal: look at the byte */
+        SM4_NEED(2, first ? 0x0F36 : 0x0F4A);
+        alu_op(c, 7, ds_get8(c, first ? 0x2318 : 0x22F6), 0x00, 0);
+        c->icount += 2;
+        if (x86_cond(c, 5)) { c->ip = 0x0F2B; return 1; }
+    }
+    SM4_NEED(1, first ? 0x0F3D : 0x0F51);
+    c->icount += 1;
+    c->ip = first ? 0x0EB3 : 0x0EBD;
+    return 1;
+}
+
 static int isound_log_reset_state_and_speaker_off(machine_t *m)
 {
     cpu_t *c = &m->cpu;
@@ -96465,6 +96831,11 @@ static int isound_117_shutdown_entry(machine_t *m)
 static int isound_117_set_dos_time_from_bios_clock(machine_t *m)
 {
     cpu_t *c = &m->cpu;
+    static const struct { uint16_t ip, helper; } e[] = { { 0x0045, 0x0065 }, { 0x09E9, 0x0A09 }, { 0x080F, 0x082F }, { 0x12D5, 0x12F5 } };
+    const uint16_t base = c->ip;
+    uint16_t helper = 0;
+    for (unsigned k = 0; k < sizeof e / sizeof e[0]; k++) if (e[k].ip == base) helper = e[k].helper;
+    if (!helper) return 0;
 #define RUN(call_) do { const uint64_t until_ = m->run_until; \
     if (m->run_until > c->stop_at) m->run_until = c->stop_at; \
     const int returned_ = (call_); m->run_until = until_; if (!returned_) return 1; } while (0)
@@ -96477,27 +96848,27 @@ static int isound_117_set_dos_time_from_bios_clock(machine_t *m)
     if (c->seg[S_CS] != cs_ || c->ip != (next_) || c->halted) return 1; } while (0)
     if (!room(c, 1)) return 0;
     set_r8(c, R_AH, 0x02); c->icount += 1;                                        /* 0045: mov ah,2 */
-    XI(0x0047, 0x0049, 0x1A);                                                     /* 0047: int 1Ah (read the RTC time) */
-    XB(1, 0x0049);
+    XI((uint16_t)(base + 2), (uint16_t)(base + 4), 0x1A);                                                     /* 0047: int 1Ah (read the RTC time) */
+    XB(1, (uint16_t)(base + 4));
     set_r8(c, R_AL, get_r8(c, R_CH));                                             /* 0049: mov al,ch */
-    SM4_NEED(1, 0x004B);
-    RUN(guest_call_pop(m, 0x0065, 0x004E, 0));                                    /* 004B: call 0065 (hours) */
-    XB(2, 0x004E);
+    SM4_NEED(1, (uint16_t)(base + 6));
+    RUN(guest_call_pop(m, helper, (uint16_t)(base + 9), 0));                                    /* 004B: call 0065 (hours) */
+    XB(2, (uint16_t)(base + 9));
     set_r8(c, R_CH, get_r8(c, R_AL));                                             /* 004E: mov ch,al */
     set_r8(c, R_AL, get_r8(c, R_CL));                                             /* 0050: mov al,cl */
-    SM4_NEED(1, 0x0052);
-    RUN(guest_call_pop(m, 0x0065, 0x0055, 0));                                    /* 0052: call 0065 (minutes) */
-    XB(2, 0x0055);
+    SM4_NEED(1, (uint16_t)(base + 13));
+    RUN(guest_call_pop(m, helper, (uint16_t)(base + 16), 0));                                    /* 0052: call 0065 (minutes) */
+    XB(2, (uint16_t)(base + 16));
     set_r8(c, R_CL, get_r8(c, R_AL));                                             /* 0055: mov cl,al */
     set_r8(c, R_AL, get_r8(c, R_DH));                                             /* 0057: mov al,dh */
-    SM4_NEED(1, 0x0059);
-    RUN(guest_call_pop(m, 0x0065, 0x005C, 0));                                    /* 0059: call 0065 (seconds) */
-    XB(3, 0x005C);
+    SM4_NEED(1, (uint16_t)(base + 20));
+    RUN(guest_call_pop(m, helper, (uint16_t)(base + 23), 0));                                    /* 0059: call 0065 (seconds) */
+    XB(3, (uint16_t)(base + 23));
     set_r8(c, R_DH, get_r8(c, R_AL));                                             /* 005C: mov dh,al */
     set_r8(c, R_DL, 0x00);                                                        /* 005E: mov dl,0 */
     set_r8(c, R_AH, 0x2D);                                                        /* 0060: mov ah,2Dh */
-    XI(0x0062, 0x0064, 0x21);                                                     /* 0062: int 21h (set the DOS time) */
-    XB(1, 0x0064);
+    XI((uint16_t)(base + 29), (uint16_t)(base + 31), 0x21);                                                     /* 0062: int 21h (set the DOS time) */
+    XB(1, (uint16_t)(base + 31));
     near_ret(c);                                                                  /* 0064: ret */
 #undef XI
 #undef XB
@@ -118883,6 +119254,9 @@ static const recomp_override MATCHED[] = {
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x0C08, asound_117_noise_voice_status_far_entry, "Far entry: save DS, load the relocated driver data segment, clear the word [17DC], run the routine at 0430 (which leaves its answer in [17DC]), return that word in AX and restore DS", 2 },
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x0BD4, asound_117_set_dos_time_from_bios_clock, "Sound driver: read the BIOS real-time clock (INT 1Ah function 2), convert hours, minutes and seconds from packed BCD to binary (0BF4) and set the DOS time (INT 21h function 2Dh, hundredths 0)", 1 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0045, isound_117_set_dos_time_from_bios_clock, "PC-speaker overlay: read the BIOS real-time clock (INT 1Ah function 2), convert hours, minutes and seconds from packed BCD to binary (0065) and set the DOS time (INT 21h function 2Dh, hundredths 0)", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x09E9, isound_117_set_dos_time_from_bios_clock, "PC-speaker overlay: read the BIOS real-time clock (INT 1Ah function 2), convert hours, minutes and seconds from packed BCD to binary (0065) and set the DOS time (INT 21h function 2Dh, hundredths 0)", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x080F, isound_117_set_dos_time_from_bios_clock, "PC-speaker overlay: read the BIOS real-time clock (INT 1Ah function 2), convert hours, minutes and seconds from packed BCD to binary (0065) and set the DOS time (INT 21h function 2Dh, hundredths 0)", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x12D5, isound_117_set_dos_time_from_bios_clock, "PC-speaker overlay: read the BIOS real-time clock (INT 1Ah function 2), convert hours, minutes and seconds from packed BCD to binary (0065) and set the DOS time (INT 21h function 2Dh, hundredths 0)", 1 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0079, isound_117_shutdown_entry, "PC-speaker overlay far entry: with the driver data segment loaded, reset the playback state and speaker (0163), write [77] to port 61h, and set the DOS time from the BIOS clock (0045), then return far", 2 },
     { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x03FA, rsound_log_send_byte_far_entry, "Roland driver far entry: with the driver data segment loaded, send the word argument's low byte through the MPU byte writer 0310 and return far", 2 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0C2D, rsound_117_init_channels_once, "Roland overlay: once-only set-up guarded by the flag DS:[151Eh]: when it is zero run 112F and 0CF5 and set the flag to FFh", 1 },
@@ -118936,6 +119310,9 @@ static const recomp_override MATCHED[] = {
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x1929, asound_117_dsp_write_when_ready, "AdLib/DSP write: poll the status port DX up to 500 times for bit 7 clear, then write AH to DX; CF set on timeout", 1 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x05B7, isound_117_arm_effect_flag_ff, "PC-speaker overlay: if the flag byte [7C] is not FFh, set it to FFh and the word [78] to FFFFh (marks the effect off/idle); either way return", 1 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0065, isound_117_bcd_byte_to_binary, "PC-speaker overlay: convert the packed-BCD byte in AL to binary (tens * 10 + units)", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0A09, isound_117_bcd_byte_to_binary, "PC-speaker overlay: convert the packed-BCD byte in AL to binary (tens * 10 + units)", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x082F, isound_117_bcd_byte_to_binary, "PC-speaker overlay: convert the packed-BCD byte in AL to binary (tens * 10 + units)", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x12F5, isound_117_bcd_byte_to_binary, "PC-speaker overlay: convert the packed-BCD byte in AL to binary (tens * 10 + units)", 1 },
     { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x028D, rsound_log_install_timer_return, "one-shot INT8 timer install: the final near RET", 1 },
     { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x0289, rsound_log_install_timer_restore_and_enable, "one-shot INT8 timer install: delay, POP AX, STI; stop after the STI", 1 },
     { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x027C, rsound_log_install_timer_reload, "one-shot INT8 timer install: delay, load 4C90h, write the PIT0 reload low then high byte; stop after the second write", 1 },
@@ -118972,6 +119349,41 @@ static const recomp_override MATCHED[] = {
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x05AA, rsound_117_speech_stub_to_90c, "speech command 05AA: set AX=1F40, BX=05E7 and jump to 090C", 1 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0589, rsound_117_speech_select_by_cs_bit0, "speech command 0589: CS:[0A69] bit 0 selects BX = 05C3 or 05D1, AX = 1F40, jump to 090C", 1 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x04B9, rsound_117_send_pitch_bend, "Roland overlay: send a MIDI pitch bend, status E0h OR the channel [23A0h] (resent only when it differs from the last status [130Ch]), data bytes 00h and the stacked argument", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x060F, rsound_117_volume_table_scale, "Roland overlay: scale every byte of the volume table b -> (b>>1)*9/16+1, for the whole 64 KB segments cs:[0570h] and the last cs:[056Eh] bytes starting at segment DS:[1315h]", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x05F5, rsound_117_volume_scaler_far_entry, "Roland overlay far entry: save DS and AX, load the driver data segment, run the volume-table scaler 060F and return far", 2 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x1322, rsound_117_store_volume_table_args, "Roland overlay: take the volume-table parameters from the caller's frame ([BP+0Ch] -> cs:[0570h], [BP+0Ah] -> cs:[056Eh], [BP+8] -> DS:[1315h]) and, when the table segment is non-zero, run the far volume scaler 05F5", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x1321, mgraphic_bare_retf, "far: bare RETF, no arguments, no effect", 2 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0EA9, rsound_117_voice_start_entries, "Roland overlay voice start entry 0EA9: DX=6, BX=233Ah, jump 0EE2", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x10D6, rsound_117_voice_start_entries, "Roland overlay voice start entry 10D6: CX=7Ch, jump 0EB3", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x10DD, rsound_117_voice_start_entries, "Roland overlay voice start entry 10DD: CX=36h, jump 0EDB", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x110B, rsound_117_voice_start_entries, "Roland overlay voice start entry 110B: CX=56h, jump 0EDB", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x1112, rsound_117_voice_start_entries, "Roland overlay voice start entry 1112: CX=5Eh, jump 0EDB", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x1033, rsound_117_voice_start_entries, "Roland overlay voice start entry 1033: BX=[1531h]&6, CX=CS:[BX+102Bh], jump 0EC7", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x104A, rsound_117_voice_start_entries, "Roland overlay voice start entry 104A: BX=[1531h]&6, CX=CS:[BX+1042h], jump 0ED1", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x10F5, rsound_117_voice_start_entries, "Roland overlay voice start entry 10F5: far call 0B9C, AX&=0Fh, AL+=25h, [0046h]=AL, BX=42h, CX=BX, jump 0EDB", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0A9F, rsound_117_restore_int0a_vector, "Roland overlay: when the flag CS:[0A64] is set, put the saved INT 0Ah vector CS:[0A5C..0A5F] back into 0000:0028 and clear the flag (interrupts off meanwhile)", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0F54, rsound_117_voice_scripts, "Roland overlay voice start script 0F54 (LEA CX / CALL / JMP chain to the shared voice starters)", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0F5B, rsound_117_voice_scripts, "Roland overlay voice start script 0F5B (LEA CX / CALL / JMP chain to the shared voice starters)", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0FBB, rsound_117_voice_scripts, "Roland overlay voice start script 0FBB (LEA CX / CALL / JMP chain to the shared voice starters)", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0FD7, rsound_117_voice_scripts, "Roland overlay voice start script 0FD7 (LEA CX / CALL / JMP chain to the shared voice starters)", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0FEC, rsound_117_voice_scripts, "Roland overlay voice start script 0FEC (LEA CX / CALL / JMP chain to the shared voice starters)", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x100F, rsound_117_voice_scripts, "Roland overlay voice start script 100F (LEA CX / CALL / JMP chain to the shared voice starters)", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x1059, rsound_117_voice_scripts, "Roland overlay voice start script 1059 (LEA CX / CALL / JMP chain to the shared voice starters)", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x1060, rsound_117_voice_scripts, "Roland overlay voice start script 1060 (LEA CX / CALL / JMP chain to the shared voice starters)", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x1067, rsound_117_voice_scripts, "Roland overlay voice start script 1067 (LEA CX / CALL / JMP chain to the shared voice starters)", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x1075, rsound_117_voice_scripts, "Roland overlay voice start script 1075 (LEA CX / CALL / JMP chain to the shared voice starters)", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x107C, rsound_117_voice_scripts, "Roland overlay voice start script 107C (LEA CX / CALL / JMP chain to the shared voice starters)", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x1083, rsound_117_voice_scripts, "Roland overlay voice start script 1083 (LEA CX / CALL / JMP chain to the shared voice starters)", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x108A, rsound_117_voice_scripts, "Roland overlay voice start script 108A (LEA CX / CALL / JMP chain to the shared voice starters)", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x1091, rsound_117_voice_scripts, "Roland overlay voice start script 1091 (LEA CX / CALL / JMP chain to the shared voice starters)", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x10AC, rsound_117_voice_scripts, "Roland overlay voice start script 10AC (LEA CX / CALL / JMP chain to the shared voice starters)", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x10B3, rsound_117_voice_scripts, "Roland overlay voice start script 10B3 (LEA CX / CALL / JMP chain to the shared voice starters)", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x10BA, rsound_117_voice_scripts, "Roland overlay voice start script 10BA (LEA CX / CALL / JMP chain to the shared voice starters)", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x10C1, rsound_117_voice_scripts, "Roland overlay voice start script 10C1 (LEA CX / CALL / JMP chain to the shared voice starters)", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x10C8, rsound_117_voice_scripts, "Roland overlay voice start script 10C8 (LEA CX / CALL / JMP chain to the shared voice starters)", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0F2C, rsound_117_voice_compare_entries, "Roland overlay voice start entry 0F2C (compare CX with a record cell, jump to a voice starter or the RET at 0F2B; 0F62 sets the field +16h of seven records)", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0F40, rsound_117_voice_compare_entries, "Roland overlay voice start entry 0F40 (compare CX with a record cell, jump to a voice starter or the RET at 0F2B; 0F62 sets the field +16h of seven records)", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0F62, rsound_117_voice_compare_entries, "Roland overlay voice start entry 0F62 (compare CX with a record cell, jump to a voice starter or the RET at 0F2B; 0F62 sets the field +16h of seven records)", 1 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x04E1, rsound_117_send_channel_pan, "Roland overlay: send a MIDI control change, status B0h OR the channel [23A0h] (resent only when it differs from the last status [130Ch]), controller 10 (pan) and the stacked argument as value, through the MPU byte writer 0C7C", 1 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0490, rsound_117_send_channel_volume, "Roland overlay: send a MIDI control change, status B0h OR the channel [23A0h] (resent only when it differs from the last status [130Ch]), controller 7 (volume) and the stacked argument as value, through the MPU byte writer 0C7C", 1 },
     { "matched", "ISOUND.LOG", ISOUND_LOG_47304, 0x0000, 0x066C, isound_log_return_after_restore_sti, "near return after the PC-speaker driver's timer restore STI hand-back, including wrapped stack words", 1 },
