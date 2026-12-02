@@ -91229,6 +91229,67 @@ static int isound_117_speech_select_by_cs_bit0(machine_t *m)
     return 1;
 }
 
+/* ISOUND.117 and RSOUND.117, the shared sound-effect engine's timer-vector pair and rate tail (same source, different cells).
+ *   save (ISOUND 0BC4, RSOUND 09EA, 47 bytes) / restore (0BF3, 0A19, 47 bytes): when the state byte CS:[state] already holds 66h
+ *   (restore: 33h) just return; else set it, save AX BX CX ES, ES = 0, and copy the INT 8 vector 0000:0020/0022 to the two CS
+ *   words at `save` (restore: copy them back), restore the registers and return.
+ *   rate tail (ISOUND 0A6E, RSOUND 0894, 19 bytes), entered with BX and AX saved on the stack: BX + 1, DX:AX = AX / 3 (DX = 0),
+ *   the quotient's low byte to DS:[cell], BL to CS:[cs cell], restore BX and AX, return. */
+typedef struct { uint16_t ip, state, save; } sfx_vector_cells;
+static int sfx_int8_vector_copy(machine_t *m, int restore)
+{
+    cpu_t *c = &m->cpu;
+    static const sfx_vector_cells cells[] = {
+        { 0x0BC4, 0x0748, 0x0BBC }, { 0x0BF3, 0x0748, 0x0BBC }, { 0x09EA, 0x0568, 0x09E2 }, { 0x0A19, 0x0568, 0x09E2 } };
+    const uint16_t entry = c->ip;
+    const sfx_vector_cells *k = 0;
+    for (unsigned i = 0; i < sizeof cells / sizeof cells[0]; i++) if (cells[i].ip == entry) k = &cells[i];
+    if (!k || !room(c, 18)) return 0;
+    const uint8_t want = restore ? 0x33 : 0x66;
+    alu_op(c, 7, mem_read8(c, phys(c->seg[S_CS], k->state)), want, 0);
+    c->icount += 2;
+    if (x86_cond(c, 4)) { c->ip = cpu_pop16(c); c->icount += 1; return 1; }
+    mem_write8(c, phys(c->seg[S_CS], k->state), want);
+    x86_push_reg(c, R_AX); x86_push_reg(c, R_BX); x86_push_reg(c, R_CX); cpu_push16(c, c->seg[S_ES]);
+    c->r[R_AX] = (uint16_t)alu_op(c, 6, c->r[R_AX], c->r[R_AX], 1);
+    c->seg[S_ES] = c->r[R_AX];
+    if (!restore) {
+        c->r[R_BX] = seg_read16(c, c->seg[S_ES], 0x0020);
+        c->r[R_CX] = seg_read16(c, c->seg[S_ES], 0x0022);
+        seg_write16(c, c->seg[S_CS], k->save, c->r[R_BX]);
+        seg_write16(c, c->seg[S_CS], (uint16_t)(k->save + 2), c->r[R_CX]);
+    } else {
+        c->r[R_BX] = seg_read16(c, c->seg[S_CS], k->save);
+        c->r[R_CX] = seg_read16(c, c->seg[S_CS], (uint16_t)(k->save + 2));
+        seg_write16(c, c->seg[S_ES], 0x0020, c->r[R_BX]);
+        seg_write16(c, c->seg[S_ES], 0x0022, c->r[R_CX]);
+    }
+    c->seg[S_ES] = cpu_pop16(c); c->r[R_CX] = cpu_pop16(c); c->r[R_BX] = cpu_pop16(c); c->r[R_AX] = cpu_pop16(c);
+    c->ip = cpu_pop16(c);
+    c->icount += 16;
+    return 1;
+}
+static int sfx_save_int8_vector(machine_t *m) { return sfx_int8_vector_copy(m, 0); }
+static int sfx_restore_int8_vector(machine_t *m) { return sfx_int8_vector_copy(m, 1); }
+
+static int sfx_rate_tail(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t entry = c->ip;
+    if ((entry != 0x0A6E && entry != 0x0894) || !room(c, 9)) return 0;
+    c->r[R_BX] = (uint16_t)alu_inc(c, c->r[R_BX], 1);
+    c->r[R_DX] = (uint16_t)alu_op(c, 6, c->r[R_DX], c->r[R_DX], 1);
+    c->r[R_CX] = 3;
+    (void)x86_div16(c, 3);
+    ds_put8(c, entry == 0x0A6E ? 0x197A : 0x1314, get_r8(c, R_AL));
+    mem_write8(c, phys(c->seg[S_CS], entry == 0x0A6E ? 0x074B : 0x056B), get_r8(c, R_BL));
+    c->r[R_BX] = cpu_pop16(c);
+    c->r[R_AX] = cpu_pop16(c);
+    c->ip = cpu_pop16(c);
+    c->icount += 9;
+    return 1;
+}
+
 static int isound_log_reset_state_and_speaker_off(machine_t *m)
 {
     cpu_t *c = &m->cpu;
@@ -118520,6 +118581,12 @@ static const recomp_override MATCHED[] = {
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x0A5B, asound_117_adlib_pit_setup_prefix, "AdLib OPL setup and PIT0 mode-control prefix; hand back after the wake at 0AC4", 1 },
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x0A48, asound_117_sound_effect_restore_tail, "Sound-effect restore tail: restore speaker gate, program and zero PIT counter 2, enable interrupts, and return", 1 },
     { "matched", "SETUP.EXE", SETUP_47304, 0x0000, 0x0CB2, setup_open_create_close_request, "call the open, create and close request helpers, preserving their stack arguments and return values", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0BC4, sfx_save_int8_vector, "sound-effect engine: save the INT 8 vector once (state byte CS:[0748] = 66h) into CS:[0BBC]", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x09EA, sfx_save_int8_vector, "sound-effect engine: save the INT 8 vector once (state byte CS:[0568] = 66h) into CS:[09E2]", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0BF3, sfx_restore_int8_vector, "sound-effect engine: put the saved INT 8 vector back once (state byte CS:[0748] = 33h) from CS:[0BBC]", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0A19, sfx_restore_int8_vector, "sound-effect engine: put the saved INT 8 vector back once (state byte CS:[0568] = 33h) from CS:[09E2]", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0A6E, sfx_rate_tail, "sound-effect engine rate tail: BX + 1, AX / 3 low byte to DS:[197A], BL to CS:[074B], restore BX and AX", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0894, sfx_rate_tail, "sound-effect engine rate tail: BX + 1, AX / 3 low byte to DS:[1314], BL to CS:[056B], restore BX and AX", 1 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0635, isound_117_lea_bx_jump, "PC-speaker command: BX = effect record 13F2h, hand back at 04DD", 1 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x063C, isound_117_lea_bx_jump, "PC-speaker command: BX = effect record 17F4h, hand back at 04DD", 1 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0643, isound_117_lea_bx_jump, "PC-speaker command: BX = effect record 0EACh, hand back at 04DD", 1 },

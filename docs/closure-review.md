@@ -213,3 +213,13 @@ registers are compared. The stub must not use POPF: a POPF makes the run loop lo
 targets are replaced by a RET; the `0769`/`0772` plants are made only under `0735` (they are entry points themselves: the first smoke run overwrote them and showed it as a mismatch). Unresolved flow-gap bytes 2,883 -> 2,593, sites 284 -> 283.
 
 **Open in ISOUND.117 (459 B):** `09E9` (132 B), `0A6E` (19 B, the tail of a divide-by-3 routine), `0AE6` (214 B) and `0BC4` (94 B). ASOUND.117 388 B and RSOUND.117 1,555 B open; C4 and C5 not started.
+
+## Wave C3 checkpoint 4 (1 December 2026, late): the sound-effect engine's INT 8 vector pair and rate tail, ISOUND.117 and RSOUND.117 (226 B)
+
+`ISOUND.117` `0BC4`/`0BF3`/`0A6E` and `RSOUND.117` `09EA`/`0A19`/`0894` are one engine compiled into both drivers with different cells, so two parameterised helpers cover all six: the save and restore of the INT 8 vector
+(state byte `66h`/`33h` guard, ES = 0, copy of `0000:0020/0022` to or from two CS words) and the rate tail (`BX + 1`, `AX / 3` low byte to a DS cell, `BL` to a CS cell, pop `BX` and `AX`). Five seeds at `--states 4000`, exit 0,
+0 mismatching, 0 skipped. The tails pop two words the entry state supplies above the return word, so their RET runs at `entry_sp + 4`: `run_to_ret` got a per-entry rule for it (as its neighbours have) and the fixture plants the
+return word in the second stacked slot. Unresolved flow-gap bytes 2,593 -> 2,367, sites 283.
+
+The RSOUND.117 gaps `080F` (132 B), `090C` (214 B) and `09EA`... mirror ISOUND.117 `09E9` (BIOS clock read through INT 1Ah and DOS set-time through INT 21h, with a BCD helper) and `0AE6` (214 B): same sizes and shape.
+**Open: ISOUND.117 `09E9` 132 B, `0AE6` 214 B; ASOUND.117 388 B; RSOUND.117 1,329 B.** C4 and C5 not started.

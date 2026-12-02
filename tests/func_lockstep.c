@@ -1345,6 +1345,12 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "ASOUND.117", 0x063A, 0x05C0, 0x0080 },
     { "ASOUND.117", 0x08C5, 0x05C0, 0x030C },
     { "ASOUND.117", 0x0976, 0x0976, 0x0008 },
+    { "ISOUND.117", 0x0BC4, 0x0BC4, 0x002F },
+    { "RSOUND.117", 0x09EA, 0x09EA, 0x002F },
+    { "ISOUND.117", 0x0BF3, 0x0BF3, 0x002F },
+    { "RSOUND.117", 0x0A19, 0x0A19, 0x002F },
+    { "ISOUND.117", 0x0A6E, 0x0A6E, 0x0013 },
+    { "RSOUND.117", 0x0894, 0x0894, 0x0013 },
     { "ISOUND.117", 0x0635, 0x0635, 0x0007 },
     { "ISOUND.117", 0x063C, 0x063C, 0x0007 },
     { "ISOUND.117", 0x0643, 0x0643, 0x0007 },
@@ -3295,6 +3301,12 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "ASOUND.117", 0x01B6, 0x017A, 0x0009, 5, 5, "detect sound card via reset 018F" },
     { "ASOUND.117", 0x01B6, 0x096D, 0x0008, 3, 3, "speech command 096D: set AX=1F40, BX=09AA and jump to 09F2" },
     { "ASOUND.117", 0x01B6, 0x0976, 0x0008, 3, 3, "speech command 0976: set AX=1F40, BX=09B2 and jump to 09F2" },
+    { "ISOUND.117", 0x019C, 0x0BC4, 0x002F, 18, 18, "sound-effect engine: save the INT 8 vector once into CS:[0BBC]" },
+    { "RSOUND.117", 0x023E, 0x09EA, 0x002F, 18, 18, "sound-effect engine: save the INT 8 vector once into CS:[09E2]" },
+    { "ISOUND.117", 0x019C, 0x0BF3, 0x002F, 18, 18, "sound-effect engine: put the saved INT 8 vector back once from CS:[0BBC]" },
+    { "RSOUND.117", 0x023E, 0x0A19, 0x002F, 18, 18, "sound-effect engine: put the saved INT 8 vector back once from CS:[09E2]" },
+    { "ISOUND.117", 0x019C, 0x0A6E, 0x0013, 9, 9, "sound-effect engine rate tail: BX + 1, AX / 3 low byte to DS:[197A], BL to CS:[074B], restore BX and AX" },
+    { "RSOUND.117", 0x023E, 0x0894, 0x0013, 9, 9, "sound-effect engine rate tail: BX + 1, AX / 3 low byte to DS:[1314], BL to CS:[056B], restore BX and AX" },
     { "ISOUND.117", 0x019C, 0x0635, 0x0007, 2, 2, "PC-speaker command: BX = effect record 13F2h, hand back at 04DD", 0x04DD, 2 },
     { "ISOUND.117", 0x019C, 0x063C, 0x0007, 2, 2, "PC-speaker command: BX = effect record 17F4h, hand back at 04DD", 0x04DD, 2 },
     { "ISOUND.117", 0x019C, 0x0643, 0x0007, 2, 2, "PC-speaker command: BX = effect record 0EACh, hand back at 04DD", 0x04DD, 2 },
@@ -4642,6 +4654,8 @@ static int run_to_ret(cpu_t *a, uint16_t entry_sp, int kind, int *steps, uint16_
         if (kind == 1 && entry_is("SETUP.EXE", 0x0000, 0x19B6) && here == 0x1B40 && op == 0xFF) return inside;   /* SETUP's copy: JMP [0EBA] */
         /* START's exit (9094) pops DI and SI it never saved (its _cexit entries save them): past the INT 21h
          * answered here, or on the CH-set arm, its RET runs two words above the entry's stack. */
+        /* the sound-effect rate tails pop two saved words (BX, AX) that the entry state supplies above the return word: their RET runs at entry_sp + 4 */
+        if (kind == 1 && is_ret && (entry_is("ISOUND.117", 0x019C, 0x0A6E) || entry_is("RSOUND.117", 0x023E, 0x0894)) && sp_before == (uint16_t)(entry_sp + 4)) return inside;
         if (kind == 1 && entry_is("START.EXE", 0x0000, 0x9094) && here == 0x9114 && op == 0xC3 && sp_before == (uint16_t)(entry_sp + 4)) return inside;
         /* PLAYER's quick-exit entry (1255): the shared exit code never returns on its CH-clear arm; past the INT 21h/4Ch
          * answered here its pops (DI and SI it never saved) and RET at 12CE run two words above the entry's stack. */
@@ -48202,6 +48216,44 @@ FL_NOINLINE static int fixture_chunk_27(fixture_ctx *fx)
         g_nend=(o->ip==0x0735)?5:3;
         g_end_lo[0]=0x0443;g_end_hi[0]=0x0444;g_end_lo[1]=0x04DD;g_end_hi[1]=0x04DE;g_end_lo[2]=0x0AE6;g_end_hi[2]=0x0AE7;
         g_end_lo[3]=0x0769;g_end_hi[3]=0x076A;g_end_lo[4]=0x0772;g_end_hi[4]=0x0773;
+#undef XRAND
+#undef XW16
+#undef XW8
+    }
+    if ((!strcmp(o->module,"ISOUND.117") && o->seg==0x019C && o->ip==0x0BC4) || (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && o->ip==0x09EA) || (!strcmp(o->module,"ISOUND.117") && o->seg==0x019C && o->ip==0x0BF3) || (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && o->ip==0x0A19) || (!strcmp(o->module,"ISOUND.117") && o->seg==0x019C && o->ip==0x0A6E) || (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && o->ip==0x0894)) {
+#define XW8(s_,o_,v_) do { uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
+#define XW16(s_,o_,v_) do { uint16_t v__=(uint16_t)(v_);uint16_t o__=(uint16_t)(o_);XW8((s_),o__,v__);XW8((s_),(uint16_t)(o__+1),v__>>8); } while(0)
+        uint32_t rng_=(uint32_t)routine_seed(seed,o)+(uint32_t)s*2654435761u;
+#define XRAND() (rng_=rng_*1664525u+1013904223u,rng_>>16)
+        /* The timer-vector pair and the rate tail: a data segment of its own with random bytes over the rate cell, a stack
+         * well above the interrupt vector table, random registers and ES, the real INT 8 vector 0000:0020/0022 and the saved
+         * copy random, and the state byte equal to the routine's mark in half the states (the return-at-once arm), a random
+         * byte otherwise (a different mark and a near miss included). */
+        seg[S_DS]=(uint16_t)(0x4000+(XRAND()&0x1FF));
+        seg[S_SS]=(XRAND()&1)?0x5000:0x6000;
+        r[R_SP]=(uint16_t)(0x3000+2*(XRAND()%0x1000));
+        flags=(uint16_t)(flags & (0xFFFFu^F_DF));
+        for(unsigned j=0;j<0x40;j++)XW8(seg[S_SS],(uint16_t)(r[R_SP]-0x40+j),XRAND());
+        for(unsigned j=0;j<8;j++){uint16_t w=(uint16_t)XRAND();XW16(seg[S_SS],(uint16_t)(r[R_SP]+2*j),w);if(j<4)small[j]=w;}
+        for(unsigned j=0;j<0x20;j++)XW8(seg[S_DS],(uint16_t)(0x1300+j),XRAND());
+        for(unsigned j=0;j<0x20;j++)XW8(seg[S_DS],(uint16_t)(0x1970+j),XRAND());
+        r[R_AX]=(uint16_t)((XRAND()&3)?XRAND():0xFFFF);r[R_BX]=(uint16_t)XRAND();r[R_CX]=(uint16_t)XRAND();r[R_DX]=(uint16_t)XRAND();
+        seg[S_ES]=(uint16_t)XRAND();
+        XW16(0,0x0020,XRAND());XW16(0,0x0022,XRAND());
+        {
+            const uint16_t sc_=(o->ip==0x0BC4||o->ip==0x0BF3)?0x0748:0x0568;
+            const uint8_t mark_=(o->ip==0x0BC4||o->ip==0x09EA)?0x66:0x33;
+            const uint16_t sv_=(o->ip==0x0BC4||o->ip==0x0BF3)?0x0BBC:0x09E2;
+            if(o->ip!=0x0A6E&&o->ip!=0x0894){
+                const unsigned k_=(unsigned)XRAND()%4;
+                XW8(cs,sc_,k_<2?mark_:k_==2?(uint8_t)(mark_^(1u<<(XRAND()&7))):(uint8_t)XRAND());
+                XW16(cs,sv_,XRAND());XW16(cs,(uint16_t)(sv_+2),XRAND());
+            } else {
+                XW8(cs,o->ip==0x0A6E?0x074B:0x056B,XRAND());
+                /* the tail pops BX (the harness's return word), AX (the first word) and then returns through the second */
+                XW16(seg[S_SS],(uint16_t)(r[R_SP]+2),fx->back); small[1]=fx->back;
+            }
+        }
 #undef XRAND
 #undef XW16
 #undef XW8
