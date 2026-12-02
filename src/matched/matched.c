@@ -13187,6 +13187,7 @@ static int sm4_cinit(machine_t *m, const sm4_cinit_t *s)
         SM4_NEED(5, SM4_AT(0x3E));
         c->icount += 1;                                           /* jae */
         if (c->flags & F_CF) {                                    /* 0x0E7E8: the end */
+            if (!s->amsg) { c->ip = SM4_AT(0x40); return 1; }
             SM4_NEED(5, SM4_AT(0x40));
             cpu_push16(c, c->seg[S_SS]);
             c->seg[S_DS] = cpu_pop16(c);

@@ -7,10 +7,14 @@ sprite proofs, many staged findings) is archived unedited in [docs/archive/hando
 [docs/archive/handoff-log-20261110.md](docs/archive/handoff-log-20261110.md). Every owner report is a row in [docs/owner-issues.md](docs/owner-issues.md); the margin work's facts, proofs and limits are in
 [docs/wide-margin-audit.md](docs/wide-margin-audit.md) (read its last sections first); renderer measurements are the end of [docs/gpu-compositor.md](docs/gpu-compositor.md).
 
-**P2 checkpoint, 1 December afternoon: work in progress, not accepted.** The owner requests verified 100% today,
-no new subagents without permission, and frequent commits/pushes and handoff updates. The last accepted base is
-`516f5c7` (P2 **99.83%**); do not score or merge this checkpoint as completed work. The earlier Wave 3J-2c
-figures below are historical: Wave 3J-2d is already committed as `33ea4e4`.
+**P2 checkpoint, 1 December afternoon (baseline refreshed + `sm4_cinit` fix): P2 99.78%.**
+Full 8-shard `func_lockstep` run on `private/p2-codex-build/func_lockstep.exe` (`4,020,119` states across all 2,136 `MATCHED[]` entries) caught 1 mismatch on `START.EXE 0000:8FC6` and 331 unfinished skips on `END.EXE 0000:4EBC` because `sm4_cinit` did not guard `s->amsg == 0` when `CF` was set. Fixed `sm4_cinit` in `src/matched/matched.c` (`if (!s->amsg) { c->ip = SM4_AT(0x40); return 1; }`), rebuilt `build/func_lockstep.exe`, and verified 5 seeds (`0x5EED0F117A`, 1–4) at `--states 4000` on `START.EXE:8FC6` and `END.EXE:4EBC` (5,000 states each, 0 skipped, 0 mismatches, 84/84 instructions).
+- Refreshed `docs/progress.json` from fresh full named coverage (`private/p2-codex-build/named-cover-full/`):
+  - **P1:** `100.00%` | **P2:** `99.78%` | **P3:** `93.40%` | **All:** `98.27%`
+  - **Gameplay:** `99.86%` (`163,680 / 163,907`; `227` remaining route-run bytes in timer wake hand-backs `START 0x8CE6/0x8DA4`, `END 0x4BCA/0x4C88`, `VGAME 0x1C0E/0x1D54`, `PLAYER 0x26FD`, `SETUP 0x0FFE`, plus `END 0x4204`, `START 0x9D65`, plus 6 bytes in `VGAME 0xE8F1/0x11D87/0x146F5` — previously masked by stale `previous.cov` from before `wake_arm` commit `e3428bb2`).
+  - **Accounted for:** `99.77%` (`47,997 / 48,107`, `110` without reviewed entry).
+  - **All-code naming:** `99.62%` (`208,202 / 208,988` creditable bytes; `786` B remaining: `774` census + `12` supplemental).
+- Next: close all remaining uncredited bytes (`~786` B + `110` reference-reviewed bytes + `227` route-run wake/tail bytes) in clean batches, then run the final acceptance gate. Preserve owner edits `tools/sound_board_page.py`, `tools/sound_board_template.html`, untracked `1`, and `docs/p2-completion-plan.md`.
 
 ### When Phase 2 work resumes
 
