@@ -1511,6 +1511,8 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "RSOUND.117", 0x06D1, 0x06D1, 0x000D },
     { "RSOUND.117", 0x06DE, 0x06DE, 0x0004 },
     { "ISOUND.117", 0x0B57, 0x0B57, 0x0005 },
+    { "ISOUND.117", 0x085C, 0x085C, 0x0034 },
+    { "RSOUND.117", 0x0682, 0x0682, 0x0034 },
     { "RSOUND.117", 0x097D, 0x097D, 0x0005 },
     { "ASOUND.117", 0x19D3, 0x19D3, 0x000C },
     { "ISOUND.117", 0x06C1, 0x06C1, 0x0007 },
@@ -3070,6 +3072,8 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "RSOUND.117", 0x023E, 0x06D1, 0x000D, 7, 7, "finish PIT sample and enable interrupts", 0x06DE, 0xFFFFFFFFu },
     { "RSOUND.117", 0x023E, 0x06DE, 0x0004, 3, 3, "subtract PIT samples and return" },
     { "ISOUND.117", 0x019C, 0x0B57, 0x0005, 2, 2, "sound-effect engine start: wait for CL to become non-zero (the interrupt handlers set it)", 0x0B5C, 0xFFFFFFFFu },
+    { "ISOUND.117", 0x019C, 0x085C, 0x0034, 20, 19, "average PIT samples and compute driver delay" },
+    { "RSOUND.117", 0x023E, 0x0682, 0x0034, 20, 19, "average PIT samples and compute driver delay" },
     { "RSOUND.117", 0x023E, 0x097D, 0x0005, 2, 2, "Roland sound-effect engine: wait for CL to become non-zero", 0x0982, 0xFFFFFFFFu },
     { "ISOUND.117", 0x019C, 0x0844, 0x0005, 2, 2, "PC-speaker driver: read the saved timer-chain word" },
     { "RSOUND.117", 0x023E, 0x066A, 0x0005, 2, 2, "Roland driver: read the saved timer-chain word" },
@@ -48883,7 +48887,7 @@ FL_NOINLINE static int fixture_chunk_27(fixture_ctx *fx)
 #undef XW16
 #undef XW8
     }
-    if ((!strcmp(o->module,"ISOUND.117") && o->seg==0x019C && (o->ip==0x0A1D || o->ip==0x0A29 || o->ip==0x0A32 || o->ip==0x0A3A || o->ip==0x0A48 || o->ip==0x0A4B)) || (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && (o->ip==0x0843 || o->ip==0x084F || o->ip==0x0858 || o->ip==0x0860 || o->ip==0x086E || o->ip==0x0871))) {
+    if ((!strcmp(o->module,"ISOUND.117") && o->seg==0x019C && (o->ip==0x085C || o->ip==0x0A1D || o->ip==0x0A29 || o->ip==0x0A32 || o->ip==0x0A3A || o->ip==0x0A48 || o->ip==0x0A4B)) || (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && (o->ip==0x0682 || o->ip==0x0843 || o->ip==0x084F || o->ip==0x0858 || o->ip==0x0860 || o->ip==0x086E || o->ip==0x0871))) {
 #define XW8(s_,o_,v_) do { uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
 #define XW16(s_,o_,v_) do { uint16_t v__=(uint16_t)(v_);uint16_t o__=(uint16_t)(o_);XW8((s_),o__,v__);XW8((s_),(uint16_t)(o__+1),v__>>8); } while(0)
         uint32_t rng_=(uint32_t)routine_seed(seed,o)+(uint32_t)s*2654435761u;
@@ -48906,6 +48910,14 @@ FL_NOINLINE static int fixture_chunk_27(fixture_ctx *fx)
         if(o->ip==0x0A4B||o->ip==0x0871){
             const unsigned u_=XPICK(16);
             r[R_AX]=u_==0?(uint16_t)XPICK(0x14):u_<6?(uint16_t)(9895+XPICK(50000)):u_<11?(uint16_t)(6088+XPICK(3800)):(uint16_t)(20+XPICK(6060));
+        }
+        if(o->ip==0x085C||o->ip==0x0682){
+            /* A deterministic near sampler exercises both average/clamp arms;
+             * the real PIT sampler is proved independently. */
+            const uint16_t sample_=(uint16_t)(o->ip+0x34);
+            const uint16_t value_=(uint16_t)(XPICK(2)?0x0400:0x0B00);
+            r[R_AX]=0;
+            XW8(cs,sample_,0xBB); XW16(cs,(uint16_t)(sample_+1),value_); XW8(cs,(uint16_t)(sample_+3),0xC3);
         }
 #undef XPICK
 #undef XRAND

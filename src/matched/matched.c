@@ -91901,6 +91901,45 @@ static int sfx_calibration_parts(machine_t *m)
     return 0;
 }
 
+/* Average sixteen PIT samples, cap the divisor and compute the driver delay. */
+static int sfx_calibration_average(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t b = c->ip;
+    const uint16_t sum = b == 0x085C ? 0x1976 : 0x1310;
+    const uint16_t result = (uint16_t)(sum + 2);
+    const uint16_t sample = (uint16_t)(b + 0x34);
+    if (!room(c, 2)) return 0;
+    ds_put(c, sum, c->r[R_AX]); c->r[R_CX] = 16; c->icount += 2;
+    for (;;) {
+        SM4_NEED(1, (uint16_t)(b + 6));
+        { const uint64_t until = m->run_until;
+          if (m->run_until > c->stop_at) m->run_until = c->stop_at;
+          const int returned = guest_call_pop(m, sample, (uint16_t)(b + 9), 0);
+          m->run_until = until;
+          if (!returned) return 1; }
+        SM4_NEED(2, (uint16_t)(b + 9));
+        ds_put(c, sum, (uint16_t)alu_op(c, 0, ds_get(c, sum), c->r[R_BX], 1));
+        c->r[R_CX]--; c->icount += 2;
+        if (!c->r[R_CX]) break;
+    }
+    SM4_NEED(7, (uint16_t)(b + 0x0F));
+    c->r[R_BX] = ds_get(c, sum);
+    for (int i = 0; i < 4; i++) c->r[R_BX] = (uint16_t)x86_shift(c, 5, c->r[R_BX], 1, 1);
+    alu_op(c, 7, c->r[R_BX], 0x0A28, 1); c->icount += 7;
+    if (!x86_cond(c, 14)) {
+        SM4_NEED(1, (uint16_t)(b + 0x21));
+        c->r[R_BX] = 0x0A28; c->icount++;
+    }
+    SM4_NEED(3, (uint16_t)(b + 0x24));
+    c->r[R_DX] = 0; c->r[R_AX] = 0x5140; c->icount += 3;
+    c->ip = (uint16_t)(b + 0x2C);
+    if (!x86_div16(c, c->r[R_BX])) return 1;
+    SM4_NEED(4, (uint16_t)(b + 0x2C));
+    set_r8(c, R_AH, 0); ds_put(c, result, c->r[R_AX]); c->r[R_BX] = c->r[R_AX];
+    near_ret(c); c->icount += 4; return 1;
+}
+
 static int sfx_rate_set(machine_t *m)
 {
     cpu_t *c = &m->cpu;
@@ -121242,6 +121281,7 @@ static const recomp_override MATCHED[] = {
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0B57, isound_117_wait_cl, "sound-effect engine start: wait for CL to become non-zero (the interrupt handlers set it)", 1 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x097D, rsound_117_wait_cl, "Roland sound-effect engine: wait for CL to become non-zero", 1 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0849, sfx_calibration_parts, "program PIT calibration mode", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x085C, sfx_calibration_average, "average PIT samples and compute driver delay", 1 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x084D, sfx_calibration_parts, "write first calibration reload byte", 1 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0856, sfx_calibration_parts, "write second calibration reload byte", 1 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0890, sfx_calibration_parts, "begin PIT sample", 1 },
@@ -121249,6 +121289,7 @@ static const recomp_override MATCHED[] = {
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x08AB, sfx_calibration_parts, "finish PIT sample and enable interrupts", 1 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x08B8, sfx_calibration_parts, "subtract PIT samples and return", 1 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x066F, sfx_calibration_parts, "program PIT calibration mode", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0682, sfx_calibration_average, "average PIT samples and compute driver delay", 1 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0673, sfx_calibration_parts, "write first calibration reload byte", 1 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x067C, sfx_calibration_parts, "write second calibration reload byte", 1 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x06B6, sfx_calibration_parts, "begin PIT sample", 1 },
