@@ -1103,6 +1103,15 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "SETUP.EXE", 0x0CB2, 0x0CB2, 0x0033 },
     { "ISOUND.117", 0x07E9, 0x07E9, 0x005B },
     { "RSOUND.117", 0x060F, 0x060F, 0x005B },
+    { "RSOUND.117", 0x0D6C, 0x0D6C, 0x0034 },
+    { "RSOUND.117", 0x0D9F, 0x0C7C, 308 },
+    { "RSOUND.117", 0x0DB0, 0x0C7C, 325 },
+    { "RSOUND.117", 0x0DC1, 0x0DC1, 0x0069 },
+    { "RSOUND.117", 0x124C, 0x0C7C, 0x062C },
+    { "RSOUND.117", 0x12A8, 0x12A8, 0x0006 },
+    { "RSOUND.117", 0x12AE, 0x12AE, 0x0006 },
+    { "RSOUND.117", 0x12B4, 0x12B4, 0x0021 },
+    { "RSOUND.117", 0x1098, 0x0EA9, 0x0204 },
     { "RSOUND.117", 0x0F54, 0x0E95, 0x00C6 },
     { "RSOUND.117", 0x0F5B, 0x0E95, 0x00CD },
     { "RSOUND.117", 0x0FBB, 0x0E95, 0x0142 },
@@ -3298,6 +3307,15 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "RSOUND.117", 0x023E, 0x0F2C, 0x0014, 5, 5, "Roland overlay voice start entry 0F2C (compare CX with the record cell [232Ch], jump to 0EB3 or the RET at 0F2B)", 0x0EB3, 0xFFFFFFFFu },
     { "RSOUND.117", 0x023E, 0x0F40, 0x0014, 5, 5, "Roland overlay voice start entry 0F40 (compare CX with the record cell [230Ah], jump to 0EBD or the RET at 0F2B)", 0x0EBD, 0xFFFFFFFFu },
     { "RSOUND.117", 0x023E, 0x0F62, 0x0036, 16, 16, "Roland overlay: CX = A2h stored into the field +16h of the seven voice records at 2290h 22B2h 22D4h 22F6h 2318h 233Ah 235Ch" },
+    { "RSOUND.117", 0x023E, 0x124C, 0x005C, 36, 36, "Roland overlay: send the pitch/volume message pair for the stacked value [BP+8] through the byte writer 0C7C; the last send is a tail jump into 0C7C", 0x0C7C, 0xFFFFFFFFu },
+    { "RSOUND.117", 0x023E, 0x12A8, 0x0006, 2, 2, "Roland overlay: set the byte [152Eh] to FFh" },
+    { "RSOUND.117", 0x023E, 0x12AE, 0x0006, 2, 2, "Roland overlay: clear the byte [152Eh]" },
+    { "RSOUND.117", 0x023E, 0x12B4, 0x0021, 15, 15, "Roland overlay far entry: save DI BP DS, load the driver segment, run 112F, 0D07, 0A9F and the DOS-time routine 12D5, return the word [1520h] in AX and clear it" },
+    { "RSOUND.117", 0x023E, 0x1098, 0x0014, 6, 6, "Roland overlay voice entry 1098: when [152Ah] is zero call 124F with AX = 1; then CX = 186h and a jump to 0EA9", 0x0EA9, 0xFFFFFFFFu },
+    { "RSOUND.117", 0x023E, 0x0D6C, 0x0033, 16, 16, "Roland overlay all-notes-off sweep: [152Fh] = FFFFh and the channel messages B1h..B7h through 0D9F, then the last channel falls into 0D9F", 0x0D9F, 0xFFFFFFFFu },
+    { "RSOUND.117", 0x023E, 0x0D9F, 0x0011, 6, 6, "Roland overlay channel message: [130Ch] = BL, send BL, 07h and 00h through the byte writer 0C7C (the last is a tail jump)", 0x0C7C, 0xFFFFFFFFu },
+    { "RSOUND.117", 0x023E, 0x0DB0, 0x0011, 6, 6, "Roland overlay channel message: [130Ch] = BL, send BL, 07h and BH through the byte writer 0C7C (the last is a tail jump)", 0x0C7C, 0xFFFFFFFFu },
+    { "RSOUND.117", 0x023E, 0x0DC1, 0x0069, 36, 36, "Roland overlay channel restore: for the eight channel records send B1h..B7h, B9h with the record byte [DI+0Ch] through 0DB0, then clear [152Fh]" },
     { "RSOUND.117", 0x023E, 0x060F, 0x005B, 40, 40, "Roland overlay: scale every byte of the volume table b -> (b>>1)*9/16+1, for the whole 64 KB segments cs:[0570h] and the last cs:[056Eh] bytes starting at segment DS:[1315h]" },
     { "RSOUND.117", 0x023E, 0x05F5, 0x0011, 11, 11, "Roland overlay far entry: save DS and AX, load the driver data segment, run the volume-table scaler 060F and return far" },
     { "RSOUND.117", 0x023E, 0x1322, 0x0022, 10, 10, "Roland overlay: take the volume-table parameters from the caller's frame ([BP+0Ch] -> cs:[0570h], [BP+0Ah] -> cs:[056Eh], [BP+8] -> DS:[1315h]) and, when the table segment is non-zero, run the far volume scaler 05F5" },
@@ -4753,7 +4771,7 @@ static int run_to_ret(cpu_t *a, uint16_t entry_sp, int kind, int *steps, uint16_
         if (kind == 1 && entry_is("MGRAPHIC.EXE", 0x019C, 0x03E8) && here == 0x046D && op == 0xFF && sp_before == (uint16_t)(entry_sp - 2) && a->ip == a->r[R_SI]) return inside;
         if (kind == 1 && entry_is("MGRAPHIC.EXE", 0x019C, 0x03E8) && here == 0x03E7 && op == 0xCB && sp_before == (uint16_t)(entry_sp + 2)) return inside;
         /* The pitch-bend sender tail-jumps into its byte writer; the fixture writer returns outside the named span. */
-        if (kind == 1 && (entry_is("RSOUND.117", 0x023E, 0x0E4C) || entry_is("RSOUND.117", 0x023E, 0x0E70)) && is_ret && sp_before == entry_sp) return 1;
+        if (kind == 1 && (entry_is("RSOUND.117", 0x023E, 0x0E4C) || entry_is("RSOUND.117", 0x023E, 0x0E70) || entry_is("RSOUND.117", 0x023E, 0x124C) || entry_is("RSOUND.117", 0x023E, 0x0D6C) || entry_is("RSOUND.117", 0x023E, 0x0D9F) || entry_is("RSOUND.117", 0x023E, 0x0DB0)) && is_ret && sp_before == entry_sp) return 1;
         if (kind == 2 && is_ret && sp_before == entry_sp && g_entry && patched_far_jump_row(g_entry->module, g_entry->seg, g_entry->ip)) return 1;
         /* MPS_LOGO's sound overlay thunks (00DA:0307, 030E, 0315) jump through an operand the binder patches in: the
          * driver entry they reach is outside the thunk's own span, and its RETF at the entry's stack ends the run. */
@@ -48604,6 +48622,121 @@ FL_NOINLINE static int fixture_chunk_27(fixture_ctx *fx)
             g_int1a_cx=(uint16_t)((hh_<<8)|mm_);g_int1a_dx=(uint16_t)((ss2_<<8)|(uint8_t)XPICK(2));
             g_int1a_al=(uint8_t)XRAND();
         }
+#undef XPICK
+#undef XRAND
+#undef XW16
+#undef XW8
+    }
+    if (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && (o->ip==0x124C || o->ip==0x12A8 || o->ip==0x12AE || o->ip==0x12B4 || o->ip==0x1098)) {
+#define XW8(s_,o_,v_) do { uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
+#define XW16(s_,o_,v_) do { uint16_t v__=(uint16_t)(v_);uint16_t o__=(uint16_t)(o_);XW8((s_),o__,v__);XW8((s_),(uint16_t)(o__+1),v__>>8); } while(0)
+        uint32_t rng_=(uint32_t)routine_seed(seed,o)+(uint32_t)s*2654435761u;
+#define XRAND() (rng_=rng_*1664525u+1013904223u,rng_>>16)
+#define XPICK(n_) ((unsigned)(XRAND()%(n_)))
+        /* The pitch/volume sender, the flag setters, the far entry and the voice entry 1098: DS in 4000/5000, the stack in 6000/7000, a caller frame
+         * above SP for the argument [BP+8], random registers. The byte writer 0C7C (the sender) and the callees 112F 0D07 0A9F 12D5 (the far entry) and
+         * 124F 0EA9 (1098) are counted register-logging stubs written over their entries; their RETs end the original's run (g_end range). */
+        seg[S_DS]=XPICK(2)?0x4000:0x5000;
+        seg[S_SS]=XPICK(2)?0x6000:0x7000;
+        r[R_SP]=(uint16_t)(0x3000+2*XPICK(0x1000));
+        flags=(uint16_t)(flags & (0xFFFFu^F_DF));
+        if(XPICK(2))flags|=F_IF;else flags=(uint16_t)(flags & ~F_IF);
+        for(unsigned j=0;j<0x60;j++)XW8(seg[S_SS],(uint16_t)(r[R_SP]-0x30+j),XRAND());
+        for(unsigned j=0;j<4;j++){small[j]=(uint16_t)XRAND();XW16(seg[S_SS],(uint16_t)(r[R_SP]+2*j),small[j]);}
+        r[R_AX]=(uint16_t)XRAND();r[R_BX]=(uint16_t)XRAND();r[R_CX]=(uint16_t)XRAND();r[R_DX]=(uint16_t)XRAND();
+        r[R_SI]=(uint16_t)XRAND();r[R_DI]=(uint16_t)XRAND();r[R_BP]=(uint16_t)(r[R_SP]+0x10+2*XPICK(0x20));
+        for(unsigned j=0;j<0x20;j++)XW8(seg[S_SS],(uint16_t)(r[R_BP]+j),XRAND());
+        XW16(seg[S_DS],0x152A,XPICK(2)?0:(uint16_t)XRAND());
+        XW16(seg[S_DS],0x1520,XRAND());
+        XW8(seg[S_DS],0x130C,XRAND());XW8(seg[S_DS],0x130D,XRAND());
+        const uint16_t CELL=0xF100,CNT=0xF102;
+        XW16(cs,CELL,XRAND());for(unsigned k=0;k<8;k++)XW16(cs,(uint16_t)(CNT+2*k),0);
+#define XE(b_) (b_cb[nb_++]=(uint8_t)(b_))
+#define XE16(w_) do { const uint16_t w__=(uint16_t)(w_);XE(w__);XE(w__>>8); } while(0)
+#define XFOLD(reg_) do { XE(0x2E);XE(0xD1);XE(0x06);XE16(CELL); XE(0x2E);XE(0x31);XE(0x06|((reg_)<<3));XE16(CELL); } while(0)
+#define XSTUB(far_,entry_,stub_,cnt_,id_,clob_) do { \
+    uint8_t b_cb[640]; unsigned nb_=0; \
+    XW8(cs,(entry_),0xE9);XW16(cs,(uint16_t)((entry_)+1),(uint16_t)((stub_)-((entry_)+3))); \
+    XFOLD(0);XFOLD(3);XFOLD(1);XFOLD(2);XFOLD(6);XFOLD(7);XFOLD(5); \
+    XE(0x9C);XE(0x58);XFOLD(0); \
+    XE(0x8B);XE(0xC4);XFOLD(0); \
+    XE(0x8C);XE(0xD8);XFOLD(0); \
+    XE(0x8C);XE(0xD0);XFOLD(0); \
+    XE(0x8B);XE(0xDC); \
+    for(unsigned w_=0;w_<4;w_++){ XE(0x8B);XE(0x47);XE(2*w_);XFOLD(0); } \
+    XE(0xA1);XE16(0x130C);XFOLD(0);XE(0xA1);XE16(0x130D);XFOLD(0); \
+    XE(0xB8);XE16(id_);XFOLD(0); \
+    XE(0x2E);XE(0xFF);XE(0x06);XE16(cnt_); \
+    if((clob_)&1){XE(0xB9);XE16(XRAND());} \
+    if((clob_)&2){XE(0xBB);XE16(XRAND());} \
+    if((clob_)&4){XE(0xBA);XE16(XRAND());} \
+    XE(0xB8);XE16(XRAND());XE(0x03);XE(0xC2); \
+    XE((far_)?0xCB:0xC3); \
+    for(unsigned k_=0;k_<nb_;k_++)XW8(cs,(uint16_t)((stub_)+k_),b_cb[k_]); } while(0)
+        if(o->ip==0x124C) XSTUB(0,0x0C7C,0xF300,CNT,0x7C01,XPICK(8));
+        if(o->ip==0x12B4){ XSTUB(0,0x112F,0xF300,CNT,0x7C02,XPICK(8)); XSTUB(0,0x0D07,0xF600,CNT+2,0x7C03,XPICK(8)); XSTUB(0,0x0A9F,0xF900,CNT+4,0x7C04,XPICK(8)); XSTUB(0,0x12D5,0xFC00,CNT+6,0x7C05,XPICK(8)); }
+        if(o->ip==0x1098){ XSTUB(0,0x124F,0xF300,CNT,0x7C06,XPICK(8)); XSTUB(0,0x0EA9,0xF600,CNT+2,0x7C07,XPICK(8)); }
+        g_nend=1;g_end_lo[0]=0xF300;g_end_hi[0]=0xFF00;
+#undef XSTUB
+#undef XFOLD
+#undef XE16
+#undef XE
+#undef XPICK
+#undef XRAND
+#undef XW16
+#undef XW8
+    }
+    if (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && (o->ip==0x0D6C || o->ip==0x0D9F || o->ip==0x0DB0 || o->ip==0x0DC1)) {
+#define XW8(s_,o_,v_) do { uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
+#define XW16(s_,o_,v_) do { uint16_t v__=(uint16_t)(v_);uint16_t o__=(uint16_t)(o_);XW8((s_),o__,v__);XW8((s_),(uint16_t)(o__+1),v__>>8); } while(0)
+        uint32_t rng_=(uint32_t)routine_seed(seed,o)+(uint32_t)s*2654435761u;
+#define XRAND() (rng_=rng_*1664525u+1013904223u,rng_>>16)
+#define XPICK(n_) ((unsigned)(XRAND()%(n_)))
+        /* The channel-restore group: DS in 4000/5000 with random bytes over the channel records, the stack in 6000/7000, random registers. The
+         * byte writer 0C7C (0D9F, 0DB0) and the callees 0D9F (0D6C) and 0DB0 (0DC1) are counted register-logging stubs; their RETs end the original's run. */
+        seg[S_DS]=XPICK(2)?0x4000:0x5000;
+        seg[S_SS]=XPICK(2)?0x6000:0x7000;
+        r[R_SP]=(uint16_t)(0x3000+2*XPICK(0x1000));
+        flags=(uint16_t)(flags & (0xFFFFu^F_DF));
+        if(XPICK(2))flags|=F_IF;else flags=(uint16_t)(flags & ~F_IF);
+        for(unsigned j=0;j<0x40;j++)XW8(seg[S_SS],(uint16_t)(r[R_SP]-0x40+j),XRAND());
+        for(unsigned j=0;j<4;j++){small[j]=(uint16_t)XRAND();XW16(seg[S_SS],(uint16_t)(r[R_SP]+2*j),small[j]);}
+        r[R_AX]=(uint16_t)XRAND();r[R_BX]=(uint16_t)XRAND();r[R_CX]=(uint16_t)XRAND();r[R_DX]=(uint16_t)XRAND();
+        r[R_SI]=(uint16_t)XRAND();r[R_DI]=(uint16_t)XRAND();r[R_BP]=(uint16_t)XRAND();
+        for(unsigned j=0;j<0x200;j++)XW8(seg[S_DS],(uint16_t)(0x2280+j),XRAND());
+        XW16(seg[S_DS],0x152F,XRAND());XW8(seg[S_DS],0x130C,XRAND());XW8(seg[S_DS],0x130D,XRAND());
+        const uint16_t CELL=0xF100,CNT=0xF102;
+        XW16(cs,CELL,XRAND());for(unsigned k=0;k<8;k++)XW16(cs,(uint16_t)(CNT+2*k),0);
+#define XE(b_) (b_cb[nb_++]=(uint8_t)(b_))
+#define XE16(w_) do { const uint16_t w__=(uint16_t)(w_);XE(w__);XE(w__>>8); } while(0)
+#define XFOLD(reg_) do { XE(0x2E);XE(0xD1);XE(0x06);XE16(CELL); XE(0x2E);XE(0x31);XE(0x06|((reg_)<<3));XE16(CELL); } while(0)
+#define XSTUB(far_,entry_,stub_,cnt_,id_,clob_) do { \
+    uint8_t b_cb[640]; unsigned nb_=0; \
+    XW8(cs,(entry_),0xE9);XW16(cs,(uint16_t)((entry_)+1),(uint16_t)((stub_)-((entry_)+3))); \
+    XFOLD(0);XFOLD(3);XFOLD(1);XFOLD(2);XFOLD(6);XFOLD(7);XFOLD(5); \
+    XE(0x9C);XE(0x58);XFOLD(0); \
+    XE(0x8B);XE(0xC4);XFOLD(0); \
+    XE(0x8C);XE(0xD8);XFOLD(0); \
+    XE(0x8C);XE(0xD0);XFOLD(0); \
+    XE(0x8B);XE(0xDC); \
+    for(unsigned w_=0;w_<4;w_++){ XE(0x8B);XE(0x47);XE(2*w_);XFOLD(0); } \
+    XE(0xA1);XE16(0x130C);XFOLD(0);XE(0xA1);XE16(0x130D);XFOLD(0);XE(0xA1);XE16(0x152F);XFOLD(0); \
+    XE(0xB8);XE16(id_);XFOLD(0); \
+    XE(0x2E);XE(0xFF);XE(0x06);XE16(cnt_); \
+    if((clob_)&1){XE(0xB9);XE16(XRAND());} \
+    if((clob_)&2){XE(0xBB);XE16(XRAND());} \
+    if((clob_)&4){XE(0xBA);XE16(XRAND());} \
+    XE(0xB8);XE16(XRAND());XE(0x03);XE(0xC2); \
+    XE((far_)?0xCB:0xC3); \
+    for(unsigned k_=0;k_<nb_;k_++)XW8(cs,(uint16_t)((stub_)+k_),b_cb[k_]); } while(0)
+        if(o->ip==0x0D6C) XSTUB(0,0x0D9F,0xF300,CNT,0x7D01,XPICK(8));
+        if(o->ip==0x0D9F||o->ip==0x0DB0) XSTUB(0,0x0C7C,0xF300,CNT,0x7D02,XPICK(8));
+        if(o->ip==0x0DC1) XSTUB(0,0x0DB0,0xF300,CNT,0x7D03,XPICK(8));
+        g_nend=1;g_end_lo[0]=0xF300;g_end_hi[0]=0xFA00;
+#undef XSTUB
+#undef XFOLD
+#undef XE16
+#undef XE
 #undef XPICK
 #undef XRAND
 #undef XW16

@@ -312,3 +312,12 @@ RSOUND.117	023E	090C	92	32	b90669333dbc4d4f5fd27024ea42c3c03ffe475d57d91e3e7b5fc
 RSOUND.117	023E	0968	21	10	062ea47710c56c258f97fc560765cb161e468fcf5c894400aad3a9b025ff446f	RSOUND.117 sound-effect engine start / tail / shutdown. Matched and five-seed lockstep proved (Wave C3).
 RSOUND.117	023E	0982	21	9	ddfdafed374b831f2d086ad7d9d154c1ba277947e2873855c640f1701ba065da	RSOUND.117 sound-effect engine start / tail / shutdown. Matched and five-seed lockstep proved (Wave C3).
 RSOUND.117	023E	0997	75	34	c39457d8be72a6ee79e1a7ced2114c8874faca81ed161bcd44904da12938971a	RSOUND.117 sound-effect engine start / tail / shutdown. Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	124C	92	36	92d9068fdf5c1b00583ab1e21ab5060a69d025468ddffae19ee3986c44dd3bef	RSOUND.117 pitch/volume sender, flag setters, far entry, voice entry. Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	12A8	6	2	40caccdff91a8a34b0cbb9cc0de9e1c8b65366f401bf735c31f3bba02e00782b	RSOUND.117 pitch/volume sender, flag setters, far entry, voice entry. Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	12AE	6	2	1e0de9d7f6f6748dc6be1d48142380012c1fbdeba65332b516545b4953d2df58	RSOUND.117 pitch/volume sender, flag setters, far entry, voice entry. Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	12B4	33	15	67a88d5bf2a7dcc968200050d735d4a807547e9643735118293e7e93c50bda90	RSOUND.117 pitch/volume sender, flag setters, far entry, voice entry. Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	1098	20	6	0493df2c785f1f678273d81058f0f38a90221bc6c3433df4a7d64faf6e038807	RSOUND.117 pitch/volume sender, flag setters, far entry, voice entry. Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	0D6C	51	16	4e927c3893b3e684e8765c20fa89f1190cf93f0eb5418e401d8308d08ad5bf70	RSOUND.117 channel restore group. Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	0D9F	17	6	0ce8c02034f1c5f2759d19f453eb00e572666d881fe3a051f403fcea6b0b5cfc	RSOUND.117 channel restore group. Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	0DB0	17	6	4f20d8b99b37b6cf60552b0a034c6c51071220c16dca4457180bb4ffae7893cf	RSOUND.117 channel restore group. Matched and five-seed lockstep proved (Wave C3).
+RSOUND.117	023E	0DC1	105	36	54ff68de598c908b3424cbb28dc41852200fb92237ac3e7dfe11ec2ea1854e27	RSOUND.117 channel restore group. Matched and five-seed lockstep proved (Wave C3).

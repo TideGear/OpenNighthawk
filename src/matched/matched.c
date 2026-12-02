@@ -91968,6 +91968,206 @@ static int sfx_start_entry(machine_t *m)
 }
 #undef SFX_RUN
 
+/* RSOUND.117 124C (near, no prologue: BP is the caller's frame, the word [BP+8] is the argument): send the Roland pitch/volume message pair for the
+ * value V = [BP+8]. [152Ah] = V; BX = V + 4V + 1F40h (= 5V + 8000 - 60h...), [152Ch] = BX, [2369h] = BH; the byte writer 0C7Ch (BL = the byte,
+ * plain RET, called through the registry) sends E7h, then BL & 7Fh, then BH & 7Fh after BX is doubled; then AX = V / 16 + 39h, [2362h] = AL, the status
+ * byte B7h goes to [130Dh] and [130Ch], and the writer sends B7h, 07h and AL; the last send is a tail JMP 0C7Ch (hand back there with BX = AL).
+ * The routine's second entry 124Fh (after the argument load) is left to the original code. 12A8 / 12AE: [152Eh] = FFh / 0; RET.
+ * 12B4 (far): saves DI BP DS, DS = the relocated driver segment (the immediate at 12B8h), calls 112Fh, 0D07h, 0A9Fh and 12D5h, AX = [1520h], clears it,
+ * restores and returns far. 1098: when the word [152Ah] is zero AX = 1 and call 124Fh; then CX = 186h and a jump to 0EA9h. */
+static int rsound_117_send_pitch_volume(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+#define XB(n, at) do { SM4_NEED((n), (at)); c->icount += (n); } while (0)
+#define XRUN(call_) do { const uint64_t until_ = m->run_until; if (m->run_until > c->stop_at) m->run_until = c->stop_at; \
+    const int returned_ = (call_); m->run_until = until_; if (!returned_) return 1; } while (0)
+    if (!room(c, 12)) return 0;
+    XB(1, 0x124C);
+    c->r[R_AX] = bp_get(c, 0x08);
+    SM4_NEED(10, 0x124F);
+    ds_put(c, 0x152A, c->r[R_AX]);
+    c->r[R_BX] = c->r[R_AX];
+    c->r[R_AX] = (uint16_t)x86_shift(c, 4, c->r[R_AX], 1, 1);
+    c->r[R_AX] = (uint16_t)x86_shift(c, 4, c->r[R_AX], 1, 1);
+    c->r[R_BX] = (uint16_t)alu_op(c, 0, c->r[R_BX], c->r[R_AX], 1);
+    c->r[R_BX] = (uint16_t)alu_op(c, 0, c->r[R_BX], 0x1F40, 1);
+    ds_put(c, 0x152C, c->r[R_BX]);
+    ds_put8(c, 0x2369, get_r8(c, R_BH));
+    x86_push_reg(c, R_BX);
+    c->r[R_BX] = 0x00E7;
+    c->icount += 10;
+    SM4_NEED(1, 0x126A);
+    XRUN(guest_call_pop(m, 0x0C7C, 0x126D, 0));
+    XB(3, 0x126D);
+    c->r[R_BX] = cpu_pop16(c);
+    x86_push_reg(c, R_BX);
+    set_r8(c, R_BL, (uint8_t)alu_op(c, 4, get_r8(c, R_BL), 0x7F, 0));
+    SM4_NEED(1, 0x1272);
+    XRUN(guest_call_pop(m, 0x0C7C, 0x1275, 0));
+    XB(4, 0x1275);
+    c->r[R_BX] = cpu_pop16(c);
+    c->r[R_BX] = (uint16_t)x86_shift(c, 4, c->r[R_BX], 1, 1);
+    set_r8(c, R_BL, get_r8(c, R_BH));
+    set_r8(c, R_BL, (uint8_t)alu_op(c, 4, get_r8(c, R_BL), 0x7F, 0));
+    SM4_NEED(1, 0x127D);
+    XRUN(guest_call_pop(m, 0x0C7C, 0x1280, 0));
+    SM4_NEED(10, 0x1280);
+    c->r[R_AX] = bp_get(c, 0x08);
+    c->r[R_DX] = (uint16_t)alu_op(c, 6, c->r[R_DX], c->r[R_DX], 1);
+    c->r[R_BX] = 0x0010;
+    c->ip = 0x128A;
+    c->icount += 4;
+    if (!x86_div16(c, c->r[R_BX])) return 1;
+    c->r[R_AX] = (uint16_t)alu_op(c, 0, c->r[R_AX], 0x0039, 1);
+    ds_put8(c, 0x2362, get_r8(c, R_AL));
+    x86_push_reg(c, R_AX);
+    c->r[R_BX] = 0x00B7;
+    ds_put8(c, 0x130D, get_r8(c, R_BL));
+    ds_put8(c, 0x130C, get_r8(c, R_BL));
+    c->icount += 6;
+    SM4_NEED(1, 0x129C);
+    XRUN(guest_call_pop(m, 0x0C7C, 0x129F, 0));
+    XB(1, 0x129F);
+    set_r8(c, R_BL, 0x07);
+    SM4_NEED(1, 0x12A1);
+    XRUN(guest_call_pop(m, 0x0C7C, 0x12A4, 0));
+    XB(2, 0x12A4);
+    c->r[R_BX] = cpu_pop16(c);
+    c->ip = 0x0C7C;                                                                    /* jmp 0C7C: the writer's RET returns to the caller */
+    return 1;
+#undef XRUN
+#undef XB
+}
+
+static int rsound_117_set_flag_152e(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t entry = c->ip;
+    if ((entry != 0x12A8 && entry != 0x12AE) || !room(c, 2)) return 0;
+    ds_put8(c, 0x152E, entry == 0x12A8 ? 0xFF : 0x00);
+    near_ret(c);
+    c->icount += 2;
+    return 1;
+}
+
+static int rsound_117_shutdown_far_entry(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+#define XB(n, at) do { SM4_NEED((n), (at)); c->icount += (n); } while (0)
+#define XRUN(call_) do { const uint64_t until_ = m->run_until; if (m->run_until > c->stop_at) m->run_until = c->stop_at; \
+    const int returned_ = (call_); m->run_until = until_; if (!returned_) return 1; } while (0)
+    if (!room(c, 6)) return 0;
+    XB(5, 0x12B4);
+    x86_push_reg(c, R_DI); x86_push_reg(c, R_BP); cpu_push16(c, c->seg[S_DS]);
+    c->r[R_AX] = seg_read16(c, c->seg[S_CS], 0x12B8);
+    c->seg[S_DS] = c->r[R_AX];
+    SM4_NEED(1, 0x12BC); XRUN(guest_call_pop(m, 0x112F, 0x12BF, 0));
+    SM4_NEED(1, 0x12BF); XRUN(guest_call_pop(m, 0x0D07, 0x12C2, 0));
+    SM4_NEED(1, 0x12C2); XRUN(guest_call_pop(m, 0x0A9F, 0x12C5, 0));
+    SM4_NEED(1, 0x12C5); XRUN(guest_call_pop(m, 0x12D5, 0x12C8, 0));
+    XB(6, 0x12C8);
+    c->r[R_AX] = ds_get(c, 0x1520);
+    ds_put(c, 0x1520, 0x0000);
+    c->seg[S_DS] = cpu_pop16(c); c->r[R_BP] = cpu_pop16(c); c->r[R_DI] = cpu_pop16(c);
+    far_ret(c);
+    return 1;
+#undef XRUN
+#undef XB
+}
+
+static int rsound_117_start_if_unset(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 6)) return 0;
+    SM4_NEED(2, 0x1098);
+    alu_op(c, 7, ds_get(c, 0x152A), 0x0000, 1);
+    c->icount += 2;
+    if (x86_cond(c, 4)) {
+        SM4_NEED(2, 0x109F);
+        c->r[R_AX] = 0x0001;
+        c->icount += 1;
+        {   const uint64_t until_ = m->run_until; if (m->run_until > c->stop_at) m->run_until = c->stop_at;
+            const int returned_ = guest_call_pop(m, 0x124F, 0x10A5, 0); m->run_until = until_; if (!returned_) return 1; }
+    }
+    SM4_NEED(2, 0x10A5);
+    c->r[R_CX] = 0x0186;
+    c->icount += 2;
+    c->ip = 0x0EA9;
+    return 1;
+}
+
+/* RSOUND.117 0D6C 0D9F 0DB0 0DC1: the Roland channel-restore group (all through the byte writer 0C7C, called through the registry).
+ *   0D6C: [152Fh] = FFFFh; BX = B1h..B7h in turn, each followed by CALL 0D9F; BX = B9h falls into 0D9F (hand back there).
+ *   0D9F: [130Ch] = BL; send BL, 07h, 00h (the last is a tail JMP 0C7C: hand back there).   0DB0: the same with the last byte BH.
+ *   0DC1: saves DI; for the eight channel records at 2290h 22B2h 22D4h 22F6h 2318h 233Ah 235Ch 237Eh: BL = B1h..B7h, B9h, BH = the record's byte [DI+0Ch], CALL 0DB0;
+ *   then [152Fh] = 0, restores DI and returns. */
+static int rsound_117_channel_restore(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t entry = c->ip;
+#define XB(n, at) do { SM4_NEED((n), (at)); c->icount += (n); } while (0)
+#define XRUN(call_) do { const uint64_t until_ = m->run_until; if (m->run_until > c->stop_at) m->run_until = c->stop_at; \
+    const int returned_ = (call_); m->run_until = until_; if (!returned_) return 1; } while (0)
+    if (entry == 0x0D6C) {
+        static const uint8_t ch[7] = { 0xB1, 0xB2, 0xB3, 0xB4, 0xB5, 0xB6, 0xB7 };
+        if (!room(c, 3)) return 0;
+        XB(2, 0x0D6C);
+        ds_put(c, 0x152F, 0xFFFF);
+        c->r[R_BX] = ch[0];
+        for (unsigned k = 0; k < 7; k++) {
+            const uint16_t at = (uint16_t)(0x0D75 + 6 * k);
+            SM4_NEED(1, at);
+            XRUN(guest_call_pop(m, 0x0D9F, (uint16_t)(at + 3), 0));
+            SM4_NEED(1, (uint16_t)(at + 3));
+            c->r[R_BX] = k < 6 ? ch[k + 1] : 0x00B9;
+            c->icount += 1;
+        }
+        c->ip = 0x0D9F;
+        return 1;
+    }
+    if (entry == 0x0D9F || entry == 0x0DB0) {
+        const uint16_t b = entry;
+        if (!room(c, 6)) return 0;
+        XB(1, b);
+        ds_put8(c, 0x130C, get_r8(c, R_BL));
+        SM4_NEED(1, (uint16_t)(b + 4));
+        XRUN(guest_call_pop(m, 0x0C7C, (uint16_t)(b + 7), 0));
+        XB(1, (uint16_t)(b + 7));
+        set_r8(c, R_BL, 0x07);
+        SM4_NEED(1, (uint16_t)(b + 9));
+        XRUN(guest_call_pop(m, 0x0C7C, (uint16_t)(b + 12), 0));
+        XB(2, (uint16_t)(b + 12));
+        if (entry == 0x0D9F) set_r8(c, R_BL, 0x00); else set_r8(c, R_BL, get_r8(c, R_BH));
+        c->ip = 0x0C7C;
+        return 1;
+    }
+    if (entry != 0x0DC1) return 0;
+    {
+        static const uint16_t rec[8] = { 0x2290, 0x22B2, 0x22D4, 0x22F6, 0x2318, 0x233A, 0x235C, 0x237E };
+        static const uint8_t ch[8] = { 0xB1, 0xB2, 0xB3, 0xB4, 0xB5, 0xB6, 0xB7, 0xB9 };
+        if (!room(c, 4)) return 0;
+        XB(1, 0x0DC1);
+        x86_push_reg(c, R_DI);
+        for (unsigned k = 0; k < 8; k++) {
+            const uint16_t at = (uint16_t)(0x0DC2 + 12 * k);
+            SM4_NEED(3, at);
+            set_r8(c, R_BL, ch[k]);
+            c->r[R_DI] = rec[k];
+            set_r8(c, R_BH, ds_get8(c, (uint16_t)(rec[k] + 0x0C)));
+            c->icount += 3;
+            SM4_NEED(1, (uint16_t)(at + 9));
+            XRUN(guest_call_pop(m, 0x0DB0, (uint16_t)(at + 12), 0));
+        }
+        XB(3, 0x0E22);
+        ds_put(c, 0x152F, 0x0000);
+        c->r[R_DI] = cpu_pop16(c);
+        near_ret(c);
+        return 1;
+    }
+#undef XRUN
+#undef XB
+}
+
 static int isound_log_reset_state_and_speaker_off(machine_t *m)
 {
     cpu_t *c = &m->cpu;
@@ -119638,6 +119838,15 @@ static const recomp_override MATCHED[] = {
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0997, sfx_start_entry, "sound-effect engine shutdown (far): reprogram the PIT and PIC and the speaker gate, restore the INT 8 vector, set the DOS time and clear the active flag", 2 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0B42, sfx_start_entry, "sound-effect engine start, last block: CLD, DX = 42h, BH = 20h, BL = 80h, CL = 0, SI and AX from the patched immediates, DS = AX, STI; hands back at the wait loop", 1 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0968, sfx_start_entry, "sound-effect engine start, last block: CLD, DX = 42h, BH = 20h, BL = 80h, CL = 0, SI and AX from the patched immediates, DS = AX, STI; hands back at the wait loop", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x124C, rsound_117_send_pitch_volume, "Roland overlay: send the pitch/volume message pair for the stacked value [BP+8] through the byte writer 0C7C (E7h, two 7-bit halves, then B7h 07h and the value / 16 + 39h; the last send is a tail jump into 0C7C)", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x12A8, rsound_117_set_flag_152e, "Roland overlay: set the byte [152Eh] to FFh", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x12AE, rsound_117_set_flag_152e, "Roland overlay: clear the byte [152Eh]", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x12B4, rsound_117_shutdown_far_entry, "Roland overlay far entry: save DI BP DS, load the driver segment, run 112F, 0D07, 0A9F and the DOS-time routine 12D5, return the word [1520h] in AX and clear it", 2 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x1098, rsound_117_start_if_unset, "Roland overlay voice entry 1098: when [152Ah] is zero call 124F with AX = 1; then CX = 186h and a jump to 0EA9", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0D6C, rsound_117_channel_restore, "Roland overlay all-notes-off sweep: [152Fh] = FFFFh and the channel messages B1h..B7h through 0D9F, then the last channel falls into 0D9F", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0D9F, rsound_117_channel_restore, "Roland overlay channel message: [130Ch] = BL, send BL, 07h and 00h through the byte writer 0C7C (the last is a tail jump)", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0DB0, rsound_117_channel_restore, "Roland overlay channel message: [130Ch] = BL, send BL, 07h and BH through the byte writer 0C7C (the last is a tail jump)", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0DC1, rsound_117_channel_restore, "Roland overlay channel restore: for the eight channel records send B1h..B7h, B9h with the record byte [DI+0Ch] through 0DB0, then clear [152Fh]", 1 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x04E1, rsound_117_send_channel_pan, "Roland overlay: send a MIDI control change, status B0h OR the channel [23A0h] (resent only when it differs from the last status [130Ch]), controller 10 (pan) and the stacked argument as value, through the MPU byte writer 0C7C", 1 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0490, rsound_117_send_channel_volume, "Roland overlay: send a MIDI control change, status B0h OR the channel [23A0h] (resent only when it differs from the last status [130Ch]), controller 7 (volume) and the stacked argument as value, through the MPU byte writer 0C7C", 1 },
     { "matched", "ISOUND.LOG", ISOUND_LOG_47304, 0x0000, 0x066C, isound_log_return_after_restore_sti, "near return after the PC-speaker driver's timer restore STI hand-back, including wrapped stack words", 1 },
