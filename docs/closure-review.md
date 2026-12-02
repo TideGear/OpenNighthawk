@@ -195,3 +195,13 @@ Unresolved flow-gap bytes 3,193 -> 3,098; sites unchanged at 285.
 **Open in ASOUND.117 (603 B):** `0761` (three routines, 215 B: the seven-record field store, and the two voice-register save/restore walks that call `02E6`/`02F6`/`05A5`; they need register-logging near-callee stubs in
 the fixture), `195D`/`1968` (Sound Blaster DSP write/read with status polling loops), `19B3` (DMA test with a 4000h-iteration flag loop and four callees), `1A48`/`1A73` (DMA controller setup, port writes),
 `1AA5` (148 B), `1C3B`. **Open in ISOUND.117 (749 B) and RSOUND.117 (1,555 B):** not started. Waves C4 and C5 not started.
+
+## Wave C3 checkpoint 2 (1 December 2026, late): ASOUND.117 voice-register helpers `0761`, `0782`, `07C7`
+
+Three routines (215 B) matched and adopted, five seeds at `--states 4000`, exit 0, 0 mismatching: `0761` (CX = 0E9Ah into one field of seven voice records), `0782` (save and clear the
+noise bytes, write seven operator-level registers through `02E6`) and `07C7` (the same seven through `02F6` from the voice records, restore the noise state, arm the effect flags through `05A5`,
+hand back at the RET `0838`). The fixture stubs the callees with `plant_near_logging_stub`, a register-logging near stub (folds FLAGS, AX BX CX DX DI SI BP into a log word and counts itself), so every call's
+registers are compared. The stub must not use POPF: a POPF makes the run loop look at events and ended the matched body inside the stub (found by tracing the matched side's final IP). Unresolved flow-gap bytes 3,098 -> 2,883, sites 285 -> 284.
+
+**Open in ASOUND.117 (388 B):** `195D`/`1968` (Sound Blaster DSP write/read with status polling), `19B3`/`19E7` (DMA test with a 4000h-iteration flag loop and callees), `1A48`/`1A73` (DMA controller port setup),
+`1AA5`/`1AF6` (IRQ vector install and restore: IVT writes and PIC mask writes, 148 B), `1C3B`. ISOUND.117 (749 B) and RSOUND.117 (1,555 B) not started; C4 and C5 not started.

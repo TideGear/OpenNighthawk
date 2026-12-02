@@ -107832,6 +107832,100 @@ static int asound_117_command_data_to_record_thunk(machine_t *m)
     return 1;
 }
 
+/* ASOUND.117 0761, 0782 and 07C7 (215 bytes, three routines): the AdLib driver's voice-register helpers.
+ *   0761  CX = 0E9Ah, then CX into the word at [BX + 191Ah], 1938h, 1956h, 1974h, 1992h, 19B0h, 19CEh (one field of each of
+ *         seven voice records, BX the field offset); RET.
+ *   0782  save the two noise state bytes [19DC] and [19FC] into [17F0] and [17F1], clear them, set the update word [17EC] to
+ *         FFFFh, then write the seven operator-level registers 43h, 44h, 45h, 4Bh, 4Ch, 4Dh and 53h through 02E6 (with DI saved);
+ *         RET.
+ *   07C7  write the same seven registers through 02F6 with BH = byte 6 of the voice record 190Ah..19BEh (step 1Eh) and DI that
+ *         record, restore [19DC] and [19FC] from the saved bytes, and when either is nonzero arm the effect flags (05A5); clear
+ *         [17EC], restore DI and hand back at the RET (0838). */
+static int asound_117_store_cx_in_seven_records(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    static const uint16_t fields[7] = { 0x191A, 0x1938, 0x1956, 0x1974, 0x1992, 0x19B0, 0x19CE };
+    if (!room(c, 9)) return 0;
+    c->r[R_CX] = 0x0E9A;
+    for (unsigned k = 0; k < 7; k++) ds_put(c, (uint16_t)(c->r[R_BX] + fields[k]), c->r[R_CX]);
+    c->ip = cpu_pop16(c);
+    c->icount += 9;
+    return 1;
+}
+
+static int asound_117_save_noise_state_and_write_levels(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    static const uint8_t regs[7] = { 0x43, 0x44, 0x45, 0x4B, 0x4C, 0x4D, 0x53 };
+#define XB(n_, at_) do { SM4_NEED((n_), (at_)); c->icount += (n_); } while (0)
+#define RUN(call_) do { const uint64_t until_ = m->run_until; if (m->run_until > c->stop_at) m->run_until = c->stop_at; \
+    const int returned_ = (call_); m->run_until = until_; if (!returned_) return 1; } while (0)
+    if (!room(c, 9)) return 0;
+    XB(9, 0x0782);
+    c->r[R_AX] = 0;
+    set_r8(c, R_BL, ds_get8(c, 0x19DC));
+    ds_put8(c, 0x17F0, get_r8(c, R_BL));
+    ds_put8(c, 0x19DC, get_r8(c, R_AL));
+    set_r8(c, R_BL, ds_get8(c, 0x19FC));
+    ds_put8(c, 0x17F1, get_r8(c, R_BL));
+    ds_put8(c, 0x19FC, get_r8(c, R_AL));
+    ds_put(c, 0x17EC, 0xFFFF);
+    x86_push_reg(c, R_DI);
+    for (unsigned g = 0; g < 7; g++) {
+        const uint16_t at = (uint16_t)(0x07A2 + 5 * g);
+        XB(1, at);
+        set_r8(c, R_AL, regs[g]);
+        SM4_NEED(1, (uint16_t)(at + 2));
+        RUN(guest_call_pop(m, 0x02E6, (uint16_t)(at + 5), 0));
+    }
+    XB(2, 0x07C5);
+    c->r[R_DI] = cpu_pop16(c);
+    c->ip = cpu_pop16(c);
+    return 1;
+#undef RUN
+#undef XB
+}
+
+static int asound_117_restore_noise_state_and_write_levels(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    static const uint8_t regs[7] = { 0x43, 0x44, 0x45, 0x4B, 0x4C, 0x4D, 0x53 };
+    static const uint16_t recs[7] = { 0x190A, 0x1928, 0x1946, 0x1964, 0x1982, 0x19A0, 0x19BE };
+#define XB(n_, at_) do { SM4_NEED((n_), (at_)); c->icount += (n_); } while (0)
+#define RUN(call_) do { const uint64_t until_ = m->run_until; if (m->run_until > c->stop_at) m->run_until = c->stop_at; \
+    const int returned_ = (call_); m->run_until = until_; if (!returned_) return 1; } while (0)
+    if (!room(c, 1)) return 0;
+    XB(1, 0x07C7);
+    x86_push_reg(c, R_DI);
+    for (unsigned g = 0; g < 7; g++) {
+        const uint16_t at = (uint16_t)(0x07C8 + 12 * g);
+        XB(3, at);
+        set_r8(c, R_AL, regs[g]);
+        c->r[R_DI] = recs[g];
+        set_r8(c, R_BH, ds_get8(c, (uint16_t)(c->r[R_DI] + 6)));
+        SM4_NEED(1, (uint16_t)(at + 9));
+        RUN(guest_call_pop(m, 0x02F6, (uint16_t)(at + 12), 0));
+    }
+    XB(4, 0x081C);
+    set_r8(c, R_AH, ds_get8(c, 0x17F0));
+    ds_put8(c, 0x19DC, get_r8(c, R_AH));
+    set_r8(c, R_AL, ds_get8(c, 0x17F1));
+    ds_put8(c, 0x19FC, get_r8(c, R_AL));
+    XB(2, 0x082A);
+    set_r8(c, R_AL, (uint8_t)alu_op(c, 1, get_r8(c, R_AL), get_r8(c, R_AH), 0));
+    if (!x86_cond(c, 4)) {
+        SM4_NEED(1, 0x082E);
+        RUN(guest_call_pop(m, 0x05A5, 0x0831, 0));
+    }
+    XB(2, 0x0831);
+    ds_put(c, 0x17EC, 0x0000);
+    c->r[R_DI] = cpu_pop16(c);
+    c->ip = 0x0838;
+    return 1;
+#undef RUN
+#undef XB
+}
+
 static int asound_117_speech_1f40_stub(machine_t *m)
 {
     cpu_t *c = &m->cpu;
@@ -120057,6 +120151,9 @@ static const recomp_override MATCHED[] = {
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x063A, asound_117_command_data_to_record_thunk, "AdLib command: load CX with data offset 0EACh and hand back at the 19A0h record thunk 05C0h", 1 },
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x08C5, asound_117_command_data_to_record_thunk, "AdLib command: load CX with data offset 0F68h and hand back at the 1928h record thunk 05DCh", 1 },
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x0976, asound_117_speech_1f40_stub, "speech command 0976: set AX=1F40, BX=09B2 and jump to 09F2", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x0761, asound_117_store_cx_in_seven_records, "AdLib overlay: CX = 0E9Ah stored into one field of each of the seven voice records at [BX + 191Ah ..]", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x0782, asound_117_save_noise_state_and_write_levels, "AdLib overlay: save and clear the noise state bytes, [17EC] = FFFFh, write the seven operator-level registers through 02E6", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x07C7, asound_117_restore_noise_state_and_write_levels, "AdLib overlay: write the seven operator-level registers from the voice records through 02F6, restore the noise state, arm the effect flags, hand back at the RET 0838", 1 },
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x09F2, asound_117_cmd_09f2, "speech dispatch 09F2: Sound Blaster command 6 or AdLib counter-2 sequence", 1 },
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x0B00, st4_near_ret_only, "near return tail at 0B00", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x00C0, st4_near_ret_only, "near return tail at 00C0", 1 },

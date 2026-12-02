@@ -1345,6 +1345,9 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "ASOUND.117", 0x063A, 0x05C0, 0x0080 },
     { "ASOUND.117", 0x08C5, 0x05C0, 0x030C },
     { "ASOUND.117", 0x0976, 0x0976, 0x0008 },
+    { "ASOUND.117", 0x0761, 0x0761, 0x0021 },
+    { "ASOUND.117", 0x0782, 0x0782, 0x0045 },
+    { "ASOUND.117", 0x07C7, 0x07C7, 0x0072 },
     { "ASOUND.117", 0x193E, 0x193E, 0x001F },
     { "ASOUND.117", 0x1929, 0x1929, 0x0015 },
     { "ISOUND.117", 0x05B7, 0x05B7, 0x0013 },
@@ -3254,6 +3257,9 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "ASOUND.117", 0x01B6, 0x017A, 0x0009, 5, 5, "detect sound card via reset 018F" },
     { "ASOUND.117", 0x01B6, 0x096D, 0x0008, 3, 3, "speech command 096D: set AX=1F40, BX=09AA and jump to 09F2" },
     { "ASOUND.117", 0x01B6, 0x0976, 0x0008, 3, 3, "speech command 0976: set AX=1F40, BX=09B2 and jump to 09F2" },
+    { "ASOUND.117", 0x01B6, 0x0761, 0x0021, 9, 9, "AdLib overlay: CX = 0E9Ah stored into one field of each of the seven voice records at [BX + 191Ah ..]" },
+    { "ASOUND.117", 0x01B6, 0x0782, 0x0045, 25, 25, "AdLib overlay: save and clear the noise state bytes, [17EC] = FFFFh, write the seven operator-level registers through 02E6" },
+    { "ASOUND.117", 0x01B6, 0x07C7, 0x0071, 38, 38, "AdLib overlay: write the seven operator-level registers from the voice records through 02F6, restore the noise state, arm the effect flags, hand back at the RET 0838", 0x0838, 0xFFFFFFFFu },
     { "ASOUND.117", 0x01B6, 0x02E6, 0x000F, 6, 6, "AdLib overlay: BL = shadow byte of register AL OR 3Fh, AH = 8, hand back at the register writer 036B", 0x036B, 6 },
     { "ASOUND.117", 0x01B6, 0x02F6, 0x0014, 8, 8, "AdLib overlay: BH xor 3Fh, BL = (shadow byte of register AL AND C0h) OR BH, AH = 8, hand back at the register writer 036B", 0x036B, 8 },
     { "ASOUND.117", 0x01B6, 0x033E, 0x000A, 4, 4, "AdLib register write, second entry: save AX, DX = AH + CS:[0058], hand back at the shared tail 0348", 0x0348, 4 },
@@ -4241,6 +4247,33 @@ static uint8_t g_nc_hand[0x2000];       /* where the body handed back to the ori
 static int g_nc_in_callee;
 static uint16_t g_nc_callee_sp;
 static FILE *nc_out;
+/* Plant a register-logging stub over a near callee's entry: the entry becomes a JMP to the stub, which folds FLAGS and every
+ * register (AX BX CX DX DI SI BP) into the log word cs:[cell], counts itself in cs:[cnt], restores everything and returns. The
+ * routine under test is then proved on its own instructions: a wrong register or argument at the call changes the log. */
+static void plant_near_logging_stub(uint16_t cs_seg, uint16_t entry, uint16_t stub, uint16_t cell, uint16_t cnt)
+{
+    uint8_t b[96]; unsigned n = 0;
+#define E1(v_) (b[n++] = (uint8_t)(v_))
+#define E16(v_) do { E1((v_) & 0xFF); E1(((v_) >> 8) & 0xFF); } while (0)
+    E1(0x9C); E1(0x50); E1(0x53); E1(0x51); E1(0x52); E1(0x57); E1(0x56); E1(0x55); E1(0x8B); E1(0xEC);   /* pushf; push ax bx cx dx di si bp; mov bp,sp */
+    E1(0x2E); E1(0xA1); E16(cell);                                                                         /* mov ax,cs:[cell] */
+    for (unsigned k = 0; k < 8; k++) { E1(0xD1); E1(0xC0); E1(0x33); E1(0x46); E1(2 * k); }               /* rol ax,1 / xor ax,[bp+2k] */
+    E1(0x2E); E1(0xA3); E16(cell);                                                                         /* mov cs:[cell],ax */
+    E1(0x2E); E1(0xFF); E1(0x06); E16(cnt);                                                                /* inc word cs:[cnt] */
+    E1(0x5D); E1(0x5E); E1(0x5F); E1(0x5A); E1(0x59); E1(0x5B); E1(0x58); E1(0x83); E1(0xC4); E1(0x02); E1(0xC3);   /* pop bp si di dx cx bx ax; add sp,2 (no POPF: it would stop the run loop); ret */
+#undef E16
+#undef E1
+    for (unsigned k = 0; k < n; k++) {
+        const uint32_t a = phys(cs_seg, (uint16_t)(stub + k));
+        g_pristine[a] = g_mem[0][a] = g_mem[1][a] = b[k];
+    }
+    const uint8_t jmp[3] = { 0xE9, (uint8_t)((uint16_t)(stub - (entry + 3))), (uint8_t)((uint16_t)(stub - (entry + 3)) >> 8) };
+    for (unsigned k = 0; k < 3; k++) {
+        const uint32_t a = phys(cs_seg, (uint16_t)(entry + k));
+        g_pristine[a] = g_mem[0][a] = g_mem[1][a] = jmp[k];
+    }
+}
+
 static int mgraphic_small_entry(uint16_t ip)
 {
     static const uint16_t e[] = { 0x046F, 0x0470, 0x0471, 0x056D, 0x07C2, 0x12D4, 0x12DE, 0x0480, 0x0486, 0x048B, 0x0490, 0x07E8,
@@ -48060,6 +48093,32 @@ FL_NOINLINE static int fixture_chunk_27(fixture_ctx *fx)
         else if(nsel_<8) g_io_force_n=513+XRAND()%20;
         else g_io_force_n=1+XRAND()%510;
         g_probe_tail=1;
+#undef XRAND
+#undef XW16
+#undef XW8
+    }
+    if (!strcmp(o->module,"ASOUND.117") && o->seg==0x01B6 && (o->ip==0x0761 || o->ip==0x0782 || o->ip==0x07C7)) {
+#define XW8(s_,o_,v_) do { uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
+#define XW16(s_,o_,v_) do { uint16_t v__=(uint16_t)(v_);uint16_t o__=(uint16_t)(o_);XW8((s_),o__,v__);XW8((s_),(uint16_t)(o__+1),v__>>8); } while(0)
+        uint32_t rng_=(uint32_t)routine_seed(seed,o)+(uint32_t)s*2654435761u;
+#define XRAND() (rng_=rng_*1664525u+1013904223u,rng_>>16)
+        /* The voice-register helpers: a data segment of its own with random bytes over the record area and the noise and
+         * update cells, a stack in DS or apart, random registers. The callees (02E6, 02F6, 05A5) are register-logging stubs, so
+         * every call's AL, BH, DI and the rest are compared; in a quarter of the states the saved noise bytes of 07C7 are zero
+         * (the branch that skips 05A5). */
+        seg[S_DS]=(uint16_t)(0x4000+(XRAND()&0x1FF));
+        seg[S_SS]=(XRAND()&1)?seg[S_DS]:0x6000;
+        r[R_SP]=(uint16_t)(0x3000+2*(XRAND()%0x1000));
+        flags=(uint16_t)(flags & (0xFFFFu^F_DF));
+        for(unsigned j=0;j<0x240;j++)XW8(seg[S_DS],(uint16_t)(0x17E0+j),XRAND());
+        if(o->ip==0x07C7 && (XRAND()&3)==0){XW8(seg[S_DS],0x17F0,0);XW8(seg[S_DS],0x17F1,0);}
+        for(unsigned j=0;j<0x40;j++)XW8(seg[S_SS],(uint16_t)(r[R_SP]-0x40+j),XRAND());
+        for(unsigned j=0;j<4;j++){small[j]=(uint16_t)XRAND();XW16(seg[S_SS],(uint16_t)(r[R_SP]+2*j),small[j]);}
+        r[R_AX]=(uint16_t)XRAND();r[R_BX]=(uint16_t)((XRAND()&1)?XRAND():XRAND()&0x3F);r[R_CX]=(uint16_t)XRAND();r[R_DX]=(uint16_t)XRAND();
+        r[R_DI]=(uint16_t)XRAND();r[R_SI]=(uint16_t)XRAND();r[R_BP]=(uint16_t)XRAND();
+        XW16(cs,0xF100,XRAND());XW16(cs,0xF102,0);
+        if(o->ip==0x0782)plant_near_logging_stub(cs,0x02E6,0xF300,0xF100,0xF102);
+        if(o->ip==0x07C7){plant_near_logging_stub(cs,0x02F6,0xF300,0xF100,0xF102);plant_near_logging_stub(cs,0x05A5,0xF380,0xF100,0xF102);}
 #undef XRAND
 #undef XW16
 #undef XW8
