@@ -82737,6 +82737,150 @@ static int mgraphic_ret_12DF(machine_t *m)
 #undef XB
 }
 
+/* MGRAPHIC.EXE: the library's small far entries that earlier batches did not claim. Each is entered at its own address
+ * (c->ip) and every instruction is a block counted by SM4_NEED, so a stop leaves the machine exactly where the original is.
+ *   bare RETF (046F 0470 0471 056D 07C2 12D4 12DE)   the empty slots of the entry table
+ *   mov ax,cs:[cell] / retf (0480 0486 048B 0490 07E8; 07E0 reads its own immediate at 07E1)
+ *   07ED   the word [SP+4] to [00CC] of the library data segment (the relocated word at 07F5), as 07FE does for [00CE]
+ *   056E   the head of the pixel plot: save DS and ES, DS = the relocated pen data segment (0571), ES = the surface CS:[0194];
+ *          hand back at 057A
+ *   1122   clear the page: ES = A000h, far call 1118, restore DI and ES
+ *   11DE   page copy head: DS = the stacked segment, ES = the surface CS:[0194], AX = 7D00h words; hand back at 1214
+ *   12C2   the page table word CS:[2*[SP+4]+0787] = [SP+6] (the argument order of 0791 swapped)
+ *   01B3 01C7 01DB 01EF   thunks: BX = [BP+8], BP = [BP+6], far call to 0203 / 0224 / 020E / 0219 */
+static int mgraphic_bare_retf(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 1)) return 0;
+    far_ret(c);
+    c->icount += 1;
+    return 1;
+}
+
+static int mgraphic_cs_word_to_ax(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t entry = c->ip;
+    if (!room(c, 2)) return 0;
+    const uint16_t cell = entry == 0x0480 ? 0x0472 : entry == 0x0486 ? 0x0474 : entry == 0x048B ? 0x0476 :
+                          entry == 0x0490 ? 0x0478 : entry == 0x07E8 ? 0x0196 : 0x07E1;
+    c->r[R_AX] = seg_read16(c, c->seg[S_CS], cell);
+    far_ret(c);
+    c->icount += 2;
+    return 1;
+}
+
+static int mgraphic_set_library_word_00cc(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 8)) return 0;
+    c->r[R_BX] = c->r[R_SP];
+    c->r[R_AX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BX] + 4));
+    cpu_push16(c, c->seg[S_DS]);
+    c->r[R_DX] = seg_read16(c, c->seg[S_CS], 0x07F5);
+    c->seg[S_DS] = c->r[R_DX];
+    ds_put(c, 0x00CC, c->r[R_AX]);
+    c->seg[S_DS] = cpu_pop16(c);
+    far_ret(c);
+    c->icount += 8;
+    return 1;
+}
+
+static int mgraphic_pixel_plot_head(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 5)) return 0;
+    cpu_push16(c, c->seg[S_DS]);
+    cpu_push16(c, c->seg[S_ES]);
+    c->r[R_AX] = seg_read16(c, c->seg[S_CS], 0x0571);
+    c->seg[S_DS] = c->r[R_AX];
+    c->seg[S_ES] = seg_read16(c, c->seg[S_CS], 0x0194);
+    c->icount += 5;
+    c->ip = 0x057A;
+    return 1;
+}
+
+static int mgraphic_clear_page_entry(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+#define XB(n, at) do { SM4_NEED((n), (at)); c->icount += (n); } while (0)
+#define RUN(call_) do { const uint64_t until_ = m->run_until; \
+    if (m->run_until > c->stop_at) m->run_until = c->stop_at; \
+    const int returned_ = (call_); m->run_until = until_; if (!returned_) return 1; } while (0)
+    if (!room(c, 4)) return 0;
+    XB(4, 0x1122);
+    cpu_push16(c, c->seg[S_ES]);
+    x86_push_reg(c, R_DI);
+    c->r[R_AX] = 0xA000;
+    c->seg[S_ES] = c->r[R_AX];
+    SM4_NEED(1, 0x1129);
+    RUN(guest_call_far(m, 0x1129, 0x112E));
+    XB(3, 0x112E);
+    c->r[R_DI] = cpu_pop16(c);
+    c->seg[S_ES] = cpu_pop16(c);
+    far_ret(c);
+    return 1;
+#undef RUN
+#undef XB
+}
+
+static int mgraphic_page_copy_head(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 7)) return 0;
+    c->r[R_BX] = c->r[R_SP];
+    cpu_push16(c, c->seg[S_DS]);
+    cpu_push16(c, c->seg[S_ES]);
+    c->seg[S_DS] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BX] + 4));
+    c->seg[S_ES] = seg_read16(c, c->seg[S_CS], 0x0194);
+    c->r[R_AX] = 0x7D00;
+    c->icount += 7;
+    c->ip = 0x1214;
+    return 1;
+}
+
+static int mgraphic_set_page_segment_swapped(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 6)) return 0;
+    c->r[R_BX] = c->r[R_SP];
+    c->r[R_AX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BX] + 6));
+    c->r[R_BX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BX] + 4));
+    c->r[R_BX] = (uint16_t)x86_shift(c, 4, c->r[R_BX], 1, 1);
+    seg_write16(c, c->seg[S_CS], (uint16_t)(c->r[R_BX] + 0x0787), c->r[R_AX]);
+    far_ret(c);
+    c->icount += 6;
+    return 1;
+}
+
+static int mgraphic_far_thunk(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t entry = c->ip;
+#define XB(n, at) do { SM4_NEED((n), (at)); c->icount += (n); } while (0)
+#define RUN(call_) do { const uint64_t until_ = m->run_until; \
+    if (m->run_until > c->stop_at) m->run_until = c->stop_at; \
+    const int returned_ = (call_); m->run_until = until_; if (!returned_) return 1; } while (0)
+    if (!room(c, 6)) return 0;
+    XB(6, entry);
+    x86_push_reg(c, R_BP);
+    c->r[R_BP] = c->r[R_SP];
+    x86_push_reg(c, R_SI);
+    x86_push_reg(c, R_DI);
+    c->r[R_BX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 8));
+    c->r[R_BP] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 6));
+    SM4_NEED(1, (uint16_t)(entry + 0x0B));
+    RUN(guest_call_far(m, (uint16_t)(entry + 0x0B), (uint16_t)(entry + 0x10)));
+    XB(4, (uint16_t)(entry + 0x10));
+    c->r[R_DI] = cpu_pop16(c);
+    c->r[R_SI] = cpu_pop16(c);
+    c->r[R_BP] = cpu_pop16(c);
+    far_ret(c);
+    return 1;
+#undef RUN
+#undef XB
+}
+
 /* MGRAPHIC.EXE 019C:0E30 (far, argument: a parameter-block pointer at
  * [bp+6] of a fresh frame): the entry stub for the clip-and-blit pair
  * 0E30/0E41. It opens a frame (push bp; mov bp,sp), saves SI and DI,
@@ -118447,6 +118591,28 @@ static const recomp_override MATCHED[] = {
     { "matched", "START.EXE", START_47304, 0x0000, 0x6045, start_draw_message_panel, "message panel: start cel 9, or copy a panel rectangle and draw the caller's text", 1 },
     { "matched", "START.EXE", START_47304, 0x0000, 0x5A8A, start_theatre_page_open, "open the theatre page: load its picture, set the map colours, draw the sprites and the theatre name", 1 },
     { "matched", "START.EXE", START_47304, 0x0000, 0x5E6F, start_selection_change, "start screen selection change: old label redraw, new label draw, remember, final redraw", 1 },
+    { "matched", "MGRAPHIC.EXE", MGRAPHIC_47304, 0x019C, 0x046F, mgraphic_bare_retf, "far: bare RETF, no arguments, no effect (empty entry-table slot)", 2 },
+    { "matched", "MGRAPHIC.EXE", MGRAPHIC_47304, 0x019C, 0x0470, mgraphic_bare_retf, "far: bare RETF, no arguments, no effect (empty entry-table slot)", 2 },
+    { "matched", "MGRAPHIC.EXE", MGRAPHIC_47304, 0x019C, 0x0471, mgraphic_bare_retf, "far: bare RETF, no arguments, no effect (empty entry-table slot)", 2 },
+    { "matched", "MGRAPHIC.EXE", MGRAPHIC_47304, 0x019C, 0x056D, mgraphic_bare_retf, "far: bare RETF, no arguments, no effect (empty entry-table slot)", 2 },
+    { "matched", "MGRAPHIC.EXE", MGRAPHIC_47304, 0x019C, 0x07C2, mgraphic_bare_retf, "far: bare RETF, no arguments, no effect (empty entry-table slot)", 2 },
+    { "matched", "MGRAPHIC.EXE", MGRAPHIC_47304, 0x019C, 0x12D4, mgraphic_bare_retf, "far: bare RETF, no arguments, no effect (empty entry-table slot)", 2 },
+    { "matched", "MGRAPHIC.EXE", MGRAPHIC_47304, 0x019C, 0x12DE, mgraphic_bare_retf, "far: bare RETF, no arguments, no effect (empty entry-table slot)", 2 },
+    { "matched", "MGRAPHIC.EXE", MGRAPHIC_47304, 0x019C, 0x0480, mgraphic_cs_word_to_ax, "far: AX = the library code-segment word at CS:[0472], then return", 2 },
+    { "matched", "MGRAPHIC.EXE", MGRAPHIC_47304, 0x019C, 0x0486, mgraphic_cs_word_to_ax, "far: AX = the library code-segment word at CS:[0474], then return", 2 },
+    { "matched", "MGRAPHIC.EXE", MGRAPHIC_47304, 0x019C, 0x048B, mgraphic_cs_word_to_ax, "far: AX = the library code-segment word at CS:[0476], then return", 2 },
+    { "matched", "MGRAPHIC.EXE", MGRAPHIC_47304, 0x019C, 0x0490, mgraphic_cs_word_to_ax, "far: AX = the library code-segment word at CS:[0478], then return", 2 },
+    { "matched", "MGRAPHIC.EXE", MGRAPHIC_47304, 0x019C, 0x07E8, mgraphic_cs_word_to_ax, "far: AX = the library code-segment word at CS:[0196], then return", 2 },
+    { "matched", "MGRAPHIC.EXE", MGRAPHIC_47304, 0x019C, 0x07E0, mgraphic_cs_word_to_ax, "far: AX = the constant word at CS:07E1 (5580h as shipped), then return", 2 },
+    { "matched", "MGRAPHIC.EXE", MGRAPHIC_47304, 0x019C, 0x07ED, mgraphic_set_library_word_00cc, "far: the word [SP+4] to [00CC] of the library data segment (relocated word at 07F5)", 2 },
+    { "matched", "MGRAPHIC.EXE", MGRAPHIC_47304, 0x019C, 0x056E, mgraphic_pixel_plot_head, "far: pixel plot head, save DS and ES, DS = the relocated pen data segment, ES = the surface CS:[0194]; hand back at 057A", 2 },
+    { "matched", "MGRAPHIC.EXE", MGRAPHIC_47304, 0x019C, 0x1122, mgraphic_clear_page_entry, "far: ES = A000h, far call 1118 (clear a page), restore DI and ES", 2 },
+    { "matched", "MGRAPHIC.EXE", MGRAPHIC_47304, 0x019C, 0x11DE, mgraphic_page_copy_head, "far: page copy head, DS = the stacked segment, ES = the surface CS:[0194], AX = 7D00h; hand back at 1214", 2 },
+    { "matched", "MGRAPHIC.EXE", MGRAPHIC_47304, 0x019C, 0x12C2, mgraphic_set_page_segment_swapped, "far: page table CS:[0787+2*[SP+4]] = [SP+6]", 2 },
+    { "matched", "MGRAPHIC.EXE", MGRAPHIC_47304, 0x019C, 0x01B3, mgraphic_far_thunk, "far thunk: BX = [BP+8], BP = [BP+6], far call into the library, restore DI, SI and BP", 2 },
+    { "matched", "MGRAPHIC.EXE", MGRAPHIC_47304, 0x019C, 0x01C7, mgraphic_far_thunk, "far thunk: BX = [BP+8], BP = [BP+6], far call into the library, restore DI, SI and BP", 2 },
+    { "matched", "MGRAPHIC.EXE", MGRAPHIC_47304, 0x019C, 0x01DB, mgraphic_far_thunk, "far thunk: BX = [BP+8], BP = [BP+6], far call into the library, restore DI, SI and BP", 2 },
+    { "matched", "MGRAPHIC.EXE", MGRAPHIC_47304, 0x019C, 0x01EF, mgraphic_far_thunk, "far thunk: BX = [BP+8], BP = [BP+6], far call into the library, restore DI, SI and BP", 2 },
     { "matched", "MGRAPHIC.EXE", MGRAPHIC_47304, 0x019C, 0x0314, mgraphic_text_front_right_clipped_font_string, "far text front end with a right-edge clip (entered by the thunks' PUSH CS / CALL): run the shared set-up 03E8, trim the string at the window's right edge [BP+14h] with clip B (031D), then draw the SS:BX font string with the glyph renderer 061A and hand back at the shared far-return tail 03D1", 2 },
     { "matched", "MGRAPHIC.EXE", MGRAPHIC_47304, 0x019C, 0x02B0, mgraphic_text_front_left_clipped_font_string, "far text front end with a left clip (entered by the thunks' PUSH CS / CALL): run the shared set-up 03E8, skip the string's characters left of the frame's window with clip A (02B9), then draw the SS:BX font string with the glyph renderer 061A and hand back at the shared far-return tail 03D1", 2 },
     { "matched", "MGRAPHIC.EXE", MGRAPHIC_47304, 0x019C, 0x02A1, mgraphic_text_front_clipped_string, "far text front end with window clipping (entered by the thunks' PUSH CS / CALL): run the shared set-up 03E8, then the right, left and byte-window clips 031D, 02B9 and 037F, and hand back at 03CC where the glyph renderer is called", 2 },

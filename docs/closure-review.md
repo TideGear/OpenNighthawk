@@ -168,3 +168,15 @@ Title field and string text excluded as data (`docs/census-data.tsv`): ISOUND.LO
 `flow_gaps` now takes the unexecuted data bytes a person has read (`data_like` minus route-executed) and leaves no gap there (unit test added); bytes 3,412 -> 3,389.
 Still open in the LOG drivers: ISOUND.LOG `06F5`, `0703`, `0713`, `071B` (2 B each) and `072B` (3 B), table words and note-record bytes that no direct operand references (not yet read to a proof).
 Open in Wave C2: the 12 MGRAPHIC ranges (196 B).
+
+## Wave C2 checkpoint 3 (1 December 2026, late): MGRAPHIC closed, Wave C2 complete except 11 B of ISOUND.LOG data
+
+The 12 MGRAPHIC ranges (196 B, 22 entries) are matched and adopted: seven bare `RETF` table slots (`046F 0470 0471 056D 07C2 12D4 12DE`), six code-segment word getters
+(`0480 0486 048B 0490 07E8`, and `07E0` reading its own immediate), the library-data setter `07ED` (the segment is the relocated word at `07F5`, not 0), the pixel plot head `056E`
+(DS from the relocated word at `0571`, hands back at `057A`), `1122` (clear page: far call to `1118`), `11DE` (page copy head, hands back at `1214`), `12C2` (page-table setter with the arguments
+of `0791` swapped) and the four far thunks `01B3 01C7 01DB 01EF`. Two immediates that the disassembly shows as `0` (`056E`, `07ED`) are relocated segment words and are read from the loaded code.
+Five seeds at `--states 4000`, exit 0, 0 mismatching, 0 skipped. Continuations at `057A`/`1214` and the callees `0203 0224 020E 0219 1118` are stubbed in the fixture (they are proved on their own entries).
+`closure_review.py`: MGRAPHIC flow gaps 0; unresolved flow-gap bytes 3,389 -> 3,193; unresolved sites unchanged at 285.
+
+**Open from Wave C2:** ISOUND.LOG `06F5 0703 0713 071B` (2 B each, words 0001, 0007, 0200, 1200) and `072B` (3 B, `ff 68 2c`, the start of 8-byte note-record bytes `ff 68 2c 30 3a 7e 04 d1 | 01 62 04 00 00 7e 04 b9 ...`).
+No direct operand references them and their consumer was not identified, so they were not classified as data without proof.

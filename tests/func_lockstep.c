@@ -1527,6 +1527,28 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "MGRAPHIC.EXE", 0x04A4, 0x04A4, 0x0012 },
     { "MGRAPHIC.EXE", 0x0E41, 0x0E41, 0x0094 },
     { "MGRAPHIC.EXE", 0x0E30, 0x0E30, 0x0011 },
+    { "MGRAPHIC.EXE", 0x046F, 0x046F, 0x0001 },
+    { "MGRAPHIC.EXE", 0x0470, 0x0470, 0x0001 },
+    { "MGRAPHIC.EXE", 0x0471, 0x0471, 0x0001 },
+    { "MGRAPHIC.EXE", 0x056D, 0x056D, 0x0001 },
+    { "MGRAPHIC.EXE", 0x07C2, 0x07C2, 0x0001 },
+    { "MGRAPHIC.EXE", 0x12D4, 0x12D4, 0x0001 },
+    { "MGRAPHIC.EXE", 0x12DE, 0x12DE, 0x0001 },
+    { "MGRAPHIC.EXE", 0x0480, 0x0480, 0x0005 },
+    { "MGRAPHIC.EXE", 0x0486, 0x0486, 0x0005 },
+    { "MGRAPHIC.EXE", 0x048B, 0x048B, 0x0005 },
+    { "MGRAPHIC.EXE", 0x0490, 0x0490, 0x0005 },
+    { "MGRAPHIC.EXE", 0x07E8, 0x07E8, 0x0005 },
+    { "MGRAPHIC.EXE", 0x07E0, 0x07E0, 0x0004 },
+    { "MGRAPHIC.EXE", 0x07ED, 0x07ED, 0x0011 },
+    { "MGRAPHIC.EXE", 0x056E, 0x056E, 0x0013 },
+    { "MGRAPHIC.EXE", 0x1122, 0x1122, 0x000F },
+    { "MGRAPHIC.EXE", 0x11DE, 0x11DE, 0x0045 },
+    { "MGRAPHIC.EXE", 0x12C2, 0x12C2, 0x0012 },
+    { "MGRAPHIC.EXE", 0x01B3, 0x01B3, 0x0014 },
+    { "MGRAPHIC.EXE", 0x01C7, 0x01C7, 0x0014 },
+    { "MGRAPHIC.EXE", 0x01DB, 0x01DB, 0x0014 },
+    { "MGRAPHIC.EXE", 0x01EF, 0x01EF, 0x0014 },
     { "MGRAPHIC.EXE", 0x12DF, 0x12DF, 0x0001 },
     { "MGRAPHIC.EXE", 0x12DD, 0x12DD, 0x0001 },
     { "MGRAPHIC.EXE", 0x12D5, 0x12D5, 0x0008 },
@@ -2674,6 +2696,28 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "MGRAPHIC.EXE", 0x019C, 0x07A3, 0x0009, 3, 3, "far: copy the library's CS word 0789 into CS word 0194" },
     { "MGRAPHIC.EXE", 0x019C, 0x12D5, 0x0008, 3, 3, "far: ES = the CS table at 0787, indexed by SI doubled (a segment-per-index table)" },
     { "MGRAPHIC.EXE", 0x019C, 0x12DD, 0x0001, 1, 1, "far: bare RETF, no arguments, no effect" },
+    { "MGRAPHIC.EXE", 0x019C, 0x046F, 0x0001, 1, 1, "far: bare RETF, no arguments, no effect (empty entry-table slot)" },
+    { "MGRAPHIC.EXE", 0x019C, 0x0470, 0x0001, 1, 1, "far: bare RETF, no arguments, no effect (empty entry-table slot)" },
+    { "MGRAPHIC.EXE", 0x019C, 0x0471, 0x0001, 1, 1, "far: bare RETF, no arguments, no effect (empty entry-table slot)" },
+    { "MGRAPHIC.EXE", 0x019C, 0x056D, 0x0001, 1, 1, "far: bare RETF, no arguments, no effect (empty entry-table slot)" },
+    { "MGRAPHIC.EXE", 0x019C, 0x07C2, 0x0001, 1, 1, "far: bare RETF, no arguments, no effect (empty entry-table slot)" },
+    { "MGRAPHIC.EXE", 0x019C, 0x12D4, 0x0001, 1, 1, "far: bare RETF, no arguments, no effect (empty entry-table slot)" },
+    { "MGRAPHIC.EXE", 0x019C, 0x12DE, 0x0001, 1, 1, "far: bare RETF, no arguments, no effect (empty entry-table slot)" },
+    { "MGRAPHIC.EXE", 0x019C, 0x0480, 0x0005, 2, 2, "far: AX = the library code-segment word at CS:[0472], then return" },
+    { "MGRAPHIC.EXE", 0x019C, 0x0486, 0x0005, 2, 2, "far: AX = the library code-segment word at CS:[0474], then return" },
+    { "MGRAPHIC.EXE", 0x019C, 0x048B, 0x0005, 2, 2, "far: AX = the library code-segment word at CS:[0476], then return" },
+    { "MGRAPHIC.EXE", 0x019C, 0x0490, 0x0005, 2, 2, "far: AX = the library code-segment word at CS:[0478], then return" },
+    { "MGRAPHIC.EXE", 0x019C, 0x07E8, 0x0005, 2, 2, "far: AX = the library code-segment word at CS:[0196], then return" },
+    { "MGRAPHIC.EXE", 0x019C, 0x07E0, 0x0004, 2, 2, "far: AX = the constant word at CS:07E1 (5580h as shipped), then return" },
+    { "MGRAPHIC.EXE", 0x019C, 0x07ED, 0x0011, 8, 8, "far: the word [SP+4] to [00CC] of the library data segment (relocated word at 07F5)" },
+    { "MGRAPHIC.EXE", 0x019C, 0x056E, 0x000C, 5, 5, "far: pixel plot head, save DS and ES, DS = the relocated pen data segment, ES = the surface CS:[0194]; hand back at 057A", 0x057A, 5 },
+    { "MGRAPHIC.EXE", 0x019C, 0x1122, 0x000F, 8, 8, "far: ES = A000h, far call 1118 (clear a page), restore DI and ES" },
+    { "MGRAPHIC.EXE", 0x019C, 0x11DE, 0x0012, 7, 7, "far: page copy head, DS = the stacked segment, ES = the surface CS:[0194], AX = 7D00h; hand back at 1214", 0x1214, 7 },
+    { "MGRAPHIC.EXE", 0x019C, 0x12C2, 0x0012, 6, 6, "far: page table CS:[0787+2*[SP+4]] = [SP+6]" },
+    { "MGRAPHIC.EXE", 0x019C, 0x01B3, 0x0014, 11, 11, "far thunk: BX = [BP+8], BP = [BP+6], far call into the library, restore DI, SI and BP" },
+    { "MGRAPHIC.EXE", 0x019C, 0x01C7, 0x0014, 11, 11, "far thunk: BX = [BP+8], BP = [BP+6], far call into the library, restore DI, SI and BP" },
+    { "MGRAPHIC.EXE", 0x019C, 0x01DB, 0x0014, 11, 11, "far thunk: BX = [BP+8], BP = [BP+6], far call into the library, restore DI, SI and BP" },
+    { "MGRAPHIC.EXE", 0x019C, 0x01EF, 0x0014, 11, 11, "far thunk: BX = [BP+8], BP = [BP+6], far call into the library, restore DI, SI and BP" },
     { "MGRAPHIC.EXE", 0x019C, 0x12DF, 0x0001, 1, 1, "far: bare RETF, no arguments, no effect" },
     { "MGRAPHIC.EXE", 0x019C, 0x0E30, 0x0011, 10, 10, "far: entry stub, BP = the caller's one argument (a parameter-block pointer), then far call 0E41" },
     { "MGRAPHIC.EXE", 0x019C, 0x0E41, 0x0094, 64, 64, "far, BP=shared parameter block: clip X then Y against two bounds each, then far-call 0EE6 to blit" },
@@ -4182,6 +4226,13 @@ static uint8_t g_nc_hand[0x2000];       /* where the body handed back to the ori
 static int g_nc_in_callee;
 static uint16_t g_nc_callee_sp;
 static FILE *nc_out;
+static int mgraphic_small_entry(uint16_t ip)
+{
+    static const uint16_t e[] = { 0x046F, 0x0470, 0x0471, 0x056D, 0x07C2, 0x12D4, 0x12DE, 0x0480, 0x0486, 0x048B, 0x0490, 0x07E8,
+        0x07E0, 0x07ED, 0x056E, 0x1122, 0x11DE, 0x12C2, 0x01B3, 0x01C7, 0x01DB, 0x01EF };
+    for (unsigned k = 0; k < sizeof e / sizeof e[0]; k++) if (e[k] == ip) return 1;
+    return 0;
+}
 static const uint8_t *g_nc_img;         /* the program as loaded, before fixtures and test patches */
 static uint32_t g_nc_at, g_nc_size;
 
@@ -39145,6 +39196,65 @@ FL_NOINLINE static int fixture_chunk_21(fixture_ctx *fx)
         r[R_CX]=(uint16_t)XRAND(); r[R_DX]=(uint16_t)XRAND();
         r[R_SI]=(uint16_t)XRAND(); r[R_DI]=(uint16_t)XRAND();
         seg[S_ES]=(uint16_t)XRAND();
+#undef XPICK
+#undef XRAND
+#undef XW16
+#undef XW8
+    }
+    if (!strcmp(o->module,"MGRAPHIC.EXE") && o->seg==0x019C && mgraphic_small_entry(o->ip)) {
+#define XW8(s_,o_,v_) do { uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
+#define XW16(s_,o_,v_) do { uint16_t v__=(uint16_t)(v_);XW8((s_),(o_),v__);XW8((s_),(o_)+1,v__>>8); } while(0)
+        uint32_t rng_=(uint32_t)routine_seed(seed,o)+(uint32_t)s*2654435761u;
+#define XRAND() (rng_=rng_*1664525u+1013904223u,rng_>>16)
+#define XPICK(n_) ((unsigned)(XRAND()%(n_)))
+        /* The library's small far entries (bare returns, code-segment word getters, the 00CC setter, the pixel and page heads,
+         * the page-table setter, the four thunks): a stack in 5000/6000 with random contents and arguments, random registers
+         * and flags, the cells they read random. Callees (0203 0224 020E 0219, 1118) are bare far returns; the continuations
+         * at 057A and 1214 are replaced by POP ES / POP DS / RETF, which undo the two pushes the heads make. */
+        seg[S_SS]=XPICK(2)?0x5000:0x6000;
+        flags=(uint16_t)(flags & (0xFFFFu^F_DF));
+        static const uint16_t stacks[]={0xF000,0x8000,0x0100,0x0060,0xFFE0,0x0008};
+        r[R_SP]=stacks[XPICK(6)];
+        for(unsigned j=0;j<0x40;j++)XW8(seg[S_SS],(uint16_t)(r[R_SP]-0x40+j),XRAND());
+        for(unsigned j=0;j<6;j++){uint16_t w=(uint16_t)XRAND();XW16(seg[S_SS],(uint16_t)(r[R_SP]+2*j),w);if(j<4)small[j]=w;}
+        r[R_AX]=(uint16_t)XRAND(); r[R_BX]=(uint16_t)XRAND(); r[R_CX]=(uint16_t)XRAND(); r[R_DX]=(uint16_t)XRAND();
+        r[R_SI]=(uint16_t)XRAND(); r[R_DI]=(uint16_t)XRAND(); r[R_BP]=(uint16_t)XRAND();
+        static const uint16_t safe[]={0x2000,0x3000,0x3800,0x4000,0x7000,0x8000};
+        switch(o->ip){
+         case 0x0480: XW16(cs,0x0472,XRAND()); break;
+         case 0x0486: XW16(cs,0x0474,XRAND()); break;
+         case 0x048B: XW16(cs,0x0476,XRAND()); break;
+         case 0x0490: XW16(cs,0x0478,XRAND()); break;
+         case 0x07E8: XW16(cs,0x0196,XRAND()); break;
+         case 0x07E0: XW16(cs,0x07E1,XRAND()); break;
+         case 0x07ED: XW16(cs,0x07F5,safe[XPICK(6)]); break;
+         case 0x056E: {
+            static const uint16_t dsegs[]={0x0000,0x2000,0x3800,0x4C00,0x7000};
+            XW16(cs,0x0571,dsegs[(unsigned)s%5u]); XW16(cs,0x0194,safe[XPICK(6)]);
+            XW8(cs,0x057A,0x07); XW8(cs,0x057B,0x1F); XW8(cs,0x057C,0xCB);
+            g_nend=1; g_end_lo[0]=0x057A; g_end_hi[0]=0x057D;
+            break; }
+         case 0x1122: XW8(cs,0x1118,0xCB); break;
+         case 0x11DE:
+            XW16(cs,0x0194,safe[XPICK(6)]);
+            XW8(cs,0x1214,0x07); XW8(cs,0x1215,0x1F); XW8(cs,0x1216,0xCB);
+            g_nend=1; g_end_lo[0]=0x1214; g_end_hi[0]=0x1217;
+            break;
+         case 0x12C2: {
+            static const uint16_t pages[]={0x0000,0x0001,0x7FFF,0x8000,0x8001,0xFFFF,0x7FFE,0xFFFE,0x4000,0xC000,0x3FFF,0xBFFF,0x7C3C,0x7C3B};
+            const unsigned mode=(unsigned)s%4u;
+            uint16_t page=mode==0?(uint16_t)XPICK(8):mode==1?pages[XPICK(14)]:(uint16_t)XRAND();
+            uint16_t at=(uint16_t)((uint16_t)(page<<1)+0x0787);
+            for(unsigned t_=0;t_<64&&((at>=0x0788&&at<=0x07A3)||(at>=0x12BF&&at<=0x12D5));t_++){page=(uint16_t)(page+0x20);at=(uint16_t)((uint16_t)(page<<1)+0x0787);}
+            XW16(seg[S_SS],(uint16_t)(r[R_SP]+0),page);   /* [SP+4] of the entry: the first stacked argument */
+            small[0]=page;
+            break; }
+         case 0x01B3: XW8(cs,0x0203,0xCB); break;
+         case 0x01C7: XW8(cs,0x0224,0xCB); break;
+         case 0x01DB: XW8(cs,0x020E,0xCB); break;
+         case 0x01EF: XW8(cs,0x0219,0xCB); break;
+         default: break;
+        }
 #undef XPICK
 #undef XRAND
 #undef XW16
