@@ -2,7 +2,7 @@
   "_about": "Roadmap progress. Each phase is a weighted list of items; weight is the item's share of that phase's effort, done its completion from 0 to 1. kind 'measured' means tools/progress.py computes done from the repository (or a census figure it records here); 'estimate' means a judgement, with its evidence. See docs/progress.md.",
   "phase_weights": {
     "P1": 42,
-    "P2": 29,
+    "P2v2": 29,
     "P3": 24
   },
   "phases": {
@@ -64,34 +64,13 @@
         "evidence": "Completed 10 Oct 2026. Both engines charge the same 386DX/33 profile; all 93 probe blocks match the saved MS-DOS 5.00/MOUSE.COM 6.26 reference (AH=2Ch varies by four cycles); 5.7M instruction comparisons, repeated with code in VRAM, have zero differences including prefetch and held REP state. Paired flights have 574 identical checkpoints and stick responses. STI/SS-load shadows include zero-cycle instructions; four regressions pass. Matched entries run translated bodies under this profile. File services, EXEC and overlays are charged at the reference period disk's measured costs. The last alleged hold failure compared a default 9 MIPS capture against 86Box. Retained profile/content-aware checks and fresh full references now pass: all 21 local held pictures match, max duration difference 0.214 s (limit 0.35), drift 1.113 s (limit 2.2), final hangar 19 ms apart. Pictures, music and both roster saves pass too. Eight regression tests protect profile identity, matching and timing verdicts. Direct cycle charges in handwritten routines remain an optional performance improvement."
       }
     ],
-    "P2": [
+    "P2v2": [
       {
-        "item": "Tooling: name leads, matched-routine runtime and its random-state lockstep",
-        "weight": 4.5,
-        "done": 1.0,
-        "kind": "estimate",
-        "evidence": "tools/reimp_names.py, src/matched, tests/func_lockstep.c (planted defects caught), pipeline step 7."
-      },
-      {
-        "item": "Routines named and explained in the repository",
-        "weight": 31.5,
-        "done": "census_matched_bytes",
+        "item": "Whole-binary Phase 2: every code byte matched and proved, original by design, or excluded by certificate (P2v2, owner 2 Dec 2026; tools/p2v2.py)",
+        "weight": 100,
+        "done": "p2v2_score",
         "kind": "measured",
-        "evidence": "Previous all-code measure, kept here on purpose (21 Oct 2026): naming and explaining is owed for the whole code inventory, including reviewed static code and error paths no route runs, which the gameplay score leaves out. Counted as bytes of routines that have a named, explained matched equivalent: the historical census plus executed and reviewed static code outside its rows in all 17 game code files. Names that are only leads (reimp_names.py) do not count; reviewed reference entries do not count yet either."
-      },
-      {
-        "item": "Matched functions replacing translations",
-        "weight": 54.0,
-        "done": "gameplay_score",
-        "kind": "measured",
-        "evidence": "Gameplay score (owner, 21 Oct 2026): of every instruction byte a validated route capture executes in the 17 game code files, the bytes a matched body runs that a route executes (fixture-only coverage does not count), plus executed bytes of routines that stay original by design rule where docs/reference-reviewed.tsv has a reviewed entry. Census.gameplay holds the figures; the previous all-code measure stays in census and scores the naming item."
-      },
-      {
-        "item": "Code outside routes accounted for by reviewed reference entries",
-        "weight": 10,
-        "done": "accounted_for",
-        "kind": "measured",
-        "evidence": "Owner-approved completion scope, 23-24 Oct 2026: every distinct byte of the previous all-code scope outside validated route execution needs a second-read reference entry. Any supported reference status counts for this review checklist; unresolved code still needs matching or a strict dead/data certificate before Phase 2 closes. Existing item weights scaled to 90 in their original proportions; this scope addition intentionally lowers the headline score."
+        "evidence": "tools/progress.py --census refreshes it; the remaining runs are in docs/p2v2-remaining.tsv. The earlier P2 items are kept under phases_p2_legacy; the gameplay score (executed bytes only) stays in census.gameplay."
       }
     ],
     "P3": [
@@ -297,37 +276,37 @@
     "_about": "Historical census from tools/reimp_names.py. matched_bytes: census bytes inside instructions matched code runs (lockstep and route evidence); matched_functions: rows wholly credited; partial_functions: rows in part. supplemental: executed and reviewed static instruction bytes outside those rows in all 17 game code files; added to numerator and denominator for scoring. Strictly validated SETUP XOR code is included by physical byte union; floating LZEXE decompressor and unreviewed static discoveries remain outside. gameplay (21 Oct 2026): the gameplay score's figures over the executed bytes only (denominator: every validated route-executed instruction byte; matched_route_run; stays_original_reviewed; fixture_only; remaining; checklist of previous-scope bytes outside the denominator with and without a docs/reference-reviewed.tsv entry). Refreshed by tools/progress.py --census FILE --named-cover DIR --route-cover DIR --data DIR.",
     "functions": 1535,
     "bytes": 179213,
-    "matched_functions": 1304,
-    "matched_bytes": 165591,
-    "partial_functions": 181,
+    "matched_functions": 1303,
+    "matched_bytes": 165566,
+    "partial_functions": 184,
     "classes": {
-      "credited": 165591,
+      "credited": 165566,
       "ran": 0,
-      "never_run": 0,
+      "never_run": 29,
       "unreached": 0,
       "slots": 0,
       "data": 7222,
-      "original": 2424,
-      "dead": 3976
+      "original": 2412,
+      "dead": 3984
     },
-    "creditable_bytes": 165591,
+    "creditable_bytes": 165595,
     "supplemental": {
       "basis": "census plus executed and reviewed static code in all 17 game code files",
-      "bytes": 43324,
-      "credited": 43324,
-      "reviewed_static_bytes": 0,
+      "bytes": 47626,
+      "credited": 47407,
+      "reviewed_static_bytes": 219,
       "original_reviewed_bytes": 1262,
       "by_module": {
         "ASOUND.117": {
-          "bytes": 5827,
-          "credited": 5827,
-          "reviewed_static_bytes": 0,
+          "bytes": 6716,
+          "credited": 6715,
+          "reviewed_static_bytes": 1,
           "original_reviewed_bytes": 28
         },
         "ASOUND.LOG": {
-          "bytes": 3715,
-          "credited": 3715,
-          "reviewed_static_bytes": 0,
+          "bytes": 3979,
+          "credited": 3976,
+          "reviewed_static_bytes": 3,
           "original_reviewed_bytes": 48
         },
         "DSWAP": {
@@ -349,20 +328,20 @@
           "original_reviewed_bytes": 688
         },
         "ISOUND.117": {
-          "bytes": 1528,
-          "credited": 1528,
-          "reviewed_static_bytes": 0,
+          "bytes": 2391,
+          "credited": 2289,
+          "reviewed_static_bytes": 102,
           "original_reviewed_bytes": 0
         },
         "ISOUND.LOG": {
-          "bytes": 1413,
-          "credited": 1413,
+          "bytes": 1445,
+          "credited": 1445,
           "reviewed_static_bytes": 0,
           "original_reviewed_bytes": 104
         },
         "MGRAPHIC": {
-          "bytes": 3720,
-          "credited": 3720,
+          "bytes": 3916,
+          "credited": 3916,
           "reviewed_static_bytes": 0,
           "original_reviewed_bytes": 0
         },
@@ -373,44 +352,44 @@
           "original_reviewed_bytes": 0
         },
         "MPS_LOGO": {
-          "bytes": 1669,
-          "credited": 1669,
+          "bytes": 1710,
+          "credited": 1710,
           "reviewed_static_bytes": 0,
           "original_reviewed_bytes": 0
         },
         "NSOUND.117": {
-          "bytes": 0,
-          "credited": 0,
+          "bytes": 3,
+          "credited": 3,
           "reviewed_static_bytes": 0,
           "original_reviewed_bytes": 0
         },
         "PLAYER": {
-          "bytes": 1320,
-          "credited": 1320,
+          "bytes": 1357,
+          "credited": 1357,
           "reviewed_static_bytes": 0,
           "original_reviewed_bytes": 0
         },
         "RSOUND.117": {
-          "bytes": 2462,
-          "credited": 2462,
-          "reviewed_static_bytes": 0,
+          "bytes": 4162,
+          "credited": 4056,
+          "reviewed_static_bytes": 106,
           "original_reviewed_bytes": 0
         },
         "RSOUND.LOG": {
-          "bytes": 3388,
-          "credited": 3388,
-          "reviewed_static_bytes": 0,
+          "bytes": 3663,
+          "credited": 3656,
+          "reviewed_static_bytes": 7,
           "original_reviewed_bytes": 48
         },
         "SETUP": {
-          "bytes": 3995,
-          "credited": 3995,
+          "bytes": 4009,
+          "credited": 4009,
           "reviewed_static_bytes": 0,
           "original_reviewed_bytes": 102
         },
         "START": {
-          "bytes": 2533,
-          "credited": 2533,
+          "bytes": 2521,
+          "credited": 2521,
           "reviewed_static_bytes": 0,
           "original_reviewed_bytes": 0
         },
@@ -433,33 +412,41 @@
     "gameplay": {
       "basis": "every instruction byte a validated route capture executes in the 17 game code files",
       "denominator": 163907,
-      "matched_route_run": 160808,
-      "stays_original_reviewed": 3099,
+      "matched_route_run": 160820,
+      "stays_original_reviewed": 3087,
       "score": 1.0,
-      "fixture_only": 48034,
+      "fixture_only": 52080,
       "remaining": 0,
       "original_awaiting_review": 0,
       "reviewed_entries": 1970,
       "checklist": {
-        "bytes": 48034,
-        "with_reviewed_entry": 48034,
-        "without_reviewed_entry": 0,
+        "bytes": 52328,
+        "with_reviewed_entry": 48014,
+        "without_reviewed_entry": 4314,
         "by_class": {
           "credited": {
-            "with_reviewed_entry": 28188,
+            "with_reviewed_entry": 28151,
+            "without_reviewed_entry": 0
+          },
+          "never_run": {
+            "with_reviewed_entry": 29,
             "without_reviewed_entry": 0
           },
           "supp-credited": {
-            "with_reviewed_entry": 19846,
-            "without_reviewed_entry": 0
+            "with_reviewed_entry": 19834,
+            "without_reviewed_entry": 4095
+          },
+          "supp-reviewed-static": {
+            "with_reviewed_entry": 0,
+            "without_reviewed_entry": 219
           }
         }
       },
       "crosscheck": {
-        "previous_scope_distinct": 208842,
-        "denominator_in_previous_scope": 160808,
-        "denominator_outside_previous_scope": 3099,
-        "previous_scope_occurrences": 208915,
+        "previous_scope_distinct": 213148,
+        "denominator_in_previous_scope": 160820,
+        "denominator_outside_previous_scope": 3087,
+        "previous_scope_occurrences": 213221,
         "previous_scope_shared_row_bytes": 73
       },
       "by_module": {
@@ -467,10 +454,10 @@
           "denominator": 5373,
           "matched_route_run": 5345,
           "stays_original_reviewed": 28,
-          "fixture_only": 482,
+          "fixture_only": 1370,
           "remaining": 0,
           "original_awaiting_review": 0,
-          "not_in_denominator": 482,
+          "not_in_denominator": 1371,
           "not_in_denominator_reviewed": 482,
           "in_previous_scope": 5345
         },
@@ -478,10 +465,10 @@
           "denominator": 2615,
           "matched_route_run": 2567,
           "stays_original_reviewed": 48,
-          "fixture_only": 1148,
+          "fixture_only": 1409,
           "remaining": 0,
           "original_awaiting_review": 0,
-          "not_in_denominator": 1148,
+          "not_in_denominator": 1412,
           "not_in_denominator_reviewed": 1148,
           "in_previous_scope": 2567
         },
@@ -489,7 +476,7 @@
           "denominator": 3661,
           "matched_route_run": 3505,
           "stays_original_reviewed": 156,
-          "fixture_only": 4983,
+          "fixture_only": 4975,
           "remaining": 0,
           "original_awaiting_review": 0,
           "not_in_denominator": 4983,
@@ -498,14 +485,14 @@
         },
         "END": {
           "denominator": 15043,
-          "matched_route_run": 14755,
-          "stays_original_reviewed": 288,
-          "fixture_only": 7709,
+          "matched_route_run": 14767,
+          "stays_original_reviewed": 276,
+          "fixture_only": 7700,
           "remaining": 0,
           "original_awaiting_review": 0,
-          "not_in_denominator": 7709,
-          "not_in_denominator_reviewed": 7709,
-          "in_previous_scope": 14755
+          "not_in_denominator": 7721,
+          "not_in_denominator_reviewed": 7721,
+          "in_previous_scope": 14767
         },
         "F117.COM": {
           "denominator": 837,
@@ -522,10 +509,10 @@
           "denominator": 1200,
           "matched_route_run": 1200,
           "stays_original_reviewed": 0,
-          "fixture_only": 328,
+          "fixture_only": 1089,
           "remaining": 0,
           "original_awaiting_review": 0,
-          "not_in_denominator": 328,
+          "not_in_denominator": 1191,
           "not_in_denominator_reviewed": 328,
           "in_previous_scope": 1200
         },
@@ -533,10 +520,10 @@
           "denominator": 1167,
           "matched_route_run": 1063,
           "stays_original_reviewed": 104,
-          "fixture_only": 350,
+          "fixture_only": 382,
           "remaining": 0,
           "original_awaiting_review": 0,
-          "not_in_denominator": 350,
+          "not_in_denominator": 382,
           "not_in_denominator_reviewed": 350,
           "in_previous_scope": 1063
         },
@@ -544,10 +531,10 @@
           "denominator": 3237,
           "matched_route_run": 3237,
           "stays_original_reviewed": 0,
-          "fixture_only": 483,
+          "fixture_only": 679,
           "remaining": 0,
           "original_awaiting_review": 0,
-          "not_in_denominator": 483,
+          "not_in_denominator": 679,
           "not_in_denominator_reviewed": 483,
           "in_previous_scope": 3237
         },
@@ -566,21 +553,21 @@
           "denominator": 6808,
           "matched_route_run": 6639,
           "stays_original_reviewed": 169,
-          "fixture_only": 4785,
+          "fixture_only": 4778,
           "remaining": 0,
           "original_awaiting_review": 0,
-          "not_in_denominator": 4785,
-          "not_in_denominator_reviewed": 4785,
+          "not_in_denominator": 4778,
+          "not_in_denominator_reviewed": 4737,
           "in_previous_scope": 6639
         },
         "NSOUND.117": {
           "denominator": 0,
           "matched_route_run": 0,
           "stays_original_reviewed": 0,
-          "fixture_only": 0,
+          "fixture_only": 3,
           "remaining": 0,
           "original_awaiting_review": 0,
-          "not_in_denominator": 0,
+          "not_in_denominator": 3,
           "not_in_denominator_reviewed": 0,
           "in_previous_scope": 0
         },
@@ -588,10 +575,10 @@
           "denominator": 6506,
           "matched_route_run": 6350,
           "stays_original_reviewed": 156,
-          "fixture_only": 3340,
+          "fixture_only": 3377,
           "remaining": 0,
           "original_awaiting_review": 0,
-          "not_in_denominator": 3340,
+          "not_in_denominator": 3377,
           "not_in_denominator_reviewed": 3340,
           "in_previous_scope": 6350
         },
@@ -599,10 +586,10 @@
           "denominator": 2213,
           "matched_route_run": 2213,
           "stays_original_reviewed": 0,
-          "fixture_only": 249,
+          "fixture_only": 1843,
           "remaining": 0,
           "original_awaiting_review": 0,
-          "not_in_denominator": 249,
+          "not_in_denominator": 1949,
           "not_in_denominator_reviewed": 249,
           "in_previous_scope": 2213
         },
@@ -610,10 +597,10 @@
           "denominator": 2128,
           "matched_route_run": 2080,
           "stays_original_reviewed": 48,
-          "fixture_only": 1308,
+          "fixture_only": 1576,
           "remaining": 0,
           "original_awaiting_review": 0,
-          "not_in_denominator": 1308,
+          "not_in_denominator": 1583,
           "not_in_denominator_reviewed": 1308,
           "in_previous_scope": 2080
         },
@@ -621,10 +608,10 @@
           "denominator": 3689,
           "matched_route_run": 3436,
           "stays_original_reviewed": 253,
-          "fixture_only": 4719,
+          "fixture_only": 4733,
           "remaining": 0,
           "original_awaiting_review": 0,
-          "not_in_denominator": 4719,
+          "not_in_denominator": 4733,
           "not_in_denominator_reviewed": 4719,
           "in_previous_scope": 3436
         },
@@ -632,11 +619,11 @@
           "denominator": 36796,
           "matched_route_run": 36508,
           "stays_original_reviewed": 288,
-          "fixture_only": 5865,
+          "fixture_only": 5881,
           "remaining": 0,
           "original_awaiting_review": 0,
-          "not_in_denominator": 5865,
-          "not_in_denominator_reviewed": 5865,
+          "not_in_denominator": 5881,
+          "not_in_denominator_reviewed": 5881,
           "in_previous_scope": 36508
         },
         "VGAME": {
@@ -649,6 +636,135 @@
           "not_in_denominator": 12155,
           "not_in_denominator_reviewed": 12155,
           "in_previous_scope": 71696
+        }
+      }
+    },
+    "p2v2": {
+      "basis": "every instruction byte the translator finds (route-seeded), the routes ran, reviewed static code or a matched body covers, in the 17 game code files",
+      "universe": 222386,
+      "excluded": 3059,
+      "denominator": 219327,
+      "credited": 216529,
+      "remaining": 2798,
+      "score": 0.9872427927250179,
+      "kinds": {
+        "matched_route": 160820,
+        "matched_fixture_only": 52080,
+        "original_by_design": 3629,
+        "dead_certified": 3053,
+        "data_reviewed": 6,
+        "machine_option_only": 0,
+        "probable_dead": 0,
+        "needs_route": 21,
+        "other_reviewed": 24,
+        "unreviewed": 2753
+      },
+      "by_module": {
+        "ASOUND.117": {
+          "matched_route": 5345,
+          "matched_fixture_only": 1370,
+          "original_by_design": 28,
+          "dead_certified": 3,
+          "unreviewed": 306
+        },
+        "ASOUND.LOG": {
+          "matched_route": 2567,
+          "matched_fixture_only": 1409,
+          "original_by_design": 48,
+          "unreviewed": 356
+        },
+        "DSWAP": {
+          "matched_route": 3505,
+          "matched_fixture_only": 4975,
+          "original_by_design": 184,
+          "dead_certified": 51,
+          "other_reviewed": 8,
+          "unreviewed": 28
+        },
+        "END": {
+          "matched_route": 14767,
+          "matched_fixture_only": 7700,
+          "original_by_design": 389,
+          "dead_certified": 1475,
+          "data_reviewed": 3,
+          "needs_route": 21,
+          "other_reviewed": 13,
+          "unreviewed": 69
+        },
+        "F117.COM": {
+          "matched_route": 149,
+          "matched_fixture_only": 130,
+          "original_by_design": 713
+        },
+        "ISOUND.117": {
+          "matched_route": 1200,
+          "matched_fixture_only": 1089,
+          "unreviewed": 598
+        },
+        "ISOUND.LOG": {
+          "matched_route": 1063,
+          "matched_fixture_only": 382,
+          "original_by_design": 104,
+          "unreviewed": 92
+        },
+        "MGRAPHIC": {
+          "matched_route": 3237,
+          "matched_fixture_only": 679,
+          "unreviewed": 85
+        },
+        "MISC": {
+          "matched_route": 65
+        },
+        "MPS_LOGO": {
+          "matched_route": 6639,
+          "matched_fixture_only": 4778,
+          "original_by_design": 219,
+          "dead_certified": 438,
+          "unreviewed": 69
+        },
+        "NSOUND.117": {
+          "matched_fixture_only": 3
+        },
+        "PLAYER": {
+          "matched_route": 6350,
+          "matched_fixture_only": 3377,
+          "original_by_design": 184,
+          "dead_certified": 490,
+          "data_reviewed": 3,
+          "unreviewed": 2
+        },
+        "RSOUND.117": {
+          "matched_route": 2213,
+          "matched_fixture_only": 1843,
+          "unreviewed": 594
+        },
+        "RSOUND.LOG": {
+          "matched_route": 2080,
+          "matched_fixture_only": 1576,
+          "original_by_design": 48,
+          "unreviewed": 221
+        },
+        "SETUP": {
+          "matched_route": 3436,
+          "matched_fixture_only": 4733,
+          "original_by_design": 304,
+          "dead_certified": 42,
+          "unreviewed": 154
+        },
+        "START": {
+          "matched_route": 36508,
+          "matched_fixture_only": 5881,
+          "original_by_design": 399,
+          "dead_certified": 458,
+          "unreviewed": 70
+        },
+        "VGAME": {
+          "matched_route": 71696,
+          "matched_fixture_only": 12155,
+          "original_by_design": 1009,
+          "dead_certified": 96,
+          "other_reviewed": 3,
+          "unreviewed": 109
         }
       }
     }
@@ -676,5 +792,35 @@
         "evidence": "interleaved A/B, two runs each, median frame 15.2 to 15.5 ms, p95 about 21 ms, 30% and 33% over 16.7 ms (legacy: every frame, median 23 ms)"
       }
     ]
-  }
+  },
+  "phases_p2_legacy": [
+    {
+      "item": "Tooling: name leads, matched-routine runtime and its random-state lockstep",
+      "weight": 4.5,
+      "done": 1.0,
+      "kind": "estimate",
+      "evidence": "tools/reimp_names.py, src/matched, tests/func_lockstep.c (planted defects caught), pipeline step 7."
+    },
+    {
+      "item": "Routines named and explained in the repository",
+      "weight": 31.5,
+      "done": "census_matched_bytes",
+      "kind": "measured",
+      "evidence": "Previous all-code measure, kept here on purpose (21 Oct 2026): naming and explaining is owed for the whole code inventory, including reviewed static code and error paths no route runs, which the gameplay score leaves out. Counted as bytes of routines that have a named, explained matched equivalent: the historical census plus executed and reviewed static code outside its rows in all 17 game code files. Names that are only leads (reimp_names.py) do not count; reviewed reference entries do not count yet either."
+    },
+    {
+      "item": "Matched functions replacing translations",
+      "weight": 54.0,
+      "done": "gameplay_score",
+      "kind": "measured",
+      "evidence": "Gameplay score (owner, 21 Oct 2026): of every instruction byte a validated route capture executes in the 17 game code files, the bytes a matched body runs that a route executes (fixture-only coverage does not count), plus executed bytes of routines that stay original by design rule where docs/reference-reviewed.tsv has a reviewed entry. Census.gameplay holds the figures; the previous all-code measure stays in census and scores the naming item."
+    },
+    {
+      "item": "Code outside routes accounted for by reviewed reference entries",
+      "weight": 10,
+      "done": "accounted_for",
+      "kind": "measured",
+      "evidence": "Owner-approved completion scope, 23-24 Oct 2026: every distinct byte of the previous all-code scope outside validated route execution needs a second-read reference entry. Any supported reference status counts for this review checklist; unresolved code still needs matching or a strict dead/data certificate before Phase 2 closes. Existing item weights scaled to 90 in their original proportions; this scope addition intentionally lowers the headline score."
+    }
+  ]
 }

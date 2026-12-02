@@ -216,6 +216,15 @@ def refresh_gameplay(data, detail, reference=None):
     c["gameplay"] = g
 
 
+def refresh_p2v2(data, detail, data_dir, route_dir):
+    """The whole-binary measure (owner, 2 Dec 2026; tools/p2v2.py): every code byte, not only the executed ones.
+    Run after refresh_classes, from the byte sets it collected; writes the remaining runs to docs/p2v2-remaining.tsv."""
+    import p2v2
+    figures, runs = p2v2.run(detail, data_dir, route_dir)
+    data["census"]["p2v2"] = figures
+    p2v2.write_remaining(runs)
+
+
 def compute(data):
     c = data["census"]
     share, fixed, catalogued, closed = fixes_share()
@@ -229,6 +238,8 @@ def compute(data):
         # Part B (route B): the mean, over the stretches, of the share of frames within the budget; a stretch not measured counts as 0.
         stretches = data["partb"]["stretches"]
         measures["partb_frames_ok"] = sum(0.0 if s["over_pct"] is None else 1.0 - s["over_pct"] / 100.0 for s in stretches) / len(stretches)
+    if "p2v2" in c:
+        measures["p2v2_score"] = c["p2v2"]["credited"] / c["p2v2"]["denominator"]
     if "gameplay" in c:
         g = c["gameplay"]
         measures["gameplay_score"] = (g["matched_route_run"] + g["stays_original_reviewed"]) / g["denominator"]
@@ -306,7 +317,9 @@ def main():
         if not (a.named_cover and a.route_cover and a.data):
             ap.error("--census needs --named-cover, --route-cover and --data: credit is by the bytes named code runs")
         refresh_census(data, a.census, a.named_cover, a.data, a.route_cover)
-        refresh_gameplay(data, refresh_classes(data, a.census, a.named_cover, a.data, a.route_cover))
+        detail = refresh_classes(data, a.census, a.named_cover, a.data, a.route_cover)
+        refresh_gameplay(data, detail)
+        refresh_p2v2(data, detail, a.data, a.route_cover)
         with open(DATA, "w", encoding="utf-8", newline="\n") as f:
             json.dump(data, f, indent=2)
             f.write("\n")
@@ -339,6 +352,14 @@ def main():
               % (k["with_reviewed_entry"], k["bytes"],
                  100.0 * k["with_reviewed_entry"] / k["bytes"] if k["bytes"] else 100.0,
                  k["without_reviewed_entry"], g["reviewed_entries"]))
+    if "p2v2" in c:
+        q = c["p2v2"]
+        print("P2v2 (whole binary): %.2f%% of %d code bytes = %d matched (%d a route runs, %d only fixtures run) + %d original by design; "
+              "%d bytes excluded by certificate (dead or data); remaining %d (%s); list: docs/p2v2-remaining.tsv"
+              % (100.0 * q["credited"] / q["denominator"], q["denominator"], q["kinds"]["matched_route"] + q["kinds"]["matched_fixture_only"],
+                 q["kinds"]["matched_route"], q["kinds"]["matched_fixture_only"], q["kinds"]["original_by_design"], q["excluded"],
+                 q["remaining"], ", ".join("%s %d" % (k.replace("_", "-"), q["kinds"][k]) for k in
+                                           ("machine_option_only", "probable_dead", "needs_route", "other_reviewed", "unreviewed") if q["kinds"][k])))
     print("census: %d of %d creditable bytes (%d in all; data, original and certified-dead code left out) run by named code; %d of %d functions whole, %d in part; fixes %d of %d actionable reports; %d historical reports closed without fixes"
           % (c["matched_bytes"], c.get("creditable_bytes", c["bytes"]), c["bytes"], c["matched_functions"], c["functions"],
              c.get("partial_functions", 0), fixed, catalogued, closed))
