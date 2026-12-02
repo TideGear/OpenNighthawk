@@ -71,7 +71,7 @@ static side_t g_side[2];
  * canonical 5000h/6000h stacks retain their original addresses and aliases. */
 static const struct { const char *module; uint16_t base; } LOAD_BASES[] = {
     { "F117.COM", 0x0800 }, { "MGRAPHIC.EXE", 0x0800 }, { "MISC.EXE", 0x0800 },
-    { "ASOUND.117", 0x0800 }, { "ISOUND.117", 0x0800 }, { "RSOUND.117", 0x0800 },
+    { "ASOUND.117", 0x0800 }, { "ISOUND.117", 0x0800 }, { "RSOUND.117", 0x0800 }, { "NSOUND.117", 0x0800 },
     { "ASOUND.LOG", 0x0800 }, { "ISOUND.LOG", 0x0800 }, { "RSOUND.LOG", 0x0800 },
 };
 static int fixture_base_valid(int base)
@@ -3436,11 +3436,14 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "PLAYER.EXE", 0x0000, 0x243B, 0x000A, 4, 4, "heap grow retry DX==FFF0h check" },
     { "PLAYER.EXE", 0x0000, 0x24C0, 0x0003, 1, 1, "load SI=[bx+6] at 24C0" },
     { "PLAYER.EXE", 0x0000, 0x24DE, 0x009D, 45, 45, "signal() handler registration" },
+    { "PLAYER.EXE", 0x0000, 0x25A2, 0x0025, 16, 16, "INT 23h Ctrl-Break handler head: save state, test the pending signal, choose the chain, dispatch or restore exit", 0x25C7, 0xFFFFFFFFu },
     { "PLAYER.EXE", 0x0000, 0x25C7, 0x002A, 21, 21, "signal chain stub 025C7" },
     { "PLAYER.EXE", 0x0000, 0x25F1, 0x002C, 28, 28, "signal dispatch stub 025F1" },
     { "PLAYER.EXE", 0x0000, 0x261D, 0x0001, 1, 1, "far return tail at 261D" },
     { "PLAYER.EXE", 0x0000, 0x261E, 0x0005, 1, 1, "indirect far jump SS:[1CCCh] at 261E" },
     { "PLAYER.EXE", 0x0000, 0x2623, 0x001A, 16, 16, "signal handler dispatch wrapper at 2623" },
+    { "SETUP.EXE", 0x0000, 0x1E3B, 0x000E, 8, 8, "exit path: restore SI/ES/DS/BP, swap and complement AX, far jump through CS:003B", 0xF200, 8 },
+    { "NSOUND.117", 0x0006, 0x000E, 0x0003, 2, 2, "silent driver command stub: clear AX, far return" },
     { "PLAYER.EXE", 0x0000, 0x28EC, 0x0007, 2, 2, "clear timer resync flag [1A1Ah] and jump to 2920" },
     { "SETUP.EXE", 0x0000, 0x0A67, 0x0009, 4, 4, "call 11DE, push AX, call 179E, pop BX and return" },
     { "SETUP.EXE", 0x0000, 0x0A70, 0x001C, 12, 12, "scaled random range via 17B0, 1870 and 1942" },
@@ -3529,6 +3532,7 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "MPS_LOGO.EXE", 0x0146, 0x1C15, 0x000A, 4, 3, "heap grow retry DX==FFF0h check" },
     { "MPS_LOGO.EXE", 0x0146, 0x1C9A, 0x0003, 1, 1, "load heap descriptor SI from [BX+6]" },
     { "MPS_LOGO.EXE", 0x0146, 0x1CB8, 0x00AE, 73, 73, "signal(sig, func) handler registration", 0x0B53, 0xFFFFFFFFu },
+    { "MPS_LOGO.EXE", 0x0146, 0x1D8D, 0x0029, 18, 18, "INT 23h Ctrl-Break handler head: save state, test the pending signal, choose the chain, dispatch or restore exit", 0x1DB6, 0xFFFFFFFFu },
     { "MPS_LOGO.EXE", 0x0146, 0x1DB6, 0x002A, 22, 22, "INT 23h Ctrl-Break chain helper" },
     { "MPS_LOGO.EXE", 0x0146, 0x1DE0, 0x002C, 27, 27, "INT 23h Ctrl-Break signal trampoline" },
     { "MPS_LOGO.EXE", 0x0146, 0x1E0C, 0x0001, 1, 1, "far no-op signal handler" },
@@ -3604,6 +3608,20 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
 /* Routines whose arms end the program: the named code sets AH = 4Ch and leaves the INT 21h at `end` to
  * the original code, where the machine's DOS ends the program (here the harness answers it and the
  * fixture's code after it returns). A named routine stopped there has completed its named region. */
+/* Second and later hand-back addresses of a COVERED row whose routine leaves by more than one exit: reaching any of
+ * them (at a variable clock) credits the covered region exactly as the row's own boundary does. */
+static const struct { const char *module; uint16_t seg, ip, boundary; } COVERED_EXTRA_BOUNDARIES[] = {
+    { "PLAYER.EXE", 0x0000, 0x25A2, 0x25F1 }, { "PLAYER.EXE", 0x0000, 0x25A2, 0x2616 },
+    { "MPS_LOGO.EXE", 0x0146, 0x1D8D, 0x1DE0 }, { "MPS_LOGO.EXE", 0x0146, 0x1D8D, 0x1E05 },
+};
+static int covered_extra_boundary(int cov, uint16_t ip)
+{
+    for (unsigned k = 0; k < sizeof COVERED_EXTRA_BOUNDARIES / sizeof COVERED_EXTRA_BOUNDARIES[0]; k++)
+        if (cov >= 0 && !strcmp(COVERED_EXTRA_BOUNDARIES[k].module, COVERED[cov].module) &&
+            COVERED_EXTRA_BOUNDARIES[k].seg == COVERED[cov].seg && COVERED_EXTRA_BOUNDARIES[k].ip == COVERED[cov].ip &&
+            COVERED_EXTRA_BOUNDARIES[k].boundary == ip) return 1;
+    return 0;
+}
 static const struct { const char *module; uint16_t seg, ip, end; } PROGRAM_ENDS[] = {
     { "VGAME.EXE", 0x11B8, 0x0008, 0x0207 }, /* packed picture open failure: DOS exit */
     { "VGAME.EXE", 0x11B8, 0x0066, 0x0207 }, /* packed picture create failure: DOS exit */
@@ -59334,6 +59352,20 @@ static int fixture_chunk_42(fixture_ctx *fx)
             if (o->ip == 0x25C7) { XW16(seg[S_DS], 0x1C90, fx->back); XW16(seg[S_DS], 0x1C8E, cs); }
             XSTUB_BX_AX(0x257B, 0xF220, 0xF800, 0x3000, XRAND());
             r[R_AX] = 0xF200;
+        } else if (o->ip == 0x25A2) {
+            const unsigned k_ = (unsigned)s % 5u;
+            seg[S_SS] = 0x6000; r[R_SP] = 0x7F00;
+            XW16(cs, 0x117D, 0x5000);
+            XW16(0x5000, 0x1A88, k_ == 0u ? (uint16_t)(1u + XRAND() % 0xFFFFu) : 0u);
+            XW16(0x5000, 0x1C96, k_ == 2u ? 1u : k_ == 3u ? 2u : k_ == 4u ? (uint16_t)(2u + XRAND() % 0xFFFEu) : 0u);
+            XW16(0x5000, 0x1C98, (uint16_t)XRAND());
+            r[R_AX] = (uint16_t)XRAND(); r[R_DX] = (uint16_t)XRAND();
+            /* each exit gets a stub that unwinds the handler's four pushes (and the frame helper's SUB SP,4) and returns */
+            { static const uint8_t frame_[] = { 0x83, 0xC4, 0x04, 0x5A, 0x1F, 0x58, 0x58, 0xC3 }, tail_[] = { 0x5A, 0x1F, 0x58, 0x58, 0xC3 };
+              for (unsigned q_ = 0; q_ < sizeof frame_; q_++) XW8(cs, (uint16_t)(0x25C7u + q_), frame_[q_]);
+              for (unsigned q_ = 0; q_ < sizeof tail_; q_++) { XW8(cs, (uint16_t)(0x25F1u + q_), tail_[q_]); XW8(cs, (uint16_t)(0x2616u + q_), tail_[q_]); } }
+            g_nend = 3; g_end_lo[0] = 0x25C7; g_end_hi[0] = 0x25CF;
+            g_end_lo[1] = 0x25F1; g_end_hi[1] = 0x25F6; g_end_lo[2] = 0x2616; g_end_hi[2] = 0x261B;
         } else if (o->ip == 0x261E) {
             seg[S_SS] = 0x6000;
             XW16(seg[S_SS], 0x1CCC, 0xF200); XW16(seg[S_SS], 0x1CCE, cs); XW8(cs, 0xF200, 0xC3);
@@ -59379,7 +59411,13 @@ static int fixture_chunk_43(fixture_ctx *fx)
     uint32_t rng_ = (uint32_t)routine_seed(seed, o) + (uint32_t)s * 2654435761u;
 
     if (!strcmp(o->module, "SETUP.EXE") && o->seg == 0) {
-        if (o->ip == 0x0A67) {
+        if (o->ip == 0x1E3B) {
+            seg[S_SS] = 0x6000; r[R_SP] = 0x7F00;
+            XW16(cs, 0x003B, 0xF200); XW16(cs, 0x003D, cs);
+            { static const uint8_t back_[] = { 0x83, 0xEC, 0x08, 0xC3 };   /* the four POPs ate the return word: SUB SP,8 puts it back under the RET */
+              for (unsigned q_ = 0; q_ < sizeof back_; q_++) XW8(cs, (uint16_t)(0xF200u + q_), back_[q_]); }
+            g_nend = 1; g_end_lo[0] = 0xF200; g_end_hi[0] = 0xF204;
+        } else if (o->ip == 0x0A67) {
             g_dos = 1;
             XSTUB_BX_AX(0x179E, 0xF200, 0xF800, XRAND(), XRAND());
         } else if (o->ip == 0x0A70) {
@@ -59904,6 +59942,19 @@ static int fixture_chunk_44(fixture_ctx *fx)
             XW8(cs, 0x0B53, 0x8B); XW8(cs, 0x0B54, 0xE5); XW8(cs, 0x0B55, 0x5D); XW8(cs, 0x0B56, 0xCB);   /* mov sp,bp; pop bp; retf */
             g_dos = 1;
             g_nend = 1; g_end_lo[0] = 0x0B53; g_end_hi[0] = 0x0B57;
+        } else if (o->seg == 0x0146 && o->ip == 0x1D8D) {
+            const unsigned k_ = (unsigned)s % 7u;
+            seg[S_SS] = 0x6000; r[R_SP] = 0x7F00;
+            XW16(cs, 0x010B, 0x5000);
+            XW16(0x5000, 0x0226, k_ == 0u ? (uint16_t)(1u + XRAND() % 0xFFFFu) : 0u);
+            XW16(0x5000, 0x044A, k_ == 2u || k_ == 6u ? 1u : k_ == 3u ? 2u : k_ == 4u ? (uint16_t)(2u + XRAND() % 0xFFFEu) : 0u);
+            XW16(0x5000, 0x044C, (k_ == 5u || k_ == 6u) ? (uint16_t)(1u + XRAND() % 0xFFFFu) : 0u);
+            r[R_AX] = (uint16_t)XRAND(); r[R_DX] = (uint16_t)XRAND();
+            { static const uint8_t frame_[] = { 0x83, 0xC4, 0x04, 0x5A, 0x1F, 0x58, 0x58, 0xC3 }, tail_[] = { 0x5A, 0x1F, 0x58, 0x58, 0xC3 };
+              for (unsigned q_ = 0; q_ < sizeof frame_; q_++) XW8(cs, (uint16_t)(0x1DB6u + q_), frame_[q_]);
+              for (unsigned q_ = 0; q_ < sizeof tail_; q_++) { XW8(cs, (uint16_t)(0x1DE0u + q_), tail_[q_]); XW8(cs, (uint16_t)(0x1E05u + q_), tail_[q_]); } }
+            g_nend = 3; g_end_lo[0] = 0x1DB6; g_end_hi[0] = 0x1DBE;
+            g_end_lo[1] = 0x1DE0; g_end_hi[1] = 0x1DE5; g_end_lo[2] = 0x1E05; g_end_hi[2] = 0x1E0A;
         } else if (o->seg == 0x0146 && o->ip == 0x1DB6) {
             seg[S_DS] = 0x5000; seg[S_SS] = 0x6000; r[R_SP] = 0x7F00;
             XW16(seg[S_DS], 0x0442, fx->back);
@@ -61635,6 +61686,7 @@ int main(int argc, char **argv)
                 g_m.cpu.seg[S_CS] == cs && g_m.cpu.ip == COVERED[g_cov].boundary &&
                 (COVERED[g_cov].clocks == 0xFFFFFFFFu ||
                  g_m.cpu.icount == 1000 + COVERED[g_cov].clocks)) ||
+                (g_cov >= 0 && g_m.cpu.seg[S_CS] == cs && covered_extra_boundary(g_cov, g_m.cpu.ip)) ||
                 (g_cov >= 0 && program_end_reached(o, &g_m.cpu, cs)) ||
                 (g_cov >= 0 && wake_stop_reached(&g_m.cpu, cs)));
             if (nc_out) memset(g_nc_fall, 0, sizeof g_nc_fall);

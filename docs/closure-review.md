@@ -124,3 +124,23 @@ Because route captures only executed AdLib gameplay extensively, the remaining `
 (`2,999` B `.117`, `555` B `.LOG`, `196` B `MGRAPHIC`, `3` B `NSOUND.117`, `141` B bound slots / `MPS_LOGO` thunks,
 `78` B `PLAYER`/`MPS_LOGO` `INT 23h` prologues, `14` B `SETUP 0000:1E3B`, `42` B CRT exit-255 / DGROUP gaps) stay
 explicitly marked `unresolved` here rather than being hidden or force-closed.
+
+## Wave C1 checkpoint (1 December 2026, late): four routines matched, caller domain audited
+
+**Matched, proved and adopted** (`docs/census-code.tsv`, `src/matched/matched.c`, `tests/func_lockstep.c`): PLAYER `0000:25A2` (37 B) and
+MPS_LOGO `0146:1D8D` (41 B), the two INT 23h handler heads (one table-driven helper); SETUP `0000:1E3B` (14 B); NSOUND.117 `0006:000E` (3 B).
+Evidence: five seeds (`0x5EED0F117A`, 1, 2, 3, 4) at `--states 4000` with `--only`, **0 mismatching**; compared states per seed about
+4,550 / 4,560 / 4,220 / 3,999 (1-3 random-state skips on the NSOUND stub per seed), full instruction coverage reported for every region (16/16, 18/18, 8/8, 2/2).
+The INT 23h heads leave by three addresses, so `tests/func_lockstep.c` gained `COVERED_EXTRA_BOUNDARIES` (an exact-address credit for the
+second and third exit; nothing is relaxed). Re-run `py -I tools/closure_review.py` after the adoption: unresolved sites **290 -> 288**
+(`vector-set` unresolved 17 -> 15), unresolved flow-gap bytes **4,028 -> 3,933** (exactly the 95 B). `py tools/progress.py --title` still reads P2 100.00%.
+
+**`.117` dispatcher input domain** (`tools/sound_caller_audit.py --data DIR`, read-only): every far call to the id-raising slot of VGAME, START, END, PLAYER,
+SETUP and MPS_LOGO, plus VGAME's gated wrapper `D3F9` callers (27, one computed site read by hand: `0Dh`/`10h`), pushes an immediate or a zeroing
+idiom. Ids seen: VGAME 0, 4-20, 23-25, 32, 40-45; START 0, 2, 26-31, 33, 34; END 0, 2, 26, 28, 36-39; PLAYER 0, 2, 3; SETUP 0, 1; MPS_LOGO 0, 2 -
+all within 0..45 and none negative, so the signed `JG` never admits a table word before the table for the shipped callers. Limits: the slot-to-dispatcher
+binding is taken from the existing sound map for VGAME and START and from the call shape (ids 0..45 pushed) for the others; DSWAP calls no id slot of this shape.
+
+**Still open in Wave C1:** the mechanical closure of the remaining `REVIEWED`/`GAPS` classes (15 `vector-set`, 3 `mouse-callback`, 40 `ind-cell`, 28 `ind-reg`,
+58 `ivt-write`, 90 `slot-table`, 54 `ind-mem`; 85 B bound `EA` slots, 56 B MPS_LOGO `00DA` thunks, 42 B CRT exit-255/DGROUP gaps) has not been done: each needs a read
+against the original bytes. Waves C2-C5 not started.

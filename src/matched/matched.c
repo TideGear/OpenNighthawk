@@ -34,6 +34,7 @@
    hash. Defined here, not in matched.h: an edit to matched.h moves the interpreter key of the gate. */
 #define F117_COM_47304 0xAF5D90BFD3B4CFDEULL
 #define MGRAPHIC_47304 0x96C8EC37FF154CA3ULL
+#define NSOUND_117_47304 0xC7468D6120D3FA20ULL
 #define MISC_47304 0x377D5976F04E2063ULL
 #define ASOUND_117_47304 0x9CD012D9D4A2CF30ULL
 #define ISOUND_117_47304 0x10F8563448FCD578ULL
@@ -111380,6 +111381,98 @@ static int player_signal_ljmp_0261e(machine_t *m)
     return 1;
 }
 
+/* INT 23h (Ctrl-Break) handler head, PLAYER 0000:25A2 and MPS_LOGO 0146:1D8D (37 and 41 bytes): the same C-runtime
+ * signal(SIGINT) handler in both programs. It saves AX, the flags (LAHF) and DX, loads the program's data segment
+ * from a CS cell, and picks one of three exits by the pending-signal word at DS:lo/hi:
+ *   - the flag word is nonzero (PLAYER only: [1A88]; MPS_LOGO: [0226]) -> frame helper (SUB SP,4, next routine);
+ *   - the pending value is above 1 (MPS_LOGO also when its high word is nonzero) -> dispatch trampoline `big`;
+ *   - the pending value is nonzero -> restore tail `zero_exit`;
+ *   - otherwise the frame helper.
+ * The routine ends where the neighbouring matched entry begins (`frame` + 3 after its own SUB SP,4). */
+typedef struct {
+    uint16_t cs_ds, flag, lo, hi;           /* CS cell holding DS; flag word, pending value low/high words */
+    uint16_t after_flag, at_hi, at_cmp, at_or;  /* resume addresses between the tests */
+    uint16_t big, zero_exit, frame;         /* the three exits */
+    int test_hi;                            /* MPS_LOGO also tests the high word first */
+} int23_head;
+static const int23_head PLAYER_INT23 = { 0x117D, 0x1A88, 0x1C96, 0x1C98, 0x25B4, 0, 0x25BB, 0x25C0, 0x25F1, 0x2616, 0x25C4, 0 };
+static const int23_head MPS_LOGO_INT23 = { 0x010B, 0x0226, 0x044A, 0x044C, 0x1D9F, 0x1DA6, 0x1DAA, 0x1DAF, 0x1DE0, 0x1E05, 0x1DB3, 1 };
+
+static int int23_handler_head(machine_t *m, const int23_head *h)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 9)) return 0;
+    cpu_push16(c, c->r[R_AX]);
+    set_r8(c, R_AH, (uint8_t)((c->flags & (F_CF | F_PF | F_AF | F_ZF | F_SF)) | 0x02u));
+    x86_push_reg(c, R_AX);
+    cpu_push16(c, c->seg[S_DS]);
+    x86_push_reg(c, R_DX);
+    c->r[R_AX] = seg_read16(c, c->seg[S_CS], h->cs_ds);
+    c->seg[S_DS] = c->r[R_AX];
+    alu_op(c, 7, ds_get(c, h->flag), 0, 1);
+    c->icount += 9;
+    if (x86_cond(c, 4)) {                   /* flag word zero: test the pending value */
+        SM4_NEED(2, h->after_flag);
+        c->r[R_AX] = ds_get(c, h->lo);
+        c->r[R_DX] = ds_get(c, h->hi);
+        c->icount += 2;
+        if (h->test_hi) {
+            SM4_NEED(2, h->at_hi);
+            c->r[R_DX] = (uint16_t)alu_op(c, 1, c->r[R_DX], c->r[R_DX], 1);
+            c->icount += 2;
+            if (x86_cond(c, 5)) { c->ip = h->big; return 1; }
+        }
+        SM4_NEED(2, h->at_cmp);
+        alu_op(c, 7, c->r[R_AX], 1, 1);
+        c->icount += 2;
+        if (x86_cond(c, 7)) { c->ip = h->big; return 1; }
+        SM4_NEED(2, h->at_or);
+        c->r[R_AX] = (uint16_t)alu_op(c, 1, c->r[R_AX], c->r[R_AX], 1);
+        c->icount += 2;
+        if (x86_cond(c, 5)) { c->ip = h->zero_exit; return 1; }
+    }
+    SM4_NEED(1, h->frame);                  /* SUB SP,4 */
+    c->r[R_SP] = (uint16_t)alu_sub(c, c->r[R_SP], 4, 1, 0);
+    c->icount += 1;
+    c->ip = (uint16_t)(h->frame + 3u);
+    return 1;
+}
+
+static int player_int23_handler_025a2(machine_t *m) { return int23_handler_head(m, &PLAYER_INT23); }
+static int mps_logo_int23_handler_01d8d(machine_t *m) { return int23_handler_head(m, &MPS_LOGO_INT23); }
+
+/* SETUP 0000:1E3B (14 bytes): the exit path that restores SI, ES, DS and BP from the stack, swaps and complements
+ * AX, then far-jumps through the CS cell at 003B. */
+static int setup_exit_restore_01e3b(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 8)) return 0;
+    c->r[R_SI] = cpu_pop16(c);
+    c->seg[S_ES] = cpu_pop16(c);
+    c->seg[S_DS] = cpu_pop16(c);
+    c->r[R_BP] = cpu_pop16(c);
+    const uint8_t al = get_r8(c, R_AL), ah = get_r8(c, R_AH);
+    set_r8(c, R_AL, ah);
+    set_r8(c, R_AH, al);
+    c->r[R_AX] = (uint16_t)~c->r[R_AX];
+    c->r[R_SI] = 0x003B;
+    c->ip = seg_read16(c, c->seg[S_CS], 0x003B);
+    c->seg[S_CS] = seg_read16(c, c->seg[S_CS], 0x003D);
+    c->icount += 8;
+    return 1;
+}
+
+/* NSOUND.117 0006:000E (3 bytes): the silent driver's command stub, XOR AX,AX / RETF. */
+static int nsound_117_return_zero_0000e(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 2)) return 0;
+    c->r[R_AX] = (uint16_t)alu_op(c, 6, c->r[R_AX], c->r[R_AX], 1);
+    far_ret(c);
+    c->icount += 2;
+    return 1;
+}
+
 static int player_signal_dispatch_02623(machine_t *m)
 {
     cpu_t *c = &m->cpu;
@@ -119434,6 +119527,7 @@ static const recomp_override MATCHED[] = {
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x097F, asound_117_speech_097f_stub, "speech command 097F: select 09BA or 09C8 by CS:[000E] bit 0 and jump to 09F2", 1 },
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x0998, asound_117_speech_1f40_stub, "speech command 0998: set AX=1F40, BX=09D6 and jump to 09F2", 1 },
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x09A1, asound_117_speech_1f40_stub, "speech command 09A1: set AX=1F40, BX=09E4 and jump to 09F2", 1 },
+    { "matched", "NSOUND.117", NSOUND_117_47304, 0x0006, 0x000E, nsound_117_return_zero_0000e, "silent driver stub: xor ax,ax; retf", 2 },
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x09F2, asound_117_cmd_09f2, "speech dispatch 09F2: Sound Blaster command 6 or AdLib counter-2 sequence", 1 },
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x0B00, st4_near_ret_only, "near return tail at 0B00", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x00C0, st4_near_ret_only, "near return tail at 00C0", 1 },
@@ -119679,6 +119773,7 @@ static const recomp_override MATCHED[] = {
     { "matched", "PLAYER.EXE", PLAYER_47304, 0x0000, 0x243B, player_heap_retry_0241c, "heap grow retry DX==FFF0h check", 1 },
     { "matched", "PLAYER.EXE", PLAYER_47304, 0x0000, 0x24C0, player_heap_si_024c0, "load SI=[bx+6] at 24C0", 1 },
     { "matched", "PLAYER.EXE", PLAYER_47304, 0x0000, 0x24DE, player_signal_set_024de, "signal() handler registration", 1 },
+    { "matched", "PLAYER.EXE", PLAYER_47304, 0x0000, 0x25A2, player_int23_handler_025a2, "INT 23h Ctrl-Break handler head", 1 },
     { "matched", "PLAYER.EXE", PLAYER_47304, 0x0000, 0x25C7, player_signal_stub_025c7, "signal chain stub 025C7", 2 },
     { "matched", "PLAYER.EXE", PLAYER_47304, 0x0000, 0x25F1, player_signal_stub_025f1, "signal dispatch stub 025F1", 2 },
     { "matched", "PLAYER.EXE", PLAYER_47304, 0x0000, 0x261D, player_signal_retf_0261d, "far return tail at 261D", 2 },
@@ -119727,6 +119822,7 @@ static const recomp_override MATCHED[] = {
     { "matched", "SETUP.EXE", SETUP_47304, 0x0000, 0x172B, setup_exit_null_0172b, "exit null-pointer check forcing code FFh", 1 },
     { "matched", "SETUP.EXE", SETUP_47304, 0x0000, 0x1735, setup_exit_null_0172b, "exit null-pointer force code FFh arm", 1 },
     { "matched", "SETUP.EXE", SETUP_47304, 0x0000, 0x174B, setup_epilogue_0174b, "pop DI/SI/BP and return at 174B", 1 },
+    { "matched", "SETUP.EXE", SETUP_47304, 0x0000, 0x1E3B, setup_exit_restore_01e3b, "exit path restoring SI/ES/DS/BP, far jump via CS:003B", 1 },
     { "matched", "SETUP.EXE", SETUP_47304, 0x0000, 0x196E, setup_ff_msgbanner_0196e, "emit FF runtime message banner via 1BED", 1 },
     { "matched", "SETUP.EXE", SETUP_47304, 0x0000, 0x198E, setup_exit_code2_0198e, "runtime error code 2 jump to 15DE", 1 },
     { "matched", "SETUP.EXE", SETUP_47304, 0x0000, 0x1C40, setup_exit_code2_0198e, "alloc failure AX=CX jump to 15DE", 1 },
@@ -119784,6 +119880,7 @@ static const recomp_override MATCHED[] = {
     { "matched", "MPS_LOGO.EXE", MPS_LOGO_47304, 0x0146, 0x1C15, mps_logo_0146_1c15, "heap grow retry DX==FFF0h check", 1 },
     { "matched", "MPS_LOGO.EXE", MPS_LOGO_47304, 0x0146, 0x1C9A, mps_logo_0146_1c9a, "load heap descriptor SI from [BX+6]", 1 },
     { "matched", "MPS_LOGO.EXE", MPS_LOGO_47304, 0x0146, 0x1CB8, mps_logo_0146_1cb8, "signal(sig, func) handler registration", 2 },
+    { "matched", "MPS_LOGO.EXE", MPS_LOGO_47304, 0x0146, 0x1D8D, mps_logo_int23_handler_01d8d, "INT 23h Ctrl-Break handler head", 1 },
     { "matched", "MPS_LOGO.EXE", MPS_LOGO_47304, 0x0146, 0x1DB6, mps_logo_0146_1db6, "INT 23h Ctrl-Break chain helper", 2 },
     { "matched", "MPS_LOGO.EXE", MPS_LOGO_47304, 0x0146, 0x1DE0, mps_logo_0146_1de0, "INT 23h Ctrl-Break signal trampoline", 2 },
     { "matched", "MPS_LOGO.EXE", MPS_LOGO_47304, 0x0146, 0x1E0C, mps_logo_0146_1e0c, "far no-op signal handler", 2 },
