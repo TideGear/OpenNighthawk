@@ -7,14 +7,19 @@ sprite proofs, many staged findings) is archived unedited in [docs/archive/hando
 [docs/archive/handoff-log-20261110.md](docs/archive/handoff-log-20261110.md). Every owner report is a row in [docs/owner-issues.md](docs/owner-issues.md); the margin work's facts, proofs and limits are in
 [docs/wide-margin-audit.md](docs/wide-margin-audit.md) (read its last sections first); renderer measurements are the end of [docs/gpu-compositor.md](docs/gpu-compositor.md).
 
-**P2 checkpoint, 1 December afternoon (Batch 1 classification & reference review): P2 99.82%.**
-Classified verified non-code pads/relocs in `docs/census-data.tsv` (`START 0x081E4` 1B NOP, `MPS_LOGO 0x02ECF` 1B pad, `SETUP 0x027AE` 1463->1464B trailing NUL, `PLAYER 0x0117D` 3B and `END 0x04EB9` 3B relocated DGROUP pointers after non-returning `_amsg_exit`), certified dead `_output` `%X`/`%x`/`%o` radix setup `PLAYER 0x01D58` (53B) in `docs/census-dead-ranges.tsv`, and added 18 verified entries (110B) to `docs/reference-reviewed.tsv` after cleaning stale `START:8FC6`/`END:4EBC` lines from `shard_0.cov`/`shard_7.cov`.
-- Verified `py -m unittest tests/test_progress.py tests/test_census_classify.py tests/test_encoded_code.py tests/test_closure_review.py` (89/89 OK) and refreshed `docs/progress.json` from `private/p2-codex-build/named-cover-full/`:
-  - **P1:** `100.00%` | **P2:** `99.82%` | **P3:** `93.40%` | **All:** `98.28%`
-  - **Gameplay:** `99.86%` (`163,680 / 163,907`; `227` remaining route-run bytes in timer wake hand-backs + `END 0x4204`, `START 0x9D65`, `VGAME 0xE8F1/0x11D87/0x146F5`).
+**P2 checkpoint, 1 December afternoon (Batch 2 `patched_end` coverage fix): P2 99.84%.**
+Exempted two unpatched, directly executed code ranges in `tests/func_lockstep.c` (`patched_end`, line 4317) that were previously suppressed from `g_nc_track`: `END.EXE 0x5D3E..0x5DAA` under `END.EXE:5C6C` (+103 B) and `PLAYER.EXE 0x1F70..0x1FD0` under `PLAYER.EXE:135A`/`1376` (+85 B). Rebuilt `build/func_lockstep.exe`, verified 5 seeds (`0x5EED0F117A`, 1–4) at `--states 4000` (`END.EXE:5C6C`, `PLAYER.EXE:135A`, `PLAYER.EXE:1376`: 0 mismatches), ran `check_observer_collisions.py` (PASS, 0 collisions), `build/func_lockstep.exe --check-module-rules` (passed), and 89 Python unit tests (OK), and refreshed `docs/progress.json` from `private/p2-codex-build/named-cover-full/`.
+- **Measured progress (`docs/progress.json`):**
+  - **P1:** `100.00%` | **P2:** `99.84%` | **P3:** `93.40%` | **All:** `98.28%`
+  - **Gameplay:** `99.86%` (`163,680 / 163,907`; `227` remaining route-run bytes).
   - **Accounted for:** `100.00%` (`48,045 / 48,045`, `0` without reviewed entry, `1,970` entries).
-  - **All-code naming:** `99.65%` (`208,202 / 208,926` creditable bytes; `724` B remaining: `712` census + `12` supplemental).
-- Next: Batch 2 — close remaining timer wake-split continuations, `_write`/`abort`/rank-badge fixture gaps, and final acceptance gate. Preserve owner edits `tools/sound_board_page.py`, `tools/sound_board_template.html`, untracked `1`, and `docs/p2-completion-plan.md`.
+  - **All-code naming:** `99.74%` (`208,390 / 208,926` creditable bytes; `536` B remaining: `524` census + `12` supplemental).
+- **Exact remaining P2 work to verified 100.00%:**
+  1. **Timer wake-split continuations (224 B route-run):** `START 0x8CE6` (`0x8CEA` 29B), `END 0x4BCA` (`0x4BCE` 29B), `SETUP 0x0FFE` (`0x1002` 29B), `VGAME 0x1C0E` (`0x1C50` 29B), `VGAME 0x1D54` (`0x1D6A` 28B), `START 0x8DA4` (`0x8DBA` 28B), `END 0x4C88` (`0x4C9E` 28B), `PLAYER 0x26FD` (`0x270C` 21B) — register post-`out 43h`/`out 40h` wake continuation entries.
+  2. **Remaining branch/tail fixtures & small gaps (~300 B census + 12 B supplemental):** `END 0x028ED` (`rank5` 68B), `VGAME 0x01EB0` (`flight_blank_view` 53B), `END 0x02476` (25B, `[0x6982]=0`), plus small 1–11 B tails/arms (`VGAME`, `START`, `END`, `PLAYER`, `MPS_LOGO`, `DSWAP`, `SETUP`) and the 5 decoded SETUP NOPs (`0x1EA0, 0x1FA9, 0x1FB6, 0x1FBC, 0x1FC2`).
+  3. **Closure audit (`docs/closure-review.md`):** resolve the remaining 323 unresolved indirect sites / sound-driver tables (`docs/p2-final-audit.md`).
+  4. **Final acceptance gate:** full `.\tools\build.cmd` (all targets), full `ctest --test-dir build --output-on-failure`, whole-table `func_lockstep_par.py` + final `progress.py --census ...`, route parity and presentation gates on the exact final snapshot.
+- Owner edits `tools/sound_board_page.py`, `tools/sound_board_template.html`, untracked `1`, and `docs/p2-completion-plan.md` remain untouched.
 
 ### When Phase 2 work resumes
 

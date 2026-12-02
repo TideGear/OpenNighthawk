@@ -4314,7 +4314,10 @@ static int run_to_ret(cpu_t *a, uint16_t entry_sp, int kind, int *steps, uint16_
             int patched_end = 0;
             for (int k = 0; k < g_nend && !patched_end; k++)
                 if (from_cs == cs && here >= g_end_lo[k] && here < g_end_hi[k] &&
-                    !(entry_is("VGAME.EXE", 0x0000, 0xEE8E) && here >= 0xF0CC && here < 0xF0F4))
+                    !(entry_is("VGAME.EXE", 0x0000, 0xEE8E) && here >= 0xF0CC && here < 0xF0F4) &&
+                    !(entry_is("END.EXE", 0x0000, 0x5C6C) && here >= 0x5D3E && here < 0x5DAA) &&
+                    !((entry_is("PLAYER.EXE", 0x0000, 0x135A) || entry_is("PLAYER.EXE", 0x0000, 0x1376)) &&
+                      here >= 0x1F70 && here < 0x1FD0))
                     patched_end = 1;
             if (!g_nc_in_callee && (!depth_before || (kind == 3 && depth_before == 1)) && !patched_end &&
                 from_cs == cs && lin < g_nc_size &&
