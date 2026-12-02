@@ -803,23 +803,166 @@ def stack_stub_verdict(site, M):
     m = ins.modrm
     if ins.kind != K_CALLIND or m is None or m.is_reg or m.reg != 3 or m.rm != 6 or m.mod == 0:
         return None
-    d = m.disp if m.disp < 0x8000 else m.disp - 0x10000
+    d = ((m.disp + 0x80) & 0xFF) - 0x80 if m.mod == 1 else m.disp
     if d >= 0:
         return None
     seen = set()
-    for p, s_, ip_, pi in M.back(site["lin"], 60):
+    pos_ = M.index[site["lin"]]
+    window = []
+    for k_ in range(pos_ - 1, max(0, pos_ - 80), -1):         # the 80 known instructions before the call by address (the two arms of the CB store are not contiguous)
+        l_ = M.lins[k_]
+        window.append((l_, M.k.insns[l_][0], M.k.insns[l_][1], M.k.insns[l_][2]))
+    for p, s_, ip_, pi in window:
         pm = pi.modrm
         if pi.op == 0xC6 and pm and not pm.is_reg and pm.rm == 6 and pm.mod == 1 and pi.imm in (0xCD, 0xCB):
             seen.add(pi.imm)
-        elif pi.op == 0x8C and pm and not pm.is_reg and pm.reg == 2 and pm.rm == 6 and pm.mod == 1 and (pm.disp & 0xFFFF) == ((d + 2) & 0xFFFF):
+        elif pi.op == 0x8C and pm and not pm.is_reg and pm.reg == 2 and pm.rm == 6 and pm.mod == 1 and ((pm.disp + 0x80) & 0xFF) - 0x80 == d + 2:
             seen.add("ss")
         elif pi.op == 0x8D and pm and not pm.is_reg and pm.rm == 6 and pm.mod == 1:
             seen.add("lea")
-        elif pi.op == 0x89 and pm and not pm.is_reg and pm.rm == 6 and pm.mod == 1 and pm.reg == 0 and (pm.disp & 0xFFFF) == (d & 0xFFFF):
+        elif pi.op == 0x89 and pm and not pm.is_reg and pm.rm == 6 and pm.mod == 1 and pm.reg == 0 and ((pm.disp + 0x80) & 0xFF) - 0x80 == d:
             seen.add("ptr")
     if seen >= {0xCD, 0xCB, "ss", "lea", "ptr"}:
         return "closed", "int86 / intdos thunk: the target is the INT n / RETF stub the routine assembles on its own stack frame (MOV byte [bp+x],0CDh and 0CBh, SS and LEA stored into [bp%+d]): the transfer is the software interrupt n named by the caller's argument, a DOS/BIOS service" % d
     return None
+
+
+def dead_far_cell_verdict(site, M):
+    """A far call through the cell pair [O], [O+2] whose segment word is tested by MOV CX,[O+2] / JCXZ before the call, where the segment word is static 0
+    and every writer of it (MOV [O+2],CS) lies behind CMP word [O],0 / JE and the offset word O is static 0, never written, never addressed: the segment
+    stays 0, the JCXZ always skips the call."""
+    if site.get("lin") is None:
+        return None
+    seg, ip, ins = M.ins(site["lin"])
+    d = direct_mem(ins)
+    if ins.kind != K_CALLIND or not d or ins.modrm.reg != 3:
+        return None
+    o, sg = d[0], (d[0] + 2) & 0xFFFF
+    base = M.seg_value(d[1], seg)
+    so, ss_ = M.static_word(base, o), M.static_word(base, sg)
+    if not so or not ss_ or so[0] != 0 or ss_[0] != 0 or M.writers().get(o) or M.address_taken(o):
+        return None
+    jz = False
+    for p, s_, ip_, pi in M.back(site["lin"], 8):
+        if pi.op == 0xE3:
+            prev = M.back(p, 1)
+            dm = direct_mem(prev[0][3]) if prev else None
+            jz = bool(prev and prev[0][3].op == 0x8B and dm and dm[0] == sg and prev[0][3].modrm.reg == 1)
+            break
+    if not jz:
+        return None
+    ws = M.writers().get(sg, [])
+    if not ws:
+        if M.address_taken(sg):
+            return None
+        return "closed", "dead far call: guarded by MOV CX,[%04X] / JCXZ; both words of the cell are static 0, never written and never addressed in the module, so the segment word stays 0 and the call never runs" % sg
+    for w in ws:
+        if w[3].op != 0x8C or w[3].modrm.reg != 1:
+            return None
+        okw = False
+        for p, s_, ip_, pi in M.back(w[0], 6):
+            nx = M.k.insns.get(p + pi.length)
+            dm = direct_mem(pi)
+            if pi.op in (0x81, 0x83) and pi.modrm and pi.modrm.reg == 7 and dm and dm[0] == o and pi.imm == 0 and nx and nx[2].op == 0x74 and nx[2].target > w[2]:
+                okw = True
+                break
+        if not okw:
+            return None
+    return "closed", "dead far call: guarded by MOV CX,[%04X] / JCXZ; the segment word is static 0 and is only written (MOV [%04X],CS at %s) behind CMP word [%04X],0 / JE, and the offset word is static 0, never written and never addressed, so the call never runs" % (
+        sg, sg, ", ".join("%04X:%04X" % (w[1], w[2]) for w in ws), o)
+
+
+def cell_idiom_verdict(site, M):
+    """Two cell idioms that are returns / chains, not computed transfers: (1) JMP [cell] / LJMP [cell] whose every writer is POP [cell] (the routine
+    stashes its own return address and leaves through it, the stack-check and far-call helpers); (2) an LJMP / LCALL [cell] chain through the vector saved
+    from the vector table: every writer of both words stores a register read from the vector table (a saved original handler)."""
+    if site.get("lin") is None:
+        return None
+    seg, ip, ins = M.ins(site["lin"])
+    d = direct_mem(ins)
+    if not d or ins.kind not in (K_JMPIND, K_CALLIND):
+        return None
+    far = ins.modrm.reg in (3, 5)
+    words = [d[0]] + ([(d[0] + 2) & 0xFFFF] if far else [])
+    ws = [w for c_ in words for w in M.writers().get(c_, [])]
+    if not ws:
+        return None
+    if all(w[3].op == 0x8F for w in ws) and ins.kind == K_JMPIND:
+        return "closed", "returns through the address the routine POPped into [%04X]%s (%s): a RET-style transfer to the caller's continuation" % (
+            d[0], " and [%04X]" % words[1] if far else "", ", ".join("%04X:%04X" % (w[1], w[2]) for w in ws))
+    if far and all(vec_read_source(M, w[0]) for w in ws):
+        return "closed", "chains to the original vector saved in [%04X]/[%04X]: every writer stores a word read from the vector table (%s)" % (
+            words[0], words[1], ", ".join("%04X:%04X" % (w[1], w[2]) for w in ws))
+    return None
+
+
+def callback_arg_verdict(site, M, inv, K):
+    """CALL near [BP+d] of a stacked argument, behind CMP word [BP+d],0 / JE: every near caller of the routine pushes, for that argument, either zero or an
+    immediate (or a register loaded with one) naming an inventoried entry."""
+    if site.get("lin") is None:
+        return None
+    seg, ip, ins = M.ins(site["lin"])
+    m = ins.modrm
+    if ins.kind != K_CALLIND or m is None or m.is_reg or m.reg != 2 or m.rm != 6 or m.mod != 1 or m.disp < 4 or m.disp >= 0x80 or m.disp & 1:
+        return None
+    idx = (m.disp - 4) // 2
+    guarded = False
+    for p, s_, ip_, pi in M.back(site["lin"], 4):
+        nx = M.k.insns.get(p + pi.length)
+        if pi.op == 0x83 and pi.modrm and not pi.modrm.is_reg and pi.modrm.rm == 6 and pi.modrm.mod == 1 and pi.modrm.disp == m.disp and pi.imm == 0 and nx and nx[2].op == 0x74:
+            guarded = True
+    if not guarded:
+        return None
+    entry = None
+    pos = M.index[site["lin"]]
+    for k in range(pos, max(0, pos - 400), -1):
+        l = M.lins[k]
+        i0 = M.k.insns[l][2]
+        if i0.op == 0x55 and M.k.insns.get(l + 1) and M.k.insns[l + 1][2].op == 0x8B and M.k.insns[l + 1][2].modrm and M.k.insns[l + 1][2].modrm.is_reg and                 M.k.insns[l + 1][2].modrm.reg == 5 and M.k.insns[l + 1][2].modrm.rm == 4:
+            entry = l
+            break
+        if i0.kind == K_RET and k < pos:
+            return None
+    if entry is None:
+        return None
+    eip = M.k.insns[entry][1]
+    callers = [l for l in M.lins if M.ins(l)[2].kind == "call" and M.ins(l)[2].target == eip and M.ins(l)[0] == M.ins(entry)[0]]
+    if not callers:
+        return None
+    parts = []
+    for cl in callers:
+        pushes = []
+        for p, s_, ip_, pi in M.back(cl, 24):
+            if 0x50 <= pi.op <= 0x57:
+                pushes.append((p, 0x100 | (pi.op & 7)))
+            elif pi.op in (0x68, 0x6A):
+                pushes.append((p, pi.imm))
+            elif pi.op == 0xFF and pi.modrm and pi.modrm.reg == 6:
+                pushes.append((p, None))
+            elif pi.kind != "normal" or pi.op in (0x83, 0x81) and pi.modrm and pi.modrm.is_reg and pi.modrm.rm == 4:
+                break
+        if len(pushes) <= idx:
+            return None
+        p, v = pushes[idx]
+        if v is None:
+            return None
+        if v >= 0x100 and v < 0x108:
+            src = reg_source(M, p, v & 7)
+            if not src:
+                return None
+            si = src[3]
+            if 0xB8 <= si.op <= 0xBF and si.op - 0xB8 == (v & 7):
+                v = si.imm
+            elif si.op in (0x31, 0x33, 0x29, 0x2B) and si.modrm and si.modrm.is_reg and si.modrm.reg == si.modrm.rm:
+                v = 0
+            else:
+                return None
+        if v != 0:
+            lin = M.ins(cl)[0] * 16 + v
+            if lin not in inv or lin not in K.insns:
+                return None
+        parts.append("%04X:%04X pushes %s" % (M.ins(cl)[0], M.ins(cl)[1], "0 (skipped by the test)" if v == 0 else "%04X" % v))
+    return "closed", "optional callback argument [BP+%d] tested against zero before the call; every caller of the routine at %04X (%s) passes zero or an inventoried entry" % (m.disp, eip, "; ".join(parts))
 
 
 def far_initterm_verdict(site, M, inv, K):
@@ -860,7 +1003,7 @@ def idiom_verdict(site, M, inv, K):
     if site.get("lin") is None:
         return None
     if site["kind"] == "ind-mem":
-        return far_initterm_verdict(site, M, inv, K) or stack_stub_verdict(site, M)
+        return far_initterm_verdict(site, M, inv, K) or stack_stub_verdict(site, M) or callback_arg_verdict(site, M, inv, K)
     if site["kind"] != "ind-reg":
         return None
     ins = M.ins(site["lin"])[2]
@@ -1229,6 +1372,8 @@ def analyse(data_dir, census, route_dir):
         s["reviewed"] = False
         name = s["module"]
         av = auto_verdict(s, inv[name], known[name], helpers[name], codesets[name]) if name in known else None
+        if av is None and s["kind"] == "ind-cell" and name in known:
+            av = dead_far_cell_verdict(s, helpers[name]) or cell_idiom_verdict(s, helpers[name])
         if av is None and s["kind"] in ("ind-reg", "ind-mem") and name in known:
             av = idiom_verdict(s, helpers[name], inv[name], known[name])
         if av is None and s["kind"] == "slot-table":
@@ -1290,6 +1435,38 @@ REVIEWED = {
     # docs/census-dead-ranges.tsv; slots 5 and 47 are named by far calls at SETUP 0x0598 0x05C3 0x06D0 0x07DE (slot 5) and 0x0633 0x075C 0x0838
     # (slot 47) whose containing functions (0562 0582 05A3 05CE 070A 0811) are referenced by no E8/E9 call, word or far pointer, are not reached by
     # a call walk from the entry 0000:1518 and ran in no route (slot review of 21 October 2026, S7 and D4).
+    "ASOUND.LOG ivt-write 0000:04CD": ("closed", "installs INT 8 with the AdLib driver's STI-first timer handler 042F (design-rule gap closed in GAPS); the segment half is stored by the next instruction from CS", []),
+    "ISOUND.117 cs-write 019C:090F": ("closed", "self-modifying operand: stores the compare immediate (CMP SI,imm) of the sequencer timer handler (CS:08F5), the engine's own variable cell; the matched record chunk and start (sfx_isr_group, 0AE6 / 090C) write it and the five-seed lockstep fixtures exempt exactly that cell", []),
+    "ISOUND.117 cs-write 019C:0921": ("closed", "self-modifying operand: stores the record cursor (the MOV SI,imm of the record chunk) (CS:0906), the engine's own variable cell; the matched record chunk and start (sfx_isr_group, 0AE6 / 090C) write it and the five-seed lockstep fixtures exempt exactly that cell", []),
+    "ISOUND.117 cs-write 019C:0B13": ("closed", "self-modifying operand: stores the compare immediate (CMP SI,imm) of the sequencer timer handler (CS:08F5), the engine's own variable cell; the matched record chunk and start (sfx_isr_group, 0AE6 / 090C) write it and the five-seed lockstep fixtures exempt exactly that cell", []),
+    "ISOUND.117 cs-write 019C:0B16": ("closed", "self-modifying operand: stores the record cursor (the MOV SI,imm of the record chunk) (CS:0906), the engine's own variable cell; the matched record chunk and start (sfx_isr_group, 0AE6 / 090C) write it and the five-seed lockstep fixtures exempt exactly that cell", []),
+    "ISOUND.117 cs-write 019C:0B1A": ("closed", "self-modifying operand: stores the record cursor (the MOV SI,imm of the record chunk) (CS:0906), the engine's own variable cell; the matched record chunk and start (sfx_isr_group, 0AE6 / 090C) write it and the five-seed lockstep fixtures exempt exactly that cell", []),
+    "ISOUND.117 cs-write 019C:0B22": ("closed", "self-modifying operand: stores the reload count (the MOV CH,imm of the sequencer timer handler) (CS:08EF), the engine's own variable cell; the matched record chunk and start (sfx_isr_group, 0AE6 / 090C) write it and the five-seed lockstep fixtures exempt exactly that cell", []),
+    "RSOUND.117 cs-write 023E:0735": ("closed", "self-modifying operand: stores the compare immediate (CMP SI,imm) of the sequencer timer handler (CS:071B), the engine's own variable cell; the matched record chunk and start (sfx_isr_group, 0AE6 / 090C) write it and the five-seed lockstep fixtures exempt exactly that cell", []),
+    "RSOUND.117 cs-write 023E:0747": ("closed", "self-modifying operand: stores the record cursor (the MOV SI,imm of the record chunk) (CS:072C), the engine's own variable cell; the matched record chunk and start (sfx_isr_group, 0AE6 / 090C) write it and the five-seed lockstep fixtures exempt exactly that cell", []),
+    "RSOUND.117 cs-write 023E:0939": ("closed", "self-modifying operand: stores the compare immediate (CMP SI,imm) of the sequencer timer handler (CS:071B), the engine's own variable cell; the matched record chunk and start (sfx_isr_group, 0AE6 / 090C) write it and the five-seed lockstep fixtures exempt exactly that cell", []),
+    "RSOUND.117 cs-write 023E:093C": ("closed", "self-modifying operand: stores the record cursor (the MOV SI,imm of the record chunk) (CS:072C), the engine's own variable cell; the matched record chunk and start (sfx_isr_group, 0AE6 / 090C) write it and the five-seed lockstep fixtures exempt exactly that cell", []),
+    "RSOUND.117 cs-write 023E:0940": ("closed", "self-modifying operand: stores the record cursor (the MOV SI,imm of the record chunk) (CS:072C), the engine's own variable cell; the matched record chunk and start (sfx_isr_group, 0AE6 / 090C) write it and the five-seed lockstep fixtures exempt exactly that cell", []),
+    "RSOUND.117 cs-write 023E:0948": ("closed", "self-modifying operand: stores the reload count (the MOV CH,imm of the sequencer timer handler) (CS:0715), the engine's own variable cell; the matched record chunk and start (sfx_isr_group, 0AE6 / 090C) write it and the five-seed lockstep fixtures exempt exactly that cell", []),
+    "ASOUND.117 ivt-write 01B6:1ACB": ("closed", "the IRQ hook (1AA5, matched) stores the handler offset its caller passes in AX: the two callers are 19B3 (LEA AX,[1B39]: the probe handler) and 1C1B (LEA AX,[1B51]: the playback handler), found by scanning the module for every E8 to 1AA5; both handlers are reviewed below as code", [(0x01B6, 0x1B39), (0x01B6, 0x1B51)]),
+    "VGAME ivt-write 0FB2:0816": ("closed", "restores INT 0 (divide error) with the old vector words the floating-point emulator bracket pushed at 0FB2:06AA (offset) and 06AF (segment) before it installed its own handler 084E at 06B8 / 06BC; the pops at 0816 / 081B and 083F / 0844 are the error-path exits of that bracket (hand review of 0FB2:06A6..0850, stack discipline across the bracket; not a mechanical proof)", []),
+    "VGAME ivt-write 0FB2:081B": ("closed", "restores INT 0 (divide error) with the old vector words the floating-point emulator bracket pushed at 0FB2:06AA (offset) and 06AF (segment) before it installed its own handler 084E at 06B8 / 06BC; the pops at 0816 / 081B and 083F / 0844 are the error-path exits of that bracket (hand review of 0FB2:06A6..0850, stack discipline across the bracket; not a mechanical proof)", []),
+    "VGAME ivt-write 0FB2:083F": ("closed", "restores INT 0 (divide error) with the old vector words the floating-point emulator bracket pushed at 0FB2:06AA (offset) and 06AF (segment) before it installed its own handler 084E at 06B8 / 06BC; the pops at 0816 / 081B and 083F / 0844 are the error-path exits of that bracket (hand review of 0FB2:06A6..0850, stack discipline across the bracket; not a mechanical proof)", []),
+    "VGAME ivt-write 0FB2:0844": ("closed", "restores INT 0 (divide error) with the old vector words the floating-point emulator bracket pushed at 0FB2:06AA (offset) and 06AF (segment) before it installed its own handler 084E at 06B8 / 06BC; the pops at 0816 / 081B and 083F / 0844 are the error-path exits of that bracket (hand review of 0FB2:06A6..0850, stack discipline across the bracket; not a mechanical proof)", []),
+    "DSWAP ind-cell 0000:0AF7": ("closed", "the data unpacker's buffer-refill callback: the cell [2470] is static 0 and is stored an inventoried refill routine (immediates 06EA and 06C1) by the unpacker's two initialisation functions before the decode loop that calls it (CMP SI,[limit] / JB / PUSH BX CX DX / CALL [cell]) runs; the same unpacker is linked into DSWAP, END and START (identical byte sequences at the call sites). Hand review of the three copies, not a mechanical proof", []),
+    "DSWAP ind-cell 0000:0BF8": ("closed", "the data unpacker's buffer-refill callback: the cell [2470] is static 0 and is stored an inventoried refill routine (immediates 06EA and 06C1) by the unpacker's two initialisation functions before the decode loop that calls it (CMP SI,[limit] / JB / PUSH BX CX DX / CALL [cell]) runs; the same unpacker is linked into DSWAP, END and START (identical byte sequences at the call sites). Hand review of the three copies, not a mechanical proof", []),
+    "END ind-cell 0000:484B": ("closed", "the data unpacker's buffer-refill callback: the cell [3F80] is static 0 and is stored an inventoried refill routine (immediates 4160 and 4137) by the unpacker's two initialisation functions before the decode loop that calls it (CMP SI,[limit] / JB / PUSH BX CX DX / CALL [cell]) runs; the same unpacker is linked into DSWAP, END and START (identical byte sequences at the call sites). Hand review of the three copies, not a mechanical proof", []),
+    "END ind-cell 0000:494C": ("closed", "the data unpacker's buffer-refill callback: the cell [3F80] is static 0 and is stored an inventoried refill routine (immediates 4160 and 4137) by the unpacker's two initialisation functions before the decode loop that calls it (CMP SI,[limit] / JB / PUSH BX CX DX / CALL [cell]) runs; the same unpacker is linked into DSWAP, END and START (identical byte sequences at the call sites). Hand review of the three copies, not a mechanical proof", []),
+    "START ind-cell 0000:88AB": ("closed", "the data unpacker's buffer-refill callback: the cell [8D6A] is static 0 and is stored an inventoried refill routine (immediates 81C6 and 819D) by the unpacker's two initialisation functions before the decode loop that calls it (CMP SI,[limit] / JB / PUSH BX CX DX / CALL [cell]) runs; the same unpacker is linked into DSWAP, END and START (identical byte sequences at the call sites). Hand review of the three copies, not a mechanical proof", []),
+    "START ind-cell 0000:89AC": ("closed", "the data unpacker's buffer-refill callback: the cell [8D6A] is static 0 and is stored an inventoried refill routine (immediates 81C6 and 819D) by the unpacker's two initialisation functions before the decode loop that calls it (CMP SI,[limit] / JB / PUSH BX CX DX / CALL [cell]) runs; the same unpacker is linked into DSWAP, END and START (identical byte sequences at the call sites). Hand review of the three copies, not a mechanical proof", []),
+    "DSWAP ind-mem 0000:1717": ("closed", "state dispatch of the C library printf / scanf state machine: the next state is the high nibble of a byte of the library's class/state table (8 states), JMP CS:[BX+16B6]; the 8 table words (all in the routine, each a state arm) are listed as reviewed targets. Hand review of the library code, not a mechanical bound", [(0x0000, 0x171C), (0x0000, 0x1727), (0x0000, 0x173B), (0x0000, 0x176F), (0x0000, 0x179B), (0x0000, 0x17A3), (0x0000, 0x17CC), (0x0000, 0x17FE)]),
+    "END ind-mem 0000:56C9": ("closed", "state dispatch of the C library printf / scanf state machine: the next state is the high nibble of a byte of the library's class/state table (8 states), JMP CS:[BX+5668]; the 8 table words (all in the routine, each a state arm) are listed as reviewed targets. Hand review of the library code, not a mechanical bound", [(0x0000, 0x56CE), (0x0000, 0x56D9), (0x0000, 0x56ED), (0x0000, 0x5721), (0x0000, 0x574D), (0x0000, 0x5755), (0x0000, 0x577E), (0x0000, 0x57B0)]),
+    "PLAYER ind-mem 0000:2277": ("closed", "state dispatch of the C library printf / scanf state machine: the next state is the high nibble of a byte of the library's class/state table (6 states), JMP CS:[BX+222E]; the 6 table words (all in the routine, each a state arm) are listed as reviewed targets. Hand review of the library code, not a mechanical bound", [(0x0000, 0x22A7), (0x0000, 0x22AF), (0x0000, 0x22BB)]),
+    "MPS_LOGO ind-mem 0146:1036": ("closed", "state dispatch of the C library printf / scanf state machine: the next state is the high nibble of a byte of the library's class/state table (8 states), JMP CS:[BX+0FD4]; the 8 table words (all in the routine, each a state arm) are listed as reviewed targets. Hand review of the library code, not a mechanical bound", [(0x0146, 0x103B), (0x0146, 0x1046), (0x0146, 0x105A), (0x0146, 0x108E), (0x0146, 0x10BA), (0x0146, 0x10C2), (0x0146, 0x10EB), (0x0146, 0x111D)]),
+    "START ind-mem 0000:9D57": ("closed", "state dispatch of the C library printf / scanf state machine: the next state is the high nibble of a byte of the library's class/state table (8 states), JMP CS:[BX+9CF6]; the 8 table words (all in the routine, each a state arm) are listed as reviewed targets. Hand review of the library code, not a mechanical bound", [(0x0000, 0x9D5C), (0x0000, 0x9D67), (0x0000, 0x9D7B), (0x0000, 0x9DAF), (0x0000, 0x9DDB), (0x0000, 0x9DE3), (0x0000, 0x9E0C), (0x0000, 0x9E3E)]),
+    "PLAYER ind-mem 0000:1ACF": ("closed", "state dispatch of the C library printf / scanf state machine: the next state is the high nibble of a byte of the library's class/state table (8 states), JMP CS:[BX+1A6E]; the 8 table words (all in the routine, each a state arm) are listed as reviewed targets. Hand review of the library code, not a mechanical bound", [(0x0000, 0x1AD4), (0x0000, 0x1ADF), (0x0000, 0x1AF3), (0x0000, 0x1B27), (0x0000, 0x1B53), (0x0000, 0x1B5B), (0x0000, 0x1B84), (0x0000, 0x1BB6)]),
+    "MPS_LOGO ind-mem 0146:1B1F": ("closed", "state dispatch of the C library printf / scanf state machine: the next state is the high nibble of a byte of the library's class/state table (6 states), JMP CS:[BX+1AD0]; the 6 table words (all in the routine, each a state arm) are listed as reviewed targets. Hand review of the library code, not a mechanical bound", [(0x0146, 0x1B4F), (0x0146, 0x1B57), (0x0146, 0x1B64)]),
+    "SETUP mouse-callback 0237:0021": ("closed", "INT 33h function 0 (XOR AX,AX: reset / presence test): registers no handler", []),
     "SETUP slot-table L02D66": ("closed", "unbound MGRAPHIC range of SETUP's slot table: dead ranges certified in docs/census-dead-ranges.tsv; slots 5 and 47 are named only by the unreferenced functions 0562 0582 05A3 05CE 070A 0811 (static dead-caller argument, docs/closure-review.md Slot tables)", []),
     "VGAME changed-capture 0000:8D0B": ("not-code", "wrong-program record: the window is START's, not VGAME's "
                                          "(docs/progress.md, rejected records)", []),
@@ -1339,6 +1516,7 @@ GAPS = {
     "END gap 0000:14CF": ("closed", "1-byte census boundary slip (mov bp,sp at 14CF..14D0); matched in matched.c & named-cover"),
     "END gap 0000:4182": ("closed", "1-byte census boundary slip (mov bp,sp at 4182..4183); matched in matched.c & named-cover"),
     "END gap 0000:4F92": ("closed", "1-byte census boundary slip (mov bp,sp at 4F92..4F93); matched in matched.c & named-cover"),
+    "PLAYER gap 0000:1B9B": ("closed", "1-byte census boundary slip: CMP AL,4Eh at 1B9B..1B9C of the printf flag arm; the census rows 1AD4 (199 B) and 1B9C (26 B) leave its opcode byte 3Ch between them. The row after it (1B9C) is the matched code; the byte is part of the same arm and is read by the original instruction fetch"),
     "PLAYER gap 0000:15B1": ("closed", "1-byte census boundary slip (mul cx at 15B1..15B2); matched in matched.c & named-cover"),
     "VGAME gap 0000:E8F3": ("closed", "1-byte census boundary slip (pop di at E8F3 before E8F4..E8F6); matched in matched.c & named-cover"),
     "VGAME gap 0000:000C": ("not-code", "zero padding bytes (00 00 00 00) in CRT null header 0000..000F"),
@@ -1357,6 +1535,7 @@ GAPS = {
     "ASOUND.117 gap 01B6:18EE": ("closed", "bare RET (C3): the target of the do-nothing command slots of the overlay's function table (18EF); no state of its own, AX as the caller left it"),
     "ASOUND.117 gap 01B6:1A18": ("closed", "hardware wait loop (design rule, docs/census-original.tsv): the DSP write with wait polls the status port [58]+0Ch for bit 7 clear up to 1000h passes with STI / CLI around each read, then writes AH; the callers 1C81 and 1C94 are matched and proved with this routine as a counted stub"),
     "ASOUND.117 gap 01B6:1A3D": ("closed", "hardware wait loop (design rule, docs/census-original.tsv): the second half of the DSP write with wait at 1A18 (poll the status port until bit 7 clears, write AH, POP SI / POPF / RET)"),
+    "ASOUND.117 gap 01B6:1B84": ("closed", "STI-first IRQ handler tail (design rule, docs/census-original.tsv: the handler 1B51 opens with STI, so a body cannot do more than the original): CALL 1BE3 (the next block, matched), JNE past, CALL 1AF6 (the IRQ unhook, matched), the EOI, the nine POPs and IRET"),
     "ASOUND.LOG gap 0000:042F": ("closed", "STI-first timer interrupt (design rule, docs/census-original.tsv: VGAME 01C9B, START 08D0B, END 04BEF): the AdLib driver's INT 8 handler opens with STI, so the run loop admits one more instruction after it and a body cannot do more than the original; its work is matched and proved in the routines it calls (the two frequency-pair writes 0321, the noise step 0333, the tick service 0344) and the handler body stays original code"),
     "ISOUND.LOG gap 0000:06F5": ("not-code", "initialised data cells in the driver data area after the copyright string (zero fill with isolated cell values 01h 07h 02h 12h and the logo note bytes); no known code transfers control to or addresses these bytes"),
     "ISOUND.LOG gap 0000:0703": ("not-code", "initialised data cells in the driver data area after the copyright string (zero fill with isolated cell values 01h 07h 02h 12h and the logo note bytes); no known code transfers control to or addresses these bytes"),
