@@ -88859,14 +88859,6 @@ static int asound_log_write_sustain_release(machine_t *m)
 #undef XB
 }
 
-/* ASOUND.LOG 0A00, near: write the AdLib "tremolo depth / vibrato depth / rhythm" register 08h, set from one flag
- * of the driver's data. DS is the driver's data segment; no arguments, no frame: it keeps no BP and leaves AX (the
- * register number, 8), the flags (from the cleanup `add sp,4`) and the registers 02F6 leaves as the last work leaves them.
- *  - The byte at [0402h] is loaded into AL and masked with FFh (AH of the caller is dropped), which sets ZF.
- *    A non-zero flag gives the value 40h; a zero flag gives 0 (that arm clears AX with XOR).
- *  - Pushes the value, then the register number 8 (through AX), calls the register write at 02F6 (plain RET) and
- *    removes the two words with `add sp,4`.
- * Callees: 02F6 (plain ret, no pops). */
 /* ASOUND.LOG 0321, near: write one AdLib voice's two frequency registers: PUSH AX; AL += A0h (register A0h + voice); CALL 0300 (the register
  * write, value BL); POP AX; AL += B0h; BL = BH OR 20h (the key-on bit); CALL 0300; RET (at 0332). Callee 0300 (matched). */
 static int asound_log_write_voice_frequency_pair(machine_t *m)
@@ -88896,6 +88888,14 @@ static int asound_log_write_voice_frequency_pair(machine_t *m)
 #undef XB
 }
 
+/* ASOUND.LOG 0A00, near: write the AdLib "tremolo depth / vibrato depth / rhythm" register 08h, set from one flag
+ * of the driver's data. DS is the driver's data segment; no arguments, no frame: it keeps no BP and leaves AX (the
+ * register number, 8), the flags (from the cleanup `add sp,4`) and the registers 02F6 leaves as the last work leaves them.
+ *  - The byte at [0402h] is loaded into AL and masked with FFh (AH of the caller is dropped), which sets ZF.
+ *    A non-zero flag gives the value 40h; a zero flag gives 0 (that arm clears AX with XOR).
+ *  - Pushes the value, then the register number 8 (through AX), calls the register write at 02F6 (plain RET) and
+ *    removes the two words with `add sp,4`.
+ * Callees: 02F6 (plain ret, no pops). */
 static int asound_log_write_depth_flag(machine_t *m)
 {
     cpu_t *c = &m->cpu;
@@ -90945,14 +90945,6 @@ static int isound_log_bcd_byte_to_binary(machine_t *m)
     return 1;
 }
 
-/* ISOUND.LOG 0000:0161 (near, no arguments): reset the PC-speaker driver's state and silence the speaker.
- * DS is the driver's data segment. The routine clears, in this order, the words [78], [82], the bytes
- * [8F], [8E], the words [67], [6D], [63], [65], [55], [57], [5D], [95], [97] (all to zero), then switches
- * the speaker off: read port 61h, clear its two low bits (timer-2 gate and speaker data) and write it back.
- * It ends in a plain RET straight after the OUT.
- * Every port access is made at the clock the original makes it (the IN is the 14th instruction, the OUT
- * the 16th); port 61h is the speaker port, which wakes neither the PIC nor the PIT handling. No callee;
- * the driver's code is not read, so the load base does not matter. */
 /* ISOUND.LOG 0141 (32 bytes): point the note pointer [5Bh] at the record table 0118h and clear the sequencer's position
  * words [57h], [88h], [8Ah] and the flag byte [8Eh]; near return. */
 static int isound_log_reset_sequence_0141(machine_t *m)
@@ -92908,6 +92900,14 @@ static int asound_117_sb_halt_and_chip_off(machine_t *m)       /* 1CBF: 1C81, th
 }
 #undef ASP_RUN
 
+/* ISOUND.LOG 0000:0161 (near, no arguments): reset the PC-speaker driver's state and silence the speaker.
+ * DS is the driver's data segment. The routine clears, in this order, the words [78], [82], the bytes
+ * [8F], [8E], the words [67], [6D], [63], [65], [55], [57], [5D], [95], [97] (all to zero), then switches
+ * the speaker off: read port 61h, clear its two low bits (timer-2 gate and speaker data) and write it back.
+ * It ends in a plain RET straight after the OUT.
+ * Every port access is made at the clock the original makes it (the IN is the 14th instruction, the OUT
+ * the 16th); port 61h is the speaker port, which wakes neither the PIC nor the PIT handling. No callee;
+ * the driver's code is not read, so the load base does not matter. */
 static int isound_log_reset_state_and_speaker_off(machine_t *m)
 {
     cpu_t *c = &m->cpu;

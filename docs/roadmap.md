@@ -169,13 +169,17 @@ not the recompilation:
       list. What the scores measure, and the full "P2 is done when" definition
       (owner, 23-24 and 27 Oct): [progress.md](progress.md#what-is-measured).
 
-      **Done:** 1,646 matched routines registered through batch bz (bm2 and bt
-      were fix-only gates; see the [batch table](#batch-table)). Gameplay score
-      99.23%: 160,015 matched bytes a route runs plus 2,631 reviewed
-      design-rule original bytes, of 163,907 executed bytes (1,261 executed bytes unmatched). Every
-      route-executed byte of F117.COM, MGRAPHIC and MISC is matched or original
-      by design. In the census, named code runs 160,739 of 165,548 creditable
-      bytes (1,137 of 1,535 functions wholly, 293 in part).
+      **Done (closed 2 December 2026):** 2,353 matched routines registered,
+      each proved over five seeds x 4,000 random states (0 mismatches; the
+      clean-directory 24-shard run with per-shard named cover also 0). Gameplay
+      score 100.00%: 160,808 matched bytes a route runs plus 3,099 reviewed
+      design-rule original bytes, of 163,907 executed bytes (0 unmatched). In the
+      census, named code runs 165,591 of 165,591 creditable bytes (1,304 of
+      1,535 functions wholly, 181 in part); the previous all-code measure is
+      208,915 of 208,915. The closing review of indirect entries
+      ([closure-review.md](closure-review.md)) reports 0 unresolved sites and 0
+      unresolved flow-gap bytes; some sites were closed by documented hand
+      review rather than a mechanical proof.
 
       **Accounted-for checklist (as of round 10, October; `py tools/progress.py` now prints 47,734 of 47,952 bytes, 99.55%, with 218 bytes without a reviewed entry: the denominator differs and the
       difference is not yet reconciled here):** 47,734 of 47,736 bytes (100.00%) outside the
@@ -201,21 +205,15 @@ not the recompilation:
 
       **What is left** (owner, 21 Oct: no meaningful game code may be missed):
 
-      - 1,261 executed bytes are unmatched (5 November), most in the sound drivers; by module:
-        `py tools/progress.py`. They include the declined routines (owner,
-        23 Oct: still Phase 2 work, not exclusions): VGAME `0010` (`main`),
-        START `8427` and END `4393` (wait loops routes cannot finish) and
-        MPS_LOGO `1ADC` and `1C82` (unequal); ASOUND.LOG `00FE` (withdrawn in
-        batch bj) and ASOUND.117 `025A` (blocked in batch bl). Leads:
-        [../handoff.md](../handoff.md); the private list is
-        `D:/f117-gate/kit/DECLINED.tsv`.
-      - 31,857 matched bytes that only fixtures reach, to be sorted into
-        routed or reviewed.
-      - The checklist has 2 bytes left: VGAME `04E92-04E93`, held as
-        `probable-dead` until a current-image certificate closes alternate and
-        indirect entries. Rounds 8-10 adopted the reviewed DSWAP and PLAYER
-        fragments recorded above. Other protected owner-review items are listed
-        in the [handoff](../handoff.md).
+      - Closed 2 December 2026: every executed byte is matched or original by
+        design (the declined routines of 23 Oct included); all 48,034
+        fixture-only matched bytes and the checklist have reviewed reference
+        entries.
+      - **P2v2** (owner, 2 December 2026), a whole-binary measure beside P2:
+        every code byte, including code no route runs, matched and proved (by a
+        route where one can reach it, by fixture lockstep where nothing can) or
+        certified as not needed; data excluded only after a byte-level check.
+        Its scope is the list below.
       - Beyond the routes: reviewed static code no route runs (no new route or
         dead certificate yet: indirect/callback/vector and writer closure is
         incomplete, [static-code-review.md](static-code-review.md)); the
