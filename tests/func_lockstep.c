@@ -564,6 +564,8 @@ static const struct { const char *module; uint16_t seg, ip, frame; } LIVE_FRAMES
     { "START.EXE", 0x0000, 0x0B49, 0x0006 }, /* arms hover change in 0B01's frame: saved BP, the item, SI */
     { "END.EXE", 0x0000, 0x2430, 0x0010 },   /* ribbon draw in 23D6's frame: saved BP, 0Eh bytes of locals */
     { "END.EXE", 0x0000, 0x36D6, 0x0004 },   /* death message box draw in 3682's frame: saved BP, one local word */
+    { "PLAYER.EXE", 0x026B, 0x005C, 0x0002 }, /* timer restore OUT 40h continuation: saved DS pushed at 004D */
+    { "PLAYER.EXE", 0x026B, 0x0066, 0x0002 }, /* timer restore tail after 2nd OUT 40h: saved DS pushed at 004D */
     { "PLAYER.EXE", 0x0000, 0x22AF, 0x0006 },/* raise()'s exit(3) tail in 223A's frame: saved BP, 4 bytes of locals */
     { "ASOUND.LOG", 0x0000, 0x00FA, 0x0002 },
     { "ASOUND.LOG", 0x0000, 0x0423, 0x0002 },
@@ -3618,6 +3620,10 @@ static const struct { const char *module; uint16_t seg, ip, end; } PROGRAM_ENDS[
     { "END.EXE", 0x0000, 0x4640, 0x4643 },      /* free DOS block failure exit: MOV AX,4C00h / INT 21h */
     { "PLAYER.EXE", 0x0000, 0x224B, 0x2251 },   /* raise SIGINT DOS exit: JAE 22BB; MOV AH,4Ch; INT 21h (sm4_int lands at 2251) */
     { "SETUP.EXE", 0x0000, 0x0F83, 0x0FBD },    /* fatal DOS I/O error screen: MOV AX,4C00h / INT 21h */
+    { "END.EXE", 0x0000, 0x4204, 0x4206 },      /* INT 21h AH=4Ch exit tail */
+    { "VGAME.EXE", 0x0000, 0xE8F1, 0xE8F3 },    /* INT 21h AH=4Ch exit tail */
+    { "VGAME.EXE", 0x11B8, 0x0207, 0x0209 },    /* INT 21h AH=4Ch exit tail */
+    { "MPS_LOGO.EXE", 0x0146, 0x1AED, 0x1AF3 }, /* INT 21h AH=4Ch after INT 23h CF=1 */
 };
 /* Routines with an arm that jumps out of the named code to a run-time exit that never returns: the
  * named code ends with that JMP and leaves the machine at its target, the original's code (the
@@ -3980,6 +3986,9 @@ static const struct { const char *module; uint16_t seg, ip, stop; } POPF_STOPS[]
     { "RSOUND.LOG", 0x0000, 0x00EB, 0x00FC },
     { "SETUP.EXE", 0x0000, 0x1108, 0x1119 },
     { "END.EXE", 0x0000, 0x4404, 0x440D },
+    { "START.EXE", 0x0000, 0x8DC6, 0x8DD7 },   /* timer reload tail stops immediately after STI */
+    { "END.EXE", 0x0000, 0x4CAA, 0x4CBB },
+    { "VGAME.EXE", 0x0000, 0x1D76, 0x1D87 },
 };
 /* Any routine whose own code writes a port that wakes the run loop (port_wakes: an EOI or mask to the
  * PIC, a counter 0 control word or reload to the PIT) stops at the boundary right after that write, as
@@ -4323,8 +4332,10 @@ static int run_to_ret(cpu_t *a, uint16_t entry_sp, int kind, int *steps, uint16_
                     !(entry_is("DSWAP.EXE", 0x0000, 0x140C) && here >= 0x140C && here < 0x1412) &&
                     !(entry_is("DSWAP.EXE", 0x0000, 0x1F22) && here >= 0x13EA && here < 0x13FF) &&
                     !(entry_is("PLAYER.EXE", 0x0000, 0x1890) && here >= 0x1890 && here < 0x1896) &&
-                    !((entry_is("PLAYER.EXE", 0x0000, 0x200C) || entry_is("PLAYER.EXE", 0x0000, 0x24DE)) && here >= 0x1883 && here < 0x1890) &&
-                    !(entry_is("PLAYER.EXE", 0x0000, 0x224B) && here >= 0x22BB && here < 0x22C1) &&
+                    !((entry_is("PLAYER.EXE", 0x0000, 0x200C) || entry_is("PLAYER.EXE", 0x0000, 0x24DE) ||
+                       entry_is("PLAYER.EXE", 0x0000, 0x1883)) && here >= 0x1883 && here < 0x1890) &&
+                    !((entry_is("PLAYER.EXE", 0x0000, 0x224B) || entry_is("PLAYER.EXE", 0x0000, 0x22BB)) &&
+                      here >= 0x22BB && here < 0x22C1) &&
                     !((entry_is("VGAME.EXE", 0x0000, 0xEB9E) || entry_is("VGAME.EXE", 0x0000, 0xEBBA)) &&
                       here >= 0xF542 && here < 0xF5A2))
                     patched_end = 1;
@@ -60980,6 +60991,60 @@ static int p2fv_fixture(fixture_ctx *fx)
         P2FV_W8(cs, resize_ip, 0xB8u); P2FV_W16(cs, (uint16_t)(resize_ip + 1u), (uint16_t)(top_ + 0x0100u));
         P2FV_W8(cs, (uint16_t)(resize_ip + 3u), (s & 2) ? 0xF9u : 0xF8u);
         P2FV_W8(cs, (uint16_t)(resize_ip + 4u), 0xC3u);
+    }
+    if ((!strcmp(o->module, "START.EXE") && o->seg == 0 && (o->ip == 0x8CEAu || o->ip == 0x8CF4u)) ||
+        (!strcmp(o->module, "END.EXE") && o->seg == 0 && (o->ip == 0x4BCEu || o->ip == 0x4BD8u)) ||
+        (!strcmp(o->module, "SETUP.EXE") && o->seg == 0 && (o->ip == 0x1002u || o->ip == 0x100Cu)) ||
+        (vg && o->seg == 0 && (o->ip == 0x1C50u || o->ip == 0x1C5Au)) ||
+        (!strcmp(o->module, "PLAYER.EXE") && o->seg == 0x026Bu && (o->ip == 0x005Cu || o->ip == 0x0066u))) {
+        g_m.ips = MACHINE_APP_IPS;
+        seg[S_DS] = 0x5000u; seg[S_SS] = 0x6000u; r[R_SP] = 0xF000u;
+        g_dos = 1;
+    }
+    if ((!strcmp(o->module, "START.EXE") && o->seg == 0 && (o->ip == 0x8DBAu || o->ip == 0x8DC6u)) ||
+        (!strcmp(o->module, "END.EXE") && o->seg == 0 && (o->ip == 0x4C9Eu || o->ip == 0x4CAAu)) ||
+        (vg && o->seg == 0 && (o->ip == 0x1D6Au || o->ip == 0x1D76u))) {
+        g_m.ips = MACHINE_APP_IPS;
+        seg[S_DS] = 0x5000u; seg[S_SS] = 0x6000u; r[R_SP] = 0xF000u;
+        if (s & 1) r[R_CX] = 0u;
+    }
+    if ((!strcmp(o->module, "END.EXE") && o->seg == 0 && o->ip == 0x4204u) ||
+        (vg && o->seg == 0 && o->ip == 0xE8F1u) ||
+        (vg && o->seg == 0x11B8u && o->ip == 0x0207u)) {
+        g_dos = 1;
+        fx->r[R_AX] = 0x4C00u;
+        P2FV_W8(cs, (uint16_t)(o->ip + 2u), (o->seg == 0x11B8u) ? 0xCBu : 0xC3u);
+        g_nend = 1; g_end_lo[0] = (uint16_t)(o->ip + 2u); g_end_hi[0] = (uint16_t)(o->ip + 3u);
+    }
+    if (!strcmp(o->module, "MPS_LOGO.EXE") && o->seg == 0x0146u && o->ip == 0x1AEDu) {
+        seg[S_SS] = 0x6000u; r[R_SP] = 0xF000u; r[R_BP] = (uint16_t)(r[R_SP] - 6u);
+        g_dos = 1;
+        if (s & 1) {
+            fx->flags |= F_CF;
+            P2FV_W8(cs, 0x1AF3u, 0xCBu);
+            g_nend = 1; g_end_lo[0] = 0x1AF3u; g_end_hi[0] = 0x1AF4u;
+        } else {
+            fx->flags &= (uint16_t)~F_CF;
+            P2FV_RESTORE(cs, 0x1AF3u, 1);
+            g_nend = 0;
+        }
+    }
+    if (!strcmp(o->module, "START.EXE") && o->seg == 0 && o->ip == 0x9D65u) {
+        P2FV_W8(cs, 0x9D19u, 0xC3u);
+        g_nend = 1; g_end_lo[0] = 0x9D19u; g_end_hi[0] = 0x9D1Au;
+    }
+    if (!strcmp(o->module, "PLAYER.EXE") && o->seg == 0 && o->ip == 0x1883u) {
+        seg[S_DS] = 0x5000u; seg[S_SS] = 0x6000u; r[R_SP] = 0xF000u;
+        r[R_BP] = (uint16_t)(r[R_SP] - 4u);
+        if (s & 1) fx->flags |= F_CF; else fx->flags &= (uint16_t)~F_CF;
+        P2FV_W8(cs, 0x1896u, 0xC3u);
+    }
+    if (!strcmp(o->module, "PLAYER.EXE") && o->seg == 0 && o->ip == 0x22BBu) {
+        seg[S_SS] = 0x6000u; r[R_SP] = 0xF000u;
+        r[R_BP] = (uint16_t)(r[R_SP] - 4u);
+    }
+    if (vg && o->seg == 0x130Du && o->ip == 0x031Bu) {
+        seg[S_DS] = 0x5000u;
     }
 #undef P2FV_RESTORE
 #undef P2FV_W16
