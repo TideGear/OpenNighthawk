@@ -91290,6 +91290,76 @@ static int sfx_rate_tail(machine_t *m)
     return 1;
 }
 
+/* RSOUND.117 0577 0580 05A1 05AA (speech stubs: AX = 1F40h, BX = a table offset, JMP 090C), 0589 (CS:[0A69] bit 0 picks the
+ * offset 05C3 or, through the tail at 059B, 05D1; AX = 1F40h; JMP 090C) and 04B9 (the pitch-bend sender: status E0h OR the
+ * channel [23A0h], then data bytes 00h and [BP+4] through the byte writer 0C7C, the siblings 0490 and 04E1 send controllers). */
+static int rsound_117_speech_stub_to_90c(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    static const struct { uint16_t ip, bx; } e[] = { { 0x0577, 0x05B3 }, { 0x0580, 0x05BB }, { 0x05A1, 0x05D9 }, { 0x05AA, 0x05E7 } };
+    const uint16_t entry = c->ip;
+    if (!room(c, 3)) return 0;
+    for (unsigned i = 0; i < sizeof e / sizeof e[0]; i++) {
+        if (e[i].ip != entry) continue;
+        c->r[R_AX] = 0x1F40;
+        c->r[R_BX] = e[i].bx;
+        c->icount += 3;
+        c->ip = 0x090C;
+        return 1;
+    }
+    return 0;
+}
+
+static int rsound_117_speech_select_by_cs_bit0(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 6)) return 0;
+    c->r[R_AX] = seg_read16(c, c->seg[S_CS], 0x0A69);
+    c->r[R_AX] = (uint16_t)alu_op(c, 4, c->r[R_AX], 0x0001, 1);
+    c->r[R_AX] = 0x1F40;
+    c->r[R_BX] = x86_cond(c, 4) ? 0x05D1 : 0x05C3;
+    c->icount += 6;
+    c->ip = 0x090C;
+    return 1;
+}
+
+static int rsound_117_send_pitch_bend(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    enum { CHANNEL = 0x23A0, STATUS_NOW = 0x130D, STATUS_SENT = 0x130C, WRITER = 0x0C7C };
+#define XB(n, at) do { SM4_NEED((n), (at)); c->icount += (n); } while (0)
+#define XRUN(call_) do { const uint64_t until_ = m->run_until; if (m->run_until > c->stop_at) m->run_until = c->stop_at; \
+    const int returned_ = (call_); m->run_until = until_; if (!returned_) return 1; } while (0)
+    if (!room(c, 7)) return 0;
+    XB(7, 0x04B9);
+    x86_push_reg(c, R_BP);
+    c->r[R_BP] = c->r[R_SP];
+    set_r8(c, R_BL, ds_get8(c, CHANNEL));
+    set_r8(c, R_BL, (uint8_t)alu_op(c, 1, get_r8(c, R_BL), 0xE0, 0));
+    ds_put8(c, STATUS_NOW, get_r8(c, R_BL));
+    (void)alu_op(c, 7, ds_get8(c, STATUS_SENT), get_r8(c, R_BL), 0);
+    if (!x86_cond(c, 4)) {
+        XB(1, 0x04CD);
+        ds_put8(c, STATUS_SENT, get_r8(c, R_BL));
+        SM4_NEED(1, 0x04D1);
+        XRUN(guest_call_pop(m, WRITER, 0x04D4, 0));
+    }
+    XB(1, 0x04D4);
+    set_r8(c, R_BL, (uint8_t)alu_op(c, 6, get_r8(c, R_BL), get_r8(c, R_BL), 0));
+    SM4_NEED(1, 0x04D6);
+    XRUN(guest_call_pop(m, WRITER, 0x04D9, 0));
+    XB(1, 0x04D9);
+    set_r8(c, R_BL, bp_get8(c, 4));
+    SM4_NEED(1, 0x04DC);
+    XRUN(guest_call_pop(m, WRITER, 0x04DF, 0));
+    XB(2, 0x04DF);
+    c->r[R_BP] = cpu_pop16(c);
+    near_ret(c);
+    return 1;
+#undef XRUN
+#undef XB
+}
+
 static int isound_log_reset_state_and_speaker_off(machine_t *m)
 {
     cpu_t *c = &m->cpu;
@@ -118896,6 +118966,12 @@ static const recomp_override MATCHED[] = {
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0A6B, rsound_117_hook_interrupt_0a_once, "Roland overlay: once (flag CS:[0A64]), save the old interrupt 0Ah vector into CS:[0A5C]/[0A5E] and point it at the overlay handler 0D3Bh, stop immediately after STI", 1 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0EB3, rsound_117_start_voice_5_prefix, "Roland overlay voice-start entry for voice 5: DX = 5, BX = record offset 2318h, then jump to the shared tail 0EE2 (proved with 0EDB)", 1 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0E95, rsound_117_start_voice_9_prefix, "Roland overlay voice-start entry for channel 9: DX = 9, BX = record offset 237Eh, then jump to the shared tail 0EE2 (proved with 0EDB)", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0577, rsound_117_speech_stub_to_90c, "speech command 0577: set AX=1F40, BX=05B3 and jump to 090C", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0580, rsound_117_speech_stub_to_90c, "speech command 0580: set AX=1F40, BX=05BB and jump to 090C", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x05A1, rsound_117_speech_stub_to_90c, "speech command 05A1: set AX=1F40, BX=05D9 and jump to 090C", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x05AA, rsound_117_speech_stub_to_90c, "speech command 05AA: set AX=1F40, BX=05E7 and jump to 090C", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0589, rsound_117_speech_select_by_cs_bit0, "speech command 0589: CS:[0A69] bit 0 selects BX = 05C3 or 05D1, AX = 1F40, jump to 090C", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x04B9, rsound_117_send_pitch_bend, "Roland overlay: send a MIDI pitch bend, status E0h OR the channel [23A0h] (resent only when it differs from the last status [130Ch]), data bytes 00h and the stacked argument", 1 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x04E1, rsound_117_send_channel_pan, "Roland overlay: send a MIDI control change, status B0h OR the channel [23A0h] (resent only when it differs from the last status [130Ch]), controller 10 (pan) and the stacked argument as value, through the MPU byte writer 0C7C", 1 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0490, rsound_117_send_channel_volume, "Roland overlay: send a MIDI control change, status B0h OR the channel [23A0h] (resent only when it differs from the last status [130Ch]), controller 7 (volume) and the stacked argument as value, through the MPU byte writer 0C7C", 1 },
     { "matched", "ISOUND.LOG", ISOUND_LOG_47304, 0x0000, 0x066C, isound_log_return_after_restore_sti, "near return after the PC-speaker driver's timer restore STI hand-back, including wrapped stack words", 1 },

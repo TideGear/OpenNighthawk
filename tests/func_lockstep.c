@@ -1345,6 +1345,12 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "ASOUND.117", 0x063A, 0x05C0, 0x0080 },
     { "ASOUND.117", 0x08C5, 0x05C0, 0x030C },
     { "ASOUND.117", 0x0976, 0x0976, 0x0008 },
+    { "RSOUND.117", 0x04B9, 0x04B9, 0x0028 },
+    { "RSOUND.117", 0x0589, 0x0589, 0x0018 },
+    { "RSOUND.117", 0x0577, 0x0577, 0x0009 },
+    { "RSOUND.117", 0x0580, 0x0580, 0x0009 },
+    { "RSOUND.117", 0x05A1, 0x05A1, 0x0009 },
+    { "RSOUND.117", 0x05AA, 0x05AA, 0x0009 },
     { "ISOUND.117", 0x0BC4, 0x0BC4, 0x002F },
     { "RSOUND.117", 0x09EA, 0x09EA, 0x002F },
     { "ISOUND.117", 0x0BF3, 0x0BF3, 0x002F },
@@ -3301,6 +3307,12 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "ASOUND.117", 0x01B6, 0x017A, 0x0009, 5, 5, "detect sound card via reset 018F" },
     { "ASOUND.117", 0x01B6, 0x096D, 0x0008, 3, 3, "speech command 096D: set AX=1F40, BX=09AA and jump to 09F2" },
     { "ASOUND.117", 0x01B6, 0x0976, 0x0008, 3, 3, "speech command 0976: set AX=1F40, BX=09B2 and jump to 09F2" },
+    { "RSOUND.117", 0x023E, 0x0577, 0x0009, 3, 3, "speech command 0577: set AX=1F40, BX=05B3 and jump to 090C", 0x090C, 3 },
+    { "RSOUND.117", 0x023E, 0x0580, 0x0009, 3, 3, "speech command 0580: set AX=1F40, BX=05BB and jump to 090C", 0x090C, 3 },
+    { "RSOUND.117", 0x023E, 0x05A1, 0x0009, 3, 3, "speech command 05A1: set AX=1F40, BX=05D9 and jump to 090C", 0x090C, 3 },
+    { "RSOUND.117", 0x023E, 0x05AA, 0x0009, 3, 3, "speech command 05AA: set AX=1F40, BX=05E7 and jump to 090C", 0x090C, 3 },
+    { "RSOUND.117", 0x023E, 0x0589, 0x0018, 8, 8, "speech command 0589: CS:[0A69] bit 0 selects BX = 05C3 or 05D1, AX = 1F40, jump to 090C", 0x090C, 6 },
+    { "RSOUND.117", 0x023E, 0x04B9, 0x0028, 15, 15, "Roland overlay: send a MIDI pitch bend, status E0h OR the channel [23A0h] (resent only when it differs from the last status [130Ch]), data bytes 00h and the stacked argument" },
     { "ISOUND.117", 0x019C, 0x0BC4, 0x002F, 18, 18, "sound-effect engine: save the INT 8 vector once into CS:[0BBC]" },
     { "RSOUND.117", 0x023E, 0x09EA, 0x002F, 18, 18, "sound-effect engine: save the INT 8 vector once into CS:[09E2]" },
     { "ISOUND.117", 0x019C, 0x0BF3, 0x002F, 18, 18, "sound-effect engine: put the saved INT 8 vector back once from CS:[0BBC]" },
@@ -46745,7 +46757,7 @@ FL_NOINLINE static int fixture_chunk_26(fixture_ctx *fx)
         seg[S_SS]=(s&1)?cs:0x6000;
         r[R_SP]=stack_offsets[(unsigned)s%7];
     }
-    if (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && o->ip==0x0490) {
+    if (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && (o->ip==0x0490 || o->ip==0x04B9)) {
 #define XW8(s_,o_,v_) do { uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
 #define XW16(s_,o_,v_) do { uint16_t v__=(uint16_t)(v_);uint16_t o__=(uint16_t)(o_);XW8((s_),o__,v__);XW8((s_),(uint16_t)(o__+1),v__>>8); } while(0)
         uint32_t rng_=(uint32_t)routine_seed(seed,o)+(uint32_t)s*2654435761u;
@@ -46761,7 +46773,7 @@ FL_NOINLINE static int fixture_chunk_26(fixture_ctx *fx)
             seg[S_DS]=(dsel_<3)?cs:(dsel_<5)?0x4000:(dsel_<8)?0x4400:0x5200; }
         flags=(uint16_t)(flags & (0xFFFFu^F_DF));
         {   const uint8_t ch_=(XPICK(3)==0)?0xB0|(uint8_t)XPICK(16):(uint8_t)XRAND();
-            const uint8_t st_=(uint8_t)(ch_|0xB0);
+            const uint8_t st_=(uint8_t)(ch_|(o->ip==0x04B9?0xE0:0xB0));
             XW8(seg[S_DS],0x23A0,ch_);
             const unsigned k_=XPICK(8);
             XW8(seg[S_DS],0x130C,k_<4?st_:k_<5?(uint8_t)(st_^(1u<<XPICK(8))):(uint8_t)XRAND());
@@ -48254,6 +48266,26 @@ FL_NOINLINE static int fixture_chunk_27(fixture_ctx *fx)
                 XW16(seg[S_SS],(uint16_t)(r[R_SP]+2),fx->back); small[1]=fx->back;
             }
         }
+#undef XRAND
+#undef XW16
+#undef XW8
+    }
+    if (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && (o->ip==0x0577 || o->ip==0x0580 || o->ip==0x0589 || o->ip==0x05A1 || o->ip==0x05AA)) {
+#define XW8(s_,o_,v_) do { uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
+#define XW16(s_,o_,v_) do { uint16_t v__=(uint16_t)(v_);uint16_t o__=(uint16_t)(o_);XW8((s_),o__,v__);XW8((s_),(uint16_t)(o__+1),v__>>8); } while(0)
+        uint32_t rng_=(uint32_t)routine_seed(seed,o)+(uint32_t)s*2654435761u;
+#define XRAND() (rng_=rng_*1664525u+1013904223u,rng_>>16)
+        /* The speech stubs: a stack in 5000/6000 with random contents, random registers, CS:[0A69] random (both bit-0 arms); the
+         * shared target 090C is replaced by a RET so each stub is compared at its hand-back. */
+        seg[S_SS]=(XRAND()&1)?0x5000:0x6000;
+        r[R_SP]=(uint16_t)(0x3000+2*(XRAND()%0x1000));
+        flags=(uint16_t)(flags & (0xFFFFu^F_DF));
+        for(unsigned j=0;j<0x40;j++)XW8(seg[S_SS],(uint16_t)(r[R_SP]-0x40+j),XRAND());
+        for(unsigned j=0;j<4;j++){small[j]=(uint16_t)XRAND();XW16(seg[S_SS],(uint16_t)(r[R_SP]+2*j),small[j]);}
+        r[R_AX]=(uint16_t)XRAND();r[R_BX]=(uint16_t)XRAND();r[R_CX]=(uint16_t)XRAND();r[R_DX]=(uint16_t)XRAND();
+        XW16(cs,0x0A69,XRAND());
+        XW8(cs,0x090C,0xC3);
+        g_nend=1;g_end_lo[0]=0x090C;g_end_hi[0]=0x090D;
 #undef XRAND
 #undef XW16
 #undef XW8

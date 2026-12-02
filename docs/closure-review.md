@@ -223,3 +223,10 @@ return word in the second stacked slot. Unresolved flow-gap bytes 2,593 -> 2,367
 
 The RSOUND.117 gaps `080F` (132 B), `090C` (214 B) and `09EA`... mirror ISOUND.117 `09E9` (BIOS clock read through INT 1Ah and DOS set-time through INT 21h, with a BCD helper) and `0AE6` (214 B): same sizes and shape.
 **Open: ISOUND.117 `09E9` 132 B, `0AE6` 214 B; ASOUND.117 388 B; RSOUND.117 1,329 B.** C4 and C5 not started.
+
+## Wave C3 checkpoint 5 (1 December 2026, late): RSOUND.117 speech stubs and pitch-bend sender (100 B)
+
+(Correction to checkpoint 4: the RSOUND.117 gaps that mirror ISOUND.117 `09E9`/`0AE6` are `080F` and `090C`; `09EA` was the INT 8 vector save, already done.)
+`RSOUND.117` `0577 0580 05A1 05AA` (speech stubs to `090C`), `0589` (bit-0 selector with its `059B` tail) and `04B9` (MIDI pitch bend, status E0h; the sibling of the `0490`/`04E1` controller senders, sharing their byte-writer-logging fixture) matched
+and adopted. Five seeds at `--states 4000`, exit 0, 0 mismatching; the sibling entries `0444 0490 04E1` still pass after the fixture change. Unresolved flow-gap bytes 2,367 -> 2,267, sites 283.
+**Open: ASOUND.117 388 B; ISOUND.117 `09E9` 132 B and `0AE6` 214 B; RSOUND.117 1,229 B** (`060F` volume-scaling loop 91 B, `080F`, `090C`, `0A9F` 47 B, `0D6C` 190 B, `0EA9` 9 B, `0F2C` 108 B, `0FBB` 112 B, `1033` 15 B, `104A` 133 B, `10D6` 14 B, `10F5` 36 B, `124C` 189 B, `1321` 35 B and the `05F5` 17 B wrapper). C4 and C5 not started.
