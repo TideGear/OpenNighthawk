@@ -36,6 +36,7 @@ import glob
 import hashlib
 import json
 import os
+import re
 import struct
 import sys
 
@@ -643,6 +644,117 @@ def auto_verdict(site, inv, K, M, codeset):
     return "closed", "; ".join(sorted(set(notes)))
 
 
+
+# ---- slot tables --------------------------------------------------------------------------------------------------------
+# Each program holds a table of 5-byte far-jump slots (EA 0000:0000) at DGROUP:BASE + 5 * index; its segment binder writes the entry
+# offsets of the overlays it loads into the slots first .. first + count - 1 of each overlay's header (words at 18h..22h: first index at
+# 1Ch, count at 22h; the entries follow at 24h). MPS_LOGO has its own 7-byte thunk table at 00DA:004Bh + 7 * index filled by the 0491
+# binder from the logo drivers' headers (index 100, eleven entries; docs/census-runtime-jumps.tsv). Which overlays a program loads is the
+# slot review of 21 October 2026 (docs/closure-review.md "Slot tables"); the bases and the header ranges are re-derived here from the
+# bytes: the binder pattern (BB base / BF 1C 00 26 8B 05 B2 05 F6 E2 03 D8 BF 22 00) must carry the table base, every overlay header must carry
+# its range, every header entry must be inventoried known code, and a slot that no binder writes must be named by no relocated far pointer.
+SLOT_PROGRAMS = {
+    "DSWAP": (0x08DC, 5, ("MGRAPHIC", "MISC")),
+    "END": (0x23FA, 5, ("MGRAPHIC", "MISC", "SOUND")),
+    "START": (0x69B8, 5, ("MGRAPHIC", "MISC", "SOUND")),
+    "VGAME": (0x011A, 5, ("MGRAPHIC", "MISC", "SOUND")),
+    "SETUP": (0x08A6, 5, ("MISC",)),
+    "PLAYER": (0x11C0, 5, ("SOUND",)),
+}
+SLOT_BINDER = re.compile(rb"\xBB(..)\xBF\x1C\x00\x26\x8B\x05\xB2\x05\xF6\xE2\x03\xD8\xBF\x22\x00", re.S)
+SLOT_OVERLAYS = {"MGRAPHIC": ("MGRAPHIC",), "MISC": ("MISC",), "SOUND": ("ASOUND.117", "ISOUND.117", "RSOUND.117", "NSOUND.117")}
+_RJ = None
+
+
+def runtime_jump_lins():
+    """{(module, linear)} of the reviewed runtime far-jump operands (docs/census-runtime-jumps.tsv: module, FNV64, segment, IP, ...): the EA at
+    that address is a template whose operand the program's saved-vector code writes."""
+    global _RJ
+    if _RJ is None:
+        _RJ = set()
+        for line in open(cc.RUNTIME_JUMPS, encoding="utf-8"):
+            a = line.rstrip("\n").split("\t")
+            if line.strip() and not line.startswith("#") and len(a) >= 4:
+                _RJ.add((progress.module_key(a[0]), int(a[2], 16) * 16 + int(a[3], 16)))
+    return _RJ
+
+
+def overlay_header(mods, name):
+    im = mods[name].image
+    first, count = struct.unpack("<HH", im[0x1C:0x1E] + im[0x22:0x24])
+    ents = [struct.unpack("<H", im[0x24 + 2 * k:0x26 + 2 * k])[0] for k in range(count)]
+    return first, count, ents
+
+
+def slot_verdict(site, mods, known, inv, dgroup):
+    """('closed', note) when every slot of the run is bound by the program's binder to an inventoried entry or is bound by none and named by no
+    relocated far pointer; None otherwise."""
+    name = site["module"]
+    if site["lin"] is None:
+        return None
+    if name == "MPS_LOGO":
+        lin0, stride, binds, dg = 0x00DA * 16 + 0x4B, 7, ("LOG",), 0x00DA
+    elif name in SLOT_PROGRAMS and dgroup.get(name):
+        base, stride, binds = SLOT_PROGRAMS[name]
+        dg = dgroup[name]
+        lin0 = dg * 16 + base
+        hits = [(m.start(), struct.unpack("<H", m.group(1))[0]) for m in SLOT_BINDER.finditer(mods[name].image)]
+        if [h[1] for h in hits] != [base]:
+            return None
+    else:
+        return None
+    n = int(site["form"].split()[0])
+    i0, rem = divmod(site["lin"] - lin0, stride)
+    if rem or i0 < 0:
+        if (name, site["lin"]) in runtime_jump_lins():
+            return "closed", "saved-vector chain far-jump template: its operand is written by the cs-write sites pinned in docs/census-runtime-jumps.tsv"
+        return None
+    ranges = []
+    for b in binds:
+        if b == "LOG":
+            ranges.append((100, 111, "the logo drivers' headers through the 00DA:0491 binder (docs/census-runtime-jumps.tsv)"))
+            continue
+        ovs = SLOT_OVERLAYS[b]
+        heads = [overlay_header(mods, o) for o in ovs]
+        first, count = heads[0][0], heads[0][1]
+        if any((h[0], h[1]) != (first, count) for h in heads):
+            return None
+        for o, h in zip(ovs, heads):
+            for e in h[2]:
+                lins = [l for l, (sg, ip, ins) in known[o].insns.items() if ip == e]
+                if not lins or not any(l in inv[o] for l in lins):
+                    return None
+        ranges.append((first, first + count, "%s header (first %d, %d entries, every entry inventoried known code)" % ("/".join(ovs), first, count)))
+    refs = collections.defaultdict(list)
+    im = mods[name].image
+    for rr in sorted(mods[name].relocs):
+        if rr < 2 or rr + 2 > len(im):
+            continue
+        seg = im[rr] | (im[rr + 1] << 8)
+        off = im[rr - 2] | (im[rr - 1] << 8)
+        if seg != dg:
+            continue
+        for i in range(i0, i0 + n):
+            lo = lin0 - dg * 16 + stride * i
+            if (stride == 5 and off == lo) or (stride == 7 and lo - 2 <= off <= lo + 4):
+                refs[i].append(rr)
+    bound, dead = [], []
+    for i in range(i0, i0 + n):
+        r = next((r for r in ranges if r[0] <= i < r[1]), None)
+        if r:
+            bound.append((i, r[2]))
+        elif refs.get(i):
+            return None
+        else:
+            dead.append(i)
+    parts = []
+    if bound:
+        parts.append("slots %d-%d bound by the binder from the %s" % (bound[0][0], bound[-1][0], bound[0][1]))
+    if dead:
+        parts.append("slots %d-%d: no overlay range binds them and no relocated far pointer names them" % (dead[0], dead[-1]))
+    return "closed", "; ".join(parts)
+
+
 RAN = {}
 
 
@@ -858,6 +970,8 @@ def analyse(data_dir, census, route_dir):
         s["reviewed"] = False
         name = s["module"]
         av = auto_verdict(s, inv[name], known[name], helpers[name], codesets[name]) if name in known else None
+        if av is None and s["kind"] == "slot-table":
+            av = slot_verdict(s, mods, known, inv, {n: K.d.dgroup for n, K in known.items() if mods[n].kind == "exe"})
         if av is None and s["kind"] == "changed-capture":
             av = capture_verdict(s, mods)
         s["verdict"], s["note"] = av if av else ("unresolved", UNRESOLVED_WHY[s["kind"]])
@@ -911,6 +1025,11 @@ def main():
 # Hand-checked verdicts: key -> (verdict, note, extra code targets to walk [(seg, ip)]). Verdicts: closed,
 # closed-by-route-only, not-code, unresolved.
 REVIEWED = {
+    # SETUP's MGRAPHIC range of the overlay table is never bound (SETUP binds only MISC, slots 90-95). Slots 0-46 and 48-83 are certified dead in
+    # docs/census-dead-ranges.tsv; slots 5 and 47 are named by far calls at SETUP 0x0598 0x05C3 0x06D0 0x07DE (slot 5) and 0x0633 0x075C 0x0838
+    # (slot 47) whose containing functions (0562 0582 05A3 05CE 070A 0811) are referenced by no E8/E9 call, word or far pointer, are not reached by
+    # a call walk from the entry 0000:1518 and ran in no route (slot review of 21 October 2026, S7 and D4).
+    "SETUP slot-table L02D66": ("closed", "unbound MGRAPHIC range of SETUP's slot table: dead ranges certified in docs/census-dead-ranges.tsv; slots 5 and 47 are named only by the unreferenced functions 0562 0582 05A3 05CE 070A 0811 (static dead-caller argument, docs/closure-review.md Slot tables)", []),
     "VGAME changed-capture 0000:8D0B": ("not-code", "wrong-program record: the window is START's, not VGAME's "
                                          "(docs/progress.md, rejected records)", []),
     # Nine retf-dispatch sites: 7 MSVC CRT PSP DOS-exit tails (xor ax,ax; push es; push ax; retf -> PSP:0000 INT 20h)

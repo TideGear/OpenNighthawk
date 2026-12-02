@@ -554,6 +554,8 @@ static const struct { const char *module; uint16_t seg, ip, frame; } LIVE_FRAMES
     { "SETUP.EXE", 0x0000, 0x172B, 0x0002 }, /* p2fs: exit's null-check arm: its saved CX word sits under the return address */
     { "SETUP.EXE", 0x01E1, 0x0050, 0x0010 }, /* p2fs: media check, entered from the bootstrap: its eight saved registers */
     { "SETUP.EXE", 0x01E1, 0x022C, 0x0002 }, /* p2fs: media sector check's code-1 arm, in 01C2's frame: the loop count */
+    { "MPS_LOGO.EXE", 0x0146, 0x148B, 0x0002 }, /* integer formatter digit loop: the CX saved at the head sits under the return address */
+    { "MPS_LOGO.EXE", 0x006D, 0x00DE, 0x0012 }, /* sprite recolour inner loop in 0084's frame: saved BP, three locals, five saved words */
     { "RSOUND.LOG", 0x0000, 0x027C, 0x0002 },   /* timer installer's tail: the AX saved at 0266 sits under the return address */
     { "RSOUND.LOG", 0x0000, 0x0289, 0x0002 },   /* timer installer's tail: the AX saved at 0266 sits under the return address */
     { "END.EXE", 0x0000, 0x34EA, 0x0012 },   /* debrief score step: saved BP, 0Eh bytes of locals, SI */
@@ -3548,29 +3550,29 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "RSOUND.LOG", 0x0000, 0x00FC, 0x0001, 1, 1, "near return tail at 00FC" },
     { "RSOUND.LOG", 0x0000, 0x0129, 0x0004, 3, 3, "PIT delta tail: subtract DX from BX, restore CX and return" },
     { "RSOUND.LOG", 0x0000, 0x03D8, 0x0001, 1, 1, "near return tail at 03D8" },
-    { "DSWAP.EXE", 0x0000, 0x078E, 0x0002, 1, 1, "DOS exit INT 21h at 078E" },
+    { "DSWAP.EXE", 0x0000, 0x078E, 0x0002, 1, 1, "DOS exit INT 21h at 078E", 0x0790, 1 },
     { "END.EXE", 0x0000, 0x4393, 0x000D, 5, 5, "clear timer flag 50CC and enter vertical-retrace wait", 0x4399, 5 },
     { "END.EXE", 0x0000, 0x43A0, 0x0026, 14, 14, "upload queued VGA DAC palette blocks via INT 10h 1012h" },
     { "END.EXE", 0x0000, 0x4D50, 0x0001, 1, 1, "near return tail at 4D50" },
     { "END.EXE", 0x0000, 0x4DD1, 0x0001, 1, 1, "near return tail at 4DD1" },
-    { "END.EXE", 0x0000, 0x5005, 0x0002, 1, 1, "DOS exit INT 21h at 5005" },
-    { "END.EXE", 0x0000, 0x580C, 0x0007, 3, 3, "formatter string arm: call 5A96 and branch if DI non-zero" },
-    { "END.EXE", 0x0000, 0x5B4E, 0x0001, 1, 1, "pop return address into CX before _chkstk" },
+    { "END.EXE", 0x0000, 0x5005, 0x0002, 1, 1, "DOS exit INT 21h at 5005", 0x5007, 1 },
+    { "END.EXE", 0x0000, 0x580C, 0x0007, 3, 3, "formatter string arm: call 5A96 and branch if DI non-zero", 0x5813, 9 },
+    { "END.EXE", 0x0000, 0x5B4E, 0x0001, 1, 1, "pop return address into CX before _chkstk", 0x5B4F, 1 },
     { "MPS_LOGO.EXE", 0x0006, 0x0387, 0x0007, 6, 6, "restore ES/DI/SI/BP and far-return after palette write" },
     { "MPS_LOGO.EXE", 0x0006, 0x03DD, 0x0007, 6, 6, "restore ES/DI/SI/BP and far-return after palette read" },
-    { "MPS_LOGO.EXE", 0x00DA, 0x043B, 0x0002, 1, 1, "DOS exit INT 21h at 00DA:043B" },
-    { "MPS_LOGO.EXE", 0x0146, 0x0250, 0x0002, 1, 1, "DOS exit INT 21h at 0146:0250" },
+    { "MPS_LOGO.EXE", 0x00DA, 0x043B, 0x0002, 1, 1, "DOS exit INT 21h at 00DA:043B", 0x043D, 1 },
+    { "MPS_LOGO.EXE", 0x0146, 0x0250, 0x0002, 1, 1, "DOS exit INT 21h at 0146:0250", 0x0252, 1 },
     { "PLAYER.EXE", 0x0000, 0x0E06, 0x0006, 3, 3, "store CX into [13D2], pop SI and return" },
-    { "PLAYER.EXE", 0x0000, 0x114E, 0x0010, 4, 4, "load DS from CS:[117D], set AX=3 and SS:[1A22]=124Eh" },
+    { "PLAYER.EXE", 0x0000, 0x114E, 0x0010, 4, 4, "load DS from CS:[117D], set AX=3 and SS:[1A22]=124Eh", 0x115E, 4 },
     { "PLAYER.EXE", 0x0000, 0x1AD4, 0x000B, 4, 4, "formatter literal character arm" },
     { "PLAYER.EXE", 0x0000, 0x1ADF, 0x0014, 8, 8, "formatter negative/prefix reset arm" },
-    { "PLAYER.EXE", 0x026B, 0x01B7, 0x005A, 32, 32, "clock timer ISR body: advance tick counters, run clock hook and sound driver, EOI or chain" },
+    { "PLAYER.EXE", 0x026B, 0x01B7, 0x005A, 39, 39, "clock timer ISR body: advance tick counters, run clock hook and sound driver, EOI or chain" },
     { "PLAYER.EXE", 0x026B, 0x01F4, 0x000A, 9, 9, "clock timer ISR epilogue: restore SS:SP, DS/DX/CX/BX/AX and IRET" },
-    { "PLAYER.EXE", 0x026B, 0x0231, 0x000B, 5, 5, "VGA retrace polling tail" },
+    { "PLAYER.EXE", 0x026B, 0x0231, 0x000B, 5, 5, "VGA retrace polling tail", 0x023C, 5 },
     { "PLAYER.EXE", 0x026B, 0x0271, 0x0001, 1, 1, "near return tail at 026B:0271" },
     { "PLAYER.EXE", 0x026B, 0x0335, 0x0001, 1, 1, "near return tail at 026B:0335" },
-    { "SETUP.EXE", 0x0000, 0x10D3, 0x000B, 5, 5, "VGA retrace polling tail" },
-    { "SETUP.EXE", 0x0000, 0x10E6, 0x000A, 3, 3, "compare cached PIT divisor [0E30] against target [0E2E]" },
+    { "SETUP.EXE", 0x0000, 0x10D3, 0x000B, 5, 5, "VGA retrace polling tail", 0x10DE, 5 },
+    { "SETUP.EXE", 0x0000, 0x10E6, 0x000A, 3, 3, "compare cached PIT divisor [0E30] against target [0E2E]", 0x10F0, 3 },
     { "SETUP.EXE", 0x0000, 0x10F8, 0x0004, 2, 2, "write PIT counter-0 mode-3 control byte 36h to port 43h", 0x10FC, 2 },
     { "SETUP.EXE", 0x0000, 0x10FC, 0x000C, 6, 6, "write PIT counter-0 low and high divisor bytes to port 40h", 0x1108, 6 },
     { "SETUP.EXE", 0x0000, 0x1108, 0x0011, 6, 6, "update timer calibration counters and enable interrupts" },
@@ -3581,11 +3583,11 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "START.EXE", 0x0000, 0x8434, 0x0026, 14, 14, "upload queued VGA DAC palette blocks via INT 10h 1012h" },
     { "START.EXE", 0x0000, 0x8E6C, 0x0001, 1, 1, "near return tail at 8E6C" },
     { "START.EXE", 0x0000, 0x8EDB, 0x0001, 1, 1, "near return tail at 8EDB" },
-    { "START.EXE", 0x0000, 0x910F, 0x0002, 1, 1, "DOS exit INT 21h at 910F" },
-    { "START.EXE", 0x0000, 0x9D62, 0x0003, 2, 2, "formatter arm: call A188 and jump to 9D65" },
-    { "START.EXE", 0x0000, 0x9E9A, 0x0007, 3, 3, "formatter string arm: call A124 and branch if DI non-zero" },
-    { "START.EXE", 0x0000, 0xA4C6, 0x0001, 1, 1, "pop return address into CX before _chkstk" },
-    { "VGAME.EXE", 0x0000, 0x01B9, 0x0008, 2, 2, "far call 1039:0000 then jump to 01C1" },
+    { "START.EXE", 0x0000, 0x910F, 0x0002, 1, 1, "DOS exit INT 21h at 910F", 0x9111, 1 },
+    { "START.EXE", 0x0000, 0x9D62, 0x0003, 1, 1, "formatter arm: call A188 and jump to 9D65", 0x9D65, 7 },
+    { "START.EXE", 0x0000, 0x9E9A, 0x0007, 3, 3, "formatter string arm: call A124 and branch if DI non-zero", 0x9EA1, 9 },
+    { "START.EXE", 0x0000, 0xA4C6, 0x0001, 1, 1, "pop return address into CX before _chkstk", 0xA4C7, 1 },
+    { "VGAME.EXE", 0x0000, 0x01B9, 0x0008, 2, 2, "far call 1039:0000 then jump to 01C1", 0x01C1, 3 },
     { "VGAME.EXE", 0x0000, 0x1D87, 0x0001, 1, 1, "near return tail at 1D87" },
     { "VGAME.EXE", 0x0000, 0x1E71, 0x0001, 1, 1, "near return tail at 1E71" },
     { "VGAME.EXE", 0x0000, 0x7590, 0x0004, 4, 4, "restore SI/DI/BP and near return at 7590" },
@@ -3601,16 +3603,16 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "VGAME.EXE", 0x1E42, 0x0313, 0x0005, 1, 1, "jump-table entry: far jump through the operand the loader patched in" },
     { "VGAME.EXE", 0x1E42, 0x031D, 0x0005, 1, 1, "jump-table entry: far jump through the operand the loader patched in" },
     { "VGAME.EXE", 0x1E42, 0x0322, 0x0005, 1, 1, "jump-table entry: far jump through the operand the loader patched in" },
-    { "F117.COM", 0x0000, 0x04E3, 0x0002, 1, 1, "DOS exit INT 21h at 04E3" },
-    { "END.EXE", 0x0000, 0x0273, 0x0003, 2, 2, "frame prologue push bp; mov bp,sp at 0273" },
-    { "END.EXE", 0x0000, 0x1039, 0x0001, 1, 1, "push bp prologue at 1039" },
-    { "END.EXE", 0x0000, 0x1061, 0x0001, 1, 1, "push bp prologue at 1061" },
-    { "END.EXE", 0x0000, 0x1089, 0x0003, 2, 2, "frame prologue push bp; mov bp,sp at 1089" },
-    { "END.EXE", 0x0000, 0x14CE, 0x0001, 1, 1, "push bp prologue at 14CE" },
-    { "END.EXE", 0x0000, 0x4181, 0x0001, 1, 1, "push bp prologue at 4181" },
-    { "END.EXE", 0x0000, 0x4F91, 0x0001, 1, 1, "push bp prologue at 4F91" },
-    { "END.EXE", 0x0000, 0x5DAE, 0x0001, 1, 1, "pop cx entry at 5DAE" },
-    { "END.EXE", 0x0000, 0x5E31, 0x0001, 1, 1, "nop at 5E31" },
+    { "F117.COM", 0x0000, 0x04E3, 0x0002, 1, 1, "DOS exit INT 21h at 04E3", 0x04E5, 1 },
+    { "END.EXE", 0x0000, 0x0273, 0x0003, 2, 2, "frame prologue push bp; mov bp,sp at 0273", 0x0276, 2 },
+    { "END.EXE", 0x0000, 0x1039, 0x0001, 1, 1, "push bp prologue at 1039", 0x103A, 1 },
+    { "END.EXE", 0x0000, 0x1061, 0x0001, 1, 1, "push bp prologue at 1061", 0x1062, 1 },
+    { "END.EXE", 0x0000, 0x1089, 0x0003, 2, 2, "frame prologue push bp; mov bp,sp at 1089", 0x108C, 2 },
+    { "END.EXE", 0x0000, 0x14CE, 0x0001, 1, 1, "push bp prologue at 14CE", 0x14CF, 1 },
+    { "END.EXE", 0x0000, 0x4181, 0x0001, 1, 1, "push bp prologue at 4181", 0x4182, 1 },
+    { "END.EXE", 0x0000, 0x4F91, 0x0001, 1, 1, "push bp prologue at 4F91", 0x4F92, 1 },
+    { "END.EXE", 0x0000, 0x5DAE, 0x0001, 1, 1, "pop cx entry at 5DAE", 0x5DAF, 1 },
+    { "END.EXE", 0x0000, 0x5E31, 0x0001, 1, 1, "nop at 5E31", 0x5E32, 1 },
     { "END.EXE", 0x0000, 0x441C, 0x0001, 1, 1, "near return tail at 441C" },
     { "END.EXE", 0x0000, 0x5E08, 0x0001, 1, 1, "near return tail at 5E08" },
     { "END.EXE", 0x0000, 0x5F62, 0x0001, 1, 1, "near return tail at 5F62" },
@@ -3621,10 +3623,10 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "END.EXE", 0x0000, 0x53FA, 0x0006, 2, 2, "_fptrap stub: mov ax,2; jmp 4E9A" },
     { "END.EXE", 0x0000, 0x54C0, 0x0004, 2, 2, "dosmaperror shared EACCES arm" },
     { "END.EXE", 0x0000, 0x5B5F, 0x0006, 3, 3, "stack overflow fatal jump to 4E9A" },
-    { "END.EXE", 0x0000, 0x5F6C, 0x0003, 1, 1, "load [bx+6] into SI at 5F6C" },
+    { "END.EXE", 0x0000, 0x5F6C, 0x0003, 1, 1, "load [bx+6] into SI at 5F6C", 0x5F6F, 1 },
     { "END.EXE", 0x0000, 0x4C80, 0x0007, 2, 2, "clear [50E1] and jump to 4CBA" },
     { "END.EXE", 0x0000, 0x4597, 0x000F, 8, 8, "Ctrl-Break ISR: set [2608]=1 and IRET" },
-    { "END.EXE", 0x0000, 0x2B8C, 0x0005, 2, 2, "promotion rank-5 gate: cmp di,63h; jne 2B19" },
+    { "END.EXE", 0x0000, 0x2B8C, 0x0005, 2, 2, "promotion rank-5 gate: cmp di,63h; jne 2B19", 0x2B91, 2 },
     { "END.EXE", 0x0000, 0x3699, 0x0007, 2, 2, "debrief message switch arm at 3699" },
     { "END.EXE", 0x0000, 0x36A0, 0x0007, 2, 2, "debrief message switch arm at 36A0" },
     { "END.EXE", 0x0000, 0x36A7, 0x0007, 2, 2, "debrief message switch arm at 36A7" },
@@ -3637,21 +3639,21 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "END.EXE", 0x0000, 0x40F8, 0x0009, 3, 3, "DOS read failure report arm" },
     { "END.EXE", 0x0000, 0x4126, 0x0009, 3, 3, "DOS far-read failure report arm" },
     { "END.EXE", 0x0000, 0x41B9, 0x0008, 3, 3, "DOS write failure report arm" },
-    { "END.EXE", 0x0000, 0x5D3E, 0x0004, 2, 2, "write flush result tail: lahf; add sp,8" },
+    { "END.EXE", 0x0000, 0x5D3E, 0x0004, 2, 2, "write flush result tail: lahf; add sp,8", 0x5D42, 2 },
     { "END.EXE", 0x0000, 0x5813, 0x0012, 8, 8, "formatter string null/ES check arm" },
-    { "END.EXE", 0x0000, 0x5534, 0x0007, 2, 2, "flsbuf device bit 40h test" },
+    { "END.EXE", 0x0000, 0x5534, 0x0007, 2, 2, "flsbuf device bit 40h test", 0x553B, 2 },
     { "END.EXE", 0x0000, 0x5EA9, 0x0009, 4, 4, "heap grow overflow fallback at 5EA9" },
     { "END.EXE", 0x0000, 0x5EE7, 0x000A, 4, 4, "heap grow resize retry at 5EE7" },
     { "END.EXE", 0x0000, 0x40AF, 0x000E, 8, 8, "DOS create success epilogue at 40AF" },
     { "END.EXE", 0x0000, 0x41C2, 0x0008, 7, 7, "DOS write success epilogue at 41C2" },
     { "END.EXE", 0x0000, 0x4404, 0x0009, 5, 5, "joystick timeout FFFFh arm" },
     { "END.EXE", 0x0000, 0x440D, 0x0010, 10, 10, "joystick store result and return epilogue" },
-    { "END.EXE", 0x0000, 0x1C87, 0x0014, 8, 8, "push globals [721D..7214] and clear AX" },
-    { "END.EXE", 0x0000, 0x202A, 0x0007, 4, 4, "call 3F44 with 0 and pop BX" },
+    { "END.EXE", 0x0000, 0x1C87, 0x0014, 8, 8, "push globals [721D..7214] and clear AX", 0x1C9B, 8 },
+    { "END.EXE", 0x0000, 0x202A, 0x0007, 4, 4, "call 3F44 with 0 and pop BX", 0x2031, 10 },
     { "END.EXE", 0x0000, 0x2032, 0x0017, 10, 10, "poll far 05FA:25BC and call 05FA:25C1 until non-zero" },
     { "END.EXE", 0x0000, 0x398F, 0x0041, 29, 29, "draw closing-remark icon by [bx+20h]" },
     { "END.EXE", 0x0000, 0x3A14, 0x0029, 10, 10, "closing remark check [720E] and [bx+36h]" },
-    { "END.EXE", 0x0000, 0x3A44, 0x0007, 2, 2, "closing remark branch on [720E]" },
+    { "END.EXE", 0x0000, 0x3A44, 0x0007, 2, 2, "closing remark branch on [720E]", 0x3A4B, 2 },
     { "END.EXE", 0x0000, 0x3A52, 0x001B, 7, 7, "closing remark check [55E6] and [643A]" },
     { "END.EXE", 0x0000, 0x3A78, 0x000F, 4, 4, "closing remark check [bx+20h]==6 variant A" },
     { "END.EXE", 0x0000, 0x3A8E, 0x0018, 6, 6, "closing remark check [bx+20h]==6 variant B" },
@@ -3660,7 +3662,7 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "END.EXE", 0x0000, 0x4199, 0x0020, 16, 16, "DOS write handle far (INT 21h AH=40h)" },
     { "END.EXE", 0x0000, 0x43C6, 0x000F, 6, 6, "read both joystick axes via 43D5 and 441D" },
     { "END.EXE", 0x0000, 0x460E, 0x000A, 3, 3, "free DOS memory block (flag 0 entry)" },
-    { "END.EXE", 0x0000, 0x461E, 0x0008, 4, 4, "free DOS memory block INT 21h AH=49h" },
+    { "END.EXE", 0x0000, 0x461E, 0x0008, 4, 4, "free DOS memory block INT 21h AH=49h", 0x4626, 4 },
     { "END.EXE", 0x0000, 0x4626, 0x0009, 4, 4, "free DOS memory block failure message arm" },
     { "END.EXE", 0x0000, 0x4630, 0x0010, 10, 10, "free DOS memory block epilogue" },
     { "END.EXE", 0x0000, 0x4E8A, 0x0014, 6, 6, "INT 0 divide-error terminate prologue" },
@@ -3673,116 +3675,116 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "END.EXE", 0x0000, 0x574D, 0x0008, 2, 2, "printf format precision reset arm" },
     { "END.EXE", 0x0000, 0x5755, 0x0029, 15, 15, "printf format precision arm" },
     { "END.EXE", 0x0000, 0x577E, 0x0032, 15, 15, "printf format size prefix arm" },
-    { "END.EXE", 0x0000, 0x5F12, 0x0051, 37, 37, "DOS heap resize via INT 21h AH=4Ah" },
+    { "END.EXE", 0x0000, 0x5F12, 0x0051, 37, 37, "DOS heap resize via INT 21h AH=4Ah", 0x5F62, 0xFFFFFFFFu },
     { "START.EXE", 0x0000, 0x0446, 0x0002, 2, 2, "pop DI and return epilogue at 0446" },
-    { "START.EXE", 0x0000, 0x0EE7, 0x0005, 1, 1, "add 0x76C to [bp-0x18] at 0EE7" },
+    { "START.EXE", 0x0000, 0x0EE7, 0x0005, 1, 1, "add 0x76C to [bp-0x18] at 0EE7", 0x0EEC, 1 },
     { "START.EXE", 0x0000, 0x3548, 0x001F, 14, 14, "call 3517 with 3 args then far call 0A95:6BB1" },
-    { "START.EXE", 0x0000, 0x3E65, 0x0007, 4, 4, "push 0, call 76D1, pop BX at 3E65" },
+    { "START.EXE", 0x0000, 0x3E65, 0x0007, 4, 4, "push 0, call 76D1, pop BX at 3E65", 0x3E6C, 8 },
     { "START.EXE", 0x0000, 0x3E6D, 0x0017, 8, 8, "poll far 0A95:6B7A and call 0A95:6B7F until non-zero" },
-    { "START.EXE", 0x0000, 0x407E, 0x0005, 2, 2, "result switch case 2 arm at 407E" },
-    { "START.EXE", 0x0000, 0x4099, 0x0006, 4, 4, "result switch cases 2 and 3 dispatch at 4099" },
-    { "START.EXE", 0x0000, 0x585C, 0x0031, 22, 22, "blit/copy slice via 95F4 and advance [B390h]" },
-    { "START.EXE", 0x0000, 0x7E04, 0x000A, 4, 4, "terrain bad magic cleanup via 9164" },
-    { "START.EXE", 0x0000, 0x7F47, 0x0003, 1, 1, "theatre lists overflow jump to 7EA1" },
-    { "START.EXE", 0x0000, 0x809D, 0x0021, 12, 12, "DOS open error code 3/4/other dispatch" },
-    { "START.EXE", 0x0000, 0x80CC, 0x0057, 30, 30, "DOS create file (INT 21h AH=3Ch) and error dispatch" },
-    { "START.EXE", 0x0000, 0x81C6, 0x0021, 13, 13, "read 512 bytes from handle [649Fh] via INT 21h AH=3Fh" },
+    { "START.EXE", 0x0000, 0x407E, 0x0005, 2, 2, "result switch case 2 arm at 407E", 0x4073, 2 },
+    { "START.EXE", 0x0000, 0x4099, 0x0006, 4, 4, "result switch cases 2 and 3 dispatch at 4099", 0x409F, 0xFFFFFFFFu },
+    { "START.EXE", 0x0000, 0x585C, 0x0031, 21, 21, "blit/copy slice via 95F4 and advance [B390h]" },
+    { "START.EXE", 0x0000, 0x7E04, 0x000A, 4, 4, "terrain bad magic cleanup via 9164", 0x7DE4, 8 },
+    { "START.EXE", 0x0000, 0x7F47, 0x0003, 1, 1, "theatre lists overflow jump to 7EA1", 0x7EA1, 1 },
+    { "START.EXE", 0x0000, 0x809D, 0x0021, 12, 12, "DOS open error code 3/4/other dispatch", 0x8230, 8 },
+    { "START.EXE", 0x0000, 0x80CC, 0x0057, 30, 30, "DOS create file (INT 21h AH=3Ch) and error dispatch", 0x8230, 0xFFFFFFFFu },
+    { "START.EXE", 0x0000, 0x81C6, 0x0021, 13, 13, "read 512 bytes from handle [649Fh] via INT 21h AH=3Fh", 0x824B, 12 },
     { "START.EXE", 0x0000, 0x81E7, 0x0018, 16, 16, "store handle [bp+4] into [649Fh] and call 81C6" },
-    { "START.EXE", 0x0000, 0x81FF, 0x0028, 17, 17, "DOS write handle far (INT 21h AH=40h)" },
+    { "START.EXE", 0x0000, 0x81FF, 0x0028, 17, 17, "DOS write handle far (INT 21h AH=40h)", 0x824B, 20 },
     { "START.EXE", 0x0000, 0x8228, 0x0008, 7, 7, "restore BP/ES/SI/DI and return epilogue at 8228" },
-    { "START.EXE", 0x0000, 0x8254, 0x0013, 6, 6, "print single error digit CL+30h via INT 21h AH=09h" },
+    { "START.EXE", 0x0000, 0x8254, 0x0013, 6, 6, "print single error digit CL+30h via INT 21h AH=09h", 0x8267, 6 },
     { "START.EXE", 0x0000, 0x8352, 0x0012, 8, 8, "set 256-colour VGA palette via INT 10h AX=1012h" },
     { "START.EXE", 0x0000, 0x8425, 0x0002, 2, 2, "pop SI and return at 8425" },
     { "START.EXE", 0x0000, 0x845A, 0x000F, 6, 6, "read both joystick axes via 8469 and 84B1" },
-    { "START.EXE", 0x0000, 0x8498, 0x0008, 4, 4, "joystick timeout FFFFh arm" },
-    { "START.EXE", 0x0000, 0x84A1, 0x000F, 9, 9, "joystick store result and restore regs" },
+    { "START.EXE", 0x0000, 0x8498, 0x0008, 4, 4, "joystick timeout FFFFh arm", 0x84A1, 5 },
+    { "START.EXE", 0x0000, 0x84A1, 0x000F, 9, 9, "joystick store result and restore regs", 0x84B0, 9 },
     { "START.EXE", 0x0000, 0x84B0, 0x0001, 1, 1, "near return tail at 84B0" },
     { "START.EXE", 0x0000, 0x85F8, 0x000F, 8, 8, "Ctrl-Break ISR setting DS:73F2h to 1 and returning via IRET" },
-    { "START.EXE", 0x0000, 0x8667, 0x0012, 10, 10, "free DOS memory block (flag 0 entry)" },
-    { "START.EXE", 0x0000, 0x867F, 0x0011, 7, 7, "free DOS memory block INT 21h AH=49h" },
+    { "START.EXE", 0x0000, 0x8667, 0x0012, 10, 10, "free DOS memory block (flag 0 entry)", 0x867F, 10 },
+    { "START.EXE", 0x0000, 0x867F, 0x0011, 7, 7, "free DOS memory block INT 21h AH=49h", 0x86A1, 8 },
     { "START.EXE", 0x0000, 0x8691, 0x0010, 10, 10, "free DOS memory block epilogue" },
-    { "START.EXE", 0x0000, 0x86A1, 0x0005, 2, 2, "DOS exit AX=4C00h INT 21h at 86A1" },
+    { "START.EXE", 0x0000, 0x86A1, 0x0005, 2, 2, "DOS exit AX=4C00h INT 21h at 86A1", 0x86A6, 2 },
     { "START.EXE", 0x0000, 0x86A8, 0x0072, 32, 32, "scanline decode pass A (200 rows)" },
     { "START.EXE", 0x0000, 0x871A, 0x0068, 30, 30, "scanline decode pass B (200 rows)" },
     { "START.EXE", 0x0000, 0x87F6, 0x0068, 30, 30, "scanline decode pass C (200 rows)" },
     { "START.EXE", 0x0000, 0x8C2B, 0x000F, 6, 6, "signed Q15 fixed-point multiply returning DX:AX" },
     { "START.EXE", 0x0000, 0x8C3A, 0x0032, 20, 20, "saturating signed Q8 fixed-point divide" },
     { "START.EXE", 0x0000, 0x8C6C, 0x0010, 6, 6, "cosine lookup via quarter-wave sine 8C88" },
-    { "START.EXE", 0x0000, 0x8D9C, 0x0007, 2, 2, "clear timer resync flag [AE10h] and jump to 8DD6" },
+    { "START.EXE", 0x0000, 0x8D9C, 0x0007, 2, 2, "clear timer resync flag [AE10h] and jump to 8DD6", 0x8DD6, 2 },
     { "START.EXE", 0x0000, 0x9113, 0x0002, 2, 2, "pop BP and return epilogue at 9113" },
-    { "START.EXE", 0x0000, 0x93EC, 0x0004, 2, 2, "fwrite block add BX,AX and jump 939F" },
-    { "START.EXE", 0x0000, 0x940E, 0x0001, 1, 1, "fwrite block inc AX at 940E" },
-    { "START.EXE", 0x0000, 0x9820, 0x0006, 2, 2, "runtime error code 2 thunk to 8FA4" },
-    { "START.EXE", 0x0000, 0x98E6, 0x0004, 2, 2, "dosmaperr share violation AL=5 arm" },
-    { "START.EXE", 0x0000, 0x99EE, 0x0007, 2, 2, "flsbuf device flag bit 40h check" },
-    { "START.EXE", 0x0000, 0x9BA5, 0x0048, 25, 25, "allocate standard stdio buffer (_stbuf)" },
-    { "START.EXE", 0x0000, 0x9D7B, 0x0034, 15, 15, "printf format flags arm" },
-    { "START.EXE", 0x0000, 0x9DAF, 0x002C, 16, 16, "printf format width arm" },
-    { "START.EXE", 0x0000, 0x9DDB, 0x0008, 2, 2, "printf format precision reset arm" },
-    { "START.EXE", 0x0000, 0x9DE3, 0x0029, 15, 15, "printf format precision arm" },
-    { "START.EXE", 0x0000, 0x9E0C, 0x0032, 15, 15, "printf format size prefix arm" },
-    { "START.EXE", 0x0000, 0x9EA1, 0x0012, 8, 8, "ES null check and default B047h/[B04Dh] jump to A085" },
-    { "START.EXE", 0x0000, 0xA4D7, 0x0006, 3, 3, "push CX, clear AX, jump to 8FA4" },
-    { "START.EXE", 0x0000, 0xA897, 0x0005, 2, 2, "heap grow retry DX==FFF0h check" },
-    { "START.EXE", 0x0000, 0xA8FA, 0x0004, 2, 2, "DOS INT 21h AH=4Ah resize at A8FA" },
-    { "PLAYER.EXE", 0x0000, 0x0560, 0x001B, 18, 18, "ISR prologue saving regs and setting [2092h]=3" },
+    { "START.EXE", 0x0000, 0x93EC, 0x0004, 2, 2, "fwrite block add BX,AX and jump 939F", 0x939F, 2 },
+    { "START.EXE", 0x0000, 0x940E, 0x0001, 1, 1, "fwrite block inc AX at 940E", 0x940F, 1 },
+    { "START.EXE", 0x0000, 0x9820, 0x0006, 2, 2, "runtime error code 2 thunk to 8FA4", 0x8FA4, 2 },
+    { "START.EXE", 0x0000, 0x98E6, 0x0004, 2, 2, "dosmaperr share violation AL=5 arm", 0x98F0, 2 },
+    { "START.EXE", 0x0000, 0x99EE, 0x0007, 2, 2, "flsbuf device flag bit 40h check", 0x99F5, 2 },
+    { "START.EXE", 0x0000, 0x9BA5, 0x0048, 25, 25, "allocate standard stdio buffer (_stbuf)", 0x9BEF, 0xFFFFFFFFu },
+    { "START.EXE", 0x0000, 0x9D7B, 0x0034, 15, 15, "printf format flags arm", 0x9D19, 0xFFFFFFFFu },
+    { "START.EXE", 0x0000, 0x9DAF, 0x002C, 16, 16, "printf format width arm", 0x9D19, 0xFFFFFFFFu },
+    { "START.EXE", 0x0000, 0x9DDB, 0x0008, 2, 2, "printf format precision reset arm", 0x9D19, 2 },
+    { "START.EXE", 0x0000, 0x9DE3, 0x0029, 15, 15, "printf format precision arm", 0x9D19, 0xFFFFFFFFu },
+    { "START.EXE", 0x0000, 0x9E0C, 0x0032, 15, 15, "printf format size prefix arm", 0x9D19, 0xFFFFFFFFu },
+    { "START.EXE", 0x0000, 0x9EA1, 0x0012, 8, 8, "ES null check and default B047h/[B04Dh] jump to A085", 0xA085, 8 },
+    { "START.EXE", 0x0000, 0xA4D7, 0x0006, 3, 3, "push CX, clear AX, jump to 8FA4", 0x8FA4, 3 },
+    { "START.EXE", 0x0000, 0xA897, 0x0005, 2, 2, "heap grow retry DX==FFF0h check", 0xA89C, 2 },
+    { "START.EXE", 0x0000, 0xA8FA, 0x0004, 2, 2, "DOS INT 21h AH=4Ah resize at A8FA", 0xA8FE, 2 },
+    { "PLAYER.EXE", 0x0000, 0x0560, 0x001B, 18, 18, "ISR prologue saving regs and setting [2092h]=3", 0x057B, 18 },
     { "PLAYER.EXE", 0x0000, 0x057B, 0x0008, 8, 8, "ISR epilogue restoring regs and IRET" },
     { "PLAYER.EXE", 0x0000, 0x0908, 0x0007, 2, 2, "reset textbuf write cursor [1E56h] to 1DF2h" },
     { "PLAYER.EXE", 0x0000, 0x0910, 0x0019, 10, 10, "append one char to textbuf at [1E56h]" },
     { "PLAYER.EXE", 0x0000, 0x092A, 0x002A, 12, 12, "append NUL-terminated string to textbuf" },
     { "PLAYER.EXE", 0x0000, 0x0954, 0x002E, 19, 19, "pad textbuf with spaces to field width" },
-    { "PLAYER.EXE", 0x0000, 0x0984, 0x0033, 27, 27, "append signed decimal 16-bit number to textbuf" },
-    { "PLAYER.EXE", 0x0000, 0x09B8, 0x0036, 28, 28, "append 32-bit hex number to textbuf" },
+    { "PLAYER.EXE", 0x0000, 0x0984, 0x0033, 25, 25, "append signed decimal 16-bit number to textbuf" },
+    { "PLAYER.EXE", 0x0000, 0x09B8, 0x0036, 26, 26, "append 32-bit hex number to textbuf" },
     { "PLAYER.EXE", 0x0000, 0x09EE, 0x0032, 22, 22, "append aligned decimal field to textbuf" },
-    { "PLAYER.EXE", 0x0000, 0x0A20, 0x0164, 150, 150, "format status line into textbuf and double-space to ES:DI" },
-    { "PLAYER.EXE", 0x0000, 0x0D5F, 0x0051, 45, 45, "grayscale-summed VGA palette upload loop" },
-    { "PLAYER.EXE", 0x0000, 0x0F0C, 0x0004, 3, 3, "OUT palette fade byte loop at 0F0C" },
-    { "PLAYER.EXE", 0x0000, 0x0FC5, 0x0012, 10, 10, "free DOS memory block (flag 0 entry)" },
-    { "PLAYER.EXE", 0x0000, 0x0FDD, 0x0008, 4, 4, "free DOS memory block INT 21h AH=49h" },
-    { "PLAYER.EXE", 0x0000, 0x0FE5, 0x0009, 4, 4, "free DOS memory block failure message arm" },
-    { "PLAYER.EXE", 0x0000, 0x0FEF, 0x0009, 4, 4, "free DOS memory block epilogue" },
-    { "PLAYER.EXE", 0x0000, 0x0FFF, 0x0005, 2, 2, "DOS exit AX=4C00h INT 21h at 0FFF" },
+    { "PLAYER.EXE", 0x0000, 0x0A20, 0x0164, 133, 133, "format status line into textbuf and double-space to ES:DI" },
+    { "PLAYER.EXE", 0x0000, 0x0D5F, 0x0051, 45, 45, "grayscale-summed VGA palette upload loop", 0x0D5F, 0xFFFFFFFFu },
+    { "PLAYER.EXE", 0x0000, 0x0F0C, 0x0004, 3, 3, "OUT palette fade byte loop at 0F0C", 0x0F10, 0xFFFFFFFFu },
+    { "PLAYER.EXE", 0x0000, 0x0FC5, 0x0012, 10, 10, "free DOS memory block (flag 0 entry)", 0x0FDD, 10 },
+    { "PLAYER.EXE", 0x0000, 0x0FDD, 0x0008, 4, 4, "free DOS memory block INT 21h AH=49h", 0x0FEF, 4 },
+    { "PLAYER.EXE", 0x0000, 0x0FE5, 0x0009, 4, 4, "free DOS memory block failure message arm", 0x0FFF, 4 },
+    { "PLAYER.EXE", 0x0000, 0x0FEF, 0x0009, 4, 4, "free DOS memory block epilogue", 0x0FF8, 4 },
+    { "PLAYER.EXE", 0x0000, 0x0FFF, 0x0005, 2, 2, "DOS exit AX=4C00h INT 21h at 0FFF", 0x1004, 2 },
     { "PLAYER.EXE", 0x0000, 0x0DAA, 0x0006, 6, 6, "palette upload loop's ending after its STI: pop ES, DS, DI, SI and BP, return" },
     { "END.EXE", 0x0000, 0x4640, 0x0005, 2, 2, "DOS exit AX=4C00h INT 21h at 4640", 0x4645, 2 },
-    { "PLAYER.EXE", 0x0000, 0x116E, 0x0007, 3, 3, "pop/push AX and indirect call SS:[1CB8h]" },
-    { "PLAYER.EXE", 0x0000, 0x11C0, 0x0005, 3, 3, "set DS=SS and jump to 15DA" },
-    { "PLAYER.EXE", 0x0000, 0x1200, 0x001F, 12, 12, "decode ASCII-'A' nibble pairs into 1A69h table" },
-    { "PLAYER.EXE", 0x0000, 0x128E, 0x0004, 1, 1, "indirect call DS:[1CBAh] at 128E" },
-    { "PLAYER.EXE", 0x0000, 0x12B7, 0x0005, 1, 1, "store 0x00FF in [bp+4] at 12B7" },
-    { "PLAYER.EXE", 0x0000, 0x14EE, 0x0032, 20, 20, "signed 32-bit divide (_ldiv) sign-normalization head" },
-    { "PLAYER.EXE", 0x0000, 0x1588, 0x0029, 14, 14, "32-bit multiply (_lmul) head" },
-    { "PLAYER.EXE", 0x0000, 0x15DA, 0x0006, 2, 2, "runtime error code 2 jump to 115E" },
-    { "PLAYER.EXE", 0x0000, 0x18AC, 0x0004, 2, 2, "dosmaperr share violation AL=5 arm" },
-    { "PLAYER.EXE", 0x0000, 0x1AF3, 0x0034, 15, 15, "printf format flags arm" },
-    { "PLAYER.EXE", 0x0000, 0x1B27, 0x002C, 16, 16, "printf format width arm" },
-    { "PLAYER.EXE", 0x0000, 0x1B53, 0x0008, 2, 2, "printf format precision reset arm" },
-    { "PLAYER.EXE", 0x0000, 0x1B5B, 0x0029, 15, 15, "printf format precision arm" },
-    { "PLAYER.EXE", 0x0000, 0x1B84, 0x0017, 7, 7, "printf format size prefix arm" },
-    { "PLAYER.EXE", 0x0000, 0x1F8E, 0x000A, 5, 5, "ltoa negative-sign emit and negate" },
-    { "PLAYER.EXE", 0x0000, 0x2006, 0x0005, 2, 2, "alloc failure AX=CX jump to 115E" },
-    { "PLAYER.EXE", 0x0000, 0x210A, 0x0004, 1, 1, "indirect call DS:[1CB6h] at 210A" },
-    { "PLAYER.EXE", 0x0000, 0x2197, 0x0006, 2, 2, "call 1FD0 with AX=0xFFFC at 2197" },
-    { "PLAYER.EXE", 0x0000, 0x21BE, 0x0029, 12, 12, "write flush error and Ctrl-Z short-write check" },
-    { "PLAYER.EXE", 0x0000, 0x220A, 0x0004, 2, 2, "set AH=9 and jump to 21F2" },
-    { "PLAYER.EXE", 0x0000, 0x2212, 0x0017, 8, 8, "text-mode Ctrl-Z short-write check at 2212" },
+    { "PLAYER.EXE", 0x0000, 0x116E, 0x0007, 3, 3, "pop/push AX and indirect call SS:[1CB8h]", 0x1175, 4 },
+    { "PLAYER.EXE", 0x0000, 0x11C0, 0x0005, 3, 3, "set DS=SS and jump to 15DA", 0x15DA, 3 },
+    { "PLAYER.EXE", 0x0000, 0x1200, 0x001F, 12, 12, "decode ASCII-'A' nibble pairs into 1A69h table", 0x121F, 0xFFFFFFFFu },
+    { "PLAYER.EXE", 0x0000, 0x128E, 0x0004, 1, 1, "indirect call DS:[1CBAh] at 128E", 0x1292, 2 },
+    { "PLAYER.EXE", 0x0000, 0x12B7, 0x0005, 1, 1, "store 0x00FF in [bp+4] at 12B7", 0x12BC, 1 },
+    { "PLAYER.EXE", 0x0000, 0x14EE, 0x0032, 20, 20, "signed 32-bit divide (_ldiv) sign-normalization head", 0x1526, 0xFFFFFFFFu },
+    { "PLAYER.EXE", 0x0000, 0x1588, 0x0029, 14, 14, "32-bit multiply (_lmul) head", 0x15B1, 14 },
+    { "PLAYER.EXE", 0x0000, 0x15DA, 0x0006, 2, 2, "runtime error code 2 jump to 115E", 0x115E, 2 },
+    { "PLAYER.EXE", 0x0000, 0x18AC, 0x0004, 2, 2, "dosmaperr share violation AL=5 arm", 0x18B6, 2 },
+    { "PLAYER.EXE", 0x0000, 0x1AF3, 0x0034, 15, 15, "printf format flags arm", 0x1A91, 0xFFFFFFFFu },
+    { "PLAYER.EXE", 0x0000, 0x1B27, 0x002C, 16, 16, "printf format width arm", 0x1A91, 0xFFFFFFFFu },
+    { "PLAYER.EXE", 0x0000, 0x1B53, 0x0008, 2, 2, "printf format precision reset arm", 0x1A91, 2 },
+    { "PLAYER.EXE", 0x0000, 0x1B5B, 0x0029, 15, 15, "printf format precision arm", 0x1A91, 0xFFFFFFFFu },
+    { "PLAYER.EXE", 0x0000, 0x1B84, 0x0017, 7, 7, "printf format size prefix arm", 0x1BB3, 0xFFFFFFFFu },
+    { "PLAYER.EXE", 0x0000, 0x1F8E, 0x000A, 5, 5, "ltoa negative-sign emit and negate", 0x1F98, 5 },
+    { "PLAYER.EXE", 0x0000, 0x2006, 0x0005, 2, 2, "alloc failure AX=CX jump to 115E", 0x115E, 2 },
+    { "PLAYER.EXE", 0x0000, 0x210A, 0x0004, 1, 1, "indirect call DS:[1CB6h] at 210A", 0x210E, 2 },
+    { "PLAYER.EXE", 0x0000, 0x2197, 0x0006, 2, 2, "call 1FD0 with AX=0xFFFC at 2197", 0x219D, 6 },
+    { "PLAYER.EXE", 0x0000, 0x21BE, 0x0029, 12, 12, "write flush error and Ctrl-Z short-write check", 0x21ED, 0xFFFFFFFFu },
+    { "PLAYER.EXE", 0x0000, 0x220A, 0x0004, 2, 2, "set AH=9 and jump to 21F2", 0x21F2, 2 },
+    { "PLAYER.EXE", 0x0000, 0x2212, 0x0017, 8, 8, "text-mode Ctrl-Z short-write check at 2212", 0x21F2, 0xFFFFFFFFu },
     { "PLAYER.EXE", 0x0000, 0x224B, 0x0006, 3, 3, "raise SIGINT DOS exit tail at 224B" },
-    { "PLAYER.EXE", 0x0000, 0x241C, 0x0002, 1, 1, "heap grow jump to 2440" },
-    { "PLAYER.EXE", 0x0000, 0x243B, 0x000A, 4, 4, "heap grow retry DX==FFF0h check" },
-    { "PLAYER.EXE", 0x0000, 0x24C0, 0x0003, 1, 1, "load SI=[bx+6] at 24C0" },
+    { "PLAYER.EXE", 0x0000, 0x241C, 0x0002, 1, 1, "heap grow jump to 2440", 0x2440, 1 },
+    { "PLAYER.EXE", 0x0000, 0x243B, 0x000A, 4, 4, "heap grow retry DX==FFF0h check", 0x2445, 2 },
+    { "PLAYER.EXE", 0x0000, 0x24C0, 0x0003, 1, 1, "load SI=[bx+6] at 24C0", 0x24C3, 1 },
     { "PLAYER.EXE", 0x0000, 0x24DE, 0x009D, 45, 45, "signal() handler registration" },
     { "PLAYER.EXE", 0x0000, 0x25A2, 0x0025, 16, 16, "INT 23h Ctrl-Break handler head: save state, test the pending signal, choose the chain, dispatch or restore exit", 0x25C7, 0xFFFFFFFFu },
     { "PLAYER.EXE", 0x0000, 0x25C7, 0x002A, 21, 21, "signal chain stub 025C7" },
     { "PLAYER.EXE", 0x0000, 0x25F1, 0x002C, 28, 28, "signal dispatch stub 025F1" },
     { "PLAYER.EXE", 0x0000, 0x261D, 0x0001, 1, 1, "far return tail at 261D" },
-    { "PLAYER.EXE", 0x0000, 0x261E, 0x0005, 1, 1, "indirect far jump SS:[1CCCh] at 261E" },
+    { "PLAYER.EXE", 0x0000, 0x261E, 0x0005, 1, 1, "indirect far jump SS:[1CCCh] at 261E", 0xF200, 1 },
     { "PLAYER.EXE", 0x0000, 0x2623, 0x001A, 16, 16, "signal handler dispatch wrapper at 2623" },
     { "SETUP.EXE", 0x0000, 0x1E3B, 0x000E, 8, 8, "exit path: restore SI/ES/DS/BP, swap and complement AX, far jump through CS:003B", 0xF200, 8 },
     { "NSOUND.117", 0x0006, 0x000E, 0x0003, 2, 2, "silent driver command stub: clear AX, far return" },
-    { "PLAYER.EXE", 0x0000, 0x28EC, 0x0007, 2, 2, "clear timer resync flag [1A1Ah] and jump to 2920" },
+    { "PLAYER.EXE", 0x0000, 0x28EC, 0x0007, 2, 2, "clear timer resync flag [1A1Ah] and jump to 2920", 0x2920, 2 },
     { "SETUP.EXE", 0x0000, 0x0A67, 0x0009, 4, 4, "call 11DE, push AX, call 179E, pop BX and return" },
     { "SETUP.EXE", 0x0000, 0x0A70, 0x001C, 12, 12, "scaled random range via 17B0, 1870 and 1942" },
-    { "SETUP.EXE", 0x0000, 0x0C1E, 0x0004, 2, 2, "DOS AH=09h print arm at 0C1E" },
-    { "SETUP.EXE", 0x0000, 0x0B9D, 0x0005, 2, 2, "terminal error exit: DOS 4C00h at 0B9D" },
+    { "SETUP.EXE", 0x0000, 0x0C1E, 0x0004, 2, 2, "DOS AH=09h print arm at 0C1E", 0x0C22, 2 },
+    { "SETUP.EXE", 0x0000, 0x0B9D, 0x0005, 2, 2, "terminal error exit: DOS 4C00h at 0B9D", 0x0BA2, 2 },
     { "SETUP.EXE", 0x01E1, 0x0050, 0x007E, 59, 58, "media check (decoded) 0050" },
     { "SETUP.EXE", 0x01E1, 0x0141, 0x0081, 55, 1, "media check (decoded) 0141" },
     { "SETUP.EXE", 0x01E1, 0x01C2, 0x008A, 62, 1, "media check (decoded) 01C2" },
@@ -3793,43 +3795,43 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "SETUP.EXE", 0x01E1, 0x02BB, 0x001F, 18, 1, "media check (decoded) 02BB" },
     { "SETUP.EXE", 0x01E1, 0x02DA, 0x0032, 26, 1, "media check (decoded) 02DA" },
     { "SETUP.EXE", 0x0000, 0x0D85, 0x0013, 8, 8, "forward 3 args to 0E97 and return" },
-    { "SETUP.EXE", 0x0000, 0x0DC7, 0x0057, 30, 30, "DOS open file (INT 21h AH=3Dh) and error dispatch" },
-    { "SETUP.EXE", 0x0000, 0x0E1E, 0x0057, 30, 30, "DOS create file (INT 21h AH=3Ch) and error dispatch" },
+    { "SETUP.EXE", 0x0000, 0x0DC7, 0x0057, 30, 30, "DOS open file (INT 21h AH=3Dh) and error dispatch", 0x0F83, 0xFFFFFFFFu },
+    { "SETUP.EXE", 0x0000, 0x0E1E, 0x0057, 30, 30, "DOS create file (INT 21h AH=3Ch) and error dispatch", 0x0F83, 0xFFFFFFFFu },
     { "SETUP.EXE", 0x0000, 0x0E75, 0x0021, 16, 16, "DOS close file (INT 21h AH=3Eh)" },
     { "SETUP.EXE", 0x0000, 0x0E97, 0x002B, 20, 20, "DOS read near buffer (INT 21h AH=3Fh)" },
     { "SETUP.EXE", 0x0000, 0x0EC2, 0x002E, 21, 21, "DOS read far buffer (INT 21h AH=3Fh)" },
-    { "SETUP.EXE", 0x0000, 0x0EF0, 0x0029, 25, 25, "copy 512-byte sector from SS:[0DEAh:0DECh] to 0B88h" },
-    { "SETUP.EXE", 0x0000, 0x0F19, 0x001E, 13, 13, "read 512-byte sector from handle [0DF2h] to 0B88h" },
+    { "SETUP.EXE", 0x0000, 0x0EF0, 0x0029, 18, 18, "copy 512-byte sector from SS:[0DEAh:0DECh] to 0B88h" },
+    { "SETUP.EXE", 0x0000, 0x0F19, 0x001E, 12, 12, "read 512-byte sector from handle [0DF2h] to 0B88h", 0x0F9E, 12 },
     { "SETUP.EXE", 0x0000, 0x0F38, 0x0002, 2, 2, "pop DS and return at 0F38" },
     { "SETUP.EXE", 0x0000, 0x0F3A, 0x0018, 16, 16, "store handle [bp+4] into [0DF2h] and call 0F19" },
-    { "SETUP.EXE", 0x0000, 0x0F52, 0x0029, 17, 17, "DOS write far buffer (INT 21h AH=40h)" },
+    { "SETUP.EXE", 0x0000, 0x0F52, 0x0029, 17, 17, "DOS write far buffer (INT 21h AH=40h)", 0x0F9E, 20 },
     { "SETUP.EXE", 0x0000, 0x0F7B, 0x0008, 7, 7, "restore BP/ES/SI/DI and return epilogue at 0F7B" },
-    { "SETUP.EXE", 0x0000, 0x0F83, 0x003C, 25, 25, "fatal DOS I/O error screen and exit(0)" },
-    { "SETUP.EXE", 0x0000, 0x10DE, 0x0007, 2, 2, "clear timer resync flag [0E3Dh] and jump to 1118" },
-    { "SETUP.EXE", 0x0000, 0x10F0, 0x0008, 2, 2, "copy [0E2Eh] to [0E30h] at 10F0" },
+    { "SETUP.EXE", 0x0000, 0x0F83, 0x003C, 25, 25, "fatal DOS I/O error screen and exit(0)", 0x0FBF, 0xFFFFFFFFu },
+    { "SETUP.EXE", 0x0000, 0x10DE, 0x0007, 2, 2, "clear timer resync flag [0E3Dh] and jump to 1118", 0x1118, 2 },
+    { "SETUP.EXE", 0x0000, 0x10F0, 0x0008, 2, 2, "copy [0E2Eh] to [0E30h] at 10F0", 0x10F8, 2 },
     { "SETUP.EXE", 0x0000, 0x11DE, 0x0007, 4, 4, "read BIOS RTC ticks via INT 1Ah AH=00h" },
     { "SETUP.EXE", 0x0000, 0x11E6, 0x000E, 8, 8, "write byte [bp+6] to I/O port [bp+4]" },
     { "SETUP.EXE", 0x0000, 0x11F4, 0x0020, 12, 12, "uppercase ASCII string in-place (_strupr)" },
     { "SETUP.EXE", 0x0000, 0x1214, 0x0030, 16, 16, "compare two ASCII strings for equality" },
     { "SETUP.EXE", 0x0000, 0x12D5, 0x0023, 12, 12, "find first occurrence of char in string (_strchr)" },
     { "SETUP.EXE", 0x0000, 0x1429, 0x002B, 20, 20, "format signed 16-bit integer as decimal string" },
-    { "SETUP.EXE", 0x0000, 0x1454, 0x0048, 33, 33, "format 16-bit integer as 4-nibble digit string" },
-    { "SETUP.EXE", 0x0000, 0x149C, 0x0021, 16, 16, "format 16-bit integer as 16-char binary string" },
-    { "SETUP.EXE", 0x0000, 0x1640, 0x0005, 3, 3, "set DS=SS and jump to 198E" },
-    { "SETUP.EXE", 0x0000, 0x1680, 0x001F, 12, 12, "decode ASCII-'A' nibble pairs into 0E8Dh table" },
-    { "SETUP.EXE", 0x0000, 0x170E, 0x0004, 1, 1, "indirect call DS:[0EC6h] at 170E" },
-    { "SETUP.EXE", 0x0000, 0x172B, 0x000A, 5, 5, "exit null-pointer check forcing code FFh" },
-    { "SETUP.EXE", 0x0000, 0x1735, 0x0007, 2, 2, "exit null-pointer force code FFh arm" },
+    { "SETUP.EXE", 0x0000, 0x1454, 0x0048, 32, 32, "format 16-bit integer as 4-nibble digit string" },
+    { "SETUP.EXE", 0x0000, 0x149C, 0x0021, 16, 15, "format 16-bit integer as 16-char binary string" },
+    { "SETUP.EXE", 0x0000, 0x1640, 0x0005, 3, 3, "set DS=SS and jump to 198E", 0x198E, 3 },
+    { "SETUP.EXE", 0x0000, 0x1680, 0x001F, 12, 12, "decode ASCII-'A' nibble pairs into 0E8Dh table", 0x169F, 0xFFFFFFFFu },
+    { "SETUP.EXE", 0x0000, 0x170E, 0x0004, 1, 1, "indirect call DS:[0EC6h] at 170E", 0x1712, 2 },
+    { "SETUP.EXE", 0x0000, 0x172B, 0x000A, 5, 5, "exit null-pointer check forcing code FFh", 0x173C, 4 },
+    { "SETUP.EXE", 0x0000, 0x1735, 0x0007, 2, 2, "exit null-pointer force code FFh arm", 0x173C, 0xFFFFFFFFu },
     { "SETUP.EXE", 0x0000, 0x174B, 0x0004, 4, 4, "pop DI/SI/BP and return at 174B" },
     { "SETUP.EXE", 0x0000, 0x196E, 0x0020, 12, 12, "emit FF runtime message banner via 1BED" },
-    { "SETUP.EXE", 0x0000, 0x198E, 0x0006, 2, 2, "runtime error code 2 jump to 15DE" },
-    { "SETUP.EXE", 0x0000, 0x1C40, 0x0005, 2, 2, "alloc failure AX=CX jump to 15DE" },
-    { "SETUP.EXE", 0x0000, 0x1CAB, 0x0005, 2, 2, "heap grow retry DX==FFF0h check" },
+    { "SETUP.EXE", 0x0000, 0x198E, 0x0006, 2, 2, "runtime error code 2 jump to 15DE", 0x15DE, 2 },
+    { "SETUP.EXE", 0x0000, 0x1C40, 0x0005, 2, 2, "alloc failure AX=CX jump to 15DE", 0x15DE, 2 },
+    { "SETUP.EXE", 0x0000, 0x1CAB, 0x0005, 2, 2, "heap grow retry DX==FFF0h check", 0x1CB5, 2 },
     { "MPS_LOGO.EXE", 0x0000, 0x0000, 0x002F, 17, 17, "far alloc wrapper calling 0146:0296 and 0045:01FE" },
     { "MPS_LOGO.EXE", 0x006D, 0x0000, 0x0001, 1, 1, "far no-op return" },
     { "MPS_LOGO.EXE", 0x006D, 0x0084, 0x005A, 38, 30, "recolour format-1 sprite pixels via 4x palette lookup table" },
-    { "MPS_LOGO.EXE", 0x006D, 0x00DE, 0x0033, 21, 15, "recolour format-1 sprite inner pixel loop entry" },
-    { "MPS_LOGO.EXE", 0x00DA, 0x000E, 0x003B, 17, 6, "overlay/mouse critical-section far call thunk" },
+    { "MPS_LOGO.EXE", 0x006D, 0x00DE, 0x0033, 26, 15, "recolour format-1 sprite inner pixel loop entry" },
+    { "MPS_LOGO.EXE", 0x00DA, 0x000E, 0x003B, 17, 6, "overlay/mouse critical-section far call thunk", 0x0702, 5 },
     { "MPS_LOGO.EXE", 0x00DA, 0x04DA, 0x0049, 24, 7, "detect and initialize INT 33h mouse driver and callback" },
     { "MPS_LOGO.EXE", 0x00DA, 0x0523, 0x0010, 7, 5, "shut down mouse driver via INT 33h AX=0" },
     { "MPS_LOGO.EXE", 0x00DA, 0x0533, 0x0017, 10, 10, "set mouse cursor hotspot and sprite pointer" },
@@ -3839,38 +3841,38 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "MPS_LOGO.EXE", 0x00DA, 0x05A7, 0x0019, 8, 3, "hide mouse cursor sprite if visible" },
     { "MPS_LOGO.EXE", 0x00DA, 0x05C1, 0x0025, 12, 5, "begin cursor-protected region saving visibility state" },
     { "MPS_LOGO.EXE", 0x00DA, 0x0668, 0x000F, 7, 7, "install far mouse user callback pointer" },
-    { "MPS_LOGO.EXE", 0x0146, 0x01DA, 0x0008, 4, 4, "exit entry setting CX=1 and jumping to 01F4" },
+    { "MPS_LOGO.EXE", 0x0146, 0x01DA, 0x0008, 4, 4, "exit entry setting CX=1 and jumping to 01F4", 0x01F4, 4 },
     { "MPS_LOGO.EXE", 0x0146, 0x0254, 0x0002, 2, 2, "pop BP and return far" },
-    { "MPS_LOGO.EXE", 0x0146, 0x02A9, 0x0011, 8, 6, "floating-point hook check at DS:022Eh" },
+    { "MPS_LOGO.EXE", 0x0146, 0x02A9, 0x0011, 8, 6, "floating-point hook check at DS:022Eh", 0x0700, 6 },
     { "MPS_LOGO.EXE", 0x0146, 0x06DC, 0x002F, 18, 18, "format runtime error message to stderr and abort" },
-    { "MPS_LOGO.EXE", 0x0146, 0x0745, 0x0001, 1, 1, "decrement AX before falling into 0746" },
+    { "MPS_LOGO.EXE", 0x0146, 0x0745, 0x0001, 1, 1, "decrement AX before falling into 0746", 0x0746, 1 },
     { "MPS_LOGO.EXE", 0x0146, 0x0880, 0x0022, 14, 13, "emit exit error 252/255 and invoke cleanup callback" },
-    { "MPS_LOGO.EXE", 0x0146, 0x08A2, 0x0006, 2, 2, "set AX=2 and jump to runtime error exit 00E9" },
+    { "MPS_LOGO.EXE", 0x0146, 0x08A2, 0x0006, 2, 2, "set AX=2 and jump to runtime error exit 00E9", 0x00E9, 2 },
     { "MPS_LOGO.EXE", 0x0146, 0x0B07, 0x0036, 25, 10, "write runtime error string by number to stderr" },
     { "MPS_LOGO.EXE", 0x0146, 0x0B60, 0x0006, 3, 3, "clear AH and call 0B66 far" },
-    { "MPS_LOGO.EXE", 0x0146, 0x0B7C, 0x0004, 2, 2, "set AL=5 and jump to 0B86" },
+    { "MPS_LOGO.EXE", 0x0146, 0x0B7C, 0x0004, 2, 2, "set AL=5 and jump to 0B86", 0x0B86, 2 },
     { "MPS_LOGO.EXE", 0x0146, 0x0B94, 0x0038, 25, 25, "vsprintf-like stream formatter wrapper" },
-    { "MPS_LOGO.EXE", 0x0146, 0x105A, 0x002E, 19, 5, "formatter flag character arm" },
-    { "MPS_LOGO.EXE", 0x0146, 0x11A7, 0x0011, 8, 6, "formatter %n pointer writeback arm" },
-    { "MPS_LOGO.EXE", 0x0146, 0x134E, 0x0016, 10, 3, "formatter octal zero-prefix arm" },
+    { "MPS_LOGO.EXE", 0x0146, 0x105A, 0x002E, 19, 5, "formatter flag character arm", 0x0FF8, 0xFFFFFFFFu },
+    { "MPS_LOGO.EXE", 0x0146, 0x11A7, 0x0011, 8, 6, "formatter %n pointer writeback arm", 0x0FF8, 0xFFFFFFFFu },
+    { "MPS_LOGO.EXE", 0x0146, 0x134E, 0x0016, 10, 3, "formatter octal zero-prefix arm", 0x1364, 0xFFFFFFFFu },
     { "MPS_LOGO.EXE", 0x0146, 0x13F7, 0x000C, 7, 7, "consume 32-bit dword from formatter varargs" },
     { "MPS_LOGO.EXE", 0x0146, 0x1484, 0x0031, 29, 13, "format 32-bit integer digits in reverse into ES:DI" },
     { "MPS_LOGO.EXE", 0x0146, 0x148B, 0x002A, 25, 10, "format 32-bit integer digit loop entry" },
-    { "MPS_LOGO.EXE", 0x0146, 0x16CF, 0x0004, 2, 2, "load flags to AH and pop 8 bytes off stack" },
+    { "MPS_LOGO.EXE", 0x0146, 0x16CF, 0x0004, 2, 2, "load flags to AH and pop 8 bytes off stack", 0x16D3, 2 },
     { "MPS_LOGO.EXE", 0x0146, 0x1756, 0x001F, 14, 14, "abort with floating-point error 10 and SIGABRT" },
     { "MPS_LOGO.EXE", 0x0146, 0x1A70, 0x005F, 52, 42, "ltoa/ultoa 32-bit integer to ASCII conversion" },
     { "MPS_LOGO.EXE", 0x0146, 0x1ADC, 0x0073, 46, 15, "raise(sig) signal dispatch" },
-    { "MPS_LOGO.EXE", 0x0146, 0x1B4F, 0x0008, 2, 2, "invoke SS:0480 default signal handler" },
+    { "MPS_LOGO.EXE", 0x0146, 0x1B4F, 0x0008, 2, 2, "invoke SS:0480 default signal handler", 0x1B57, 3 },
     { "MPS_LOGO.EXE", 0x0146, 0x1B57, 0x0013, 9, 9, "default signal abort exit(3)" },
-    { "MPS_LOGO.EXE", 0x0146, 0x1BF6, 0x0002, 1, 1, "jump to heap block grow at 1C1A" },
-    { "MPS_LOGO.EXE", 0x0146, 0x1C15, 0x000A, 4, 3, "heap grow retry DX==FFF0h check" },
-    { "MPS_LOGO.EXE", 0x0146, 0x1C9A, 0x0003, 1, 1, "load heap descriptor SI from [BX+6]" },
+    { "MPS_LOGO.EXE", 0x0146, 0x1BF6, 0x0002, 1, 1, "jump to heap block grow at 1C1A", 0x1C1A, 1 },
+    { "MPS_LOGO.EXE", 0x0146, 0x1C15, 0x000A, 4, 3, "heap grow retry DX==FFF0h check", 0x1C01, 4 },
+    { "MPS_LOGO.EXE", 0x0146, 0x1C9A, 0x0003, 1, 1, "load heap descriptor SI from [BX+6]", 0x1C9D, 1 },
     { "MPS_LOGO.EXE", 0x0146, 0x1CB8, 0x00AE, 73, 73, "signal(sig, func) handler registration", 0x0B53, 0xFFFFFFFFu },
     { "MPS_LOGO.EXE", 0x0146, 0x1D8D, 0x0029, 18, 18, "INT 23h Ctrl-Break handler head: save state, test the pending signal, choose the chain, dispatch or restore exit", 0x1DB6, 0xFFFFFFFFu },
     { "MPS_LOGO.EXE", 0x0146, 0x1DB6, 0x002A, 22, 22, "INT 23h Ctrl-Break chain helper" },
     { "MPS_LOGO.EXE", 0x0146, 0x1DE0, 0x002C, 27, 27, "INT 23h Ctrl-Break signal trampoline" },
     { "MPS_LOGO.EXE", 0x0146, 0x1E0C, 0x0001, 1, 1, "far no-op signal handler" },
-    { "MPS_LOGO.EXE", 0x0146, 0x1E0D, 0x0005, 1, 1, "far jump to default signal handler SS:0480" },
+    { "MPS_LOGO.EXE", 0x0146, 0x1E0D, 0x0005, 1, 1, "far jump to default signal handler SS:0480", 0x0700, 1 },
     { "MPS_LOGO.EXE", 0x0146, 0x1E12, 0x001C, 16, 16, "hardware exception signal dispatch" },
     { "DSWAP.EXE", 0x0000, 0x0219, 0x0025, 15, 10, "exit program freeing work buffer and calling _exit" },
     { "DSWAP.EXE", 0x0000, 0x030A, 0x0015, 9, 3, "abort swap prompt if Ctrl+Break flag set" },
@@ -3886,7 +3888,7 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "DSWAP.EXE", 0x0000, 0x0572, 0x0027, 17, 8, "FCB find-first match comparing filename suffix" },
     { "DSWAP.EXE", 0x0000, 0x05F0, 0x0057, 39, 20, "create DOS file via INT 21h AH=3Ch or fatal error" },
     { "DSWAP.EXE", 0x0000, 0x0693, 0x002E, 24, 19, "read far buffer via DOS INT 21h AH=3Fh or fatal error" },
-    { "DSWAP.EXE", 0x0000, 0x06C1, 0x0029, 21, 21, "read 512-byte picture block from memory buffer" },
+    { "DSWAP.EXE", 0x0000, 0x06C1, 0x0029, 18, 18, "read 512-byte picture block from memory buffer" },
     { "DSWAP.EXE", 0x0000, 0x070B, 0x0018, 15, 15, "read picture block for specified file handle" },
     { "DSWAP.EXE", 0x0000, 0x0723, 0x0031, 25, 20, "write far buffer via DOS INT 21h AH=40h or fatal error" },
     { "DSWAP.EXE", 0x0000, 0x08B3, 0x003F, 28, 16, "free DOS segment and return or exit on error" },
@@ -3948,6 +3950,24 @@ static const struct { const char *module; uint16_t seg, ip, boundary; } COVERED_
     { "PLAYER.EXE", 0x0000, 0x25A2, 0x25F1 }, { "PLAYER.EXE", 0x0000, 0x25A2, 0x2616 },
     { "MPS_LOGO.EXE", 0x0146, 0x1D8D, 0x1DE0 }, { "MPS_LOGO.EXE", 0x0146, 0x1D8D, 0x1E05 },
     { "ISOUND.117", 0x019C, 0x0735, 0x0772 },
+    { "PLAYER.EXE", 0x0000, 0x0FDD, 0x0FE5 },
+    { "PLAYER.EXE", 0x0000, 0x21BE, 0x21E7 },
+    { "START.EXE", 0x0000, 0x867F, 0x8691 },
+    { "PLAYER.EXE", 0x0000, 0x0D5F, 0x0DAA },
+    { "PLAYER.EXE", 0x0000, 0x14EE, 0x1520 },
+    { "PLAYER.EXE", 0x0000, 0x0FEF, 0x0FFE },
+    { "MPS_LOGO.EXE", 0x0146, 0x02A9, 0x00E9 },
+    { "START.EXE", 0x0000, 0xA897, 0xA8A1 },
+    { "SETUP.EXE", 0x0000, 0x0F19, 0x0F38 },
+    { "MPS_LOGO.EXE", 0x00DA, 0x000E, 0x0700 },
+    { "START.EXE", 0x0000, 0x99EE, 0x9A12 },
+    { "START.EXE", 0x0000, 0x81FF, 0x8228 },
+    { "START.EXE", 0x0000, 0x9EA1, 0x9EB3 },
+    { "SETUP.EXE", 0x0000, 0x1CAB, 0x1CB0 },
+    { "MPS_LOGO.EXE", 0x0146, 0x1C15, 0x1C1F },
+    { "PLAYER.EXE", 0x0000, 0x1B84, 0x1B9B },
+    { "PLAYER.EXE", 0x0000, 0x243B, 0x2427 },
+    { "SETUP.EXE", 0x0000, 0x172B, 0x1735 },
 
     { "RSOUND.117", 0x023E, 0x0F2C, 0x0F2B }, { "RSOUND.117", 0x023E, 0x0F40, 0x0F2B },
 };
@@ -4397,6 +4417,14 @@ static int g_flight_fixture, g_frame_fixture, g_traffic_fixture, g_projectile_fi
 static int g_cov = -1;                  /* the COVERED entry under test, or -1 */
 static uint16_t g_cov_ip;
 static unsigned long long g_cov_escapes;
+/* diagnostics (FLHB=1): where uncredited states ended, as (ip, clocks) with counts */
+static struct { uint16_t ip; unsigned clk; unsigned n; } g_hb[24];
+static unsigned g_hbn;
+static void hb_note(uint16_t ip, unsigned clk)
+{
+    for (unsigned k = 0; k < g_hbn; k++) if (g_hb[k].ip == ip && g_hb[k].clk == clk) { g_hb[k].n++; return; }
+    if (g_hbn < 24) { g_hb[g_hbn].ip = ip; g_hb[g_hbn].clk = clk; g_hb[g_hbn].n = 1; g_hbn++; }
+}
 static unsigned long long g_cov_skips[6];   /* fault, long run, bad return, code written, declined, unfinished */
 static uint8_t g_cov_seen[0x2000], g_cov_cover[0x2000], g_cov_whole[0x2000];
 /* A fuzzed write can turn a callee's RET into RET n, or destroy it entirely.
@@ -4831,7 +4859,7 @@ static int run_to_ret(cpu_t *a, uint16_t entry_sp, int kind, int *steps, uint16_
         /* the Sound Blaster IRQ hook's last block (1AEA) pops DX CX BX AX and the flags before its RET: it runs at entry_sp + 10 */
         if (kind == 1 && is_ret && entry_is("ASOUND.117", 0x01B6, 0x1AEA) && sp_before == (uint16_t)(entry_sp + 10)) return inside;
         /* the sound-effect engine's tail (0B5C / 0732) pops the saved DS word before its RET: it runs at entry_sp + 2 */
-        if (kind == 1 && is_ret && (entry_is("ISOUND.117", 0x019C, 0x0B5C) || entry_is("RSOUND.117", 0x023E, 0x0732)) && sp_before == (uint16_t)(entry_sp + 2)) return inside;
+        if (kind == 1 && is_ret && (entry_is("ISOUND.117", 0x019C, 0x0B5C) || entry_is("RSOUND.117", 0x023E, 0x0982)) && sp_before == (uint16_t)(entry_sp + 2)) return inside;
         if (kind == 1 && entry_is("START.EXE", 0x0000, 0x9094) && here == 0x9114 && op == 0xC3 && sp_before == (uint16_t)(entry_sp + 4)) return inside;
         /* PLAYER's quick-exit entry (1255): the shared exit code never returns on its CH-clear arm; past the INT 21h/4Ch
          * answered here its pops (DI and SI it never saved) and RET at 12CE run two words above the entry's stack. */
@@ -48583,7 +48611,7 @@ FL_NOINLINE static int fixture_chunk_27(fixture_ctx *fx)
 #undef XW16
 #undef XW8
     }
-    if ((!strcmp(o->module,"ISOUND.117") && o->seg==0x019C && (o->ip==0x0AE6 || o->ip==0x0B5C || o->ip==0x0B71 || o->ip==0x0B42)) || (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && (o->ip==0x090C || o->ip==0x0732 || o->ip==0x0797 || o->ip==0x0968))) {
+    if ((!strcmp(o->module,"ISOUND.117") && o->seg==0x019C && (o->ip==0x0AE6 || o->ip==0x0B5C || o->ip==0x0B71 || o->ip==0x0B42)) || (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && (o->ip==0x090C || o->ip==0x0982 || o->ip==0x0997 || o->ip==0x0968))) {
 #define XW8(s_,o_,v_) do { uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
 #define XW16(s_,o_,v_) do { uint16_t v__=(uint16_t)(v_);uint16_t o__=(uint16_t)(o_);XW8((s_),o__,v__);XW8((s_),(uint16_t)(o__+1),v__>>8); } while(0)
         uint32_t rng_=(uint32_t)routine_seed(seed,o)+(uint32_t)s*2654435761u;
@@ -48594,7 +48622,7 @@ FL_NOINLINE static int fixture_chunk_27(fixture_ctx *fx)
          * divisor. The tail's stack holds the saved DS word, then the return word; the shutdown reads its argument at [BP+6]. The BIOS clock
          * (INT 1Ah function 2) is the harness's, as for the DOS-time routine. */
         const int isnd_=o->module[0]=='I';
-        const unsigned part_=(o->ip==0x0AE6||o->ip==0x090C)?0:(o->ip==0x0B5C||o->ip==0x0732)?1:(o->ip==0x0B42||o->ip==0x0968)?3:2;
+        const unsigned part_=(o->ip==0x0AE6||o->ip==0x090C)?0:(o->ip==0x0B5C||o->ip==0x0982)?1:(o->ip==0x0B42||o->ip==0x0968)?3:2;
         const uint16_t bb_=(uint16_t)(isnd_?0x0AE6:0x090C);
         seg[S_DS]=XPICK(2)?0x4000:0x5000;
         seg[S_SS]=XPICK(2)?0x6000:0x7000;
@@ -58795,7 +58823,7 @@ g_room_probe_k[2]=5; g_room_probe_e[2]=4;
     g_fixture_args = (bind_entries || sprite_colour) && (s & 7) == 1;
     p2ff_frame = 0;
     g_step_cap = g_cap_hint ? g_cap_hint : (!strcmp(o->module,"START.EXE") && o->seg==0 && o->ip==0x7904) ? 2000000 : (bind_entries && (s == 1 || s == 2)) || (zero_loops && s == 1) ? 500000 : 100000;
-    g_native_int1a = (!strcmp(o->module,"ISOUND.117") && o->seg==0x019C && (o->ip==0x0B5C || o->ip==0x0B71)) || (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && (o->ip==0x0732 || o->ip==0x0797)) || (!strcmp(o->module,"START.EXE") && o->seg==0 && o->ip==0x8607) || (!strcmp(o->module,"END.EXE") && o->seg==0 && o->ip==0x45A6) || (!strcmp(o->module,"ISOUND.117") && o->seg==0x019C && (o->ip==0x0045 || o->ip==0x09E9)) || (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && (o->ip==0x080F || o->ip==0x12D5)) || (!strcmp(o->module,"ASOUND.117") && o->seg==0x01B6 && o->ip==0x0BD4) || (!strcmp(o->module,"ISOUND.LOG") && o->seg==0 && o->ip==0x0082 && !g_int1a_by_vector) || (!strcmp(o->module,"SETUP.EXE") && o->seg==0 && (o->ip==0x11DE || o->ip==0x0A67));   /* ISOUND.LOG 0082 reads the RTC through INT 1Ah function 2 */
+    g_native_int1a = (!strcmp(o->module,"ISOUND.117") && o->seg==0x019C && (o->ip==0x0B5C || o->ip==0x0B71)) || (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && (o->ip==0x0982 || o->ip==0x0997)) || (!strcmp(o->module,"START.EXE") && o->seg==0 && o->ip==0x8607) || (!strcmp(o->module,"END.EXE") && o->seg==0 && o->ip==0x45A6) || (!strcmp(o->module,"ISOUND.117") && o->seg==0x019C && (o->ip==0x0045 || o->ip==0x09E9)) || (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && (o->ip==0x080F || o->ip==0x12D5)) || (!strcmp(o->module,"ASOUND.117") && o->seg==0x01B6 && o->ip==0x0BD4) || (!strcmp(o->module,"ISOUND.LOG") && o->seg==0 && o->ip==0x0082 && !g_int1a_by_vector) || (!strcmp(o->module,"SETUP.EXE") && o->seg==0 && (o->ip==0x11DE || o->ip==0x0A67));   /* ISOUND.LOG 0082 reads the RTC through INT 1Ah function 2 */
     g_vector_force = !strcmp(o->module,"PLAYER.EXE") && o->seg==0 && o->ip==0x14B8;
     g_native_int10 = (!strcmp(o->module, "SETUP.EXE") && o->seg == 0 && o->ip == 0x14BE) || (!strcmp(o->module, "VGAME.EXE") && o->seg == 0x11B8 && o->ip == 0x0008) || (!strcmp(o->module, "DSWAP.EXE") && o->seg == 0 && o->ip == 0x0754) || (!strcmp(o->module, "END.EXE") && o->seg == 0 && (o->ip == 0x41CA || o->ip == 0x43A0)) || (!strcmp(o->module, "START.EXE") && o->seg == 0 && (o->ip == 0x8352 || o->ip == 0x8434)) || (!strcmp(o->module, "MGRAPHIC.EXE") && o->seg == 0x019C && (o->ip == 0x04B6 || o->ip == 0x04FE)) || (!strcmp(o->module,"MPS_LOGO.EXE") && o->seg==0x0006 && o->ip==0x03E4);
     if (bind_entries && ((s & 7) == 1 || (s & 7) == 2)) {
@@ -59848,6 +59876,7 @@ FL_NOINLINE static int fixture_chunk_38(fixture_ctx *fx)
             XW16(cs, 0x01D8, 0xF240); XW16(cs, 0x01DA, cs); XW8(cs, 0xF240, 0xCB);
             XW16(cs, 0x01E4, 0xF280); XW16(cs, 0x01E6, cs); XW8(cs, 0xF280, 0xCB);
             XW16(cs, 0x020D, 0xF900); XW16(cs, 0x020F, cs); XW8(cs, 0xF900, 0xCF);
+            g_nend = 1; g_end_lo[0] = 0xF900; g_end_hi[0] = 0xF901;   /* the chain arm leaves through the far jump to this IRET stub */
             g_m.ips = MACHINE_APP_IPS;
         }
     } else if (!strcmp(o->module, "PLAYER.EXE") && o->seg == 0x026B && o->ip == 0x0231) {
@@ -60947,6 +60976,24 @@ static int fixture_chunk_44(fixture_ctx *fx)
             XW16(seg[S_SS], (uint16_t)(r[R_BP] - 2u), buf_seg);
             XW16(seg[S_SS], (uint16_t)(r[R_BP] - 4u), 4u);
             XW16(seg[S_SS], (uint16_t)(r[R_BP] - 6u), buf_off);
+            if (o->ip == 0x00DE) {
+                /* the loop entry sits inside 0084's frame (ENTER 6, five saved words: LIVE_FRAMES 12h): BP is 10h above the entry SP, the three locals
+                 * below it are the buffer segment, the multiplier and the start offset; the run-length bytes end in FFh within a dozen bytes, so the
+                 * scan (and the outer loop at 00A9 that FEh re-enters without reloading DI) ends */
+                seg[S_SS] = 0x6000; r[R_SP] = 0x7F00; seg[S_DS] = 0x5000;
+                r[R_BP] = (uint16_t)(r[R_SP] - 6u);   /* the far return frame (IP, CS) sits at SP-4: the saved BP is the word below it */
+                const unsigned n_ = 3u + (unsigned)(s % 8u);
+                static const uint8_t codes_[8] = { 0x00, 0x01, 0x02, 0x03, 0xFC, 0xFD, 0xFE, 0x02 };
+                for (unsigned k_ = 0; k_ < n_; k_++) XW8(buf_seg, (uint16_t)k_, codes_[XRAND() & 7u]);
+                XW8(buf_seg, (uint16_t)n_, 0xFF);
+                r[R_DI] = (uint16_t)(XRAND() % (n_ + 1u));
+                seg[S_ES] = buf_seg;
+                r[R_BX] = 1u + (XRAND() & 3u);
+                XW16(seg[S_SS], (uint16_t)(r[R_BP] - 2u), buf_seg);
+                XW16(seg[S_SS], (uint16_t)(r[R_BP] - 4u), r[R_BX]);
+                XW16(seg[S_SS], (uint16_t)(r[R_BP] - 6u), 0u);
+                for (unsigned j_ = 0; j_ < 0x40u; j_++) XW8(seg[S_DS], (uint16_t)(0x0670u + j_), XRAND());
+            }
         } else if (o->seg == 0x00DA && o->ip == 0x000E) {
             seg[S_SS] = 0x6000; r[R_SP] = 0x7F00; seg[S_DS] = 0x5000;
             XW8(seg[S_DS], 0x007B, (s & 1) ? 1u : 0u);
@@ -62500,7 +62547,7 @@ int main(int argc, char **argv)
         g_cov = -1;
         for (unsigned k = 0; k < sizeof COVERED / sizeof COVERED[0]; k++)
             if (!strcmp(o->module, COVERED[k].module) && o->seg == COVERED[k].seg && o->ip == COVERED[k].ip) g_cov = (int)k;
-        if (g_cov >= 0) { g_cov_ip = (uint16_t)(COVERED[g_cov].ip - (entry_is("VGAME.EXE", 0x130D, 0x033F) || entry_is("VGAME.EXE", 0x120A, 0x0CE9) ? g_below : 0)); g_cov_escapes = 0; memset(g_cov_skips, 0, sizeof g_cov_skips); memset(g_cov_cover, 0, sizeof g_cov_cover); memset(g_cov_whole, 0, sizeof g_cov_whole); }
+        if (g_cov >= 0) { g_cov_ip = (uint16_t)(COVERED[g_cov].ip - (entry_is("VGAME.EXE", 0x130D, 0x033F) || entry_is("VGAME.EXE", 0x120A, 0x0CE9) ? g_below : 0)); g_cov_escapes = 0; memset(g_cov_skips, 0, sizeof g_cov_skips); g_hbn = 0; memset(g_cov_cover, 0, sizeof g_cov_cover); memset(g_cov_whole, 0, sizeof g_cov_whole); }
         if (g_cov >= 0 && !strcmp(o->module, "VGAME.EXE") && o->seg == 0 && o->ip == 0xC9AE) g_cov_ip = 0xC8FA;   /* coverage from the common exit below the entry */
         if (g_cov >= 0 && !strcmp(o->module, "VGAME.EXE") && o->seg == 0 && o->ip == 0xCC93) g_cov_ip = 0xCC85;   /* the shared store tail below the entry */
         if (g_cov >= 0 && !strcmp(o->module, "END.EXE") && o->seg == 0 && o->ip == 0x0977) g_cov_ip = 0x0894;   /* the icon arms below the dispatcher entry */
@@ -62951,6 +62998,7 @@ int main(int argc, char **argv)
                 (g_cov >= 0 && g_m.cpu.seg[S_CS] == cs && covered_extra_boundary(g_cov, g_m.cpu.ip)) ||
                 (g_cov >= 0 && program_end_reached(o, &g_m.cpu, cs)) ||
                 (g_cov >= 0 && wake_stop_reached(&g_m.cpu, cs)));
+            if (g_cov >= 0 && !covered_region && getenv("FLHB")) hb_note(g_m.cpu.ip, (unsigned)(g_m.cpu.icount - 1000));
             if (nc_out) memset(g_nc_fall, 0, sizeof g_nc_fall);
             if (nc_out && g_m.cpu.seg[S_CS] == cs && g_m.cpu.ip != back) g_nc_hand[g_m.cpu.ip >> 3] |= (uint8_t)(1u << (g_m.cpu.ip & 7));
             if (g_m.cpu.seg[S_CS] != cs || g_m.cpu.ip != back) {
@@ -63216,6 +63264,7 @@ int main(int argc, char **argv)
             unsigned all = 0, whole = 0;
             for (unsigned k = cov_credit_offset(); k < cov_tracking_len(); k++) { all += g_cov_cover[k]; whole += g_cov_whole[k]; }
             if (g_cov_escapes) { fprintf(stderr, "%s: %llu calls escaped their return\n", COVERED[g_cov].what, g_cov_escapes); mb++; }
+            if (getenv("FLHB")) for (unsigned k = 0; k < g_hbn; k++) printf("  HB %04X %u %u\n", g_hb[k].ip, g_hb[k].clk, g_hb[k].n);
             printf("  %s instructions run by compared states: %u, by states completing the named region: %u (of %u)\n",
                    COVERED[g_cov].what, all, whole, COVERED[g_cov].insns);
             if (g_prefix_runaways) printf("  note: %llu state(s) stopped by the prefix-run guard (more than %d consecutive prefix bytes: no instruction completes)\n", g_prefix_runaways, PREFIX_RUN_LIMIT);

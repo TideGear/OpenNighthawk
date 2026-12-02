@@ -109908,6 +109908,7 @@ static int player_timer_isr_body(machine_t *m)
         c->r[R_AX] = cpu_pop16(c);
         c->seg[S_SS] = cpu_pop16(c);
         c->r[R_SP] = c->r[R_AX];
+        c->inhibit_at = c->icount + 3;                                                /* POP SS at the arm's third instruction: no interrupt before MOV SP,AX */
         c->seg[S_DS] = cpu_pop16(c);
         c->r[R_DX] = cpu_pop16(c);
         c->r[R_CX] = cpu_pop16(c);
