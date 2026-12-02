@@ -965,6 +965,81 @@ def callback_arg_verdict(site, M, inv, K):
     return "closed", "optional callback argument [BP+%d] tested against zero before the call; every caller of the routine at %04X (%s) passes zero or an inventoried entry" % (m.disp, eip, "; ".join(parts))
 
 
+def struct_callback_verdict(site, M, inv, K):
+    """CALL near [BP+d] of a stacked argument, behind CMP word [BP+d],0 / JE: every near caller of the routine pushes, for that argument, either zero or an
+    immediate (or a register loaded with one) naming an inventoried entry."""
+    if site.get("lin") is None:
+        return None
+    seg, ip, ins = M.ins(site["lin"])
+    m = ins.modrm
+    if ins.kind != K_CALLIND or m is None or m.is_reg or m.reg != 2 or m.rm != 7 or m.mod != 0:
+        return None
+    bsrc = reg_source(M, site["lin"], 3)
+    if not bsrc or bsrc[3].op != 0x8B or not bsrc[3].modrm or bsrc[3].modrm.rm != 6 or bsrc[3].modrm.mod != 1 or bsrc[3].modrm.disp < 4 or bsrc[3].modrm.disp >= 0x80 or bsrc[3].modrm.disp & 1:
+        return None
+    idx = (bsrc[3].modrm.disp - 4) // 2
+    guarded = False
+    for p, s_, ip_, pi in M.back(site["lin"], 4):
+        nx = M.k.insns.get(p + pi.length)
+        if pi.op == 0x83 and pi.modrm and not pi.modrm.is_reg and pi.modrm.rm == 7 and pi.modrm.mod == 0 and pi.imm == 0 and nx and nx[2].op == 0x74:
+            guarded = True
+    if not guarded:
+        return None
+    entry = None
+    pos = M.index[site["lin"]]
+    for k in range(pos, max(0, pos - 400), -1):
+        l = M.lins[k]
+        i0 = M.k.insns[l][2]
+        if i0.op == 0x55 and M.k.insns.get(l + 1) and M.k.insns[l + 1][2].op == 0x8B and M.k.insns[l + 1][2].modrm and M.k.insns[l + 1][2].modrm.is_reg and                 M.k.insns[l + 1][2].modrm.reg == 5 and M.k.insns[l + 1][2].modrm.rm == 4:
+            entry = l
+            break
+        if i0.kind == K_RET and k < pos:
+            return None
+    if entry is None:
+        return None
+    eip = M.k.insns[entry][1]
+    callers = [l for l in M.lins if M.ins(l)[2].kind == "call" and M.ins(l)[2].target == eip and M.ins(l)[0] == M.ins(entry)[0]]
+    if not callers:
+        return None
+    parts = []
+    for cl in callers:
+        pushes = []
+        for p, s_, ip_, pi in M.back(cl, 24):
+            if 0x50 <= pi.op <= 0x57:
+                pushes.append((p, 0x100 | (pi.op & 7)))
+            elif pi.op in (0x68, 0x6A):
+                pushes.append((p, pi.imm))
+            elif pi.op == 0xFF and pi.modrm and pi.modrm.reg == 6:
+                pushes.append((p, None))
+            elif pi.kind != "normal" or pi.op in (0x83, 0x81) and pi.modrm and pi.modrm.is_reg and pi.modrm.rm == 4:
+                break
+        if len(pushes) <= idx:
+            return None
+        p, v = pushes[idx]
+        if v is None:
+            return None
+        if v >= 0x100 and v < 0x108:
+            src = reg_source(M, p, v & 7)
+            if not src:
+                return None
+            si = src[3]
+            if 0xB8 <= si.op <= 0xBF and si.op - 0xB8 == (v & 7):
+                v = si.imm
+            elif si.op in (0x31, 0x33, 0x29, 0x2B) and si.modrm and si.modrm.is_reg and si.modrm.reg == si.modrm.rm:
+                v = 0
+            else:
+                return None
+        st = M.static_word(M.seg_value("DS", M.ins(cl)[0]), v)
+        if not st or M.writers().get(v) or M.writers().get(v + 1):
+            return None
+        if st[0] != 0:
+            lin = M.ins(cl)[0] * 16 + st[0]
+            if lin not in inv or lin not in K.insns:
+                return None
+        parts.append("%04X:%04X passes the record at %04X (first word %04X)" % (M.ins(cl)[0], M.ins(cl)[1], v, st[0]))
+    return "closed", "record callback: the argument [BP+%d] points to a record whose first word is a near function pointer, called only when non-zero; every caller of the routine at %04X (%s) passes a static record that nothing writes, with a zero or inventoried first word" % (bsrc[3].modrm.disp, eip, "; ".join(parts))
+
+
 def far_initterm_verdict(site, M, inv, K):
     """The far exit / initialiser table walk (the _initterm twin for far pointers): every caller's range [SI, DI) holds only null far pointers
     nothing writes, or inventoried entries; the call is guarded by the OR AX,[DI+2] / JE test."""
@@ -1003,7 +1078,7 @@ def idiom_verdict(site, M, inv, K):
     if site.get("lin") is None:
         return None
     if site["kind"] == "ind-mem":
-        return far_initterm_verdict(site, M, inv, K) or stack_stub_verdict(site, M) or callback_arg_verdict(site, M, inv, K)
+        return far_initterm_verdict(site, M, inv, K) or stack_stub_verdict(site, M) or callback_arg_verdict(site, M, inv, K) or struct_callback_verdict(site, M, inv, K)
     if site["kind"] != "ind-reg":
         return None
     ins = M.ins(site["lin"])[2]
@@ -1467,6 +1542,44 @@ REVIEWED = {
     "PLAYER ind-mem 0000:1ACF": ("closed", "state dispatch of the C library printf / scanf state machine: the next state is the high nibble of a byte of the library's class/state table (8 states), JMP CS:[BX+1A6E]; the 8 table words (all in the routine, each a state arm) are listed as reviewed targets. Hand review of the library code, not a mechanical bound", [(0x0000, 0x1AD4), (0x0000, 0x1ADF), (0x0000, 0x1AF3), (0x0000, 0x1B27), (0x0000, 0x1B53), (0x0000, 0x1B5B), (0x0000, 0x1B84), (0x0000, 0x1BB6)]),
     "MPS_LOGO ind-mem 0146:1B1F": ("closed", "state dispatch of the C library printf / scanf state machine: the next state is the high nibble of a byte of the library's class/state table (6 states), JMP CS:[BX+1AD0]; the 6 table words (all in the routine, each a state arm) are listed as reviewed targets. Hand review of the library code, not a mechanical bound", [(0x0146, 0x1B4F), (0x0146, 0x1B57), (0x0146, 0x1B64)]),
     "SETUP mouse-callback 0237:0021": ("closed", "INT 33h function 0 (XOR AX,AX: reset / presence test): registers no handler", []),
+    'PLAYER ind-mem 0000:229B': ('closed', 'Hand review (2 December 2026), not a mechanical proof: the C library signal()/raise() machinery: signal() (PLAYER 24DE) has no E8/E9/9A or word reference anywhere in the module, so the handler tables keep their static contents (0 = SIG_DFL), the SIGFPE hook cells [1CC4]/[1CC6] stay 0 (the only store of the segment word, 11A0, lies behind CMP [1CC4],0 / JE and the offset word is never written), and raise() tests [1CC4] | [1CC6] before every hook path; the INT 23h handler 25A2 is installed only by signal() (2544). This site lies on the paths gated by those tests or by the unreferenced signal().', []),
+    'PLAYER ind-cell 0000:22AA': ('closed', 'Hand review (2 December 2026), not a mechanical proof: the C library signal()/raise() machinery: signal() (PLAYER 24DE) has no E8/E9/9A or word reference anywhere in the module, so the handler tables keep their static contents (0 = SIG_DFL), the SIGFPE hook cells [1CC4]/[1CC6] stay 0 (the only store of the segment word, 11A0, lies behind CMP [1CC4],0 / JE and the offset word is never written), and raise() tests [1CC4] | [1CC6] before every hook path; the INT 23h handler 25A2 is installed only by signal() (2544). This site lies on the paths gated by those tests or by the unreferenced signal().', []),
+    'PLAYER ind-cell 0000:256D': ('closed', 'Hand review (2 December 2026), not a mechanical proof: the C library signal()/raise() machinery: signal() (PLAYER 24DE) has no E8/E9/9A or word reference anywhere in the module, so the handler tables keep their static contents (0 = SIG_DFL), the SIGFPE hook cells [1CC4]/[1CC6] stay 0 (the only store of the segment word, 11A0, lies behind CMP [1CC4],0 / JE and the offset word is never written), and raise() tests [1CC4] | [1CC6] before every hook path; the INT 23h handler 25A2 is installed only by signal() (2544). This site lies on the paths gated by those tests or by the unreferenced signal().', []),
+    'PLAYER ind-cell 0000:260B': ('closed', 'Hand review (2 December 2026), not a mechanical proof: the C library signal()/raise() machinery: signal() (PLAYER 24DE) has no E8/E9/9A or word reference anywhere in the module, so the handler tables keep their static contents (0 = SIG_DFL), the SIGFPE hook cells [1CC4]/[1CC6] stay 0 (the only store of the segment word, 11A0, lies behind CMP [1CC4],0 / JE and the offset word is never written), and raise() tests [1CC4] | [1CC6] before every hook path; the INT 23h handler 25A2 is installed only by signal() (2544). This site lies on the paths gated by those tests or by the unreferenced signal().', []),
+    'PLAYER ind-cell 0000:261E': ('closed', 'Hand review (2 December 2026), not a mechanical proof: the C library signal()/raise() machinery: signal() (PLAYER 24DE) has no E8/E9/9A or word reference anywhere in the module, so the handler tables keep their static contents (0 = SIG_DFL), the SIGFPE hook cells [1CC4]/[1CC6] stay 0 (the only store of the segment word, 11A0, lies behind CMP [1CC4],0 / JE and the offset word is never written), and raise() tests [1CC4] | [1CC6] before every hook path; the INT 23h handler 25A2 is installed only by signal() (2544). This site lies on the paths gated by those tests or by the unreferenced signal().', []),
+    'PLAYER ind-mem 0000:2633': ('closed', 'Hand review (2 December 2026), not a mechanical proof: the C library signal()/raise() machinery: signal() (PLAYER 24DE) has no E8/E9/9A or word reference anywhere in the module, so the handler tables keep their static contents (0 = SIG_DFL), the SIGFPE hook cells [1CC4]/[1CC6] stay 0 (the only store of the segment word, 11A0, lies behind CMP [1CC4],0 / JE and the offset word is never written), and raise() tests [1CC4] | [1CC6] before every hook path; the INT 23h handler 25A2 is installed only by signal() (2544). This site lies on the paths gated by those tests or by the unreferenced signal().', []),
+    'PLAYER vector-set 0000:14D6': ('closed', "Hand review (2 December 2026), not a mechanical proof: PLAYER's set-vector helper (14CA, INT 21h AH=25h with the far handler from [BP+6]); its four callers (05B7, 05C9, 05DC, 05EE) pass the Ctrl-Break handler 0560 for INT 1Bh and INT 23h, or the vectors saved by the get-vector helper at 05A4 ([208E]/[2090]) and at 0593 ([1E76]/[1E78]).", [(0x0000, 0x0560)]),
+    'END vector-set 0000:5020': ('closed', 'Hand review (2 December 2026), not a mechanical proof: restores INT 0 from the words [5114]/[5116] that 4EC1/4EC5 store right after INT 21h AH=35h AL=0 (the saved divide-error vector).', []),
+    'START vector-set 0000:8CFE': ('closed', 'Hand review (2 December 2026), not a mechanical proof: restores INT 8 from CS:[8D6D]/[8D6F], stored at 8CC9/8CCE right after INT 21h AH=35h AL=8 in the install routine at 8CC0 (the saved timer vector); the other writers are the chain far-jump template pinned in docs/census-runtime-jumps.tsv.', []),
+    'MPS_LOGO vector-set 0146:027F': ('closed', "Hand review (2 December 2026), not a mechanical proof: the INT 0 restore of MPS_LOGO's exit path (026E: CMP byte [0228],0 / JE skips it): [0228] is static 0 and written nowhere (the only word equal to 0228 is a CMP AX,0228h), so the restore through [022A] never runs.", []),
+    'MPS_LOGO ind-cell 0146:0154': ('closed', "Hand review (2 December 2026), not a mechanical proof: MPS_LOGO's own signal() (1CB8) and raise() (1ADE) have no E8/E9/9A or word reference in the module, and the FP hook cells [0478]/[047A] and [0480]/[0482] are static 0 and written nowhere; the startup call at 013E/0154 is skipped by MOV CX,[047A] / JCXZ at 0127. Site 0154 lies on those paths (raise() handler call, FP-hook stubs 1DE0..1E24).", []),
+    'MPS_LOGO ind-mem 0146:1B43': ('closed', "Hand review (2 December 2026), not a mechanical proof: MPS_LOGO's own signal() (1CB8) and raise() (1ADE) have no E8/E9/9A or word reference in the module, and the FP hook cells [0478]/[047A] and [0480]/[0482] are static 0 and written nowhere; the startup call at 013E/0154 is skipped by MOV CX,[047A] / JCXZ at 0127. Site 1B43 lies on those paths (raise() handler call, FP-hook stubs 1DE0..1E24).", []),
+    'MPS_LOGO ind-cell 0146:1B52': ('closed', "Hand review (2 December 2026), not a mechanical proof: MPS_LOGO's own signal() (1CB8) and raise() (1ADE) have no E8/E9/9A or word reference in the module, and the FP hook cells [0478]/[047A] and [0480]/[0482] are static 0 and written nowhere; the startup call at 013E/0154 is skipped by MOV CX,[047A] / JCXZ at 0127. Site 1B52 lies on those paths (raise() handler call, FP-hook stubs 1DE0..1E24).", []),
+    'MPS_LOGO ind-cell 0146:1DFA': ('closed', "Hand review (2 December 2026), not a mechanical proof: MPS_LOGO's own signal() (1CB8) and raise() (1ADE) have no E8/E9/9A or word reference in the module, and the FP hook cells [0478]/[047A] and [0480]/[0482] are static 0 and written nowhere; the startup call at 013E/0154 is skipped by MOV CX,[047A] / JCXZ at 0127. Site 1DFA lies on those paths (raise() handler call, FP-hook stubs 1DE0..1E24).", []),
+    'MPS_LOGO ind-cell 0146:1E0D': ('closed', "Hand review (2 December 2026), not a mechanical proof: MPS_LOGO's own signal() (1CB8) and raise() (1ADE) have no E8/E9/9A or word reference in the module, and the FP hook cells [0478]/[047A] and [0480]/[0482] are static 0 and written nowhere; the startup call at 013E/0154 is skipped by MOV CX,[047A] / JCXZ at 0127. Site 1E0D lies on those paths (raise() handler call, FP-hook stubs 1DE0..1E24).", []),
+    'MPS_LOGO ind-mem 0146:1E24': ('closed', "Hand review (2 December 2026), not a mechanical proof: MPS_LOGO's own signal() (1CB8) and raise() (1ADE) have no E8/E9/9A or word reference in the module, and the FP hook cells [0478]/[047A] and [0480]/[0482] are static 0 and written nowhere; the startup call at 013E/0154 is skipped by MOV CX,[047A] / JCXZ at 0127. Site 1E24 lies on those paths (raise() handler call, FP-hook stubs 1DE0..1E24).", []),
+    'MPS_LOGO ind-cell 0146:0892': ('closed', 'Hand review (2 December 2026), not a mechanical proof: CMP word [0262],0 / JE at 088B skips the call; the cell [0260]/[0262] is static 0 and written nowhere in the module.', []),
+    'MPS_LOGO ind-cell 0146:02B6': ('closed', 'Hand review (2 December 2026), not a mechanical proof: MOV AX,[022E] / INC AX / JNE: the jump through [022E] runs only when the word is not FFFFh; the cell is static FFFF:FFFF and written nowhere.', []),
+    'MPS_LOGO ind-cell 00DA:001C': ('closed', "MPS_LOGO thunk dispatcher (00DA:000E): the POP CS:[001F] at 0015 rewrites this jump's operand with the return address of the thunk's CALL 000E, so the jump goes through the far pointer in the thunk's own words (the EA templates at 004B + 7 * index filled by the 0491 binder); census-runtime-jumps.tsv and the slot review cover those templates.", []),
+    'MPS_LOGO ind-cell 00DA:0035': ('closed', "Same dispatcher, the [7B] != 0 arm: POP CS:[0038] at 0026 rewrites this call's operand with the thunk's return address; the call goes through the thunk's own far pointer (see 00DA:001C).", []),
+    'MPS_LOGO mouse-callback 00DA:0500': ('closed', "Hand review (2 December 2026), not a mechanical proof: the mouse-cursor module of MPS_LOGO (00DA:04DA, 0523, 0533, 054A, 0570, 05A7, 05E8, 0602, 0668 and the callback 0677) has no reference: the program's 9A calls into 00DA name only the thunks 0088/00B9/0129 (called from the cursor routines themselves), 0307/030E/0315 (sound), 0352, 0491 and 04C4; the dispatcher's [7B] flag, whose cursor arm calls 0636, is written only inside that module (05A1/05B5/05D5); the 0636 calls through thunk slots 16 and 32 (an MGRAPHIC range MPS_LOGO never binds) are therefore not reached. INT 33h AX=0Ch here would install the handler 0677, itself reached only through that module.", []),
+    'MPS_LOGO mouse-callback 00DA:0611': ('closed', "Hand review (2 December 2026), not a mechanical proof: the mouse-cursor module of MPS_LOGO (00DA:04DA, 0523, 0533, 054A, 0570, 05A7, 05E8, 0602, 0668 and the callback 0677) has no reference: the program's 9A calls into 00DA name only the thunks 0088/00B9/0129 (called from the cursor routines themselves), 0307/030E/0315 (sound), 0352, 0491 and 04C4; the dispatcher's [7B] flag, whose cursor arm calls 0636, is written only inside that module (05A1/05B5/05D5); the 0636 calls through thunk slots 16 and 32 (an MGRAPHIC range MPS_LOGO never binds) are therefore not reached. This INT 33h is the generic wrapper 0602.", []),
+    'MPS_LOGO ind-cell 00DA:063E': ('closed', "Hand review (2 December 2026), not a mechanical proof: the mouse-cursor module of MPS_LOGO (00DA:04DA, 0523, 0533, 054A, 0570, 05A7, 05E8, 0602, 0668 and the callback 0677) has no reference: the program's 9A calls into 00DA name only the thunks 0088/00B9/0129 (called from the cursor routines themselves), 0307/030E/0315 (sound), 0352, 0491 and 04C4; the dispatcher's [7B] flag, whose cursor arm calls 0636, is written only inside that module (05A1/05B5/05D5); the 0636 calls through thunk slots 16 and 32 (an MGRAPHIC range MPS_LOGO never binds) are therefore not reached.", []),
+    'MPS_LOGO ind-cell 00DA:065C': ('closed', "Hand review (2 December 2026), not a mechanical proof: the mouse-cursor module of MPS_LOGO (00DA:04DA, 0523, 0533, 054A, 0570, 05A7, 05E8, 0602, 0668 and the callback 0677) has no reference: the program's 9A calls into 00DA name only the thunks 0088/00B9/0129 (called from the cursor routines themselves), 0307/030E/0315 (sound), 0352, 0491 and 04C4; the dispatcher's [7B] flag, whose cursor arm calls 0636, is written only inside that module (05A1/05B5/05D5); the 0636 calls through thunk slots 16 and 32 (an MGRAPHIC range MPS_LOGO never binds) are therefore not reached.", []),
+    'SETUP ind-mem 0000:1E46': ('closed', 'Hand review (2 December 2026), not a mechanical proof: the 14-byte tail at 1E3B (the C1 routine) has no call or word reference (the only match of 1E3B is a coincidence inside CMP BX,[0788] at 0B5A), so the far jump through CS:[003B] never runs.', []),
+    'SETUP slot-table L02F5A': ('closed', "Hand review (2 December 2026), not a mechanical proof: slot 108 (the only live-looking one, the lcall 024C:0AC2 of the timer handler at 1086) runs only when [0E34] != 1. [0E34] is stored 1 at 0FC0, before the handler is installed (0FF0); the install routine's own calibration (111A, called only from 0FD8) rewrites it only behind CMP [0E34],1 / JE; its other stores (101F: = [0E37], 1037: = 1) have no call or word reference. The handler therefore always sees 1 and skips the call. The other slots of the run are not bound by any binder of SETUP and are named by no relocated far pointer.", []),
+    'MGRAPHIC ind-reg 019C:046D': ('closed', "Hand review (2 December 2026), not a mechanical proof: JMP SI returns through the return address POPped into SI at 03E8 (CALL 03E8 helper); SI is untouched between 03E8 and 046D, so the transfer is the caller's own continuation (a RET).", []),
+    'ISOUND.LOG ind-mem 0000:072B': ('not-code', 'initialised data cells in the driver data area after the copyright string (the bytes FF 68 2C ... lie in the zero-filled cell area 06F5..0770); no known code transfers control to them', []),
+    'END ind-mem 0000:197E': ('closed', 'Hand review (2 December 2026), not a mechanical proof: the menu / dialog runner at 1901 calls its [BP+6] callback; its callers (229D, 3712, 3895, 3AF8, 3BCB, 3BA2) pass 2200h, 3682h, 372Fh, 3B41h, zero (skipped by CMP [BP+6],0 / JE) or a word of the table at DS:1036 (1013h, 1018h, 1021h for the three entries the index byte selects).', [(0x0000, 0x2200), (0x0000, 0x3682), (0x0000, 0x372F), (0x0000, 0x3B41), (0x0000, 0x1013), (0x0000, 0x1018), (0x0000, 0x1021)]),
+    'VGAME ind-mem 0000:CE88': ('closed', 'Hand review (2 December 2026), not a mechanical proof: the index is (AX - 0231h) / 0101h after JA-guards (AX - 231h <= 707h) and a zero-remainder test, so 0..7; the eight table words at CE8D are the targets.', [(0x0000, 0xC968), (0x0000, 0xC96F), (0x0000, 0xC961), (0x0000, 0xC944), (0x0000, 0xC973), (0x0000, 0xC977), (0x0000, 0xCB77), (0x0000, 0xC9AE)]),
+    'VGAME ind-mem 1377:0047': ('closed', 'Hand review (2 December 2026), not a mechanical proof: video-mode driver dispatch: [85F2] holds the offset of one of four function records at 1377:0070, 007C, 0088, 0094, stored only by the four set-mode routines (lea bx at 00D5/010D/0129/0150/017B); the only caller of the mode selector (1377:000C, a single 9A at VGAME 0000:0091 after PUSH 004Dh, the letter M) reaches only the record at 007C (the E, C and T records are selected by the letters E, C, T that nothing pushes); the call goes to word +2 of the selected record.', [(0x1377, 0x0287)]),
+    'VGAME ind-mem 1377:0050': ('closed', 'Hand review (2 December 2026), not a mechanical proof: video-mode driver dispatch: [85F2] holds the offset of one of four function records at 1377:0070, 007C, 0088, 0094, stored only by the four set-mode routines (lea bx at 00D5/010D/0129/0150/017B); the only caller of the mode selector (1377:000C, a single 9A at VGAME 0000:0091 after PUSH 004Dh, the letter M) reaches only the record at 007C (the E, C and T records are selected by the letters E, C, T that nothing pushes); the call goes to word +4 of the selected record.', [(0x1377, 0x01E0)]),
+    'VGAME ind-mem 1377:0059': ('closed', 'Hand review (2 December 2026), not a mechanical proof: video-mode driver dispatch: [85F2] holds the offset of one of four function records at 1377:0070, 007C, 0088, 0094, stored only by the four set-mode routines (lea bx at 00D5/010D/0129/0150/017B); the only caller of the mode selector (1377:000C, a single 9A at VGAME 0000:0091 after PUSH 004Dh, the letter M) reaches only the record at 007C (the E, C and T records are selected by the letters E, C, T that nothing pushes); the call goes to word +6 of the selected record.', [(0x1377, 0x046F)]),
+    'VGAME ind-mem 1377:0062': ('closed', 'Hand review (2 December 2026), not a mechanical proof: video-mode driver dispatch: [85F2] holds the offset of one of four function records at 1377:0070, 007C, 0088, 0094, stored only by the four set-mode routines (lea bx at 00D5/010D/0129/0150/017B); the only caller of the mode selector (1377:000C, a single 9A at VGAME 0000:0091 after PUSH 004Dh, the letter M) reaches only the record at 007C (the E, C and T records are selected by the letters E, C, T that nothing pushes); the call goes to word +8 of the selected record.', [(0x1377, 0x0B09)]),
+    'F117.COM ind-cell 0000:021C': ('closed', "Hand review (2 December 2026), not a mechanical proof: launcher (design rule 'launcher stays original'): far pointer cells [04ED]/[04EF] are filled at 0100..010B from the header words of the loaded program image (ES:[24h], ES:[18h]); the target is that program's entry, outside F117.COM.", []),
+    'F117.COM ind-cell 0000:025A': ('closed', "Hand review (2 December 2026), not a mechanical proof: launcher: far pointer [060C]/[060E] filled at 0483/048C from the loaded child's header words; the target is outside F117.COM.", []),
+    'F117.COM ind-cell 0000:03C2': ('closed', "Hand review (2 December 2026), not a mechanical proof: launcher: far pointer [04F1]/[04F3] filled at 0111/0117 from the loaded child's header word ES:[28h]; the target is outside F117.COM.", []),
+    'MPS_LOGO ind-cell 0146:1D58': ('closed', "Hand review (2 December 2026), not a mechanical proof: the SIGFPE hook call of MPS_LOGO's signal() (1CB8, no reference anywhere in the module); the cell [0478]/[047A] is static 0 and written nowhere, and signal() has no caller", []),
     "SETUP slot-table L02D66": ("closed", "unbound MGRAPHIC range of SETUP's slot table: dead ranges certified in docs/census-dead-ranges.tsv; slots 5 and 47 are named only by the unreferenced functions 0562 0582 05A3 05CE 070A 0811 (static dead-caller argument, docs/closure-review.md Slot tables)", []),
     "VGAME changed-capture 0000:8D0B": ("not-code", "wrong-program record: the window is START's, not VGAME's "
                                          "(docs/progress.md, rejected records)", []),
