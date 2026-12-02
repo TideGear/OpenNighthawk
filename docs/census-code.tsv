@@ -348,3 +348,11 @@ RSOUND.117	023E	0727	49	18	441003bbca78bd5ff00c256898918dfce2723aa0c376bc7f78294
 ASOUND.LOG	0000	0321	17	8	144190e637fe02fe8be351f3a34d8841fd3d7e5ee6eebef78450a753a2cd9215	ASOUND.LOG AdLib driver frequency-pair write. Matched and five-seed lockstep proved (Wave C3).
 RSOUND.117	023E	0D3B	31	20	7841669c6f53e16dc599d2dbeefedde04c7af1db90ab661e9cd6f932b110a5b6	RSOUND.117 MPU-401 interrupt handler. Matched and five-seed lockstep proved (Wave C3).
 RSOUND.LOG	0000	03D9	33	21	0b25cdc03cbab20835e2f9fbba58f204d385b365068667acf97337a87e17e16d	RSOUND.LOG MPU-401 interrupt handler. Matched and five-seed lockstep proved (Wave C3).
+ASOUND.117	01B6	1B9A	21	9	30547fc25f13bb133252312745ef4691dae31756f15ab5ef0163c89ae9f39cfc	ASOUND.117 Sound Blaster playback control. Matched and five-seed lockstep proved (Wave C3).
+ASOUND.117	01B6	1BE3	12	5	5e6ee187f8ebbe07024cc8fefbe85002c3bf813e24ebf61a4d019be8bd7267fe	ASOUND.117 Sound Blaster playback control. Matched and five-seed lockstep proved (Wave C3).
+ASOUND.117	01B6	1BF0	75	35	fa87499e81017b152d446ca2ad345e5cbd2e108861278618197d92ab37f1970c	ASOUND.117 Sound Blaster playback control. Matched and five-seed lockstep proved (Wave C3).
+ASOUND.117	01B6	1C66	27	9	788ff7461279e33e958147e6bd76f67fc623f8f04b48001d38e19a578798fa40	ASOUND.117 Sound Blaster playback control. Matched and five-seed lockstep proved (Wave C3).
+ASOUND.117	01B6	1C81	19	7	131365630625b4e0fe4d51cf219e52f7a4ed069de2256d97caf3cb3932eb7234	ASOUND.117 Sound Blaster playback control. Matched and five-seed lockstep proved (Wave C3).
+ASOUND.117	01B6	1C94	16	6	65a26a7aee4f3972e36fc98f94b0675543ace376898c583bc1b52d9653330417	ASOUND.117 Sound Blaster playback control. Matched and five-seed lockstep proved (Wave C3).
+ASOUND.117	01B6	1CA4	27	10	c8e279947da4a3dc3657ae61d2fe9c9bfc2756b181bc0f82b6b12b4105453b27	ASOUND.117 Sound Blaster playback control. Matched and five-seed lockstep proved (Wave C3).
+ASOUND.117	01B6	1CBF	11	5	fb1c5901b73cf9bd37317ce77a2e22aa9e9fed8d8f739fa295dcb3a72b5a35c7	ASOUND.117 Sound Blaster playback control. Matched and five-seed lockstep proved (Wave C3).

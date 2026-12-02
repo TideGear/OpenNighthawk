@@ -344,6 +344,8 @@ class Module:
             return True
         names = {0: ("ax", "al", "ah"), 1: ("cx", "cl", "ch"), 2: ("dx", "dl", "dh"), 3: ("bx", "bl", "bh"),
                  4: ("sp",), 5: ("bp",), 6: ("si",), 7: ("di",)}[r]
+        if 0x70 <= ins.op <= 0x7F or ins.op == 0xE3:   # a conditional jump (JCXZ included) writes no register: the fall-through path keeps the value
+            return False
         return any(c.reg_name(x) in names for x in written) or ins.op in (0xCD, 0xE8, 0x9A) or ins.kind != "normal"
 
     def ah_before(self, lin):
@@ -417,17 +419,30 @@ def reg_source(M, lin, r):
 
 
 def table_bound(M, lin, r):
+    """The highest index the dispatch can reach, from the nearest compare of the index register r (or AX before an XCHG) in the straight-line code
+    before lin that is followed by the guarding JA / JAE / JG / JGE (its bound is the guard: JA skips above n, JAE at n or above); failing that, the
+    nearest compare of any kind."""
+    first = None
     for p, s, ip, pi in M.back(lin, 10):
+        n = None
         if pi.op in (0x81, 0x83) and pi.modrm and pi.modrm.is_reg and pi.modrm.reg == 7 and pi.modrm.rm == r:
             n = pi.imm if pi.op == 0x81 else (pi.imm - 256 if pi.imm >= 0x80 else pi.imm)
-            return n, "%04X:%04X %s" % (s, ip, text(pi))
-        if pi.op == 0x3D and r == 0:
-            return pi.imm, "%04X:%04X %s" % (s, ip, text(pi))
-        if pi.op in (0x80,) and pi.modrm and pi.modrm.is_reg and pi.modrm.reg == 7 and (pi.modrm.rm & 3) == r:
-            return pi.imm, "%04X:%04X %s" % (s, ip, text(pi))
-        if pi.op == 0x3C and r == 0:
-            return pi.imm, "%04X:%04X %s" % (s, ip, text(pi))
-    return None, None
+        elif pi.op == 0x3D and r == 0:
+            n = pi.imm
+        elif pi.op in (0x80,) and pi.modrm and pi.modrm.is_reg and pi.modrm.reg == 7 and (pi.modrm.rm & 3) == r:
+            n = pi.imm
+        elif pi.op == 0x3C and r == 0:
+            n = pi.imm
+        if n is None:
+            continue
+        if first is None:
+            first = (n, "%04X:%04X %s" % (s, ip, text(pi)))
+        nx = M.k.insns.get(p + pi.length)
+        if nx and nx[2].op in (0x77, 0x7F):
+            return n, "%04X:%04X %s / ja" % (s, ip, text(pi))
+        if nx and nx[2].op in (0x73, 0x7D):
+            return n - 1, "%04X:%04X %s / jae" % (s, ip, text(pi))
+    return first if first else (None, None)
 
 
 def seg_from_cs(M, lin, sreg):
@@ -558,14 +573,51 @@ def vector_targets(M, lin):
             off, sg = M.static_word(base, d[0]), M.static_word(base, (d[0] + 2) & 0xFFFF)
             if off and sg and sg[1]:
                 return [("code", sg[0], off[0])]
+            gd = never_set_flag_guard(M, lin)
+            if gd:
+                return [("external", "dead restore: %s" % gd)]
             return [("unknown", "DS:DX from %s, static %s:%s, never written" % (
                 text(di), "%04X" % sg[0] if sg else "?", "%04X" % off[0] if off else "?"))]
         if vals and all(v[0] == "oldvec" for v in vals):
             return [("external", "restores the vector saved by INT 21h AH=35h (%s)" % text(di))]
+        ws = [w for k in (0, 2) for w in M.writers().get((d[0] + k) & 0xFFFF, [])]
+        if ws and all(vec_read_source(M, w[0]) for w in ws):
+            return [("external", "restores the vector saved from the vector table (%s; every writer stores a word read from the vector table)" % text(di))]
         return [("unknown", "DS:DX from %s, writers %s" % (text(di), sorted(set(v[0] for v in vals))))]
+    if di.op == 0x8B:                       # mov dx,[cell] with DS from mov ax,[cell2] / mov ds,ax: the saved vector words
+        d = direct_mem(di)
+        dsrc = None
+        for p, s_, ip_, pi in M.back(lin, 12):
+            if pi.op == 0x8E and pi.modrm.reg == 3 and pi.modrm.is_reg:
+                dsrc = reg_source(M, p, pi.modrm.rm)
+                break
+        d2 = direct_mem(dsrc[3]) if dsrc and dsrc[3].op in (0x8B, 0xA1) else None
+        if d and d2:
+            ws = [w for c_ in (d[0], d2[0]) for w in M.writers().get(c_, [])]
+            if ws and all(vec_read_source(M, w[0]) for w in ws):
+                return [("external", "restores the vector saved from the vector table (cells %04X and %04X: every writer stores a word read from the vector table)" % (d2[0], d[0]))]
     if di.op == 0xBA:
         return [("unknown", "DX=%04X with DS not shown to be CS" % di.imm)]
     return [("unknown", "DX from %s" % text(di))]
+
+
+def ivt_reader(M, entry, seg):
+    """True when the near routine at seg:entry reads a vector-table pair into BX:AX: within 12 straight-line instructions of its entry
+    it loads BX from [SI] and AX from [SI+2] with DS zero, and returns."""
+    lin = seg * 16 + entry
+    cur, loads = lin, set()
+    for _ in range(12):
+        if cur not in M.k.insns:
+            return False
+        s_, ip, pi = M.k.insns[cur]
+        if pi.kind == K_RET:
+            return loads == {0, 3}
+        if pi.op == 0x8B and pi.modrm and not pi.modrm.is_reg and pi.modrm.rm == 4 and pi.modrm.mod in (0, 1) and pi.modrm.reg in (0, 3)                 and seg_is_zero(M, cur, 3):
+            loads.add(pi.modrm.reg)
+        elif pi.kind != "normal" and pi.op not in (0x1F,):
+            return False
+        cur += pi.length
+    return False
 
 
 def vec_read_source(M, lin):
@@ -576,6 +628,8 @@ def vec_read_source(M, lin):
     if src is None:
         return False
     r = reg_source(M, lin, src)
+    if r is not None and r[3].op == 0xE8 and src in (0, 3):
+        return ivt_reader(M, r[3].target, r[1])
     if r is None or r[3].op not in (0x8B, 0xA1) or r[3].modrm is None and r[3].op != 0xA1:
         return False
     li = r[3]
@@ -584,7 +638,24 @@ def vec_read_source(M, lin):
     if d and d[0] < 0x400 and sreg in (0, 3) and seg_is_zero(M, r[0], sreg):
         return True
     m = li.modrm
-    return bool(m is not None and not m.is_reg and m.rm == 7 and sreg == 0 and seg_is_zero(M, r[0], 0))
+    return bool(m is not None and not m.is_reg and m.rm in (4, 5, 7) and sreg in (0, 3) and seg_is_zero(M, r[0], sreg))
+
+
+def never_set_flag_guard(M, lin):
+    """The text of a guard when the code before lin is CMP byte [flag],0 / JE past lin and the flag cell is static 0 with no writer and no address taken
+    (the guarded block is dead), else None."""
+    seg = M.ins(lin)[0]
+    for p, s_, ip, pi in M.back(lin, 14):
+        if pi.op == 0x80 and pi.modrm and not pi.modrm.is_reg and pi.modrm.reg == 7 and pi.imm == 0 and direct_mem(pi):
+            nxt = M.k.insns.get(p + pi.length)
+            if not nxt or nxt[2].op != 0x74 or nxt[2].target <= M.ins(lin)[1]:
+                return None
+            f = direct_mem(pi)[0]
+            st = M.static_word(M.seg_value("DS", seg), f)
+            if M.writers().get(f) or M.address_taken(f) or not st or st[0] & 0xFF:
+                return None
+            return "guard cmp byte [%04X],0 / je at %04X:%04X: the flag is static 0 and nothing writes or addresses it" % (f, s_, ip)
+    return None
 
 
 def ivt_targets(M, lin):
@@ -639,8 +710,15 @@ def table_targets(M, lin, ins):
     if r is None or m.mod != 2 or ins.modrm.reg not in (2, 4):
         return None, "not a word table form"
     tseg = seg if ins.seg_ovr == S_CS else M.seg_value(SEGREG.get(ins.seg_ovr, "DS"), seg)
+    if tseg is None and ins.seg_ovr < 0 and seg_from_cs(M, lin, 3):
+        tseg = seg                         # DS holds CS (MOV AX,CS / MOV DS,AX in the driver overlays)
     n, why = table_bound(M, lin, r)
-    if n is None or tseg is None:
+    if n is None:                          # the bound is on AX when the index moved over by XCHG BX,AX / MOV r,AX before the doubling
+        for p, s_, ip_, pi in M.back(lin, 10):
+            if pi.op == 0x90 + r or (pi.op == 0x8B and pi.modrm and pi.modrm.is_reg and pi.modrm.rm == 0 and pi.modrm.reg == r):
+                n, why = table_bound(M, p, 0)
+                break
+    if n is None or tseg is None or n < 0 or n > 127:
         return None, "no bound found"
     out = []
     for k in range(n + 1):
@@ -692,6 +770,9 @@ def auto_verdict(site, inv, K, M, codeset):
     for t in tg:
         if t[0] == "code":
             lin = t[1] * 16 + t[2]
+            if lin in K.insns and lin not in inv and K.insns[lin][2].kind == K_RET:
+                notes.append("%04X:%04X bare RET" % (t[1], t[2]))      # a one-instruction body (reviewed in the flow gap list)
+                continue
             if lin not in inv or lin not in K.insns:
                 return None
             notes.append("%04X:%04X" % (t[1], t[2]))
@@ -706,6 +787,120 @@ def auto_verdict(site, inv, K, M, codeset):
             return None
     return "closed", "; ".join(sorted(set(notes)))
 
+
+
+# ---- C run-time idioms ---------------------------------------------------------------------------------------------------
+INITTERM_BYTES = bytes.fromhex("3bf7730a4f4f8b0de3f6ffd1")   # CMP SI,DI / JAE end / DEC DI / DEC DI / MOV CX,[DI] / JCXZ next / CALL CX
+
+
+FAR_INITTERM_BYTES = bytes.fromhex("3bf7730e83ef048b050b450274f2ff1d")   # CMP SI,DI / JAE end / SUB DI,4 / MOV AX,[DI] / OR AX,[DI+2] / JE next / CALL FAR [DI]
+
+
+def stack_stub_verdict(site, M):
+    """The C library's int86 / intdos thunk: the routine assembles INT n / RETF on its own stack (MOV byte [bp+x],0CDh ... MOV byte [bp+y],0CBh), stores
+    SS and LEA of that frame word into the far pointer [bp+d] and calls it. 'closed' when all five pieces are in the 60 instructions before the call."""
+    ins = M.ins(site["lin"])[2]
+    m = ins.modrm
+    if ins.kind != K_CALLIND or m is None or m.is_reg or m.reg != 3 or m.rm != 6 or m.mod == 0:
+        return None
+    d = m.disp if m.disp < 0x8000 else m.disp - 0x10000
+    if d >= 0:
+        return None
+    seen = set()
+    for p, s_, ip_, pi in M.back(site["lin"], 60):
+        pm = pi.modrm
+        if pi.op == 0xC6 and pm and not pm.is_reg and pm.rm == 6 and pm.mod == 1 and pi.imm in (0xCD, 0xCB):
+            seen.add(pi.imm)
+        elif pi.op == 0x8C and pm and not pm.is_reg and pm.reg == 2 and pm.rm == 6 and pm.mod == 1 and (pm.disp & 0xFFFF) == ((d + 2) & 0xFFFF):
+            seen.add("ss")
+        elif pi.op == 0x8D and pm and not pm.is_reg and pm.rm == 6 and pm.mod == 1:
+            seen.add("lea")
+        elif pi.op == 0x89 and pm and not pm.is_reg and pm.rm == 6 and pm.mod == 1 and pm.reg == 0 and (pm.disp & 0xFFFF) == (d & 0xFFFF):
+            seen.add("ptr")
+    if seen >= {0xCD, 0xCB, "ss", "lea", "ptr"}:
+        return "closed", "int86 / intdos thunk: the target is the INT n / RETF stub the routine assembles on its own stack frame (MOV byte [bp+x],0CDh and 0CBh, SS and LEA stored into [bp%+d]): the transfer is the software interrupt n named by the caller's argument, a DOS/BIOS service" % d
+    return None
+
+
+def far_initterm_verdict(site, M, inv, K):
+    """The far exit / initialiser table walk (the _initterm twin for far pointers): every caller's range [SI, DI) holds only null far pointers
+    nothing writes, or inventoried entries; the call is guarded by the OR AX,[DI+2] / JE test."""
+    seg, ip = site["seg"], site["ip"]
+    at = M.m.off(seg, (ip - 14) & 0xFFFF)
+    if M.m.image[at:at + 16] != FAR_INITTERM_BYTES:
+        return None
+    entry = (ip - 14) & 0xFFFF
+    callers = [l for l in M.lins if M.ins(l)[2].kind == "call" and M.ins(l)[2].target == entry]
+    if not callers:
+        return None
+    parts = []
+    for cl in callers:
+        si, di = reg_source(M, cl, 6), reg_source(M, cl, 7)
+        if not si or not di or si[3].op != 0xBE or di[3].op != 0xBF:
+            return None
+        lo, hi = si[3].imm, di[3].imm
+        if hi < lo or (hi - lo) & 3:
+            return None
+        for w in range(lo, hi, 4):
+            ev, vals, ok = describe_cell(M, M.ins(cl)[0], w, "DS", True)
+            for t in cell_targets(M, M.ins(cl)[0], (w, "DS", None), True, vals):
+                if t[0] == "null":
+                    continue
+                if t[0] == "code" and t[1] * 16 + t[2] in inv and t[1] * 16 + t[2] in K.insns:
+                    continue
+                return None
+        parts.append("%04X:%04X [%04X,%04X)" % (M.ins(cl)[0], M.ins(cl)[1], lo, hi))
+    return "closed", "far exit / initialiser table walk (at %04X): every caller's range %s holds only null far pointers nothing writes or inventoried entries; the call is guarded by OR AX,[DI+2] / JE" % (entry, ", ".join(parts))
+
+
+def idiom_verdict(site, M, inv, K):
+    """('closed', note) for the two C run-time register transfers the start-up code owns: a return through a popped address (POP r ... JMP r:
+    the stack-check and alloca helpers hand the caller's own continuation back) and the exit / initialiser table walk (_initterm: every word in
+    [SI, DI) of each caller's immediates is zero, never written, or an inventoried near entry). None otherwise."""
+    if site.get("lin") is None:
+        return None
+    if site["kind"] == "ind-mem":
+        return far_initterm_verdict(site, M, inv, K) or stack_stub_verdict(site, M)
+    if site["kind"] != "ind-reg":
+        return None
+    ins = M.ins(site["lin"])[2]
+    m = ins.modrm
+    if m is None or not m.is_reg:
+        return None
+    r = m.rm
+    src = reg_source(M, site["lin"], r)
+    if src and ins.kind == K_JMPIND and src[3].op == 0x58 + r:
+        return "closed", "returns through the address POPped at %04X:%04X (POP %s ... JMP %s, the stack-check / alloca idiom): the target is the caller's own continuation, a RET" % (
+            src[1], src[2], REGS16[r], REGS16[r])
+    if ins.kind == K_CALLIND and r == 1:
+        seg, ip = site["seg"], site["ip"]
+        at = M.m.off(seg, (ip - 10) & 0xFFFF)
+        if M.m.image[at:at + 12] != INITTERM_BYTES:
+            return None
+        entry = (ip - 10) & 0xFFFF
+        callers = [l for l in M.lins if M.ins(l)[2].kind == "call" and M.ins(l)[2].target == entry]
+        if not callers:
+            return None
+        parts = []
+        for cl in callers:
+            si, di = reg_source(M, cl, 6), reg_source(M, cl, 7)
+            if not si or not di or si[3].op != 0xBE or di[3].op != 0xBF:
+                return None
+            lo, hi = si[3].imm, di[3].imm
+            if hi < lo or (hi - lo) & 1:
+                return None
+            for w in range(lo, hi, 2):
+                ev, vals, ok = describe_cell(M, M.ins(cl)[0], w, "DS", False)
+                tg = cell_targets(M, M.ins(cl)[0], (w, "DS", None), False, vals)
+                for t in tg:
+                    if t[0] == "null":
+                        continue
+                    if t[0] == "code" and t[1] * 16 + t[2] in inv and t[1] * 16 + t[2] in K.insns:
+                        continue
+                    return None
+            parts.append("%04X:%04X [%04X,%04X)" % (M.ins(cl)[0], M.ins(cl)[1], lo, hi))
+        return "closed", "exit / initialiser table walk (_initterm at %04X): every caller's range %s holds only null words nothing writes or inventoried entries; the call is guarded by JCXZ" % (entry, ", ".join(parts))
+    return None
 
 
 # ---- slot tables --------------------------------------------------------------------------------------------------------
@@ -1034,6 +1229,8 @@ def analyse(data_dir, census, route_dir):
         s["reviewed"] = False
         name = s["module"]
         av = auto_verdict(s, inv[name], known[name], helpers[name], codesets[name]) if name in known else None
+        if av is None and s["kind"] in ("ind-reg", "ind-mem") and name in known:
+            av = idiom_verdict(s, helpers[name], inv[name], known[name])
         if av is None and s["kind"] == "slot-table":
             av = slot_verdict(s, mods, known, inv, {n: K.d.dgroup for n, K in known.items() if mods[n].kind == "exe"})
         if av is None and s["kind"] == "changed-capture":
@@ -1157,6 +1354,9 @@ GAPS = {
     "END gap 05FA:2508": ("closed", "binder-filled far-jump slot 54 of the overlay table at DGROUP:23FA (EA 0000:0000 template, 5 bytes each): the binder writes the overlay header entry offsets into it at load (MGRAPHIC entry 54); the target is a matched/closed overlay entry"),
     "END gap 05FA:25CB": ("closed", "binder-filled far-jump slot 93 of the overlay table at DGROUP:23FA (EA 0000:0000 template, 5 bytes each): the binder writes the overlay header entry offsets into it at load (MISC entry 3); the target is a matched/closed overlay entry"),
     "ISOUND.117 gap 019C:0B57": ("closed", "hardware wait loop (design rule, docs/census-original.tsv): CMP CL,0 / JE spins until the timer handler sets CL; the start (0AE6, 0B42) and its tail (0B5C) are matched and proved, the loop stays original code"),
+    "ASOUND.117 gap 01B6:18EE": ("closed", "bare RET (C3): the target of the do-nothing command slots of the overlay's function table (18EF); no state of its own, AX as the caller left it"),
+    "ASOUND.117 gap 01B6:1A18": ("closed", "hardware wait loop (design rule, docs/census-original.tsv): the DSP write with wait polls the status port [58]+0Ch for bit 7 clear up to 1000h passes with STI / CLI around each read, then writes AH; the callers 1C81 and 1C94 are matched and proved with this routine as a counted stub"),
+    "ASOUND.117 gap 01B6:1A3D": ("closed", "hardware wait loop (design rule, docs/census-original.tsv): the second half of the DSP write with wait at 1A18 (poll the status port until bit 7 clears, write AH, POP SI / POPF / RET)"),
     "ASOUND.LOG gap 0000:042F": ("closed", "STI-first timer interrupt (design rule, docs/census-original.tsv: VGAME 01C9B, START 08D0B, END 04BEF): the AdLib driver's INT 8 handler opens with STI, so the run loop admits one more instruction after it and a body cannot do more than the original; its work is matched and proved in the routines it calls (the two frequency-pair writes 0321, the noise step 0333, the tick service 0344) and the handler body stays original code"),
     "ISOUND.LOG gap 0000:06F5": ("not-code", "initialised data cells in the driver data area after the copyright string (zero fill with isolated cell values 01h 07h 02h 12h and the logo note bytes); no known code transfers control to or addresses these bytes"),
     "ISOUND.LOG gap 0000:0703": ("not-code", "initialised data cells in the driver data area after the copyright string (zero fill with isolated cell values 01h 07h 02h 12h and the logo note bytes); no known code transfers control to or addresses these bytes"),

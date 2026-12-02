@@ -92717,6 +92717,197 @@ static int rsound_mpu_irq_handler(machine_t *m, unsigned log)
 static int rsound_117_mpu_irq(machine_t *m) { return rsound_mpu_irq_handler(m, 0); }
 static int rsound_log_mpu_irq(machine_t *m) { return rsound_mpu_irq_handler(m, 1); }
 
+/* ASOUND.117 Sound Blaster playback control (the overlay's command functions 1B9A, 1BE3/1BF0 and 1C66..1CC9; DS = the driver's data segment; the
+ * state byte [190Eh] is 0 stopped, 1 playing). Callees: 1AF6 (IRQ unhook), 1AA5 (IRQ hook), 1A73 (segment to linear), 1A48 (DMA set-up), 1A18 (DSP
+ * write with wait, original code), 195D (DSP write), 1BCC (chip command), 1BE3, 1C81. */
+#define ASP_RUN(call_) do { const uint64_t until_ = m->run_until; if (m->run_until > c->stop_at) m->run_until = c->stop_at; \
+    const int returned_ = (call_); m->run_until = until_; if (!returned_) return 1; } while (0)
+static int asound_117_sb_stop(machine_t *m)                    /* 1B9A: mask DMA channel 1, unhook the IRQ, clear the state, read the DSP ack port */
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 2 + IO_SLACK(1))) return 0;
+    set_r8(c, R_AL, 0x05); c->icount += 1;
+    x86_out(c, 0x0A, 0); c->icount += 1;
+    SM4_NEED(1, 0x1B9E);
+    ASP_RUN(guest_call_pop(m, 0x1AF6, 0x1BA1, 0));
+    SM4_NEED(6 + IO_SLACK(1), 0x1BA1);
+    c->r[R_AX] = (uint16_t)alu_op(c, 6, c->r[R_AX], c->r[R_AX], 1);
+    ds_put8(c, 0x190E, get_r8(c, R_AL));
+    c->r[R_DX] = ds_get(c, 0x0058);
+    set_r8(c, R_DL, (uint8_t)alu_op(c, 0, get_r8(c, R_DL), 0x0E, 0));
+    c->icount += 4;
+    x86_in(c, c->r[R_DX], 0); c->icount += 1;
+    near_ret(c); c->icount += 1;
+    return 1;
+}
+static int asound_117_sb_next_block_head(machine_t *m)         /* 1BE3: BX = the block pointer [1922]; a zero first word ends the list (jump to 1C63) */
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 4)) return 0;
+    c->r[R_BX] = ds_get(c, 0x1922);
+    c->r[R_AX] = seg_read16(c, c->seg[S_DS], c->r[R_BX]);
+    c->r[R_AX] = (uint16_t)alu_op(c, 1, c->r[R_AX], c->r[R_AX], 1);
+    c->icount += 4;                                               /* mov / mov / or / jne */
+    if (x86_cond(c, 4)) {                                         /* zero: the jmp to 1C63 */
+        if (!room(c, 1)) { c->ip = 0x1BED; return 1; }
+        c->icount += 1;
+        c->ip = 0x1C63;
+        return 1;
+    }
+    c->ip = 0x1BF0;
+    return 1;
+}
+static int asound_117_sb_next_block(machine_t *m)              /* 1BF0..1C3A: take the block's three words, hook the IRQ, convert the address, count */
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t cs = c->seg[S_CS];
+    if (!room(c, 25)) return 0;
+    SM4_NEED(25, 0x1BF0);
+    c->r[R_BX] = (uint16_t)alu_inc(c, c->r[R_BX], 1);
+    c->r[R_BX] = (uint16_t)alu_inc(c, c->r[R_BX], 1);
+    c->r[R_CX] = seg_read16(c, c->seg[S_DS], c->r[R_BX]);
+    c->r[R_DX] = c->r[R_CX];
+    c->r[R_BX] = (uint16_t)alu_inc(c, c->r[R_BX], 1);
+    c->r[R_BX] = (uint16_t)alu_inc(c, c->r[R_BX], 1);
+    { const uint16_t t = c->r[R_CX]; c->r[R_CX] = c->r[R_AX]; c->r[R_AX] = t; }
+    c->r[R_CX] = (uint16_t)alu_op(c, 5, c->r[R_CX], c->r[R_AX], 1);
+    c->r[R_CX] = (uint16_t)alu_op(c, 5, c->r[R_CX], 0x0001, 1);
+    c->r[R_AX] = seg_read16(c, c->seg[S_DS], c->r[R_BX]);
+    c->r[R_BX] = (uint16_t)alu_inc(c, c->r[R_BX], 1);
+    c->r[R_BX] = (uint16_t)alu_inc(c, c->r[R_BX], 1);
+    ds_put(c, 0x1922, c->r[R_BX]);
+    cpu_push16(c, c->seg[S_DS]);
+    c->r[R_BX] = seg_read16(c, cs, 0x1C08);                       /* mov bx,imm: the relocated segment word */
+    c->seg[S_DS] = c->r[R_BX];
+    c->r[R_BX] = seg_read16(c, c->seg[S_DS], 0x17E2);
+    c->seg[S_DS] = cpu_pop16(c);
+    c->r[R_AX] = (uint16_t)alu_op(c, 0, c->r[R_AX], c->r[R_BX], 1);
+    { const uint16_t t = c->r[R_DX]; c->r[R_DX] = c->r[R_AX]; c->r[R_AX] = t; }
+    c->r[R_BX] = (uint16_t)alu_op(c, 6, c->r[R_BX], c->r[R_BX], 1);
+    ds_put8(c, 0x1928, get_r8(c, R_BL));
+    cpu_push16(c, c->r[R_AX]);
+    c->r[R_AX] = 0x1B51;
+    c->icount += 24;
+    SM4_NEED(1, 0x1C1F);
+    ASP_RUN(guest_call_pop(m, 0x1AA5, 0x1C22, 0));
+    SM4_NEED(2, 0x1C22);
+    c->r[R_AX] = cpu_pop16(c);
+    c->icount += 1;
+    ASP_RUN(guest_call_pop(m, 0x1A73, 0x1C26, 0));
+    SM4_NEED(8, 0x1C26);
+    ds_put(c, 0x1926, c->r[R_DX]);
+    cpu_push16(c, c->r[R_AX]);
+    ds_put(c, 0x1924, 0x0000);
+    c->r[R_AX] = (uint16_t)alu_op(c, 0, c->r[R_AX], c->r[R_CX], 1);
+    c->icount += 4;                                               /* mov / push / mov / add */
+    c->icount += 1;                                               /* jae */
+    if (x86_cond(c, 2)) {                                         /* carry (JAE not taken): the remainder */
+        SM4_NEED(2 + 1, 0x1C35);
+        ds_put(c, 0x1924, c->r[R_AX]);
+        c->r[R_CX] = (uint16_t)alu_op(c, 5, c->r[R_CX], c->r[R_AX], 1);
+        c->icount += 2;
+    }
+    SM4_NEED(1, 0x1C3A);
+    c->r[R_AX] = cpu_pop16(c);
+    c->icount += 1;
+    c->ip = 0x1C3B;
+    return 1;
+}
+static int asound_117_sb_start_pair(machine_t *m)              /* 1C66: BX = AX; AX = 1; when stopped, set [1922] = BX, state 1, call 1BE3, AX = 0 */
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 4)) return 0;
+    c->r[R_BX] = c->r[R_AX];
+    c->r[R_AX] = 0x0001;
+    alu_op(c, 7, ds_get8(c, 0x190E), 0x00, 0);
+    c->icount += 4;
+    if (!x86_cond(c, 4)) { SM4_NEED(1, 0x1C80); c->icount += 1; near_ret(c); return 1; }
+    SM4_NEED(2, 0x1C72);
+    ds_put(c, 0x1922, c->r[R_BX]);
+    ds_put8(c, 0x190E, 0x01);
+    c->icount += 2;
+    SM4_NEED(1, 0x1C7B);
+    ASP_RUN(guest_call_pop(m, 0x1BE3, 0x1C7E, 0));
+    SM4_NEED(3, 0x1C7E);
+    c->r[R_AX] = (uint16_t)alu_op(c, 5, c->r[R_AX], c->r[R_AX], 1);
+    c->icount += 1;
+    near_ret(c); c->icount += 1;
+    return 1;
+}
+static int asound_117_sb_halt(machine_t *m)                    /* 1C81: when the state is non-zero, 1A18 then 1B9A; AX = 0 (1 when already stopped) */
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 3)) return 0;
+    c->r[R_AX] = 0x0001;
+    alu_op(c, 7, ds_get8(c, 0x190E), 0x00, 0);
+    c->icount += 3;
+    if (x86_cond(c, 4)) { SM4_NEED(1, 0x1C93); c->icount += 1; near_ret(c); return 1; }
+    SM4_NEED(1, 0x1C8B);
+    ASP_RUN(guest_call_pop(m, 0x1A18, 0x1C8E, 0));
+    SM4_NEED(1, 0x1C8E);
+    ASP_RUN(guest_call_pop(m, 0x1B9A, 0x1C91, 0));
+    SM4_NEED(3, 0x1C91);
+    c->r[R_AX] = (uint16_t)alu_op(c, 5, c->r[R_AX], c->r[R_AX], 1);
+    c->icount += 1;
+    near_ret(c); c->icount += 1;
+    return 1;
+}
+static int asound_117_sb_pause(machine_t *m)                   /* 1C94: while playing (state 1), 1A18; AX = 0 (1 otherwise) */
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 3)) return 0;
+    c->r[R_AX] = 0x0001;
+    alu_op(c, 7, ds_get8(c, 0x190E), 0x01, 0);
+    c->icount += 3;
+    if (!x86_cond(c, 4)) { SM4_NEED(1, 0x1CA3); c->icount += 1; near_ret(c); return 1; }
+    SM4_NEED(1, 0x1C9E);
+    ASP_RUN(guest_call_pop(m, 0x1A18, 0x1CA1, 0));
+    SM4_NEED(3, 0x1CA1);
+    c->r[R_AX] = (uint16_t)alu_op(c, 5, c->r[R_AX], c->r[R_AX], 1);
+    c->icount += 1;
+    near_ret(c); c->icount += 1;
+    return 1;
+}
+static int asound_117_sb_resume(machine_t *m)                  /* 1CA4: while playing (state 1), DSP command D4h (continue); AX = 0 (1 otherwise) */
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 3)) return 0;
+    c->r[R_AX] = 0x0001;
+    alu_op(c, 7, ds_get8(c, 0x190E), 0x01, 0);
+    c->icount += 3;
+    if (!x86_cond(c, 4)) { SM4_NEED(1, 0x1CBE); c->icount += 1; near_ret(c); return 1; }
+    SM4_NEED(4, 0x1CAE);
+    c->r[R_DX] = ds_get(c, 0x0058);
+    set_r8(c, R_DL, (uint8_t)alu_op(c, 0, get_r8(c, R_DL), 0x0C, 0));
+    set_r8(c, R_AL, 0xD4);
+    c->icount += 3;
+    SM4_NEED(1, 0x1CB7);
+    ASP_RUN(guest_call_pop(m, 0x195D, 0x1CBA, 0));
+    SM4_NEED(3, 0x1CBA);
+    c->r[R_AX] = (uint16_t)alu_op(c, 5, c->r[R_AX], c->r[R_AX], 1);
+    c->r[R_AX] = (uint16_t)alu_op(c, 5, c->r[R_AX], c->r[R_AX], 1);
+    c->icount += 2;
+    near_ret(c); c->icount += 1;
+    return 1;
+}
+static int asound_117_sb_halt_and_chip_off(machine_t *m)       /* 1CBF: 1C81, then the chip command 1BCC with AL = 0; AX = 0 */
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 1)) return 0;
+    ASP_RUN(guest_call_pop(m, 0x1C81, 0x1CC2, 0));
+    SM4_NEED(2, 0x1CC2);
+    set_r8(c, R_AL, (uint8_t)alu_op(c, 6, get_r8(c, R_AL), get_r8(c, R_AL), 0));
+    c->icount += 1;
+    SM4_NEED(1, 0x1CC4);
+    ASP_RUN(guest_call_pop(m, 0x1BCC, 0x1CC7, 0));
+    SM4_NEED(3, 0x1CC7);
+    c->r[R_AX] = (uint16_t)alu_op(c, 5, c->r[R_AX], c->r[R_AX], 1);
+    c->icount += 1;
+    near_ret(c); c->icount += 1;
+    return 1;
+}
+#undef ASP_RUN
+
 static int isound_log_reset_state_and_speaker_off(machine_t *m)
 {
     cpu_t *c = &m->cpu;
@@ -120476,6 +120667,14 @@ static const recomp_override MATCHED[] = {
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x07DC, asound_log_write_key_off, "key-off write: register B0h + voice, the shadow byte with the key-on bit cleared", 1 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0D3B, rsound_117_mpu_irq, "Roland driver MPU-401 interrupt handler: read the status and data ports, EOI, IRET", 3 },
     { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x03D9, rsound_log_mpu_irq, "Roland driver MPU-401 interrupt handler (log driver): read the status and data ports, EOI, IRET", 3 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x1B9A, asound_117_sb_stop, "Sound Blaster driver stop: mask DMA channel 1, unhook the IRQ, clear the playing state, read the DSP acknowledge port", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x1BE3, asound_117_sb_next_block_head, "Sound Blaster driver: the block list head (a zero first word ends the list)", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x1BF0, asound_117_sb_next_block, "Sound Blaster driver: take the next block's words, hook the IRQ, convert the address and count", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x1C66, asound_117_sb_start_pair, "Sound Blaster driver start: when stopped, store the block pointer, set the playing state and begin the first block", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x1C81, asound_117_sb_halt, "Sound Blaster driver halt: when playing, wait-write the DSP stop and run the stop routine", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x1C94, asound_117_sb_pause, "Sound Blaster driver pause: when playing, the DSP pause write", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x1CA4, asound_117_sb_resume, "Sound Blaster driver resume: when playing, DSP command D4h", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x1CBF, asound_117_sb_halt_and_chip_off, "Sound Blaster driver close: halt, then the chip command with AL = 0", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x0321, asound_log_write_voice_frequency_pair, "AdLib driver: write voice frequency registers A0h+voice and B0h+voice (key-on bit set) through the register write 0300", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x0A00, asound_log_write_depth_flag, "write the depth register 08h: 40h when the flag byte [0402] is non-zero, else 0", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x0AEC, asound_log_write_sustain_release, "write the sustain/release register: 80h + voice offset, record byte 2 as the high nibble, byte 3 low nibble", 1 },

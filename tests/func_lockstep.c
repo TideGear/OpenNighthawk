@@ -1585,6 +1585,14 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "ASOUND.LOG", 0x07DC, 0x07DC, 0x0028 },
     { "RSOUND.117", 0x0D3B, 0x0D3B, 0x001F },
     { "RSOUND.LOG", 0x03D9, 0x03D9, 0x0021 },
+    { "ASOUND.117", 0x1B9A, 0x1B9A, 0x0015 },
+    { "ASOUND.117", 0x1BE3, 0x1BE3, 0x000C },
+    { "ASOUND.117", 0x1BF0, 0x1BF0, 0x004B },
+    { "ASOUND.117", 0x1C66, 0x1C66, 0x001B },
+    { "ASOUND.117", 0x1C81, 0x1C81, 0x0013 },
+    { "ASOUND.117", 0x1C94, 0x1C94, 0x0010 },
+    { "ASOUND.117", 0x1CA4, 0x1CA4, 0x001B },
+    { "ASOUND.117", 0x1CBF, 0x1CBF, 0x000B },
     { "ASOUND.LOG", 0x0321, 0x0321, 0x0012 },
     { "ASOUND.LOG", 0x0A00, 0x0A00, 0x001C },
     { "ASOUND.LOG", 0x0AEC, 0x0AEC, 0x0043 },
@@ -2967,6 +2975,14 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "ASOUND.LOG", 0x0000, 0x0AEC, 0x0043, 26, 26, "write the sustain/release register: 80h + voice offset, record byte 2 as the high nibble, byte 3 low nibble" },
     { "RSOUND.117", 0x023E, 0x0D3B, 0x001F, 20, 20, "Roland driver MPU-401 interrupt handler: read the status and data ports, EOI (the wake)", 0x0D56, 0xFFFFFFFFu },
     { "RSOUND.LOG", 0x0000, 0x03D9, 0x0021, 21, 21, "Roland driver MPU-401 interrupt handler (log driver): read the status and data ports, EOI (the wake)", 0x03F6, 0xFFFFFFFFu },
+    { "ASOUND.117", 0x01B6, 0x1B9A, 0x0015, 9, 9, "Sound Blaster driver stop: mask DMA channel 1, unhook the IRQ, clear the playing state, read the DSP acknowledge port" },
+    { "ASOUND.117", 0x01B6, 0x1BE3, 0x000C, 5, 5, "Sound Blaster driver: the block list head (a zero first word ends the list)", 0x1BF0, 4 },
+    { "ASOUND.117", 0x01B6, 0x1BF0, 0x004B, 35, 35, "Sound Blaster driver: take the next block's words, hook the IRQ, convert the address and count", 0x1C3B, 0xFFFFFFFFU },
+    { "ASOUND.117", 0x01B6, 0x1C66, 0x001B, 9, 9, "Sound Blaster driver start: when stopped, store the block pointer, set the playing state and begin the first block" },
+    { "ASOUND.117", 0x01B6, 0x1C81, 0x0013, 7, 7, "Sound Blaster driver halt: when playing, wait-write the DSP stop and run the stop routine" },
+    { "ASOUND.117", 0x01B6, 0x1C94, 0x0010, 6, 6, "Sound Blaster driver pause: when playing, the DSP pause write" },
+    { "ASOUND.117", 0x01B6, 0x1CA4, 0x001B, 10, 10, "Sound Blaster driver resume: when playing, DSP command D4h" },
+    { "ASOUND.117", 0x01B6, 0x1CBF, 0x000B, 5, 5, "Sound Blaster driver close: halt, then the chip command with AL = 0" },
     { "ASOUND.LOG", 0x0000, 0x0321, 0x0012, 9, 9, "AdLib driver: write voice frequency registers A0h+voice and B0h+voice (key-on bit set) through the register write 0300" },
     { "ASOUND.LOG", 0x0000, 0x0A00, 0x001C, 12, 12, "write the depth register 08h: 40h when the flag byte [0402] is non-zero, else 0" },
     { "ASOUND.LOG", 0x0000, 0x07DC, 0x0028, 17, 17, "key-off write: register B0h + voice, the shadow byte with the key-on bit cleared" },
@@ -3979,6 +3995,7 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
 /* Second and later hand-back addresses of a COVERED row whose routine leaves by more than one exit: reaching any of
  * them (at a variable clock) credits the covered region exactly as the row's own boundary does. */
 static const struct { const char *module; uint16_t seg, ip, boundary; } COVERED_EXTRA_BOUNDARIES[] = {
+    { "ASOUND.117", 0x01B6, 0x1BE3, 0x1C63 },
     { "PLAYER.EXE", 0x0000, 0x25A2, 0x25F1 }, { "PLAYER.EXE", 0x0000, 0x25A2, 0x2616 },
     { "MPS_LOGO.EXE", 0x0146, 0x1D8D, 0x1DE0 }, { "MPS_LOGO.EXE", 0x0146, 0x1D8D, 0x1E05 },
     { "ISOUND.117", 0x019C, 0x0735, 0x0772 },
@@ -52467,6 +52484,79 @@ static const uint8_t stub2_[] = {0x9C,0x50,0x53,0x51,0x52,0x55,0x89,0xE5,0x2E,0x
     for(unsigned k_=0;k_<nb_;k_++)XW8(cs,(uint16_t)((stub_)+k_),b_cb[k_]); } while(0)
         {   const unsigned c1=XPICK(16),t1=XPICK(3);
             XSTUB(0x1929,0xF300,CNT,0x0501,c1,t1); }
+#undef XSTUB
+#undef XFOLD
+#undef XE16
+#undef XE
+#undef XPICK
+#undef XRAND
+#undef XW16
+#undef XW8
+    }
+    if (!strcmp(o->module,"ASOUND.117") && o->seg==0x01B6 && (o->ip==0x1B9A || o->ip==0x1BE3 || o->ip==0x1BF0 || o->ip==0x1C66 || o->ip==0x1C81 ||
+                                                              o->ip==0x1C94 || o->ip==0x1CA4 || o->ip==0x1CBF)) {
+#define XW8(s_,o_,v_) do { uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
+#define XW16(s_,o_,v_) do { uint16_t v__=(uint16_t)(v_);uint16_t o__=(uint16_t)(o_);XW8((s_),o__,v__);XW8((s_),(uint16_t)(o__+1),v__>>8); } while(0)
+        uint32_t rng_=(uint32_t)routine_seed(seed,o)+(uint32_t)s*2654435761u;
+#define XRAND() (rng_=rng_*1664525u+1013904223u,rng_>>16)
+#define XPICK(n_) ((unsigned)(XRAND()%(n_)))
+        /* ASOUND.117 Sound Blaster playback control: the callees are counted stubs written over their entries; DS is the driver's data segment (any of a few
+         * segments), the state byte [190Eh] is 0 or 1 or other, the block list [1922] points into DS and the first words are zero or not. */
+        {   const unsigned dsel_=XPICK(10);
+            seg[S_DS]=(dsel_<5)?0x5000:(dsel_<8)?0x4000:0x4800; }
+        flags=(uint16_t)(flags & (0xFFFFu^F_DF));
+        {   const unsigned ssel_=XPICK(5);
+            if(ssel_<2){seg[S_SS]=seg[S_DS];r[R_SP]=(uint16_t)(0x4000+2*XPICK(0x3000));}
+            else {seg[S_SS]=(ssel_&1)?0x6800:0x5800;r[R_SP]=(uint16_t)(0x0200+2*XPICK(0x7000));} }
+        for(unsigned j=0;j<0x40;j++)XW8(seg[S_SS],(uint16_t)(r[R_SP]-0x30+j),XRAND());
+        for(unsigned j=0;j<4;j++){small[j]=(uint16_t)XRAND();XW16(seg[S_SS],(uint16_t)(r[R_SP]+2*j),small[j]);}
+        r[R_AX]=(uint16_t)XRAND(); r[R_BX]=(uint16_t)XRAND(); r[R_CX]=(uint16_t)XRAND(); r[R_DX]=(uint16_t)XRAND();
+        r[R_SI]=(uint16_t)XRAND(); r[R_DI]=(uint16_t)XRAND(); r[R_BP]=(uint16_t)XRAND(); seg[S_ES]=(uint16_t)XRAND();
+        if(XPICK(2))flags|=F_IF;else flags=(uint16_t)(flags & ~F_IF);
+        for(unsigned j=0;j<0x100;j++)XW8(seg[S_DS],(uint16_t)(0x1900+j),XRAND());
+        { const unsigned st_=XPICK(8); XW8(seg[S_DS],0x190E,(st_<3)?0:(st_<6)?1:(uint8_t)XRAND()); }
+        XW16(seg[S_DS],0x0058,(uint16_t)(0x0200+0x10*XPICK(8)));
+        { const uint16_t blk_=(uint16_t)(0x1A00+2*XPICK(0x40)); XW16(seg[S_DS],0x1922,blk_);
+          if(XPICK(3)==0)XW16(seg[S_DS],blk_,0); }
+        { const uint16_t dseg_=(uint16_t)(g_pristine[phys(cs,0x1C08)]|g_pristine[phys(cs,0x1C09)]<<8);
+          XW16(dseg_,0x17E2,(uint16_t)XRAND()); }
+        const uint16_t CELL=0xF100,CNT=0xF102;
+        XW16(cs,CELL,XRAND());for(unsigned k=0;k<8;k++)XW16(cs,CNT+2*k,0);
+#define XE(b_) (b_cb[nb_++]=(uint8_t)(b_))
+#define XE16(w_) do { const uint16_t w__=(uint16_t)(w_);XE(w__);XE(w__>>8); } while(0)
+#define XFOLD(reg_) do { XE(0x2E);XE(0xD1);XE(0x06);XE16(CELL); XE(0x2E);XE(0x31);XE(0x06|((reg_)<<3));XE16(CELL); } while(0)
+#define XSTUB(entry_,stub_,cnt_,id_,clob_,tail_) do { \
+    uint8_t b_cb[512]; unsigned nb_=0; \
+    XW8(cs,(entry_),0xE9);XW16(cs,(uint16_t)((entry_)+1),(uint16_t)((stub_)-((entry_)+3))); \
+    XFOLD(0);XFOLD(3);XFOLD(1);XFOLD(2);XFOLD(6);XFOLD(7);XFOLD(5); \
+    XE(0x9C);XE(0x58);XFOLD(0); \
+    XE(0x8B);XE(0xC4);XFOLD(0); \
+    XE(0x8C);XE(0xD8);XFOLD(0); \
+    XE(0x8C);XE(0xD0);XFOLD(0); \
+    XE(0x8C);XE(0xC0);XFOLD(0); \
+    XE(0x8B);XE(0xDC);XE(0x8B);XE(0x07);XFOLD(0); \
+    XE(0x8B);XE(0x47);XE(0x02);XFOLD(0); \
+    XE(0xB8);XE16(id_);XFOLD(0); \
+    XE(0x2E);XE(0xFF);XE(0x06);XE16(cnt_); \
+    if((clob_)&1){XE(0xB9);XE16(XRAND());} \
+    if((clob_)&2){XE(0xBB);XE16(XRAND());} \
+    if((clob_)&4){XE(0xBA);XE16(XRAND());} \
+    if((clob_)&8){XE(0xBE);XE16(XRAND());XE(0xBF);XE16(XRAND());XE(0xBD);XE16(XRAND());} \
+    if((tail_)==0){XE(0x31);XE(0xC0);} \
+    else if((tail_)==1){XE(0xB8);XE16(XRAND());XE(0x0D);XE16(0x0001);} \
+    else {XE(0xB8);XE16(XRAND());XE(0x03);XE(0xC2);} \
+    XE(0xC3); \
+    for(unsigned k_=0;k_<nb_;k_++)XW8(cs,(uint16_t)((stub_)+k_),b_cb[k_]); } while(0)
+        {   const unsigned ip_=o->ip;
+            if(ip_==0x1BE3){ XW8(cs,0x1BF0,0xC3); XW8(cs,0x1C63,0xC3); g_nend=2; g_end_lo[0]=0x1BF0; g_end_hi[0]=0x1BF1; g_end_lo[1]=0x1C63; g_end_hi[1]=0x1C64; }
+            if(ip_==0x1BF0){ XW8(cs,0x1C3B,0xC3); g_nend=1; g_end_lo[0]=0x1C3B; g_end_hi[0]=0x1C3C; }
+            if(ip_==0x1B9A)XSTUB(0x1AF6,0xF300,CNT,0x0701,XPICK(16),2);
+            if(ip_==0x1BF0){XSTUB(0x1AA5,0xF500,CNT+2,0x0702,XPICK(16),2);XSTUB(0x1A73,0xF700,CNT+4,0x0703,XPICK(16),2);}
+            if(ip_==0x1C66)XSTUB(0x1BE3,0xFF00,CNT+12,0x0707,XPICK(16),XPICK(2)?2:0);
+            if(ip_==0x1C81){XSTUB(0x1A18,0xF900,CNT+6,0x0704,XPICK(16),2);XSTUB(0x1B9A,0xF000,CNT+14,0x0708,XPICK(16),2);}
+            if(ip_==0x1C94)XSTUB(0x1A18,0xF900,CNT+6,0x0704,XPICK(16),2);
+            if(ip_==0x1CA4)XSTUB(0x195D,0xFB00,CNT+8,0x0705,XPICK(16),2);
+            if(ip_==0x1CBF){XSTUB(0x1C81,0xF000,CNT+14,0x0708,XPICK(16),2);XSTUB(0x1BCC,0xFD00,CNT+10,0x0706,XPICK(16),2);} }
 #undef XSTUB
 #undef XFOLD
 #undef XE16
