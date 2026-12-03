@@ -3,13 +3,7 @@ ASOUND.117	01B60	94	unreviewed
 ASOUND.LOG	00010	2	unreviewed
 DSWAP	00743	8	other_reviewed
 DSWAP	013F7	8	unreviewed
-DSWAP	02C30	5	unreviewed
-DSWAP	02C3A	10	unreviewed
-DSWAP	02CF3	5	unreviewed
 END	03FE7	40	unreviewed
-END	0849E	5	unreviewed
-END	084A8	5	unreviewed
-END	0856B	5	unreviewed
 ISOUND.LOG	00010	7	unreviewed
 ISOUND.LOG	0066D	8	unreviewed
 ISOUND.LOG	0068F	8	unreviewed
@@ -33,9 +27,7 @@ SETUP	02F82	5	unreviewed
 START	085B7	1	unreviewed
 START	08FC3	3	unreviewed
 START	0966B	1	unreviewed
-START	1140C	15	unreviewed
-START	11420	5	unreviewed
-START	114D9	5	unreviewed
+START	11411	10	unreviewed
 VGAME	0000C	4	unreviewed
 VGAME	0E79B	13	unreviewed
 VGAME	0E8F3	1	unreviewed
