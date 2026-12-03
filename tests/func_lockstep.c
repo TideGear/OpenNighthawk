@@ -549,6 +549,7 @@ static const interrupt_frame_fixture *interrupt_frame(const recomp_override *o)
  * bytes below it (saved BP, locals, saved registers), which the fixture fills, so its own pushes
  * do not overwrite locals it reads later. Its RET still comes with SP back at the return address. */
 static const struct { const char *module; uint16_t seg, ip, frame; } LIVE_FRAMES[] = {
+    { "MGRAPHIC.EXE", 0x019C, 0x029D, 6 },
     { "RSOUND.117", 0x023E, 0x0D69, 4 },
     { "ISOUND.117", 0x019C, 0x0BAF, 4 },
     { "RSOUND.117", 0x023E, 0x09D5, 4 },
@@ -1498,6 +1499,8 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "ASOUND.LOG", 0x02B5, 0x02B5, 0x0020 },
     { "ASOUND.LOG", 0x02D5, 0x02D5, 0x000D },
     { "ASOUND.LOG", 0x02E3, 0x02E3, 0x0012 },
+    { "MGRAPHIC.EXE", 0x0288, 0x0288, 0x0015 },
+    { "MGRAPHIC.EXE", 0x029D, 0x029D, 0x0004 },
     { "RSOUND.117", 0x10E4, 0x10E4, 0x0005 },
     { "RSOUND.117", 0x10E9, 0x10E9, 0x000B },
     { "RSOUND.117", 0x10F4, 0x10F4, 0x0001 },
@@ -3361,6 +3364,8 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "ASOUND.LOG", 0x0000, 0x02B5, 0x0020, 10, 10, "AdLib LOG: wait for channels", 0x02B5, 9 },
     { "ASOUND.LOG", 0x0000, 0x02D5, 0x000D, 5, 5, "AdLib LOG: silence channel", 0x0300, 5 },
     { "ASOUND.LOG", 0x0000, 0x02E3, 0x0012, 7, 7, "AdLib LOG: set channel level", 0x0300, 7 },
+    { "MGRAPHIC.EXE", 0x019C, 0x0288, 0x0015, 10, 10, "graphics far wrapper setup", 0x02A1, 10 },
+    { "MGRAPHIC.EXE", 0x019C, 0x029D, 0x0004, 4, 4, "graphics far wrapper return" },
     { "RSOUND.117", 0x023E, 0x10E4, 0x0005, 1, 1, "Roland random pattern call", 0x0B9C, 1 },
     { "RSOUND.117", 0x023E, 0x10E9, 0x000B, 6, 6, "Roland random pattern store", 0x10E4, 6 },
     { "RSOUND.117", 0x023E, 0x10F4, 0x0001, 1, 1, "Roland random pattern return" },
@@ -5096,6 +5101,7 @@ static int wait_prefix_boundary(const cpu_t *a, uint16_t cs, uint16_t entry_sp)
     if (entry_is("ISOUND.117", 0x019C, 0x0B57)) return a->seg[S_CS] == cs && a->ip == 0x0B5C && a->r[R_SP] == entry_sp;
     if (entry_is("RSOUND.117", 0x023E, 0x097D)) return a->seg[S_CS] == cs && a->ip == 0x0982 && a->r[R_SP] == entry_sp;
     if (entry_is("RSOUND.LOG", 0x0000, 0x04BD) || entry_is("RSOUND.LOG", 0x0000, 0x050B)) return a->seg[S_CS] == cs && a->ip == 0x0310 && a->r[R_SP] == entry_sp;
+    if (entry_is("MGRAPHIC.EXE", 0x019C, 0x0288)) return a->seg[S_CS] == cs && a->ip == 0x02A1 && a->r[R_SP] == (uint16_t)(entry_sp - 10);
     if (entry_is("RSOUND.117", 0x023E, 0x10E4)) return a->seg[S_CS] == cs && a->ip == 0x0B9C && a->r[R_SP] == (uint16_t)(entry_sp - 4);
     if (entry_is("RSOUND.117", 0x023E, 0x10E9)) return a->seg[S_CS] == cs && (a->ip == 0x10E4 || a->ip == 0x10F4) && a->r[R_SP] == entry_sp;
     if (entry_is("RSOUND.117", 0x023E, 0x0D5A)) return a->seg[S_CS] == cs && a->ip == 0x0C7C && a->r[R_SP] == (uint16_t)(entry_sp - 6);
@@ -50108,6 +50114,9 @@ FL_NOINLINE static int fixture_chunk_27(fixture_ctx *fx)
 #undef XRAND
 #undef XW16
 #undef XW8
+    }
+    if (!strcmp(o->module,"MGRAPHIC.EXE") && o->seg==0x019C && (o->ip==0x0288 || o->ip==0x029D)) {
+        seg[S_SS]=0x6000; r[R_SP]=(uint16_t)(0x3000+((unsigned)s&0x0FFE));
     }
     if (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && (o->ip==0x10E4 || o->ip==0x10E9 || o->ip==0x10F4)) {
         seg[S_SS]=0x6000; seg[S_DS]=0x4000; r[R_SP]=(uint16_t)(0x3000+((unsigned)s&0x0FFE));

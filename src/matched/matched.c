@@ -93147,6 +93147,29 @@ static int sfx_start_remaining(machine_t *m)
     }
     return 0;
 }
+/* Far graphics wrapper: arrange arguments and call the drawing helper. */
+static int mgraphic_draw_far_wrapper(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (c->ip == 0x0288) {
+        if (!room(c, 10)) return 0;
+        x86_push_reg(c, R_BP); c->r[R_BP] = c->r[R_SP];
+        x86_push_reg(c, R_SI); x86_push_reg(c, R_DI);
+        const uint16_t bp = c->r[R_BP], ss = c->seg[S_SS];
+        c->r[R_BX] = mem_read16(c, phys(ss, (uint16_t)(bp + 12)));
+        c->r[R_CX] = mem_read16(c, phys(ss, (uint16_t)(bp + 8)));
+        c->r[R_DX] = mem_read16(c, phys(ss, (uint16_t)(bp + 10)));
+        c->r[R_BP] = mem_read16(c, phys(ss, (uint16_t)(bp + 6)));
+        cpu_push16(c, c->seg[S_CS]); cpu_push16(c, 0x029D);
+        c->ip = 0x02A1; c->icount += 10; return 1;
+    }
+    if (c->ip == 0x029D) {
+        if (!room(c, 4)) return 0;
+        c->r[R_DI] = cpu_pop16(c); c->r[R_SI] = cpu_pop16(c); c->r[R_BP] = cpu_pop16(c);
+        far_ret(c); c->icount += 4; return 1;
+    }
+    return 0;
+}
 /* Fill a sound pattern from the driver's random number generator. */
 static int rsound_random_pattern(machine_t *m)
 {
@@ -121787,6 +121810,8 @@ static const recomp_override MATCHED[] = {
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x0300, asound_log_opl_register_write, "AdLib driver: OPL2 register write, AL = register, BL = value: shadow it at [0516h+reg], delay [03D2h] passes, out 388h, delay [03D4h] passes, out 389h", 1 },
     { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x0310, rsound_log_mpu_write_data_wait_ready, "Roland driver: MPU-401 byte write: wait status port (base DS:[00FA] + 1) bit 6 clear, send BL to the base port, then wait for status bit 7 (data ready) draining the base port; AX 1 sent, 0 timed out", 1 },
     { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x02D4, rsound_log_mpu_send_command_wait_ack, "Roland driver: MPU-401 command write: wait status port (base DS:[00FA] + 1) bit 6 clear, send BL there, wait the data port to answer FEh; AX 1 acknowledged, 0 timed out", 1 },
+    { "matched", "MGRAPHIC.EXE", MGRAPHIC_47304, 0x019C, 0x0288, mgraphic_draw_far_wrapper, "prepare far graphics call arguments", 2 },
+    { "matched", "MGRAPHIC.EXE", MGRAPHIC_47304, 0x019C, 0x029D, mgraphic_draw_far_wrapper, "restore far graphics call frame", 2 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x10E4, rsound_random_pattern, "call random generator for sound pattern", 1 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x10E9, rsound_random_pattern, "store random sound pattern value and loop", 1 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x10F4, rsound_random_pattern, "return from sound pattern generator", 1 },
