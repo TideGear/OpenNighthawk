@@ -549,6 +549,7 @@ static const interrupt_frame_fixture *interrupt_frame(const recomp_override *o)
  * bytes below it (saved BP, locals, saved registers), which the fixture fills, so its own pushes
  * do not overwrite locals it reads later. Its RET still comes with SP back at the return address. */
 static const struct { const char *module; uint16_t seg, ip, frame; } LIVE_FRAMES[] = {
+    { "RSOUND.117", 0x023E, 0x0D69, 4 },
     { "ISOUND.117", 0x019C, 0x0BAF, 4 },
     { "RSOUND.117", 0x023E, 0x09D5, 4 },
     { "ISOUND.117", 0x019C, 0x0A8D, 2 },
@@ -1497,6 +1498,8 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "ASOUND.LOG", 0x02B5, 0x02B5, 0x0020 },
     { "ASOUND.LOG", 0x02D5, 0x02D5, 0x000D },
     { "ASOUND.LOG", 0x02E3, 0x02E3, 0x0012 },
+    { "RSOUND.117", 0x0D5A, 0x0D5A, 0x000F },
+    { "RSOUND.117", 0x0D69, 0x0D69, 0x0003 },
     { "ISOUND.117", 0x09AA, 0x09AA, 0x000A },
     { "ISOUND.117", 0x09B4, 0x09B4, 0x0001 },
     { "ISOUND.117", 0x09B5, 0x09B5, 0x0001 },
@@ -3355,6 +3358,8 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "ASOUND.LOG", 0x0000, 0x02B5, 0x0020, 10, 10, "AdLib LOG: wait for channels", 0x02B5, 9 },
     { "ASOUND.LOG", 0x0000, 0x02D5, 0x000D, 5, 5, "AdLib LOG: silence channel", 0x0300, 5 },
     { "ASOUND.LOG", 0x0000, 0x02E3, 0x0012, 7, 7, "AdLib LOG: set channel level", 0x0300, 7 },
+    { "RSOUND.117", 0x023E, 0x0D5A, 0x000F, 7, 7, "Roland far byte writer setup", 0x0C7C, 7 },
+    { "RSOUND.117", 0x023E, 0x0D69, 0x0003, 3, 3, "Roland far byte writer return" },
     { "ISOUND.117", 0x019C, 0x09AA, 0x000A, 4, 4, "Stop alternate timer: far shutdown call", 0x0B71, 4 },
     { "ISOUND.117", 0x019C, 0x09B4, 0x0001, 1, 1, "Stop alternate timer: restore AX", 0x09B5, 1 },
     { "ISOUND.117", 0x019C, 0x09B5, 0x0001, 1, 1, "Stop alternate timer: enable interrupts", 0x09B6, 1 },
@@ -5085,6 +5090,7 @@ static int wait_prefix_boundary(const cpu_t *a, uint16_t cs, uint16_t entry_sp)
     if (entry_is("ISOUND.117", 0x019C, 0x0B57)) return a->seg[S_CS] == cs && a->ip == 0x0B5C && a->r[R_SP] == entry_sp;
     if (entry_is("RSOUND.117", 0x023E, 0x097D)) return a->seg[S_CS] == cs && a->ip == 0x0982 && a->r[R_SP] == entry_sp;
     if (entry_is("RSOUND.LOG", 0x0000, 0x04BD) || entry_is("RSOUND.LOG", 0x0000, 0x050B)) return a->seg[S_CS] == cs && a->ip == 0x0310 && a->r[R_SP] == entry_sp;
+    if (entry_is("RSOUND.117", 0x023E, 0x0D5A)) return a->seg[S_CS] == cs && a->ip == 0x0C7C && a->r[R_SP] == (uint16_t)(entry_sp - 6);
     if (entry_is("ISOUND.117", 0x019C, 0x09AA) || entry_is("RSOUND.117", 0x023E, 0x07D0)) return a->seg[S_CS] == cs && a->ip == (entry_is("ISOUND.117", 0x019C, 0x09AA) ? 0x0B71 : 0x0997) && a->r[R_SP] == (uint16_t)(entry_sp - 6);
     if (entry_is("ISOUND.117", 0x019C, 0x09B4) || entry_is("RSOUND.117", 0x023E, 0x07DA)) return a->seg[S_CS] == cs && a->ip == (entry_is("ISOUND.117", 0x019C, 0x09B4) ? 0x09B5 : 0x07DB) && a->r[R_SP] == entry_sp;
     if (entry_is("ISOUND.117", 0x019C, 0x09B5) || entry_is("RSOUND.117", 0x023E, 0x07DB)) return a->seg[S_CS] == cs && a->ip == (entry_is("ISOUND.117", 0x019C, 0x09B5) ? 0x09B6 : 0x07DC) && a->r[R_SP] == entry_sp;
@@ -50094,6 +50100,9 @@ FL_NOINLINE static int fixture_chunk_27(fixture_ctx *fx)
 #undef XRAND
 #undef XW16
 #undef XW8
+    }
+    if (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && (o->ip==0x0D5A || o->ip==0x0D69)) {
+        seg[S_SS]=0x6000; r[R_SP]=(uint16_t)(0x3000+((unsigned)s&0x0FFE));
     }
     if ((!strcmp(o->module,"ISOUND.117") && o->seg==0x019C && (o->ip==0x09AA || o->ip==0x09B4 || o->ip==0x09B5)) || (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && (o->ip==0x07D0 || o->ip==0x07DA || o->ip==0x07DB))) {
         seg[S_SS]=0x6000; r[R_SP]=(uint16_t)(0x3000+((unsigned)s&0x0FFE));

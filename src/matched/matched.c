@@ -93147,6 +93147,24 @@ static int sfx_start_remaining(machine_t *m)
     }
     return 0;
 }
+/* Forward a far-call argument to the Roland MPU byte writer. */
+static int rsound_far_send_byte(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (c->ip == 0x0D5A) {
+        if (!room(c, 7)) return 0;
+        x86_push_reg(c, R_BP); c->r[R_BP] = c->r[R_SP];
+        cpu_push16(c, c->seg[S_DS]); c->r[R_AX] = mem_read16(c, phys(c->seg[S_CS], 0x0D5F)); c->seg[S_DS] = c->r[R_AX];
+        c->r[R_BX] = mem_read16(c, phys(c->seg[S_SS], (uint16_t)(c->r[R_BP] + 6)));
+        cpu_push16(c, 0x0D69); c->ip = 0x0C7C; c->icount += 7; return 1;
+    }
+    if (c->ip == 0x0D69) {
+        if (!room(c, 3)) return 0;
+        c->seg[S_DS] = cpu_pop16(c); c->r[R_BP] = cpu_pop16(c);
+        far_ret(c); c->icount += 3; return 1;
+    }
+    return 0;
+}
 /* Stop the alternate timer handler through the driver's far shutdown routine. */
 static int sfx_alt_shutdown_call(machine_t *m)
 {
@@ -121742,6 +121760,8 @@ static const recomp_override MATCHED[] = {
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x0300, asound_log_opl_register_write, "AdLib driver: OPL2 register write, AL = register, BL = value: shadow it at [0516h+reg], delay [03D2h] passes, out 388h, delay [03D4h] passes, out 389h", 1 },
     { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x0310, rsound_log_mpu_write_data_wait_ready, "Roland driver: MPU-401 byte write: wait status port (base DS:[00FA] + 1) bit 6 clear, send BL to the base port, then wait for status bit 7 (data ready) draining the base port; AX 1 sent, 0 timed out", 1 },
     { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x02D4, rsound_log_mpu_send_command_wait_ack, "Roland driver: MPU-401 command write: wait status port (base DS:[00FA] + 1) bit 6 clear, send BL there, wait the data port to answer FEh; AX 1 acknowledged, 0 timed out", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0D5A, rsound_far_send_byte, "forward far-call byte argument to MPU writer", 2 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0D69, rsound_far_send_byte, "restore far-call frame after MPU writer", 2 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0C7C, rsound_117_mpu_write_data_wait_ready, "MPU-401 byte write: wait 331h bit 6 clear, send BL to 330h, then wait for 331h bit 7 (data ready) draining 330h; AX 1 sent, 0 timed out", 1 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0C43, rsound_117_mpu_send_command_wait_ack, "MPU-401 command write: wait 331h bit 6 clear, send BL to 331h, wait 330h to answer FEh; AX 1 acknowledged, 0 timed out", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x042C, asound_log_install_timer_enable, "restore saved AX and enable interrupts, handing back at the RET", 1 },
