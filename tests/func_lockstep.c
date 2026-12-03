@@ -549,6 +549,16 @@ static const interrupt_frame_fixture *interrupt_frame(const recomp_override *o)
  * bytes below it (saved BP, locals, saved registers), which the fixture fills, so its own pushes
  * do not overwrite locals it reads later. Its RET still comes with SP back at the return address. */
 static const struct { const char *module; uint16_t seg, ip, frame; } LIVE_FRAMES[] = {
+    { "RSOUND.117", 0x023E, 0x09A4, 4 },
+    { "RSOUND.117", 0x023E, 0x09AD, 4 },
+    { "RSOUND.117", 0x023E, 0x09B5, 4 },
+    { "RSOUND.117", 0x023E, 0x09BD, 4 },
+    { "RSOUND.117", 0x023E, 0x09C6, 4 },
+    { "ISOUND.117", 0x019C, 0x0B7E, 4 },
+    { "ISOUND.117", 0x019C, 0x0B87, 4 },
+    { "ISOUND.117", 0x019C, 0x0B8F, 4 },
+    { "ISOUND.117", 0x019C, 0x0B97, 4 },
+    { "ISOUND.117", 0x019C, 0x0BA0, 4 },
     { "RSOUND.LOG", 0x0000, 0x03F6, 6 },
     { "ISOUND.LOG", 0x0000, 0x00DA, 4 },
     { "RSOUND.117", 0x023E, 0x0D56, 6 },
@@ -1385,6 +1395,11 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "ISOUND.117", 0x0982, 0x0982, 0x0028 },
     { "ISOUND.117", 0x0A8E, 0x0A8E, 0x0036 },
     { "ISOUND.117", 0x09B6, 0x09B6, 0x0009 },
+    { "ISOUND.117", 0x0B7E, 0x0B7E, 0x003E },
+    { "ISOUND.117", 0x0B87, 0x0B87, 0x0035 },
+    { "ISOUND.117", 0x0B8F, 0x0B8F, 0x002D },
+    { "ISOUND.117", 0x0B97, 0x0B97, 0x0025 },
+    { "ISOUND.117", 0x0BA0, 0x0BA0, 0x001C },
     { "ISOUND.117", 0x08BC, 0x08BC, 0x0020 },
     { "ISOUND.117", 0x08DC, 0x08DC, 0x000B },
     { "ISOUND.117", 0x08E1, 0x08E1, 0x0006 },
@@ -1404,6 +1419,11 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "RSOUND.117", 0x07A8, 0x07A8, 0x0028 },
     { "RSOUND.117", 0x08B4, 0x08B4, 0x0036 },
     { "RSOUND.117", 0x07DC, 0x07DC, 0x0009 },
+    { "RSOUND.117", 0x09A4, 0x09A4, 0x003E },
+    { "RSOUND.117", 0x09AD, 0x09AD, 0x0035 },
+    { "RSOUND.117", 0x09B5, 0x09B5, 0x002D },
+    { "RSOUND.117", 0x09BD, 0x09BD, 0x0025 },
+    { "RSOUND.117", 0x09C6, 0x09C6, 0x001C },
     { "RSOUND.117", 0x06E2, 0x06E2, 0x0020 },
     { "RSOUND.117", 0x0702, 0x0702, 0x000B },
     { "RSOUND.117", 0x0707, 0x0707, 0x0006 },
@@ -3311,6 +3331,11 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "ISOUND.117", 0x019C, 0x0982, 0x0028, 14, 14, "alternate timer: select next record", 0x09AA, 0xFFFFFFFFu },
     { "ISOUND.117", 0x019C, 0x0A8E, 0x0036, 19, 19, "alternate start: initialize record", 0x0AC4, 19 },
     { "ISOUND.117", 0x019C, 0x09B6, 0x0009, 2, 2, "alternate ISR: clear active flag", 0x0970, 2 },
+    { "ISOUND.117", 0x019C, 0x0B7E, 0x0009, 4, 4, "shutdown: restore hardware port", 0x0B87, 0xFFFFFFFFu },
+    { "ISOUND.117", 0x019C, 0x0B87, 0x0008, 4, 4, "shutdown: restore hardware port", 0x0B8F, 0xFFFFFFFFu },
+    { "ISOUND.117", 0x019C, 0x0B8F, 0x0008, 4, 4, "shutdown: restore hardware port", 0x0B97, 0xFFFFFFFFu },
+    { "ISOUND.117", 0x019C, 0x0B97, 0x0009, 4, 4, "shutdown: restore hardware port", 0x0BA0, 0xFFFFFFFFu },
+    { "ISOUND.117", 0x019C, 0x0BA0, 0x000A, 4, 4, "shutdown: restore hardware port", 0x0BAA, 0xFFFFFFFFu },
     { "ISOUND.117", 0x019C, 0x08BC, 0x0020, 14, 14, "sound-effect engine song end: default timer handler back on INT 8 and the active flag set" },
     { "ISOUND.117", 0x019C, 0x08DC, 0x0005, 3, 3, "sound-effect engine default timer handler: PUSH AX, AL = 20h, EOI (the wake)", 0x08E1, 3 },
     { "ISOUND.117", 0x019C, 0x08E1, 0x0006, 4, 4, "sound-effect engine default timer handler tail: JMP, JMP, POP AX, IRET" },
@@ -3330,6 +3355,11 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "RSOUND.117", 0x023E, 0x07A8, 0x0028, 14, 14, "alternate timer: select next record", 0x07D0, 0xFFFFFFFFu },
     { "RSOUND.117", 0x023E, 0x08B4, 0x0036, 19, 19, "alternate start: initialize record", 0x08EA, 19 },
     { "RSOUND.117", 0x023E, 0x07DC, 0x0009, 2, 2, "alternate ISR: clear active flag", 0x0796, 2 },
+    { "RSOUND.117", 0x023E, 0x09A4, 0x0009, 4, 4, "shutdown: restore hardware port", 0x09AD, 0xFFFFFFFFu },
+    { "RSOUND.117", 0x023E, 0x09AD, 0x0008, 4, 4, "shutdown: restore hardware port", 0x09B5, 0xFFFFFFFFu },
+    { "RSOUND.117", 0x023E, 0x09B5, 0x0008, 4, 4, "shutdown: restore hardware port", 0x09BD, 0xFFFFFFFFu },
+    { "RSOUND.117", 0x023E, 0x09BD, 0x0009, 4, 4, "shutdown: restore hardware port", 0x09C6, 0xFFFFFFFFu },
+    { "RSOUND.117", 0x023E, 0x09C6, 0x000A, 4, 4, "shutdown: restore hardware port", 0x09D0, 0xFFFFFFFFu },
     { "RSOUND.117", 0x023E, 0x06E2, 0x0020, 14, 14, "sound-effect engine song end: default timer handler back on INT 8 and the active flag set" },
     { "RSOUND.117", 0x023E, 0x0702, 0x0005, 3, 3, "sound-effect engine default timer handler: PUSH AX, AL = 20h, EOI (the wake)", 0x0707, 3 },
     { "RSOUND.117", 0x023E, 0x0707, 0x0006, 4, 4, "sound-effect engine default timer handler tail: JMP, JMP, POP AX, IRET" },
@@ -4911,6 +4941,16 @@ static int wait_prefix_boundary(const cpu_t *a, uint16_t cs, uint16_t entry_sp)
     if (entry_is("RSOUND.117", 0x023E, 0x06D1)) return a->seg[S_CS] == cs && a->ip == 0x06DE && a->r[R_SP] == entry_sp;
     if (entry_is("ISOUND.117", 0x019C, 0x0B57)) return a->seg[S_CS] == cs && a->ip == 0x0B5C && a->r[R_SP] == entry_sp;
     if (entry_is("RSOUND.117", 0x023E, 0x097D)) return a->seg[S_CS] == cs && a->ip == 0x0982 && a->r[R_SP] == entry_sp;
+    if (entry_is("ISOUND.117", 0x019C, 0x0B7E)) return a->seg[S_CS] == cs && a->ip == 0x0B87 && a->r[R_SP] == (uint16_t)(entry_sp - 4);
+    if (entry_is("ISOUND.117", 0x019C, 0x0B87)) return a->seg[S_CS] == cs && a->ip == 0x0B8F && a->r[R_SP] == (uint16_t)(entry_sp - 4);
+    if (entry_is("ISOUND.117", 0x019C, 0x0B8F)) return a->seg[S_CS] == cs && a->ip == 0x0B97 && a->r[R_SP] == (uint16_t)(entry_sp - 4);
+    if (entry_is("ISOUND.117", 0x019C, 0x0B97)) return a->seg[S_CS] == cs && a->ip == 0x0BA0 && a->r[R_SP] == (uint16_t)(entry_sp - 4);
+    if (entry_is("ISOUND.117", 0x019C, 0x0BA0)) return a->seg[S_CS] == cs && a->ip == 0x0BAA && a->r[R_SP] == (uint16_t)(entry_sp - 4);
+    if (entry_is("RSOUND.117", 0x023E, 0x09A4)) return a->seg[S_CS] == cs && a->ip == 0x09AD && a->r[R_SP] == (uint16_t)(entry_sp - 4);
+    if (entry_is("RSOUND.117", 0x023E, 0x09AD)) return a->seg[S_CS] == cs && a->ip == 0x09B5 && a->r[R_SP] == (uint16_t)(entry_sp - 4);
+    if (entry_is("RSOUND.117", 0x023E, 0x09B5)) return a->seg[S_CS] == cs && a->ip == 0x09BD && a->r[R_SP] == (uint16_t)(entry_sp - 4);
+    if (entry_is("RSOUND.117", 0x023E, 0x09BD)) return a->seg[S_CS] == cs && a->ip == 0x09C6 && a->r[R_SP] == (uint16_t)(entry_sp - 4);
+    if (entry_is("RSOUND.117", 0x023E, 0x09C6)) return a->seg[S_CS] == cs && a->ip == 0x09D0 && a->r[R_SP] == (uint16_t)(entry_sp - 4);
     if (entry_is("ISOUND.117", 0x019C, 0x0A8E) || entry_is("RSOUND.117", 0x023E, 0x08B4)) return a->seg[S_CS] == cs && a->ip == (entry_is("ISOUND.117", 0x019C, 0x0A8E) ? 0x0AC4 : 0x08EA) && a->r[R_SP] == entry_sp;
     if (entry_is("ISOUND.117", 0x019C, 0x09B6) || entry_is("RSOUND.117", 0x023E, 0x07DC)) return a->seg[S_CS] == cs && a->ip == (entry_is("ISOUND.117", 0x019C, 0x09B6) ? 0x0970 : 0x0796) && a->r[R_SP] == entry_sp;
     if (entry_is("ISOUND.117", 0x019C, 0x0970) || entry_is("RSOUND.117", 0x023E, 0x0796)) return a->seg[S_CS] == cs && a->ip == (entry_is("ISOUND.117", 0x019C, 0x0970) ? 0x0978 : 0x079E) && a->r[R_SP] == entry_sp;
@@ -48996,6 +49036,22 @@ FL_NOINLINE static int fixture_chunk_27(fixture_ctx *fx)
 #undef XW16
 #undef XW8
     }
+    if ((!strcmp(o->module,"ISOUND.117") && o->seg==0x019C && (o->ip==0x0B7E || o->ip==0x0B87 || o->ip==0x0B8F || o->ip==0x0B97 || o->ip==0x0BA0)) ||
+        (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && (o->ip==0x09A4 || o->ip==0x09AD || o->ip==0x09B5 || o->ip==0x09BD || o->ip==0x09C6))) {
+#define XW8(s_,o_,v_) do { uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
+#define XW16(s_,o_,v_) do { uint16_t v__=(uint16_t)(v_);uint16_t o__=(uint16_t)(o_);XW8((s_),o__,v__);XW8((s_),(uint16_t)(o__+1),v__>>8); } while(0)
+        uint32_t rng_=(uint32_t)routine_seed(seed,o)+(uint32_t)s*2654435761u;
+#define XRAND() (rng_=rng_*1664525u+1013904223u,rng_>>16)
+        seg[S_DS]=0; seg[S_SS]=0x6000; r[R_SP]=(uint16_t)(0x4000+2*(XRAND()%0x1000));
+        r[R_BP]=(uint16_t)(r[R_SP]-6); r[R_AX]=(uint16_t)XRAND();
+        for(unsigned j=0;j<16;j++) XW8(seg[S_SS],(uint16_t)(r[R_SP]-8+j),XRAND());
+        XW16(seg[S_SS],(uint16_t)(r[R_SP]+4),XRAND());
+        XW8(0,o->module[0]=='I'?0x1981:0x131B,XRAND());
+        XW8(cs,o->module[0]=='I'?0x0747:0x0567,XRAND());
+#undef XRAND
+#undef XW16
+#undef XW8
+    }
     if ((!strcmp(o->module,"ISOUND.117") && o->seg==0x019C && (o->ip==0x0AE6 || o->ip==0x0B5C || o->ip==0x0B71 || o->ip==0x0B42)) || (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && (o->ip==0x090C || o->ip==0x0982 || o->ip==0x0997 || o->ip==0x0968))) {
 #define XW8(s_,o_,v_) do { uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
 #define XW16(s_,o_,v_) do { uint16_t v__=(uint16_t)(v_);uint16_t o__=(uint16_t)(o_);XW8((s_),o__,v__);XW8((s_),(uint16_t)(o__+1),v__>>8); } while(0)
@@ -59405,7 +59461,7 @@ g_room_probe_k[2]=5; g_room_probe_e[2]=4;
     g_fixture_args = (bind_entries || sprite_colour) && (s & 7) == 1;
     p2ff_frame = 0;
     g_step_cap = g_cap_hint ? g_cap_hint : (!strcmp(o->module,"START.EXE") && o->seg==0 && o->ip==0x7904) ? 2000000 : (bind_entries && (s == 1 || s == 2)) || (zero_loops && s == 1) ? 500000 : 100000;
-    g_native_int1a = (!strcmp(o->module,"ISOUND.117") && o->seg==0x019C && (o->ip==0x0B5C || o->ip==0x0B71)) || (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && (o->ip==0x0982 || o->ip==0x0997)) || (!strcmp(o->module,"START.EXE") && o->seg==0 && o->ip==0x8607) || (!strcmp(o->module,"END.EXE") && o->seg==0 && o->ip==0x45A6) || (!strcmp(o->module,"ISOUND.117") && o->seg==0x019C && (o->ip==0x0045 || o->ip==0x09E9)) || (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && (o->ip==0x080F || o->ip==0x12D5)) || (!strcmp(o->module,"ASOUND.117") && o->seg==0x01B6 && o->ip==0x0BD4) || (!strcmp(o->module,"ISOUND.LOG") && o->seg==0 && o->ip==0x0082 && !g_int1a_by_vector) || (!strcmp(o->module,"SETUP.EXE") && o->seg==0 && (o->ip==0x11DE || o->ip==0x0A67));   /* ISOUND.LOG 0082 reads the RTC through INT 1Ah function 2 */
+    g_native_int1a = ((!strcmp(o->module,"ISOUND.117") && o->seg==0x019C && (o->ip==0x0B7E || o->ip==0x0B87 || o->ip==0x0B8F || o->ip==0x0B97 || o->ip==0x0BA0)) || (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && (o->ip==0x09A4 || o->ip==0x09AD || o->ip==0x09B5 || o->ip==0x09BD || o->ip==0x09C6))) || (!strcmp(o->module,"ISOUND.117") && o->seg==0x019C && (o->ip==0x0B5C || o->ip==0x0B71)) || (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && (o->ip==0x0982 || o->ip==0x0997)) || (!strcmp(o->module,"START.EXE") && o->seg==0 && o->ip==0x8607) || (!strcmp(o->module,"END.EXE") && o->seg==0 && o->ip==0x45A6) || (!strcmp(o->module,"ISOUND.117") && o->seg==0x019C && (o->ip==0x0045 || o->ip==0x09E9)) || (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && (o->ip==0x080F || o->ip==0x12D5)) || (!strcmp(o->module,"ASOUND.117") && o->seg==0x01B6 && o->ip==0x0BD4) || (!strcmp(o->module,"ISOUND.LOG") && o->seg==0 && o->ip==0x0082 && !g_int1a_by_vector) || (!strcmp(o->module,"SETUP.EXE") && o->seg==0 && (o->ip==0x11DE || o->ip==0x0A67));   /* ISOUND.LOG 0082 reads the RTC through INT 1Ah function 2 */
     g_vector_force = !strcmp(o->module,"PLAYER.EXE") && o->seg==0 && o->ip==0x14B8;
     g_native_int10 = (!strcmp(o->module, "SETUP.EXE") && o->seg == 0 && o->ip == 0x14BE) || (!strcmp(o->module, "VGAME.EXE") && o->seg == 0x11B8 && o->ip == 0x0008) || (!strcmp(o->module, "DSWAP.EXE") && o->seg == 0 && o->ip == 0x0754) || (!strcmp(o->module, "END.EXE") && o->seg == 0 && (o->ip == 0x41CA || o->ip == 0x43A0)) || (!strcmp(o->module, "START.EXE") && o->seg == 0 && (o->ip == 0x8352 || o->ip == 0x8434)) || (!strcmp(o->module, "MGRAPHIC.EXE") && o->seg == 0x019C && (o->ip == 0x04B6 || o->ip == 0x04FE)) || (!strcmp(o->module,"MPS_LOGO.EXE") && o->seg==0x0006 && o->ip==0x03E4);
     if (bind_entries && ((s & 7) == 1 || (s & 7) == 2)) {

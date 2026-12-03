@@ -92834,6 +92834,27 @@ static int sfx_alt_record_stopped(machine_t *m)
     seg_write16(c, c->seg[S_CS], isnd ? 0x0749 : 0x0569, 0);
     c->ip = isnd ? 0x0970 : 0x0796; c->icount += 2; return 1;
 }
+/* Far shutdown continuation: restore PIT, PIC and speaker in wake-sized pieces. */
+static int sfx_shutdown_ports(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const int isnd = c->ip >= 0x0B00;
+    const uint16_t b = isnd ? 0x0B7E : 0x09A4;
+    const uint16_t off = (uint16_t)(c->ip - b);
+    if (off != 0 && off != 9 && off != 17 && off != 25 && off != 34) return 0;
+    if (!room(c, 4 + IO_SLACK(1))) return 0;
+    c->icount += 2; /* the two short delay jumps */
+    if (off == 0) c->r[R_AX] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 6));
+    else if (off == 9) set_r8(c, R_AL, get_r8(c, R_AH));
+    else if (off == 17) set_r8(c, R_AL, 0xB6);
+    else if (off == 25) set_r8(c, R_AL, mem_read8(c, phys(c->seg[S_DS], isnd ? 0x1981 : 0x131B)));
+    else set_r8(c, R_AL, mem_read8(c, phys(c->seg[S_CS], isnd ? 0x0747 : 0x0567)));
+    c->icount++;
+    x86_out(c, off < 17 ? 0x40 : off == 17 ? 0x43 : off == 25 ? 0x21 : 0x61, 0);
+    c->icount++;
+    c->ip = (uint16_t)(b + (off == 0 ? 9 : off == 9 ? 17 : off == 17 ? 25 : off == 25 ? 34 : 44));
+    return 1;
+}
 /* Alternate timer ISR: send EOI, then restore AX from its patched immediate. */
 static int sfx_alt_timer_tail(machine_t *m)
 {
@@ -120950,6 +120971,11 @@ static const recomp_override MATCHED[] = {
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x0A5B, asound_117_adlib_pit_setup_prefix, "AdLib OPL setup and PIT0 mode-control prefix; hand back after the wake at 0AC4", 1 },
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x0A48, asound_117_sound_effect_restore_tail, "Sound-effect restore tail: restore speaker gate, program and zero PIT counter 2, enable interrupts, and return", 1 },
     { "matched", "SETUP.EXE", SETUP_47304, 0x0000, 0x0CB2, setup_open_create_close_request, "call the open, create and close request helpers, preserving their stack arguments and return values", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0B7E, sfx_shutdown_ports, "sound shutdown: restore hardware port", 2 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0B87, sfx_shutdown_ports, "sound shutdown: restore hardware port", 2 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0B8F, sfx_shutdown_ports, "sound shutdown: restore hardware port", 2 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0B97, sfx_shutdown_ports, "sound shutdown: restore hardware port", 2 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0BA0, sfx_shutdown_ports, "sound shutdown: restore hardware port", 2 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0A8E, sfx_alt_start_record, "alternate sound start: set up stream record", 1 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x09B6, sfx_alt_record_stopped, "alternate sound ISR: clear active flag", 3 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0970, sfx_alt_timer_record, "alternate sound timer ISR record", 3 },
@@ -120961,6 +120987,11 @@ static const recomp_override MATCHED[] = {
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0978, sfx_alt_timer_tail, "alternate sound timer ISR tail", 3 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x097C, sfx_alt_timer_tail, "alternate sound timer ISR tail", 3 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0BC4, sfx_save_int8_vector, "sound-effect engine: save the INT 8 vector once (state byte CS:[0748] = 66h) into CS:[0BBC]", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x09A4, sfx_shutdown_ports, "sound shutdown: restore hardware port", 2 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x09AD, sfx_shutdown_ports, "sound shutdown: restore hardware port", 2 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x09B5, sfx_shutdown_ports, "sound shutdown: restore hardware port", 2 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x09BD, sfx_shutdown_ports, "sound shutdown: restore hardware port", 2 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x09C6, sfx_shutdown_ports, "sound shutdown: restore hardware port", 2 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x08B4, sfx_alt_start_record, "alternate sound start: set up stream record", 1 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x07DC, sfx_alt_record_stopped, "alternate sound ISR: clear active flag", 3 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0796, sfx_alt_timer_record, "alternate sound timer ISR record", 3 },
