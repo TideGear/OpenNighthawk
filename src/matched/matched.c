@@ -92980,6 +92980,25 @@ static int asound_log_timer_countdown(machine_t *m)
     }
     return 0;
 }
+/* The timer ISR hands calls to the existing services and restores its saved registers. */
+static int asound_log_timer_calls_and_restore(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (c->ip == 0x0460 || c->ip == 0x0479 || c->ip == 0x0489) {
+        const uint16_t at = c->ip;
+        if (!room(c, 1)) return 0;
+        cpu_push16(c, (uint16_t)(at + 3)); c->ip = at == 0x0489 ? 0x0344 : 0x0321; c->icount++;
+        return 1;
+    }
+    if (c->ip == 0x0498 || c->ip == 0x04A4) {
+        const int chain = c->ip == 0x04A4;
+        if (!room(c, 5)) return 0;
+        c->seg[S_DS] = cpu_pop16(c); c->r[R_DX] = cpu_pop16(c); c->r[R_CX] = cpu_pop16(c);
+        c->r[R_BX] = cpu_pop16(c); c->r[R_AX] = cpu_pop16(c);
+        c->icount += 5; c->ip = chain ? 0x04A9 : 0x049D; return 1;
+    }
+    return 0;
+}
 /* Wait for BIOS floppy motors to stop, yielding at the original poll head. */
 static int asound_log_wait_floppy(machine_t *m)
 {
@@ -121169,6 +121188,11 @@ static int vgame_130d_031b(machine_t *m)
 }
 
 static const recomp_override MATCHED[] = {
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x0460, asound_log_timer_calls_and_restore, "AdLib LOG: timer ISR call or restore", 1 },
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x0479, asound_log_timer_calls_and_restore, "AdLib LOG: timer ISR call or restore", 1 },
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x0489, asound_log_timer_calls_and_restore, "AdLib LOG: timer ISR call or restore", 1 },
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x0498, asound_log_timer_calls_and_restore, "AdLib LOG: timer ISR call or restore", 1 },
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x04A4, asound_log_timer_calls_and_restore, "AdLib LOG: timer ISR call or restore", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x047C, asound_log_timer_countdown, "AdLib LOG: timer ISR countdown", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x0483, asound_log_timer_countdown, "AdLib LOG: timer ISR countdown", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x048C, asound_log_timer_countdown, "AdLib LOG: timer ISR countdown", 1 },
