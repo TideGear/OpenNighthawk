@@ -93147,6 +93147,17 @@ static int sfx_start_remaining(machine_t *m)
     }
     return 0;
 }
+/* Record the END transition after the timing threshold is met. */
+static int end_transition_record(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 4)) return 0;
+    mem_write16(c, phys(c->seg[S_ES], (uint16_t)(c->r[R_BX] + 0x4A)), 0);
+    const uint16_t bx = ds_get(c, 0x55DE), es = ds_get(c, 0x55E0);
+    c->r[R_BX] = bx; c->seg[S_ES] = es;
+    mem_write16(c, phys(es, (uint16_t)(bx + 0x4C)), 1);
+    ds_put8(c, 0x55E2, 4); c->ip = 0x254E; c->icount += 4; return 1;
+}
 /* Copy a screen in the original pseudorandom order, one iteration per dispatch. */
 static int mgraphic_random_screen_copy(machine_t *m)
 {
@@ -121860,6 +121871,7 @@ static const recomp_override MATCHED[] = {
     { "matched", "START.EXE", START_47304, 0x0000, 0x9685, start_option_mask_arm, "set startup option mask", 1 },
     { "matched", "START.EXE", START_47304, 0x0000, 0x968A, start_option_mask_arm, "set startup option mask", 1 },
     { "matched", "START.EXE", START_47304, 0x0000, 0x968F, start_option_mask_arm, "set startup option mask", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x2539, end_transition_record, "record END transition", 1 },
     { "matched", "MGRAPHIC.EXE", MGRAPHIC_47304, 0x019C, 0x1223, mgraphic_random_screen_copy, "random-order screen copy", 2 },
     { "matched", "MGRAPHIC.EXE", MGRAPHIC_47304, 0x019C, 0x1236, mgraphic_random_screen_copy, "random-order screen copy", 1 },
     { "matched", "MGRAPHIC.EXE", MGRAPHIC_47304, 0x019C, 0x1244, mgraphic_random_screen_copy, "random-order screen copy", 1 },
