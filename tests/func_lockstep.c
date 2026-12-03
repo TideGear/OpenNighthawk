@@ -1508,6 +1508,9 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "START.EXE", 0x9685, 0x9685, 0x0005 },
     { "START.EXE", 0x968A, 0x968A, 0x0005 },
     { "START.EXE", 0x968F, 0x968F, 0x0005 },
+    { "END.EXE", 0x0276, 0x0276, 0x0003 },
+    { "END.EXE", 0x14CF, 0x14CF, 0x0002 },
+    { "END.EXE", 0x4182, 0x4182, 0x0002 },
     { "END.EXE", 0x2539, 0x2539, 0x0015 },
     { "MGRAPHIC.EXE", 0x1223, 0x1223, 0x0013 },
     { "MGRAPHIC.EXE", 0x1236, 0x1236, 0x000E },
@@ -3386,6 +3389,9 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "START.EXE", 0x0000, 0x9685, 0x0005, 2, 2, "startup option mask", 0x96A1, 2 },
     { "START.EXE", 0x0000, 0x968A, 0x0005, 2, 2, "startup option mask", 0x96A1, 2 },
     { "START.EXE", 0x0000, 0x968F, 0x0005, 2, 2, "startup option mask", 0x96A1, 2 },
+    { "END.EXE", 0x0000, 0x0276, 0x0003, 1, 1, "END prologue", 0x0279, 1 },
+    { "END.EXE", 0x0000, 0x14CF, 0x0002, 1, 1, "END prologue", 0x14D1, 1 },
+    { "END.EXE", 0x0000, 0x4182, 0x0002, 1, 1, "END prologue", 0x4184, 1 },
     { "END.EXE", 0x0000, 0x2539, 0x0015, 4, 4, "END transition record", 0x254E, 4 },
     { "MGRAPHIC.EXE", 0x019C, 0x1223, 0x0013, 7, 7, "random copy setup", 0x1236, 7 },
     { "MGRAPHIC.EXE", 0x019C, 0x1236, 0x000E, 4, 4, "random copy index", 0x1244, 4 },
@@ -5129,6 +5135,9 @@ static int wait_prefix_boundary(const cpu_t *a, uint16_t cs, uint16_t entry_sp)
     if (entry_is("RSOUND.117", 0x023E, 0x097D)) return a->seg[S_CS] == cs && a->ip == 0x0982 && a->r[R_SP] == entry_sp;
     if (entry_is("RSOUND.LOG", 0x0000, 0x04BD) || entry_is("RSOUND.LOG", 0x0000, 0x050B)) return a->seg[S_CS] == cs && a->ip == 0x0310 && a->r[R_SP] == entry_sp;
     if (entry_is("START.EXE", 0x0000, 0x966C) || entry_is("START.EXE", 0x0000, 0x9671) || entry_is("START.EXE", 0x0000, 0x9676) || entry_is("START.EXE", 0x0000, 0x967B) || entry_is("START.EXE", 0x0000, 0x9680) || entry_is("START.EXE", 0x0000, 0x9685) || entry_is("START.EXE", 0x0000, 0x968A) || entry_is("START.EXE", 0x0000, 0x968F)) return a->seg[S_CS] == cs && a->ip == 0x96A1 && a->r[R_SP] == entry_sp;
+    if (entry_is("END.EXE", 0x0000, 0x0276)) return a->seg[S_CS] == cs && a->ip == 0x0279 && a->r[R_SP] == (uint16_t)(entry_sp - 4);
+    if (entry_is("END.EXE", 0x0000, 0x14CF)) return a->seg[S_CS] == cs && a->ip == 0x14D1 && a->r[R_SP] == entry_sp;
+    if (entry_is("END.EXE", 0x0000, 0x4182)) return a->seg[S_CS] == cs && a->ip == 0x4184 && a->r[R_SP] == entry_sp;
     if (entry_is("END.EXE", 0x0000, 0x2539)) return a->seg[S_CS] == cs && a->ip == 0x254E && a->r[R_SP] == entry_sp;
     if (entry_is("MGRAPHIC.EXE", 0x019C, 0x1223)) return a->seg[S_CS] == cs && a->ip == 0x1236 && a->r[R_SP] == (uint16_t)(entry_sp - 4);
     if (entry_is("MGRAPHIC.EXE", 0x019C, 0x1236)) return a->seg[S_CS] == cs && (a->ip == 0x1236 || a->ip == 0x1244) && a->icount > 1000 && a->r[R_SP] == entry_sp;
@@ -50148,6 +50157,9 @@ FL_NOINLINE static int fixture_chunk_27(fixture_ctx *fx)
 #undef XW8
     }
     if (!strcmp(o->module,"START.EXE") && o->seg==0 && (o->ip==0x966C || o->ip==0x9671 || o->ip==0x9676 || o->ip==0x967B || o->ip==0x9680 || o->ip==0x9685 || o->ip==0x968A || o->ip==0x968F)) {
+        seg[S_SS]=0x6000; r[R_SP]=(uint16_t)(0x3000+((unsigned)s&0x0FFE));
+    }
+    if (!strcmp(o->module,"END.EXE") && o->seg==0 && (o->ip==0x0276 || o->ip==0x14CF || o->ip==0x4182)) {
         seg[S_SS]=0x6000; r[R_SP]=(uint16_t)(0x3000+((unsigned)s&0x0FFE));
     }
     if (!strcmp(o->module,"END.EXE") && o->seg==0 && o->ip==0x2539) {

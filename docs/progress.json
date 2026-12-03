@@ -277,23 +277,23 @@
     "functions": 1535,
     "bytes": 179213,
     "matched_functions": 1304,
-    "matched_bytes": 165587,
-    "partial_functions": 183,
+    "matched_bytes": 165591,
+    "partial_functions": 186,
     "classes": {
-      "credited": 165587,
+      "credited": 165591,
       "ran": 0,
       "never_run": 8,
       "unreached": 0,
       "slots": 0,
       "data": 7222,
       "original": 2412,
-      "dead": 3984
+      "dead": 3980
     },
-    "creditable_bytes": 165595,
+    "creditable_bytes": 165599,
     "supplemental": {
       "basis": "census plus executed and reviewed static code in all 17 game code files",
-      "bytes": 49563,
-      "credited": 49563,
+      "bytes": 49566,
+      "credited": 49566,
       "reviewed_static_bytes": 0,
       "original_reviewed_bytes": 1262,
       "by_module": {
@@ -316,8 +316,8 @@
           "original_reviewed_bytes": 0
         },
         "END": {
-          "bytes": 785,
-          "credited": 785,
+          "bytes": 788,
+          "credited": 788,
           "reviewed_static_bytes": 0,
           "original_reviewed_bytes": 2
         },
@@ -415,18 +415,18 @@
       "matched_route_run": 160820,
       "stays_original_reviewed": 3087,
       "score": 1.0,
-      "fixture_only": 54257,
+      "fixture_only": 54264,
       "remaining": 0,
       "original_awaiting_review": 0,
       "reviewed_entries": 1970,
       "checklist": {
-        "bytes": 54265,
+        "bytes": 54272,
         "with_reviewed_entry": 48014,
-        "without_reviewed_entry": 6251,
+        "without_reviewed_entry": 6258,
         "by_class": {
           "credited": {
             "with_reviewed_entry": 28172,
-            "without_reviewed_entry": 0
+            "without_reviewed_entry": 4
           },
           "never_run": {
             "with_reviewed_entry": 8,
@@ -434,15 +434,15 @@
           },
           "supp-credited": {
             "with_reviewed_entry": 19834,
-            "without_reviewed_entry": 6251
+            "without_reviewed_entry": 6254
           }
         }
       },
       "crosscheck": {
-        "previous_scope_distinct": 215085,
+        "previous_scope_distinct": 215092,
         "denominator_in_previous_scope": 160820,
         "denominator_outside_previous_scope": 3087,
-        "previous_scope_occurrences": 215158,
+        "previous_scope_occurrences": 215165,
         "previous_scope_shared_row_bytes": 73
       },
       "by_module": {
@@ -483,10 +483,10 @@
           "denominator": 15043,
           "matched_route_run": 14767,
           "stays_original_reviewed": 276,
-          "fixture_only": 7721,
+          "fixture_only": 7728,
           "remaining": 0,
           "original_awaiting_review": 0,
-          "not_in_denominator": 7721,
+          "not_in_denominator": 7728,
           "not_in_denominator_reviewed": 7721,
           "in_previous_scope": 14767
         },
@@ -638,22 +638,22 @@
     "p2v2": {
       "basis": "every instruction byte the translator finds (route-seeded), the routes ran, reviewed static code or a matched body covers, in the 17 game code files",
       "universe": 222386,
-      "excluded": 3059,
-      "denominator": 219327,
-      "credited": 218706,
-      "remaining": 621,
-      "score": 0.9971686112516926,
+      "excluded": 3055,
+      "denominator": 219331,
+      "credited": 218713,
+      "remaining": 618,
+      "score": 0.9971823408455713,
       "kinds": {
         "matched_route": 160820,
-        "matched_fixture_only": 54257,
+        "matched_fixture_only": 54264,
         "original_by_design": 3629,
-        "dead_certified": 3053,
+        "dead_certified": 3049,
         "data_reviewed": 6,
         "machine_option_only": 0,
         "probable_dead": 0,
         "needs_route": 0,
         "other_reviewed": 24,
-        "unreviewed": 597
+        "unreviewed": 594
       },
       "by_module": {
         "ASOUND.117": {
@@ -679,12 +679,12 @@
         },
         "END": {
           "matched_route": 14767,
-          "matched_fixture_only": 7721,
+          "matched_fixture_only": 7728,
           "original_by_design": 389,
-          "dead_certified": 1475,
+          "dead_certified": 1471,
           "data_reviewed": 3,
           "other_reviewed": 13,
-          "unreviewed": 69
+          "unreviewed": 66
         },
         "F117.COM": {
           "matched_route": 149,

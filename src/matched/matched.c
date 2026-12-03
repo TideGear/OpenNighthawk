@@ -93147,6 +93147,18 @@ static int sfx_start_remaining(machine_t *m)
     }
     return 0;
 }
+/* Individual END prologue instructions reached at interior boundaries. */
+static int end_prologue_fragment(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 1)) return 0;
+    if (c->ip == 0x0276) {
+        c->r[R_SP] = (uint16_t)alu_op(c, 5, c->r[R_SP], 4, 1); c->ip = 0x0279;
+    } else if (c->ip == 0x14CF || c->ip == 0x4182) {
+        c->r[R_BP] = c->r[R_SP]; c->ip += 2;
+    } else return 0;
+    c->icount++; return 1;
+}
 /* Record the END transition after the timing threshold is met. */
 static int end_transition_record(machine_t *m)
 {
@@ -121871,6 +121883,9 @@ static const recomp_override MATCHED[] = {
     { "matched", "START.EXE", START_47304, 0x0000, 0x9685, start_option_mask_arm, "set startup option mask", 1 },
     { "matched", "START.EXE", START_47304, 0x0000, 0x968A, start_option_mask_arm, "set startup option mask", 1 },
     { "matched", "START.EXE", START_47304, 0x0000, 0x968F, start_option_mask_arm, "set startup option mask", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x0276, end_prologue_fragment, "END prologue instruction", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x14CF, end_prologue_fragment, "END prologue instruction", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x4182, end_prologue_fragment, "END prologue instruction", 1 },
     { "matched", "END.EXE", END_47304, 0x0000, 0x2539, end_transition_record, "record END transition", 1 },
     { "matched", "MGRAPHIC.EXE", MGRAPHIC_47304, 0x019C, 0x1223, mgraphic_random_screen_copy, "random-order screen copy", 2 },
     { "matched", "MGRAPHIC.EXE", MGRAPHIC_47304, 0x019C, 0x1236, mgraphic_random_screen_copy, "random-order screen copy", 1 },
