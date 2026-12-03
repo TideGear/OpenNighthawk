@@ -92912,6 +92912,31 @@ static int rsound_log_all_channels(machine_t *m)
     mem_write8(c, phys(c->seg[S_DS], 0x0380), 0xFF);
     c->r[R_DI] = cpu_pop16(c); near_ret(c); c->icount += 3; return 1;
 }
+/* Wait for BIOS floppy motors to stop, yielding at the original poll head. */
+static int asound_log_wait_floppy(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (c->ip == 0x00C1) {
+        if (!room(c, 7)) return 0;
+        cpu_push16(c, c->seg[S_ES]); x86_push_reg(c, R_DI);
+        c->r[R_AX] = 0; c->seg[S_ES] = 0; c->r[R_DI] = 0x0440;
+        mem_write8(c, phys(c->seg[S_ES], c->r[R_DI]), 1);
+        c->r[R_DI] = (uint16_t)alu_dec(c, c->r[R_DI], 1);
+        c->icount += 7; c->ip = 0x00D0; return 1;
+    }
+    if (c->ip != 0x00D0 || !room(c, 3)) return 0;
+    set_r8(c, R_AL, mem_read8(c, phys(c->seg[S_ES], c->r[R_DI])));
+    set_r8(c, R_AL, (uint8_t)alu_op(c, 4, get_r8(c, R_AL), 0x0F, 0)); c->icount += 3;
+    if (!x86_cond(c, 4)) { c->ip = 0x00D0; return 1; }
+    SM4_NEED(3, 0x00D7);
+    c->r[R_DI] = cpu_pop16(c); c->seg[S_ES] = cpu_pop16(c); near_ret(c); c->icount += 3; return 1;
+}
+static int asound_log_level_nop(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 1)) return 0;
+    c->ip = 0x02E3; c->icount++; return 1;
+}
 /* Reset the OPL register range before initializing the channel records. */
 static int asound_log_reset_opl(machine_t *m)
 {
@@ -121076,6 +121101,9 @@ static int vgame_130d_031b(machine_t *m)
 }
 
 static const recomp_override MATCHED[] = {
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x00C1, asound_log_wait_floppy, "AdLib LOG: floppy wait or channel continuation", 1 },
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x00D0, asound_log_wait_floppy, "AdLib LOG: floppy wait or channel continuation", 1 },
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x02E2, asound_log_level_nop, "AdLib LOG: floppy wait or channel continuation", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x023B, asound_log_reset_opl, "AdLib LOG: initialize or update channel state", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x02B5, asound_log_wait_channels, "AdLib LOG: initialize or update channel state", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x02D5, asound_log_channel_level, "AdLib LOG: initialize or update channel state", 1 },

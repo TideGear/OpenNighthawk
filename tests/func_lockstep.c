@@ -549,6 +549,7 @@ static const interrupt_frame_fixture *interrupt_frame(const recomp_override *o)
  * bytes below it (saved BP, locals, saved registers), which the fixture fills, so its own pushes
  * do not overwrite locals it reads later. Its RET still comes with SP back at the return address. */
 static const struct { const char *module; uint16_t seg, ip, frame; } LIVE_FRAMES[] = {
+    { "ASOUND.LOG", 0x0000, 0x00D0, 4 },
     { "RSOUND.117", 0x023E, 0x09A4, 4 },
     { "RSOUND.117", 0x023E, 0x09AD, 4 },
     { "RSOUND.117", 0x023E, 0x09B5, 4 },
@@ -1490,6 +1491,9 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "ASOUND.LOG", 0x02B5, 0x02B5, 0x0020 },
     { "ASOUND.LOG", 0x02D5, 0x02D5, 0x000D },
     { "ASOUND.LOG", 0x02E3, 0x02E3, 0x0012 },
+    { "ASOUND.LOG", 0x00C1, 0x00C1, 0x0019 },
+    { "ASOUND.LOG", 0x00D0, 0x00D0, 0x000A },
+    { "ASOUND.LOG", 0x02E2, 0x02E2, 0x0001 },
     { "ASOUND.LOG", 0x0300, 0x0300, 0x0021 },
     { "RSOUND.LOG", 0x04BD, 0x04BD, 0x0017 },
     { "RSOUND.LOG", 0x050B, 0x050B, 0x000D },
@@ -3289,6 +3293,9 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "ASOUND.LOG", 0x0000, 0x02B5, 0x0020, 10, 10, "AdLib LOG: wait for channels", 0x02B5, 9 },
     { "ASOUND.LOG", 0x0000, 0x02D5, 0x000D, 5, 5, "AdLib LOG: silence channel", 0x0300, 5 },
     { "ASOUND.LOG", 0x0000, 0x02E3, 0x0012, 7, 7, "AdLib LOG: set channel level", 0x0300, 7 },
+    { "ASOUND.LOG", 0x0000, 0x00C1, 0x000F, 7, 7, "AdLib LOG: begin BIOS motor wait", 0x00D0, 7 },
+    { "ASOUND.LOG", 0x0000, 0x00D0, 0x000A, 6, 6, "AdLib LOG: poll BIOS motor state", 0x00D0, 3 },
+    { "ASOUND.LOG", 0x0000, 0x02E2, 0x0001, 1, 1, "AdLib LOG: channel-level NOP", 0x02E3, 1 },
     { "ASOUND.LOG", 0x0000, 0x0300, 0x0021, 15, 15, "AdLib driver: OPL2 register write, AL = register, BL = value: shadow it at [0516h+reg], delay [03D2h] passes, out 388h, delay [03D4h] passes, out 389h" },
     { "ASOUND.LOG", 0x0000, 0x02F6, 0x002B, 20, 20, "AdLib driver: OPL2 register write with stack arguments (word register at [bp+4], byte value at [bp+6]); loads AX, BL then does what 0300 does" },
     { "ISOUND.117", 0x019C, 0x062E, 0x0481, 128, 128, "PC-speaker overlay: select effect record 025D and decode its priority, duration and tone, including the 6E word-record escape, then arm the speaker" },
@@ -4960,6 +4967,9 @@ static int wait_prefix_boundary(const cpu_t *a, uint16_t cs, uint16_t entry_sp)
     if (entry_is("ISOUND.117", 0x019C, 0x0B57)) return a->seg[S_CS] == cs && a->ip == 0x0B5C && a->r[R_SP] == entry_sp;
     if (entry_is("RSOUND.117", 0x023E, 0x097D)) return a->seg[S_CS] == cs && a->ip == 0x0982 && a->r[R_SP] == entry_sp;
     if (entry_is("RSOUND.LOG", 0x0000, 0x04BD) || entry_is("RSOUND.LOG", 0x0000, 0x050B)) return a->seg[S_CS] == cs && a->ip == 0x0310 && a->r[R_SP] == entry_sp;
+    if (entry_is("ASOUND.LOG", 0x0000, 0x00C1)) return a->seg[S_CS] == cs && a->ip == 0x00D0 && a->r[R_SP] == (uint16_t)(entry_sp - 4);
+    if (entry_is("ASOUND.LOG", 0x0000, 0x00D0)) return a->seg[S_CS] == cs && a->ip == 0x00D0 && a->icount == 1003 && a->r[R_SP] == (uint16_t)(entry_sp - 4);
+    if (entry_is("ASOUND.LOG", 0x0000, 0x02E2)) return a->seg[S_CS] == cs && a->ip == 0x02E3 && a->r[R_SP] == entry_sp;
     if (entry_is("ASOUND.LOG", 0x0000, 0x023B)) return a->seg[S_CS] == cs && a->ip == 0x0249 && a->r[R_SP] == entry_sp;
     if (entry_is("ASOUND.LOG", 0x0000, 0x02B5)) return a->seg[S_CS] == cs && a->ip == 0x02B5 && a->icount == 1009 && a->r[R_SP] == entry_sp;
     if (entry_is("ASOUND.LOG", 0x0000, 0x02D5) || entry_is("ASOUND.LOG", 0x0000, 0x02E3)) return a->seg[S_CS] == cs && a->ip == 0x0300 && a->r[R_SP] == entry_sp;
@@ -49935,6 +49945,16 @@ FL_NOINLINE static int fixture_chunk_27(fixture_ctx *fx)
 #undef XPICK
 #undef XRAND
 #undef XW16
+#undef XW8
+    }
+    if (!strcmp(o->module,"ASOUND.LOG") && o->seg==0x0000 && (o->ip==0x00C1 || o->ip==0x00D0)) {
+#define XW8(s_,o_,v_) do { uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
+        uint32_t rng_=(uint32_t)routine_seed(seed,o)+(uint32_t)s*2654435761u;
+#define XRAND() (rng_=rng_*1664525u+1013904223u,rng_>>16)
+        seg[S_DS]=0x4000; seg[S_SS]=0x6000; r[R_SP]=(uint16_t)(0x3000+2*(XRAND()%0x1000));
+        seg[S_ES]=o->ip==0x00D0?0:(uint16_t)XRAND(); r[R_DI]=o->ip==0x00D0?0x043F:(uint16_t)XRAND();
+        XW8(0,0x043F,(uint8_t)((s&1)?(1+(XRAND()%15)):(XRAND()&0xF0)));
+#undef XRAND
 #undef XW8
     }
     if (!strcmp(o->module,"ASOUND.LOG") && o->seg==0x0000 && (o->ip==0x023B || o->ip==0x02B5 || o->ip==0x02D5 || o->ip==0x02E3)) {
