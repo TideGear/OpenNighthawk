@@ -292,8 +292,8 @@
     "creditable_bytes": 165595,
     "supplemental": {
       "basis": "census plus executed and reviewed static code in all 17 game code files",
-      "bytes": 48637,
-      "credited": 48601,
+      "bytes": 48745,
+      "credited": 48709,
       "reviewed_static_bytes": 36,
       "original_reviewed_bytes": 1262,
       "by_module": {
@@ -304,8 +304,8 @@
           "original_reviewed_bytes": 28
         },
         "ASOUND.LOG": {
-          "bytes": 3992,
-          "credited": 3992,
+          "bytes": 4100,
+          "credited": 4100,
           "reviewed_static_bytes": 0,
           "original_reviewed_bytes": 48
         },
@@ -415,14 +415,14 @@
       "matched_route_run": 160820,
       "stays_original_reviewed": 3087,
       "score": 1.0,
-      "fixture_only": 53274,
+      "fixture_only": 53382,
       "remaining": 0,
       "original_awaiting_review": 0,
       "reviewed_entries": 1970,
       "checklist": {
-        "bytes": 53339,
+        "bytes": 53447,
         "with_reviewed_entry": 48014,
-        "without_reviewed_entry": 5325,
+        "without_reviewed_entry": 5433,
         "by_class": {
           "credited": {
             "with_reviewed_entry": 28151,
@@ -434,7 +434,7 @@
           },
           "supp-credited": {
             "with_reviewed_entry": 19834,
-            "without_reviewed_entry": 5289
+            "without_reviewed_entry": 5397
           },
           "supp-reviewed-static": {
             "with_reviewed_entry": 0,
@@ -443,10 +443,10 @@
         }
       },
       "crosscheck": {
-        "previous_scope_distinct": 214159,
+        "previous_scope_distinct": 214267,
         "denominator_in_previous_scope": 160820,
         "denominator_outside_previous_scope": 3087,
-        "previous_scope_occurrences": 214232,
+        "previous_scope_occurrences": 214340,
         "previous_scope_shared_row_bytes": 73
       },
       "by_module": {
@@ -465,10 +465,10 @@
           "denominator": 2615,
           "matched_route_run": 2567,
           "stays_original_reviewed": 48,
-          "fixture_only": 1425,
+          "fixture_only": 1533,
           "remaining": 0,
           "original_awaiting_review": 0,
-          "not_in_denominator": 1425,
+          "not_in_denominator": 1533,
           "not_in_denominator_reviewed": 1148,
           "in_previous_scope": 2567
         },
@@ -644,12 +644,12 @@
       "universe": 222386,
       "excluded": 3059,
       "denominator": 219327,
-      "credited": 217723,
-      "remaining": 1604,
-      "score": 0.9926867189174156,
+      "credited": 217831,
+      "remaining": 1496,
+      "score": 0.9931791343519037,
       "kinds": {
         "matched_route": 160820,
-        "matched_fixture_only": 53274,
+        "matched_fixture_only": 53382,
         "original_by_design": 3629,
         "dead_certified": 3053,
         "data_reviewed": 6,
@@ -657,7 +657,7 @@
         "probable_dead": 0,
         "needs_route": 21,
         "other_reviewed": 24,
-        "unreviewed": 1559
+        "unreviewed": 1451
       },
       "by_module": {
         "ASOUND.117": {
@@ -669,9 +669,9 @@
         },
         "ASOUND.LOG": {
           "matched_route": 2567,
-          "matched_fixture_only": 1425,
+          "matched_fixture_only": 1533,
           "original_by_design": 48,
-          "unreviewed": 340
+          "unreviewed": 232
         },
         "DSWAP": {
           "matched_route": 3505,

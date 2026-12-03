@@ -92855,6 +92855,26 @@ static int sfx_shutdown_ports(machine_t *m)
     c->ip = (uint16_t)(b + (off == 0 ? 9 : off == 9 ? 17 : off == 17 ? 25 : off == 25 ? 34 : 44));
     return 1;
 }
+/* AdLib LOG initialization after the register reset loop. */
+static int asound_log_init_records(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t ds = c->seg[S_DS];
+    if (!room(c, 33)) return 0;
+    c->r[R_AX] = (uint16_t)alu_op(c, 6, c->r[R_AX], c->r[R_AX], 1);
+    mem_write8(c, phys(ds, 0x043A), 0); mem_write8(c, phys(ds, 0x050C), 0); mem_write8(c, phys(ds, 0x050D), 0);
+    seg_write16(c, ds, 0x050E, 0); seg_write16(c, ds, 0x0510, 0);
+    seg_write16(c, ds, 0x0432, 0); seg_write16(c, ds, 0x0434, 0);
+    seg_write16(c, ds, 0x0436, 0); seg_write16(c, ds, 0x0438, 0);
+    c->r[R_CX] = 0x0100;
+    for (unsigned i = 0; i < 7; i++) {
+        c->r[R_BX] = (uint16_t)(0x043C + 0x1A * i);
+        mem_write8(c, phys(ds, c->r[R_BX]), 1);
+        seg_write16(c, ds, (uint16_t)(c->r[R_BX] + 0x0C), c->r[R_CX]);
+    }
+    mem_write8(c, phys(ds, 0x043A), 0xFF);
+    c->ip = 0x02B5; c->icount += 33; return 1;
+}
 /* Alternate timer ISR: send EOI, then restore AX from its patched immediate. */
 static int sfx_alt_timer_tail(machine_t *m)
 {
@@ -120955,6 +120975,7 @@ static int vgame_130d_031b(machine_t *m)
 }
 
 static const recomp_override MATCHED[] = {
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x0249, asound_log_init_records, "AdLib LOG: initialize channel records", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x00B4, asound_log_reload_status_and_sti, "ASOUND.LOG stores the PIT reload status, restores AX and reaches STI at 00C0", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x00AC, asound_log_pit0_reload_prefix, "ASOUND.LOG counter-0 low/high reload continuation through the high-byte PIT wake at 00B4", 1 },
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x0AC4, asound_117_pit0_reload_prefix, "ASOUND.117 counter-0 low/high reload continuation through the high-byte PIT wake at 0ACD", 1 },
