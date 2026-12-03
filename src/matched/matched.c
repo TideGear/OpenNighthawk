@@ -92912,6 +92912,25 @@ static int rsound_log_all_channels(machine_t *m)
     mem_write8(c, phys(c->seg[S_DS], 0x0380), 0xFF);
     c->r[R_DI] = cpu_pop16(c); near_ret(c); c->icount += 3; return 1;
 }
+/* The AdLib timer ISR enables interrupts, then saves its registers and advances the noise state. */
+static int asound_log_timer_noise_head(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (c->ip == 0x042F) {
+        if (!room(c, 1)) return 0;
+        x86_sti(c); c->icount++; c->ip = 0x0430; return 1;
+    }
+    if (c->ip != 0x0430 || !room(c, 13)) return 0;
+    x86_push_reg(c, R_AX); x86_push_reg(c, R_BX); x86_push_reg(c, R_CX); x86_push_reg(c, R_DX);
+    cpu_push16(c, c->seg[S_DS]);
+    c->r[R_AX] = mem_read16(c, phys(c->seg[S_CS], 0x0436)); c->seg[S_DS] = c->r[R_AX];
+    c->r[R_BX] = 0x9248;
+    c->r[R_BX] = (uint16_t)alu_op(c, 0, c->r[R_BX], ds_get(c, 0x03CE), 1);
+    c->r[R_BX] = (uint16_t)x86_shift(c, 1, c->r[R_BX], 1, 1);
+    c->r[R_BX] = (uint16_t)x86_shift(c, 1, c->r[R_BX], 1, 1);
+    c->r[R_BX] = (uint16_t)x86_shift(c, 1, c->r[R_BX], 1, 1);
+    ds_put(c, 0x03CE, c->r[R_BX]); c->icount += 13; c->ip = 0x044B; return 1;
+}
 /* Wait for BIOS floppy motors to stop, yielding at the original poll head. */
 static int asound_log_wait_floppy(machine_t *m)
 {
@@ -121101,6 +121120,8 @@ static int vgame_130d_031b(machine_t *m)
 }
 
 static const recomp_override MATCHED[] = {
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x042F, asound_log_timer_noise_head, "AdLib LOG: timer ISR noise head", 1 },
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x0430, asound_log_timer_noise_head, "AdLib LOG: timer ISR noise head", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x00C1, asound_log_wait_floppy, "AdLib LOG: floppy wait or channel continuation", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x00D0, asound_log_wait_floppy, "AdLib LOG: floppy wait or channel continuation", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x02E2, asound_log_level_nop, "AdLib LOG: floppy wait or channel continuation", 1 },

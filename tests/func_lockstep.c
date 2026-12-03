@@ -1491,6 +1491,8 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "ASOUND.LOG", 0x02B5, 0x02B5, 0x0020 },
     { "ASOUND.LOG", 0x02D5, 0x02D5, 0x000D },
     { "ASOUND.LOG", 0x02E3, 0x02E3, 0x0012 },
+    { "ASOUND.LOG", 0x042F, 0x042F, 0x0001 },
+    { "ASOUND.LOG", 0x0430, 0x0430, 0x001B },
     { "ASOUND.LOG", 0x00C1, 0x00C1, 0x0019 },
     { "ASOUND.LOG", 0x00D0, 0x00D0, 0x000A },
     { "ASOUND.LOG", 0x02E2, 0x02E2, 0x0001 },
@@ -3293,6 +3295,8 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "ASOUND.LOG", 0x0000, 0x02B5, 0x0020, 10, 10, "AdLib LOG: wait for channels", 0x02B5, 9 },
     { "ASOUND.LOG", 0x0000, 0x02D5, 0x000D, 5, 5, "AdLib LOG: silence channel", 0x0300, 5 },
     { "ASOUND.LOG", 0x0000, 0x02E3, 0x0012, 7, 7, "AdLib LOG: set channel level", 0x0300, 7 },
+    { "ASOUND.LOG", 0x0000, 0x042F, 0x0001, 1, 1, "AdLib LOG: timer ISR enables interrupts", 0x0430, 1 },
+    { "ASOUND.LOG", 0x0000, 0x0430, 0x001B, 13, 13, "AdLib LOG: timer ISR noise state", 0x044B, 13 },
     { "ASOUND.LOG", 0x0000, 0x00C1, 0x000F, 7, 7, "AdLib LOG: begin BIOS motor wait", 0x00D0, 7 },
     { "ASOUND.LOG", 0x0000, 0x00D0, 0x000A, 6, 6, "AdLib LOG: poll BIOS motor state", 0x00D0, 3 },
     { "ASOUND.LOG", 0x0000, 0x02E2, 0x0001, 1, 1, "AdLib LOG: channel-level NOP", 0x02E3, 1 },
@@ -4967,6 +4971,8 @@ static int wait_prefix_boundary(const cpu_t *a, uint16_t cs, uint16_t entry_sp)
     if (entry_is("ISOUND.117", 0x019C, 0x0B57)) return a->seg[S_CS] == cs && a->ip == 0x0B5C && a->r[R_SP] == entry_sp;
     if (entry_is("RSOUND.117", 0x023E, 0x097D)) return a->seg[S_CS] == cs && a->ip == 0x0982 && a->r[R_SP] == entry_sp;
     if (entry_is("RSOUND.LOG", 0x0000, 0x04BD) || entry_is("RSOUND.LOG", 0x0000, 0x050B)) return a->seg[S_CS] == cs && a->ip == 0x0310 && a->r[R_SP] == entry_sp;
+    if (entry_is("ASOUND.LOG", 0x0000, 0x042F)) return a->seg[S_CS] == cs && a->ip == 0x0430 && a->r[R_SP] == entry_sp;
+    if (entry_is("ASOUND.LOG", 0x0000, 0x0430)) return a->seg[S_CS] == cs && a->ip == 0x044B && a->r[R_SP] == (uint16_t)(entry_sp - 10);
     if (entry_is("ASOUND.LOG", 0x0000, 0x00C1)) return a->seg[S_CS] == cs && a->ip == 0x00D0 && a->r[R_SP] == (uint16_t)(entry_sp - 4);
     if (entry_is("ASOUND.LOG", 0x0000, 0x00D0)) return a->seg[S_CS] == cs && a->ip == 0x00D0 && a->icount == 1003 && a->r[R_SP] == (uint16_t)(entry_sp - 4);
     if (entry_is("ASOUND.LOG", 0x0000, 0x02E2)) return a->seg[S_CS] == cs && a->ip == 0x02E3 && a->r[R_SP] == entry_sp;
