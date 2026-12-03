@@ -3502,6 +3502,16 @@ int main(int argc, char **argv)
                 /* The machine runs on the wall clock and the device on its
                  * own crystal; if the two drift apart by more than a
                  * quarter second, drop the backlog rather than lag. */
+                if (stream && replay_x4 == 4 && !seek_target && !paused) {   /* keep a cushion in the queue (host_audio_speed) */
+                    static int low = 1 << 30; static uint64_t window; static float speed = 1.0f;
+                    const uint64_t now = SDL_GetTicksNS();
+                    if (queued_before < low) low = queued_before;
+                    if (now - window > 500000000ull) {
+                        const float next = window ? host_audio_speed(low / (AUDIO_RATE * 4 / 1000), speed) : 1.0f;
+                        if (next != speed && SDL_SetAudioStreamFrequencyRatio(stream, next)) speed = next;
+                        low = 1 << 30; window = now;
+                    }
+                }
                 const int queued_after = stream ? SDL_GetAudioStreamQueued(stream) : 0;
                 const int cleared = stream && queued_after > AUDIO_RATE * 4 / 4;
                 if (cleared)

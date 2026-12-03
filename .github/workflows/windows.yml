@@ -146,6 +146,8 @@ jobs:
         run: python tests/test_run_slicing.py
       - name: Gate scheduling and generation helpers
         run: python tests/test_build_recomp.py
+      - name: Matched drawing records come before a decline
+        run: python tests/test_observe_order.py
       - name: Phase 2 static dossier regressions
         run: python tests/test_matched_draft.py
       - name: Phase 2 census credit regressions

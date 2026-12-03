@@ -865,6 +865,11 @@ int main(int argc, char **argv)
     int rc = RUN_SLICE;
     while (m.cpu.icount < steps) {
         uint64_t until = m.cpu.icount + ips / 100;       /* 10 ms slices */
+        {   /* F117R_SLICE=SEED (test): slices of 1 clock to 1 ms, as the app's wall clock cuts them. The result must not depend on where a slice ends. */
+            static uint64_t seed; static int init;
+            if (!init) { const char *e = getenv("F117R_SLICE"); seed = e ? strtoull(e, NULL, 0) : 0; init = 1; }
+            if (seed) { seed = seed * 6364136223846793005ull + 1442695040888963407ull; until = m.cpu.icount + 1 + (seed >> 33) % (ips / 1000); }
+        }
         if (until > steps) until = steps;
         if (next_hash < until) until = next_hash;
         if ((shot_every || shot_vga) && next_shot > m.cpu.icount && next_shot < until) until = next_shot;

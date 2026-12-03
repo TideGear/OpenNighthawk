@@ -118,7 +118,8 @@ def main():
         with (out / "runner.txt").open("w") as stream:
             result = subprocess.run([sys.executable, str(ROOT / "tools/run_route.py"), str(route),
                 "--data", args.data, "--out", str(out), "--", "--present", args.mode, "--present-scale", str(scale),
-                "--hash-every", "50000000"], env=dict(os.environ, F117R_RUN_EXE=str(exe)),
+                "--hash-every", "50000000"], # slices cut at random, as the wall clock cuts the app's: a drawing lost at a slice end shows as a rejected frame
+                env=dict(os.environ, F117R_RUN_EXE=str(exe), F117R_SLICE=os.environ.get("F117R_SLICE", "1")),
                 stdout=stream, stderr=subprocess.STDOUT)
         row = dict(route=route.stem, scale=scale, out=str(out), seconds=round(time.monotonic()-began, 2), errors=[])
         try:

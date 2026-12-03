@@ -104931,8 +104931,8 @@ static int dswap_patched_far_jump_thunk(machine_t *m)
 /* The graphics slots share their entry with the passive library observer. */
 static int vgame_observed_far_jump_thunk(machine_t *m)
 {
+    observe_lib_other(m);                                         /* before the body may decline: the original entry has no hook of its own */
     if (!room(&m->cpu, 1)) return 0;
-    observe_lib_other(m);
     return dswap_patched_far_jump_thunk(m);
 }
 
@@ -111821,13 +111821,15 @@ static int vgame_idiv_cx_iret(machine_t *m)
 static int vgame_1377_dispatch_thunk(machine_t *m)
 {
     cpu_t *c = &m->cpu;
-    if (!room(c, 2)) return 0;
+    /* These placements shadow the observer's own, so the record is made before the body may decline: the original
+     * then draws, and a polygon missing from the record drops the Remastered picture until the next whole frame. */
     const uint16_t entry = c->ip;
     if (g_f117_observer) {
         if (entry == 0x004C) observe_outline_begin(m);
         else if (entry == 0x0055) observe_outline_edge(m);
         else if (entry == 0x005E) observe_fill_rows(m);
     }
+    if (!room(c, 2)) return 0;
     const uint8_t disp = mem_read8(c, phys(c->seg[S_CS], (uint16_t)(entry + 7)));
     c->r[R_BX] = ds_get(c, 0x85F2);
     c->icount += 1;

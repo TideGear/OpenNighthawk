@@ -134,6 +134,10 @@ def unit_tests(jobs=8):
         sys.exit("unit tests failed")
     passed = re.search(r"\d+% tests passed, \d+ tests failed out of \d+", r.stdout or "")
     print("  unit tests: " + (passed.group(0) if passed else "passed"))
+    r = run([sys.executable, os.path.join(ROOT, "tests", "test_observe_order.py")], capture_output=True, text=True)
+    if r.returncode != 0:
+        print((r.stderr or "")[-3000:])
+        sys.exit("a matched routine can decline before it records its drawing")
 
 
 def headless(engine, data, work, name, args, extra, route, exe=None, env=None):
