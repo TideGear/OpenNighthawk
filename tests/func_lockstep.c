@@ -563,6 +563,7 @@ static const interrupt_frame_fixture *interrupt_frame(const recomp_override *o)
  * bytes below it (saved BP, locals, saved registers), which the fixture fills, so its own pushes
  * do not overwrite locals it reads later. Its RET still comes with SP back at the return address. */
 static const struct { const char *module; uint16_t seg, ip, frame; } LIVE_FRAMES[] = {
+    { "VGAME.EXE", 0x0000, 0xE8F3, 6 },
     { "END.EXE", 0x0000, 0x5490, 2 },
     { "END.EXE", 0x0000, 0x5493, 2 },
     { "END.EXE", 0x0000, 0x54A0, 2 },
@@ -2481,6 +2482,7 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "START.EXE", 0x9D62, 0x9D62, 0x0003 },
     { "START.EXE", 0x9E9A, 0x9E9A, 0x0007 },
     { "START.EXE", 0xA4C6, 0xA4C6, 0x0001 },
+    { "VGAME.EXE", 0xE8F3, 0xE8F3, 0x0004 },
     { "VGAME.EXE", 0x01B9, 0x01B9, 0x0008 },
     { "VGAME.EXE", 0x1D87, 0x1D87, 0x0001 },
     { "VGAME.EXE", 0x1E71, 0x1E71, 0x0001 },
@@ -4431,6 +4433,7 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "DSWAP.EXE", 0x0000, 0x16C6, 0x04D5, 350, 20, "MSC formatted stream output (_output)" },
     { "DSWAP.EXE", 0x0000, 0x1C24, 0x0017, 11, 8, "MSC stack probe (__chkstk)" },
     { "DSWAP.EXE", 0x0000, 0x1C5A, 0x0005, 2, 2, "move AX=CX and jump to allocation failure at 0D46" },
+    { "VGAME.EXE", 0x0000, 0xE8F3, 0x0004, 4, 4, "C-runtime exit return arm" },
     { "VGAME.EXE", 0x0000, 0xEBE8, 0x0002, 1, 1, "jump to getch body at EBEC" },
     { "VGAME.EXE", 0x0000, 0xF024, 0x0020, 14, 10, "emit runtime banner messages FC, callback [92A2], and FF" },
     { "VGAME.EXE", 0x11B8, 0x0066, 0x01FF, 58, 20, "create packed picture file or print filename and fatal DOS error" },

@@ -93147,6 +93147,14 @@ static int sfx_start_remaining(machine_t *m)
     }
     return 0;
 }
+/* VGAME C-runtime exit's nonterminating return arm. */
+static int vgame_exit_return(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 4)) return 0;
+    c->r[R_DI] = cpu_pop16(c); c->r[R_SI] = cpu_pop16(c);
+    c->r[R_BP] = cpu_pop16(c); near_ret(c); c->icount += 4; return 1;
+}
 /* Small retained fragments in PLAYER and END. */
 static int player_fragment(machine_t *m)
 {
@@ -123777,6 +123785,7 @@ static const recomp_override MATCHED[] = {
     { "matched", "VGAME.EXE", VGAME_47304, 0x1377, 0x0055, vgame_1377_dispatch_thunk, "far dispatch thunk via [85F2]+6", 2 },
     { "matched", "VGAME.EXE", VGAME_47304, 0x1377, 0x005E, vgame_1377_dispatch_thunk, "far dispatch thunk via [85F2]+8", 2 },
     { "matched", "VGAME.EXE", VGAME_47304, 0x14C2, 0x00D8, st4_pop_di_bp_retf, "restore DI/BP and far return at 14C2:00D8", 2 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x0000, 0xE8F3, vgame_exit_return, "C-runtime exit return arm", 1 },
     { "matched", "VGAME.EXE", VGAME_47304, 0x1E42, 0x021E, vgame_observed_far_jump_thunk, "observed graphics entry: runtime patched far jump", 2 },
     { "matched", "VGAME.EXE", VGAME_47304, 0x1E42, 0x0228, vgame_observed_far_jump_thunk, "observed graphics entry: runtime patched far jump", 2 },
     { "matched", "VGAME.EXE", VGAME_47304, 0x1E42, 0x022D, vgame_observed_far_jump_thunk, "observed graphics entry: runtime patched far jump", 2 },
