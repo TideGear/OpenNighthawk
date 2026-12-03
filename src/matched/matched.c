@@ -92999,6 +92999,28 @@ static int asound_log_timer_calls_and_restore(machine_t *m)
     }
     return 0;
 }
+/* Finish the AdLib timer ISR by acknowledging the PIC, returning, or chaining. */
+static int asound_log_timer_exit(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (c->ip == 0x0493) {
+        if (!room(c, 3 + IO_SLACK(1))) return 0;
+        x86_cli(c); c->icount++;
+        set_r8(c, R_AL, 0x20); c->icount++;
+        x86_out(c, 0x20, 0); c->icount++; c->ip = 0x0498; return 1;
+    }
+    if (c->ip == 0x049D) {
+        if (!room(c, 1)) return 0;
+        return sfx_isr_iret(c);
+    }
+    if (c->ip == 0x04A9) {
+        if (!room(c, 1)) return 0;
+        const uint32_t a = phys(c->seg[S_CS], 0x0048);
+        const uint16_t off = mem_read16(c, a), seg = mem_read16(c, a + 2);
+        c->ip = off; c->seg[S_CS] = seg; c->icount++; return 1;
+    }
+    return 0;
+}
 /* Wait for BIOS floppy motors to stop, yielding at the original poll head. */
 static int asound_log_wait_floppy(machine_t *m)
 {
@@ -121188,6 +121210,9 @@ static int vgame_130d_031b(machine_t *m)
 }
 
 static const recomp_override MATCHED[] = {
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x0493, asound_log_timer_exit, "AdLib LOG: timer ISR exit", 1 },
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x049D, asound_log_timer_exit, "AdLib LOG: timer ISR exit", 3 },
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x04A9, asound_log_timer_exit, "AdLib LOG: timer ISR exit", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x0460, asound_log_timer_calls_and_restore, "AdLib LOG: timer ISR call or restore", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x0479, asound_log_timer_calls_and_restore, "AdLib LOG: timer ISR call or restore", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x0489, asound_log_timer_calls_and_restore, "AdLib LOG: timer ISR call or restore", 1 },
