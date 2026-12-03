@@ -418,7 +418,7 @@
       "fixture_only": 54377,
       "remaining": 0,
       "original_awaiting_review": 0,
-      "reviewed_entries": 1970,
+      "reviewed_entries": 1977,
       "checklist": {
         "bytes": 54385,
         "with_reviewed_entry": 48030,
@@ -638,22 +638,22 @@
     "p2v2": {
       "basis": "every instruction byte the translator finds (route-seeded), the routes ran, reviewed static code or a matched body covers, in the 17 game code files",
       "universe": 222386,
-      "excluded": 3042,
-      "denominator": 219344,
+      "excluded": 3173,
+      "denominator": 219213,
       "credited": 218826,
-      "remaining": 518,
-      "score": 0.9976384127215697,
+      "remaining": 387,
+      "score": 0.998234593751283,
       "kinds": {
         "matched_route": 160820,
         "matched_fixture_only": 54377,
         "original_by_design": 3629,
-        "dead_certified": 3036,
-        "data_reviewed": 6,
+        "dead_certified": 3076,
+        "data_reviewed": 97,
         "machine_option_only": 0,
         "probable_dead": 0,
         "needs_route": 0,
         "other_reviewed": 8,
-        "unreviewed": 510
+        "unreviewed": 379
       },
       "by_module": {
         "ASOUND.117": {
@@ -667,7 +667,7 @@
           "matched_route": 2567,
           "matched_fixture_only": 1763,
           "original_by_design": 48,
-          "unreviewed": 2
+          "data_reviewed": 2
         },
         "DSWAP": {
           "matched_route": 3505,
@@ -681,9 +681,8 @@
           "matched_route": 14767,
           "matched_fixture_only": 7774,
           "original_by_design": 389,
-          "dead_certified": 1464,
-          "data_reviewed": 3,
-          "unreviewed": 40
+          "dead_certified": 1504,
+          "data_reviewed": 3
         },
         "F117.COM": {
           "matched_route": 149,
@@ -698,7 +697,8 @@
           "matched_route": 1063,
           "matched_fixture_only": 440,
           "original_by_design": 104,
-          "unreviewed": 34
+          "data_reviewed": 7,
+          "unreviewed": 27
         },
         "MGRAPHIC": {
           "matched_route": 3237,
@@ -732,7 +732,7 @@
           "matched_route": 2080,
           "matched_fixture_only": 1791,
           "original_by_design": 48,
-          "unreviewed": 6
+          "data_reviewed": 6
         },
         "SETUP": {
           "matched_route": 3436,
@@ -746,14 +746,16 @@
           "matched_fixture_only": 5936,
           "original_by_design": 399,
           "dead_certified": 458,
-          "unreviewed": 15
+          "data_reviewed": 2,
+          "unreviewed": 13
         },
         "VGAME": {
           "matched_route": 71696,
           "matched_fixture_only": 12179,
           "original_by_design": 1009,
           "dead_certified": 96,
-          "unreviewed": 88
+          "data_reviewed": 74,
+          "unreviewed": 14
         }
       }
     }
