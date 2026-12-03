@@ -64,6 +64,7 @@
 #include "config.h"
 #include "mt32.h"
 #include "drawfeed.h"
+#include "hud_overlay.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -295,6 +296,7 @@ static unsigned g_marker_hook = ~0u;
 static SDL_Renderer *g_ren;            /* the window's renderer, for its output size */
 static int g_aspect_on = 1;            /* the 4:3 shape is kept (not --no-aspect) */
 static const char *g_view_choice = "wide";   /* Remastered view: wide (fills a wide window) or 4:3 (the original's framing, black bars at the sides) */
+static const char *g_marker_size_choice = "100", *g_marker_angle_choice = "40"; /* Map marker size and nose angle (R69) */
 static const char *g_far_light_choice = "perspective"; /* Far light size: original or perspective (R35) */
 static const char *g_detail_choice = "full"; /* Model detail: full (every model at its finest version, the default) or original (by distance, as the game does) */
 static SDL_Texture *g_wtex;
@@ -598,6 +600,16 @@ static sidecar_t *g_side;
 static int g_hook_flight;               /* the loaded program is the flight program: its sound 31 is the bay doors, not START's launch animation */
 static int g_vgame_start_hold;          /* R53: hold the last loading screen after VGAME.EXE loads until the first widescreen Remastered picture is ready */
 static uint64_t g_vgame_start_icount;
+/* The flight program's first step is drawn before its state is set up (heading 000, the wrong weapon, the panel's top
+ * missing): the original shows it for about 50 ms. The hold lasts until the picture has none of it. */
+static int vgame_start_ready(uint64_t older, uint64_t newer, double t)
+{
+    static uint64_t start, first;
+    if (start != g_vgame_start_icount) { start = g_vgame_start_icount; first = UINT64_MAX; }
+    for (int k = 0; k < DRAWLIVE_POOL; k++)
+        if (g_live.step[k].end > start && g_live.step[k].seq < first) first = g_live.step[k].seq;
+    return first != UINT64_MAX && (older > first || (newer > first && t >= 1.0));
+}
 static int g_hold_w, g_hold_h;
 static unsigned g_speed_hook = ~0u;
 static int g_stub_passed = -1;           /* the effect id the sound stub just let through to the driver, and when: not to be mirrored again at the driver entry */
@@ -2223,6 +2235,12 @@ int main(int argc, char **argv)
             if (strcmp(v, "original") && strcmp(v, "perspective")) { fprintf(stderr, "--far-light-size takes original or perspective\n"); return 2; }
             g_far_light_choice = v; remaster_live_set_far_light_size(!strcmp(v, "perspective")); i++;
         }
+        else if ((!strcmp(a, "--map-marker-size") || !strcmp(a, "--map-marker-angle")) && v) {      /* Remastered: the aircraft's triangle on the moving map */
+            const int size = !strcmp(a, "--map-marker-size"), n = atoi(v);
+            if (n < (size ? 25 : 10) || n > (size ? 400 : 120)) { fprintf(stderr, "%s takes %s\n", a, size ? "25 to 400 (per cent)" : "10 to 120 (degrees)"); return 2; }
+            if (size) { hud_overlay_map_marker_size(n); g_marker_size_choice = v; } else { hud_overlay_map_marker_angle(n); g_marker_angle_choice = v; }
+            i++;
+        }
         else if (!strcmp(a, "--dot-distance") && v) {                  /* Remastered: how far the small dark ground dots are drawn (original, near, far, maximum) */
             if (dot_levels(v) < 0) { fprintf(stderr, "--dot-distance takes original, near, far or maximum\n"); return 2; }
             remaster_live_set_dot_levels(dot_levels(v)); g_dot_choice = v; i++;
@@ -2263,7 +2281,7 @@ int main(int argc, char **argv)
                 "             [--exit-after CLOCKS] [--opl dbopl|nuked] [--speaker realsound|pwm]\n"
                 "             [--audio-queue-log FILE]\n"
                 "             [--presentation original|enhanced|remastered] [--fixes original|recommended|custom] [--sound ask|adlib|roland|speaker] [--watch latest|SESSION] [--seek SECONDS]\n"
-                "             [--draw-distance maximum|far|near|original|N] [--dot-distance original|near|far|maximum] [--far-light-size original|perspective] [--pick-order exact|fast] [--remaster-view wide|4:3] [--model-detail full|original]\n"
+                "             [--draw-distance maximum|far|near|original|N] [--dot-distance original|near|far|maximum] [--far-light-size original|perspective] [--map-marker-size N] [--map-marker-angle N] [--pick-order exact|fast] [--remaster-view wide|4:3] [--model-detail full|original]\n"
                 "             [--crt] [--crt-scanlines 0|25|50|75|100] [--crt-lines 200|240|400|480] [--crt-beam sharp|soft|bloom]\n"
                 "             [--crt-mask] [--crt-mask-type aperture|slot|shadow] [--crt-brightness 100|115|130|145] [--crt-glow] [--crt-curve off|subtle|medium]\n"
                 "             [--colourblind off|protanopia|deuteranopia|tritanopia] [--subtitles]\n"
@@ -2278,6 +2296,7 @@ int main(int argc, char **argv)
             return 2;
         }
     }
+    hud_overlay_map_triangle(g_remaster);
     if(getenv("F117_SETTINGS_TRACE"))fprintf(stderr,"[settings-start] child=%d sound=%c presentation=%s ips=%llu\n",
         g_settings_child,g_setup_sound ? g_setup_sound : '?',g_remaster ? "remastered" : g_replay==2 ? "enhanced" : "original",(unsigned long long)ips);
     /* --roland and --mt32-roms: the simple form of the Roland options */
@@ -3141,6 +3160,8 @@ int main(int argc, char **argv)
                         settings_mark_saved(&g_set, "remaster-view", g_view_choice);
                         settings_mark_saved(&g_set, "model-detail", g_detail_choice);
                         settings_mark_saved(&g_set, "far-light-size", g_far_light_choice);
+                        settings_mark_saved(&g_set, "map-marker-size", g_marker_size_choice);
+                        settings_mark_saved(&g_set, "map-marker-angle", g_marker_angle_choice);
                     }
                     fill_fix_picker(&g_set);
                     fill_bindings(&g_set);
@@ -3257,6 +3278,8 @@ int main(int argc, char **argv)
                                 if (!strcmp(d[i].key, "remaster-view")) g_view_choice = d[i].choices[g_set.value[i]];
                                 if (!strcmp(d[i].key, "model-detail")) { g_detail_choice = d[i].choices[g_set.value[i]]; remaster_scene_set_full_detail(!strcmp(g_detail_choice, "full")); }
                                 if (!strcmp(d[i].key, "far-light-size")) { g_far_light_choice = d[i].choices[g_set.value[i]]; remaster_live_set_far_light_size(!strcmp(g_far_light_choice, "perspective")); }
+                                if (!strcmp(d[i].key, "map-marker-size")) { g_marker_size_choice = d[i].choices[g_set.value[i]]; hud_overlay_map_marker_size(atoi(settings_value(&g_set, i))); }
+                                if (!strcmp(d[i].key, "map-marker-angle")) { g_marker_angle_choice = d[i].choices[g_set.value[i]]; hud_overlay_map_marker_angle(atoi(settings_value(&g_set, i))); }
                                 if (!strcmp(d[i].key, "dot-distance")) { remaster_live_set_dot_levels(dot_levels(settings_value(&g_set, i))); g_dot_choice = d[i].choices[g_set.value[i]]; }
                                 if (!strcmp(d[i].key, "draw-distance")) { rerun_set_distance(draw_distance_units(settings_value(&g_set, i))); g_draw_choice = d[i].choices[g_set.value[i]]; }
                                 if (!strcmp(d[i].key, "fullscreen")) {
@@ -4100,7 +4123,8 @@ int main(int argc, char **argv)
             /* The wide composite already contains the centre, HUD and cockpit.
              * Converting and uploading a separate 4:3 texture here would be
              * unused work whenever that complete wide picture is displayed. */
-            if (wide_make(ren, aspect)) {
+            const int wide_ready = wide_make(ren, aspect);
+            if (wide_ready && (!want_start_hold || vgame_start_ready(older, newer, t_shown))) {
                 g_vgame_start_hold = 0;
                 show = g_wshow ? g_wshow : g_wtex; w = g_ww; h = g_wh; wide = 1;
             } else if (want_start_hold && g_vgame_start_hold) {

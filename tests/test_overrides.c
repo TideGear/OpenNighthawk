@@ -218,7 +218,8 @@ static void graphics_seen(void *u, uint64_t clock, char kind, const int32_t *v, 
 }
 
 /* The matched thunk must emit the same entry record before its far jump,
- * and a declined thunk must not emit one. */
+ * and a declined one must emit it too: the original code then runs the
+ * jump with no hook (R64). */
 static void check_observed_graphics_thunks(void)
 {
     static const f117_observer observer = { 0, 0, 0, graphics_seen };
@@ -239,10 +240,10 @@ static void check_observed_graphics_thunks(void)
         m.mem[a + 1] = 0x34; m.mem[a + 2] = 0x12;
         m.mem[a + 3] = 0x78; m.mem[a + 4] = 0x56;
         const int before = graphics_calls;
-        CHECK(o->fn(&m) == 0 && graphics_calls == before);
+        CHECK(o->fn(&m) == 0 && graphics_calls == before + 1 && graphics_clock == 100);
         m.cpu.stop_at = 101;
         CHECK(o->fn(&m) == 1);
-        CHECK(graphics_calls == before + 1 && graphics_entry == (ips[k] - 0x011A) / 5 && graphics_clock == 100);
+        CHECK(graphics_calls == before + 2 && graphics_entry == (ips[k] - 0x011A) / 5 && graphics_clock == 100);
         CHECK(m.cpu.ip == 0x1234 && m.cpu.seg[S_CS] == 0x5678 && m.cpu.icount == 101);
     }
     observe_set(NULL);

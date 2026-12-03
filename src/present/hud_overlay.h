@@ -26,6 +26,12 @@ void hud_overlay_debug(int on);
 /* On by default; F117_PRESENT_HUD=old turns it off (the earlier HUD, for comparisons). */
 void hud_overlay_enable(int on);
 int hud_overlay_enabled(void);
+/* Remastered: the moving map's aircraft as a solid triangle turning with the heading, not the 4 x 4 sprite's eight
+ * directions. Off by default; F117_MAP_TRIANGLE=0 keeps the sprite. */
+void hud_overlay_map_triangle(int on);
+/* its length in per cent of the sprite's (100) and the angle at its nose in degrees (40: the sprite's length and area) */
+void hud_overlay_map_marker_size(int percent);
+void hud_overlay_map_marker_angle(int degrees);
 
 /* What the HUD did on this replay: HUD passes seen, passes drawn from state, passes left on the original
  * path (no driver tick table, no font yet, no page), records that left the prediction, records replaced and

@@ -77,7 +77,7 @@ typedef struct {
  * request's batches it is */
 typedef struct { int v0, nv, g0, ng, p0, np, l0, nl, ident, chunk; } batch_t;
 
-typedef struct { int colour, mode, ord, ri; } span_t;
+typedef struct { int colour, mode, org, ord, ri; } span_t;   /* org: the page offset it fills at (the attitude ball is drawn off screen) */
 typedef struct { int colour, page, origin, ri, covered; } hud_t;   /* covered: the state-driven HUD draws it (hud_cover.h) */
 typedef struct { int colour, ord, ri, covered; } ut_t;   /* a polygon handed to the span rasteriser ('U'); covered: a band
                                                          * the state-driven sky and ground draws (band_state.h) */
@@ -276,10 +276,11 @@ interp_frame *interp_parse(const interp_rec *rec, int n)
             break;
         case 'Q':
             if (r->n >= 4 && v[3] > 0) {
+                const int org = r->n >= 6 + 2 * v[3] ? v[5 + 2 * v[3]] : 0;
                 int ord = 0;
-                for (int k = 0; k < f->ns; k++) ord += f->s[k].colour == colour && f->s[k].mode == v[2];
+                for (int k = 0; k < f->ns; k++) ord += f->s[k].colour == colour && f->s[k].mode == v[2] && f->s[k].org == org;
                 GROW(f->s, f->ns, f->cs);
-                span_t s = { colour, v[2], ord, i };
+                span_t s = { colour, v[2], org, ord, i };
                 f->s[f->ns++] = s;
             }
             break;
@@ -1113,7 +1114,7 @@ int interp_inbetween_ex(const interp_frame *A, const interp_frame *B, const inte
         st[IS_SPANS]++;
         int j = -1;
         for (int q = 0; q < O->ns; q++)
-            if (O->s[q].colour == s->colour && O->s[q].mode == s->mode && O->s[q].ord == s->ord) { j = O->s[q].ri; break; }
+            if (O->s[q].colour == s->colour && O->s[q].mode == s->mode && O->s[q].org == s->org && O->s[q].ord == s->ord) { j = O->s[q].ri; break; }
         if (j < 0) { st[IS_HELD_SPAN_NO_PAIR]++; continue; }
         const int32_t *va = S->rec[s->ri].v, *vb = O->rec[j].v;
         const int na = va[3], nb = vb[3];

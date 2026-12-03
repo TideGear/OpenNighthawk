@@ -237,16 +237,18 @@ double hud_bearing_f(double x, double y);
  * cockpit is shown ([368C]) and the map is on ([DF06] = 0). The record, taken just before the blit: HUD_MAP_VERSION,
  * then [C0D0], [C0DE], the 32-bit positions [BA3C] and [C056] (low, high), [40B2], [40B4], [40AE], [2DEE], the x and y
  * the routine computed, the arrow's source x, then its 16 bytes. An interpolated record appends HUD_MAP_FINE_MAGIC and
- * x and y in 1/256 of a map unit; a held one the older record after HUD_HOLD_MAGIC and its length. */
+ * x and y in 1/256 of a map unit and the heading in 1/256 of a heading unit; a held one the older record after HUD_HOLD_MAGIC and its length. */
 #define HUD_MAP_VERSION 1
 #define HUD_MAP_N 30
 #define HUD_MAP_FINE_MAGIC 0x4D41504D
-#define HUD_MAP_MAX (HUD_MAP_N + 3 + 2 + HUD_MAP_N)
+#define HUD_MAP_FINE 4                             /* the appended words: the magic, x, y and the heading */
+#define HUD_MAP_MAX (HUD_MAP_N + HUD_MAP_FINE + 2 + HUD_MAP_N)
 typedef struct {
     int    x0, y0, bx, by, ox, oy, zoom, hdg, sx_screen, sy_screen, src_x;
     int32_t px, py;                                /* [BA3C], [C056] */
     uint8_t art[16];
     double c_x, c_y;                               /* the map position, continuous (units of [C0D0] / [C0DE]) */
+    double c_hdg;                                  /* the heading, continuous (65536 a turn, clockwise from north) */
 } hud_map;
 int hud_map_load(const int32_t *v, int n, hud_map *m);
 int hud_map_load_drawn(const int32_t *v, int n, hud_map *m);

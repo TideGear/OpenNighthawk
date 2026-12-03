@@ -1444,6 +1444,7 @@ static void map_parse(const int32_t *v, hud_map *m)
     for (int k = 0; k < 16; k++) m->art[k] = (uint8_t)v[14 + k];
     m->c_x = hud_map_fine_x(m);
     m->c_y = hud_map_fine_y(m);
+    m->c_hdg = m->hdg;
 }
 
 /* [C0D0] is [BA3C] / 32 and [C0DE] is 8000h - [C056] / 32, each rounded to a whole unit (test_hud_logs checks it): the
@@ -1455,9 +1456,10 @@ int hud_map_load(const int32_t *v, int n, hud_map *m)
 {
     if (n < HUD_MAP_N || v[0] != HUD_MAP_VERSION) return 0;
     map_parse(v, m);
-    if (n >= HUD_MAP_N + 3 && v[HUD_MAP_N] == HUD_MAP_FINE_MAGIC) {
+    if (n >= HUD_MAP_N + HUD_MAP_FINE && v[HUD_MAP_N] == HUD_MAP_FINE_MAGIC) {
         m->c_x = v[HUD_MAP_N + 1] / 256.0;
         m->c_y = v[HUD_MAP_N + 2] / 256.0;
+        m->c_hdg = v[HUD_MAP_N + 3] / 256.0;
     }
     return 1;
 }
@@ -1465,7 +1467,7 @@ int hud_map_load(const int32_t *v, int n, hud_map *m)
 int hud_map_load_drawn(const int32_t *v, int n, hud_map *m)
 {
     if (!hud_map_load(v, n, m)) return 0;
-    const int h = HUD_MAP_N + 3;
+    const int h = HUD_MAP_N + HUD_MAP_FINE;
     if (n >= h + 2 + HUD_MAP_N && v[HUD_MAP_N] == HUD_MAP_FINE_MAGIC && v[h] == HUD_HOLD_MAGIC && v[h + 1] == HUD_MAP_N) {
         hud_map old;
         map_parse(v + h + 2, &old);
@@ -1475,6 +1477,8 @@ int hud_map_load_drawn(const int32_t *v, int n, hud_map *m)
     }
     return 1;
 }
+
+static double arc(double a, double b, double w);
 
 int hud_map_blend(const int32_t *s, int ns, const int32_t *o, int no, double w, int hold, int32_t *out, int cap)
 {
@@ -1491,6 +1495,7 @@ int hud_map_blend(const int32_t *s, int ns, const int32_t *o, int no, double w, 
     out[n++] = HUD_MAP_FINE_MAGIC;
     out[n++] = (int32_t)floor((same ? a.c_x + w * (b.c_x - a.c_x) : a.c_x) * 256.0 + 0.5);
     out[n++] = (int32_t)floor((same ? a.c_y + w * (b.c_y - a.c_y) : a.c_y) * 256.0 + 0.5);
+    out[n++] = (int32_t)floor(arc(a.c_hdg, b.c_hdg, w) * 256.0 + 0.5);
     if (hold == 1) {
         out[n++] = HUD_HOLD_MAGIC;
         out[n++] = HUD_MAP_N;

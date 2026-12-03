@@ -322,6 +322,48 @@ static int draw_panel_item(drawlist *d, const hud_panel_item *it, const int32_t 
 }
 
 /* ---- the moving map's arrow ('m', then its entry-73 blit) ----------------------------------------------------------- */
+static int g_map_triangle;
+static int g_marker_size = 100, g_marker_angle = 40;
+
+void hud_overlay_map_marker_size(int percent) { g_marker_size = percent < 25 ? 25 : percent > 400 ? 400 : percent; }
+void hud_overlay_map_marker_angle(int degrees) { g_marker_angle = degrees < 10 ? 10 : degrees > 120 ? 120 : degrees; }
+
+void hud_overlay_map_triangle(int on)
+{
+    const char *e = getenv("F117_MAP_TRIANGLE");
+    g_map_triangle = on && !(e && *e == '0');
+}
+
+/* A solid isosceles triangle, its nose along the heading, the middle of its length on (cx, cy) in cells. The shape is set
+ * in screen proportions: a cell is 1.2 times as tall as it is wide. The sprite is 3 cells long, so 3.6 of its widths. The map's
+ * own window clips it, as the game's copy of the window to the screen clips the sprite. */
+static void draw_map_triangle(const canvas *c, double cx, double cy, double hdg, int colour)
+{
+    enum { MAP_L = 74, MAP_T = 110, MAP_R = 151, MAP_B = 170 };
+    const double half = 1.8 * g_marker_size / 100.0, wide = 2 * half * tan(g_marker_angle * (3.141592653589793 / 360.0));
+    const double shape[3][2] = { { 0, half }, { wide, -half }, { -wide, -half } };      /* right of the heading, along it; in cell widths */
+    const int N = c->n, cl = MAP_L * N, ct = MAP_T * N, cr = MAP_R * N, cb = MAP_B * N;
+    const double a = hdg * (6.283185307179586 / 65536.0), sn = sin(a), cs = cos(a);
+    double x[3], y[3], top = 1e9, bottom = -1e9;
+    for (int k = 0; k < 3; k++) {
+        x[k] = (cx + shape[k][0] * cs + shape[k][1] * sn) * N;
+        y[k] = (cy + (shape[k][0] * sn - shape[k][1] * cs) / 1.2) * N;
+        if (y[k] < top) top = y[k];
+        if (y[k] > bottom) bottom = y[k];
+    }
+    for (int row = (int)ceil(top - 0.5); row + 0.5 < bottom; row++) {                        /* each fine row: between the two edges its centre crosses */
+        double l = 1e9, r = -1e9;
+        for (int k = 0; k < 3; k++) {
+            const int j = (k + 1) % 3;
+            if ((y[k] <= row + 0.5) == (y[j] <= row + 0.5)) continue;
+            const double at = x[k] + (x[j] - x[k]) * (row + 0.5 - y[k]) / (y[j] - y[k]);
+            if (at < l) l = at;
+            if (at > r) r = at;
+        }
+        if (r > l) fill_rect(c, l, row, r, row + 1, colour, cl, ct, cr, cb);
+    }
+}
+
 static int draw_map_arrow(drawlist *d, const int32_t *v, int n)
 {
     hud_ov *o = &d->hud;
@@ -331,6 +373,11 @@ static int draw_map_arrow(drawlist *d, const int32_t *v, int n)
     if (!p || !p->hi || p->n != d->n) return 0;
     const int N = d->n;
     canvas c = { p, 320 * N, 200 * N, N, DT_HUD_STATE_TEXT };
+    if (g_map_triangle) {
+        int colour = 0;
+        for (int k = 0; k < 16 && !colour; k++) colour = o->map.art[k];
+        if (colour) { draw_map_triangle(&c, x + 1, y + 1, o->map.c_hdg, colour); return 1; }   /* the sprite covers the cell of the position, rounded down, and one each side: on average its middle is the position itself */
+    }
     draw_art(&c, o->map.art, 4, 4, (int)floor(x * N + 0.5), (int)floor(y * N + 0.5), 0, 0, c.W, c.H);
     return 1;
 }
