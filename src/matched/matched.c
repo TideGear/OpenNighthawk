@@ -111360,11 +111360,14 @@ static int rsound_log_uninstall_finish_sti(machine_t *m)
 
 static int st4_int21_only(machine_t *m)
 {
+    /* The INT is the entry's own instruction: it is made in place (st4_int21), never by a nested run from this
+     * IP, which would dispatch this entry again and recurse until the C stack overflows (a slice boundary at the
+     * INT, owner's Roland session 2 Dec 2026: MPS_LOGO 0146:0250). */
     cpu_t *c = &m->cpu;
     if (!room(c, 1)) return 0;
     const uint64_t until_ = m->run_until;
     if (m->run_until > c->stop_at) m->run_until = c->stop_at;
-    sm4_int(m, c->ip);
+    (void)st4_int21(m, c->ip);
     m->run_until = until_;
     return 1;
 }
@@ -121552,11 +121555,13 @@ static int vgame_timer_reload_tail(machine_t *m) { return st3_timer_reload_tail(
 
 static int sm4_dos_exit_4c_tail(machine_t *m)
 {
+    /* Made in place, as st4_int21_only: a nested run from the entry's own IP would dispatch this entry again. */
     cpu_t *c = &m->cpu;
-    const uint16_t entry = c->ip;
     if (!room(c, 1)) return 0;
-    if (!sm4_int(m, entry)) return 1;
-    c->ip = (uint16_t)(entry + 2u);
+    const uint64_t until_ = m->run_until;
+    if (m->run_until > c->stop_at) m->run_until = c->stop_at;
+    (void)st4_int21(m, c->ip);
+    m->run_until = until_;
     return 1;
 }
 
