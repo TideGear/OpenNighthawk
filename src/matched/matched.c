@@ -93147,6 +93147,14 @@ static int sfx_start_remaining(machine_t *m)
     }
     return 0;
 }
+/* Startup option arms set a mask and join the common handler. */
+static int start_option_mask_arm(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 2)) return 0;
+    c->r[R_AX] = mem_read16(c, phys(c->seg[S_CS], (uint16_t)(c->ip + 1)));
+    c->ip = 0x96A1; c->icount += 2; return 1;
+}
 /* Far graphics wrapper: arrange arguments and call the drawing helper. */
 static int mgraphic_draw_far_wrapper(machine_t *m)
 {
@@ -121810,6 +121818,14 @@ static const recomp_override MATCHED[] = {
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x0300, asound_log_opl_register_write, "AdLib driver: OPL2 register write, AL = register, BL = value: shadow it at [0516h+reg], delay [03D2h] passes, out 388h, delay [03D4h] passes, out 389h", 1 },
     { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x0310, rsound_log_mpu_write_data_wait_ready, "Roland driver: MPU-401 byte write: wait status port (base DS:[00FA] + 1) bit 6 clear, send BL to the base port, then wait for status bit 7 (data ready) draining the base port; AX 1 sent, 0 timed out", 1 },
     { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x02D4, rsound_log_mpu_send_command_wait_ack, "Roland driver: MPU-401 command write: wait status port (base DS:[00FA] + 1) bit 6 clear, send BL there, wait the data port to answer FEh; AX 1 acknowledged, 0 timed out", 1 },
+    { "matched", "START.EXE", START_47304, 0x0000, 0x966C, start_option_mask_arm, "set startup option mask", 1 },
+    { "matched", "START.EXE", START_47304, 0x0000, 0x9671, start_option_mask_arm, "set startup option mask", 1 },
+    { "matched", "START.EXE", START_47304, 0x0000, 0x9676, start_option_mask_arm, "set startup option mask", 1 },
+    { "matched", "START.EXE", START_47304, 0x0000, 0x967B, start_option_mask_arm, "set startup option mask", 1 },
+    { "matched", "START.EXE", START_47304, 0x0000, 0x9680, start_option_mask_arm, "set startup option mask", 1 },
+    { "matched", "START.EXE", START_47304, 0x0000, 0x9685, start_option_mask_arm, "set startup option mask", 1 },
+    { "matched", "START.EXE", START_47304, 0x0000, 0x968A, start_option_mask_arm, "set startup option mask", 1 },
+    { "matched", "START.EXE", START_47304, 0x0000, 0x968F, start_option_mask_arm, "set startup option mask", 1 },
     { "matched", "MGRAPHIC.EXE", MGRAPHIC_47304, 0x019C, 0x0288, mgraphic_draw_far_wrapper, "prepare far graphics call arguments", 2 },
     { "matched", "MGRAPHIC.EXE", MGRAPHIC_47304, 0x019C, 0x029D, mgraphic_draw_far_wrapper, "restore far graphics call frame", 2 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x10E4, rsound_random_pattern, "call random generator for sound pattern", 1 },
