@@ -1,6 +1,5 @@
 # P2v2 remaining code bytes (written by tools/progress.py --census; do not edit): module, linear start (hex), bytes, status
 ASOUND.117	01B60	94	unreviewed
-ASOUND.117	035E7	30	unreviewed
 ASOUND.LOG	00010	2	unreviewed
 DSWAP	00743	8	other_reviewed
 DSWAP	013F7	8	unreviewed

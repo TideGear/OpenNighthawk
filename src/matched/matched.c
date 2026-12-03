@@ -93049,6 +93049,31 @@ static int isound_select_record(machine_t *m)
     }
     return 0;
 }
+/* ASOUND far-pointer helpers: normalize DX:AX or add an offset to the saved base. */
+static int asound_117_pointer_helper(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (c->ip == 0x1A87) {
+        if (!room(c, 9)) return 0;
+        x86_push_reg(c, R_AX);
+        for (unsigned i = 0; i < 4; i++) c->r[R_AX] = (uint16_t)x86_shift(c, 5, c->r[R_AX], 1, 1);
+        c->r[R_DX] = (uint16_t)alu_op(c, 0, c->r[R_DX], c->r[R_AX], 1);
+        c->r[R_AX] = cpu_pop16(c); c->r[R_AX] = (uint16_t)alu_op(c, 4, c->r[R_AX], 0x000F, 1);
+        near_ret(c); c->icount += 9; return 1;
+    }
+    if (c->ip == 0x1A97) {
+        if (!room(c, 3)) return 0;
+        c->r[R_DX] = ds_get(c, 0x1918);
+        c->r[R_AX] = (uint16_t)alu_op(c, 0, c->r[R_AX], ds_get(c, 0x1916), 1); c->icount += 3;
+        if (!x86_cond(c, 3)) {
+            SM4_NEED(1, 0x1AA1);
+            set_r8(c, R_DH, (uint8_t)alu_op(c, 0, get_r8(c, R_DH), 0x10, 0)); c->icount++;
+        }
+        SM4_NEED(1, 0x1AA4);
+        near_ret(c); c->icount++; return 1;
+    }
+    return 0;
+}
 /* Wait for BIOS floppy motors to stop, yielding at the original poll head. */
 static int asound_log_wait_floppy(machine_t *m)
 {
@@ -121238,6 +121263,8 @@ static int vgame_130d_031b(machine_t *m)
 }
 
 static const recomp_override MATCHED[] = {
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x1A87, asound_117_pointer_helper, "AdLib driver: far pointer helper", 1 },
+    { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x1A97, asound_117_pointer_helper, "AdLib driver: far pointer helper", 1 },
     { "matched", "ISOUND.LOG", ISOUND_LOG_47304, 0x0000, 0x035F, isound_select_record, "Speaker driver: select sound record", 1 },
     { "matched", "ISOUND.LOG", ISOUND_LOG_47304, 0x0000, 0x037E, isound_select_record, "Speaker driver: select sound record", 1 },
     { "matched", "ISOUND.LOG", ISOUND_LOG_47304, 0x0000, 0x0385, isound_select_record, "Speaker driver: select sound record", 1 },

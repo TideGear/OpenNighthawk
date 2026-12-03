@@ -1491,6 +1491,8 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "ASOUND.LOG", 0x02B5, 0x02B5, 0x0020 },
     { "ASOUND.LOG", 0x02D5, 0x02D5, 0x000D },
     { "ASOUND.LOG", 0x02E3, 0x02E3, 0x0012 },
+    { "ASOUND.117", 0x1A87, 0x1A87, 0x0010 },
+    { "ASOUND.117", 0x1A97, 0x1A97, 0x000E },
     { "ISOUND.LOG", 0x035F, 0x035F, 0x0011 },
     { "ISOUND.LOG", 0x037E, 0x037E, 0x0007 },
     { "ISOUND.LOG", 0x0385, 0x0385, 0x001A },
@@ -3317,6 +3319,8 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "ASOUND.LOG", 0x0000, 0x02B5, 0x0020, 10, 10, "AdLib LOG: wait for channels", 0x02B5, 9 },
     { "ASOUND.LOG", 0x0000, 0x02D5, 0x000D, 5, 5, "AdLib LOG: silence channel", 0x0300, 5 },
     { "ASOUND.LOG", 0x0000, 0x02E3, 0x0012, 7, 7, "AdLib LOG: set channel level", 0x0300, 7 },
+    { "ASOUND.117", 0x01B6, 0x1A87, 0x0010, 9, 9, "AdLib: normalize far pointer" },
+    { "ASOUND.117", 0x01B6, 0x1A97, 0x000E, 5, 5, "AdLib: add offset to saved pointer" },
     { "ISOUND.LOG", 0x0000, 0x035F, 0x0011, 9, 7, "Speaker driver: select record piece", 0x037E, 9 },
     { "ISOUND.LOG", 0x0000, 0x037E, 0x0007, 4, 4, "Speaker driver: select record piece", 0x0385, 4 },
     { "ISOUND.LOG", 0x0000, 0x0385, 0x001A, 6, 6, "Speaker driver: select record piece", 0x039F, 6 },
@@ -50011,6 +50015,15 @@ FL_NOINLINE static int fixture_chunk_27(fixture_ctx *fx)
 #undef XRAND
 #undef XW16
 #undef XW8
+    }
+    if (!strcmp(o->module,"ASOUND.117") && o->seg==0x01B6 && (o->ip==0x1A87 || o->ip==0x1A97)) {
+        seg[S_DS]=0x4000; seg[S_SS]=0x6000; r[R_SP]=(uint16_t)(0x3000+((unsigned)s&0x0FFE));
+        if (o->ip==0x1A97) {
+            const uint32_t a_=phys(seg[S_DS],0x1916);
+            r[R_AX]=(uint16_t)((s&1)?0xFFFF:0x0010);
+            g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=1;
+            g_pristine[a_+1]=g_mem[0][a_+1]=g_mem[1][a_+1]=0;
+        }
     }
     if ((!strcmp(o->module,"ISOUND.LOG") && o->seg==0 && (o->ip==0x035F || o->ip==0x037E || o->ip==0x0385)) || (!strcmp(o->module,"ISOUND.117") && o->seg==0x019C && (o->ip==0x03BC || o->ip==0x03DB || o->ip==0x03E2))) {
         const uint16_t key_=!strcmp(o->module,"ISOUND.LOG") ? 0x0055 : 0x0033;
