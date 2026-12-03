@@ -93147,6 +93147,31 @@ static int sfx_start_remaining(machine_t *m)
     }
     return 0;
 }
+/* Stop the alternate timer handler through the driver's far shutdown routine. */
+static int sfx_alt_shutdown_call(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const int isnd = c->ip >= 0x09AA;
+    const uint16_t b = isnd ? 0x09AA : 0x07D0, off = (uint16_t)(c->ip - b);
+    if (off == 0) {
+        if (!room(c, 4)) return 0;
+        x86_cli(c); c->r[R_AX] = mem_read16(c, phys(c->seg[S_CS], (uint16_t)(b + 2)));
+        x86_push_reg(c, R_AX);
+        const uint16_t target = mem_read16(c, phys(c->seg[S_CS], (uint16_t)(b + 6)));
+        const uint16_t target_seg = mem_read16(c, phys(c->seg[S_CS], (uint16_t)(b + 8)));
+        cpu_push16(c, c->seg[S_CS]); cpu_push16(c, (uint16_t)(b + 10));
+        c->seg[S_CS] = target_seg; c->ip = target; c->icount += 4; return 1;
+    }
+    if (off == 10) {
+        if (!room(c, 1)) return 0;
+        c->r[R_AX] = cpu_pop16(c); c->ip = (uint16_t)(b + 11); c->icount++; return 1;
+    }
+    if (off == 11) {
+        if (!room(c, 1)) return 0;
+        x86_sti(c); c->ip = (uint16_t)(b + 12); c->icount++; return 1;
+    }
+    return 0;
+}
 /* Wait for BIOS floppy motors to stop, yielding at the original poll head. */
 static int asound_log_wait_floppy(machine_t *m)
 {
@@ -121341,6 +121366,12 @@ static const recomp_override MATCHED[] = {
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0A8D, sfx_start_remaining, "Sound effect driver: start continuation", 1 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0AC4, sfx_start_remaining, "Sound effect driver: start continuation", 1 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0AC7, sfx_start_remaining, "Sound effect driver: start continuation", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x09AA, sfx_alt_shutdown_call, "Sound effect driver: stop alternate timer", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x09B4, sfx_alt_shutdown_call, "Sound effect driver: stop alternate timer", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x09B5, sfx_alt_shutdown_call, "Sound effect driver: stop alternate timer", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x07D0, sfx_alt_shutdown_call, "Sound effect driver: stop alternate timer", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x07DA, sfx_alt_shutdown_call, "Sound effect driver: stop alternate timer", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x07DB, sfx_alt_shutdown_call, "Sound effect driver: stop alternate timer", 1 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0ADF, sfx_start_remaining, "Sound effect driver: start continuation", 1 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0905, sfx_start_remaining, "Sound effect driver: start continuation", 1 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0ADB, sfx_start_remaining, "Sound effect driver: start continuation", 1 },

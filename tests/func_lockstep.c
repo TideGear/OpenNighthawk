@@ -553,6 +553,8 @@ static const struct { const char *module; uint16_t seg, ip, frame; } LIVE_FRAMES
     { "RSOUND.117", 0x023E, 0x09D5, 4 },
     { "ISOUND.117", 0x019C, 0x0A8D, 2 },
     { "RSOUND.117", 0x023E, 0x08B3, 2 },
+    { "ISOUND.117", 0x019C, 0x09B4, 2 },
+    { "RSOUND.117", 0x023E, 0x07DA, 2 },
     { "ASOUND.LOG", 0x0000, 0x00D0, 4 },
     { "RSOUND.117", 0x023E, 0x09A4, 4 },
     { "RSOUND.117", 0x023E, 0x09AD, 4 },
@@ -1495,6 +1497,12 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "ASOUND.LOG", 0x02B5, 0x02B5, 0x0020 },
     { "ASOUND.LOG", 0x02D5, 0x02D5, 0x000D },
     { "ASOUND.LOG", 0x02E3, 0x02E3, 0x0012 },
+    { "ISOUND.117", 0x09AA, 0x09AA, 0x000A },
+    { "ISOUND.117", 0x09B4, 0x09B4, 0x0001 },
+    { "ISOUND.117", 0x09B5, 0x09B5, 0x0001 },
+    { "RSOUND.117", 0x07D0, 0x07D0, 0x000A },
+    { "RSOUND.117", 0x07DA, 0x07DA, 0x0001 },
+    { "RSOUND.117", 0x07DB, 0x07DB, 0x0001 },
     { "ISOUND.117", 0x0A81, 0x0A81, 0x0003 },
     { "ISOUND.117", 0x0A84, 0x0A84, 0x0009 },
     { "ISOUND.117", 0x0A8D, 0x0A8D, 0x0001 },
@@ -3347,6 +3355,12 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "ASOUND.LOG", 0x0000, 0x02B5, 0x0020, 10, 10, "AdLib LOG: wait for channels", 0x02B5, 9 },
     { "ASOUND.LOG", 0x0000, 0x02D5, 0x000D, 5, 5, "AdLib LOG: silence channel", 0x0300, 5 },
     { "ASOUND.LOG", 0x0000, 0x02E3, 0x0012, 7, 7, "AdLib LOG: set channel level", 0x0300, 7 },
+    { "ISOUND.117", 0x019C, 0x09AA, 0x000A, 4, 4, "Stop alternate timer: far shutdown call", 0x0B71, 4 },
+    { "ISOUND.117", 0x019C, 0x09B4, 0x0001, 1, 1, "Stop alternate timer: restore AX", 0x09B5, 1 },
+    { "ISOUND.117", 0x019C, 0x09B5, 0x0001, 1, 1, "Stop alternate timer: enable interrupts", 0x09B6, 1 },
+    { "RSOUND.117", 0x023E, 0x07D0, 0x000A, 4, 4, "Stop alternate timer: far shutdown call", 0x0997, 4 },
+    { "RSOUND.117", 0x023E, 0x07DA, 0x0001, 1, 1, "Stop alternate timer: restore AX", 0x07DB, 1 },
+    { "RSOUND.117", 0x023E, 0x07DB, 0x0001, 1, 1, "Stop alternate timer: enable interrupts", 0x07DC, 1 },
     { "ISOUND.117", 0x019C, 0x0A81, 0x0003, 1, 1, "Sound driver start continuation", 0x0A4B, 1 },
     { "ISOUND.117", 0x019C, 0x0A84, 0x0009, 3, 3, "Sound driver start continuation", 0x07E0, 3 },
     { "ISOUND.117", 0x019C, 0x0A8D, 0x0001, 1, 1, "Sound driver start continuation", 0x0A8E, 1 },
@@ -5071,6 +5085,9 @@ static int wait_prefix_boundary(const cpu_t *a, uint16_t cs, uint16_t entry_sp)
     if (entry_is("ISOUND.117", 0x019C, 0x0B57)) return a->seg[S_CS] == cs && a->ip == 0x0B5C && a->r[R_SP] == entry_sp;
     if (entry_is("RSOUND.117", 0x023E, 0x097D)) return a->seg[S_CS] == cs && a->ip == 0x0982 && a->r[R_SP] == entry_sp;
     if (entry_is("RSOUND.LOG", 0x0000, 0x04BD) || entry_is("RSOUND.LOG", 0x0000, 0x050B)) return a->seg[S_CS] == cs && a->ip == 0x0310 && a->r[R_SP] == entry_sp;
+    if (entry_is("ISOUND.117", 0x019C, 0x09AA) || entry_is("RSOUND.117", 0x023E, 0x07D0)) return a->seg[S_CS] == cs && a->ip == (entry_is("ISOUND.117", 0x019C, 0x09AA) ? 0x0B71 : 0x0997) && a->r[R_SP] == (uint16_t)(entry_sp - 6);
+    if (entry_is("ISOUND.117", 0x019C, 0x09B4) || entry_is("RSOUND.117", 0x023E, 0x07DA)) return a->seg[S_CS] == cs && a->ip == (entry_is("ISOUND.117", 0x019C, 0x09B4) ? 0x09B5 : 0x07DB) && a->r[R_SP] == entry_sp;
+    if (entry_is("ISOUND.117", 0x019C, 0x09B5) || entry_is("RSOUND.117", 0x023E, 0x07DB)) return a->seg[S_CS] == cs && a->ip == (entry_is("ISOUND.117", 0x019C, 0x09B5) ? 0x09B6 : 0x07DC) && a->r[R_SP] == entry_sp;
     if (entry_is("ISOUND.117", 0x019C, 0x0A81) || entry_is("RSOUND.117", 0x023E, 0x08A7)) return a->seg[S_CS] == cs && a->ip == (entry_is("ISOUND.117", 0x019C, 0x0A81) ? 0x0A4B : 0x0871) && a->r[R_SP] == (uint16_t)(entry_sp - 2);
     if (entry_is("ISOUND.117", 0x019C, 0x0A84) || entry_is("RSOUND.117", 0x023E, 0x08AA)) return a->seg[S_CS] == cs && a->ip == (entry_is("ISOUND.117", 0x019C, 0x0A84) ? 0x07E0 : 0x0606) && a->r[R_SP] == (uint16_t)(entry_sp - 4);
     if (entry_is("ISOUND.117", 0x019C, 0x0A8D) || entry_is("RSOUND.117", 0x023E, 0x08B3)) return a->seg[S_CS] == cs && a->ip == (entry_is("ISOUND.117", 0x019C, 0x0A8D) ? 0x0A8E : 0x08B4) && a->r[R_SP] == entry_sp;
@@ -50077,6 +50094,9 @@ FL_NOINLINE static int fixture_chunk_27(fixture_ctx *fx)
 #undef XRAND
 #undef XW16
 #undef XW8
+    }
+    if ((!strcmp(o->module,"ISOUND.117") && o->seg==0x019C && (o->ip==0x09AA || o->ip==0x09B4 || o->ip==0x09B5)) || (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && (o->ip==0x07D0 || o->ip==0x07DA || o->ip==0x07DB))) {
+        seg[S_SS]=0x6000; r[R_SP]=(uint16_t)(0x3000+((unsigned)s&0x0FFE));
     }
     if ((!strcmp(o->module,"ISOUND.117") && o->seg==0x019C && (o->ip==0x0A81 || o->ip==0x0A84 || o->ip==0x0A8D || o->ip==0x0AC4 || o->ip==0x0AC7 || o->ip==0x0ADB || o->ip==0x0ADF || o->ip==0x0AE4 || o->ip==0x0AE5)) || (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && (o->ip==0x08A7 || o->ip==0x08AA || o->ip==0x08B3 || o->ip==0x08EA || o->ip==0x08ED || o->ip==0x0901 || o->ip==0x0905 || o->ip==0x090A || o->ip==0x090B))) {
         seg[S_SS]=0x6000; r[R_SP]=(uint16_t)(0x3000+((unsigned)s&0x0FFE));
