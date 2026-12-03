@@ -92738,6 +92738,36 @@ static int sfx_alt_timer_step(machine_t *m)
     c->ip = (uint16_t)(b + (x86_cond(c, 5) ? 0x46 : 0x14)); c->icount++;
     return 1;
 }
+/* Alternate timer ISR: fetch a sample and restore the interrupted DS:SI. */
+static int sfx_alt_timer_sample(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t b = c->ip >= 0x0900 ? 0x0946 : 0x076C;
+    const uint16_t cs = c->seg[S_CS];
+    if (c->ip == b) {
+        if (!room(c, 13)) return 0;
+        set_r8(c, R_AL, mem_read8(c, phys(cs, (uint16_t)(b + 1))));
+        mem_write8(c, phys(cs, (uint16_t)(b - 9)), get_r8(c, R_AL));
+        c->r[R_AX] = c->r[R_SI];
+        seg_write16(c, cs, (uint16_t)(b + 0x30), c->r[R_AX]);
+        c->r[R_AX] = c->seg[S_DS];
+        seg_write16(c, cs, (uint16_t)(b + 0x2B), c->r[R_AX]);
+        c->r[R_SI] = seg_read16(c, cs, (uint16_t)(b + 0x13));
+        c->r[R_AX] = seg_read16(c, cs, (uint16_t)(b + 0x16));
+        c->seg[S_DS] = c->r[R_AX];
+        x86_lods(c, 0, c->seg[S_DS]);
+        mem_write8(c, phys(cs, (uint16_t)(b - 0x0F)), get_r8(c, R_AL));
+        alu_op(c, 7, c->r[R_SI], seg_read16(c, cs, (uint16_t)(b + 0x21)), 1);
+        c->ip = (uint16_t)(b + (x86_cond(c, 4) ? 0x3C : 0x25));
+        c->icount += 13; return 1;
+    }
+    if (c->ip != (uint16_t)(b + 0x25) || !room(c, 4)) return 0;
+    seg_write16(c, cs, (uint16_t)(b + 0x13), c->r[R_SI]);
+    c->r[R_AX] = seg_read16(c, cs, (uint16_t)(b + 0x2B));
+    c->seg[S_DS] = c->r[R_AX];
+    c->r[R_SI] = seg_read16(c, cs, (uint16_t)(b + 0x30));
+    c->ip = (uint16_t)(b + 0x32); c->icount += 4; return 1;
+}
 /* Alternate timer ISR: send EOI, then restore AX from its patched immediate. */
 static int sfx_alt_timer_tail(machine_t *m)
 {
@@ -120854,11 +120884,15 @@ static const recomp_override MATCHED[] = {
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x0A5B, asound_117_adlib_pit_setup_prefix, "AdLib OPL setup and PIT0 mode-control prefix; hand back after the wake at 0AC4", 1 },
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x0A48, asound_117_sound_effect_restore_tail, "Sound-effect restore tail: restore speaker gate, program and zero PIT counter 2, enable interrupts, and return", 1 },
     { "matched", "SETUP.EXE", SETUP_47304, 0x0000, 0x0CB2, setup_open_create_close_request, "call the open, create and close request helpers, preserving their stack arguments and return values", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0946, sfx_alt_timer_sample, "alternate sound timer ISR sample", 3 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x096B, sfx_alt_timer_sample, "alternate sound timer ISR sample", 3 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0932, sfx_alt_timer_step, "alternate sound timer ISR step", 3 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x093A, sfx_alt_timer_step, "alternate sound timer ISR step", 3 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0978, sfx_alt_timer_tail, "alternate sound timer ISR tail", 3 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x097C, sfx_alt_timer_tail, "alternate sound timer ISR tail", 3 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0BC4, sfx_save_int8_vector, "sound-effect engine: save the INT 8 vector once (state byte CS:[0748] = 66h) into CS:[0BBC]", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x076C, sfx_alt_timer_sample, "alternate sound timer ISR sample", 3 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0791, sfx_alt_timer_sample, "alternate sound timer ISR sample", 3 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0758, sfx_alt_timer_step, "alternate sound timer ISR step", 3 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0760, sfx_alt_timer_step, "alternate sound timer ISR step", 3 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x079E, sfx_alt_timer_tail, "alternate sound timer ISR tail", 3 },
