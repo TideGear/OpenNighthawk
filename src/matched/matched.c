@@ -92931,6 +92931,34 @@ static int asound_log_timer_noise_head(machine_t *m)
     c->r[R_BX] = (uint16_t)x86_shift(c, 1, c->r[R_BX], 1, 1);
     ds_put(c, 0x03CE, c->r[R_BX]); c->icount += 13; c->ip = 0x044B; return 1;
 }
+/* Select and prepare the two optional AdLib noise-frequency writes. */
+static int asound_log_timer_noise_channels(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (c->ip == 0x044B || c->ip == 0x0463) {
+        const int first = c->ip == 0x044B;
+        if (!room(c, 2)) return 0;
+        (void)alu_op(c, 7, ds_get8(c, first ? 0x050C : 0x050D), 0, 0);
+        c->icount += 2;
+        c->ip = first ? (x86_cond(c, 4) ? 0x0463 : 0x0452) : (x86_cond(c, 4) ? 0x047C : 0x046A);
+        return 1;
+    }
+    if (c->ip == 0x0452) {
+        if (!room(c, 4)) return 0;
+        c->r[R_BX] = (uint16_t)alu_op(c, 6, c->r[R_BX], 0xFFFF, 1);
+        c->r[R_BX] = (uint16_t)alu_op(c, 4, c->r[R_BX], ds_get(c, 0x050E), 1);
+        c->r[R_BX] = (uint16_t)alu_op(c, 0, c->r[R_BX], ds_get(c, 0x0432), 1);
+        set_r8(c, R_AL, ds_get8(c, 0x0514)); c->icount += 4; c->ip = 0x0460; return 1;
+    }
+    if (c->ip == 0x046A) {
+        if (!room(c, 4)) return 0;
+        c->r[R_BX] = ds_get(c, 0x03CE);
+        c->r[R_BX] = (uint16_t)alu_op(c, 4, c->r[R_BX], ds_get(c, 0x0510), 1);
+        c->r[R_BX] = (uint16_t)alu_op(c, 0, c->r[R_BX], ds_get(c, 0x0434), 1);
+        set_r8(c, R_AL, ds_get8(c, 0x0515)); c->icount += 4; c->ip = 0x0479; return 1;
+    }
+    return 0;
+}
 /* Wait for BIOS floppy motors to stop, yielding at the original poll head. */
 static int asound_log_wait_floppy(machine_t *m)
 {
@@ -121120,6 +121148,10 @@ static int vgame_130d_031b(machine_t *m)
 }
 
 static const recomp_override MATCHED[] = {
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x044B, asound_log_timer_noise_channels, "AdLib LOG: timer ISR noise channels", 1 },
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x0452, asound_log_timer_noise_channels, "AdLib LOG: timer ISR noise channels", 1 },
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x0463, asound_log_timer_noise_channels, "AdLib LOG: timer ISR noise channels", 1 },
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x046A, asound_log_timer_noise_channels, "AdLib LOG: timer ISR noise channels", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x042F, asound_log_timer_noise_head, "AdLib LOG: timer ISR noise head", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x0430, asound_log_timer_noise_head, "AdLib LOG: timer ISR noise head", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x00C1, asound_log_wait_floppy, "AdLib LOG: floppy wait or channel continuation", 1 },
