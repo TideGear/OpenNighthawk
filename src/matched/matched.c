@@ -93147,6 +93147,27 @@ static int sfx_start_remaining(machine_t *m)
     }
     return 0;
 }
+/* Small retained fragments in PLAYER and END. */
+static int player_fragment(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 2)) return 0;
+    if (c->ip == 0x15B1) {
+        x86_mul16(c, c->r[R_CX]);
+        c->r[R_DX] = (uint16_t)alu_op(c, 0, c->r[R_DX], c->r[R_BX], 1);
+        c->ip = 0x15B5;
+    } else if (c->ip == 0x1B9B) {
+        (void)alu_op(c, 7, get_r8(c, R_AL), 0x4E, 0);
+        c->ip = x86_cond(c, 5) ? 0x1BA5 : 0x1B9F;
+    } else return 0;
+    c->icount += 2; return 1;
+}
+static int end_push_fragment(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 1)) return 0;
+    cpu_push16(c, ds_get(c, 0x55B8)); c->ip = 0x18B2; c->icount++; return 1;
+}
 /* DOS result helpers: follow carry, normalize return values, restore frame. */
 static int end_dos_result_fragment(machine_t *m)
 {
@@ -93184,7 +93205,7 @@ static int end_prologue_fragment(machine_t *m)
     if (!room(c, 1)) return 0;
     if (c->ip == 0x0276) {
         c->r[R_SP] = (uint16_t)alu_op(c, 5, c->r[R_SP], 4, 1); c->ip = 0x0279;
-    } else if (c->ip == 0x14CF || c->ip == 0x4182) {
+    } else if (c->ip == 0x14CF || c->ip == 0x4182 || c->ip == 0x4F92) {
         c->r[R_BP] = c->r[R_SP]; c->ip += 2;
     } else return 0;
     c->icount++; return 1;
@@ -121913,6 +121934,10 @@ static const recomp_override MATCHED[] = {
     { "matched", "START.EXE", START_47304, 0x0000, 0x9685, start_option_mask_arm, "set startup option mask", 1 },
     { "matched", "START.EXE", START_47304, 0x0000, 0x968A, start_option_mask_arm, "set startup option mask", 1 },
     { "matched", "START.EXE", START_47304, 0x0000, 0x968F, start_option_mask_arm, "set startup option mask", 1 },
+    { "matched", "PLAYER.EXE", PLAYER_47304, 0x0000, 0x15B1, player_fragment, "PLAYER multiply fragment", 1 },
+    { "matched", "PLAYER.EXE", PLAYER_47304, 0x0000, 0x1B9B, player_fragment, "PLAYER option compare fragment", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x18AE, end_push_fragment, "END push argument fragment", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x4F92, end_prologue_fragment, "END prologue instruction", 1 },
     { "matched", "END.EXE", END_47304, 0x0000, 0x548A, end_dos_result_fragment, "END DOS result helper", 1 },
     { "matched", "END.EXE", END_47304, 0x0000, 0x5490, end_dos_result_fragment, "END DOS result helper", 1 },
     { "matched", "END.EXE", END_47304, 0x0000, 0x5493, end_dos_result_fragment, "END DOS result helper", 1 },

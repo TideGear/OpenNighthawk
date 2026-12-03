@@ -6,9 +6,7 @@ DSWAP	013F7	8	unreviewed
 DSWAP	02C30	5	unreviewed
 DSWAP	02C3A	10	unreviewed
 DSWAP	02CF3	5	unreviewed
-END	018AE	2	unreviewed
 END	03FE7	40	unreviewed
-END	04F92	1	unreviewed
 END	0849E	5	unreviewed
 END	084A8	5	unreviewed
 END	0856B	5	unreviewed
@@ -24,8 +22,6 @@ MPS_LOGO	00E28	14	unreviewed
 MPS_LOGO	00E59	14	unreviewed
 MPS_LOGO	00EC9	28	unreviewed
 MPS_LOGO	01561	13	unreviewed
-PLAYER	015B1	1	unreviewed
-PLAYER	01B9B	1	unreviewed
 RSOUND.LOG	00010	6	unreviewed
 SETUP	015F0	16	unreviewed
 SETUP	01E0E	45	unreviewed
