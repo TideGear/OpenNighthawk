@@ -292,8 +292,8 @@
     "creditable_bytes": 165612,
     "supplemental": {
       "basis": "census plus executed and reviewed static code in all 17 game code files",
-      "bytes": 49690,
-      "credited": 49690,
+      "bytes": 49750,
+      "credited": 49750,
       "reviewed_static_bytes": 0,
       "original_reviewed_bytes": 1262,
       "by_module": {
@@ -382,8 +382,8 @@
           "original_reviewed_bytes": 48
         },
         "SETUP": {
-          "bytes": 4014,
-          "credited": 4014,
+          "bytes": 4074,
+          "credited": 4074,
           "reviewed_static_bytes": 0,
           "original_reviewed_bytes": 102
         },
@@ -415,14 +415,14 @@
       "matched_route_run": 160820,
       "stays_original_reviewed": 3087,
       "score": 1.0,
-      "fixture_only": 54409,
+      "fixture_only": 54469,
       "remaining": 0,
       "original_awaiting_review": 0,
-      "reviewed_entries": 2001,
+      "reviewed_entries": 2002,
       "checklist": {
-        "bytes": 54409,
+        "bytes": 54469,
         "with_reviewed_entry": 48030,
-        "without_reviewed_entry": 6379,
+        "without_reviewed_entry": 6439,
         "by_class": {
           "credited": {
             "with_reviewed_entry": 28180,
@@ -430,15 +430,15 @@
           },
           "supp-credited": {
             "with_reviewed_entry": 19850,
-            "without_reviewed_entry": 6362
+            "without_reviewed_entry": 6422
           }
         }
       },
       "crosscheck": {
-        "previous_scope_distinct": 215229,
+        "previous_scope_distinct": 215289,
         "denominator_in_previous_scope": 160820,
         "denominator_outside_previous_scope": 3087,
-        "previous_scope_occurrences": 215302,
+        "previous_scope_occurrences": 215362,
         "previous_scope_shared_row_bytes": 73
       },
       "by_module": {
@@ -600,10 +600,10 @@
           "denominator": 3689,
           "matched_route_run": 3436,
           "stays_original_reviewed": 253,
-          "fixture_only": 4738,
+          "fixture_only": 4798,
           "remaining": 0,
           "original_awaiting_review": 0,
-          "not_in_denominator": 4738,
+          "not_in_denominator": 4798,
           "not_in_denominator_reviewed": 4719,
           "in_previous_scope": 3436
         },
@@ -634,22 +634,22 @@
     "p2v2": {
       "basis": "every instruction byte the translator finds (route-seeded), the routes ran, reviewed static code or a matched body covers, in the 17 game code files",
       "universe": 222386,
-      "excluded": 3433,
-      "denominator": 218953,
-      "credited": 218891,
-      "remaining": 62,
-      "score": 0.9997168342064279,
+      "excluded": 3435,
+      "denominator": 218951,
+      "credited": 218951,
+      "remaining": 0,
+      "score": 1.0,
       "kinds": {
         "matched_route": 160820,
-        "matched_fixture_only": 54409,
+        "matched_fixture_only": 54469,
         "original_by_design": 3662,
         "dead_certified": 3114,
-        "data_reviewed": 319,
+        "data_reviewed": 321,
         "machine_option_only": 0,
         "probable_dead": 0,
         "needs_route": 0,
         "other_reviewed": 0,
-        "unreviewed": 62
+        "unreviewed": 0
       },
       "by_module": {
         "ASOUND.117": {
@@ -729,11 +729,10 @@
         },
         "SETUP": {
           "matched_route": 3436,
-          "matched_fixture_only": 4738,
+          "matched_fixture_only": 4798,
           "original_by_design": 317,
           "dead_certified": 42,
-          "data_reviewed": 74,
-          "unreviewed": 62
+          "data_reviewed": 76
         },
         "START": {
           "matched_route": 36508,

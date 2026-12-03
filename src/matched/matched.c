@@ -115783,6 +115783,76 @@ leave:
     return 1;
 }
 
+/* 01E1:0000 and 01E1:0012: SETUP's bootstrap. Entry 0000 saves eight registers, loads ES from AX, DS from CS and
+ * sets the pass count [39] to 2; both entries then XOR the 0514h bytes at CS:0050.. with the low byte of their
+ * offsets (the loop at 0019 is parked and left to the original when the room runs out), and decrement the pass
+ * count: not yet zero goes to the media check at 0050, zero pops DX, BX, stores SP at SS:[BX], pops BX and DI
+ * and goes on to the original epilogue at 002B. */
+static int setup_bootstrap_pass(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (c->ip == 0x0000) {
+        if (!room(c, 12)) return 0;
+        cpu_push16(c, c->r[R_BP]); cpu_push16(c, c->seg[S_DS]); cpu_push16(c, c->seg[S_ES]);
+        cpu_push16(c, c->r[R_SI]); cpu_push16(c, c->r[R_DI]); cpu_push16(c, c->r[R_BX]);
+        cpu_push16(c, c->r[R_CX]); cpu_push16(c, c->r[R_DX]);
+        c->seg[S_ES] = c->r[R_AX];
+        seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_SP] - 2u), c->seg[S_CS]);   /* PUSH CS / POP DS leaves CS below SP */
+        c->seg[S_DS] = c->seg[S_CS];
+        seg_write16(c, c->seg[S_DS], 0x0039, 2);
+        c->icount += 12;
+    }
+    SM4_NEED(3, 0x0012);
+    c->r[R_BX] = 0x0050;
+    c->r[R_CX] = 0x0514;
+    c->icount += 3;
+    for (;;) {                                                    /* 0019 */
+        SM4_NEED(3, 0x0019);
+        const uint8_t b = (uint8_t)alu_op(c, 6, ds_get8(c, c->r[R_BX]), (uint8_t)c->r[R_BX], 0);
+        mem_write8(c, phys(c->seg[S_DS], c->r[R_BX]), b);
+        c->r[R_BX] = (uint16_t)alu_inc(c, c->r[R_BX], 1);
+        c->r[R_CX] = (uint16_t)(c->r[R_CX] - 1u);
+        c->icount += 3;
+        if (c->r[R_CX] == 0) break;
+    }
+    SM4_NEED(2, 0x001E);
+    {
+        const uint16_t v = (uint16_t)alu_dec(c, seg_read16(c, c->seg[S_DS], 0x0039), 1);
+        seg_write16(c, c->seg[S_DS], 0x0039, v);
+        c->icount += 2;
+    }
+    if (!(c->flags & F_ZF)) { c->ip = 0x0050; return 1; }
+    SM4_NEED(5, 0x0024);
+    c->r[R_DX] = cpu_pop16(c);
+    c->r[R_BX] = cpu_pop16(c);
+    seg_write16(c, c->seg[S_SS], c->r[R_BX], c->r[R_SP]);
+    c->r[R_BX] = cpu_pop16(c);
+    c->r[R_DI] = cpu_pop16(c);
+    c->icount += 5;
+    c->ip = 0x002B;
+    return 1;
+}
+
+/* 01E1:003F: far-callable wrapper: save BP, DS, SI and DI, load BP from the first argument, call the disk check
+ * at 0141, restore and return far. */
+static int setup_media_wrapper_003f(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 8)) return 0;
+    cpu_push16(c, c->r[R_BP]);
+    c->r[R_BP] = c->r[R_SP];
+    cpu_push16(c, c->seg[S_DS]); cpu_push16(c, c->r[R_SI]); cpu_push16(c, c->r[R_DI]);
+    c->r[R_BP] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 6u));
+    c->icount += 6;
+    if (!guest_call(m, 0x0141, 0x004B)) return 1;
+    SM4_NEED(5, 0x004B);
+    c->r[R_DI] = cpu_pop16(c); c->r[R_SI] = cpu_pop16(c);
+    c->seg[S_DS] = cpu_pop16(c); c->r[R_BP] = cpu_pop16(c);
+    far_ret(c);
+    c->icount += 5;
+    return 1;
+}
+
 /* 01E1:0050: the media check, entered from the bootstrap (DS = CS, the eight saved registers on the stack). The
  * default drive's media byte (INT 21h AH=1Bh, read at DS:BX) F8h means a fixed disk: drive 0 (A:); else the
  * current drive (AH=19h). Up to five rounds: a drive above B: is refused (AX = 0101h); otherwise sector 1 of
@@ -123989,6 +124059,9 @@ static const recomp_override MATCHED[] = {
     { "matched", "SETUP.EXE", SETUP_47304, 0x0000, 0x0A70, setup_random_range_00a70, "scaled random range via 17B0, 1870 and 1942", 1 },
     { "matched", "SETUP.EXE", SETUP_47304, 0x0000, 0x0C1E, setup_arm_00c1e, "DOS AH=09h print arm at 0C1E", 1 },
     { "matched", "SETUP.EXE", SETUP_47304, 0x0000, 0x0B9D, p2fs_setup_dos_exit_00b9d, "terminal error exit: DOS 4C00h at 0B9D", 1 },
+    { "matched", "SETUP.EXE", SETUP_47304, 0x01E1, 0x0000, setup_bootstrap_pass, "bootstrap first pass: save registers, XOR the block at 0050, hand to the media check or the epilogue", 1 },
+    { "matched", "SETUP.EXE", SETUP_47304, 0x01E1, 0x0012, setup_bootstrap_pass, "bootstrap second pass: XOR the block again, hand to the media check or the epilogue", 1 },
+    { "matched", "SETUP.EXE", SETUP_47304, 0x01E1, 0x003F, setup_media_wrapper_003f, "far wrapper around the disk check at 0141", 2 },
     { "matched", "SETUP.EXE", SETUP_47304, 0x01E1, 0x0050, p2fs_media_verify_0050, "media check (decoded): drive, sector-1 reads with retries, disk check, prompts; bootstrap's second pass or exit 4CFFh", 1 },
     { "matched", "SETUP.EXE", SETUP_47304, 0x01E1, 0x0141, p2fs_media_check_disk_0141, "media check (decoded): save the DOS vector, media byte, volume label name, unusual-sector checks", 1 },
     { "matched", "SETUP.EXE", SETUP_47304, 0x01E1, 0x01C2, p2fs_media_sector_check_01c2, "media check (decoded): read the unusual sector with size code 6, reread sector 3, compare, reset and retry", 1 },

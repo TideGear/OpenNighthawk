@@ -606,6 +606,7 @@ static const struct { const char *module; uint16_t seg, ip, frame; } LIVE_FRAMES
     { "SETUP.EXE", 0x0237, 0x0094, 0x000E }, /* joystick poll after its STI, in 005C's frame: seven saved registers */
     { "SETUP.EXE", 0x0000, 0x174B, 0x0006 }, /* p2fs: exit's returning tail in _cexit's frame: saved DI, SI, BP under the return address */
     { "SETUP.EXE", 0x0000, 0x172B, 0x0002 }, /* p2fs: exit's null-check arm: its saved CX word sits under the return address */
+    { "SETUP.EXE", 0x01E1, 0x0012, 0x0010 }, /* p2fs: bootstrap second pass: its eight saved registers */
     { "SETUP.EXE", 0x01E1, 0x0050, 0x0010 }, /* p2fs: media check, entered from the bootstrap: its eight saved registers */
     { "SETUP.EXE", 0x01E1, 0x022C, 0x0002 }, /* p2fs: media sector check's code-1 arm, in 01C2's frame: the loop count */
     { "MPS_LOGO.EXE", 0x0146, 0x148B, 0x0002 }, /* integer formatter digit loop: the CX saved at the head sits under the return address */
@@ -4328,6 +4329,9 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "SETUP.EXE", 0x0000, 0x0A70, 0x001C, 12, 12, "scaled random range via 17B0, 1870 and 1942" },
     { "SETUP.EXE", 0x0000, 0x0C1E, 0x0004, 2, 2, "DOS AH=09h print arm at 0C1E", 0x0C22, 2 },
     { "SETUP.EXE", 0x0000, 0x0B9D, 0x0005, 2, 2, "terminal error exit: DOS 4C00h at 0B9D", 0x0BA2, 2 },
+    { "SETUP.EXE", 0x01E1, 0x0000, 0x002B, 25, 20, "bootstrap first pass" }, /* entry 0000 stores [39]=2 then decrements once, so its epilogue arm (5 insns) is reached only from entry 0012 */
+    { "SETUP.EXE", 0x01E1, 0x0012, 0x0019, 13, 8, "bootstrap second pass" },
+    { "SETUP.EXE", 0x01E1, 0x003F, 0x0011, 12, 7, "far wrapper around the disk check" },
     { "SETUP.EXE", 0x01E1, 0x0050, 0x007E, 59, 58, "media check (decoded) 0050" },
     { "SETUP.EXE", 0x01E1, 0x0141, 0x0081, 55, 1, "media check (decoded) 0141" },
     { "SETUP.EXE", 0x01E1, 0x01C2, 0x008A, 62, 1, "media check (decoded) 01C2" },
@@ -4564,6 +4568,10 @@ static const struct { const char *module; uint16_t seg, ip, end; } PROGRAM_ENDS[
 static const struct { const char *module; uint16_t seg, ip, target; } FATAL_JUMPS[] = {
     { "PLAYER.EXE", 0x0000, 0x1AD4, 0x1A91 }, /* formatter literal-character arm */
     { "PLAYER.EXE", 0x0000, 0x1ADF, 0x1A91 }, /* formatter field-start arm */
+    { "SETUP.EXE", 0x01E1, 0x0000, 0x0050 },  /* bootstrap first pass: hand to the media check */
+    { "SETUP.EXE", 0x01E1, 0x0000, 0x002B },  /* bootstrap first pass: epilogue */
+    { "SETUP.EXE", 0x01E1, 0x0012, 0x0050 },  /* bootstrap second pass: hand to the media check */
+    { "SETUP.EXE", 0x01E1, 0x0012, 0x002B },  /* bootstrap second pass: epilogue */
     { "DSWAP.EXE", 0x0000, 0x0723, 0x076F },  /* write far buffer: the carry arm jumps to the fatal handler, the success arm returns to the fixture's planted RET there */
     { "MPS_LOGO.EXE", 0x00DA, 0x0088, 0x000E },  /* overlay stub: CALL 000E */
     { "MPS_LOGO.EXE", 0x00DA, 0x00B9, 0x000E },  /* overlay stub: CALL 000E */
@@ -5177,6 +5185,11 @@ static int wait_prefix_boundary(const cpu_t *a, uint16_t cs, uint16_t entry_sp)
     /* SETUP's decoded media check hands successful execution to the original
      * bootstrap at 0012, which re-encodes the region. Compare at that exact
      * handoff, before the original changes bytes the matched body describes. */
+    /* The bootstrap passes end at the media check (0050) or at the original epilogue (002B). */
+    if (entry_is("SETUP.EXE", 0x01E1, 0x0000))
+        return a->seg[S_CS] == cs && ((a->ip == 0x0050 && a->r[R_SP] == (uint16_t)(entry_sp - 16)) || (a->ip == 0x002B && a->r[R_SP] == (uint16_t)(entry_sp - 8)));
+    if (entry_is("SETUP.EXE", 0x01E1, 0x0012))
+        return a->seg[S_CS] == cs && ((a->ip == 0x0050 && a->r[R_SP] == (uint16_t)(entry_sp - 0x10)) || (a->ip == 0x002B && a->r[R_SP] == (uint16_t)(entry_sp - 8)));
     if (entry_is("SETUP.EXE", 0x01E1, 0x0050))
         return a->seg[S_CS] == cs && a->r[R_SP] == (uint16_t)(entry_sp - 0x10) &&
                (a->ip == 0x0012 ||
@@ -61987,7 +62000,7 @@ static int fixture_chunk_43(fixture_ctx *fx)
         seg[S_ES] = (uint16_t)(0x3000 + (XRAND() & 0x1FFF));
         flags = (uint16_t)(flags & (0xFFFFu ^ F_DF));
         if (o->ip == 0x02DA && (sub & 1)) flags |= F_DF;
-        XW16(cs, 0x0039, 1);                                       /* the bootstrap's pass count after its first pass */
+        XW16(cs, 0x0039, (o->ip == 0x0012 && !(s & 1)) ? 2 : 1);   /* the bootstrap's pass count after its first pass (the second-pass entry also takes the count 2) */
         g_p2fs_bios_cs = cs;
         XW16(cs, 0x003B, 0xFF00); XW16(cs, 0x003D, cs);
         XW16(0, 0x0040, 0xFD00); XW16(0, 0x0042, cs);              /* INT 10h */
@@ -62062,6 +62075,8 @@ static int fixture_chunk_43(fixture_ctx *fx)
         }
         if (o->ip == 0x022C)
             XW16(seg[S_SS], (uint16_t)(r[R_SP] - 4), 1 + XRAND() % 3);   /* 01C2's loop count */
+        if (o->ip == 0x003F)                                         /* the wrapper's argument (far frame: IP, CS, then the word) is the drive the disk check takes in BP */
+            XW16(seg[S_SS], (uint16_t)(r[R_SP] + 4), (uint16_t)(mode <= 1 ? (sub & 1) : (XRAND() % 4)));
     }
 #undef XJMP_RET
 #undef XSTUB_BX_AX
@@ -64011,6 +64026,13 @@ int main(int argc, char **argv)
             const size_t window = (!strcmp(o->module, "F117.COM") && o->seg == 0 && o->ip == 0x03CB) ? (size_t)g_span :   /* its variables follow the code at 04E5 and are written when DS = CS */
             (reach + 8u > g_span ? (size_t)reach + 8u : g_span);
             int self_changed = memcmp(g_mem[0] + self, g_pristine + self, window) != 0;
+            if (self_changed && g_nc_enc && (entry_is("SETUP.EXE", 0x01E1, 0x0000) || entry_is("SETUP.EXE", 0x01E1, 0x0012))) {
+                /* The bootstrap writes its pass count at 0039 and transforms the block from 0050 on; the whole-memory comparison checks both. */
+                const uint32_t c39 = phys(cs, 0x0039), blk = phys(cs, 0x0050);
+                self_changed = 0;
+                for (size_t k = 0; k < window && !self_changed; k++)
+                    if (self + k != c39 && self + k != c39 + 1 && self + k < blk && g_mem[0][self + k] != g_pristine[self + k]) self_changed = 1;
+            }
             if (self_changed && g_nc_enc && entry_is("SETUP.EXE", 0x01E1, 0x0050)) {
                 /* The media check writes its drive number to the extended
                  * FCB at 00DC, in the gap between the decoded code rows.
