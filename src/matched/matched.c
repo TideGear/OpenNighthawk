@@ -93096,6 +93096,57 @@ static int sfx_shutdown_tail(machine_t *m)
     }
     return 0;
 }
+/* The mirrored sound-effect start paths hand off calls and install the timer vector. */
+static int sfx_start_remaining(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const int isnd = c->ip >= 0x0A81;
+    const uint16_t b = isnd ? 0x0A81 : 0x08A7, off = (uint16_t)(c->ip - b);
+    if (off == 0 || off == 0x43) {
+        if (!room(c, 1)) return 0;
+        cpu_push16(c, (uint16_t)(c->ip + 3));
+        c->ip = off == 0 ? (isnd ? 0x0A4B : 0x0871) : (isnd ? 0x0A1D : 0x0843);
+        c->icount++; return 1;
+    }
+    if (off == 3) {
+        if (!room(c, 3)) return 0;
+        mem_write16(c, phys(c->seg[S_CS], isnd ? 0x0752 : 0x0572), c->r[R_BX]);
+        x86_push_reg(c, R_BX); cpu_push16(c, (uint16_t)(b + 0x0C));
+        c->ip = isnd ? 0x07E0 : 0x0606; c->icount += 3; return 1;
+    }
+    if (off == 0x0C) {
+        if (!room(c, 1)) return 0;
+        c->r[R_BX] = cpu_pop16(c); c->ip = (uint16_t)(b + 0x0D); c->icount++; return 1;
+    }
+    if (off == 0x46) {
+        if (!room(c, 8)) return 0;
+        cpu_push16(c, c->seg[S_ES]); c->r[R_AX] = (uint16_t)alu_op(c, 6, c->r[R_AX], c->r[R_AX], 1);
+        c->seg[S_ES] = c->r[R_AX]; c->r[R_AX] = mem_read16(c, phys(c->seg[S_CS], (uint16_t)(b + 0x4C)));
+        mem_write16(c, phys(c->seg[S_ES], 0x0022), c->r[R_AX]); c->r[R_AX] = isnd ? 0x0932 : 0x0758;
+        mem_write16(c, phys(c->seg[S_ES], 0x0020), c->r[R_AX]); c->seg[S_ES] = cpu_pop16(c);
+        c->icount += 8; c->ip = (uint16_t)(b + 0x5A); return 1;
+    }
+    if (off == 0x5A) {
+        if (!room(c, 2 + IO_SLACK(1))) return 0;
+        set_r8(c, R_AL, 0xFC); c->icount++;
+        x86_out(c, 0x21, 0); c->icount++;
+        c->ip = (uint16_t)(b + 0x5E); return 1;
+    }
+    if (off == 0x5E) {
+        if (!room(c, 3)) return 0;
+        c->icount += 2; set_flag(c, F_DF, 0); c->icount++;
+        c->ip = (uint16_t)(b + 0x63); return 1;
+    }
+    if (off == 0x63) {
+        if (!room(c, 1)) return 0;
+        x86_sti(c); c->icount++; c->ip = (uint16_t)(b + 0x64); return 1;
+    }
+    if (off == 0x64) {
+        if (!room(c, 1)) return 0;
+        near_ret(c); c->icount++; return 1;
+    }
+    return 0;
+}
 /* Wait for BIOS floppy motors to stop, yielding at the original poll head. */
 static int asound_log_wait_floppy(machine_t *m)
 {
@@ -121285,6 +121336,24 @@ static int vgame_130d_031b(machine_t *m)
 }
 
 static const recomp_override MATCHED[] = {
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0A81, sfx_start_remaining, "Sound effect driver: start continuation", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0A84, sfx_start_remaining, "Sound effect driver: start continuation", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0A8D, sfx_start_remaining, "Sound effect driver: start continuation", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0AC4, sfx_start_remaining, "Sound effect driver: start continuation", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0AC7, sfx_start_remaining, "Sound effect driver: start continuation", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0ADF, sfx_start_remaining, "Sound effect driver: start continuation", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0905, sfx_start_remaining, "Sound effect driver: start continuation", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0ADB, sfx_start_remaining, "Sound effect driver: start continuation", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0AE4, sfx_start_remaining, "Sound effect driver: start continuation", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0AE5, sfx_start_remaining, "Sound effect driver: start continuation", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x08A7, sfx_start_remaining, "Sound effect driver: start continuation", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x08AA, sfx_start_remaining, "Sound effect driver: start continuation", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x08B3, sfx_start_remaining, "Sound effect driver: start continuation", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x08EA, sfx_start_remaining, "Sound effect driver: start continuation", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x08ED, sfx_start_remaining, "Sound effect driver: start continuation", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0901, sfx_start_remaining, "Sound effect driver: start continuation", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x090A, sfx_start_remaining, "Sound effect driver: start continuation", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x090B, sfx_start_remaining, "Sound effect driver: start continuation", 1 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0BAA, sfx_shutdown_tail, "Sound effect driver: finish shutdown", 1 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0BAF, sfx_shutdown_tail, "Sound effect driver: finish shutdown", 1 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0BB4, sfx_shutdown_tail, "Sound effect driver: finish shutdown", 2 },
