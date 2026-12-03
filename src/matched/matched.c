@@ -92855,6 +92855,31 @@ static int sfx_shutdown_ports(machine_t *m)
     c->ip = (uint16_t)(b + (off == 0 ? 9 : off == 9 ? 17 : off == 17 ? 25 : off == 25 ? 34 : 44));
     return 1;
 }
+/* Roland LOG helpers emit a channel message through the independently matched byte writer. */
+static int rsound_log_channel_message(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t e = c->ip;
+    if (e != 0x04BD && e != 0x050B) return 0;
+    if (!room(c, 1)) return 0;
+    if (!guest_call(m, 0x0310, (uint16_t)(e + 3))) return 1;
+    if (e == 0x04BD) {
+        static const uint8_t bytes[] = { 7, 0, 0x7B };
+        for (unsigned i = 0; i < 3; i++) {
+            const uint16_t at = (uint16_t)(0x04C0 + 5 * i);
+            SM4_NEED(2, at);
+            set_r8(c, R_BL, bytes[i]); c->icount++;
+            if (!guest_call(m, 0x0310, (uint16_t)(at + 5))) return 1;
+        }
+        SM4_NEED(2, 0x04CF);
+        set_r8(c, R_BL, 0); c->icount += 2; c->ip = 0x0310; return 1;
+    }
+    SM4_NEED(2, 0x050E);
+    set_r8(c, R_BL, 7); c->icount++;
+    if (!guest_call(m, 0x0310, 0x0513)) return 1;
+    SM4_NEED(2, 0x0513);
+    set_r8(c, R_BL, get_r8(c, R_BH)); c->icount += 2; c->ip = 0x0310; return 1;
+}
 /* AdLib LOG initialization after the register reset loop. */
 static int asound_log_init_records(machine_t *m)
 {
@@ -121096,6 +121121,8 @@ static const recomp_override MATCHED[] = {
     { "matched", "MPS_LOGO.EXE", MPS_LOGO_47304, 0x0146, 0x111D, mps_logo_format_dispatch, "the formatter's conversion dispatch, character and string arms", 1 },
     { "matched", "MPS_LOGO.EXE", MPS_LOGO_47304, 0x0146, 0x103B, mps_logo_format_literal_char, "the formatter's ordinary character: one copy to the stream", 1 },
     { "matched", "MPS_LOGO.EXE", MPS_LOGO_47304, 0x0146, 0x1046, mps_logo_format_conversion_init, "the formatter's conversion state reset (flags, width, sign, precision)", 1 },
+    { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x04BD, rsound_log_channel_message, "Roland LOG: send channel message", 1 },
+    { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x050B, rsound_log_channel_message, "Roland LOG: send channel message", 1 },
     { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x03A2, rsound_log_mpu_reset_wait_ack, "Roland driver MPU-401 reset: with interrupts off, up to five times write FFh to port DS:[00FAh]+1 and wait for status bit 7 clear (65535 reads), read the base port for the acknowledge FEh; on an acknowledge pause DS:[0304h] LOOP passes and AX = 0, else AX = 52h; STI and stop there (POPF_STOPS); the RET at 03D8 stays original continuation code", 1 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0D07, rsound_117_mpu_reset_wait_ack, "Roland overlay MPU-401 reset: with interrupts off, up to five times send FFh to port 331h and wait for status bit 7 clear (65535 reads), read 330h for the acknowledge FEh; on an acknowledge pause DS:[1524h] LOOP passes and AX = 0, else AX = 52h; STI and stop there (POPF_STOPS); the RET at 0D3A stays original continuation code", 1 },
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x0A17, asound_117_pit_counter2_sync_start, "AdLib overlay: run the PIT/AdLib set-up routine 0A5B, start the speaker timer with control byte 94h and counter byte 96h (0B57), then latch PIT counter 2 (control 80h) and read it until the reading rises above the one before (the counter wrapped), and return with interrupts off", 1 },

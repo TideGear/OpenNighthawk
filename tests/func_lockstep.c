@@ -1487,6 +1487,8 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "ASOUND.LOG", 0x02F6, 0x02F6, 0x002B },
     { "ASOUND.LOG", 0x0249, 0x0249, 0x006C },
     { "ASOUND.LOG", 0x0300, 0x0300, 0x0021 },
+    { "RSOUND.LOG", 0x04BD, 0x04BD, 0x0017 },
+    { "RSOUND.LOG", 0x050B, 0x050B, 0x000D },
     { "RSOUND.LOG", 0x0310, 0x0310, 0x0039 },
     { "RSOUND.LOG", 0x02D4, 0x02D4, 0x0032 },
     { "RSOUND.117", 0x0C7C, 0x0C7C, 0x0032 },
@@ -3271,6 +3273,8 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "RSOUND.117", 0x023E, 0x0C43, 0x002F, 23, 23, "MPU-401 command write: wait 331h bit 6 clear, send BL to 331h, wait 330h to answer FEh; AX 1 acknowledged, 0 timed out" },
     { "RSOUND.117", 0x023E, 0x0C7C, 0x0032, 27, 27, "MPU-401 byte write: wait 331h bit 6 clear, send BL to 330h, then wait for 331h bit 7 (data ready) draining 330h; AX 1 sent, 0 timed out" },
     { "RSOUND.LOG", 0x0000, 0x02D4, 0x0032, 24, 24, "Roland driver: MPU-401 command write: wait status port (base DS:[00FA] + 1) bit 6 clear, send BL there, wait the data port to answer FEh; AX 1 acknowledged, 0 timed out" },
+    { "RSOUND.LOG", 0x0000, 0x04BD, 0x0017, 9, 9, "Roland LOG: send channel reset message", 0x0310, 0xFFFFFFFFu },
+    { "RSOUND.LOG", 0x0000, 0x050B, 0x000D, 5, 5, "Roland LOG: send channel volume message", 0x0310, 0xFFFFFFFFu },
     { "RSOUND.LOG", 0x0000, 0x0310, 0x0039, 29, 29, "Roland driver: MPU-401 byte write: wait status port (base DS:[00FA] + 1) bit 6 clear, send BL to the base port, then wait for status bit 7 (data ready) draining the base port; AX 1 sent, 0 timed out" },
     { "ASOUND.LOG", 0x0000, 0x0249, 0x006C, 33, 33, "AdLib LOG: initialize channel records", 0x02B5, 33 },
     { "ASOUND.LOG", 0x0000, 0x0300, 0x0021, 15, 15, "AdLib driver: OPL2 register write, AL = register, BL = value: shadow it at [0516h+reg], delay [03D2h] passes, out 388h, delay [03D4h] passes, out 389h" },
@@ -4943,6 +4947,7 @@ static int wait_prefix_boundary(const cpu_t *a, uint16_t cs, uint16_t entry_sp)
     if (entry_is("RSOUND.117", 0x023E, 0x06D1)) return a->seg[S_CS] == cs && a->ip == 0x06DE && a->r[R_SP] == entry_sp;
     if (entry_is("ISOUND.117", 0x019C, 0x0B57)) return a->seg[S_CS] == cs && a->ip == 0x0B5C && a->r[R_SP] == entry_sp;
     if (entry_is("RSOUND.117", 0x023E, 0x097D)) return a->seg[S_CS] == cs && a->ip == 0x0982 && a->r[R_SP] == entry_sp;
+    if (entry_is("RSOUND.LOG", 0x0000, 0x04BD) || entry_is("RSOUND.LOG", 0x0000, 0x050B)) return a->seg[S_CS] == cs && a->ip == 0x0310 && a->r[R_SP] == entry_sp;
     if (entry_is("ASOUND.LOG", 0x0000, 0x0249)) return a->seg[S_CS] == cs && a->ip == 0x02B5 && a->r[R_SP] == entry_sp;
     if (entry_is("ISOUND.117", 0x019C, 0x0B7E)) return a->seg[S_CS] == cs && a->ip == 0x0B87 && a->r[R_SP] == (uint16_t)(entry_sp - 4);
     if (entry_is("ISOUND.117", 0x019C, 0x0B87)) return a->seg[S_CS] == cs && a->ip == 0x0B8F && a->r[R_SP] == (uint16_t)(entry_sp - 4);
@@ -49857,6 +49862,18 @@ FL_NOINLINE static int fixture_chunk_27(fixture_ctx *fx)
             else { g_io_force[1].port=base_;g_io_force[1].and_=0xFFFF;g_io_force[1].or_=0x01; g_cap_hint=700000; }         /* ready on the hash, then the second wait times out */
         }
 #undef XPICK
+#undef XRAND
+#undef XW16
+#undef XW8
+    }
+    if (!strcmp(o->module,"RSOUND.LOG") && o->seg==0x0000 && (o->ip==0x04BD || o->ip==0x050B)) {
+#define XW8(s_,o_,v_) do { uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
+#define XW16(s_,o_,v_) do { uint16_t v__=(uint16_t)(v_);uint16_t o__=(uint16_t)(o_);XW8((s_),o__,v__);XW8((s_),(uint16_t)(o__+1),v__>>8); } while(0)
+        uint32_t rng_=(uint32_t)routine_seed(seed,o)+(uint32_t)s*2654435761u;
+#define XRAND() (rng_=rng_*1664525u+1013904223u,rng_>>16)
+        seg[S_DS]=0x4000; seg[S_SS]=0x6000; r[R_SP]=(uint16_t)(0x3000+2*(XRAND()%0x1000));
+        r[R_BX]=(uint16_t)XRAND(); XW16(seg[S_DS],0x00FA,0x0330);
+        g_io_force[0].port=0x0331; g_io_force[0].and_=0xFFBF; g_io_force[0].or_=0x80;
 #undef XRAND
 #undef XW16
 #undef XW8
