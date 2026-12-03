@@ -189,9 +189,9 @@
       {
         "item": "Remastered: the owner has looked and approved",
         "weight": 1.0,
-        "done": 0.0,
+        "done": 1.0,
         "kind": "estimate",
-        "evidence": "The owner's own check (visual confirmation is the owner's)."
+        "evidence": "2 Dec 2026: owner: approves Remastered so far (\"pretty awesome now\"); later reports go to docs/owner-issues.md. The owner's own check (visual confirmation is the owner's)."
       },
       {
         "item": "In-game settings menu for every option now set by command line or .ini; SETUP's joystick and sound-driver questions answered from the settings (option to show them)",
