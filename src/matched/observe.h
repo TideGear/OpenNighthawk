@@ -132,6 +132,7 @@ void observe_pending_restore(const void *src);
 void observe_pending_clear(void);
 
 /* Register the hooks on the original's own entry points (once). */
+int observe_lib_other(machine_t *m); /* shared graphics-entry hook, also called by matched thunks */
 void observe_register(void);
 
 #endif

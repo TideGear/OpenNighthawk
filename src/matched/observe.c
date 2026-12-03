@@ -1104,7 +1104,7 @@ static int hook_lib_copy(machine_t *m)
  * between two captured primitives is known, and so a pending capture is
  * closed before an uncaptured primitive draws over its pixels (a library
  * capture only: VGAME's fill calls entry 46 while it paints). */
-static int hook_lib_other(machine_t *m)
+int observe_lib_other(machine_t *m)
 {
     line_flush(m);                         /* not the fill's rows: the fill itself calls entries mid-paint */
     const f117_observer *o = g_f117_observer;
@@ -1212,7 +1212,7 @@ void observe_register(void)
         for (unsigned i = 0; i < sizeof OBSERVERS / sizeof OBSERVERS[0]; i++)
             if (OBSERVERS[i].seg == 0x1E42 && OBSERVERS[i].ip == ip) taken = 1;
         if (taken) continue;
-        others[n] = (recomp_override){ "observe", "VGAME.EXE", VGAME_47304, 0x1E42, ip, hook_lib_other,
+        others[n] = (recomp_override){ "observe", "VGAME.EXE", VGAME_47304, 0x1E42, ip, observe_lib_other,
                                        "graphics entry (observer)", 1 };
         recomp_override_add(&others[n]);
         n++;

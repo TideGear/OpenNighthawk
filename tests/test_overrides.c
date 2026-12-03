@@ -6,6 +6,7 @@
 #include "inputlog.h"
 #include "fixes.h"
 #include "observe.h"
+#include "matched.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -205,6 +206,47 @@ static void check_observer(void)
     CHECK(!memcmp(&m.cpu, &saved, sizeof saved));
     CHECK(fnv1a64(m.mem, MEM_SIZE) == all_memory);
     observe_set(NULL);
+}
+
+static int graphics_calls, graphics_entry;
+static uint64_t graphics_clock;
+static void graphics_seen(void *u, uint64_t clock, char kind, const int32_t *v, int n)
+{
+    (void)u;
+    CHECK(kind == 'X' && n == 3);
+    graphics_calls++; graphics_entry = v[0]; graphics_clock = clock;
+}
+
+/* The matched thunk must emit the same entry record before its far jump,
+ * and a declined thunk must not emit one. */
+static void check_observed_graphics_thunks(void)
+{
+    static const f117_observer observer = { 0, 0, 0, graphics_seen };
+    static const uint16_t ips[] = { 0x021E, 0x0228, 0x022D };
+    const cpu_t saved = m.cpu;
+    observe_set(&observer);
+    for (unsigned k = 0; k < sizeof ips / sizeof ips[0]; k++) {
+        const recomp_override *o = NULL;
+        for (unsigned i = 0; i < matched_count(); i++) {
+            const recomp_override *candidate = matched_entry(i);
+            if (!strcmp(candidate->module, "VGAME.EXE") && candidate->seg == 0x1E42 && candidate->ip == ips[k]) o = candidate;
+        }
+        CHECK(o != NULL);
+        if (!o) continue;
+        m.cpu.seg[S_CS] = 0x2000; m.cpu.ip = ips[k];
+        m.cpu.icount = 100; m.cpu.stop_at = 100;
+        const uint32_t a = phys(0x2000, ips[k]);
+        m.mem[a + 1] = 0x34; m.mem[a + 2] = 0x12;
+        m.mem[a + 3] = 0x78; m.mem[a + 4] = 0x56;
+        const int before = graphics_calls;
+        CHECK(o->fn(&m) == 0 && graphics_calls == before);
+        m.cpu.stop_at = 101;
+        CHECK(o->fn(&m) == 1);
+        CHECK(graphics_calls == before + 1 && graphics_entry == (ips[k] - 0x011A) / 5 && graphics_clock == 100);
+        CHECK(m.cpu.ip == 0x1234 && m.cpu.seg[S_CS] == 0x5678 && m.cpu.icount == 101);
+    }
+    observe_set(NULL);
+    m.cpu = saved;
 }
 
 static int edge_calls, edge_n;
@@ -524,12 +566,13 @@ int main(int argc, char **argv)
 
     check_observer();
     check_edge_snapshot();
+    check_observed_graphics_thunks();
     check_override_capacity();
     check_replaced_override_report();
     /* No two of the real tables' entries share a place, except where the matched routine calls the
      * observer itself (vgame_horizon_bands, vgame_model_edge_spans and vgame_model_poly_finish): at one address only the
      * first that applies runs, and a merge once left two observer hooks idle this way. */
-    static const char *const deliberate[] = { "VGAME.EXE 0000:1450", "VGAME.EXE 0000:2F9D", "VGAME.EXE 130D:004A", "VGAME.EXE 130D:0116", "VGAME.EXE 120A:0B3B", "VGAME.EXE 0FB2:01E6", "VGAME.EXE 120A:00CF", "VGAME.EXE 1377:004C", "VGAME.EXE 1377:0055", "VGAME.EXE 1377:005E", NULL };
+    static const char *const deliberate[] = { "VGAME.EXE 0000:1450", "VGAME.EXE 0000:2F9D", "VGAME.EXE 130D:004A", "VGAME.EXE 130D:0116", "VGAME.EXE 120A:0B3B", "VGAME.EXE 0FB2:01E6", "VGAME.EXE 120A:00CF", "VGAME.EXE 1377:004C", "VGAME.EXE 1377:0055", "VGAME.EXE 1377:005E", "VGAME.EXE 1E42:021E", "VGAME.EXE 1E42:0228", "VGAME.EXE 1E42:022D", NULL };
     observe_register();
     fixes_register();
     CHECK(recomp_override_duplicates(stdout, deliberate) == 0);

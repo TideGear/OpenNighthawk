@@ -104920,6 +104920,14 @@ static int dswap_patched_far_jump_thunk(machine_t *m)
     return 1;
 }
 
+/* The graphics slots share their entry with the passive library observer. */
+static int vgame_observed_far_jump_thunk(machine_t *m)
+{
+    if (!room(&m->cpu, 1)) return 0;
+    observe_lib_other(m);
+    return dswap_patched_far_jump_thunk(m);
+}
+
 /* END.EXE 05FA:23FA and twenty-eight more, far: a five-byte JMP FAR thunk (EA, offset, segment) in the jump table
  * at 05FA:23FA..2606 that the program calls with CALL FAR (or reaches by JMP FAR) to enter a library routine.
  * The table is filled at run time: the EXE ships every entry as EA 0000:0000, a loader step writes each
@@ -123769,6 +123777,9 @@ static const recomp_override MATCHED[] = {
     { "matched", "VGAME.EXE", VGAME_47304, 0x1377, 0x0055, vgame_1377_dispatch_thunk, "far dispatch thunk via [85F2]+6", 2 },
     { "matched", "VGAME.EXE", VGAME_47304, 0x1377, 0x005E, vgame_1377_dispatch_thunk, "far dispatch thunk via [85F2]+8", 2 },
     { "matched", "VGAME.EXE", VGAME_47304, 0x14C2, 0x00D8, st4_pop_di_bp_retf, "restore DI/BP and far return at 14C2:00D8", 2 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x1E42, 0x021E, vgame_observed_far_jump_thunk, "observed graphics entry: runtime patched far jump", 2 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x1E42, 0x0228, vgame_observed_far_jump_thunk, "observed graphics entry: runtime patched far jump", 2 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x1E42, 0x022D, vgame_observed_far_jump_thunk, "observed graphics entry: runtime patched far jump", 2 },
     { "matched", "VGAME.EXE", VGAME_47304, 0x1E42, 0x02EB, dswap_patched_far_jump_thunk, "jump-table entry: far jump through the operand the loader patched in", 2 },
     { "matched", "VGAME.EXE", VGAME_47304, 0x1E42, 0x02DC, dswap_patched_far_jump_thunk, "jump-table entry: far jump through the operand the loader patched in", 2 },
     { "matched", "VGAME.EXE", VGAME_47304, 0x1E42, 0x02E1, dswap_patched_far_jump_thunk, "jump-table entry: far jump through the operand the loader patched in", 2 },
