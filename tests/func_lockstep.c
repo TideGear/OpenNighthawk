@@ -2457,6 +2457,7 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "RSOUND.LOG", 0x03D8, 0x03D8, 0x0001 },
     { "DSWAP.EXE", 0x078E, 0x078E, 0x0002 },
     { "END.EXE", 0x4393, 0x4393, 0x000D },
+    { "END.EXE", 0x4399, 0x4399, 0x0007 },
     { "END.EXE", 0x43A0, 0x43A0, 0x0026 },
     { "END.EXE", 0x4D50, 0x4D50, 0x0001 },
     { "END.EXE", 0x4DD1, 0x4DD1, 0x0001 },
@@ -2485,6 +2486,7 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "SETUP.EXE", 0x11AE, 0x11AE, 0x0001 },
     { "SETUP.EXE", 0x11DD, 0x11DD, 0x0001 },
     { "START.EXE", 0x8427, 0x8427, 0x000D },
+    { "START.EXE", 0x842D, 0x842D, 0x0007 },
     { "START.EXE", 0x8434, 0x8434, 0x0026 },
     { "START.EXE", 0x8E6C, 0x8E6C, 0x0001 },
     { "START.EXE", 0x8EDB, 0x8EDB, 0x0001 },
@@ -4092,6 +4094,7 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "RSOUND.LOG", 0x0000, 0x03D8, 0x0001, 1, 1, "near return tail at 03D8" },
     { "DSWAP.EXE", 0x0000, 0x078E, 0x0002, 1, 1, "DOS exit INT 21h at 078E", 0x0790, 1 },
     { "END.EXE", 0x0000, 0x4393, 0x000D, 5, 5, "clear timer flag 50CC and enter vertical-retrace wait", 0x4399, 5 },
+    { "END.EXE", 0x0000, 0x4399, 0x0007, 2, 2, "wait for the timer flag an interrupt handler sets", 0x43A0, 0xFFFFFFFFu },
     { "END.EXE", 0x0000, 0x43A0, 0x0026, 14, 14, "upload queued VGA DAC palette blocks via INT 10h 1012h" },
     { "END.EXE", 0x0000, 0x4D50, 0x0001, 1, 1, "near return tail at 4D50" },
     { "END.EXE", 0x0000, 0x4DD1, 0x0001, 1, 1, "near return tail at 4DD1" },
@@ -4120,6 +4123,7 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "SETUP.EXE", 0x0000, 0x11AE, 0x0001, 1, 1, "near return tail at 11AE" },
     { "SETUP.EXE", 0x0000, 0x11DD, 0x0001, 1, 1, "near return tail at 11DD" },
     { "START.EXE", 0x0000, 0x8427, 0x000D, 5, 5, "clear timer flag ADFC and enter vertical-retrace wait", 0x842D, 5 },
+    { "START.EXE", 0x0000, 0x842D, 0x0007, 2, 2, "wait for the timer flag an interrupt handler sets", 0x8434, 0xFFFFFFFFu },
     { "START.EXE", 0x0000, 0x8434, 0x0026, 14, 14, "upload queued VGA DAC palette blocks via INT 10h 1012h" },
     { "START.EXE", 0x0000, 0x8E6C, 0x0001, 1, 1, "near return tail at 8E6C" },
     { "START.EXE", 0x0000, 0x8EDB, 0x0001, 1, 1, "near return tail at 8EDB" },
@@ -5241,6 +5245,8 @@ static int wait_prefix_boundary(const cpu_t *a, uint16_t cs, uint16_t entry_sp)
     if (entry_is("RSOUND.117", 0x023E, 0x06BC)) return a->seg[S_CS] == cs && a->ip == 0x06D1 && a->r[R_SP] == entry_sp;
     if (entry_is("RSOUND.117", 0x023E, 0x06D1)) return a->seg[S_CS] == cs && a->ip == 0x06DE && a->r[R_SP] == entry_sp;
     if (entry_is("ISOUND.117", 0x019C, 0x0B57)) return a->seg[S_CS] == cs && a->ip == 0x0B5C && a->r[R_SP] == entry_sp;
+    if (entry_is("END.EXE", 0x0000, 0x4399)) return a->seg[S_CS] == cs && a->ip == 0x43A0 && a->r[R_SP] == entry_sp;
+    if (entry_is("START.EXE", 0x0000, 0x842D)) return a->seg[S_CS] == cs && a->ip == 0x8434 && a->r[R_SP] == entry_sp;
     if (entry_is("RSOUND.117", 0x023E, 0x097D)) return a->seg[S_CS] == cs && a->ip == 0x0982 && a->r[R_SP] == entry_sp;
     if (entry_is("RSOUND.LOG", 0x0000, 0x04BD) || entry_is("RSOUND.LOG", 0x0000, 0x050B)) return a->seg[S_CS] == cs && a->ip == 0x0310 && a->r[R_SP] == entry_sp;
     if (entry_is("START.EXE", 0x0000, 0x966C) || entry_is("START.EXE", 0x0000, 0x9671) || entry_is("START.EXE", 0x0000, 0x9676) || entry_is("START.EXE", 0x0000, 0x967B) || entry_is("START.EXE", 0x0000, 0x9680) || entry_is("START.EXE", 0x0000, 0x9685) || entry_is("START.EXE", 0x0000, 0x968A) || entry_is("START.EXE", 0x0000, 0x968F)) return a->seg[S_CS] == cs && a->ip == 0x96A1 && a->r[R_SP] == entry_sp;
@@ -49697,6 +49703,7 @@ FL_NOINLINE static int fixture_chunk_27(fixture_ctx *fx)
             r[R_DX]=XPICK(3)?0x0042:0x0061;
             r[R_CX]=(uint16_t)((r[R_CX]&0x00FFu)|((XPICK(3)?1u:(XRAND()&0xFFu))<<8));
             XW16(cs,(uint16_t)(b_+0x39),XPICK(2)?(uint16_t)(r[R_SI]+1):(uint16_t)XRAND());
+            XW8(cs,(uint16_t)(b_+0x33),XRAND());                       /* the sample rate: the driver patches the operand of MOV CH,imm */
         }
         if(o->ip==(uint16_t)(b_+0x45)){
             XW16(cs,(uint16_t)(b_+0x4A),isnd_?0x0752:0x0572);

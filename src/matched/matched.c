@@ -93538,7 +93538,7 @@ static int sfx_isr_group(machine_t *m)
         if (!x86_cond(c, 4)) goto_8f9 = 1;
         else {
             SM4_NEED(5, (uint16_t)(b + 0x2B + 7));
-            set_r8(c, R_CH, 0xFF);
+            set_r8(c, R_CH, mem_read8(c, phys(cs, (uint16_t)(b + 0x33))));       /* the sample rate, patched into the operand */
             x86_lods(c, 0, c->seg[S_DS]);
             set_r8(c, R_BL, get_r8(c, R_AL));
             alu_op(c, 7, c->r[R_SI], seg_read16(c, cs, (uint16_t)(b + 0x39)), 1);
@@ -111451,6 +111451,25 @@ static int st4_dac_wait_prefix(machine_t *m, uint16_t flag_off, uint16_t wait_ip
 static int end_dac_wait_prefix(machine_t *m) { return st4_dac_wait_prefix(m, 0x50CC, 0x4399); }
 static int start_dac_wait_prefix(machine_t *m) { return st4_dac_wait_prefix(m, 0xADFC, 0x842D); }
 
+/* The wait itself: TEST byte [flag],FFh / JE back, until an interrupt handler sets the flag. Nothing but an event can
+ * change the flag, so every pass that fits before the next one is taken at once. The front end spends most of its
+ * time here, and the region holding the loop is never run translated (overrides are placed in it). */
+static int st4_dac_wait_loop(machine_t *m, uint16_t flag_off)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 2)) return 0;
+    alu_op(c, 4, ds_get8(c, flag_off), 0xFF, 0);
+    if (x86_cond(c, 4)) {
+        c->icount += (c->stop_at - c->icount) / 2 * 2;
+        return 1;
+    }
+    c->icount += 2;
+    c->ip = (uint16_t)(c->ip + 7);
+    return 1;
+}
+static int end_dac_wait_loop(machine_t *m) { return st4_dac_wait_loop(m, 0x50CC); }
+static int start_dac_wait_loop(machine_t *m) { return st4_dac_wait_loop(m, 0xADFC); }
+
 static int st4_dac_upload_loop(machine_t *m, uint16_t table_off, uint16_t count_off, uint16_t loop_ip, uint16_t done_ip)
 {
     cpu_t *c = &m->cpu;
@@ -123828,6 +123847,7 @@ static const recomp_override MATCHED[] = {
     { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x03D8, st4_near_ret_only, "near return tail at 03D8", 1 },
     { "matched", "DSWAP.EXE", DSWAP_47304, 0x0000, 0x078E, st4_int21_only, "DOS exit INT 21h at 078E", 1 },
     { "matched", "END.EXE", END_47304, 0x0000, 0x4393, end_dac_wait_prefix, "clear timer flag 50CC and enter vertical-retrace wait", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x4399, end_dac_wait_loop, "wait for the timer flag an interrupt handler sets", 1 },
     { "matched", "END.EXE", END_47304, 0x0000, 0x43A0, end_dac_upload_loop, "upload queued VGA DAC palette blocks via INT 10h 1012h", 1 },
     { "matched", "END.EXE", END_47304, 0x0000, 0x4D50, st4_near_ret_only, "near return tail at 4D50", 1 },
     { "matched", "END.EXE", END_47304, 0x0000, 0x4DD1, st4_near_ret_only, "near return tail at 4DD1", 1 },
@@ -123856,6 +123876,7 @@ static const recomp_override MATCHED[] = {
     { "matched", "SETUP.EXE", SETUP_47304, 0x0000, 0x11AE, st4_near_ret_only, "near return tail at 11AE", 1 },
     { "matched", "SETUP.EXE", SETUP_47304, 0x0000, 0x11DD, st4_near_ret_only, "near return tail at 11DD", 1 },
     { "matched", "START.EXE", START_47304, 0x0000, 0x8427, start_dac_wait_prefix, "clear timer flag ADFC and enter vertical-retrace wait", 1 },
+    { "matched", "START.EXE", START_47304, 0x0000, 0x842D, start_dac_wait_loop, "wait for the timer flag an interrupt handler sets", 1 },
     { "matched", "START.EXE", START_47304, 0x0000, 0x8434, start_dac_upload_loop, "upload queued VGA DAC palette blocks via INT 10h 1012h", 1 },
     { "matched", "START.EXE", START_47304, 0x0000, 0x8E6C, st4_near_ret_only, "near return tail at 8E6C", 1 },
     { "matched", "START.EXE", START_47304, 0x0000, 0x8EDB, st4_near_ret_only, "near return tail at 8EDB", 1 },

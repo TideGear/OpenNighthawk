@@ -165,6 +165,15 @@ def headless(engine, data, work, name, args, extra, route, exe=None, env=None):
     return int(m.group(1)), m.group(2), int(interp.group(1)) if interp else -1, checkpoints, save, os.path.join(rundir, "run.log")
 
 
+# A matched routine placed inside a translated region sends the rest of that region to the interpreter, with the same
+# results but several times slower (START.EXE's timer wait: a third of the clock, choppy menus, 3 Dec 2026). Healthy runs are under 3%.
+MAX_INTERPRETED = 0.10
+
+
+def mostly_translated(clock, interpreted):
+    return interpreted <= MAX_INTERPRETED * clock
+
+
 # ---- cached interpreter results ---------------------------------------------
 # The interpreter's run of a route is a pure function of the game files, the
 # route and the interpreter's own code (the CPU, the machine, the runner and
@@ -685,6 +694,7 @@ def main():
             by_lead = {r: (interp[r], done[k]) for k, r in enumerate(leads)}
         else:
             by_lead = {r: (done[2 * k], done[2 * k + 1]) for k, r in enumerate(leads)}
+        slow = []
         for g in groups:
             ri, rr = by_lead[g[0]]
             same = ri[:2] == rr[:2] and ri[3] == rr[3]
@@ -702,11 +712,15 @@ def main():
                 print("  %-20s interp %d/%s  recomp %d/%s (%d interpreted)  %s" % (
                     name, ri[0], ri[1], rr[0], rr[1], rr[2], "IDENTICAL" if same else "DIFFERENT"))
                 print("    %d checkpoints compared" % len(ri[3]))
+                if not mostly_translated(rr[0], rr[2]):
+                    slow.append(name)
         if a.interp_cache:
             print("  interpreter results: %d reused, %d run" % (cache_stats["hit"], cache_stats["miss"]))
         lap("parity")
         if bad:
             sys.exit("%d route(s) differ between the engines" % bad)
+        if slow:
+            sys.exit("over %d%% of the clock interpreted (find it with F117R_MISS_PROFILE=1): %s" % (100 * MAX_INTERPRETED, ", ".join(slow)))
         lockstep_checks = () if a.no_lockstep else (
                 (6, "insn", "every translated instruction against the interpreter",
                  "translated instructions differ from the interpreter"),

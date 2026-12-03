@@ -453,11 +453,16 @@ int recomp_override_step(machine_t *m)
             } else if (in->img && at < in->img_len && c->mem[lin] != in->img[at]) return 0;
         }
         if (is_parity(o) && g_shadow_off) return 0;
-        const uint64_t limit = c->stop_at, charged = c->charged;
+        const uint64_t limit = c->stop_at, charged = c->charged, clock0 = c->icount;
+        const uint16_t ip0 = c->ip, sp0 = c->r[R_SP];
         c->io_cross = 0;
         if (is_parity(o) && g_shadow_on && c->icount >= g_shadow_lo && c->icount < g_shadow_hi) {
             if (!shadow_run(m, o)) return -1;
         } else if (!o->fn(m)) return -1;
+        /* A routine that found no room and stopped at its own entry did nothing. Reported as a step, it would be
+         * dispatched here again for ever (a wait loop with one clock left before the next event: RSOUND.117 097D
+         * froze the start of a mission). The original instruction runs instead, as when it declines. */
+        if (o->matched && c->icount == clock0 && c->ip == ip0 && c->seg[S_CS] == cs && c->r[R_SP] == sp0) return -1;
         /* A matched routine claims room before it runs, so its instructions
          * cannot carry the clock past a limit nothing moved: one that does
          * ran through an event the original would have taken inside it. Time

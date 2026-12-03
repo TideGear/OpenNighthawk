@@ -229,5 +229,11 @@ class InterpreterCache(unittest.TestCase):
         self.assertIsNone(gate.cached_interp(cache, "k", "r", rundir, route), "an old entry is not trusted")
 
 
+class InterpretedShare(unittest.TestCase):
+    def test_the_choppy_menus_fail_and_a_healthy_run_passes(self):
+        self.assertFalse(gate.mostly_translated(2000000000, 650208923))
+        self.assertTrue(gate.mostly_translated(2000000000, 17521337))
+
+
 if __name__ == "__main__":
     unittest.main()
