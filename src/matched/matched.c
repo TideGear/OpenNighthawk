@@ -93147,6 +93147,36 @@ static int sfx_start_remaining(machine_t *m)
     }
     return 0;
 }
+/* DOS result helpers: follow carry, normalize return values, restore frame. */
+static int end_dos_result_fragment(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (c->ip == 0x548A) {
+        if (x86_cond(c, 3)) { if (!room(c, 1)) return 0; c->ip = 0x5484; c->icount++; return 1; }
+        if (!room(c, 3)) return 0;
+        x86_push_reg(c, R_AX); cpu_push16(c, 0x5490); c->ip = 0x54AA; c->icount += 3; return 1;
+    }
+    if (c->ip == 0x5490) {
+        if (!room(c, 2)) return 0;
+        c->r[R_AX] = cpu_pop16(c);
+        set_r8(c, R_AH, (uint8_t)alu_op(c, 6, get_r8(c, R_AH), get_r8(c, R_AH), 0));
+        c->ip = 0x5493; c->icount += 2; return 1;
+    }
+    if (c->ip == 0x5497) {
+        if (x86_cond(c, 3)) { if (!room(c, 1)) return 0; c->ip = 0x54A0; c->icount++; return 1; }
+        if (!room(c, 2)) return 0;
+        cpu_push16(c, 0x549C); c->ip = 0x54AA; c->icount += 2; return 1;
+    }
+    if (c->ip == 0x549C) {
+        if (!room(c, 2)) return 0;
+        c->r[R_AX] = 0xFFFF; c->r[R_DX] = 0xFFFF; c->ip = 0x54A0; c->icount += 2; return 1;
+    }
+    if (c->ip == 0x5493 || c->ip == 0x54A0) {
+        if (!room(c, 3)) return 0;
+        c->r[R_SP] = c->r[R_BP]; c->r[R_BP] = cpu_pop16(c); near_ret(c); c->icount += 3; return 1;
+    }
+    return 0;
+}
 /* Individual END prologue instructions reached at interior boundaries. */
 static int end_prologue_fragment(machine_t *m)
 {
@@ -121883,6 +121913,12 @@ static const recomp_override MATCHED[] = {
     { "matched", "START.EXE", START_47304, 0x0000, 0x9685, start_option_mask_arm, "set startup option mask", 1 },
     { "matched", "START.EXE", START_47304, 0x0000, 0x968A, start_option_mask_arm, "set startup option mask", 1 },
     { "matched", "START.EXE", START_47304, 0x0000, 0x968F, start_option_mask_arm, "set startup option mask", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x548A, end_dos_result_fragment, "END DOS result helper", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x5490, end_dos_result_fragment, "END DOS result helper", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x5493, end_dos_result_fragment, "END DOS result helper", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x5497, end_dos_result_fragment, "END DOS result helper", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x549C, end_dos_result_fragment, "END DOS result helper", 1 },
+    { "matched", "END.EXE", END_47304, 0x0000, 0x54A0, end_dos_result_fragment, "END DOS result helper", 1 },
     { "matched", "END.EXE", END_47304, 0x0000, 0x0276, end_prologue_fragment, "END prologue instruction", 1 },
     { "matched", "END.EXE", END_47304, 0x0000, 0x14CF, end_prologue_fragment, "END prologue instruction", 1 },
     { "matched", "END.EXE", END_47304, 0x0000, 0x4182, end_prologue_fragment, "END prologue instruction", 1 },

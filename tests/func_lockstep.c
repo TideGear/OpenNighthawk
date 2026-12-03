@@ -549,6 +549,9 @@ static const interrupt_frame_fixture *interrupt_frame(const recomp_override *o)
  * bytes below it (saved BP, locals, saved registers), which the fixture fills, so its own pushes
  * do not overwrite locals it reads later. Its RET still comes with SP back at the return address. */
 static const struct { const char *module; uint16_t seg, ip, frame; } LIVE_FRAMES[] = {
+    { "END.EXE", 0x0000, 0x5490, 2 },
+    { "END.EXE", 0x0000, 0x5493, 2 },
+    { "END.EXE", 0x0000, 0x54A0, 2 },
     { "MGRAPHIC.EXE", 0x019C, 0x124D, 4 },
     { "MGRAPHIC.EXE", 0x019C, 0x029D, 6 },
     { "RSOUND.117", 0x023E, 0x0D69, 4 },
@@ -1508,6 +1511,12 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "START.EXE", 0x9685, 0x9685, 0x0005 },
     { "START.EXE", 0x968A, 0x968A, 0x0005 },
     { "START.EXE", 0x968F, 0x968F, 0x0005 },
+    { "END.EXE", 0x548A, 0x548A, 0x0006 },
+    { "END.EXE", 0x5490, 0x5490, 0x0003 },
+    { "END.EXE", 0x5493, 0x5493, 0x0004 },
+    { "END.EXE", 0x5497, 0x5497, 0x0005 },
+    { "END.EXE", 0x549C, 0x549C, 0x0004 },
+    { "END.EXE", 0x54A0, 0x54A0, 0x0004 },
     { "END.EXE", 0x0276, 0x0276, 0x0003 },
     { "END.EXE", 0x14CF, 0x14CF, 0x0002 },
     { "END.EXE", 0x4182, 0x4182, 0x0002 },
@@ -3389,6 +3398,12 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "START.EXE", 0x0000, 0x9685, 0x0005, 2, 2, "startup option mask", 0x96A1, 2 },
     { "START.EXE", 0x0000, 0x968A, 0x0005, 2, 2, "startup option mask", 0x96A1, 2 },
     { "START.EXE", 0x0000, 0x968F, 0x0005, 2, 2, "startup option mask", 0x96A1, 2 },
+    { "END.EXE", 0x0000, 0x548A, 0x0006, 3, 3, "END DOS result", 0x54AA, 0xFFFFFFFFu },
+    { "END.EXE", 0x0000, 0x5490, 0x0003, 2, 2, "END DOS result", 0x5493, 2 },
+    { "END.EXE", 0x0000, 0x5493, 0x0004, 3, 3, "END DOS result" },
+    { "END.EXE", 0x0000, 0x5497, 0x0005, 2, 2, "END DOS result", 0x54AA, 0xFFFFFFFFu },
+    { "END.EXE", 0x0000, 0x549C, 0x0004, 2, 2, "END DOS result", 0x54A0, 2 },
+    { "END.EXE", 0x0000, 0x54A0, 0x0004, 3, 3, "END DOS result" },
     { "END.EXE", 0x0000, 0x0276, 0x0003, 1, 1, "END prologue", 0x0279, 1 },
     { "END.EXE", 0x0000, 0x14CF, 0x0002, 1, 1, "END prologue", 0x14D1, 1 },
     { "END.EXE", 0x0000, 0x4182, 0x0002, 1, 1, "END prologue", 0x4184, 1 },
@@ -4436,6 +4451,8 @@ static const struct { const char *module; uint16_t seg, ip, boundary; } COVERED_
     { "SETUP.EXE", 0x0000, 0x172B, 0x1735 },
 
     { "ISOUND.117", 0x019C, 0x0982, 0x0970 },
+    { "END.EXE", 0x0000, 0x548A, 0x5484 },
+    { "END.EXE", 0x0000, 0x5497, 0x54A0 },
     { "RSOUND.117", 0x023E, 0x07A8, 0x0796 },
     { "RSOUND.117", 0x023E, 0x0F2C, 0x0F2B }, { "RSOUND.117", 0x023E, 0x0F40, 0x0F2B },
 };
@@ -5135,6 +5152,10 @@ static int wait_prefix_boundary(const cpu_t *a, uint16_t cs, uint16_t entry_sp)
     if (entry_is("RSOUND.117", 0x023E, 0x097D)) return a->seg[S_CS] == cs && a->ip == 0x0982 && a->r[R_SP] == entry_sp;
     if (entry_is("RSOUND.LOG", 0x0000, 0x04BD) || entry_is("RSOUND.LOG", 0x0000, 0x050B)) return a->seg[S_CS] == cs && a->ip == 0x0310 && a->r[R_SP] == entry_sp;
     if (entry_is("START.EXE", 0x0000, 0x966C) || entry_is("START.EXE", 0x0000, 0x9671) || entry_is("START.EXE", 0x0000, 0x9676) || entry_is("START.EXE", 0x0000, 0x967B) || entry_is("START.EXE", 0x0000, 0x9680) || entry_is("START.EXE", 0x0000, 0x9685) || entry_is("START.EXE", 0x0000, 0x968A) || entry_is("START.EXE", 0x0000, 0x968F)) return a->seg[S_CS] == cs && a->ip == 0x96A1 && a->r[R_SP] == entry_sp;
+    if (entry_is("END.EXE", 0x0000, 0x548A)) return a->seg[S_CS] == cs && ((a->ip == 0x5484 && a->r[R_SP] == entry_sp) || (a->ip == 0x54AA && a->r[R_SP] == (uint16_t)(entry_sp - 4)));
+    if (entry_is("END.EXE", 0x0000, 0x5490)) return a->seg[S_CS] == cs && a->ip == 0x5493 && a->r[R_SP] == entry_sp;
+    if (entry_is("END.EXE", 0x0000, 0x5497)) return a->seg[S_CS] == cs && ((a->ip == 0x54A0 && a->r[R_SP] == entry_sp) || (a->ip == 0x54AA && a->r[R_SP] == (uint16_t)(entry_sp - 2)));
+    if (entry_is("END.EXE", 0x0000, 0x549C)) return a->seg[S_CS] == cs && a->ip == 0x54A0 && a->r[R_SP] == entry_sp;
     if (entry_is("END.EXE", 0x0000, 0x0276)) return a->seg[S_CS] == cs && a->ip == 0x0279 && a->r[R_SP] == (uint16_t)(entry_sp - 4);
     if (entry_is("END.EXE", 0x0000, 0x14CF)) return a->seg[S_CS] == cs && a->ip == 0x14D1 && a->r[R_SP] == entry_sp;
     if (entry_is("END.EXE", 0x0000, 0x4182)) return a->seg[S_CS] == cs && a->ip == 0x4184 && a->r[R_SP] == entry_sp;
@@ -5332,6 +5353,7 @@ static int run_to_ret(cpu_t *a, uint16_t entry_sp, int kind, int *steps, uint16_
                 if (from_cs == cs && here >= g_end_lo[k] && here < g_end_hi[k] &&
                     !(entry_is("VGAME.EXE", 0x0000, 0xEE8E) && here >= 0xF0CC && here < 0xF0F4) &&
                     !(entry_is("END.EXE", 0x0000, 0x5C6C) && here >= 0x5D3E && here < 0x5DAA) &&
+                    !((entry_is("END.EXE", 0x0000, 0x548A) || entry_is("END.EXE", 0x0000, 0x5490) || entry_is("END.EXE", 0x0000, 0x5493) || entry_is("END.EXE", 0x0000, 0x5497) || entry_is("END.EXE", 0x0000, 0x549C) || entry_is("END.EXE", 0x0000, 0x54A0)) && here >= g_from && here < (uint16_t)(g_from + g_span)) &&
                     !((entry_is("PLAYER.EXE", 0x0000, 0x135A) || entry_is("PLAYER.EXE", 0x0000, 0x1376)) &&
                       here >= 0x1F70 && here < 0x1FD0) &&
                     !(entry_is("DSWAP.EXE", 0x0000, 0x140C) && here >= 0x140C && here < 0x1412) &&
@@ -50158,6 +50180,11 @@ FL_NOINLINE static int fixture_chunk_27(fixture_ctx *fx)
     }
     if (!strcmp(o->module,"START.EXE") && o->seg==0 && (o->ip==0x966C || o->ip==0x9671 || o->ip==0x9676 || o->ip==0x967B || o->ip==0x9680 || o->ip==0x9685 || o->ip==0x968A || o->ip==0x968F)) {
         seg[S_SS]=0x6000; r[R_SP]=(uint16_t)(0x3000+((unsigned)s&0x0FFE));
+    }
+    if (!strcmp(o->module,"END.EXE") && o->seg==0 && (o->ip==0x548A || o->ip==0x5490 || o->ip==0x5493 || o->ip==0x5497 || o->ip==0x549C || o->ip==0x54A0)) {
+        seg[S_SS]=0x6000; r[R_SP]=(uint16_t)(0x3000+((unsigned)s&0x0FFE));
+        r[R_BP]=(uint16_t)(r[R_SP]-4);
+        flags=(uint16_t)((flags & ~F_CF) | ((s&1) ? F_CF : 0));
     }
     if (!strcmp(o->module,"END.EXE") && o->seg==0 && (o->ip==0x0276 || o->ip==0x14CF || o->ip==0x4182)) {
         seg[S_SS]=0x6000; r[R_SP]=(uint16_t)(0x3000+((unsigned)s&0x0FFE));
