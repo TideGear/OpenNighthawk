@@ -123769,6 +123769,7 @@ static const recomp_override MATCHED[] = {
     { "matched", "VGAME.EXE", VGAME_47304, 0x1377, 0x0055, vgame_1377_dispatch_thunk, "far dispatch thunk via [85F2]+6", 2 },
     { "matched", "VGAME.EXE", VGAME_47304, 0x1377, 0x005E, vgame_1377_dispatch_thunk, "far dispatch thunk via [85F2]+8", 2 },
     { "matched", "VGAME.EXE", VGAME_47304, 0x14C2, 0x00D8, st4_pop_di_bp_retf, "restore DI/BP and far return at 14C2:00D8", 2 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x1E42, 0x02EB, dswap_patched_far_jump_thunk, "jump-table entry: far jump through the operand the loader patched in", 2 },
     { "matched", "VGAME.EXE", VGAME_47304, 0x1E42, 0x02DC, dswap_patched_far_jump_thunk, "jump-table entry: far jump through the operand the loader patched in", 2 },
     { "matched", "VGAME.EXE", VGAME_47304, 0x1E42, 0x02E1, dswap_patched_far_jump_thunk, "jump-table entry: far jump through the operand the loader patched in", 2 },
     { "matched", "VGAME.EXE", VGAME_47304, 0x1E42, 0x0313, dswap_patched_far_jump_thunk, "jump-table entry: far jump through the operand the loader patched in", 2 },

@@ -190,6 +190,7 @@ static const struct { const char *module; uint16_t seg, ip; } PATCHED_FAR_JUMPS[
     { "SETUP.EXE", 0x024C, 0x0A72 },
     { "SETUP.EXE", 0x024C, 0x0A77 },
     { "SETUP.EXE", 0x024C, 0x0991 },   /* p2fs: slot 47 (MGRAPHIC entry 47), called far from 05CE, 070A and 0811 */
+    { "VGAME.EXE", 0x1E42, 0x02EB },
     { "VGAME.EXE", 0x1E42, 0x02DC },
     { "VGAME.EXE", 0x1E42, 0x02E1 },
     { "VGAME.EXE", 0x1E42, 0x0313 },
@@ -2488,6 +2489,7 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "VGAME.EXE", 0x0055, 0x0055, 0x0009 },
     { "VGAME.EXE", 0x005E, 0x005E, 0x0009 },
     { "VGAME.EXE", 0x00D8, 0x00D8, 0x0003 },
+    { "VGAME.EXE", 0x02EB, 0x02EB, 0x0005 },
     { "VGAME.EXE", 0x02DC, 0x02DC, 0x0005 },
     { "VGAME.EXE", 0x02E1, 0x02E1, 0x0005 },
     { "VGAME.EXE", 0x0313, 0x0313, 0x0005 },
@@ -4112,6 +4114,7 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "VGAME.EXE", 0x1377, 0x0055, 0x0009, 3, 3, "far dispatch thunk via [85F2]+6" },
     { "VGAME.EXE", 0x1377, 0x005E, 0x0009, 3, 3, "far dispatch thunk via [85F2]+8" },
     { "VGAME.EXE", 0x14C2, 0x00D8, 0x0003, 3, 3, "restore DI/BP and far return at 14C2:00D8" },
+    { "VGAME.EXE", 0x1E42, 0x02EB, 0x0005, 1, 1, "runtime patched far jump" },
     { "VGAME.EXE", 0x1E42, 0x02DC, 0x0005, 1, 1, "jump-table entry: far jump through the operand the loader patched in" },
     { "VGAME.EXE", 0x1E42, 0x02E1, 0x0005, 1, 1, "jump-table entry: far jump through the operand the loader patched in" },
     { "VGAME.EXE", 0x1E42, 0x0313, 0x0005, 1, 1, "jump-table entry: far jump through the operand the loader patched in" },
@@ -56563,7 +56566,7 @@ static const uint8_t stub1_[] = {0x9C,0x50,0x53,0x51,0x52,0x55,0x89,0xE5,0x2E,0x
 #undef XPICK
 #undef XRAND
     }
-    if (!strcmp(o->module,"DSWAP.EXE") && patched_far_jump_row(o->module, o->seg, o->ip)) {
+    if ((!strcmp(o->module,"DSWAP.EXE") || (!strcmp(o->module,"VGAME.EXE") && o->seg==0x1E42 && o->ip==0x02EB)) && patched_far_jump_row(o->module, o->seg, o->ip)) {
         uint32_t rng_=(uint32_t)routine_seed(seed,o)+(uint32_t)s*2654435761u;
 #define XRAND() (rng_=rng_*1664525u+1013904223u,rng_>>16)
 #define XW8(s_,o_,v_) do { const uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
