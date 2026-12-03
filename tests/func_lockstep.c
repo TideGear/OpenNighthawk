@@ -1377,6 +1377,8 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "ISOUND.117", 0x0045, 0x0045, 0x0020 },
     { "ISOUND.117", 0x0978, 0x0978, 0x0004 },
     { "ISOUND.117", 0x097C, 0x097C, 0x0006 },
+    { "ISOUND.117", 0x0932, 0x0932, 0x0008 },
+    { "ISOUND.117", 0x093A, 0x093A, 0x000C },
     { "ISOUND.117", 0x08BC, 0x08BC, 0x0020 },
     { "ISOUND.117", 0x08DC, 0x08DC, 0x000B },
     { "ISOUND.117", 0x08E1, 0x08E1, 0x0006 },
@@ -1388,6 +1390,8 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "ISOUND.117", 0x0901, 0x08F9, 0x0039 },
     { "RSOUND.117", 0x079E, 0x079E, 0x0004 },
     { "RSOUND.117", 0x07A2, 0x07A2, 0x0006 },
+    { "RSOUND.117", 0x0758, 0x0758, 0x0008 },
+    { "RSOUND.117", 0x0760, 0x0760, 0x000C },
     { "RSOUND.117", 0x06E2, 0x06E2, 0x0020 },
     { "RSOUND.117", 0x0702, 0x0702, 0x000B },
     { "RSOUND.117", 0x0707, 0x0707, 0x0006 },
@@ -3287,6 +3291,8 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "RSOUND.117", 0x023E, 0x0997, 0x004B, 34, 34, "sound-effect engine shutdown (far): reprogram the PIT and PIC and the speaker gate, restore the INT 8 vector, set the DOS time and clear the active flag" },
     { "ISOUND.117", 0x019C, 0x0978, 0x0004, 2, 2, "alternate timer: EOI", 0x097C, 2 },
     { "ISOUND.117", 0x019C, 0x097C, 0x0006, 3, 3, "alternate timer: restore AX and IRET" },
+    { "ISOUND.117", 0x019C, 0x0932, 0x0008, 3, 3, "alternate timer: save AX and output sample", 0x093A, 3 },
+    { "ISOUND.117", 0x019C, 0x093A, 0x000C, 5, 5, "alternate timer: step patched counter", 0x0978, 0xFFFFFFFFu },
     { "ISOUND.117", 0x019C, 0x08BC, 0x0020, 14, 14, "sound-effect engine song end: default timer handler back on INT 8 and the active flag set" },
     { "ISOUND.117", 0x019C, 0x08DC, 0x0005, 3, 3, "sound-effect engine default timer handler: PUSH AX, AL = 20h, EOI (the wake)", 0x08E1, 3 },
     { "ISOUND.117", 0x019C, 0x08E1, 0x0006, 4, 4, "sound-effect engine default timer handler tail: JMP, JMP, POP AX, IRET" },
@@ -3298,6 +3304,8 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "ISOUND.117", 0x019C, 0x0901, 0x0031, 15, 15, "sound-effect engine sequencer record chunk: next record, patch the handler cells, then the EOI block", 0x08FE, 0xFFFFFFFFu },
     { "RSOUND.117", 0x023E, 0x079E, 0x0004, 2, 2, "alternate timer: EOI", 0x07A2, 2 },
     { "RSOUND.117", 0x023E, 0x07A2, 0x0006, 3, 3, "alternate timer: restore AX and IRET" },
+    { "RSOUND.117", 0x023E, 0x0758, 0x0008, 3, 3, "alternate timer: save AX and output sample", 0x0760, 3 },
+    { "RSOUND.117", 0x023E, 0x0760, 0x000C, 5, 5, "alternate timer: step patched counter", 0x079E, 0xFFFFFFFFu },
     { "RSOUND.117", 0x023E, 0x06E2, 0x0020, 14, 14, "sound-effect engine song end: default timer handler back on INT 8 and the active flag set" },
     { "RSOUND.117", 0x023E, 0x0702, 0x0005, 3, 3, "sound-effect engine default timer handler: PUSH AX, AL = 20h, EOI (the wake)", 0x0707, 3 },
     { "RSOUND.117", 0x023E, 0x0707, 0x0006, 4, 4, "sound-effect engine default timer handler tail: JMP, JMP, POP AX, IRET" },
@@ -4877,6 +4885,8 @@ static int wait_prefix_boundary(const cpu_t *a, uint16_t cs, uint16_t entry_sp)
     if (entry_is("RSOUND.117", 0x023E, 0x06D1)) return a->seg[S_CS] == cs && a->ip == 0x06DE && a->r[R_SP] == entry_sp;
     if (entry_is("ISOUND.117", 0x019C, 0x0B57)) return a->seg[S_CS] == cs && a->ip == 0x0B5C && a->r[R_SP] == entry_sp;
     if (entry_is("RSOUND.117", 0x023E, 0x097D)) return a->seg[S_CS] == cs && a->ip == 0x0982 && a->r[R_SP] == entry_sp;
+    if (entry_is("ISOUND.117", 0x019C, 0x0932) || entry_is("RSOUND.117", 0x023E, 0x0758)) return a->seg[S_CS] == cs && a->ip == (entry_is("ISOUND.117", 0x019C, 0x0932) ? 0x093A : 0x0760) && a->r[R_SP] == entry_sp;
+    if (entry_is("ISOUND.117", 0x019C, 0x093A) || entry_is("RSOUND.117", 0x023E, 0x0760)) return a->seg[S_CS] == cs && (a->ip == (entry_is("ISOUND.117", 0x019C, 0x093A) ? 0x0946 : 0x076C) || a->ip == (entry_is("ISOUND.117", 0x019C, 0x093A) ? 0x0978 : 0x079E)) && a->r[R_SP] == entry_sp;
     if (entry_is("ISOUND.117", 0x019C, 0x0978) || entry_is("RSOUND.117", 0x023E, 0x079E)) return a->seg[S_CS] == cs && a->ip == (entry_is("ISOUND.117", 0x019C, 0x0978) ? 0x097C : 0x07A2) && a->r[R_SP] == entry_sp;
     if (entry_is("ISOUND.117", 0x019C, 0x09BF) || entry_is("RSOUND.117", 0x023E, 0x07E5)) return a->seg[S_CS] == cs && a->ip == (entry_is("ISOUND.117", 0x019C, 0x09BF) ? 0x09E3 : 0x0809) && a->r[R_SP] == (uint16_t)(entry_sp - 2);
     if (entry_is("ISOUND.117", 0x019C, 0x092D) || entry_is("RSOUND.117", 0x023E, 0x0753)) return a->seg[S_CS] == cs && a->ip == (entry_is("ISOUND.117", 0x019C, 0x092D) ? 0x08F9 : 0x071F) && a->r[R_SP] == entry_sp;
@@ -49207,8 +49217,8 @@ FL_NOINLINE static int fixture_chunk_27(fixture_ctx *fx)
 #undef XW16
 #undef XW8
     }
-    if ((!strcmp(o->module,"ISOUND.117") && o->seg==0x019C && (o->ip==0x08BC || o->ip==0x08DC || o->ip==0x08E1 || o->ip==0x08E7 || o->ip==0x08FE || o->ip==0x0901 || o->ip==0x092D || o->ip==0x0978 || o->ip==0x097C || o->ip==0x09BF || o->ip==0x09E3)) ||
-        (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && (o->ip==0x06E2 || o->ip==0x0702 || o->ip==0x0707 || o->ip==0x070D || o->ip==0x0724 || o->ip==0x0727 || o->ip==0x0753 || o->ip==0x079E || o->ip==0x07A2 || o->ip==0x07E5 || o->ip==0x0809))) {
+    if ((!strcmp(o->module,"ISOUND.117") && o->seg==0x019C && (o->ip==0x08BC || o->ip==0x08DC || o->ip==0x08E1 || o->ip==0x08E7 || o->ip==0x08FE || o->ip==0x0901 || o->ip==0x092D || o->ip==0x0932 || o->ip==0x093A || o->ip==0x0978 || o->ip==0x097C || o->ip==0x09BF || o->ip==0x09E3)) ||
+        (!strcmp(o->module,"RSOUND.117") && o->seg==0x023E && (o->ip==0x06E2 || o->ip==0x0702 || o->ip==0x0707 || o->ip==0x070D || o->ip==0x0724 || o->ip==0x0727 || o->ip==0x0753 || o->ip==0x0758 || o->ip==0x0760 || o->ip==0x079E || o->ip==0x07A2 || o->ip==0x07E5 || o->ip==0x0809))) {
 #define XW8(s_,o_,v_) do { uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
 #define XW16(s_,o_,v_) do { uint16_t v__=(uint16_t)(v_);uint16_t o__=(uint16_t)(o_);XW8((s_),o__,v__);XW8((s_),(uint16_t)(o__+1),v__>>8); } while(0)
         uint32_t rng_=(uint32_t)routine_seed(seed,o)+(uint32_t)s*2654435761u;
@@ -49242,6 +49252,7 @@ FL_NOINLINE static int fixture_chunk_27(fixture_ctx *fx)
             XW16(cs,(uint16_t)(b_+0x39),XRAND());
             r[R_SI]=(uint16_t)XRAND();
         }
+        if(o->ip==(isnd_?0x0932:0x0758) || o->ip==(isnd_?0x093A:0x0760)) { XW8(cs,isnd_?0x0937:0x075D,XRAND()); XW8(cs,isnd_?0x093D:0x0763,XPICK(2)?1:(uint8_t)(2+XPICK(254))); }
         if(o->ip==(isnd_?0x0978:0x079E) || o->ip==(isnd_?0x097C:0x07A2)) XW16(cs,isnd_?0x097F:0x07A5,XRAND());
         if(o->ip==b_||o->ip==(uint16_t)(b_+0x45)){ XW16(cs,isnd_?0x0749:0x0569,XRAND()); }
 #undef XPICK
@@ -63413,6 +63424,13 @@ int main(int argc, char **argv)
                 for (size_t k = 0; k < window && !self_changed; k++)
                     if (self + k != cell && g_mem[0][self + k] != g_pristine[self + k]) self_changed = 1;
             }
+            if (self_changed && (entry_is("ISOUND.117", 0x019C, 0x093A) || entry_is("RSOUND.117", 0x023E, 0x0760))) {
+                /* DEC updates the next invocation's MOV AL immediate; compare that byte in the normal memory comparison. */
+                const uint32_t cell = phys(cs, (uint16_t)(ip + 3));
+                self_changed = 0;
+                for (size_t k = 0; k < window && !self_changed; k++)
+                    if (self + k != cell && g_mem[0][self + k] != g_pristine[self + k]) self_changed = 1;
+            }
             if (self_changed && (entry_is("ISOUND.117", 0x019C, 0x0901) || entry_is("RSOUND.117", 0x023E, 0x0727))) {
                 /* the record chunk adds 6 to its own MOV SI immediate (b+4Bh..b+4Ch) and patches the compare immediate of the handler before it */
                 const uint32_t cell = phys(cs, (uint16_t)(ip + 5));
@@ -63513,11 +63531,13 @@ int main(int argc, char **argv)
                 (g_m.cpu.ip != back && !(!strcmp(o->module, "VGAME.EXE") && o->seg == 0x120A && o->ip == 0x0971 && g_m.cpu.ip == 0x0981) &&
                  !((entry_is("ISOUND.117", 0x019C, 0x092D) || entry_is("RSOUND.117", 0x023E, 0x0753)) && g_m.cpu.icount == 1002 &&
                    g_m.cpu.ip == (entry_is("ISOUND.117", 0x019C, 0x092D) ? 0x08F9 : 0x071F)) &&
+                 !((entry_is("ISOUND.117", 0x019C, 0x0932) || entry_is("RSOUND.117", 0x023E, 0x0758)) && g_m.cpu.icount == 1003 && g_m.cpu.ip == (entry_is("ISOUND.117", 0x019C, 0x0932) ? 0x093A : 0x0760)) &&
+                 !((entry_is("ISOUND.117", 0x019C, 0x093A) || entry_is("RSOUND.117", 0x023E, 0x0760)) && g_m.cpu.icount == 1005 && (g_m.cpu.ip == (entry_is("ISOUND.117", 0x019C, 0x093A) ? 0x0946 : 0x076C) || g_m.cpu.ip == (entry_is("ISOUND.117", 0x019C, 0x093A) ? 0x0978 : 0x079E))) &&
                  !(!strcmp(o->module, "PLAYER.EXE") && o->seg == 0x026B && (o->ip == 0x01A3 || o->ip == 0x01B7) && g_cov >= 0 && (wake_stop_reached(&g_m.cpu, cs) || program_end_reached(o, &g_m.cpu, cs))) &&
                  !(!strcmp(o->module, "ISOUND.LOG") && o->seg == 0 && (o->ip == 0x0545 || o->ip == 0x0581) && g_cov >= 0 &&
                    (wake_stop_reached(&g_m.cpu, cs) || program_end_reached(o, &g_m.cpu, cs))) &&
-                 !(((!strcmp(o->module, "ISOUND.117") && o->seg == 0x019C && (o->ip == 0x08DC || o->ip == 0x08E7 || o->ip == 0x0901 || o->ip == 0x092D || o->ip == 0x0978 || o->ip == 0x09BF)) ||
-                    (!strcmp(o->module, "RSOUND.117") && o->seg == 0x023E && (o->ip == 0x0702 || o->ip == 0x070D || o->ip == 0x0727 || o->ip == 0x0753 || o->ip == 0x079E || o->ip == 0x07E5)) || (!strcmp(o->module, "RSOUND.117") && o->seg == 0x023E && o->ip == 0x0D3B) ||
+                 !(((!strcmp(o->module, "ISOUND.117") && o->seg == 0x019C && (o->ip == 0x08DC || o->ip == 0x08E7 || o->ip == 0x0901 || o->ip == 0x092D || o->ip == 0x0932 || o->ip == 0x093A || o->ip == 0x0978 || o->ip == 0x09BF)) ||
+                    (!strcmp(o->module, "RSOUND.117") && o->seg == 0x023E && (o->ip == 0x0702 || o->ip == 0x070D || o->ip == 0x0727 || o->ip == 0x0753 || o->ip == 0x0758 || o->ip == 0x0760 || o->ip == 0x079E || o->ip == 0x07E5)) || (!strcmp(o->module, "RSOUND.117") && o->seg == 0x023E && o->ip == 0x0D3B) ||
                     (!strcmp(o->module, "RSOUND.LOG") && o->seg == 0 && o->ip == 0x03D9) ||
                     (!strcmp(o->module, "ASOUND.117") && o->seg == 0x01B6 && (o->ip == 0x1B39 || o->ip == 0x1B4E || o->ip == 0x1B51 || o->ip == 0x1B5C || o->ip == 0x1B84 || o->ip == 0x1B8C || o->ip == 0x1B90))) && g_cov >= 0 &&
                    (wake_stop_reached(&g_m.cpu, cs) || program_end_reached(o, &g_m.cpu, cs) ||
