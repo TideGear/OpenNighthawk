@@ -92797,6 +92797,43 @@ static int sfx_alt_timer_record(machine_t *m)
     { const uint16_t at = (uint16_t)(b + 5); seg_write16(c, cs, at, (uint16_t)alu_op(c, 0, seg_read16(c, cs, at), 6, 1)); }
     c->ip = (uint16_t)(b - 0x12); c->icount += 8; return 1;
 }
+/* Start the alternate sound stream: set up its record and patched ISR fields. */
+static int sfx_alt_start_record(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const int isnd = c->ip == 0x0A8E;
+    const uint16_t cs = c->seg[S_CS], ds = c->seg[S_DS], bx = c->r[R_BX];
+    if (!isnd && c->ip != 0x08B4) return 0;
+    if (!room(c, 19)) return 0;
+    seg_write16(c, cs, isnd ? 0x0749 : 0x0569, 1);
+    c->r[R_AX] = seg_read16(c, ds, isnd ? 0x197B : 0x1315);
+    seg_write16(c, cs, isnd ? 0x0754 : 0x0574, c->r[R_AX]);
+    cpu_push16(c, ds); cpu_push16(c, cs); c->seg[S_DS] = cpu_pop16(c);
+    c->r[R_AX] = (uint16_t)alu_op(c, 0, c->r[R_AX], seg_read16(c, cs, (uint16_t)(bx + 4)), 1);
+    seg_write16(c, cs, isnd ? 0x095C : 0x0782, c->r[R_AX]);
+    c->r[R_AX] = seg_read16(c, cs, (uint16_t)(bx + 2));
+    seg_write16(c, cs, isnd ? 0x0959 : 0x077F, c->r[R_AX]);
+    c->r[R_AX] = seg_read16(c, cs, bx);
+    seg_write16(c, cs, isnd ? 0x0967 : 0x078D, c->r[R_AX]);
+    { const uint16_t at = isnd ? 0x0987 : 0x07AD;
+      seg_write16(c, cs, at, bx);
+      seg_write16(c, cs, at, (uint16_t)alu_op(c, 0, seg_read16(c, cs, at), 6, 1)); }
+    set_r8(c, R_AL, mem_read8(c, phys(cs, isnd ? 0x074B : 0x056B)));
+    mem_write8(c, phys(cs, isnd ? 0x093D : 0x0763), get_r8(c, R_AL));
+    mem_write8(c, phys(cs, isnd ? 0x0947 : 0x076D), get_r8(c, R_AL));
+    c->seg[S_DS] = cpu_pop16(c); x86_cli(c);
+    c->ip = isnd ? 0x0AC4 : 0x08EA; c->icount += 19; return 1;
+}
+/* Clear the active flag after stopping an alternate sound stream. */
+static int sfx_alt_record_stopped(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const int isnd = c->ip == 0x09B6;
+    if (!isnd && c->ip != 0x07DC) return 0;
+    if (!room(c, 2)) return 0;
+    seg_write16(c, c->seg[S_CS], isnd ? 0x0749 : 0x0569, 0);
+    c->ip = isnd ? 0x0970 : 0x0796; c->icount += 2; return 1;
+}
 /* Alternate timer ISR: send EOI, then restore AX from its patched immediate. */
 static int sfx_alt_timer_tail(machine_t *m)
 {
@@ -120913,6 +120950,8 @@ static const recomp_override MATCHED[] = {
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x0A5B, asound_117_adlib_pit_setup_prefix, "AdLib OPL setup and PIT0 mode-control prefix; hand back after the wake at 0AC4", 1 },
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x0A48, asound_117_sound_effect_restore_tail, "Sound-effect restore tail: restore speaker gate, program and zero PIT counter 2, enable interrupts, and return", 1 },
     { "matched", "SETUP.EXE", SETUP_47304, 0x0000, 0x0CB2, setup_open_create_close_request, "call the open, create and close request helpers, preserving their stack arguments and return values", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0A8E, sfx_alt_start_record, "alternate sound start: set up stream record", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x09B6, sfx_alt_record_stopped, "alternate sound ISR: clear active flag", 3 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0970, sfx_alt_timer_record, "alternate sound timer ISR record", 3 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0982, sfx_alt_timer_record, "alternate sound timer ISR record", 3 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0946, sfx_alt_timer_sample, "alternate sound timer ISR sample", 3 },
@@ -120922,6 +120961,8 @@ static const recomp_override MATCHED[] = {
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0978, sfx_alt_timer_tail, "alternate sound timer ISR tail", 3 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x097C, sfx_alt_timer_tail, "alternate sound timer ISR tail", 3 },
     { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0BC4, sfx_save_int8_vector, "sound-effect engine: save the INT 8 vector once (state byte CS:[0748] = 66h) into CS:[0BBC]", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x08B4, sfx_alt_start_record, "alternate sound start: set up stream record", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x07DC, sfx_alt_record_stopped, "alternate sound ISR: clear active flag", 3 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0796, sfx_alt_timer_record, "alternate sound timer ISR record", 3 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x07A8, sfx_alt_timer_record, "alternate sound timer ISR record", 3 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x076C, sfx_alt_timer_sample, "alternate sound timer ISR sample", 3 },
