@@ -418,19 +418,19 @@
       "fixture_only": 54469,
       "remaining": 0,
       "original_awaiting_review": 0,
-      "reviewed_entries": 2002,
+      "reviewed_entries": 2121,
       "checklist": {
         "bytes": 54469,
-        "with_reviewed_entry": 48030,
-        "without_reviewed_entry": 6439,
+        "with_reviewed_entry": 54469,
+        "without_reviewed_entry": 0,
         "by_class": {
           "credited": {
-            "with_reviewed_entry": 28180,
-            "without_reviewed_entry": 17
+            "with_reviewed_entry": 28197,
+            "without_reviewed_entry": 0
           },
           "supp-credited": {
-            "with_reviewed_entry": 19850,
-            "without_reviewed_entry": 6422
+            "with_reviewed_entry": 26272,
+            "without_reviewed_entry": 0
           }
         }
       },
@@ -450,7 +450,7 @@
           "remaining": 0,
           "original_awaiting_review": 0,
           "not_in_denominator": 1582,
-          "not_in_denominator_reviewed": 482,
+          "not_in_denominator_reviewed": 1582,
           "in_previous_scope": 5345
         },
         "ASOUND.LOG": {
@@ -461,7 +461,7 @@
           "remaining": 0,
           "original_awaiting_review": 0,
           "not_in_denominator": 1763,
-          "not_in_denominator_reviewed": 1148,
+          "not_in_denominator_reviewed": 1763,
           "in_previous_scope": 2567
         },
         "DSWAP": {
@@ -472,7 +472,7 @@
           "remaining": 0,
           "original_awaiting_review": 0,
           "not_in_denominator": 5003,
-          "not_in_denominator_reviewed": 4983,
+          "not_in_denominator_reviewed": 5003,
           "in_previous_scope": 3505
         },
         "END": {
@@ -483,7 +483,7 @@
           "remaining": 0,
           "original_awaiting_review": 0,
           "not_in_denominator": 7774,
-          "not_in_denominator_reviewed": 7734,
+          "not_in_denominator_reviewed": 7774,
           "in_previous_scope": 14767
         },
         "F117.COM": {
@@ -505,7 +505,7 @@
           "remaining": 0,
           "original_awaiting_review": 0,
           "not_in_denominator": 1687,
-          "not_in_denominator_reviewed": 328,
+          "not_in_denominator_reviewed": 1687,
           "in_previous_scope": 1200
         },
         "ISOUND.LOG": {
@@ -516,7 +516,7 @@
           "remaining": 0,
           "original_awaiting_review": 0,
           "not_in_denominator": 440,
-          "not_in_denominator_reviewed": 350,
+          "not_in_denominator_reviewed": 440,
           "in_previous_scope": 1063
         },
         "MGRAPHIC": {
@@ -527,7 +527,7 @@
           "remaining": 0,
           "original_awaiting_review": 0,
           "not_in_denominator": 764,
-          "not_in_denominator_reviewed": 483,
+          "not_in_denominator_reviewed": 764,
           "in_previous_scope": 3237
         },
         "MISC": {
@@ -549,7 +549,7 @@
           "remaining": 0,
           "original_awaiting_review": 0,
           "not_in_denominator": 4787,
-          "not_in_denominator_reviewed": 4737,
+          "not_in_denominator_reviewed": 4787,
           "in_previous_scope": 6639
         },
         "NSOUND.117": {
@@ -560,7 +560,7 @@
           "remaining": 0,
           "original_awaiting_review": 0,
           "not_in_denominator": 3,
-          "not_in_denominator_reviewed": 0,
+          "not_in_denominator_reviewed": 3,
           "in_previous_scope": 0
         },
         "PLAYER": {
@@ -571,7 +571,7 @@
           "remaining": 0,
           "original_awaiting_review": 0,
           "not_in_denominator": 3385,
-          "not_in_denominator_reviewed": 3340,
+          "not_in_denominator_reviewed": 3385,
           "in_previous_scope": 6350
         },
         "RSOUND.117": {
@@ -582,7 +582,7 @@
           "remaining": 0,
           "original_awaiting_review": 0,
           "not_in_denominator": 2437,
-          "not_in_denominator_reviewed": 249,
+          "not_in_denominator_reviewed": 2437,
           "in_previous_scope": 2213
         },
         "RSOUND.LOG": {
@@ -593,7 +593,7 @@
           "remaining": 0,
           "original_awaiting_review": 0,
           "not_in_denominator": 1791,
-          "not_in_denominator_reviewed": 1308,
+          "not_in_denominator_reviewed": 1791,
           "in_previous_scope": 2080
         },
         "SETUP": {
@@ -604,7 +604,7 @@
           "remaining": 0,
           "original_awaiting_review": 0,
           "not_in_denominator": 4798,
-          "not_in_denominator_reviewed": 4719,
+          "not_in_denominator_reviewed": 4798,
           "in_previous_scope": 3436
         },
         "START": {
@@ -615,7 +615,7 @@
           "remaining": 0,
           "original_awaiting_review": 0,
           "not_in_denominator": 5946,
-          "not_in_denominator_reviewed": 5881,
+          "not_in_denominator_reviewed": 5946,
           "in_previous_scope": 36508
         },
         "VGAME": {
@@ -626,7 +626,7 @@
           "remaining": 0,
           "original_awaiting_review": 0,
           "not_in_denominator": 12179,
-          "not_in_denominator_reviewed": 12158,
+          "not_in_denominator_reviewed": 12179,
           "in_previous_scope": 71696
         }
       }
@@ -752,27 +752,11 @@
     },
     "p2v3": {
       "denominator": 218951,
-      "credited": 212512,
-      "remaining": 6439,
-      "fixture_only_unexplained": 6439,
-      "score": 0.9705915935528954,
-      "by_module": {
-        "ASOUND.117": 1100,
-        "ASOUND.LOG": 615,
-        "DSWAP": 20,
-        "END": 40,
-        "ISOUND.117": 1359,
-        "ISOUND.LOG": 90,
-        "MGRAPHIC": 281,
-        "MPS_LOGO": 50,
-        "NSOUND.117": 3,
-        "PLAYER": 45,
-        "RSOUND.117": 2188,
-        "RSOUND.LOG": 483,
-        "SETUP": 79,
-        "START": 65,
-        "VGAME": 21
-      }
+      "credited": 218951,
+      "remaining": 0,
+      "fixture_only_unexplained": 0,
+      "score": 1.0,
+      "by_module": {}
     }
   },
   "partb": {
