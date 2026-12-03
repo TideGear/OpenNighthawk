@@ -93074,6 +93074,28 @@ static int asound_117_pointer_helper(machine_t *m)
     }
     return 0;
 }
+/* Finish the mirrored sound-effect shutdown by restoring the vector and DOS clock. */
+static int sfx_shutdown_tail(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const int isnd = c->ip == 0x0BAA || c->ip == 0x0BAF || c->ip == 0x0BB4;
+    const uint16_t base = isnd ? 0x0BAA : 0x09D0;
+    if (c->ip == base) {
+        if (!room(c, 2)) return 0;
+        cpu_push16(c, (uint16_t)(base + 5)); c->ip = isnd ? 0x0BF3 : 0x0A19; c->icount += 2; return 1;
+    }
+    if (c->ip == (uint16_t)(base + 5)) {
+        if (!room(c, 3)) return 0;
+        c->seg[S_DS] = cpu_pop16(c); c->r[R_BP] = cpu_pop16(c);
+        cpu_push16(c, (uint16_t)(base + 10)); c->ip = isnd ? 0x09E9 : 0x080F; c->icount += 3; return 1;
+    }
+    if (c->ip == (uint16_t)(base + 10)) {
+        if (!room(c, 2)) return 0;
+        mem_write16(c, phys(c->seg[S_CS], isnd ? 0x0749 : 0x0569), 0);
+        far_ret(c); c->icount += 2; return 1;
+    }
+    return 0;
+}
 /* Wait for BIOS floppy motors to stop, yielding at the original poll head. */
 static int asound_log_wait_floppy(machine_t *m)
 {
@@ -121263,6 +121285,12 @@ static int vgame_130d_031b(machine_t *m)
 }
 
 static const recomp_override MATCHED[] = {
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0BAA, sfx_shutdown_tail, "Sound effect driver: finish shutdown", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0BAF, sfx_shutdown_tail, "Sound effect driver: finish shutdown", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x0BB4, sfx_shutdown_tail, "Sound effect driver: finish shutdown", 2 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x09D0, sfx_shutdown_tail, "Sound effect driver: finish shutdown", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x09D5, sfx_shutdown_tail, "Sound effect driver: finish shutdown", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x09DA, sfx_shutdown_tail, "Sound effect driver: finish shutdown", 2 },
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x1A87, asound_117_pointer_helper, "AdLib driver: far pointer helper", 1 },
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x1A97, asound_117_pointer_helper, "AdLib driver: far pointer helper", 1 },
     { "matched", "ISOUND.LOG", ISOUND_LOG_47304, 0x0000, 0x035F, isound_select_record, "Speaker driver: select sound record", 1 },
