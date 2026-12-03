@@ -549,6 +549,7 @@ static const interrupt_frame_fixture *interrupt_frame(const recomp_override *o)
  * bytes below it (saved BP, locals, saved registers), which the fixture fills, so its own pushes
  * do not overwrite locals it reads later. Its RET still comes with SP back at the return address. */
 static const struct { const char *module; uint16_t seg, ip, frame; } LIVE_FRAMES[] = {
+    { "MGRAPHIC.EXE", 0x019C, 0x124D, 4 },
     { "MGRAPHIC.EXE", 0x019C, 0x029D, 6 },
     { "RSOUND.117", 0x023E, 0x0D69, 4 },
     { "ISOUND.117", 0x019C, 0x0BAF, 4 },
@@ -1507,6 +1508,10 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "START.EXE", 0x9685, 0x9685, 0x0005 },
     { "START.EXE", 0x968A, 0x968A, 0x0005 },
     { "START.EXE", 0x968F, 0x968F, 0x0005 },
+    { "MGRAPHIC.EXE", 0x1223, 0x1223, 0x0013 },
+    { "MGRAPHIC.EXE", 0x1236, 0x1236, 0x000E },
+    { "MGRAPHIC.EXE", 0x1244, 0x1244, 0x0009 },
+    { "MGRAPHIC.EXE", 0x124D, 0x124D, 0x0003 },
     { "MGRAPHIC.EXE", 0x0288, 0x0288, 0x0015 },
     { "MGRAPHIC.EXE", 0x029D, 0x029D, 0x0004 },
     { "RSOUND.117", 0x10E4, 0x10E4, 0x0005 },
@@ -3380,6 +3385,10 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "START.EXE", 0x0000, 0x9685, 0x0005, 2, 2, "startup option mask", 0x96A1, 2 },
     { "START.EXE", 0x0000, 0x968A, 0x0005, 2, 2, "startup option mask", 0x96A1, 2 },
     { "START.EXE", 0x0000, 0x968F, 0x0005, 2, 2, "startup option mask", 0x96A1, 2 },
+    { "MGRAPHIC.EXE", 0x019C, 0x1223, 0x0013, 7, 7, "random copy setup", 0x1236, 7 },
+    { "MGRAPHIC.EXE", 0x019C, 0x1236, 0x000E, 4, 4, "random copy index", 0x1244, 4 },
+    { "MGRAPHIC.EXE", 0x019C, 0x1244, 0x0009, 5, 5, "random copy byte", 0x1236, 5 },
+    { "MGRAPHIC.EXE", 0x019C, 0x124D, 0x0003, 3, 3, "random copy return" },
     { "MGRAPHIC.EXE", 0x019C, 0x0288, 0x0015, 10, 10, "graphics far wrapper setup", 0x02A1, 10 },
     { "MGRAPHIC.EXE", 0x019C, 0x029D, 0x0004, 4, 4, "graphics far wrapper return" },
     { "RSOUND.117", 0x023E, 0x10E4, 0x0005, 1, 1, "Roland random pattern call", 0x0B9C, 1 },
@@ -5118,6 +5127,9 @@ static int wait_prefix_boundary(const cpu_t *a, uint16_t cs, uint16_t entry_sp)
     if (entry_is("RSOUND.117", 0x023E, 0x097D)) return a->seg[S_CS] == cs && a->ip == 0x0982 && a->r[R_SP] == entry_sp;
     if (entry_is("RSOUND.LOG", 0x0000, 0x04BD) || entry_is("RSOUND.LOG", 0x0000, 0x050B)) return a->seg[S_CS] == cs && a->ip == 0x0310 && a->r[R_SP] == entry_sp;
     if (entry_is("START.EXE", 0x0000, 0x966C) || entry_is("START.EXE", 0x0000, 0x9671) || entry_is("START.EXE", 0x0000, 0x9676) || entry_is("START.EXE", 0x0000, 0x967B) || entry_is("START.EXE", 0x0000, 0x9680) || entry_is("START.EXE", 0x0000, 0x9685) || entry_is("START.EXE", 0x0000, 0x968A) || entry_is("START.EXE", 0x0000, 0x968F)) return a->seg[S_CS] == cs && a->ip == 0x96A1 && a->r[R_SP] == entry_sp;
+    if (entry_is("MGRAPHIC.EXE", 0x019C, 0x1223)) return a->seg[S_CS] == cs && a->ip == 0x1236 && a->r[R_SP] == (uint16_t)(entry_sp - 4);
+    if (entry_is("MGRAPHIC.EXE", 0x019C, 0x1236)) return a->seg[S_CS] == cs && (a->ip == 0x1236 || a->ip == 0x1244) && a->icount > 1000 && a->r[R_SP] == entry_sp;
+    if (entry_is("MGRAPHIC.EXE", 0x019C, 0x1244)) return a->seg[S_CS] == cs && (a->ip == 0x1236 || a->ip == 0x124D) && a->r[R_SP] == entry_sp;
     if (entry_is("MGRAPHIC.EXE", 0x019C, 0x0288)) return a->seg[S_CS] == cs && a->ip == 0x02A1 && a->r[R_SP] == (uint16_t)(entry_sp - 10);
     if (entry_is("RSOUND.117", 0x023E, 0x10E4)) return a->seg[S_CS] == cs && a->ip == 0x0B9C && a->r[R_SP] == (uint16_t)(entry_sp - 4);
     if (entry_is("RSOUND.117", 0x023E, 0x10E9)) return a->seg[S_CS] == cs && (a->ip == 0x10E4 || a->ip == 0x10F4) && a->r[R_SP] == entry_sp;
@@ -50134,6 +50146,11 @@ FL_NOINLINE static int fixture_chunk_27(fixture_ctx *fx)
     }
     if (!strcmp(o->module,"START.EXE") && o->seg==0 && (o->ip==0x966C || o->ip==0x9671 || o->ip==0x9676 || o->ip==0x967B || o->ip==0x9680 || o->ip==0x9685 || o->ip==0x968A || o->ip==0x968F)) {
         seg[S_SS]=0x6000; r[R_SP]=(uint16_t)(0x3000+((unsigned)s&0x0FFE));
+    }
+    if (!strcmp(o->module,"MGRAPHIC.EXE") && o->seg==0x019C && (o->ip==0x1223 || o->ip==0x1236 || o->ip==0x1244 || o->ip==0x124D)) {
+        static const uint16_t bx_[4] = { 0, 1, 0x9C01, 0x9C03 };
+        seg[S_SS]=0x6000; seg[S_DS]=0x4000; seg[S_ES]=0x5000;
+        r[R_SP]=(uint16_t)(0x3000+((unsigned)s&0x0FFE)); r[R_BX]=bx_[s&3]; r[R_CX]=(uint16_t)(1+(s&1));
     }
     if (!strcmp(o->module,"MGRAPHIC.EXE") && o->seg==0x019C && (o->ip==0x0288 || o->ip==0x029D)) {
         seg[S_SS]=0x6000; r[R_SP]=(uint16_t)(0x3000+((unsigned)s&0x0FFE));

@@ -93147,6 +93147,40 @@ static int sfx_start_remaining(machine_t *m)
     }
     return 0;
 }
+/* Copy a screen in the original pseudorandom order, one iteration per dispatch. */
+static int mgraphic_random_screen_copy(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (c->ip == 0x1223) {
+        if (!room(c, 7)) return 0;
+        c->r[R_BX] = c->r[R_SP]; cpu_push16(c, c->seg[S_DS]); cpu_push16(c, c->seg[S_ES]);
+        c->seg[S_DS] = mem_read16(c, phys(c->seg[S_SS], (uint16_t)(c->r[R_BX] + 4)));
+        c->seg[S_ES] = mem_read16(c, phys(c->seg[S_CS], 0x0194));
+        c->r[R_BX] = 1; c->r[R_CX] = 0xFA00; c->ip = 0x1236; c->icount += 7; return 1;
+    }
+    if (c->ip == 0x1236) {
+        if (!room(c, 5)) return 0;
+        c->r[R_BX] = x86_shift(c, 5, c->r[R_BX], 1, 1);
+        const int carry = !x86_cond(c, 3);
+        if (carry) c->r[R_BX] = (uint16_t)alu_op(c, 6, c->r[R_BX], 0xB400, 1);
+        (void)alu_op(c, 7, c->r[R_BX], 0xFA00, 1);
+        c->ip = x86_cond(c, 7) ? 0x1236 : 0x1244; c->icount += carry ? 5 : 4; return 1;
+    }
+    if (c->ip == 0x1244) {
+        if (!room(c, 5)) return 0;
+        c->r[R_BX] = (uint16_t)alu_dec(c, c->r[R_BX], 1);
+        set_r8(c, R_AL, mem_read8(c, phys(c->seg[S_DS], c->r[R_BX])));
+        mem_write8(c, phys(c->seg[S_ES], c->r[R_BX]), get_r8(c, R_AL));
+        c->r[R_BX] = (uint16_t)alu_inc(c, c->r[R_BX], 1);
+        c->r[R_CX]--; c->ip = c->r[R_CX] ? 0x1236 : 0x124D; c->icount += 5; return 1;
+    }
+    if (c->ip == 0x124D) {
+        if (!room(c, 3)) return 0;
+        c->seg[S_ES] = cpu_pop16(c); c->seg[S_DS] = cpu_pop16(c);
+        far_ret(c); c->icount += 3; return 1;
+    }
+    return 0;
+}
 /* Startup option arms set a mask and join the common handler. */
 static int start_option_mask_arm(machine_t *m)
 {
@@ -121826,6 +121860,10 @@ static const recomp_override MATCHED[] = {
     { "matched", "START.EXE", START_47304, 0x0000, 0x9685, start_option_mask_arm, "set startup option mask", 1 },
     { "matched", "START.EXE", START_47304, 0x0000, 0x968A, start_option_mask_arm, "set startup option mask", 1 },
     { "matched", "START.EXE", START_47304, 0x0000, 0x968F, start_option_mask_arm, "set startup option mask", 1 },
+    { "matched", "MGRAPHIC.EXE", MGRAPHIC_47304, 0x019C, 0x1223, mgraphic_random_screen_copy, "random-order screen copy", 2 },
+    { "matched", "MGRAPHIC.EXE", MGRAPHIC_47304, 0x019C, 0x1236, mgraphic_random_screen_copy, "random-order screen copy", 1 },
+    { "matched", "MGRAPHIC.EXE", MGRAPHIC_47304, 0x019C, 0x1244, mgraphic_random_screen_copy, "random-order screen copy", 1 },
+    { "matched", "MGRAPHIC.EXE", MGRAPHIC_47304, 0x019C, 0x124D, mgraphic_random_screen_copy, "random-order screen copy", 2 },
     { "matched", "MGRAPHIC.EXE", MGRAPHIC_47304, 0x019C, 0x0288, mgraphic_draw_far_wrapper, "prepare far graphics call arguments", 2 },
     { "matched", "MGRAPHIC.EXE", MGRAPHIC_47304, 0x019C, 0x029D, mgraphic_draw_far_wrapper, "restore far graphics call frame", 2 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x10E4, rsound_random_pattern, "call random generator for sound pattern", 1 },
