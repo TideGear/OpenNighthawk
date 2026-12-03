@@ -120,6 +120,16 @@ static void on_prim(void *user, uint64_t icount, char kind, const int32_t *v, in
     drawfeed_frame *fr = open_frame(f);
     if (kind == 'Z') { f->want_seed = 0; fr->seeded = 1; }
     if (kind == 'D' && n >= 1 && v[0] == 44) { f->presented = 1; f->presented_at = icount; }
+    {   /* the cockpit map's moving marks (map_marks.h) */
+        int32_t mark[8];
+        const int is = map_marks_prim(&f->marks, f->marker_machine, kind, v, n, mark);
+        if (is == 1) { append(fr, kind, icount, mark, 8); return; }
+        if (is == 2) {
+            append(fr, kind, icount, v, n);
+            append(fr, 'W', icount, f->marks.w, MW_HEAD + MM_N * f->marks.w[MW_COUNT]);
+            return;
+        }
+    }
     if (kind == 'N' && n == 7 && f->marker_machine && rerun_hud_markers_precise()) {
         int32_t tagged[INTERP_MARKER_WORDS];
         if (rerun_hud_marker_record(f->marker_machine, v, tagged)) {
@@ -579,14 +589,26 @@ static int run_copy(drawlive *r, const drawlive_step *a, const drawlive_step *b,
 }
 
 /* the step's own start state, then the copy's drawing from where the step begins (its first phase) */
-static const uint8_t *draw_copy(drawlive *r, const drawlive_step *a, const rerun_list *l)
+static const interp_rec *step_marks(const drawlive_step *s)      /* the step's last 'W', or NULL */
 {
+    for (int i = s ? s->nrec : 0; i-- > 0;) if (s->rec[i].kind == 'W') return &s->rec[i];
+    return NULL;
+}
+
+static const uint8_t *draw_copy(drawlive *r, const drawlive_step *a, const drawlive_step *b, double t, const rerun_list *l)
+{
+    /* the map's marks: the copy drew the window only, the two steps hold the marks */
+    static F117_TLS int32_t marks[MAP_MARKS_WORDS];
+    const interp_rec *wa = step_marks(a), *wb = step_marks(b);
+    const int n = wa && wb ? map_marks_blend(wa->v, wa->n, wb->v, wb->n, t, 0, marks) : 0;
+    for (int i = l->first; i < l->nrec; i++)
+        if (l->rec[i].kind == 'W') { l->rec[i].v = n ? marks : wa ? wa->v : NULL; l->rec[i].n = n ? n : wa ? wa->n : 0; }
     return draw_recs(r, a, l->rec + l->first, l->nrec - l->first);
 }
 
 static const uint8_t *draw_rerun(drawlive *r, const drawlive_step *a, const drawlive_step *b, double t)
 {
-    return run_copy(r, a, b, t) ? draw_copy(r, a, &r->rlist) : NULL;
+    return run_copy(r, a, b, t) ? draw_copy(r, a, b, t, &r->rlist) : NULL;
 }
 
 void drawlive_prepare_rerun(drawlive *r, drawlive_plan *plan)
@@ -724,7 +746,7 @@ static void replay_available(drawlive *r, const drawfeed_frame *fr)
             /* R54: the snapshot list is fed every record, except that a run of light records (the weapon box's outline edges B and L, library lines and their
              * state N, n, X, K, blits C, sprites S, the panel record p, text T, H) is held back until a heavy record (a fill, a span, a seed...) releases it.
              * At 'h' the list stands just before the light run that ends there: each picture replays from it, interpolated (27 Nov dump at the hit). */
-            const int light = kind == 'N' || kind == 'n' || kind == 'X' || kind == 'K' || kind == 'T' || kind == 'L' || kind == 'B' || kind == 'C' || kind == 'S' || kind == 'p' || kind == 'H';
+            const int light = kind == 'N' || kind == 'n' || kind == 'X' || kind == 'K' || kind == 'T' || kind == 'L' || kind == 'B' || kind == 'C' || kind == 'S' || kind == 'p' || kind == 'H' || kind == 'W';
             if (kind == 'h') {
                 r->pending_prehud_from = r->nheld ? r->held_ord[0] : r->pending_ord;
                 r->pending_prehud_have = 1; r->pending_prehud_building = 0;
@@ -1186,7 +1208,7 @@ int drawlive_render(drawlive *r, const drawlive_plan *plan, present_frame *f)
             return 1;
         }
         if (r->rerun && !plan->extrapolate) {
-            const uint8_t *p = plan->rerun_ready ? draw_copy(r, a, &r->rlist_job) : plan->rerun_inline ? draw_rerun(r, a, b, plan->t) : NULL;
+            const uint8_t *p = plan->rerun_ready ? draw_copy(r, a, b, plan->t, &r->rlist_job) : plan->rerun_inline ? draw_rerun(r, a, b, plan->t) : NULL;
             {   /* F117_RERUN_FALLBACK_AT=N (diagnostic): the Nth picture made on a copy is treated as late, as a slow machine would */
                 static long forced = -2, n;
                 if (forced == -2) { const char *e = getenv("F117_RERUN_FALLBACK_AT"); forced = e ? atol(e) : -1; }

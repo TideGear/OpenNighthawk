@@ -1,6 +1,7 @@
 /* interp.c - see interp.h. The functions follow tools/interp_frame.py's
  * one for one, under the same names where there is one. */
 #include "interp.h"
+#include "map_marks.h"
 #include "hud_cover.h"
 #include "band_state.h"
 #include "nearclip.h"
@@ -100,6 +101,7 @@ struct interp_frame {
     int *pl; int npl, cpl;
     span_t *s; int ns, cs;
     hud_t *h; int nh, ch;
+    int mark_rec;                     /* the cockpit map's marks ('W'), the last one, or -1 */
     int hud_rec, panel_rec, map_rec;  /* the first HUD state record ('h'), panel state record ('p') and map arrow ('m'), or -1 */
     ut_t *u; int nu, cu;
     int band_rec[INTERP_BAND_RECS], nband;   /* the band pass state records ('o'), in order */
@@ -117,7 +119,7 @@ interp_frame *interp_parse(const interp_rec *rec, int n)
     interp_frame *f = calloc(1, sizeof *f);
     f->rec = rec;
     f->nrec = n;
-    f->hud_rec = f->panel_rec = f->map_rec = -1;
+    f->hud_rec = f->panel_rec = f->map_rec = f->mark_rec = -1;
     static F117_TLS hud_panel pst;
     int pvalid = 0;
     static F117_TLS hud_state hst;
@@ -156,6 +158,8 @@ interp_frame *interp_parse(const interp_rec *rec, int n)
             band_cover_begin(&bcov, v, r->n, band_state_enabled());
         } else if (r->kind == 'm') {
             if (f->map_rec < 0) f->map_rec = i;
+        } else if (r->kind == 'W') {
+            f->mark_rec = i;
         } else if (r->kind == 'I') {
             pend_id = i;
         } else if (r->kind == 'P') {
@@ -298,6 +302,7 @@ interp_frame *interp_parse(const interp_rec *rec, int n)
             }
             break;
         case 'N':
+            if (r->n == 8 && v[7] == MAP_MARK_LINE_MAGIC) break;      /* 'W' moves the map's marks */
             if (r->n >= 7) {
                 GROW(f->h, f->nh, f->ch);
                 hud_t h = { colour, v[5], v[6], i, covered };
@@ -1270,6 +1275,14 @@ int interp_inbetween_ex(const interp_frame *A, const interp_frame *B, const inte
             repn[S->panel_rec] = 1;
             out_pooled(&made, 'p', rs->icount, pblended, nb);
         }
+    }
+    if ((flags & INTERP_HUD) && S->mark_rec >= 0 && O->mark_rec >= 0) {
+        static F117_TLS int32_t marks[MAP_MARKS_WORDS];
+        const interp_rec *rs = &S->rec[S->mark_rec], *ro = &O->rec[O->mark_rec];
+        const int nb = map_marks_blend(rs->v, rs->n, ro->v, ro->n, w, use_b, marks);
+        rep[S->mark_rec] = made.n;
+        repn[S->mark_rec] = 1;
+        out_pooled(&made, 'W', rs->icount, marks, nb);
     }
     if ((flags & INTERP_HUD) && S->map_rec >= 0 && O->map_rec >= 0) {
         static F117_TLS int32_t mblended[HUD_MAP_MAX];

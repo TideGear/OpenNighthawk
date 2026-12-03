@@ -4,6 +4,7 @@
 #include "diagtag.h"
 #include "hud_cover.h"
 #include "hud_state.h"
+#include "map_marks.h"
 #include "tls.h"
 
 #include <math.h>
@@ -373,6 +374,7 @@ static int draw_map_arrow(drawlist *d, const int32_t *v, int n)
     if (!p || !p->hi || p->n != d->n) return 0;
     const int N = d->n;
     canvas c = { p, 320 * N, 200 * N, N, DT_HUD_STATE_TEXT };
+    if (g_map_triangle && o->marks) return 1;
     if (g_map_triangle) {
         int colour = 0;
         for (int k = 0; k < 16 && !colour; k++) colour = o->map.art[k];
@@ -382,9 +384,57 @@ static int draw_map_arrow(drawlist *d, const int32_t *v, int n)
     return 1;
 }
 
+/* 'W': every moving mark on the cockpit map, on the display, in the order the game draws them, the player's marker last.
+ * A dot covers the cells of its position rounded down, so on average it starts half a cell before the position. */
+static void draw_map_marks(drawlist *d, const int32_t *v, int n)
+{
+    if (n < MW_HEAD || v[MW_COUNT] < 0 || n < MW_HEAD + MM_N * v[MW_COUNT]) return;
+    drawlist_page *p = drawlist_page_of(d, (uint16_t)v[MW_SEG]);
+    if (!p || !p->hi || p->n != d->n) return;
+    const int N = d->n, cl = 74 * N, ct = 110 * N, cr = 151 * N, cb = 170 * N;
+    canvas c = { p, 320 * N, 200 * N, N, DT_HUD_STATE_TEXT };
+    for (int k = 0; k < v[MW_COUNT]; k++) {
+        const int32_t *q = v + MW_HEAD + MM_N * k;
+        double x0, y0, x1, y1;
+        map_marks_screen(v, q[MM_X0] / 256.0, q[MM_Y0] / 256.0, &x0, &y0);
+        if (q[MM_KIND] == MAP_DOT) {
+            const double side = q[MM_X1];
+            if (q[MM_Y1]) { x0 = floor(x0) + 0.5; y0 = floor(0x8B + floor((y0 - 0x8B) / 0.75) * 0.75) + 0.5; }
+            fill_rect(&c, (x0 - 0.5) * N, (y0 - 0.5) * N, (x0 - 0.5 + side) * N, (y0 - 0.5 + side) * N, q[MM_COLOUR], cl, ct, cr, cb);
+            continue;
+        }
+        map_marks_screen(v, q[MM_X1] / 256.0, q[MM_Y1] / 256.0, &x1, &y1);
+        int parts = 1;
+        double ux = 0, uy = 0, wx = 0, wy = 0, px = x0, py = y0;
+        const double r = q[MM_R];
+        if (q[MM_KIND] == MAP_ARC && r > 0) {              /* a chord of 22.5 degrees: follow the circle, unless an end was moved onto the map's edge */
+            ux = (q[MM_X0] - q[MM_CX]) / r; uy = (q[MM_Y0] - q[MM_CY]) / r;
+            wx = (q[MM_X1] - q[MM_CX]) / r; wy = (q[MM_Y1] - q[MM_CY]) / r;
+            if (fabs(hypot(ux, uy) - 1) < 0.05 && fabs(hypot(wx, wy) - 1) < 0.05) parts = 6;
+        }
+        for (int s = 1; s <= parts; s++) {
+            double nx = x1, ny = y1;
+            if (s < parts) {
+                const double t = (double)s / parts, gx = ux + (wx - ux) * t, gy = uy + (wy - uy) * t, l = hypot(gx, gy);
+                map_marks_screen(v, (q[MM_CX] + r * gx / l) / 256.0, (q[MM_CY] + r * gy / l) / 256.0, &nx, &ny);
+            }
+            thick_line(&c, px * N, py * N, nx * N, ny * N, d->line_width ? d->line_width : N, q[MM_COLOUR], cl, ct, cr, cb);
+            px = nx; py = ny;
+        }
+    }
+    if (v[MW_COLOUR]) {
+        double x, y;
+        map_marks_screen(v, v[MW_X] / 256.0, v[MW_Y] / 256.0, &x, &y);
+        draw_map_triangle(&c, x, y, v[MW_HDG] / 256.0, v[MW_COLOUR]);
+    }
+}
+
 int hud_overlay_hook(drawlist *d, char kind, const int32_t *v, int n)
 {
     hud_ov *o = &d->hud;
+    const int marks = g_map_triangle && d->n > 1 && hud_overlay_enabled();
+    if (marks && kind == 'W') { o->marks = 1; draw_map_marks(d, v, n); return 1; }
+    if (marks && kind == 'N' && n == 8 && v[7] == MAP_MARK_LINE_MAGIC) { run_without_fine(d, kind, v, n); return 1; }
     switch (kind) {
     case 'P':
         o->cover.active = 0;

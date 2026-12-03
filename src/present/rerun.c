@@ -85,11 +85,21 @@ static void on_vertex(void *u, uint64_t icount, const int32_t xf[3], const int32
 static unsigned marker_audit_prim(uint64_t icount, char kind, const int32_t *v, int n);
 static int marker_audit_on(void);
 static const machine_t *rerun_marker_copy_machine(void);
-static void on_prim(void *u, uint64_t icount, char kind, const int32_t *v, int n) { (void)u; append(kind, icount, v, n); }
+static machine_t g_copy;
+static int map_prim(uint64_t icount, char kind, const int32_t *v, int n)      /* the cockpit map's marks (map_marks.h) */
+{
+    int32_t mark[8];
+    const int is = kind == 'C' || kind == 'N' ? map_marks_copy_prim(&g_copy, kind, v, n, mark) : 0;
+    if (is == 1) append(kind, icount, mark, 8);
+    if (is == 2) { append(kind, icount, v, n); append('W', icount, NULL, 0); }
+    return is;
+}
+static void on_prim(void *u, uint64_t icount, char kind, const int32_t *v, int n) { (void)u; if (!map_prim(icount, kind, v, n)) append(kind, icount, v, n); }
 static void on_prim_audit(void *u, uint64_t icount, char kind, const int32_t *v, int n)
 {
     (void)u;
     marker_audit_prim(icount, kind, v, n);
+    if (map_prim(icount, kind, v, n)) return;
     if (kind == 'N' && n == 7 && rerun_hud_markers_precise()) {
         int32_t tagged[INTERP_MARKER_WORDS];
         /* The projection context is set at this copy's B5DC entry. */
