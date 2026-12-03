@@ -2,7 +2,7 @@
   "_about": "Roadmap progress. Each phase is a weighted list of items; weight is the item's share of that phase's effort, done its completion from 0 to 1. kind 'measured' means tools/progress.py computes done from the repository (or a census figure it records here); 'estimate' means a judgement, with its evidence. See docs/progress.md.",
   "phase_weights": {
     "P1": 42,
-    "P2v2": 29,
+    "P2v3": 29,
     "P3": 24
   },
   "phases": {
@@ -64,13 +64,13 @@
         "evidence": "Completed 10 Oct 2026. Both engines charge the same 386DX/33 profile; all 93 probe blocks match the saved MS-DOS 5.00/MOUSE.COM 6.26 reference (AH=2Ch varies by four cycles); 5.7M instruction comparisons, repeated with code in VRAM, have zero differences including prefetch and held REP state. Paired flights have 574 identical checkpoints and stick responses. STI/SS-load shadows include zero-cycle instructions; four regressions pass. Matched entries run translated bodies under this profile. File services, EXEC and overlays are charged at the reference period disk's measured costs. The last alleged hold failure compared a default 9 MIPS capture against 86Box. Retained profile/content-aware checks and fresh full references now pass: all 21 local held pictures match, max duration difference 0.214 s (limit 0.35), drift 1.113 s (limit 2.2), final hangar 19 ms apart. Pictures, music and both roster saves pass too. Eight regression tests protect profile identity, matching and timing verdicts. Direct cycle charges in handwritten routines remain an optional performance improvement."
       }
     ],
-    "P2v2": [
+    "P2v3": [
       {
-        "item": "Whole-binary Phase 2: every code byte matched and proved, original by design, or excluded by certificate (P2v2, owner 2 Dec 2026; tools/p2v2.py)",
+        "item": "Whole-binary Phase 2: every code byte matched and proved, original by design, or excluded by certificate; fixture-only matched code also needs a reviewed reason why no route runs it (P2v3, owner 2 Dec 2026; tools/p2v2.py)",
         "weight": 100,
-        "done": "p2v2_score",
+        "done": "p2v3_score",
         "kind": "measured",
-        "evidence": "tools/progress.py --census refreshes it; the remaining runs are in docs/p2v2-remaining.tsv. The earlier P2 items are kept under phases_p2_legacy; the gameplay score (executed bytes only) stays in census.gameplay."
+        "evidence": "tools/progress.py --census refreshes it; the remaining runs are in docs/p2v3-remaining.tsv. P2v2 (same bytes, fixture-only code credited without a reason) reached 100.00% on 2 Dec 2026 (5f1f0d8) and is still printed. The earlier P2 items are kept under phases_p2_legacy; the gameplay score (executed bytes only) stays in census.gameplay."
       }
     ],
     "P3": [
@@ -748,6 +748,30 @@
           "dead_certified": 97,
           "data_reviewed": 77
         }
+      }
+    },
+    "p2v3": {
+      "denominator": 218951,
+      "credited": 212512,
+      "remaining": 6439,
+      "fixture_only_unexplained": 6439,
+      "score": 0.9705915935528954,
+      "by_module": {
+        "ASOUND.117": 1100,
+        "ASOUND.LOG": 615,
+        "DSWAP": 20,
+        "END": 40,
+        "ISOUND.117": 1359,
+        "ISOUND.LOG": 90,
+        "MGRAPHIC": 281,
+        "MPS_LOGO": 50,
+        "NSOUND.117": 3,
+        "PLAYER": 45,
+        "RSOUND.117": 2188,
+        "RSOUND.LOG": 483,
+        "SETUP": 79,
+        "START": 65,
+        "VGAME": 21
       }
     }
   },

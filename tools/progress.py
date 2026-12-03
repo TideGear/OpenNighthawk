@@ -220,9 +220,11 @@ def refresh_p2v2(data, detail, data_dir, route_dir):
     """The whole-binary measure (owner, 2 Dec 2026; tools/p2v2.py): every code byte, not only the executed ones.
     Run after refresh_classes, from the byte sets it collected; writes the remaining runs to docs/p2v2-remaining.tsv."""
     import p2v2
-    figures, runs = p2v2.run(detail, data_dir, route_dir)
+    figures, runs, v3, runs_v3 = p2v2.run(detail, data_dir, route_dir)
     data["census"]["p2v2"] = figures
+    data["census"]["p2v3"] = v3
     p2v2.write_remaining(runs)
+    p2v2.write_remaining(runs_v3, p2v2.REMAINING_V3, "P2v3")
 
 
 def compute(data):
@@ -240,6 +242,8 @@ def compute(data):
         measures["partb_frames_ok"] = sum(0.0 if s["over_pct"] is None else 1.0 - s["over_pct"] / 100.0 for s in stretches) / len(stretches)
     if "p2v2" in c:
         measures["p2v2_score"] = c["p2v2"]["credited"] / c["p2v2"]["denominator"]
+    if "p2v3" in c:
+        measures["p2v3_score"] = c["p2v3"]["credited"] / c["p2v3"]["denominator"]
     if "gameplay" in c:
         g = c["gameplay"]
         measures["gameplay_score"] = (g["matched_route_run"] + g["stays_original_reviewed"]) / g["denominator"]
@@ -360,6 +364,12 @@ def main():
                  q["kinds"]["matched_route"], q["kinds"]["matched_fixture_only"], q["kinds"]["original_by_design"], q["excluded"],
                  q["remaining"], ", ".join("%s %d" % (k.replace("_", "-"), q["kinds"][k]) for k in
                                            ("machine_option_only", "probable_dead", "needs_route", "other_reviewed", "unreviewed") if q["kinds"][k])))
+    if "p2v3" in c:
+        v = c["p2v3"]
+        print("P2v3 (whole binary, fixture-only code explained): %.2f%% of %d code bytes = %d credited; remaining %d "
+              "(%d fixture-only matched bytes without a reviewed entry saying why no route runs them; %s); list: docs/p2v3-remaining.tsv"
+              % (100.0 * v["credited"] / v["denominator"], v["denominator"], v["credited"], v["remaining"],
+                 v["fixture_only_unexplained"], ", ".join("%s %d" % (m, n) for m, n in v["by_module"].items()) or "none"))
     print("census: %d of %d creditable bytes (%d in all; data, original and certified-dead code left out) run by named code; %d of %d functions whole, %d in part; fixes %d of %d actionable reports; %d historical reports closed without fixes"
           % (c["matched_bytes"], c.get("creditable_bytes", c["bytes"]), c["bytes"], c["matched_functions"], c["functions"],
              c.get("partial_functions", 0), fixed, catalogued, closed))
