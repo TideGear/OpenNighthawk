@@ -92912,6 +92912,50 @@ static int rsound_log_all_channels(machine_t *m)
     mem_write8(c, phys(c->seg[S_DS], 0x0380), 0xFF);
     c->r[R_DI] = cpu_pop16(c); near_ret(c); c->icount += 3; return 1;
 }
+/* Reset the OPL register range before initializing the channel records. */
+static int asound_log_reset_opl(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 2)) return 0;
+    set_r8(c, R_AL, 0x80); set_r8(c, R_BL, 0x0E); c->icount += 2;
+    for (;;) {
+        SM4_NEED(2, 0x023F);
+        x86_push_reg(c, R_AX); c->icount++;
+        if (!guest_call(m, 0x0300, 0x0243)) return 1;
+        SM4_NEED(4, 0x0243);
+        c->r[R_AX] = cpu_pop16(c);
+        c->r[R_AX] = (uint16_t)alu_inc(c, c->r[R_AX], 1);
+        alu_op(c, 7, get_r8(c, R_AL), 0x96, 0);
+        c->icount += 4;
+        if (x86_cond(c, 4)) { c->ip = 0x0249; return 1; }
+    }
+}
+/* Channel initialization waits for the interrupt handler to clear all active bits. */
+static int asound_log_wait_channels(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 9)) return 0;
+    uint8_t al = mem_read8(c, phys(c->seg[S_DS], 0x043C));
+    for (unsigned i = 1; i < 7; i++) al = (uint8_t)alu_op(c, 1, al, mem_read8(c, phys(c->seg[S_DS], (uint16_t)(0x043C + 0x1A*i))), 0);
+    set_r8(c, R_AL, al); alu_op(c, 7, al, 0, 0); c->icount += 9;
+    if (!x86_cond(c, 4)) { c->ip = 0x02B5; return 1; }
+    SM4_NEED(1, 0x02D4);
+    near_ret(c); c->icount++; return 1;
+}
+/* Derive and send an OPL channel attenuation from the shadow register. */
+static int asound_log_channel_level(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const int second = c->ip == 0x02E3;
+    if (!second && c->ip != 0x02D5) return 0;
+    if (!room(c, second ? 7 : 5)) return 0;
+    if (second) set_r8(c, R_BH, (uint8_t)alu_op(c, 6, get_r8(c, R_BH), 0x3F, 0));
+    set_r8(c, R_AH, 0); c->r[R_DI] = c->r[R_AX];
+    set_r8(c, R_BL, mem_read8(c, phys(c->seg[S_DS], (uint16_t)(c->r[R_DI] + 0x0516))));
+    set_r8(c, R_BL, (uint8_t)alu_op(c, second ? 4 : 1, get_r8(c, R_BL), second ? 0xC0 : 0x3F, 0));
+    if (second) set_r8(c, R_BL, (uint8_t)alu_op(c, 1, get_r8(c, R_BL), get_r8(c, R_BH), 0));
+    c->ip = 0x0300; c->icount += second ? 7 : 5; return 1;
+}
 /* AdLib LOG initialization after the register reset loop. */
 static int asound_log_init_records(machine_t *m)
 {
@@ -121032,6 +121076,10 @@ static int vgame_130d_031b(machine_t *m)
 }
 
 static const recomp_override MATCHED[] = {
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x023B, asound_log_reset_opl, "AdLib LOG: initialize or update channel state", 1 },
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x02B5, asound_log_wait_channels, "AdLib LOG: initialize or update channel state", 1 },
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x02D5, asound_log_channel_level, "AdLib LOG: initialize or update channel state", 1 },
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x02E3, asound_log_channel_level, "AdLib LOG: initialize or update channel state", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x0249, asound_log_init_records, "AdLib LOG: initialize channel records", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x00B4, asound_log_reload_status_and_sti, "ASOUND.LOG stores the PIT reload status, restores AX and reaches STI at 00C0", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x00AC, asound_log_pit0_reload_prefix, "ASOUND.LOG counter-0 low/high reload continuation through the high-byte PIT wake at 00B4", 1 },

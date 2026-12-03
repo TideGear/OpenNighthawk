@@ -1486,6 +1486,10 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "ISOUND.117", 0x062E, 0x01B4, 0x0481 },
     { "ASOUND.LOG", 0x02F6, 0x02F6, 0x002B },
     { "ASOUND.LOG", 0x0249, 0x0249, 0x006C },
+    { "ASOUND.LOG", 0x023B, 0x023B, 0x000E },
+    { "ASOUND.LOG", 0x02B5, 0x02B5, 0x0020 },
+    { "ASOUND.LOG", 0x02D5, 0x02D5, 0x000D },
+    { "ASOUND.LOG", 0x02E3, 0x02E3, 0x0012 },
     { "ASOUND.LOG", 0x0300, 0x0300, 0x0021 },
     { "RSOUND.LOG", 0x04BD, 0x04BD, 0x0017 },
     { "RSOUND.LOG", 0x050B, 0x050B, 0x000D },
@@ -3281,6 +3285,10 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "RSOUND.LOG", 0x0000, 0x0518, 0x0068, 36, 36, "Roland LOG: restore channel volumes" },
     { "RSOUND.LOG", 0x0000, 0x0310, 0x0039, 29, 29, "Roland driver: MPU-401 byte write: wait status port (base DS:[00FA] + 1) bit 6 clear, send BL to the base port, then wait for status bit 7 (data ready) draining the base port; AX 1 sent, 0 timed out" },
     { "ASOUND.LOG", 0x0000, 0x0249, 0x006C, 33, 33, "AdLib LOG: initialize channel records", 0x02B5, 33 },
+    { "ASOUND.LOG", 0x0000, 0x023B, 0x000E, 8, 8, "AdLib LOG: reset OPL registers", 0x0249, 0xFFFFFFFFu },
+    { "ASOUND.LOG", 0x0000, 0x02B5, 0x0020, 10, 10, "AdLib LOG: wait for channels", 0x02B5, 9 },
+    { "ASOUND.LOG", 0x0000, 0x02D5, 0x000D, 5, 5, "AdLib LOG: silence channel", 0x0300, 5 },
+    { "ASOUND.LOG", 0x0000, 0x02E3, 0x0012, 7, 7, "AdLib LOG: set channel level", 0x0300, 7 },
     { "ASOUND.LOG", 0x0000, 0x0300, 0x0021, 15, 15, "AdLib driver: OPL2 register write, AL = register, BL = value: shadow it at [0516h+reg], delay [03D2h] passes, out 388h, delay [03D4h] passes, out 389h" },
     { "ASOUND.LOG", 0x0000, 0x02F6, 0x002B, 20, 20, "AdLib driver: OPL2 register write with stack arguments (word register at [bp+4], byte value at [bp+6]); loads AX, BL then does what 0300 does" },
     { "ISOUND.117", 0x019C, 0x062E, 0x0481, 128, 128, "PC-speaker overlay: select effect record 025D and decode its priority, duration and tone, including the 6E word-record escape, then arm the speaker" },
@@ -4952,6 +4960,9 @@ static int wait_prefix_boundary(const cpu_t *a, uint16_t cs, uint16_t entry_sp)
     if (entry_is("ISOUND.117", 0x019C, 0x0B57)) return a->seg[S_CS] == cs && a->ip == 0x0B5C && a->r[R_SP] == entry_sp;
     if (entry_is("RSOUND.117", 0x023E, 0x097D)) return a->seg[S_CS] == cs && a->ip == 0x0982 && a->r[R_SP] == entry_sp;
     if (entry_is("RSOUND.LOG", 0x0000, 0x04BD) || entry_is("RSOUND.LOG", 0x0000, 0x050B)) return a->seg[S_CS] == cs && a->ip == 0x0310 && a->r[R_SP] == entry_sp;
+    if (entry_is("ASOUND.LOG", 0x0000, 0x023B)) return a->seg[S_CS] == cs && a->ip == 0x0249 && a->r[R_SP] == entry_sp;
+    if (entry_is("ASOUND.LOG", 0x0000, 0x02B5)) return a->seg[S_CS] == cs && a->ip == 0x02B5 && a->icount == 1009 && a->r[R_SP] == entry_sp;
+    if (entry_is("ASOUND.LOG", 0x0000, 0x02D5) || entry_is("ASOUND.LOG", 0x0000, 0x02E3)) return a->seg[S_CS] == cs && a->ip == 0x0300 && a->r[R_SP] == entry_sp;
     if (entry_is("ASOUND.LOG", 0x0000, 0x0249)) return a->seg[S_CS] == cs && a->ip == 0x02B5 && a->r[R_SP] == entry_sp;
     if (entry_is("ISOUND.117", 0x019C, 0x0B7E)) return a->seg[S_CS] == cs && a->ip == 0x0B87 && a->r[R_SP] == (uint16_t)(entry_sp - 4);
     if (entry_is("ISOUND.117", 0x019C, 0x0B87)) return a->seg[S_CS] == cs && a->ip == 0x0B8F && a->r[R_SP] == (uint16_t)(entry_sp - 4);
@@ -49922,6 +49933,23 @@ FL_NOINLINE static int fixture_chunk_27(fixture_ctx *fx)
             else { g_io_force[0].port=0; }                                                                                  /* hash answers throughout */
         }
 #undef XPICK
+#undef XRAND
+#undef XW16
+#undef XW8
+    }
+    if (!strcmp(o->module,"ASOUND.LOG") && o->seg==0x0000 && (o->ip==0x023B || o->ip==0x02B5 || o->ip==0x02D5 || o->ip==0x02E3)) {
+#define XW8(s_,o_,v_) do { uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
+#define XW16(s_,o_,v_) do { uint16_t v__=(uint16_t)(v_);uint16_t o__=(uint16_t)(o_);XW8((s_),o__,v__);XW8((s_),(uint16_t)(o__+1),v__>>8); } while(0)
+        uint32_t rng_=(uint32_t)routine_seed(seed,o)+(uint32_t)s*2654435761u;
+#define XRAND() (rng_=rng_*1664525u+1013904223u,rng_>>16)
+        seg[S_DS]=0x4000; seg[S_SS]=0x6000; r[R_SP]=(uint16_t)(0x3000+2*(XRAND()%0x1000));
+        r[R_AX]=(uint16_t)XRAND(); r[R_BX]=(uint16_t)XRAND();
+        for(unsigned j=0;j<0x100;j++) XW8(seg[S_DS],(uint16_t)(0x0516+j),XRAND());
+        XW16(seg[S_DS],0x03D2,1+(XRAND()%3)); XW16(seg[S_DS],0x03D4,1+(XRAND()%3));
+        if(o->ip==0x02B5) {
+            for(unsigned j=0;j<7;j++) XW8(seg[S_DS],(uint16_t)(0x043C+0x1A*j),0);
+            if(s&1) XW8(seg[S_DS],(uint16_t)(0x043C+0x1A*((unsigned)s%7)),(uint8_t)(1+(XRAND()%255)));
+        }
 #undef XRAND
 #undef XW16
 #undef XW8
