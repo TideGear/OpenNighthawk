@@ -113,6 +113,8 @@ static const struct { const char *module; uint16_t seg, ip; } PATCHED_FAR_JUMPS[
     { "END.EXE", 0x05FA, 0x2508 },
     { "END.EXE", 0x05FA, 0x25CB },
     { "START.EXE", 0x0A95, 0x6ABC },
+    { "START.EXE", 0x0A95, 0x6AC1 },
+    { "START.EXE", 0x0A95, 0x6AC6 },
     { "START.EXE", 0x0A95, 0x6AD0 },
     { "START.EXE", 0x0A95, 0x6B89 },
     { "DSWAP.EXE", 0x0225, 0x08DC },
@@ -189,6 +191,7 @@ static const struct { const char *module; uint16_t seg, ip; } PATCHED_FAR_JUMPS[
     { "PLAYER.EXE", 0x02A3, 0x13C8 },
     { "SETUP.EXE", 0x024C, 0x0A72 },
     { "SETUP.EXE", 0x024C, 0x0A77 },
+    { "SETUP.EXE", 0x024C, 0x0AC2 },
     { "SETUP.EXE", 0x024C, 0x0991 },   /* p2fs: slot 47 (MGRAPHIC entry 47), called far from 05CE, 070A and 0811 */
     { "VGAME.EXE", 0x1E42, 0x021E },
     { "VGAME.EXE", 0x1E42, 0x0228 },
@@ -1261,6 +1264,7 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "ASOUND.117", 0x005E, 0x005E, 0x0125 },
     { "SETUP.EXE", 0x0A72, 0x0A72, 0x0005 },
     { "SETUP.EXE", 0x0A77, 0x0A77, 0x0005 },
+    { "SETUP.EXE", 0x0AC2, 0x0AC2, 0x0005 },
     { "SETUP.EXE", 0x0991, 0x0991, 0x0005 },
     { "PLAYER.EXE", 0x13B9, 0x13B9, 0x0005 },
     { "PLAYER.EXE", 0x13C3, 0x13C3, 0x0005 },
@@ -1303,6 +1307,9 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "ASOUND.117", 0x035C, 0x035C, 0x0067 },
     { "MPS_LOGO.EXE", 0x0315, 0x0315, 0x0005 },
     { "MPS_LOGO.EXE", 0x030E, 0x030E, 0x0005 },
+    { "MPS_LOGO.EXE", 0x0088, 0x0088, 0x0003 },
+    { "MPS_LOGO.EXE", 0x00B9, 0x00B9, 0x0003 },
+    { "MPS_LOGO.EXE", 0x0129, 0x0129, 0x0003 },
     { "END.EXE", 0x23FA, 0x23FA, 0x0005 },
     { "END.EXE", 0x2413, 0x2413, 0x0005 },
     { "END.EXE", 0x243B, 0x243B, 0x0005 },
@@ -1538,6 +1545,8 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "END.EXE", 0x2508, 0x2508, 0x0005 },
     { "END.EXE", 0x25CB, 0x25CB, 0x0005 },
     { "START.EXE", 0x6ABC, 0x6ABC, 0x0005 },
+    { "START.EXE", 0x6AC1, 0x6AC1, 0x0005 },
+    { "START.EXE", 0x6AC6, 0x6AC6, 0x0005 },
     { "START.EXE", 0x6AD0, 0x6AD0, 0x0005 },
     { "START.EXE", 0x6B89, 0x6B89, 0x0005 },
     { "END.EXE", 0x548A, 0x548A, 0x0006 },
@@ -3444,6 +3453,8 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "END.EXE", 0x05FA, 0x2508, 0x0005, 1, 1, "runtime patched far jump" },
     { "END.EXE", 0x05FA, 0x25CB, 0x0005, 1, 1, "runtime patched far jump" },
     { "START.EXE", 0x0A95, 0x6ABC, 0x0005, 1, 1, "runtime patched far jump" },
+    { "START.EXE", 0x0A95, 0x6AC1, 0x0005, 1, 1, "runtime patched far jump" },
+    { "START.EXE", 0x0A95, 0x6AC6, 0x0005, 1, 1, "runtime patched far jump" },
     { "START.EXE", 0x0A95, 0x6AD0, 0x0005, 1, 1, "runtime patched far jump" },
     { "START.EXE", 0x0A95, 0x6B89, 0x0005, 1, 1, "runtime patched far jump" },
     { "END.EXE", 0x0000, 0x548A, 0x0006, 3, 3, "END DOS result", 0x54AA, 0xFFFFFFFFu },
@@ -3738,6 +3749,9 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "END.EXE", 0x05FA, 0x25FD, 0x0005, 1, 1, "jump-table entry: far jump through the operand the loader patched in" },
     { "END.EXE", 0x05FA, 0x2602, 0x0005, 1, 1, "jump-table entry: far jump through the operand the loader patched in" },
     { "MPS_LOGO.EXE", 0x00DA, 0x030E, 0x0005, 1, 1, "sound overlay entry 030E: far jump through the operand the binder patched in" },
+    { "MPS_LOGO.EXE", 0x00DA, 0x0088, 0x0003, 1, 1, "overlay stub: near call to the 000E critical-section thunk, which reads the inline far pointer" },
+    { "MPS_LOGO.EXE", 0x00DA, 0x00B9, 0x0003, 1, 1, "overlay stub: near call to the 000E critical-section thunk, which reads the inline far pointer" },
+    { "MPS_LOGO.EXE", 0x00DA, 0x0129, 0x0003, 1, 1, "overlay stub: near call to the 000E critical-section thunk, which reads the inline far pointer" },
     { "MPS_LOGO.EXE", 0x00DA, 0x0315, 0x0005, 1, 1, "sound overlay entry 0315: far jump through the operand the binder patched in" },
     { "ASOUND.117", 0x01B6, 0x035C, 0x000F, 7, 7, "AdLib overlay: stack-argument wrapper for the OPL register writer: take the register word (bp+4), the value word (bp+6) and the value byte (bp+8), load DX, AX and BL, copy DL into AH, restore BP and fall into the register writer 036Bh (handed back there)", 0x036B, 7 },
     { "ASOUND.117", 0x01B6, 0x18C8, 0x0026, 17, 17, "AdLib overlay driver command dispatcher: with DS set to the code segment, command BX of 0Eh or more returns AX=FFFFh; commands 4..0Dh also need the flag byte [190Dh] non-zero; otherwise call the routine at cs:[18EFh+2*BX] (plain RET) and restore DS" },
@@ -3780,6 +3794,7 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "PLAYER.EXE", 0x02A3, 0x13C8, 0x0005, 1, 1, "jump-table entry: far jump through the operand the loader patched in" },
     { "SETUP.EXE", 0x024C, 0x0A72, 0x0005, 1, 1, "jump-table entry: far jump through the operand the loader patched in" },
     { "SETUP.EXE", 0x024C, 0x0A77, 0x0005, 1, 1, "jump-table entry: far jump through the operand the loader patched in" },
+    { "SETUP.EXE", 0x024C, 0x0AC2, 0x0005, 1, 1, "jump-table entry: far jump through the operand the loader patched in" },
     { "SETUP.EXE", 0x024C, 0x0991, 0x0005, 1, 1, "jump-table entry: far jump through the operand the loader patched in" },
     { "ASOUND.117", 0x01B6, 0x005E, 0x0125, 114, 114, "Sound card detection: AdLib timer test on 388h, Sound Blaster Pro mixer test, Pro Audio Spectrum port test; stores the card type in cs:[5B] and [17F2], resets the voices (018F); stops after the STI at 0179 (the mov ax,0 and common exit at 017A stay original on that path)" },
     { "ASOUND.117", 0x01B6, 0x0A17, 0x001C, 14, 14, "AdLib overlay: run the PIT/AdLib set-up routine 0A5B, start the speaker timer with control byte 94h and counter byte 96h (0B57), then latch PIT counter 2 (control 80h) and read it until the reading rises above the one before (the counter wrapped), and return with interrupts off" },
@@ -4549,6 +4564,10 @@ static const struct { const char *module; uint16_t seg, ip, end; } PROGRAM_ENDS[
 static const struct { const char *module; uint16_t seg, ip, target; } FATAL_JUMPS[] = {
     { "PLAYER.EXE", 0x0000, 0x1AD4, 0x1A91 }, /* formatter literal-character arm */
     { "PLAYER.EXE", 0x0000, 0x1ADF, 0x1A91 }, /* formatter field-start arm */
+    { "DSWAP.EXE", 0x0000, 0x0723, 0x076F },  /* write far buffer: the carry arm jumps to the fatal handler, the success arm returns to the fixture's planted RET there */
+    { "MPS_LOGO.EXE", 0x00DA, 0x0088, 0x000E },  /* overlay stub: CALL 000E */
+    { "MPS_LOGO.EXE", 0x00DA, 0x00B9, 0x000E },  /* overlay stub: CALL 000E */
+    { "MPS_LOGO.EXE", 0x00DA, 0x0129, 0x000E },  /* overlay stub: CALL 000E */
     { "DSWAP.EXE", 0x0000, 0x0D46, 0x0D68 },  /* CRT init failure arm falls into _cinit */
     { "DSWAP.EXE", 0x0000, 0x1156, 0x0D46 },  /* _fptrap */
     { "DSWAP.EXE", 0x0000, 0x1C24, 0x0D46 },  /* __chkstk overflow */
@@ -5163,6 +5182,12 @@ static int wait_prefix_boundary(const cpu_t *a, uint16_t cs, uint16_t entry_sp)
                (a->ip == 0x0012 ||
                 (a->ip == seg_read16(a, cs, 0x003B) && cs == seg_read16(a, cs, 0x003D) && a->r[R_AX] == 0x4CFF));
     /* 022C is only MOV BX,1 / JMP 023E; the retry loop is original code. */
+    /* DSWAP 0723's carry arm ends the named region at the shared fatal handler 076F with its five pushed words still on the stack. */
+    if (entry_is("DSWAP.EXE", 0x0000, 0x0723))
+        return a->seg[S_CS] == cs && a->ip == 0x076F && a->r[R_SP] == (uint16_t)(entry_sp - 10);
+    /* MPS_LOGO overlay stubs: one CALL 000E, compared at the thunk's entry with the return word pushed. */
+    if (entry_is("MPS_LOGO.EXE", 0x00DA, 0x0088) || entry_is("MPS_LOGO.EXE", 0x00DA, 0x00B9) || entry_is("MPS_LOGO.EXE", 0x00DA, 0x0129))
+        return a->seg[S_CS] == cs && a->ip == 0x000E && a->r[R_SP] == (uint16_t)(entry_sp - 2);
     if (entry_is("SETUP.EXE", 0x01E1, 0x022C))
         return a->seg[S_CS] == cs && a->ip == 0x023E && a->r[R_SP] == (uint16_t)(entry_sp - 2) && a->icount == 1002;
     if (entry_is("SETUP.EXE", 0x0000, 0x10B3))
@@ -62467,6 +62492,9 @@ static int fixture_chunk_45(fixture_ctx *fx)
         } else if (o->ip == 0x070B) {
             XW8(cs, 0x06EA, 0xC3);
         } else if (o->ip == 0x0723) {
+            g_dos = 1; g_dos_script_n = 1;                      /* the write's carry arm (0743..0749) runs on half the states */
+            g_dos_script[0].ax = (uint16_t)XRAND(); g_dos_script[0].cf = (uint8_t)(s & 1); g_dos_script[0].put = 0;
+            XW16(seg[S_SS], (uint16_t)(r[R_SP] + 0u), 0x076Fu);          /* the success arm's RET lands on the planted RET at 076F, an end marker */
             XW16(seg[S_SS], (uint16_t)(r[R_SP] + 6u), 0x3000u);
             XW16(seg[S_SS], (uint16_t)(r[R_SP] + 4u), 0x0000u);
             XW16(seg[S_SS], (uint16_t)(r[R_SP] + 2u), 16u);

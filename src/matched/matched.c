@@ -104966,6 +104966,17 @@ static int end_patched_far_jump_thunk(machine_t *m)
  * loader has relocated the segment, so the offset and segment are read from the code at 030F and 0311, never
  * written here. The thunk touches nothing but the program counter: the driver entry runs next (original code
  * or its own matched body) and returns to the caller with its own RETF. */
+/* MPS_LOGO 00DA:0088/00B9/0129: `call 000E` at the head of an overlay stub (the thunk reads the four inline bytes after it). */
+static int mps_logo_overlay_stub_call(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!room(c, 1)) return 0;
+    cpu_push16(c, (uint16_t)(c->ip + 3u));
+    c->ip = 0x000Eu;
+    c->icount += 1;
+    return 1;
+}
+
 static int mps_logo_sound_overlay_entry_030E_jump(machine_t *m)
 {
     cpu_t *c = &m->cpu;
@@ -121755,6 +121766,7 @@ static const recomp_override MATCHED[] = {
     { "matched", "ASOUND.117", ASOUND_117_47304, 0x01B6, 0x005E, asound_117_detect_sound_card, "Sound card detection: AdLib timer test on 388h, Sound Blaster Pro mixer test, Pro Audio Spectrum port test; stores the card type in cs:[5B] and [17F2], resets the voices (018F); stops after the STI at 0179 (the mov ax,0 and common exit at 017A stay original on that path)", 1 },
     { "matched", "SETUP.EXE", SETUP_47304, 0x024C, 0x0A72, setup_patched_far_jump_thunk, "jump-table entry: far jump through the operand the loader patched in", 2 },
     { "matched", "SETUP.EXE", SETUP_47304, 0x024C, 0x0A77, setup_patched_far_jump_thunk, "jump-table entry: far jump through the operand the loader patched in", 2 },
+    { "matched", "SETUP.EXE", SETUP_47304, 0x024C, 0x0AC2, setup_patched_far_jump_thunk, "jump-table entry 108: far jump through the operand the loader patched in (called from the INT 8 handler at 01086 when [0E34] != 1)", 2 },
     { "matched", "SETUP.EXE", SETUP_47304, 0x024C, 0x0991, setup_patched_far_jump_thunk, "jump-table entry: far jump through the operand the loader patched in", 2 },
     { "matched", "PLAYER.EXE", PLAYER_47304, 0x02A3, 0x13B9, player_patched_far_jump_thunk, "jump-table entry: far jump through the operand the loader patched in", 2 },
     { "matched", "PLAYER.EXE", PLAYER_47304, 0x02A3, 0x13C3, player_patched_far_jump_thunk, "jump-table entry: far jump through the operand the loader patched in", 2 },
@@ -121962,6 +121974,8 @@ static const recomp_override MATCHED[] = {
     { "matched", "END.EXE", END_47304, 0x05FA, 0x2508, end_patched_far_jump_thunk, "jump-table entry: far jump through the operand the loader patched in", 2 },
     { "matched", "END.EXE", END_47304, 0x05FA, 0x25CB, end_patched_far_jump_thunk, "jump-table entry: far jump through the operand the loader patched in", 2 },
     { "matched", "START.EXE", START_47304, 0x0A95, 0x6ABC, start_patched_far_jump_thunk, "jump-table entry: far jump through the operand the loader patched in", 2 },
+    { "matched", "START.EXE", START_47304, 0x0A95, 0x6AC1, start_patched_far_jump_thunk, "jump-table entry 53: far jump through the operand the loader patched in", 2 },
+    { "matched", "START.EXE", START_47304, 0x0A95, 0x6AC6, start_patched_far_jump_thunk, "jump-table entry 54: far jump through the operand the loader patched in", 2 },
     { "matched", "START.EXE", START_47304, 0x0A95, 0x6AD0, start_patched_far_jump_thunk, "jump-table entry: far jump through the operand the loader patched in", 2 },
     { "matched", "START.EXE", START_47304, 0x0A95, 0x6B89, start_patched_far_jump_thunk, "jump-table entry: far jump through the operand the loader patched in", 2 },
     { "matched", "END.EXE", END_47304, 0x0000, 0x548A, end_dos_result_fragment, "END DOS result helper", 1 },
@@ -124023,6 +124037,9 @@ static const recomp_override MATCHED[] = {
     { "matched", "MPS_LOGO.EXE", MPS_LOGO_47304, 0x006D, 0x0084, mps_logo_006d_0084, "recolour format-1 sprite pixels via 4x palette lookup table", 2 },
     { "matched", "MPS_LOGO.EXE", MPS_LOGO_47304, 0x006D, 0x00DE, mps_logo_006d_00de, "recolour format-1 sprite inner pixel loop entry", 2 },
     { "matched", "MPS_LOGO.EXE", MPS_LOGO_47304, 0x00DA, 0x000E, mps_logo_00da_000e, "overlay/mouse critical-section far call thunk", 2 },
+    { "matched", "MPS_LOGO.EXE", MPS_LOGO_47304, 0x00DA, 0x0088, mps_logo_overlay_stub_call, "overlay stub: near call to the 000E critical-section thunk", 2 },
+    { "matched", "MPS_LOGO.EXE", MPS_LOGO_47304, 0x00DA, 0x00B9, mps_logo_overlay_stub_call, "overlay stub: near call to the 000E critical-section thunk", 2 },
+    { "matched", "MPS_LOGO.EXE", MPS_LOGO_47304, 0x00DA, 0x0129, mps_logo_overlay_stub_call, "overlay stub: near call to the 000E critical-section thunk", 2 },
     { "matched", "MPS_LOGO.EXE", MPS_LOGO_47304, 0x00DA, 0x04DA, mps_logo_00da_04da, "detect and initialize INT 33h mouse driver and callback", 2 },
     { "matched", "MPS_LOGO.EXE", MPS_LOGO_47304, 0x00DA, 0x0523, mps_logo_00da_0523, "shut down mouse driver via INT 33h AX=0", 2 },
     { "matched", "MPS_LOGO.EXE", MPS_LOGO_47304, 0x00DA, 0x0533, mps_logo_00da_0533, "set mouse cursor hotspot and sprite pointer", 2 },
