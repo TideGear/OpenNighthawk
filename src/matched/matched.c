@@ -92959,6 +92959,27 @@ static int asound_log_timer_noise_channels(machine_t *m)
     }
     return 0;
 }
+/* Timer ISR countdowns hand back at the tick service or the interrupt exit. */
+static int asound_log_timer_countdown(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (c->ip == 0x047C || c->ip == 0x048C) {
+        const int tick = c->ip == 0x047C;
+        const uint16_t off = tick ? 0x004E : 0x004D;
+        if (!room(c, 2)) return 0;
+        const uint32_t at = phys(c->seg[S_CS], off);
+        mem_write8(c, at, (uint8_t)alu_dec(c, mem_read8(c, at), 0)); c->icount += 2;
+        c->ip = tick ? (x86_cond(c, 4) ? 0x0483 : 0x048C) : (x86_cond(c, 4) ? 0x049E : 0x0493);
+        return 1;
+    }
+    if (c->ip == 0x0483 || c->ip == 0x049E) {
+        const int tick = c->ip == 0x0483;
+        if (!room(c, 1)) return 0;
+        mem_write8(c, phys(c->seg[S_CS], tick ? 0x004E : 0x004D), tick ? 5 : 0x10);
+        c->icount++; c->ip = tick ? 0x0489 : 0x04A4; return 1;
+    }
+    return 0;
+}
 /* Wait for BIOS floppy motors to stop, yielding at the original poll head. */
 static int asound_log_wait_floppy(machine_t *m)
 {
@@ -121148,6 +121169,10 @@ static int vgame_130d_031b(machine_t *m)
 }
 
 static const recomp_override MATCHED[] = {
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x047C, asound_log_timer_countdown, "AdLib LOG: timer ISR countdown", 1 },
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x0483, asound_log_timer_countdown, "AdLib LOG: timer ISR countdown", 1 },
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x048C, asound_log_timer_countdown, "AdLib LOG: timer ISR countdown", 1 },
+    { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x049E, asound_log_timer_countdown, "AdLib LOG: timer ISR countdown", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x044B, asound_log_timer_noise_channels, "AdLib LOG: timer ISR noise channels", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x0452, asound_log_timer_noise_channels, "AdLib LOG: timer ISR noise channels", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x0463, asound_log_timer_noise_channels, "AdLib LOG: timer ISR noise channels", 1 },

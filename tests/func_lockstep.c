@@ -1491,6 +1491,10 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "ASOUND.LOG", 0x02B5, 0x02B5, 0x0020 },
     { "ASOUND.LOG", 0x02D5, 0x02D5, 0x000D },
     { "ASOUND.LOG", 0x02E3, 0x02E3, 0x0012 },
+    { "ASOUND.LOG", 0x047C, 0x047C, 0x0007 },
+    { "ASOUND.LOG", 0x0483, 0x0483, 0x0006 },
+    { "ASOUND.LOG", 0x048C, 0x048C, 0x0007 },
+    { "ASOUND.LOG", 0x049E, 0x049E, 0x0006 },
     { "ASOUND.LOG", 0x044B, 0x044B, 0x0007 },
     { "ASOUND.LOG", 0x0452, 0x0452, 0x000E },
     { "ASOUND.LOG", 0x0463, 0x0463, 0x0007 },
@@ -3299,6 +3303,10 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "ASOUND.LOG", 0x0000, 0x02B5, 0x0020, 10, 10, "AdLib LOG: wait for channels", 0x02B5, 9 },
     { "ASOUND.LOG", 0x0000, 0x02D5, 0x000D, 5, 5, "AdLib LOG: silence channel", 0x0300, 5 },
     { "ASOUND.LOG", 0x0000, 0x02E3, 0x0012, 7, 7, "AdLib LOG: set channel level", 0x0300, 7 },
+    { "ASOUND.LOG", 0x0000, 0x047C, 0x0007, 2, 2, "AdLib LOG: tick countdown", 0x0483, 2 },
+    { "ASOUND.LOG", 0x0000, 0x0483, 0x0006, 1, 1, "AdLib LOG: tick countdown reload", 0x0489, 1 },
+    { "ASOUND.LOG", 0x0000, 0x048C, 0x0007, 2, 2, "AdLib LOG: chain countdown", 0x0493, 2 },
+    { "ASOUND.LOG", 0x0000, 0x049E, 0x0006, 1, 1, "AdLib LOG: chain countdown reload", 0x04A4, 1 },
     { "ASOUND.LOG", 0x0000, 0x044B, 0x0007, 2, 2, "AdLib LOG: first noise channel test", 0x0452, 2 },
     { "ASOUND.LOG", 0x0000, 0x0452, 0x000E, 4, 4, "AdLib LOG: first noise channel value", 0x0460, 4 },
     { "ASOUND.LOG", 0x0000, 0x0463, 0x0007, 2, 2, "AdLib LOG: second noise channel test", 0x046A, 2 },
@@ -4979,6 +4987,10 @@ static int wait_prefix_boundary(const cpu_t *a, uint16_t cs, uint16_t entry_sp)
     if (entry_is("ISOUND.117", 0x019C, 0x0B57)) return a->seg[S_CS] == cs && a->ip == 0x0B5C && a->r[R_SP] == entry_sp;
     if (entry_is("RSOUND.117", 0x023E, 0x097D)) return a->seg[S_CS] == cs && a->ip == 0x0982 && a->r[R_SP] == entry_sp;
     if (entry_is("RSOUND.LOG", 0x0000, 0x04BD) || entry_is("RSOUND.LOG", 0x0000, 0x050B)) return a->seg[S_CS] == cs && a->ip == 0x0310 && a->r[R_SP] == entry_sp;
+    if (entry_is("ASOUND.LOG", 0x0000, 0x047C)) return a->seg[S_CS] == cs && (a->ip == 0x0483 || a->ip == 0x048C) && a->r[R_SP] == entry_sp;
+    if (entry_is("ASOUND.LOG", 0x0000, 0x0483)) return a->seg[S_CS] == cs && a->ip == 0x0489 && a->r[R_SP] == entry_sp;
+    if (entry_is("ASOUND.LOG", 0x0000, 0x048C)) return a->seg[S_CS] == cs && (a->ip == 0x0493 || a->ip == 0x049E) && a->r[R_SP] == entry_sp;
+    if (entry_is("ASOUND.LOG", 0x0000, 0x049E)) return a->seg[S_CS] == cs && a->ip == 0x04A4 && a->r[R_SP] == entry_sp;
     if (entry_is("ASOUND.LOG", 0x0000, 0x044B)) return a->seg[S_CS] == cs && (a->ip == 0x0452 || a->ip == 0x0463) && a->r[R_SP] == entry_sp;
     if (entry_is("ASOUND.LOG", 0x0000, 0x0452)) return a->seg[S_CS] == cs && a->ip == 0x0460 && a->r[R_SP] == entry_sp;
     if (entry_is("ASOUND.LOG", 0x0000, 0x0463)) return a->seg[S_CS] == cs && (a->ip == 0x046A || a->ip == 0x047C) && a->r[R_SP] == entry_sp;
@@ -49964,6 +49976,12 @@ FL_NOINLINE static int fixture_chunk_27(fixture_ctx *fx)
 #undef XRAND
 #undef XW16
 #undef XW8
+    }
+    if (!strcmp(o->module,"ASOUND.LOG") && o->seg==0 && (o->ip==0x047C || o->ip==0x0483 || o->ip==0x048C || o->ip==0x049E)) {
+        seg[S_SS]=0x6000; r[R_SP]=(uint16_t)(0x3000 + ((unsigned)s & 0x0FFE));
+        const uint16_t off_=(o->ip==0x047C || o->ip==0x0483) ? 0x004E : 0x004D;
+        const uint32_t a_=phys(cs,off_);
+        g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(1+(s&1));
     }
     if (!strcmp(o->module,"ASOUND.LOG") && o->seg==0 && (o->ip==0x044B || o->ip==0x0452 || o->ip==0x0463 || o->ip==0x046A)) {
         seg[S_DS]=0x4000; seg[S_SS]=0x6000;
