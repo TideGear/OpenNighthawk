@@ -93147,6 +93147,33 @@ static int sfx_start_remaining(machine_t *m)
     }
     return 0;
 }
+/* Fill a sound pattern from the driver's random number generator. */
+static int rsound_random_pattern(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (c->ip == 0x10E4) {
+        if (!room(c, 1)) return 0;
+        const uint16_t target = mem_read16(c, phys(c->seg[S_CS], 0x10E5));
+        const uint16_t segment = mem_read16(c, phys(c->seg[S_CS], 0x10E7));
+        cpu_push16(c, c->seg[S_CS]); cpu_push16(c, 0x10E9);
+        c->seg[S_CS] = segment; c->ip = target; c->icount++; return 1;
+    }
+    if (c->ip == 0x10E9) {
+        if (!room(c, 6)) return 0;
+        c->r[R_AX] = (uint16_t)alu_op(c, 4, c->r[R_AX], 7, 1);
+        set_r8(c, R_AL, (uint8_t)alu_op(c, 0, get_r8(c, R_AL), 3, 0));
+        mem_write8(c, phys(c->seg[S_DS], c->r[R_BX]), get_r8(c, R_AL));
+        c->r[R_BX] = (uint16_t)alu_inc(c, c->r[R_BX], 1);
+        c->r[R_BX] = (uint16_t)alu_inc(c, c->r[R_BX], 1);
+        c->r[R_CX]--; c->ip = c->r[R_CX] ? 0x10E4 : 0x10F4;
+        c->icount += 6; return 1;
+    }
+    if (c->ip == 0x10F4) {
+        if (!room(c, 1)) return 0;
+        near_ret(c); c->icount++; return 1;
+    }
+    return 0;
+}
 /* Forward a far-call argument to the Roland MPU byte writer. */
 static int rsound_far_send_byte(machine_t *m)
 {
@@ -121760,6 +121787,9 @@ static const recomp_override MATCHED[] = {
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x0300, asound_log_opl_register_write, "AdLib driver: OPL2 register write, AL = register, BL = value: shadow it at [0516h+reg], delay [03D2h] passes, out 388h, delay [03D4h] passes, out 389h", 1 },
     { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x0310, rsound_log_mpu_write_data_wait_ready, "Roland driver: MPU-401 byte write: wait status port (base DS:[00FA] + 1) bit 6 clear, send BL to the base port, then wait for status bit 7 (data ready) draining the base port; AX 1 sent, 0 timed out", 1 },
     { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x02D4, rsound_log_mpu_send_command_wait_ack, "Roland driver: MPU-401 command write: wait status port (base DS:[00FA] + 1) bit 6 clear, send BL there, wait the data port to answer FEh; AX 1 acknowledged, 0 timed out", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x10E4, rsound_random_pattern, "call random generator for sound pattern", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x10E9, rsound_random_pattern, "store random sound pattern value and loop", 1 },
+    { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x10F4, rsound_random_pattern, "return from sound pattern generator", 1 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0D5A, rsound_far_send_byte, "forward far-call byte argument to MPU writer", 2 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0D69, rsound_far_send_byte, "restore far-call frame after MPU writer", 2 },
     { "matched", "RSOUND.117", RSOUND_117_47304, 0x023E, 0x0C7C, rsound_117_mpu_write_data_wait_ready, "MPU-401 byte write: wait 331h bit 6 clear, send BL to 330h, then wait for 331h bit 7 (data ready) draining 330h; AX 1 sent, 0 timed out", 1 },
