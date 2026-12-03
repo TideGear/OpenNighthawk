@@ -93021,6 +93021,34 @@ static int asound_log_timer_exit(machine_t *m)
     }
     return 0;
 }
+/* Mirrored speaker drivers select and initialize a new sound record. */
+static int isound_select_record(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const int log = c->ip == 0x035F || c->ip == 0x037E || c->ip == 0x0385;
+    const uint16_t first = log ? 0x035F : 0x03BC, cmp = log ? 0x037E : 0x03DB;
+    const uint16_t init = log ? 0x0385 : 0x03E2, key = log ? 0x0055 : 0x0033;
+    const uint16_t queue = log ? 0x0095 : 0x0073;
+    if (c->ip == first || c->ip == cmp) {
+        const int head = c->ip == first;
+        if (!room(c, head ? 7 : 4)) return 0;
+        x86_push_reg(c, R_AX); if (head) x86_push_reg(c, R_CX);
+        c->r[R_AX] = ds_get(c, key); (void)alu_op(c, 7, c->r[R_AX], ds_get(c, c->r[R_BX]), 1);
+        if (head) c->r[R_CX] = cpu_pop16(c); c->r[R_AX] = cpu_pop16(c);
+        c->icount += head ? 7 : 4;
+        if (!head || x86_cond(c, 7)) { c->ip = init; return 1; }
+        SM4_NEED(2, (uint16_t)(first + 0x0B));
+        ds_put(c, queue, c->r[R_CX]); c->icount += 2; c->ip = cmp; return 1;
+    }
+    if (c->ip == init) {
+        if (!room(c, 6)) return 0;
+        ds_put(c, log ? 0x0065 : 0x0043, 0); ds_put(c, log ? 0x0057 : 0x0035, 0);
+        ds_put(c, log ? 0x005D : 0x003B, c->r[R_AX]); c->r[R_AX] = log ? 0x0118 : 0x0EAA;
+        ds_put(c, log ? 0x0059 : 0x0037, c->r[R_AX]); ds_put(c, log ? 0x005F : 0x003D, c->r[R_BX]);
+        c->icount += 6; c->ip = log ? 0x039F : 0x03FC; return 1;
+    }
+    return 0;
+}
 /* Wait for BIOS floppy motors to stop, yielding at the original poll head. */
 static int asound_log_wait_floppy(machine_t *m)
 {
@@ -121210,6 +121238,12 @@ static int vgame_130d_031b(machine_t *m)
 }
 
 static const recomp_override MATCHED[] = {
+    { "matched", "ISOUND.LOG", ISOUND_LOG_47304, 0x0000, 0x035F, isound_select_record, "Speaker driver: select sound record", 1 },
+    { "matched", "ISOUND.LOG", ISOUND_LOG_47304, 0x0000, 0x037E, isound_select_record, "Speaker driver: select sound record", 1 },
+    { "matched", "ISOUND.LOG", ISOUND_LOG_47304, 0x0000, 0x0385, isound_select_record, "Speaker driver: select sound record", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x03BC, isound_select_record, "Speaker driver: select sound record", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x03DB, isound_select_record, "Speaker driver: select sound record", 1 },
+    { "matched", "ISOUND.117", ISOUND_117_47304, 0x019C, 0x03E2, isound_select_record, "Speaker driver: select sound record", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x0493, asound_log_timer_exit, "AdLib LOG: timer ISR exit", 1 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x049D, asound_log_timer_exit, "AdLib LOG: timer ISR exit", 3 },
     { "matched", "ASOUND.LOG", ASOUND_LOG_47304, 0x0000, 0x04A9, asound_log_timer_exit, "AdLib LOG: timer ISR exit", 1 },

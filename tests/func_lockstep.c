@@ -1491,6 +1491,12 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "ASOUND.LOG", 0x02B5, 0x02B5, 0x0020 },
     { "ASOUND.LOG", 0x02D5, 0x02D5, 0x000D },
     { "ASOUND.LOG", 0x02E3, 0x02E3, 0x0012 },
+    { "ISOUND.LOG", 0x035F, 0x035F, 0x0011 },
+    { "ISOUND.LOG", 0x037E, 0x037E, 0x0007 },
+    { "ISOUND.LOG", 0x0385, 0x0385, 0x001A },
+    { "ISOUND.117", 0x03BC, 0x03BC, 0x0011 },
+    { "ISOUND.117", 0x03DB, 0x03DB, 0x0007 },
+    { "ISOUND.117", 0x03E2, 0x03E2, 0x001A },
     { "ASOUND.LOG", 0x0493, 0x0493, 0x0005 },
     { "ASOUND.LOG", 0x049D, 0x049D, 0x0001 },
     { "ASOUND.LOG", 0x04A9, 0x04A9, 0x0005 },
@@ -3311,6 +3317,12 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "ASOUND.LOG", 0x0000, 0x02B5, 0x0020, 10, 10, "AdLib LOG: wait for channels", 0x02B5, 9 },
     { "ASOUND.LOG", 0x0000, 0x02D5, 0x000D, 5, 5, "AdLib LOG: silence channel", 0x0300, 5 },
     { "ASOUND.LOG", 0x0000, 0x02E3, 0x0012, 7, 7, "AdLib LOG: set channel level", 0x0300, 7 },
+    { "ISOUND.LOG", 0x0000, 0x035F, 0x0011, 9, 7, "Speaker driver: select record piece", 0x037E, 9 },
+    { "ISOUND.LOG", 0x0000, 0x037E, 0x0007, 4, 4, "Speaker driver: select record piece", 0x0385, 4 },
+    { "ISOUND.LOG", 0x0000, 0x0385, 0x001A, 6, 6, "Speaker driver: select record piece", 0x039F, 6 },
+    { "ISOUND.117", 0x019C, 0x03BC, 0x0011, 9, 7, "Speaker driver: select record piece", 0x03DB, 9 },
+    { "ISOUND.117", 0x019C, 0x03DB, 0x0007, 4, 4, "Speaker driver: select record piece", 0x03E2, 4 },
+    { "ISOUND.117", 0x019C, 0x03E2, 0x001A, 6, 6, "Speaker driver: select record piece", 0x03FC, 6 },
     { "ASOUND.LOG", 0x0000, 0x0493, 0x0005, 3, 3, "AdLib LOG: timer PIC acknowledgement", 0x0498, 3 },
     { "ASOUND.LOG", 0x0000, 0x049D, 0x0001, 1, 1, "AdLib LOG: timer interrupt return" },
     { "ASOUND.LOG", 0x0000, 0x04A9, 0x0005, 1, 1, "AdLib LOG: chain saved timer vector", 0xF900, 1 },
@@ -5003,6 +5015,9 @@ static int wait_prefix_boundary(const cpu_t *a, uint16_t cs, uint16_t entry_sp)
     if (entry_is("ISOUND.117", 0x019C, 0x0B57)) return a->seg[S_CS] == cs && a->ip == 0x0B5C && a->r[R_SP] == entry_sp;
     if (entry_is("RSOUND.117", 0x023E, 0x097D)) return a->seg[S_CS] == cs && a->ip == 0x0982 && a->r[R_SP] == entry_sp;
     if (entry_is("RSOUND.LOG", 0x0000, 0x04BD) || entry_is("RSOUND.LOG", 0x0000, 0x050B)) return a->seg[S_CS] == cs && a->ip == 0x0310 && a->r[R_SP] == entry_sp;
+    if (entry_is("ISOUND.LOG", 0, 0x035F) || entry_is("ISOUND.117", 0x019C, 0x03BC)) return a->seg[S_CS] == cs && (a->ip == (entry_is("ISOUND.LOG", 0, 0x035F) ? 0x037E : 0x03DB) || a->ip == (entry_is("ISOUND.LOG", 0, 0x035F) ? 0x0385 : 0x03E2)) && a->r[R_SP] == entry_sp;
+    if (entry_is("ISOUND.LOG", 0, 0x037E) || entry_is("ISOUND.117", 0x019C, 0x03DB)) return a->seg[S_CS] == cs && a->ip == (entry_is("ISOUND.LOG", 0, 0x037E) ? 0x0385 : 0x03E2) && a->r[R_SP] == entry_sp;
+    if (entry_is("ISOUND.LOG", 0, 0x0385) || entry_is("ISOUND.117", 0x019C, 0x03E2)) return a->seg[S_CS] == cs && a->ip == (entry_is("ISOUND.LOG", 0, 0x0385) ? 0x039F : 0x03FC) && a->r[R_SP] == entry_sp;
     if (entry_is("ASOUND.LOG", 0x0000, 0x0493)) return a->seg[S_CS] == cs && a->ip == 0x0498 && a->r[R_SP] == entry_sp;
     if (entry_is("ASOUND.LOG", 0x0000, 0x04A9)) return a->seg[S_CS] == cs && a->ip == 0xF900 && a->r[R_SP] == entry_sp;
     if (entry_is("ASOUND.LOG", 0x0000, 0x0460) || entry_is("ASOUND.LOG", 0x0000, 0x0479) || entry_is("ASOUND.LOG", 0x0000, 0x0489)) return a->seg[S_CS] == cs && a->ip == (entry_is("ASOUND.LOG", 0x0000, 0x0489) ? 0x0344 : 0x0321) && a->r[R_SP] == (uint16_t)(entry_sp - 2);
@@ -49996,6 +50011,15 @@ FL_NOINLINE static int fixture_chunk_27(fixture_ctx *fx)
 #undef XRAND
 #undef XW16
 #undef XW8
+    }
+    if ((!strcmp(o->module,"ISOUND.LOG") && o->seg==0 && (o->ip==0x035F || o->ip==0x037E || o->ip==0x0385)) || (!strcmp(o->module,"ISOUND.117") && o->seg==0x019C && (o->ip==0x03BC || o->ip==0x03DB || o->ip==0x03E2))) {
+        const uint16_t key_=!strcmp(o->module,"ISOUND.LOG") ? 0x0055 : 0x0033;
+        seg[S_DS]=0x4000; seg[S_SS]=0x6000; r[R_SP]=(uint16_t)(0x3000+((unsigned)s&0x0FFE)); r[R_BX]=0x1000;
+        const uint32_t a_=phys(seg[S_DS],key_), b_=phys(seg[S_DS],r[R_BX]);
+        g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(s&1 ? 2 : 0);
+        g_pristine[a_+1]=g_mem[0][a_+1]=g_mem[1][a_+1]=0;
+        g_pristine[b_]=g_mem[0][b_]=g_mem[1][b_]=1;
+        g_pristine[b_+1]=g_mem[0][b_+1]=g_mem[1][b_+1]=0;
     }
     if (!strcmp(o->module,"ASOUND.LOG") && o->seg==0 && (o->ip==0x0493 || o->ip==0x049D || o->ip==0x04A9)) {
         seg[S_SS]=0x6000; r[R_SP]=(uint16_t)(0x3000 + ((unsigned)s & 0x0FFE));

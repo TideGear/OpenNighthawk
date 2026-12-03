@@ -292,8 +292,8 @@
     "creditable_bytes": 165595,
     "supplemental": {
       "basis": "census plus executed and reviewed static code in all 17 game code files",
-      "bytes": 49170,
-      "credited": 49134,
+      "bytes": 49270,
+      "credited": 49234,
       "reviewed_static_bytes": 36,
       "original_reviewed_bytes": 1262,
       "by_module": {
@@ -328,14 +328,14 @@
           "original_reviewed_bytes": 688
         },
         "ISOUND.117": {
-          "bytes": 2778,
-          "credited": 2760,
+          "bytes": 2828,
+          "credited": 2810,
           "reviewed_static_bytes": 18,
           "original_reviewed_bytes": 0
         },
         "ISOUND.LOG": {
-          "bytes": 1453,
-          "credited": 1453,
+          "bytes": 1503,
+          "credited": 1503,
           "reviewed_static_bytes": 0,
           "original_reviewed_bytes": 104
         },
@@ -415,14 +415,14 @@
       "matched_route_run": 160820,
       "stays_original_reviewed": 3087,
       "score": 1.0,
-      "fixture_only": 53807,
+      "fixture_only": 53907,
       "remaining": 0,
       "original_awaiting_review": 0,
       "reviewed_entries": 1970,
       "checklist": {
-        "bytes": 53872,
+        "bytes": 53972,
         "with_reviewed_entry": 48014,
-        "without_reviewed_entry": 5858,
+        "without_reviewed_entry": 5958,
         "by_class": {
           "credited": {
             "with_reviewed_entry": 28151,
@@ -434,7 +434,7 @@
           },
           "supp-credited": {
             "with_reviewed_entry": 19834,
-            "without_reviewed_entry": 5822
+            "without_reviewed_entry": 5922
           },
           "supp-reviewed-static": {
             "with_reviewed_entry": 0,
@@ -443,10 +443,10 @@
         }
       },
       "crosscheck": {
-        "previous_scope_distinct": 214692,
+        "previous_scope_distinct": 214792,
         "denominator_in_previous_scope": 160820,
         "denominator_outside_previous_scope": 3087,
-        "previous_scope_occurrences": 214765,
+        "previous_scope_occurrences": 214865,
         "previous_scope_shared_row_bytes": 73
       },
       "by_module": {
@@ -509,10 +509,10 @@
           "denominator": 1200,
           "matched_route_run": 1200,
           "stays_original_reviewed": 0,
-          "fixture_only": 1560,
+          "fixture_only": 1610,
           "remaining": 0,
           "original_awaiting_review": 0,
-          "not_in_denominator": 1578,
+          "not_in_denominator": 1628,
           "not_in_denominator_reviewed": 328,
           "in_previous_scope": 1200
         },
@@ -520,10 +520,10 @@
           "denominator": 1167,
           "matched_route_run": 1063,
           "stays_original_reviewed": 104,
-          "fixture_only": 390,
+          "fixture_only": 440,
           "remaining": 0,
           "original_awaiting_review": 0,
-          "not_in_denominator": 390,
+          "not_in_denominator": 440,
           "not_in_denominator_reviewed": 350,
           "in_previous_scope": 1063
         },
@@ -644,12 +644,12 @@
       "universe": 222386,
       "excluded": 3059,
       "denominator": 219327,
-      "credited": 218256,
-      "remaining": 1071,
-      "score": 0.9951168802746584,
+      "credited": 218356,
+      "remaining": 971,
+      "score": 0.9955728204917771,
       "kinds": {
         "matched_route": 160820,
-        "matched_fixture_only": 53807,
+        "matched_fixture_only": 53907,
         "original_by_design": 3629,
         "dead_certified": 3053,
         "data_reviewed": 6,
@@ -657,7 +657,7 @@
         "probable_dead": 0,
         "needs_route": 21,
         "other_reviewed": 24,
-        "unreviewed": 1026
+        "unreviewed": 926
       },
       "by_module": {
         "ASOUND.117": {
@@ -698,14 +698,14 @@
         },
         "ISOUND.117": {
           "matched_route": 1200,
-          "matched_fixture_only": 1560,
-          "unreviewed": 127
+          "matched_fixture_only": 1610,
+          "unreviewed": 77
         },
         "ISOUND.LOG": {
           "matched_route": 1063,
-          "matched_fixture_only": 390,
+          "matched_fixture_only": 440,
           "original_by_design": 104,
-          "unreviewed": 84
+          "unreviewed": 34
         },
         "MGRAPHIC": {
           "matched_route": 3237,
