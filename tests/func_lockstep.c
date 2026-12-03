@@ -64033,9 +64033,10 @@ int main(int argc, char **argv)
                 for (size_t k = 0; k < window && !self_changed; k++)
                     if (self + k != c39 && self + k != c39 + 1 && self + k < blk && g_mem[0][self + k] != g_pristine[self + k]) self_changed = 1;
             }
-            if (self_changed && g_nc_enc && entry_is("SETUP.EXE", 0x01E1, 0x0050)) {
+            if (self_changed && g_nc_enc && (entry_is("SETUP.EXE", 0x01E1, 0x0050) || entry_is("SETUP.EXE", 0x01E1, 0x003F))) {
                 /* The media check writes its drive number to the extended
-                 * FCB at 00DC, in the gap between the decoded code rows.
+                 * FCB at 00DC, in the gap between the decoded code rows; the
+                 * far wrapper at 003F reaches it through the disk check 0141.
                  * The normal whole-memory comparison still checks its value. */
                 const uint32_t cell = phys(cs, 0x00DC);
                 self_changed = 0;
