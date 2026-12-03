@@ -92880,6 +92880,38 @@ static int rsound_log_channel_message(machine_t *m)
     SM4_NEED(2, 0x0513);
     set_r8(c, R_BL, get_r8(c, R_BH)); c->icount += 2; c->ip = 0x0310; return 1;
 }
+/* Roland LOG: reset each channel or restore its saved volume. */
+static int rsound_log_all_channels(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    static const uint8_t channels[] = { 0xB1, 0xB2, 0xB3, 0xB4, 0xB5, 0xB6, 0xB7, 0xB9 };
+    if (c->ip == 0x04D4) {
+        if (!room(c, 2)) return 0;
+        c->r[R_AX] = 0; mem_write8(c, phys(c->seg[S_DS], 0x0380), 0); c->icount += 2;
+        for (unsigned i = 0; i < 8; i++) {
+            const uint16_t at = (uint16_t)(0x04DA + 6*i);
+            SM4_NEED(2, at);
+            c->r[R_BX] = channels[i]; c->icount++;
+            if (!guest_call(m, 0x04BD, (uint16_t)(at + 6))) return 1;
+        }
+        SM4_NEED(1, 0x050A);
+        near_ret(c); c->icount++; return 1;
+    }
+    if (c->ip != 0x0518 || !room(c, 1)) return 0;
+    x86_push_reg(c, R_DI); c->icount++;
+    for (unsigned i = 0; i < 8; i++) {
+        const uint16_t at = (uint16_t)(0x0519 + 12*i);
+        SM4_NEED(4, at);
+        set_r8(c, R_BL, channels[i]);
+        c->r[R_DI] = (uint16_t)(0x0382 + 0x22*i);
+        set_r8(c, R_BH, mem_read8(c, phys(c->seg[S_DS], (uint16_t)(c->r[R_DI] + 0x0C))));
+        c->icount += 3;
+        if (!guest_call(m, 0x050B, (uint16_t)(at + 12))) return 1;
+    }
+    SM4_NEED(3, 0x0579);
+    mem_write8(c, phys(c->seg[S_DS], 0x0380), 0xFF);
+    c->r[R_DI] = cpu_pop16(c); near_ret(c); c->icount += 3; return 1;
+}
 /* AdLib LOG initialization after the register reset loop. */
 static int asound_log_init_records(machine_t *m)
 {
@@ -121121,6 +121153,8 @@ static const recomp_override MATCHED[] = {
     { "matched", "MPS_LOGO.EXE", MPS_LOGO_47304, 0x0146, 0x111D, mps_logo_format_dispatch, "the formatter's conversion dispatch, character and string arms", 1 },
     { "matched", "MPS_LOGO.EXE", MPS_LOGO_47304, 0x0146, 0x103B, mps_logo_format_literal_char, "the formatter's ordinary character: one copy to the stream", 1 },
     { "matched", "MPS_LOGO.EXE", MPS_LOGO_47304, 0x0146, 0x1046, mps_logo_format_conversion_init, "the formatter's conversion state reset (flags, width, sign, precision)", 1 },
+    { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x04D4, rsound_log_all_channels, "Roland LOG: update all channels", 1 },
+    { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x0518, rsound_log_all_channels, "Roland LOG: update all channels", 1 },
     { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x04BD, rsound_log_channel_message, "Roland LOG: send channel message", 1 },
     { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x050B, rsound_log_channel_message, "Roland LOG: send channel message", 1 },
     { "matched", "RSOUND.LOG", RSOUND_LOG_47304, 0x0000, 0x03A2, rsound_log_mpu_reset_wait_ack, "Roland driver MPU-401 reset: with interrupts off, up to five times write FFh to port DS:[00FAh]+1 and wait for status bit 7 clear (65535 reads), read the base port for the acknowledge FEh; on an acknowledge pause DS:[0304h] LOOP passes and AX = 0, else AX = 52h; STI and stop there (POPF_STOPS); the RET at 03D8 stays original continuation code", 1 },

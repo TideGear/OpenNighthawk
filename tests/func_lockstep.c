@@ -1489,6 +1489,8 @@ static const struct { const char *module; uint16_t ip, from, span; } SPANS[] = {
     { "ASOUND.LOG", 0x0300, 0x0300, 0x0021 },
     { "RSOUND.LOG", 0x04BD, 0x04BD, 0x0017 },
     { "RSOUND.LOG", 0x050B, 0x050B, 0x000D },
+    { "RSOUND.LOG", 0x04D4, 0x04D4, 0x0037 },
+    { "RSOUND.LOG", 0x0518, 0x0518, 0x0068 },
     { "RSOUND.LOG", 0x0310, 0x0310, 0x0039 },
     { "RSOUND.LOG", 0x02D4, 0x02D4, 0x0032 },
     { "RSOUND.117", 0x0C7C, 0x0C7C, 0x0032 },
@@ -3275,6 +3277,8 @@ static const struct { const char *module; uint16_t seg, ip, len; unsigned insns,
     { "RSOUND.LOG", 0x0000, 0x02D4, 0x0032, 24, 24, "Roland driver: MPU-401 command write: wait status port (base DS:[00FA] + 1) bit 6 clear, send BL there, wait the data port to answer FEh; AX 1 acknowledged, 0 timed out" },
     { "RSOUND.LOG", 0x0000, 0x04BD, 0x0017, 9, 9, "Roland LOG: send channel reset message", 0x0310, 0xFFFFFFFFu },
     { "RSOUND.LOG", 0x0000, 0x050B, 0x000D, 5, 5, "Roland LOG: send channel volume message", 0x0310, 0xFFFFFFFFu },
+    { "RSOUND.LOG", 0x0000, 0x04D4, 0x0037, 19, 19, "Roland LOG: reset all channels" },
+    { "RSOUND.LOG", 0x0000, 0x0518, 0x0068, 36, 36, "Roland LOG: restore channel volumes" },
     { "RSOUND.LOG", 0x0000, 0x0310, 0x0039, 29, 29, "Roland driver: MPU-401 byte write: wait status port (base DS:[00FA] + 1) bit 6 clear, send BL to the base port, then wait for status bit 7 (data ready) draining the base port; AX 1 sent, 0 timed out" },
     { "ASOUND.LOG", 0x0000, 0x0249, 0x006C, 33, 33, "AdLib LOG: initialize channel records", 0x02B5, 33 },
     { "ASOUND.LOG", 0x0000, 0x0300, 0x0021, 15, 15, "AdLib driver: OPL2 register write, AL = register, BL = value: shadow it at [0516h+reg], delay [03D2h] passes, out 388h, delay [03D4h] passes, out 389h" },
@@ -49866,13 +49870,14 @@ FL_NOINLINE static int fixture_chunk_27(fixture_ctx *fx)
 #undef XW16
 #undef XW8
     }
-    if (!strcmp(o->module,"RSOUND.LOG") && o->seg==0x0000 && (o->ip==0x04BD || o->ip==0x050B)) {
+    if (!strcmp(o->module,"RSOUND.LOG") && o->seg==0x0000 && (o->ip==0x04BD || o->ip==0x050B || o->ip==0x04D4 || o->ip==0x0518)) {
 #define XW8(s_,o_,v_) do { uint32_t a_=phys((s_),(uint16_t)(o_));g_pristine[a_]=g_mem[0][a_]=g_mem[1][a_]=(uint8_t)(v_); } while(0)
 #define XW16(s_,o_,v_) do { uint16_t v__=(uint16_t)(v_);uint16_t o__=(uint16_t)(o_);XW8((s_),o__,v__);XW8((s_),(uint16_t)(o__+1),v__>>8); } while(0)
         uint32_t rng_=(uint32_t)routine_seed(seed,o)+(uint32_t)s*2654435761u;
 #define XRAND() (rng_=rng_*1664525u+1013904223u,rng_>>16)
         seg[S_DS]=0x4000; seg[S_SS]=0x6000; r[R_SP]=(uint16_t)(0x3000+2*(XRAND()%0x1000));
         r[R_BX]=(uint16_t)XRAND(); XW16(seg[S_DS],0x00FA,0x0330);
+        for(unsigned j=0;j<0x120;j++) XW8(seg[S_DS],(uint16_t)(0x0380+j),XRAND());
         g_io_force[0].port=0x0331; g_io_force[0].and_=0xFFBF; g_io_force[0].or_=0x80;
 #undef XRAND
 #undef XW16
