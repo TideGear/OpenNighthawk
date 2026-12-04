@@ -92,9 +92,11 @@ value so that chosen differences drop out, and sorts each region it finds into: 
   without it (the game's own 2D page). The tracer overlay changes 162 to 387 pixels near a red missile model, but no picture shows what the Original
   draws at that place, so correctness could not be shown and the code was not shipped (kept in `D:/F117A-Scratch-Files/rerun_a2_wip.c`). Impact is
   small: outside views are rare in play and a tracer is a few pixels. To settle it, stage a gun burst in an outside view.
-- **A3, the fast path flickers (opt-in, not the default).** The renderer gate's scanner flags regions only in menu 3 (Stage 2 and the
-  pipeline): late flight 2.25 G (1 region), airair 6.1 to 8.1 G (22), long flight 14.1 G, the hit (9). It has failed this way since
-  26 November. Not looked at yet.
+- **A3, the fast path flickers (opt-in, not the default; partly explained).** The renderer gate's scanner flags regions only in menu 3 (Stage 2 and
+  the pipeline), and has done so since 26 November: late 2.25 G (1 region), airair 6.1 to 8.1 G (22), long2 14.1 G (9, the missile hit). In the
+  saved report of 3 December, 15 of the 22 airair and long2 regions peak at the first picture of their 24-picture window and 3 at picture 3: the
+  fast path's first pictures after a skip, before Stage 2 has two steps to pair, not a flicker in flight. Five regions peak mid-window (airair
+  6.1 G picture 7, 6.6 G picture 2, 7.1 G picture 22 twice). Not yet looked at. The default (menu 1) path is unaffected.
 - **A4, Remastered view 4:3 lost Draw distance and every fine overlay (fixed).** The render copy's hooks (far scenery past the game's reach,
   far aircraft, fine dots, tracers, effects, HUD markers) were installed only for a view wider than 4:3 (`if (pct > 100)` in `rerun.c`). With
   Remastered view 4:3, Draw distance Maximum and Original gave identical pictures (0 differing pixels, long flight 13.604 G). Now every
