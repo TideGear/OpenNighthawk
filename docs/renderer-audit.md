@@ -227,6 +227,15 @@ the game's picture.
 | Far object order `fast` (off by default) | far scenery | cheaper sort; a few edge pixels |
 | Hardware drawing (on by default) | `hw.hlsl` | a pixel here and there (measured in gpu-compositor.md) |
 
+## The widescreen margins (4 December 2026)
+
+`tools/margin_turned.py` (the turned-view method of `wide-margin-audit.md`, now at any picture scale): a Remastered wide picture, and the same moment with the render copy's pilot turned by 4551
+units (about 25 degrees) left and right (`F117_TURN_VIEW`, `F117_VIEW_LOG=1`), so the middle of the turned picture is the game's own drawing of what the wide picture shows in its margin. Margin
+blocks of 12 x 12 game pixels are compared by median. Seven flights, 8 moments (late 6.1 and 10 G, long2 3.1 and 13.1 G, busy 3.1 G, airair 7.6 G, runway 3 G), both sides: **14 of 15 margins
+differ in at most 2 of 6 to 28 blocks; 0 terrain, model or building missing or extra in any margin.** The blocks that differ are coast bands a few game pixels thick (the runway's left margin:
+9 of 17 blocks, the same thin sea band in both pictures with its edge in a slightly different place) and one sky band at the extreme right edge, as in November. Limits: the turned picture covers
+about half of each margin, medians do not see lights or thin lines, and the HUD's flat things have their own checks (R42, R43, R59 to R61).
+
 ## Gate result (4 December 2026, build of 00:00)
 
 `private/step6/gate.sh gate_final`: GATE-PASS in 43 minutes. Game state at 4.8 G equals the interpreter's in both builds; the six picture guards are identical (901 checksums each); 3,481 live GPU pictures at each distance, 0 pixels differ; CPU and GPU shots 0 differ; host acceptance 12 of 12; `func_lockstep` 2,600 routines, 0 mismatching; 805 and 56 other tests passed. The opt-in fast path's flicker scanner still flags regions (A3) and is reported as a note.
