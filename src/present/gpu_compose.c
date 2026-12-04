@@ -1231,7 +1231,7 @@ static void pack_job(void *vc, int k)
     for (size_t j = s0; j < s1; j++) { const ctri *tr = &c->sc->strokes.t[j]; uint32_t *wd = c->stw + j * 40; tri_words(wd, tr); wd[7] = tr->w7; }
 }
 
-/* ---- The hardware-rasterised composite (F117_HW_RASTER=1; owner's decision of 17 November 2026: pictures may differ from the exact compositor by a pixel here and there).
+/* ---- The hardware-rasterised composite (F117_HW_RASTER, on by default; owner's decision of 17 November 2026: pictures may differ from the exact compositor by a pixel here and there).
  * The records the compute path classifies are drawn here with the graphics pipeline: polygons with a depth buffer, the AND / OR / stipple fills as blend MIN / MAX / 0.5 on index
  * bit planes, the strokes as quads, then a resolve pass (palette lookup, the sea's smoothing) and an export pass into the pixel buffers the replace step reads. Same inputs and
  * outputs as gpu_compose_begin's compute passes; docs/gpu-compositor.md, "the hardware path". The rules still approximated: the ground rule (owner bit 11), the same-object decal
@@ -1239,13 +1239,15 @@ static void pack_job(void *vc, int k)
 typedef struct { float x, y, d, c[4]; uint32_t idx, own, tag; } hw_vtx;      /* tag: a polygon's owner, a light's centre */
 typedef hw_seg_t hw_seg;
 #define HW_SEGS 8192
-static int hw_on(void) { static int on = -1; if (on < 0) { const char *e = getenv("F117_HW_RASTER"); on = e && e[0] && e[0] != '0'; } return on; }
+/* On by default since 3 December 2026 (the owner, after full-screen timing and pictures); F117_HW_RASTER=0, F117_HW_CLIP_BANDS=0 and F117_HW_GROUND_TIES=0 turn each off.
+ * The exact compute compositor stays the checker: the picture guards set F117_HW_RASTER=0. */
+static int hw_on(void) { static int on = -1; if (on < 0) { const char *e = getenv("F117_HW_RASTER"); on = !(e && e[0] == '0'); } return on; }
 static int hw_ground_ties(void)
 {
     static int on = -1;
     if (on < 0) {
         const char *value = getenv("F117_HW_GROUND_TIES");
-        on = value && atoi(value) != 0;
+        on = !(value && atoi(value) == 0);
     }
     return on;
 }
@@ -1722,7 +1724,7 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
         static int serial = -1; if (serial < 0) serial = getenv("F117_HW_BUILD_SERIAL") != NULL;     /* =1: one chunk, the serial order (the check that the chunks merge to the same vertices) */
         nch = in->nrec >= 4096 && !serial ? HW_CHUNKS : 1;
         static int clip_bands = -1;
-        if (clip_bands < 0) { const char *e = getenv("F117_HW_CLIP_BANDS"); clip_bands = e && atoi(e) != 0; }
+        if (clip_bands < 0) { const char *e = getenv("F117_HW_CLIP_BANDS"); clip_bands = !(e && atoi(e) == 0); }
         hw_build_ctx bx = { in, s->hw.ch, fw, fh, DS, clip_bands, hw_ground_ties(), hw_poly_tie(), hw_square_lines(), hw_poly_tie_runs(), hw_stroke_depth() };
         for (int k = 0; k < nch; k++) { s->hw.ch[k].from = (uint32_t)((uint64_t)in->nrec * k / nch); s->hw.ch[k].to = (uint32_t)((uint64_t)in->nrec * (k + 1) / nch); }
         pool_run(hw_build_job, &bx, nch);

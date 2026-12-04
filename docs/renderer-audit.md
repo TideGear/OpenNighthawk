@@ -1,0 +1,108 @@
+# Renderer audit: what the game draws, and whether Remastered draws it the same
+
+Owner, 3 December 2026 (R72 in [owner-issues.md](owner-issues.md)): nothing omitted, everything drawn accurately and in the right order, in the
+widescreen margins too, with draw distance and every other Remastered setting handled properly. The reference is the matched code
+(`src/matched/matched.c`), not another Remastered build. The earlier margin audit ([wide-margin-audit.md](wide-margin-audit.md)) holds the
+detailed readings this page cites.
+
+## How a Remastered picture is made
+
+The game draws its frame into a 320 x 200 page. Every pixel carries an origin tag saying which drawing call made it. Remastered keeps the
+game's own 2D drawing, redrawn finer from the game's draw calls, and replaces only the pixels tagged as 3D scene (`is_scene_tag` in
+`src/present/remaster_live.c`) with its own renderer's picture. So there are four kinds of item:
+
+- **Game 2D:** the game's own drawing, redrawn finer. Colour, order and what covers it are the game's by construction. Risk: an item drawn
+  into the 3D window that the replace step overwrites, or misses in the margins, where the game draws nothing.
+- **Remastered 3D:** the scene rebuilt by Remastered's renderer from the game's state. Colour comes from the game's records. Order and hiding
+  follow Remastered's own depth rules, not the game's painting order. This is where most risk lies.
+- **Overlays:** flat things the game draws in 2D that Remastered also draws itself, for the margins or at fine positions (far dots, tracers,
+  puffs, blast, flare, wreck, weapon box, HUD markers).
+- **Additions:** what the game never draws: far scenery and far aircraft past the game's reach, the margins, the in-between pictures.
+
+## The frame, in drawing order (read from the matched code, 3 December 2026)
+
+The flight's frame loop (VGAME `1BCE`, `vgame_frame_loop`): `2F9D` composes the view and draws the 3D scene; `79BE` reads the controls and
+draws the cockpit panel frame; unless paused, the HUD pass (`1058:000A`), `D6DD` (canopy posts and landing cue) and `17B4` (attitude
+indicator); then the page is presented. The 3D scene is the dispatcher `03CE` (`vgame_scene_dispatch`), which runs, in order:
+
+| # | Stage | Routine | What it draws | Kind in Remastered |
+|---|---|---|---|---|
+| 1 | Frame set-up and sky | `D826` -> `1450` | sky and ground bands, horizon | Remastered 3D (band state) |
+| 2 | Terrain walk | `04E6` -> `E2B6`, culled by `E3BF` | ground, buildings, lights, every terrain object, drawn now or deferred | Remastered 3D |
+| 3 | Moving objects | `983E` | own model in outside views, 16 smoke puffs, other aircraft (model or dot), 12 projectiles (model or dot), the flare, the exterior player model | models: Remastered 3D; dots and puffs: overlays |
+| 4 | Deferred objects | `D87C` -> `DC46` | the deferred models, kind 400h sprites (smoke puffs), kind 25h+ marker sprites | models: Remastered 3D; sprites: overlays |
+| 5 | Flight display pass | `9EFA` | weapon markers, tracers, impact blast; in the cockpit: weapon locks, detection rings, target camera, bomb symbology, radio beacons | game 2D, with overlays for the margins and fine positions |
+
+Outside the 3D window, all game 2D: the HUD (`1058:0016`: tapes, heading strip, frame, pitch ladder), the panels and displays (`79BE`,
+`8F71` navigation, `8462` moving map, `93E9` armament, `9515` objectives, `971A` landing needles, `BCEF` camera image), canopy and attitude
+indicator.
+
+## Checklist
+
+Status: **read** (the game's rule is written down), **checked** (a run compared the two), **open**.
+
+| Item | Game's rule (where read) | Remastered | Status |
+|---|---|---|---|
+| Sky and ground bands | `1450`; R6, R24, R36 | full width, smooth gradient (owner-approved) | read; checked R6, R24 |
+| Terrain objects in the 4:3 view | `04E6`, `E3BF`; wide-margin-audit items 1 and 2 | own renderer, depth rules | open: no systematic check |
+| Terrain objects in the margins | as above | widened cull | checked by the turned view (14 Nov); repeat |
+| Lights against their building | the game paints in order | depth with a 1% and 3% allowance | open: allowances are the project's own (R73) |
+| Lines against faces | painting order | decal rules | open |
+| Far aircraft dots | `983E` 9B16: colour 15, one pixel, under 4,800 | overlay; past 4,800 an addition | colour fixed (R71); size, order open |
+| Projectile dots | `983E` 9D39: colour 29h (slots 0-7) or 0Dh | overlay | read; no far projectile on our flights |
+| Smoke puffs, blast, flare, wreck | `983E`, `9EFA`; wide-margin-audit | overlays | checked on staged runs (28 Nov) |
+| Gun tracers, weapon box, HUD markers | `9EFA`; R59-R61 | precise overlays | checked (R59-R61) |
+| Kind 25h+ marker sprites | `DC46`, `1B2E` | unknown | open |
+| Other views (`C0A6`: side, rear, tracked, outside) | `2F9D` | unknown | open |
+| Theatres, night, weather | per-theatre data | unknown | open: one theatre read |
+| Draw distance at every value | game's reach at Original | settings | open |
+| Other Remastered settings and combinations | - | settings | open |
+| Hardware drawing, GPU default, CPU fallback agree | - | - | partly: hardware against default measured |
+| Motion between steps, view changes, pause, start and end | - | in-between pictures | partly: R45, R64, R67 |
+| Screens outside flight | game 2D | redrawn finer | open |
+
+## The comparison check
+
+Planned: `tools/remaster_diff.py` already reports the regions where Remastered differs from the Enhanced picture (the game's own drawing
+at the same fineness). The audit run extends it to the seven test flights at many moments, with every Remastered setting on its Original
+value so that chosen differences drop out, and sorts each region it finds into: missing, extra, wrong colour, wrong place or wrong order.
+
+## Findings so far (reading, 3 December 2026)
+
+- **A1, outside views drop far and margin aircraft (confirmed).** The far-aircraft overlay (`far_aircraft_dots`, `src/present/rerun.c`)
+  and the fine and margin dot hook (`wide_dot_at_entry`) returned when the view code `[C0A6]` has bit 7 set: every outside view (84h chase,
+  85h side, 87h slot, 88h/89h/8Bh tactical and missile, 8Ch fixed). Those views are widescreen and their scenery reaches past the game's
+  range, so aircraft in the margins and past 4,800 units were missing there. Staged: the long flight `session-20261110-125342` at 13.6 G with
+  the chase view (`F117_POKE=13400000000:43B86:8400`, the view word at DS 37AEh; Shift-F2 stores only that word): 121 far-aircraft dots
+  in the cockpit view, 0 in the chase view.
+- **A2, outside views drop the precise tracers, weapon box, puffs and blast (code).** The same view test in `wide_dot_at_entry` (returns
+  A203/A236, 9F49, 9A04/A298). The game draws these (`9EFA` sections 1 to 3, `983E`) in every view, so in an outside view the margins miss
+  them and the middle shows the game's coarse version.
+- **State hash: the old reference was wrong.** The renderer gate compared the replay's game state at 4.8 G with a 4 November build
+  (`600306c77cb04481`). Today's build gives `0e01e124b129d6d3`. On the reference interpreter, the 29 November build and today's both give
+  `0e01e124b129d6d3`; the 29 November build's translated code gave `600306c77cb04481`. So the translated code disagreed with the interpreter
+  on this replay until matching work between 29 November and 3 December, and the gate's reference came from the disagreeing state. The state
+  guard now compares each build with the interpreter (`tools/renderer_bench/guards.sh statehash`). The picture baselines were rewritten
+  from the same run, with CPU and GPU identical in all six sets (`private/renderer-bench/baseline/README-20261203.txt`).
+- **Kind 25h+ marker sprites** (`DC46`, `1B2E`) are labels on the camera display, not objects in the forward view (wide-margin-audit,
+  12 November). Nothing to draw in the margins.
+
+## Project-made depth allowances and shortcuts (3e)
+
+The game does not compare depths: it paints whole objects back to front and lets later paint cover earlier. Remastered draws by depth and
+uses these allowances to give what the painting order gives. Each is the project's own number. The comparison run measures each against
+the game's picture.
+
+| Allowance | Where (CPU / GPU) | What it decides |
+|---|---|---|
+| 0.9999 | `fill_triangle`, `polys_x.hlsl`, `hw_poly_tie` | a later face of the same object wins a depth tie within 0.01% |
+| 0 (always) | `fill_triangle` | a standing object always covers ground |
+| 0.97 | `fill_triangle` | ground covers ground only where 3% nearer |
+| 1.03 | `fill_triangle`, `ground_obj_vs` | ground covers a standing object only where 3% in front |
+| 0.99 | `decal_hidden` | a line or light shows over its own object unless 1% behind |
+| 0.97 | `decal_hidden`, `point_ps`, strokes mode 0 | a line or light is hidden by another object only where 3% behind (R73) |
+| 0.95 | `sample_stroke_depth` | a line whose centre no face of its own object covers is hidden only where 5% behind (R38) |
+| 0.99 | stroke competition | a light and a line of the same object tie within 1%; the light wins |
+| `F117_DECAL_SIMPLE` (on) | strokes shader | skips the neighbourhood walk for lines (lights keep it since R73); about 216 of 8.3 million pixels |
+| Far object order `fast` (off by default) | far scenery | cheaper sort; a few edge pixels |
+| Hardware drawing (off by default) | `hw.hlsl` | a pixel here and there (measured in gpu-compositor.md) |

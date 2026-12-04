@@ -14,12 +14,11 @@ reviewed reason in `docs/reference-reviewed.tsv`. After any change to matched co
 
 **In progress, in this order:**
 
-1. **Hardware drawing as the default.** The owner agreed to make only the graphics card's drawing of the shapes the default
-   (`F117_HW_RASTER=1 F117_HW_CLIP_BANDS=1 F117_HW_GROUND_TIES=1`), after two steps: full-screen timing while the PC is idle
-   (`py private/partb_hw_idle.py`, about 30 minutes, results in `D:/F117A-Scratch-Files/partb1203b/result.txt`) and side-by-side
-   pictures for the owner. **Not timed and not switched yet.** Run nothing else of ours during the timing.
+1. **Hardware drawing is the default** (3 December, the owner's yes after full-screen timing: busy flights 47 to 57 pictures a second;
+   `docs/gpu-compositor.md`, last section). `F117_HW_RASTER=0` turns it off; the picture guards and the gate's live and shot checks pin it off, because they check
+   the exact compositor. The renderer gate's state check now compares with the interpreter, and the picture baselines were rewritten (`docs/renderer-audit.md`).
 2. **Audit the Remastered renderer against the matched code (R72).** Scope and plan are in the row. Not started.
-3. **Open rows in the issue list.** R64, R65 and R67 to R71 wait for the owner's look.
+3. **Open rows in the issue list.** R64, R65 and R67 to R71, R73 wait for the owner's look.
 
 **Also open:**
 

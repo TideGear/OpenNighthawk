@@ -3,15 +3,17 @@
 #   guards.sh checksums TAG [NAME=value ...]   composed-image checksums at fixed cadence, Near/Far/Maximum,
 #                                              compared with the baseline in private/renderer-bench/baseline
 #   guards.sh baseline                         (re)write that baseline from the current build
-#   guards.sh statehash                        the replay's final machine hash, ONTests build against the current one
+#   guards.sh statehash                        the replay's final machine hash, the current build against the interpreter
 # A speed change is accepted only when every distance prints IDENTICAL and the two final hashes agree
-# (the hash of the replay is 600306c77cb04481 as of 5 November 2026).
+# (the hash of the replay is 0e01e124b129d6d3 as of 3 December 2026, the interpreter's).
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=${F117_REPO:-$(cd "$HERE/../.." && pwd)}
 WORK=${BENCH_WORK:-$HOME/f117-bench}
 BASE=${BASE:-$ROOT/private/renderer-bench/baseline}
 # The baseline is the EXACT decal rule's; the simplified rule is the default since 10 November 2026, so the guards turn it off unless F117_DECAL_SIMPLE is set (then use BASE=...baseline-simple).
 export F117_DECAL_SIMPLE=${F117_DECAL_SIMPLE:-0}
+# The baselines are the exact compute compositor's; hardware drawing is the default since 3 December 2026 and differs by a pixel here and there.
+export F117_HW_RASTER=${F117_HW_RASTER:-0}
 C="F117_REPLAY_FIXED_CADENCE=1 F117_PRESENT_HASH_FROM=3900000000 F117_REMASTER_THREADS=8"
 hashes() {   # TAG DEST [env...]
   local tag=$1 dest=$2; shift 2
@@ -38,15 +40,18 @@ case "$1" in
       else echo "$d: DIFFERENT"; diff "$BASE/hash_base_$d.txt" "$WORK/hash_${tag}_$d.txt" | head -3; fi
     done ;;
   statehash)
-    OLD=${OLD:-$HOME/Desktop/ONTests/f117a.exe}
+    # The reference is the interpreter running the same build (3 December 2026): the earlier reference, an archived build's translated code, had
+    # disagreed with the interpreter on this replay (600306c77cb04481 against the interpreter's 0e01e124b129d6d3); STATEHASH_OLD=EXE compares with
+    # another build's default engine instead.
     # Archived executables may share the current build's unchanged runtime DLLs.
     runtime_dir=$(dirname "${EXE:-$ROOT/build/f117a.exe}")
     if command -v cygpath >/dev/null 2>&1; then runtime_dir=$(cygpath -u "$runtime_dir"); fi
     export PATH="$runtime_dir:$PATH"
     for d in near maximum; do
       for b in old new; do
-        E=${EXE:-$ROOT/build/f117a.exe}; [ $b = old ] && E=$OLD
-        EXE=$E MODE=gpu XARGS="--log $WORK/sh_${b}_$d.log" "$HERE/bench.sh" "sh_${b}_$d" $d F117_REPLAY_FIXED_CADENCE=1 >/dev/null 2>&1
+        E=${EXE:-$ROOT/build/f117a.exe}; X=""
+        if [ $b = old ]; then if [ -n "${STATEHASH_OLD:-}" ]; then E=$STATEHASH_OLD; else X="--engine interp"; fi; fi
+        EXE=$E MODE=gpu XARGS="$X --log $WORK/sh_${b}_$d.log" "$HERE/bench.sh" "sh_${b}_$d" $d F117_REPLAY_FIXED_CADENCE=1 >/dev/null 2>&1
         final=$(grep -h 'final hash' "$WORK/sh_${b}_$d.log" | tail -1)
         if [ -z "$final" ]; then
           echo "$b $d: FAILED (no final hash; inspect $WORK/sh_${b}_$d/out.txt)" >&2

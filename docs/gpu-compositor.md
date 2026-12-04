@@ -173,4 +173,15 @@ The default gets slower as the scene grows (about 96,000 records late in a fligh
 
 **Strips of light beside buildings, fixed in both drawing methods** (the owner, 3 Dec: "even the default doesn't fully hide the light"). The exact rule (`decal_stroke_hidden`) also hides the part of a light that spills past the edge of the building in front of it. The default skipped that rule for speed (`F117_DECAL_SIMPLE`). Now a light whose centre is behind another object by more than 3% is hidden whole: once per light in the strokes shader's first pass (`hidden` = 2), and in `point_ps`. The stroke pass's time is unchanged within run-to-run noise (4.7 to 6.0 ms before, 4.9 to 6.0 after, three rounds on two flights). In the default, 40 strip pixels go on the runway flight; nothing else changes. Clearly differing pixels, hardware against the default: runway 3 G 10, 4.8 G 81, late 9.9 G 10; the other moments as above.
 
+**Hardware drawing measured full screen** (3 December, 17:05 to 17:40, `private/partb_hw_idle.py`, idle PC, 4K window, vsync on, no sound, build `b1f6182`; one run each; pictures a second, share of intervals over 20.9 ms):
+
+| Flight | Default | Hardware drawing | Hardware drawing and pipeline | Fast path (13:02 build) |
+|---|---|---|---|---|
+| `session-20261203-103228` | 47.3, 47.2% | 57.0, 12.0% | 57.6, 12.6% | 59.5, 1.9% |
+| `session-20261110-125342` | 46.5, 44.5% (13:02) | 56.5, 14.7% | 57.0, 14.8% | 59.4, 1.4% |
+| late | 59.6, 4.3% (13:02) | 60.0, 0.3% | | 60.0, 1.2% |
+| runway | 59.8, 3.0% (13:02) | 60.0, 0.4% | | 60.0, 7.1% |
+
+Hardware drawing takes the busy flights from about 47 to 57 pictures a second; the pipeline adds nothing measurable on top. The rest of the gap to 60 is what the fast path's Stage 2 removes. No run crashed or was interrupted.
+
 **Left:** on the runway flight at 4.8 G a row of hangar lights sits exactly at the 3% line (ratio 0.970 to 0.975), so the two methods round them differently. The 3% allowance is the project's own choice (2 November), not the original's: the original paints in order. R72 checks it against the original.
