@@ -2628,7 +2628,7 @@ static void far_aircraft_dots(machine_t *m)
         if (on == 1 && (range < 4800 || range > g_distance)) continue;                              /* the game draws it, or the setting's reach ends */
         {   static int early = -1;
             if (early < 0) early = getenv("F117_FAR_AIR_EARLY") != NULL;
-            if (!early) { if (g_air_nlate < 64) { g_air_late[g_air_nlate].i = i; g_air_late[g_air_nlate].range = range; g_air_late[g_air_nlate].m = m; g_air_nlate++; } continue; }
+            if (!early) { if (g_air_nlate < 64) { g_air_late[g_air_nlate].i = i; g_air_late[g_air_nlate].range = range; g_air_late[g_air_nlate].m = m; g_air_late[g_air_nlate].colour = 0xFF0Fu; g_air_nlate++; } continue; }   /* white, as the game's own (9B16); without it the dot took colour 0 (black) or an earlier weapon's */
         }
         far_air_project(m, i, range, NULL, 0xFF0F);
     }
