@@ -22,11 +22,10 @@ reviewed reason in `docs/reference-reviewed.tsv`. After any change to matched co
    untriaged regions are in `D:/F117A-Scratch-Files/audit1`. Report the fast path's scanner apart from the gate's verdict.
 3. **Open rows in the issue list.** R64, R65, R67 to R71 and R73 to R75 wait for the owner's look.
 
-**Comparison so far** (`docs/renderer-audit.md`, findings A1 to A8, E1): fixed A1, A4, A6, R73; settled A5, A7, the 14.1 G missile, E1 (Enhanced's own). With the owner:
-A8 (blinking lights on distant aircraft that Remastered draws and the Original does not; picture `20261204-001001-distant-aircraft-lights.png`). Open: A2, A3. The 4:3 and wide
-(centre only) sweeps over seven flights found nothing else; Draw distance loses nothing. **Not yet done:** the widescreen margins (needs the turned-view reference: `F117_TURN_VIEW`, see
-`wide-margin-audit.md`), outside views through the tool, theatres/weather/zoom/pause/start-end/non-flight screens, and the margins' tracers (A2). **Gate: GATE-PASS** on build 4 Dec 00:00 (`private/step6/gate_final.txt`; state hash, all six picture guards, live GPU 0 differing,
-shots, host acceptance 12/12, func_lockstep 2600 routines 0 mismatching, 861 tests). The fast path's scanner is a NOTE, not part of the verdict.
+**Comparison so far** (`docs/renderer-audit.md`, A1 to A9, E1): fixed A1, A4, A6, R73; settled A5, A7, the 14.1 G missile, E1 (Enhanced's own); margins checked (14 of 15 clean, `tools/margin_turned.py`);
+outside views, zoom and the non-flight screens compared. **GATE-PASS** on 4 Dec 00:00's build. Open: **A9** (a distant aircraft the game draws as a one-pixel white dot is missing in Remastered; long2 13.6 G
+zoomed; start there: why is a sub-pixel aircraft model invisible, is it also missing unzoomed), A8 (owner's call), A2, A3. Not yet: other theatres/weather/pause/mission start-end (no recordings; staging
+needed), then a final gate on the build that fixes A9.
 Replay each flight with its own sound setup (same file), or it plays out differently. Take the Original's picture too before blaming Remastered:
 `D:/F117A-Scratch-Files/partb1203/o2.sh FLIGHT CLOCK original|enhanced|remastered TAG`. The sweep's captures are in `D:/F117A-Scratch-Files/audit-codex`.
 

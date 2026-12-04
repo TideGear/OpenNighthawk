@@ -2447,6 +2447,8 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
      * copy: the call's point is moved 64 units behind the eye, so the routine reports it behind ([DEBE] >= 0) and the loop goes on to the next aircraft (matched.c 34700).
      * Projectile dots (the projectile loop, 9D89, a missile or shell too far for its model) the same way, in the game's pen (29h for slots 0-7, 0Dh for 8-11: matched.c 34773);
      * the routine marks a point behind the eye off screen ([4A10] = FFFFh), which the projectile loop skips (matched.c 34788). Flat-overlay audit, 27 Nov. */
+    {   static int dp = -1; if (dp < 0) dp = getenv("F117_DOT_PRE_LOG") != NULL;    /* diagnostic: this prediction against the game's own dot ([4A10], [4A18]) */
+        if (dp && (ret == 0x9BDF || ret == 0x9D89)) fprintf(stderr, "[dot-pre] clock %llu ret %04X view %02X on %d predicted %lld,%d game %d,%d\n", (unsigned long long)m->cpu.icount, ret, view, on, (long long)sx, sy, (int16_t)rd16(m->mem, ds, 0x4A10), (int16_t)rd16(m->mem, ds, 0x4A18)); }
     if ((ret == 0x9BDF || ret == 0x9D89) && (on || sx < 0 || sx > 0x13F || sy < 0 || sy > 199) && g_collector.overlay_rect) {
         static int fine = -1; if (fine < 0) { const char *e = getenv("F117_FAR_AIR_FINE"); fine = !(e && atoi(e) == 0); }
         const double wx = (int16_t)rd16(m->mem, ds, 0xB082 + 4), wa = (int16_t)rd16(m->mem, ds, 0xB088 + 4), wy = (int16_t)rd16(m->mem, ds, 0xB08E + 4);
@@ -2885,6 +2887,8 @@ static int wide_air_exec(void *user, machine_t *m, unsigned k)
         } else if (ret == 0x9D89) model = depth > -32;
         else if (ret == 0x9DFD) model = depth < 0 && depth > -256;
         g_air_last_model = model;
+        {   static int dm = -1; if (dm < 0) dm = getenv("F117_DOT_PRE_LOG") != NULL;
+            if (dm && ret == 0x9BDF) fprintf(stderr, "[air-model] clock %llu unit %d depth %d cl %u model %d zoom %dn", (unsigned long long)m->cpu.icount, (int16_t)rd16(m->mem, ss, (uint16_t)(m->cpu.r[R_BP] - 34)), (int)depth, (unsigned)m->mem[(((uint32_t)ss << 4) + (uint16_t)(m->cpu.r[R_BP] - 38)) & 0xFFFFF], model, m->mem[(((uint32_t)ds << 4) + 0x294B) & 0xFFFFF] != 0); }
         int16_t (*mat)[3] = model ? (reach_call ? g_air_w : g_air_ow) : g_air_orig;
         /* R46 (owner, 20 Nov): the aircraft loop's point test also cuts on the screen rows the original cockpit hides, and in the wide margins those rows are visible beside it:
          * the parked jet by the tower vanished while its place in the margin was on screen (default renderer, model 3, 2,359,016,397). For an aircraft the game's own test would drop

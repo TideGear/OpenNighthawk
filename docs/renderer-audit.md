@@ -227,6 +227,19 @@ the game's picture.
 | Far object order `fast` (off by default) | far scenery | cheaper sort; a few edge pixels |
 | Hardware drawing (on by default) | `hw.hlsl` | a pixel here and there (measured in gpu-compositor.md) |
 
+## Outside views, zoom and the non-flight screens (4 December 2026)
+
+- **Outside views** (Shift+F2 staged by key records, long2 at 13.9 to 14.5 G, whole picture height, `renderer_audit.py --seeked --rows 200 --input-log`): 6 pictures, 5 regions, all one thing: A9 below. The
+  rest of the picture matches Enhanced within 1.5 game pixels.
+- **Zoom** (`z` staged the same way, 4 pictures at 13.6 to 13.9 G): 2 regions, again A9 only.
+- **Non-flight screens** (the 5 native-size pictures of the seven-flight sweep, the front-end and debrief screens): Remastered's picture is pixel-identical to the Original's.
+- **A9, a distant aircraft the game draws is missing in Remastered (open; shown to the owner).** Long2, 13.6 and 13.7 G, zoomed cockpit view, with the owner's settings (4:3 and wide): the game's
+  own drawing, Original and Enhanced, shows a one-pixel white dot at game (178, 74) (the MiG-29 at depth about 720); Remastered shows nothing there. Picture `20261204-112246-distant-aircraft-model.png`.
+  The game treats this aircraft as a model, not a dot (`depth -50, shift 1, -25 > -32`: `F117_DOT_PRE_LOG=1` logs `[air-model]`), so Remastered's far-aircraft dot overlay (beyond 4,800 units only) is not
+  involved: the model is drawn at its true size (about 0.36 game pixel) and is not visible. The unzoomed view was not shown to differ; the same aircraft at (177, 121) in the staged outside view is also
+  missing (13.9 and 14.0 G). Likely a model smaller than a pixel is dropped or invisible where the game's rasteriser gives it a whole white pixel; not yet traced. The owner asked on 3 December whether
+  distant aircraft are always little white dots: in the game they are, and here Remastered shows none.
+
 ## The widescreen margins (4 December 2026)
 
 `tools/margin_turned.py` (the turned-view method of `wide-margin-audit.md`, now at any picture scale): a Remastered wide picture, and the same moment with the render copy's pilot turned by 4551
