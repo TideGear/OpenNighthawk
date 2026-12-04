@@ -68,7 +68,7 @@ static int ticks(int side,int cl,int dl,int row,int low,int high)
     begin(0x071A);
     w(CS,0x071D,DS); /* the loader-relocated data-segment operand */
     const int table=side+(cl?4:0);
-    w(DS,0x1966+table,100);w(DS,0x196E+table,low);w(DS,0x1976+table,high);
+    w(DS,0x1966+table,100);w(DS,0x196E + table,low);w(DS,0x1976+table,high);
     mem[16*DS+0x1866]=0x73;
     cpu.r[R_SI]=(uint16_t)side;cpu.r[R_BX]=(uint16_t)row;
     cpu.r[R_CX]=(uint16_t)cl;cpu.r[R_DX]=(uint16_t)dl;

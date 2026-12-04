@@ -84,8 +84,12 @@ POut point_ps(VOut i)
     const float2 centre = inside ? float2(i.tag >> 16, i.tag & 0xFFFFu) / 8.0 : i.pos.xy;
     const uint2 s = tsurf.Load(at);
     if (s.x == 0xFFFFF7FEu) discard;                                        // a far dot stays over the strokes
-    if ((s.x >> 12) == object) { if (inside && behind_own(centre, point_z, object)) discard; }
-    else if (!(s.x & 0x800u) && point_z < asfloat(s.y)) discard;
+    if (inside && behind_own(centre, point_z, object)) discard;             // also where it spills past its own building (decal_stroke_hidden)
+    if ((s.x >> 12) != object) {
+        if (!(s.x & 0x800u) && point_z < asfloat(s.y)) discard;
+        const uint2 m = inside ? tsurf.Load(int3(int2(centre), 0)) : s;     // and its centre must not be behind another object
+        if ((m.x >> 12) != object && !(m.x & 0x800u) && point_z < asfloat(m.y)) discard;
+    }
     float4 e = ta.Load(at);
     if (e.w <= (float)object) e = tcol.Load(at);
     if (e.w > 0.0 && object != 0) {

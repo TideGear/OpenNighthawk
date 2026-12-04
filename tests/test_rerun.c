@@ -266,8 +266,8 @@ int main(void)
             for(int level=1;level<=4;level++){memory[0x20000+0x506+2*level]=(uint8_t)size[level];memory[0x20000+0x506+2*level+1]=(uint8_t)(size[level]>>8);}
             memset(memory+0x20000+0xB03C,1,64);memset(memory+0x20000+0x9F98,1,256);        /* levels 4 and 3 */
             memset(memory+0x20000+0x9D40,1,32);memset(memory+0x20000+0x9B38,1,32);memset(memory+0x20000+0x9934,1,32);   /* the blocks of parent 0 and 1 */
-            for(int ring=1;ring<=4;ring++)memory[0x20000+0x061E+2*(ring*32+1)]=1;
-            if(populated_off)for(int ring=1;ring<=4;ring++)memory[0x20000+0x061E+2*(ring*32+1)]=0;
+            for(int ring=1;ring<=4;ring++)memory[0x20000+0x061E + 2*(ring*32+1)]=1;
+            if(populated_off)for(int ring=1;ring<=4;ring++)memory[0x20000+0x061E + 2*(ring*32+1)]=0;
         }
         rerun_snap_take(&snap,&m);before=m;memcpy(saved,memory,MEM_SIZE);
         terrain_seen=terrain_bad=terrain_orig=terrain_extra=0;

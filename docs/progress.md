@@ -72,6 +72,11 @@ that nothing re-argues. `py tools/progress.py --stale [DAYS]` lists the estimate
 evidence text with its date, then the figure). The figures drop when an item is added for work that was not scored
 (17 Nov 2026: P3 94.03% to 93.40%), which is the intended reading.
 
+### Phase 2 in commit titles: P2v3 (owner, 2 December 2026)
+
+P2v3 counts every code byte, including code no route runs (`tools/p2v2.py`). A byte counts when it is matched and proved or stays original by design; it leaves the total only with a
+certificate. A matched byte that only a fixture runs also needs a reviewed reason in `docs/reference-reviewed.tsv`. What remains is listed in `docs/p2v3-remaining.tsv`. The measures below are earlier ones that feed it.
+
 ### Phase 2: the gameplay score (owner, 21 October 2026)
 
 P2's "Matched functions replacing translations" item is scored by the

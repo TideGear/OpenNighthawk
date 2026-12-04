@@ -50,9 +50,9 @@ static void prepare(const rc_module *mod,const uint8_t *file,size_t len,unsigned
     recomp_module_load(NULL,&m,"START.EXE",file,len,MODLOAD_EXEC,0x1000,0x1000);
     CHECK(test_load_generated_image(m.mem,MEM_SIZE,mod,0x1000));
     put(0xE062,DEPART); put(0xE074,LAND);
-    put((uint16_t)(0xCBDE+16*DEPART),(uint16_t)depart_word);
-    put((uint16_t)(0xCBDE+16*LAND),(uint16_t)land_word);
-    m.mem[((uint32_t)DS_SEG<<4)+0xCBDE+16*LAND+0x0E]=BYTE14;
+    put((uint16_t)(0xCBDE + 16*DEPART),(uint16_t)depart_word);
+    put((uint16_t)(0xCBDE + 16*LAND),(uint16_t)land_word);
+    m.mem[((uint32_t)DS_SEG<<4)+0xCBDE + 16*LAND+0x0E]=BYTE14;
     for(unsigned k=0;k<16;k++) put((uint16_t)(0xDC70+2*k),(uint16_t)(0x3000+k));
     m.trap_on=1; m.trap_cs=0x1000; m.trap_ip=0x233B; m.trap_sp=(uint16_t)(STACK-6);
     calls=0; got_name=0;

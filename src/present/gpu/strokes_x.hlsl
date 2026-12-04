@@ -137,7 +137,11 @@ void main(uint3 gid : SV_GroupID, uint3 id : SV_DispatchThreadID)
         const uint i = (uint)y * w + (uint)x;
         const uint own = owner[i];
         const uint po = strokes[b + 2];
-        if (own == 0 || (own & 0x800u) != 0 || (own >> 12) != (po >> 12)) return;
+        if (own == 0 || (own & 0x800u) != 0) return;
+        if ((own >> 12) != (po >> 12)) {        // the centre is behind another object: no part of the point shows beside its own object (decal_stroke_hidden)
+            if (pad2 != 0u && iz < asfloat(invz[i]) * 0.97) hidden[s] = 2u;
+            return;
+        }
         double surface = (double)asfloat(invz[i]);
         for (int axis = 0; axis < 2; ++axis) {
             double slope = 0.0; int samples = 0;
@@ -189,7 +193,7 @@ void main(uint3 gid : SV_GroupID, uint3 id : SV_DispatchThreadID)
             iz = asfloat(tri[b + 4]) + l1 * asfloat(tri[b + 5]) + l2 * asfloat(tri[b + 6]);
         }
         const uint si = tri[b + 7];
-        if (hidden[si] != 0u) continue;
+        if (hidden[si] == 1u) continue;
         const uint sb = si * 24;
         const uint po = strokes[sb + 2];
         const bool line_point = strokes[sb + 3] != 0u;
@@ -202,8 +206,9 @@ void main(uint3 gid : SV_GroupID, uint3 id : SV_DispatchThreadID)
         if (owner[at] == 0xFFFFF7FEu) continue;   // a far dot: the original paints it over the lines already there (remaster_raster.c)
         const bool same_here = (owner[at] >> 12) == object;
         // F117_DECAL_SIMPLE (default on; F117_DECAL_SIMPLE=0 restores the exact rule): pad2 != 0 skips the neighbourhood walk (stroke_hidden), which is where the time went
-        // (strokes 11.9 to 3.0 ms on the late flight at 4K); the face-cache depth stays. About 216 of 8.3 million pixels differ from the exact rule (docs/gpu-compositor.md).
+        // (strokes 11.9 to 3.0 ms on the late flight at 4K); the face-cache depth stays. About 216 of 8.3 million pixels differ from the exact rule (docs/gpu-compositor.md). A point keeps the rule (hidden 2, found once per point in mode 0): without it a light behind a building showed past the building's edge.
         if (decal_hidden(at, same_here && !line_point ? sample_depth(px,py,iz,px,py,ls,ddxd,ddyd,po) : iz, po, line_point, false)) continue;
+        if (!same_here && hidden[si] == 2u) continue;
         if (!same_here && pad2 == 0u && stroke_hidden(px, py, iz, po, line_point, false, ls, (int)strokes[sb + 4], ddxd, ddyd)) continue;
         // stroke competition
         const float old_z = s_z;

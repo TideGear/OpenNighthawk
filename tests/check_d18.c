@@ -42,7 +42,7 @@ static void prepare(const rc_module *mod,const uint8_t *file,size_t len,unsigned
     CHECK(test_load_generated_image(m.mem,MEM_SIZE,mod,0x1000));
     put(FRAME+4,OBJECTIVE);                       /* the objective record */
     put(OBJECTIVE+2,TARGET); put(OBJECTIVE+8,KIND);
-    put((uint16_t)(0xCBDE+16*TARGET),(uint16_t)first_word);
+    put((uint16_t)(0xCBDE + 16*TARGET),(uint16_t)first_word);
     for(unsigned k=0;k<16;k++) put((uint16_t)(0xDC70+2*k),(uint16_t)(0x3000+k));
 }
 static void equal(const cpu_t *c,const uint8_t *memory)

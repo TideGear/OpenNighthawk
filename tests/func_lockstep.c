@@ -10424,7 +10424,7 @@ cb_[n_++]=0x89;cb_[n_++]=0x1E;cb_[n_++]=0x00;cb_[n_++]=0xF8; } \
          * 0 and 2 in every combination. */
         for(unsigned a=0xBBDE;a<0xD5E0;a+=2)XW16(dg,a,XRAND());
         for(unsigned k=0;k<0xA0;k++) {
-            const uint16_t at=(uint16_t)(0xCBDE+16*k);
+            const uint16_t at=(uint16_t)(0xCBDE + 16*k);
             if(XPICK(4)==0)XW16(dg,at+6,0);
             else if(XPICK(4)==0)XW16(dg,at+6,(uint16_t)(1u<<XPICK(16)));
             static const uint8_t b9[8]={0x00,0x00,0x00,0x01,0x04,0x05,0xFA,0x00};
@@ -15412,7 +15412,7 @@ cb_[n_++]=0x89;cb_[n_++]=0x1E;cb_[n_++]=0x00;cb_[n_++]=0xF8; } \
           else if(q_<14)n_=1;
           else if(q_<38)n_=(uint16_t)(2+RND(15));
           else if(q_<58)n_=(uint16_t)(17+RND(0x6F));
-          else if(q_<72)n_=(uint16_t)(0x7E+RND(0x84));
+          else if(q_<72)n_=(uint16_t)(0x7E + RND(0x84));
           else n_=(uint16_t)(0x101+RND(0x200)); }
         /* The buffer: in the middle of the segment, or at its end (SI and
          * DI wrap past FFFFh). */
@@ -16772,7 +16772,7 @@ XW8(sgx_,out_++,0x33);XW8(sgx_,out_++,0x5E);XW8(sgx_,out_++,((far_)?6:4)+2*j_); 
             XW8(seg[S_SS],(uint16_t)(r[R_BP]-2),kind);
         }
         XW16(seg[S_SS],(uint16_t)(r[R_BP]-4),XRAND());
-        const uint16_t record=XPICK(4)?(uint16_t)(0xCBDE+16*XPICK(64)):(uint16_t)(0xA000+XPICK(0x800));
+        const uint16_t record=XPICK(4)?(uint16_t)(0xCBDE + 16*XPICK(64)):(uint16_t)(0xA000+XPICK(0x800));
         XW16(seg[S_SS],(uint16_t)(r[R_BP]-6),record);
         /* The object-name table DC70 and the record's first word and object index. */
         for(unsigned j=0;j<0x100;j++)XW16(dg,(uint16_t)(0xDC70+2*j),XRAND());
@@ -20231,7 +20231,7 @@ cb_[n_++]=0x89;cb_[n_++]=0x1E;cb_[n_++]=0x00;cb_[n_++]=0xF8; } \
          * a little above row 0, or anywhere up to 1FFh. */
         uint16_t y0_;
         switch(XRAND()%16) {
-          case 10: y0_=(uint16_t)(0xDE-XRAND()%4);break;
+          case 10: y0_=(uint16_t)(0xDE - XRAND()%4);break;
           case 11: y0_=(uint16_t)(0x1BA-XRAND()%4);break;
           case 12: y0_=(uint16_t)(0u-(1u+XRAND()%4));break;
           case 13: y0_=0;break;
@@ -21573,7 +21573,7 @@ XW8(sgx_,out_++,0x89);XW8(sgx_,out_++,0x1E);XW8(sgx_,out_++,(cell_));XW8(sgx_,ou
         XW8(ss_,bp_-2,ch_);
         /* The argument list: a pointer in DS (sometimes at the segment's last byte, so the
          * word fetch wraps) to words, and the format pointer at [bp+6]. */
-        const uint16_t list_=XPICK(6)==0?(uint16_t)(0xFFFE+XPICK(2)):(uint16_t)(0x2000+2*XPICK(0x40));
+        const uint16_t list_=XPICK(6)==0?(uint16_t)(0xFFFE + XPICK(2)):(uint16_t)(0x2000+2*XPICK(0x40));
         XW16(ss_,bp_+8,list_);
         XW16(ss_,bp_+6,XRAND());
         for(unsigned j=0;j<4;j++)XW16(dg,list_+2*j,XRAND());
@@ -22805,7 +22805,7 @@ XW8(sgx_,out_++,0x0A);XW8(sgx_,out_++,0xC0);XW8(sgx_,out_++,0x75);XW8(sgx_,out_+
          * reads set so that radar and airbase each appear in about half the
          * records, with name word / name byte, status, squadrons all varied. */
         for(unsigned k=0;k<2;k++) {
-            const uint16_t rb=(uint16_t)(0xCBDE+16*(int)rec[k]);
+            const uint16_t rb=(uint16_t)(0xCBDE + 16*(int)rec[k]);
             for(unsigned j=0;j<16;j++)XW8(dg,(uint16_t)(rb+j),XRAND());
             XW16(dg,(uint16_t)(rb+0),XPICK(2)?0:(XPICK(4)?(uint16_t)(1+XPICK(0x30)):(uint16_t)XRAND()));
             XW16(dg,(uint16_t)(rb+6),XPICK(3)==0?0:(XPICK(5)?(uint16_t)XPICK(8):(uint16_t)XRAND()));
@@ -22930,7 +22930,7 @@ cb_[n_++]=0x89;cb_[n_++]=0x1E;cb_[n_++]=0x00;cb_[n_++]=0xF8; } \
          * type word (+6) zero about half the time, and now and then a word
          * with only its high byte set (a compare of the low byte alone fails). */
         for(unsigned k=0;k<4;k++) {
-            const uint16_t rb=(uint16_t)(0xCBDE+16*(int)rec[k]);
+            const uint16_t rb=(uint16_t)(0xCBDE + 16*(int)rec[k]);
             for(unsigned j=0;j<16;j++)XW8(dg,(uint16_t)(rb+j),XRAND());
             {
                 const unsigned q=XPICK(8);
@@ -33801,7 +33801,7 @@ cb_[n_++]=0x89;cb_[n_++]=0x1E;cb_[n_++]=0x00;cb_[n_++]=0xF8; } \
         {
             const uint16_t idx_=XPICK(3)?(uint16_t)XPICK(0x40):(uint16_t)XRAND();
             XW16(dg,0xCBDC,idx_);
-            const uint16_t rec_=(uint16_t)(0xCBDE+(uint16_t)(idx_<<4));
+            const uint16_t rec_=(uint16_t)(0xCBDE + (uint16_t)(idx_<<4));
             XW16(dg,rec_,XPICK(3)?(uint16_t)XPICK(0x100):(uint16_t)XRAND());
         }
         /* Callee probes: fold every argument in order into F800, count the
@@ -36593,7 +36593,7 @@ cb_[n_++]=0x89;cb_[n_++]=0x1E;cb_[n_++]=0x00;cb_[n_++]=0xF8; } \
           else if(q_<14)n_=1;
           else if(q_<38)n_=(uint16_t)(2+RND(15));
           else if(q_<58)n_=(uint16_t)(17+RND(0x6F));
-          else if(q_<72)n_=(uint16_t)(0x7E+RND(0x84));
+          else if(q_<72)n_=(uint16_t)(0x7E + RND(0x84));
           else n_=(uint16_t)(0x101+RND(0x200)); }
         /* The buffer: in the middle of the segment, or at its end (SI and
          * DI wrap past FFFFh). */
@@ -37261,7 +37261,7 @@ cb_[n_++]=0x89;cb_[n_++]=0x1E;cb_[n_++]=0x00;cb_[n_++]=0xF8; } \
         XW8(ss_,bp_-2,ch_);
         /* The argument list: a pointer in DS (sometimes at the segment's last byte, so the
          * word fetch wraps) to words, and the format pointer at [bp+6]. */
-        const uint16_t list_=XPICK(6)==0?(uint16_t)(0xFFFE+XPICK(2)):(uint16_t)(0x2000+2*XPICK(0x40));
+        const uint16_t list_=XPICK(6)==0?(uint16_t)(0xFFFE + XPICK(2)):(uint16_t)(0x2000+2*XPICK(0x40));
         XW16(ss_,bp_+8,list_);
         XW16(ss_,bp_+6,XRAND());
         for(unsigned j=0;j<4;j++)XW16(dg,list_+2*j,XRAND());
@@ -44929,7 +44929,7 @@ FL_NOINLINE static int fixture_chunk_24(fixture_ctx *fx)
         uint16_t rec=(uint16_t)(0x0700+XRAND()%0x100);
         if(psel_==0)rec=(uint16_t)(0xFFF4+XRAND()%12);                 /* bytes 0Ah and 0Dh wrap past the segment end */
         if(psel_==1)rec=(uint16_t)(0x0674-0x0A+(XRAND()%6));           /* the record overlaps the pointer itself */
-        if(psel_==2)rec=(uint16_t)(0x066E-0x0A+(XRAND()%6));           /* ... or the base word */
+        if(psel_==2)rec=(uint16_t)(0x066E - 0x0A+(XRAND()%6));           /* ... or the base word */
         XW16(dsx,0x0674,rec);
         static const unsigned k_[2]={0x0A,0x0D};
         for(unsigned k=0;k<2;k++)if(XRAND()%4!=0)XW8(dsx,(uint16_t)(rec+k_[k]),bytes_[XRAND()%10]);
@@ -44990,7 +44990,7 @@ FL_NOINLINE static int fixture_chunk_24(fixture_ctx *fx)
         static const uint8_t bytes_[10]={0,0xFF,0x80,0x7F,0x0F,0xF0,1,0x10,0xAA,0x55};
         const unsigned psel_=XRAND()%12;
         uint16_t rec=(uint16_t)(0x0700+XRAND()%0x100);
-        if(psel_==0)rec=(uint16_t)(0xFFFE+XRAND()%2);                  /* byte 1 wraps past the segment end */
+        if(psel_==0)rec=(uint16_t)(0xFFFE + XRAND()%2);                  /* byte 1 wraps past the segment end */
         if(psel_==1)rec=(uint16_t)(0x0674-(XRAND()%2));                /* the record overlaps the pointer itself */
         if(psel_==2)rec=(uint16_t)(0x0670-(XRAND()%2));                /* ... or the base word */
         XW16(dsx,0x0674,rec);
@@ -45689,7 +45689,7 @@ FL_NOINLINE static int fixture_chunk_25(fixture_ctx *fx)
         seg[S_SS]=(ssel_==0)?dsx:(ssel_==1)?dseg:((XRAND()&1)?0x6000:0x5400);
         const unsigned ovl_=(seg[S_SS]==dseg)&&(XRAND()%2);
         r[R_SP]=ovl_?(uint16_t)(0x03A6+2*(XRAND()%0x12)):(uint16_t)(0x2000+2*(XRAND()%0x3000));
-        if(ovl_&&XRAND()%3==0)r[R_SP]=(uint16_t)(0x03CE+2*(XRAND()%3));   /* the clear of [03C8] lands on a saved DI, BP or DS */
+        if(ovl_&&XRAND()%3==0)r[R_SP]=(uint16_t)(0x03CE + 2*(XRAND()%3));   /* the clear of [03C8] lands on a saved DI, BP or DS */
         for(unsigned j=0;j<0x80;j++)XW8(dseg,(uint16_t)(0x0380+j),XRAND());
         if(dsx!=dseg)for(unsigned j=0;j<0x80;j++)XW8(dsx,(uint16_t)(0x0380+j),XRAND());
         for(unsigned j=0;j<0x100;j++)XW8(seg[S_SS],(uint16_t)(r[R_SP]-0x100+j),XRAND());
@@ -50847,7 +50847,7 @@ FL_NOINLINE static int fixture_chunk_27(fixture_ctx *fx)
         /* data tables, voice cache area and the two operator records */
         for(unsigned j=0;j<0x3A0;j++)XW8(seg[S_DS],(uint16_t)(0x1820+j),XRAND());
         for(unsigned j=0;j<0x50;j++){
-            const uint16_t ra_=(uint16_t)(0x2E+44*num_+j);   /* not a_: XW8's own local is named a_ */
+            const uint16_t ra_=(uint16_t)(0x2E + 44*num_+j);   /* not a_: XW8's own local is named a_ */
             if(seg[S_DS]==cs&&ra_>=0x1040&&ra_<0x1370)continue;   /* the routine's own code is read, never overwritten */
             XW8(seg[S_DS],ra_,XRAND());
         }
@@ -53852,7 +53852,7 @@ static const uint8_t stub2_[] = {0x9C,0x50,0x53,0x51,0x52,0x55,0x89,0xE5,0x2E,0x
         XW8(ss_,bp_-2,ch_);
         /* The argument list: a pointer in DS (sometimes at the segment's last byte, so the
          * word fetch wraps) to words, and the format pointer at [bp+6]. */
-        const uint16_t list_=XPICK(6)==0?(uint16_t)(0xFFFE+XPICK(2)):(uint16_t)(0x2000+2*XPICK(0x40));
+        const uint16_t list_=XPICK(6)==0?(uint16_t)(0xFFFE + XPICK(2)):(uint16_t)(0x2000+2*XPICK(0x40));
         XW16(ss_,bp_+8,list_);
         XW16(ss_,bp_+6,XRAND());
         for(unsigned j=0;j<4;j++)XW16(dg,list_+2*j,XRAND());
@@ -54696,7 +54696,7 @@ FL_NOINLINE static int fixture_chunk_30(fixture_ctx *fx)
             const unsigned chk_=XRAND()%8;
             ch_=(uint16_t)(chk_==0?0:(chk_==1?0xFF:(chk_==2?1:(XRAND()&0xFF))));
             if(alias_&&sk_!=2&&sk_!=3) {
-                const unsigned lim_=(0x08BE-0x0494-dsoff_-0x10)/4;
+                const unsigned lim_=(0x08BE - 0x0494-dsoff_-0x10)/4;
                 unsigned cand_=ch_;
                 for(unsigned t_=0;t_<64;t_++) {
                     ch_=(uint16_t)(cand_%lim_);
@@ -55381,7 +55381,7 @@ FL_NOINLINE static int fixture_chunk_30(fixture_ctx *fx)
             static const uint8_t kinds[]={1,1,1,2,2,2,0,3,0x81,0xFF};
             XW8(seg[S_SS],(uint16_t)(r[R_BP]-2),XPICK(4)?kinds[XPICK(10)]:(uint8_t)XRAND());
             XW16(seg[S_SS],(uint16_t)(r[R_BP]-4),XRAND());
-            const uint16_t record=XPICK(4)?(uint16_t)(0xCBDE+16*XPICK(64)):(uint16_t)(0xA000+XPICK(0x800));
+            const uint16_t record=XPICK(4)?(uint16_t)(0xCBDE + 16*XPICK(64)):(uint16_t)(0xA000+XPICK(0x800));
             XW16(seg[S_SS],(uint16_t)(r[R_BP]-6),record);
             static const uint16_t firsts[]={0,0,0,1,0x8000,0xFFFF,0x0100};
             XW16(dg,record,XPICK(2)?firsts[XPICK(7)]:(uint16_t)XRAND());
@@ -55486,7 +55486,7 @@ cb_[n_++]=0x89;cb_[n_++]=0x1E;cb_[n_++]=0x00;cb_[n_++]=0xF8; } \
           /* mostly anywhere on a 4 KiB span, now and then the words nearest the segment's two ends so a
            * push wraps through 0 */
           if(k_==0) r[R_SP]=(uint16_t)(2*(XRAND()%6));
-          else if(k_==1) r[R_SP]=(uint16_t)(0xFFFE-2*(XRAND()%4));
+          else if(k_==1) r[R_SP]=(uint16_t)(0xFFFE - 2*(XRAND()%4));
           else if(k_==2) r[R_SP]=(uint16_t)(1+2*(XRAND()%0x1000));
           else r[R_SP]=(uint16_t)(0x3000+2*(XRAND()%0x1000)); }
         flags=(uint16_t)(flags & ~F_DF);
@@ -55815,7 +55815,7 @@ cb_[n_++]=0x89;cb_[n_++]=0x1E;cb_[n_++]=0x00;cb_[n_++]=0xF8; } \
         XW16(cs,0x0BFC,NS);
         /* the stacks: the old stack is NS (close or far), DS, or separate */
         {   const unsigned ssel_=XPICK(6);
-            if(ssel_<2){seg[S_SS]=NS;{const unsigned k_=XPICK(16); r[R_SP]=(uint16_t)((k_<8)?(0x151E+2*k_):(0x153A+2*(k_-8)));}   /* the far frame of the random step must not meet the cells the stub rewrites */}
+            if(ssel_<2){seg[S_SS]=NS;{const unsigned k_=XPICK(16); r[R_SP]=(uint16_t)((k_<8)?(0x151E + 2*k_):(0x153A+2*(k_-8)));}   /* the far frame of the random step must not meet the cells the stub rewrites */}
             else if(ssel_==2){seg[S_SS]=NS;r[R_SP]=(uint16_t)(0x4000+2*XPICK(0x3000));}
             else if(ssel_==3){seg[S_SS]=seg[S_DS];r[R_SP]=(uint16_t)(0x4000+2*XPICK(0x3000));}
             else {seg[S_SS]=(ssel_&1)?0x3000:0x2800;r[R_SP]=(uint16_t)(0x0200+2*XPICK(0x3800));}   /* physically apart from the data and the private stack */ }
