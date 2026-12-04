@@ -22,8 +22,9 @@ reviewed reason in `docs/reference-reviewed.tsv`. After any change to matched co
    untriaged regions are in `D:/F117A-Scratch-Files/audit1`. Report the fast path's scanner apart from the gate's verdict.
 3. **Open rows in the issue list.** R64, R65, R67 to R71 and R73 to R75 wait for the owner's look.
 
-**Comparison so far:** the 343 regions of the seven-flight sweep fall into a few causes (`docs/renderer-audit.md`, "grouped"). Fixed: A6. Stays as it is: A7 (gun tracers).
-Next: settle the missile at 14.1 G, put the tolerance of `D:/F117A-Scratch-Files/tri.py` into `tools/renderer_audit.py`, then sweep the other settings. Use seeked pairs.
+**Comparison so far** (`docs/renderer-audit.md`, findings A1 to A8, E1): fixed A1, A4, A6, R73; settled A5, A7, the 14.1 G missile, E1 (Enhanced's own). Open:
+A8 (Remastered draws lights on distant aircraft-type objects that the Original leaves out: find the game's rule in the model command stream), A2, A3. Next: A8; then
+`tools/renderer_audit.py --seeked` (tolerant mask, Enhanced reference) in the wide view and outside views over all seven flights; then the coverage list; then a real gate PASS.
 Replay each flight with its own sound setup (same file), or it plays out differently. Take the Original's picture too before blaming Remastered:
 `D:/F117A-Scratch-Files/partb1203/o2.sh FLIGHT CLOCK original|enhanced|remastered TAG`. The sweep's captures are in `D:/F117A-Scratch-Files/audit-codex`.
 
