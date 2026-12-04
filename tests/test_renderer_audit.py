@@ -11,6 +11,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import renderer_audit as audit
 
 
+class TolerantMask(unittest.TestCase):
+    def test_a_shifted_edge_is_not_a_difference_but_a_missing_object_is(self):
+        a = np.zeros((200, 320, 3), dtype=np.uint8)
+        a[:100] = (60, 20, 80)
+        b = a.copy()
+        b[:101] = (60, 20, 80)                     # the same edge, one pixel lower
+        self.assertFalse(audit.tolerant_mask(a, b, 1).any())
+        c = a.copy()
+        c[150:156, 100:106] = (255, 255, 85)       # an object only one picture has
+        self.assertTrue(audit.tolerant_mask(a, c, 1)[150:156, 100:106].any())
+
+
 class AuditReport(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

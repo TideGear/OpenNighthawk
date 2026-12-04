@@ -76,13 +76,19 @@ def run(exe, ini, flight, mode, clock, out, scale, full_replay=False, skip_compo
         args += ["--seek", "%.12f" % (max(0, clock - warmup * ips + 1) / ips)]
     if comparison == "hardware":
         env["F117_HW_RASTER"] = "0" if mode == "enhanced" else "1"
-    if mode == "enhanced" and comparison == "enhanced":
+    if mode == "original":
+        args += ["--presentation", "original"]
+    elif mode == "enhanced" and comparison == "enhanced":
         args += ["--presentation", "enhanced"]
     else:
         args += ["--presentation", "remastered", "--draw-distance", distance, "--dot-distance", "original",
                  "--model-detail", "original", "--far-light-size", "original", "--remaster-view", view]
+    # The runway recording was flown with the AdLib effects option on and its log does not say so; without it the replay ends differently.
+    if flight == "runway":
+        args += ["--adlib-effects"]
     # --presentation enables automatic scale, so the explicit audit scale must come afterwards.
-    args += ["--present-scale", str(scale)]
+    if mode != "original":
+        args += ["--present-scale", str(scale)]
     with open(os.path.join(d, "out.txt"), "w") as f:
         rc = subprocess.call(args, env=env, stdout=f, stderr=subprocess.STDOUT, cwd=os.path.dirname(exe))
     if rc == 0 and comparison == "hardware":
@@ -120,6 +126,45 @@ def replay_hash(picture, cache):
     return cache[path]
 
 
+TOLERANCE_GAME_PIXELS = 1.5       # an edge that sits less than this far from where the other picture has it is the same edge
+COLOUR_LIMIT = 90                 # summed over R, G and B, outside the other picture's range around the pixel
+
+
+def _window(a, k, f):
+    """The minimum or maximum (f) over a (2k+1) by (2k+1) square, by doubling."""
+    import numpy as np
+    for ax in (0, 1):
+        x, w, n = a, 1, 2 * k + 1
+        while w < n:
+            t = min(w, n - w)
+            y = x.copy()
+            if ax == 0:
+                y[:-t] = f(x[:-t], x[t:])
+            else:
+                y[:, :-t] = f(x[:, :-t], x[:, t:])
+            x, w = y, w + t
+        a = np.roll(x, k, axis=ax)
+    return a
+
+
+def tolerant_mask(e, r, n):
+    """Pixels where either picture has a colour the other lacks anywhere within TOLERANCE_GAME_PIXELS of it.
+    Shifted edges and sub-pixel placement cancel; a missing, extra or recoloured object does not."""
+    import numpy as np
+    k = max(1, int(round(TOLERANCE_GAME_PIXELS * n)))
+    e16, r16 = e.astype(np.int16), r.astype(np.int16)
+
+    def unexplained(x, y):
+        d = np.zeros(x.shape[:2], np.int32)
+        for c in range(3):
+            lo, hi = _window(y[:, :, c], k, np.minimum), _window(y[:, :, c], k, np.maximum)
+            d += np.maximum(0, lo - x[:, :, c]) + np.maximum(0, x[:, :, c] - hi)
+        return d > COLOUR_LIMIT
+    m = unexplained(e16, r16) | unexplained(r16, e16)
+    m[:k + 1] = False; m[-k - 1:] = False; m[:, :k + 1] = False; m[:, -k - 1:] = False   # the window wraps at the edges
+    return m
+
+
 def report(out, flights, comparison="enhanced", view="4:3", rows_to_compare=107, expected_scale=None):
     sys.path.insert(0, os.path.join(ROOT, "tools"))
     import numpy as np
@@ -127,7 +172,7 @@ def report(out, flights, comparison="enhanced", view="4:3", rows_to_compare=107,
     import remaster_diff as rd
     lines, total, shore, unavailable, native, margins, hashes = [], 0, 0, 0, 0, 0, {}
     for fl in flights:
-        e_dir, r_dir = (os.path.join(out, "runs", fl, m) for m in ("enhanced", "remastered"))
+        e_dir, r_dir = (os.path.join(out, "runs", fl, m) for m in ("original" if comparison == "original" else "enhanced", "remastered"))
         if not (os.path.isdir(e_dir) and os.path.isdir(r_dir)):
             raise ValueError("%s: missing Enhanced or Remastered pictures" % fl)
         es, rs = shots(e_dir), shots(r_dir)
@@ -141,7 +186,19 @@ def report(out, flights, comparison="enhanced", view="4:3", rows_to_compare=107,
             if eh != rh:
                 raise ValueError("%s: replay end states differ: %s versus %s" % (name, eh, rh))
             e, r = rd.read(es[name]), rd.read(rs[name])
-            if expected_scale and expected_scale > 1 and (e.shape[0] == 200 or r.shape[0] == 200):
+            if comparison == "original":
+                # The Original's own 320 x 200 picture is the reference: take the middle of each fine pixel's block of the candidate.
+                if e.shape[0] != 200 or r.shape[0] < 400:
+                    lines.append("  %s: not a flight picture in both; not compared" % name)
+                    native += 1
+                    continue
+                n0 = r.shape[0] // 200
+                x0 = (r.shape[1] - 320 * n0) // 2
+                if view == "wide":
+                    margins += 1
+                r = r[n0 // 2::n0, x0 + n0 // 2:x0 + 320 * n0:n0][:200, :320]
+                e = e[:, :320]
+            elif expected_scale and expected_scale > 1 and (e.shape[0] == 200 or r.shape[0] == 200):
                 lines.append("  %s: native-size picture; scaled 3D comparison unavailable" % name)
                 native += 1
                 continue
@@ -166,7 +223,7 @@ def report(out, flights, comparison="enhanced", view="4:3", rows_to_compare=107,
                 raise ValueError("%s: picture is too small" % name)
             xoff = (e.shape[1] - 320 * n) // 2 if view == "wide" and comparison == "hardware" else 0
             rows = min(e.shape[0], rows_to_compare * n)
-            mask = np.abs(e[:rows] - r[:rows]).sum(axis=2) > 60
+            mask = tolerant_mask(e[:rows], r[:rows], n)
             lab, _ = rd.label(mask)
             # Group the foreground coordinates once. Scanning the entire image for every label made
             # report generation quadratic in the number of components on busy pictures.
@@ -178,13 +235,13 @@ def report(out, flights, comparison="enhanced", view="4:3", rows_to_compare=107,
             crop_images = None
             for start, end in zip(bounds[:-1], bounds[1:]):
                 ys, xs = ys_all[start:end], xs_all[start:end]
-                if len(ys) < 4 * n * n:
+                if len(ys) < n * n // 2:
                     continue
                 me, mr = e[:rows][ys, xs].mean(axis=0), r[:rows][ys, xs].mean(axis=0)
                 cd = float(np.abs(me - mr).sum())
-                if cd >= 90:
+                if cd >= 0:
                     # intended: the game draws sea (blue) where Remastered's shoreline correction draws land (docs/coastline-reconstruction.md, R24)
-                    shoreline = comparison == "enhanced" and me[2] > me[0] + 16 and me[2] > me[1] and mr[0] >= mr[2]
+                    shoreline = comparison in ("enhanced", "original") and me[2] > me[0] + 16 and me[2] > me[1] and mr[0] >= mr[2]
                     if shoreline:
                         shore += 1
                     else:
@@ -246,8 +303,8 @@ def main():
     ap.add_argument("--warmup", type=int, default=4, help="seconds of normal replay after seeking (default 4)")
     ap.add_argument("--distance", choices=("original", "near", "far", "maximum"), default="original")
     ap.add_argument("--view", choices=("4:3", "wide"), default="4:3")
-    ap.add_argument("--comparison", choices=("enhanced", "hardware"), default="enhanced",
-                    help="compare with Enhanced or compare hardware drawing with the exact compositor")
+    ap.add_argument("--comparison", choices=("original", "enhanced", "hardware"), default="enhanced",
+                    help="compare Remastered with Enhanced (default; its thin lines match best), with the Original at 320 x 200 (noisy on thin HUD lines; use it to settle a difference), or hardware drawing with the exact compositor")
     ap.add_argument("--input-log", help="use a staged input log with the selected flight's start save (one flight only)")
     a = ap.parse_args()
     if a.step_g <= 0 or int(a.step_g * 1e9) < 1 or a.scale < 1 or a.jobs < 1 or a.warmup < 1 or not 1 <= a.rows <= 200:
@@ -299,7 +356,7 @@ def main():
             clocks = explicit_clocks if explicit_clocks is not None else list(range(lo, hi + 1, step))
             jobs += [(exe, ini, f, m, c, os.path.abspath(a.out), a.scale, not a.seeked, True,
                       a.distance, a.view, a.comparison, a.input_log, a.warmup)
-                     for m in ("enhanced", "remastered") for c in (clocks if a.seeked else [clocks])]
+                     for m in (("original" if a.comparison == "original" else "enhanced"), "remastered") for c in (clocks if a.seeked else [clocks])]
         with ThreadPoolExecutor(a.jobs) as pool:
             failed = False
             for fl, mode, clock, rc in pool.map(lambda j: run(*j), jobs):

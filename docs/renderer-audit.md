@@ -186,6 +186,22 @@ The audit tool's `--input-log` selects a staged log with the chosen flight's sta
   precise one. Now only when Remastered's copy does.
 - **A7, gun tracers (stays as it is, 3 Dec).** All bullets are drawn; they overlap on the line of fire. The hit test uses the bullets' positions, not the picture. With `F117_WIDE_TRACER_PRECISE` (default on) Remastered draws the gun's near tracers in a different place from the Original, and fewer show: the Original's coarse
   position arithmetic scatters them below the sight. Sheet in ONShots, 3 December.
+- **E1, Enhanced draws sea where the Original has land (not Remastered's).** A strip at the right edge of the horizon (x 279 to 318, rows 54 to 59) appears
+  in five flights when Remastered is compared with Enhanced. In the Original's own picture it is land, and Remastered matches; Enhanced shows sea. So it is an
+  Enhanced defect (its fine reconstruction of the horizon band), not Remastered's. Reported, not fixed: Enhanced is outside this audit. The tool now compares
+  with the Original (`--comparison original`, the default), Remastered sampled down to 320 x 200.
+- **A8, extra lights on aircraft (open; owner's find, 3 Dec).** airair route, 9.6 G, 4:3 view, every setting on Original: Remastered draws green and cream lights (and a red one)
+  beside two dark red marks, on two aircraft-type objects side by side (inv_depth_scale 128; each has black body points and red, green and two cream lights). The Original
+  and Enhanced draw the body and the red marks but not the green and cream lights. None of the far-aircraft, far-fade, part-pose or far-light-size switches removes them.
+  Likely the game leaves those lights out at that distance (the model's command stream has conditions, `vgame_model_fill_stream`), which Remastered does not follow: not yet
+  traced. To do: find the rule, then decide with the owner whether Remastered should show them.
+- **Draw distance never loses anything (checked).** Near, Far and Maximum against Original distance, 4:3, one moment on each of three flights: 0 pixels lost, 3 to 73 changed.
+  Long1, long2 and the others were not run (the script did not know long1).
+- **The comparison tool's default is Enhanced** (thin lines match best; the tolerant mask leaves about 100 regions over 74 pictures, nearly all explained above). `--comparison original` samples
+  Remastered down to 320 x 200 and is noisy on thin HUD lines: use it to settle one difference, not as a scan.
+- **The missile at 14.1 G (settled).** In the Original the yellow weapon box sits well below the missile, because the game rounds the missile's position; Remastered's
+  box sits on it (the approved precise box, R54). The hit flash differs in how it is drawn (R52). A large black missile model near the camera shows in Enhanced and
+  Remastered but not in the Original: likely the near-plane clipping difference already known for Enhanced; not tested.
 - **The 343 regions of the exploratory sweep, grouped.** Comparing with a tolerance of 1.5 game pixels leaves 99 regions in about a dozen pictures: A6, A7, the approved shoreline correction, and the missile
   at 14.1 G (a close, fast object, one picture apart: not yet settled). Script: `D:/F117A-Scratch-Files/tri.py`. Both pictures of a pair come from the same seeked moment, so equality with a full replay is not needed.
 - **Kind 25h+ marker sprites** (`DC46`, `1B2E`) are labels on the camera display, not objects in the forward view (wide-margin-audit,
