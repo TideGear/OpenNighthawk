@@ -2906,6 +2906,25 @@ static int wide_air_exec(void *user, machine_t *m, unsigned k)
         for (int a = 0; a < 3; a++)
             for (int c = 0; c < 3; c++)
                 wr16(m->mem, ds, (uint16_t)(0xB082 + 6 * c + 2 * a), (uint16_t)(margin_air && a == 1 ? (int)mat[c][a] * 100 / up : mat[c][a]));
+        if (model && ret == 0x9BDF && g_collector.overlay_rect) {   /* R72 A9: the reach makes this aircraft a model where the game would draw its one-pixel dot; a model smaller than a pixel shows nothing, so the dot stays too */
+            static int keep = -1; if (keep < 0) { const char *e = getenv("F117_AIR_REACH_DOT"); keep = !(e && atoi(e) == 0); }
+            int32_t zg = 0;
+            for (int c = 0; c < 3; c++) zg += air_fixmul(g_air_orig[c][2], v[c]);
+            const int16_t dg = (int16_t)(uint16_t)(zg >> 3);
+            const unsigned clg = m->mem[(((uint32_t)ss << 4) + (uint16_t)(m->cpu.r[R_BP] - 38)) & 0xFFFFF];
+            const int game_model = dg < 0 && (clg >= 15 ? -1 : (int16_t)(dg >> clg)) > -32;
+            const int unit = (int16_t)rd16(m->mem, ss, (uint16_t)(m->cpu.r[R_BP] - 0x22));
+            if (keep && !game_model && unit >= 0 && unit < 64 && g_air_nlate < 64) {
+                const int16_t x = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 2)), y = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 4));
+                int dx = (int16_t)(rd16(m->mem, ds, 0xC0D0) - (uint16_t)x), dy = (int16_t)(rd16(m->mem, ds, 0xC0DE) - (uint16_t)y);
+                dx = dx < 0 ? -dx : dx; dy = dy < 0 ? -dy : dy;
+                int range = (dx > dy ? dx : dy) + ((dx > dy ? dy : dx) >> 1);
+                if (range > 0x7FFF) range = 0x7FFF;
+                g_air_late[g_air_nlate].i = unit; g_air_late[g_air_nlate].range = range; g_air_late[g_air_nlate].m = m;
+                g_air_late[g_air_nlate].pt[0] = x; g_air_late[g_air_nlate].pt[1] = y; g_air_late[g_air_nlate].pt[2] = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 6));
+                g_air_late[g_air_nlate].colour = 0xFF0Fu; g_air_nlate++;
+            }
+        }
         wide_dot_at_entry(m, ds, ss, sp, (model && ret != 0x9DFD) ? 0 : ret);
     }
     return 0;
