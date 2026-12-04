@@ -85,8 +85,13 @@ value so that chosen differences drop out, and sorts each region it finds into: 
   view the margins miss them. A fix needs the camera as the eye (`B2B4`/`B77E`/`B788`, the 2F9D comment), the outside views' centre row 64h
   and the camera offset when the game's own copy is hidden; a first version is kept in `D:/F117A-Scratch-Files/rerun_a2_wip.c`, not yet proven.
   Proving it needs tracers in an outside view: the long flight's hit at 14.1 G has them (the copy projects A203, A236 and A298 there), so
-  stage only the chase view there. Staging a blast and puff with the 28 November pokes no longer works: the game state of that flight has
+  inject a real Shift+F2 press there (see A5). Staging a blast and puff with the 28 November pokes no longer works: the game state of that flight has
   changed (see the state hash below) and the copy stops drawing after those pokes.
+  **A2 status (3 Dec, evening): not fixed, unproven.** A version that drew tracers, puffs and the blast in every view was built and tried on
+  the long flight's hit with a real Shift+F2 press (`sess_hit`, clocks 14.01 to 14.07 G). The blast and text match the Original there with or
+  without it (the game's own 2D page). The tracer overlay changes 162 to 387 pixels near a red missile model, but no picture shows what the Original
+  draws at that place, so correctness could not be shown and the code was not shipped (kept in `D:/F117A-Scratch-Files/rerun_a2_wip.c`). Impact is
+  small: outside views are rare in play and a tracer is a few pixels. To settle it, stage a gun burst in an outside view.
 - **A3, the fast path flickers (opt-in, not the default).** The renderer gate's scanner flags regions only in menu 3 (Stage 2 and the
   pipeline): late flight 2.25 G (1 region), airair 6.1 to 8.1 G (22), long flight 14.1 G, the hit (9). It has failed this way since
   26 November. Not looked at yet.
@@ -96,12 +101,10 @@ value so that chosen differences drop out, and sorts each region it finds into: 
   Remastered copy gets the hooks (the margin widening stays wide-only); Maximum and Original differ by 17,338 pixels in 4:3, Enhanced is
   pixel-identical to before (its copies get no hooks: 0 calls), and the wide picture guards match all baselines. Picture:
   `Desktop/ONShots/20261203-194034-4x3-view-draw-distance-before-after.png`.
-- **A5, outside views: the copy's camera is not the live game's (open).** In the chase view (long flight, view word poked to 84h at
-  13.6 G), the Original draws the player's F-117 from above (its planform) and Enhanced and Remastered draw it from a lower angle with the
-  exhaust showing; the horizon's slope and place differ a little too. Enhanced is the game's own drawing code run on the render copy, so the
-  copy's state gives a different camera from the live game's. Persistent from 13.700 to 13.720 G, so not a step of lag. Ruled out: Model
-  detail (Original gives the same), and nudging the camera's position (`B2B4`, `B77E`, `B788`) with the aircraft's. Next: read how 2F9D builds
-  the outside camera from the preset at `B094` and the angles `E478`, `C0A8`, `B79C`, and what of that the copy does not carry or recomputes.
+- **A5, outside-view camera (withdrawn).** Poking the view word to 84h showed the player's aircraft from a different angle in Enhanced and
+  Remastered than in the Original. With a real Shift+F2 press (K records `2A 3C BC AA` inserted into a copy of the recording's `input.log`),
+  all three presentations show the same camera and the aircraft in the same place (long flight, 13.700 G). The poke skips the game's own
+  view-change handling; use key records, not pokes, to stage a view.
 - **State hash: the old reference was wrong.** The renderer gate compared the replay's game state at 4.8 G with a 4 November build
   (`600306c77cb04481`). Today's build gives `0e01e124b129d6d3`. On the reference interpreter, the 29 November build and today's both give
   `0e01e124b129d6d3`; the 29 November build's translated code gave `600306c77cb04481`. So the translated code disagreed with the interpreter
