@@ -22,7 +22,7 @@ reviewed reason in `docs/reference-reviewed.tsv`. After any change to matched co
    untriaged regions are in `D:/F117A-Scratch-Files/audit1`. Report the fast path's scanner apart from the gate's verdict.
 3. **Open rows in the issue list.** R64, R65, R67 to R71 and R73 to R75 wait for the owner's look.
 
-**Comparison so far:** the 343 regions of the seven-flight sweep fall into a few causes (`docs/renderer-audit.md`, "grouped"). Fixed: A6. With the owner: A7 (gun tracers).
+**Comparison so far:** the 343 regions of the seven-flight sweep fall into a few causes (`docs/renderer-audit.md`, "grouped"). Fixed: A6. Stays as it is: A7 (gun tracers).
 Next: settle the missile at 14.1 G, put the tolerance of `D:/F117A-Scratch-Files/tri.py` into `tools/renderer_audit.py`, then sweep the other settings. Use seeked pairs.
 Replay each flight with its own sound setup (same file), or it plays out differently. Take the Original's picture too before blaming Remastered:
 `D:/F117A-Scratch-Files/partb1203/o2.sh FLIGHT CLOCK original|enhanced|remastered TAG`. The sweep's captures are in `D:/F117A-Scratch-Files/audit-codex`.

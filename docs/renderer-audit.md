@@ -184,7 +184,7 @@ The audit tool's `--input-log` selects a staged log with the chosen flight's sta
   busy, airair and secret were recorded without it (with it the secret flight crashes). Use a configuration holding only `data =`, plus `--adlib-effects` for runway.
 - **A6, Enhanced lost the weapon box (fixed, R76).** `drawlist.c` left the game's own box out of the fine picture whenever the precise box is on (default since 30 November), also where nothing draws the
   precise one. Now only when Remastered's copy does.
-- **A7, gun tracers (the owner's choice).** With `F117_WIDE_TRACER_PRECISE` (default on) Remastered draws the gun's near tracers in a different place from the Original, and fewer show: the Original's coarse
+- **A7, gun tracers (stays as it is, 3 Dec).** All bullets are drawn; they overlap on the line of fire. The hit test uses the bullets' positions, not the picture. With `F117_WIDE_TRACER_PRECISE` (default on) Remastered draws the gun's near tracers in a different place from the Original, and fewer show: the Original's coarse
   position arithmetic scatters them below the sight. Sheet in ONShots, 3 December.
 - **The 343 regions of the exploratory sweep, grouped.** Comparing with a tolerance of 1.5 game pixels leaves 99 regions in about a dozen pictures: A6, A7, the approved shoreline correction, and the missile
   at 14.1 G (a close, fast object, one picture apart: not yet settled). Script: `D:/F117A-Scratch-Files/tri.py`. Both pictures of a pair come from the same seeked moment, so equality with a full replay is not needed.

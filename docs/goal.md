@@ -8,7 +8,7 @@ Preserve DOS F-117A Nighthawk Stealth Fighter 2.0 in a lockstep-verified Windows
 
 Start at the stopping point in [handoff.md](../handoff.md), which keeps tasks, settings and evidence; reconcile dated notes with code.
 
-**1. Audit the Remastered renderer against the matched code** (R72 in [owner-issues.md](owner-issues.md); [renderer-audit.md](renderer-audit.md)): nothing omitted, everything drawn accurately and in the right order, in the wide margins too, and draw distance and every other Remastered setting handled properly. Broad automated comparison first, deep reading only where it points: `tools/renderer_audit.py` against the game's own drawing, across view shapes, settings, drawing methods and outside views (staged with key records). Keep it as a test.
+**1. Audit the Remastered renderer against the matched code** (R72 in [owner-issues.md](owner-issues.md); [renderer-audit.md](renderer-audit.md)): nothing omitted, everything drawn accurately and in the right order, in the wide margins too, and draw distance and every other Remastered setting handled properly. Broad automated comparison first, deep reading only where it points: `tools/renderer_audit.py` finds where Remastered and Enhanced differ, the Original's picture of the same moment decides which is wrong, across view shapes, settings, drawing methods and outside views (staged with key records). Keep it as a test.
 
 **2. A renderer gate that means PASS:** opt-in paths (the fast path's scanner) reported apart from the default's verdict.
 
