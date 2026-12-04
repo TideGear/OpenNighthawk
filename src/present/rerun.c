@@ -16,6 +16,8 @@
 #include <windows.h>
 #endif
 
+static int air_reach(void);   /* the aircraft reach, following Draw distance (below rerun_set_distance) */
+
 void rerun_snap_take(rerun_snap *s, const machine_t *m)
 {
     if (!s->mem) s->mem = (uint8_t *)malloc(MEM_SIZE);
@@ -412,8 +414,7 @@ static int projectile_copy_exec(void *user, machine_t *m, unsigned hook)
         static int have_saved;
         const uint16_t ds = c->seg[S_DS];
         if (c->ip == 0xB5DC && rd16(m->mem, c->seg[S_SS], c->r[R_SP]) == 0x9D89) {
-            static int reach = -1;
-            if (reach < 0) { const char *e = getenv("F117_WIDE_AIR_REACH"); reach = e ? atoi(e) : 200; if (reach < 100) reach = 100; }
+            const int reach = air_reach();
             static int env = -2;
             if (env == -2) { const char *e = getenv("F117_WIDE_VIEW"); env = e ? atoi(e) : -1; }
             const int pct = env >= 100 ? env : g_wide_pct;
@@ -641,6 +642,16 @@ static double walk_ms(void)
 }
 static int g_distance = 0;                           /* the Near setting: far scenery one scale coarser (4 times the reach). Far (20000) is two, Maximum (1 << 22) three: the whole map */
 void rerun_set_distance(int units) { g_distance = units < 0 ? 0 : units > (1 << 26) ? (1 << 26) : units; }
+
+/* The aircraft reach in percent (R72 A8, owner 4 Dec): how far an aircraft or missile is a model rather than a dot. The game's own (100) when
+ * Draw distance is Original, so every Original setting shows the game's dots; 200 (a model at twice the distance) when it is extended. An extra
+ * model is the game's own far model with the game's own lights. F117_WIDE_AIR_REACH=PERCENT overrides (diagnostic; at least 100). */
+static int air_reach(void)
+{
+    static int env = -2;
+    if (env == -2) { const char *e = getenv("F117_WIDE_AIR_REACH"); env = e ? (atoi(e) < 100 ? 100 : atoi(e)) : -1; }
+    return env > 0 ? env : g_distance > 0 ? 200 : 100;
+}
 static unsigned g_walk_calls;
 enum { PROF_MARKS = 8 };
 static int g_prof = -1;
@@ -2811,9 +2822,8 @@ static int wide_air_exec(void *user, machine_t *m, unsigned k)
          * factor three times over (the cone; the test is on the centre), and all three rows by the reach: the aircraft's size indicator [DEBE]
          * is z' >> 3 and the game draws a model only
          * once it is big enough (else a dot), while every screen position is a ratio of the three and does not move, so dividing them all
-         * by 2 makes an aircraft a model at twice the distance. F117_WIDE_AIR_REACH=PERCENT (diagnostic; 100: the game's own distance). */
-        static int reach = -1;
-        if (reach < 0) { const char *e = getenv("F117_WIDE_AIR_REACH"); reach = e ? atoi(e) : 200; if (reach < 100) reach = 100; }
+         * by 2 makes an aircraft a model at twice the distance. The reach follows Draw distance (air_reach, R72 A8). */
+        const int reach = air_reach();
         static int probe = -1;
         if (probe < 0) probe = getenv("F117_WIDE_AIR_PROBE") != NULL;
         static int turned_dots = -1; if (turned_dots < 0) turned_dots = getenv("F117_WIDE_DOTS_TURNED") != NULL;   /* with F117_TURN_VIEW: the game's own dots and the predictions use the turned scene's matrix, so a dot that is in the margin unturned is in the middle turned (test only) */

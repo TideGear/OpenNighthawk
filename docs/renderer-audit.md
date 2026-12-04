@@ -190,14 +190,14 @@ The audit tool's `--input-log` selects a staged log with the chosen flight's sta
   in five flights when Remastered is compared with Enhanced. In the Original's own picture it is land, and Remastered matches; Enhanced shows sea. So it is an
   Enhanced defect (its fine reconstruction of the horizon band), not Remastered's. Reported, not fixed: Enhanced is outside this audit. The tool now compares
   with the Original (`--comparison original`, the default), Remastered sampled down to 320 x 200.
-- **A8, lights on distant aircraft (owner's find, 3 Dec; cause found 4 Dec; the owner's call).** airair route (Vietnam, VN.3DX), 9.6 G, 4:3, every setting on Original. Remastered draws a cream
-  and a green light near two red-topped poles; the Original and Enhanced never do. Cause (tested): Remastered's aircraft reach (`F117_WIDE_AIR_REACH`, default 200). With 100 (the game's) the lights are
-  gone and the picture matches the Original (`Desktop/ONShots/20261204-133039-a8-aircraft-reach.png`). The aircraft loop (matched.c 34945-35004) draws a model when `[DEBE] >> cl > -32`, the type's
-  near model above -16 and its far model (table 300E, AX = 1) between -32 and -16, else a dot. Unit 11 is at -58 (a dot in the game); the reach halves it to -29, so Remastered draws the far model
-  (model 3, detail 09AC), whose lights are line commands behind the condition "word 12 of [7D4E] (C072) == 1" (model_fill_stream 0CC6). In the game this run, every light test on an aircraft model
-  had word 12 = 0 (20,864 tests); in the copy the 278 model-3 tests had 1. The aircraft path (BB0D, E2B6, the walk's deferred draw) does not set C072; the walk sets it per object from record
-  byte +6 bits 0-1 and kinds with a nonzero high byte keep the previous value, so for an aircraft it is likely left over from earlier objects (not shown). Options for the owner: keep (now), keep
-  the reach but drop lights on models only the reach adds, or the game's reach when settings are Original. Not involved: detail level (same as the game), sync, randomness, an index off by one.
+- **A8, lights on distant aircraft (owner's find, 3 Dec; fixed 4 Dec, R78, owner's choice: option 3).** airair route (Vietnam), 9.6 G, every setting on Original: Remastered drew green, cream
+  and red lights near two red-topped poles that the Original does not. Cause (tested): the aircraft reach. The aircraft loop (matched.c 34945-35004) draws a type's near model when
+  `[DEBE] >> cl` is above -16, its far model (table 300E) down to -32, else a dot. Units 8 and 9 are at -26 to -28 (the far model 0002 in the game); the reach (200%) halved that to -13, so Remastered
+  drew their near model 0003, whose lights stand behind "word 12 of [7D4E] (C072) == 1". The near model's own drawing sets word 12 (it is 0 before the model call and 1 at its light test; the walk
+  never sets it here). The Original draws the same lights itself once the aircraft come within its near range (9.72 G: `Desktop/ONShots/20261204-a8-original-shows-lights.png`; the game's near-model
+  light tests had word 12 = 1 in 195 of 719). So the lights are the game's own, shown at twice its distance. Fix: the reach follows Draw distance (`air_reach` in rerun.c): the game's own (100) at
+  Original, 200 when extended; `F117_WIDE_AIR_REACH` still overrides. Proof: green-light pixels 0 at Original (as the Original), 84 at Far; the A9 dot is still drawn (9 pixels at both); guards
+  identical (901 checksums each), 56 tests pass. Picture `Desktop/ONShots/20261204-a8-reach-follows-draw-distance.png`.
 - **Draw distance never loses anything (checked).** Near, Far and Maximum against Original distance, 4:3, one moment on each of three flights: 0 pixels lost, 3 to 73 changed.
   Long1, long2 and the others were not run (the script did not know long1).
 - **The comparison tool's default is Enhanced** (thin lines match best; the tolerant mask leaves about 100 regions over 74 pictures, nearly all explained above). `--comparison original` samples
