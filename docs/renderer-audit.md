@@ -226,3 +226,7 @@ the game's picture.
 | `F117_DECAL_SIMPLE` (on) | strokes shader | skips the neighbourhood walk for lines (lights keep it since R73); about 216 of 8.3 million pixels |
 | Far object order `fast` (off by default) | far scenery | cheaper sort; a few edge pixels |
 | Hardware drawing (on by default) | `hw.hlsl` | a pixel here and there (measured in gpu-compositor.md) |
+
+## Gate result (4 December 2026, build of 00:00)
+
+`private/step6/gate.sh gate_final`: GATE-PASS in 43 minutes. Game state at 4.8 G equals the interpreter's in both builds; the six picture guards are identical (901 checksums each); 3,481 live GPU pictures at each distance, 0 pixels differ; CPU and GPU shots 0 differ; host acceptance 12 of 12; `func_lockstep` 2,600 routines, 0 mismatching; 805 and 56 other tests passed. The opt-in fast path's flicker scanner still flags regions (A3) and is reported as a note.
