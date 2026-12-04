@@ -42,6 +42,26 @@ SamplerState sp : register(s4, space2);
 struct RV { float4 pos : SV_Position; };
 RV rvs(uint id : SV_VertexID) { RV o; float2 uv = float2((id << 1) & 2, id & 2); o.pos = float4(uv * float2(2, -2) + float2(-1, 1), 0, 1); return o; }
 
+// ---- lights against lines (HK_EDGE_LAST, HK_EDGE_NEAR, HK_POINT): the exact compositor's rule (strokes_x.hlsl, "stroke competition")
+// a line at a pixel: depth, its slope a pixel across and down, its object
+float4 edge_ps(VOut i) : SV_Target0 { return float4(i.pos.z, i.c.x, i.c.y, (float)(i.own >> 12)); }
+// Objects are numbered in drawing order. A light has to be in front of the lines drawn after it, so of the nearest one; if that was drawn before it, only the last line counts.
+// A light: hidden by a line that is nearer than it at the light's centre; a light on the line's own object also wins a tie of a hundredth (on the ground: always)
+POut point_ps(VOut i)
+{
+    const uint object = i.own >> 12;
+    float4 e = ta.Load(int3(int2(i.pos.xy), 0));
+    if (e.w <= (float)object) e = tcol.Load(int3(int2(i.pos.xy), 0));
+    if (e.w > 0.0 && object != 0) {
+        const float2 centre = float2(i.dith >> 16, i.dith & 0xFFFFu) / 8.0;
+        const float point_z = i.pos.z, edge_z = e.x + dot(e.yz, centre - i.pos.xy);
+        const bool tie = (uint)e.w == object && ((i.own & 64u) || (point_z >= edge_z * 0.99 && edge_z >= point_z * 0.99));
+        if (!tie && ((uint)e.w > object ? edge_z >= point_z * 0.9999 : point_z < edge_z * 0.9999)) discard;      // at the same depth the later one shows
+    }
+    i.dith = 0;
+    return ps(i);
+}
+
 #define F117_BAND_HLSL 1
 #include "../band_palette.h"
 

@@ -1508,3 +1508,27 @@ Isolated hidden 4K (`3840 × 2160`, scale 9, Maximum, `F117_NO_VSYNC=1`) profili
 With `F117_GPU_LAZY_FENCE` default on, `F117_PREHUD=auto`'s old steady-flight compose-fence tail is gone (`compose_ns` 1.20 ms median / 1.91 ms p95), and `prehud-opt4-ab-20261129` confirmed **0 differing pixels** across 4× 4K Tab shots (identical guest hash `79dd1fd1ee341948`). `F117_PREHUD=auto` is now the default (`F117_PREHUD=0` disables).
 
 - **30 November 2026 verification with all 11 owner-approved visual switches enabled by default** (`defaults-4k-timing-20261130`, `session-20261110-125342` at 13.85–14.16 G, `F117_NO_VSYNC=1`, `F117_POKE=13000000000:41615:00`, `SDL_AUDIODRIVER=dummy`): steady worker median **6.07 ms** / p95 **7.53 ms** (`0.0% > 20.9 ms`), SA-N-4 hit worker median **6.27 ms** / p95 **7.25 ms** / max **7.92 ms** (`0.0% > 16.7 ms`, `gpu_wait = 0.00 ms`, compose median `0.75 ms`).
+
+### The hardware path's lights against lines, and the default against the fast path (3 December 2026)
+
+**Part B measured again**, full-screen 4K window, vsync on, no sound, four flights (`private/partb_idle.py`, build of 3 December 13:02). Pictures a second and intervals over 20.9 ms:
+
+| Flight | Default | Fast path |
+|---|---|---|
+| runway | 59.8, 3.0% | 60.0, 7.1% |
+| `session-20261203-103228` | 46.9, 47.7% | 59.5, 1.9% |
+| `session-20261110-125342` | 46.5, 44.5% | 59.4, 1.4% |
+| late | 59.6, 4.3% | 60.0, 1.2% |
+
+The default gets slower as the scene grows (about 96,000 records late in a flight), not as the session gets longer: starting to draw at 14.8 G is as slow as having drawn everything before it. The time is the compositor's CPU setup (about 17 ms). `F117_HW_RASTER=1 F117_HW_CLIP_BANDS=1 F117_HW_GROUND_TIES=1` alone takes the median there from about 25 to 27 ms down to 17 (hidden runs); `F117_CHOOSE_THREADS=8` alone changes nothing.
+
+**Missing lights, fixed** (`F117_HW_STROKE_DEPTH`, default on with the hardware path; 0 is the old way). The hardware path drew lines and lights in order, so a dark ground line drawn later covered the lights in front of it: rows of distant city lights were missing. The exact compositor compares the two by depth (`strokes_x.hlsl`, "stroke competition"). Now the lines come first, two textures keep the last and the nearest line at each pixel (depth, slope, object), and the lights' pixel shader applies that rule (`point_ps` in `hw.hlsl`). Pixels that differ clearly (more than 200, summed over R, G and B) from the exact compositor at 3840 x 1800, fixed cadence, before and after:
+
+| Moment | Before | After |
+|---|---|---|
+| `session-20261203-103228`, 5 G / 10 G / 15 G | 91 / 440 / 693 | 14 / 21 / 41 |
+| `session-20261110-125342`, 8 G / 13.95 G | 264 / 889 | 26 / 64 |
+| late flight, 9.9 G | 34 | 10 |
+| runway flight, 3 G / 4.8 G | 231 / 610 | 155 / 303 |
+
+**Left:** near hangars a few whole lights show that the exact compositor hides. Likely cause, not proved: a light just behind its own building (the hardware path's depth allowance is 3%, the exact rule's for the light's own object 1%).
