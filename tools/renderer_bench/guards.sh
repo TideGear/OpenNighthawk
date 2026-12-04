@@ -40,9 +40,8 @@ case "$1" in
       else echo "$d: DIFFERENT"; diff "$BASE/hash_base_$d.txt" "$WORK/hash_${tag}_$d.txt" | head -3; fi
     done ;;
   statehash)
-    # The reference is the interpreter running the same build (3 December 2026): the earlier reference, an archived build's translated code, had
-    # disagreed with the interpreter on this replay (600306c77cb04481 against the interpreter's 0e01e124b129d6d3); STATEHASH_OLD=EXE compares with
-    # another build's default engine instead.
+    # The reference is the interpreter running the same build (3 December 2026). STATEHASH_OLD=EXE compares with another build's default engine
+    # instead; with this ini's AdLib effects option, builds before and after 2 December end in different states (docs/renderer-audit.md).
     # Archived executables may share the current build's unchanged runtime DLLs.
     runtime_dir=$(dirname "${EXE:-$ROOT/build/f117a.exe}")
     if command -v cygpath >/dev/null 2>&1; then runtime_dir=$(cygpath -u "$runtime_dir"); fi

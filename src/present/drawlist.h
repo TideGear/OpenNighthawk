@@ -78,6 +78,7 @@ void drawlist_init(drawlist *d);
 /* Diagnostic origin planes (diagtag.h): off unless enabled before the pages are seeded. With
  * them on, every page keeps a byte per fine pixel naming what wrote it. The tag set by
  * drawlist_diag_stroke_tag is what the next fine stroke takes (hires.c, for a thin strip). */
+void drawlist_box_overlay(int on);       /* the render copy draws the precise weapon box in the game's place (Remastered) */
 void drawlist_diag_enable(int on);
 int  drawlist_diag_enabled(void);
 void drawlist_diag_stroke_tag(uint8_t tag);

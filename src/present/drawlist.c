@@ -591,6 +591,9 @@ static void fine_line(drawlist_page *p, int x0, int y0, int x1, int y1, int widt
 
 /* Keep the exact coarse rule, replacing only its fine-grid mirror. Unusual
  * wrapped/off-screen addresses retain the original scaled rule. */
+/* Remastered's copy draws the precise weapon box (rerun_set_collector): only then may the game's own be left out of the fine picture. */
+static int g_box_overlay;
+void drawlist_box_overlay(int on) { g_box_overlay = on; }
 static void hud_line(drawlist_page *p, int32_t x0, int32_t y0, int32_t x1, int32_t y1,
                      int32_t origin, int col, int width)
 {
@@ -603,7 +606,7 @@ static void hud_line(drawlist_page *p, int32_t x0, int32_t y0, int32_t x1, int32
      * no fine stroke: the render copy draws the precise box in its place (rerun.c). In pen 0Ah, the green HUD's pen too, only the exact box lengths are taken. */
     static int precise = -1; if (precise < 0) { const char *e = getenv("F117_WIDE_BOX_PRECISE"); precise = !(e && atoi(e) == 0); }
     const int bdx = abs(x1 - x0), bdy = abs(y1 - y0);
-    const int box = precise && ((col == 0x11 && ((bdy == 0 && bdx <= 12) || (bdx == 0 && bdy <= 10))) ||
+    const int box = precise && g_box_overlay && ((col == 0x11 && ((bdy == 0 && bdx <= 12) || (bdx == 0 && bdy <= 10))) ||
                                 (col == 0x0A && ((bdy == 0 && (bdx == 12 || bdx == 6)) || (bdx == 0 && (bdy == 10 || bdy == 6)))));
     const int suppressed = p->suppress;
     if (fine || box) p->suppress = 1;

@@ -175,16 +175,19 @@ The audit tool's `--input-log` selects a staged log with the chosen flight's sta
   Remastered copy gets the hooks (the margin widening stays wide-only); Maximum and Original differ by 17,338 pixels in 4:3, Enhanced is
   pixel-identical to before (its copies get no hooks: 0 calls), and the wide picture guards match all baselines. Picture:
   `Desktop/ONShots/20261203-194034-4x3-view-draw-distance-before-after.png`.
-- **A5, outside-view camera (withdrawn).** Poking the view word to 84h showed the player's aircraft from a different angle in Enhanced and
-  Remastered than in the Original. With a real Shift+F2 press (K records `2A 3C BC AA` inserted into a copy of the recording's `input.log`),
-  all three presentations show the same camera and the aircraft in the same place (long flight, 13.700 G). The poke skips the game's own
-  view-change handling; use key records, not pokes, to stage a view.
-- **State hash: the old reference was wrong.** The renderer gate compared the replay's game state at 4.8 G with a 4 November build
-  (`600306c77cb04481`). Today's build gives `0e01e124b129d6d3`. On the reference interpreter, the 29 November build and today's both give
-  `0e01e124b129d6d3`; the 29 November build's translated code gave `600306c77cb04481`. So the translated code disagreed with the interpreter
-  on this replay until matching work between 29 November and 3 December, and the gate's reference came from the disagreeing state. The state
-  guard now compares each build with the interpreter (`tools/renderer_bench/guards.sh statehash`). The picture baselines were rewritten
-  from the same run, with CPU and GPU identical in all six sets (`private/renderer-bench/baseline/README-20261203.txt`).
+- **A5, the player's aircraft in the chase view (no defect).** At 4K it looks different from the Original: thin wings and a bright exhaust. Enhanced at the Original's resolution (`--present-scale 1`)
+  draws it as the Original does, so the camera is right and only the detail differs. A key press and a poke of the view word give the same picture (an earlier note here said otherwise).
+- **State hash (corrected).** The runway replay has two end states at 4.8 G, `600306c77cb04481` (29 November build) and `0e01e124b129d6d3` (3 December), only with the AdLib effects option on, as
+  `private/renderer-bench/f117a.ini` sets it. With a plain configuration both builds and the interpreter give `457c5c107b2400ce`: no translated code disagreed with the interpreter (an earlier note here
+  said it did). The split is in how the sound-request hook runs beside the matched sound slots. The state guard compares each build with the interpreter, which holds for either setup.
+- **Replay each flight with its own sound setup.** A log with a `# f117r-adlib-effects` line carries it; runway was flown with the option on before the line existed (without it the replay crashes at 4.1 G);
+  busy, airair and secret were recorded without it (with it the secret flight crashes). Use a configuration holding only `data =`, plus `--adlib-effects` for runway.
+- **A6, Enhanced lost the weapon box (fixed, R76).** `drawlist.c` left the game's own box out of the fine picture whenever the precise box is on (default since 30 November), also where nothing draws the
+  precise one. Now only when Remastered's copy does.
+- **A7, gun tracers (the owner's choice).** With `F117_WIDE_TRACER_PRECISE` (default on) Remastered draws the gun's near tracers in a different place from the Original, and fewer show: the Original's coarse
+  position arithmetic scatters them below the sight. Sheet in ONShots, 3 December.
+- **The 343 regions of the exploratory sweep, grouped.** Comparing with a tolerance of 1.5 game pixels leaves 99 regions in about a dozen pictures: A6, A7, the approved shoreline correction, and the missile
+  at 14.1 G (a close, fast object, one picture apart: not yet settled). Script: `D:/F117A-Scratch-Files/tri.py`. Both pictures of a pair come from the same seeked moment, so equality with a full replay is not needed.
 - **Kind 25h+ marker sprites** (`DC46`, `1B2E`) are labels on the camera display, not objects in the forward view (wide-margin-audit,
   12 November). Nothing to draw in the margins.
 

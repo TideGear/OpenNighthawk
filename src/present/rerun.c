@@ -1,6 +1,7 @@
 /* rerun.c - see rerun.h. */
 #include "rerun.h"
 #include "remaster_live.h"
+#include "drawlist.h"
 #include "tls.h"
 #include "observe.h"
 #include "../recomp/recomp_rt.h"
@@ -567,6 +568,7 @@ static rerun_collector g_collector;
 void rerun_set_collector(const rerun_collector *c)
 {
     if (c) g_collector = *c; else memset(&g_collector, 0, sizeof g_collector);
+    drawlist_box_overlay(g_collector.overlay_line != NULL);
 }
 
 /* The widened view for the margins (docs/remastered-design.md, step 4). VGAME's cull (0x0E3AC, which calls 0x0E3BF) rejects an object whose

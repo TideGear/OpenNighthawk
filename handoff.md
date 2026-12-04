@@ -22,20 +22,12 @@ reviewed reason in `docs/reference-reviewed.tsv`. After any change to matched co
    untriaged regions are in `D:/F117A-Scratch-Files/audit1`. Report the fast path's scanner apart from the gate's verdict.
 3. **Open rows in the issue list.** R64, R65, R67 to R71 and R73 to R75 wait for the owner's look.
 
-**Seek experiment, 3 Dec late:** `--seeked` is experimental: at runway 2.1 G the game hashes match a full replay, but both pictures
-differ because their smooth-clock fractions differ. A 20-second warm-up matched both full-replay images at that sample; more proof is
-needed. Details: `docs/renderer-audit.md`.
-A seven-flight exploratory 4:3 scan completed at `audit-suite-seek`: all 148 captures exited successfully, paired game hashes match,
-and the updated report lists 319 threshold regions plus 24 shoreline candidates, each with a crop. Eight pairs have native-size
-pictures and may not be 3D; the 4.1 G runway picture is a crash screen. These are untriaged candidates, not confirmed defects.
-The sorted outside-view keys are in `audit-staged-long2-v2/input.log`. One wide hardware sample per route found no threshold regions
-(`audit-hardware-five`, `audit-hardware-theatres`). Next prove seek equivalence more broadly, cover settings and triage.
-`py` did not find Python here; use `C:/Users/Tideg/AppData/Local/Programs/Python/Python312/python.exe`. Leave `tools/sound_board_*` alone.
+**Comparison so far:** the 343 regions of the seven-flight sweep fall into a few causes (`docs/renderer-audit.md`, "grouped"). Fixed: A6. With the owner: A7 (gun tracers).
+Next: settle the missile at 14.1 G, put the tolerance of `D:/F117A-Scratch-Files/tri.py` into `tools/renderer_audit.py`, then sweep the other settings. Use seeked pairs.
+Replay each flight with its own sound setup (same file), or it plays out differently. Take the Original's picture too before blaming Remastered:
+`D:/F117A-Scratch-Files/partb1203/o2.sh FLIGHT CLOCK original|enhanced|remastered TAG`. The sweep's captures are in `D:/F117A-Scratch-Files/audit-codex`.
 
-**Staging an outside view:** insert key records into a copy of a recording's `input.log` (Shift+F2: `K <clock> 2A`, `K <clock> 3C`, then
-`BC`, `AA`); `D:/F117A-Scratch-Files/partb1203/pict5.sh hit CLOCK_M MODE` with `PRES=original|enhanced|remastered` takes three pictures
-there. Do not poke the view word `[C0A6]`: it skips the game's view-change handling and gives a wrong camera. `F117_DOT_RET_LOG=1` lists a
-render copy's projection calls by return address.
+**Staging a view:** merge key records in clock order into a copy of a recording's `input.log` (Shift+F2: `K <clock> 2A`, `3C`, then `BC`, `AA`).
 
 **Also open:**
 
