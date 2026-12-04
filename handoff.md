@@ -18,12 +18,11 @@ reviewed reason in `docs/reference-reviewed.tsv`. After any change to matched co
    `docs/gpu-compositor.md`, last section). `F117_HW_RASTER=0` turns it off; the picture guards and the gate's live and shot checks pin it off, because they check
    the exact compositor. The renderer gate's state check now compares with the interpreter, and the picture baselines were rewritten (`docs/renderer-audit.md`).
 2. **Renderer audit (R72), in progress.** Findings and method: `docs/renderer-audit.md`. Fixed and pushed: A1 (far and margin aircraft in
-   outside views, R74), A4 (4:3 view had no Draw distance or fine overlays, R75). Open: A2 (tracers, puffs and blast in outside views: a fix is
-   in `D:/F117A-Scratch-Files/rerun_a2_wip.c`, unproven, not shipped), A3 (fast-path scanner flags: 15 of 22 are a window's first pictures; 5
-   mid-window ones unexamined). Withdrawn: A5 (a poke artefact). Next: run `py tools/renderer_audit.py` over the six other flights. The first try
-   (`--flights late,long1,long2,busy,airair,secret --step-g 2.0 --jobs 3`, out `D:/F117A-Scratch-Files/audit2`) was stopped at the wrap-up
-   with few pictures made: each flight replays from the start, so allow about an hour, and run it when nothing else of ours runs. The runway
-   result (`audit1`): 10 shoreline regions (intended), 12 left (one-row horizon placement, light dots), not yet triaged. Then the goal's
+   outside views, R74), A4 (4:3 view had no Draw distance or fine overlays, R75). Open: A2 and A3 (details there). Withdrawn: A5 (a poke artefact). Next (proposed to the owner 3 Dec, awaiting a yes): make the tool skip to each picture (as `pict.sh` does with `--seek` and
+   `F117_SKIP_COMPOSE_BEFORE`) so a flight takes minutes, then run it over all seven flights in several setups (4:3 and wide, each Draw
+   distance, hardware against exact, outside views by key records); report the fast path's scanner apart from the gate's verdict; defer A2
+   and A3 unless the comparison points at them. Until then: run `py tools/renderer_audit.py` over the six other flights. A first try (`D:/F117A-Scratch-Files/audit2`) was stopped
+   at the wrap-up: each flight replays from the start (about an hour for six). Runway result in `audit1`, not yet triaged. Then the goal's
    steps 3 to 5 (the owner's last `/goal`, in the chat of 3 December).
 3. **Open rows in the issue list.** R64, R65, R67 to R71 and R73 to R75 wait for the owner's look.
 
