@@ -3,8 +3,7 @@
 ## Current state: 3 December 2026 (read first)
 
 **Limit this file to 10,000 characters** (`py tools/progress.py --title` warns). This section is the only current one: replace it, do not
-stack another above it. Move older text to [docs/archive/](docs/archive/); the newest is
-[handoff-log-20261203.md](docs/archive/handoff-log-20261203.md).
+stack another above it. Older text stays in git: `git log -p -- handoff.md docs/archive`.
 
 Every owner report is a row in [docs/owner-issues.md](docs/owner-issues.md): read it first, and never drop a row until the owner
 agrees. Renderer measurements are at the end of [docs/gpu-compositor.md](docs/gpu-compositor.md), the margin facts in

@@ -64,7 +64,7 @@ published by the packaging tool.
 ## Current practice by kind of change
 
 - **Remastered performance.** Keep throughput measurements separate from correctness
-  capture and physical display pacing. The current [paired airborne measurement](remaster-performance.md)
+  capture and physical display pacing. The current paired airborne measurement
   took 80 seconds for four repeated configurations at scale 9, including seeks
   and eleven simulated seconds per case. Run cases sequentially without other heavy work;
   exclude seek/startup from `--present-log` statistics and pin executable, recording,

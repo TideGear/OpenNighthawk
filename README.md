@@ -122,7 +122,7 @@ and about 2 GB of temporary disk space.
 
 ## Status
 
-Progress: **P1 100.00%, P2 100.00%, P3 93.40%, All 98.33%**. Work commit titles start with the
+Progress: **P1 100.00%, P2v3 100.00%, P3 95.44%, All 98.85%**. Work commit titles start with the
 current figures (`py tools/progress.py --title`); [docs/progress.md](docs/progress.md) says what
 they measure and [docs/roadmap.md](docs/roadmap.md) what is done and what is left.
 
@@ -135,7 +135,7 @@ they measure and [docs/roadmap.md](docs/roadmap.md) what is done and what is lef
 | **Other machines** | The emulated PC is held to GOG's DOSBox (the machine the game is sold on: the machine probe, the intro's pictures and music), DOSBox-X, and 86Box running a 386DX/33 with MS-DOS 5.00. The 386DX/33 timing profile plays at a period PC's pace. |
 | **Releases** | Steam's game files are byte-identical to GOG's (`tools/verify_install.py`), and the app finds its install. |
 | **Visuals** | Optional sharper and smoother visuals (finer polygon geometry and HUD strokes up to 4K, original bitmap text and artwork kept) are **experimental**; the original picture is the verified one. See [Presentation](#presentation). |
-| **What is left** | Phase 2 closed on 2 December 2026 (every route-executed byte matched or original by design; the closing review of indirect entries reports 0 unresolved sites, some closed by documented hand review: [docs/closure-review.md](docs/closure-review.md)). Next, a whole-binary measure, P2v2: every code byte, including code no route runs, matched and proved or certified as not needed ([Phase 2](docs/roadmap.md#phase-2---understood-code)). Not scored: play by a person at the keyboard, rendered Roland output against an independent reference and listening checks, refresh rates above 60 Hz and other hardware ([Phase 4](docs/roadmap.md#phase-4---checked-by-people-and-independent-references)). |
+| **What is left** | The code side (Phase 2) is complete: every code byte is matched and proved, original by design, or certified as not needed (`P2v3`, [docs/progress.md](docs/progress.md)). Next: checking the Remastered picture against the original's own drawing code, then the rest of [Phase 3](docs/roadmap.md#phase-3---fixes-and-enhancements-switchable). Not scored: play by a person at the keyboard, rendered Roland output against an independent reference and listening checks, refresh rates above 60 Hz and other hardware ([Phase 4](docs/roadmap.md#phase-4---checked-by-people-and-independent-references)). |
 | **Re-release features** | Partly built: see the list above and the [roadmap](docs/roadmap.md#phase-3---fixes-and-enhancements-switchable). The game's logic is the same under every presentation. |
 
 How the parity claim is built and checked:
@@ -393,8 +393,8 @@ itself:
   halfway. Superseded by `rerun`; kept as an experiment.
 - `--presentation remastered` rebuilds the 3-D view with this project's own renderer from a render copy of the machine: a wide view in a widescreen window, depth-correct drawing, and
   far scenery out to the whole map (the *Draw distance*, *Terrain dots* and *Far object order* settings), drawn at the display's refresh rate. It is experimental. Remastered composes and presents the picture on the GPU
-  (Windows with a Direct3D 12 GPU; the CPU compositor is used automatically without one, and `F117_GPU_COMPOSE=0` / `F117_GPU_PRESENT=0` turn the GPU path off): 4K frame times of 14.5 to 17.1 ms
-  on the author's machine against 32 to 40 ms for the CPU path, which on a 4K flight fell to 7 frames a second and slowed the game; see [docs/gpu-compositor.md](docs/gpu-compositor.md) and [docs/remaster-performance.md](docs/remaster-performance.md).
+  (Windows with a Direct3D 12 GPU; the CPU compositor is used automatically without one, and `F117_GPU_COMPOSE=0` / `F117_GPU_PRESENT=0` turn the GPU path off): at 4K on the author's
+  machine it holds 60 pictures a second on most flights and about 47 in the busiest stretches. See [docs/gpu-compositor.md](docs/gpu-compositor.md).
 
 **Higher resolution (`--present-scale` above 1) and higher frame rates
 (`interp`, `rerun`) are experimental.** Both redraw what the original draws,

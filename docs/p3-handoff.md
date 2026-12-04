@@ -1,12 +1,11 @@
 # Phase 3 working notes
 
 The current state of the work is the top of [../handoff.md](../handoff.md) (the renderer plan, numbers and next steps) and the last section of [gpu-compositor.md](gpu-compositor.md). Scores: `py tools/progress.py`
-(never copy a figure from an old note). The dated working log of 30 October to 5 November, with every owner round, screenshot clock and ONTests build, is archived as
-[archive/p3-handoff-log-20261105.md](archive/p3-handoff-log-20261105.md); the 3 November checklist is [archive/p3-current-work-20261103.md](archive/p3-current-work-20261103.md). This page keeps only what is still true and useful.
+(never copy a figure from an old note). The dated working log of 30 October to 5 November, with every owner round, screenshot clock and ONTests build, is in git (`docs/archive/p3-handoff-log-20261105.md`); the 3 November checklist is [archive/p3-current-work-20261103.md](archive/p3-current-work-20261103.md). This page keeps only what is still true and useful.
 
 ## What Phase 3 holds
 
-The Remastered renderer ([remastered-design.md](remastered-design.md), [scenery-distance.md](scenery-distance.md), [remaster-performance.md](remaster-performance.md), [coastline-reconstruction.md](coastline-reconstruction.md)), the settings menu and
+The Remastered renderer ([remastered-design.md](remastered-design.md), [scenery-distance.md](scenery-distance.md), [coastline-reconstruction.md](coastline-reconstruction.md)), the settings menu and
 Keys tab ([settings.md](settings.md), checked by [host-acceptance.md](host-acceptance.md)), hybrid sound ([sound-board.md](sound-board.md)), controllers and key remapping, radio subtitles, the CRT filter, flight replays
 (`--watch`), the colour-blind aid, and the 33 normal-play fixes ([bugs.md](bugs.md)). The owner's reports are tracked one by one in [owner-issues.md](owner-issues.md): read it before changing anything visible.
 What is planned and not built: the asset library and import wizard (one library folder for the DOS game, the Mac sounds converted to WAV at import and the Roland ROMs; a first-run wizard that copies and hash-checks

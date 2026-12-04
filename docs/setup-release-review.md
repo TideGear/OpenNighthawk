@@ -139,8 +139,7 @@ question** documented in [GPU compositor notes](gpu-compositor.md). Its cause is
 not established here; recheck with the exact-raster branch after it merges.
 No new picture comparison was run during this setup-only change.
 Visible gameplay, a second clean PC and the full Zig unit/coverage pipeline also
-remain untested. The [Phase 2 request](setup-phase2-request.md) asks for the token
-spacing fixes without editing any Phase 2 test on this branch.
+remain untested. The token spacing fixes it needs were made on 3 December.
 
 Current master was fetched and `git merge origin/master` reported already up to
 date: it is already an ancestor of the setup branch. No merge into master was
