@@ -63,9 +63,12 @@ Status: **read** (the game's rule is written down), **checked** (a run compared 
 
 ## The comparison check
 
-Planned: `tools/remaster_diff.py` already reports the regions where Remastered differs from the Enhanced picture (the game's own drawing
-at the same fineness). The audit run extends it to the seven test flights at many moments, with every Remastered setting on its Original
-value so that chosen differences drop out, and sorts each region it finds into: missing, extra, wrong colour, wrong place or wrong order.
+`tools/renderer_audit.py` (built on `tools/remaster_diff.py`) replays each test flight twice, as Enhanced (the game's own drawing at the same
+fineness) and as Remastered with every Remastered setting on its Original value and the 4:3 view, takes pictures at the same clocks at a fixed
+cadence, and lists each region of the 3D view that differs clearly. Regions where the game draws sea and Remastered land are counted apart as
+the intended shoreline correction. Runway flight (3 December, 1 G steps, `D:/F117A-Scratch-Files/audit1`): 4 pictures, 10 shoreline regions,
+12 others (a one-row horizon placement across the width, light dots), not yet triaged. The other six flights have not run to the end: each
+replays from the start, so a run of all six takes about an hour.
 
 ## Findings so far (reading, 3 December 2026)
 

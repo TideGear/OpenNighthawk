@@ -17,8 +17,20 @@ reviewed reason in `docs/reference-reviewed.tsv`. After any change to matched co
 1. **Hardware drawing is the default** (3 December, the owner's yes after full-screen timing: busy flights 47 to 57 pictures a second;
    `docs/gpu-compositor.md`, last section). `F117_HW_RASTER=0` turns it off; the picture guards and the gate's live and shot checks pin it off, because they check
    the exact compositor. The renderer gate's state check now compares with the interpreter, and the picture baselines were rewritten (`docs/renderer-audit.md`).
-2. **Audit the Remastered renderer against the matched code (R72).** Scope and plan are in the row. Not started.
-3. **Open rows in the issue list.** R64, R65 and R67 to R71, R73 wait for the owner's look.
+2. **Renderer audit (R72), in progress.** Findings and method: `docs/renderer-audit.md`. Fixed and pushed: A1 (far and margin aircraft in
+   outside views, R74), A4 (4:3 view had no Draw distance or fine overlays, R75). Open: A2 (tracers, puffs and blast in outside views: a fix is
+   in `D:/F117A-Scratch-Files/rerun_a2_wip.c`, unproven, not shipped), A3 (fast-path scanner flags: 15 of 22 are a window's first pictures; 5
+   mid-window ones unexamined). Withdrawn: A5 (a poke artefact). Next: run `py tools/renderer_audit.py` over the six other flights. The first try
+   (`--flights late,long1,long2,busy,airair,secret --step-g 2.0 --jobs 3`, out `D:/F117A-Scratch-Files/audit2`) was stopped at the wrap-up
+   with few pictures made: each flight replays from the start, so allow about an hour, and run it when nothing else of ours runs. The runway
+   result (`audit1`): 10 shoreline regions (intended), 12 left (one-row horizon placement, light dots), not yet triaged. Then the goal's
+   steps 3 to 5 (the owner's last `/goal`, in the chat of 3 December).
+3. **Open rows in the issue list.** R64, R65, R67 to R71 and R73 to R75 wait for the owner's look.
+
+**Staging an outside view:** insert key records into a copy of a recording's `input.log` (Shift+F2: `K <clock> 2A`, `K <clock> 3C`, then
+`BC`, `AA`); `D:/F117A-Scratch-Files/partb1203/pict5.sh hit CLOCK_M MODE` with `PRES=original|enhanced|remastered` takes three pictures
+there. Do not poke the view word `[C0A6]`: it skips the game's view-change handling and gives a wrong camera. `F117_DOT_RET_LOG=1` lists a
+render copy's projection calls by return address.
 
 **Also open:**
 
@@ -56,17 +68,10 @@ reviewed reason in `docs/reference-reviewed.tsv`. After any change to matched co
 
 Scoring decisions with dates are in [docs/progress.md](docs/progress.md); this is what governs daily work.
 
-- **No meaningful game code may be missed.** Launcher, resident graphics library and sound drivers are in Phase 2
-  scope; declined routines are work, not exclusions; every range that cannot be matched gets a reviewed reference
-  entry. The checklist is done in full by independent blind readers; cost is no object, optimise wall time only.
-- **Design rules for code that stays original:** the program launcher (F117.COM `0100..03CA`), hardware wait loops
-  only when no lockstep state can complete them (so far none qualifies), STI-first interrupt handlers, the packer
-  stub, DSWAP's floppy path (no emulated floppy drive), and presentation-observer graphics slots. Each affected range
-  needs its own reviewed reference entry before credit. Dead code leaves the denominator only with a certificate.
 - **Parity target is the original on its own hardware, not DOSBox**; gameplay and logic parity outrank rendering.
   Keep all original graphics; no vector replacements.
 - **Phase 3 features are off or inert unless asked for:** `--crt`, `--subtitles`, `--sound`, `--remap`, `pad-*`, `--watch` and the
-  settings menu (Ctrl+Alt+S) change nothing in the game's logic; the owner has not yet looked at any of them.
+  settings menu (Ctrl+Alt+S) change nothing in the game's logic.
 - **Normal play:** 15 Hz / 60 MIPS, all 33 normal-play fixes on (`--fix QUIZ` adds the quiz option, off by default; Q11 was retired on 1 November). Parity
   commands use `--fix none`.
 - **Never weaken a check to go faster.** Safe optimisation and parallelism are approved; batches of 30-50 routines

@@ -1128,6 +1128,16 @@ release (`pc_parity.py`), not per commit: layers 7 and 8 of
 
 ## Matching work: workflow and traps
 
+Owner decisions for matching work (moved from the handoff, 3 December 2026):
+
+- **No meaningful game code may be missed.** Launcher, resident graphics library and sound drivers are in Phase 2
+  scope; declined routines are work, not exclusions; every range that cannot be matched gets a reviewed reference
+  entry. The checklist is done in full by independent blind readers; cost is no object, optimise wall time only.
+- **Design rules for code that stays original:** the program launcher (F117.COM `0100..03CA`), hardware wait loops
+  only when no lockstep state can complete them (so far none qualifies), STI-first interrupt handlers, the packer
+  stub, DSWAP's floppy path (no emulated floppy drive), and presentation-observer graphics slots. Each affected range
+  needs its own reviewed reference entry before credit. Dead code leaves the denominator only with a certificate.
+
 The full steps, commands and costs are in
 [the section above](#phase-2-batch-acceptance) (with the fix-only gate and the checklist
 blind-read round). What a resuming session must not skip:
