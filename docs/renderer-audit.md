@@ -67,8 +67,77 @@ Status: **read** (the game's rule is written down), **checked** (a run compared 
 fineness) and as Remastered with every Remastered setting on its Original value and the 4:3 view, takes pictures at the same clocks at a fixed
 cadence, and lists each region of the 3D view that differs clearly. Regions where the game draws sea and Remastered land are counted apart as
 the intended shoreline correction. Runway flight (3 December, 1 G steps, `D:/F117A-Scratch-Files/audit1`): 4 pictures, 10 shoreline regions,
-12 others (a one-row horizon placement across the width, light dots), not yet triaged. The other six flights have not run to the end: each
-replays from the start, so a run of all six takes about an hour.
+12 others (a one-row horizon placement across the width, light dots), not yet triaged. At that point the other six flights had not run
+to the end; the later exploratory seeked sweep is described below.
+
+**Runway `audit1` first visual sort (3 December, not a defect verdict):** the 12 reported components are listed below; coordinates
+are game pixels and the first picture clock is 2,100,016,397. The crop sheet is `D:/F117A-Scratch-Files/audit1/crops/runway.png`.
+The categories describe the visible difference, not its cause or whether it is owner-approved.
+
+| Clock / x / y | Visible difference | Follow-up |
+|---|---|---|
+| 2.100 G, 263..271 / 53..58 | Yellow structure edge in a different place | Trace the game's lines, occlusion and fine placement. |
+| 2.100 G, 308..316 / 53..58 | Yellow structure edge in a different place | Same cause still to be checked independently. |
+| 2.100 G, 162..171 / 55..57 | Scene edges differ near the central sight | Separate terrain, lights and overlaid sight before assigning a cause. |
+| 2.100 G, 158..161 / 57..63 | Light or line edge differs near the sight | Check drawing order and size against the game's calls. |
+| 2.100 G, 250..271 / 58..59 | Ground/sea edge and structure edge differ | The component mixes colours; test the approved shoreline correction separately. |
+| 4.100 G, 220..271 / 59 | Horizon boundary differs in place | Check the game's band fill and Remastered's horizon before deciding whether smoothing accounts for it. |
+| 4.100 G, 278..319 / 59 | Horizon boundary differs in place | Same row, separated by intervening picture pixels. |
+| 4.100 G, 0..42 / 59 | Horizon boundary differs in place | Same row. |
+| 4.100 G, 49..70 / 59 | Horizon boundary differs in place | Same row. |
+| 4.100 G, 72..98 / 59 | Horizon boundary differs in place | Same row. |
+| 4.100 G, 105..213 / 59 | Horizon boundary differs in place | Same row. |
+| 4.100 G, 299..304 / 75..78 | Cluster of light/structure edges differs | Check individual lights and depth order; the crop alone does not establish which is wrong. |
+
+For the six horizon components, at x=150 the Enhanced sky-to-sea transition begins at fine row 537 and the Remastered transition at
+row 533 (scale 9: about 0.44 game pixel). Matched `vgame_horizon_bands` (`1450`) computes the horizon with integer arithmetic;
+`band_fine` reconstructs it in floating point and the Remastered compositor also smooths band colours. This is a plausible source of a
+subpixel difference, not yet proof of the correct position at this moment. The owner approved smooth gradients, but that alone does not
+settle placement; compare the underlying band inputs and projection before closing these six components.
+
+**Seek verification, 3 December (in progress).** Fresh runway replays of `build/f117a.exe`, Enhanced and Remastered, at a requested
+2.1 G, fixed cadence, with separate copies of the recording's start save: full replay captures at 2,100,016,463; a seek captures at
+2,100,000,000. All four runs end at 2,112,000,000 with machine hash `99da22ec67f0be08`. The Enhanced pictures differ in 142,989 of
+5,184,000 pixels. An aligned seek captures at 2,100,016,464 (one clock later) and produces the same seeked picture; Remastered differs
+from its full replay at 740,311 pixels. Removing `F117_SKIP_COMPOSE_BEFORE` leaves both aligned seek pictures byte-identical to the
+seeked ones with it. Thus machine parity holds at the common exit, but picture parity is not established; do not use seeked pictures
+as an equivalent baseline. Captures and logs are in workspace `audit-work`, `audit-full`, `audit-aligned2` and `audit-noskip` (private,
+not for commit). `F117_SHOT_STEPS` (`audit-steps` and `audit-steps-seek`) shows the same drawing steps 202 and 203 and the same end clocks,
+but interpolation fractions 0.627964 full and 0.708882 seeked. `plan_smooth` in `src/present/drawfeed.c` carries a playback position and
+duration estimate across pictures. With the diagnostic `F117_PRESENT_CLOCK=raw`, an aligned Enhanced seek and full replay have the same
+fraction (0.948365) and byte-identical pictures (SHA-256 `46eac83cd434d0e712dae1a488d2bfab4fc07d4d4bf46a4bb0fa220016fb2c40`),
+supporting the history explanation; raw clock is not the default and Remastered has not been checked this way. Evidence: `audit-raw-full`,
+`audit-raw-seek`, `audit-raw-aligned`. With a 20-second warm-up, the sought capture at 2,100,004,359 uses steps 202 and 203 with
+fraction 0.627964, and both Enhanced and Remastered pictures are byte-identical to the full replay at 2,100,016,463. The screenshot
+clocks differ. A second 20-second warm-up at 2.1 G on the late route likewise matches both images byte for byte: full clock 2,100,009,635,
+seek clock 2,100,000,835, both steps 261/262 and fraction 0.412225. These samples are not a general equivalence proof. Evidence:
+`audit-warmup20-aligned`, `audit-equivalence-late-full`, `audit-equivalence-late-seek`. The experimental `--seeked` option remains
+opt-in until verified across further pictures and routes.
+
+The exploratory seven-flight `audit-suite-seek` captured 74 pairs and reported 319 threshold regions and 24 shoreline candidates;
+all paired final machine hashes match. Eight Enhanced pictures are native 320x200 (airair 2, long1 1, runway 2, secret 3), so their
+3D coverage is unconfirmed; runway's 4.1 G picture is a crash screen. Review the pictures and select flight views before claiming
+coverage. The 66 scaled pairs and all reported regions also remain subject to the seek-equivalence limitation above.
+
+The original script placed `--present-scale` before `--presentation`, which reset it to automatic; on this desktop the captured pictures
+were scale 9 even when the script requested 3. The updated script sets scale after presentation and defaults to 9, preserving that audit
+detail. A real late-route sample with `--view wide --distance near --comparison hardware` produced 3840x1800 pictures with the requested
+GPU paths active; 265 pixels differed and none formed a region above the thresholds. This checks that configuration at one moment, not
+all distances or views. A staged long2 replay at 14.1 G with `--rows 200` produces an outside view, unlike the unstaged cockpit picture;
+six regions and three shoreline candidates were reported, including regions below row 107. Evidence: `audit-validate-outside`; review
+these candidates and verify the seek path before treating this as completed coverage.
+At the same late-route moment, wide Enhanced's central crop is byte-identical to its 4:3 picture, while the Remastered center differs
+from its 4:3 picture at 344 pixels (150 exceed the per-pixel sum threshold); investigate those differences before treating the center
+alignment as established. The staged wide outside hardware/exact pair differs at 767 pixels with no reported threshold region.
+Evidence: `audit-validate-wide-enhanced`, `audit-validate-outside-wide`.
+One further wide hardware/exact sample on each of the seven routes reported no threshold regions, with GPU drawing confirmed and paired
+machine hashes equal. The five primary routes were sampled at 2.1 G and the two theatre routes at 4.6 G; these are isolated samples,
+not full-route coverage. Evidence: `audit-hardware-five`, `audit-hardware-theatres`.
+
+**Outside-view staging:** `audit-staged-long2-v2/input.log` is a private copy of the long2 recording, with Shift+F2 down at 13.800 G and
+release at 13.850 G merged in timestamp order, in a gap with no original events. The older `partb1203/sess_chase/input.log` inserts both
+releases before original events at 13.602 G, so its input stream is out of order; use the newly ordered copy for further comparisons.
+The audit tool's `--input-log` selects a staged log with the chosen flight's start save; it requires exactly one flight.
 
 ## Findings so far (reading, 3 December 2026)
 
@@ -137,4 +206,4 @@ the game's picture.
 | 0.99 | stroke competition | a light and a line of the same object tie within 1%; the light wins |
 | `F117_DECAL_SIMPLE` (on) | strokes shader | skips the neighbourhood walk for lines (lights keep it since R73); about 216 of 8.3 million pixels |
 | Far object order `fast` (off by default) | far scenery | cheaper sort; a few edge pixels |
-| Hardware drawing (off by default) | `hw.hlsl` | a pixel here and there (measured in gpu-compositor.md) |
+| Hardware drawing (on by default) | `hw.hlsl` | a pixel here and there (measured in gpu-compositor.md) |
