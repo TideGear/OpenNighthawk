@@ -241,6 +241,23 @@ the game's picture.
   deferred one); `F117_AIR_REACH_DOT=0` is the old way. Proof: the dot is at game (178.4, 74.4) against the game's (178, 74); picture guards identical (901 checksums, six sets), 56 tests pass; airair 9.6 G
   changes by one game pixel. Picture `Desktop/ONShots/20261204-114041-distant-aircraft-dot-fixed.png`.
 
+## Coverage summary and what is not covered (4 December 2026)
+
+Covered by comparison or reading: the cockpit view in 4:3 and wide at the Original settings (seven flights, 74 pictures, tolerant mask); every Draw distance (nothing lost); hardware drawing
+against the exact compositor (one sample per flight, 0 regions); outside views and zoom (staged with key records); pause (Alt+P: 0 regions in 3 pictures, but the pause engaged only after the first of
+them, likely); the widescreen margins (turned-view method, 8 moments); the non-flight screens (pixel-identical); the project's depth allowances (listed; the lights against hangars and the 3% rule were
+measured, R73).
+
+**Not covered, with the reason:**
+- **Other theatres, times of day and weather.** The seven recordings fly Libya (runway, late, long1, long2, busy) and two route recordings (airair, secret). A new theatre or time of day needs a new
+  recording (the 63 routes in `tools/routes` are not recorded as sessions; recording one takes the route's whole length). The scenery and model code is the same for all theatres; they differ by data
+  tables, so a theatre-specific defect is possible but unlikely (likely, not tested).
+- **A2, fine tracers, smoke and blast in the margins of outside views.** A fix was written and not shipped: no picture shows what the game draws there, and a gun burst in an outside view would have to be
+  staged first. Impact: a few pixels in a rarely used view. Reported to the owner, not fixed.
+- **A3, the opt-in fast path's flicker.** Reported apart from the gate's verdict (a note in `gate.sh`); 15 of 22 flagged regions are a window's first pictures.
+- **A8, the blinking lights on distant aircraft:** the owner's call (picture in ONShots).
+- **Mission start and end** are covered by R53, R64, R67 and R68 and the host acceptance checks, not by this comparison.
+
 ## The widescreen margins (4 December 2026)
 
 `tools/margin_turned.py` (the turned-view method of `wide-margin-audit.md`, now at any picture scale): a Remastered wide picture, and the same moment with the render copy's pilot turned by 4551
