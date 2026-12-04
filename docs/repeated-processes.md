@@ -1125,3 +1125,71 @@ separately against GOG's DOSBox 0.74, DOSBox-X and 86Box (a 386DX/33 with
 MS-DOS 5.00, the 386 timing profile's reference), per question or before a
 release (`pc_parity.py`), not per commit: layers 7 and 8 of
 [architecture.md](architecture.md#verification-why-11-is-a-claim-with-evidence).
+
+## Matching work: workflow and traps
+
+The full steps, commands and costs are in
+[the section above](#phase-2-batch-acceptance) (with the fix-only gate and the checklist
+blind-read round). What a resuming session must not skip:
+
+- Proof agents run kit steps 1-7 only (`D:/f117-gate/kit/kit.py`, brief `kit/BRIEF.md` + `kit/AGENT_PROMPT.txt`);
+  root verifies every result itself (seeds, `mutation-results.json`, seed-log tallies, file ages) before
+  `finish_all.py` (any number of directories, six side by side on CPUs 20-31).
+- Hand-apply the harness rows `integrate_many.py` does not carry (listed below), build with `.\tools\build.cmd` from
+  PowerShell, run only the new CTests, then `route_precheck.py` on every new entry and two whole-table seeds.
+  Shared-helper and fix-only repairs require a third pre-gate seed.
+- Run `audit_private.py` BEFORE the gate (the `new_batch.py` help text says afterwards: it is wrong); copy it and
+  `finalize.py` forward from the previous batch. Check `final-gate-verdict.json`'s `source_sha256` against the tree.
+- Commit titles start with `py tools/progress.py --title`; refresh the score with the new batch's named cover.
+
+Running wide: a proof is about 10-15 minutes of compute inside about two hours of agent time, so wall time follows
+the number of agents. The current user limit is four agents at once. `kit.py` throttles builds to three
+`cl.exe` machine-wide (about 6 GB each of 31 GB). Spare-thread mask during a gate: `0xFF000000`; no proof agents
+run while a gate does.
+
+**Writing bodies**
+
+- **Each block's room claim must cover its longest path, rare early paths included** (bm2: `2F4C`'s `|dx| = 0`
+  path). A block followed by a CALL needs `room(c, N + 1)` (`guest_call` charges the CALL); an INT 21h through
+  `st4_int21` needs its own claim (`SM4_NEED(1, ip)`). To find a short claim, log each claim's clock and the clock
+  at the next one; the gap that exceeds its claim is the culprit.
+- Read every argument when the original reads it, through BP (`bp_arg`): DS and SS can overlap. Read segment
+  immediates from the code (`seg_read16`); overlays and drivers load at 0800h in the harness.
+- Charge the clock between port accesses; stop right after each STI (`x86_sti` before charging it) and after any
+  OUT that wakes the run loop. Do not run C after a nested callee that executes STI.
+- A wait inside a matched routine clamps `m->run_until` to `c->stop_at`; check every callee's RET form.
+- A switchable fix site inside a routine needs a `fix_inside` guard; observer addresses (`1450`, `hook_fill_rows`)
+  need the body to call the observer and an entry on `deliberate` in `tests/test_overrides.c`.
+- Never mass-edit bodies with a private proof: `finalize.py` requires each proof's `body.c` verbatim in `matched.c`.
+- `XW8` declares its own local `a_`: never pass a caller's `a_` to `XW8`/`XW16`.
+
+**Lockstep and harness**
+
+- `func_lockstep --only MOD.EXE:HEX`: no leading zeros in the IP (`D0C`), or it silently compares 0 states.
+- Harness rows `integrate_many.py` does not carry: SPANS beyond the kit's row, `SPANS_SEG`, IMAGE_PATCHES,
+  LIVE_FRAMES, PROGRAM_ENDS, POPF_STOPS, INTERRUPT_FRAMES, `patch_image_for`, `run_to_ret` rules, `g_native_int10`
+  / `g_native_int1a`, `g_cov_ip` lines, the `setargv_` pop-distance list. Diff each `tests-base.c` against HEAD.
+- Fixtures force each branch outcome in a fixed share of states; prove at six or more seeds. A lone mismatch with
+  every line `equal` is a coverage floor (fixture), not a body defect.
+- Equivalent mutants (ignored-result CMP-to-SUB, early hand-backs from over-claims) are replaced, and the failed
+  run kept as evidence; a mutant that is missed because a path is never exercised is NOT equivalent.
+- The commit-derived seed rotates with HEAD and can fail an untouched routine: reproduce with
+  `--seed S --only MOD:IP`, then trace the failing state.
+- When engines differ on a route, find the first diverging instruction (`--hash-every`/`--hash-from`, then a
+  `--trace` diff) before theorising. Bisect with an argument list, never a shell `eval`.
+- `kit.py checkpoints` needs the interpreter cache for the current key: after any `src/` change outside
+  `matched.c`, run a gate first. A failed gate's directory blocks a rerun: archive it and recreate.
+- `matched.c` compiles with `/Os` (at `/O2` it took 90+ minutes).
+- The lockstep machine runs at zero IPS unless a fixture sets it (so IO_SLACK is zero) and stubs the production bus delays: a fixture that probes room must set `MACHINE_APP_IPS`, and the clocks it sees are the
+  harness's, not production estimates. ASOUND.117 `0A5B` must hand back right after the PIT0 control-word wake at `0AC4`: the old 165-byte claim ran across it; never restore a claim by size.
+- Ghidra 12.2's headless launcher needs the installed JDK 25 override, not the default JDK 8. Reuse the existing base-0 exports (`D:/ghidra-trial/sound-analysis-20261031/resume-20261031/exports/ASOUND117-correctmap/`
+  and `ASOUNDLOG-correctmap/`) before importing again; the earlier wrongly mapped ASOUND export is not authoritative. Disassembly evidence never replaces lockstep, mutations or acceptance.
+- **Static code is matchable on lockstep alone (owner, 29 Oct 2026).** Reviewed static ranges in `docs/census-code.tsv` that no
+  captured route reaches are accepted without a real-route call: seeds, all mutants, audit, gate and the route-neutrality
+  replay (`kit.py DIR checkpoints --static`, or `"static": true` in the proof's config.json so `finish_all.py` does it);
+  the kit refuses it for code any capture reaches. Credit is the naming item's, not the gameplay score's.
+- **PLAYER grayscale arm (owner, 30 Oct 2026):** `00D5F-00DAF` remains matching work. The palette-loader rule does
+  not extend to this exact fragment; keep it `needs-route` until a route selects it, with no census-original split.
+- `kit.py checkpoints` takes the route from `finish_all.py DIR:ROUTE`; a routine no `full_cycle` capture reaches fails with
+  0 calls: find its route in `route-cover-20261020b` first. `integrate_many.py` needs `private-verdict.json`, which only
+  `finish_all.py` writes.

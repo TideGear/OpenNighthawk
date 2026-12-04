@@ -302,7 +302,7 @@ def stale_report(data, days):
     return sorted(out, reverse=True)
 
 
-LIMITS = {"handoff.md": 20000, "docs/goal.md": 9000}          # characters; older handoff text goes to docs/archive/
+LIMITS = {"handoff.md": 10000, "docs/goal.md": 9000}          # characters; older handoff text goes to docs/archive/
 
 
 def warn_long_docs():
