@@ -96,6 +96,12 @@ value so that chosen differences drop out, and sorts each region it finds into: 
   Remastered copy gets the hooks (the margin widening stays wide-only); Maximum and Original differ by 17,338 pixels in 4:3, Enhanced is
   pixel-identical to before (its copies get no hooks: 0 calls), and the wide picture guards match all baselines. Picture:
   `Desktop/ONShots/20261203-194034-4x3-view-draw-distance-before-after.png`.
+- **A5, outside views: the copy's camera is not the live game's (open).** In the chase view (long flight, view word poked to 84h at
+  13.6 G), the Original draws the player's F-117 from above (its planform) and Enhanced and Remastered draw it from a lower angle with the
+  exhaust showing; the horizon's slope and place differ a little too. Enhanced is the game's own drawing code run on the render copy, so the
+  copy's state gives a different camera from the live game's. Persistent from 13.700 to 13.720 G, so not a step of lag. Ruled out: Model
+  detail (Original gives the same), and nudging the camera's position (`B2B4`, `B77E`, `B788`) with the aircraft's. Next: read how 2F9D builds
+  the outside camera from the preset at `B094` and the angles `E478`, `C0A8`, `B79C`, and what of that the copy does not carry or recomputes.
 - **State hash: the old reference was wrong.** The renderer gate compared the replay's game state at 4.8 G with a 4 November build
   (`600306c77cb04481`). Today's build gives `0e01e124b129d6d3`. On the reference interpreter, the 29 November build and today's both give
   `0e01e124b129d6d3`; the 29 November build's translated code gave `600306c77cb04481`. So the translated code disagreed with the interpreter
