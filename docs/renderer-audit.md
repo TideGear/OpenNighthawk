@@ -190,11 +190,11 @@ The audit tool's `--input-log` selects a staged log with the chosen flight's sta
   in five flights when Remastered is compared with Enhanced. In the Original's own picture it is land, and Remastered matches; Enhanced shows sea. So it is an
   Enhanced defect (its fine reconstruction of the horizon band), not Remastered's. Reported, not fixed: Enhanced is outside this audit. The tool now compares
   with the Original (`--comparison original`, the default), Remastered sampled down to 320 x 200.
-- **A8, extra lights on aircraft (open; owner's find, 3 Dec).** airair route, 9.6 G, 4:3 view, every setting on Original: Remastered draws green and cream lights (and a red one)
-  beside two dark red marks, on two aircraft-type objects side by side (inv_depth_scale 128; each has black body points and red, green and two cream lights). The Original
-  and Enhanced draw the body and the red marks but not the green and cream lights. None of the far-aircraft, far-fade, part-pose or far-light-size switches removes them.
-  Likely the game leaves those lights out at that distance (the model's command stream has conditions, `vgame_model_fill_stream`), which Remastered does not follow: not yet
-  traced. To do: find the rule, then decide with the owner whether Remastered should show them.
+- **A8, lights on distant aircraft (owner's find, 3 Dec; the owner's call).** airair route, 9.6 G, 4:3, every setting on Original. Two aircraft-type objects stand side by side
+  (inv_depth_scale 128). Remastered draws a cream light and a green one on them, in two stretches over 5 seconds (pictures 0 to 11 and 87 to 112 of 300); the Original never draws them in those
+  5 seconds, Enhanced neither. Remastered picks the same detail level as the game for every model (0 of 565,420 differ; `F117_LOD_LOG=1`), and `F117_SCENE_DOTS` (point commands, which the game
+  computes and never draws) changes nothing, so the lights are line commands (an edge from a point to itself). They blink, as aircraft lights do. Likely cause, not shown: the game's own
+  model edge clipping or its draw state leaves them out at that size; Remastered draws every edge. Picture: `Desktop/ONShots/20261204-001001-distant-aircraft-lights.png`.
 - **Draw distance never loses anything (checked).** Near, Far and Maximum against Original distance, 4:3, one moment on each of three flights: 0 pixels lost, 3 to 73 changed.
   Long1, long2 and the others were not run (the script did not know long1).
 - **The comparison tool's default is Enhanced** (thin lines match best; the tolerant mask leaves about 100 regions over 74 pictures, nearly all explained above). `--comparison original` samples

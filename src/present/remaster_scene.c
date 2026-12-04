@@ -386,6 +386,15 @@ int remaster_scene_add_at(remaster_scene *s, const uint8_t *dsp, const uint8_t *
     const uint16_t depth = (uint16_t)depth32;
     cache_entry *entry = lookup(s, bank, bank_signature_cached(s, bank), model, depth);
     if (!entry) return -1;
+    {   /* F117_LOD_LOG=1 (diagnostic, R72 A8): the depth and detail level Remastered uses for a model, beside the game's own |[7CDC]| in this memory */
+        static int ll = -1; if (ll < 0) ll = getenv("F117_LOD_LOG") != NULL;
+        if (ll) {
+            const int16_t gz = (int16_t)(dsp[0x7CDC] | dsp[0x7CDD] << 8);
+            uint16_t glod = 0; (void)scene_mesh_lod(bank, model, (uint16_t)(gz < 0 ? -gz : gz), &glod);
+            fprintf(stderr, "[lod] model %u pos %d %d %d depth %u lod %04X | game |7CDC| %d lod %04X\n", (unsigned)model, position[0], position[1], position[2],
+                    (unsigned)depth, (unsigned)entry->mesh->lod, gz < 0 ? -gz : gz, (unsigned)glod);
+        }
+    }
     const scene_mesh *mesh = entry->mesh;
     s->serial = (s->serial + 1) & 0xFFFFF;
     if (!scene_pose_read(&s->pose, mesh, dsp, SCENE_SEGMENT)) return -1;
