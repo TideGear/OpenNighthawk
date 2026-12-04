@@ -302,6 +302,18 @@ def stale_report(data, days):
     return sorted(out, reverse=True)
 
 
+LIMITS = {"handoff.md": 20000, "docs/goal.md": 9000}          # characters; older handoff text goes to docs/archive/
+
+
+def warn_long_docs():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    for name, most in LIMITS.items():
+        with open(os.path.join(root, name), encoding="utf-8") as f:
+            n = len(f.read())
+        if n > most:
+            print(f"WARNING: {name} has {n:,} characters, over its limit of {most:,}: trim it", file=sys.stderr)
+
+
 def title(pct):
     return "(%s, All %.2f%%)" % (", ".join("%s %.2f%%" % (p, pct[p]) for p in sorted(pct) if p != "All"), pct["All"])
 
@@ -335,6 +347,7 @@ def main():
         return
     pct, rows, (fixed, catalogued, closed) = compute(data)
     if a.title:
+        warn_long_docs()
         print(title(pct))
         return
     for phase, item, weight, done, kind in rows:
