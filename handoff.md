@@ -22,10 +22,10 @@ reviewed reason in `docs/reference-reviewed.tsv`. After any change to matched co
    untriaged regions are in `D:/F117A-Scratch-Files/audit1`. Report the fast path's scanner apart from the gate's verdict.
 3. **Open rows in the issue list.** R64, R65, R67 to R71 and R73 to R75 wait for the owner's look.
 
-**Comparison so far** (`docs/renderer-audit.md`, A1 to A9, E1): fixed A1, A4, A6, R73; settled A5, A7, the 14.1 G missile, E1 (Enhanced's own); margins checked (14 of 15 clean, `tools/margin_turned.py`);
-outside views, zoom and the non-flight screens compared. **GATE-PASS** on 4 Dec 00:00's build. Open: **A9** (a distant aircraft the game draws as a one-pixel white dot is missing in Remastered; long2 13.6 G
-zoomed; start there: why is a sub-pixel aircraft model invisible, is it also missing unzoomed), A8 (owner's call), A2, A3. Not yet: other theatres/weather/pause/mission start-end (no recordings; staging
-needed), then a final gate on the build that fixes A9.
+**Comparison so far** (`docs/renderer-audit.md`, A1 to A9, E1): fixed A1, A4, A6, A9 (R77), R73; settled A5, A7, the 14.1 G missile, E1; margins 14 of 15 clean; outside views, zoom, pause and
+non-flight screens compared. **A8 cause found** (the aircraft reach, `F117_WIDE_AIR_REACH` 200, draws a far aircraft model whose lights the game never shows here); waiting on the owner: keep,
+drop lights on reach-only models, or the game's reach on Original settings. Open: A2, A3 (reported). Not covered: other theatres/weather/mission start-end (need new recordings; the route
+recordings ignore added key records, so views cannot be staged on them). GATE-PASS 4 Dec 13:31 on the A9 build (11:44's run failed only because replays overlapped it).
 Replay each flight with its own sound setup (same file), or it plays out differently. Take the Original's picture too before blaming Remastered:
 `D:/F117A-Scratch-Files/partb1203/o2.sh FLIGHT CLOCK original|enhanced|remastered TAG`. The sweep's captures are in `D:/F117A-Scratch-Files/audit-codex`.
 
