@@ -1,6 +1,6 @@
 # Handoff
 
-## Current state: 3 December 2026 (read first)
+## Current state: 4 December 2026 (read first)
 
 **Limit this file to 10,000 characters** (`py tools/progress.py --title` warns). This section is the only current one: replace it, do not
 stack another above it. Older text stays in git: `git log -p -- handoff.md docs/archive`.
@@ -23,8 +23,8 @@ reviewed reason in `docs/reference-reviewed.tsv`. After any change to matched co
 3. **Open rows in the issue list.** R64, R65, R67 to R71 and R73 to R75 wait for the owner's look.
 
 **Comparison so far** (`docs/renderer-audit.md`, A1 to A9, E1): fixed A1, A4, A6, A9 (R77), R73; settled A5, A7, the 14.1 G missile, E1; margins 14 of 15 clean; outside views, zoom, pause and
-non-flight screens compared. **A8 fixed** (R78: the aircraft reach follows Draw distance; the lights are the game's own near model). Open: A2, A3 (reported). Not covered: other theatres/weather/mission start-end (need new recordings; the route
-recordings ignore added key records, so views cannot be staged on them). GATE-PASS 4 Dec 13:31 on the A9 build (11:44's run failed only because replays overlapped it).
+non-flight screens compared. **A8 fixed** (R78: the aircraft reach follows Draw distance; the lights are the game's own near model). **A10 fixed** (R79, 4 Dec: speckle and notches on the runway's top edge; a level object's own faces no longer hide its lines). Open: A2, A3 (reported). Not covered: other theatres/weather/mission start-end (need new recordings; the route
+recordings ignore added key records, so views cannot be staged on them). GATE-PASS 4 Dec 13:31 on the A9 build (11:44's run failed only because replays overlapped it). **Next:** a full gate on the A10 build (`private/step6/gate.sh NAME`; the scanner is opt-in with `GATE_SCAN=1`); run nothing else during it.
 Replay each flight with its own sound setup (same file), or it plays out differently. Take the Original's picture too before blaming Remastered:
 `D:/F117A-Scratch-Files/partb1203/o2.sh FLIGHT CLOCK original|enhanced|remastered TAG`. The sweep's captures are in `D:/F117A-Scratch-Files/audit-codex`.
 

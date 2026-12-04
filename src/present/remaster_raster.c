@@ -47,6 +47,7 @@ static int decal_hidden(const remaster_target *t, long i, float iz)
     const int same = ow >> 12 == t->paint_owner >> 12;
     const int on_ground = ow && (ow & 0x800u) && !same;
     if (same && t->line_point) return t->point_self_hidden;
+    if (same && (ow & 0x800u)) return 0;   /* a level (ground) object cannot hide its own lines: the original paints them over its faces; at a grazing angle its depth steps past the 1% tolerance across a wide edge line, which speckled the runway's top (A10) */
     return !on_ground && iz < t->inv_z[i] * (same ? tol[0] : tol[1]);
 }
 

@@ -45,6 +45,7 @@ bool decal_hidden(uint at, float iz, uint po, bool line_point, bool self_hidden)
     const bool same = (ow >> 12) == (po >> 12);
     const bool on_ground = ow != 0 && (ow & 0x800u) != 0 && !same;
     if (same && line_point) return self_hidden;
+    if (same && (ow & 0x800u) != 0) return false;           // a level (ground) object cannot hide its own lines: the original paints them over its faces (A10)
     return !on_ground && iz < asfloat(invz[at]) * (same ? 0.99 : 0.97);
 }
 
