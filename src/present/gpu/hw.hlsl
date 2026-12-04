@@ -1,19 +1,20 @@
 // The hardware-rasterised composite (gpu_compose.c, F117_HW_RASTER; docs/gpu-compositor.md "hardware path"): the sea's logic fills as blend MIN/MAX on bit planes, then a resolve pass.
 // Targets: 0 colour (bytes B,G,R,A of the CPU's 0xAARRGGBB), 1 bits 0..3 of the palette index, 2 bits 4..7, 3 flags (r valid, g touched by a logic fill, b OR 0x80 count x 0.2 or 1.0 for a stroke, a drawn after the bands).
-struct VIn { float2 p : TEXCOORD0; float d : TEXCOORD1; float4 c : TEXCOORD2; uint idx : TEXCOORD3; uint own : TEXCOORD4; uint dith : TEXCOORD5; };
-struct VOut { float4 pos : SV_Position; float4 c : TEXCOORD0; nointerpolation uint idx : TEXCOORD1; nointerpolation uint own : TEXCOORD2; nointerpolation uint dith : TEXCOORD3; };
-VOut vs(VIn i) { VOut o; o.pos = float4(i.p.x, i.p.y, i.d, 1.0); o.c = i.c; o.idx = i.idx; o.own = i.own; o.dith = i.dith; return o; }
+struct VIn { float2 p : TEXCOORD0; float d : TEXCOORD1; float4 c : TEXCOORD2; uint idx : TEXCOORD3; uint own : TEXCOORD4; uint tag : TEXCOORD5; };
+struct VOut { float4 pos : SV_Position; float4 c : TEXCOORD0; nointerpolation uint idx : TEXCOORD1; nointerpolation uint own : TEXCOORD2; nointerpolation uint tag : TEXCOORD3; };
+VOut vs(VIn i) { VOut o; o.pos = float4(i.p.x, i.p.y, i.d, 1.0); o.c = i.c; o.idx = i.idx; o.own = i.own; o.tag = i.tag; return o; }
 VOut ground_vs(VIn i) { i.d /= 0.97; return vs(i); }
 VOut ground_obj_vs(VIn i) { i.d /= 1.03; return vs(i); }   /* ground over another object: only where clearly in front (the exact compositor's k = 1.03) */
 VOut under_vs(VIn i) { i.d = 0.0; return vs(i); }   /* the ground under a polygon is pushed to the far plane first (the exact compositor's k = 0 over ground) */
 struct POut { float4 col : SV_Target0; float4 a : SV_Target1; float4 b : SV_Target2; float4 f : SV_Target3; };
+struct POut5 { POut p; uint2 s : SV_Target4; };      // s: a polygon's owner and depth, for the lights (point_ps)
 static const uint bayer[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
-POut ps(VOut i)
+POut paint(VOut i)
 {
     POut o;
     float3 v = i.c.xyz * 255.0;
     const uint kind = i.own & 3u;                 // 0 polygon or line, 1 logic fill (AND/OR), 2 stipple
-    if (i.dith != 0) {
+    if (i.own & 32u) {                          // a shaded band
         const uint2 q = uint2(i.pos.xy);
         const float noise = ((float)bayer[(q.y & 3) * 4 + (q.x & 3)] + 0.5) / 16.0 - 0.5;
         v = clamp(floor(v + noise + 0.5), 0.0, 255.0);
@@ -27,6 +28,8 @@ POut ps(VOut i)
     else o.f = float4(0.0, 0.0, 0.0, 0.0);
     return o;
 }
+
+POut5 ps(VOut i) { POut5 o; o.p = paint(i); o.s = uint2(i.tag, asuint(i.pos.z)); return o; }
 
 // ---- resolve: a full-screen triangle
 Texture2D<float4> tcol : register(t0, space2);
@@ -45,21 +48,52 @@ RV rvs(uint id : SV_VertexID) { RV o; float2 uv = float2((id << 1) & 2, id & 2);
 // ---- lights against lines (HK_EDGE_LAST, HK_EDGE_NEAR, HK_POINT): the exact compositor's rule (strokes_x.hlsl, "stroke competition")
 // a line at a pixel: depth, its slope a pixel across and down, its object
 float4 edge_ps(VOut i) : SV_Target0 { return float4(i.pos.z, i.c.x, i.c.y, (float)(i.own >> 12)); }
-// Objects are numbered in drawing order. A light has to be in front of the lines drawn after it, so of the nearest one; if that was drawn before it, only the last line counts.
-// A light: hidden by a line that is nearer than it at the light's centre; a light on the line's own object also wins a tie of a hundredth (on the ground: always)
+// The polygon pass's owner and depth at a pixel. A light's own object: hidden as a whole when its centre is behind that surface (point_behind_own_surface), else never;
+// a ground object never hides another object's light; any other polygon by depth. Light depths are already divided by 0.97 (the decal tolerance).
+Texture2D<uint2> tsurf : register(t2, space2);
+SamplerState ssurf : register(s2, space2);
+bool behind_own(float2 c, float z, uint object)
+{
+    uint w, h; tsurf.GetDimensions(w, h);
+    const int2 q = int2(c);
+    if (q.x >= (int)w || q.y >= (int)h) return false;
+    const uint2 s = tsurf.Load(int3(q, 0));
+    if (s.x == 0 || (s.x & 0x800u) || (s.x >> 12) != object) return false;
+    float surface = asfloat(s.y);
+    const float2 off = c - float2(q) - 0.5;
+    for (int axis = 0; axis < 2; axis++) {
+        float slope = 0.0; int n = 0;
+        for (int sign = -1; sign <= 1; sign += 2) {
+            const int2 p = q + (axis == 0 ? int2(sign, 0) : int2(0, sign));
+            if (p.x < 0 || p.y < 0 || p.x >= (int)w || p.y >= (int)h) continue;
+            const uint2 t = tsurf.Load(int3(p, 0));
+            if (t.x == s.x) { slope += (asfloat(t.y) - asfloat(s.y)) * sign; n++; }
+        }
+        if (n) surface += slope / n * (axis == 0 ? off.x : off.y);
+    }
+    return z * 0.97 < surface * 0.99;
+}
+// Lines against lights. Objects are numbered in drawing order. A light has to be in front of the lines drawn after it, so of the nearest one; if that was drawn before it,
+// only the last line counts. A line hides a light that is farther at the light's centre; a light on the line's own object also wins a tie of a hundredth (on the ground: always).
 POut point_ps(VOut i)
 {
+    const int3 at = int3(int2(i.pos.xy), 0);
     const uint object = i.own >> 12;
-    float4 e = ta.Load(int3(int2(i.pos.xy), 0));
-    if (e.w <= (float)object) e = tcol.Load(int3(int2(i.pos.xy), 0));
+    const float point_z = i.pos.z;
+    const bool inside = i.tag != 0xFFFFFFFFu;
+    const float2 centre = inside ? float2(i.tag >> 16, i.tag & 0xFFFFu) / 8.0 : i.pos.xy;
+    const uint2 s = tsurf.Load(at);
+    if (s.x == 0xFFFFF7FEu) discard;                                        // a far dot stays over the strokes
+    if ((s.x >> 12) == object) { if (inside && behind_own(centre, point_z, object)) discard; }
+    else if (!(s.x & 0x800u) && point_z < asfloat(s.y)) discard;
+    float4 e = ta.Load(at);
+    if (e.w <= (float)object) e = tcol.Load(at);
     if (e.w > 0.0 && object != 0) {
-        const float2 centre = float2(i.dith >> 16, i.dith & 0xFFFFu) / 8.0;
-        const float point_z = i.pos.z, edge_z = e.x + dot(e.yz, centre - i.pos.xy);
+        const float edge_z = e.x + dot(e.yz, centre - i.pos.xy);
         const bool tie = (uint)e.w == object && ((i.own & 64u) || (point_z >= edge_z * 0.99 && edge_z >= point_z * 0.99));
         if (!tie && ((uint)e.w > object ? edge_z >= point_z * 0.9999 : point_z < edge_z * 0.9999)) discard;      // at the same depth the later one shows
     }
-    i.dith = 0;
-    return ps(i);
+    return paint(i);
 }
 
 #define F117_BAND_HLSL 1

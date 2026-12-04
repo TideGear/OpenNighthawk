@@ -1531,4 +1531,6 @@ The default gets slower as the scene grows (about 96,000 records late in a fligh
 | late flight, 9.9 G | 34 | 10 |
 | runway flight, 3 G / 4.8 G | 231 / 610 | 155 / 303 |
 
-**Left:** near hangars a few whole lights show that the exact compositor hides. Likely cause, not proved: a light just behind its own building (the hardware path's depth allowance is 3%, the exact rule's for the light's own object 1%).
+**Lights clipping into their own hangar, fixed** (the owner saw it in the review pictures). A light's dot is several pixels wide, so beside a building it was cut pixel by pixel and half of it stuck into the wall. The exact rule (`point_behind_own_surface`) hides the dot as a whole where its own object covers it, if the dot's centre is behind that surface by more than 1%. A fifth target, `surf`, now keeps each pixel's polygon (object and depth); it is cleared whenever the depth is, and `behind_own` in `hw.hlsl` applies the rule. Other objects are still compared pixel by pixel (3%). The runway flight's clearly differing pixels go from 155 / 303 to 61 / 164; the other six moments do not change.
+
+**Left:** beside a hangar, slightly wider slivers of a light stick out than with the exact compositor. The cause is not known.
