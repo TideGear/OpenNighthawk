@@ -79,9 +79,23 @@ value so that chosen differences drop out, and sorts each region it finds into: 
   the game's own dot (game pixel 177, 121, with `F117_WIDE_FAR_AIRCRAFT=2 F117_FAR_AIR_FINE=0`), and aircraft 1 at 8,619 units now shows at
   (113, 106) (`Desktop/ONShots/20261203-190315-chase-view-far-aircraft-before-after.png`). The cockpit view is unchanged: 0 differing pixels against the
   build without the fix, and the picture guards match all six baselines with the gate's environment.
-- **A2, outside views drop the precise tracers, weapon box, puffs and blast (code).** The same view test in `wide_dot_at_entry` (returns
-  A203/A236, 9F49, 9A04/A298). The game draws these (`9EFA` sections 1 to 3, `983E`) in every view, so in an outside view the margins miss
-  them and the middle shows the game's coarse version.
+- **A2, outside views: tracers, puffs and blast (open, partly read).** `wide_dot_at_entry` skips the fine tracers (A203/A236), the weapon box
+  (9F49) and the fine effects (9A04/A298) in any outside view. The weapon box is right to: its marker routine `B171` draws nothing while `[368C]`
+  is 0, every outside view. The tracers (`9EFA` section 2), the blast (section 3) and the puffs (`983E`) run in every view, so in an outside
+  view the margins miss them. A fix needs the camera as the eye (`B2B4`/`B77E`/`B788`, the 2F9D comment), the outside views' centre row 64h
+  and the camera offset when the game's own copy is hidden; a first version is kept in `D:/F117A-Scratch-Files/rerun_a2_wip.c`, not yet proven.
+  Proving it needs tracers in an outside view: the long flight's hit at 14.1 G has them (the copy projects A203, A236 and A298 there), so
+  stage only the chase view there. Staging a blast and puff with the 28 November pokes no longer works: the game state of that flight has
+  changed (see the state hash below) and the copy stops drawing after those pokes.
+- **A3, the fast path flickers (opt-in, not the default).** The renderer gate's scanner flags regions only in menu 3 (Stage 2 and the
+  pipeline): late flight 2.25 G (1 region), airair 6.1 to 8.1 G (22), long flight 14.1 G, the hit (9). It has failed this way since
+  26 November. Not looked at yet.
+- **A4, Remastered view 4:3 lost Draw distance and every fine overlay (fixed).** The render copy's hooks (far scenery past the game's reach,
+  far aircraft, fine dots, tracers, effects, HUD markers) were installed only for a view wider than 4:3 (`if (pct > 100)` in `rerun.c`). With
+  Remastered view 4:3, Draw distance Maximum and Original gave identical pictures (0 differing pixels, long flight 13.604 G). Now every
+  Remastered copy gets the hooks (the margin widening stays wide-only); Maximum and Original differ by 17,338 pixels in 4:3, Enhanced is
+  pixel-identical to before (its copies get no hooks: 0 calls), and the wide picture guards match all baselines. Picture:
+  `Desktop/ONShots/20261203-194034-4x3-view-draw-distance-before-after.png`.
 - **State hash: the old reference was wrong.** The renderer gate compared the replay's game state at 4.8 G with a 4 November build
   (`600306c77cb04481`). Today's build gives `0e01e124b129d6d3`. On the reference interpreter, the 29 November build and today's both give
   `0e01e124b129d6d3`; the 29 November build's translated code gave `600306c77cb04481`. So the translated code disagreed with the interpreter

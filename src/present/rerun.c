@@ -2194,6 +2194,9 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
     static int log = -1;
     if (log < 0) { const char *e = getenv("F117_WIDE_DOTS_LOG"); log = e ? (e[0] == '2' ? 2 : 1) : 0; }
     const unsigned view = m->mem[(((uint32_t)ds << 4) + 0xC0A6) & 0xFFFFF], zoom = m->mem[(((uint32_t)ds << 4) + 0x294B) & 0xFFFFF];
+    {   static int rl = -1; static unsigned left = 4000;      /* F117_DOT_RET_LOG=1 (diagnostic): each B5DC call a render copy makes, by return address and view */
+        if (rl < 0) rl = getenv("F117_DOT_RET_LOG") != NULL;
+        if (rl && left) { left--; fprintf(stderr, "[dot-ret] clock %llu ret %04X view %02X\n", (unsigned long long)m->cpu.icount, ret, view); } }
     if (marker_audit_on() || rerun_hud_markers_precise()) {
         marker_projection_capture(&g_marker_audit, m, ret);
         if (g_marker_audit.caller && marker_audit_on()) {
@@ -3067,6 +3070,11 @@ int rerun_begin(const rerun_snap *a, const rerun_snap *b, double t, rerun_list *
                     if (rd16(g_copy_mem, ssg, at) < (unsigned)up_val) wr16(g_copy_mem, ssg, at, (uint16_t)up_val);
                 }
             }
+        }
+        /* The hooks (far scenery past the game's reach, the far aircraft, the fine flat overlays) serve every Remastered copy, the 4:3 view included:
+         * until 3 December they were installed only for a view wider than 4:3, so Remastered view 4:3 silently lost Draw distance and every fine
+         * overlay (R72 finding A4). The collector is set only for Remastered's copies (main.c), so Enhanced copies stay the game's own drawing. */
+        if (pct > 100 || g_collector.overlay_rect) {
             g_air_k = -1; g_air_ret_k = -1; g_air_done = 0; g_air_pct = pct;
             if (g_air_dots < 0) { const char *e = getenv("F117_WIDE_DOTS"); g_air_dots = !(e && e[0] == '0'); }
             g_probe_label_k = g_probe_marker_k = -1;
