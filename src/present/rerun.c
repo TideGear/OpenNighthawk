@@ -1670,6 +1670,15 @@ static void air_vector(machine_t *m,uint16_t ds, int16_t x, int16_t y, int16_t a
     }
     v[0] = ox; v[1] = oa; v[2] = oy;
 }
+/* The camera's offset from the aircraft in the outside views, in the units air_vector works in (zero in the cockpit views): an eye-relative point
+ * (ox, oa, oy) is the world point x = C0D0 - cam[0] - ox, y = C0DE + cam[2] + oy, alt = 2DF4 + 32 * (cam[1] + oa). R72 finding A1. */
+static void air_camera_offset(machine_t *m, uint16_t ds, int cam[3])
+{
+    int16_t v[3];
+    const int16_t x = (int16_t)rd16(m->mem, ds, 0xC0D0), y = (int16_t)rd16(m->mem, ds, 0xC0DE), alt = (int16_t)rd16(m->mem, ds, 0x2DF4);
+    air_vector(m, ds, x, y, alt, v);                 /* the aircraft itself: 0 in the cockpit, minus the camera's offset outside */
+    cam[0] = -v[0]; cam[1] = -v[1]; cam[2] = -v[2];
+}
 static int g_air_dots = -1;              /* F117_WIDE_DOTS (default on, 0 disables): per-call matrix (true placement for dots) and margin dots (R41/R42) */
 static int g_air_last_model;             /* F117_WIDE_DOTS: the last 0xB5DC call goes on to draw a 3D model (widened matrix) */
 static int16_t air_fixmul(int16_t a, int16_t b)      /* VGAME 104E:0000: (a * b) shifted right 14, rounded by the next bit, then the sums are 32-bit in B792 */
@@ -2433,7 +2442,7 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
      * copy: the call's point is moved 64 units behind the eye, so the routine reports it behind ([DEBE] >= 0) and the loop goes on to the next aircraft (matched.c 34700).
      * Projectile dots (the projectile loop, 9D89, a missile or shell too far for its model) the same way, in the game's pen (29h for slots 0-7, 0Dh for 8-11: matched.c 34773);
      * the routine marks a point behind the eye off screen ([4A10] = FFFFh), which the projectile loop skips (matched.c 34788). Flat-overlay audit, 27 Nov. */
-    if ((ret == 0x9BDF || ret == 0x9D89) && !(view & 0x80) && (on || sx < 0 || sx > 0x13F || sy < 0 || sy > 199) && g_collector.overlay_rect) {
+    if ((ret == 0x9BDF || ret == 0x9D89) && (on || sx < 0 || sx > 0x13F || sy < 0 || sy > 199) && g_collector.overlay_rect) {
         static int fine = -1; if (fine < 0) { const char *e = getenv("F117_FAR_AIR_FINE"); fine = !(e && atoi(e) == 0); }
         const double wx = (int16_t)rd16(m->mem, ds, 0xB082 + 4), wa = (int16_t)rd16(m->mem, ds, 0xB088 + 4), wy = (int16_t)rd16(m->mem, ds, 0xB08E + 4);
         const double l = sqrt(wx * wx + wa * wa + wy * wy);
@@ -2448,9 +2457,10 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
             g_air_late[g_air_nlate].pt[0] = x; g_air_late[g_air_nlate].pt[1] = y; g_air_late[g_air_nlate].pt[2] = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 6));
             g_air_late[g_air_nlate].colour = ret == 0x9D89 ? (unit < 8 ? 0xFF29u : 0xFF0Du) : 0xFF0Fu; g_air_nlate++;
             const int ox = (int)lround(64.0 * wx / l), oy = (int)lround(64.0 * wy / l), oa = (int)lround(64.0 * wa / l);   /* offsets x = C0D0 - x, y = y - C0DE, alt = (alt - 2DF4) >> 5 */
-            wr16(m->mem, ss, (uint16_t)(sp + 2), (uint16_t)(rd16(m->mem, ds, 0xC0D0) - (uint16_t)ox));
-            wr16(m->mem, ss, (uint16_t)(sp + 4), (uint16_t)(rd16(m->mem, ds, 0xC0DE) + (uint16_t)oy));
-            wr16(m->mem, ss, (uint16_t)(sp + 6), (uint16_t)(rd16(m->mem, ds, 0x2DF4) + (uint16_t)(oa * 32)));
+            int cam[3]; air_camera_offset(m, ds, cam);       /* behind the camera, which in an outside view is not the aircraft (A1) */
+            wr16(m->mem, ss, (uint16_t)(sp + 2), (uint16_t)(rd16(m->mem, ds, 0xC0D0) - (uint16_t)(cam[0] + ox)));
+            wr16(m->mem, ss, (uint16_t)(sp + 4), (uint16_t)(rd16(m->mem, ds, 0xC0DE) + (uint16_t)(cam[2] + oy)));
+            wr16(m->mem, ss, (uint16_t)(sp + 6), (uint16_t)(rd16(m->mem, ds, 0x2DF4) + (uint16_t)((cam[1] + oa) * 32)));
             g_dot_prev.valid = 0;
             return;
         }
@@ -2611,7 +2621,7 @@ static void far_aircraft_dots(machine_t *m)
         g_npend = keep;
     }
     const uint16_t ds = m->cpu.seg[S_DS];
-    if (m->mem[(((uint32_t)ds << 4) + 0xC0A6) & 0xFFFFF] & 0x80) return;                           /* the cockpit view's camera; the outside views are not done */
+    /* Every view: the outside views (bit 7 of [C0A6]) are widescreen and reach as far as the cockpit's; air_vector takes the camera's offset (R72 A1) */
     const int count = (int16_t)rd16(m->mem, ds, 0xDEFC);
     if (count <= 0 || count > 64) return;
     int16_t A[3][3];

@@ -74,7 +74,11 @@ value so that chosen differences drop out, and sorts each region it finds into: 
   85h side, 87h slot, 88h/89h/8Bh tactical and missile, 8Ch fixed). Those views are widescreen and their scenery reaches past the game's
   range, so aircraft in the margins and past 4,800 units were missing there. Staged: the long flight `session-20261110-125342` at 13.6 G with
   the chase view (`F117_POKE=13400000000:43B86:8400`, the view word at DS 37AEh; Shift-F2 stores only that word): 121 far-aircraft dots
-  in the cockpit view, 0 in the chase view.
+  in the cockpit view, 0 in the chase view. **Fixed** (3 December): both now work in every view; the fine-dot path moves the game's own
+  point behind the camera, not behind the aircraft (`air_camera_offset`). Proof: in the chase view the overlay puts aircraft 2 exactly on
+  the game's own dot (game pixel 177, 121, with `F117_WIDE_FAR_AIRCRAFT=2 F117_FAR_AIR_FINE=0`), and aircraft 1 at 8,619 units now shows at
+  (113, 106) (`Desktop/ONShots/20261203-190315-chase-view-far-aircraft-before-after.png`). The cockpit view is unchanged: 0 differing pixels against the
+  build without the fix, and the picture guards match all six baselines with the gate's environment.
 - **A2, outside views drop the precise tracers, weapon box, puffs and blast (code).** The same view test in `wide_dot_at_entry` (returns
   A203/A236, 9F49, 9A04/A298). The game draws these (`9EFA` sections 1 to 3, `983E`) in every view, so in an outside view the margins miss
   them and the middle shows the game's coarse version.
