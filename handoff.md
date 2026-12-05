@@ -27,8 +27,8 @@ agrees. Renderer measurements are at the end of [docs/gpu-compositor.md](docs/gp
    event after its deadline: October recordings agree across engines and slicings, bench pictures equal the old rule's, and the
    bench final hash is now `dd47aec12ff0547b`, which `guards.sh statehash` requires (`docs/parity-audit.md`, R88).
 3. **CI** failed on eef6b89 and f2412d2 (a test used a removed struct field); fixed, green on b558532. Build all targets before ctest.
-4. **Owner review** (table given 4 Dec 23:45): R64, R65, R67, R69 to R71, R73 to R77, R79, R81 to R83, R86. New stills/clips
-   in ONShots for R67, R69, R71 (`20261204-23*`). The owner tests R64, R65, R70 (no arc moment found yet) and R76 in play.
+4. **Owner review** (4 Dec 23:45): R64, R65, R67, R69, R71, R73, R74, R77, R79, R82, R83 confirmed. Open: R75 reopened (fixed
+   4:3 picture lacks a white aircraft dot), R89 (scenery pops in after mission start), R70 untested; R76, R81, R86 explained.
    Tools: `D:/F117A-Scratch-Files/review/` (`cap.sh`, `clip.py`, `ndiff.py`); before build `D:/f117-wt/before-fixes` (5 fixes reverted, keep).
 
 **Remaining goal work after the gate is green:** rerun the route gate and unsharded `func_lockstep` on the final build (both last ran
