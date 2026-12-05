@@ -12,7 +12,7 @@ Start at the stopping point in [handoff.md](../handoff.md), which keeps tasks, s
 
 **Other open rows** in [owner-issues.md](owner-issues.md), adding no per-picture cost 4K/60 cannot carry. Prove each by "Picture correctness", and run `private/step6/gate.sh` alone for the final renderer candidate. Review clips are headless.
 
-**Replay checks.** Diagnose the October driver startup differences in [parity-audit.md](parity-audit.md). The PC-speaker and Roland flight recordings and audio checks are in [sound-code-proof.md](sound-code-proof.md). Keep the route gate, unsharded lockstep and all-route random-slice presentation checks open until their verdicts are recorded.
+**Replay checks.** Verify the October PIT scheduler fix in the full gates. [Replay evidence](parity-audit.md). The PC-speaker and Roland flight recordings and audio checks are in [sound-code-proof.md](sound-code-proof.md). Keep the route gate, unsharded lockstep and all-route random-slice presentation checks open until their verdicts are recorded.
 
 **Then Remastered at 3840 × 2160 and 60 fps with headroom**, under light load too ([gpu-compositor.md](gpu-compositor.md)). Target, late flight and through the hit: thread work and GPU span under ~10 ms, < 0.5% of frames over 20.9 ms, 60 pictures a second.
 

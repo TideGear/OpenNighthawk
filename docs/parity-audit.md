@@ -202,5 +202,28 @@ are 2143/2144 for AdLib and 590/591 for Roland. Each first coarse discrepancy
 has equal OPL, MIDI and speaker traces through that checkpoint. A sweep at
 1,000-clock intervals changes the slice schedule. It found an unequal boundary
 at 37,536,003 in the AdLib recording and did not reproduce the four Roland
-checkpoint differences. The exact first differing instruction and the repair
-still need proving.
+checkpoint differences. A stop-clock bisection on the old build found the following unequal hashes.
+The stop changes the slice schedule, so these are boundaries of shortened runs.
+
+| Recording | First unequal short-run clock |
+| --- | ---: |
+| `20261003-223451` | 37,535,019 |
+| `20261005-204515` | 36,374,589 |
+| `20261005-205055` | 31,468,413 |
+| `20261005-215625` | 29,042,343 |
+| `20261005-215831` | 25,975,603 |
+
+Both driver routines exposed the same scheduler bug. A PIT control write can
+hold IRQ0 for delivery on STI or at a 25-clock fallback deadline. `pc_events`
+checked the deadline, but `pc_next_event` omitted it. The run loop could cross
+the deadline and deliver IRQ0 at a later slice boundary. The fix adds the
+deadline to the scheduler and retains the early STI release.
+
+On an isolated build with the fix, interpreter and recompiler agreed on all
+eight recordings through one million clocks past the last input. All 4,108
+checkpoint hashes and all eight final hashes also matched across default
+slicing and `F117R_SLICE=271828`. The `pit_control_irq_deadline` regression
+passed with the fix and failed with the old `pc.c` because IRQ0 was still held
+after its deadline. The integrated build still needs the full route and
+renderer gates. Evidence is in `private/step6/remaining_irq_full_seed_*.jsonl`,
+`remaining-replay-audio-0f54k6j4` and `remaining_irq_red`.

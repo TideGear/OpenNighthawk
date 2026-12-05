@@ -295,4 +295,12 @@ The resumed audit fixed three renderer causes (A2, A11 and A12) and one comparis
 
 ### A3 follow-up on `651c46d`
 
-The 2.25 G late-flight window captured 24 distinct pictures per mode and flagged one region, half-size x 192–207 and y 208–271. The worst picture was at clock 2,251,009,635, with 104 A-B-A events in the region over the window and zero on the default path. Comparing the fast path with default pictures two capture frames (2,000,000 clocks) earlier yielded 19 of 19 pixel-identical crops. At zero offset, two crops matched and 2,568 pixels differed across the same 19 comparisons. The picture-step log shows the fast path displaying steps 298–299 at the peak while the same-clock default picture uses steps 299–300. This late-flight flag is attributable to timing in the capture comparison. The other windows and the mission-start crash remain open. These checks are separate from the default gate.
+The 2.25 G late-flight window captured 24 distinct pictures per mode and flagged one region, half-size x 192–207 and y 208–271. The worst picture was at clock 2,251,009,635, with 104 A-B-A events in the region over the window and zero on the default path. Comparing the fast path with default pictures two capture frames (2,000,000 clocks) earlier yielded 19 of 19 pixel-identical crops. At zero offset, two crops matched and 2,568 pixels differed across the same 19 comparisons. The picture-step log shows the fast path displaying steps 298–299 at the peak while the same-clock default picture uses steps 299–300. This late-flight flag is attributable to timing in the capture comparison. The other scanner windows remain open. These checks are separate from the default gate.
+
+The historical Stage 2 pipeline access violation (0xC0000005) had no captured fault
+address or replay clock. Six hidden 4K trials on `651c46d` replayed `full_cycle`
+from 2.241 G, crossed VGAME entry at 2,326,676,500 and stopped at 2.5 G with
+hash `798a8252bfa0d64a`. Pipeline, Stage 2 and hardware raster were enabled.
+Three trials used fixed replay cadence and three used variable cadence. All
+six exited with code zero. The fault remains unreproduced. Evidence is in
+`private/step6/remaining-mission-start-9kd2ythv`.

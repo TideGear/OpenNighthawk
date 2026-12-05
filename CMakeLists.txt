@@ -429,6 +429,10 @@ if(F117R_BUILD_TESTS)
   target_link_libraries(test_scanout PRIVATE f117present f117recomp_none)
   add_test(NAME vga_scanout COMMAND test_scanout)
 
+  add_executable(test_pit_timing tests/test_pit_timing.c)
+  target_link_libraries(test_pit_timing PRIVATE f117recomp_none)
+  add_test(NAME pit_control_irq_deadline COMMAND test_pit_timing)
+
   # The Stage 1 replay against an observer log's page dumps (a log is needed:
   # test_drawlist LOG, see docs/presentation.md).
   add_executable(test_drawlist tests/test_drawlist.c)

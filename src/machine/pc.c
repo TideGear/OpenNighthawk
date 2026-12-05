@@ -1020,6 +1020,9 @@ static void input_poll(machine_t *m)
 uint64_t pc_next_event(machine_t *m)
 {
     uint64_t t = m->irq0_next;
+    /* The fallback deadline for a held PIT-control IRQ must end a slice
+     * even when no counter edge or other device event is due yet. */
+    if (m->irq0_held && m->irq0_hold_until < t) t = m->irq0_hold_until;
     if (m->vsync_next < t) t = m->vsync_next;
     if (m->opl_sched_i < m->opl_sched_n && m->opl_sched[m->opl_sched_i].at < t) t = m->opl_sched[m->opl_sched_i].at;
     if (m->video_mode == 0x13 && m->frame_len && m->scan_next < t) t = m->scan_next;
