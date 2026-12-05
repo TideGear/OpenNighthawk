@@ -18,18 +18,18 @@ agrees. Renderer measurements are at the end of [docs/gpu-compositor.md](docs/gp
    (CPU and GPU, 3.9-4.8 G) differ from `private/renderer-bench/baseline-farair` (written 15:39) on every frame: near
    3900016397 gives `f63f1a1be064c3fb`, the baseline `1ac75450abab3eab`. **It is not a code change:** the exact 17:25 exe kept in
    Desktop\ONTests, which passed the gate at 17:57 (`private/step6/codex_r72_final_20261204.txt`), now gives the new hashes, and so
-   does the 651c46d source. Ruled out: shaders, GPU driver, AppData settings, F117*/SDL variables, bench session, ini, save. Machine state is unchanged (the pre-R88 rule still ends at `0e01e124b129d6d3`).
+   does the 651c46d source. Ruled out: shaders, driver, AppData, F117*/SDL variables, session, ini. Machine state is unchanged (the pre-R88 rule still ends at `0e01e124b129d6d3`).
    Next: find which presentation input changed after 17:31 (a file beside the exe, a cache, the date); compare an
-   `F117_PRESENT_SHOTS` picture at 3900016397. Never rewrite the baseline before the cause is known. Short repro (CPU, about 90 s):
+   `F117_PRESENT_SHOTS` picture at 3900016397. No baseline rewrite before the cause is known. Repro (CPU, 90 s):
    `F117_DECAL_SIMPLE=0 F117_HW_RASTER=0 BENCH_WORK=D:/F117A-Scratch-Files/short EXITAT=3902000000 tools/renderer_bench/bench.sh n near F117_REPLAY_FIXED_CADENCE=1 F117_PRESENT_HASH_FROM=3900000000 F117_REMASTER_THREADS=8`
-2. **R88 (committed with this handoff).** R84/R85's exact 25-clock IRQ0 deadline broke recordings since 5 October
+2. **R88 (b558532).** R84/R85's exact 25-clock IRQ0 deadline broke recordings since 5 October
    (the bench flight crashed; the f2412d2 gate captured no pictures). A held IRQ0 is now taken at the first device
    event after its deadline: October recordings agree across engines and slicings, bench pictures equal the old rule's, and the
    bench final hash is now `dd47aec12ff0547b`, which `guards.sh statehash` requires (`docs/parity-audit.md`, R88).
-3. **CI** failed on eef6b89 and f2412d2: `tests/test_present_lines.c` still used the removed marker `origin` field. Fixed here.
-   Lesson: after a struct change, build all targets before ctest.
-4. **Owner review:** R64, R65, R67, R69 to R71, R73 to R77, R79 and R81 to R83, R86 (ONShots has before/after stills for most;
-   R64, R65, R67, R69, R70, R71 and R76 have none labelled).
+3. **CI** failed on eef6b89 and f2412d2 (a test used a removed struct field); fixed, green on b558532. Build all targets before ctest.
+4. **Owner review** (table given 4 Dec 23:45): R64, R65, R67, R69 to R71, R73 to R77, R79, R81 to R83, R86. New stills/clips
+   in ONShots for R67, R69, R71 (`20261204-23*`). The owner tests R64, R65, R70 (no arc moment found yet) and R76 in play.
+   Tools: `D:/F117A-Scratch-Files/review/` (`cap.sh`, `clip.py`, `ndiff.py`); before build `D:/f117-wt/before-fixes` (5 fixes reverted, keep).
 
 **Remaining goal work after the gate is green:** rerun the route gate and unsharded `func_lockstep` on the final build (both last ran
 before R88); the opt-in A3 scan (`GATE_SCAN=1`; flags 8.10, 14.10, 6.10/6.60, 2.25 G); R87 exterior smoke (no W record from the
@@ -41,7 +41,7 @@ runs); full gate alone, ONTests refresh and hash check, `docs/goal.md`.
 its own sound setup (same file), and take the Original's picture before blaming Remastered:
 `D:/F117A-Scratch-Files/partb1203/o2.sh FLIGHT CLOCK original|enhanced|remastered TAG`.
 
-**Staging a view:** merge key records in clock order into a copy of a recording's `input.log` (Shift+F2: `K <clock> 2A`, `3C`, then `BC`, `AA`).
+**Staging a view:** merge key records into a copy of `input.log` (Shift+F2: `K <clock> 2A`, `3C`, `BC`, `AA`).
 
 **The seven test flights** (`private/partb/flicker/scan.sh` has their clocks):
 
@@ -61,8 +61,8 @@ its own sound setup (same file), and take the Original's picture before blaming 
 - The bash tool eats backslashes and a Python heredoc turns `\n` in C strings into real newlines: write patch scripts to a file.
   Encode a script's whole output before opening a file for writing, because a failed write truncates it.
 - A worktree needs `tools\build.cmd "-DF117R_GEN_DIR=C:/Users/Tideg/f117-recomp-local/gen"`, or the lockstep tests are not registered.
-- Do not compare the app with `F117R_NO_MATCHED=1`: translated code then jumps past the sound hooks, so the end state differs.
-- A matched routine that shares its entry with a drawing observer must record before it can decline (`tests/test_observe_order.py`).
+- Do not compare the app with `F117R_NO_MATCHED=1` (translated code skips the sound hooks).
+- A matched routine sharing an entry with a drawing observer records before it declines (`tests/test_observe_order.py`).
 - Worktrees under `D:/f117-wt`, `rescue/*` branches and stashes are kept until the owner agrees to delete them. Never push `rescue/*`:
   some carry private overrides and the repository is public.
 
@@ -93,7 +93,7 @@ Tools and shells:
 - In Bash or a heredoc, a backslash in an edit (`\n`, a route's `\r`) can be eaten: write it from Python with
   `chr(92)`. Git Bash rewrites `/FI`-style arguments to paths: use PowerShell for `tasklist` filters.
 - A background wrapper shell can report "completed" while its job still runs: wait on the result file.
-- Stopping a task does not kill a Python `multiprocessing.Pool`'s children: kill the tree.
+- Stopping a task leaves a `multiprocessing.Pool`'s children: kill the tree.
 
 Presentation:
 - Never force `F117R_OBSERVE_PAGES=1` on live presentation. `drawfeed`/`rerun` changes need the full gate plus
