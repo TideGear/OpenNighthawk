@@ -31,13 +31,15 @@ agrees. Renderer measurements are at the end of [docs/gpu-compositor.md](docs/gp
    and covered in `presentation_driver_branches`. Desktop/ONShots verifies staged exterior smoke
    against Original in chase and side views. The old side view fell back to 320 × 200 in 12 of 25 frames. The current build never
    fell back in that sample.
+   R70 now interpolates the two native warning passes separately and preserves their uneven strokes and natural gaps.
+   Yellow and red replay comparisons and slow-motion clips are in Desktop/ONShots for owner review.
 
-**Current verification.** All targets built. Passed 62 route pairs, 862 CTests outside lockstep, statehash at both distances,
-eight rerun checks and unsharded lockstep (2,600 routines, 5,615,865 states, zero mismatches). Isolated renderer gate
-`gate_20261205_goal_a78baa42` gave GATE-PASS at 01:58 against the existing baselines. The opt-in A3 crops and phase checks
-are in the renderer audit. Evidence is under `private/renderer-bench/goal-probe-a78baa42`.
+**Current verification.** After R70, all targets built, eight rerun checks matched, and isolated gate
+`gate_20261205_r70_verified` gave GATE-PASS at 14:35 with proved warning pixels only. Statehash `dd47aec12ff0547b`,
+862 CTests outside lockstep, and 5,615,865 lockstep states passed. Before R70, 62 route pairs and unsharded lockstep
+passed. Prior A3 crops and phase checks are in the renderer audit.
 
-**Next.** ONTests refreshed, 33 SHA-256 matches. All 42 qualifying R39 runs missed pacing. Trace Stage 2's missing pairing
+**Next.** ONTests refreshed with R70, 33 SHA-256 matches. All 42 qualifying R39 runs missed pacing. Trace Stage 2's missing pairing
 and the hit-window GPU cost in the compositor audit. Naturally emitted exterior smoke remains untested.
 
 **Hardware drawing is the default** (owner, 3 Dec); `F117_HW_RASTER=0` turns it off and the guards pin it off (exact compositor).
@@ -93,11 +95,8 @@ For matching work (writing bodies, lockstep, batches), read the end of [docs/rep
 - **Test hygiene (from R44 item 6, closed 25 Nov):** host acceptance `transport-and-screen-edge` fails under machine load and passes alone; the gate runs host acceptance alone in stage 2, but the load sensitivity itself is not explained. Find what it times and make it load-independent, or document why it must run alone.
 
 Tools and shells:
-- `tools\build.cmd` runs from PowerShell (through Bash it hangs; PowerShell `*>` writes UTF-16 logs).
-- In Bash or a heredoc, a backslash in an edit (`\n`, a route's `\r`) can be eaten: write it from Python with
-  `chr(92)`. Git Bash rewrites `/FI`-style arguments to paths: use PowerShell for `tasklist` filters.
-- A background wrapper shell can report "completed" while its job still runs: wait on the result file.
-- Stopping a task leaves a `multiprocessing.Pool`'s children: kill the tree.
+- Run `tools\build.cmd` in PowerShell. PowerShell `*>` writes UTF-16 logs. Use PowerShell for `tasklist` filters.
+- Wait for the background job's result file. If stopping a pool, check for its children.
 
 Presentation:
 - Never force `F117R_OBSERVE_PAGES=1` on live presentation. `drawfeed`/`rerun` changes need the full gate plus

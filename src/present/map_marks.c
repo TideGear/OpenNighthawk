@@ -41,7 +41,10 @@ static int source(const machine_t *m, int32_t *q)
             if (caller == 0x8561 || caller == 0x539D) return 0;              /* part of the map from then on, not redrawn each step */
             const uint16_t x = rd16(m, ss, (uint16_t)(f + 4)), y = rd16(m, ss, (uint16_t)(f + 6));
             q[MM_KIND] = point == 0x8686 ? MAP_DOT : -1;                     /* the first of its points stands for all four */
-            if (caller == 0x8746 && rd16(m, ss, (uint16_t)(cf + 0x0C))) q[MM_KIND] = -1;      /* a joined arc's start: under its chord */
+            if (caller == 0x8746 && q[MM_KIND] >= 0) {
+                q[MM_KIND] = MAP_ARC;                                      /* the warning's initial point, or an unjoined point */
+                for (int k = 0; k < 3; k++) q[MM_CX + k] = (int32_t)rd16(m, ss, (uint16_t)(cf + 4 + 2 * k)) << 8;
+            }
             q[MM_COLOUR] = rd16(m, ss, (uint16_t)(f + 8)) & 0xFF;
             q[MM_X0] = (int32_t)x << 8; q[MM_Y0] = (int32_t)y << 8;
             int index = 0;
@@ -78,9 +81,9 @@ int map_marks_prim(map_marks *g, const machine_t *m, char kind, const int32_t *v
         if (map_copy(v, n, 2, 1)) { g->work = v[9]; g->w[MW_COUNT] = 0; g->w[MW_COLOUR] = 0; }
         if (map_copy(v, n, 1, 0) && m && g->work == v[8]) {
             const uint16_t ds = m->cpu.seg[S_DS];
-            g->w[MW_SEG] = v[9];
+            g->arcs[MW_SEG] = g->w[MW_SEG] = v[9];
             g->w[MW_OX] = rd16(m, ds, 0x40B2); g->w[MW_OY] = rd16(m, ds, 0x40B4);
-            g->w[MW_ZOOM] = m->mem[(((uint32_t)ds << 4) + 0x40AE) & 0xFFFFF];
+            g->arcs[MW_ZOOM] = g->w[MW_ZOOM] = m->mem[(((uint32_t)ds << 4) + 0x40AE) & 0xFFFFF];
             return 2;
         }
     }
@@ -96,9 +99,16 @@ int map_marks_prim(map_marks *g, const machine_t *m, char kind, const int32_t *v
     if (kind != 'N' || n != 7 || !m) return 0;
     int32_t q[MM_N] = { 0 };
     if (!source(m, q)) return 0;
-    if (v[5] == g->work && q[MM_KIND] >= 0 && g->w[MW_COUNT] < MAP_MARKS_MAX) {
-        if (q[MM_KIND] != MAP_DOT) q[MM_COLOUR] = g->pen;
-        memcpy(g->w + MW_HEAD + MM_N * g->w[MW_COUNT]++, q, sizeof q);
+    int32_t *marks = v[5] == g->work ? g->w : NULL;
+    if (q[MM_KIND] == MAP_ARC) {
+        const int ox = v[6] % 320, oy = v[6] / 320;
+        for (int k = 0; k < 4; k++)
+            q[MM_X0 + k] = v[k] + (k & 1 ? oy : ox);
+        if (v[5] == g->arcs[MW_SEG]) marks = g->arcs;
+    }
+    if (marks && q[MM_KIND] >= 0 && marks[MW_COUNT] < MAP_MARKS_MAX) {
+        if (q[MM_KIND] == MAP_LEG || (q[MM_KIND] == MAP_ARC && (q[MM_KEY] >> 12) == 0x87BD)) q[MM_COLOUR] = g->pen;
+        memcpy(marks + MW_HEAD + MM_N * marks[MW_COUNT]++, q, sizeof q);
     }
     memcpy(out, v, 7 * sizeof *v);
     out[7] = MAP_MARK_LINE_MAGIC;
@@ -120,8 +130,8 @@ static int32_t mix(int32_t a, int32_t b, double w) { return (int32_t)floor(a + (
 int map_marks_blend(const int32_t *s, int ns, const int32_t *o, int no, double w, int s_newer, int32_t *out)
 {
     memcpy(out, s, (size_t)ns * sizeof *s);
-    if (ns < MW_HEAD || no < MW_HEAD || s[MW_COUNT] < 0 || s[MW_COUNT] > MAP_MARKS_MAX || ns < MW_HEAD + MM_N * s[MW_COUNT] ||
-        o[MW_COUNT] < 0 || no < MW_HEAD + MM_N * o[MW_COUNT]) return ns;
+    if (w == 0 || ns < MW_HEAD || no < MW_HEAD || s[MW_COUNT] < 0 || s[MW_COUNT] > MAP_MARKS_MAX || ns < MW_HEAD + MM_N * s[MW_COUNT] ||
+        o[MW_COUNT] < 0 || o[MW_COUNT] > MAP_MARKS_MAX || no < MW_HEAD + MM_N * o[MW_COUNT]) return ns;
     const int32_t far = 8 << (10 - (s[MW_ZOOM] & 15 ? s[MW_ZOOM] & 15 : 1) + 8);      /* 8 cells: not the same thing any more */
 #define NEAR(a_, b_) (abs((a_) - (b_)) <= far)
     if (s[MW_COLOUR] && o[MW_COLOUR] && NEAR(s[MW_X], o[MW_X]) && NEAR(s[MW_Y], o[MW_Y])) {
@@ -139,11 +149,22 @@ int map_marks_blend(const int32_t *s, int ns, const int32_t *o, int no, double w
             if (o[MW_HEAD + MM_N * j + MM_KEY] == a[MM_KEY] && o[MW_HEAD + MM_N * j + MM_KIND] == a[MM_KIND] && !nth--) b = o + MW_HEAD + MM_N * j;
         if (!b) continue;
         int ok = 1;
-        if (a[MM_KIND] == MAP_ARC)            /* the same arc, grown; a smaller one later is a new arc */
-            ok = NEAR(a[MM_CX], b[MM_CX]) && NEAR(a[MM_CY], b[MM_CY]) && (s_newer ? a[MM_R] >= b[MM_R] : b[MM_R] >= a[MM_R]);
+        if (a[MM_KIND] == MAP_ARC)            /* the same segment in the same warning, with no map zoom jump */
+            ok = s[MW_ZOOM] == o[MW_ZOOM] && a[MM_COLOUR] == b[MM_COLOUR] &&
+                 NEAR(a[MM_CX], b[MM_CX]) && NEAR(a[MM_CY], b[MM_CY]) &&
+                 (s_newer ? a[MM_R] >= b[MM_R] : b[MM_R] >= a[MM_R]);
         else ok = NEAR(a[MM_X0], b[MM_X0]) && NEAR(a[MM_Y0], b[MM_Y0]) && (a[MM_KIND] == MAP_DOT || (NEAR(a[MM_X1], b[MM_X1]) && NEAR(a[MM_Y1], b[MM_Y1])));
         if (!ok) continue;
         int32_t *d = out + MW_HEAD + MM_N * k;
+        if (a[MM_KIND] == MAP_ARC) {
+            if (w > 0) {
+                d[MM_KIND] = MAP_ARC_BLEND;
+                d[MM_CX] = b[MM_X0] | (b[MM_Y0] << 9);
+                d[MM_CY] = b[MM_X1] | (b[MM_Y1] << 9);
+                d[MM_R] = mix(0, 65536, w < 1 ? w : 1);
+            }
+            continue;
+        }
         for (int c = MM_X0; c < MM_N; c++) if (a[MM_KIND] != MAP_DOT || c <= MM_Y0) d[c] = mix(a[c], b[c], w);
     }
 #undef NEAR

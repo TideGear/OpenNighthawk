@@ -8,9 +8,11 @@ Preserve DOS F-117A Nighthawk Stealth Fighter 2.0 in a lockstep-verified Windows
 
 Start at the stopping point in [handoff.md](../handoff.md), which keeps tasks, settings and evidence; reconcile dated notes with code.
 
-**Renderer gate green.** The short repro omitted the gate's scenery settings. Sourcing the gate environment restored the sampled picture on the archived and R88 executables. The final 5 December gate passed alone against the existing baselines. See the [renderer audit](renderer-audit.md) for A3's separate opt-in flags and unresolved comparisons.
+**Renderer gate green.** Sourcing the gate's scenery settings restored the short repro. The final R70 gate passed alone on 5 December with only the proved cockpit map checksum changes. See the [renderer audit](renderer-audit.md) for A3's opt-in flags and open comparisons.
 
 **Other open rows** in [owner-issues.md](owner-issues.md), adding no per-picture cost 4K/60 cannot carry. Prove each by "Picture correctness", and run `private/step6/gate.sh` alone for the final renderer candidate. Review clips are headless.
+
+**R70.** Both native cockpit-map warning passes now interpolate. Yellow and red comparisons and clips await owner review. See the [motion audit](renderer-motion-audit.md#r70-cockpit-map-warning-strokes).
 
 **Replay checks.** R88 takes a held IRQ0 at a device event. Eight October recordings and the bench flight pass. The 5 December build passed all 62 route pairs and unsharded lockstep (2,600 routines, 5,615,865 states, zero mismatches). See the [parity audit](parity-audit.md) and [sound-code proof](sound-code-proof.md).
 

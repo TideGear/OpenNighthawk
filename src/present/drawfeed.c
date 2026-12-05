@@ -66,9 +66,18 @@ static void begin(drawfeed *f, uint64_t icount)
     f->presented_at = 0;
 }
 
+static void flush_map_arcs(drawfeed *f, uint64_t icount)
+{
+    int32_t *arcs = f->marks.arcs;
+    if (!arcs[MW_COUNT]) return;
+    append(open_frame(f), MAP_ARCS_RECORD, icount, arcs, MW_HEAD + MM_N * arcs[MW_COUNT]);
+    arcs[MW_COUNT] = 0;
+}
+
 static void close_open_frame(drawfeed *f, uint64_t icount)
 {
     drawfeed_frame *fr = open_frame(f);
+    flush_map_arcs(f, icount);
     fr->end = icount;
     memcpy(fr->display, f->mem + 0xA0000, sizeof fr->display);
     if (f->lk) g_ops->lock(f->lk);
@@ -121,6 +130,10 @@ static void on_prim(void *user, uint64_t icount, char kind, const int32_t *v, in
     if (kind == 'Z') { f->want_seed = 0; fr->seeded = 1; }
     if (kind == 'D' && n >= 1 && v[0] == 44) { f->presented = 1; f->presented_at = icount; }
     {   /* the cockpit map's moving marks (map_marks.h) */
+        /* The boxed-line routine changes the pen for both pages of every segment.
+         * Finish the warning at the next map copy, HUD pass or presentation. */
+        if (f->marks.arcs[MW_COUNT] && (kind == 'C' || kind == 'h' || (kind == 'D' && n >= 1 && v[0] == 44)))
+            flush_map_arcs(f, icount);
         int32_t mark[8];
         const int is = map_marks_prim(&f->marks, f->marker_machine, kind, v, n, mark);
         if (is == 1) { append(fr, kind, icount, mark, 8); return; }
@@ -311,6 +324,7 @@ static void keep_step(drawlive_step *s, const drawfeed_frame *fr)
     memcpy(s->vals, fr->rec, fr->len * sizeof *s->vals);
     s->nvals = fr->len;
     s->nrec = 0;
+    s->mark_rec[0] = s->mark_rec[1] = -1;
     size_t at = 0;
     char kind;
     uint64_t icount;
@@ -323,6 +337,7 @@ static void keep_step(drawlive_step *s, const drawfeed_frame *fr)
             s->rec = (interp_rec *)realloc(s->rec, (size_t)s->crec * sizeof *s->rec);
         }
         interp_rec r = { kind, icount, s->vals + (v - fr->rec), n };
+        if (kind == MAP_MARKS_RECORD || kind == MAP_ARCS_RECORD) s->mark_rec[kind == MAP_ARCS_RECORD] = s->nrec;
         s->rec[s->nrec++] = r;
     }
     s->parsed = interp_parse(s->rec, s->nrec);
@@ -589,20 +604,28 @@ static int run_copy(drawlive *r, const drawlive_step *a, const drawlive_step *b,
 }
 
 /* the step's own start state, then the copy's drawing from where the step begins (its first phase) */
-static const interp_rec *step_marks(const drawlive_step *s)      /* the step's last map record, or NULL */
+static const interp_rec *step_marks(const drawlive_step *s, int layer)
 {
-    for (int i = s ? s->nrec : 0; i-- > 0;) if (s->rec[i].kind == MAP_MARKS_RECORD) return &s->rec[i];
-    return NULL;
+    return s && s->mark_rec[layer] >= 0 ? &s->rec[s->mark_rec[layer]] : NULL;
 }
 
 static const uint8_t *draw_copy(drawlive *r, const drawlive_step *a, const drawlive_step *b, double t, const rerun_list *l)
 {
     /* the map's marks: the copy drew the window only, the two steps hold the marks */
-    static F117_TLS int32_t marks[MAP_MARKS_WORDS];
-    const interp_rec *wa = step_marks(a), *wb = step_marks(b);
-    const int n = wa && wb ? map_marks_blend(wa->v, wa->n, wb->v, wb->n, t, 0, marks) : 0;
-    for (int i = l->first; i < l->nrec; i++)
-        if (l->rec[i].kind == MAP_MARKS_RECORD) { l->rec[i].v = n ? marks : wa ? wa->v : NULL; l->rec[i].n = n ? n : wa ? wa->n : 0; }
+    static F117_TLS int32_t marks[2][MAP_MARKS_WORDS];
+    const interp_rec *wa[2] = { step_marks(a, 0), step_marks(a, 1) };
+    int n[2] = { 0 };
+    for (int k = 0; k < 2; k++) {
+        const interp_rec *wb = step_marks(b, k);
+        if (wa[k] && wb) n[k] = map_marks_blend(wa[k]->v, wa[k]->n, wb->v, wb->n, t, 0, marks[k]);
+    }
+    for (int i = l->first; i < l->nrec; i++) {
+        const char kind = l->rec[i].kind;
+        if (kind != MAP_MARKS_RECORD && kind != MAP_ARCS_RECORD) continue;
+        const int k = kind == MAP_ARCS_RECORD;
+        l->rec[i].v = n[k] ? marks[k] : wa[k] ? wa[k]->v : NULL;
+        l->rec[i].n = n[k] ? n[k] : wa[k] ? wa[k]->n : 0;
+    }
     return draw_recs(r, a, l->rec + l->first, l->nrec - l->first);
 }
 
@@ -746,7 +769,7 @@ static void replay_available(drawlive *r, const drawfeed_frame *fr)
             /* R54: the snapshot list is fed every record, except that a run of light records (the weapon box's outline edges B and L, library lines and their
              * state N, n, X, K, blits C, sprites S, the panel record p, text T, H) is held back until a heavy record (a fill, a span, a seed...) releases it.
              * At 'h' the list stands just before the light run that ends there: each picture replays from it, interpolated (27 Nov dump at the hit). */
-            const int light = kind == 'N' || kind == 'n' || kind == 'X' || kind == 'K' || kind == 'T' || kind == 'L' || kind == 'B' || kind == 'C' || kind == 'S' || kind == 'p' || kind == 'H' || kind == 'W' || kind == MAP_MARKS_RECORD;
+            const int light = kind == 'N' || kind == 'n' || kind == 'X' || kind == 'K' || kind == 'T' || kind == 'L' || kind == 'B' || kind == 'C' || kind == 'S' || kind == 'p' || kind == 'H' || kind == 'W' || kind == MAP_MARKS_RECORD || kind == MAP_ARCS_RECORD;
             if (kind == 'h') {
                 r->pending_prehud_from = r->nheld ? r->held_ord[0] : r->pending_ord;
                 r->pending_prehud_have = 1; r->pending_prehud_building = 0;

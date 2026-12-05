@@ -86,8 +86,8 @@ static void triangles(void)
     }
     hud_overlay_map_triangle(0);
 }
-/* The map's moving marks: an arc growing between two steps is one whole ring at every moment, the player's triangle
- * over it, a contact moves by parts of a cell, and a mark's own line draws nothing in the fine picture. */
+/* The copied warning and live warning grow independently. The fine picture keeps the native chords
+ * and gaps, while the player's triangle and contact continue to move. */
 static int marks_of(int32_t *w,int radius,int x)
 {
     memset(w,0,MAP_MARKS_WORDS*sizeof *w);
@@ -98,8 +98,10 @@ static int marks_of(int32_t *w,int radius,int x)
         const double a=(k-1)*6.283185307179586/16,b=k*6.283185307179586/16;
         q[MM_KIND]=MAP_ARC;q[MM_KEY]=0x87BD000|k;q[MM_COLOUR]=14;
         q[MM_CX]=q[MM_CY]=1000<<8;q[MM_R]=radius<<8;
-        q[MM_X0]=(int32_t)floor(1000+radius*sin(a)+0.5)<<8;q[MM_Y0]=(int32_t)floor(1000-radius*cos(a)+0.5)<<8;
-        q[MM_X1]=(int32_t)floor(1000+radius*sin(b)+0.5)<<8;q[MM_Y1]=(int32_t)floor(1000-radius*cos(b)+0.5)<<8;
+        q[MM_X0]=(int32_t)floor(112+radius/16.0*sin(a));
+        q[MM_Y0]=(int32_t)floor(139-0.75*radius/16.0*cos(a));
+        q[MM_X1]=(int32_t)floor(112+radius/16.0*sin(b));
+        q[MM_Y1]=(int32_t)floor(139-0.75*radius/16.0*cos(b));
     }
     q[MM_KIND]=MAP_DOT;q[MM_KEY]=0x6272001;q[MM_COLOUR]=0x29;q[MM_X0]=x<<8;q[MM_Y0]=1000<<8;q[MM_X1]=2;
     w[MW_COUNT]=17;
@@ -109,9 +111,15 @@ static void marks(void)
 {
     enum { N=9 };
     static int32_t a[MAP_MARKS_WORDS],b[MAP_MARKS_WORDS];
+    static int32_t live_a[MAP_MARKS_WORDS],live_b[MAP_MARKS_WORDS];
     const int na=marks_of(a,200,1000),nb=marks_of(b,400,1016);
-    interp_rec ar={MAP_MARKS_RECORD,0,a,na},br={MAP_MARKS_RECORD,1,b,nb};
-    interp_frame *A=interp_parse(&ar,1),*B=interp_parse(&br,1);interp_pairing *P=interp_pair(A,B);
+    marks_of(live_a,264,1000);marks_of(live_b,464,1016);
+    live_a[MW_COLOUR]=live_b[MW_COLOUR]=0;
+    live_a[MW_COUNT]=live_b[MW_COUNT]=15;    /* segment 16 is absent in Original */
+    const int nl=MW_HEAD+15*MM_N;
+    interp_rec ar[2]={{MAP_MARKS_RECORD,0,a,na},{MAP_ARCS_RECORD,0,live_a,nl}};
+    interp_rec br[2]={{MAP_MARKS_RECORD,1,b,nb},{MAP_ARCS_RECORD,1,live_b,nl}};
+    interp_frame *A=interp_parse(ar,2),*B=interp_parse(br,2);interp_pairing *P=interp_pair(A,B);
     interp_list out={0};int skeleton;
     hud_overlay_map_triangle(1);
     for(int k=0;k<=4;k++) {
@@ -123,11 +131,21 @@ static void marks(void)
         drawlist_page *p=drawlist_page_of(&d,0x1000);
         CHECK(p->b[130*320+110]==14&&p->hi[(130*N+4)*320*N+110*N+4]==200);
         drawlist_record(&d,MAP_MARKS_RECORD,out.rec[0].v,out.rec[0].n);
+        drawlist_record(&d,MAP_ARCS_RECORD,out.rec[1].v,out.rec[1].n);
         const double r=(200+200*0.25*k)/16;
-        for(int s=0;s<720;s++) {                /* the ring has no gap (the player's triangle may cover it) */
-            const double t=s*6.283185307179586/720;
-            const int at=p->hi[(int)((139-0.75*r*cos(t))*N)*320*N+(int)((112+r*sin(t))*N)];
-            CHECK(at==14||(k==2&&at==15));
+        for(int layer=0;layer<2;layer++) {
+            const double radius=r+4*layer;
+            for(int s=0;s<16;s++) {
+                const double aa=s*6.283185307179586/16,bb=(s+1)*6.283185307179586/16;
+                const int x=(int)((112+radius*(sin(aa)+sin(bb))/2)*N);
+                const int y=(int)((139-0.75*radius*(cos(aa)+cos(bb))/2)*N);
+                int warning=0;
+                for(int dy=-N/2;dy<=N/2;dy++)for(int dx=-N/2;dx<=N/2;dx++) {
+                    const uint8_t colour=p->hi[(y+dy)*320*N+x+dx];
+                    warning|=colour==14||(k==2&&colour==15);
+                }
+                CHECK(warning==!(layer&&s==15));
+            }
         }
         CHECK(k!=2||p->hi[(int)((139-0.75*r)*N)*320*N+112*N]==15);
         const double x=112+0.25*k-0.5;          /* the contact: two cells a side, a quarter of a cell further each time */
@@ -138,6 +156,34 @@ static void marks(void)
     }
     hud_overlay_map_triangle(0);
     interp_list_free(&out);interp_pairing_free(P);interp_frame_free(A);interp_frame_free(B);
+}
+static void native_arc_cells(void)
+{
+    enum { N=5 };
+    const int32_t ends[][4]={{80,114,86,117},{90,117,84,114},{94,117,100,114},
+                            {105,115,108,121},{111,121,108,115},{114,121,114,116},
+                            {120,116,120,116},{134,114,127,120}};
+    const int count=sizeof ends/sizeof ends[0];
+    int32_t mark[MAP_MARKS_WORDS]={0};
+    mark[MW_SEG]=0x1000;mark[MW_COUNT]=count;
+    static uint8_t blank[65536];
+    drawlist_init(&d);drawlist_set_scale(&d,N);drawlist_seed(&d,'Z',0x1000,0,blank,sizeof blank);
+    hud_overlay_map_triangle(1);
+    const int32_t pen=14;
+    drawlist_record(&d,'K',&pen,1);
+    for(int k=0;k<count;k++) {
+        int32_t line[8]={0,0,0,0,0,0x1000,0,MAP_MARK_LINE_MAGIC};
+        int32_t *q=mark+MW_HEAD+k*MM_N;
+        q[MM_KIND]=MAP_ARC;q[MM_COLOUR]=pen;
+        for(int j=0;j<4;j++) line[j]=q[MM_X0+j]=ends[k][j];
+        drawlist_record(&d,'N',line,8);
+    }
+    drawlist_record(&d,MAP_ARCS_RECORD,mark,MW_HEAD+count*MM_N);
+    const drawlist_page *p=drawlist_page_of(&d,0x1000);
+    for(int y=110*N;y<124*N;y++)for(int x=74*N;x<151*N;x++)
+        CHECK(p->hi[y*320*N+x]==p->b[y/N*320+x/N]);
+    hud_overlay_map_triangle(0);
+    drawlist_free(&d);
 }
 int main(void)
 {
@@ -169,6 +215,7 @@ int main(void)
     }
     triangles();
     marks();
+    native_arc_cells();
     if(!failed)puts("map marker: eight original bitmaps, transparency, exact coarse replay, fine movement and held heading pass");
     return failed!=0;
 }

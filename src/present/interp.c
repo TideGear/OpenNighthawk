@@ -101,7 +101,7 @@ struct interp_frame {
     int *pl; int npl, cpl;
     span_t *s; int ns, cs;
     hud_t *h; int nh, ch;
-    int mark_rec;                     /* the cockpit map's last marks record, or -1 */
+    int mark_rec[2];                  /* the cockpit map's copied marks and live warning, or -1 */
     int hud_rec, panel_rec, map_rec;  /* the first HUD state record ('h'), panel state record ('p') and map arrow ('m'), or -1 */
     ut_t *u; int nu, cu;
     int band_rec[INTERP_BAND_RECS], nband;   /* the band pass state records ('o'), in order */
@@ -119,7 +119,7 @@ interp_frame *interp_parse(const interp_rec *rec, int n)
     interp_frame *f = calloc(1, sizeof *f);
     f->rec = rec;
     f->nrec = n;
-    f->hud_rec = f->panel_rec = f->map_rec = f->mark_rec = -1;
+    f->hud_rec = f->panel_rec = f->map_rec = f->mark_rec[0] = f->mark_rec[1] = -1;
     static F117_TLS hud_panel pst;
     int pvalid = 0;
     static F117_TLS hud_state hst;
@@ -158,8 +158,8 @@ interp_frame *interp_parse(const interp_rec *rec, int n)
             band_cover_begin(&bcov, v, r->n, band_state_enabled());
         } else if (r->kind == 'm') {
             if (f->map_rec < 0) f->map_rec = i;
-        } else if (r->kind == MAP_MARKS_RECORD) {
-            f->mark_rec = i;
+        } else if (r->kind == MAP_MARKS_RECORD || r->kind == MAP_ARCS_RECORD) {
+            f->mark_rec[r->kind == MAP_ARCS_RECORD] = i;
         } else if (r->kind == 'I') {
             pend_id = i;
         } else if (r->kind == 'P') {
@@ -1281,13 +1281,15 @@ int interp_inbetween_ex(const interp_frame *A, const interp_frame *B, const inte
             out_pooled(&made, 'p', rs->icount, pblended, nb);
         }
     }
-    if ((flags & INTERP_HUD) && S->mark_rec >= 0 && O->mark_rec >= 0) {
+    if (flags & INTERP_HUD) for (int k = 0; k < 2; k++) {
+        const int ri = S->mark_rec[k], oi = O->mark_rec[k];
+        if (ri < 0 || oi < 0) continue;
         static F117_TLS int32_t marks[MAP_MARKS_WORDS];
-        const interp_rec *rs = &S->rec[S->mark_rec], *ro = &O->rec[O->mark_rec];
+        const interp_rec *rs = &S->rec[ri], *ro = &O->rec[oi];
         const int nb = map_marks_blend(rs->v, rs->n, ro->v, ro->n, w, use_b, marks);
-        rep[S->mark_rec] = made.n;
-        repn[S->mark_rec] = 1;
-        out_pooled(&made, MAP_MARKS_RECORD, rs->icount, marks, nb);
+        rep[ri] = made.n;
+        repn[ri] = 1;
+        out_pooled(&made, rs->kind, rs->icount, marks, nb);
     }
     if ((flags & INTERP_HUD) && S->map_rec >= 0 && O->map_rec >= 0) {
         static F117_TLS int32_t mblended[HUD_MAP_MAX];

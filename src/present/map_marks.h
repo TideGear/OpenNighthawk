@@ -4,9 +4,8 @@
  * the warning arc and the waypoint legs (0000:87C1), then the player's arrow. The next step starts by copying the window to
  * the display. An arc or a leg is also drawn straight onto the display, over the previous step's map.
  *
- * The feed collects the marks in map units and puts them in one record after the copy to the display. In the fine
- * picture the marks' own records then draw nothing, and the map record draws every mark on the display at positions interpolated
- * between the steps. The coarse replay is unchanged. */
+ * The feed records the copied map marks and the live warning segments separately. In the fine picture their original
+ * lines draw nothing. Each pass is interpolated with the same pass from the next step. The coarse replay is unchanged. */
 #ifndef F117R_MAP_MARKS_H
 #define F117R_MAP_MARKS_H
 
@@ -15,19 +14,24 @@
 #include <stdint.h>
 
 #define MAP_MARK_LINE_MAGIC 0x4D41524B      /* v[7] of an 'N' record (8 values) that draws a map mark */
-enum { MAP_DOT, MAP_LEG, MAP_ARC };
+enum { MAP_DOT, MAP_LEG, MAP_ARC, MAP_ARC_BLEND };
 /* One mark: what it is, which one (the caller and its index), the colour, and its points in 1/256 of a map unit: a dot's
- * place in x0, y0, its cells a side in x1, and y1 set for a ground site, which keeps the original's cells (its own dot is part of the map); a line's two ends; for an arc's chord also the circle's centre and radius. */
+ * place in x0, y0, its cells a side in x1, and y1 set for a ground site, which keeps the original's cells. Legs use
+ * map units. Warning segments use the library's clipped screen cells, with the map centre and radius retained for
+ * matching. A blended segment keeps both native lines. CX/CY then hold the other line's endpoints (x in the low
+ * 9 bits, y above it), and R is its weight in 1/65536. */
 enum { MM_KIND, MM_KEY, MM_COLOUR, MM_X0, MM_Y0, MM_X1, MM_Y1, MM_CX, MM_CY, MM_R, MM_N };
 /* The display's segment, the map's origin and zoom, the player's marker (colour 0 when there is none; place and
  * heading in 1/256 of a unit), the number of marks, the marks. */
 enum { MW_SEG, MW_OX, MW_OY, MW_ZOOM, MW_COLOUR, MW_X, MW_Y, MW_HDG, MW_COUNT, MW_HEAD };
-enum { MAP_MARKS_RECORD = 'w' };
+enum { MAP_MARKS_RECORD = 'w', MAP_ARCS_RECORD = 'u' };
+enum { MAP_LEFT = 74, MAP_TOP = 110, MAP_RIGHT = 151, MAP_BOTTOM = 170 };
 #define MAP_MARKS_MAX 96
 #define MAP_MARKS_WORDS (MW_HEAD + MAP_MARKS_MAX * MM_N)
 
 typedef struct {
     int32_t w[MAP_MARKS_WORDS];
+    int32_t arcs[MAP_MARKS_WORDS];          /* warning segments drawn directly onto the display */
     int     work, pen;                      /* the work copy's segment (0: no clean map yet), the library's pen */
 } map_marks;
 

@@ -384,6 +384,51 @@ static int draw_map_arrow(drawlist *d, const int32_t *v, int n)
     return 1;
 }
 
+/* The graphics library sorts by x and rounds half steps on the minor axis up.
+ * Store the cells in the caller's endpoint order so neighbouring chords share
+ * their endpoints even when one is rasterized backwards. */
+static int map_arc_cells(int x0, int y0, int x1, int y1, int cells[MAP_RIGHT - MAP_LEFT])
+{
+    const int reverse = x1 < x0;
+    const int x = reverse ? x1 : x0, y = reverse ? y1 : y0;
+    const int dx = abs(x1 - x0), dy = abs(y1 - y0);
+    const int sy = (reverse ? y0 < y1 : y1 < y0) ? -1 : 1;
+    const int steep = dx < dy, major = steep ? dy : dx, minor = steep ? dx : dy;
+    if (major >= MAP_RIGHT - MAP_LEFT) return 0;
+    int step = 0, error = -(major + 1) / 2;
+    for (int k = 0; k <= major; k++) {
+        const int px = x + (steep ? step : k), py = y + sy * (steep ? k : step);
+        cells[reverse ? major - k : k] = px | (py << 9);
+        error += minor;
+        if (error >= 0) { error -= major; step++; }
+    }
+    return major + 1;
+}
+
+static void draw_map_arc(const canvas *c, const int32_t *q, int width, int cl, int ct, int cr, int cb)
+{
+    int a[MAP_RIGHT - MAP_LEFT], b[MAP_RIGHT - MAP_LEFT];
+    const int na = map_arc_cells(q[MM_X0], q[MM_Y0], q[MM_X1], q[MM_Y1], a);
+    const int blend = q[MM_KIND] == MAP_ARC_BLEND && q[MM_R] > 0;
+    const int nb = blend ? map_arc_cells(q[MM_CX] & 511, q[MM_CX] >> 9, q[MM_CY] & 511, q[MM_CY] >> 9, b) : na;
+    if (!na || !nb) return;
+    const int last = (na > nb ? na : nb) - 1;
+    const double w = blend ? q[MM_R] / 65536.0 : 0, inset = (c->n - width) / 2.0;
+    int ia = 0, ib = 0, ea = last / 2, eb = last / 2;
+    for (int k = 0; k <= last; k++) {
+        /* Walk both native lines from the same end. A shorter line can repeat
+         * a cell, so every pair of successive samples remains neighbours. */
+        const int aa = a[ia], bb = blend ? b[ib] : aa;
+        const double x = ((aa & 511) + ((bb & 511) - (aa & 511)) * w) * c->n + inset;
+        const double y = ((aa >> 9) + ((bb >> 9) - (aa >> 9)) * w) * c->n + inset;
+        fill_rect(c, x, y, x + width, y + width, q[MM_COLOUR], cl, ct, cr, cb);
+        ea += na - 1;
+        eb += nb - 1;
+        if (ea >= last) { ea -= last; ia++; }
+        if (eb >= last) { eb -= last; ib++; }
+    }
+}
+
 /* Every moving mark on the cockpit map, on the display, in the order the game draws them, the player's marker last.
  * A dot covers the cells of its position rounded down, so on average it starts half a cell before the position. */
 static void draw_map_marks(drawlist *d, const int32_t *v, int n)
@@ -391,10 +436,14 @@ static void draw_map_marks(drawlist *d, const int32_t *v, int n)
     if (n < MW_HEAD || v[MW_COUNT] < 0 || n < MW_HEAD + MM_N * v[MW_COUNT]) return;
     drawlist_page *p = drawlist_page_of(d, (uint16_t)v[MW_SEG]);
     if (!p || !p->hi || p->n != d->n) return;
-    const int N = d->n, cl = 74 * N, ct = 110 * N, cr = 151 * N, cb = 170 * N;
+    const int N = d->n, cl = MAP_LEFT * N, ct = MAP_TOP * N, cr = MAP_RIGHT * N, cb = MAP_BOTTOM * N;
     canvas c = { p, 320 * N, 200 * N, N, DT_HUD_STATE_TEXT };
     for (int k = 0; k < v[MW_COUNT]; k++) {
         const int32_t *q = v + MW_HEAD + MM_N * k;
+        if (q[MM_KIND] == MAP_ARC || q[MM_KIND] == MAP_ARC_BLEND) {
+            draw_map_arc(&c, q, d->line_width ? d->line_width : N, cl, ct, cr, cb);
+            continue;
+        }
         double x0, y0, x1, y1;
         map_marks_screen(v, q[MM_X0] / 256.0, q[MM_Y0] / 256.0, &x0, &y0);
         if (q[MM_KIND] == MAP_DOT) {
@@ -404,23 +453,7 @@ static void draw_map_marks(drawlist *d, const int32_t *v, int n)
             continue;
         }
         map_marks_screen(v, q[MM_X1] / 256.0, q[MM_Y1] / 256.0, &x1, &y1);
-        int parts = 1;
-        double ux = 0, uy = 0, wx = 0, wy = 0, px = x0, py = y0;
-        const double r = q[MM_R];
-        if (q[MM_KIND] == MAP_ARC && r > 0) {              /* a chord of 22.5 degrees: follow the circle, unless an end was moved onto the map's edge */
-            ux = (q[MM_X0] - q[MM_CX]) / r; uy = (q[MM_Y0] - q[MM_CY]) / r;
-            wx = (q[MM_X1] - q[MM_CX]) / r; wy = (q[MM_Y1] - q[MM_CY]) / r;
-            if (fabs(hypot(ux, uy) - 1) < 0.05 && fabs(hypot(wx, wy) - 1) < 0.05) parts = 6;
-        }
-        for (int s = 1; s <= parts; s++) {
-            double nx = x1, ny = y1;
-            if (s < parts) {
-                const double t = (double)s / parts, gx = ux + (wx - ux) * t, gy = uy + (wy - uy) * t, l = hypot(gx, gy);
-                map_marks_screen(v, (q[MM_CX] + r * gx / l) / 256.0, (q[MM_CY] + r * gy / l) / 256.0, &nx, &ny);
-            }
-            thick_line(&c, px * N, py * N, nx * N, ny * N, d->line_width ? d->line_width : N, q[MM_COLOUR], cl, ct, cr, cb);
-            px = nx; py = ny;
-        }
+        thick_line(&c, x0 * N, y0 * N, x1 * N, y1 * N, d->line_width ? d->line_width : N, q[MM_COLOUR], cl, ct, cr, cb);
     }
     if (v[MW_COLOUR]) {
         double x, y;
@@ -434,6 +467,7 @@ int hud_overlay_hook(drawlist *d, char kind, const int32_t *v, int n)
     hud_ov *o = &d->hud;
     const int marks = g_map_triangle && d->n > 1 && hud_overlay_enabled();
     if (marks && kind == MAP_MARKS_RECORD) { o->marks = 1; draw_map_marks(d, v, n); return 1; }
+    if (marks && kind == MAP_ARCS_RECORD) { draw_map_marks(d, v, n); return 1; }
     if (marks && kind == 'N' && n == 8 && v[7] == MAP_MARK_LINE_MAGIC) { run_without_fine(d, kind, v, n); return 1; }
     switch (kind) {
     case 'P':

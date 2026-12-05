@@ -87,6 +87,7 @@ typedef struct {
     size_t         nvals, cvals;
     interp_rec    *rec;
     int            nrec, crec;
+    int            mark_rec[2];   /* last copied map and live warning records, or -1 */
     interp_frame  *parsed;
     drawlist       start;
     hires         *start_hires;   /* the sub-pixel builder at its start (with a scale) */

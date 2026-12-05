@@ -1040,3 +1040,62 @@ at exit): ring 1 — 3,346,354 objects (mean 0.00002, 0.00002 px, max 0.05957),
 0.00000, 0.00000 px, max 0.00001), 1,351,260 vertices (mean 0.00017, 0.00018 px,
 max 0.00344). Across 5,506,142 objects and 267,874,396 vertices, both origins
 and vertex transforms stay under 0.06 game px.
+
+### R70 cockpit map warning strokes
+
+The 5 December replay of `session-20261203-131708` traced VGAME `8719h`
+through `87C1h` and the boxed-line routine `114A:0070h`. The work-page copy
+shows the previous step's warning. Each new joined segment is clipped and
+drawn on both pages. The display therefore shows two successive warning
+sizes while the warning grows, and can show one outline at either end of
+the effect. The earlier single-ring fix dropped the live pass and drew
+analytic arcs from the work-page geometry.
+
+The revised feed keeps each pass and its native clipped endpoints.
+Corresponding segments match by caller and angle within the same warning.
+Each pass walks its own pair of native line rasters and moves their cells
+at the same interpolation fraction. At an endpoint the raster is exact.
+The focused `presentation_map_marker` test compares the fine warning
+pixels against coarse library line replay and exercises doubled outlines,
+an omitted segment, the triangle, and fractional contact movement.
+
+Hidden fixed-cadence Maximum captures cover 25 yellow and 33 red pictures
+at one million guest-clock intervals. At 7,552,000,001 the yellow left edge
+continues across the sea. The red comparisons at 13,192,000,001 and
+13,208,000,001 recover the split outline. These are same-clock captures.
+At 13,212,000,001 Original has already reached the ending single outline
+while Remastered still shows the growing pair on its delayed render
+timeline. The red clip includes the transition to the single outline.
+The coarse replay matched all 1,109 yellow-run and 2,523 red-run logic
+frames. The pictures and clips are in Desktop/ONShots as
+`20261205-r70-{yellow,red}-two-pass-comparison.png` and
+`20261205-r70-{yellow,red}-slow-motion.gif`.
+
+The first gate replay changed 184 of 901 pictures per stream, from
+4,242,016,397 through 4,625,016,397. The twelve CPU/GPU streams reduced to
+two distinct before/after hash sequences. Replayed both on the archived
+and candidate builds and reproduced every changed checksum. Each sequence
+changed 19,029 pixels total, all within the cockpit map and with a red
+warning colour on one side of every difference. The pinned picture at
+3,900,016,397 retained `1ac75450abab3eab`. Backed up the original guards and
+updated only the 184 proved rows per baseline file. The capture and backup
+are in `D:/F117A-Scratch-Files/r70-guard-proof-20261205`. The first run
+also finished both statehash distances, the live CPU/GPU comparisons and
+lockstep before it was stopped to run the gate with the proved checksums.
+
+All eight rerun comparisons remained exact at scales 4 and 9 across
+`airair_type7`, `camera_gradients`, `display_tour` and `hud_layout_toggle`.
+The runner hash was unchanged. The report is in
+`D:/F117A-Scratch-Files/r70-rerun-20261205/verdict.json`.
+
+The isolated gate reproduced all 901 checksums in each of its twelve
+guard streams with the proved baselines. Statehash matched the interpreter
+at Near and Maximum (`dd47aec12ff0547b`), all 3,481 live pictures at each
+distance matched CPU versus GPU, and both 4K-width shots matched exactly.
+Lockstep compared 5,615,865 states across 2,600 routines with zero
+mismatches. The 862 remaining CTests passed after the all-target build.
+Host acceptance passed all 12 checks and validated the evidence. The run
+ended with `GATE-PASS` at 14:35 in `private/step6/gate_20261205_r70_verified.txt`.
+A3 was not repeated for this map change.
+The Desktop/ONTests refresh verified all 33 runtime files. Its executable
+SHA-256 is `0af8f92c5014c1dcc7981b5a3007e8b0efa1ab1df5c09149da3e187039d06b36`.
