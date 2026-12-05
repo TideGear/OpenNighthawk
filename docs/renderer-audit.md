@@ -258,7 +258,12 @@ measured, R73).
 - **Runway and coastline.** The older set's twelve runway regions were revisited against the Original at 2.100 and 4.100 G. The wide and native views contain the same runway, canopy and hangars. The sampled horizon differs by about 0.44 game pixel. VGAME `1450` uses an integer horizon, while `band_state.c` computes the owner-approved smooth bands. At 2.100 G the fine compositor is between scene clocks 2,091,223,250 and 2,095,223,124. The HUD and terrain shifts are likely consequences of this scene timing and the smooth projection. At Libya startup both stock views show a thin sea strip at x279–318, y54–59 where Remastered shows land. This is likely the owner-approved minimum-height and rounding correction (R24). The old guard issue with the runway's own lines is separately proven under A10.
 - **Day and night.** Training Alt+N flips `[368A]` and sets `[43DC]`; `4E5F` updates the palette and `1450` draws the sky. Before and after the 3,496,656,684 toggle, the same sky ROI in Original and Enhanced has median RGB (16, 24, 44) and (32, 170, 247); Remastered has (16, 25, 45) and (25, 166, 249). This is consistent with the approved smooth sky (R6). The actual night sample also passed the left/right turned checks below.
 - **Mission boundaries.** Both Libya recordings match across all three presentations immediately before VGAME and at both selected END clocks. At 2,334,684,082 Original and Enhanced show the unfinished first cockpit, while Remastered holds the loading picture (R53/R67). By 2,364,676,712 Remastered presents the wide cockpit. The crash found the stale-scene clear fixed in A11. The other route reached END without that stale-scene result at the sampled boundary.
-- **Limits.** No repeatable precipitation trigger was identified in the matched code, training controls or tested routes, so precipitation remains untested. The exterior tracer is covered by A2. No measured native turned view put a live exterior smoke puff or blast into the matching margin, so their fine margin pictures remain unverified. A3's measured opt-in flicker has its own result. A8 is settled by the owner's draw-distance decision.
+- **Limits.** Precipitation remains untested. Keyword checks of source and installed asset names
+  found no weather selector or rain/snow asset. The [MicroProse manual's controls](https://steamcdn-a.akamaihd.net/steam/apps/328920/manuals/Manual.pdf#page=177)
+  describe the training day/night toggle, and the matched palette and horizon
+  paths account for that measured transition. The manual, matched control
+  paths and sampled theatre routes yielded no precipitation trigger or clock
+  to replay. The exterior tracer is covered by A2. No measured native turned view put a live exterior smoke puff or blast into the matching margin, so their fine margin pictures remain unverified. A3's measured opt-in flicker has its own result. A8 is settled by the owner's draw-distance decision.
 
 ## The widescreen margins (4 December 2026)
 
@@ -295,7 +300,39 @@ The resumed audit fixed three renderer causes (A2, A11 and A12) and one comparis
 
 ### A3 follow-up on `651c46d`
 
-The 2.25 G late-flight window captured 24 distinct pictures per mode and flagged one region, half-size x 192–207 and y 208–271. The worst picture was at clock 2,251,009,635, with 104 A-B-A events in the region over the window and zero on the default path. Comparing the fast path with default pictures two capture frames (2,000,000 clocks) earlier yielded 19 of 19 pixel-identical crops. At zero offset, two crops matched and 2,568 pixels differed across the same 19 comparisons. The picture-step log shows the fast path displaying steps 298–299 at the peak while the same-clock default picture uses steps 299–300. This late-flight flag is attributable to timing in the capture comparison. The other scanner windows remain open. These checks are separate from the default gate.
+The 2.25 G late-flight window captured 24 distinct pictures per mode and flagged one region, half-size x 192–207 and y 208–271. The worst picture was at clock 2,251,009,635, with 104 A-B-A events in the region over the window and zero on the default path. Comparing the fast path with default pictures two capture frames (2,000,000 clocks) earlier yielded 19 of 19 pixel-identical crops. At zero offset, two crops matched and 2,568 pixels differed across the same 19 comparisons. The picture-step log shows the fast path displaying steps 298–299 at the peak while the same-clock default picture uses steps 299–300. This late-flight flag is attributable to timing in the capture comparison. This timing result is specific to the 2.25 G crop. The fresh scan completed its
+seven windows with 168 distinct pictures per mode. It returned a flag and
+listed 23 A-B-A crops, eight steady texture regions and one 69-block patch at
+the 14.10 G hit (14,108,040,637). The 8.10 G window found 51 A-B-A regions
+before the output cap. Comparing by scene pair and closest interpolation
+fraction retained differences. At 7.10 G, 23 of 24 pictures had the same
+scene pair and neither flagged crop gave a byte-identical match. At the
+worst picture the remaining crops differed by 256 and 315 pixels with
+an interpolation fraction delta of 0.0171. This pairs scene steps while
+leaving a small timing difference. The exact-raster controls and cause of
+the non-phase differences are pending. These checks are separate from the
+default gate. See `private/step6/remaining_a3_651c46d_20261204.txt` and
+`remaining_a3_scene_pairs.txt`.
+
+A separate 7.10 G seeked control captured 24 pictures in each of four modes
+(default and Stage 2 plus pipeline, each with exact and hardware raster).
+The flagged areas contain HUD target boxes around moving model silhouettes.
+Across each raster toggle, all 24 scene endpoints and interpolation
+fractions matched, and the two crops changed by zero and three pixels total.
+The two A-B-A counts were 0 and 30 on the default path, and 96 and 106 on
+Stage 2 plus pipeline, independent of raster mode. All 24 Stage 2 trace
+records used the intended interval. Pairing the fast crop with the
+default two captures earlier reduced the interpolation delta to 0.0084–0.0167,
+yet 21 of 21 same-endpoint pairs still differed in each crop. These controls
+isolate the 7.10 G change to the Stage 2 plus pipeline path. The individual
+HUD or view decision still needs isolation. See
+`private/step6/remaining_a3_controls_results.txt`.
+
+At the 14.10 G hit, the flagged fast frame at 14,108,040,637 uses scene steps
+3308–3309 at fraction 0.1254. The default two captures earlier uses those steps
+at 0.1262. In the 432 × 80 half-size patch the pair still differs by 25,615
+pixels (16,988 at the same capture clock). Pair timing alone does not clear
+this hit flag.
 
 The historical Stage 2 pipeline access violation (0xC0000005) had no captured fault
 address or replay clock. Six hidden 4K trials on `651c46d` replayed `full_cycle`
@@ -304,3 +341,28 @@ hash `798a8252bfa0d64a`. Pipeline, Stage 2 and hardware raster were enabled.
 Three trials used fixed replay cadence and three used variable cadence. All
 six exited with code zero. The fault remains unreproduced. Evidence is in
 `private/step6/remaining-mission-start-9kd2ythv`.
+
+
+### Exterior smoke follow-up on `651c46d`
+
+A staged Vietnam replay sets the smoke source and lets VGAME's trail routine
+at `48B8` emit the puffs. Its trail loop projects at `9A04`, rejects out-of-range
+depth at `9A0E` and `9A15`, and queues the sprite at `9A6A`. The game draws it
+through `1AE9`. The source injection is recorded in the diagnostic logs.
+The 3.701 and 3.704 G clocks were chosen from measured puffs at x −22 to −23,
+y 162–163, sizes 1–3. At both clocks the seeked tool captured Original, Enhanced
+and wide Remastered. The tool compared the common centre. A separate 3.701 G
+control suppressed only the wide puff overlay. The pictures used the same
+scene endpoints and fraction and the same guest hash. Turning the overlay off
+removed exactly 36 output pixels (a 6 × 6 box at x 91–96, y 486–491).
+
+The turned render copy used a heading offset of −4551 angle units and
+the same scene endpoints, fraction and guest hash. Its expected puff
+projects near x 111, y 151. That footprint remained terrain-coloured with
+the wide overlay disabled. Forcing the overlay over the native picture
+added 18 pixels there. The clean run without smoke also advanced the guest
+on different clocks and cannot serve as a pixel-exact native control. This
+establishes the margin overlay's footprint and a difference from the turned
+copy. It still needs a native draw trace to tell whether the game's sprite
+was culled or the fine compositor lost it. Evidence is in
+`private/step6/remaining-puff-controls` and `remaining-puff-*-compare`.

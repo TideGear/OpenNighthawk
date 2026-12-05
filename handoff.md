@@ -30,7 +30,7 @@ Replay each flight with its own sound setup (same file), or it plays out differe
 
 **Also open:**
 
-- The route gate has not run since `ce090f1`, nor has the unsharded `func_lockstep` without its 5-minute limit. On 4 December the renderer gate's sharded lockstep passed and standalone `ctest -E func_lockstep` passed 861 of 861.
+- Route gate: on `651c46d` one divergence (`setup_calibration`); on `351d5f2` (PIT fix) all 62 route pairs are identical (`private/step6/remaining_route_351d5f2_20261204.txt`). Unsharded `func_lockstep` without the time limit on `651c46d`: 2,600 routines, 5,615,865 states, 0 mismatching (`remaining_unsharded_20261204.txt`); repeat on the integrated build pending.
 - `tools/presentation_check.py` over all routes with random slices (`F117R_SLICE=SEED`) has not run.
 - R84/R85 share a held PIT IRQ0 deadline omitted by the scheduler. The fix matches 4,108 checkpoints and eight final hashes across engines and two slice schedules. Full gates pending. See `docs/parity-audit.md`.
 - Stage 2 pipeline mission-start crash (0xC0000005): six hidden trials on `651c46d` reached 2.5 G cleanly. The original fault address and replay clock are missing.

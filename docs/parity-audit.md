@@ -224,6 +224,17 @@ eight recordings through one million clocks past the last input. All 4,108
 checkpoint hashes and all eight final hashes also matched across default
 slicing and `F117R_SLICE=271828`. The `pit_control_irq_deadline` regression
 passed with the fix and failed with the old `pc.c` because IRQ0 was still held
-after its deadline. The integrated build still needs the full route and
-renderer gates. Evidence is in `private/step6/remaining_irq_full_seed_*.jsonl`,
+after its deadline. The integrated
+`351d5f2` runner repeated all eight recordings with the same 4,108 checkpoint
+hashes and eight final hashes. The full route gate on `651c46d` ran 62 route
+pairs and found one difference, `setup_calibration`. At 100,000,000 both
+engines agreed. At 150,000,000 the old interpreter hash was `4a393859c6ec6923`
+and the old recompiler hash was `0edb7c8f1224ad49`. The integrated runner's
+focused repeat matched both engines at all thirty 5,000,000-clock checkpoints
+and ended at `6f605752459024a4`. The integrated route gate on `351d5f2` then ran all 62 route pairs with
+identical final hashes, `setup_calibration` included
+(`remaining_route_351d5f2_20261204.txt`). The integrated renderer gate is
+pending. Evidence is in `remaining_route_651c46d_20261204.txt`,
+`remaining-setup-calibration-351d5f2`, `remaining_irq_integrated_october.jsonl`
+and `private/step6/remaining_irq_full_seed_*.jsonl`,
 `remaining-replay-audio-0f54k6j4` and `remaining_irq_red`.
