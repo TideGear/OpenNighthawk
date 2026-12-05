@@ -426,6 +426,39 @@ staged a source at depth −500. The 32 Original captures from 3.700 to
 comparison still has no on-screen puff to follow. See `r87-exterior` in
 `private/renderer-bench/goal-probe-a78baa42`.
 
+Later on 5 December, camera snapshots let the fixture stage three puffs
+inside the native picture using `F117_POKE` in the guest's trail table.
+The game projects, queues and draws the sprites. With `F117_WIDE_PUFFS=0`,
+Original and the frozen Remastered build both show the puffs in the 4:3
+chase view (3,702,300,007) and the widescreen side view (3,702,300,039).
+At the latter clock, the three colours cover 286 pixels in the original
+picture and 4,576 pixels at scale 4. The 17:25 build falls back to a
+320 × 200 picture while those puffs are visible, so it still shows smoke
+but loses the fine picture. In the widescreen side view it falls back in
+12 of 25 sampled frames. Changing only `F117_MAP_TRIANGLE=0` on that executable
+keeps all 25 frames at 1,920 × 800 and preserves the staged run's guest hash
+`f557c3716a2a9fcf`. The frozen build with the map overlay enabled also keeps
+all 25 frames widescreen and draws the smoke within the centre. The exterior
+comparison is staged. A recording with naturally emitted exterior smoke
+remains untested. See `private/renderer-bench/owner-r70-r76/r87`
+and `Desktop/ONShots/20261205-r87-side-view-staged-smoke.png`.
+
+## R70 and R76 owner comparisons on 5 December
+
+**R70.** Original, the 13:00 archived build, and the frozen build were
+replayed from `session-20261203-131708`. Desktop/ONShots contains three
+matched clocks around 13.2 G, when the radar ring is red. At 13,208,000,001
+the old Remastered picture shows the thick overlapping traces by the
+shore. The new picture draws one ring across it. The archived image
+before R70 has 1,548 red pixels in the same ring crop, and the frozen
+build has 847.
+
+**R76.** At 9,910,388,848 in the Libya landing recording, Original and
+current Enhanced draw the yellow weapon-in-flight box at the right of
+the HUD. The archived 16:39 build's Enhanced picture has no yellow box
+in the same crop. `Desktop/ONShots/20261205-r76-weapon-box-before-after.png`
+shows the three frames and their HUD crops.
+
 ## R75 and R89 owner comparisons on 5 December
 
 **R75.** Original VGAME `983E` projects the aircraft through `B5DC` at

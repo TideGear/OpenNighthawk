@@ -27,9 +27,10 @@ agrees. Renderer measurements are at the end of [docs/gpu-compositor.md](docs/gp
    event after its deadline: October recordings agree across engines and slicings, bench pictures equal the old rule's, and the
    bench final hash is now `dd47aec12ff0547b`, which `guards.sh statehash` requires (`docs/parity-audit.md`, R88).
 3. **Owner review.** R75's dot is present at the reported clock in the current 4:3 Maximum picture. R89 now holds the loading
-   screen until the extended scene is ready on both recorded starts. Same-clock comparisons in Desktop/ONShots. R70 and R76
-   await the owner. R87's scaled-sprite/map record collision is fixed and covered in `presentation_driver_branches`; the live
-   smoke proof still needs an on-screen exterior puff in the Original.
+   screen until the extended scene is ready on both recorded starts. R70 and R76 await the owner. R87's record collision is fixed
+   and covered in `presentation_driver_branches`. Desktop/ONShots verifies staged exterior smoke
+   against Original in chase and side views. The old side view fell back to 320 × 200 in 12 of 25 frames. The current build never
+   fell back in that sample.
 
 **Current verification.** All targets built. Passed 62 route pairs, 862 CTests outside lockstep, statehash at both distances,
 eight rerun checks and unsharded lockstep (2,600 routines, 5,615,865 states, zero mismatches). Isolated renderer gate
@@ -37,7 +38,7 @@ eight rerun checks and unsharded lockstep (2,600 routines, 5,615,865 states, zer
 are in the renderer audit. Evidence is under `private/renderer-bench/goal-probe-a78baa42`.
 
 **Next.** ONTests refreshed, 33 SHA-256 matches. All 42 qualifying R39 runs missed pacing. Trace Stage 2's missing pairing
-and the hit-window GPU cost in the compositor audit. R87 still needs visible Original exterior smoke.
+and the hit-window GPU cost in the compositor audit. Naturally emitted exterior smoke remains untested.
 
 **Hardware drawing is the default** (owner, 3 Dec); `F117_HW_RASTER=0` turns it off and the guards pin it off (exact compositor).
 **Renderer evidence** (`docs/renderer-audit.md`): R72 closed; precipitation likely absent. Replay each flight with
