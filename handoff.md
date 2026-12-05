@@ -26,8 +26,8 @@ agrees. Renderer measurements are at the end of [docs/gpu-compositor.md](docs/gp
    (the bench flight crashed; the f2412d2 gate captured no pictures). A held IRQ0 is now taken at the first device
    event after its deadline: October recordings agree across engines and slicings, bench pictures equal the old rule's, and the
    bench final hash is now `dd47aec12ff0547b`, which `guards.sh statehash` requires (`docs/parity-audit.md`, R88).
-3. **Owner review.** R75's dot is present at the reported clock in the current 4:3 Maximum picture. R89 now holds the loading
-   screen until the extended scene is ready on both recorded starts. Owner accepted R75, R76 and R87. R87's record collision is fixed
+3. **Owner review.** Owner accepted R75, R76, R87 and R89. R89 holds loading until extended scenery is ready on both recorded
+   starts. R75's dot is present at 4:3 Maximum. R87's record collision is fixed
    and covered in `presentation_driver_branches`. Desktop/ONShots verifies staged exterior smoke
    against Original in chase and side views. The old side view fell back to 320 × 200 in 12 of 25 frames. The current build never
    fell back in that sample.
