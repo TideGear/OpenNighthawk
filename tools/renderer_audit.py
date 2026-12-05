@@ -186,6 +186,7 @@ def report(out, flights, comparison="enhanced", view="4:3", rows_to_compare=107,
             if eh != rh:
                 raise ValueError("%s: replay end states differ: %s versus %s" % (name, eh, rh))
             e, r = rd.read(es[name]), rd.read(rs[name])
+            wide_candidate = r.shape[1] * 200 > r.shape[0] * 320
             if comparison == "original":
                 # The Original's own 320 x 200 picture is the reference: take the middle of each fine pixel's block of the candidate.
                 if e.shape[0] != 200 or r.shape[0] < 400:
@@ -194,19 +195,20 @@ def report(out, flights, comparison="enhanced", view="4:3", rows_to_compare=107,
                     continue
                 n0 = r.shape[0] // 200
                 x0 = (r.shape[1] - 320 * n0) // 2
-                if view == "wide":
-                    margins += 1
                 r = r[n0 // 2::n0, x0 + n0 // 2:x0 + 320 * n0:n0][:200, :320]
                 e = e[:, :320]
             elif expected_scale and expected_scale > 1 and (e.shape[0] == 200 or r.shape[0] == 200):
                 lines.append("  %s: native-size picture; scaled 3D comparison unavailable" % name)
                 native += 1
                 continue
-            if view == "wide" and (r.shape[1] * 200 <= r.shape[0] * 320 or
+            if view == "wide" and (not wide_candidate or
                                     (comparison == "enhanced" and r.shape[1] <= e.shape[1])):
                 lines.append("  %s: wide candidate unavailable; picture not compared" % name)
                 unavailable += 1
                 continue
+            if view == "wide" and comparison == "original":
+                lines.append("  %s: centre only; wide margins not compared" % name)
+                margins += 1
             if e.shape[0] == r.shape[0] and e.shape[2:] == r.shape[2:] and e.shape[1] != r.shape[1]:
                 # Compare the centres; validate the alignment separately. Margins need a turned-view reference.
                 width = min(e.shape[1], r.shape[1])

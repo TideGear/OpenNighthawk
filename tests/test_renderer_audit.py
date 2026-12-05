@@ -28,7 +28,7 @@ class AuditReport(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
-        for mode in ("enhanced", "remastered"):
+        for mode in ("original", "enhanced", "remastered"):
             d = self.root / "runs" / "trial" / mode
             d.mkdir(parents=True)
             (d / "log.txt").write_text("stopped at icount 100; program VGAME.EXE; final hash 1234abcd\n")
@@ -92,6 +92,22 @@ class AuditReport(unittest.TestCase):
         self.picture("remastered", candidate)
         self.assertEqual(audit.report(str(self.root), ["trial"], comparison="hardware", view="wide"), 1)
         self.assertIn("x -43..-39", (self.root / "report.txt").read_text())
+
+    def test_original_comparison_checks_candidate_width_before_downsampling(self):
+        self.picture("original", np.zeros((200, 320, 3), dtype=np.uint8))
+        narrow = np.zeros((400, 640, 3), dtype=np.uint8)
+        narrow[40:50, 40:50] = (200, 0, 0)
+        self.picture("remastered", narrow)
+        self.assertEqual(audit.report(str(self.root), ["trial"], comparison="original", view="wide"), 1)
+        self.assertIn("wide candidate unavailable", (self.root / "report.txt").read_text())
+
+        wide = np.pad(narrow, ((0, 0), (80, 80), (0, 0)))
+        self.picture("remastered", wide)
+        self.assertEqual(audit.report(str(self.root), ["trial"], comparison="original", view="wide"), 2)
+        report = (self.root / "report.txt").read_text()
+        self.assertIn("x  20.. 24", report)
+        self.assertIn("wide margins not compared: 1", report)
+        self.assertNotIn("wide candidate unavailable", report)
 
 
 if __name__ == "__main__":
