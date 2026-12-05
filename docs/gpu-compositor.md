@@ -185,3 +185,87 @@ The default gets slower as the scene grows (about 96,000 records late in a fligh
 Hardware drawing takes the busy flights from about 47 to 57 pictures a second; the pipeline adds nothing measurable on top. The rest of the gap to 60 is what the fast path's Stage 2 removes. No run crashed or was interrupted.
 
 **Left:** on the runway flight at 4.8 G a row of hangar lights sits exactly at the 3% line (ratio 0.970 to 0.975), so the two methods round them differently. The 3% allowance is the project's own choice (2 November), not the original's: the original paints in order. R72 checks it against the original.
+
+## R39 frozen 4K rebaseline on 5 December
+
+The renderer gate's frozen build was measured on the RTX 3060, 3840 × 2160,
+scale 9, Maximum distance, Full model detail, wide view and the full fast
+path from `private/partb/try_fastpath.bat`, with dummy audio. Each replay used
+its recorded clock rate and an isolated copy of its initial save. The executable
+SHA-256 was `C73DF04D2D7D7F5D59DD7EA271FB3C603BEA984842035943BF0F97B987F66E13`.
+Logs, settings, and the per-run timing summaries are in
+`D:/F117A-Scratch-Files/r39-20261205-a78baa42`.
+
+The hidden unsynced throughput replay of the full late flight gave 38.1,
+33.7 and 32.5 presentations/s at 8, 9 and 10 G. Corresponding interval p95s
+were 40.2, 43.5 and 45.5 ms, and 278/635, 343/562 and 146/201 intervals
+exceeded 20.9 ms. Enabling the CPU trace gave similar results. Its render
+worker's total was 6.56 ms median and 8.52 ms p95 in late, and 8.29/10.45 ms
+in the seeked `long2` hit-window trace.
+
+In the late-flight branch trace, at 10,369,697,415 the Stage 2 pairing was
+unusable despite both scenes being available. `NO-BLEND` was followed by the
+synchronous legacy render-copy branch (`main.c`). Render-copy time was
+32.79 ms of 40.68 ms pre-present work for that picture. A separate seeked
+`long2` CPU trace saw 43.26 ms in the same Stage 2 block at 14,158,501,027,
+out of 50.19 ms before presenting. The branch traces identify the fallback
+cost. They leave open why the pairing failed to supply those intervals.
+
+Hardware GPU timestamps used a separate profiled run per flight. The query
+code waits on compose fences, and the diagnostic disables pipelining so that
+one frame's query slots finish before the next frame starts. At late 9.1–10.37 G,
+533 samples gave an upload-to-present GPU span of 8.65 ms median and 15.28 ms
+p95. At `long2` 13.7–14.16 G, 148 samples gave 16.92 ms median and 20.36 ms
+p95, with 8.93 ms median in hardware raster and 4.39 ms in the initial upload.
+These are GPU spans in the profiled controls. The display timing uses the
+ordinary asynchronous pipeline.
+
+As a hidden diagnostic, `F117_STAGE2_START_HOLD=1` displayed a completed
+endpoint if no blend was available and left the copy to continue in slices.
+At late 10 G it raised throughput from 32.3 to 56.7 presentations/s and
+lowered interval p95 from 46.0 to 34.0 ms. At the `long2` 14 G hit it raised
+throughput from 21.2 to 27.5 presentations/s and lowered p95 from 94.2 to
+62.8 ms. Both controls still missed the pacing limits. The switch changes
+what the fast path displays and was used only for this diagnostic.
+
+### Visible 4K/60 acceptance matrix
+
+The matrix ran with the frozen executable, 60 Hz display mode, vsync on,
+and full fast-path settings. The two quiet blocks started at 02:08 and 06:57
+local time. Four quiet runs per flight qualified at 1.15–2.84% average
+background CPU. Four quiet attempts above 3% were excluded and repeated.
+Two loaded runs per flight qualified at 13.88–15.71% background CPU.
+
+The initial `load.sh light` attempt launched VLC without active decoding.
+Those five completed CPU-only runs are preserved separately. The repeat used
+the same script and four CPU spinners, with FFmpeg looping the same 1080p
+H.264 clip through D3D11VA. Windows measured about 14.7% utilization on the
+video-decode engine in the control, and decoded-frame counts during each
+loaded replay verified 29.83–30.23 frames/s. All five load processes stopped
+before the second quiet block.
+
+| Flight | Quiet presentations/s | Quiet intervals >20.9 ms | Loaded presentations/s | Loaded intervals >20.9 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Late | 55.19 | 24.79% | 51.58 | 26.58% |
+| Runway | 57.61 | 21.54% | 52.47 | 26.05% |
+| Long1 | 54.30 | 26.41% | 47.82 | 35.80% |
+| Long2 | 42.09 | 48.59% | 39.38 | 54.19% |
+| Busy | 59.88 | 16.56% | 59.47 | 17.96% |
+| Air-air | 45.56 | 21.69% | 45.19 | 21.25% |
+| Secret airstrip | 56.53 | 6.50% | 54.88 | 5.36% |
+
+The table aggregates intervals after each run's first five seconds. **Zero
+of 42 runs passed**. Quiet had 294,653 of 697,329 post-warm-up intervals over
+16.7 ms, and 39,281 over 33 ms including warm-up. Loaded had 153,738 of
+336,962 over 16.7 ms after warm-up, and 23,411 over 33 ms including warm-up.
+At late 10 G, quiet interval p95 was 35.29–36.25 ms and loaded was
+38.10–38.30 ms. The longest quiet interval was 1,297.34 ms in the runway
+1 G bucket on the first run. The other three quiet runway runs had maxima
+of 107.60–108.33 ms. The outlier was untraced.
+
+Each run's `result.json` records its first five seconds and subsequent
+billion-clock buckets with interval counts, min, p50, p95, p99, max,
+threshold counts, presentations/s and pre-present work p95. `summary.json`
+also collects the main-thread CPU meter's 600-picture windows. The loaded
+runs have a separate `decode-proof.json`. The 42-run count and per-flight
+aggregation are in `private/renderer-bench/goal-probe-a78baa42/r39-acceptance-rollup.json`.

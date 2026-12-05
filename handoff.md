@@ -1,6 +1,6 @@
 # Handoff
 
-## Current state: 4 December 2026 (read first)
+## Current state: 5 December 2026 (read first)
 
 **Limit this file to 10,000 characters** (`py tools/progress.py --title` warns). This section is the only current one: replace it, do not
 stack another above it. Older text stays in git: `git log -p -- handoff.md docs/archive`.
@@ -12,29 +12,32 @@ agrees. Renderer measurements are at the end of [docs/gpu-compositor.md](docs/gp
 **Phase 2 is complete.** P1 and P2v3 are 100.00%. A fixture-only matched byte needs a reason in
 `docs/reference-reviewed.tsv`. After any change to matched code, refresh the census before trusting `--title`.
 
-**Start here (4 Dec, 23:00).** The active goal is in `docs/goal.md` (R72 follow-ups, replays, R39 4K/60).
+**Start here (5 Dec).** The active goal is in `docs/goal.md` (renderer gate, owner follow-ups, replays, R39 4K/60).
 
-1. **The renderer gate is red: the picture baseline no longer reproduces.** After R88 (item 2), the picture guards
-   (CPU and GPU, 3.9-4.8 G) differ from `private/renderer-bench/baseline-farair` (written 15:39) on every frame: near
-   3900016397 gives `f63f1a1be064c3fb`, the baseline `1ac75450abab3eab`. **It is not a code change:** the exact 17:25 exe kept in
-   Desktop\ONTests, which passed the gate at 17:57 (`private/step6/codex_r72_final_20261204.txt`), now gives the new hashes, and so
-   does the 651c46d source. Ruled out: shaders, driver, AppData, F117*/SDL variables, session, ini. Machine state is unchanged (the pre-R88 rule still ends at `0e01e124b129d6d3`).
-   Next: find which presentation input changed after 17:31 (a file beside the exe, a cache, the date); compare an
-   `F117_PRESENT_SHOTS` picture at 3900016397. No baseline rewrite before the cause is known. Repro (CPU, 90 s):
-   `F117_DECAL_SIMPLE=0 F117_HW_RASTER=0 BENCH_WORK=D:/F117A-Scratch-Files/short EXITAT=3902000000 tools/renderer_bench/bench.sh n near F117_REPLAY_FIXED_CADENCE=1 F117_PRESENT_HASH_FROM=3900000000 F117_REMASTER_THREADS=8`
+1. **The short repro omitted the gate's scenery settings.** On 5 December, sourcing `private/step6/gate_env.sh` restored
+   `1ac75450abab3eab` at 3900016397 on the 17:25 ONTests exe and the R88 build. The two pinned captures are byte-identical.
+   The same archived executable without those settings differs by 107 pixels. Keep the baseline. The 17:57 gate passed on
+   the pre-R88 build, and the later f2412d2 gate left the flight before capturing pictures.
+   For the short CPU repro, source `private/step6/gate_env.sh`, set `F117_HW_RASTER=0 EXITAT=3902000000` and use a fresh
+   `BENCH_WORK`. Run `tools/renderer_bench/bench.sh n near F117_REPLAY_FIXED_CADENCE=1 F117_PRESENT_HASH_FROM=3900000000 F117_REMASTER_THREADS=8`.
+   Add `F117_PRESENT_SHOTS` (a fresh filename prefix), `F117_PRESENT_SHOTS_FROM=3900016397` and
+   `F117_PRESENT_SHOTS_COUNT=1` for the same-clock picture. Details in the renderer audit.
 2. **R88 (b558532).** R84/R85's exact 25-clock IRQ0 deadline broke recordings since 5 October
    (the bench flight crashed; the f2412d2 gate captured no pictures). A held IRQ0 is now taken at the first device
    event after its deadline: October recordings agree across engines and slicings, bench pictures equal the old rule's, and the
    bench final hash is now `dd47aec12ff0547b`, which `guards.sh statehash` requires (`docs/parity-audit.md`, R88).
-3. **CI** failed on eef6b89 and f2412d2 (a test used a removed struct field); fixed, green on b558532. Build all targets before ctest.
-4. **Owner review** (4 Dec 23:45): R64, R65, R67, R69, R71, R73, R74, R77, R79, R81 to R83, R86 confirmed. Open: R75 reopened (fixed
-   4:3 picture lacks a white aircraft dot), R89 (scenery pops in after mission start), R70 and R76 untested.
-   Tools: `D:/F117A-Scratch-Files/review/` (`cap.sh`, `clip.py`, `ndiff.py`); before build `D:/f117-wt/before-fixes` (5 fixes reverted, keep).
+3. **Owner review.** R75's dot is present at the reported clock in the current 4:3 Maximum picture. R89 now holds the loading
+   screen until the extended scene is ready on both recorded starts. Same-clock comparisons in Desktop/ONShots. R70 and R76
+   await the owner. R87's scaled-sprite/map record collision is fixed and covered in `presentation_driver_branches`; the live
+   smoke proof still needs an on-screen exterior puff in the Original.
 
-**Remaining goal work after the gate is green:** rerun the route gate and unsharded `func_lockstep` on the final build (both last ran
-before R88); the opt-in A3 scan (`GATE_SCAN=1`; flags 8.10, 14.10, 6.10/6.60, 2.25 G); R87 exterior smoke (no W record from the
-1E42:0188 sprite thunk, untraced); R39 hidden 4K rebaseline and CPU/GPU diagnosis, then the acceptance matrix (ask before visible
-runs); full gate alone, ONTests refresh and hash check, `docs/goal.md`.
+**Current verification.** All targets built. Passed 62 route pairs, 862 CTests outside lockstep, statehash at both distances,
+eight rerun checks and unsharded lockstep (2,600 routines, 5,615,865 states, zero mismatches). Isolated renderer gate
+`gate_20261205_goal_a78baa42` gave GATE-PASS at 01:58 against the existing baselines. The opt-in A3 crops and phase checks
+are in the renderer audit. Evidence is under `private/renderer-bench/goal-probe-a78baa42`.
+
+**Next.** ONTests refreshed, 33 SHA-256 matches. All 42 qualifying R39 runs missed pacing. Trace Stage 2's missing pairing
+and the hit-window GPU cost in the compositor audit. R87 still needs visible Original exterior smoke.
 
 **Hardware drawing is the default** (owner, 3 Dec); `F117_HW_RASTER=0` turns it off and the guards pin it off (exact compositor).
 **Renderer evidence** (`docs/renderer-audit.md`): R72 closed; precipitation likely absent. Replay each flight with

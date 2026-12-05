@@ -384,7 +384,7 @@ static int draw_map_arrow(drawlist *d, const int32_t *v, int n)
     return 1;
 }
 
-/* 'W': every moving mark on the cockpit map, on the display, in the order the game draws them, the player's marker last.
+/* Every moving mark on the cockpit map, on the display, in the order the game draws them, the player's marker last.
  * A dot covers the cells of its position rounded down, so on average it starts half a cell before the position. */
 static void draw_map_marks(drawlist *d, const int32_t *v, int n)
 {
@@ -433,7 +433,7 @@ int hud_overlay_hook(drawlist *d, char kind, const int32_t *v, int n)
 {
     hud_ov *o = &d->hud;
     const int marks = g_map_triangle && d->n > 1 && hud_overlay_enabled();
-    if (marks && kind == 'W') { o->marks = 1; draw_map_marks(d, v, n); return 1; }
+    if (marks && kind == MAP_MARKS_RECORD) { o->marks = 1; draw_map_marks(d, v, n); return 1; }
     if (marks && kind == 'N' && n == 8 && v[7] == MAP_MARK_LINE_MAGIC) { run_without_fine(d, kind, v, n); return 1; }
     switch (kind) {
     case 'P':

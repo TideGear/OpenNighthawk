@@ -8,13 +8,13 @@ Preserve DOS F-117A Nighthawk Stealth Fighter 2.0 in a lockstep-verified Windows
 
 Start at the stopping point in [handoff.md](../handoff.md), which keeps tasks, settings and evidence; reconcile dated notes with code.
 
-**First: make the renderer gate green again.** R72 closed on 4 December ([the audit](renderer-audit.md)); its gate passed at 17:57. Since then the picture guards differ from their baseline on every frame for a cause outside the code: the same 17:25 exe now gives new hashes (handoff item 1). Find that cause before any baseline rewrite. Report the opt-in fast path's scan separately from the default verdict, and record progress as causes found, fixed and left.
+**Renderer gate green.** The short repro omitted the gate's scenery settings. Sourcing the gate environment restored the sampled picture on the archived and R88 executables. The final 5 December gate passed alone against the existing baselines. See the [renderer audit](renderer-audit.md) for A3's separate opt-in flags and unresolved comparisons.
 
 **Other open rows** in [owner-issues.md](owner-issues.md), adding no per-picture cost 4K/60 cannot carry. Prove each by "Picture correctness", and run `private/step6/gate.sh` alone for the final renderer candidate. Review clips are headless.
 
-**Replay checks.** R88 replaced the October PIT fix (a held IRQ0 is taken at a device event); the eight October recordings and the bench flight's pictures pass ([replay evidence](parity-audit.md)). Rerun the route gate and unsharded lockstep on the final build, both last run before R88. The PC-speaker and Roland flight recordings and audio checks are in [sound-code-proof.md](sound-code-proof.md).
+**Replay checks.** R88 takes a held IRQ0 at a device event. Eight October recordings and the bench flight pass. The 5 December build passed all 62 route pairs and unsharded lockstep (2,600 routines, 5,615,865 states, zero mismatches). See the [parity audit](parity-audit.md) and [sound-code proof](sound-code-proof.md).
 
-**Then Remastered at 3840 × 2160 and 60 fps with headroom**, under light load too ([gpu-compositor.md](gpu-compositor.md)). Target, late flight and through the hit: thread work and GPU span under ~10 ms, < 0.5% of frames over 20.9 ms, 60 pictures a second.
+**Remastered at 3840 × 2160 and 60 fps with headroom.** The 5 December matrix completed all 42 qualifying runs; pacing failed in each. On the late flight and through the hit, target CPU thread work and GPU span under 10 ms, and fewer than 0.5% of intervals over 20.9 ms. See the [GPU compositor audit](gpu-compositor.md).
 
 **Baseline.** The DOS loop and Phase 1 translation are established; their parity gates are regression checks.
 

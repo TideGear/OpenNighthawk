@@ -411,3 +411,98 @@ game puff inside the 4:3 area of outside views, while the margin overlay does.
 Original. Emitting at the aircraft (`F117_EMIT_PUFFS=3635000000:37BC0:0:0`)
 put no visible puff in either picture at 3.701 G
 (`D:/F117A-Scratch-Files/puff-onscreen-*`).
+
+5 December: the observer at the scaled graphics driver emits `W`. The fine
+HUD overlay also treated every `W` as the cockpit map marks record, and the
+render copy rebuilt any `W` tag with interpolated map data. Giving map marks
+their own `w` tag removes both collisions. `presentation_driver_branches`
+now exercises the matched scaled sprite driver with the map triangle enabled
+at scale 3 and compares the original destination bytes. The map marker test
+also passes. The staged outside-view sample still needs a visible puff to
+confirm that the thunk reaches the observer with the game's smoke arguments.
+The frozen build's Vietnam control merged Shift+F2 into `airair_type5` and
+staged a source at depth −500. The 32 Original captures from 3.700 to
+3.737 G were pixel-identical with that source enabled and disabled. The
+comparison still has no on-screen puff to follow. See `r87-exterior` in
+`private/renderer-bench/goal-probe-a78baa42`.
+
+## R75 and R89 owner comparisons on 5 December
+
+**R75.** Original VGAME `983E` projects the aircraft through `B5DC` at
+`9BDF`, sets white 15 at `9B16`, and issues the one-pixel draw at `9B2C`.
+The owner was comparing an A4 picture, taken before A9. At 13,604,000,000
+on `long2`, the Original has a white pixel around VGA (178, 75). The
+pre-A4 Remastered picture has a 9 × 9 output block. The R88 build preserves
+the dot in 4:3 Maximum with A9, as a 3 × 4 output footprint near VGA
+(179, 75) at scale 9. The render trace records unit 2 at (178, 74) with
+projected model width about 0.37 VGA pixel. See the three matched pictures
+in `Desktop/ONShots/20261205-r75-4x3-maximum-matched-clock.png`.
+The frozen build reproduces the R88 picture pixel for pixel. Setting
+`F117_AIR_REACH_DOT=0` at the same clock removes exactly those 12 pixels
+(x 1609–1611, y 670–673), with zero other differences and final guest hash
+`8e628d183b0539e3` in both runs.
+
+**R89.** The matched VGAME scene path (`983E`, `D87C`) produces the native
+view before the host can draw its extended scene. In the old first start,
+the trace shows a wide live composite at 867,010,002 and the loading screen
+releases at 872,010,002. The first render copy builds at 876,010,002 and
+reaches the display at 877,010,002. The horizon gains 12,118 changed output
+pixels between 875,010,002 and 877,010,002. The second start changes about
+12,114 pixels between 3,532,021,322 and 3,534,021,322. The Original is
+pixel-identical across both pairs of clocks.
+
+The startup hold now waits for a copy when the draw distance extends beyond
+Original, with the existing timeout retained. At 875,010,002 and
+3,532,021,322 it still presents the 320 × 200 loading screen. At
+877,010,002 and 3,534,021,322 it presents the 3840 × 1800 full flight
+picture with identical horizon pixels to the previous full-copy picture at
+that clock. Evidence is in `Desktop/ONShots/20261205-r89-mission-start-matched-clocks.png`
+and `private/renderer-bench/goal-probe-a78baa42`. The before trace also sees
+a short fallback later in the first mission, around 971 million clocks,
+when the prepared copy briefly goes missing. The final build's repeat
+also has no prepared copy at 969,010,044 and 970,010,044, and produces
+one again at 971,010,044. That in-flight fallback remains open.
+
+## Runway picture guard repro on 5 December
+
+The 4 December short repro omitted `private/step6/gate_env.sh`. That file pins
+`F117_FAR_WIDE_ACROSS=0`, `F117_FAR_WIDE_UP=100` and
+`F117_WIDE_UP_ALLOW=0`. These settings affect the extra scenery draw cone.
+The normal gate already sources that file.
+
+At clock 3,900,016,397 the archived 17:25 ONTests executable gave the Near
+baseline hash `1ac75450abab3eab` with the pins. The R88 executable gave that
+same hash, and both pinned `F117_PRESENT_SHOTS` files have SHA-256
+`244220200c0195efa7471982eedc1abbec2f00299fd37c33ee0bc8d96e425e36`.
+Without the pins, the archived executable's capture differed at 107 of
+768,000 pixels, spanning rows 190 through 233. The 4 December A10 ambient
+control recorded the unpinned hash `f63f1a1be064c3fb`. The baseline is
+unchanged. The final isolated `gate_20261205_goal_a78baa42` returned
+**GATE-PASS** at 01:58 on the 5 December build
+(`C73DF04D2D7D7F5D59DD7EA271FB3C603BEA984842035943BF0F97B987F66E13`
+SHA-256). All 12 streams matched 901 checksums each. The three live runs
+matched 3,481 pictures each and both 4,608 × 1,800 CPU/GPU screenshots
+matched pixel for pixel. The Near and Maximum state hashes were
+`dd47aec12ff0547b`. All 12 host scenarios, 805 + 57 CTests, and sharded
+lockstep passed. The gate took 32 minutes for stage 1 and eight for stage 2.
+All 33 runtime files in Desktop/ONTests were verified against the frozen
+manifest by SHA-256, with details in `ontests-verified.json` under
+`private/renderer-bench/goal-probe-a78baa42`.
+
+### Final opt-in A3 scan on 5 December
+
+The same run used `GATE_SCAN=1`, collecting 168 distinct pictures per
+mode across the seven windows. The fast path flagged regions. Its result
+is reported separately from the default gate. Captures are in
+`D:/F117A-Scratch-Files/flicker/gate.uoLXnsnD`. The per-crop same-clock,
+nearest-clock and closest same-endpoint comparisons are in
+`private/renderer-bench/goal-probe-a78baa42/a3-trace-final.txt`.
+
+| Window | Trace |
+| --- | --- |
+| Late, 2.25 G | The one hangar flag at 2,251,009,635 reproduces the prior capture phase issue. Both full pictures have byte-identical counterparts in the archived scan where the two-frame control aligned the crop. |
+| Air-air, 6.10 G | Two flags. The closest captured same-endpoint pairs still differ at 25 and 32 pixels. The interpolation differences are 0.2500 and 0.0167 respectively. |
+| Air-air, 6.60 G | Two transient flags and eight steady texture regions. For the largest texture box, pairing endpoints 3165–3166 at fractions 0.016864 and 0.000638 reduces 4,096 changed pixels to 3,355. |
+| Air-air, 7.10 and 7.60 G | Zero regions at both windows. The R86 target-marker fix still holds. |
+| Air-air, 8.10 G | The scanner found 51 regions before its output cap. At the main peak, fast shows steps 4496–4497 and default shows 4497–4498. Default has no 4496–4497 picture within the window. Prior pair-aligned crops show remaining differences. Terrain and HUD coverage are likely contributors and still need an exact-phase control. |
+| Long2, 14.10 G | The scanner found 21 regions before its output cap. The 69-block patch again occurs at 14,108,040,637 near the missile hit. At fast/default fractions 0.125419/0.126208 of the same steps (3308–3309), 25,651 crop pixels still differ. Prior matched tracing identifies missile model 15; the remaining difference is likely in the fast path's geometry or coverage, with the responsible draw unresolved. |

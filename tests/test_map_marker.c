@@ -86,7 +86,7 @@ static void triangles(void)
     }
     hud_overlay_map_triangle(0);
 }
-/* 'W', the map's moving marks: an arc growing between two steps is one whole ring at every moment, the player's triangle
+/* The map's moving marks: an arc growing between two steps is one whole ring at every moment, the player's triangle
  * over it, a contact moves by parts of a cell, and a mark's own line draws nothing in the fine picture. */
 static int marks_of(int32_t *w,int radius,int x)
 {
@@ -110,7 +110,7 @@ static void marks(void)
     enum { N=9 };
     static int32_t a[MAP_MARKS_WORDS],b[MAP_MARKS_WORDS];
     const int na=marks_of(a,200,1000),nb=marks_of(b,400,1016);
-    interp_rec ar={'W',0,a,na},br={'W',1,b,nb};
+    interp_rec ar={MAP_MARKS_RECORD,0,a,na},br={MAP_MARKS_RECORD,1,b,nb};
     interp_frame *A=interp_parse(&ar,1),*B=interp_parse(&br,1);interp_pairing *P=interp_pair(A,B);
     interp_list out={0};int skeleton;
     hud_overlay_map_triangle(1);
@@ -122,7 +122,7 @@ static void marks(void)
         drawlist_record(&d,'K',&pen,1);drawlist_record(&d,'N',line,8);
         drawlist_page *p=drawlist_page_of(&d,0x1000);
         CHECK(p->b[130*320+110]==14&&p->hi[(130*N+4)*320*N+110*N+4]==200);
-        drawlist_record(&d,'W',out.rec[0].v,out.rec[0].n);
+        drawlist_record(&d,MAP_MARKS_RECORD,out.rec[0].v,out.rec[0].n);
         const double r=(200+200*0.25*k)/16;
         for(int s=0;s<720;s++) {                /* the ring has no gap (the player's triangle may cover it) */
             const double t=s*6.283185307179586/720;

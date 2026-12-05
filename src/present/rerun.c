@@ -2,6 +2,7 @@
 #include "rerun.h"
 #include "remaster_live.h"
 #include "drawlist.h"
+#include "map_marks.h"
 #include "tls.h"
 #include "observe.h"
 #include "../recomp/recomp_rt.h"
@@ -94,7 +95,7 @@ static int map_prim(uint64_t icount, char kind, const int32_t *v, int n)      /*
     int32_t mark[8];
     const int is = kind == 'C' || kind == 'N' ? map_marks_copy_prim(&g_copy, kind, v, n, mark) : 0;
     if (is == 1) append(kind, icount, mark, 8);
-    if (is == 2) { append(kind, icount, v, n); append('W', icount, NULL, 0); }
+    if (is == 2) { append(kind, icount, v, n); append(MAP_MARKS_RECORD, icount, NULL, 0); }
     return is;
 }
 static void on_prim(void *u, uint64_t icount, char kind, const int32_t *v, int n) { (void)u; if (!map_prim(icount, kind, v, n)) append(kind, icount, v, n); }

@@ -126,7 +126,7 @@ static void on_prim(void *user, uint64_t icount, char kind, const int32_t *v, in
         if (is == 1) { append(fr, kind, icount, mark, 8); return; }
         if (is == 2) {
             append(fr, kind, icount, v, n);
-            append(fr, 'W', icount, f->marks.w, MW_HEAD + MM_N * f->marks.w[MW_COUNT]);
+            append(fr, MAP_MARKS_RECORD, icount, f->marks.w, MW_HEAD + MM_N * f->marks.w[MW_COUNT]);
             return;
         }
     }
@@ -589,9 +589,9 @@ static int run_copy(drawlive *r, const drawlive_step *a, const drawlive_step *b,
 }
 
 /* the step's own start state, then the copy's drawing from where the step begins (its first phase) */
-static const interp_rec *step_marks(const drawlive_step *s)      /* the step's last 'W', or NULL */
+static const interp_rec *step_marks(const drawlive_step *s)      /* the step's last map record, or NULL */
 {
-    for (int i = s ? s->nrec : 0; i-- > 0;) if (s->rec[i].kind == 'W') return &s->rec[i];
+    for (int i = s ? s->nrec : 0; i-- > 0;) if (s->rec[i].kind == MAP_MARKS_RECORD) return &s->rec[i];
     return NULL;
 }
 
@@ -602,7 +602,7 @@ static const uint8_t *draw_copy(drawlive *r, const drawlive_step *a, const drawl
     const interp_rec *wa = step_marks(a), *wb = step_marks(b);
     const int n = wa && wb ? map_marks_blend(wa->v, wa->n, wb->v, wb->n, t, 0, marks) : 0;
     for (int i = l->first; i < l->nrec; i++)
-        if (l->rec[i].kind == 'W') { l->rec[i].v = n ? marks : wa ? wa->v : NULL; l->rec[i].n = n ? n : wa ? wa->n : 0; }
+        if (l->rec[i].kind == MAP_MARKS_RECORD) { l->rec[i].v = n ? marks : wa ? wa->v : NULL; l->rec[i].n = n ? n : wa ? wa->n : 0; }
     return draw_recs(r, a, l->rec + l->first, l->nrec - l->first);
 }
 
@@ -746,7 +746,7 @@ static void replay_available(drawlive *r, const drawfeed_frame *fr)
             /* R54: the snapshot list is fed every record, except that a run of light records (the weapon box's outline edges B and L, library lines and their
              * state N, n, X, K, blits C, sprites S, the panel record p, text T, H) is held back until a heavy record (a fill, a span, a seed...) releases it.
              * At 'h' the list stands just before the light run that ends there: each picture replays from it, interpolated (27 Nov dump at the hit). */
-            const int light = kind == 'N' || kind == 'n' || kind == 'X' || kind == 'K' || kind == 'T' || kind == 'L' || kind == 'B' || kind == 'C' || kind == 'S' || kind == 'p' || kind == 'H' || kind == 'W';
+            const int light = kind == 'N' || kind == 'n' || kind == 'X' || kind == 'K' || kind == 'T' || kind == 'L' || kind == 'B' || kind == 'C' || kind == 'S' || kind == 'p' || kind == 'H' || kind == 'W' || kind == MAP_MARKS_RECORD;
             if (kind == 'h') {
                 r->pending_prehud_from = r->nheld ? r->held_ord[0] : r->pending_ord;
                 r->pending_prehud_have = 1; r->pending_prehud_building = 0;

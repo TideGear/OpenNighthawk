@@ -3674,6 +3674,7 @@ int main(int argc, char **argv)
         uint64_t older = 0, newer = 0;
         int fine_ready = 0;
         int flight_clear = 0;
+        int flight_copy = 0;
         if (g_replay == 2) {
             present_capture(&H.m, &H.frame);
             flight_clear = g_hook_flight && present_graphics_cleared(&H.frame);
@@ -3754,6 +3755,7 @@ int main(int argc, char **argv)
                     g_present_plan_age = H.m.cpu.icount >= g_pw.plan_clock ? H.m.cpu.icount - g_pw.plan_clock : 0;
                     got = g_pw.got;
                     if (got) {
+                        flight_copy = g_live.shown_copy;
                         memcpy(H.frame.vram, g_pw.frame.vram, sizeof H.frame.vram);
                         memcpy(H.frame.dac, g_pw.frame.dac, sizeof H.frame.dac);
                         H.frame.text = g_pw.frame.text;
@@ -4095,6 +4097,7 @@ int main(int argc, char **argv)
                 if (H.m.ips && !H.frame.text) drawfeed_flush_stale(&g_feed, H.m.cpu.icount, H.m.ips / 8);
                 drawlive_update(&g_live, &g_feed);
                 got = drawlive_present_interp(&g_live, &H.m, &H.frame);
+                flight_copy = g_live.shown_copy;
                 g_fine = remaster_apply(g_live.shown_hi);
                 const drawlive_step *a, *b;
                 drawlive_steps(&g_live, &a, &b);
@@ -4133,7 +4136,11 @@ int main(int argc, char **argv)
              * Converting and uploading a separate 4:3 texture here would be
              * unused work whenever that complete wide picture is displayed. */
             const int wide_ready = wide_make(ren, aspect);
-            if (wide_ready && (!want_start_hold || vgame_start_ready(older, newer, t_shown))) {
+            /* Extra scenery belongs to the render copy. The live scene can make
+             * a valid wide picture before the first copy is available. */
+            if (wide_ready && (!want_start_hold ||
+                               (vgame_start_ready(older, newer, t_shown) &&
+                                (flight_copy || draw_distance_units(g_draw_choice) == 0)))) {
                 g_vgame_start_hold = 0;
                 show = g_wshow ? g_wshow : g_wtex; w = g_ww; h = g_wh; wide = 1;
             } else if (want_start_hold && g_vgame_start_hold) {

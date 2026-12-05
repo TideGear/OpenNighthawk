@@ -42,7 +42,7 @@ typedef struct {
 typedef struct {
     f117_observer  obs;           /* observe_set(&feed->obs) */
     const uint8_t *mem;           /* guest memory, read at each frame's close */
-    map_marks      marks;         /* the cockpit map's moving marks, collected for 'W' */
+    map_marks      marks;         /* the cockpit map's moving marks */
     const machine_t *marker_machine; /* read only on the observer thread, for R61 line provenance */
     drawfeed_frame frame[DRAWFEED_FRAMES];
     unsigned       head, count;   /* the oldest closed frame and how many are closed */

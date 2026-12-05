@@ -2,6 +2,8 @@
  * staged text/fonts, sprites and tick tables. Oracle: original instructions
  * from the owner's generated MGRAPHIC module, not another replay rule. */
 #include "drawlist.h"
+#include "hud_cover.h"
+#include "hud_overlay.h"
 #include "recomp_gen.h"
 #include <stdio.h>
 #include <string.h>
@@ -140,6 +142,11 @@ int main(void)
     for(unsigned x=0;x<sizeof pos/sizeof *pos;x++)for(unsigned y=0;y<sizeof pos/sizeof *pos;y++)
         for(unsigned wi=0;wi<sizeof sizes/sizeof *sizes;wi++)for(unsigned hi=0;hi<sizeof sizes/sizeof *sizes;hi++)
             if(!scaled_sprite(pos[x],pos[y],sizes[wi],sizes[hi]))return 1;
+    drawlist_set_scale(&d, 3);
+    hud_overlay_map_triangle(1);
+    if (!scaled_sprite(21, 11, 6, 6)) return 1;
+    hud_overlay_map_triangle(0);
+    drawlist_set_scale(&d, 1);
     for(int side=0;side<=2;side+=2)for(int cl=0;cl<2;cl++)for(int dl=-1;dl<=1;dl++)
         for(int row=1;row<=40;row+=13)for(int high=20;high<=40;high+=20)
             if(!ticks(side,cl,dl,row,3,high))return 1;

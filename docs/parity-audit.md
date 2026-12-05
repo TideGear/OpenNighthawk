@@ -268,3 +268,31 @@ never a release point, so the slice schedule cannot move it
   machine hash changes from `0e01e124b129d6d3` to `dd47aec12ff0547b`; the
   first million-clock checkpoint that differs is 3,000,000 (startup, sound
   driver setup). Likely calibration state only, not traced further.
+
+### Final route and replay checks on 5 December
+
+The all-target build that includes R89 and the R87 record-tag fix ran
+`tools/build_recomp.py --parity-only --no-lockstep --jobs 24`: all 62
+route pairs matched at their checkpoints and final hashes. All 62
+interpreter runs were fresh. No matched routine ran past its event limit.
+Runner SHA-256 was `18cb17463e235d6edd056d4838314e456b14533d5c34a05204e6cf74d08afc8f`.
+
+With the renderer gate environment loaded, `guards.sh statehash` stopped
+in `VGAME.EXE` at 4,800,000,000 and returned `dd47aec12ff0547b` in both
+engines at Near and Maximum. After the all-target build, CTest excluding
+`func_lockstep` passed all 862 tests. The route result, state hashes and CTest
+output are in `private/renderer-bench/goal-probe-a78baa42`.
+
+The unsharded `func_lockstep.exe --states 2000` on the final binaries
+compared 5,615,865 states across 2,600 routines with zero mismatches.
+Original code completed 1,724,431 of the compared states. The harness
+skipped 442,816 states, with 21 stopped by the prefix-run guard as logged
+in `unsharded.txt`. The executable's SHA-256 was
+`6555d591c8aa2cefd5aaae2ae1abb402850bfdd09a6d4472e0ae1fc58bc28b67`,
+also verified after the all-target build.
+
+The `presentation_check.py --mode rerun` repeat with `F117R_SLICE=271828`
+passed all eight combinations of `airair_type7`, `camera_gradients`,
+`display_tour` and `hud_layout_toggle` at scales 4 and 9. It checked guest
+checkpoints, exact original frame endpoints and render-copy isolation against
+the fresh interpreter routes above.

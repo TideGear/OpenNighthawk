@@ -68,7 +68,7 @@ typedef struct {
     uint16_t  pcover_seg;         /* the page the panel's fine items were drawn on */
     hud_map   map;                /* the map arrow's state ('m'), while map_valid */
     int       map_valid;
-    int       marks;              /* 'W' records draw the map's moving marks, the arrow included */
+    int       marks;              /* the map record draws moving marks, including the arrow */
     /* what the HUD did, for reports */
     uint64_t  passes, drawn, no_ticks, no_font, no_page, mismatched, replaced, kept, unsupported, leaked, panel_replaced;
     uint64_t  panel_passes, panel_drawn, panel_missed, panel_no_art, art_changed, map_drawn, map_kept;
