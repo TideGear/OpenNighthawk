@@ -363,7 +363,7 @@ address or replay clock. Six hidden 4K trials on `651c46d` replayed `full_cycle`
 from 2.241 G, crossed VGAME entry at 2,326,676,500 and stopped at 2.5 G with
 hash `798a8252bfa0d64a`. Pipeline, Stage 2 and hardware raster were enabled.
 Three trials used fixed replay cadence and three used variable cadence. All
-six exited with code zero. The fault remains unreproduced. Evidence is in
+six exited with code zero. The fault remains unreproduced. The note first appears in the 3 December handoff without a date; the only recorded Stage 2 pipeline crashes are the two threading defects found with `F117_CRASH_TRACE` and fixed on 15 November (main-thread compose beside the setup thread, and an in-flight GPU buffer set). It is closed as likely one of those (owner, 4 December). Evidence is in
 `private/step6/remaining-mission-start-9kd2ythv`.
 
 
@@ -390,3 +390,24 @@ establishes the margin overlay's footprint and a difference from the turned
 copy. It still needs a native draw trace to tell whether the game's sprite
 was culled or the fine compositor lost it. Evidence is in
 `private/step6/remaining-puff-controls` and `remaining-puff-*-compare`.
+
+Follow-up the same evening, with temporary probes since removed. A hook on
+VGAME `1AE9` in the turned copy logged 452 sprite draws, among them the
+expected puffs at x 111, y 151–152 with sizes 1 and 2 in the frame the picture
+uses, so the game does not cull them. The margin overlay's decode, the
+drawlist's `scaled_sprite` and the matched MGRAPHIC `0C95` blitter use the same
+start values, error terms and source advances, so the overlay's two pixels
+(colours 74 and 75 at x 111, y 150–151) are what the blitter would paint. With
+CPU composition, the drawlist page's last writes at those pixels carry span,
+coarse-HUD and unheld-blit tags and finally the band tag 242; no
+`DT_SPRITE_RLE` write reaches them. The whole replay window delivered no `W`
+(scaled sprite) record to `scaled_sprite` at all, live picture included. The
+matched `compose_draw_sprite` (`1AE9`) passes the sprite to the graphics thunk
+at `1E42:0188`; why that call yields no `W` record is not yet traced. Remastered's own fine puff path
+(`fx_precise`, `rerun.c`) covers only views without `[C0A6]` bit 7, and this
+sample is an outside view. The likely consequence is that Remastered draws no
+game puff inside the 4:3 area of outside views, while the margin overlay does.
+**Blocker:** an on-screen outside-view puff sample to compare with the
+Original. Emitting at the aircraft (`F117_EMIT_PUFFS=3635000000:37BC0:0:0`)
+put no visible puff in either picture at 3.701 G
+(`D:/F117A-Scratch-Files/puff-onscreen-*`).

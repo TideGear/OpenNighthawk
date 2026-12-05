@@ -30,10 +30,10 @@ Replay each flight with its own sound setup (same file), or it plays out differe
 
 **Also open:**
 
-- Route gate: on `651c46d` one divergence (`setup_calibration`); on `351d5f2` (PIT fix) all 62 route pairs are identical (`private/step6/remaining_route_351d5f2_20261204.txt`). Unsharded `func_lockstep` without the time limit on `651c46d`: 2,600 routines, 5,615,865 states, 0 mismatching (`remaining_unsharded_20261204.txt`); repeat on the integrated build pending.
-- `tools/presentation_check.py` over all routes with random slices (`F117R_SLICE=SEED`) has not run.
-- R84/R85 share a held PIT IRQ0 deadline omitted by the scheduler. The fix matches 4,108 checkpoints and eight final hashes across engines and two slice schedules. Full gates pending. See `docs/parity-audit.md`.
-- Stage 2 pipeline mission-start crash (0xC0000005): six hidden trials on `651c46d` reached 2.5 G cleanly. The original fault address and replay clock are missing.
+- Replay checks done 4 Dec (evidence `private/step6/remaining_*`, `docs/parity-audit.md`): route gate on `351d5f2` 62/62 identical (`651c46d` had one divergence, `setup_calibration`); unsharded `func_lockstep` on `a5381bf` 2,600 routines, 0 mismatching; all-route `presentation_check.py` exact 126/126 with `F117R_SLICE=271828` and `314159`.
+- A3: fast-path target box fixed (R86, eef6b89); other scanner flags to re-check after the next gate. Smoke: R87 open (renderer-audit, exterior smoke follow-up). Precipitation: likely absent from the game.
+- R84/R85: held PIT IRQ0 deadline fix verified by the route gate and lockstep above; renderer gate pending.
+- Stage 2 mission-start crash (0xC0000005): closed as likely one of the two threading crashes fixed 15 Nov (owner); six hidden trials clean.
 - PC-speaker and Roland training recordings now reach flight and debrief. Both replay with identical device logs and final interpreter hashes, and both produce in-flight PCM. See `docs/sound-code-proof.md`.
 
 **The seven test flights** (`private/partb/flicker/scan.sh` has their clocks):

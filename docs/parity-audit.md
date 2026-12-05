@@ -233,8 +233,11 @@ and the old recompiler hash was `0edb7c8f1224ad49`. The integrated runner's
 focused repeat matched both engines at all thirty 5,000,000-clock checkpoints
 and ended at `6f605752459024a4`. The integrated route gate on `351d5f2` then ran all 62 route pairs with
 identical final hashes, `setup_calibration` included
-(`remaining_route_351d5f2_20261204.txt`). The integrated renderer gate is
-pending. Evidence is in `remaining_route_651c46d_20261204.txt`,
+(`remaining_route_351d5f2_20261204.txt`). Unsharded `func_lockstep` with no
+time limit on `a5381bf` compared 2,600 routines and 5,615,865 states with
+0 mismatching. The all-route `presentation_check.py` was exact for 126 of
+126 runs with `F117R_SLICE=271828` and again with `314159`. The integrated
+renderer gate is pending. Evidence is in `remaining_route_651c46d_20261204.txt`,
 `remaining-setup-calibration-351d5f2`, `remaining_irq_integrated_october.jsonl`
 and `private/step6/remaining_irq_full_seed_*.jsonl`,
 `remaining-replay-audio-0f54k6j4` and `remaining_irq_red`.
