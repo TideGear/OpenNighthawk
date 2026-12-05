@@ -237,7 +237,34 @@ identical final hashes, `setup_calibration` included
 time limit on `a5381bf` compared 2,600 routines and 5,615,865 states with
 0 mismatching. The all-route `presentation_check.py` was exact for 126 of
 126 runs with `F117R_SLICE=271828` and again with `314159`. The integrated
-renderer gate is pending. Evidence is in `remaining_route_651c46d_20261204.txt`,
+renderer gate on `f2412d2` then failed (R88 below). Evidence is in `remaining_route_651c46d_20261204.txt`,
 `remaining-setup-calibration-351d5f2`, `remaining_irq_integrated_october.jsonl`
 and `private/step6/remaining_irq_full_seed_*.jsonl`,
 `remaining-replay-audio-0f54k6j4` and `remaining_irq_red`.
+
+## R88: the held IRQ0 is taken at a device event
+
+The `f2412d2` renderer gate (`private/step6/gate_f2412d2.txt`) printed no
+picture hashes: with the 25-clock deadline the runway bench recording
+(`session-20261103-154444`) ended in `END.EXE` by 4.8 G, while its mouse input
+runs to 6.07 G. Reverting `pc.c` restored the pictures. The statehash guard
+passed because both of its engines shared the change. Recordings from 5 October
+to 4 December were made when the run loop took the held interrupt at whatever
+boundary came after the deadline. The hold models DOSBox, which takes it at
+its next slice end (comment in `pc_io_write`).
+
+`pc_events` now releases a held IRQ0 only at a device event at or after the
+deadline (PIT edge, vsync, scanout, OPL schedule, keyboard or input record),
+and `pc_next_event` no longer stops for the deadline. A host run boundary is
+never a release point, so the slice schedule cannot move it
+(`pit_control_irq_deadline` tests both). Results on the fix:
+
+- All eight October recordings: interpreter and recompiler agree at all 4,108
+  checkpoints and eight final hashes, with default slicing and with
+  `F117R_SLICE=271828` (`private/step6/remaining-replay-audio-i7hseh3s`,
+  `-i4lc8rs1`; one recompiler rerun after an interrupted run).
+- Runway bench: GPU picture checksums at near, far and maximum (901 each,
+  3.9-4.8 G) are identical between the old rule and the new rule. The final
+  machine hash changes from `0e01e124b129d6d3` to `dd47aec12ff0547b`; the
+  first million-clock checkpoint that differs is 3,000,000 (startup, sound
+  driver setup). Likely calibration state only, not traced further.

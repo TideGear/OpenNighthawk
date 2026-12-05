@@ -119,10 +119,10 @@ int main(void)
     CHECK(interp_inbetween(af,af,NULL,0,&moved,&skeleton,NULL) == 1);
     const interp_marker_view camera = {
         .matrix = {{1,0,0},{0,1,0},{0,0,1}},
-        .eye = {1000,2000}, .height = 100, .origin = {159,52}, .valid = 1
+        .eye = {1000,2000}, .height = 124, .valid = 1
     };
     interp_project_markers(&moved, &camera);
-    CHECK(moved.n == 1 && moved.rec[0].v[8] == 169*65536 && moved.rec[0].v[9] == 57*65536);
+    CHECK(moved.n == 1 && moved.rec[0].v[8] == 170*65536 + 32768 && moved.rec[0].v[9] == 57*65536 + 32768);
     CHECK(stationary[8] == 120*65536 && stationary[9] == 60*65536);
     CHECK(!memcmp(moved.rec[0].v, stationary, 8*sizeof(int32_t)));
     interp_list_free(&moved);
@@ -136,22 +136,22 @@ int main(void)
     const int words = moved.pool_n;
     const interp_marker_view rolled = {
         .matrix = {{0,-1,0},{1,0,0},{0,0,1}},
-        .eye = {1000,2000}, .height = 100, .origin = {159,52}, .valid = 1
+        .eye = {1000,2000}, .height = 124, .valid = 1
     };
     interp_project_markers(&moved, &rolled);
-    CHECK(moved.pool_n == words && moved.rec[0].v[8] == 154*65536 && moved.rec[0].v[9] == 62*65536);
+    CHECK(moved.pool_n == words && moved.rec[0].v[8] == 155*65536 + 32768 && moved.rec[0].v[9] == 62*65536 + 32768);
     interp_list_free(&moved); interp_pairing_free(pair); interp_frame_free(af);
 
     /* Source-view reprojection adds camera translation after transforming the
      * world point; it cannot be folded into the source's eye coordinates. */
     const interp_marker_view shifted = {
         .matrix = {{1,0,0},{0,1,0},{0,0,1}}, .shift = {1, -1, 0},
-        .eye = {1000,2000}, .height = 100, .origin = {159,52}, .valid = 1
+        .eye = {1000,2000}, .height = 124, .valid = 1
     };
     af = interp_parse(still,1); CHECK(af);
     CHECK(interp_inbetween(af,af,NULL,0,&moved,&skeleton,NULL) == 1);
     interp_project_markers(&moved, &shifted);
-    CHECK(moved.rec[0].v[8] == 170*65536 && moved.rec[0].v[9] == 56*65536);
+    CHECK(moved.rec[0].v[8] == 171*65536 + 32768 && moved.rec[0].v[9] == 56*65536 + 32768);
     interp_list_free(&moved); interp_frame_free(af);
 
     /* The steering diamond uses its own world point through the same
@@ -160,25 +160,26 @@ int main(void)
     af = interp_parse(still,1); CHECK(af);
     CHECK(interp_inbetween(af,af,NULL,0,&moved,&skeleton,NULL) == 1);
     interp_project_markers(&moved, &camera);
-    CHECK(moved.rec[0].v[8] == 169*65536 && moved.rec[0].v[9] == 57*65536);
+    CHECK(moved.rec[0].v[8] == 170*65536 + 32768 && moved.rec[0].v[9] == 57*65536 + 32768);
     interp_list_free(&moved); interp_frame_free(af);
 
     /* Compact mode ([294B] != 0) carries doubled z-scale in the scene camera
-     * and origin (159, 60), halving projected offsets cleanly. */
+     * and B5DC origin (160, 60), halving projected offsets cleanly. Height
+     * 124 puts the point 5 above the [2DF4] altitude (eye 124 - 18h). */
     int32_t compact_rec[INTERP_MARKER_WORDS];
     memcpy(compact_rec, stationary, sizeof compact_rec);
     compact_rec[7] = 0xA335; compact_rec[16] = 3;
     const interp_rec comp_arr[] = {{'N',0,compact_rec,INTERP_MARKER_WORDS}};
     const interp_marker_view compact_cam = {
         .matrix = {{1,0,0},{0,1,0},{0,0,2}},
-        .eye = {1000,2000}, .height = 100, .origin = {159,60}, .compact = 1, .valid = 1
+        .eye = {1000,2000}, .height = 124, .compact = 1, .valid = 1
     };
     af = interp_parse(comp_arr,1); CHECK(af);
     CHECK(interp_inbetween(af,af,NULL,0,&moved,&skeleton,NULL) == 1);
     interp_project_markers(&moved, &camera); /* mismatched mode leaves record unchanged */
     CHECK(moved.rec[0].v[8] == 120*65536 && moved.rec[0].v[9] == 60*65536);
     interp_project_markers(&moved, &compact_cam);
-    CHECK(moved.rec[0].v[8] == 164*65536 && moved.rec[0].v[9] == 62*65536 + 32768);
+    CHECK(moved.rec[0].v[8] == 165*65536 + 32768 && moved.rec[0].v[9] == 63*65536);
     interp_list_free(&moved); interp_frame_free(af);
 
     /* Moving air markers interpolate their world point between steps before
@@ -194,7 +195,7 @@ int main(void)
     CHECK(interp_inbetween(af,bf,pair,0.5,&moved,&skeleton,NULL) == 1);
     CHECK(moved.rec[0].v[17] == 1020 && moved.rec[0].v[19] == 110);
     interp_project_markers(&moved, &camera);
-    CHECK(moved.rec[0].v[8] == 179*65536 && moved.rec[0].v[9] == 62*65536);
+    CHECK(moved.rec[0].v[8] == 180*65536 + 32768 && moved.rec[0].v[9] == 62*65536 + 32768);
     interp_list_free(&moved); interp_pairing_free(pair); interp_frame_free(bf);
     air_b[16] = 2 | (2 << 2);
     bf = interp_parse(air_bb,1); CHECK(bf);

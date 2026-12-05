@@ -5,7 +5,7 @@
 #   guards.sh baseline                         (re)write that baseline from the current build
 #   guards.sh statehash                        the replay's final machine hash, the current build against the interpreter
 # A speed change is accepted only when every distance prints IDENTICAL and the two final hashes agree
-# (the hash of the replay is 0e01e124b129d6d3 as of 3 December 2026, the interpreter's).
+# (the hash of the replay is dd47aec12ff0547b as of 4 December 2026 (R88), the interpreter's; 0e01e124b129d6d3 before R88, same 901 pictures per distance).
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=${F117_REPO:-$(cd "$HERE/../.." && pwd)}
 WORK=${BENCH_WORK:-$HOME/f117-bench}
@@ -57,6 +57,13 @@ case "$1" in
           exit 1
         fi
         echo "$b $d: $final"
+        # Agreement alone passed a replay that left the flight early (R88, 4 December 2026: both engines shared a
+        # scheduler change and ended in END.EXE), so the recorded flight's own final hash is required as well.
+        expect=${STATEHASH_EXPECT:-dd47aec12ff0547b}
+        case "$final" in
+          *"final hash $expect"*) ;;
+          *) echo "$b $d: FAILED (final hash differs from the recorded flight's $expect; STATEHASH_EXPECT names another)" >&2; exit 1 ;;
+        esac
       done
     done ;;
   *) echo "usage: guards.sh baseline | checksums TAG [NAME=value ...] | statehash"; exit 2 ;;

@@ -1020,9 +1020,6 @@ static void input_poll(machine_t *m)
 uint64_t pc_next_event(machine_t *m)
 {
     uint64_t t = m->irq0_next;
-    /* The fallback deadline for a held PIT-control IRQ must end a slice
-     * even when no counter edge or other device event is due yet. */
-    if (m->irq0_held && m->irq0_hold_until < t) t = m->irq0_hold_until;
     if (m->vsync_next < t) t = m->vsync_next;
     if (m->opl_sched_i < m->opl_sched_n && m->opl_sched[m->opl_sched_i].at < t) t = m->opl_sched[m->opl_sched_i].at;
     if (m->video_mode == 0x13 && m->frame_len && m->scan_next < t) t = m->scan_next;
@@ -1078,9 +1075,15 @@ void pc_events(machine_t *m)
 {
     cpu_t *c = &m->cpu;
     const uint64_t now = c->icount;
+    /* A held PIT-control IRQ0 (see pc_io_write) is taken, failing an STI, at
+     * the first device event at or after its fallback deadline: DOSBox takes
+     * it at its next slice end, never at a host's arbitrary run boundary, so
+     * the release cannot depend on how a host or engine slices the run.
+     * Recordings since 5 Oct were made with this boundary (R84, R85, R88). */
+    const int device_due = m->irq0_held && now >= m->irq0_hold_until && now >= pc_next_event(m);
     input_poll(m);
     opl_sched_issue(m, now);
-    if (m->irq0_held && now >= m->irq0_hold_until) pc_release_irq0(m);
+    if (device_due) pc_release_irq0(m);
     while (now >= m->irq0_next) {
         pic_raise(m, 0);
         pit0_schedule(m);

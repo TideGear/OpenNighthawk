@@ -9,32 +9,39 @@ Every owner report is a row in [docs/owner-issues.md](docs/owner-issues.md): rea
 agrees. Renderer measurements are at the end of [docs/gpu-compositor.md](docs/gpu-compositor.md), the margin facts in
 [docs/wide-margin-audit.md](docs/wide-margin-audit.md). Scores: `py tools/progress.py --title`.
 
-**Phase 2 is complete.** P1 and P2v3 are 100.00%. P2v3 counts every code byte; a matched byte that only a fixture runs needs a
-reviewed reason in `docs/reference-reviewed.tsv`. After any change to matched code, refresh the census before trusting `--title`.
+**Phase 2 is complete.** P1 and P2v3 are 100.00%. A fixture-only matched byte needs a reason in
+`docs/reference-reviewed.tsv`. After any change to matched code, refresh the census before trusting `--title`.
 
-**In progress, in this order:**
+**Start here (4 Dec, 23:00).** The active goal is in `docs/goal.md` (R72 follow-ups, replays, R39 4K/60).
 
-1. **Hardware drawing is the default** (3 December, the owner's yes after full-screen timing: busy flights 47 to 57 pictures a second;
-   `docs/gpu-compositor.md`, last section). `F117_HW_RASTER=0` turns it off; the picture guards and the gate's live and shot checks pin it off, because they check
-   the exact compositor. The renderer gate's state check now compares with the interpreter, and the picture baselines were rewritten (`docs/renderer-audit.md`).
-2. **Renderer audit (R72) closed.** See `docs/renderer-audit.md` for traced causes, paired pictures and coverage limits. The 17:25 build gave **GATE-PASS** at 17:57 in `private/step6/codex_r72_final_20261204.txt`. All 31 ONTests runtime files match.
-3. **Open rows in the issue list.** R64, R65, R67 to R71 and R73 to R75 wait for the owner's look.
+1. **The renderer gate is red: the picture baseline no longer reproduces.** After R88 (item 2), the picture guards
+   (CPU and GPU, 3.9-4.8 G) differ from `private/renderer-bench/baseline-farair` (written 15:39) on every frame: near
+   3900016397 gives `f63f1a1be064c3fb`, the baseline `1ac75450abab3eab`. **It is not a code change:** the exact 17:25 exe kept in
+   Desktop\ONTests, which passed the gate at 17:57 (`private/step6/codex_r72_final_20261204.txt`), now gives the new hashes, and so
+   does the 651c46d source. Ruled out: shaders, GPU driver, AppData settings, F117*/SDL variables, bench session, ini, save. Machine state is unchanged (the pre-R88 rule still ends at `0e01e124b129d6d3`).
+   Next: find which presentation input changed after 17:31 (a file beside the exe, a cache, the date); compare an
+   `F117_PRESENT_SHOTS` picture at 3900016397. Never rewrite the baseline before the cause is known. Short repro (CPU, about 90 s):
+   `F117_DECAL_SIMPLE=0 F117_HW_RASTER=0 BENCH_WORK=D:/F117A-Scratch-Files/short EXITAT=3902000000 tools/renderer_bench/bench.sh n near F117_REPLAY_FIXED_CADENCE=1 F117_PRESENT_HASH_FROM=3900000000 F117_REMASTER_THREADS=8`
+2. **R88 (committed with this handoff).** R84/R85's exact 25-clock IRQ0 deadline broke recordings since 5 October
+   (the bench flight crashed; the f2412d2 gate captured no pictures). A held IRQ0 is now taken at the first device
+   event after its deadline: October recordings agree across engines and slicings, bench pictures equal the old rule's, and the
+   bench final hash is now `dd47aec12ff0547b`, which `guards.sh statehash` requires (`docs/parity-audit.md`, R88).
+3. **CI** failed on eef6b89 and f2412d2: `tests/test_present_lines.c` still used the removed marker `origin` field. Fixed here.
+   Lesson: after a struct change, build all targets before ctest.
+4. **Owner review:** R64, R65, R67, R69 to R71, R73 to R77, R79 and R81 to R83, R86 (ONShots has before/after stills for most;
+   R64, R65, R67, R69, R70, R71 and R76 have none labelled).
 
-**Renderer evidence** (`docs/renderer-audit.md`): fixed A2 outside tracers, A11 mission-end clear, A12 landing weapon-box wrap and R80 audit-tool width. Eleven fresh measured recordings cover eight more theatres, day/night, two mission boundaries and 18 turned margin sides. Precipitation and fine exterior puff/blast margins lack verified samples.
-The isolated A10 gate failed four picture guards. The shader control proved the intended changes. A10 gave **GATE-PASS** at 16:41 after the baselines were corrected.
-A3 is separate: 168 pictures per mode, 23 transient flags, 8 steady texture flags and one flash patch.
-Replay each flight with its own sound setup (same file), or it plays out differently. Take the Original's picture too before blaming Remastered:
-`D:/F117A-Scratch-Files/partb1203/o2.sh FLIGHT CLOCK original|enhanced|remastered TAG`. The sweep's captures are in `D:/F117A-Scratch-Files/audit-codex`.
+**Remaining goal work after the gate is green:** rerun the route gate and unsharded `func_lockstep` on the final build (both last ran
+before R88); the opt-in A3 scan (`GATE_SCAN=1`; flags 8.10, 14.10, 6.10/6.60, 2.25 G); R87 exterior smoke (no W record from the
+1E42:0188 sprite thunk, untraced); R39 hidden 4K rebaseline and CPU/GPU diagnosis, then the acceptance matrix (ask before visible
+runs); full gate alone, ONTests refresh and hash check, `docs/goal.md`.
+
+**Hardware drawing is the default** (owner, 3 Dec); `F117_HW_RASTER=0` turns it off and the guards pin it off (exact compositor).
+**Renderer evidence** (`docs/renderer-audit.md`): R72 closed; precipitation likely absent. Replay each flight with
+its own sound setup (same file), and take the Original's picture before blaming Remastered:
+`D:/F117A-Scratch-Files/partb1203/o2.sh FLIGHT CLOCK original|enhanced|remastered TAG`.
 
 **Staging a view:** merge key records in clock order into a copy of a recording's `input.log` (Shift+F2: `K <clock> 2A`, `3C`, then `BC`, `AA`).
-
-**Also open:**
-
-- Replay checks done 4 Dec (evidence `private/step6/remaining_*`, `docs/parity-audit.md`): route gate on `351d5f2` 62/62 identical (`651c46d` had one divergence, `setup_calibration`); unsharded `func_lockstep` on `a5381bf` 2,600 routines, 0 mismatching; all-route `presentation_check.py` exact 126/126 with `F117R_SLICE=271828` and `314159`.
-- A3: fast-path target box fixed (R86, eef6b89); other scanner flags to re-check after the next gate. Smoke: R87 open (renderer-audit, exterior smoke follow-up). Precipitation: likely absent from the game.
-- R84/R85: held PIT IRQ0 deadline fix verified by the route gate and lockstep above; renderer gate pending.
-- Stage 2 mission-start crash (0xC0000005): closed as likely one of the two threading crashes fixed 15 Nov (owner); six hidden trials clean.
-- PC-speaker and Roland training recordings now reach flight and debrief. Both replay with identical device logs and final interpreter hashes, and both produce in-flight PCM. See `docs/sound-code-proof.md`.
 
 **The seven test flights** (`private/partb/flicker/scan.sh` has their clocks):
 

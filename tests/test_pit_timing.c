@@ -31,9 +31,23 @@ int main(void)
         fprintf(stderr, "PIT IRQ released before its deadline\n");
         return 1;
     }
+    /* Past the deadline, a host's run boundary is not a device event: the
+     * interrupt stays held, however the run is sliced. */
     machine_run(&machine, deadline + 5);
+    machine_run(&machine, deadline + 400);
+    if (!machine.irq0_held || (machine.pic_irr & 1)) {
+        fprintf(stderr, "PIT IRQ released at a host run boundary\n");
+        return 1;
+    }
+    /* The next device event (vsync at 2000) takes it. */
+    machine_run(&machine, 1999);
+    if (!machine.irq0_held) {
+        fprintf(stderr, "PIT IRQ released before the next device event\n");
+        return 1;
+    }
+    machine_run(&machine, 2001);
     if (machine.irq0_held || !(machine.pic_irr & 1)) {
-        fprintf(stderr, "PIT IRQ still held after its deadline\n");
+        fprintf(stderr, "PIT IRQ still held after the next device event\n");
         return 1;
     }
     return 0;
