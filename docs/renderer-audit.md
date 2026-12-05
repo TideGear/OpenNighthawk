@@ -263,7 +263,11 @@ measured, R73).
   describe the training day/night toggle, and the matched palette and horizon
   paths account for that measured transition. The manual, matched control
   paths and sampled theatre routes yielded no precipitation trigger or clock
-  to replay. The exterior tracer is covered by A2. No measured native turned view put a live exterior smoke puff or blast into the matching margin, so their fine margin pictures remain unverified. A3's measured opt-in flicker has its own result. A8 is settled by the owner's draw-distance decision.
+  to replay. On 4 December the matched code (every code byte, P2v3 100%) has
+no routine or comment naming weather, rain, snow, cloud or visibility, and a
+string search of every installed file found none either (packed files may
+hide text). The game likely has no precipitation to draw; the blocker is that
+no such state exists to stage. The exterior tracer is covered by A2. No measured native turned view put a live exterior smoke puff or blast into the matching margin, so their fine margin pictures remain unverified. A3's measured opt-in flicker has its own result. A8 is settled by the owner's draw-distance decision.
 
 ## The widescreen margins (4 December 2026)
 
@@ -324,9 +328,29 @@ Stage 2 plus pipeline, independent of raster mode. All 24 Stage 2 trace
 records used the intended interval. Pairing the fast crop with the
 default two captures earlier reduced the interpolation delta to 0.0084–0.0167,
 yet 21 of 21 same-endpoint pairs still differed in each crop. These controls
-isolate the 7.10 G change to the Stage 2 plus pipeline path. The individual
-HUD or view decision still needs isolation. See
+isolate the 7.10 G change to the Stage 2 plus pipeline path. See
 `private/step6/remaining_a3_controls_results.txt`.
+
+**Cause found and fixed (R86).** Two more Stage 2 controls each removed the
+change: `F117_STAGE2_TARGET_VIEW=0` (A-B-A 0 and 12) and
+`F117_HUD_MARKERS_SCENE=0` (0 and 9). Stage 2 placed the scenery exactly
+where the default path does (best whole-frame shift 0, 0 at four pictures),
+but the HUD target box around the A9DD ground target sat 7–8 half-size
+pixels left and 1–2 up. `F117_MARKER_AUDIT` showed the target-view marker
+1.53–1.69 game pixels left and 0.41–0.50 up of the fine point the default
+path records. VGAME `B5DC` places its point at `(x << 8) / z + 0A0h` and
+`34h` (3Ch zoomed), measuring altitude from `[2DF4]`
+(`vgame_camera_effect_point`). `interp_project_markers` used the model
+origin `[8602]/[8604]` (159, 52), no half-pixel, and the scene eye `[B788]`,
+which the forward view sets to `[2DF4] + 18h` (VGAME `2FDE`). It now uses
+B5DC's origin and altitude. Over 184 audited markers the target-view point
+is within 0.13 game pixel of the default's (mean 0.0005). The rerun 7.10 G
+window has A-B-A 0 and 9 (was 96 and 106), and the box follows the controls'
+track. The target view is only switched on by the opt-in fast-path scripts, so
+the default picture is unchanged. Picture
+`Desktop/ONShots/20261204-a3-fastpath-target-box-before-after.png` (Original at
+7.100 G with the same replay settings). Evidence in
+`D:/F117A-Scratch-Files/a3-fix-cmp` and `a3-marker-audit-*`.
 
 At the 14.10 G hit, the flagged fast frame at 14,108,040,637 uses scene steps
 3308–3309 at fraction 0.1254. The default two captures earlier uses those steps

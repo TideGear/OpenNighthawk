@@ -3569,7 +3569,6 @@ static int s2_terrain_view(stage2_blend_job *j, const rerun_forward_view *view, 
         for (int axis = 0; axis < 3; axis++) marker_view->shift[axis] = j->view_shift[axis] / 256.0;
         memcpy(marker_view->eye, src->eye, sizeof src->eye);
         marker_view->height = src->height < 2 ? 2 : src->height;
-        memcpy(marker_view->origin, src->origin, sizeof src->origin);
         marker_view->compact = fabs(s2_col(src->cam, 2) - 1.0) > 0.05;
         marker_view->valid = 1;
     }

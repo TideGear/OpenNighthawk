@@ -884,10 +884,12 @@ void interp_project_markers(interp_list *list, const interp_marker_view *view)
         if (!(v[16] & 2) || (v[16] & 1) != (view->compact != 0)) continue; /* match scene compact mode */
         const int32_t *point = v + INTERP_MARKER_WORLD;
         /* Same east, height, reversed north axes as the native scene.
-         * The HUD record stores guest north, whose scene value is 1M-y. */
+         * The HUD record stores guest north, whose scene value is 1M-y.
+         * B5DC measures altitude from [2DF4]; the forward scene eye [B788]
+         * is [2DF4] + 18h (VGAME 2FDE), so the marker drops those 24 units. */
         const double world[3] = {
             (int32_t)((uint32_t)point[0] - view->eye[0]),
-            (double)point[2] - view->height,
+            (double)point[2] - (view->height - 24),
             (int32_t)((uint32_t)point[1] + view->eye[1] - 0x00100000u)
         };
         double p[3];
@@ -896,8 +898,11 @@ void interp_project_markers(interp_list *list, const interp_marker_view *view)
             p[axis] = m[0] * world[0] + m[1] * world[1] + m[2] * world[2] + view->shift[axis];
         }
         if (!(p[2] > 0.0)) continue;
-        const double x = view->origin[0] + 256.0 * p[0] / p[2];
-        const double y = view->origin[1] + 256.0 * p[1] / p[2];
+        /* B5DC's own screen origin (0A0h, and 34h or 3Ch zoomed), not the model
+         * origin [8602]/[8604]: the same fine point the default path records
+         * (fine_screen_point_camera), so the box keeps the Original's place. */
+        const double x = 160.0 + 0.5 + 256.0 * p[0] / p[2];
+        const double y = (view->compact ? 0x3C : 0x34) + 0.5 + 256.0 * p[1] / p[2];
         if (!(fabs(x) < 32760 && fabs(y) < 32760)) continue;
         if (audit && (v[7] != previous_source || v[16] != previous_key)) {
             fprintf(stderr, "[marker-scene] source %04X key %d record %llu from %.6f %.6f to %.6f %.6f point %d %d %d depth %.6f\n",
