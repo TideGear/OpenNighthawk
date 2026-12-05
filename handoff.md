@@ -32,9 +32,9 @@ Replay each flight with its own sound setup (same file), or it plays out differe
 
 - The route gate has not run since `ce090f1`, nor has the unsharded `func_lockstep` without its 5-minute limit. On 4 December the renderer gate's sharded lockstep passed and standalone `ctest -E func_lockstep` passed 861 of 861.
 - `tools/presentation_check.py` over all routes with random slices (`F117R_SLICE=SEED`) has not run.
-- Five sessions recorded on 3 to 5 October at `ips=9000000` still diverge on replay.
+- Five of eight 3 to 5 October sessions at `ips=9000000` diverge against the interpreter. The first unequal checkpoints bisect to Roland driver open or AdLib PIT calibration. See `docs/parity-audit.md` for the clocks and controls.
 - The fast path (Stage 2 with the pipeline) crashed once at a mission start (0xC0000005) and has not done so again.
-- No recorded route flies with the PC-speaker or Roland driver; recording some would let routes reach their flight sounds.
+- PC-speaker and Roland training recordings now reach flight and debrief. Both replay with identical device logs and final interpreter hashes, and both produce in-flight PCM. See `docs/sound-code-proof.md`.
 
 **The seven test flights** (`private/partb/flicker/scan.sh` has their clocks):
 

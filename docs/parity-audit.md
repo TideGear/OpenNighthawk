@@ -179,3 +179,28 @@ objectives). Still open:
   calibration, deadzones and control feel need hardware and a player.
 - MT-32 PCM needs a reference comparison with the supplied ROMs; the Roland
   boot route alone cannot validate rendered parity.
+
+## October replay divergence, reproduced on `651c46d`
+
+Replay all eight 3 and 5 October `ips=9000000` recordings from copies of their
+starting saves through one million clocks after the last input. Every log has
+the RTC and key/mouse records. Current interpreter output supplies the reference
+hashes. The three other recordings (`20261003-223440`, `20261005-223406`,
+`20261005-223513`) agree at every million-clock checkpoint and at the final clock.
+
+| Recording | First unequal million-clock checkpoint | Matched entry isolated by `F117R_MATCHED_LIMIT` |
+| --- | ---: | --- |
+| `20261003-223451` | 38,000,000 | `ASOUND.LOG 00FE`, AdLib PIT calibration |
+| `20261005-204515` | 37,000,000 | `RSOUND.LOG 05CC`, Roland driver open |
+| `20261005-205055` | 32,000,000 | `RSOUND.LOG 05CC`, Roland driver open |
+| `20261005-215625` | 30,000,000 | `RSOUND.LOG 05CC`, Roland driver open |
+| `20261005-215831` | 26,000,000 | `RSOUND.LOG 05CC`, Roland driver open |
+
+With all matched entries disabled for this diagnostic, the recompiler agrees
+with the interpreter at all five checkpoints. The adjacent entry-limit controls
+are 2143/2144 for AdLib and 590/591 for Roland. Each first coarse discrepancy
+has equal OPL, MIDI and speaker traces through that checkpoint. A sweep at
+1,000-clock intervals changes the slice schedule. It found an unequal boundary
+at 37,536,003 in the AdLib recording and did not reproduce the four Roland
+checkpoint differences. The exact first differing instruction and the repair
+still need proving.

@@ -30,3 +30,22 @@ The handler for 43 takes the first list when bit 0 of `cs:[2]` is set and the se
 ## Stop
 
 Id 0 is the stop request; every driver's handler for it silences its voices. The host now stops the Mac recordings on id 0 too (before, a Mac recording of a skipped cutscene's music kept playing).
+
+## PC-speaker and Roland flight recordings, 4 December
+
+On `651c46d`, recorded two complete training loops using the inputs in
+`tools/routes/full_cycle.args`, with SETUP answer 1 for PC speaker or 3 for
+Roland. Each recording enters `VGAME.EXE`, crashes the training aircraft,
+visits debrief and returns to `START.EXE`. Replaying each recorded input through
+the interpreter produces byte-identical speaker, MIDI and OPL logs and the
+same final machine hash as the recorded recompilation run at clock 4,000,000,000.
+Captures were rendered to 44.1 kHz stereo WAV with the app's `audio_render`
+path, including Munt with MT-32 control ROM 1.07 and seed 1 for Roland.
+
+| Driver | `VGAME.EXE` start and exit clocks | In-flight device records | Nonzero in-flight PCM samples | Final hash |
+| --- | --- | --- | ---: | --- |
+| PC speaker | 2,334,926,175 to 2,557,465,831 | 17,644 speaker | 1,343,590 / 2,180,886 | `98e780fca0494ca0` |
+| Roland | 2,331,336,859 to 2,556,695,198 | 2,045 MIDI and 13,049 speaker | 1,429,141 / 2,208,510 | `a93d117723a6c733` |
+
+Verification used the files and numerical PCM checks with no playback.
+Physical speaker and MT-32 comparison remain open.
