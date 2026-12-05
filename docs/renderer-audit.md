@@ -151,10 +151,11 @@ The audit tool's `--input-log` selects a staged log with the chosen flight's sta
   the game's own dot (game pixel 177, 121, with `F117_WIDE_FAR_AIRCRAFT=2 F117_FAR_AIR_FINE=0`), and aircraft 1 at 8,619 units now shows at
   (113, 106) (`Desktop/ONShots/20261203-190315-chase-view-far-aircraft-before-after.png`). The cockpit view is unchanged: 0 differing pixels against the
   build without the fix, and the picture guards match all six baselines with the gate's environment.
-- **A2, outside views: tracers, puffs and blast (open, partly read).** `wide_dot_at_entry` skips the fine tracers (A203/A236), the weapon box
-  (9F49) and the fine effects (9A04/A298) in any outside view. The weapon box is right to: its marker routine `B171` draws nothing while `[368C]`
-  is 0, every outside view. The tracers (`9EFA` section 2), the blast (section 3) and the puffs (`983E`) run in every view, so in an outside
-  view the margins miss them. A fix needs the camera as the eye (`B2B4`/`B77E`/`B788`, the 2F9D comment), the outside views' centre row 64h
+- **A2, outside views: fine tracers, puffs and blast (investigating).** `wide_dot_at_entry` skips the fine tracers (A203/A236), the weapon box
+  (9F49) and the fine effects (9A04/A298) in an outside view. The weapon marker `B171` draws nothing while `[368C]` is 0 in those views.
+  The Original's tracers (`9EFA` section 2), blast (section 3) and puffs (`983E`) run in every view. The later shared path in `wide_dot_at_entry`
+  already supplies integer-projected tracers to the margins via `wide_tracer_line`, as well as coarse effects. The open question is fine
+  placement. The Original's projector `B5DC` uses the outside camera (`B2B4`/`B77E`/`B788`) and centre row 64h. A fine margin projection needs these
   and the camera offset when the game's own copy is hidden; a first version is kept in `D:/F117A-Scratch-Files/rerun_a2_wip.c`, not yet proven.
   Proving it needs tracers in an outside view: the long flight's hit at 14.1 G has them (the copy projects A203, A236 and A298 there), so
   inject a real Shift+F2 press there (see A5). Staging a blast and puff with the 28 November pokes no longer works: the game state of that flight has
@@ -164,11 +165,13 @@ The audit tool's `--input-log` selects a staged log with the chosen flight's sta
   without it (the game's own 2D page). The tracer overlay changes 162 to 387 pixels near a red missile model, but no picture shows what the Original
   draws at that place, so correctness could not be shown and the code was not shipped (kept in `D:/F117A-Scratch-Files/rerun_a2_wip.c`). Impact is
   small: outside views are rare in play and a tracer is a few pixels. To settle it, stage a gun burst in an outside view.
-- **A3, the fast path flickers (opt-in, not the default; partly explained).** The renderer gate's scanner flags regions only in menu 3 (Stage 2 and
-  the pipeline), and has done so since 26 November: late 2.25 G (1 region), airair 6.1 to 8.1 G (22), long2 14.1 G (9, the missile hit). In the
-  saved report of 3 December, 15 of the 22 airair and long2 regions peak at the first picture of their 24-picture window and 3 at picture 3: the
-  fast path's first pictures after a skip, before Stage 2 has two steps to pair, not a flicker in flight. Five regions peak mid-window (airair
-  6.1 G picture 7, 6.6 G picture 2, 7.1 G picture 22 twice). Not yet looked at. The default (menu 1) path is unaffected.
+- **A3, opt-in fast-path scanner (reported separately).** The saved A9 scan from `gate_final3/scanner.txt` compares menu 1 and menu 3 (Stage 2,
+  pipeline and pre-HUD enabled), 24 fixed-cadence pictures per mode in seven windows. It lists 23 A-B-A regions, eight steady texture regions at
+  airair 6.60 G and one patch at the long2 14.10 G missile hit. The A-B-A list is capped at eight entries per window. Fifteen listed peaks are at index
+  1 (the first frame with both neighbours sampled), three at index 3 and five at indices 2, 7 or 22. The flights run continuously across windows,
+  so a near-boundary peak alone gives no evidence of a fresh seek or Stage 2 warm-up. At 6.10 G the crop shows a moving HUD tick. Both paths show
+  the moving dots in the two 6.60 G crops and the weapon box and missile in both 7.10 G crops. Both paths show the 14.10 G yellow missile flash with
+  different coverage (69 blocks in one picture). The differences in flash coverage and horizon texture still lack a traced cause.
 - **A4, Remastered view 4:3 lost Draw distance and every fine overlay (fixed).** The render copy's hooks (far scenery past the game's reach,
   far aircraft, fine dots, tracers, effects, HUD markers) were installed only for a view wider than 4:3 (`if (pct > 100)` in `rerun.c`). With
   Remastered view 4:3, Draw distance Maximum and Original gave identical pictures (0 differing pixels, long flight 13.604 G). Now every
@@ -244,7 +247,7 @@ the game's picture.
   deferred one); `F117_AIR_REACH_DOT=0` is the old way. Proof: the dot is at game (178.4, 74.4) against the game's (178, 74); picture guards identical (901 checksums, six sets), 56 tests pass; airair 9.6 G
   changes by one game pixel. Picture `Desktop/ONShots/20261204-114041-distant-aircraft-dot-fixed.png`.
 
-- **A10, speckled corners and a notched line at the top of the runway (fixed, R79).** Found by the owner in the A8 pictures: airair 9.6 G, Vietnam runway (model 21, game x 146 to 165, y 61 to 69), Remastered only, with hardware drawing on and off; Enhanced is clean. Cause (tested one setting at a time: `F117_DECAL_TOL=0.9,0.97` cleans it, `0.99,0.9` does not): the runway's own face hid parts of its wide edge lines. A line is hidden by its own object's face where that face is more than 1% nearer; near the horizon a level surface's depth changes more than that from one pixel row to the next, so the parts of the line that spill past the edge failed the test here and there. The runway and the terrain are both level ("ground", owner bit 11), so the terrain was never the cause. Fix: a level object's own faces never hide its lines (`decal_hidden` in `remaster_raster.c`, `strokes.hlsl`, `strokes_x.hlsl`), as the Original paints a model's lines over its faces without a depth test. Proof: hardware and software pictures identical; the airair frame changes in 213 pixels, all at the runway's top; machine hashes equal the interpreter's (0e01e124b129d6d3, near and maximum); 861 of 861 tests (`ctest -E func_lockstep`); every guard checksum changes (the guard flight is low over level ground), baseline rewritten from this build. Picture `Desktop/ONShots/20261204-a10-runway-top-edge-fixed.png`.
+- **A10, speckled corners and a notched line at the top of the runway (fixed, R79).** Found by the owner in the A8 pictures: airair 9.6 G, Vietnam runway (model 21, game x 146 to 165, y 61 to 69), Remastered only, with hardware drawing on and off; Enhanced is clean. Cause (tested one setting at a time: `F117_DECAL_TOL=0.9,0.97` cleans it, `0.99,0.9` does not): the runway's own face hid parts of its wide edge lines. A line is hidden by its own object's face where that face is more than 1% nearer; near the horizon a level surface's depth changes more than that from one pixel row to the next, so the parts of the line that spill past the edge failed the test here and there. The runway and the terrain are both level ("ground", owner bit 11), so the terrain was never the cause. Fix: a level object's own faces never hide its lines (`decal_hidden` in `remaster_raster.c`, `strokes.hlsl`, `strokes_x.hlsl`), as the Original paints a model's lines over its faces without a depth test. Proof: hardware and software pictures identical; the airair frame changes in 213 pixels, all at the runway's top; machine hashes equal the interpreter's (0e01e124b129d6d3, near and maximum); 861 of 861 tests (`ctest -E func_lockstep`); 328 of 901 guard checksums change at each distance under the gate settings. Pictures: `Desktop/ONShots/20261204-a10-runway-top-edge-fixed.png` and `Desktop/ONShots/20261204-a10-runway-guard-before-after.png`.
 
 ## Coverage summary and what is not covered (4 December 2026)
 
@@ -259,7 +262,7 @@ measured, R73).
   tables, so a theatre-specific defect is possible but unlikely (likely, not tested).
 - **A2, fine tracers, smoke and blast in the margins of outside views.** A fix was written and not shipped: no picture shows what the game draws there, and a gun burst in an outside view would have to be
   staged first. Impact: a few pixels in a rarely used view. Reported to the owner, not fixed.
-- **A3, the opt-in fast path's flicker.** Reported apart from the gate's verdict (a note in `gate.sh`); 15 of 22 flagged regions are a window's first pictures.
+- **A3, the opt-in fast path's flicker.** The scan compares 168 pictures per mode and is reported apart from the gate's verdict. See A3 above.
 - **A8, the blinking lights on distant aircraft:** the owner's call (picture in ONShots).
 - **Mission start and end** are covered by R53, R64, R67 and R68 and the host acceptance checks, not by this comparison.
 
@@ -275,3 +278,11 @@ about half of each margin, medians do not see lights or thin lines, and the HUD'
 ## Gate result (4 December 2026, build of 00:00)
 
 `private/step6/gate.sh gate_final`: GATE-PASS in 43 minutes. Game state at 4.8 G equals the interpreter's in both builds; the six picture guards are identical (901 checksums each); 3,481 live GPU pictures at each distance, 0 pixels differ; CPU and GPU shots 0 differ; host acceptance 12 of 12; `func_lockstep` 2,600 routines, 0 mismatching; 805 and 56 other tests passed. The opt-in fast path's flicker scanner still flags regions (A3) and is reported as a note.
+
+### A10 picture guard baselines
+
+The isolated run `codex_r72_a10_0d9f97e_retry_20261204` failed the four picture-guard arms. CPU and exact GPU streams agreed at all three distances with far aircraft on and off. All other verdict checks passed: interpreter parity at Near and Maximum (`0e01e124b129d6d3`), 3,481 live pictures at each distance with zero differing pixels, two identical CPU/GPU screenshots, 12 host checks, 2,600 matched routines with zero state mismatches, and 805 + 56 CTest checks.
+
+`private/step6/r72_a10_probe_20261204` isolates the change. Replacing only the exact stroke shader with the one built from `07b9484` reproduced all 901 Near checksums from the A9 gate. The A10 shader reproduced all 901 from the isolated run. Eight sampled changed pictures differ by 1 to 6 pixels each around the same strip of lit level scenery. The far-aircraft-on baseline still held A9. The far-aircraft-off baseline disagreed at all 901 clocks. Unsetting the three gate scenery settings reproduced its first three fixed-cadence Near checksums, so it was likely regenerated outside the gate environment. Both baselines were backed up and regenerated from the independently matching CPU/GPU streams under `gate_env.sh`.
+
+`private/step6/gate.sh codex_r72_a10_exact_baselines_20261204` gave **GATE-PASS** at 16:41 on the 15:04 A10 build (`0d9f97e`). The standalone `ctest -E func_lockstep` passed 861 tests. The corrected full gate matched all 901 checksums in each of 12 streams, kept the same interpreter hashes and pixel checks, passed all 12 host scenarios and reported zero lockstep mismatches. It ended with no stray game process. All 31 ONTests runtime files match the tested build byte for byte. The opt-in scanner is a separate measurement.

@@ -17,14 +17,14 @@ reviewed reason in `docs/reference-reviewed.tsv`. After any change to matched co
 1. **Hardware drawing is the default** (3 December, the owner's yes after full-screen timing: busy flights 47 to 57 pictures a second;
    `docs/gpu-compositor.md`, last section). `F117_HW_RASTER=0` turns it off; the picture guards and the gate's live and shot checks pin it off, because they check
    the exact compositor. The renderer gate's state check now compares with the interpreter, and the picture baselines were rewritten (`docs/renderer-audit.md`).
-2. **Renderer audit (R72), in progress.** Method, findings A1-A5 and the active goal: `docs/renderer-audit.md` and `docs/goal.md`.
-   The owner approved the fast audit and broad setup sweep; A2 and A3 remain deferred unless comparison points at them. Runway's 12
-   untriaged regions are in `D:/F117A-Scratch-Files/audit1`. Report the fast path's scanner apart from the gate's verdict.
+2. **Renderer audit (R72), in progress.** See `docs/renderer-audit.md` and `docs/goal.md`. Runway's 12 older untriaged regions are in
+   `D:/F117A-Scratch-Files/audit1`. A2 needs a measured outside-view burst. Report A3's fast-path comparison apart from the gate's verdict.
 3. **Open rows in the issue list.** R64, R65, R67 to R71 and R73 to R75 wait for the owner's look.
 
-**Comparison so far** (`docs/renderer-audit.md`, A1 to A9, E1): fixed A1, A4, A6, A9 (R77), R73; settled A5, A7, the 14.1 G missile, E1; margins 14 of 15 clean; outside views, zoom, pause and
-non-flight screens compared. **A8 fixed** (R78: the aircraft reach follows Draw distance; the lights are the game's own near model). **A10 fixed** (R79, 4 Dec: speckle and notches on the runway's top edge; a level object's own faces no longer hide its lines). Open: A2, A3 (reported). Not covered: other theatres/weather/mission start-end (need new recordings; the route
-recordings ignore added key records, so views cannot be staged on them). GATE-PASS 4 Dec 13:31 on the A9 build (11:44's run failed only because replays overlapped it). **Next:** a full gate on the A10 build (`private/step6/gate.sh NAME`; the scanner is opt-in with `GATE_SCAN=1`); run nothing else during it.
+**Comparison so far** (`docs/renderer-audit.md`): fixed A1, A4, A6, A8, A9, A10 and R73. Settled A5, A7, the 14.1 G missile and E1.
+Outside views, zoom, pause, non-flight screens and sampled margins compared. Open: A2 and theatre, weather, mission start/end coverage.
+The isolated A10 gate first failed only the picture guards. The shader swap reproduced the old and current streams, and CPU/GPU agree.
+Both baselines now use the gate environment. `codex_r72_a10_exact_baselines_20261204` gave **GATE-PASS** at 16:41. ONTests matches the build.
 Replay each flight with its own sound setup (same file), or it plays out differently. Take the Original's picture too before blaming Remastered:
 `D:/F117A-Scratch-Files/partb1203/o2.sh FLIGHT CLOCK original|enhanced|remastered TAG`. The sweep's captures are in `D:/F117A-Scratch-Files/audit-codex`.
 

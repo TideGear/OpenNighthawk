@@ -8,9 +8,11 @@ Preserve DOS F-117A Nighthawk Stealth Fighter 2.0 in a lockstep-verified Windows
 
 Start at the stopping point in [handoff.md](../handoff.md), which keeps tasks, settings and evidence; reconcile dated notes with code.
 
-**1. Audit the Remastered renderer against the matched code** (R72 in [owner-issues.md](owner-issues.md); [renderer-audit.md](renderer-audit.md)): nothing omitted, everything drawn accurately and in the right order, in the wide margins too, and draw distance and every other Remastered setting handled properly. Broad automated comparison first, deep reading only where it points: `tools/renderer_audit.py` finds where Remastered and Enhanced differ, the Original's picture of the same moment decides which is wrong, across view shapes, settings, drawing methods and outside views (staged with key records). Keep it as a test.
+**1. Audit the Remastered renderer against the matched code** (R72 in [owner-issues.md](owner-issues.md) and [renderer-audit.md](renderer-audit.md)). Check what is drawn, where and in what order, across view shapes, settings, drawing methods and outside views. Start with `tools/renderer_audit.py` and use the Original's picture to judge differences.
 
-**2. A renderer gate that means PASS:** opt-in paths (the fast path's scanner) reported apart from the default's verdict.
+For R72, report causes found, fixed and left. Record and select theatre, lighting and mission-boundary flights from measured milestones, compare all three presentations with `--seeked` and check the wide margins against turned views. Close each cause with picture evidence, a match to the Original, an owner decision or a specific blocker.
+
+**2. A renderer gate that means PASS.** Run `private/step6/gate.sh` alone on the final build, with no other replays or stray game processes. Report the opt-in fast path's scan separately from the default's verdict.
 
 **3. Other open rows** in [owner-issues.md](owner-issues.md), adding no per-picture cost 4K/60 cannot carry; prove each by "Picture correctness". Review clips are headless.
 
@@ -54,4 +56,4 @@ Use the [roadmap](roadmap.md) and topic records for the full inventory. Use `py 
 | [gpu-compositor.md](gpu-compositor.md) | Performance evidence |
 | [parity-audit.md](parity-audit.md) and [bugs.md](bugs.md) | Original parity and switchable fixes |
 
-Start a new session with `/goal Follow docs/goal.md. Resume from the current stopping point in handoff.md.` Add a specific outcome only when the owner changes the priority or asks for a bounded task.
+To resume, use `/goal Follow docs/goal.md. Resume from the current stopping point in handoff.md.`
