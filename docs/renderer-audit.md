@@ -451,7 +451,7 @@ matched clocks around 13.2 G, when the radar ring is red. At 13,208,000,001
 the old Remastered picture shows the thick overlapping traces by the
 shore. The new picture draws one ring across it. The archived image
 before R70 has 1,548 red pixels in the same ring crop, and the frozen
-build has 847.
+build has 847. Original also shows a doubled outline. The yellow arc in the same flight is recorded in Desktop/ONShots/20261205-r70-yellow-arc-before-after.png at 7,544,000,001, 7,552,000,001 and 7,568,000,001. Original has irregular and sometimes separated strokes, archived Remastered has large gaps over the sea, and current Remastered draws a single smooth arc up to the map boundary. R70 remains open for visual fidelity.
 
 **R76.** At 9,910,388,848 in the Libya landing recording, Original and
 current Enhanced draw the yellow weapon-in-flight box at the right of
