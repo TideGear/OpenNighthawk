@@ -45,21 +45,21 @@ Status: **read** (the game's rule is written down), **checked** (a run compared 
 |---|---|---|---|
 | Sky and ground bands | `1450`; R6, R24, R36 | full width, smooth gradient (owner-approved) | read; checked R6, R24 |
 | Terrain objects in the 4:3 view | `04E6`, `E3BF`; wide-margin-audit items 1 and 2 | own renderer, depth rules | open: no systematic check |
-| Terrain objects in the margins | as above | widened cull | checked by the turned view (14 Nov); repeat |
-| Lights against their building | the game paints in order | depth with a 1% and 3% allowance | open: allowances are the project's own (R73) |
-| Lines against faces | painting order | decal rules | open |
+| Terrain objects in the margins | as above | widened cull | checked in the earlier sweep and the fresh turned views |
+| Lights against their building | the game paints in order | depth with a 1% and 3% allowance | checked in R73 and the host gate |
+| Lines against faces | painting order | decal rules | tested and corrected on level objects in A10 |
 | Far aircraft dots | `983E` 9B16: colour 15, one pixel, under 4,800 | overlay; past 4,800 an addition | colour fixed (R71); size, order open |
 | Projectile dots | `983E` 9D39: colour 29h (slots 0-7) or 0Dh | overlay | read; no far projectile on our flights |
 | Smoke puffs, blast, flare, wreck | `983E`, `9EFA`; wide-margin-audit | overlays | checked on staged runs (28 Nov) |
-| Gun tracers, weapon box, HUD markers | `9EFA`; R59-R61 | precise overlays | checked (R59-R61) |
+| Gun tracers, weapon box, HUD markers | `9EFA`; R59-R61 | precise overlays | checked in R59–R61, A2 and A12 |
 | Kind 25h+ marker sprites | `DC46`, `1B2E` | unknown | open |
-| Other views (`C0A6`: side, rear, tracked, outside) | `2F9D` | unknown | open |
-| Theatres, night, weather | per-theatre data | unknown | open: one theatre read |
+| Other views (`C0A6`: side, rear, tracked, outside) | `2F9D` | wide extension with an outside camera | sampled chase, side and zoom in A1, A2 and A9 |
+| Theatres, night, weather | per-theatre data, Alt+N, palette and sky in `4E5F` and `1450` | full-width sky with a smooth gradient | compared eight further theatres and a day/night transition; precipitation untested |
 | Draw distance at every value | game's reach at Original | settings | open |
 | Other Remastered settings and combinations | - | settings | open |
-| Hardware drawing, GPU default, CPU fallback agree | - | - | partly: hardware against default measured |
-| Motion between steps, view changes, pause, start and end | - | in-between pictures | partly: R45, R64, R67 |
-| Screens outside flight | game 2D | redrawn finer | open |
+| Hardware drawing and CPU/GPU fallback | - | hardware default, exact compositor guards | hardware sampled in the audit; exact CPU and GPU matched in the final gate |
+| Motion between steps, view changes, pause, start and end | VGAME session services and display page | in-between pictures; approved loading hold; live clear before debrief | compared the staged views and two full Libya missions, R45, R64, R67, R82 |
+| Screens outside flight | game 2D | native-sized picture | matches Original in the sampled front end and debrief |
 
 ## The comparison check
 
@@ -151,20 +151,9 @@ The audit tool's `--input-log` selects a staged log with the chosen flight's sta
   the game's own dot (game pixel 177, 121, with `F117_WIDE_FAR_AIRCRAFT=2 F117_FAR_AIR_FINE=0`), and aircraft 1 at 8,619 units now shows at
   (113, 106) (`Desktop/ONShots/20261203-190315-chase-view-far-aircraft-before-after.png`). The cockpit view is unchanged: 0 differing pixels against the
   build without the fix, and the picture guards match all six baselines with the gate's environment.
-- **A2, outside views: fine tracers, puffs and blast (investigating).** `wide_dot_at_entry` skips the fine tracers (A203/A236), the weapon box
-  (9F49) and the fine effects (9A04/A298) in an outside view. The weapon marker `B171` draws nothing while `[368C]` is 0 in those views.
-  The Original's tracers (`9EFA` section 2), blast (section 3) and puffs (`983E`) run in every view. The later shared path in `wide_dot_at_entry`
-  already supplies integer-projected tracers to the margins via `wide_tracer_line`, as well as coarse effects. The open question is fine
-  placement. The Original's projector `B5DC` uses the outside camera (`B2B4`/`B77E`/`B788`) and centre row 64h. A fine margin projection needs these
-  and the camera offset when the game's own copy is hidden; a first version is kept in `D:/F117A-Scratch-Files/rerun_a2_wip.c`, not yet proven.
-  Proving it needs tracers in an outside view: the long flight's hit at 14.1 G has them (the copy projects A203, A236 and A298 there), so
-  inject a real Shift+F2 press there (see A5). Staging a blast and puff with the 28 November pokes no longer works: the game state of that flight has
-  changed (see the state hash below) and the copy stops drawing after those pokes.
-  **A2 status (3 Dec, evening): not fixed, unproven.** A version that drew tracers, puffs and the blast in every view was built and tried on
-  the long flight's hit with a real Shift+F2 press (`sess_hit`, clocks 14.01 to 14.07 G). The blast and text match the Original there with or
-  without it (the game's own 2D page). The tracer overlay changes 162 to 387 pixels near a red missile model, but no picture shows what the Original
-  draws at that place, so correctness could not be shown and the code was not shipped (kept in `D:/F117A-Scratch-Files/rerun_a2_wip.c`). Impact is
-  small: outside views are rare in play and a tracer is a few pixels. To settle it, stage a gun burst in an outside view.
+- **A2, fine gun tracers in outside-view margins (R81).** Matched VGAME `B5DC` projects from the outside eye (`B2B4:B2B6`, `B77E:B780`, `B788`) with the unwidened `B082` matrix and centre row 64h. `A200` and `A233` project the tail and the point half a velocity step ahead. The line uses pen 0Dh for the player or 29h for an enemy. Remastered already clipped an outside-view overlay to the margins, but joined whole-pixel endpoints. It now keeps fractional offsets and projections for both endpoints. The Original's own 4:3 line is still drawn by the game. `F117_WIDE_TRACER_PRECISE=0` restores the coarse extension.
+  The new Vietnam recording used real Shift+F3 and Backspace key records. Across 83 same-cadence mode 85h pictures, the tracer-off control isolated three changed right-margin frames. The Original stops at its 4:3 crop. The isolated candidate's coarse control reproduced all 83 A10 pictures byte for byte. Fine placement changed exactly those three frames (853, 207 and 101 picture pixels, including six pixels adjacent to the 4:3 seam from line thickness). At 3,828,656,665 and 3,876,656,703, the coarse picture showed only three edge pixels in each. The Original, A10 and both candidate arms stopped at `1566a23872582937`. The exact-compositor cross-check under ordinary wide settings reported the same differences with fine and coarse endpoints, including 6,779 accumulated differing pixels at its 1,741-picture checkpoint. The gate uses its own stricter settings. Picture: `Desktop/ONShots/20261204-a2-outside-tracer-before-after.png`.
+  Outside-view puff and blast projections are separate from the cannon line. An earlier chase replay at 14.01–14.07 G showed the same guest blast and text with the exploratory change on or off. Stock 4:3 provides no direct margin reference for those effects, and the older test pokes no longer reach a valid effect state, so there is no verified fine margin change for them.
 - **A3, opt-in fast-path scanner (reported separately).** The saved A9 scan from `gate_final3/scanner.txt` compares menu 1 and menu 3 (Stage 2,
   pipeline and pre-HUD enabled), 24 fixed-cadence pictures per mode in seven windows. It lists 23 A-B-A regions, eight steady texture regions at
   airair 6.60 G and one patch at the long2 14.10 G missile hit. The A-B-A list is capped at eight entries per window. Fifteen listed peaks are at index
@@ -172,6 +161,7 @@ The audit tool's `--input-log` selects a staged log with the chosen flight's sta
   so a near-boundary peak alone gives no evidence of a fresh seek or Stage 2 warm-up. At 6.10 G the crop shows a moving HUD tick. Both paths show
   the moving dots in the two 6.60 G crops and the weapon box and missile in both 7.10 G crops. Both paths show the 14.10 G yellow missile flash with
   different coverage (69 blocks in one picture). The differences in flash coverage and horizon texture still lack a traced cause.
+  The fresh A10 scan (`private/step6/r72_a3_a10_scan_20261204.txt`) measured seven windows, 24 distinct pictures per mode per window, for 168 per mode. It returned a flag: 23 listed A-B-A regions, eight steady TEXTURE regions at 6.60 G, and one PATCH at the 14.10 G missile hit (picture 8, clock 14,108,040,637, 69 blocks). Fifteen listed peaks were at index 1, two at index 2, three at index 3, one at index 7 and two at index 22. At 8.10 G the scanner found 51 regions before the reporting cap, with the eight listed peaks at index 1. The 8.10 G crops show a bank with a terrain edge, lights and HUD tick shapes already differing in both paths' first sampled pictures. It remains unresolved whether the optical differences are phase, draw order or coverage. The default gate verdict excludes this opt-in scanner.
 - **A4, Remastered view 4:3 lost Draw distance and every fine overlay (fixed).** The render copy's hooks (far scenery past the game's reach,
   far aircraft, fine dots, tracers, effects, HUD markers) were installed only for a view wider than 4:3 (`if (pct > 100)` in `rerun.c`). With
   Remastered view 4:3, Draw distance Maximum and Original gave identical pictures (0 differing pixels, long flight 13.604 G). Now every
@@ -249,6 +239,12 @@ the game's picture.
 
 - **A10, speckled corners and a notched line at the top of the runway (fixed, R79).** Found by the owner in the A8 pictures: airair 9.6 G, Vietnam runway (model 21, game x 146 to 165, y 61 to 69), Remastered only, with hardware drawing on and off; Enhanced is clean. Cause (tested one setting at a time: `F117_DECAL_TOL=0.9,0.97` cleans it, `0.99,0.9` does not): the runway's own face hid parts of its wide edge lines. A line is hidden by its own object's face where that face is more than 1% nearer; near the horizon a level surface's depth changes more than that from one pixel row to the next, so the parts of the line that spill past the edge failed the test here and there. The runway and the terrain are both level ("ground", owner bit 11), so the terrain was never the cause. Fix: a level object's own faces never hide its lines (`decal_hidden` in `remaster_raster.c`, `strokes.hlsl`, `strokes_x.hlsl`), as the Original paints a model's lines over its faces without a depth test. Proof: hardware and software pictures identical; the airair frame changes in 213 pixels, all at the runway's top; machine hashes equal the interpreter's (0e01e124b129d6d3, near and maximum); 861 of 861 tests (`ctest -E func_lockstep`); 328 of 901 guard checksums change at each distance under the gate settings. Pictures: `Desktop/ONShots/20261204-a10-runway-top-edge-fixed.png` and `Desktop/ONShots/20261204-a10-runway-guard-before-after.png`.
 
+- **A11, stale terrain through the mission-end clear (R82).** In the measured Libya crash, VGAME 2B6D waits 60 ticks and 4A42 sets `[E57E]`; the flight loop tests it at 1C05, then 0235 tears the session down. The capture at 2,538,099,858 was already black in Original and Enhanced. A headless dump confirmed that the whole 64,000-byte display page was zero while VGAME was still running. Remastered showed the previous flight picture first, then kept drawing the last scene behind the cleared picture layer. Disabling the static hold removed the latter but still left the first sampled stale frame. The host now uses the live VGA scan for a cleared flight page, including while a finished worker job is still returning the old scene. The approved loading-screen hold still covers mission startup.
+  In 18 fixed-cadence crash pictures, six were corrected. Remastered now matches the Original byte for byte at all ten black samples and at the debrief sample, with both the default and opt-in fast rendering paths. The preceding seven default Remastered pictures are identical before and after. All three presentations and the headless interpreter stopped in END at `809d7305ee3dce43`. Picture: `Desktop/ONShots/20261204-r82-mission-end-before-after.png`.
+
+- **A12, missing yellow weapon box on the Libya landing approach (R83).** The Original shows a 13 × 11 box at game (220, 52) in all five pictures from 9.904 to 9.916 G. Enhanced shows it in the paired sample. VGAME `9F46` calls `B5DC` to project the weapon and `9F20` calls `B171` with size 6, unlocked, pen 11h. The ring probe confirmed slot 2's box shape and the return at `9F23`. Turning off only `F117_WIDE_BOX_PRECISE` restored the box in all three control pictures. The coarse projection wrapped the north offset to about −32,300 map units. The precise copy instead used +33,300 and gave the point positive depth, behind the eye. The precise box now wraps both horizontal offsets in scene units, retaining the original signed 16-bit range and all five fractional bits.
+  The corrected default and fast replays show the box in all five pictures, with the fine projection within about one game pixel of the Original's centre. Both builds and the interpreter end at the same clock and machine hash, `ccf253edf9644cd9` at 9,916,388,843. Eight regression pictures of the previously approved 14.09–14.114 G missile hit are byte-identical to the pre-fix build. Picture: `Desktop/ONShots/20261204-r83-landing-weapon-box-before-after.png`.
+
 ## Coverage summary and what is not covered (4 December 2026)
 
 Covered by comparison or reading: the cockpit view in 4:3 and wide at the Original settings (seven flights, 74 pictures, tolerant mask); every Draw distance (nothing lost); hardware drawing
@@ -256,15 +252,13 @@ against the exact compositor (one sample per flight, 0 regions); outside views a
 them, likely); the widescreen margins (turned-view method, 8 moments); the non-flight screens (pixel-identical); the project's depth allowances (listed; the lights against hangars and the 3% rule were
 measured, R73).
 
-**Not covered, with the reason:**
-- **Other theatres, times of day and weather.** The seven recordings fly Libya (runway, late, long1, long2, busy) and two route recordings (airair, secret). A new theatre or time of day needs a new
-  recording (the 63 routes in `tools/routes` are not recorded as sessions; recording one takes the route's whole length). The scenery and model code is the same for all theatres; they differ by data
-  tables, so a theatre-specific defect is possible but unlikely (likely, not tested).
-- **A2, fine tracers, smoke and blast in the margins of outside views.** A fix was written and not shipped: no picture shows what the game draws there, and a gun burst in an outside view would have to be
-  staged first. Impact: a few pixels in a rarely used view. Reported to the owner, not fixed.
-- **A3, the opt-in fast path's flicker.** The scan compares 168 pictures per mode and is reported apart from the gate's verdict. See A3 above.
-- **A8, the blinking lights on distant aircraft:** the owner's call (picture in ONShots).
-- **Mission start and end** are covered by R53, R64, R67 and R68 and the host acceptance checks, not by this comparison.
+**Fresh route coverage.** Eleven silent recordings in `D:/F117A-Scratch-Files/r72-recordings-20261204`. The manifest records input-log hashes, actual program transitions and world identities. The eight new theatre flights use KO (Korea), VN (Vietnam), CU (Central America), NC (North Cape), CE (Central Europe), ME (Middle East), PG (Persian Gulf) and KU (Kuwait). The extra Central America recording toggles Alt+N during training, and two Libya recordings reach the mission end via different routes. The 41 sample clocks were selected from the measured VGAME and END transitions. At each clock `renderer_audit.py --seeked` paired wide Remastered with both the Original and Enhanced. All 82 paired captures agreed on machine state. Reports and raw pictures are in `D:/F117A-Scratch-Files/r72-coverage-20261204`.
+
+- **Theatre centres.** Across the 24 theatre pictures, the Enhanced-to-Remastered comparison flagged six small areas (51 output pixels) across four gun-burst pictures. The corresponding Original shows the cannon line in Korea. VGAME `9EFA`, `A200` and `A233` project the tracer endpoints, and MGRAPHIC `125C` cycles their palette. The small differences are likely the existing fine tracer and palette work (A7, R59). Other Original-to-fine differences include the HUD pitch ticks and the timed BAY lamp. VGAME `D378` uses the bay bit and the alternating `[3D8E]&1` for that draw. Seven pictures have the lamp's upper edge in the comparison, and the two fine modes agree there.
+- **Runway and coastline.** The older set's twelve runway regions were revisited against the Original at 2.100 and 4.100 G. The wide and native views contain the same runway, canopy and hangars. The sampled horizon differs by about 0.44 game pixel. VGAME `1450` uses an integer horizon, while `band_state.c` computes the owner-approved smooth bands. At 2.100 G the fine compositor is between scene clocks 2,091,223,250 and 2,095,223,124. The HUD and terrain shifts are likely consequences of this scene timing and the smooth projection. At Libya startup both stock views show a thin sea strip at x279–318, y54–59 where Remastered shows land. This is likely the owner-approved minimum-height and rounding correction (R24). The old guard issue with the runway's own lines is separately proven under A10.
+- **Day and night.** Training Alt+N flips `[368A]` and sets `[43DC]`; `4E5F` updates the palette and `1450` draws the sky. Before and after the 3,496,656,684 toggle, the same sky ROI in Original and Enhanced has median RGB (16, 24, 44) and (32, 170, 247); Remastered has (16, 25, 45) and (25, 166, 249). This is consistent with the approved smooth sky (R6). The actual night sample also passed the left/right turned checks below.
+- **Mission boundaries.** Both Libya recordings match across all three presentations immediately before VGAME and at both selected END clocks. At 2,334,684,082 Original and Enhanced show the unfinished first cockpit, while Remastered holds the loading picture (R53/R67). By 2,364,676,712 Remastered presents the wide cockpit. The crash found the stale-scene clear fixed in A11. The other route reached END without that stale-scene result at the sampled boundary.
+- **Limits.** No repeatable precipitation trigger was identified in the matched code, training controls or tested routes, so precipitation remains untested. The exterior tracer is covered by A2. No measured native turned view put a live exterior smoke puff or blast into the matching margin, so their fine margin pictures remain unverified. A3's measured opt-in flicker has its own result. A8 is settled by the owner's draw-distance decision.
 
 ## The widescreen margins (4 December 2026)
 
@@ -274,6 +268,8 @@ blocks of 12 x 12 game pixels are compared by median. Seven flights, 8 moments (
 differ in at most 2 of 6 to 28 blocks; 0 terrain, model or building missing or extra in any margin.** The blocks that differ are coast bands a few game pixels thick (the runway's left margin:
 9 of 17 blocks, the same thin sea band in both pictures with its edge in a slightly different place) and one sky band at the extreme right edge, as in November. Limits: the turned picture covers
 about half of each margin, medians do not see lights or thin lines, and the HUD's flat things have their own checks (R42, R43, R59 to R61).
+
+The fresh recordings add 18 sides (the eight theatres and Central America at night), 303 comparable blocks. Sixteen sides match all blocks. Central Europe and Middle East each have one differing left block near the sloped horizon visible in both pictures. Fine edge placement and cockpit HUD pixels in the turned projection are likely contributors. The night sample at 3,406,656,684 matches all 44 blocks. Separate ordinary wide captures preserve the full picture, and the A2 burst checks the thin right-margin lines that the block statistic misses.
 
 ## Gate result (4 December 2026, build of 00:00)
 
@@ -286,3 +282,13 @@ The isolated run `codex_r72_a10_0d9f97e_retry_20261204` failed the four picture-
 `private/step6/r72_a10_probe_20261204` isolates the change. Replacing only the exact stroke shader with the one built from `07b9484` reproduced all 901 Near checksums from the A9 gate. The A10 shader reproduced all 901 from the isolated run. Eight sampled changed pictures differ by 1 to 6 pixels each around the same strip of lit level scenery. The far-aircraft-on baseline still held A9. The far-aircraft-off baseline disagreed at all 901 clocks. Unsetting the three gate scenery settings reproduced its first three fixed-cadence Near checksums, so it was likely regenerated outside the gate environment. Both baselines were backed up and regenerated from the independently matching CPU/GPU streams under `gate_env.sh`.
 
 `private/step6/gate.sh codex_r72_a10_exact_baselines_20261204` gave **GATE-PASS** at 16:41 on the 15:04 A10 build (`0d9f97e`). The standalone `ctest -E func_lockstep` passed 861 tests. The corrected full gate matched all 901 checksums in each of 12 streams, kept the same interpreter hashes and pixel checks, passed all 12 host scenarios and reported zero lockstep mismatches. It ended with no stray game process. All 31 ONTests runtime files match the tested build byte for byte. The opt-in scanner is a separate measurement.
+
+### Final R72 gate
+
+`private/step6/gate.sh codex_r72_final_20261204` gave **GATE-PASS** at 17:57 on the 17:25:37 build. It ran with the game hidden, dummy audio, and no outside replays or stray game processes. The state guard matched the interpreter at Near and Maximum (`0e01e124b129d6d3` at 4.8 G). All 12 guard streams matched the corrected A10 baselines, 901 checksums each. No further baseline changed. CPU and exact GPU agreed on 3,481 live pictures at each distance and on both 4,608 × 1,800 screenshots. All 12 host acceptance scenarios passed. Lockstep compared 5,615,865 states in 2,600 routines with zero mismatches. The gated CTest runs passed 805 and 56 tests, and the standalone `ctest -E func_lockstep` passed 861.
+
+The executable SHA-256 is `69CD0137E1DE6C75FC11400BCCE9291B1B52A0C8B59D246B90DF529AB5973E2D`. All 31 ONTests runtime files were verified by hash against the passing build. Its executable was the only file that needed updating.
+
+### Closeout
+
+The resumed audit fixed three renderer causes (A2, A11 and A12) and one comparison-tool cause (R80). The A10 baseline corrections are recorded above. The sampled native mission screens match the Original, the initial cockpit hold follows R53/R67, and A8 follows the owner's reach decision. The A3 optical mismatch remains open: the two paths can show different scene steps or coverage at the same capture clock, and the scanner evidence does not isolate a responsible draw call. Fine exterior puffs and blast need a live turned-view sample at the same effect position. Precipitation needs an identifiable guest weather condition and a repeatable recording. Those are the remaining comparison limits.

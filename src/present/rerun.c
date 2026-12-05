@@ -1912,6 +1912,34 @@ static void wide_wreck(machine_t *m, uint16_t ds, uint16_t ss, const int32_t com
  * but both ends in front of the eye is drawn here by the part of the line outside x 0..319, in the pen the game would use: 0Dh for the player's slots (index below [B198]), 29h for an
  * enemy's (A24E..A251; the slot is the caller's local at bp - 24h). The hit tests are the game's own and stay: a tracer in a margin cannot hit, as in the original. */
 static struct { int front, on; double x, y; } g_tail;
+
+static int tracer_precise(void)
+{
+    static int on = -1;
+    if (on < 0) { const char *e = getenv("F117_WIDE_TRACER_PRECISE"); on = !(e && atoi(e) == 0); }
+    return on;
+}
+
+/* B5DC's outside-camera origin in scene units, before it rounds the offsets,
+ * matrix products and divisions to whole units. Use the same unwidened matrix
+ * and row 64h for the fine extension into the margins. */
+static int outside_tracer_point(const machine_t *m, uint16_t ds, int16_t x, int16_t y, int16_t alt,
+                                unsigned zoom, double *fx, double *fy)
+{
+    const uint32_t eye_x = (uint32_t)rd16(m->mem, ds, 0xB2B4) | (uint32_t)rd16(m->mem, ds, 0xB2B6) << 16;
+    const uint32_t eye_y = (uint32_t)rd16(m->mem, ds, 0xB77E) | (uint32_t)rd16(m->mem, ds, 0xB780) << 16;
+    const double v[3] = { (int16_t)((eye_x >> 5) - (uint16_t)x) + (eye_x & 31u) / 32.0,
+                          (int16_t)((uint16_t)alt - rd16(m->mem, ds, 0xB788)) / 32.0,
+                          (int16_t)((uint16_t)y + (eye_y >> 5) - 0x8000u) + (eye_y & 31u) / 32.0 };
+    double comp[3] = { 0.0, 0.0, 0.0 };
+    for (int c = 0; c < 3; c++) for (int a = 0; a < 3; a++) comp[a] += g_air_orig[c][a] * v[c];
+    if (comp[2] >= 0.0) return 0;
+    const double zoom_scale = zoom ? 0.5 : 1.0;
+    *fx = comp[0] * (256.0 * zoom_scale) / comp[2] + 160.5;
+    *fy = comp[1] * (192.0 * zoom_scale) / comp[2] + 100.5;
+    return 1;
+}
+
 static void wide_tracer_line(machine_t *m, uint16_t ds, uint16_t ss, double hx, double hy)
 {
     if (!g_collector.overlay_line || !g_tail.front) return;
@@ -1942,6 +1970,15 @@ static void wide_tracer_line(machine_t *m, uint16_t ds, uint16_t ss, double hx, 
 static F117_TLS struct { int i, range; machine_t *m; int16_t pt[3]; unsigned colour; } g_air_late[64];   /* i < 0: a projectile dot, slot -1 - i, at pt (x, y, alt) */
 static F117_TLS int g_air_nlate;
 static F117_TLS int g_box_dbg = -1, g_box_dbg_on; static F117_TLS double g_box_dbg_fx, g_box_dbg_fy;   /* F117_BOX_DEBUG: the precise box's position beside the game's own (4A10/4A18 at the next dot call) */
+
+/* B5DC subtracts positions as 16-bit map units. Wrap the same range
+ * in scene units so the low five fractional bits survive. */
+static double weapon_box_map_offset(uint32_t delta)
+{
+    const uint32_t half_turn = 0x8000u * 32u;
+    return ((int32_t)((delta + half_turn) & (2u * half_turn - 1u)) - (int32_t)half_turn) / 32.0;
+}
+
 /* A point in scene units (1/32 map unit; X, Y 32-bit, Z the height word) to fine game-screen coordinates, as BB0D places a model: relative to the view
  * origin x [BA3C/BA3E], y 0x00100000 - [C056/C058], height [2DF4], through the picture's view matrix 7B28 (as the far dots), no integer divisions,
  * halved on the zoomed view. Returns 1 with *fx, *fy when the point is in front of the eye. (The flat-overlay audit, 27 Nov: the weapon box, tracers.) */
@@ -2229,14 +2266,13 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
      * The game's own box is not drawn in this render copy: the call's point is moved behind the eye, so B5DC reports it off and section 1 skips the marker. */
     if (g_box_dbg < 0) g_box_dbg = getenv("F117_BOX_DEBUG") != NULL;
     if (g_box_dbg_on) { g_box_dbg_on = 0; fprintf(stderr, "[box-dbg] mine %.2f %.2f game %d %d\n", g_box_dbg_fx, g_box_dbg_fy, (int16_t)rd16(m->mem, ds, 0x4A10), (int16_t)rd16(m->mem, ds, 0x4A18)); }
-    /* F117_WIDE_TRACER_PRECISE=1 (off by default; flat-overlay audit, 27 Nov): gun tracers (symbology section 2, matched.c 68460): the tail is projected by B5DC
+    /* F117_WIDE_TRACER_PRECISE (on by default; flat-overlay audit, 27 Nov): gun tracers (symbology section 2, matched.c 68460): the tail is projected by B5DC
      * from 0xA200 (return A203), the head, half a velocity step ahead, from 0xA233 (return A236), and the library line joins the two whole-pixel points. Here both
      * are placed at fine precision from the same scene-unit view origin as the models, the line drawn in the tracer's pen (0Dh, the cycling colour, for the
      * player's; 29h for the enemy's), and the game's own line is skipped in this render copy by moving the head's point behind the eye (the copy's hit tests
      * after it are discarded with the copy; the live game is untouched). */
     if ((ret == 0xA203 || ret == 0xA236) && !(view & 0x80) && g_collector.overlay_line) {
-        static int precise = -1; if (precise < 0) { const char *e = getenv("F117_WIDE_TRACER_PRECISE"); precise = !(e && atoi(e) == 0); }
-        if (precise) {
+        if (tracer_precise()) {
             const int16_t x = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 2)), y = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 4)), alt = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 6));
             double fx, fy;
             const int on = fine_screen_point(m, ds, (int32_t)((uint32_t)(uint16_t)x << 5), (int32_t)((uint32_t)(uint16_t)y << 5), alt, zoom, &fx, &fy, NULL);
@@ -2265,8 +2301,9 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
             if (slot < RERUN_PROJECTILE_COUNT && g_proj_exact[slot].valid) { X = g_proj_exact[slot].x; Y = g_proj_exact[slot].y; Z = g_proj_exact[slot].z; }
             const int32_t ox = (int32_t)((uint32_t)rd16(m->mem, ds, 0xBA3C) | ((uint32_t)rd16(m->mem, ds, 0xBA3E) << 16));
             const int32_t oy = (int32_t)((uint32_t)rd16(m->mem, ds, 0xC056) | ((uint32_t)rd16(m->mem, ds, 0xC058) << 16));
-            const double v[3] = { (double)(int32_t)((uint32_t)ox - (uint32_t)X) / 32.0, (double)(int16_t)((uint16_t)Z - rd16(m->mem, ds, 0x2DF4)) / 32.0,
-                                  (double)(int32_t)((uint32_t)Y + (uint32_t)oy - 0x00100000u) / 32.0 };
+            const double v[3] = { weapon_box_map_offset((uint32_t)ox - (uint32_t)X),
+                                  (double)(int16_t)((uint16_t)Z - rd16(m->mem, ds, 0x2DF4)) / 32.0,
+                                  weapon_box_map_offset((uint32_t)Y + (uint32_t)oy - 0x00100000u) };
             if (g_box_dbg) fprintf(stderr, "[box-dbg] whole %d %d\n", (int16_t)(rd16(m->mem, ds, 0xC0D0) - (uint16_t)x), (int16_t)((uint16_t)y - rd16(m->mem, ds, 0xC0DE)));
             double M[3][3];
             for (int c = 0; c < 3; c++) for (int a = 0; a < 3; a++) {
@@ -2445,8 +2482,18 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
     if (ret == 0xA203 || ret == 0xA236) {
         static int tr_on = -1;                      /* on by default (owner, 11 Nov 22:27); F117_WIDE_TRACERS=0 turns the margin tracers off */
         if (tr_on < 0) { const char *e = getenv("F117_WIDE_TRACERS"); tr_on = !(e && e[0] == '0'); }
-        if (ret == 0xA203) { g_tail.front = 1; g_tail.on = on; g_tail.x = (double)sx_t + 0.5; g_tail.y = (double)sy + 0.5; }
-        else if (tr_on && (getenv("F117_WIDE_TRACER_FULL") || !(on && g_tail.on))) wide_tracer_line(m, ds, ss, (double)sx_t + 0.5, (double)sy + 0.5);   /* F117_WIDE_TRACER_FULL=1 (diagnostic): the whole line over the game's own, to see that it lands on it */
+        double tx = (double)sx_t + 0.5, ty = (double)sy + 0.5;
+        int tracer_front = 1, tracer_on = on;
+        if (tr_on && (view & 0x80) && tracer_precise()) {
+            const int16_t x = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 2));
+            const int16_t y = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 4));
+            const int16_t alt = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 6));
+            tracer_front = outside_tracer_point(m, ds, x, y, alt, zoom, &tx, &ty);
+            tx += (double)(sx_t - sx);
+            tracer_on = tx >= 0.0 && tx < 320.0;
+        }
+        if (ret == 0xA203) { g_tail.front = tracer_front; g_tail.on = tracer_on; g_tail.x = tx; g_tail.y = ty; }
+        else if (tr_on && tracer_front && (getenv("F117_WIDE_TRACER_FULL") || !(tracer_on && g_tail.on))) wide_tracer_line(m, ds, ss, tx, ty); /* FULL draws across the game's own line for comparison. */
         if (ret == 0xA236) g_tail.front = 0;
     }
     g_dot_prev.valid = ret == 0x9BDF || ret == 0x9D89 || ret == 0xA203 || ret == 0xA236; g_dot_prev.on = on; g_dot_prev.sx = (int16_t)sx; g_dot_prev.sy = sy; g_dot_prev.ret = ret;

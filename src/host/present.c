@@ -38,6 +38,13 @@ static uint32_t dac_rgb(const uint8_t *dac, unsigned i)
     return 0xFF000000u | (r << 16) | (g << 8) | b;
 }
 
+int present_graphics_cleared(const present_frame *f)
+{
+    static const uint8_t clear[sizeof f->vram] = {0};
+    return !f->text && !(f->dac[0] | f->dac[1] | f->dac[2]) &&
+           !memcmp(f->vram, clear, sizeof clear);
+}
+
 /* The text attribute's colour through the default attribute palette:
  * 0-5 and 7 map to themselves, 6 to 0x14 (brown), 8-15 to 0x38-0x3F, all
  * read from the EGA-compatible block of the DAC. */

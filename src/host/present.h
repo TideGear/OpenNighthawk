@@ -23,6 +23,9 @@ typedef struct {
 /* Copy the last completed graphics frame, or the current text page. */
 void present_capture(const machine_t *m, present_frame *f);
 
+/* A mode-13h page cleared to black with palette index zero. */
+int present_graphics_cleared(const present_frame *f);
+
 /* Render a frame to 32-bit 0xAARRGGBB pixels. Text pages are 640x400,
  * mode 13h is 320x200; *w and *h say which. `out` holds 640*400 pixels.
  * `blink` is the text cursor/attribute blink phase (0 or 1). */

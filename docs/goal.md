@@ -8,15 +8,11 @@ Preserve DOS F-117A Nighthawk Stealth Fighter 2.0 in a lockstep-verified Windows
 
 Start at the stopping point in [handoff.md](../handoff.md), which keeps tasks, settings and evidence; reconcile dated notes with code.
 
-**1. Audit the Remastered renderer against the matched code** (R72 in [owner-issues.md](owner-issues.md) and [renderer-audit.md](renderer-audit.md)). Check what is drawn, where and in what order, across view shapes, settings, drawing methods and outside views. Start with `tools/renderer_audit.py` and use the Original's picture to judge differences.
+**Renderer audit R72 closed on 4 December.** [The audit](renderer-audit.md) records the matched drawing rules, the Original's pictures, measured theatre and mission recordings, the fixes and the remaining comparison limits. The final isolated gate passed at 17:57. Report the opt-in fast path's scan separately from the default verdict, and record progress as causes found, fixed and left.
 
-For R72, report causes found, fixed and left. Record and select theatre, lighting and mission-boundary flights from measured milestones, compare all three presentations with `--seeked` and check the wide margins against turned views. Close each cause with picture evidence, a match to the Original, an owner decision or a specific blocker.
+**Other open rows** in [owner-issues.md](owner-issues.md), adding no per-picture cost 4K/60 cannot carry. Prove each by "Picture correctness", and run `private/step6/gate.sh` alone for the final renderer candidate. Review clips are headless.
 
-**2. A renderer gate that means PASS.** Run `private/step6/gate.sh` alone on the final build, with no other replays or stray game processes. Report the opt-in fast path's scan separately from the default's verdict.
-
-**3. Other open rows** in [owner-issues.md](owner-issues.md), adding no per-picture cost 4K/60 cannot carry; prove each by "Picture correctness". Review clips are headless.
-
-**4. Then Remastered at 3840 × 2160 and 60 fps with headroom**, under light load too ([gpu-compositor.md](gpu-compositor.md)). Target, late flight and through the hit: thread work and GPU span under ~10 ms, < 0.5% of frames over 20.9 ms, 60 pictures a second.
+**Then Remastered at 3840 × 2160 and 60 fps with headroom**, under light load too ([gpu-compositor.md](gpu-compositor.md)). Target, late flight and through the hit: thread work and GPU span under ~10 ms, < 0.5% of frames over 20.9 ms, 60 pictures a second.
 
 **Baseline.** The DOS loop and Phase 1 translation are established; their parity gates are regression checks.
 

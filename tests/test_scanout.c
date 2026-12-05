@@ -84,6 +84,17 @@ int main(void)
     advance(); advance(); advance(); advance(); advance();
     present_capture(&m, &frame);
     CHECK(!frame.text && frame.vram[0] == 0);
+    memset(frame.vram, 0, sizeof frame.vram);
+    memset(frame.dac, 0, sizeof frame.dac);
+    CHECK(present_graphics_cleared(&frame));
+    frame.vram[63999] = 1;
+    CHECK(!present_graphics_cleared(&frame));
+    frame.vram[63999] = 0;
+    frame.dac[2] = 1;
+    CHECK(!present_graphics_cleared(&frame));
+    frame.dac[2] = 0;
+    frame.text = 1;
+    CHECK(!present_graphics_cleared(&frame));
     free(m.mem);
     printf("VGA scanout: %d failures\n", failures);
     return failures != 0;

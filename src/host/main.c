@@ -3673,8 +3673,10 @@ int main(int argc, char **argv)
         double t_shown = 0;
         uint64_t older = 0, newer = 0;
         int fine_ready = 0;
+        int flight_clear = 0;
         if (g_replay == 2) {
             present_capture(&H.m, &H.frame);
+            flight_clear = g_hook_flight && present_graphics_cleared(&H.frame);
             if (g_pwx.thread) {
                 /* The machine as it stands now: the next plan and its palette come from this, not from the
                  * frame shown below, which carries the previous plan's picture and palette (handing that on
@@ -4118,6 +4120,13 @@ int main(int argc, char **argv)
                                     wide_width() > 0 && !compose_skipped() && g_hold_w > 0 && g_hold_h > 0;
         if (g_vgame_start_hold && (!g_hook_flight || H.frame.text || compose_skipped() || (H.m.ips && H.m.cpu.icount - g_vgame_start_icount > H.m.ips * 3)))
             g_vgame_start_hold = 0;
+        if (flight_clear && g_fine && !(want_start_hold && g_vgame_start_hold)) {
+            /* VGAME clears the scanned page before leaving for debriefing.
+             * A finished render job can still carry the last flight scene. */
+            present_capture(&H.m, &H.frame);
+            g_fine = NULL;
+            got = 0;
+        }
         if (g_fine && tex_fine && !H.frame.text) {           /* the finer picture, with the frame's palette */
             w = 320 * g_scale; h = 200 * g_scale;
             /* The wide composite already contains the centre, HUD and cockpit.

@@ -17,14 +17,12 @@ reviewed reason in `docs/reference-reviewed.tsv`. After any change to matched co
 1. **Hardware drawing is the default** (3 December, the owner's yes after full-screen timing: busy flights 47 to 57 pictures a second;
    `docs/gpu-compositor.md`, last section). `F117_HW_RASTER=0` turns it off; the picture guards and the gate's live and shot checks pin it off, because they check
    the exact compositor. The renderer gate's state check now compares with the interpreter, and the picture baselines were rewritten (`docs/renderer-audit.md`).
-2. **Renderer audit (R72), in progress.** See `docs/renderer-audit.md` and `docs/goal.md`. Runway's 12 older untriaged regions are in
-   `D:/F117A-Scratch-Files/audit1`. A2 needs a measured outside-view burst. Report A3's fast-path comparison apart from the gate's verdict.
+2. **Renderer audit (R72) closed.** See `docs/renderer-audit.md` for traced causes, paired pictures and coverage limits. The 17:25 build gave **GATE-PASS** at 17:57 in `private/step6/codex_r72_final_20261204.txt`. All 31 ONTests runtime files match.
 3. **Open rows in the issue list.** R64, R65, R67 to R71 and R73 to R75 wait for the owner's look.
 
-**Comparison so far** (`docs/renderer-audit.md`): fixed A1, A4, A6, A8, A9, A10 and R73. Settled A5, A7, the 14.1 G missile and E1.
-Outside views, zoom, pause, non-flight screens and sampled margins compared. Open: A2 and theatre, weather, mission start/end coverage.
-The isolated A10 gate first failed only the picture guards. The shader swap reproduced the old and current streams, and CPU/GPU agree.
-Both baselines now use the gate environment. `codex_r72_a10_exact_baselines_20261204` gave **GATE-PASS** at 16:41. ONTests matches the build.
+**Renderer evidence** (`docs/renderer-audit.md`): fixed A2 outside tracers, A11 mission-end clear, A12 landing weapon-box wrap and R80 audit-tool width. Eleven fresh measured recordings cover eight more theatres, day/night, two mission boundaries and 18 turned margin sides. Precipitation and fine exterior puff/blast margins lack verified samples.
+The isolated A10 gate failed four picture guards. The shader control proved the intended changes. A10 gave **GATE-PASS** at 16:41 after the baselines were corrected.
+A3 is separate: 168 pictures per mode, 23 transient flags, 8 steady texture flags and one flash patch.
 Replay each flight with its own sound setup (same file), or it plays out differently. Take the Original's picture too before blaming Remastered:
 `D:/F117A-Scratch-Files/partb1203/o2.sh FLIGHT CLOCK original|enhanced|remastered TAG`. The sweep's captures are in `D:/F117A-Scratch-Files/audit-codex`.
 
@@ -32,8 +30,7 @@ Replay each flight with its own sound setup (same file), or it plays out differe
 
 **Also open:**
 
-- The route gate has not run since `ce090f1`, nor has `func_lockstep` without its 5-minute limit. `ctest -E func_lockstep` last passed
-  861 of 861 on 3 December.
+- The route gate has not run since `ce090f1`, nor has the unsharded `func_lockstep` without its 5-minute limit. On 4 December the renderer gate's sharded lockstep passed and standalone `ctest -E func_lockstep` passed 861 of 861.
 - `tools/presentation_check.py` over all routes with random slices (`F117R_SLICE=SEED`) has not run.
 - Five sessions recorded on 3 to 5 October at `ips=9000000` still diverge on replay.
 - The fast path (Stage 2 with the pipeline) crashed once at a mission start (0xC0000005) and has not done so again.
@@ -53,7 +50,7 @@ Replay each flight with its own sound setup (same file), or it plays out differe
 
 ## Build and run
 
-- `.\tools\build.cmd` from PowerShell. Run headless with `SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy`. Python is `py`, not `python`.
+- `.\tools\build.cmd` from PowerShell. Set `F117_HIDDEN_WINDOW=1 SDL_AUDIODRIVER=dummy` for silent hidden game and GPU checks. The GPU gate uses SDL's normal video driver. Python is `py`.
 - The bash tool eats backslashes and a Python heredoc turns `\n` in C strings into real newlines: write patch scripts to a file.
   Encode a script's whole output before opening a file for writing, because a failed write truncates it.
 - A worktree needs `tools\build.cmd "-DF117R_GEN_DIR=C:/Users/Tideg/f117-recomp-local/gen"`, or the lockstep tests are not registered.
