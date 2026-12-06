@@ -14,9 +14,9 @@ Start at the stopping point in [handoff.md](../handoff.md), which keeps tasks, s
 
 **R70.** Both native cockpit-map warning passes now interpolate. Yellow and red comparisons and clips await owner review. See the [motion audit](renderer-motion-audit.md#r70-cockpit-map-warning-strokes).
 
-**Replay checks.** R88 takes a held IRQ0 at a device event. Eight October recordings and the bench flight pass. The 5 December build passed all 62 route pairs and unsharded lockstep (2,600 routines, 5,615,865 states, zero mismatches). See the [parity audit](parity-audit.md) and [sound-code proof](sound-code-proof.md).
+**Replay checks.** R88 takes a held IRQ0 at a device event. Eight October recordings and the bench flight pass. The R39 checkpoint passed 63 route pairs and unsharded lockstep (2,600 routines, 5,615,865 states, zero mismatches). See the [parity audit](parity-audit.md) and [sound-code proof](sound-code-proof.md).
 
-**Remastered at 3840 × 2160 and 60 fps with headroom.** All 42 prior runs missed pacing. The copy-worker fix restores Stage 2 pairing. Early raster preserves the Long2 flash and clears the measured hit misses. GPU work p95 is 4.91 ms there. CPU setup still averages about 12 ms. The full visible matrix remains open. See the [GPU compositor audit](gpu-compositor.md).
+**Remastered at 3840 × 2160 and 60 fps with headroom.** All 42 prior runs missed pacing. Early raster preserves the Long2 flash. GPU work p95 is 4.91 ms at the hit. The depth-scan trial cut median CPU setup there from 13.43 to 11.77 ms and matched 24 pictures. The visible matrix remains open. See the [GPU compositor audit](gpu-compositor.md).
 
 **Baseline.** The DOS loop and Phase 1 translation are established; their parity gates are regression checks.
 

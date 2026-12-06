@@ -36,11 +36,11 @@ agrees. Renderer measurements are at the end of [docs/gpu-compositor.md](docs/gp
 
 **Current verification.** The frozen R39 build ran all targets and passed `gate_20261205_r39_flash` alone at
 19:50. Statehash `dd47aec12ff0547b`, picture guards, live comparisons, all 12 host checks and sharded lockstep
-passed. Standalone CTest passed 862/862. ONTests has the R39 build (33 SHA-256 matches). Route and unsharded
-reruns are in progress.
+passed. Standalone CTest passed 862/862. ONTests matched 33 hashes. All 63 route pairs and unsharded
+lockstep (5,615,865 states, zero differences) passed. Windows and Munt CI passed for `1c3aec9c`.
 
-**Next.** R39 restores Stage 2 pairing. Early raster preserves the Long2 flash and cuts p95 to 14.93 ms. CPU headroom
-and A3 coverage remain open. See renderer and compositor audits. Natural smoke is untested.
+**Next.** Early raster preserves the Long2 flash. The depth-scan trial matches 24 pictures and cuts CPU setup at
+the hit from 13.43 to 11.77 ms. CPU headroom, A3 coverage and visible R39 acceptance remain open. Natural smoke is untested.
 
 **Hardware drawing is the default** (owner, 3 Dec); `F117_HW_RASTER=0` turns it off and the guards pin it off (exact compositor).
 **Renderer evidence** (`docs/renderer-audit.md`): R72 closed; precipitation likely absent. Replay each flight with

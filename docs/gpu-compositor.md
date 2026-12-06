@@ -472,6 +472,24 @@ from 14.56 to 14.99 ms, with one interval over 16.7 ms in the trial versus
 zero in the control. The trial was removed. Evidence and the per-set GPU
 logs are under `D:/F117A-Scratch-Files/r39-20261205-live-fields`.
 
+#### Find the depth limit during scene recording
+
+An isolated trial computed the same maximum of inverse depth scale over
+near depth during recording, then skipped the compositor's full scan.
+Eight matched full-size 4K captures per flight were byte-identical across
+Long2, Late and Busy. The diagnostic comparison of the bounds at the
+Long2 hit found no difference.
+
+In a separate traced pair, from guest clock 14,070,000,000, Long2's stage A
+median fell from 13.43 to 11.77 ms and p95 from 15.14 to 13.02 ms, with 22
+samples in each arm. In the untraced 14 G bucket, the two control runs
+presented 79.65–79.76 fps vs 83.50–84.50 with the trial. Intervals over
+16.7 ms ranged from 0 to 1 per control and 0 to 2 per trial. Late's 10 G
+p95 fell from 11.75 to 11.20 ms. Busy still had 8 intervals over 16.7 ms
+with the trial vs 6 in the control at 7 G. The trial still exceeds the
+10 ms CPU goal at the hit and stays in the worktree. Evidence is under
+`private/renderer-bench/goal-probe-a78baa42/r39-record-depth-trial`.
+
 The visible acceptance runs should retain the app's guest-clock log and
 compare it with display intervals. The app logs when its present call
 returns. At 60 Hz, small variations in that return time can cross 16.7 ms
