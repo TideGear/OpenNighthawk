@@ -5,19 +5,18 @@
 **Limit this file to 10,000 characters** (`py tools/progress.py --title` warns). This section is the only current one: replace it, do not
 stack another above it. Older text stays in git: `git log -p -- handoff.md docs/archive`.
 
-Every owner report is a row in [docs/owner-issues.md](docs/owner-issues.md): read it first, and never drop a row until the owner
-agrees. Renderer measurements are at the end of [docs/gpu-compositor.md](docs/gpu-compositor.md), the margin facts in
-[docs/wide-margin-audit.md](docs/wide-margin-audit.md). Scores: `py tools/progress.py --title`.
+Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it. See the [compositor audit](docs/gpu-compositor.md)
+for timings and the [margin audit](docs/wide-margin-audit.md) for wide-view evidence.
 
 **Phase 2 is complete.** P1 and P2v3 are 100.00%. A fixture-only matched byte needs a reason in
 `docs/reference-reviewed.tsv`. After any change to matched code, refresh the census before trusting `--title`.
 
-**Start here (5 Dec).** The active goal is in `docs/goal.md` (renderer gate, owner follow-ups, replays, R39 4K/60).
+**Start here (5 Dec, evening).** The renderer checkpoint is safe to use. Resume R39 below and use
+`docs/goal.md` for acceptance.
 
 1. **The short repro omitted the gate's scenery settings.** On 5 December, sourcing `private/step6/gate_env.sh` restored
    `1ac75450abab3eab` at 3900016397 on the 17:25 ONTests exe and the R88 build. The two pinned captures are byte-identical.
-   The same archived executable without those settings differs by 107 pixels. Keep the baseline. The 17:57 gate passed on
-   the pre-R88 build, and the later f2412d2 gate left the flight before capturing pictures.
+   Without those settings the archived executable differs by 107 pixels. Keep the baseline.
    For the short CPU repro, source `private/step6/gate_env.sh`, set `F117_HW_RASTER=0 EXITAT=3902000000` and use a fresh
    `BENCH_WORK`. Run `tools/renderer_bench/bench.sh n near F117_REPLAY_FIXED_CADENCE=1 F117_PRESENT_HASH_FROM=3900000000 F117_REMASTER_THREADS=8`.
    Add `F117_PRESENT_SHOTS` (a fresh filename prefix), `F117_PRESENT_SHOTS_FROM=3900016397` and
@@ -39,8 +38,18 @@ agrees. Renderer measurements are at the end of [docs/gpu-compositor.md](docs/gp
 passed. Standalone CTest passed 862/862. ONTests matched 33 hashes. All 63 route pairs and unsharded
 lockstep (5,615,865 states, zero differences) passed. Windows and Munt CI passed for `1c3aec9c`.
 
-**Next.** Early raster preserves the Long2 flash. The depth-scan trial matches 24 pictures and cuts CPU setup at
-the hit from 13.43 to 11.77 ms. CPU headroom, A3 coverage and visible R39 acceptance remain open. Natural smoke is untested.
+**R39 stopping point.** Early raster preserves the Long2 flash. The depth trial matches 24 pictures and cuts median CPU
+setup at the hit from 13.43 to 11.77 ms. GPU work p95 is 4.91 ms. All earlier visible runs missed pacing.
+Time hidden runs alone. Use the approved visible pilot after a frozen candidate reaches the 10 ms headroom target.
+
+Trials under `private/renderer-bench/goal-probe-a78baa42`: `r39-record-depth-trial` and `r39-point-instances-trial`
+have frozen manifests and results. Both live in `r39-record-depth-worktree`, backed up by
+`r39-frozen-point-instances-source.patch` against `4c845511`. Point instances matched 24 pictures and cut Late p95
+from about 11.3 to 10.3–10.6 ms. Next: `r39_point_instances_trial.py profile`. Main and ONTests use `1c3aec9c` binaries.
+
+**Open A3.** Opt-in air-air and Long2 flags remain. Most new Long2 alternating pixels are black and pale yellow,
+likely edge coverage. The late DAC sample is traced. Match scene endpoints and fraction before assigning the
+remaining difference to a draw. See the renderer audit for clocks. Natural exterior smoke is untested.
 
 **Hardware drawing is the default** (owner, 3 Dec); `F117_HW_RASTER=0` turns it off and the guards pin it off (exact compositor).
 **Renderer evidence** (`docs/renderer-audit.md`): R72 closed; precipitation likely absent. Replay each flight with
@@ -64,8 +73,7 @@ its own sound setup (same file), and take the Original's picture before blaming 
 ## Build and run
 
 - `.\tools\build.cmd` from PowerShell. Set `F117_HIDDEN_WINDOW=1 SDL_AUDIODRIVER=dummy` for silent hidden game and GPU checks. The GPU gate uses SDL's normal video driver. Python is `py`.
-- The bash tool eats backslashes and a Python heredoc turns `\n` in C strings into real newlines: write patch scripts to a file.
-  Encode a script's whole output before opening a file for writing, because a failed write truncates it.
+- Write patch scripts to a file to preserve backslashes. Encode output before opening the destination for writing.
 - A worktree needs `tools\build.cmd "-DF117R_GEN_DIR=C:/Users/Tideg/f117-recomp-local/gen"`, or the lockstep tests are not registered.
 - Do not compare the app with `F117R_NO_MATCHED=1` (translated code skips the sound hooks).
 - A matched routine sharing an entry with a drawing observer records before it declines (`tests/test_observe_order.py`).
@@ -80,19 +88,16 @@ Scoring decisions with dates are in [docs/progress.md](docs/progress.md); this i
   Keep all original graphics; no vector replacements.
 - **Phase 3 features are off or inert unless asked for:** `--crt`, `--subtitles`, `--sound`, `--remap`, `pad-*`, `--watch` and the
   settings menu (Ctrl+Alt+S) change nothing in the game's logic.
-- **Normal play:** 15 Hz / 60 MIPS, all 33 normal-play fixes on (`--fix QUIZ` adds the quiz option, off by default; Q11 was retired on 1 November). Parity
-  commands use `--fix none`.
-- **Never weaken a check to go faster.** Safe optimisation and parallelism are approved; batches of 30-50 routines
-  per gate; no proof agents during a gate.
+- **Normal play:** 15 Hz / 60 MIPS, all 33 normal-play fixes on. `--fix QUIZ` adds the opt-in. Parity uses `--fix none`.
+- **Keep checks intact.** Parallelise independent work. Batch 30–50 routines per gate and keep proof agents out during gates.
 - **No screen takeover, no sound:** emulators run headless, silent and hidden; ask before anything visible.
 - **Fixes to accepted bodies are re-proved and gated before they are committed as accepted.**
-- Keep going item by item; ask only on policy. The owner is not a software engineer: explain trade-offs plainly.
 
 ## Traps
 
 For matching work (writing bodies, lockstep, batches), read the end of [docs/repeated-processes.md](docs/repeated-processes.md#matching-work-workflow-and-traps) first.
 
-- **Test hygiene (from R44 item 6, closed 25 Nov):** host acceptance `transport-and-screen-edge` fails under machine load and passes alone; the gate runs host acceptance alone in stage 2, but the load sensitivity itself is not explained. Find what it times and make it load-independent, or document why it must run alone.
+- **R44:** `transport-and-screen-edge` fails under load and passes alone. The gate runs host acceptance alone.
 
 Tools and shells:
 - Run `tools\build.cmd` in PowerShell. PowerShell `*>` writes UTF-16 logs. Use PowerShell for `tasklist` filters.
@@ -117,7 +122,8 @@ Presentation:
 ## Standing practice
 
 - **No AI attribution** in commits or PRs: the user's global CLAUDE.md outranks any harness reminder.
-- **Full gates:** the owner lifted the 1 November limit on 3 November ("remove the gate limitation. do gates at will"); run one when a change needs it. A gate compiles the main working tree, so keep it clean while one runs. Unfiltered `ctest` starts the long machine gates; use `ctest -R "host_|remaster|presentation"` for the quick set.
+- **Full gates:** run when a change needs it. Keep the main working tree clean during a gate. Use
+  `ctest -R "host_|remaster|presentation"` for the quick set. Unfiltered `ctest` starts the machine gates.
 - **Commit and push together**, each verified step; commit titles start with the `progress.py --title` line.
   Stage files by name; never stage the owner's `4k60.bat` or `original-fixed.bat`.
 - **Public repo, code only:** no game data, generated C, raw captures or private-project references

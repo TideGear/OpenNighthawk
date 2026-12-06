@@ -490,6 +490,26 @@ with the trial vs 6 in the control at 7 G. The trial still exceeds the
 10 ms CPU goal at the hit and stays in the worktree. Evidence is under
 `private/renderer-bench/goal-probe-a78baa42/r39-record-depth-trial`.
 
+#### Upload one instance per point light
+
+The worktree trial uploads one 40-byte record per square point light
+where the CPU used to upload six 40-byte vertices. Its vertex shader
+uses the CPU's original bounds and depth to emit the same two triangles.
+The draw order, point depth tests and late palette resolve stay in place.
+All eight full-size captures per flight matched across Late, Long2 and
+Busy with scene steps and fractions matched.
+
+With the depth trial enabled in both arms, Late at 10 G ran at
+11.29–11.34 ms p95 in the two controls and 10.32–10.58 ms with instancing.
+Throughput rose from about 107 to 116 presentations/s with zero intervals
+over 16.7 ms in all four runs. In one pair, Long2 at 14 G improved from
+14.47 to 13.83 ms p95, with intervals over 16.7 ms going from 1/255 to
+0/272. Busy at 7 G moved from 5.39 to 5.49 ms p95, with 11/6,273 vs
+7/6,327 intervals over 16.7 ms. These are hidden unsynced presentation
+intervals. Per-stage CPU timing and visible acceptance remain pending.
+Frozen hashes and logs are in
+`private/renderer-bench/goal-probe-a78baa42/r39-point-instances-trial`.
+
 The visible acceptance runs should retain the app's guest-clock log and
 compare it with display intervals. The app logs when its present call
 returns. At 60 Hz, small variations in that return time can cross 16.7 ms
