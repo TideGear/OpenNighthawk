@@ -236,7 +236,7 @@ static struct {
     double slice_ms_max, slice_ms, pair_ms, begin_ms, blend_ms; unsigned blend_n, pairs_made;
 } g_s2;
 static unsigned g_s2_ev;
-/* F117_STAGE2_EVENTS=CLOCK (diagnostic): the first 80 events from that machine clock on */
+/* F117_STAGE2_EVENTS=CLOCK (diagnostic): the first 400 events from that machine clock on */
 static unsigned long long s2_ev_from(void) { static long long v = -2; if (v == -2) { const char *e = getenv("F117_STAGE2_EVENTS"); v = e ? strtoll(e, NULL, 0) : -1; } return v < 0 ? ~0ull : (unsigned long long)v; }
 #define S2EV(...) do { if (g_s2_ev < 400 && H.m.cpu.icount >= s2_ev_from()) { g_s2_ev++; fprintf(stderr, "[s2-event] " __VA_ARGS__); } } while (0)
 /* The pairing of two step scenes (about 7 ms) runs on a thread of its own: it reads two scene slots, which are not rewritten for two more steps, and writes one pairing buffer. */
@@ -270,9 +270,12 @@ static void s2_pair_launch(void)
 /* A scene copy has finished (rerun_step returned 1): keep its scene and start the pairing with the step before it on the pairing thread. */
 static void s2_job_done(void)
 {
-    S2EV("job for step %llu finished (ok %d) at clock %llu, slices so far %u, host ms %.2f\n", (unsigned long long)g_s2.job_seq, drawlive_scene_ok(), (unsigned long long)H.m.cpu.icount, g_s2.slices, (double)SDL_GetTicksNS() / 1e6);
+    const int ok = drawlive_scene_ok();
+    S2EV("job for step %llu finished (ok %d, %zu primitives, %u collector frames) at clock %llu, slices so far %u, host ms %.2f\n",
+         (unsigned long long)g_s2.job_seq, ok, remaster_live_done_prims(g_s2.scene), remaster_live_frames(g_s2.scene),
+         (unsigned long long)H.m.cpu.icount, g_s2.slices, (double)SDL_GetTicksNS() / 1e6);
     g_s2.job = 0;
-    if (drawlive_scene_ok() && remaster_live_done_take(g_s2.scene, g_s2.sc[g_s2.next])) {
+    if (ok && remaster_live_done_take(g_s2.scene, g_s2.sc[g_s2.next])) {
         const int k = g_s2.next;
         g_s2.seq[k] = g_s2.job_seq; g_s2.next = (g_s2.next + 1) % 4; g_s2.finished++;
         for (int q = 0; q < 4; q++) if (g_s2.seq[q] + 1 == g_s2.job_seq && g_pth.th) { g_s2.pq = 1; g_s2.pq_a = q; g_s2.pq_b = k; g_s2.pq_sa = g_s2.seq[q]; g_s2.pq_sb = g_s2.job_seq; break; }
@@ -1012,13 +1015,15 @@ static int present_setup_main(void *u)
         present_worker *w = &g_pws[g_pwx.aq[g_pwx.ah++ & 7]];
         gpu_compose_use_set(w->set);
         w->a_ok = 0;
-        if (!w->late_flash_palette && pw_a_applies(w)) {
+        const char *late_resolve = w->late_flash_palette ? getenv("F117_STAGE2_LATE_RESOLVE") : NULL;
+        if ((!w->late_flash_palette || (late_resolve && atoi(late_resolve))) && pw_a_applies(w)) {
             const Uint64 a0 = SDL_GetTicksNS();
             pev("A-begin");
             remaster_live_set_palette_thread(w->frame.dac);
-            w->a_ok = remaster_live_gpu_begin_ex(w->rl ? w->rl : g_rlive_copy, &H.m, g_scale, w->ww);
+            w->a_ok = remaster_live_gpu_begin_ex(w->rl ? w->rl : g_rlive_copy, &H.m, g_scale, w->ww, w->late_flash_palette);
             remaster_live_set_palette_thread(NULL);
             pev("A-end");
+            if (w->late_flash_palette) pev(w->a_ok ? "A-late-resolve" : "A-late-fallback");
             {   /* F117_SETUP_TIMING=1 (diagnostic): how long the setup stage takes, and how often it is over 12 ms */
                 static int on = -1; static double sum, worst; static unsigned n, over;
                 if (on < 0) on = getenv("F117_SETUP_TIMING") != NULL;

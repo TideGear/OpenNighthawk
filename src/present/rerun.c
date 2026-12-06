@@ -2046,7 +2046,6 @@ typedef struct {
     int16_t camera[9];
 } marker_projection;
 static F117_TLS marker_projection g_marker_audit, g_marker_live;
-static F117_TLS int (*g_marker_next_exec)(void *, machine_t *, unsigned);
 static const machine_t *rerun_marker_copy_machine(void) { return g_marker_audit.machine; }
 static int marker_audit_on(void)
 {
@@ -2200,15 +2199,6 @@ static void marker_projection_capture(marker_projection *p, const machine_t *m, 
 void rerun_hud_marker_project(const machine_t *m)
 {
     marker_projection_capture(&g_marker_live, m, rd16(m->mem, m->cpu.seg[S_SS], m->cpu.r[R_SP]));
-}
-static int marker_copy_exec(void *user, machine_t *m, unsigned k)
-{
-    if (k < m->exec_hook_n) {
-        if (m->exec_hook[k].ip == 0x1450) marker_view_capture(&g_marker_audit, m);
-        if (m->exec_hook[k].ip == 0xB5DC)
-            marker_projection_capture(&g_marker_audit, m, rd16(m->mem, m->cpu.seg[S_SS], m->cpu.r[R_SP]));
-    }
-    return g_marker_next_exec ? g_marker_next_exec(user, m, k) : 0;
 }
 int rerun_hud_marker_record(const machine_t *m, const int32_t line[7], int32_t out[INTERP_MARKER_WORDS])
 {
@@ -3058,14 +3048,23 @@ static struct {
     rerun_list *out;
     const machine_t *real_machine;
     uint64_t start, limit, a_icount;
+    int (*marker_next_exec)(void *, machine_t *, unsigned);
 } g_job;
 static void *g_cpend, *g_cfix;     /* the copy's own observer and fixes state, kept while the real ones are in place between slices */
+
+static int marker_copy_exec(void *user, machine_t *m, unsigned k)
+{
+    if (k < m->exec_hook_n) {
+        if (m->exec_hook[k].ip == 0x1450) marker_view_capture(&g_marker_audit, m);
+        if (m->exec_hook[k].ip == 0xB5DC)
+            marker_projection_capture(&g_marker_audit, m, rd16(m->mem, m->cpu.seg[S_SS], m->cpu.r[R_SP]));
+    }
+    return g_job.marker_next_exec ? g_job.marker_next_exec(user, m, k) : 0;
+}
 
 int rerun_begin(const rerun_snap *a, const rerun_snap *b, double t, rerun_list *out, int check)
 {
     if (g_job.running) return 0;
-    g_marker_audit.caller = 0;
-    g_marker_audit.machine = NULL;
     out->nvals = 0;
     out->nrec = 0;
     out->presented = 0;
@@ -3245,10 +3244,10 @@ int rerun_begin(const rerun_snap *a, const rerun_snap *b, double t, rerun_list *
             }
         }
     }
-    /* This watch also serves 4:3 copies, which have no wide-air dispatcher.
-     * Keep its camera/projected point apart from the live machine's context. */
+    /* This watch also serves 4:3 copies. The chained hook belongs to the job:
+     * the main thread sets it up and the copy may run on a worker. */
     if (rerun_hud_markers_precise() || marker_audit_on()) {
-        g_marker_next_exec = s->hooks.exec;
+        g_job.marker_next_exec = s->hooks.exec;
         s->hooks.exec = marker_copy_exec;
     }
     /* the copy's own observer and fixes state, made now from the real ones and the snapshot's, so no snapshot is read after this */
@@ -3302,6 +3301,8 @@ static int rerun_step_run(uint64_t budget_ns)
     g_out = out;
     if (!g_job.began) {
         g_job.began = 1;
+        g_marker_audit.caller = 0;
+        g_marker_audit.machine = NULL;
         g_done = 0;
         g_blocked = 0;
         if (g_prof < 0) g_prof = getenv("F117_PROFILE") != NULL;

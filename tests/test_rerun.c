@@ -16,6 +16,10 @@ static int sounds;
 static void speaker(void *u, uint64_t clock) { (void)u; (void)clock; sounds++; }
 static const machine_t *g_coll_real;
 static int g_coll_begin, g_coll_end, g_coll_exec, g_coll_wrong;
+#ifdef _WIN32
+static int copy_thread_started;
+static void observe_copy_thread_start(void) { copy_thread_started = 1; }
+#endif
 static int terrain_seen, terrain_bad, terrain_orig, terrain_extra;
 static const uint16_t terrain_args[8]={0x2345,0x6789,0x1111,0x000E,0x2222,0x000C,24,0};
 static int terrain_exec(void *u,machine_t *copy,unsigned k)
@@ -227,9 +231,22 @@ int main(void)
         const rerun_collector coll = { coll_begin, coll_exec, coll_end, NULL };
         rerun_set_collector(&coll);
         rerun_draw(&snap, NULL, 0, &list, 1);
-        rerun_set_collector(NULL);
         CHECK(g_coll_begin == 1 && g_coll_end == 1 && g_coll_exec == 1 && !g_coll_wrong);
         CHECK(!list.changed && !memcmp(&m, &before, sizeof m) && !memcmp(memory, saved, MEM_SIZE));
+#ifdef _WIN32
+        /* With precise HUD markers enabled, the copy's exec-hook wrapper
+         * must still reach the collector when the job moves to its worker. */
+        CHECK(rerun_hud_markers_precise());
+        CHECK(_putenv_s("F117_COPY_THREAD", "1") == 0);
+        rerun_set_thread_init(observe_copy_thread_start);
+        g_coll_begin = g_coll_end = g_coll_exec = g_coll_wrong = 0;
+        CHECK(rerun_begin(&snap, NULL, 0, &list, 1));
+        CHECK(rerun_step_scene(~0ull));
+        CHECK(copy_thread_started);
+        CHECK(g_coll_begin == 1 && g_coll_end == 1 && g_coll_exec == 1 && !g_coll_wrong);
+        CHECK(!list.changed && !memcmp(&m, &before, sizeof m) && !memcmp(memory, saved, MEM_SIZE));
+#endif
+        rerun_set_collector(NULL);
         g_coll_exec = 0;                                       /* with no collector the copy's hook reaches nobody */
         rerun_draw(&snap, NULL, 0, &list, 1);
         CHECK(!g_coll_exec && !list.changed);

@@ -34,13 +34,13 @@ agrees. Renderer measurements are at the end of [docs/gpu-compositor.md](docs/gp
    R70 now interpolates the two native warning passes separately and preserves their uneven strokes and natural gaps.
    Yellow and red replay comparisons and slow-motion clips are in Desktop/ONShots for owner review.
 
-**Current verification.** After R70, all targets built, eight rerun checks matched, and isolated gate
-`gate_20261205_r70_verified` gave GATE-PASS at 14:35 with proved warning pixels only. Statehash `dd47aec12ff0547b`,
-862 CTests outside lockstep, and 5,615,865 lockstep states passed. Before R70, 62 route pairs and unsharded lockstep
-passed. Prior A3 crops and phase checks are in the renderer audit.
+**Current verification.** The frozen R39 build ran all targets and passed `gate_20261205_r39_flash` alone at
+19:50. Statehash `dd47aec12ff0547b`, picture guards, live comparisons, all 12 host checks and sharded lockstep
+passed. Standalone CTest passed 862/862. ONTests has the R39 build (33 SHA-256 matches). Route and unsharded
+reruns are in progress.
 
-**Next.** ONTests refreshed with R70, 33 SHA-256 matches. All 42 qualifying R39 runs missed pacing. Trace Stage 2's missing pairing
-and the hit-window GPU cost in the compositor audit. Naturally emitted exterior smoke remains untested.
+**Next.** R39 restores Stage 2 pairing. Early raster preserves the Long2 flash and cuts p95 to 14.93 ms. CPU headroom
+and A3 coverage remain open. See renderer and compositor audits. Natural smoke is untested.
 
 **Hardware drawing is the default** (owner, 3 Dec); `F117_HW_RASTER=0` turns it off and the guards pin it off (exact compositor).
 **Renderer evidence** (`docs/renderer-audit.md`): R72 closed; precipitation likely absent. Replay each flight with

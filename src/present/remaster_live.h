@@ -53,7 +53,7 @@ void remaster_live_set_gpu(remaster_gpu_fn run, remaster_gpu_begin_fn begin, rem
 /* Starts the GPU compositor on the scene before the game's own picture exists, so the two overlap; the next remaster_live_compose of this scene finishes it. 1 when started. */
 int remaster_live_gpu_begin(remaster_live *r, const machine_t *m, int n, int wide_w);
 /* The pipeline's form: the result is returned and r->gpu_begun is left alone (the compose of the previous picture, on another thread, reads it); remaster_live_set_gpu_begun sets it for the compose that follows. */
-int remaster_live_gpu_begin_ex(remaster_live *r, const machine_t *m, int n, int wide_w);
+int remaster_live_gpu_begin_ex(remaster_live *r, const machine_t *m, int n, int wide_w, int late_palette);
 void remaster_live_set_gpu_begun(remaster_live *r, int begun);
 /* Terrain dots: how many coarser levels beyond its own ring an object's dark dots are drawn (0 the original's reach .. 3 the whole map). */
 void remaster_live_set_dot_levels(int levels);

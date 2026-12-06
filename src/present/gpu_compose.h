@@ -24,6 +24,9 @@ typedef struct {
     const uint8_t *src, *tag;       /* the game's picture (palette indices) and its origin tags, w * h */
     const uint8_t *dac;             /* 768 six-bit palette bytes */
     const uint8_t *tagflags;        /* 256: bit 0 scene tag, bit 1 outline tag, bit 2 span tag */
+    const gpu_trace_rec *line_recs; /* optional second span, in draw order after the first */
+    uint32_t nscene;                /* first span length when line_recs is supplied; nrec is the total */
+    int late_palette;               /* hardware raster defers DAC entry 0x0D to finish */
 } gpu_compose_in;
 
 /* shader_dir holds gpu_bands_fast.dxil, gpu_polys.dxil, gpu_strokes.dxil, gpu_replace.dxil and gpu_present.dxil. NULL when there is no usable GPU device. */

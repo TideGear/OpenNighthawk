@@ -8,7 +8,7 @@ Preserve DOS F-117A Nighthawk Stealth Fighter 2.0 in a lockstep-verified Windows
 
 Start at the stopping point in [handoff.md](../handoff.md), which keeps tasks, settings and evidence; reconcile dated notes with code.
 
-**Renderer gate green.** Sourcing the gate's scenery settings restored the short repro. The final R70 gate passed alone on 5 December with only the proved cockpit map checksum changes. See the [renderer audit](renderer-audit.md) for A3's opt-in flags and open comparisons.
+**Renderer gate green.** Sourcing the gate's scenery settings restored the short repro. The R39 checkpoint passed alone at 19:50 on 5 December and ONTests matches its 33 runtime hashes. See the [renderer audit](renderer-audit.md) for A3's opt-in flags and open comparisons.
 
 **Other open rows** in [owner-issues.md](owner-issues.md), adding no per-picture cost 4K/60 cannot carry. Prove each by "Picture correctness", and run `private/step6/gate.sh` alone for the final renderer candidate. Review clips are headless.
 
@@ -16,7 +16,7 @@ Start at the stopping point in [handoff.md](../handoff.md), which keeps tasks, s
 
 **Replay checks.** R88 takes a held IRQ0 at a device event. Eight October recordings and the bench flight pass. The 5 December build passed all 62 route pairs and unsharded lockstep (2,600 routines, 5,615,865 states, zero mismatches). See the [parity audit](parity-audit.md) and [sound-code proof](sound-code-proof.md).
 
-**Remastered at 3840 × 2160 and 60 fps with headroom.** The 5 December matrix completed all 42 qualifying runs; pacing failed in each. On the late flight and through the hit, target CPU thread work and GPU span under 10 ms, and fewer than 0.5% of intervals over 20.9 ms. See the [GPU compositor audit](gpu-compositor.md).
+**Remastered at 3840 × 2160 and 60 fps with headroom.** All 42 prior runs missed pacing. The copy-worker fix restores Stage 2 pairing. Early raster preserves the Long2 flash and clears the measured hit misses. GPU work p95 is 4.91 ms there. CPU setup still averages about 12 ms. The full visible matrix remains open. See the [GPU compositor audit](gpu-compositor.md).
 
 **Baseline.** The DOS loop and Phase 1 translation are established; their parity gates are regression checks.
 
@@ -34,7 +34,7 @@ Use the [roadmap](roadmap.md) and topic records for the full inventory. Use `py 
 
 **Picture correctness.** Read the original routines and trace their output into the compositor. Reproduce the defect at recorded clocks with known settings and build. Compare against the original and the verified Remastered reference appropriate to the view. Check affected draw order, clipping, depth, palette and timing, including before/during/after short-lived effects and occlusion in both directions. Use distinct presented frames, scanner checks and live pacing where relevant. Require identical machine hashes for presentation-only work and document intentional picture differences.
 
-**4K/60 acceptance.** Run the full fast path in a visible 3840 × 2160 window with vsync enabled and `F117_HIDDEN_WINDOW` unset. Use the seven-flight suite in the current handoff, including takeoff, demanding late flight, long and busy flights, and both theatre routes. Run four quiet runs per flight across two times of day and two under `private/partb/load.sh light`. Reject quiet runs with average background CPU above 3%. Time runs alone with a frozen build and exact settings recorded. For each run, report the first five seconds separately and report each billion-clock stretch afterward. Require zero intervals over 16.7 ms after warm-up and zero over 33 ms including warm-up. Report quiet and loaded separately, with CPU/GPU work and frame-time percentiles as headroom, plus an unsynced throughput run.
+**4K/60 acceptance.** Run the full fast path in a visible 3840 × 2160 window with vsync enabled and `F117_HIDDEN_WINDOW` unset. Use the seven-flight suite in the current handoff, including takeoff, demanding late flight, long and busy flights, and both theatre routes. Run four quiet runs per flight across two times of day and two under `private/partb/load.sh light`. Reject quiet runs with average background CPU above 3%. Time runs alone with a frozen build and exact settings recorded. Report the first five seconds separately and each billion-clock stretch afterward. Require CPU and GPU work below 10 ms, zero intervals over 16.7 ms after warm-up and zero over 33 ms including warm-up. Report quiet and loaded separately with frame-time percentiles, plus an unsynced throughput run.
 
 **Regression gate.** Run focused checks and the applicable full gates against the candidate build. Check machine parity, picture guards and scanner evidence, and [host acceptance](host-acceptance.md) through the real app. For threading changes, also check copy isolation, repeatability and crashes. If the target proves unreachable, report failing routes, clocks, counts, traced bottlenecks and measured options.
 

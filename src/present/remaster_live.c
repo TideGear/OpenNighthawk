@@ -414,11 +414,11 @@ static uint32_t mean_colour(uint32_t a, uint32_t b)
  * picture N times finer that the Enhanced presentation keeps (320N x 200N, stretched to 4:3 later). */
 static void draw_scene_ex(const machine_t *m, remaster_target *t, const remaster_frame *fr, const int32_t band_rec[],
                           int have_band, const int origin[2], const int window[4], double ux, double uy, double xoff, int wide, int stage,
-                          double *timing);
+                          double *timing, int *late_palette_safe);
 static void draw_scene(const machine_t *m, remaster_target *t, const remaster_frame *fr, const int32_t band_rec[],
                        int have_band, const int origin[2], const int window[4], double ux, double uy)
 {
-    draw_scene_ex(m, t, fr, band_rec, have_band, origin, window, ux, uy, 0.0, 0, 0, NULL);
+    draw_scene_ex(m, t, fr, band_rec, have_band, origin, window, ux, uy, 0.0, 0, 0, NULL, NULL);
 }
 
 /* xoff is the target pixel at which the game's own 320-pixel-wide picture starts, and wide asks for the world to fill the
@@ -428,7 +428,7 @@ static void draw_scene(const machine_t *m, remaster_target *t, const remaster_fr
  * pass, 3 the ordinary line pass and the mask outside the game's window. */
 static void draw_scene_ex(const machine_t *m, remaster_target *t, const remaster_frame *fr, const int32_t band_rec[],
                           int have_band, const int origin[2], const int window[4], double ux, double uy, double xoff, int wide, int stage,
-                          double *timing)
+                          double *timing, int *late_palette_safe)
 {
     const int do1 = stage == 0 || stage == 1, do2 = stage == 0 || stage == 2, do3 = stage == 0 || stage == 3;
     const double tq0 = timing ? now_ms() : 0.0;
@@ -449,6 +449,9 @@ static void draw_scene_ex(const machine_t *m, remaster_target *t, const remaster
         const int loaded = band_state_load(band_rec, BAND_REC_FINE, &st);
         const int rx = loaded ? band_exact(&st, &ex) : -1, rf = loaded && !rx ? band_fine(&st, &ex, &fine) : -1;
         if (loaded && !rx && !rf) {
+            if (late_palette_safe)
+                for (int q = 0; q < fine.n; q++)
+                    if (fine.q[q].colour == 0x0D) *late_palette_safe = 0;
             const double far_z = 10000000.0;
             for (int q = 0; q < fine.n; q++) {
                 if (!fine.q[q].valid) continue;
@@ -576,6 +579,13 @@ static void draw_scene_ex(const machine_t *m, remaster_target *t, const remaster
         if (!word_colour(m, p->colour_word, p->darken, &colour)) continue;
         unsigned idx = 0;
         const int style = word_style(p->colour_word, p->darken, &idx);
+        /* Indexed fills and strokes can defer their colour. Gradients, mixed colours and
+         * stipple blend colours before resolve, so those scenes must use the late setup. */
+        if (late_palette_safe) {
+            const unsigned high = p->colour_word >> 8 & 255, low = p->colour_word & 255;
+            if ((high < 0xFB && (high == 0x0D || low == 0x0D)) ||
+                (style == 3 && p->kind == SCENE_POLYGON && p->n >= 3)) *late_palette_safe = 0;
+        }
         const double line_w = ux > 1.0 ? ux : 1.0;                    /* one of the original's pixels, at least one of ours */
         if (p->kind == SCENE_POLYGON && p->n >= 3 && style >= 1) {     /* AND, OR, stipple: combine with what is under it */
             remaster_polygon_logic(t, p->v, p->n, style == 1 ? REMASTER_AND : style == 2 ? REMASTER_OR : REMASTER_STIPPLE, idx);
@@ -769,6 +779,7 @@ typedef struct {
     double (*timing)[4];
     int row_tile;
     decal_face_cache *faces;
+    int *late_palette_safe;
 } scene_job;
 
 static void scene_rows_part(void *arg, int part)
@@ -786,12 +797,12 @@ static void scene_rows_part(void *arg, int part)
             t.y_lo = row;
             t.y_hi = row + j->row_tile < t.h ? row + j->row_tile : t.h;
             draw_scene_ex(j->m, &t, j->fr, j->band, j->have_band, j->origin, j->window, j->n, j->n, j->xoff, j->wide, j->stage,
-                          j->timing ? j->timing[part] : NULL);
+                          j->timing ? j->timing[part] : NULL, j->late_palette_safe);
         }
     } else {
         if (j->parts > 1) { t.y_lo = t.h * part / j->parts; t.y_hi = t.h * (part + 1) / j->parts; }
         draw_scene_ex(j->m, &t, j->fr, j->band, j->have_band, j->origin, j->window, j->n, j->n, j->xoff, j->wide, j->stage,
-                      j->timing ? j->timing[part] : NULL);
+                      j->timing ? j->timing[part] : NULL, j->late_palette_safe);
     }
     remaster_faces_use(previous_faces);
 }
@@ -935,17 +946,41 @@ static int scene_is_complete(const remaster_live *r)
  * the caller's: the order of a serial draw (stage 0 runs 1, 2, 3 in that order). The stages already run one after another on separate calls in the CPU compositor with the
  * target state reset for each (scene_rows_part), so neither reads state the other leaves. The recorder's state (the hook, the record buffer, the flags) is thread-local.
  * F117_RECORD_SPLIT=0 records serially; F117_RECORD_CHECK=1 records both ways every picture and compares the records byte for byte. One caller at a time (the helper's
- * job is a static). */
+ * job is shared). F117_RECORD_SPANS=1 passes the two consecutive spans directly to the compositor. */
 #ifdef _WIN32
-static struct { HANDLE th, go, done; const scene_job *sj; int quit; gpu_trace_rec *recs; size_t n; int failed; } g_rec;
+static SRWLOCK g_rec_lock = SRWLOCK_INIT;
+static struct {
+    HANDLE th, go, done;
+    const scene_job *sj;
+    const uint8_t *palette;
+    gpu_trace_rec *recs;
+    size_t n, cap;
+    int quit, failed, borrow_buffer;
+} g_rec;
+static F117_TLS gpu_trace_rec *g_line_recs;
+static F117_TLS size_t g_line_cap;
+
 static void rec_run_lines(void)
 {
+    gpu_trace_rec *saved_recs = g_trace_recs;
+    const size_t saved_cap = g_trace_cap;
+    const uint8_t *saved_palette = g_palette_thread;
+    if (g_rec.palette) g_palette_thread = g_rec.palette;
+    if (g_rec.borrow_buffer) {
+        g_trace_recs = g_rec.recs;
+        g_trace_cap = g_rec.cap;
+    }
     g_trace_n = 0; g_record_failed = 0; g_record_only = 1; remaster_trace_hook = gpu_trace_hook;
     scene_job b = *g_rec.sj; b.timing = NULL;
     b.stage = 2; run_parts(scene_rows_part, &b, 1);
     b.stage = 3; run_parts(scene_rows_part, &b, 1);
+    g_palette_thread = saved_palette;
     remaster_trace_hook = NULL; g_record_only = 0;
-    g_rec.recs = g_trace_recs; g_rec.n = g_trace_n; g_rec.failed = g_record_failed;
+    g_rec.recs = g_trace_recs; g_rec.n = g_trace_n; g_rec.cap = g_trace_cap; g_rec.failed = g_record_failed;
+    if (g_rec.borrow_buffer) {
+        g_trace_recs = saved_recs;
+        g_trace_cap = saved_cap;
+    }
 }
 static DWORD WINAPI rec_thread_main(LPVOID u)
 {
@@ -967,17 +1002,25 @@ static int rec_split_ready(void)
 }
 #endif
 
-/* Records the scene (stage 0) serially, or in two parts when the helper is available. Returns with the records in g_trace_recs / g_trace_n. */
-static void record_scene(scene_job *sj)
+/* The caller owns both spans until its next recording. Diagnostic serial checks keep the contiguous representation. */
+static size_t record_scene(scene_job *sj, const gpu_trace_rec **line_recs)
 {
-    static int mode = -1;      /* 0 serial, 1 split, 2 split and checked against serial */
+    *line_recs = NULL;
+#ifdef _WIN32
+    static F117_TLS int mode = -1;      /* 0 serial, 1 split, 2 split and checked against serial */
     if (mode < 0) {
         const char *e = getenv("F117_RECORD_SPLIT");
         mode = e && e[0] == '0' ? 0 : getenv("F117_RECORD_CHECK") ? 2 : 1;
     }
-#ifdef _WIN32
-    if (mode && rec_split_ready()) {
-        g_rec.sj = sj; g_rec.recs = NULL; g_rec.n = 0; g_rec.failed = 0;
+    const int have_helper = mode && TryAcquireSRWLockExclusive(&g_rec_lock);
+    if (have_helper && rec_split_ready()) {
+        const char *spans = getenv("F117_RECORD_SPANS");
+        g_rec.borrow_buffer = mode == 1 && spans && *spans == '1';
+        g_rec.sj = sj;
+        g_rec.palette = sj->late_palette_safe ? g_palette_thread : NULL;
+        g_rec.recs = g_rec.borrow_buffer ? g_line_recs : NULL;
+        g_rec.cap = g_rec.borrow_buffer ? g_line_cap : 0;
+        g_rec.n = 0; g_rec.failed = 0;
         ReleaseSemaphore(g_rec.go, 1, NULL);
         g_trace_n = 0; g_record_failed = 0; g_record_only = 1; remaster_trace_hook = gpu_trace_hook;
         static int rsplit = -1; if (rsplit < 0) rsplit = getenv("F117_RECORD_TIME") != NULL;   /* diagnostic: this thread's share of the recording, the wait for the other thread, the merge */
@@ -989,6 +1032,14 @@ static void record_scene(scene_job *sj)
         if (rsplit) { static double sa, sw; static unsigned k; sa += r1 - r0; sw += now_ms() - r1;
             if (++k % 120 == 0) { fprintf(stderr, "[record-time] this thread %.2f ms, then waited %.2f ms for the other (mean of 120, %zu records)\n", sa / 120, sw / 120, g_trace_n + g_rec.n); sa = sw = 0; } }
         if (g_rec.failed) g_record_failed = 1;
+        if (g_rec.borrow_buffer) {
+            g_line_recs = g_rec.recs;
+            g_line_cap = g_rec.cap;
+            *line_recs = g_rec.n ? g_line_recs : NULL;
+            const size_t line_count = g_rec.n;
+            ReleaseSRWLockExclusive(&g_rec_lock);
+            return line_count;
+        }
         if (!g_record_failed && g_rec.n) {
             const size_t need = g_trace_n + g_rec.n;
             if (need > g_trace_cap) {
@@ -1013,19 +1064,27 @@ static void record_scene(scene_job *sj)
                 free(saved);
             }
         }
-        return;
+        ReleaseSRWLockExclusive(&g_rec_lock);
+        return 0;
     }
+    if (have_helper) ReleaseSRWLockExclusive(&g_rec_lock);
 #endif
     g_trace_n = 0; g_record_failed = 0; g_record_only = 1; remaster_trace_hook = gpu_trace_hook;
     run_parts(scene_rows_part, sj, 1);
     remaster_trace_hook = NULL; g_record_only = 0;
+    return 0;
 }
 
 static F117_TLS double g_last_record_ms, g_last_record_n;
 void remaster_live_last_record(double *ms, double *records) { *ms = g_last_record_ms; *records = g_last_record_n; }
 static void line_series(const remaster_live *r, const machine_t *m);   /* F117_LINE_SERIES (diagnostic, R47), below */
-static int gpu_prepare(remaster_live *r, const machine_t *m, int n, int w, int h, int tw, int xoff, int complete, gpu_compose_in *gin, uint32_t *palette)
+static int gpu_prepare(remaster_live *r, const machine_t *m, int n, int w, int h, int tw, int xoff, int complete, int late_palette,
+                       gpu_compose_in *gin, uint32_t *palette)
 {
+    if (late_palette) {
+        const char *lines = getenv("F117_LINES");
+        if ((lines && !strcmp(lines, "old")) || getenv("F117_FLAT_SHOW")) return 0;
+    }
     static uint8_t stand_in[64];
     remaster_target t;
     memset(&t, 0, sizeof t);
@@ -1035,22 +1094,26 @@ static int gpu_prepare(remaster_live *r, const machine_t *m, int n, int w, int h
     t.stroke_z = (float *)stand_in; t.stroke_aux_x = (float *)stand_in; t.stroke_aux_y = (float *)stand_in; t.stroke_owner = (uint32_t *)stand_in;
     t.inv_depth_scale = 1.0;
     scene_job sj = { m, t, &r->done, r->done_band, r->done_have_band, 1, 1, 0, r->done_origin, r->done_window, (double)n, (double)xoff };
+    int late_palette_safe = 1;
+    sj.late_palette_safe = late_palette ? &late_palette_safe : NULL;
     const int timed = getenv("F117_REMASTER_TIMING") != NULL;
     double tm[4] = { 0 };
     sj.timing = timed ? &tm : NULL; sj.row_tile = 0;
     const double t_prepare = timed ? now_ms() : 0.0;
     const double t_rec0 = now_ms();
-    record_scene(&sj);
-    g_last_record_ms = now_ms() - t_rec0; g_last_record_n = (double)g_trace_n;
+    const gpu_trace_rec *line_recs;
+    const size_t line_count = record_scene(&sj, &line_recs);
+    const size_t record_count = g_trace_n + line_count;
+    g_last_record_ms = now_ms() - t_rec0; g_last_record_n = (double)record_count;
     if (timed) {        /* diagnostic: where the scene recording goes, every 120th picture (stderr): the clear, the bands, the primitives, the lines */
         static double sum[5], recs; static unsigned count;
         for (int k = 0; k < 4; k++) sum[k] += tm[k];
-        sum[4] += now_ms() - t_prepare; recs += (double)g_trace_n;
+        sum[4] += now_ms() - t_prepare; recs += (double)record_count;
         if (++count % 120 == 0)
             fprintf(stderr, "[gpu-prepare] mean of %u: clear %.2f, bands %.2f, primitives %.2f, lines %.2f, total %.2f ms; %.0f records\n",
                     count, sum[0] / count, sum[1] / count, sum[2] / count, sum[3] / count, sum[4] / count, recs / count);
     }
-    if (g_record_failed) return 0;
+    if (g_record_failed || !late_palette_safe) return 0;
     for (unsigned i = 0; i < 256; i++) palette[i] = dac_colour(m, i);
     static uint8_t flags[256]; static int flags_done;
     if (!flags_done) {
@@ -1059,7 +1122,9 @@ static int gpu_prepare(remaster_live *r, const machine_t *m, int n, int w, int h
         flags_done = 1;
     }
     memset(gin, 0, sizeof *gin);
-    gin->recs = g_trace_recs; gin->nrec = (uint32_t)g_trace_n; gin->palette = palette;
+    gin->recs = g_trace_recs; gin->nrec = (uint32_t)record_count; gin->palette = palette;
+    gin->line_recs = line_recs; gin->nscene = (uint32_t)g_trace_n;
+    gin->late_palette = late_palette;
     gin->w = w; gin->h = h; gin->tw = tw; gin->xoff = xoff;
     gin->x0 = (int)(r->done_window[0] * n); gin->x1 = (int)((r->done_window[2] + 1) * n);
     gin->y0 = (int)(r->done_window[1] * n); gin->y1 = (int)((r->done_window[3] + 1) * n);
@@ -1073,10 +1138,10 @@ int remaster_live_gpu_begin(remaster_live *r, const machine_t *m, int n, int wid
 {
     if (!g_gpu_begin_fn || !g_gpu_finish_fn || !r || !r->have_done || n < 1) return 0;
     r->gpu_begun = 0;
-    return r->gpu_begun = remaster_live_gpu_begin_ex(r, m, n, wide_w);
+    return r->gpu_begun = remaster_live_gpu_begin_ex(r, m, n, wide_w, 0);
 }
 
-int remaster_live_gpu_begin_ex(remaster_live *r, const machine_t *m, int n, int wide_w)
+int remaster_live_gpu_begin_ex(remaster_live *r, const machine_t *m, int n, int wide_w, int late_palette)
 {
     if (!g_gpu_begin_fn || !g_gpu_finish_fn || !r || !r->have_done || n < 1) return 0;
     const int w = 320 * n, h = 200 * n;
@@ -1085,7 +1150,7 @@ int remaster_live_gpu_begin_ex(remaster_live *r, const machine_t *m, int n, int 
     gpu_compose_in gin;
     static int split = -1; if (split < 0) split = getenv("F117_BEGIN_SPLIT") != NULL;   /* diagnostic: where gpu_begin's time goes (stderr, every 120th, mean) */
     const double b0 = split ? now_ms() : 0.0;
-    if (!gpu_prepare(r, m, n, w, h, wide_w, (wide_w - w) / 2, scene_is_complete(r), &gin, palette)) return 0;
+    if (!gpu_prepare(r, m, n, w, h, wide_w, (wide_w - w) / 2, scene_is_complete(r), late_palette, &gin, palette)) return 0;
     const double b1 = split ? now_ms() : 0.0;
     line_series(r, m);
     const double b2 = split ? now_ms() : 0.0;
@@ -1218,7 +1283,7 @@ int remaster_live_compose(remaster_live *r, const machine_t *m, int n, const uin
             if (!gpu_ok) {                       /* not begun (or its finish declined): record, draw and finish in one go */
                 uint32_t palette[256];
                 gpu_compose_in gin;
-                if (gpu_prepare(r, m, n, w, h, tw, xoff, complete, &gin, palette)) { gin.src = src; gin.tag = tag; gin.dac = dac; gpu_ok = g_gpu_fn(&gin, target); }
+                if (gpu_prepare(r, m, n, w, h, tw, xoff, complete, 0, &gin, palette)) { gin.src = src; gin.tag = tag; gin.dac = dac; gpu_ok = g_gpu_fn(&gin, target); }
             }
         }
         if (timed) {

@@ -19,7 +19,7 @@ POut paint(VOut i)
         const float noise = ((float)bayer[(q.y & 3) * 4 + (q.x & 3)] + 0.5) / 16.0 - 0.5;
         v = clamp(floor(v + noise + 0.5), 0.0, 255.0);
     }
-    o.col = float4(v.z / 255.0, v.y / 255.0, v.x / 255.0, kind == 2 ? 0.5 : 1.0);
+    o.col = float4(v.z / 255.0, v.y / 255.0, v.x / 255.0, kind == 2 ? 0.5 : (i.own & 128u) ? 0.75 : 1.0);
     const uint x = i.idx & 255u;
     o.a = float4((float)(x & 1u), (float)((x >> 1) & 1u), (float)((x >> 2) & 1u), (float)((x >> 3) & 1u));
     o.b = float4((float)((x >> 4) & 1u), (float)((x >> 5) & 1u), (float)((x >> 6) & 1u), (float)((x >> 7) & 1u));
@@ -110,6 +110,8 @@ float4 rps(RV i) : SV_Target0
 {
     const int2 q = int2(i.pos.xy);
     float4 c = tcol.Load(int3(q, 0));
+    // The deferred flash colour carries a distinct alpha through raster and depth testing.
+    if (c.a > 0.7 && c.a < 0.8) c = tpal.Load(int3(0x0D, 0, 0));
     const float4 f = tf.Load(int3(q, 0));
     if (f.g < 0.5) return c;                      // not touched by a logic fill: the colour as drawn
     const float4 a = ta.Load(int3(q, 0)), b = tb.Load(int3(q, 0));

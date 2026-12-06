@@ -6,7 +6,7 @@ are in [archive/gpu-compositor-log-20261203.md](archive/gpu-compositor-log-20261
 **Current state (3 December 2026)**
 
 - The GPU compositor draws and presents by default (`F117_GPU_COMPOSE`, `F117_GPU_PRESENT`). The CPU compositor (`src/present/remaster_raster.c`) is the checker and the fallback.
-- **Hardware drawing** (`F117_HW_RASTER=1 F117_HW_CLIP_BANDS=1 F117_HW_GROUND_TIES=1`, off by default) lets the graphics pipeline draw the shapes, with a pixel here and there different. The owner agreed to make it the default after timing and pictures: see the handoff.
+- **Hardware drawing** is the shipped default. `F117_HW_RASTER=0` selects the exact compute compositor used by the picture guards. Clipped bands and ground ties are also enabled by default.
 - **The fast path** adds Stage 2 (one scene per game step, blended into every picture) and the pipeline (`F117_STAGE2=1 F117_PIPELINE=1`). It is opt-in.
 - Guards and how to run them: [repeated-processes.md](repeated-processes.md#presentation-checks).
 
@@ -269,3 +269,212 @@ threshold counts, presentations/s and pre-present work p95. `summary.json`
 also collects the main-thread CPU meter's 600-picture windows. The loaded
 runs have a separate `decode-proof.json`. The 42-run count and per-flight
 aggregation are in `private/renderer-bench/goal-probe-a78baa42/r39-acceptance-rollup.json`.
+
+### Hidden comparison on the R70 reference
+
+Replayed late from 9.85 G, Long2 from 13.80 G and busy from 7.50 G at
+3840 × 2160, scale 9, Maximum, Full and wide. The isolated 4c845511 binary
+had SHA-256 `0AF8F92C5014C1DCC7981B5A3007E8B0EFA1AB1DF5C09149DA3E187039D06B36`.
+The reproducible inputs and results are in
+`D:/F117A-Scratch-Files/r39-20261205-4c845511`.
+
+In the branch trace, the fast path reported `NO-BLEND` in 283 of 289 late
+pictures, 143 of 147 Long2 pictures, and 561 of the first 600 busy pictures.
+No pairing worker completion appeared in those event windows. At late
+10,389,130,191 both scene slots were present and the synchronous render-copy
+branch took 33.21 ms of 40.71 ms before present. The shipped default was
+faster in these windows: 54.1 versus 31.8 presentations/s in the late 10 G
+bucket and 33.7 versus 21.7 in the Long2 14 G bucket, using separate runs
+with CPU timing but without Stage 2 event logging.
+
+The GPU timestamp control ran with pipelining disabled and measured a
+median/p95 upload-to-present span of 8.26/15.07 ms on late (242 samples),
+17.87/20.79 ms on Long2 (125), and 4.33/6.56 ms on busy (1,925). Long2's
+initial upload alone reached 4.40/5.37 ms and hardware raster 9.44/12.02 ms.
+These spans use instrumented GPU fences. See the ordinary replay intervals
+for pacing; the timestamp run does not measure asynchronous display pacing.
+
+The one-switch controls in the same late/Long2 buckets gave 41.9/26.9
+presentations/s with hardware raster off, 56.0/34.9 with pipeline only, and
+60.2/49.9 with Stage 2 only. The Stage 2-only control uses sliced scene
+copies. Its interval p95 was 24.71/28.49 ms. The hardware path remains the
+shipped default.
+
+The missing scene had a cause in `rerun_begin`. The precise HUD marker
+wrapper saved the chained graphics hook in thread-local storage on the
+main thread. The scene copy worker called the wrapper with its own empty
+slot. The copy executed the guest frame but collected no scene. The
+candidate stores the hook with the copy job and resets marker capture on
+the thread executing it. The rerun isolation test now runs the hooked
+guest fixture on the copy worker and requires its graphics callback.
+
+On the first candidate branch trace, late counted 5 of 600 pictures
+without a blend, with 130 pairing completions reported. Long2 counted 6 of
+431 without a blend, with 94 completions. At late 10 G, the branch trace
+improved from 32.1 to 103.7 presentations/s and p95 intervals from 46.77 to
+11.37 ms. The candidate and its reports are in
+`D:/F117A-Scratch-Files/r39-20261205-marker-handoff`.
+
+Two further isolated runs distinguish picture pacing from hardware spans.
+This uses candidate executable SHA-256
+`9D006B9A615D564F0D5A1863A6FA1588E849349E6BB2A5A650ED7E1CD58993D4`.
+The ordinary run keeps the pipeline on and excludes the first five seconds
+after the seek. The timestamp run disables the pipeline and adds GPU fences.
+Its spans cover the capture window, including warm-up.
+
+| Window | Ordinary intervals p95 | Over 16.7 ms | Timestamp GPU p50 / p95 / p99 |
+| --- | ---: | ---: | ---: |
+| Late | 11.63 ms | 4 / 409 | 5.08 / 6.21 / 11.62 ms |
+| Long2 | 33.48 ms | 23 / 72 | 6.72 / 8.54 / 21.06 ms |
+| Busy | 5.36 ms | 0 / 4,661 | 3.92 / 5.32 / 6.38 ms |
+
+At Long2 clock 14,119,555,836 the ordinary run spent 33.35 ms before
+present. It waited 19.73 ms on the render worker, spent 6.42 ms on the
+render copy (6.3 ms in the Stage 2 blend and restricted projectile copy
+combined), and took 4.13 ms for the machine
+step. Several neighboring pictures waited 14–22 ms on the worker. In the
+R70 reference's shipped default, several comparable pictures spent about
+25–37 ms before present with negligible worker wait and up to 16.19 ms for
+the machine step, including 9.48 ms collecting the draw feed. The two paths
+therefore need separate attribution. The candidate timestamp tail still
+crosses 10 ms. See `probe-rollup.json` in both capture folders for the windows,
+warm-up statistics and raw diagnostics.
+
+The pipeline event trace repeats the Long2 wait near 14.11 G. One worker
+stage B ran for 23.65 ms, including 22.41 ms of main-thread wait, while the
+preceding setup semaphore wait took 0.01 ms. There were no stage A starts
+during that stretch. Across the 300-event trace, stage B median was
+21.86 ms (28 completed pairs), main-thread worker wait median 16.63 ms (29),
+and setup wait median 0.02 ms (28). Where stage A ran, its seven complete
+samples had a 13.49 ms median. The hit path sets `late_flash_palette` and skips GPU
+setup on stage A so stage B can read the latest DAC entry 0Dh. That sends
+GPU setup through the synchronous composition path during the hit.
+Disabling the pipeline in a separate run reduced the 14 G interval p95 from
+33.00 to 22.30 ms but reduced throughput from 58.49 to 53.77 presentations/s.
+It also changes how the late hit palette is sampled and is diagnostic only.
+
+With only `F117_STAGE2_HIT_PALETTE=0` changed (run `long2-8`), the 14 G
+bucket reached 77.72 presentations/s and 15.10 ms interval p95. One of 234
+intervals exceeded 16.7 ms. That switch bypasses the late DAC update, so the
+result measures the cost of serializing setup behind the palette update.
+Keep the existing DAC sampling in any optimization. The hardware vertex
+builder already stores indexed and true-colour data separately, but
+stipple, colour pairs and shaded bands can bake palette values into
+vertices. A late-palette hardware path needs proof for those cases or a
+fallback. Enabling only `F117_COLLECT_THREAD=1` on the shipped default (run
+`long2-9`) reached 38.50 presentations/s and 32.26 ms p95 at 14 G. All 116
+intervals in that bucket exceeded 16.7 ms.
+
+All targets built on the copy-worker candidate and reproduced the frozen
+executable hash. The Near and Maximum statehash checks returned
+`dd47aec12ff0547b` on both the old and candidate builds, and 862 of 862
+non-lockstep CTests passed. The extracted logs are
+`private/renderer-bench/goal-probe-a78baa42/r39-marker-statehash.txt` and
+`private/renderer-bench/goal-probe-a78baa42/r39-marker-ctest.txt`.
+
+#### Point geometry control
+
+An experimental hardware builder emitted two triangles directly for point
+strokes instead of sorting duplicate corners into a hull. The paired
+GPU-chain renders were byte-identical for the three captured raster traces
+in `D:/F117A-Scratch-Files/r39-20261205-point-pictures`. In the live hidden
+4K runs, the reported vertex-build means fell by 0.05–0.21 ms. The frame
+intervals below exclude the first five seconds after the seek.
+
+| Flight | Default p95, control → quad | Fast p95, control → quad | Fast intervals over 16.7 ms, control → quad |
+| --- | ---: | ---: | ---: |
+| Late | 25.85 → 25.96 ms | 11.94 → 11.93 ms | 3/399 → 2/404 |
+| Long2 | 40.18 → 38.97 ms | 33.48 → 31.83 ms | 23/70 → 23/73 |
+| Busy | 11.03 → 10.86 ms | 5.26 → 5.34 ms | 0/4,711 → 0/4,685 |
+
+Busy fast-path p99 also rose from 6.38 to 11.62 ms in this pair. The
+Long2 miss count remained the same, and the pacing gain varied by flight
+and path. The prototype was removed from the working candidate. Logs and
+the rollup are in `D:/F117A-Scratch-Files/r39-20261205-point-quad`.
+
+#### Scene recording control
+
+On the frozen copy-worker build, disabling the recorder's line helper alone
+raised Long2's 14 G interval p95 from 32.69 to 34.08 ms and reduced throughput
+from 58.21 to 55.08 presentations/s. With the helper, the recorder's last
+120-picture sample spent 3.37 ms on the caller's work and 0.85 ms waiting for
+the line helper before merging. The diagnostic split-versus-serial check
+reported zero differing recordings in its first 120 comparisons. It runs
+both recorders and changes cadence, so it does not rule out a difference at
+the boundary where late-DAC stage B recording can overlap stage A. Logs are
+in `hidden-trace/long2-14`, `long2-15` and `long2-16` under the frozen run root.
+
+The Long2 palette control in the renderer audit confirms that the original
+late update keeps the fast path on the shipped default's flash phase. The
+setup-worker improvement must preserve that sampling. Before sharing work
+between A and B, check recorder ownership at the transition. The Windows
+line recorder uses one shared job, and the setup caller's palette override
+is thread-local. The scene records and late palette-dependent uploads need
+separate ownership if both stages call the recorder at once.
+
+Passing the two ordered record spans directly (`F117_RECORD_SPANS=1`)
+removed the record-buffer merge. At 24 matched display clocks per flight,
+all 72 captures from Late, Long2 and Busy were byte-identical to the
+contiguous recorder. In the hidden unsynced comparison, post-seek p95 was
+13.13 → 11.93 ms for Late, 33.51 → 33.19 ms for Long2, and 5.23 → 5.13 ms
+for Busy. Long2 stage A mean fell from 12.98 to 12.52 ms, while throughput
+fell from 51.56 to 50.83 presentations/s. The merge is a measurable cost,
+but removing it did not clear the Long2 pacing misses. Evidence is under
+`D:/F117A-Scratch-Files/r39-20261205-record-spans`.
+
+#### Defer flash colour resolve
+
+An opt-in prototype (`F117_STAGE2_LATE_RESOLVE=1`) starts hardware raster
+on stage A, tags surfaces and strokes that use DAC entry `0x0D`, then
+uploads that entry and resolves the colour on stage B. The main thread
+still samples the entry after stage A at the existing release point.
+Colour pairs and band gradients involving `0x0D`, stipple fills and
+legacy line rules keep the existing stage B setup.
+
+In the fixed-cadence Long2 hit at `14,114,040,637`, all 24 paired
+half-size captures were byte-identical at matching display clocks and
+scene phases. The trace recorded 23 early raster submissions and no
+eligibility fallbacks in its sample. Busy also matched on all 24 captures
+with no late palette events. Late rendered 24 captures in each arm but
+the scene phases differed. A second comparison through the normal GPU
+presentation path used full-size Tab captures. All eight matched phases
+and PNGs per flight were byte-identical in Long2 and Late. Evidence is
+under `D:/F117A-Scratch-Files/r39-20261205-late-resolve`. The all-target
+build reproduced the frozen executable SHA-256, and all 862 non-lockstep
+CTests passed. The state-hash guard returned `dd47aec12ff0547b` in both
+engines at Near and Maximum.
+
+In the isolated hidden 4K Long2 comparison, post-seek p95 fell from 31.89
+to 14.93 ms and intervals over 16.7 ms fell from 25 of 71 to zero of 104.
+Throughput rose from 52.31 to 76.30 presentations/s. Both early-raster
+runs had zero misses in the 14 G bucket. Stage A still averaged 12.73 and
+12.92 ms in the two runs. This clears the hit's serial setup stall in
+the measured window, while the setup CPU remains above the 10 ms target.
+In the repeat's traced hit window, median stage B work fell from 23.11 to
+5.81 ms and median main-thread wait for the result fell from 16.79 to
+4.06 ms. The next comparison enabled record spans as well. Median stage
+A time at the hit fell from 12.76 to 11.73 ms in that pair.
+
+Per-set timestamp logs now let the normal two-stage pipeline finish each
+query on its existing fence. `F117_GPU_TIMESTAMP_LOG=path` writes set 0
+to `path` and set 1 to `path.set1`. `F117_GPU_TIMESTAMP_LAZY=1` collects
+the query when the set is reused, keeping the normal asynchronous finish.
+Sum the intervals within the two command buffers and exclude the interval
+ending at `picture_upload_begin`, which includes queue wait and may contain
+work from another picture. Across 103 deferred frames at the Long2 hit,
+GPU work was 4.83 ms median, 4.91 ms p95 and 4.97 ms maximum. The gap
+between submissions was separately 2.46 ms median and 5.42 ms p95.
+
+An in-memory recorder trial that skipped clearing unused vertex slots did
+not improve CPU setup. With early raster and record spans already enabled,
+stage A mean moved from 11.95 to 12.37 ms. Post-seek interval p95 moved
+from 14.56 to 14.99 ms, with one interval over 16.7 ms in the trial versus
+zero in the control. The trial was removed. Evidence and the per-set GPU
+logs are under `D:/F117A-Scratch-Files/r39-20261205-live-fields`.
+
+The visible acceptance runs should retain the app's guest-clock log and
+compare it with display intervals. The app logs when its present call
+returns. At 60 Hz, small variations in that return time can cross 16.7 ms
+without proving that a refresh was missed. Capture the displayed intervals
+and dropped presents in a pilot, then verify the clock alignment before
+using them for each billion-clock bucket. [PresentMon metric definitions](https://github.com/GameTechDev/PresentMon/blob/main/README-ConsoleApplication.md#csv-columns)

@@ -539,3 +539,99 @@ nearest-clock and closest same-endpoint comparisons are in
 | Air-air, 7.10 and 7.60 G | Zero regions at both windows. The R86 target-marker fix still holds. |
 | Air-air, 8.10 G | The scanner found 51 regions before its output cap. At the main peak, fast shows steps 4496–4497 and default shows 4497–4498. Default has no 4496–4497 picture within the window. Prior pair-aligned crops show remaining differences. Terrain and HUD coverage are likely contributors and still need an exact-phase control. |
 | Long2, 14.10 G | The scanner found 21 regions before its output cap. The 69-block patch again occurs at 14,108,040,637 near the missile hit. At fast/default fractions 0.125419/0.126208 of the same steps (3308–3309), 25,651 crop pixels still differ. Prior matched tracing identifies missile model 15; the remaining difference is likely in the fast path's geometry or coverage, with the responsible draw unresolved. |
+
+#### Long2 exact-phase control on the copy-worker candidate
+
+The isolated one-window scanner captured 24 distinct pictures per path with
+fixed replay cadence. Menu 3 set `F117_PIPELINE=0 F117_STAGE2_DELAY=0
+F117_COPY_THREAD=2` so both paths could show the same steps and blend
+fraction at the same clock. The Stage 2 trace confirms a real blend using
+the displayed fraction. Its clock names the job planned one frame before it
+is shown. This control changes how the hit's late palette is sampled, so it
+does not establish flash parity for the pipelined path.
+
+For steps 3308–3309 at fraction 0.126208 (14,106,040,637), the old half-size
+crop `(0,240)–(432,320)` is identical and 447 pixels differ in the full
+picture. At 0.623073 (14,108,040,637), 123 pixels differ in that crop and
+10,131 differ across the picture. At this clock and the next, the same three
+pure-red colour substitutions account for 3,389 changed pixels apiece,
+mostly near the bottom of the picture. Palette phase is a likely contributor
+to those differences. The scanner flagged 8 regions with its
+output cap. The old large patch is absent in this control, while differences
+at matched phases persist. Captures, crop sheets and projectile traces are
+in `D:/F117A-Scratch-Files/r39-20261205-marker-handoff/a3-long2-aligned`.
+The follow-up kept the pipeline on for both paths and left the fast path's
+late flash palette enabled. All 24 displayed scene-step pairs and fractions
+matched. The scanner found 21 regions before capping the report at eight.
+At 14,100,040,637, 253,063 of 258,200 differing pixels change from RGB
+`255,85,85` to `255,255,85`. At 14,107,040,637, 40,947 of 42,570 change
+from `170,0,0` to `255,85,85`. These are the known colours of DAC entry 0Dh
+in the matched R52 hit trace. The large patch survives phase alignment when
+the fast path uses the late palette. There are smaller differences outside
+the flash. Evidence is in
+`D:/F117A-Scratch-Files/r39-20261205-marker-handoff/a3-long2-pipeline-aligned`.
+
+Original was then captured at the same fixed replay clocks from
+14,094,040,637 through 14,125,040,637. For all 24 tested pictures, the
+shipped default and the fast path with the late palette have the same
+dominant flash colour. Both match Original sampled one 60 Hz frame earlier
+(1,000,000 guest clocks). The pipelined reference matches Original two frames
+earlier. The large colour difference in the phase-aligned scan therefore
+compares two different DAC sample times. The shipped-default comparison uses
+the one-worker pictures in `a3-long2-aligned/m1`. The Original pictures are
+in `a3-long2-original` in the same benchmark root.
+
+With only `F117_STAGE2_HIT_PALETTE=0` changed, all 24 captures still show
+the same scene-step pairs and fractions. The pipelined reference pictures
+are byte-identical across both runs. The one-switch control removes all
+844,190 substitutions among the three solid flash colours. Changed pixels
+in the old crop fall from 229,781 to 2,693 across the window. The scanner
+finds 18 regions, down from 21, with residual coverage and other colour
+differences still open. The largest remaining region at 14,114,040,637
+includes a HUD outline, horizon lights and a shoreline. With the diagnostic
+setting, the fast path matches the pipelined reference's two-frame-old flash
+colour on 24 of 24 pictures. Keep late DAC sampling to
+preserve the shipped default's flash phase while moving setup off stage B.
+The captures are in `a3-long2-pipeline-plan-palette`. The pixel counts are
+in `private/renderer-bench/goal-probe-a78baa42/a3-long2-palette-rollup.txt`.
+
+#### A3 repeat on the frozen R39 build
+
+`gate_20261205_r39_flash` ran with `GATE_SCAN=1` on the 19:08 build.
+It captured 24 pictures per mode in all seven windows. At 2,251,009,635
+both full pictures are byte-identical to the prior scan, including the
+known hangar phase difference. Air-air flagged the same regions at
+6.10, 6.60 and 8.10 G, with 7.10 and 7.60 G clear. The 8.10 G peak still
+compares steps 4496–4497 with 4497–4498. Terrain and HUD coverage remain
+likely contributors after the earlier phase controls.
+
+Long2 flags the same 69-block patch at 14,108,040,637. Both menus show
+steps 3308–3309 at their previous fractions, 0.125419 and 0.623073.
+The nearest frame with the same endpoints (fraction 0.126208) still differs
+by 25,675 pixels in the patch. The earlier exact-phase control traces the
+large colour component to the late DAC sample. The uncapped count rose
+from 21 to 26 regions. Eleven blocks crossed the fast path's event cutoff
+and one cleared. The reference cutoff did not cause the increase. None of
+the 176 alternating pixel events in the newly flagged blocks used only
+the three solid flash colours. Most common triples alternate between
+black and shades of pale yellow. Edge coverage is a likely contributor.
+The specific draws still need a matched trace. Counts are in
+`private/renderer-bench/goal-probe-a78baa42/a3-r39-flash-uncapped.txt`.
+The scan used the menu's existing late-palette setup. The new early-raster
+switch was checked in separate same-phase captures in the compositor audit.
+See `D:/F117A-Scratch-Files/flicker/gate.c5DUS1HA` and the gate's
+`scanner.txt` for the raw frames and crop reports.
+
+#### R39 checkpoint gate verdict
+
+The isolated run ended in `GATE-PASS` at 19:50. All 12 guard streams
+matched 901 checksums, all three live checks matched 3,481 pictures,
+both CPU/GPU screenshots matched, and all 12 host scenarios passed.
+All 862 non-lockstep CTests within the gate and all 5,615,865 sharded
+lockstep comparisons passed. Both engines returned `dd47aec12ff0547b`
+at Near and Maximum. Desktop/ONTests verified all 33 runtime files.
+Executable SHA-256 is
+`B32E1865B375062F54191865F6FD0422D5B181591F712CA341B3660F631EEAEF`.
+The gate preserved the default baseline files. The A3 flags remain open.
+The per-crop step and blend checks are in
+`private/renderer-bench/goal-probe-a78baa42/a3-trace-r39-flash.txt`.

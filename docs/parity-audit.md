@@ -291,6 +291,14 @@ in `unsharded.txt`. The executable's SHA-256 was
 `6555d591c8aa2cefd5aaae2ae1abb402850bfdd09a6d4472e0ae1fc58bc28b67`,
 also verified after the all-target build.
 
+The R39 checkpoint built all targets and passed the isolated renderer gate
+at 19:50 on 5 December. `guards.sh statehash` returned `dd47aec12ff0547b` for
+both engines at Near and Maximum. Standalone `ctest -E func_lockstep` then
+passed all 862 tests. The checkpoint's sharded lockstep passed all
+5,615,865 comparisons. Its full route and unsharded reruns started after
+standalone CTest. Logs are in
+`private/renderer-bench/goal-probe-a78baa42/r39-flash-final-checks`.
+
 The `presentation_check.py --mode rerun` repeat with `F117R_SLICE=271828`
 passed all eight combinations of `airair_type7`, `camera_gradients`,
 `display_tour` and `hud_layout_toggle` at scales 4 and 9. It checked guest
