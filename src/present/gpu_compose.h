@@ -14,6 +14,12 @@ typedef struct gpu_compose gpu_compose;
 
 typedef struct {
     const gpu_trace_rec *recs;
+    uint32_t n;
+    uint32_t base;                  /* total records in preceding spans */
+} gpu_trace_span;
+
+typedef struct {
+    const gpu_trace_rec *recs;
     uint32_t nrec;
     const uint32_t *palette;        /* 256 colours (0xAARRGGBB): the AND / OR / stipple fills */
     int w, h;                       /* the game's picture, in fine pixels */
@@ -26,6 +32,9 @@ typedef struct {
     const uint8_t *tagflags;        /* 256: bit 0 scene tag, bit 1 outline tag, bit 2 span tag */
     const gpu_trace_rec *line_recs; /* optional second span, in draw order after the first */
     uint32_t nscene;                /* first span length when line_recs is supplied; nrec is the total */
+    const gpu_trace_span *spans;    /* optional span array overriding recs/line_recs when nspans > 0 */
+    uint32_t nspans;
+    double max_inv_z;              /* positive if the live recorder already found the depth bound */
     int late_palette;               /* hardware raster defers DAC entry 0x0D to finish */
 } gpu_compose_in;
 

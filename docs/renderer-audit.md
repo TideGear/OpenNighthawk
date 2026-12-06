@@ -635,3 +635,25 @@ Executable SHA-256 is
 The gate preserved the default baseline files. The A3 flags remain open.
 The per-crop step and blend checks are in
 `private/renderer-bench/goal-probe-a78baa42/a3-trace-r39-flash.txt`.
+
+#### Exact-phase A3 traces and final 6 December scan
+
+Running menu 3 with `F117_PIPELINE=0 F117_STAGE2_DELAY=0 F117_COPY_THREAD=2`
+under `F117_REPLAY_FIXED_CADENCE=1` (`D:/F117A-Scratch-Files/r39-step3-a3`)
+matched scene endpoints and blend fractions against menu 1 across the
+remaining flagged windows:
+
+- **`airair` 6.60 G:** `0` regions flagged (`menu 1` 10,165 events, `menu 3` 2,671; all 8 `TEXTURE` and 2 transient regions from the lagged scan disappeared at matched phase).
+- **`airair` 6.10 G:** reduced to `1` region (`1072,144-1120,160`; `menu 3` 36 events, `menu 1` 5; worst picture 11 at `6,101,650,000`), where both menus step the dark horizon ridge with a one-frame offset (`m3[11] == m1[12]`).
+- **`airair` 8.10 G:** dropped from 51 lagged regions to `4` regions (`menu 1` 5,193 events, `menu 3` 2,260): three follow a fast projectile dot moving left across sky (`304,288-336,304`, `432,336-448,352`, `512,368-528,384`); the fourth (`736,304-752,320`, picture 1 at `8,100,150,000`) traces via `F117_STAGE2_PATH_LOG=1` + `F117_REMASTER_PROBE_BOX=145,55,178,80` to an olive `model 4` (`1C2800`) polygon jumping between steps (`+11.3 X`, `+17.3 Y` game pixels across one frame), likely a mismatched `model 4` terrain pair in `remaster_stage2_pair`.
+- **`long2` 14.10 G:** `0` `PATCH`, `0` `TEXTURE`, `15` regions (`8` flagged after report cap; `menu 1` 96,945 events, `menu 3` 93,490). The earlier pale-yellow blocks clear at matched phase; remaining peaks align with explosion-flash frames plus a 1-frame 1 px streak at `1408,448-1440,464` (picture 4, `14,104,000,000`). A standalone `F117_STAGE2_HIT_PALETTE=0` control matched `F117_STAGE2_HIT_PALETTE=1` with `0` pixel differences under `F117_PIPELINE=0`.
+
+On 6 December, after rebuilding all targets with the five lossless
+optimizations default-on and `g_rlive_base = ~0u`, `private/step6/gate.sh gate_20261206_r39_final`
+passed alone (`GATE-PASS`; stage 1: 20 min, stage 2: 7 min; `f117a.exe` SHA-256
+`0ED9A2D59B6E6A2BA0FE9724236A3AB74000446B3EED3AB1E619BCF133DF6A37`; 34/34 ONTests
+runtime hashes matched). The separate opt-in `gate_scan.sh` (`private/step6/r39_final_a3_scan.txt`,
+`D:/F117A-Scratch-Files/flicker/gate.FR0n17Ws`) exited `1` (`late: A-B-A region flagged`):
+`late 2.25 G` flagged `1` region (`192,208-208,272`); `airair` flagged `2` (`6.10 G`),
+`2` + `8 TEXTURE` (`6.60 G`), `0` (`7.10 G`), `0` (`7.60 G`), and `51` (`20` flagged at `8.10 G`);
+`long2 14.10 G` flagged `25` (`9` flagged including the `69`-block `PATCH` at `14,108,040,637`).

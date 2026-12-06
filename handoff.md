@@ -1,6 +1,6 @@
 # Handoff
 
-## Current state: 5 December 2026 (read first)
+## Current state: 6 December 2026 (read first)
 
 **Limit this file to 10,000 characters** (`py tools/progress.py --title` warns). This section is the only current one: replace it, do not
 stack another above it. Older text stays in git: `git log -p -- handoff.md docs/archive`.
@@ -11,45 +11,13 @@ for timings and the [margin audit](docs/wide-margin-audit.md) for wide-view evid
 **Phase 2 is complete.** P1 and P2v3 are 100.00%. A fixture-only matched byte needs a reason in
 `docs/reference-reviewed.tsv`. After any change to matched code, refresh the census before trusting `--title`.
 
-**Start here (5 Dec, evening).** The renderer checkpoint is safe to use. Resume R39 below and use
-`docs/goal.md` for acceptance.
+**Start here (6 Dec).** Five lossless R39 optimizations (point-light instancing, recording depth bound, parallel scene recording with borrowed line spans, Stage 2 projectile tail merge, startup GPU/target/scene warmup, plus `g_rlive_base = ~0u` before `VGAME.EXE` loads) are ported to `master` and default-on (`=0` disables each; `F117_HW_RASTER=1` default). Resume R39 below using `docs/goal.md` for acceptance.
 
-1. **The short repro omitted the gate's scenery settings.** On 5 December, sourcing `private/step6/gate_env.sh` restored
-   `1ac75450abab3eab` at 3900016397 on the 17:25 ONTests exe and the R88 build. The two pinned captures are byte-identical.
-   Without those settings the archived executable differs by 107 pixels. Keep the baseline.
-   For the short CPU repro, source `private/step6/gate_env.sh`, set `F117_HW_RASTER=0 EXITAT=3902000000` and use a fresh
-   `BENCH_WORK`. Run `tools/renderer_bench/bench.sh n near F117_REPLAY_FIXED_CADENCE=1 F117_PRESENT_HASH_FROM=3900000000 F117_REMASTER_THREADS=8`.
-   Add `F117_PRESENT_SHOTS` (a fresh filename prefix), `F117_PRESENT_SHOTS_FROM=3900016397` and
-   `F117_PRESENT_SHOTS_COUNT=1` for the same-clock picture. Details in the renderer audit.
-2. **R88 (b558532).** R84/R85's exact 25-clock IRQ0 deadline broke recordings since 5 October
-   (the bench flight crashed; the f2412d2 gate captured no pictures). A held IRQ0 is now taken at the first device
-   event after its deadline: October recordings agree across engines and slicings, bench pictures equal the old rule's, and the
-   bench final hash is now `dd47aec12ff0547b`, which `guards.sh statehash` requires (`docs/parity-audit.md`, R88).
-3. **Owner review.** Owner accepted R75, R76, R87 and R89. R89 holds loading until extended scenery is ready on both recorded
-   starts. R75's dot is present at 4:3 Maximum. R87's record collision is fixed
-   and covered in `presentation_driver_branches`. Desktop/ONShots verifies staged exterior smoke
-   against Original in chase and side views. The old side view fell back to 320 × 200 in 12 of 25 frames. The current build never
-   fell back in that sample.
-   R70 now interpolates the two native warning passes separately and preserves their uneven strokes and natural gaps.
-   Yellow and red replay comparisons and slow-motion clips are in Desktop/ONShots for owner review.
-
-**Current verification.** The frozen R39 build ran all targets and passed `gate_20261205_r39_flash` alone at
-19:50. Statehash `dd47aec12ff0547b`, picture guards, live comparisons, all 12 host checks and sharded lockstep
-passed. Standalone CTest passed 862/862. ONTests matched 33 hashes. All 63 route pairs and unsharded
-lockstep (5,615,865 states, zero differences) passed. Windows and Munt CI passed for `1c3aec9c`.
-
-**R39 stopping point.** Early raster preserves the Long2 flash. The depth trial matches 24 pictures and cuts median CPU
-setup at the hit from 13.43 to 11.77 ms. GPU work p95 is 4.91 ms. All earlier visible runs missed pacing.
-Time hidden runs alone. Use the approved visible pilot after a frozen candidate reaches the 10 ms headroom target.
-
-Trials under `private/renderer-bench/goal-probe-a78baa42`: `r39-record-depth-trial` and `r39-point-instances-trial`
-have frozen manifests and results. Both live in `r39-record-depth-worktree`, backed up by
-`r39-frozen-point-instances-source.patch` against `4c845511`. Point instances matched 24 pictures and cut Late p95
-from about 11.3 to 10.3–10.6 ms. Next: `r39_point_instances_trial.py profile`. Main and ONTests use `1c3aec9c` binaries.
-
-**Open A3.** Opt-in air-air and Long2 flags remain. Most new Long2 alternating pixels are black and pale yellow,
-likely edge coverage. The late DAC sample is traced. Match scene endpoints and fraction before assigning the
-remaining difference to a draw. See the renderer audit for clocks. Natural exterior smoke is untested.
+1. **R88 & baselines.** `dd47aec12ff0547b` is the required final hash at 4.8 G (`guards.sh statehash`). Source `private/step6/gate_env.sh` before short picture repros (`1ac75450abab3eab` at `3900016397` on Near with `F117_HW_RASTER=0`).
+2. **Owner review.** R75, R76, R87 and R89 closed on 5 Dec. **R70 stays in owner review**: both native warning passes interpolate separately (`Desktop/ONShots/` yellow and red clips/comparisons). **R39 stays open** (acceptance failed on remaining visible bottlenecks and unelevated PresentMon).
+3. **Current verification (6 Dec, `master`).** All-target build clean; `f117a.exe` SHA-256 `0ED9A2D59B6E6A2BA0FE9724236A3AB74000446B3EED3AB1E619BCF133DF6A37`. Isolated `private/step6/gate.sh gate_20261206_r39_final` returned **GATE-PASS** (stage 1: 20 min, stage 2: 7 min): statehash `dd47aec12ff0547b`, all 12 guard streams `IDENTICAL` (901 checksums each), 3,481 live pictures `0` diff per distance, both 4608x1800 CPU/GPU shots `0` diff, 12/12 host acceptance, 12-shard `func_lockstep` `0` mismatching, `805/805` + `57/57` CTest. Standalone `ctest -E func_lockstep` passed `862/862`; all `63/63` route parity pairs matched `IDENTICAL`; unsharded `func_lockstep` compared `5,615,865` states across `2,600` routines with `0` mismatches. All 34 ONTests runtime files (including `gpu_hw_point_vs.dxil`) match `build\` by SHA-256.
+4. **Hidden & visible 4K/60 results.** 24/24 phase-matched 4K captures (`late`, `long2`, `busy`) byte-identical. Hidden `long2 14.1 G`: Stage A `6.884 ms` med / `8.337 ms` p95, Stage B `7.471 ms` med / `8.706 ms` p95, lazy GPU `4.18 ms` med / `4.85 ms` p95, `0` slow frames `>= 12 ms` (`94.13 fps` unsynced). Visible pilot (`runway` `2G`) hit `59.997 fps` (`0 > 33 ms`). In the 42-run qualified visible matrix (`quiet-a`, `loaded` under `load.sh light`, `quiet-b`; `bg <= 2.91%` quiet) + 7 `hidden-unsynced` runs: `long2` (`1G–21G`), `late` (`2G–10G`), and `runway` (`2G`) held `59.98–60.00 fps` with `0 > 33 ms` in quiet composed flight (`hidden-unsynced >= 113.25 fps`). **Remaining blockers to close next:** (a) `airair 5G–7G` drops to `33.0–33.1 fps` quiet (`max 350.0 ms`, `454–483 > 33 ms`) and `89.29 fps` / `336.5 ms` spikes even `hidden-unsynced`; (b) uncomposed `0G–1G` `machine_run` lacks a wall-time cap (`71.6–152.7 ms` quiet, `233.1 ms` loaded); (c) `busy` had `73–117 > 33 ms` quiet despite `>= 192.41 fps` (`0 > 33 ms`) `hidden-unsynced`; (d) `runway 3G` `rep=0` hit `34.6 ms`; (e) run elevated `PresentMon_x64.exe` (exited `rc=1` without ETW admin rights) to verify actual displayed intervals vs `present.txt` vsync jitter.
+5. **Open A3.** Exact-phase traces (`F117_PIPELINE=0 F117_STAGE2_DELAY=0 F117_COPY_THREAD=2`) cleared `airair 6.60 G` (`0` regions), cut `6.10 G` to `1` horizon-offset crop, cut `8.10 G` from `51` to `4` (3 projectile-dot blocks + `model 4` `prim 40654 -> 40408` likely terrain-pair jump), and cut `long2 14.10 G` to `0 PATCH / 0 TEXTURE / 15` (`8` flagged; `HIT_PALETTE=0` matched `0` diff under `F117_PIPELINE=0`). Separate `gate_scan.sh` (`private/step6/r39_final_a3_scan.txt`) still flags `late 2.25 G` (`1`), `airair` (`2/2+8T/0/0/51`), and `long2` (`25`, `PATCH` 69 blocks) under pipelined timing.
 
 **Hardware drawing is the default** (owner, 3 Dec); `F117_HW_RASTER=0` turns it off and the guards pin it off (exact compositor).
 **Renderer evidence** (`docs/renderer-audit.md`): R72 closed; precipitation likely absent. Replay each flight with

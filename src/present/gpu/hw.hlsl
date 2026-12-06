@@ -3,6 +3,28 @@
 struct VIn { float2 p : TEXCOORD0; float d : TEXCOORD1; float4 c : TEXCOORD2; uint idx : TEXCOORD3; uint own : TEXCOORD4; uint tag : TEXCOORD5; };
 struct VOut { float4 pos : SV_Position; float4 c : TEXCOORD0; nointerpolation uint idx : TEXCOORD1; nointerpolation uint own : TEXCOORD2; nointerpolation uint tag : TEXCOORD3; };
 VOut vs(VIn i) { VOut o; o.pos = float4(i.p.x, i.p.y, i.d, 1.0); o.c = i.c; o.idx = i.idx; o.own = i.own; o.tag = i.tag; return o; }
+struct PointIn {
+    float2 lo : TEXCOORD0;
+    float d : TEXCOORD1;
+    float2 hi : TEXCOORD2;
+    uint idx : TEXCOORD3;
+    uint own : TEXCOORD4;
+    uint tag : TEXCOORD5;
+    uint color : TEXCOORD6;
+};
+VOut point_vs(PointIn instance, uint vertex : SV_VertexID)
+{
+    // The same two triangles as the CPU's square hull.
+    VIn i;
+    i.p = float2(vertex == 1 || vertex == 2 || vertex == 4 ? instance.hi.x : instance.lo.x,
+                 vertex == 2 || vertex == 4 || vertex == 5 ? instance.hi.y : instance.lo.y);
+    i.d = instance.d;
+    i.c = float4(float3((instance.color >> 16) & 255u, (instance.color >> 8) & 255u, instance.color & 255u) / 255.0, 1.0);
+    i.idx = instance.idx;
+    i.own = instance.own;
+    i.tag = instance.tag;
+    return vs(i);
+}
 VOut ground_vs(VIn i) { i.d /= 0.97; return vs(i); }
 VOut ground_obj_vs(VIn i) { i.d /= 1.03; return vs(i); }   /* ground over another object: only where clearly in front (the exact compositor's k = 1.03) */
 VOut under_vs(VIn i) { i.d = 0.0; return vs(i); }   /* the ground under a polygon is pushed to the far plane first (the exact compositor's k = 0 over ground) */

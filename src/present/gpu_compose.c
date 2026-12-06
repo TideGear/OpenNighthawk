@@ -44,7 +44,7 @@ typedef struct { ctri *t; size_t n, cap; } clist;
 
 typedef struct { void *p; size_t n, cap; } vec;     /* a growing array of bytes */
 #define HW_CHUNKS 8
-typedef struct { vec poly, line, info, point; int nseg, fail; uint32_t from, to; hw_seg_t seg[8192]; } hw_chunk;   /* one slice of the records' vertices, built on a setup thread (hw_begin) */
+typedef struct { vec poly, line, info, point; int nseg, fail; uint32_t from, to, line_from, line_to; hw_seg_t seg[8192]; } hw_chunk;   /* one slice of the records' vertices, built on a setup thread (hw_begin) */
 
 /* The CPU setup's lists and arrays for one picture: the classified triangles, the per-chunk lists they are merged from, the decal face list and the words packed for the upload. */
 typedef struct {
@@ -99,7 +99,7 @@ typedef struct {
 
 struct gpu_compose {
     char shader_dir[512];
-    struct { int tried, ok; SDL_GPUGraphicsPipeline *pipe[HK_N], *rpipe; SDL_GPUComputePipeline *pexport, *preplace_tex; SDL_GPUSampler *smp; } hw;
+    struct { int tried, ok, point_instances; SDL_GPUGraphicsPipeline *pipe[HK_N], *rpipe; SDL_GPUComputePipeline *pexport, *preplace_tex; SDL_GPUSampler *smp; } hw;
     SDL_GPUDevice *dev;
     SDL_GPUComputePipeline *p_bands, *p_polys, *p_strokes, *p_replace, *p_present, *p_hud;
     int own_device;
@@ -241,6 +241,9 @@ static SDL_GPUComputePipeline *load_pipeline(SDL_GPUDevice *dev, const char *dir
     return p;
 }
 
+static int hw_on(void);
+static int hw_init(gpu_compose *g);
+
 static gpu_compose *compose_new(SDL_GPUDevice *device, const char *shader_dir, int own)
 {
     {   /* the adapter the compositor runs on (a different GPU rounds a few pixels differently: the CPU-vs-GPU shots compare at exactly 0) */
@@ -259,6 +262,7 @@ static gpu_compose *compose_new(SDL_GPUDevice *device, const char *shader_dir, i
     g->p_present = load_pipeline(g->dev, shader_dir, "gpu_present.dxil", 1, 0, 1, 16, 16);
     if (!g->p_bands || !g->p_polys || !g->p_strokes || !g->p_replace) { gpu_compose_destroy(g); return NULL; }
     profile_init(g);
+    if (hw_on()) hw_init(g);
     return g;
 }
 
@@ -1048,7 +1052,57 @@ static int clist_reserve(clist *l, size_t n)
 
 static inline const gpu_trace_rec *trace_record_at(const gpu_compose_in *in, uint32_t i)
 {
+    if (in->spans && in->nspans) {
+        uint32_t lo = 0, hi = in->nspans;
+        while (lo + 1 < hi) {
+            const uint32_t mid = (lo + hi) >> 1;
+            if (in->spans[mid].base <= i) lo = mid; else hi = mid;
+        }
+        return &in->spans[lo].recs[i - in->spans[lo].base];
+    }
     return in->line_recs && i >= in->nscene ? &in->line_recs[i - in->nscene] : &in->recs[i];
+}
+
+typedef struct {
+    const gpu_compose_in *in;
+    uint32_t si, end;
+    const gpu_trace_rec *recs;
+    uint32_t base;
+} trace_cursor;
+
+static inline void trace_cursor_init(trace_cursor *c, const gpu_compose_in *in, uint32_t start)
+{
+    c->in = in;
+    if (in->spans && in->nspans) {
+        uint32_t lo = 0, hi = in->nspans;
+        while (lo + 1 < hi) {
+            const uint32_t mid = (lo + hi) >> 1;
+            if (in->spans[mid].base <= start) lo = mid; else hi = mid;
+        }
+        c->si = lo;
+        c->base = in->spans[lo].base;
+        c->end = c->base + in->spans[lo].n;
+        c->recs = in->spans[lo].recs;
+    } else if (in->line_recs && start >= in->nscene) {
+        c->si = 1; c->base = in->nscene; c->end = in->nrec; c->recs = in->line_recs;
+    } else {
+        c->si = 0; c->base = 0; c->end = in->line_recs ? in->nscene : in->nrec; c->recs = in->recs;
+    }
+}
+
+static inline const gpu_trace_rec *trace_cursor_at(trace_cursor *c, uint32_t i)
+{
+    while (i >= c->end) {
+        if (c->in->spans && c->in->nspans) {
+            c->si++;
+            c->base = c->in->spans[c->si].base;
+            c->end = c->base + c->in->spans[c->si].n;
+            c->recs = c->in->spans[c->si].recs;
+        } else {
+            c->si = 1; c->base = c->in->nscene; c->end = c->in->nrec; c->recs = c->in->line_recs;
+        }
+    }
+    return &c->recs[i - c->base];
 }
 
 /* The serial loop over the polygon and line records (bands are handled by the caller): the reference. */
@@ -1272,6 +1326,8 @@ static void pack_job(void *vc, int k)
  * outputs as gpu_compose_begin's compute passes; docs/gpu-compositor.md, "the hardware path". The rules still approximated: the ground rule (owner bit 11), the same-object decal
  * tolerance, the neighbour rules of strokes. */
 typedef struct { float x, y, d, c[4]; uint32_t idx, own, tag; } hw_vtx;      /* tag: a polygon's owner, a light's centre */
+typedef struct { float x0, y0, d, x1, y1; uint32_t color, pad, idx, own, tag; } hw_point;
+_Static_assert(sizeof(hw_point) == sizeof(hw_vtx), "shared hardware upload stride");
 typedef hw_seg_t hw_seg;
 #define HW_SEGS 8192
 /* On by default since 3 December 2026 (the owner, after full-screen timing and pictures); F117_HW_RASTER=0, F117_HW_CLIP_BANDS=0 and F117_HW_GROUND_TIES=0 turn each off.
@@ -1398,6 +1454,17 @@ static int hw_init(gpu_compose *g)
     SDL_GPUVertexBufferDescription vb = { 0, sizeof(hw_vtx), SDL_GPU_VERTEXINPUTRATE_VERTEX, 0 };
     SDL_GPUVertexAttribute at[6] = { { 0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, 0 }, { 1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT, 8 }, { 2, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, 12 },
                                      { 3, 0, SDL_GPU_VERTEXELEMENTFORMAT_UINT, 28 }, { 4, 0, SDL_GPU_VERTEXELEMENTFORMAT_UINT, 32 }, { 5, 0, SDL_GPU_VERTEXELEMENTFORMAT_UINT, 36 } };
+    const char *points = getenv("F117_HW_POINT_INSTANCES");
+    SDL_GPUShader *point_vs = !(points && *points == '0') && point_ps && hw_square_lines()
+        ? hw_shader(d, dir, "gpu_hw_point_vs.dxil", SDL_GPU_SHADERSTAGE_VERTEX, "point_vs", 0) : NULL;
+    SDL_GPUVertexBufferDescription point_vb = { 0, sizeof(hw_point), SDL_GPU_VERTEXINPUTRATE_INSTANCE, 0 };
+    SDL_GPUVertexAttribute point_at[] = { { 0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, offsetof(hw_point, x0) },
+        { 1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT, offsetof(hw_point, d) },
+        { 2, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, offsetof(hw_point, x1) },
+        { 3, 0, SDL_GPU_VERTEXELEMENTFORMAT_UINT, offsetof(hw_point, idx) },
+        { 4, 0, SDL_GPU_VERTEXELEMENTFORMAT_UINT, offsetof(hw_point, own) },
+        { 5, 0, SDL_GPU_VERTEXELEMENTFORMAT_UINT, offsetof(hw_point, tag) },
+        { 6, 0, SDL_GPU_VERTEXELEMENTFORMAT_UINT, offsetof(hw_point, color) } };
     const SDL_GPUTextureFormat FC = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
     static const int blends[HK_N][4] = { { HB_OVR, HB_OVR, HB_OVR, HB_OVR }, { HB_OVR, HB_OVR, HB_OVR, HB_OVR }, { 0, 0, 0, 0 },
                                          { HB_NONE, HB_MIN, HB_MIN, HB_ADD }, { HB_NONE, HB_MAX, HB_MAX, HB_ADD }, { HB_STIP, HB_NONE, HB_NONE, HB_OVR }, { HB_OVR, HB_OVR, HB_OVR, HB_OVR },
@@ -1451,8 +1518,27 @@ static int hw_init(gpu_compose *g)
             if (pk == HK_EDGE_UNDER) pi.vertex_shader = under_vs;
         }
         if (info) { ct[0] = hw_target(SDL_GPU_TEXTUREFORMAT_R32G32B32A32_FLOAT, pk == HK_EDGE_UNDER ? HB_NONE : HB_OVR); pi.target_info.num_color_targets = 1; }
+        if (pk == HK_POINT && point_vs) {
+            pi.vertex_shader = point_vs;
+            pi.vertex_input_state.vertex_buffer_descriptions = &point_vb;
+            pi.vertex_input_state.vertex_attributes = point_at;
+            pi.vertex_input_state.num_vertex_attributes = SDL_arraysize(point_at);
+            g->hw.pipe[pk] = SDL_CreateGPUGraphicsPipeline(d, &pi);
+            SDL_ReleaseGPUShader(d, point_vs);
+            point_vs = NULL;
+            if (g->hw.pipe[pk]) {
+                g->hw.point_instances = 1;
+                fprintf(stderr, "[hw-raster] point-light instances on\n");
+                continue;
+            }
+            pi.vertex_shader = vs;
+            pi.vertex_input_state.vertex_buffer_descriptions = &vb;
+            pi.vertex_input_state.vertex_attributes = at;
+            pi.vertex_input_state.num_vertex_attributes = SDL_arraysize(at);
+        }
         g->hw.pipe[pk] = SDL_CreateGPUGraphicsPipeline(d, &pi);
         if (!g->hw.pipe[pk]) {
+            if (point_vs) SDL_ReleaseGPUShader(d, point_vs);
             if (ground_vs) SDL_ReleaseGPUShader(d, ground_vs);
             if (under_vs) SDL_ReleaseGPUShader(d, under_vs);
             if (ground_obj_vs) SDL_ReleaseGPUShader(d, ground_obj_vs);
@@ -1538,7 +1624,7 @@ static int hw_ensure_tex(gpu_compose *g, gset *s, int w, int h)
 }
 
 /* the same job as gpu_compose_begin's compute path, for F117_HW_RASTER; 1 on success, 0 when the compute path has to be used */
-typedef struct { const gpu_compose_in *in; hw_chunk *ch; double fw, fh; float DS; int clip_bands, ground_ties, poly_tie, square_lines, poly_tie_runs, stroke_depth; } hw_build_ctx;
+typedef struct { const gpu_compose_in *in; hw_chunk *ch; double fw, fh; float DS; int clip_bands, ground_ties, poly_tie, square_lines, poly_tie_runs, stroke_depth, point_instances; } hw_build_ctx;
 /* a polygon that takes part in the same-object tie: a flat polygon, not a far dot, not ground (with the ground rules on) */
 static int hw_tie_counted(const hw_build_ctx *x, const gpu_trace_rec *r)
 {
@@ -1585,8 +1671,10 @@ static void hw_build_job(void *vc, int k)
     int cur = HK_POLY; size_t curfirst = 0;
     uint32_t prev_obj = 0xFFFFFFFFu;        /* the object of the last polygon (hw_poly_tie) */
     unsigned run_k = 0;                     /* its place in a run of one object's faces */
+    trace_cursor cur_poly;
+    if (ck->from < ck->to) trace_cursor_init(&cur_poly, in, ck->from);
     for (uint32_t i = ck->from; i < ck->to; i++) {
-        const gpu_trace_rec *r = trace_record_at(in, i);
+        const gpu_trace_rec *r = trace_cursor_at(&cur_poly, i);
         const double cx = r->cx, cy = r->cy, sx = r->sx, sy = r->sy, nz = (double)r->near_z, sc = r->inv_depth_scale > 0 ? r->inv_depth_scale : 1.0;
         const size_t nv0 = pv->n / sizeof(hw_vtx);
         if (r->kind == REMASTER_T_CLEAR) {
@@ -1668,8 +1756,10 @@ static void hw_build_job(void *vc, int k)
     }
     HSEG(curfirst, pv->n / sizeof(hw_vtx) - curfirst, cur);
     {   /* the strokes and dots: quads with square caps, depth scaled by 1 / 0.97 (the decal tolerance) */
-        for (uint32_t i = ck->from; i < ck->to; i++) {
-            const gpu_trace_rec *r = trace_record_at(in, i); if (r->kind != REMASTER_T_LINE) continue;
+        trace_cursor cur_line;
+        if (ck->line_from < ck->line_to) trace_cursor_init(&cur_line, in, ck->line_from);
+        for (uint32_t i = ck->line_from; i < ck->line_to; i++) {
+            const gpu_trace_rec *r = trace_cursor_at(&cur_line, i); if (r->kind != REMASTER_T_LINE) continue;
             const double cx = r->cx, cy = r->cy, sx = r->sx, sy = r->sy, nz = (double)r->near_z, sc = r->inv_depth_scale > 0 ? r->inv_depth_scale : 1.0, bias = r->line_bias > 0 ? r->line_bias : 1.5;
             if (r->v[0].z < nz && r->v[1].z < nz) continue;
             hw_dv a = { r->v[0].x, r->v[0].y, r->v[0].z }, b = { r->v[1].x, r->v[1].y, r->v[1].z };
@@ -1690,6 +1780,13 @@ static void hw_build_job(void *vc, int k)
             uint32_t own = x->stroke_depth ? 8u | ((r->paint_owner & 0x800u) ? 64u : 0u) | (r->paint_owner & 0xFFFFF000u) : 8u;
             if (in->late_palette && pi == 0x0D) own |= 128u;
             const uint32_t centre = is_point ? ax >= 0 && ay >= 0 && ax < 8191 && ay < 8191 ? (uint32_t)(ax * 8.0 + 0.5) << 16 | (uint32_t)(ay * 8.0 + 0.5) : 0xFFFFFFFFu : 0u;      /* eighths of a pixel; all ones: off the picture */
+            if (is_point && x->point_instances) {
+                const size_t offset = lv->n;
+                if (!vec_reserve(lv, offset + sizeof(hw_point))) { ck->fail = 1; return; }
+                hw_point *point = (hw_point *)((char *)lv->p + offset);
+                *point = (hw_point){ HNDCX(ax - hwid), HNDCY(ay - hwid), da, HNDCX(ax + hwid), HNDCY(ay + hwid), r->color, 0, pi, own, centre };
+                continue;
+            }
             const size_t line_from = lv->n;
             const double slope = L > 1e-6 && x->stroke_depth ? ((double)db - da) / (L * L) : 0.0, slope_x = slope * dx, slope_y = slope * dy;
             if (x->square_lines) {
@@ -1764,10 +1861,21 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
     s->hw.nseg = 0;
     vec *vv = &s->hw.v; vv->n = 0;
     hw_seg *S = s->hw.seg; int nseg = 0;
-    double maxiz = 0;
-    for (uint32_t i = 0; i < in->nrec; i++) {
-        const gpu_trace_rec *r = trace_record_at(in, i);
-        if (r->kind == REMASTER_T_POLYGON || r->kind == REMASTER_T_LINE) { const double sc = r->inv_depth_scale > 0 ? r->inv_depth_scale : 1.0; if (r->near_z > 0 && sc / r->near_z > maxiz) maxiz = sc / r->near_z; }
+    double maxiz = in->max_inv_z;
+    const int check_depth_bound = getenv("F117_RECORD_DEPTH_BOUND_CHECK") != NULL;
+    if (!(maxiz > 0) || check_depth_bound) {
+        double scanned = 0;
+        for (uint32_t i = 0; i < in->nrec; i++) {
+            const gpu_trace_rec *r = trace_record_at(in, i);
+            if (r->near_z > 0 && (r->kind == REMASTER_T_POLYGON || r->kind == REMASTER_T_LINE)) {
+                const double scale = r->inv_depth_scale > 0 ? r->inv_depth_scale : 1.0;
+                const double inv_z = scale / r->near_z;
+                if (inv_z > scanned) scanned = inv_z;
+            }
+        }
+        if (check_depth_bound && maxiz > 0 && maxiz != scanned)
+            fprintf(stderr, "[hw-depth-bound] recorder %.17g differs from scan %.17g\n", maxiz, scanned);
+        maxiz = scanned;
     }
     const float DS = maxiz > 0 ? (float)(1.0 / maxiz) : 1.0f;
     const double fw = (double)tw, fh = (double)h;
@@ -1779,8 +1887,21 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
         nch = in->nrec >= 4096 && !serial ? HW_CHUNKS : 1;
         static int clip_bands = -1;
         if (clip_bands < 0) { const char *e = getenv("F117_HW_CLIP_BANDS"); clip_bands = !(e && atoi(e) == 0); }
-        hw_build_ctx bx = { in, s->hw.ch, fw, fh, DS, clip_bands, hw_ground_ties(), hw_poly_tie(), hw_square_lines(), hw_poly_tie_runs(), hw_stroke_depth() };
-        for (int k = 0; k < nch; k++) { s->hw.ch[k].from = (uint32_t)((uint64_t)in->nrec * k / nch); s->hw.ch[k].to = (uint32_t)((uint64_t)in->nrec * (k + 1) / nch); }
+        hw_build_ctx bx = { in, s->hw.ch, fw, fh, DS, clip_bands, hw_ground_ties(), hw_poly_tie(), hw_square_lines(), hw_poly_tie_runs(), hw_stroke_depth(), g->hw.point_instances };
+        if (in->nscene > 0 && in->nscene < in->nrec) {
+            const uint32_t nlines = in->nrec - in->nscene;
+            for (int k = 0; k < nch; k++) {
+                s->hw.ch[k].from = (uint32_t)((uint64_t)in->nscene * k / nch);
+                s->hw.ch[k].to = (uint32_t)((uint64_t)in->nscene * (k + 1) / nch);
+                s->hw.ch[k].line_from = in->nscene + (uint32_t)((uint64_t)nlines * k / nch);
+                s->hw.ch[k].line_to = in->nscene + (uint32_t)((uint64_t)nlines * (k + 1) / nch);
+            }
+        } else {
+            for (int k = 0; k < nch; k++) {
+                s->hw.ch[k].from = s->hw.ch[k].line_from = (uint32_t)((uint64_t)in->nrec * k / nch);
+                s->hw.ch[k].to = s->hw.ch[k].line_to = (uint32_t)((uint64_t)in->nrec * (k + 1) / nch);
+            }
+        }
         pool_run(hw_build_job, &bx, nch);
         for (int k = 0; k < nch; k++) if (s->hw.ch[k].fail) return 0;
         size_t base = 0;
@@ -1896,11 +2017,13 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
         }
         const int kind = S[k].kind;
         if (kind == HK_POINT) {
-            SDL_GPUBufferBinding pb = { s->hw.vb, 0 }; SDL_BindGPUVertexBuffers(rp, 0, &pb, 1);
+            SDL_GPUBufferBinding pb = { s->hw.vb, g->hw.point_instances ? (Uint32)(S[k].first * sizeof(hw_point)) : 0 };
+            SDL_BindGPUVertexBuffers(rp, 0, &pb, 1);
             SDL_GPUTextureSamplerBinding tb[3] = { { s->hw.edge[0], g->hw.smp }, { s->hw.edge[1], g->hw.smp }, { s->hw.surf, g->hw.smp } };
             SDL_BindGPUGraphicsPipeline(rp, g->hw.pipe[HK_POINT]);
             SDL_BindGPUFragmentSamplers(rp, 0, tb, 3);
-            SDL_DrawGPUPrimitives(rp, (Uint32)S[k].count, 1, (Uint32)S[k].first, 0);
+            if (g->hw.point_instances) SDL_DrawGPUPrimitives(rp, 6, (Uint32)S[k].count, 0, 0);
+            else SDL_DrawGPUPrimitives(rp, (Uint32)S[k].count, 1, (Uint32)S[k].first, 0);
             continue;
         }
         SDL_GPUBufferBinding ub = { s->hw.vb, 0 };
@@ -1956,7 +2079,7 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
     profile_resolve(g, cb);
     const Uint64 t_prepass = SDL_GetTicksNS();
     SDL_SubmitGPUCommandBuffer(cb);
-    s->params = *in; s->params.recs = NULL; s->params.line_recs = NULL; s->params.palette = NULL; s->params.src = NULL; s->params.tag = NULL; s->params.dac = NULL; s->params.tagflags = NULL;
+    s->params = *in; s->params.recs = NULL; s->params.line_recs = NULL; s->params.spans = NULL; s->params.nspans = 0; s->params.palette = NULL; s->params.src = NULL; s->params.tag = NULL; s->params.dac = NULL; s->params.tagflags = NULL;
     s->pbytes = pbytes; s->game_bytes = game_bytes; s->npix_game = (size_t)w * h;
     s->setup_ms = (double)(t_built - t_start) / 1e6;
     for (int k = 0; k < 9; k++) g_last_phase[k] = 0;
@@ -2264,7 +2387,7 @@ int gpu_compose_begin(gpu_compose *g, const gpu_compose_in *in)
         profile_mark(g, cb, mode == 0 ? "points_end" : "strokes_end");
         if (pass_times_on()) pass_split(g, &cb, 3 + mode, &pmark);
     }
-    GS(g)->params = *in; GS(g)->params.recs = NULL; GS(g)->params.line_recs = NULL; GS(g)->params.palette = NULL; GS(g)->params.src = NULL; GS(g)->params.tag = NULL; GS(g)->params.dac = NULL; GS(g)->params.tagflags = NULL;
+    GS(g)->params = *in; GS(g)->params.recs = NULL; GS(g)->params.line_recs = NULL; GS(g)->params.spans = NULL; GS(g)->params.nspans = 0; GS(g)->params.palette = NULL; GS(g)->params.src = NULL; GS(g)->params.tag = NULL; GS(g)->params.dac = NULL; GS(g)->params.tagflags = NULL;
     GS(g)->pbytes = pbytes; GS(g)->game_bytes = game_bytes; GS(g)->npix_game = npix_game;
     profile_resolve(g, cb);
     const Uint64 t_prepass = SDL_GetTicksNS();
@@ -2568,6 +2691,10 @@ int gpu_compose_make_targets(gpu_compose *g, int w, int h)
         if (!g->targets[k]) { for (int j = 0; j < 2; j++) if (g->targets[j]) { SDL_ReleaseGPUTexture(g->dev, g->targets[j]); g->targets[j] = NULL; } return 0; }
     }
     g->tgt_w = w; g->tgt_h = h; g->cur_write = 0; g->last_written = 0;
+    if (hw_on() && hw_init(g)) {
+        hw_ensure_tex(g, &g->set[0], w, h);
+        hw_ensure_tex(g, &g->set[1], w, h);
+    }
     return 1;
 }
 

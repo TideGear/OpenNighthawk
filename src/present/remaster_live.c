@@ -16,6 +16,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include "gpu_trace.h"
+#include "gpu_compose.h"
 
 /* A deep copy of a frame's primitives (the piece-2 blend check, below). */
 typedef struct {
@@ -54,6 +55,13 @@ static int env_default_on(const char *name)
  * (gpu_trace.h), for the GPU compositor's harness. */
 static FILE *g_trace_file; static F117_TLS gpu_trace_rec *g_trace_recs; static F117_TLS size_t g_trace_n, g_trace_cap;
 static F117_TLS int g_record_only, g_record_failed;      /* the GPU compositor: record the raster calls and skip the CPU drawing */
+typedef struct {
+    double max_inv_z, scale;
+    int near_z;
+} record_depth;
+static F117_TLS record_depth g_depth;
+static F117_TLS int g_track_depth;
+
 static remaster_gpu_fn g_gpu_fn;
 static remaster_gpu_begin_fn g_gpu_begin_fn;
 static remaster_gpu_finish_fn g_gpu_finish_fn;
@@ -73,6 +81,14 @@ static int gpu_trace_hook(int kind, const remaster_target *t, const remaster_v3 
     for (int i = 0; i < n && i < 16; i++) { r->v[i] = v[i]; if (colors) r->colors[i] = colors[i]; }
     r->cx = t->cx; r->cy = t->cy; r->sx = t->sx; r->sy = t->sy; r->inv_depth_scale = t->inv_depth_scale; r->line_bias = t->line_bias;
     r->near_z = t->near_z; r->line_decal = t->line_decal; r->line_order = t->line_order; r->paint_owner = t->paint_owner; r->paint_index = t->paint_index;
+    if (g_track_depth && g_record_only && t->near_z > 0 &&
+        (kind == REMASTER_T_POLYGON || kind == REMASTER_T_LINE) &&
+        (t->near_z != g_depth.near_z || t->inv_depth_scale != g_depth.scale)) {
+        g_depth.near_z = t->near_z;
+        g_depth.scale = t->inv_depth_scale;
+        const double inv_z = (g_depth.scale > 0 ? g_depth.scale : 1.0) / g_depth.near_z;
+        if (inv_z > g_depth.max_inv_z) g_depth.max_inv_z = inv_z;
+    }
     return g_record_only;
 }
 
@@ -178,6 +194,10 @@ struct remaster_live {
     uint32_t eye[2], done_eye[2], staged_eye[2];
     int height, done_height, staged_height, forward, done_forward, staged_forward;
     long staged_hud_at; int staged_hud_set;   /* HUD split of the frame to be committed */
+    int staged_proj_indexed;
+    size_t staged_proj_min;
+    uint32_t staged_max_serial;
+    uint32_t staged_proj_owner[RERUN_PROJECTILE_COUNT];
     int deferred, copy_open;
     long hud_at, done_hud_at;           /* the frame's primitives before the HUD pass (-1: no HUD pass yet) */
     int origin[2], window[4];       /* the game's screen origin [8602],[8604] and clip window [85FA],[85FC],[85FE],[8600] */
@@ -955,10 +975,177 @@ static struct {
     const uint8_t *palette;
     gpu_trace_rec *recs;
     size_t n, cap;
-    int quit, failed, borrow_buffer;
+    int quit, failed, borrow_buffer, track_depth;
+    double max_inv_z;
 } g_rec;
 static F117_TLS gpu_trace_rec *g_line_recs;
 static F117_TLS size_t g_line_cap;
+
+#define REC_CHUNKS 8
+typedef struct {
+    gpu_trace_rec *poly, *line;
+    size_t npoly, poly_cap, nline, line_cap;
+    double max_inv_z, scale;
+    int near_z, failed, late_palette_safe;
+} rec_chunk;
+static F117_TLS rec_chunk g_par_chunks[REC_CHUNKS];
+static F117_TLS gpu_trace_span g_par_spans[1 + 2 * REC_CHUNKS];
+
+static struct {
+    HANDLE th[REC_CHUNKS - 1], go, done;
+    int nworkers, quit;
+    LONG next;
+    const remaster_frame *fr;
+    const uint32_t *palette;
+    rec_chunk *chunks;
+    double cx, cy, sx, sy, line_w;
+    int track_depth, late_palette;
+} g_rec_par;
+
+static inline int word_colour_pal(const uint32_t palette[256], unsigned word, unsigned darken, uint32_t *out)
+{
+    const unsigned ah = word >> 8 & 255, al = word & 255;
+    if (ah == 0xFB) return 0;
+    if (ah == 0xFF) {
+        unsigned pixel = al;
+        if (al >= 0xA0) {
+            const unsigned base = al & 0xF0;
+            pixel = al >= darken + base ? al - darken : base;
+        }
+        *out = palette[pixel];
+        return 1;
+    }
+    if (ah > 0xFB) { *out = palette[al]; return 1; }
+    const uint32_t a = palette[ah], b = palette[al];
+    *out = 0xFF000000u | ((((a >> 16 & 255) + (b >> 16 & 255)) / 2) << 16) | ((((a >> 8 & 255) + (b >> 8 & 255)) / 2) << 8) |
+           (((a & 255) + (b & 255)) / 2);
+    return 1;
+}
+
+static inline gpu_trace_rec *rec_chunk_push(gpu_trace_rec **arr, size_t *n, size_t *cap, int *failed)
+{
+    if (*n == *cap) {
+        const size_t ncap = *cap ? *cap * 2 : 1024;
+        gpu_trace_rec *q = (gpu_trace_rec *)realloc(*arr, ncap * sizeof *q);
+        if (!q) { *failed = 1; return NULL; }
+        *arr = q; *cap = ncap;
+    }
+    gpu_trace_rec *r = &(*arr)[(*n)++];
+    memset(r, 0, sizeof *r);
+    return r;
+}
+
+static void rec_par_job(int k)
+{
+    const remaster_frame *fr = g_rec_par.fr;
+    const uint32_t *palette = g_rec_par.palette;
+    rec_chunk *ck = &g_rec_par.chunks[k];
+    const size_t from = (size_t)((uint64_t)fr->n * (unsigned)k / REC_CHUNKS);
+    const size_t to = (size_t)((uint64_t)fr->n * (unsigned)(k + 1) / REC_CHUNKS);
+    const double cx = g_rec_par.cx, cy = g_rec_par.cy, sx = g_rec_par.sx, sy = g_rec_par.sy, line_w = g_rec_par.line_w;
+    const int track_depth = g_rec_par.track_depth, late_palette = g_rec_par.late_palette;
+    ck->npoly = 0; ck->nline = 0; ck->max_inv_z = 0.0; ck->scale = 0.0; ck->near_z = 0;
+    ck->failed = 0; ck->late_palette_safe = 1;
+    for (size_t i = from; i < to; i++) {
+        const remaster_prim *pr = &fr->prim[i];
+        const int is_poly = pr->kind == SCENE_POLYGON && pr->n >= 3;
+        const int is_line = pr->kind == SCENE_LINES || pr->kind == SCENE_DOTS;
+        if (!is_poly && !is_line) continue;
+        uint32_t colour;
+        if (!word_colour_pal(palette, pr->colour_word, pr->darken, &colour)) continue;
+        unsigned idx = 0;
+        const int style = word_style(pr->colour_word, pr->darken, &idx);
+        if (late_palette) {
+            const unsigned high = pr->colour_word >> 8 & 255, low = pr->colour_word & 255;
+            if ((high < 0xFB && (high == 0x0D || low == 0x0D)) || (style == 3 && is_poly)) ck->late_palette_safe = 0;
+        }
+        const int32_t near_z = pr->flat ? (int32_t)remaster_ground_near_z(pr->inv_depth_scale) : 0x10000;
+        if (is_poly) {
+            gpu_trace_rec *r = rec_chunk_push(&ck->poly, &ck->npoly, &ck->poly_cap, &ck->failed);
+            if (!r) return;
+            const int n = pr->n < 16 ? pr->n : 16;
+            r->n = pr->n;
+            for (int m = 0; m < n; m++) r->v[m] = pr->v[m];
+            r->cx = cx; r->cy = cy; r->sx = sx; r->sy = sy;
+            r->inv_depth_scale = pr->inv_depth_scale;
+            r->near_z = near_z;
+            if (style >= 1) {
+                r->kind = REMASTER_T_LOGIC;
+                r->op = style == 1 ? REMASTER_AND : style == 2 ? REMASTER_OR : REMASTER_STIPPLE;
+                r->value = idx;
+            } else {
+                r->kind = REMASTER_T_POLYGON;
+                r->color = colour;
+                r->paint_owner = pr->owner;
+                r->paint_index = (uint16_t)idx;
+                if (track_depth && near_z > 0 && (near_z != ck->near_z || pr->inv_depth_scale != ck->scale)) {
+                    ck->near_z = near_z; ck->scale = pr->inv_depth_scale;
+                    const double inv_z = (ck->scale > 0.0 ? ck->scale : 1.0) / ck->near_z;
+                    if (inv_z > ck->max_inv_z) ck->max_inv_z = inv_z;
+                }
+            }
+        } else {
+            const int is_lines = pr->kind == SCENE_LINES;
+            const int count = is_lines ? (pr->n > 1 ? pr->n - 1 : 0) : pr->n;
+            for (int m = 0; m < count; m++) {
+                gpu_trace_rec *r = rec_chunk_push(&ck->line, &ck->nline, &ck->line_cap, &ck->failed);
+                if (!r) return;
+                r->kind = REMASTER_T_LINE;
+                r->n = 2;
+                r->color = colour;
+                r->width = is_lines ? far_width(pr, m, m + 1, line_w) : far_width(pr, m, m, line_w * 1.5);
+                r->v[0] = pr->v[m];
+                r->v[1] = is_lines ? pr->v[m + 1] : pr->v[m];
+                r->cx = cx; r->cy = cy; r->sx = sx; r->sy = sy;
+                r->inv_depth_scale = pr->inv_depth_scale;
+                r->line_bias = 1.0;
+                r->near_z = near_z;
+                r->line_decal = 1;
+                r->line_order = 1;
+                r->paint_owner = pr->owner;
+                r->paint_index = (uint16_t)idx;
+                if (track_depth && near_z > 0 && (near_z != ck->near_z || pr->inv_depth_scale != ck->scale)) {
+                    ck->near_z = near_z; ck->scale = pr->inv_depth_scale;
+                    const double inv_z = (ck->scale > 0.0 ? ck->scale : 1.0) / ck->near_z;
+                    if (inv_z > ck->max_inv_z) ck->max_inv_z = inv_z;
+                }
+            }
+        }
+    }
+}
+
+static DWORD WINAPI rec_par_thread_main(LPVOID u)
+{
+    (void)u;
+    for (;;) {
+        WaitForSingleObject(g_rec_par.go, INFINITE);
+        if (g_rec_par.quit) break;
+        LONG j;
+        while ((j = InterlockedIncrement(&g_rec_par.next) - 1) < REC_CHUNKS) rec_par_job((int)j);
+        ReleaseSemaphore(g_rec_par.done, 1, NULL);
+    }
+    return 0;
+}
+
+static int rec_par_ready(void)
+{
+    if (g_rec_par.nworkers > 0) return 1;
+    if (g_rec_par.go) return 0;
+    SYSTEM_INFO si;
+    GetSystemInfo(&si);
+    int nw = (int)(si.dwNumberOfProcessors / 2) - 1;
+    if (nw > REC_CHUNKS - 1) nw = REC_CHUNKS - 1;
+    if (nw < 1) nw = 1;
+    g_rec_par.go = CreateSemaphoreA(NULL, 0, REC_CHUNKS, NULL);
+    g_rec_par.done = CreateSemaphoreA(NULL, 0, REC_CHUNKS, NULL);
+    if (!g_rec_par.go || !g_rec_par.done) return 0;
+    for (int i = 0; i < nw; i++) {
+        g_rec_par.th[i] = CreateThread(NULL, 0, rec_par_thread_main, NULL, 0, NULL);
+        if (!g_rec_par.th[i]) break;
+        g_rec_par.nworkers++;
+    }
+    return g_rec_par.nworkers > 0;
+}
 
 static void rec_run_lines(void)
 {
@@ -971,12 +1158,15 @@ static void rec_run_lines(void)
         g_trace_cap = g_rec.cap;
     }
     g_trace_n = 0; g_record_failed = 0; g_record_only = 1; remaster_trace_hook = gpu_trace_hook;
+    g_track_depth = g_rec.track_depth;
+    g_depth = (record_depth){ 0 };
     scene_job b = *g_rec.sj; b.timing = NULL;
     b.stage = 2; run_parts(scene_rows_part, &b, 1);
     b.stage = 3; run_parts(scene_rows_part, &b, 1);
     g_palette_thread = saved_palette;
     remaster_trace_hook = NULL; g_record_only = 0;
     g_rec.recs = g_trace_recs; g_rec.n = g_trace_n; g_rec.cap = g_trace_cap; g_rec.failed = g_record_failed;
+    g_rec.max_inv_z = g_depth.max_inv_z;
     if (g_rec.borrow_buffer) {
         g_trace_recs = saved_recs;
         g_trace_cap = saved_cap;
@@ -1005,6 +1195,9 @@ static int rec_split_ready(void)
 /* The caller owns both spans until its next recording. Diagnostic serial checks keep the contiguous representation. */
 static size_t record_scene(scene_job *sj, const gpu_trace_rec **line_recs)
 {
+    const char *depth = getenv("F117_RECORD_DEPTH_BOUND");
+    g_track_depth = !(depth && *depth == '0');
+    g_depth = (record_depth){ 0 };
     *line_recs = NULL;
 #ifdef _WIN32
     static F117_TLS int mode = -1;      /* 0 serial, 1 split, 2 split and checked against serial */
@@ -1015,8 +1208,9 @@ static size_t record_scene(scene_job *sj, const gpu_trace_rec **line_recs)
     const int have_helper = mode && TryAcquireSRWLockExclusive(&g_rec_lock);
     if (have_helper && rec_split_ready()) {
         const char *spans = getenv("F117_RECORD_SPANS");
-        g_rec.borrow_buffer = mode == 1 && spans && *spans == '1';
+        g_rec.borrow_buffer = mode == 1 && !(spans && *spans == '0');
         g_rec.sj = sj;
+        g_rec.track_depth = g_track_depth;
         g_rec.palette = sj->late_palette_safe ? g_palette_thread : NULL;
         g_rec.recs = g_rec.borrow_buffer ? g_line_recs : NULL;
         g_rec.cap = g_rec.borrow_buffer ? g_line_cap : 0;
@@ -1032,6 +1226,7 @@ static size_t record_scene(scene_job *sj, const gpu_trace_rec **line_recs)
         if (rsplit) { static double sa, sw; static unsigned k; sa += r1 - r0; sw += now_ms() - r1;
             if (++k % 120 == 0) { fprintf(stderr, "[record-time] this thread %.2f ms, then waited %.2f ms for the other (mean of 120, %zu records)\n", sa / 120, sw / 120, g_trace_n + g_rec.n); sa = sw = 0; } }
         if (g_rec.failed) g_record_failed = 1;
+        if (g_rec.max_inv_z > g_depth.max_inv_z) g_depth.max_inv_z = g_rec.max_inv_z;
         if (g_rec.borrow_buffer) {
             g_line_recs = g_rec.recs;
             g_line_cap = g_rec.cap;
@@ -1085,6 +1280,7 @@ static int gpu_prepare(remaster_live *r, const machine_t *m, int n, int w, int h
         const char *lines = getenv("F117_LINES");
         if ((lines && !strcmp(lines, "old")) || getenv("F117_FLAT_SHOW")) return 0;
     }
+    for (unsigned i = 0; i < 256; i++) palette[i] = dac_colour(m, i);
     static uint8_t stand_in[64];
     remaster_target t;
     memset(&t, 0, sizeof t);
@@ -1101,9 +1297,71 @@ static int gpu_prepare(remaster_live *r, const machine_t *m, int n, int w, int h
     sj.timing = timed ? &tm : NULL; sj.row_tile = 0;
     const double t_prepare = timed ? now_ms() : 0.0;
     const double t_rec0 = now_ms();
-    const gpu_trace_rec *line_recs;
-    const size_t line_count = record_scene(&sj, &line_recs);
-    const size_t record_count = g_trace_n + line_count;
+    const gpu_trace_rec *line_recs = NULL;
+    size_t line_count = 0, record_count = 0, poly_count = 0;
+    uint32_t nspans = 0;
+#ifdef _WIN32
+    static int rec_par = -1;
+    if (rec_par < 0) { const char *e = getenv("F117_RECORD_PARALLEL"); rec_par = !(e && *e == '0'); }
+    const char *lines_env = getenv("F117_LINES");
+    const char *spans_env = getenv("F117_RECORD_SPANS");
+    if (rec_par && !(spans_env && *spans_env == '0') && r->done.n >= 1024 &&
+        !(lines_env && !strcmp(lines_env, "old")) && !getenv("F117_FLAT_SHOW") &&
+        !getenv("F117_REMASTER_LEFT") && !getenv("F117_REMASTER_PROBE") && !getenv("F117_REMASTER_TRACK") &&
+        !getenv("F117_RECORD_CHECK") && TryAcquireSRWLockExclusive(&g_rec_lock)) {
+        if (rec_par_ready()) {
+            const char *depth = getenv("F117_RECORD_DEPTH_BOUND");
+            g_track_depth = !(depth && *depth == '0');
+            g_depth = (record_depth){ 0 };
+            g_trace_n = 0; g_record_failed = 0; g_record_only = 1; remaster_trace_hook = gpu_trace_hook;
+            remaster_frame empty_fr; memset(&empty_fr, 0, sizeof empty_fr);
+            scene_job hdr = sj; hdr.fr = &empty_fr; hdr.stage = 1;
+            run_parts(scene_rows_part, &hdr, 1);
+            remaster_trace_hook = NULL; g_record_only = 0;
+            g_rec_par.fr = &r->done;
+            g_rec_par.palette = palette;
+            g_rec_par.chunks = g_par_chunks;
+            g_rec_par.cx = r->done_origin[0] * (double)n + (double)xoff;
+            g_rec_par.cy = r->done_origin[1] * (double)n;
+            g_rec_par.sx = 256.0 * (double)n;
+            g_rec_par.sy = 256.0 * (double)n;
+            g_rec_par.line_w = (double)n > 1.0 ? (double)n : 1.0;
+            g_rec_par.track_depth = g_track_depth;
+            g_rec_par.late_palette = late_palette;
+            g_rec_par.next = 0;
+            ReleaseSemaphore(g_rec_par.go, g_rec_par.nworkers, NULL);
+            LONG j;
+            while ((j = InterlockedIncrement(&g_rec_par.next) - 1) < REC_CHUNKS) rec_par_job((int)j);
+            for (int wi = 0; wi < g_rec_par.nworkers; wi++) WaitForSingleObject(g_rec_par.done, INFINITE);
+            ReleaseSRWLockExclusive(&g_rec_lock);
+            uint32_t base = 0;
+            if (g_trace_n) { g_par_spans[nspans++] = (gpu_trace_span){ g_trace_recs, (uint32_t)g_trace_n, base }; base += (uint32_t)g_trace_n; }
+            for (int k = 0; k < REC_CHUNKS; k++) {
+                if (g_par_chunks[k].failed) g_record_failed = 1;
+                if (!g_par_chunks[k].late_palette_safe) late_palette_safe = 0;
+                if (g_par_chunks[k].max_inv_z > g_depth.max_inv_z) g_depth.max_inv_z = g_par_chunks[k].max_inv_z;
+                if (g_par_chunks[k].npoly) {
+                    g_par_spans[nspans++] = (gpu_trace_span){ g_par_chunks[k].poly, (uint32_t)g_par_chunks[k].npoly, base };
+                    base += (uint32_t)g_par_chunks[k].npoly;
+                }
+            }
+            poly_count = base;
+            for (int k = 0; k < REC_CHUNKS; k++) {
+                if (g_par_chunks[k].nline) {
+                    g_par_spans[nspans++] = (gpu_trace_span){ g_par_chunks[k].line, (uint32_t)g_par_chunks[k].nline, base };
+                    base += (uint32_t)g_par_chunks[k].nline;
+                }
+            }
+            record_count = base;
+            goto rec_done;
+        }
+        ReleaseSRWLockExclusive(&g_rec_lock);
+    }
+#endif
+    line_count = record_scene(&sj, &line_recs);
+    poly_count = g_trace_n;
+    record_count = g_trace_n + line_count;
+rec_done:
     g_last_record_ms = now_ms() - t_rec0; g_last_record_n = (double)record_count;
     if (timed) {        /* diagnostic: where the scene recording goes, every 120th picture (stderr): the clear, the bands, the primitives, the lines */
         static double sum[5], recs; static unsigned count;
@@ -1114,7 +1372,6 @@ static int gpu_prepare(remaster_live *r, const machine_t *m, int n, int w, int h
                     count, sum[0] / count, sum[1] / count, sum[2] / count, sum[3] / count, sum[4] / count, recs / count);
     }
     if (g_record_failed || !late_palette_safe) return 0;
-    for (unsigned i = 0; i < 256; i++) palette[i] = dac_colour(m, i);
     static uint8_t flags[256]; static int flags_done;
     if (!flags_done) {
         for (int g = 0; g < 256; g++)
@@ -1123,7 +1380,9 @@ static int gpu_prepare(remaster_live *r, const machine_t *m, int n, int w, int h
     }
     memset(gin, 0, sizeof *gin);
     gin->recs = g_trace_recs; gin->nrec = (uint32_t)record_count; gin->palette = palette;
-    gin->line_recs = line_recs; gin->nscene = (uint32_t)g_trace_n;
+    gin->line_recs = line_recs; gin->nscene = (uint32_t)poly_count;
+    if (nspans) { gin->spans = g_par_spans; gin->nspans = nspans; }
+    gin->max_inv_z = g_depth.max_inv_z;
     gin->late_palette = late_palette;
     gin->w = w; gin->h = h; gin->tw = tw; gin->xoff = xoff;
     gin->x0 = (int)(r->done_window[0] * n); gin->x1 = (int)((r->done_window[2] + 1) * n);
@@ -3153,6 +3412,7 @@ typedef struct { const remaster_frame_copy *nr, *fr; const int *match; double wf
     int have_view, view_static; double view_matrix[3][3], view_shift[3];
     int probe_valid; double probe_x, probe_y;
     const uint8_t *obj_moving;           /* per primitive of the nearer step: its object's still (0) or moving (1) decision, 255 none (s2_rigid_objects); NULL: per face */
+    struct { size_t proj_min; uint32_t max_serial; uint32_t proj_owner[RERUN_PROJECTILE_COUNT]; unsigned proj_has; } part_stat[16];
 } stage2_blend_job;
 static void (*g_s2_run)(void (*)(void *, int), void *, int);
 static int g_s2_parts;
@@ -3474,8 +3734,18 @@ static void stage2_blend_part(void *arg, int part)
     double tcls[8], tdl[8][3]; int ntc = 0, tok[8];      /* this part's travel per depth scale, looked up once (s2_cls_delta) */
     static int freeze_lights = -1;     /* F117_STAGE2_FREEZE_LIGHTS=1 (experiment): lines and dots (the lights) keep the nearer step's own place, no blend */
     if (freeze_lights < 0) freeze_lights = getenv("F117_STAGE2_FREEZE_LIGHTS") != NULL;
+    size_t p_proj_min = SIZE_MAX;
+    uint32_t p_max_serial = 0, p_proj_owner[RERUN_PROJECTILE_COUNT] = { 0 };
+    unsigned p_proj_has = 0;
     for (size_t i = from; i < to; i++) {
         remaster_prim p = j->nr->prim[i];
+        const uint32_t serial = p.owner >> 12;
+        if (serial != 0xFFFFFu && serial > p_max_serial) p_max_serial = serial;
+        if (p.projectile) {
+            if (i < p_proj_min) p_proj_min = i;
+            p_proj_owner[p.projectile - 1] = serial;
+            p_proj_has |= 1u << (p.projectile - 1);
+        }
         if (p.projectile) {     /* F117_PROJ_BLEND_LOG=1 (diagnostic, R52): how the blend places a model projectile's face */
             static int plog = -1;
             if (plog < 0) plog = getenv("F117_PROJ_BLEND_LOG") != NULL;
@@ -3487,14 +3757,15 @@ static void stage2_blend_part(void *arg, int part)
         }
         if (j->have_view && (p.terrain || p.flat) && (j->nr->hud_at < 0 || (long)i < j->nr->hud_at)) {
             const double scale = p.inv_depth_scale > 0 ? p.inv_depth_scale : 1.0;
+            const double sh0 = j->view_shift[0] * scale, sh1 = j->view_shift[1] * scale, sh2 = j->view_shift[2] * scale;
+            const double *m0 = j->view_matrix[0], *m1 = j->view_matrix[1], *m2 = j->view_matrix[2];
             for (int v = 0; v < p.n; v++) {
                 const remaster_v3 old = p.v[v];
-                int32_t xyz[3];
-                for (int axis = 0; axis < 3; axis++) {
-                    const double *m = j->view_matrix[axis];
-                    xyz[axis] = s2_clamp32(m[0] * old.x + m[1] * old.y + m[2] * old.z + j->view_shift[axis] * scale);
-                }
-                p.v[v] = (remaster_v3){ xyz[0], xyz[1], xyz[2] };
+                p.v[v] = (remaster_v3){
+                    s2_clamp32(m0[0] * old.x + m0[1] * old.y + m0[2] * old.z + sh0),
+                    s2_clamp32(m1[0] * old.x + m1[1] * old.y + m1[2] * old.z + sh1),
+                    s2_clamp32(m2[0] * old.x + m2[1] * old.y + m2[2] * old.z + sh2)
+                };
             }
             j->out[i] = p; S2_PATH(0);
             continue;
@@ -3517,14 +3788,15 @@ static void stage2_blend_part(void *arg, int part)
                 if (moving && !(q && q->n == p.n && q->v[0].z > 65536 && p.v[0].z > 65536 && s2_reprojectable(j->fr, (size_t)j->match[i]))) moving = 0;   /* the moving path needs this face's own partner */
                 if (!moving && j->have_view && j->view_static) {    /* still in the world (a parked jet): the same camera as the terrain, so it cannot slide against the ground */
                     const double scale = p.inv_depth_scale > 0 ? p.inv_depth_scale : 1.0;
+                    const double sh0 = j->view_shift[0] * scale, sh1 = j->view_shift[1] * scale, sh2 = j->view_shift[2] * scale;
+                    const double *m0 = j->view_matrix[0], *m1 = j->view_matrix[1], *m2 = j->view_matrix[2];
                     for (int v = 0; v < p.n; v++) {
                         const remaster_v3 old = p.v[v];
-                        int32_t xyz[3];
-                        for (int axis = 0; axis < 3; axis++) {
-                            const double *mm = j->view_matrix[axis];
-                            xyz[axis] = s2_clamp32(mm[0] * old.x + mm[1] * old.y + mm[2] * old.z + j->view_shift[axis] * scale);
-                        }
-                        p.v[v] = (remaster_v3){ xyz[0], xyz[1], xyz[2] };
+                        p.v[v] = (remaster_v3){
+                            s2_clamp32(m0[0] * old.x + m0[1] * old.y + m0[2] * old.z + sh0),
+                            s2_clamp32(m1[0] * old.x + m1[1] * old.y + m1[2] * old.z + sh1),
+                            s2_clamp32(m2[0] * old.x + m2[1] * old.y + m2[2] * old.z + sh2)
+                        };
                     }
                     j->out[i] = p; S2_PATH(1);
                     continue;
@@ -3565,6 +3837,12 @@ static void stage2_blend_part(void *arg, int part)
             }
         }
         j->out[i] = p;
+    }
+    if (part >= 0 && part < 16) {
+        j->part_stat[part].proj_min = p_proj_min;
+        j->part_stat[part].max_serial = p_max_serial;
+        j->part_stat[part].proj_has = p_proj_has;
+        if (p_proj_has) memcpy(j->part_stat[part].proj_owner, p_proj_owner, sizeof p_proj_owner);
     }
 }
 
@@ -3763,9 +4041,26 @@ int remaster_live_stage2_blend(remaster_live *r, const remaster_frame_copy *a, c
         if (path_log < 0) path_log = getenv("F117_STAGE2_PATH_LOG") != NULL;
         if (path_log && nr->n > path_cap) { free(g_s2_path); path_cap = nr->n + nr->n / 2; g_s2_path = (uint8_t *)calloc(path_cap, 1); if (!g_s2_path) path_cap = 0; }
         const double bt1 = now_ms();
-        if ((g_blend_run ? g_blend_run : g_s2_run) && g_s2_parts > 1 && nr->n >= 2048) (g_blend_run ? g_blend_run : g_s2_run)(stage2_blend_part, &job, g_s2_parts);
-        else for (int part = 0; part < 1; part++) { job.parts = 1; stage2_blend_part(&job, part); }
+        const int used_parts = ((g_blend_run ? g_blend_run : g_s2_run) && g_s2_parts > 1 && nr->n >= 2048) ? g_s2_parts : 1;
+        if (used_parts > 1) (g_blend_run ? g_blend_run : g_s2_run)(stage2_blend_part, &job, used_parts);
+        else { job.parts = 1; stage2_blend_part(&job, 0); }
         g_blend_t[1] = now_ms() - bt1;
+        if (used_parts <= 16) {
+            r->staged_proj_min = nr->n;
+            r->staged_max_serial = 0;
+            memset(r->staged_proj_owner, 0, sizeof r->staged_proj_owner);
+            for (int p = 0; p < used_parts; p++) {
+                if (job.part_stat[p].max_serial > r->staged_max_serial) r->staged_max_serial = job.part_stat[p].max_serial;
+                if (job.part_stat[p].proj_min < r->staged_proj_min) r->staged_proj_min = job.part_stat[p].proj_min;
+                if (job.part_stat[p].proj_has) {
+                    for (unsigned s = 0; s < RERUN_PROJECTILE_COUNT; s++)
+                        if (job.part_stat[p].proj_has & (1u << s)) r->staged_proj_owner[s] = job.part_stat[p].proj_owner[s];
+                }
+            }
+            r->staged_proj_indexed = 1;
+        } else {
+            r->staged_proj_indexed = 0;
+        }
         if (job.probe_valid) for (size_t i = 0; i < nr->n; i++) {
             const remaster_prim *p = &o->prim[i];
             if (p->mesh_item == 0xFFFFFFFEu && p->n == 1 && p->v[0].z > 0) {
@@ -3856,15 +4151,20 @@ int remaster_stage2_add_projectiles(remaster_live *r, const remaster_live *pass,
         if (slot && (slots & (1u << (slot - 1)))) { drawn |= 1u << (slot - 1); add++; }
     }
     if (add && memcmp(r->staged_origin, pass->origin, sizeof pass->origin)) return 0;
+    static int proj_tail = -1;
+    if (proj_tail < 0) { const char *e = getenv("F117_STAGE2_PROJ_TAIL"); proj_tail = !(e && atoi(e) == 0); }
+    const int use_tail = proj_tail && r->staged_proj_indexed && r->staged_proj_min <= r->staged.n;
     /* R52: when the restricted projectile copy completed cleanly with 0 drawn
      * model primitives (the projectile left range/view at pose_t), strip any
      * stale faces for those slots from the blended scene instead of returning 0
      * and triggering a full synchronous legacy machine copy on the main thread. */
     if (!add) {
         remaster_frame *f = &r->staged;
-        size_t write = 0;
+        const size_t start = use_tail ? r->staged_proj_min : 0;
+        if (start >= f->n) return 1;
+        size_t write = start;
         long hud = r->staged_hud_at;
-        for (size_t i = 0; i < f->n; i++) {
+        for (size_t i = start; i < f->n; i++) {
             if ((long)i == r->staged_hud_at) hud = (long)write;
             const remaster_prim *p = &f->prim[i];
             if (p->projectile && (slots & (1u << (p->projectile - 1)))) continue;
@@ -3878,11 +4178,16 @@ int remaster_stage2_add_projectiles(remaster_live *r, const remaster_live *pass,
     remaster_frame *f = &r->staged;
     uint32_t owner[RERUN_PROJECTILE_COUNT] = {0};
     uint32_t max_serial = 0;
-    for (size_t i = 0; i < f->n; i++) {
-        const remaster_prim *p = &f->prim[i];
-        const uint32_t serial = p->owner >> 12;
-        if (serial != 0xFFFFFu && serial > max_serial) max_serial = serial;
-        if (p->projectile) owner[p->projectile - 1] = serial;
+    if (use_tail) {
+        max_serial = r->staged_max_serial;
+        memcpy(owner, r->staged_proj_owner, sizeof owner);
+    } else {
+        for (size_t i = 0; i < f->n; i++) {
+            const remaster_prim *p = &f->prim[i];
+            const uint32_t serial = p->owner >> 12;
+            if (serial != 0xFFFFFu && serial > max_serial) max_serial = serial;
+            if (p->projectile) owner[p->projectile - 1] = serial;
+        }
     }
     for (unsigned slot = 0; slot < RERUN_PROJECTILE_COUNT; slot++) {
         if (!(drawn & (1u << slot)) || owner[slot]) continue;
@@ -3897,8 +4202,9 @@ int remaster_stage2_add_projectiles(remaster_live *r, const remaster_live *pass,
         f->cap = cap;
     }
 
-    size_t write = 0, insert = SIZE_MAX, hud = f->n;
-    for (size_t i = 0; i < f->n; i++) {
+    const size_t start = use_tail ? r->staged_proj_min : 0;
+    size_t write = start, insert = SIZE_MAX, hud = (use_tail && r->staged_hud_at >= 0 && (size_t)r->staged_hud_at < start) ? (size_t)r->staged_hud_at : f->n;
+    for (size_t i = start; i < f->n; i++) {
         if ((long)i == r->staged_hud_at) hud = write;
         const remaster_prim *p = &f->prim[i];
         if (p->projectile && (drawn & (1u << (p->projectile - 1)))) {

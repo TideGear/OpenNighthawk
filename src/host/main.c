@@ -289,7 +289,7 @@ static remaster_live *g_rlive_copy;       /* Remastered's collector for the reru
 static remaster_live *g_rlive_copies[2];
 static F117_TLS remaster_live *g_apply_rl;
 static remaster_live *g_rlive;         /* F117_REMASTER_FRAME=N:FILE.ppm: Remastered's view of the running game (remaster_live.h) */
-static unsigned g_rlive_base;
+static unsigned g_rlive_base = ~0u;
 static unsigned g_marker_hook = ~0u;
 
 /* Widescreen Remastered: in a window wider than 4:3 the world fills the window and the game's own 320 x 200 picture (HUD,
@@ -672,7 +672,7 @@ static void copy_begin(void *user) { (void)user; if (COLL()) remaster_live_copy_
 static int copy_exec(void *user, machine_t *m, unsigned index)
 {
     (void)user;
-    if (!COLL() || index < g_rlive_base) return 0;
+    if (!COLL() || g_rlive_base == ~0u || index < g_rlive_base) return 0;
     return remaster_live_exec(COLL(), m, index - g_rlive_base);
 }
 
@@ -766,7 +766,7 @@ static int on_exec_hook(void *user, machine_t *m, unsigned index)
         }
         return 0; /* preserve the native call, its state and its timing */
     }
-    if (g_rlive && index >= g_rlive_base) return remaster_live_exec(g_rlive, m, index - g_rlive_base);
+    if (g_rlive && g_rlive_base != ~0u && index >= g_rlive_base) return remaster_live_exec(g_rlive, m, index - g_rlive_base);
     if (index != 0) return 0;                                   /* index 0 is the sound stub; the others are Remastered's */
     const uint16_t id = (uint16_t)(m->mem[(((uint32_t)m->cpu.seg[S_SS] << 4) + (uint16_t)(m->cpu.r[R_SP] + 4)) & 0xFFFFF] |
                                    m->mem[(((uint32_t)m->cpu.seg[S_SS] << 4) + (uint16_t)(m->cpu.r[R_SP] + 5)) & 0xFFFFF] << 8);
@@ -1700,6 +1700,8 @@ static void app_module_load(void *user, machine_t *m, const char *name, const ui
     if (kind != MODLOAD_OVERLAY) {
         m->exec_hook_n = 0;
         g_speed_hook = ~0u;
+        g_rlive_base = ~0u;
+        g_marker_hook = ~0u;
         g_hook_flight = !SDL_strcasecmp(name, "VGAME.EXE");
         g_vgame_start_hold = g_hook_flight;
         g_vgame_start_icount = m->cpu.icount;
@@ -1719,7 +1721,7 @@ static void app_module_load(void *user, machine_t *m, const char *name, const ui
             const char *spec = getenv("F117_REMASTER_FRAME");       /* N:FILE.ppm: write the Nth frame's geometry as a picture */
             if (g_remaster && !g_rlive) {
                 g_rlive = remaster_live_new(960, 720, ~0u, NULL);
-                gpu_compose_start();
+                if (!g_gpu) gpu_compose_start();
                 if (g_scale >= 1) { const int ww = wide_width(); if (ww) wide_prepare(ww); }
             }
             if (spec && !g_rlive) {
@@ -1736,10 +1738,9 @@ static void app_module_load(void *user, machine_t *m, const char *name, const ui
                     m->exec_hook[g_marker_hook].ip = 0xB5DC;
                 } else fprintf(stderr, "[marker] no slot for the read-only projection watch\n");
             }
+            static const rerun_collector coll = { copy_begin, copy_exec, NULL, NULL, copy_native, copy_placement_return, copy_native_batch, copy_native_commit, copy_overlay_dot, copy_overlay_rect, copy_overlay_line, copy_native_commit_range, copy_far_air_dot };
             if (g_rlive && !g_rlive_copy) {                 /* the copies' collector: the same watched entries (the snapshot keeps the table) */
                 g_rlive_copy = remaster_live_new(960, 720, ~0u, NULL);
-                static const rerun_collector coll = { copy_begin, copy_exec, NULL, NULL, copy_native, copy_placement_return, copy_native_batch, copy_native_commit, copy_overlay_dot, copy_overlay_rect, copy_overlay_line, copy_native_commit_range, copy_far_air_dot };
-                if (g_rlive_copy) rerun_set_collector(&coll);
                 if (getenv("F117_STAGE2")) g_s2.scene = remaster_live_new(960, 720, ~0u, NULL);   /* Stage 2: the sliced scene copies' own instance (not deferred: its done frame is cloned at once) */
                 g_rlive_copies[0] = g_rlive_copy;
                 if (g_rlive_copy && getenv("F117_PIPELINE") && !getenv("F117_NO_SLOT_SCENES")) g_rlive_copies[1] = remaster_live_new(960, 720, ~0u, NULL);   /* the other pipeline slot's instance */
@@ -1747,6 +1748,7 @@ static void app_module_load(void *user, machine_t *m, const char *name, const ui
                 if (g_rlive_copy && g_pwx.thread && !getenv("F117_BLEND_CHECK") && !getenv("F117_NO_DEFERRED_COPY"))
                     for (int k = 0; k < 2; k++) if (g_rlive_copies[k]) remaster_live_set_deferred(g_rlive_copies[k], 1);
             }
+            if (g_rlive_copy) rerun_set_collector(&coll);
         }
     }
     if (kind != MODLOAD_OVERLAY && g_setup_sound && !SDL_strcasecmp(name, "SETUP.EXE")) {
@@ -2687,6 +2689,10 @@ int main(int argc, char **argv)
               audio_queue_log);
     if (audio_queue_log && mt32_seed_set)
         fprintf(audio_queue_log, "# mt32_seed=%u\n", mt32_seed);
+    if (g_remaster) {
+        gpu_compose_start();
+        if (g_scale >= 1) { const int ww = wide_width(); if (ww) wide_prepare(ww); }
+    }
     if (g_replay == 2) {
         const SDL_DisplayMode *mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(win));
         const double hz = mode && mode->refresh_rate >= 10 ? mode->refresh_rate : 60.0;
@@ -2703,6 +2709,18 @@ int main(int argc, char **argv)
             if (g_pwx.thread && g_rlive_copy && !g_rlive_copies[0]) g_rlive_copies[0] = g_rlive_copy;
             if (g_pwx.thread && g_rlive_copy && !getenv("F117_BLEND_CHECK") && !getenv("F117_NO_DEFERRED_COPY"))
                 for (int k = 0; k < 2; k++) if (g_rlive_copies[k]) remaster_live_set_deferred(g_rlive_copies[k], 1);   /* the copy stages its frame; the loop commits it after the copy */
+            if (g_remaster && !getenv("F117_REMASTER_FRAME") && !g_rlive) {
+                g_rlive = remaster_live_new(960, 720, ~0u, NULL);
+                if (g_rlive && !g_rlive_copy) {
+                    g_rlive_copy = remaster_live_new(960, 720, ~0u, NULL);
+                    if (getenv("F117_STAGE2")) g_s2.scene = remaster_live_new(960, 720, ~0u, NULL);
+                    g_rlive_copies[0] = g_rlive_copy;
+                    if (g_rlive_copy && getenv("F117_PIPELINE") && !getenv("F117_NO_SLOT_SCENES"))
+                        g_rlive_copies[1] = remaster_live_new(960, 720, ~0u, NULL);
+                    if (g_rlive_copy && g_pwx.thread && !getenv("F117_BLEND_CHECK") && !getenv("F117_NO_DEFERRED_COPY"))
+                        for (int k = 0; k < 2; k++) if (g_rlive_copies[k]) remaster_live_set_deferred(g_rlive_copies[k], 1);
+                }
+            }
             if (g_pwx.thread && getenv("F117_COLLECT_THREAD") && atoi(getenv("F117_COLLECT_THREAD")) != 0 && g_replay == 2) {   /* the replay of each closed frame on a helper thread (docs/gpu-compositor.md); sync (a fixed cadence or F117_COLLECT_SYNC) keeps the results independent of timing */
                 const int sync = getenv("F117_REPLAY_FIXED_CADENCE") != NULL || getenv("F117_COLLECT_SYNC") != NULL;
                 if (drawlive_collector_start(&g_live, &g_feed, sync, &g_collector_ops)) fprintf(stderr, "[collector] on%s: closed frames are replayed on a helper thread\n", sync ? " (synchronised)" : "");

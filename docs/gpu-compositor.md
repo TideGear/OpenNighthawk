@@ -3,10 +3,10 @@
 How the Remastered picture is drawn on the graphics card, and what has been measured. The dated working notes of 4 November to 3 December 2026
 are in [archive/gpu-compositor-log-20261203.md](archive/gpu-compositor-log-20261203.md); source comments that name a section not found here mean that file.
 
-**Current state (3 December 2026)**
+**Current state (6 December 2026)**
 
 - The GPU compositor draws and presents by default (`F117_GPU_COMPOSE`, `F117_GPU_PRESENT`). The CPU compositor (`src/present/remaster_raster.c`) is the checker and the fallback.
-- **Hardware drawing** is the shipped default. `F117_HW_RASTER=0` selects the exact compute compositor used by the picture guards. Clipped bands and ground ties are also enabled by default.
+- **Hardware drawing** is the shipped default. `F117_HW_RASTER=0` selects the exact compute compositor used by the picture guards. Clipped bands, ground ties, point-light instancing (`F117_HW_POINT_INSTANCES=0` disables), recording depth bounds (`F117_RECORD_DEPTH_BOUND=0`), parallel recording with borrowed line spans (`F117_RECORD_PARALLEL=0`, `F117_RECORD_SPANS=0`), Stage 2 projectile tail merge (`F117_STAGE2_PROJ_TAIL=0`), and startup compositor/target warmup are also enabled by default.
 - **The fast path** adds Stage 2 (one scene per game step, blended into every picture) and the pipeline (`F117_STAGE2=1 F117_PIPELINE=1`). It is opt-in.
 - Guards and how to run them: [repeated-processes.md](repeated-processes.md#presentation-checks).
 
@@ -516,3 +516,32 @@ returns. At 60 Hz, small variations in that return time can cross 16.7 ms
 without proving that a refresh was missed. Capture the displayed intervals
 and dropped presents in a pilot, then verify the clock alignment before
 using them for each billion-clock bucket. [PresentMon metric definitions](https://github.com/GameTechDev/PresentMon/blob/main/README-ConsoleApplication.md#csv-columns)
+
+#### Parallel recording, projectile tail merge, startup warmup, and 42-run visible matrix (6 December 2026)
+
+Five lossless optimizations from the R39 worktree plus startup warmup were
+ported to `master` (`g_rlive_base = ~0u` fixed the pre-allocation hook sentinel
+before `VGAME.EXE` loaded) and enabled by default (each disableable with `=0`):
+
+1. **Point-light instancing** (`F117_HW_POINT_INSTANCES=0` disables; `src/present/gpu/hw.hlsl`, `gpu_compose.c`).
+2. **Depth bound during recording** (`F117_RECORD_DEPTH_BOUND=0` disables).
+3. **Parallel scene recording and borrowed line spans** (`F117_RECORD_PARALLEL=0`, `F117_RECORD_SPANS=0` disable; 4 workers split `remaster_frame` primitives into thread-local `gpu_trace_span` slices without a merge copy). On hidden 4K runs, `long2 14.1 G` Stage A CPU dropped to `6.884 ms` median / `8.337 ms` p95 (`8.477 ms` max) and Stage B to `7.471 ms` median / `8.706 ms` p95; `late 9.5 G` Stage A dropped to `5.272 ms` median / `6.398 ms` p95 (`6.798 ms` / `7.625 ms` Stage B). Lazy GPU timestamps measured `4.18 ms` median / `4.85 ms` p95 (`5.44 ms` max) at `long2`.
+4. **Stage 2 projectile tail merge** (`F117_STAGE2_PROJ_TAIL=0` disables; `remaster_live.c`), clearing all slow frames `>= 12 ms` at `long2 14G` (`283` frames, `94.13 fps`, `p50 10.27 ms`, `p95 13.48 ms`, `max 15.49 ms`, `0/283 > 16.7 ms` in `r39-candidate-trial/timing.json`).
+5. **Startup compositor/target/scene warmup** (`hw_init` in `compose_new`, `hw_ensure_tex` in `gpu_compose_make_targets`, startup `gpu_compose_start`/`wide_prepare`/`remaster_live_new` in `main.c`), eliminating the `53–68 ms` first-frame GPU/target allocation stalls (`warm-up` `max 3.81 ms` on hidden unseeked `runway`). All 24 phase-matched 4K captures (`late`, `long2`, `busy`) remained byte-identical.
+
+**Visible pilot and 42-run quiet/loaded matrix (`3840x2160 @ 60 Hz`, `vsync=1`, `scale=9`, fast path):**
+
+- **Visible pilot** (`runway`, `bg 2.31%`, `r39-visible-pilot`): `2G` steady composed flight sustained `59.997 fps` (`p50 16.71 ms`, `p95 17.19 ms`, `max 19.25 ms`, `0 > 20.9 ms`, `0 > 33 ms`). `PresentMon_x64.exe` exited `rc=1` silently in an unelevated shell because ETW display tracing requires Administrator privileges, so actual displayed flip intervals could not be captured yet.
+- **42 qualified visible runs + 7 hidden unsynced throughput runs** (`private/renderer-bench/goal-probe-a78baa42/r39-candidate-matrix`: 14 `quiet-a` at `23:47–01:56`, `bg 1.45–2.91%`; 14 `loaded` at `02:00–03:52` under `load.sh light`, `bg 14.81–20.43%`; 14 `quiet-b` at `05:03–06:55`, `bg 1.51–2.19%`):
+  - **`long2` (`1G–21G` composed, including `14G` missile hit):** `59.99–60.00 fps` through `20G`, `0 > 33 ms` across all `1G–21G` quiet composed stretches (`max 16.8–20.0 ms`); `hidden-unsynced` min composed `113.25 fps` (`17G`, `p95 10.12 ms`).
+  - **`late` (`2G–10G` composed):** `59.98–59.99 fps`, `0 > 33 ms` quiet and loaded (`max 18.1–19.1 ms`); `hidden-unsynced` min composed `142.97 fps` (`10G`, `p95 8.01 ms`).
+  - **`runway` (`2G` composed):** `59.99–60.00 fps`, `0 > 33 ms` quiet and loaded (`max 18.0–19.8 ms`); `hidden-unsynced` `2G` `186.80 fps` (`p95 6.37 ms`).
+  - **`long1` (`2G–3G` composed) and `secret` (`4G–7G` composed):** `long1` `3G` had `2–11 > 33 ms` (`max 34.3–37.0 ms`), `hidden-unsynced >= 185.19 fps`; `secret` `5G` had `0–5 > 33 ms` quiet (`1` loaded), `hidden-unsynced >= 93.50 fps` (`p95 13.91 ms`, `max 22.0 ms`).
+- **Remaining R39 acceptance blockers (R39 stays OPEN):**
+  1. **`airair 5G–7G`:** drops to `33.00–33.12 fps` quiet (`7G` `p95 174.52–176.66 ms`, `max 314.5–350.0 ms`, `454–483 > 33 ms`) and `29.04–29.42 fps` loaded (`max 403.3–431.7 ms`); `hidden-unsynced` `7G` reaches `89.29 fps` (`p95 12.78 ms`) yet still hits `453 > 33 ms` spikes up to `336.5 ms`.
+  2. **`START.EXE` / uncomposed `0G–1G`:** `machine_run` has no per-frame wall-time budget, causing `71.6–152.7 ms` quiet (`up to 233.1 ms` loaded) spikes before composed flight begins (`hidden-unsynced` `0G–1G` `max 29.7–99.8 ms`).
+  3. **`busy`:** `73–117 > 33 ms` across `1G–8G` quiet (`min_comp_fps 31.92` on `quiet-b` `8G`, `max 36.4 ms` composed, `0G max 73.4 ms`) and `28–138 > 33 ms` loaded composed; `hidden-unsynced` sustained `>= 192.41 fps` (`max 8.3 ms` composed, `0 > 33 ms`), likely indicating a visible vsync / desktop interaction rather than raw throughput.
+  4. **`runway 3G` (`rep=0` exit transition):** `58 > 20.9 ms`, `1 > 33 ms` (`max 34.6 ms` in pilot).
+  5. **Host `present.txt` vsync jitter & PresentMon:** normal 60 Hz vsync return jitter places `~40–55%` of steady `60.00 fps` intervals slightly above `16.70 ms`, requiring elevated `PresentMon_x64.exe` ETW capture to verify true displayed intervals.
+
+On 6 December 2026, after rebuilding all targets on `master`, `gate_20261206_r39_final` passed alone (`GATE-PASS`; stage 1: 20 min, stage 2: 7 min; `f117a.exe` SHA-256 `0ED9A2D59B6E6A2BA0FE9724236A3AB74000446B3EED3AB1E619BCF133DF6A37`; `dd47aec12ff0547b` state hash; all 12 guard streams `IDENTICAL`; 34/34 ONTests runtime binaries hash-matched). Standalone `ctest -E func_lockstep` passed `862/862`, all `63/63` route parity pairs matched `IDENTICAL`, and unsharded `func_lockstep` compared `5,615,865` states across `2,600` routines with `0` mismatches.
