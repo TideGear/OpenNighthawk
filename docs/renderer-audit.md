@@ -657,3 +657,14 @@ runtime hashes matched). The separate opt-in `gate_scan.sh` (`private/step6/r39_
 `late 2.25 G` flagged `1` region (`192,208-208,272`); `airair` flagged `2` (`6.10 G`),
 `2` + `8 TEXTURE` (`6.60 G`), `0` (`7.10 G`), `0` (`7.60 G`), and `51` (`20` flagged at `8.10 G`);
 `long2 14.10 G` flagged `25` (`9` flagged including the `69`-block `PATCH` at `14,108,040,637`).
+
+Following the six R39 spike fixes (`build\f117a.exe` SHA-256
+`1C4A2129F7ABE4858CC8EDA7E69DCC6A955ABA5E5E671AFFB6AFDD03FB96EF6B`),
+`private/step6/gate.sh gate_20261206_r39_spikes` passed alone (`GATE-PASS`; stage 1: 20 min,
+stage 2: 10 min; `dd47aec12ff0547b`; 12/12 guard streams `IDENTICAL`; 34/34 ONTests runtime
+hashes matched). The separate opt-in `gate_scan.sh`
+(`private/step6/r39_spikes_a3_scan.txt`, `D:/F117A-Scratch-Files/flicker/gate.UiyAgBAg`)
+exited `1` (`late: A-B-A region flagged`): `late 2.25 G` flagged `1` region; `airair` flagged
+`2` (`6.10 G`), `2` + `8 TEXTURE` (`6.60 G`), `0` (`7.10 G`), `0` (`7.60 G`), and `19` (`20`
+flagged at `8.10 G`); `long2 14.10 G` flagged `21` (`9` flagged including the `69`-block
+`PATCH` at `14,108,040,637`).

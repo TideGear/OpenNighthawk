@@ -166,10 +166,10 @@ static void work_meter_init(void)
     g_cyc_per_ms = 1.0;           /* no thread cycle counter here: the CPU column reads 0 */
 #endif
 }
-static void work_meter_frame(double wall_ms, double wait_ms)
+static void work_meter_frame_cyc(double wall_ms, double wait_ms, uint64_t cyc)
 {
     static double cpu[1200]; static unsigned n, late, self, pre, over33;
-    const double cpu_ms = g_cyc_per_ms > 0 ? (double)(thread_cycles() - g_iter_cyc) / g_cyc_per_ms : 0.0;
+    const double cpu_ms = g_cyc_per_ms > 0 ? (double)cyc / g_cyc_per_ms : 0.0;
     if (n < 1200) cpu[n] = cpu_ms;
     n++;
     if (wall_ms > 16.7) {
@@ -223,6 +223,7 @@ static remaster_live *g_remaster_src;       /* the frame the last remaster_apply
 /* Part B Stage 2 (F117_STAGE2): the scenes of the last three game steps, the copy being sliced across frames, and the pairing of the two steps being shown. */
 static struct {
     remaster_live *scene;
+    remaster_live *proj_scene;
     remaster_frame_copy *sc[4];
     uint64_t seq[4];
     int next, job;
@@ -614,6 +615,12 @@ static int vgame_start_ready(uint64_t older, uint64_t newer, double t)
     return first != UINT64_MAX && (older > first || (newer > first && t >= 1.0));
 }
 static int g_hold_w, g_hold_h;
+static int start_hold_disabled(void)
+{
+    static int no_start_hold = -1;
+    if (no_start_hold < 0) { const char *e = getenv("F117_NO_START_HOLD"); no_start_hold = e && atoi(e) != 0; }
+    return no_start_hold;
+}
 static unsigned g_speed_hook = ~0u;
 static int g_stub_passed = -1;           /* the effect id the sound stub just let through to the driver, and when: not to be mirrored again at the driver entry */
 static uint64_t g_stub_passed_at;
@@ -668,6 +675,18 @@ static F117_TLS remaster_live *g_coll;
 #define COLL() (g_coll ? g_coll : g_rlive_copy)
 /* F117_COPY_THREAD: the scene copy's thread collects into the Stage 2 scene instance for good (g_coll is per thread) */
 static void copy_thread_init(void) { g_coll = g_s2.scene; remaster_live_ignore_palette_override(1); }   /* a copy's colours come from its own machine's palette, as on the main thread */
+static void s2_warmup(void)
+{
+    if (!g_s2.sc[0]) {
+        for (int k = 0; k < 4; k++) { g_s2.sc[k] = remaster_frame_copy_new(); g_s2.seq[k] = ~0ull; }
+        for (int k = 0; k < 3; k++) { g_s2.pairs[k] = remaster_stage2_pairs_new(); g_s2.pa[k] = g_s2.pb[k] = ~0ull; }
+        g_s2.launched = ~0ull;
+        rerun_set_thread_init(copy_thread_init);
+        g_pth.go = SDL_CreateSemaphore(0); g_pth.done = SDL_CreateSemaphore(0);
+        if (g_pth.go && g_pth.done) g_pth.th = SDL_CreateThread(pair_thread_main, "stage2-pair", NULL);
+    }
+    if (!g_s2.proj_scene) g_s2.proj_scene = remaster_live_new(960, 720, ~0u, NULL);
+}
 static void copy_begin(void *user) { (void)user; if (COLL()) remaster_live_copy_begin(COLL()); }
 static int copy_exec(void *user, machine_t *m, unsigned index)
 {
@@ -1008,6 +1027,7 @@ static int pw_a_applies(const present_worker *w)
 static int present_setup_main(void *u)
 {
     prio_up();
+    if (g_remaster) remaster_live_warmup();
     (void)u;
     for (;;) {
         SDL_WaitSemaphore(g_pwx.sgo);
@@ -2691,6 +2711,7 @@ int main(int argc, char **argv)
         fprintf(audio_queue_log, "# mt32_seed=%u\n", mt32_seed);
     if (g_remaster) {
         gpu_compose_start();
+        remaster_live_warmup();
         if (g_scale >= 1) { const int ww = wide_width(); if (ww) wide_prepare(ww); }
     }
     if (g_replay == 2) {
@@ -2721,6 +2742,7 @@ int main(int argc, char **argv)
                         for (int k = 0; k < 2; k++) if (g_rlive_copies[k]) remaster_live_set_deferred(g_rlive_copies[k], 1);
                 }
             }
+            if (g_s2.scene) s2_warmup();
             if (g_pwx.thread && getenv("F117_COLLECT_THREAD") && atoi(getenv("F117_COLLECT_THREAD")) != 0 && g_replay == 2) {   /* the replay of each closed frame on a helper thread (docs/gpu-compositor.md); sync (a fixed cadence or F117_COLLECT_SYNC) keeps the results independent of timing */
                 const int sync = getenv("F117_REPLAY_FIXED_CADENCE") != NULL || getenv("F117_COLLECT_SYNC") != NULL;
                 if (drawlive_collector_start(&g_live, &g_feed, sync, &g_collector_ops)) fprintf(stderr, "[collector] on%s: closed frames are replayed on a helper thread\n", sync ? " (synchronised)" : "");
@@ -3454,6 +3476,9 @@ int main(int argc, char **argv)
                 if (exit_after && target > exit_after) target = exit_after;
             }
             const uint64_t lt_run0 = SDL_GetTicksNS();
+            static int run_cap_ms = -1;
+            if (run_cap_ms < 0) { const char *e = getenv("F117_RUN_SLICE_CAP_MS"); run_cap_ms = e ? atoi(e) : 8; }
+            unsigned run_slices = 0;
             g_iter_collect_ns = 0; memset(g_ph, 0, sizeof g_ph);
             while (H.m.cpu.icount < target) {
                 uint64_t until = H.m.cpu.icount + ips / 1000;  /* 1 ms slices */
@@ -3506,6 +3531,10 @@ int main(int argc, char **argv)
                     running = 0;
                     break;
                 }
+                run_slices++;
+                if (!seek_target && !replay_frame_clocks && run_cap_ms > 0 && run_slices > 0 &&
+                    SDL_GetTicksNS() - lt_run0 >= (uint64_t)run_cap_ms * 1000000ull)
+                    break;
             }
             g_iter_run_ns = SDL_GetTicksNS() - lt_run0;
             g_lt_run += g_iter_run_ns;
@@ -3782,8 +3811,15 @@ int main(int argc, char **argv)
                         memcpy(H.frame.vram, g_pw.frame.vram, sizeof H.frame.vram);
                         memcpy(H.frame.dac, g_pw.frame.dac, sizeof H.frame.dac);
                         H.frame.text = g_pw.frame.text;
+                        const int start_hold_discard = !start_hold_disabled() && g_vgame_start_hold && g_remaster && g_scale >= 1 &&
+                                                       wide_width() > 0 && !compose_skipped() && g_hold_w > 0 && g_hold_h > 0 &&
+                                                       g_hook_flight && !H.frame.text &&
+                                                       !(H.m.ips && H.m.cpu.icount - g_vgame_start_icount > H.m.ips * 3) &&
+                                                       (!vgame_start_ready(older, newer, t_shown) ||
+                                                        (!flight_copy && draw_distance_units(g_draw_choice) > 0)) &&
+                                                       !diag_pic_fp();
                         if (g_pw.composed) g_fine = g_pw.fine;
-                        else {   /* composed here (a picture the worker did not make): on the pipeline, never beside the setup thread, and on the buffer set of the picture that has just finished */
+                        else if (!start_hold_discard) {   /* composed here (a picture the worker did not make): on the pipeline, never beside the setup thread, and on the buffer set of the picture that has just finished */
                             if (g_pipe) { pw_wait_a(); gpu_compose_use_set(g_pw.set); g_apply_rl = g_pw.rl; }
                             g_fine = remaster_apply(g_live.shown_hi);
                             if (g_pipe) { gpu_compose_use_set(0); g_apply_rl = NULL; }
@@ -3830,7 +3866,7 @@ int main(int argc, char **argv)
                                 if ((same + differ) % 200 == 0) fprintf(stderr, "[compose-check] %u composites the same on the worker and the main thread, %u differ\n", same, differ);
                             }
                         }
-                        if (g_fine && tex_fine && !H.frame.text && !g_wide_filled) {
+                        if (g_fine && tex_fine && !H.frame.text && !g_wide_filled && !start_hold_discard) {
                             convert_fine(H.frame.dac, g_fine, fine_pixels, (size_t)320 * g_scale * 200 * g_scale);
                             remaster_true_colour(fine_pixels, (size_t)320 * g_scale * 200 * g_scale);
                             fine_ready = 1;
@@ -3866,14 +3902,7 @@ int main(int argc, char **argv)
                         static int s_log = -1; static double s_slice_ms = -1;
                         const double br0 = (double)SDL_GetTicksNS() / 1e6; double c_slice = 0, c_done = 0, c_pair = 0, c_blend = 0, c_begin = 0;
                         if (s_log < 0) { s_log = getenv("F117_STAGE2_LOG") != NULL; const char *e = getenv("F117_STAGE2_SLICE_MS"); s_slice_ms = e ? atof(e) : 5.0; }
-                        if (!g_s2.sc[0]) {
-                            for (int k = 0; k < 4; k++) { g_s2.sc[k] = remaster_frame_copy_new(); g_s2.seq[k] = ~0ull; }
-                            for (int k = 0; k < 3; k++) { g_s2.pairs[k] = remaster_stage2_pairs_new(); g_s2.pa[k] = g_s2.pb[k] = ~0ull; }
-                            g_s2.launched = ~0ull;
-                            rerun_set_thread_init(copy_thread_init);
-                            g_pth.go = SDL_CreateSemaphore(0); g_pth.done = SDL_CreateSemaphore(0);
-                            if (g_pth.go && g_pth.done) g_pth.th = SDL_CreateThread(pair_thread_main, "stage2-pair", NULL);
-                        }
+                        if (!g_s2.sc[0]) s2_warmup();
                         if (g_pth.busy && SDL_TryWaitSemaphore(g_pth.done)) {            /* the pairing thread has finished one */
                             g_pth.busy = 0;
                             g_s2.pvalid[g_pth.buf] = g_pth.ok;
@@ -4005,7 +4034,6 @@ int main(int argc, char **argv)
                                                                            have_view ? &target_view : NULL,
                                                                            marker_scene ? &plan.marker_view : NULL);
                         static int hit_projectiles = -1;
-                        static remaster_live *projectile_scene;
                         if (hit_projectiles < 0) {
                             const char *e = getenv("F117_STAGE2_HIT_PROJECTILES");
                             hit_projectiles = !(e && atoi(e) == 0);   /* owner-approved default on (29 Nov; =0 disables) */
@@ -4015,7 +4043,7 @@ int main(int argc, char **argv)
                             const unsigned slots = remaster_stage2_projectile_slots(g_s2.sc[ka], g_s2.sc[kb], &H.m);
                             if (slots) {
                                 { const char *ep = getenv("F117_STAGE2_HIT_PALETTE"); g_pw.late_flash_palette = !(ep && atoi(ep) == 0); }
-                                if (!projectile_scene) projectile_scene = remaster_live_new(960, 720, ~0u, NULL);
+                                if (!g_s2.proj_scene) g_s2.proj_scene = remaster_live_new(960, 720, ~0u, NULL);
                                 const uint64_t start = SDL_GetTicksNS();
                                 const rerun_snap *pose_a = a, *pose_b = b;
                                 /* The projectile stands at the same moment as the rest of this picture's scene (plan.t on the
@@ -4035,8 +4063,8 @@ int main(int argc, char **argv)
                                 }
                                 /* The whole restricted copy stands at the pose clock, not the plan clock. */
                                 const int copied = rerun_draw_projectiles(pose_a, pose_b, pose_t, pose_a, pose_b, pose_t,
-                                                                          slots, projectile_scene);
-                                blended = copied && remaster_stage2_add_projectiles(g_rlive_copy, projectile_scene, slots);
+                                                                          slots, g_s2.proj_scene);
+                                blended = copied && remaster_stage2_add_projectiles(g_rlive_copy, g_s2.proj_scene, slots);
                                 if (getenv("F117_STAGE2_PROJECTILE_TRACE"))
                                     fprintf(stderr, "[projectile-copy] clock %llu slots %03x copied %d applied %d in %.3f ms pose %.3f age %llu\n",
                                             (unsigned long long)H.m.cpu.icount, slots, copied, blended,
@@ -4140,9 +4168,7 @@ int main(int argc, char **argv)
             pal_note(&g_pal_shown, H.frame.dac);
             if (H.m.scan_valid) pal_note(&g_pal_scanned, H.m.scan_dac);
         }
-        static int no_start_hold = -1;
-        if (no_start_hold < 0) { const char *e = getenv("F117_NO_START_HOLD"); no_start_hold = e && atoi(e) != 0; }
-        const int want_start_hold = !no_start_hold && g_vgame_start_hold && g_remaster && g_scale >= 1 &&
+        const int want_start_hold = !start_hold_disabled() && g_vgame_start_hold && g_remaster && g_scale >= 1 &&
                                     wide_width() > 0 && !compose_skipped() && g_hold_w > 0 && g_hold_h > 0;
         if (g_vgame_start_hold && (!g_hook_flight || H.frame.text || compose_skipped() || (H.m.ips && H.m.cpu.icount - g_vgame_start_icount > H.m.ips * 3)))
             g_vgame_start_hold = 0;
@@ -4474,9 +4500,10 @@ int main(int argc, char **argv)
         pw_release_ex(1);
         const uint64_t lt_pr0 = SDL_GetTicksNS();
         g_cost_ns = lt_pr0 - g_iter_ns;                         /* everything this iteration did before presenting: the machine, the picture, the upload */
-        if (work_meter_on && got) work_meter_frame((double)g_cost_ns / 1e6, (double)frame_wait_ns / 1e6);
+        const uint64_t wm_cyc = work_meter_on && got ? thread_cycles() - g_iter_cyc : 0;
         SDL_RenderPresent(ren);
         g_lt_present += SDL_GetTicksNS() - lt_pr0;
+        if (work_meter_on && got) work_meter_frame_cyc((double)g_cost_ns / 1e6, (double)frame_wait_ns / 1e6, wm_cyc);
         if (slow_frame_trace && got && g_cost_ns >= 12000000ull)
             fprintf(stderr, "[slow-frame] clock %llu total %.3f ms, worker wait %.3f, render copy %.3f, machine step %.3f, of it draw-feed collection %.3f; copy phases: slice %.1f, done %.1f, begin %.1f, pair %.1f, blend %.1f, s2 block %.1f, commit_rerun %.1f, live_commit %.1f\n",
                     (unsigned long long)H.m.cpu.icount, (double)g_cost_ns / 1e6,

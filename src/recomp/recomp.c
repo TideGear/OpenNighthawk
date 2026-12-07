@@ -166,18 +166,27 @@ static void place_overrides(instance *in)
         in->ov[in->nov].lin = lin;
         in->ov[in->nov++].index = i;
         g_ov_bits[lin >> 3] |= (uint8_t)(1u << (lin & 7));
-        if (!in->mod) continue;
-        const rc_module *m = in->mod;
-        if (!in->refused) in->refused = (uint8_t *)calloc(m->nregions ? m->nregions : 1, 1);
-        if (!in->refused) continue;
-        const uint32_t off = lin - in->lo;
-        for (uint32_t r = 0; r < m->nregions; r++)
-            for (uint32_t k = 0; k < m->regions[r].nruns; k++) {
-                const rc_run *run = &m->runs[m->regions[r].run_first + k];
-                if (off >= run->off && off < run->off + run->len) { in->refused[r] = 1; break; }
-            }
     }
     qsort(in->ov, in->nov, sizeof in->ov[0], placed_order);
+    if (in->mod && in->nov > 0) {
+        const rc_module *m = in->mod;
+        if (!in->refused) in->refused = (uint8_t *)calloc(m->nregions ? m->nregions : 1, 1);
+        if (in->refused) {
+            for (uint32_t r = 0; r < m->nregions; r++)
+                for (uint32_t k = 0; k < m->regions[r].nruns; k++) {
+                    const rc_run *run = &m->runs[m->regions[r].run_first + k];
+                    if (!run->len) continue;
+                    const uint32_t run_lo = in->lo + run->off, run_hi = run_lo + run->len;
+                    int lo = 0, hi = in->nov;
+                    while (lo < hi) {
+                        const int mid = lo + (hi - lo) / 2;
+                        if (in->ov[mid].lin < run_lo) lo = mid + 1;
+                        else hi = mid;
+                    }
+                    if (lo < in->nov && in->ov[lo].lin < run_hi) { in->refused[r] = 1; break; }
+                }
+        }
+    }
 }
 
 int recomp_override_add(const recomp_override *o)

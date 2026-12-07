@@ -54,6 +54,7 @@ typedef struct {
     char     temp[540];      /* fix D11: written here, renamed over path on close ("" = direct) */
     int      t386_wrote;     /* a write went to it: its close costs the 386 profile's flush */
     long     t386_next;      /* the offset the next call must start at to be sequential */
+    long     cached_size;    /* cached file size for file_data hook (-1 = unknown) */
 } dos_file;
 
 /* Fix D11: a file the program creates in the save directory is written to

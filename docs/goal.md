@@ -8,15 +8,15 @@ Preserve DOS F-117A Nighthawk Stealth Fighter 2.0 in a lockstep-verified Windows
 
 Start at the stopping point in [handoff.md](../handoff.md), which keeps tasks, settings and evidence; reconcile dated notes with code.
 
-**Renderer gate green.** Sourcing the gate's scenery settings restored the short repro. `gate_20261206_r39_final` passed alone (`GATE-PASS`) on 6 December and ONTests matches all 34 hashes. See the [renderer audit](renderer-audit.md) for A3's traces and open comparisons.
+**Renderer gate green.** `gate_20261206_r39_spikes` passed alone (`GATE-PASS`, `1C4A2129...`) and ONTests matches all 34 hashes. See [renderer-audit.md](renderer-audit.md) for A3's traces.
 
-**Other open rows** in [owner-issues.md](owner-issues.md), adding no per-picture cost 4K/60 cannot carry. Prove each by "Picture correctness", and run `private/step6/gate.sh` alone for the final renderer candidate. Review clips are headless.
+**Other open rows** in [owner-issues.md](owner-issues.md), adding no cost 4K/60 cannot carry. Prove each by "Picture correctness" and run `private/step6/gate.sh` alone. Review clips are headless.
 
-**R70.** Both native cockpit-map warning passes now interpolate; yellow and red clips await owner review ([motion audit](renderer-motion-audit.md#r70-cockpit-map-warning-strokes)).
+**R70.** Both native cockpit-map warning passes interpolate; yellow and red clips await owner review ([motion audit](renderer-motion-audit.md#r70-cockpit-map-warning-strokes)).
 
-**Replay checks.** R88 takes a held IRQ0 at a device event. The 6 December build passed 862 standalone CTests (`-E func_lockstep`), 63 route pairs, and unsharded `func_lockstep` (2,600 routines, 5,615,865 states, zero mismatches). See [parity audit](parity-audit.md) and [sound-code proof](sound-code-proof.md).
+**Replay checks.** R88 takes held IRQ0 at a device event. Build `1C4A2129...` passed 862 standalone CTests (`-E func_lockstep`), 63 route pairs, and unsharded `func_lockstep` (2,600 routines, 5,615,865 states, 0 mismatches). See [parity audit](parity-audit.md) and [sound-code proof](sound-code-proof.md).
 
-**Remastered at 3840 × 2160 and 60 fps with headroom.** Five lossless R39 optimizations and startup warmup are default-on (`long2` hidden Stage A `6.884 ms` med / `8.337 ms` p95, `0` slow frames `>= 12 ms`). The 42-run visible matrix held `59.98–60.00 fps` in quiet composed `long2`, `late`, and `runway` `2G`; **R39 stays open** on `airair 5G–7G`, uncomposed `0G–1G`, `busy`, `runway 3G`, and elevated PresentMon ETW verification ([GPU compositor audit](gpu-compositor.md)).
+**Remastered 4K/60.** Five lossless optimizations and six spike fixes (`submitLock` fence poll + post-Present work meter, `start_hold_discard` skip, warmup, `O(N log N)` overrides, 8 ms catch-up cap, DOS file-size cache) cleared self-caused `> 33 ms` spikes across hidden 7-flight and visible 4K/60 checks (`busy` `59.99 fps`, `long2 0G/14G` `59.94/59.98 fps`, `airair 7.5G` `60.00 fps`). **R39 stays open** awaiting elevated PresentMon ETW + a fresh 42-run visible matrix ([GPU compositor audit](gpu-compositor.md)).
 
 **Baseline.** The DOS loop and Phase 1 translation are established; their parity gates are regression checks.
 

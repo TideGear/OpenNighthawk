@@ -1147,6 +1147,31 @@ static int rec_par_ready(void)
     return g_rec_par.nworkers > 0;
 }
 
+static int rec_parallel_on(void)
+{
+    static int rec_par = -1;
+    if (rec_par < 0) { const char *e = getenv("F117_RECORD_PARALLEL"); rec_par = !(e && *e == '0'); }
+    return rec_par;
+}
+
+void remaster_live_warmup(void)
+{
+    if (!rec_parallel_on()) return;
+    AcquireSRWLockExclusive(&g_rec_lock);
+    rec_par_ready();
+    ReleaseSRWLockExclusive(&g_rec_lock);
+    for (int k = 0; k < REC_CHUNKS; k++) {
+        if (!g_par_chunks[k].poly) {
+            gpu_trace_rec *p = (gpu_trace_rec *)malloc(4096 * sizeof *p);
+            if (p) { g_par_chunks[k].poly = p; g_par_chunks[k].poly_cap = 4096; }
+        }
+        if (!g_par_chunks[k].line) {
+            gpu_trace_rec *l = (gpu_trace_rec *)malloc(4096 * sizeof *l);
+            if (l) { g_par_chunks[k].line = l; g_par_chunks[k].line_cap = 4096; }
+        }
+    }
+}
+
 static void rec_run_lines(void)
 {
     gpu_trace_rec *saved_recs = g_trace_recs;
@@ -1266,9 +1291,11 @@ static size_t record_scene(scene_job *sj, const gpu_trace_rec **line_recs)
 #endif
     g_trace_n = 0; g_record_failed = 0; g_record_only = 1; remaster_trace_hook = gpu_trace_hook;
     run_parts(scene_rows_part, sj, 1);
-    remaster_trace_hook = NULL; g_record_only = 0;
     return 0;
 }
+#ifndef _WIN32
+void remaster_live_warmup(void) {}
+#endif
 
 static F117_TLS double g_last_record_ms, g_last_record_n;
 void remaster_live_last_record(double *ms, double *records) { *ms = g_last_record_ms; *records = g_last_record_n; }
@@ -1301,11 +1328,9 @@ static int gpu_prepare(remaster_live *r, const machine_t *m, int n, int w, int h
     size_t line_count = 0, record_count = 0, poly_count = 0;
     uint32_t nspans = 0;
 #ifdef _WIN32
-    static int rec_par = -1;
-    if (rec_par < 0) { const char *e = getenv("F117_RECORD_PARALLEL"); rec_par = !(e && *e == '0'); }
     const char *lines_env = getenv("F117_LINES");
     const char *spans_env = getenv("F117_RECORD_SPANS");
-    if (rec_par && !(spans_env && *spans_env == '0') && r->done.n >= 1024 &&
+    if (rec_parallel_on() && !(spans_env && *spans_env == '0') && r->done.n >= 1024 &&
         !(lines_env && !strcmp(lines_env, "old")) && !getenv("F117_FLAT_SHOW") &&
         !getenv("F117_REMASTER_LEFT") && !getenv("F117_REMASTER_PROBE") && !getenv("F117_REMASTER_TRACK") &&
         !getenv("F117_RECORD_CHECK") && TryAcquireSRWLockExclusive(&g_rec_lock)) {
@@ -1499,33 +1524,10 @@ int remaster_live_compose(remaster_live *r, const machine_t *m, int n, const uin
     }
     remaster_target t;
     t.w = tw; t.h = h;
-    /* The buffers are kept between pictures (grown, never freed): allocating and freeing about 13 MB every picture made the
-     * system zero them every time. */
-    static struct { void *p; size_t cap; } pool[10];
-    const size_t need[10] = { (size_t)tw * h * 4, (size_t)tw * h * 4, (size_t)tw * h * 2, (size_t)tw * h * 4, (size_t)tw * h * 4, (size_t)tw * h * 4, (size_t)tw * h * 4, (size_t)tw * h * 4, (size_t)tw * h * 4, (size_t)tw * h * 4 };
-    for (int k = 0; k < 10; k++)
-        if (pool[k].cap < need[k]) {
-            void *q = realloc(pool[k].p, need[k]);
-            if (!q) return 0;
-            pool[k].p = q; pool[k].cap = need[k];
-        }
-    t.color = (uint32_t *)pool[0].p;
-    t.inv_z = (float *)pool[1].p;
-    t.index = (uint16_t *)pool[2].p;
-    t.stroke_z = NULL; t.stroke_aux_x = t.stroke_aux_y = NULL; t.stroke_owner = NULL; t.line_point = 0;
-    t.inv_depth_scale = 1.0;
-    t.line_bias = 0.0; t.line_slope = 0.0; t.line_ref_z = NULL;
-    t.line_strong = (uint32_t *)pool[3].p;
-    t.line_tmp_z = (float *)pool[4].p;
-    t.line_order = 0;
-    t.stroke_aux_x = (float *)pool[8].p; t.stroke_aux_y = (float *)pool[9].p;
-    t.stroke_z = (float *)pool[6].p; t.stroke_owner = (uint32_t *)pool[7].p;
-    t.owner = (uint32_t *)pool[5].p; t.paint_owner = 0; t.line_decal = 0;
     const int timed = getenv("F117_REMASTER_TIMING") != NULL;
     double worker_timing[REMASTER_PARTS][4] = { 0 };
     const double tm0 = timed ? now_ms() : 0.0;
     const int parts = g_par ? g_par_parts : 1;
-    t.y_lo = t.y_hi = 0;
     uint32_t *gpu_check = NULL;                  /* F117_GPU_COMPOSE_CHECK: the GPU's wide picture, kept to compare with the CPU's */
     if (g_gpu_fn && wide) {                      /* the GPU compositor (gpu_compose.h): the scene's raster calls, recorded and not drawn here */
         static int check = -1;
@@ -1558,6 +1560,30 @@ int remaster_live_compose(remaster_live *r, const machine_t *m, int n, const uin
             }
         } else { free(gpu_check); gpu_check = NULL; }
     }
+    /* The CPU raster buffers (~315 MB at 4K) are only needed when the GPU fast
+     * path declines or compares; allocate and wire them lazily here so GPU-only
+     * runs never page-fault them. */
+    static struct { void *p; size_t cap; } pool[10];
+    const size_t need[10] = { (size_t)tw * h * 4, (size_t)tw * h * 4, (size_t)tw * h * 2, (size_t)tw * h * 4, (size_t)tw * h * 4, (size_t)tw * h * 4, (size_t)tw * h * 4, (size_t)tw * h * 4, (size_t)tw * h * 4, (size_t)tw * h * 4 };
+    for (int k = 0; k < 10; k++)
+        if (pool[k].cap < need[k]) {
+            void *q = realloc(pool[k].p, need[k]);
+            if (!q) { free(gpu_check); return 0; }
+            pool[k].p = q; pool[k].cap = need[k];
+        }
+    t.color = (uint32_t *)pool[0].p;
+    t.inv_z = (float *)pool[1].p;
+    t.index = (uint16_t *)pool[2].p;
+    t.stroke_z = NULL; t.stroke_aux_x = t.stroke_aux_y = NULL; t.stroke_owner = NULL; t.line_point = 0;
+    t.inv_depth_scale = 1.0;
+    t.line_bias = 0.0; t.line_slope = 0.0; t.line_ref_z = NULL;
+    t.line_strong = (uint32_t *)pool[3].p;
+    t.line_tmp_z = (float *)pool[4].p;
+    t.line_order = 0;
+    t.stroke_aux_x = (float *)pool[8].p; t.stroke_aux_y = (float *)pool[9].p;
+    t.stroke_z = (float *)pool[6].p; t.stroke_owner = (uint32_t *)pool[7].p;
+    t.owner = (uint32_t *)pool[5].p; t.paint_owner = 0; t.line_decal = 0;
+    t.y_lo = t.y_hi = 0;
     {
         scene_job sj = { m, t, &r->done, r->done_band, r->done_have_band, wide, parts, 0, r->done_origin, r->done_window, (double)n, (double)xoff };
         static F117_TLS decal_face_cache part_faces[REMASTER_PARTS];

@@ -643,6 +643,7 @@ int dos_int21(machine_t *m)
         snprintf(m->files[h].temp, sizeof(m->files[h].temp), "%s", tp);
         m->files[h].t386_wrote = 0;
         m->files[h].t386_next = -1;
+        m->files[h].cached_size = -1;
         t386_file(m, T386_FILE_OPEN + (m->t386_cold_open ? T386_FILE_OPEN_FIRST : 0));
         m->t386_cold_open = 0;
         dos_log(m, "[file] %s '%s' -> %d @%llu %s\n", ah == 0x3C ? "create" : "open",
@@ -666,21 +667,24 @@ int dos_int21(machine_t *m)
         uint16_t h = c->r[R_BX], n = c->r[R_CX];
         if (h < 5) { c->r[R_AX] = 0; dos_ok(c); return 1; }   /* stdin: EOF */
         if (h >= DOS_MAX_FILES || !m->files[h].in_use) { dos_fail(c, ERR_BAD_HANDLE); return 1; }
-        uint8_t *tmp = (uint8_t *)malloc(n ? n : 1);
-        const long pos = m->hooks.file_data ? ftell(m->files[h].fp) : 0;
+        uint8_t stack_buf[4096];
+        uint8_t *tmp = n <= sizeof stack_buf ? stack_buf : (uint8_t *)malloc(n);
         const long at = ftell(m->files[h].fp);
-        size_t got = n ? fread(tmp, 1, n, m->files[h].fp) : 0;
+        size_t got = n && tmp ? fread(tmp, 1, n, m->files[h].fp) : 0;
         if (m->hooks.file_data && got) {
-            FILE *fp = m->files[h].fp;
-            const long after = ftell(fp);
-            fseek(fp, 0, SEEK_END);
-            const long size = ftell(fp);
-            fseek(fp, after, SEEK_SET);
-            m->hooks.file_data(m->hooks.user, m, dos_basename(m->files[h].path), size, pos, tmp, got);
+            if (m->files[h].cached_size < 0) {
+                FILE *fp = m->files[h].fp;
+                const long after = ftell(fp);
+                fseek(fp, 0, SEEK_END);
+                m->files[h].cached_size = ftell(fp);
+                fseek(fp, after, SEEK_SET);
+            }
+            m->hooks.file_data(m->hooks.user, m, dos_basename(m->files[h].path),
+                               m->files[h].cached_size, at, tmp, got);
         }
         for (size_t i = 0; i < got; i++)
             mem_write8(c, phys(c->seg[S_DS], (uint16_t)(c->r[R_DX] + i)), tmp[i]);
-        free(tmp);
+        if (tmp != stack_buf) free(tmp);
         c->r[R_AX] = (uint16_t)got;
         transfer_cost(m, (uint32_t)got);
         t386_file(m, T386_FILE_READ_CALL + t386_sectors((uint32_t)got) * T386_FILE_SECTOR
@@ -725,6 +729,7 @@ int dos_int21(machine_t *m)
         c->r[R_AX] = (uint16_t)put;
         transfer_cost(m, (uint32_t)put);
         m->files[h].t386_wrote = 1;
+        m->files[h].cached_size = -1;
         if (n) {
             /* The first data write after boot is the reference VM's cold disk write, seek included;
              * a truncate is not a data write. */

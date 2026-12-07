@@ -284,6 +284,18 @@ gpu_compose *gpu_compose_create_on(SDL_GPUDevice *device, const char *shader_dir
 static void lazy_fence_wait(gpu_compose *g)
 {
     if (!GS(g)->lazy_fence) return;
+    static int poll_on = -1;
+    if (poll_on < 0) { const char *e = getenv("F117_GPU_FENCE_POLL"); poll_on = !(e && atoi(e) == 0); }
+    if (poll_on) {
+        /* Poll with SDL_QueryGPUFence (lock-free ID3D12Fence::GetCompletedValue)
+         * before SDL_WaitForGPUFences so we do not sleep while holding D3D12's
+         * submitLock behind vsync and stall present or the other worker slot. */
+        const Uint64 t0 = SDL_GetTicksNS();
+        while (!SDL_QueryGPUFence(g->dev, GS(g)->lazy_fence)) {
+            if (SDL_GetTicksNS() - t0 > 500000000ull) break;
+            SDL_DelayNS(250000);
+        }
+    }
     SDL_WaitForGPUFences(g->dev, true, &GS(g)->lazy_fence, 1);
     SDL_ReleaseGPUFence(g->dev, GS(g)->lazy_fence);
     GS(g)->lazy_fence = NULL;
@@ -927,10 +939,10 @@ static int setup_threads(void)
     return n;
 }
 
-static void pool_run(pool_fn fn, void *arg, int njobs)
+static void setup_pool_ensure(int si)
 {
     const int nt = setup_threads();
-    setup_pool **pp = &g_pool[g_set_tls];
+    setup_pool **pp = &g_pool[si];
     if (nt > 1 && !*pp) {
         setup_pool *p = (setup_pool *)calloc(1, sizeof *p);
         if (p) {
@@ -939,7 +951,12 @@ static void pool_run(pool_fn fn, void *arg, int njobs)
             *pp = p;
         }
     }
-    setup_pool *p = *pp;
+}
+
+static void pool_run(pool_fn fn, void *arg, int njobs)
+{
+    setup_pool_ensure(g_set_tls);
+    setup_pool *p = g_pool[g_set_tls];
     if (!p || p->nworkers == 0) { for (int j = 0; j < njobs; j++) fn(arg, j); return; }
     p->fn = fn; p->arg = arg; p->njobs = njobs;
     SDL_SetAtomicInt(&p->next, 0);
@@ -1946,15 +1963,14 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
         s->hw.vb = SDL_CreateGPUBuffer(g->dev, &bi); s->hw.vcap = s->hw.vb ? cap : 0;
         if (!s->hw.vb) return 0;
     }
-    gbuf *pixbufs[] = { &s->colour, &s->index_, &s->invz, &s->owner, &s->strokez, &s->outpix };
-    for (int k = 0; k < 6; k++) if (!gbuf_ensure(g->dev, pixbufs[k], RW, pbytes)) return 0;
-    if (!gbuf_ensure(g->dev, &s->tf, RO, 1024) || !gbuf_ensure(g->dev, &s->src, RO, game_bytes) || !gbuf_ensure(g->dev, &s->tag, RO, game_bytes) || !gbuf_ensure(g->dev, &s->dac, RO, 768)) return 0;
-    if (s->down_cap < pbytes) {                    /* finish's readback (verification) */
-        if (s->down) SDL_ReleaseGPUTransferBuffer(g->dev, s->down);
-        SDL_GPUTransferBufferCreateInfo ti = { SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD, pbytes, 0 };
-        s->down = SDL_CreateGPUTransferBuffer(g->dev, &ti); s->down_cap = s->down ? pbytes : 0;
-        if (!s->down) return 0;
+    static int no_fused_hw = -1;
+    if (no_fused_hw < 0) { const char *e = getenv("F117_NO_FUSED_REPLACE"); no_fused_hw = e && atoi(e) != 0; }
+    const int need_export = !in->late_palette && (no_fused_hw || !g->hw.preplace_tex || !g->targets[0]);
+    if (need_export) {
+        gbuf *expbufs[] = { &s->colour, &s->invz, &s->strokez };
+        for (int k = 0; k < 3; k++) if (!gbuf_ensure(g->dev, expbufs[k], RW, pbytes)) return 0;
     }
+    if (!gbuf_ensure(g->dev, &s->tf, RO, 1024) || !gbuf_ensure(g->dev, &s->src, RO, game_bytes) || !gbuf_ensure(g->dev, &s->tag, RO, game_bytes) || !gbuf_ensure(g->dev, &s->dac, RO, 768)) return 0;
     const Uint32 total = vbytes + 1024 + 1024;
     if (s->hw.upcap < total) {
         if (s->hw.up) SDL_ReleaseGPUTransferBuffer(g->dev, s->hw.up);
@@ -2057,11 +2073,9 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
     if (rp) SDL_EndGPURenderPass(rp);
     profile_mark(g, cb, "hw_raster_end");
     if (!in->late_palette && !hw_resolve(g, s, cb)) { SDL_CancelGPUCommandBuffer(cb); return 0; }
-    static int no_fused = -1;
-    if (no_fused < 0) { const char *e = getenv("F117_NO_FUSED_REPLACE"); no_fused = e && atoi(e) != 0; }
     s->hw_used = 1;
     s->hw_exported = 0;
-    if (!in->late_palette && (no_fused || !g->hw.preplace_tex || !g->targets[0])) {
+    if (need_export) {
         /* export into the pixel buffers the replace step reads */
         SDL_GPUStorageBufferReadWriteBinding rw[3] = { { s->colour.buf, false }, { s->invz.buf, false }, { s->strokez.buf, false } };
         SDL_GPUComputePass *c = SDL_BeginGPUComputePass(cb, NULL, 0, rw, 3);
@@ -2481,6 +2495,25 @@ int gpu_compose_finish(gpu_compose *g, const uint8_t *src, const uint8_t *tag, c
         }
         SDL_UnmapGPUTransferBuffer(g->dev, GS(g)->up2);
     }
+    static int split = -1, twice = -1, no_fused = -1;
+    if (split < 0) {
+        split = getenv("F117_GPU_PRESENT_SPLIT") != NULL;
+        twice = getenv("F117_GPU_PRESENT_TWICE") != NULL;
+        const char *nf = getenv("F117_NO_FUSED_REPLACE"); no_fused = nf && atoi(nf) != 0;
+    }
+    const int fused_hw = !no_fused && GS(g)->hw_used && !GS(g)->hw_exported && g->hw.preplace_tex &&
+                         g->targets[0] && !wide_out && GS(g)->hud_n == 0 && !split && !twice;
+    if (!fused_hw) {
+        const SDL_GPUBufferUsageFlags RW = SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_READ | SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_WRITE;
+        gbuf *fb[] = { &GS(g)->colour, &GS(g)->invz, &GS(g)->strokez, &GS(g)->outpix };
+        for (int k = 0; k < 4; k++) if (!gbuf_ensure(g->dev, fb[k], RW, pbytes)) return 0;
+    }
+    if (wide_out && GS(g)->down_cap < pbytes) {
+        if (GS(g)->down) SDL_ReleaseGPUTransferBuffer(g->dev, GS(g)->down);
+        SDL_GPUTransferBufferCreateInfo ti = { SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD, pbytes, 0 };
+        GS(g)->down = SDL_CreateGPUTransferBuffer(g->dev, &ti); GS(g)->down_cap = GS(g)->down ? pbytes : 0;
+        if (!GS(g)->down) return 0;
+    }
     SDL_GPUCommandBuffer *cb = SDL_AcquireGPUCommandBuffer(g->dev);
     if (!cb) return 0;
     profile_mark(g, cb, "picture_upload_begin");
@@ -2501,14 +2534,6 @@ int gpu_compose_finish(gpu_compose *g, const uint8_t *src, const uint8_t *tag, c
     SDL_EndGPUCopyPass(cp);
     profile_mark(g, cb, "picture_upload_end");
     if (late_palette && !hw_resolve(g, GS(g), cb)) { SDL_CancelGPUCommandBuffer(cb); return 0; }
-    static int split = -1, twice = -1, no_fused = -1;
-    if (split < 0) {
-        split = getenv("F117_GPU_PRESENT_SPLIT") != NULL;
-        twice = getenv("F117_GPU_PRESENT_TWICE") != NULL;
-        const char *nf = getenv("F117_NO_FUSED_REPLACE"); no_fused = nf && atoi(nf) != 0;
-    }
-    const int fused_hw = !no_fused && GS(g)->hw_used && !GS(g)->hw_exported && g->hw.preplace_tex &&
-                         g->targets[0] && !wide_out && GS(g)->hud_n == 0 && !split && !twice;
     SDL_GPUBuffer *b_colour = GS(g)->colour.buf, *b_invz = GS(g)->invz.buf, *b_strokez = GS(g)->strokez.buf, *b_out = GS(g)->outpix.buf;
     if (fused_hw) {
         if (late_palette) profile_mark(g, cb, "hw_export_end");
@@ -2691,6 +2716,34 @@ int gpu_compose_make_targets(gpu_compose *g, int w, int h)
         if (!g->targets[k]) { for (int j = 0; j < 2; j++) if (g->targets[j]) { SDL_ReleaseGPUTexture(g->dev, g->targets[j]); g->targets[j] = NULL; } return 0; }
     }
     g->tgt_w = w; g->tgt_h = h; g->cur_write = 0; g->last_written = 0;
+    setup_pool_ensure(0);
+    setup_pool_ensure(1);
+    const SDL_GPUBufferUsageFlags RO = SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_READ;
+    const Uint32 game_bytes = (Uint32)(((size_t)w * h + 7) & ~(size_t)3);
+    const Uint32 off_tag = (game_bytes + 15u) & ~15u, off_dac = 2u * off_tag;
+    const Uint32 off_pal = (off_dac + 768u + 511u) & ~511u, total2 = off_pal + 256u;
+    for (int si = 0; si < GSETS; si++) {
+        gset *s = &g->set[si];
+        if (s->hw.vcap < (4u << 20)) {
+            if (s->hw.vb) SDL_ReleaseGPUBuffer(g->dev, s->hw.vb);
+            SDL_GPUBufferCreateInfo bi = { SDL_GPU_BUFFERUSAGE_VERTEX, (4u << 20), 0 };
+            s->hw.vb = SDL_CreateGPUBuffer(g->dev, &bi); s->hw.vcap = s->hw.vb ? (4u << 20) : 0;
+        }
+        if (s->hw.upcap < (6u << 20)) {
+            if (s->hw.up) SDL_ReleaseGPUTransferBuffer(g->dev, s->hw.up);
+            SDL_GPUTransferBufferCreateInfo ti = { SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, (6u << 20), 0 };
+            s->hw.up = SDL_CreateGPUTransferBuffer(g->dev, &ti); s->hw.upcap = s->hw.up ? (6u << 20) : 0;
+        }
+        gbuf_ensure(g->dev, &s->tf, RO, 1024);
+        gbuf_ensure(g->dev, &s->dac, RO, 768);
+        gbuf_ensure(g->dev, &s->src, RO, game_bytes);
+        gbuf_ensure(g->dev, &s->tag, RO, game_bytes);
+        if (s->up2_cap < total2) {
+            if (s->up2) SDL_ReleaseGPUTransferBuffer(g->dev, s->up2);
+            SDL_GPUTransferBufferCreateInfo ti = { SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, total2 + total2 / 4, 0 };
+            s->up2 = SDL_CreateGPUTransferBuffer(g->dev, &ti); s->up2_cap = s->up2 ? ti.size : 0;
+        }
+    }
     if (hw_on() && hw_init(g)) {
         hw_ensure_tex(g, &g->set[0], w, h);
         hw_ensure_tex(g, &g->set[1], w, h);
