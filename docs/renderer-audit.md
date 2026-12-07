@@ -692,3 +692,17 @@ The separate opt-in `gate_scan.sh` (`private/step6/r39_final_a3_scan.txt`,
 `D:/F117A-Scratch-Files/flicker/gate.vPn6wd41`, default `F117_FLAT_UNSCALE=1`) matched the prior A3
 baseline (`late 2.25 G`: `1` region; `airair`: `2 / 2+8T / 0 / 0 / 19`, `20` flagged; `long2`: `24`,
 `9` flagged including `69`-block `PATCH`).
+
+Following the lossless GPU/CPU headroom pass (`build\f117a.exe` SHA-256
+`84385B8BA140B15683871F36E0619E48336135CE9FF2B41A32D06BCBC2E98684`: fused `hw_resolve`,
+point-light `edge` bbox scissor, dual-set all-PSO warmup, inline `s2_clamp32`, in-place Stage-2
+blend, partial `gpu_trace_rec` init, and LSD radix pair sort), `580/580` `F117_STAGE2_PAIR_CHECK=1`
+pairings matched (`0 differ`), `24/24` 4K captures remained byte-identical, `42/42` Quick CTest
+passed, `63/63` route parity pairs matched `IDENTICAL`, isolated
+`private/step6/gate.sh gate_20261207_lossless_opts` (`F117_FLAT_UNSCALE=0`) returned **`GATE-PASS`**
+(`dd47aec12ff0547b`, `12/12` guard streams `IDENTICAL`, `3,481×3` live GPU vs CPU `0` diff,
+`4608×1800` shots `0` diff, `12/12` host acceptance, `2,600` routines / `5,615,865` states / `0`
+mismatching, `805/805` + `57/57` CTest), and `gate_scan.sh`
+(`private/step6/r39_lossless_opts_a3_scan.txt`, `D:/F117A-Scratch-Files/flicker/gate.otXQrU2w`)
+matched the prior A3 baseline (`late 2.25 G`: `1`; `airair`: `2 / 2+8T / 0 / 0 / 19`, `20` flagged;
+`long2`: `22`, `9` flagged including `69`-block `PATCH`).

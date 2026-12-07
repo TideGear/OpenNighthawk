@@ -251,7 +251,7 @@ if(F117R_BUILD_APP)
       DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/present/gpu/hw_export.hlsl)
     add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/gpu_replace_hw_tex.dxil
       COMMAND ${F117R_DXC} -nologo -T cs_6_0 -E main -Fo ${CMAKE_CURRENT_BINARY_DIR}/gpu_replace_hw_tex.dxil ${CMAKE_CURRENT_SOURCE_DIR}/src/present/gpu/replace_hw_tex.hlsl
-      DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/present/gpu/replace_hw_tex.hlsl)
+      DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/present/gpu/replace_hw_tex.hlsl ${CMAKE_CURRENT_SOURCE_DIR}/src/present/band_palette.h)
     add_custom_target(gpu_shaders_hw ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/gpu_hw_vs.dxil ${CMAKE_CURRENT_BINARY_DIR}/gpu_hw_ground_vs.dxil ${CMAKE_CURRENT_BINARY_DIR}/gpu_hw_under_vs.dxil ${CMAKE_CURRENT_BINARY_DIR}/gpu_hw_ground_obj_vs.dxil ${CMAKE_CURRENT_BINARY_DIR}/gpu_hw_edge_ps.dxil ${CMAKE_CURRENT_BINARY_DIR}/gpu_hw_point_vs.dxil ${CMAKE_CURRENT_BINARY_DIR}/gpu_hw_point_ps.dxil ${CMAKE_CURRENT_BINARY_DIR}/gpu_hw_ps.dxil ${CMAKE_CURRENT_BINARY_DIR}/gpu_hw_rvs.dxil ${CMAKE_CURRENT_BINARY_DIR}/gpu_hw_rps.dxil ${CMAKE_CURRENT_BINARY_DIR}/gpu_hw_export.dxil ${CMAKE_CURRENT_BINARY_DIR}/gpu_replace_hw_tex.dxil)
     add_executable(gpu_replace tools/gpu_replace.c src/present/remaster_raster.c)
     target_include_directories(gpu_replace PRIVATE src/present)

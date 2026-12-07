@@ -8,15 +8,15 @@ Preserve DOS F-117A Nighthawk Stealth Fighter 2.0 in a lockstep-verified Windows
 
 Start at the stopping point in [handoff.md](../handoff.md), which keeps tasks, settings and evidence; reconcile dated notes with code.
 
-**Renderer gate green.** `gate_20261207_r39_final` (`F117_FLAT_UNSCALE=0`) passed alone (`GATE-PASS`, `ABB61D00...`); `34/34` ONTests & PresentMon `frozen\` match. See [renderer-audit.md](renderer-audit.md) for `F117_FLAT_UNSCALE` and A3 traces.
+**Renderer gate green.** `gate_20261207_lossless_opts` (`F117_FLAT_UNSCALE=0`) passed alone (`GATE-PASS`, `84385B8B...`); `34/34` ONTests & PresentMon `frozen\` match. See [renderer-audit.md](renderer-audit.md) for `F117_FLAT_UNSCALE` and A3 traces.
 
 **Other open rows** in [owner-issues.md](owner-issues.md), adding no cost 4K/60 cannot carry. Prove each by "Picture correctness" and run `private/step6/gate.sh` alone. Review clips are headless.
 
-**R70 & R70/busy review.** R70 warning interpolation clips and the `busy` green-terrain comparison (`20261206-busy-green-terrain-flicker-before-after.png`) await owner review ([motion audit](renderer-motion-audit.md#r70-cockpit-map-warning-strokes)).
+**R70 & R70/busy review.** R70 warning interpolation clips and `20261206-busy-green-terrain-flicker-before-after.png` await owner review ([motion audit](renderer-motion-audit.md#r70-cockpit-map-warning-strokes)).
 
-**Replay checks.** R88 takes held IRQ0 at a device event. Build `ABB61D00...` passed `805/805 + 57/57` CTests, `63/63` route pairs, and `func_lockstep` (2,600 routines, 5,615,865 states, 0 mismatches). See [parity audit](parity-audit.md) and [sound-code proof](sound-code-proof.md).
+**Replay checks.** R88 takes held IRQ0 at a device event. Build `84385B8B...` passed `805/805 + 57/57` CTests, `63/63` route pairs, and `func_lockstep` (2,600 routines, 5,615,865 states, 0 mismatches). See [parity audit](parity-audit.md) and [sound-code proof](sound-code-proof.md).
 
-**Remastered 4K/60.** Fixed the startup composed spike (hoisted `s2_start_hold`, async `s2_pair_launch()`, `32/36 MB` HW pre-alloc, `gpu_compose_warmup_pass()`), `airair` `4G`/`7G` `HW_SEGS` overflow (dynamic `vec seg` + NDC cull), and `busy` banked-terrain flicker (`F117_FLAT_UNSCALE=1`). Hidden 7-flight runs (`0` self-caused `> 33 ms`) and `24/24` 4K captures pass. **R39 stays open** awaiting elevated PresentMon confirmation ([GPU compositor audit](gpu-compositor.md)).
+**Remastered 4K/60+.** Fused `hw_resolve` into `replace_hw_tex.hlsl`, `edge` bbox scissor, dual-set all-PSO warmup, inline `s2_clamp32`, in-place Stage-2 blend, partial `gpu_trace_rec` init, and LSD radix pair sort cut `airair` `p50` to `5.39 ms` (`p95 11.82 ms`, `7G p95 15.93 ms`, `0` self-caused `>33 ms` across hidden 7-flight runs, `24/24` 4K captures). **R39 stays open** awaiting quiet `<3%` bg PresentMon confirmation ([GPU compositor audit](gpu-compositor.md)).
 
 **Baseline.** The DOS loop and Phase 1 translation are established; their parity gates are regression checks.
 

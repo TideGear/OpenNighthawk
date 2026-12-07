@@ -1030,9 +1030,7 @@ static inline gpu_trace_rec *rec_chunk_push(gpu_trace_rec **arr, size_t *n, size
         if (!q) { *failed = 1; return NULL; }
         *arr = q; *cap = ncap;
     }
-    gpu_trace_rec *r = &(*arr)[(*n)++];
-    memset(r, 0, sizeof *r);
-    return r;
+    return &(*arr)[(*n)++];
 }
 
 static void rec_par_job(int k)
@@ -1069,12 +1067,15 @@ static void rec_par_job(int k)
             r->cx = cx; r->cy = cy; r->sx = sx; r->sy = sy;
             r->inv_depth_scale = pr->inv_depth_scale;
             r->near_z = near_z;
+            r->width = 0.0; r->line_bias = 0.0; r->line_decal = 0; r->line_order = 0; r->pad = 0;
             if (style >= 1) {
                 r->kind = REMASTER_T_LOGIC;
                 r->op = style == 1 ? REMASTER_AND : style == 2 ? REMASTER_OR : REMASTER_STIPPLE;
                 r->value = idx;
+                r->color = 0; r->paint_owner = 0; r->paint_index = 0;
             } else {
                 r->kind = REMASTER_T_POLYGON;
+                r->op = 0; r->value = 0;
                 r->color = colour;
                 r->paint_owner = pr->owner;
                 r->paint_index = (uint16_t)idx;
@@ -1092,6 +1093,7 @@ static void rec_par_job(int k)
                 if (!r) return;
                 r->kind = REMASTER_T_LINE;
                 r->n = 2;
+                r->op = 0; r->value = 0; r->pad = 0;
                 r->color = colour;
                 r->width = is_lines ? far_width(pr, m, m + 1, line_w) : far_width(pr, m, m, line_w * 1.5);
                 r->v[0] = pr->v[m];
@@ -3084,10 +3086,11 @@ static double stage2_move(const remaster_prim *p, const remaster_prim *q)
 }
 
 struct remaster_stage2_pairs { int *ab, *ba; size_t na, nb, cap_a, cap_b;
+    stage2_key *nk, *fk, *tmp; size_t cap_nk, cap_fk, cap_tmp;
     uint64_t gen;
     int ncls, have_delta; double cls[8], delta[8][3]; unsigned cnt[8];   /* reprojection: the camera's travel from step a to step b in each depth scale's units (median over paired primitives) */ };
 remaster_stage2_pairs *remaster_stage2_pairs_new(void) { return (remaster_stage2_pairs *)calloc(1, sizeof(remaster_stage2_pairs)); }
-void remaster_stage2_pairs_free(remaster_stage2_pairs *p) { if (p) { free(p->ab); free(p->ba); free(p); } }
+void remaster_stage2_pairs_free(remaster_stage2_pairs *p) { if (p) { free(p->ab); free(p->ba); free(p->nk); free(p->fk); free(p->tmp); free(p); } }
 
 /* The pairing on helper threads (17 November 2026). The pairing thread had 41 ms of work at the end of the late flight (keys 3, two qsorts 12, matching 27) and the pictures of a step waited for it.
  * Every part has an order-independent form with the serial result exactly: the keys of each primitive are independent; the sort is by (key, index), a total order, so chunks sorted on
@@ -3099,7 +3102,7 @@ void remaster_live_set_stage2_pair_parallel(void (*run)(void (*)(void *, int), v
 
 typedef struct {
     const remaster_frame_copy *a, *b;
-    stage2_key *nk, *fk;
+    stage2_key *nk, *fk, *tmp;
     int *ab, *ba;
     int parts;                                      /* jobs of one dispatch (at most 8) */
     size_t start[9];                                /* the matching ranges' first entries of nk, on group boundaries */
@@ -3201,23 +3204,67 @@ static void pair_match_part(void *vj, int part)
     pair_match_range(j->a, j->b, j->nk, j->fk, j->ab, j->ba, j->start[part], j->start[part + 1]);
 }
 
+static void pair_radix_sort(stage2_key *arr, stage2_key *tmp, size_t n)
+{
+    if (n <= 1) return;
+    if (n <= 64) { qsort(arr, n, sizeof *arr, stage2_cmp); return; }
+    uint64_t diff = 0;
+    const uint64_t k0 = arr[0].key;
+    for (size_t i = 1; i < n; i++) diff |= arr[i].key ^ k0;
+    if (!diff) return;
+    stage2_key *src = arr, *dst = tmp;
+    for (int shift = 0; shift < 64; shift += 8) {
+        if (((diff >> shift) & 0xFFu) == 0) continue;
+        size_t cnt[256] = { 0 };
+        for (size_t i = 0; i < n; i++) cnt[(src[i].key >> shift) & 0xFFu]++;
+        size_t off = 0;
+        for (int b = 0; b < 256; b++) { const size_t c = cnt[b]; cnt[b] = off; off += c; }
+        for (size_t i = 0; i < n; i++) {
+            const unsigned d = (unsigned)((src[i].key >> shift) & 0xFFu);
+            dst[cnt[d]++] = src[i];
+        }
+        stage2_key *sw = src; src = dst; dst = sw;
+    }
+    if (src != arr) memcpy(arr, src, n * sizeof *arr);
+}
+static void pair_radix_part(void *vj, int part)
+{
+    pair_job *j = (pair_job *)vj;
+    if (part == 0) pair_radix_sort(j->nk, j->tmp, j->a->n);
+    else pair_radix_sort(j->fk, j->tmp + j->a->n, j->b->n);
+}
+
 /* The pairing of the primitives of step scene a with those of step scene b, made once per interval: ab[i] is the primitive of b that a's i-th moves towards (-1: none), ba[j] the inverse.
  * Same key, the k-th of its key in one step with the best unused among the k-th +- STAGE2_WINDOW of the other, refused when a vertex would move more than STAGE2_MAX_MOVE game pixels. */
-static int stage2_pair_run(int *ab, int *ba, const remaster_frame_copy *a, const remaster_frame_copy *b, int parallel, double *t_keys, double *t_sort, double *t_match)
+static int stage2_pair_run(remaster_stage2_pairs *pr, int *ab, int *ba, const remaster_frame_copy *a, const remaster_frame_copy *b, int parallel, double *t_keys, double *t_sort, double *t_match)
 {
-    stage2_key *fk = (stage2_key *)malloc(b->n * sizeof *fk), *nk = (stage2_key *)malloc(a->n * sizeof *nk);
-    if (!fk || !nk) { free(fk); free(nk); return 0; }
+    static int radix_on = -1;
+    if (radix_on < 0) { const char *e = getenv("F117_STAGE2_PAIR_RADIX"); radix_on = !(e && atoi(e) == 0); }
+    stage2_key *nk = NULL, *fk = NULL, *tmp = NULL;
+    if (pr) {
+        if (pr->cap_nk < a->n) { stage2_key *q = (stage2_key *)realloc(pr->nk, a->n * sizeof *q); if (!q) return 0; pr->nk = q; pr->cap_nk = a->n; }
+        if (pr->cap_fk < b->n) { stage2_key *q = (stage2_key *)realloc(pr->fk, b->n * sizeof *q); if (!q) return 0; pr->fk = q; pr->cap_fk = b->n; }
+        if (radix_on && pr->cap_tmp < a->n + b->n) { stage2_key *q = (stage2_key *)realloc(pr->tmp, (a->n + b->n) * sizeof *q); if (!q) return 0; pr->tmp = q; pr->cap_tmp = a->n + b->n; }
+        nk = pr->nk; fk = pr->fk; tmp = pr->tmp;
+    } else {
+        fk = (stage2_key *)malloc(b->n * sizeof *fk); nk = (stage2_key *)malloc(a->n * sizeof *nk);
+        if (radix_on) tmp = (stage2_key *)malloc((a->n + b->n) * sizeof *tmp);
+        if (!fk || !nk || (radix_on && !tmp)) { free(fk); free(nk); free(tmp); return 0; }
+    }
     pair_job job; memset(&job, 0, sizeof job);
-    job.a = a; job.b = b; job.nk = nk; job.fk = fk; job.ab = ab; job.ba = ba;
+    job.a = a; job.b = b; job.nk = nk; job.fk = fk; job.tmp = tmp; job.ab = ab; job.ba = ba;
     const int par = parallel && g_s2_prun && g_s2_pparts >= 2 && a->n >= 2048 && b->n >= 2048;
     job.parts = par ? (g_s2_pparts > 8 ? 8 : g_s2_pparts) & ~1 : 1;       /* an even number of jobs (the sort splits them between the two arrays) */
     if (job.parts < 2) job.parts = 1;
     const double t0 = now_ms();
     if (job.parts > 1) g_s2_prun(pair_keys_part, &job, job.parts); else pair_keys_part(&job, 0);
     const double t1 = now_ms();
-    if (job.parts > 1) {
+    if (radix_on) {
+        if (job.parts > 1) g_s2_prun(pair_radix_part, &job, 2);
+        else { pair_radix_sort(nk, tmp, a->n); pair_radix_sort(fk, tmp + a->n, b->n); }
+    } else if (job.parts > 1) {
         g_s2_prun(pair_sort_part, &job, job.parts);
-        if (!pair_merge_chunks(nk, a->n, job.parts / 2) || !pair_merge_chunks(fk, b->n, job.parts / 2)) { free(fk); free(nk); return 0; }
+        if (!pair_merge_chunks(nk, a->n, job.parts / 2) || !pair_merge_chunks(fk, b->n, job.parts / 2)) { if (!pr) { free(fk); free(nk); free(tmp); } return 0; }
     } else {
         qsort(fk, b->n, sizeof *fk, stage2_cmp);
         qsort(nk, a->n, sizeof *nk, stage2_cmp);
@@ -3235,7 +3282,7 @@ static int stage2_pair_run(int *ab, int *ba, const remaster_frame_copy *a, const
         g_s2_prun(pair_match_part, &job, job.parts);
     } else pair_match_range(a, b, nk, fk, ab, ba, 0, a->n);
     const double t3 = now_ms();
-    free(fk); free(nk);
+    if (!pr) { free(fk); free(nk); free(tmp); }
     *t_keys += t1 - t0; *t_sort += t2 - t1; *t_match += t3 - t2;
     return 1;
 }
@@ -3292,7 +3339,14 @@ static void s2_to_world(const s2_cam *c, const remaster_v3 *v, double w[3])
     const double u[3] = { v->x / c->s[0], v->y / c->s[1], v->z / c->s[2] };
     for (int i = 0; i < 3; i++) w[i] = c->R[i][0] * u[0] + c->R[i][1] * u[1] + c->R[i][2] * u[2];
 }
-static int32_t s2_clamp32(double x) { return x > 2147483000.0 ? 2147483000 : x < -2147483000.0 ? -2147483000 : (int32_t)llround(x); }
+static inline int32_t s2_clamp32(double x)
+{
+    if (x >= 2147483000.0) return 2147483000;
+    if (x <= -2147483000.0) return -2147483000;
+    const int32_t t = (int32_t)x;
+    const double f = x - (double)t;
+    return f >= 0.5 ? t + 1 : f <= -0.5 ? t - 1 : t;
+}
 static void s2_to_view(const s2_cam *c, const double w[3], remaster_v3 *v)
 {
     v->x = s2_clamp32(c->s[0] * (c->R[0][0] * w[0] + c->R[1][0] * w[1] + c->R[2][0] * w[2]));
@@ -3410,12 +3464,12 @@ int remaster_stage2_pair(remaster_stage2_pairs *pr, const remaster_frame_copy *a
     static int mode = -1;                           /* 0 parallel, 1 serial, 2 parallel and checked against serial */
     if (mode < 0) mode = getenv("F117_STAGE2_PAIR_SERIAL") ? 1 : getenv("F117_STAGE2_PAIR_CHECK") ? 2 : 0;
     double tk = 0, ts = 0, tm = 0;
-    if (!stage2_pair_run(pr->ab, pr->ba, a, b, mode != 1, &tk, &ts, &tm)) return 0;
+    if (!stage2_pair_run(pr, pr->ab, pr->ba, a, b, mode != 1, &tk, &ts, &tm)) return 0;
     if (mode == 2) {
         static unsigned n, bad;
         int *ab2 = (int *)malloc(a->n * sizeof *ab2), *ba2 = (int *)malloc(b->n * sizeof *ba2);
         double x = 0, y = 0, z = 0;
-        if (ab2 && ba2 && stage2_pair_run(ab2, ba2, a, b, 0, &x, &y, &z)) {
+        if (ab2 && ba2 && stage2_pair_run(NULL, ab2, ba2, a, b, 0, &x, &y, &z)) {
             const int same = !memcmp(ab2, pr->ab, a->n * sizeof *ab2) && !memcmp(ba2, pr->ba, b->n * sizeof *ba2);
             n++; if (!same) bad++;
             if (!same && bad < 4) fprintf(stderr, "[pair-check] the parallel pairing differs from the serial one (pairing %u, %zu and %zu primitives)\n", n, a->n, b->n);
@@ -3758,48 +3812,49 @@ static void stage2_blend_part(void *arg, int part)
     const int parts = j->parts > 0 ? j->parts : g_s2_parts;
     const size_t n = j->nr->n, from = n * (size_t)part / (size_t)parts, to = n * (size_t)(part + 1) / (size_t)parts;
     double tcls[8], tdl[8][3]; int ntc = 0, tok[8];      /* this part's travel per depth scale, looked up once (s2_cls_delta) */
-    static int freeze_lights = -1;     /* F117_STAGE2_FREEZE_LIGHTS=1 (experiment): lines and dots (the lights) keep the nearer step's own place, no blend */
+    static int freeze_lights = -1, plog = -1;     /* F117_STAGE2_FREEZE_LIGHTS=1 (experiment): lines and dots (the lights) keep the nearer step's own place, no blend */
     if (freeze_lights < 0) freeze_lights = getenv("F117_STAGE2_FREEZE_LIGHTS") != NULL;
+    if (plog < 0) plog = getenv("F117_PROJ_BLEND_LOG") != NULL;
+    static double light_max = -1.0;
+    if (light_max < 0.0) { const char *e = getenv("F117_STAGE2_LIGHT_MAX"); light_max = e && *e ? atof(e) : 1.5; }
     size_t p_proj_min = SIZE_MAX;
     uint32_t p_max_serial = 0, p_proj_owner[RERUN_PROJECTILE_COUNT] = { 0 };
     unsigned p_proj_has = 0;
     for (size_t i = from; i < to; i++) {
-        remaster_prim p = j->nr->prim[i];
-        const uint32_t serial = p.owner >> 12;
+        const remaster_prim *src = &j->nr->prim[i];
+        remaster_prim *dst = &j->out[i];
+        *dst = *src;
+        const uint32_t serial = src->owner >> 12;
         if (serial != 0xFFFFFu && serial > p_max_serial) p_max_serial = serial;
-        if (p.projectile) {
+        if (src->projectile) {
             if (i < p_proj_min) p_proj_min = i;
-            p_proj_owner[p.projectile - 1] = serial;
-            p_proj_has |= 1u << (p.projectile - 1);
-        }
-        if (p.projectile) {     /* F117_PROJ_BLEND_LOG=1 (diagnostic, R52): how the blend places a model projectile's face */
-            static int plog = -1;
-            if (plog < 0) plog = getenv("F117_PROJ_BLEND_LOG") != NULL;
+            p_proj_owner[src->projectile - 1] = serial;
+            p_proj_has |= 1u << (src->projectile - 1);
             if (plog) {
                 const remaster_prim *q = j->match[i] >= 0 ? &j->fr->prim[j->match[i]] : NULL;
-                fprintf(stderr, "[proj-blend] slot %u face %u wf %.3f reproj %d reprojectable %d partner %d near v0 %d,%d,%d far v0 %d,%d,%d\n", (unsigned)p.projectile, (unsigned)p.face, j->wf, j->reproj,
-                        s2_reprojectable(j->nr, i), q != NULL, p.v[0].x >> 12, p.v[0].y >> 12, p.v[0].z >> 12, q ? q->v[0].x >> 12 : 0, q ? q->v[0].y >> 12 : 0, q ? q->v[0].z >> 12 : 0);
+                fprintf(stderr, "[proj-blend] slot %u face %u wf %.3f reproj %d reprojectable %d partner %d near v0 %d,%d,%d far v0 %d,%d,%d\n", (unsigned)src->projectile, (unsigned)src->face, j->wf, j->reproj,
+                        s2_reprojectable(j->nr, i), q != NULL, src->v[0].x >> 12, src->v[0].y >> 12, src->v[0].z >> 12, q ? q->v[0].x >> 12 : 0, q ? q->v[0].y >> 12 : 0, q ? q->v[0].z >> 12 : 0);
             }
         }
-        if (j->have_view && (p.terrain || p.flat) && (j->nr->hud_at < 0 || (long)i < j->nr->hud_at)) {
-            const double scale = p.inv_depth_scale > 0 ? p.inv_depth_scale : 1.0;
+        if (j->have_view && (src->terrain || src->flat) && (j->nr->hud_at < 0 || (long)i < j->nr->hud_at)) {
+            const double scale = src->inv_depth_scale > 0 ? src->inv_depth_scale : 1.0;
             const double sh0 = j->view_shift[0] * scale, sh1 = j->view_shift[1] * scale, sh2 = j->view_shift[2] * scale;
             const double *m0 = j->view_matrix[0], *m1 = j->view_matrix[1], *m2 = j->view_matrix[2];
-            for (int v = 0; v < p.n; v++) {
-                const remaster_v3 old = p.v[v];
-                p.v[v] = (remaster_v3){
+            for (int v = 0; v < src->n; v++) {
+                const remaster_v3 old = src->v[v];
+                dst->v[v] = (remaster_v3){
                     s2_clamp32(m0[0] * old.x + m0[1] * old.y + m0[2] * old.z + sh0),
                     s2_clamp32(m1[0] * old.x + m1[1] * old.y + m1[2] * old.z + sh1),
                     s2_clamp32(m2[0] * old.x + m2[1] * old.y + m2[2] * old.z + sh2)
                 };
             }
-            j->out[i] = p; S2_PATH(0);
+            S2_PATH(0);
             continue;
         }
         S2_PATH(j->reproj ? 7 : 8);
         if (j->reproj && s2_reprojectable(j->nr, i)) {          /* reprojection (see s2_cam): static scenery by the camera, moving things by their world places */
             double dlv[3];
-            const double psc = p.inv_depth_scale > 0 ? p.inv_depth_scale : 1.0;
+            const double psc = src->inv_depth_scale > 0 ? src->inv_depth_scale : 1.0;
             int tk = 0; while (tk < ntc && tcls[tk] != psc) tk++;
             if (tk == ntc) {
                 if (ntc < 8) { tcls[ntc] = psc; tok[ntc] = s2_cls_delta(j->pr, psc, tdl[ntc]); ntc++; }
@@ -3811,58 +3866,54 @@ static void stage2_blend_part(void *arg, int part)
                 const double *dl = dlv;
                 const remaster_prim *q = j->match[i] >= 0 ? &j->fr->prim[j->match[i]] : NULL;
                 int moving = (j->obj_moving && j->obj_moving[i] != 255) ? j->obj_moving[i] : s2_face_moving(j, i, dl) == 1;
-                if (moving && !(q && q->n == p.n && q->v[0].z > 65536 && p.v[0].z > 65536 && s2_reprojectable(j->fr, (size_t)j->match[i]))) moving = 0;   /* the moving path needs this face's own partner */
+                if (moving && !(q && q->n == src->n && q->v[0].z > 65536 && src->v[0].z > 65536 && s2_reprojectable(j->fr, (size_t)j->match[i]))) moving = 0;   /* the moving path needs this face's own partner */
                 if (!moving && j->have_view && j->view_static) {    /* still in the world (a parked jet): the same camera as the terrain, so it cannot slide against the ground */
-                    const double scale = p.inv_depth_scale > 0 ? p.inv_depth_scale : 1.0;
+                    const double scale = src->inv_depth_scale > 0 ? src->inv_depth_scale : 1.0;
                     const double sh0 = j->view_shift[0] * scale, sh1 = j->view_shift[1] * scale, sh2 = j->view_shift[2] * scale;
                     const double *m0 = j->view_matrix[0], *m1 = j->view_matrix[1], *m2 = j->view_matrix[2];
-                    for (int v = 0; v < p.n; v++) {
-                        const remaster_v3 old = p.v[v];
-                        p.v[v] = (remaster_v3){
+                    for (int v = 0; v < src->n; v++) {
+                        const remaster_v3 old = src->v[v];
+                        dst->v[v] = (remaster_v3){
                             s2_clamp32(m0[0] * old.x + m0[1] * old.y + m0[2] * old.z + sh0),
                             s2_clamp32(m1[0] * old.x + m1[1] * old.y + m1[2] * old.z + sh1),
                             s2_clamp32(m2[0] * old.x + m2[1] * old.y + m2[2] * old.z + sh2)
                         };
                     }
-                    j->out[i] = p; S2_PATH(1);
+                    S2_PATH(1);
                     continue;
                 }
                 S2_PATH(moving ? 2 : 3);
-                for (int v = 0; v < p.n; v++) {
+                for (int v = 0; v < src->n; v++) {
                     double w[3];
-                    s2_to_world(&j->cn, &j->nr->prim[i].v[v], w);
+                    s2_to_world(&j->cn, &src->v[v], w);
                     if (moving) { double wo[3]; s2_to_world(&j->cf, &q->v[v], wo); for (int x = 0; x < 3; x++) w[x] += j->wf * (wo[x] - w[x]); }
                     else for (int x = 0; x < 3; x++) w[x] += j->off * dl[x];
-                    s2_to_view(&j->ct, w, &p.v[v]);
+                    s2_to_view(&j->ct, w, &dst->v[v]);
                 }
-                j->out[i] = p;
                 continue;
             }
         }
-        if (j->match[i] >= 0 && !(freeze_lights && p.kind != SCENE_POLYGON)) {
+        if (j->match[i] >= 0 && !(freeze_lights && src->kind != SCENE_POLYGON)) {
             S2_PATH(g_s2_path && g_s2_path[i] == 6 ? 6 : g_s2_path && g_s2_path[i] == 7 ? 4 : 5);
             const remaster_prim *q = &j->fr->prim[j->match[i]];
-            if (p.owner == 0xFFFFF7FDu) {
+            if (src->owner == 0xFFFFF7FDu) {
                 /* The rectangle uses a fixed vertex z and stores its physical depth in the scale.
                  * Interpolate the inverse depth alongside the screen-space rectangle. */
-                p.inv_depth_scale += j->wf * (q->inv_depth_scale - p.inv_depth_scale);
+                dst->inv_depth_scale += j->wf * (q->inv_depth_scale - dst->inv_depth_scale);
             }
             /* A light (a line or dot) whose first vertex moves more than F117_STAGE2_LIGHT_MAX game pixels (default 1.5) between the two steps stays where the nearer step has it: such a move is
              * a wrong partner or a near object, and blending it made the coast's lights flicker (a third more flipping pixels than the original path); the small, steady moves of far lights are blended. */
-            static double light_max = -1.0;
-            if (light_max < 0.0) { const char *e = getenv("F117_STAGE2_LIGHT_MAX"); light_max = e && *e ? atof(e) : 1.5; }
-            if (!g_stage2_mesh_key && p.kind != SCENE_POLYGON && p.n >= 1 && q->n >= 1 && light_max < 1e6) {
-                const double zr = p.v[0].z > 0 ? (double)p.v[0].z : 1.0;
-                const double mx = fabs((double)q->v[0].x - p.v[0].x), my = fabs((double)q->v[0].y - p.v[0].y);
-                if ((mx > my ? mx : my) * 256.0 > light_max * zr) { j->out[i] = p; continue; }
+            if (!g_stage2_mesh_key && src->kind != SCENE_POLYGON && src->n >= 1 && q->n >= 1 && light_max < 1e6) {
+                const double zr = src->v[0].z > 0 ? (double)src->v[0].z : 1.0;
+                const double mx = fabs((double)q->v[0].x - src->v[0].x), my = fabs((double)q->v[0].y - src->v[0].y);
+                if ((mx > my ? mx : my) * 256.0 > light_max * zr) continue;
             }
-            for (int v = 0; v < p.n && v < q->n; v++) {
-                p.v[v].x += (int32_t)floor(j->wf * ((double)q->v[v].x - p.v[v].x) + 0.5);
-                p.v[v].y += (int32_t)floor(j->wf * ((double)q->v[v].y - p.v[v].y) + 0.5);
-                p.v[v].z += (int32_t)floor(j->wf * ((double)q->v[v].z - p.v[v].z) + 0.5);
+            for (int v = 0; v < src->n && v < q->n; v++) {
+                dst->v[v].x += (int32_t)floor(j->wf * ((double)q->v[v].x - src->v[v].x) + 0.5);
+                dst->v[v].y += (int32_t)floor(j->wf * ((double)q->v[v].y - src->v[v].y) + 0.5);
+                dst->v[v].z += (int32_t)floor(j->wf * ((double)q->v[v].z - src->v[v].z) + 0.5);
             }
         }
-        j->out[i] = p;
     }
     if (part >= 0 && part < 16) {
         j->part_stat[part].proj_min = p_proj_min;
