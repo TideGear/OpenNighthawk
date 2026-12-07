@@ -157,9 +157,9 @@ static void marks(void)
     hud_overlay_map_triangle(0);
     interp_list_free(&out);interp_pairing_free(P);interp_frame_free(A);interp_frame_free(B);
 }
-static void native_arc_cells(void)
+static void smooth_arc_and_dot_pulses(void)
 {
-    enum { N=5 };
+    enum { N=9 };
     const int32_t ends[][4]={{80,114,86,117},{90,117,84,114},{94,117,100,114},
                             {105,115,108,121},{111,121,108,115},{114,121,114,116},
                             {120,116,120,116},{134,114,127,120}};
@@ -167,6 +167,7 @@ static void native_arc_cells(void)
     int32_t mark[MAP_MARKS_WORDS]={0};
     mark[MW_SEG]=0x1000;mark[MW_COUNT]=count;
     static uint8_t blank[65536];
+    memset(blank,200,sizeof blank);
     drawlist_init(&d);drawlist_set_scale(&d,N);drawlist_seed(&d,'Z',0x1000,0,blank,sizeof blank);
     hud_overlay_map_triangle(1);
     const int32_t pen=14;
@@ -174,14 +175,73 @@ static void native_arc_cells(void)
     for(int k=0;k<count;k++) {
         int32_t line[8]={0,0,0,0,0,0x1000,0,MAP_MARK_LINE_MAGIC};
         int32_t *q=mark+MW_HEAD+k*MM_N;
-        q[MM_KIND]=MAP_ARC;q[MM_COLOUR]=pen;
+        q[MM_KIND]=MAP_ARC;q[MM_KEY]=0x87BD000|k;q[MM_COLOUR]=pen;
         for(int j=0;j<4;j++) line[j]=q[MM_X0+j]=ends[k][j];
         drawlist_record(&d,'N',line,8);
     }
     drawlist_record(&d,MAP_ARCS_RECORD,mark,MW_HEAD+count*MM_N);
     const drawlist_page *p=drawlist_page_of(&d,0x1000);
-    for(int y=110*N;y<124*N;y++)for(int x=74*N;x<151*N;x++)
-        CHECK(p->hi[y*320*N+x]==p->b[y/N*320+x/N]);
+
+    static drawlist ref;
+    drawlist_init(&ref);drawlist_set_scale(&ref,N);drawlist_seed(&ref,'Z',0x1000,0,blank,sizeof blank);
+    drawlist_page *rp=drawlist_page_of(&ref,0x1000);
+    const int cl=MAP_LEFT*N,ct=MAP_TOP*N,cr=MAP_RIGHT*N,cb=MAP_BOTTOM*N;
+    for(int k=0;k<count;k++)
+        drawlist_stroke(rp,(ends[k][0]+0.5)*N,(ends[k][1]+0.5)*N,(ends[k][2]+0.5)*N,(ends[k][3]+0.5)*N,N,pen,cl,ct,cr,cb);
+    int coarse_diffs=0;
+    for(int y=110*N;y<124*N;y++)for(int x=74*N;x<151*N;x++) {
+        CHECK(p->hi[y*320*N+x]==rp->hi[y*320*N+x]);
+        if(p->hi[y*320*N+x]!=p->b[y/N*320+x/N]) coarse_diffs++;
+    }
+    CHECK(coarse_diffs>0);
+    for(int k=0;k<count;k++) {
+        int32_t line[8]={0,0,0,0,0,0x1000,0,MAP_MARK_LINE_MAGIC};
+        for(int j=0;j<4;j++) line[j]=ends[k][j];
+        drawlist_record_plain(&ref,'K',&pen,1);
+        drawlist_record_plain(&ref,'N',line,8);
+    }
+    for(int y=110;y<124;y++)for(int x=74;x<151;x++) CHECK(p->b[y*320+x]==rp->b[y*320+x]);
+    drawlist_free(&ref);
+    drawlist_free(&d);
+
+    /* Unjoined pulse dots (caller 0x8746) must stay separate dots and never join into a line. */
+    memset(mark,0,sizeof mark);
+    mark[MW_SEG]=0x1000;mark[MW_COUNT]=2;
+    const int dots[2][2]={{90,120},{96,120}};
+    for(int k=0;k<2;k++) {
+        int32_t *q=mark+MW_HEAD+k*MM_N;
+        q[MM_KIND]=MAP_ARC;q[MM_KEY]=0x8746000|k;q[MM_COLOUR]=15;
+        q[MM_X0]=q[MM_X1]=dots[k][0];q[MM_Y0]=q[MM_Y1]=dots[k][1];
+    }
+    drawlist_init(&d);drawlist_set_scale(&d,N);drawlist_seed(&d,'Z',0x1000,0,blank,sizeof blank);
+    drawlist_record(&d,MAP_ARCS_RECORD,mark,MW_HEAD+2*MM_N);
+    p=drawlist_page_of(&d,0x1000);
+    CHECK(p->hi[(120*N+N/2)*320*N+(90*N+N/2)]==15);
+    CHECK(p->hi[(120*N+N/2)*320*N+(96*N+N/2)]==15);
+    for(int x=91*N;x<96*N;x++) CHECK(p->hi[(120*N+N/2)*320*N+x]==200);
+    drawlist_free(&d);
+
+    /* MAP_ARC_BLEND moves both a joined diagonal stroke and an unjoined dot smoothly. */
+    memset(mark,0,sizeof mark);
+    mark[MW_SEG]=0x1000;mark[MW_COUNT]=2;
+    {
+        int32_t *q=mark+MW_HEAD;
+        q[MM_KIND]=MAP_ARC_BLEND;q[MM_KEY]=0x87BD001;q[MM_COLOUR]=14;
+        q[MM_X0]=80;q[MM_Y0]=114;q[MM_X1]=86;q[MM_Y1]=118;
+        q[MM_CX]=82|(114<<9);q[MM_CY]=88|(118<<9);q[MM_R]=32768;
+        q+=MM_N;
+        q[MM_KIND]=MAP_ARC_BLEND;q[MM_KEY]=0x8746001;q[MM_COLOUR]=15;
+        q[MM_X0]=q[MM_X1]=100;q[MM_Y0]=q[MM_Y1]=120;
+        q[MM_CX]=102|(120<<9);q[MM_CY]=102|(120<<9);q[MM_R]=32768;
+    }
+    drawlist_init(&d);drawlist_set_scale(&d,N);drawlist_seed(&d,'Z',0x1000,0,blank,sizeof blank);
+    drawlist_record(&d,MAP_ARCS_RECORD,mark,MW_HEAD+2*MM_N);
+    p=drawlist_page_of(&d,0x1000);
+    /* Joined diagonal at w=0.5 runs from (81.5,114.5) to (87.5,118.5); its midpoint is (84.5, 116.5). */
+    CHECK(p->hi[(116*N+N/2)*320*N+(84*N+N/2)]==14);
+    /* Dot at w=0.5 sits at cell 101 (spanning [101*N, 102*N)) rather than jumping 100->102. */
+    CHECK(p->hi[(120*N+N/2)*320*N+(101*N+N/2)]==15);
+    CHECK(p->hi[(120*N+N/2)*320*N+(100*N+1)]==200);
     hud_overlay_map_triangle(0);
     drawlist_free(&d);
 }
@@ -215,7 +275,7 @@ int main(void)
     }
     triangles();
     marks();
-    native_arc_cells();
+    smooth_arc_and_dot_pulses();
     if(!failed)puts("map marker: eight original bitmaps, transparency, exact coarse replay, fine movement and held heading pass");
     return failed!=0;
 }

@@ -1045,12 +1045,14 @@ static int far_cull(const machine_t *m, uint16_t ds, uint16_t ss, const int16_t 
     const int16_t across_word = g_allow_saved && shift == 0 && lod < 8 ? (int16_t)g_allow_saved[lod] : (int16_t)rd16(m->mem, ds, t_across);
     int16_t ax = (int16_t)((int16_t)(di + (across_word >> shift)) >> cl);
     int16_t si = (int16_t)(ax + (ax >> 2));
-    /* The game's cone (1.25 x the depth plus the allowance) is for its own 4:3 picture. An object drawn at a coarser level has only a small allowance
-     * (the lowered table, shifted down), so its cone stays at the original's and a far light in the wide margins is dropped. Widen the cone by the
-     * wide picture's factor for those objects (docs/owner-issues.md R30); F117_FAR_WIDE_ACROSS=0 restores the original cone. */
+    /* The game's cone (1.25 x the depth plus the allowance) is for its own 4:3 picture. Coarser levels have a small
+     * allowance (the lowered table, shifted down), and far_scenery lowers the table to 32600 - far_plane (2600)
+     * for own-level far picks (shift == 0) too, so far objects in the wide margins are dropped unless widened.
+     * Widen the cone by the wide picture's factor (docs/owner-issues.md R30); F117_FAR_WIDE_ACROSS=0 restores
+     * the original cone. */
     static int widen = -1;
     if (widen < 0) { const char *e = getenv("F117_FAR_WIDE_ACROSS"); widen = e ? atoi(e) : 1; }
-    if (widen && shift > 0 && g_wide_pct > 100) { int32_t w = ((int32_t)si * g_wide_pct) / 100; si = (int16_t)(w > 32767 ? 32767 : w); }
+    if (widen && g_wide_pct > 100) { int32_t w = ((int32_t)si * g_wide_pct) / 100; si = (int16_t)(w > 32767 ? 32767 : w); }
     const int16_t axx = xh < 0 ? (int16_t)-xh : xh;
     if (axx > si && !((skip & 1) && shift == 0)) CULL_FAIL(2);
     /* A raised up allowance (the wide copy) must leave room for the depth in 16 bits, as the across allowance is lowered in the far walks. */
@@ -1061,11 +1063,13 @@ static int far_cull(const machine_t *m, uint16_t ds, uint16_t ss, const int16_t 
     if (m->mem[(((uint32_t)ds << 4) + 0x368C) & 0xFFFFF] != 0) up = (int16_t)(((int16_t)((up >> 3) + ax)) >> 1);
     const int16_t ayy = yh < 0 ? (int16_t)-yh : yh;
     /* The same for the up test: the original's 3D view ends at the top of the cockpit panel, but the wide picture's margins show the world down to the
-     * bottom of the screen, so a far object below the old view's edge was dropped there (R30, lower margins). Percent of the up cone for coarser-level
-     * objects in a wide picture: F117_FAR_WIDE_UP (default 400. Measured on the owner's flights, 7 Nov: 300 and 600 are identical to 400 on one session, 200 loses 93 pixels on the other, 100 loses more; the ceiling is the 16-bit sum with the depth; 100 = the game's cone; shown to add the missing lower-margin lights, docs/owner-issues.md R30). */
+     * bottom of the screen, so a far object below the old view's edge (including own-level far picks at shift == 0 since far_scenery caps the table at
+     * 32600 - far_plane) was dropped there (R30, lower margins). Percent of the up cone for wide pictures: F117_FAR_WIDE_UP (default 400. Measured on
+     * the owner's flights, 7 Nov: 300 and 600 are identical to 400 on one session, 200 loses 93 pixels on the other, 100 loses more; the ceiling is
+     * the 16-bit sum with the depth; 100 = the game's cone; shown to add the missing lower-margin lights, docs/owner-issues.md R30). */
     static int widen_up = -1;
     if (widen_up < 0) { const char *e = getenv("F117_FAR_WIDE_UP"); widen_up = e ? atoi(e) : 400; if (widen_up < 100) widen_up = 100; }
-    if (widen_up > 100 && shift > 0 && g_wide_pct > 100) { int32_t u = ((int32_t)up * widen_up) / 100; up = (int16_t)(u > 32767 ? 32767 : u); }
+    if (widen_up > 100 && g_wide_pct > 100) { int32_t u = ((int32_t)up * widen_up) / 100; up = (int16_t)(u > 32767 ? 32767 : u); }
     if (ayy > up && !((skip & 2) && shift == 0)) CULL_FAIL(3);
     const int16_t metric = (int16_t)(((int16_t)(axx + ayy) >> 2) + di);
     if (!((skip & 4) && shift == 0) && metric > (int16_t)rd16(m->mem, ds, 0x48E6)) CULL_FAIL(4);

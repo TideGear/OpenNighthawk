@@ -8,15 +8,13 @@ Preserve DOS F-117A Nighthawk Stealth Fighter 2.0 in a lockstep-verified Windows
 
 Start at the stopping point in [handoff.md](../handoff.md), which keeps tasks, settings and evidence; reconcile dated notes with code.
 
-**Renderer gate green.** `gate_20261207_lossless_opts` (`F117_FLAT_UNSCALE=0`) passed alone (`GATE-PASS`, `84385B8B...`); `34/34` ONTests & PresentMon `frozen\` match. See [renderer-audit.md](renderer-audit.md) for `F117_FLAT_UNSCALE` and A3 traces.
+**Renderer gate green.** Build `3FB2D7B7...` passed `gate_20261207_mtn_map_arcs` (`dd47aec12ff0547b`, `805/805 + 57/57` CTests, `func_lockstep` `2,600` routines / `5,615,865` states / `0` mismatching, `12/12` host acceptance, `0` live CPU/GPU diffs, and `12/12` guard streams byte-identical after LF restore + 127-row R70 proof); `ONTests` & PresentMon `frozen/` match.
+
+**7 Dec R70/R90 fixes.** `draw_map_arc` now draws smooth vector strokes (`0x87BD`) while keeping dot pulses (`0x8746`, `join == 0`) as crisp dots; `far_cull` widens own-level (`shift == 0`) wide-margin cones, restoring bottom-left coastal mountains (`airair` `5,610M`). Review sheets in `Desktop/ONShots`.
 
 **Other open rows** in [owner-issues.md](owner-issues.md), adding no cost 4K/60 cannot carry. Prove each by "Picture correctness" and run `private/step6/gate.sh` alone. Review clips are headless.
 
-**R70 & R70/busy review.** R70 warning interpolation clips and `20261206-busy-green-terrain-flicker-before-after.png` await owner review ([motion audit](renderer-motion-audit.md#r70-cockpit-map-warning-strokes)).
-
-**Replay checks.** R88 takes held IRQ0 at a device event. Build `84385B8B...` passed `805/805 + 57/57` CTests, `63/63` route pairs, and `func_lockstep` (2,600 routines, 5,615,865 states, 0 mismatches). See [parity audit](parity-audit.md) and [sound-code proof](sound-code-proof.md).
-
-**Remastered 4K/60+.** Fused `hw_resolve` into `replace_hw_tex.hlsl`, `edge` bbox scissor, dual-set all-PSO warmup, inline `s2_clamp32`, in-place Stage-2 blend, partial `gpu_trace_rec` init, and LSD radix pair sort cut `airair` `p50` to `5.39 ms` (`p95 11.82 ms`, `7G p95 15.93 ms`, `0` self-caused `>33 ms` across hidden 7-flight runs, `24/24` 4K captures). **R39 stays open** awaiting quiet `<3%` bg PresentMon confirmation ([GPU compositor audit](gpu-compositor.md)).
+**Remastered 4K/60+.** Quiet PresentMon `-Mode quick` on `84385B8B...` (`bg 1.67–2.54%`) qualified all 4 flights on try #1: `0` drops across `113,689` frames, `0` multi-frame stalls outside Tab readbacks, `1` mid-flight `33.3 ms` miss in 32 min, and `MsGPUActive` post-5s `p50 6.41–6.61 / p99 6.83–6.98 ms`. **R39 stays open** awaiting full quiet + loaded 7-flight confirmation ([GPU compositor audit](gpu-compositor.md)).
 
 **Baseline.** The DOS loop and Phase 1 translation are established; their parity gates are regression checks.
 

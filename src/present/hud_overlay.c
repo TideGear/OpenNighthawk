@@ -384,49 +384,26 @@ static int draw_map_arrow(drawlist *d, const int32_t *v, int n)
     return 1;
 }
 
-/* The graphics library sorts by x and rounds half steps on the minor axis up.
- * Store the cells in the caller's endpoint order so neighbouring chords share
- * their endpoints even when one is rasterized backwards. */
-static int map_arc_cells(int x0, int y0, int x1, int y1, int cells[MAP_RIGHT - MAP_LEFT])
-{
-    const int reverse = x1 < x0;
-    const int x = reverse ? x1 : x0, y = reverse ? y1 : y0;
-    const int dx = abs(x1 - x0), dy = abs(y1 - y0);
-    const int sy = (reverse ? y0 < y1 : y1 < y0) ? -1 : 1;
-    const int steep = dx < dy, major = steep ? dy : dx, minor = steep ? dx : dy;
-    if (major >= MAP_RIGHT - MAP_LEFT) return 0;
-    int step = 0, error = -(major + 1) / 2;
-    for (int k = 0; k <= major; k++) {
-        const int px = x + (steep ? step : k), py = y + sy * (steep ? k : step);
-        cells[reverse ? major - k : k] = px | (py << 9);
-        error += minor;
-        if (error >= 0) { error -= major; step++; }
-    }
-    return major + 1;
-}
-
+/* Cockpit map warning marks from VGAME 8719h: joined segments (caller 87BDh)
+ * draw as smooth high-resolution strokes clipped to the map window, while
+ * unjoined pulses (caller 8746h, join == 0) remain individual dots. */
 static void draw_map_arc(const canvas *c, const int32_t *q, int width, int cl, int ct, int cr, int cb)
 {
-    int a[MAP_RIGHT - MAP_LEFT], b[MAP_RIGHT - MAP_LEFT];
-    const int na = map_arc_cells(q[MM_X0], q[MM_Y0], q[MM_X1], q[MM_Y1], a);
     const int blend = q[MM_KIND] == MAP_ARC_BLEND && q[MM_R] > 0;
-    const int nb = blend ? map_arc_cells(q[MM_CX] & 511, q[MM_CX] >> 9, q[MM_CY] & 511, q[MM_CY] >> 9, b) : na;
-    if (!na || !nb) return;
-    const int last = (na > nb ? na : nb) - 1;
-    const double w = blend ? q[MM_R] / 65536.0 : 0, inset = (c->n - width) / 2.0;
-    int ia = 0, ib = 0, ea = last / 2, eb = last / 2;
-    for (int k = 0; k <= last; k++) {
-        /* Walk both native lines from the same end. A shorter line can repeat
-         * a cell, so every pair of successive samples remains neighbours. */
-        const int aa = a[ia], bb = blend ? b[ib] : aa;
-        const double x = ((aa & 511) + ((bb & 511) - (aa & 511)) * w) * c->n + inset;
-        const double y = ((aa >> 9) + ((bb >> 9) - (aa >> 9)) * w) * c->n + inset;
-        fill_rect(c, x, y, x + width, y + width, q[MM_COLOUR], cl, ct, cr, cb);
-        ea += na - 1;
-        eb += nb - 1;
-        if (ea >= last) { ea -= last; ia++; }
-        if (eb >= last) { eb -= last; ib++; }
+    const double w = blend ? q[MM_R] / 65536.0 : 0.0;
+    const double ax0 = q[MM_X0], ay0 = q[MM_Y0], ax1 = q[MM_X1], ay1 = q[MM_Y1];
+    const double bx0 = blend ? (q[MM_CX] & 511) : ax0, by0 = blend ? (q[MM_CX] >> 9) : ay0;
+    const double bx1 = blend ? (q[MM_CY] & 511) : ax1, by1 = blend ? (q[MM_CY] >> 9) : ay1;
+    const double x0 = (ax0 + (bx0 - ax0) * w + 0.5) * c->n;
+    const double y0 = (ay0 + (by0 - ay0) * w + 0.5) * c->n;
+    const double x1 = (ax1 + (bx1 - ax1) * w + 0.5) * c->n;
+    const double y1 = (ay1 + (by1 - ay1) * w + 0.5) * c->n;
+    if ((q[MM_KEY] >> 12) == 0x8746 || (x0 == x1 && y0 == y1)) {
+        const double h = width / 2.0;
+        fill_rect(c, x0 - h, y0 - h, x0 + h, y0 + h, q[MM_COLOUR], cl, ct, cr, cb);
+        return;
     }
+    thick_line(c, x0, y0, x1, y1, width, q[MM_COLOUR], cl, ct, cr, cb);
 }
 
 /* Every moving mark on the cockpit map, on the display, in the order the game draws them, the player's marker last.
