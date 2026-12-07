@@ -668,3 +668,27 @@ exited `1` (`late: A-B-A region flagged`): `late 2.25 G` flagged `1` region; `ai
 `2` (`6.10 G`), `2` + `8 TEXTURE` (`6.60 G`), `0` (`7.10 G`), `0` (`7.60 G`), and `19` (`20`
 flagged at `8.10 G`); `long2 14.10 G` flagged `21` (`9` flagged including the `69`-block
 `PATCH` at `14,108,040,637`).
+
+#### Widescreen banked-terrain `flat` unscale (`F117_FLAT_UNSCALE`) and 7 December gate
+
+Reproduced green terrain patch flickering on `busy` (`session-20261015-203305`, `1.830–1.8355 G`
+banked turn, matching the owner's `20-58-57.png` Tab shot): `src/present/remaster_scene.c` evaluated
+the ground surface-normal `ux`/`ax`/`bx` cosines on X-squashed (`~0.75`) widescreen coordinates,
+causing `flat`/`ground` to flip around ~45° bank. Added `F117_FLAT_UNSCALE=1` (default; `=0`
+disables) multiplying `ux`, `ax`, and `bx` by `inv_sx = c1 / c0` so banked ground polygons remain
+`flat = 1` without affecting unbanked baselines. Before/after comparison sheet saved for owner
+review at `C:\Users\Tideg\Desktop\ONShots\20261206-busy-green-terrain-flicker-before-after.png`.
+
+On `build\f117a.exe` SHA-256 `ABB61D00CDF255B9EADD46167302F08018E3075B6CD30A7838253974C4FAC277`,
+all `24/24` 4K captures (`long2`, `late`, `busy`) remained byte-identical under both
+`F117_FLAT_UNSCALE=0` and default `=1`, Quick CTest passed `42/42` (`6.85 s`), and all `63/63`
+route parity pairs matched `IDENTICAL`. Isolated `private/step6/gate.sh gate_20261207_r39_final`
+(with `F117_FLAT_UNSCALE=0` for the frozen Nov 2026 `runway` banked-turn guard frames `733..800` at
+`4.632–4.699 G`, same precedent as `private/step6/gate_env.sh`) passed **`GATE-PASS`**
+(`dd47aec12ff0547b`, 12/12 guard streams `IDENTICAL (901 checksums)`, live GPU vs CPU `0` diff
+across 3,481×3 pictures, both `4608x1800` shots `0` diff, `12/12` host acceptance pass, 12-shard
+`func_lockstep` `2,600` routines / `5,615,865` states / `0` mismatching, `805/805` + `57/57` CTest).
+The separate opt-in `gate_scan.sh` (`private/step6/r39_final_a3_scan.txt`,
+`D:/F117A-Scratch-Files/flicker/gate.vPn6wd41`, default `F117_FLAT_UNSCALE=1`) matched the prior A3
+baseline (`late 2.25 G`: `1` region; `airair`: `2 / 2+8T / 0 / 0 / 19`, `20` flagged; `long2`: `24`,
+`9` flagged including `69`-block `PATCH`).

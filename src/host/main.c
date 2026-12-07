@@ -3960,7 +3960,9 @@ int main(int argc, char **argv)
                         }
                         int ka = -1, kb = -1, kp = -1;
                         for (int k = 0; k < 4; k++) { if (g_s2.seq[k] == plan.older) ka = k; if (g_s2.seq[k] == plan.newer) kb = k; }
-                        if ((ka < 0 || kb < 0) && !g_s2.job && g_s2.finished == 0) {
+                        static int s2_start_hold = -1;
+                        if (s2_start_hold < 0) { const char *e = getenv("F117_STAGE2_START_HOLD"); s2_start_hold = e && atoi(e) != 0; }
+                        if (!s2_start_hold && (ka < 0 || kb < 0) && !g_s2.job && g_s2.finished == 0) {
                             /* the start: the two scenes of this interval at once, as the legacy copy would make them */
                             drawlive_plan p0 = plan, p1 = plan;
                             p0.t = 0.0; p1.t = 1.0;
@@ -3999,11 +4001,15 @@ int main(int argc, char **argv)
                                     ka = xa; kb = xb;
                                     if (hold) { use_t = 1.0; g_s2.held++; } else { use_t = 1.0 + plan.t; if (use_t > 1.5) use_t = 1.5; g_s2.extrap++; }
                                 }
-                            } else if (have_scenes) {            /* no pairing exists at all (the start): made now */
-                                const double pr0 = (double)SDL_GetTicksNS() / 1e6;
-                                if (remaster_stage2_pair(g_s2.pairs[2], g_s2.sc[ka], g_s2.sc[kb])) { kp = 2; g_s2.pa[2] = plan.older; g_s2.pb[2] = plan.newer; g_s2.pvalid[2] = 1; ok = 1; }
-                                g_s2.pair_ms += (double)SDL_GetTicksNS() / 1e6 - pr0; g_s2.pairs_made++;
-                                c_pair = (double)SDL_GetTicksNS() / 1e6 - pr0;
+                            } else if (have_scenes) {            /* no pairing exists at all (the start): launch on the pairing thread under start_hold, else build synchronously */
+                                if (s2_start_hold) {
+                                    s2_pair_launch();
+                                } else {
+                                    const double pr0 = (double)SDL_GetTicksNS() / 1e6;
+                                    if (remaster_stage2_pair(g_s2.pairs[2], g_s2.sc[ka], g_s2.sc[kb])) { kp = 2; g_s2.pa[2] = plan.older; g_s2.pb[2] = plan.newer; g_s2.pvalid[2] = 1; ok = 1; }
+                                    g_s2.pair_ms += (double)SDL_GetTicksNS() / 1e6 - pr0; g_s2.pairs_made++;
+                                    c_pair = (double)SDL_GetTicksNS() / 1e6 - pr0;
+                                }
                             }
                         }
                         {   /* F117_STAGE2_TRACE=CLOCK (diagnostic): every picture from that clock: which pairing it shows and at what t (proper = this interval's own pairing; extrap = the previous interval's at t above 1; held = the newest pairing at its end) */
@@ -4076,8 +4082,8 @@ int main(int argc, char **argv)
                             g_s2.blend_ms += (double)SDL_GetTicksNS() / 1e6 - bl0; g_s2.blend_n++; g_s2.blended++;
                             c_blend = (double)SDL_GetTicksNS() / 1e6 - bl0;
                             plan.stage2 = 1; plan.rerun_ready = 0; plan.rerun_inline = 0;
-                        } else { S2EV("no blend: ok %d ka %d kb %d kp %d older %llu newer %llu job %d finished %u\n", ok, ka, kb, kp, (unsigned long long)plan.older, (unsigned long long)plan.newer, g_s2.job, g_s2.finished); static int start_hold = -1; if (start_hold < 0) { const char *e = getenv("F117_STAGE2_START_HOLD"); start_hold = e && atoi(e) != 0; }
-                            if (start_hold && plan.kind == PLAN_BETWEEN) {   /* no scene pair yet: show the nearer step's own finished picture and let the copy job go on in its slices, instead of finishing it here and taking the legacy copy */
+                        } else { S2EV("no blend: ok %d ka %d kb %d kp %d older %llu newer %llu job %d finished %u\n", ok, ka, kb, kp, (unsigned long long)plan.older, (unsigned long long)plan.newer, g_s2.job, g_s2.finished);
+                            if (s2_start_hold && plan.kind == PLAN_BETWEEN) {   /* no scene pair yet: show the nearer step's own finished picture and let the copy job go on in its slices, instead of finishing it here and taking the legacy copy */
                                 plan.kind = plan.t >= 0.5 ? PLAN_NEWER : PLAN_OLDER; plan.rerun_ready = 0; plan.rerun_inline = 0;
                             } else {
                             if (g_s2.job) { g_coll = g_s2.scene; while (!drawlive_scene_step(&g_live, ~0ull)) {} g_coll = NULL; s2_job_done(); }      /* the legacy copy needs the copy machine free */
@@ -4204,6 +4210,7 @@ int main(int argc, char **argv)
                 show = tex_fine;
             }
         } else if (want_start_hold && g_vgame_start_hold) {
+            if (g_gpu && !g_pw_pending && !g_pw.busy) gpu_compose_warmup_pass(g_gpu);
             w = g_hold_w; h = g_hold_h; show = tex;
         } else {
             const uint64_t blink_ns = (paused ? pause_began : SDL_GetTicksNS()) - paused_ns;

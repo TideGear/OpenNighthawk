@@ -62,6 +62,7 @@ void gpu_compose_set_rows(gpu_compose *g, uint64_t key, int w, int y0, int y1);
  * gpu_compose_last_written names. gpu_compose_make_targets returns 1 on success; gpu_compose_target(g, i) the i-th texture. With targets set, finish may be given a NULL wide_out
  * to skip the readback; with both, the readback still happens (verification). gpu_compose_read_target downloads the last written one as 0xAARRGGBB words (verification only). */
 int gpu_compose_make_targets(gpu_compose *g, int w, int h);
+void gpu_compose_warmup_pass(gpu_compose *g);
 struct SDL_GPUTexture *gpu_compose_target(gpu_compose *g, int i);
 int gpu_compose_last_written(const gpu_compose *g);
 int gpu_compose_read_target(gpu_compose *g, uint32_t *out);

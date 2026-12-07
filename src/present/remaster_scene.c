@@ -441,17 +441,20 @@ int remaster_scene_add_at(remaster_scene *s, const uint8_t *dsp, const uint8_t *
          * polygon has a cosine of at least 0.9727 (13.4 degrees: runways, aprons, roads, sea, desert tiles), the hill models 10 and 11 at most 0.9627
          * (15.7 degrees); the old 0.9 (25.8 degrees) took the hills for ground, so far scenery and its lights showed through a near ridge
          * (a ground object never hides what stands on it). F117_FLAT_COS=0.9 the old way. */
-        static double level_cos = -1.0; static int flat_log = -1;
-        if (level_cos < 0.0) { const char *e = getenv("F117_FLAT_COS"); level_cos = e ? atof(e) : 0.9677; const char *l = getenv("F117_FLAT_LOG"); flat_log = l ? atoi(l) : 0; }
+        static double level_cos = -1.0; static int flat_log = -1, flat_unscale = -1;
+        if (level_cos < 0.0) { const char *e = getenv("F117_FLAT_COS"); level_cos = e ? atof(e) : 0.9677; const char *l = getenv("F117_FLAT_LOG"); flat_log = l ? atoi(l) : 0; const char *u = getenv("F117_FLAT_UNSCALE"); flat_unscale = !(u && atoi(u) == 0); }
         int all_level = 0, polygons = 0;
         double min_cos = 1.0;
-        const double ux = camera[3 * axis], uy = camera[3 * axis + 1], uz = camera[3 * axis + 2];
+        const double c0 = sqrt((double)camera[0] * camera[0] + (double)camera[3] * camera[3] + (double)camera[6] * camera[6]);
+        const double c1 = sqrt((double)camera[1] * camera[1] + (double)camera[4] * camera[4] + (double)camera[7] * camera[7]);
+        const double inv_sx = (flat_unscale && c0 > 0.0 && c1 > 0.0) ? (c1 / c0) : 1.0;
+        const double ux = (double)camera[3 * axis] * inv_sx, uy = (double)camera[3 * axis + 1], uz = (double)camera[3 * axis + 2];
         const double ul = sqrt(ux * ux + uy * uy + uz * uz);
         for (size_t i = frame_start; i < f->n; i++) {
             remaster_prim *p = &f->prim[i];
             if (p->kind != SCENE_POLYGON || p->n < 3 || ul <= 0.0) continue;
-            const double ax = (double)p->v[1].x - p->v[0].x, ay = (double)p->v[1].y - p->v[0].y, az = (double)p->v[1].z - p->v[0].z;
-            const double bx = (double)p->v[2].x - p->v[0].x, by = (double)p->v[2].y - p->v[0].y, bz = (double)p->v[2].z - p->v[0].z;
+            const double ax = ((double)p->v[1].x - p->v[0].x) * inv_sx, ay = (double)p->v[1].y - p->v[0].y, az = (double)p->v[1].z - p->v[0].z;
+            const double bx = ((double)p->v[2].x - p->v[0].x) * inv_sx, by = (double)p->v[2].y - p->v[0].y, bz = (double)p->v[2].z - p->v[0].z;
             const double nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
             const double nl = sqrt(nx * nx + ny * ny + nz * nz);
             polygons++;
