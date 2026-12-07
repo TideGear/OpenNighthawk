@@ -14,7 +14,7 @@ Start at the stopping point in [handoff.md](../handoff.md), which keeps tasks, s
 
 **Other open rows** in [owner-issues.md](owner-issues.md), adding no cost 4K/60 cannot carry. Prove each by "Picture correctness" and run `private/step6/gate.sh` alone. Review clips are headless.
 
-**Remastered 4K/60+.** Quiet PresentMon `-Mode quick` on `84385B8B...` (`bg 1.67–2.54%`) qualified all 4 flights on try #1: `0` drops across `113,689` frames, `0` multi-frame stalls outside Tab readbacks, `1` mid-flight `33.3 ms` miss in 32 min, and `MsGPUActive` post-5s `p50 6.41–6.61 / p99 6.83–6.98 ms`. **R39 stays open** awaiting full quiet + loaded 7-flight confirmation ([GPU compositor audit](gpu-compositor.md)).
+**Remastered 4K/60+ (R39 closed, owner 7 Dec).** Quiet PresentMon `-Mode quick` on `84385B8B...` (`bg 1.67–2.54%`) qualified all 4 flights on try #1 (`0` drops across `113,689` frames, `0` multi-frame stalls outside Tab readbacks, `1` mid-flight `33.3 ms` miss in 32 min, `MsGPUActive` post-5s `p50 6.41–6.61 / p99 6.83–6.98 ms`); post-R90 `airair` `5.5–6.0 G` unsynced 4K `max 16.25 ms` (`0 >16.7`). Owner waived the 42-run visible matrix and 0.16 s 3D-entry ticks and closed **R39** ([GPU compositor audit](gpu-compositor.md)).
 
 **Baseline.** The DOS loop and Phase 1 translation are established; their parity gates are regression checks.
 
