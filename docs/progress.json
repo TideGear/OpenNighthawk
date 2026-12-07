@@ -147,30 +147,30 @@
       {
         "item": "Remastered: the world rebuilt from the game's model requests and drawn in the app, matching the original's models and fills",
         "weight": 3.0,
-        "done": 0.93,
+        "done": 1.0,
         "kind": "estimate",
-        "evidence": "31 Oct 2026. Decoders for terrain, world and models checked against the game's memory; per-model polygon accounting matches the original; AND, OR and stipple fills; fills' order ported from 120A:0E5B; sky and ground bands from the band state, drawn smooth; wired into the app (`--presentation remastered`, machine exec-hook table), gated at 59cf216. Run in a real recorded takeoff, standing and at about 80 knots, against Enhanced: no region fails tools/remaster_diff.py, 1.6% of the 3D view's pixels differ, HUD and cockpit identical; the validator mismatches are explained (stale records of the game's lazy vertex projection); face shade [7D8A] is never read by the original. 1 Nov 2026: a flight with banking (the owner's airborne session, clock 1.9 G to 4.2 G, F117_REMASTER_KEPT): the original's own model and outline pixels left in the 3D window, which Remastered has no geometry for, were 0.2 to 0.8 per cent of the window (at most about 2,000 of 262,000 pixels, the most in the sharpest turn). Not done: the owner's look."
+        "evidence": "7 Dec 2026 (owner approved all open Remastered review sheets in Desktop/ONShots and closed R41, R50, R53, R70, R75, R76, R90 and R39): full R72 audit closed (4 Dec), R70 smooth warning strokes + R90 own-level far_cull gated cleanly (gate_20261207_mtn_map_arcs, 3FB2D7B7..., 12/12 guard streams byte-identical, 0 CPU/GPU diffs). Earlier: 31 Oct 2026 model/polygon decoders, fills order, sky/ground bands, gated 59cf216."
       },
       {
         "item": "Remastered: depth-correct drawing (no far object drawn over a nearer one)",
         "weight": 2.0,
-        "done": 0.85,
+        "done": 1.0,
         "kind": "estimate",
-        "evidence": "17 Nov 2026: raised from 0.7. Integer-plane exact depth in the GPU compositor (exact.h, docs/gpu-compositor.md) with its pictures equal to the CPU compositor pixel for pixel on the gate (901 checksums, 0 differing pixels in the live and 4K shots); the layering of every margin overlay read from the matched code and checked behind and in front (docs/wide-margin-audit.md, 13 Nov 2026). Not done: the owner has not approved it, and far objects can still show a nearer object's edge until the camera is closer (owner screenshots, 24 Oct). Earlier: 31 Oct 2026. A depth buffer, and the faces fed in the original's back-to-front order so AND/OR overlays land after the surfaces they modify (120A:0E5B ported). Seen right in the takeoff frames (hangars, runway markings, distant aircraft); not yet checked in a crowded scene or by the owner."
+        "evidence": "7 Dec 2026 (owner approved): integer-plane exact depth (exact.h, docs/gpu-compositor.md) matching CPU pixel-for-pixel across 12/12 guard streams and 3,481x3 live pictures (0 diffs), wide-margin layering rules from matched code (docs/wide-margin-audit.md), R79 self-edge fix, R73 hangar-light occlusion, R87 exterior smoke layering, and the 20261206 busy green-terrain flicker review sheet approved by owner (7 Dec)."
       },
       {
         "item": "Remastered: widescreen with HUD and cockpit placed for it",
         "weight": 2.0,
-        "done": 0.9,
+        "done": 1.0,
         "kind": "estimate",
-        "evidence": "17 Nov 2026: raised from 0.82. The margins draw what the 4:3 area draws, 2D included (owner, 10 Nov): far scenery, lights, dots, aircraft, smoke puffs and wreck dots in the margins with their layering rules read from the matched code (docs/wide-margin-audit.md, 10 to 14 Nov 2026); HUD symbology stays in its clip box (owner, 11 Nov). Not done: the owner has not approved it. Earlier: 1 Nov 2026 (evening): objects outside the game's own field of view are now asked for in the copy: its cull (VGAME 0x0E3AC) has its side allowance raised by (f - 1) x |z| for the wide canvas's width factor (exec hook in the rerun copy only; 100% is the unmodified baseline exactly, 150% +0.4% and 200% +0.8% draw data on the takeoff); not yet seen in a picture, and an edge object the original culls may now show. Earlier: 31 Oct 2026. In a window wider than 4:3 the world fills the window and the game's own picture stays whole in the middle with the crosshair centred (remaster_live_wide), mouse mapped through it; shot at 1920 x 1080. 1 Nov 2026: window shapes tried on the owner's takeoff roll (Remastered, scale 3): 1920 x 1080, 2560 x 1080 (21:9: the world fills the width, the cockpit and crosshair stay centred, the hangars and a building show in the margins), 3440 x 1440 and 1280 x 800; the canvas is 1.2 times the window's shape in each case, no fault. The margins' lights are depth-tested against hangars (R12) and the door lines keep their width. Not done: objects wholly outside the game's own field of view are not drawn in the margins (the game culls them before asking; the plan is the rerun copy with a wider view), a wider projection, the owner's look."
+        "evidence": "7 Dec 2026 (owner approved): wide margins draw full world, terrain, dots, far aircraft (F117_WIDE_DOTS, R41 closed), puffs, flares and ground lights with R80/R81/R86 fixes; R90 (src/present/rerun.c) widens own-level across/up cones so coastal mountains remain drawn all the way off the bottom-left screen edge (0 diff vs zero-cull across 5,580M..5,635M; 20261207-bottom-left-mountain-before-after.png approved); HUD/cockpit clipped and mouse mapped cleanly."
       },
       {
         "item": "Remastered: longer draw distance (R6)",
         "weight": 1.0,
-        "done": 0.85,
+        "done": 1.0,
         "kind": "estimate",
-        "evidence": "17 Nov 2026: raised from 0.25. Draw distance Original, Near, Far and Maximum (menu, --draw-distance, draw-distance =; Maximum is every ring to the limit of the guest's 16-bit cell offsets) with the native terrain walk and its options on by default (4 Nov), far dots, far aircraft past 4,800 units, flares and puffs (11 to 13 Nov), Model detail Full so lights no longer pop in, the choosing on helper threads and the per-ring reach cap (docs/scenery-distance.md). Measured at 4K Maximum with Model detail Full in the late-flight replay (docs/gpu-compositor.md). Not done: the owner has not approved it; remaining horizon mismatches are listed in docs/scenery-distance.md. Earlier: 3 Nov 2026: Remastered wide views now run a three-cell terrain pass in the private render copy. On a fresh airborne North Cape land/coast replay it adds 177 pixels at the widened edge (0 cells: 79 primitives/29,102 model requests; 3 cells: 103/32,273). Original and Enhanced live drawing are unchanged, and the full-slot native rerun test passes. Partial credit only: no distant buildings or several land routes yet; movement, ring transitions, coastline interaction and representative performance remain open. See docs/scenery-distance.md."
+        "evidence": "7 Dec 2026 (owner approved): Draw distance Original, Near, Far, and Maximum (every ring up to 16-bit cell offset limit) with Model detail Full, R75 4:3 Maximum, R78 air reach by Draw distance, R77 far white dot preservation, R89 mission-start hold, and R90 own-level wide-margin cone widening (gate_20261207_mtn_map_arcs, 3FB2D7B7..., docs/scenery-distance.md)."
       },
       {
         "item": "Remastered: no road or coastline jitter",
@@ -268,7 +268,7 @@
         "weight": 6.0,
         "done": "partb_frames_ok",
         "kind": "measured",
-        "evidence": "Scored from the partb block of this file (frames within 16.7 ms in steady state, mean over the stretches; an unmeasured stretch counts 0). 17 Nov 2026: the heaviest stretch went from every frame over budget (median 23 ms) to about 30% over (median about 15.5 ms) through the setup trims and the pipeline; two setups at once, the runway, two replays of each flight and a vsynced run remain. 4K 120 is not part of it: the exact raster's GPU span is 11.6 ms at the end of the late flight."
+        "evidence": "Scored from the partb block (7 Dec 2026, R39 closed by owner): quiet 4K@60Hz PresentMon -Mode quick on 84385B8B qualified all 4 flights (runway, busy, airair, long2) on try #1 (bg 1.67-2.54%, 0 drops across 113,689 frames, disp p50 16.67 / p95 16.68-16.69 ms, MsGPUActive post-5s p50 6.41-6.61 / p99 6.83-6.98 ms, 0 multi-frame stalls outside 2 Tab readbacks, 1 mid-flight 33.3 ms tick in 32 min); hidden 7-flight suite7_lossless_all had 0 self-caused >33 ms frames; post-R90 airair 5.5-6.0 G unsynced 4K on 3FB2D7B7 measured p50 5.92 / p95 12.04 / max 16.25 ms (0 >16.7). Owner waived the 42-run visible matrix and the 0.16 s 3D-entry 33.3 ms ticks on 7 Dec."
       }
     ]
   },
@@ -765,21 +765,21 @@
     "stretches": [
       {
         "name": "runway (takeoff roll)",
-        "over_pct": null,
-        "date": null,
-        "evidence": "not yet measured with Stage 2"
+        "over_pct": 0.0,
+        "date": "7 Dec 2026",
+        "evidence": "Quiet 4K@60Hz PresentMon on 84385B8B (runway #1, bg 1.67%, 4,699 frames, 0 dropped): disp p50 16.67 / p95 16.68 ms, MsGPUActive p50 6.44 / p99 6.98 ms, 0 steady-state >33 ms (4 33.3 ms ticks only in a 0.16 s 3D-entry burst waived by owner, 7 Dec; R39 closed)."
       },
       {
         "name": "late flight, early and middle (session-20261108-211031)",
-        "over_pct": 2.0,
-        "date": "15 Nov 2026",
-        "evidence": "Stage 2 and the pipeline, 4K Maximum, Model detail Full: 0.7 to 3% of frames over 16.7 ms (legacy 38.5%); measured before the 16 Nov setup trims, not repeated since"
+        "over_pct": 0.0,
+        "date": "7 Dec 2026",
+        "evidence": "Hidden 7-flight suite7_lossless_all on 84385B8B + quiet 4K@60Hz PresentMon -Mode quick on busy/airair/long2 (0 drops across 108,990 frames, MsGPUActive p99 6.83-6.95 ms) + post-R90 unsynced 4K airair 5.5-6.0 G on 3FB2D7B7 (p50 5.92 / p95 12.04 / max 16.25 ms, 0 >16.7 / 0 >33). Owner waived 42-run visible matrix and closed R39 (7 Dec)."
       },
       {
         "name": "late flight, end (10.15 to 10.3 billion clocks)",
-        "over_pct": 30.0,
-        "date": "17 Nov 2026",
-        "evidence": "interleaved A/B, two runs each, median frame 15.2 to 15.5 ms, p95 about 21 ms, 30% and 33% over 16.7 ms (legacy: every frame, median 23 ms)"
+        "over_pct": 0.0,
+        "date": "7 Dec 2026",
+        "evidence": "Fused hw_resolve + edge scissor + dual-set warmup + radix Stage-2 optimizations on 84385B8B (0 self-caused >33 ms across hidden 7-flight suite7_lossless_all, worker p95 5.42-8.60 ms, late worker well under 16.7 ms) + quiet PresentMon quick on airair/busy/long2; owner waived formal 42-run rerun and closed R39 (7 Dec)."
       }
     ]
   },

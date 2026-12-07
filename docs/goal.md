@@ -10,7 +10,7 @@ Start at the stopping point in [handoff.md](../handoff.md), which keeps tasks, s
 
 **Renderer gate green.** Build `3FB2D7B7...` passed `gate_20261207_mtn_map_arcs` (`dd47aec12ff0547b`, `805/805 + 57/57` CTests, `func_lockstep` `2,600` routines / `5,615,865` states / `0` mismatching, `12/12` host acceptance, `0` live CPU/GPU diffs, and `12/12` guard streams byte-identical after LF restore + 127-row R70 proof); `ONTests` & PresentMon `frozen/` match.
 
-**7 Dec R70/R90 fixes.** `draw_map_arc` now draws smooth vector strokes (`0x87BD`) while keeping dot pulses (`0x8746`, `join == 0`) as crisp dots; `far_cull` widens own-level (`shift == 0`) wide-margin cones, restoring bottom-left coastal mountains (`airair` `5,610M`). Review sheets in `Desktop/ONShots`.
+**7 Dec R70/R90 & review sign-off.** `draw_map_arc` draws smooth vector strokes (`0x87BD`) while keeping dot pulses (`0x8746`, `join == 0`) as dots; `far_cull` widens own-level (`shift == 0`) wide-margin cones (`airair` `5,610M`). Owner approved `ONShots` review sheets and closed `R41`, `R50`, `R53`, `R70`, `R75`, `R76`, `R90`, and the `busy` flicker fix (7 Dec).
 
 **Other open rows** in [owner-issues.md](owner-issues.md), adding no cost 4K/60 cannot carry. Prove each by "Picture correctness" and run `private/step6/gate.sh` alone. Review clips are headless.
 
