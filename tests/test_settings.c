@@ -55,6 +55,20 @@ int main(void)
         CHECK(!strcmp(settings_value(&s, find("crt-brightness")), "130"));
         CHECK(!strcmp(settings_value(&s, find("crt-curve")), "subtle"));
     }
+    /* subtitle look and the screenshot message are live Video rows: defaults auto / bottom / yes, and the file's values are read */
+    {
+        const setting_def *defs = settings_defs(NULL);
+        const char *const keys[] = { "subtitle-size", "subtitle-position", "screenshot-note" };
+        for (unsigned k = 0; k < 3; ++k) { const int idx = find(keys[k]); CHECK(idx >= 0 && defs[idx].live && settings_group(keys[k]) == SETTINGS_VIDEO); }
+        settings_load(&s, "");
+        CHECK(!strcmp(settings_value(&s, find("subtitle-size")), "auto"));
+        CHECK(!strcmp(settings_value(&s, find("subtitle-position")), "bottom"));
+        CHECK(!strcmp(settings_value(&s, find("screenshot-note")), "yes"));
+        settings_load(&s, "subtitle-size = normal\nsubtitle-position = top\nscreenshot-note = no\n");
+        CHECK(!strcmp(settings_value(&s, find("subtitle-size")), "normal"));
+        CHECK(!strcmp(settings_value(&s, find("subtitle-position")), "top"));
+        CHECK(!strcmp(settings_value(&s, find("screenshot-note")), "no"));
+    }
     /* the picture detail and the machine clock are rows too, with the game's own defaults when the file leaves them out */
     {
         const int ps = find("present-scale"), ips = find("ips");

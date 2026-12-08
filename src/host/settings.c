@@ -41,6 +41,8 @@ static const char *const C_CRT_BEAM[] = { "sharp", "soft", "bloom", NULL };
 static const char *const C_CRT_MASK_TYPE[] = { "aperture", "slot", "shadow", NULL };
 static const char *const C_CRT_BRIGHT[] = { "100", "115", "130", "145", NULL };
 static const char *const C_CRT_CURVE[] = { "off", "subtle", "medium", NULL };
+static const char *const C_SUB_SIZE[] = { "auto", "normal", NULL };
+static const char *const C_SUB_POS[] = { "bottom", "top", NULL };
 
 /* The folders the Folders screen edits, typed or pasted. */
 static const struct { const char *key, *label; } TEXTS[SETTINGS_TEXTS] = {
@@ -70,6 +72,9 @@ static const setting_def DEFS[] = {
     { "crt-curve",    "CRT curvature",    C_CRT_CURVE,    0, 1 },
     { "colourblind",  "Colour-blind aid", C_COLOURBLIND,  0, 0 },
     { "subtitles",    "Radio subtitles",  C_YESNO,        0, 0 },
+    { "subtitle-size", "Subtitle size",   C_SUB_SIZE,     0, 1 },     /* auto: large when it fits, else wrapped smaller; normal: always the small size; applied at once */
+    { "subtitle-position", "Subtitle position", C_SUB_POS, 0, 1 },
+    { "screenshot-note", "Screenshot message", C_YESNO,   1, 1 },     /* the "Saved ..." note after a screenshot; on unless the file says no */
     { "sound",        "Sound driver",     C_SOUND,        0, 0 },
     { "music-source", "Music from",       C_SOURCE,       0, 0 },
     { "sound-source", "Effects from",     C_SOURCE,       0, 0 },
@@ -123,6 +128,9 @@ const char *settings_description(const char *key)
         { "crt-curve", "Adds subtle or medium CRT glass curvature and bezel edges." },
         { "colourblind", "Changes HUD colors for the selected color-vision aid. Off keeps the original colors." },
         { "subtitles", "Shows radio calls as text so they can be read as well as heard." },
+        { "subtitle-size", "Auto shows subtitles large when they fit and wraps longer ones smaller. Normal always uses the smaller size." },
+        { "subtitle-position", "Puts subtitles at the bottom or the top of the picture. Messages such as screenshot notes use the other edge." },
+        { "screenshot-note", "Shows a short message on screen when a screenshot is saved. Off keeps the picture clear." },
         { "sound", "Chooses the original DOS sound driver. Ask shows the original SETUP questions at startup." },
         { "music-source", "Default prefers your Mac recordings when available. Mac uses those recordings; DOS uses the selected DOS driver." },
         { "sound-source", "Selects the source of effects and speech. Mac recordings require your own recording folder." },
@@ -188,7 +196,7 @@ static int fix_height(const settings_state *s, int index)
 int settings_group(const char *key)
 {
     static const char *const audio[] = { "sound", "music-source", "sound-source", "roland", "adlib-effects", "speaker", "opl", NULL };
-    static const char *const video[] = { "presentation", "scale", "fullscreen", "crt", "crt-scanlines", "crt-lines", "crt-beam", "crt-mask", "crt-mask-type", "crt-brightness", "crt-glow", "crt-curve", "colourblind", "subtitles", "no-aspect", "draw-distance", "dot-distance", "model-detail", "far-light-size", "map-marker-size", "map-marker-angle", "pick-order", "remaster-view", "present-scale", "present-line-width", "present-age", NULL };
+    static const char *const video[] = { "presentation", "scale", "fullscreen", "crt", "crt-scanlines", "crt-lines", "crt-beam", "crt-mask", "crt-mask-type", "crt-brightness", "crt-glow", "crt-curve", "colourblind", "subtitles", "subtitle-size", "subtitle-position", "screenshot-note", "no-aspect", "draw-distance", "dot-distance", "model-detail", "far-light-size", "map-marker-size", "map-marker-angle", "pick-order", "remaster-view", "present-scale", "present-line-width", "present-age", NULL };
     for (int i = 0; video[i]; ++i) if (!strcmp(key, video[i])) return SETTINGS_VIDEO;
     static const char *const advanced[] = { "timing", "ips", "sim-hz", "engine", NULL };
     for (int i = 0; audio[i]; ++i) if (!strcmp(key, audio[i])) return SETTINGS_AUDIO;

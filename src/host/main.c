@@ -206,6 +206,7 @@ static drawlive g_live;
 static uint64_t g_presented;          /* VGA frames shown from the replay */
 static int g_scale, g_age, g_line_width; /* optional presentation settings */
 static int g_fit_scale;               /* --presentation enhanced: --present-scale from the display's height */
+static int g_sub_normal, g_sub_top, g_shot_note_on = 1;   /* --subtitle-size normal, --subtitle-position top, --screenshot-note no */
 static int g_subtitles;                /* --subtitles: show the radio calls as text (subtitles.h) */
 static subtitles g_sub;
 static macsound *g_mac;                /* --mac-sounds DIR: the Macintosh recordings (macsound.h); NULL: none */
@@ -1862,9 +1863,9 @@ static void draw_banner(uint32_t *px, const char *text, int y, int bottom_anchor
     }
 }
 /* The subtitle line over the picture: large when it fits, wrapped and smaller when not, above the lower edge. */
-static void draw_subtitle(uint32_t *px, const char *line) { draw_banner(px, line, 368, 1, 1); }
+static void draw_subtitle(uint32_t *px, const char *line) { if (g_sub_top) draw_banner(px, line, 8, 0, !g_sub_normal); else draw_banner(px, line, 368, 1, !g_sub_normal); }
 /* A short note (screenshot saved, ...): small, at the top of the picture, clear of the subtitles. */
-static void draw_note(uint32_t *px, const char *line) { draw_banner(px, line, 8, 0, 0); }
+static void draw_note(uint32_t *px, const char *line) { if (g_sub_top) draw_banner(px, line, 368, 1, 0); else draw_banner(px, line, 8, 0, 0); }
 
 /* The settings menu's fix picker: every fix with what it does and whether it is on in this run (fixes_list). */
 static void fill_fix_picker(settings_state *st)
@@ -2149,6 +2150,24 @@ int main(int argc, char **argv)
             i++;
         }
         else if (!strcmp(a, "--subtitles")) g_subtitles = 1;
+        else if (!strcmp(a, "--subtitle-size") && v) {
+            if (!strcmp(v, "auto")) g_sub_normal = 0;
+            else if (!strcmp(v, "normal")) g_sub_normal = 1;
+            else { fprintf(stderr, "--subtitle-size takes auto or normal\n"); return 2; }
+            i++;
+        }
+        else if (!strcmp(a, "--subtitle-position") && v) {
+            if (!strcmp(v, "bottom")) g_sub_top = 0;
+            else if (!strcmp(v, "top")) g_sub_top = 1;
+            else { fprintf(stderr, "--subtitle-position takes bottom or top\n"); return 2; }
+            i++;
+        }
+        else if (!strcmp(a, "--screenshot-note") && v) {
+            if (!strcmp(v, "yes")) g_shot_note_on = 1;
+            else if (!strcmp(v, "no")) g_shot_note_on = 0;
+            else { fprintf(stderr, "--screenshot-note takes yes or no\n"); return 2; }
+            i++;
+        }
         else if (!strcmp(a, "--adlib-effects")) g_adlib_effects = 1;
         else if (!strcmp(a, "--no-adlib-effects")) g_adlib_effects = 0;
         else if (!strcmp(a, "--mac-sounds") && v) { mac_sounds_path=v;g_mac = macsound_load(v, AUDIO_RATE); if (!g_mac) fprintf(stderr, "--mac-sounds: no NNN.wav recordings in %s\n", v); i++; }
@@ -2348,6 +2367,7 @@ int main(int argc, char **argv)
                 "             [--crt] [--crt-scanlines 0|25|50|75|100] [--crt-lines 200|240|400|480] [--crt-beam sharp|soft|bloom]\n"
                 "             [--crt-mask] [--crt-mask-type aperture|slot|shadow] [--crt-brightness 100|115|130|145] [--crt-glow] [--crt-curve off|subtle|medium]\n"
                 "             [--colourblind off|protanopia|deuteranopia|tritanopia] [--subtitles]\n"
+"             [--subtitle-size auto|normal] [--subtitle-position bottom|top] [--screenshot-note yes|no]\n"
                 "             [--screenshots DIR] [--mac-sounds DIR] [--music-source default|mac|dos] [--sound-source default|mac|dos] [--adlib-effects | --no-adlib-effects]\n"
                 "             [--remap A:B] [--pad-deadzone N] [--pad-fire1 N] [--pad-fire2 N] [--pad-invert-x Y|N] [--pad-invert-y Y|N] [--pad-keys B:KEY,...]\n"
                 "             [--mt32-seed N] [--coverage FILE] [--replay-fixes log|cli]\n"
@@ -3222,6 +3242,12 @@ int main(int argc, char **argv)
                         settings_mark_saved(&g_set, "crt-curve", g_crt_curve == 1 ? "subtle" : g_crt_curve == 2 ? "medium" : "off");
                         settings_set_live(&g_set, "crt-curve", g_crt_curve);
                         settings_mark_saved(&g_set, "subtitles", g_subtitles ? "yes" : "no");
+                        settings_mark_saved(&g_set, "subtitle-size", g_sub_normal ? "normal" : "auto");
+                        settings_set_live(&g_set, "subtitle-size", g_sub_normal);
+                        settings_mark_saved(&g_set, "subtitle-position", g_sub_top ? "top" : "bottom");
+                        settings_set_live(&g_set, "subtitle-position", g_sub_top);
+                        settings_mark_saved(&g_set, "screenshot-note", g_shot_note_on ? "yes" : "no");
+                        settings_set_live(&g_set, "screenshot-note", g_shot_note_on);
                         settings_mark_saved(&g_set, "no-aspect", g_aspect_on ? "no" : "yes");
                         settings_mark_saved(&g_set, "adlib-effects", g_adlib_effects > 0 ? "yes" : "no");
                         snprintf(b, sizeof b, "%llu", (unsigned long long)ips);
@@ -3381,6 +3407,9 @@ int main(int argc, char **argv)
                                 }
                                 if (!strcmp(d[i].key, "crt-brightness")) g_crt_brightness = atoi(settings_value(&g_set, i));
                                 if (!strcmp(d[i].key, "crt-glow")) g_crt_glow = !strcmp(settings_value(&g_set, i), "yes");
+                                if (!strcmp(d[i].key, "subtitle-size")) g_sub_normal = !strcmp(settings_value(&g_set, i), "normal");
+                                if (!strcmp(d[i].key, "subtitle-position")) g_sub_top = !strcmp(settings_value(&g_set, i), "top");
+                                if (!strcmp(d[i].key, "screenshot-note")) g_shot_note_on = !strcmp(settings_value(&g_set, i), "yes");
                                 if (!strcmp(d[i].key, "crt-curve")) {
                                     const char *cv = settings_value(&g_set, i);
                                     g_crt_curve = !strcmp(cv, "subtle") ? 1 : !strcmp(cv, "medium") ? 2 : 0;
@@ -4533,7 +4562,7 @@ int main(int argc, char **argv)
             SDL_UpdateTexture(tex_menu, NULL, menu_pixels, 640 * 4);
             SDL_RenderTexture(ren, tex_menu, NULL, &dst);
         }
-        if (g_shot_note && SDL_GetTicks() < g_shot_note_until && tex_menu) {
+        if (g_shot_note_on && g_shot_note && SDL_GetTicks() < g_shot_note_until && tex_menu) {
             memset(menu_pixels, 0, sizeof menu_pixels);
             draw_note(menu_pixels, g_shot_note);
             SDL_UpdateTexture(tex_menu, NULL, menu_pixels, 640 * 4);
