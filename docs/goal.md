@@ -10,7 +10,7 @@ Start at the stopping point in [handoff.md](../handoff.md), which keeps tasks, s
 
 **Renderer gate green.** Build `3FB2D7B7...` passed `gate_20261207_mtn_map_arcs` (`dd47aec12ff0547b`, `805/805 + 57/57` CTests, `func_lockstep` `2,600` routines / `5,615,865` states / `0` mismatching, `12/12` host acceptance, `0` live CPU/GPU diffs, and `12/12` guard streams byte-identical after LF restore + 127-row R70 proof); `ONTests` & PresentMon `frozen/` match.
 
-**7 Dec sign-off and release.** Owner closed `R41`, `R50`, `R53`, `R70`, `R75`, `R76`, `R90` and the `busy` flicker fix. Host-only fixes since the gate: GPU CRT black screen (R91), wrapped screenshot note and subtitles with menu settings (R92). Released as `v2026.12.07`.
+**7 Dec sign-off and release.** Owner closed `R41`, `R50`, `R53`, `R70`, `R75`, `R76`, `R90` and the `busy` flicker fix. Host-only fixes since the gate: GPU CRT black screen (R91), wrapped screenshot note and subtitles with menu settings (R92). Released as `v2026.12.07-2` (the morning `v2026.12.07` predates these fixes).
 
 **Other open rows** in [owner-issues.md](owner-issues.md), adding no cost 4K/60 cannot carry. Prove each by "Picture correctness" and run `private/step6/gate.sh` alone. Review clips are headless.
 
