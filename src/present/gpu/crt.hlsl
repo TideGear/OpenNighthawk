@@ -12,10 +12,12 @@ cbuffer CrtParams : register(b0, space3)
     float4 look_info;  // (mask_type, brightness, glow_enabled, curve_amount)
 };
 
+// SDL3's tri_texture.vert.dxil is compiled via SDL_shadercross (SPIRV-Cross),
+// which maps COLOR0 -> TEXCOORD0 and TEXCOORD0 -> TEXCOORD1.
 struct PSInput
 {
-    float4 v_color : COLOR0;
-    float2 v_uv    : TEXCOORD0;
+    float4 v_color : TEXCOORD0;
+    float2 v_uv    : TEXCOORD1;
     float4 v_pos   : SV_Position;
 };
 
@@ -135,6 +137,6 @@ PSOutput main(PSInput input)
     }
 
     lin *= max(look_info.y, 0.1) * inside;
-    output.o_color = float4(to_srgb(lin), texel.a) * input.v_color;
+    output.o_color = float4(to_srgb(lin), 1.0) * input.v_color;
     return output;
 }
