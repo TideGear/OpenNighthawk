@@ -1810,25 +1810,61 @@ static void fill_flight_list(settings_state *st, const char *save_dir)
     SDL_free(names);
 }
 
-/* The subtitle line over the picture, in the font doubled, on a dark band across the lower part of the frame. */
-static void draw_subtitle(uint32_t *px, const char *line)
+/* A message over the picture on a dark band, in the 8x16 font: doubled when it fits the 640-wide frame, else at its own size,
+ * word-wrapped onto up to three lines so nothing is cut off. bottom_anchor: the band's bottom edge is at y (it grows upward,
+ * for subtitles); otherwise its top edge is at y (it grows downward, for notes). The two live in different places so they never overlap. */
+static void draw_banner(uint32_t *px, const char *text, int y, int bottom_anchor, int want_big)
 {
-    const int len = (int)strlen(line), w = len * 16, x0 = (640 - w) / 2, y0 = 336, pad = 8;
-    for (int y = y0 - pad; y < y0 + 32 + pad; y++)
-        for (int x = x0 - 2 * pad; x < x0 + w + 2 * pad; x++)
-            if (x >= 0 && x < 640 && y >= 0 && y < 400) px[y * 640 + x] = 0xC0000000u;
-    for (int i = 0; i < len; i++) {
-        const unsigned char ch = (unsigned char)line[i];
-        for (int r = 0; r < 16; r++)
-            for (int c = 0; c < 8; c++)
-                if (FONT8X16[ch][r] & (0x80 >> c))
-                    for (int dy = 0; dy < 2; dy++)
-                        for (int dx = 0; dx < 2; dx++) {
-                            const int x = x0 + i * 16 + c * 2 + dx, y = y0 + r * 2 + dy;
-                            if (x >= 0 && x < 640 && y >= 0 && y < 400) px[y * 640 + x] = 0xFFFFFFFFu;
-                        }
+    enum { MAXW = 600, MAXLINES = 3 };
+    const int len = (int)strlen(text);
+    const int big = want_big && len * 16 <= MAXW;
+    const int sc = big ? 2 : 1, cw = 8 * sc, ch = 16 * sc, per = MAXW / cw;
+    char lines[MAXLINES][128];
+    int starts[MAXLINES], lens[MAXLINES], n = 0, pos = 0;
+    while (pos < len && n < MAXLINES) {
+        while (text[pos] == ' ') pos++;
+        if (pos >= len) break;
+        int end = pos + per;
+        if (end >= len) end = len;
+        else { int k = end; while (k > pos && text[k] != ' ') k--; if (k > pos) end = k; }
+        int l = end - pos; if (l > 127) l = 127;
+        memcpy(lines[n], text + pos, (size_t)l); lines[n][l] = 0;
+        starts[n] = pos; lens[n] = l; n++;
+        pos = end;
+    }
+    if (n == 0) return;
+    if (pos < len && n == MAXLINES) { /* still more: end the last line with dots instead of dropping it silently */
+        int l = lens[n - 1]; if (l > per) l = per;
+        if (l > 3) { lines[n - 1][l - 3] = '.'; lines[n - 1][l - 2] = '.'; lines[n - 1][l - 1] = '.'; lines[n - 1][l] = 0; lens[n - 1] = l; }
+    }
+    (void)starts;
+    const int pad = 6, bh = n * ch + 2 * pad;
+    const int top = bottom_anchor ? y - bh : y;
+    int widest = 0;
+    for (int i = 0; i < n; i++) if (lens[i] > widest) widest = lens[i];
+    const int bw = widest * cw + 4 * pad, bx = (640 - bw) / 2;
+    for (int yy = top; yy < top + bh; yy++)
+        for (int xx = bx; xx < bx + bw; xx++)
+            if (xx >= 0 && xx < 640 && yy >= 0 && yy < 400) px[yy * 640 + xx] = 0xC0000000u;
+    for (int i = 0; i < n; i++) {
+        const int w = lens[i] * cw, x0 = (640 - w) / 2, y0 = top + pad + i * ch;
+        for (int j = 0; j < lens[i]; j++) {
+            const unsigned char c0 = (unsigned char)lines[i][j];
+            for (int r = 0; r < 16; r++)
+                for (int c = 0; c < 8; c++)
+                    if (FONT8X16[c0][r] & (0x80 >> c))
+                        for (int dy = 0; dy < sc; dy++)
+                            for (int dx = 0; dx < sc; dx++) {
+                                const int xx = x0 + j * cw + c * sc + dx, yy = y0 + r * sc + dy;
+                                if (xx >= 0 && xx < 640 && yy >= 0 && yy < 400) px[yy * 640 + xx] = 0xFFFFFFFFu;
+                            }
+        }
     }
 }
+/* The subtitle line over the picture: large when it fits, wrapped and smaller when not, above the lower edge. */
+static void draw_subtitle(uint32_t *px, const char *line) { draw_banner(px, line, 368, 1, 1); }
+/* A short note (screenshot saved, ...): small, at the top of the picture, clear of the subtitles. */
+static void draw_note(uint32_t *px, const char *line) { draw_banner(px, line, 8, 0, 0); }
 
 /* The settings menu's fix picker: every fix with what it does and whether it is on in this run (fixes_list). */
 static void fill_fix_picker(settings_state *st)
@@ -4499,7 +4535,7 @@ int main(int argc, char **argv)
         }
         if (g_shot_note && SDL_GetTicks() < g_shot_note_until && tex_menu) {
             memset(menu_pixels, 0, sizeof menu_pixels);
-            draw_subtitle(menu_pixels, g_shot_note);
+            draw_note(menu_pixels, g_shot_note);
             SDL_UpdateTexture(tex_menu, NULL, menu_pixels, 640 * 4);
             SDL_RenderTexture(ren, tex_menu, NULL, &dst);
         }
