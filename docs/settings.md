@@ -49,6 +49,12 @@ wraps complete descriptions and scrolls by their actual rendered height.
 
 Developer verification is documented in [host-acceptance.md](host-acceptance.md).
 
+Subtitles and messages (Video, applied at once): Radio subtitles turns the radio-call text on. Subtitle size: Auto (default) draws a
+line large when it fits the picture and wraps longer lines at the smaller size; Normal always uses the smaller size. Subtitle position:
+Bottom (default) or Top. Short messages, such as the screenshot note, use the other edge so the two never overlap. Screenshot message
+(default Yes) shows the "Saved ..." note after a screenshot; No keeps the picture clear and still saves the file. Text wraps onto up to
+three lines and is never cut off at the picture's edge.
+
 Model detail (Remastered only, applied at once): Full (default) draws every building and object in its most detailed version at any distance. The game picks a model's version by distance, and a building's lights exist only in the finer versions, so with Original (the game's own choice) the lights of distant buildings appear suddenly as you fly closer. Full costs about 1 ms a frame at 3840 x 2160 on the GPU path.
 
 Remastered view (Remastered only, applied at once): Wide (default) fills a wide window with a wider view of the world, the game's own picture

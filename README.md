@@ -96,13 +96,15 @@ logic unless it says it is a fix; "optional" means off until you ask for it):
   - *Model detail* (Full by default in Remastered): every building and object
     in its most detailed version at any distance, so lights no longer appear
     suddenly as you fly closer.
-  - *CRT look* (scanlines, phosphor mask, glow).
+  - *CRT look* (scanlines, phosphor mask, glow, curvature), drawn on the GPU
+    with no extra frame delay when the GPU present path is on.
 - **Optional sound**
   - *Hybrid sound*: Roland music with AdLib effects together, or the Macintosh
     version's recordings in place of the DOS sounds, from files you supply.
   - *A fixed Munt seed* so the same input renders the same audio.
 - **Optional accessibility and play options**
-  - *Subtitles* for the radio calls and a *colour-vision aid* for the HUD.
+  - *Subtitles* for the radio calls (size and screen edge adjustable; long
+    lines wrap instead of being cut off) and a *colour-vision aid* for the HUD.
   - *`--fix QUIZ`* brings back the aircraft-identification quiz on the GOG and Steam releases (both ship the same START.EXE, with the quiz switched off).
   - *A 386DX/33 timing profile* to play at a 1991 PC's pace.
 
@@ -308,6 +310,8 @@ set (and, for Munt, `mt32-roms`).
 | `--pad-deadzone N`, `--pad-fire1 N`, `--pad-fire2 N`, `--pad-invert-x`, `--pad-invert-y`, `--pad-keys B:KEY,...` | controller options: the stick dead zone (0 to 50), the fire buttons, axis inversion, and extra buttons sent as keys (for example `2:G,3:Left Shift`) |
 | `--colourblind off\|protanopia\|deuteranopia\|tritanopia` | a colour-vision aid for the HUD colours |
 | `--subtitles` | show radio calls as text so they can be read as well as heard |
+| `--subtitle-size auto\|normal`, `--subtitle-position bottom\|top` | subtitle look: `auto` (default) is large when the line fits and wraps longer lines at the smaller size, `normal` always uses the smaller size; `bottom` (default) or `top` of the picture. Short messages such as the screenshot note use the other edge, so the two never overlap (settings menu: Video, applied at once) |
+| `--screenshot-note yes\|no` | the brief on-screen message after a screenshot (default `yes`; settings menu: Video) |
 
 Any option the app does not recognise (for example `--help`) prints a usage
 summary. Diagnostic options not in the table: `--log FILE` (the machine log, ending with the final state hash),
@@ -330,7 +334,7 @@ Host keys (chosen so as not to collide with the game's):
 | ` (tilde) | the menu: two tabs, Settings and Keys; pauses the game. Tab switches tab, ` or Esc closes it |
 | Alt+Enter | toggle fullscreen |
 | Ctrl+Alt+P | pause / resume |
-| Tab or Ctrl+Alt+C | screenshot in live play (Tab with the menu closed): a PNG named `OpenNighthawk YYYY-MM-DD HH-MM-SS.png` in your Pictures folder, in `OpenNighthawk` (change it with `--screenshots DIR`, the `screenshots` ini key or Settings, Folders), with a brief on-screen message naming the file; a second picture in the same second gets ` (2)`. In a replay, Tab saves `screenshots/<session>-clock<flight clock>.bmp` beside `sessions` so the picture names the flight and moment, unless a screenshots folder is given |
+| Tab or Ctrl+Alt+C | screenshot in live play (Tab with the menu closed): a PNG named `OpenNighthawk YYYY-MM-DD HH-MM-SS.png` in your Pictures folder, in `OpenNighthawk` (change it with `--screenshots DIR`, the `screenshots` ini key or Settings, Folders), with a brief on-screen message naming the file (turn it off with `--screenshot-note no`); a second picture in the same second gets ` (2)`. In a replay, Tab saves `screenshots/<session>-clock<flight clock>.bmp` beside `sessions` so the picture names the flight and moment, unless a screenshots folder is given |
 | G, digits, Enter (watching a replay) | jump to that second |
 | + / - / 0 (watching a replay) | faster / slower / normal speed |
 | ] / [ (watching a replay) | jump 30 seconds on / back |
