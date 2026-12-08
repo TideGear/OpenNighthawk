@@ -42,6 +42,7 @@
 #include "crt.h"
 #include "colourblind.h"
 #include "controls.h"
+#include "joymap.h"
 #include "remap.h"
 #include "keyref.h"
 #include "subtitles.h"
@@ -907,6 +908,18 @@ static int g_colourblind;             /* --colourblind: the colour-blind filter 
 static struct { int button; SDL_Scancode key; int held; } g_padkeys[PAD_KEYS_MAX];
 static int g_npadkeys;
 static controls_config g_pad;         /* controller mapping (controls.h), from the INI file */
+static joymap_config g_jm;             /* joysticks, throttles, pedals and switches (joymap.h), from the INI file and options */
+/* Every connected joystick or controller, in the order they arrived; the first is "the controller" of the pad-* settings. */
+#define JOY_DEVICES 16
+static struct { SDL_JoystickID id; SDL_Joystick *joy; SDL_Gamepad *pad; char name[JM_DEVICE_NAME]; int ordinal; } g_dev[JOY_DEVICES];
+static int g_ndev;
+static uint64_t g_calib_until;         /* live port readings wait until SETUP's scripted calibration is over (machine clock) */
+static int g_setup_hide;               /* SETUP is being answered by us: its text screen is not shown */
+static uint64_t g_setup_icount;        /* when SETUP.EXE loaded */
+static int g_stick_yes;                /* SETUP was told there is a joystick (joymap.h) */
+static int g_keystick_held, g_keystick_x, g_keystick_y;   /* the held arrow and keypad keys, and the stick position they make */
+static int g_firehold[2], g_jkheld[JM_MAX_KEYS];
+static uint16_t g_vgame_ds;            /* VGAME's data segment while it runs (load segment + 1E42h), else 0 */
 static uint32_t *g_crt_buf; static size_t g_crt_cap;
 
 /* The picture as the display should get it: with --crt, the scanline filter, and with --colourblind the colour filter, applied to a copy. */
@@ -1488,6 +1501,412 @@ static void key_event(SDL_Scancode s, int down)
     machine_key_byte(&H.m, (uint8_t)((code & 0x7F) | (down ? 0 : 0x80)));
 }
 
+/* ---- joysticks, throttles, pedals and switches (joymap.h) ---------------- */
+
+static void dev_number(void)
+{
+    for (int i = 0; i < g_ndev; i++) {
+        g_dev[i].ordinal = 1;
+        for (int j = 0; j < i; j++) if (!strcmp(g_dev[j].name, g_dev[i].name)) g_dev[i].ordinal++;
+    }
+}
+
+static void dev_open(SDL_JoystickID id)
+{
+    for (int i = 0; i < g_ndev; i++) if (g_dev[i].id == id) return;
+    if (g_ndev == JOY_DEVICES) return;
+    SDL_Joystick *j = SDL_OpenJoystick(id);
+    if (!j) return;
+    g_dev[g_ndev].id = id;
+    g_dev[g_ndev].joy = j;
+    g_dev[g_ndev].pad = SDL_IsGamepad(id) ? SDL_OpenGamepad(id) : NULL;
+    const char *name = SDL_GetJoystickName(j);
+    snprintf(g_dev[g_ndev].name, sizeof g_dev[g_ndev].name, "%s", name && *name ? name : "Joystick");
+    for (char *c = g_dev[g_ndev].name; *c; c++) if (*c == '|' || *c == '/' || *c == '\n' || *c == '\r') *c = ' ';   /* the INI's separators */
+    g_ndev++;
+    dev_number();
+    fprintf(stderr, "[joystick] connected: %s (%d axes, %d buttons, %d hats)\n", g_dev[g_ndev - 1].name,
+            SDL_GetNumJoystickAxes(j), SDL_GetNumJoystickButtons(j), SDL_GetNumJoystickHats(j));
+}
+
+static void dev_close(SDL_JoystickID id)
+{
+    for (int i = 0; i < g_ndev; i++) {
+        if (g_dev[i].id != id) continue;
+        fprintf(stderr, "[joystick] disconnected: %s\n", g_dev[i].name);
+        if (g_dev[i].pad) SDL_CloseGamepad(g_dev[i].pad);
+        SDL_CloseJoystick(g_dev[i].joy);
+        memmove(&g_dev[i], &g_dev[i + 1], (size_t)(g_ndev - i - 1) * sizeof g_dev[0]);
+        g_ndev--;
+        dev_number();
+        return;
+    }
+}
+
+static int dev_index(SDL_JoystickID id)
+{
+    for (int i = 0; i < g_ndev; i++) if (g_dev[i].id == id) return i;
+    return -1;
+}
+
+/* the device a control names: the first connected one when it names none */
+static int dev_find(const jm_source *s)
+{
+    if (!s->device[0]) return g_ndev ? 0 : -1;
+    for (int i = 0; i < g_ndev; i++) if (g_dev[i].ordinal == s->ordinal && !strcmp(g_dev[i].name, s->device)) return i;
+    return -1;
+}
+
+/* A control's raw reading (axis -32768..32767, button 0/1, hat bits); *present is 0 when its device is not connected. */
+static int src_raw(const jm_source *s, int *present)
+{
+    const int d = dev_find(s);
+    *present = d >= 0;
+    if (d < 0) return 0;
+    switch (s->kind) {
+    case JM_AXIS: case JM_HALF: return SDL_GetJoystickAxis(g_dev[d].joy, s->index);
+    case JM_BUTTON: return SDL_GetJoystickButton(g_dev[d].joy, s->index);
+    case JM_HAT: return SDL_GetJoystickHat(g_dev[d].joy, s->index);
+    default: *present = 0; return 0;
+    }
+}
+
+/* The game's key pulses for the throttle and switches: one at a time, held 60 ms, with Shift for + and _. */
+static struct { SDL_Scancode sc; int shift; uint64_t release_ns, free_ns; int down; } g_pulse;
+static int hotas_log(void) { static int on = -1; if (on < 0) on = getenv("F117_HOTAS_LOG") != NULL; return on; }
+
+static int pulse_busy(uint64_t now) { return g_pulse.down || now < g_pulse.free_ns; }
+static void pulse_start(int ch, uint64_t now)
+{
+    SDL_Scancode sc = SDL_SCANCODE_UNKNOWN;
+    int shift = 0;
+    switch (ch) {
+    case '=': sc = SDL_SCANCODE_EQUALS; break;
+    case '+': sc = SDL_SCANCODE_EQUALS; shift = 1; break;
+    case '-': sc = SDL_SCANCODE_MINUS; break;
+    case '_': sc = SDL_SCANCODE_MINUS; shift = 1; break;
+    case '6': sc = SDL_SCANCODE_6; break;
+    case '9': sc = SDL_SCANCODE_9; break;
+    case '0': sc = SDL_SCANCODE_0; break;
+    default: return;
+    }
+    if (shift) key_event(SDL_SCANCODE_LSHIFT, 1);
+    key_event(sc, 1);
+    g_pulse.sc = sc; g_pulse.shift = shift; g_pulse.down = 1;
+    g_pulse.release_ns = now + 60000000ull;
+    if (hotas_log()) fprintf(stderr, "[hotas] clock=%llu key %c\n", (unsigned long long)H.m.cpu.icount, ch);
+}
+static void pulse_tick(uint64_t now)
+{
+    if (!g_pulse.down || now < g_pulse.release_ns) return;
+    key_event(g_pulse.sc, 0);
+    if (g_pulse.shift) key_event(SDL_SCANCODE_LSHIFT, 0);
+    g_pulse.down = 0;
+    g_pulse.free_ns = now + 40000000ull;
+}
+
+/* F117_VJOY="name:axes:buttons:hats;..." (diagnostic, tests): virtual joysticks, attached before the game starts.
+ * F117_VJOY_SCRIPT="clock:device:a|b|h:index:value,..." (clocks ascending; the machine clock plus the time spent
+ * paused, in clocks): from that clock, an axis (-32768 to
+ * 32767), a button (0 or 1) or a hat (SDL_HAT_* bits) of the numbered virtual joystick (from 0) takes that value;
+ * kind c disconnects (0) or reconnects (1) the device; kind k presses (1) or releases (0) the key with SDL scancode
+ * index, as an SDL key event (device ignored).
+ * F117_JOY_IN_REPLAY=1: the stick feed, keys and switches also run while a replay plays (the replay's own inputs stay). */
+static SDL_Joystick *g_vjoy[8];
+static SDL_VirtualJoystickDesc g_vjoy_desc[8];
+static int g_nvjoy;
+typedef struct { uint64_t clock; int dev; char kind; int index, value; } vjoy_event;
+static vjoy_event g_vscript[256];
+static int g_nvscript, g_vscript_at;
+static int vjoy_setup(void)
+{
+    const char *spec = getenv("F117_VJOY");
+    if (!spec) return 0;
+    SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");   /* a hidden test window never has focus */
+    static char buf[8192];
+    snprintf(buf, sizeof buf, "%s", spec);
+    for (char *item = strtok(buf, ";"); item && g_nvjoy < 8; item = strtok(NULL, ";")) {
+        char name[64] = "Virtual";
+        int axes = 4, buttons = 8, hats = 1;
+        if (sscanf(item, "%63[^:]:%d:%d:%d", name, &axes, &buttons, &hats) < 1) continue;
+        SDL_VirtualJoystickDesc d;
+        SDL_INIT_INTERFACE(&d);
+        d.type = SDL_JOYSTICK_TYPE_FLIGHT_STICK;
+        d.naxes = (Uint16)axes; d.nbuttons = (Uint16)buttons; d.nhats = (Uint16)hats;
+        d.name = SDL_strdup(name);
+        const SDL_JoystickID id = SDL_AttachVirtualJoystick(&d);
+        if (!id) { fprintf(stderr, "F117_VJOY: %s\n", SDL_GetError()); continue; }
+        g_vjoy_desc[g_nvjoy] = d;
+        g_vjoy[g_nvjoy++] = SDL_OpenJoystick(id);
+    }
+    const char *script = getenv("F117_VJOY_SCRIPT");
+    if (script) {
+        snprintf(buf, sizeof buf, "%s", script);
+        for (char *item = strtok(buf, ","); item && g_nvscript < 256; item = strtok(NULL, ",")) {
+            unsigned long long clock; int dev, index, value; char kind;
+            if (sscanf(item, "%llu:%d:%c:%d:%d", &clock, &dev, &kind, &index, &value) == 5) {
+                g_vscript[g_nvscript].clock = clock; g_vscript[g_nvscript].dev = dev; g_vscript[g_nvscript].kind = kind;
+                g_vscript[g_nvscript].index = index; g_vscript[g_nvscript].value = value; g_nvscript++;
+            }
+        }
+    }
+    return g_nvjoy;
+}
+static void vjoy_run(uint64_t clock)
+{
+    while (g_vscript_at < g_nvscript && g_vscript[g_vscript_at].clock <= clock) {
+        const int at = g_vscript_at++;
+        const vjoy_event *e = &g_vscript[at];
+        if (hotas_log()) fprintf(stderr, "[vjoy] clock=%llu %d %c %d = %d\n", (unsigned long long)clock, e->dev, e->kind, e->index, e->value);
+        if (e->kind == 'k') {                  /* as the keyboard would send it, so the menu sees it too */
+            SDL_Event kev;
+            SDL_zero(kev);
+            kev.type = e->value ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+            kev.key.scancode = (SDL_Scancode)e->index;
+            kev.key.key = SDL_GetKeyFromScancode(kev.key.scancode, SDL_KMOD_NONE, false);
+            kev.key.down = e->value != 0;
+            SDL_PushEvent(&kev);
+            continue;
+        }
+        if (e->dev < 0 || e->dev >= g_nvjoy) continue;
+        if (e->kind == 'c') {
+            if (!e->value && g_vjoy[e->dev]) {
+                const SDL_JoystickID id = SDL_GetJoystickID(g_vjoy[e->dev]);
+                SDL_CloseJoystick(g_vjoy[e->dev]); g_vjoy[e->dev] = NULL;
+                SDL_DetachVirtualJoystick(id);
+            } else if (e->value && !g_vjoy[e->dev]) {
+                const SDL_JoystickID id = SDL_AttachVirtualJoystick(&g_vjoy_desc[e->dev]);
+                if (id) g_vjoy[e->dev] = SDL_OpenJoystick(id);
+            }
+            continue;
+        }
+        if (!g_vjoy[e->dev]) continue;
+        if (e->kind == 'a') SDL_SetJoystickVirtualAxis(g_vjoy[e->dev], e->index, (Sint16)e->value);
+        else if (e->kind == 'b') SDL_SetJoystickVirtualButton(g_vjoy[e->dev], e->index, e->value != 0);
+        else if (e->kind == 'h') SDL_SetJoystickVirtualHat(g_vjoy[e->dev], e->index, (Uint8)e->value);
+        SDL_UpdateJoysticks();
+    }
+}
+
+static uint8_t vgame_peek8(uint16_t off) { return H.m.mem[(((uint32_t)g_vgame_ds << 4) + off) & 0xFFFFF]; }
+static uint16_t vgame_peek16(uint16_t off) { return (uint16_t)(vgame_peek8(off) | vgame_peek8((uint16_t)(off + 1)) << 8); }
+
+/* The throttle lever and the switches, followed by the game's own keys while VGAME flies (joymap.h). A lever or switch
+ * that moves makes its setting pending; the key is pressed, the game's state read again, until they agree or a few
+ * seconds pass (the gear does not move on the ground). Nothing happens while nothing moves, so the keyboard's
+ * throttle and switch keys keep working. */
+static struct { int level, pending; uint64_t next_ns, give_up_ns; } g_thr = { -1, 0, 0, 0 };
+static struct { int pressed, known, pending; uint64_t next_ns, give_up_ns; } g_swst[JM_MAX_SWITCHES];
+static int g_hotas_flight;                 /* VGAME's DS the state above belongs to */
+
+static void hotas_tick(uint64_t now, int active)
+{
+    pulse_tick(now);
+    if (!g_vgame_ds) { g_hotas_flight = 0; return; }
+    const int fresh = g_hotas_flight != g_vgame_ds;
+    if (fresh) {                           /* a new flight: take the controls' positions as they are, press nothing */
+        g_hotas_flight = g_vgame_ds;
+        g_thr.level = -1; g_thr.pending = 0;
+        for (int j = 0; j < JM_MAX_SWITCHES; j++) g_swst[j].known = 0, g_swst[j].pending = 0;
+    }
+    if (g_jm.throttle.kind == JM_AXIS) {
+        int present;
+        const int raw = src_raw(&g_jm.throttle, &present);
+        if (present) {
+            const int level = jm_throttle_level(jm_axis(&g_jm.throttle, raw), g_thr.level);
+            if (g_thr.level >= 0 && level != g_thr.level) { g_thr.pending = 1; g_thr.give_up_ns = now + 3000000000ull; }
+            if (hotas_log() && level != g_thr.level) fprintf(stderr, "[hotas] clock=%llu throttle lever %d\n", (unsigned long long)H.m.cpu.icount, level);
+            g_thr.level = level;
+        }
+    }
+    for (int j = 0; j < g_jm.nswitches; j++) {
+        int present;
+        const int raw = src_raw(&g_jm.switches[j].src, &present);
+        if (!present) continue;
+        const int on = jm_pressed(&g_jm.switches[j].src, raw, g_swst[j].pressed);
+        if (g_swst[j].known && on != g_swst[j].pressed) { g_swst[j].pending = 1; g_swst[j].give_up_ns = now + 10000000000ull; }
+        if (hotas_log() && (!g_swst[j].known || on != g_swst[j].pressed))
+            fprintf(stderr, "[hotas] clock=%llu %s switch %s\n", (unsigned long long)H.m.cpu.icount, jm_switch_name(g_jm.switches[j].what), on ? "on" : "off");
+        g_swst[j].pressed = on; g_swst[j].known = 1;
+    }
+    if (!active || pulse_busy(now)) return;
+    if (g_thr.pending && now >= g_thr.next_ns) {
+        const int current = vgame_peek16(0x2E0A);          /* the throttle, 0..100 (VGAME 1F2D) */
+        const int key = jm_throttle_key(current, g_thr.level);
+        if (!key || now > g_thr.give_up_ns) { g_thr.pending = 0; if (hotas_log()) fprintf(stderr, "[hotas] clock=%llu throttle settled game=%d lever=%d%s\n", (unsigned long long)H.m.cpu.icount, current, g_thr.level, key ? " (gave up)" : ""); }
+        else { pulse_start(key, now); g_thr.next_ns = now + 150000000ull; return; }
+    }
+    for (int j = 0; j < g_jm.nswitches; j++) {
+        if (!g_swst[j].pending || now < g_swst[j].next_ns) continue;
+        const int what = g_jm.switches[j].what;
+        const int state = jm_switch_state(what, vgame_peek8(0xA098), vgame_peek8(0x9B34));
+        if (state == g_swst[j].pressed || now > g_swst[j].give_up_ns) {
+            g_swst[j].pending = 0;
+            if (hotas_log()) fprintf(stderr, "[hotas] clock=%llu %s settled game=%d switch=%d%s\n", (unsigned long long)H.m.cpu.icount, jm_switch_name(what), state, g_swst[j].pressed, state == g_swst[j].pressed ? "" : " (gave up)");
+            continue;
+        }
+        pulse_start(jm_switch_key(what), now);
+        g_swst[j].next_ns = now + 400000000ull;
+        return;
+    }
+}
+
+/* ---- press-to-bind: the Controls page and the Keys tab (settings.h SBIND_*, joymap.h jm_capture) ---- */
+static jm_snapshot g_bind_base[JOY_DEVICES];
+static SDL_JoystickID g_bind_ids[JOY_DEVICES];
+static int g_bind_nbase = -1;              /* devices in the baseline; -1: none taken */
+static jm_source g_bind_src;               /* SBIND_KEY: the control waiting for its key */
+
+static void bind_snapshot(int d, jm_snapshot *snap)
+{
+    SDL_Joystick *j = g_dev[d].joy;
+    memset(snap, 0, sizeof *snap);
+    const int na = SDL_GetNumJoystickAxes(j), nb = SDL_GetNumJoystickButtons(j), nh = SDL_GetNumJoystickHats(j);
+    snap->naxes = na < 0 ? 0 : na > JM_SNAP_AXES ? JM_SNAP_AXES : na;
+    snap->nbuttons = nb < 0 ? 0 : nb > JM_SNAP_BUTTONS ? JM_SNAP_BUTTONS : nb;
+    snap->nhats = nh < 0 ? 0 : nh > JM_SNAP_HATS ? JM_SNAP_HATS : nh;
+    for (int i = 0; i < snap->naxes; i++) snap->axis[i] = SDL_GetJoystickAxis(j, i);
+    for (int i = 0; i < snap->nbuttons; i++) snap->button[i] = SDL_GetJoystickButton(j, i) ? 1 : 0;
+    for (int i = 0; i < snap->nhats; i++) snap->hat[i] = SDL_GetJoystickHat(j, i);
+}
+
+/* While active, the control the player moves on any device (a first-device gamepad skipped when skip_pad0: its buttons
+ * already arrive as events), with its device named; 0 while nothing has moved. The first call takes the baseline, and a
+ * device connected or removed takes it again. */
+static int bind_detect(int active, int mode, int skip_pad0, jm_source *out)
+{
+    if (!active) { g_bind_nbase = -1; return 0; }
+    int same = g_bind_nbase == g_ndev;
+    for (int d = 0; same && d < g_ndev; d++) same = g_bind_ids[d] == g_dev[d].id;
+    if (!same) {
+        for (int d = 0; d < g_ndev; d++) { bind_snapshot(d, &g_bind_base[d]); g_bind_ids[d] = g_dev[d].id; }
+        g_bind_nbase = g_ndev;
+        return 0;
+    }
+    for (int d = 0; d < g_ndev; d++) {
+        if (skip_pad0 && d == 0 && g_dev[0].pad) continue;
+        jm_snapshot now;
+        bind_snapshot(d, &now);
+        jm_source src;
+        memset(&src, 0, sizeof src);
+        if (!jm_capture(&g_bind_base[d], &now, mode, &src)) continue;
+        snprintf(src.device, sizeof src.device, "%s", g_dev[d].name);
+        src.ordinal = g_dev[d].ordinal;
+        *out = src;
+        g_bind_nbase = -1;
+        return 1;
+    }
+    return 0;
+}
+
+/* One f117a.ini key written now (NULL removes it), as the controller keys are. */
+static void joy_save(const char *settings_path, const char *key, const char *value)
+{
+    if (!settings_path[0]) return;
+    char *text = config_read_file(settings_path);
+    char *out = config_set(text ? text : "", key, value && value[0] ? value : NULL);
+    FILE *f = out ? fopen(settings_path, "wb") : NULL;
+    if (f) { fputs(out, f); fclose(f); }
+    free(text);
+    free(out);
+}
+
+static void joy_save_lists(const char *settings_path)
+{
+    char list[JM_MAX_KEYS * (JM_DEVICE_NAME + JM_KEYNAME + 16)];
+    joymap_format_keys(&g_jm, list, sizeof list);
+    joy_save(settings_path, "joy-keys", list);
+    joymap_format_switches(&g_jm, list, sizeof list);
+    joy_save(settings_path, "joy-switches", list);
+}
+
+/* The switches' positions are taken again (nothing pressed) after the list changes. */
+static void switches_forget(void) { for (int j = 0; j < JM_MAX_SWITCHES; j++) g_swst[j].known = 0, g_swst[j].pending = 0; }
+
+/* What the Controls page's bind rows hold. */
+static void bind_texts(settings_state *set)
+{
+    char t[96];
+    const jm_source *one[5] = { &g_jm.stick_x, &g_jm.stick_y, &g_jm.throttle, &g_jm.fire1, &g_jm.fire2 };
+    static const char *const unset[5] = { "(gamepad left stick)", "(gamepad left stick)", "", "(Fire 1 button)", "(Fire 2 button)" };   /* defaults in brackets: not blue */
+    for (int k = 0; k < 5; k++) {
+        if (one[k]->kind == JM_NONE) snprintf(t, sizeof t, "%s", unset[k]);
+        else jm_source_describe(one[k], t, sizeof t);
+        settings_set_bind_text(set, SBIND_STICK_X + k, t);
+    }
+    for (int what = 0; what < JM_SWITCH_KINDS; what++) {
+        t[0] = 0;
+        for (int j = 0; j < g_jm.nswitches; j++) {
+            if (g_jm.switches[j].what != what) continue;
+            char one_text[96];
+            jm_source_describe(&g_jm.switches[j].src, one_text, sizeof one_text);
+            const size_t used = strlen(t);
+            snprintf(t + used, sizeof t - used, "%s%s", used ? ", " : "", one_text);
+        }
+        settings_set_bind_text(set, SBIND_GEAR + what, t);
+    }
+    if (g_jm.nkeys) snprintf(t, sizeof t, "%d control%s", g_jm.nkeys, g_jm.nkeys == 1 ? "" : "s"); else t[0] = 0;
+    settings_set_bind_text(set, SBIND_KEY, t);
+}
+
+/* A control the Controls page captured: used now and saved now. */
+static void bind_apply(settings_state *set, const char *settings_path, int code, const jm_source *src)
+{
+    char text[128], desc[96];
+    jm_source_format(src, text, sizeof text);
+    jm_source_describe(src, desc, sizeof desc);
+    static const char *const key[5] = { "joy-stick-x", "joy-stick-y", "joy-throttle", "joy-fire1", "joy-fire2" };
+    jm_source *one[5] = { &g_jm.stick_x, &g_jm.stick_y, &g_jm.throttle, &g_jm.fire1, &g_jm.fire2 };
+    if (code >= SBIND_STICK_X && code <= SBIND_FIRE2) {
+        *one[code] = *src;
+        joy_save(settings_path, key[code], text);
+        if (code == SBIND_THROTTLE) g_thr.level = -1, g_thr.pending = 0;   /* the new lever's position is taken as it is */
+    } else if (code >= SBIND_GEAR && code <= SBIND_BRAKES) {
+        if (!joymap_set_switch(&g_jm, src, code - SBIND_GEAR)) { snprintf(set->note, sizeof set->note, "Too many switches"); goto done; }
+        switches_forget();
+        joy_save_lists(settings_path);
+    } else if (code == SBIND_KEY) {                         /* the key comes next */
+        g_bind_src = *src;
+        set->bind_stage = 2;
+        snprintf(set->note, sizeof set->note, "%.60s", desc);
+        return;
+    }
+    snprintf(set->note, sizeof set->note, "%.60s", desc);
+done:
+    set->bind_target = 0;
+    set->bind_stage = 0;
+}
+
+/* Clear joystick bindings: the controls above go back to their defaults, now and in the file. */
+static void bind_clear(settings_state *set, const char *settings_path)
+{
+    for (int j = 0; j < g_jm.nkeys; j++)                     /* a key held through it is let go */
+        if (g_jkheld[j]) { const SDL_Scancode sc = SDL_GetScancodeFromName(g_jm.keys[j].key); if (sc != SDL_SCANCODE_UNKNOWN) key_event(sc, 0); g_jkheld[j] = 0; }
+    jm_source none;
+    memset(&none, 0, sizeof none);
+    g_jm.stick_x = g_jm.stick_y = g_jm.throttle = g_jm.fire1 = g_jm.fire2 = none;
+    g_jm.nkeys = 0;
+    g_jm.nswitches = 0;
+    switches_forget();
+    g_thr.level = -1; g_thr.pending = 0;
+    static const char *const keys[] = { "joy-stick-x", "joy-stick-y", "joy-throttle", "joy-fire1", "joy-fire2", "joy-keys", "joy-switches" };
+    for (unsigned k = 0; k < sizeof keys / sizeof keys[0]; k++) joy_save(settings_path, keys[k], NULL);
+    snprintf(set->note, sizeof set->note, "Joystick bindings cleared");
+}
+
+/* Each frame: the Controls page's waiting row. */
+static void bind_frame(settings_state *set, const char *settings_path)
+{
+    if (!set->open) return;
+    bind_texts(set);
+    if (set->clear_joy) { set->clear_joy = 0; bind_clear(set, settings_path); }
+    const int code = set->bind_target - 1;
+    const int waiting = set->bind_target && set->bind_stage == 1;
+    if (waiting && !g_ndev) snprintf(set->note, sizeof set->note, "No controller is connected");
+    jm_source src;
+    if (bind_detect(waiting, code <= SBIND_THROTTLE ? JM_CAPTURE_AXIS : JM_CAPTURE_PRESS, 0, &src)) bind_apply(set, settings_path, code, &src);
+}
+
 /* ---- the picture ---------------------------------------------------------- */
 
 static SDL_FRect output_rect(SDL_Renderer *ren, int aspect)
@@ -1717,13 +2136,15 @@ static void app_module_load(void *user, machine_t *m, const char *name, const ui
 {
     recomp_module_load(user, m, name, file, len, kind, load_seg, reloc);
     if(getenv("F117_SETTINGS_TRACE") && (kind!=MODLOAD_OVERLAY))
-        fprintf(stderr,"[settings-module] child=%d %s clock=%llu\n",g_settings_child,name,(unsigned long long)m->cpu.icount);
+        fprintf(stderr,"[settings-module] child=%d %s clock=%llu seg=%04X\n",g_settings_child,name,(unsigned long long)m->cpu.icount,(unsigned)load_seg);
     if (kind != MODLOAD_OVERLAY) {
         m->exec_hook_n = 0;
         g_speed_hook = ~0u;
         g_rlive_base = ~0u;
         g_marker_hook = ~0u;
         g_hook_flight = !SDL_strcasecmp(name, "VGAME.EXE");
+        g_vgame_ds = g_hook_flight ? (uint16_t)(load_seg + 0x1E42) : 0;     /* VGAME's DGROUP (tools/landing_pilot.py) */
+        g_setup_hide = 0;
         g_vgame_start_hold = g_hook_flight;
         g_vgame_start_icount = m->cpu.icount;
         if (g_mac || g_side || g_subtitles) {                                  /* each program's sound stub: a far jump slot the driver patches */
@@ -1773,9 +2194,30 @@ static void app_module_load(void *user, machine_t *m, const char *name, const ui
         }
     }
     if (kind != MODLOAD_OVERLAY && g_setup_sound && !SDL_strcasecmp(name, "SETUP.EXE")) {
-        if(getenv("F117_SETTINGS_TRACE"))fprintf(stderr,"[settings-autoanswer] child=%d N %c\n",g_settings_child,g_setup_sound);
-        setup_key(m, m->cpu.icount + 200000, 'N');
-        setup_key(m, m->cpu.icount + 2000000, g_setup_sound);
+        /* The joystick question: yes when one is wanted (joystick = yes, or auto with a controller connected). SETUP
+         * then asks for its calibration, typed here as port readings (joymap.h jm_calibration): the centre and the
+         * corner SETUP measures are exactly the port values a live stick gives at those positions. */
+        const int stick = g_jm.joystick == 1 || (g_jm.joystick == 2 && g_ndev > 0);
+        if(getenv("F117_SETTINGS_TRACE"))fprintf(stderr,"[settings-autoanswer] child=%d %c %c\n",g_settings_child,stick ? 'Y' : 'N',g_setup_sound);
+        g_setup_hide = 1;
+        g_stick_yes = stick;
+        g_setup_icount = m->cpu.icount;
+        setup_key(m, m->cpu.icount + 200000, stick ? 'Y' : 'N');
+        if (!stick) setup_key(m, m->cpu.icount + 2000000, g_setup_sound);
+        else {
+            const double ips = m->ips ? (double)m->ips : 60000000.0;
+            jm_calibration_step st[16];
+            const int n = jm_calibration(st, 16);
+            for (int i = 0; i < n; i++) {
+                const uint64_t at = m->cpu.icount + (uint64_t)(st[i].at * ips);
+                if (st[i].x < 0) { setup_key(m, at, g_setup_sound); g_calib_until = at; continue; }
+                machine_input in = { 0 };
+                in.at = at; in.type = INPUT_JOY; in.present = 1;
+                in.axis[0] = (uint16_t)st[i].x; in.axis[1] = (uint16_t)st[i].y; in.axis[2] = in.axis[3] = 0x100;
+                in.buttons = (uint16_t)st[i].buttons;
+                machine_input_at(m, &in);
+            }
+        }
     }
 }
 
@@ -2070,6 +2512,7 @@ int main(int argc, char **argv)
     const char *fix_choice=fixes_custom ? "custom" : "recommended";
 
     controls_defaults(&g_pad);
+    joymap_defaults(&g_jm);
     int from_cli = 0, cli_roland = 0;
     enum { ROLAND_UNSET, ROLAND_MUNT, ROLAND_WINDOWS, ROLAND_OFF } roland = ROLAND_UNSET;
     const char *mt32_roms = NULL;
@@ -2199,6 +2642,10 @@ int main(int argc, char **argv)
             else if (!strcmp(a, "--pad-invert-x")) g_pad.invert_x = on;
             else if (!strcmp(a, "--pad-invert-y")) g_pad.invert_y = on;
             else { fprintf(stderr, "unknown option %s\n", a); return 2; }
+            i++;
+        }
+        else if ((!strcmp(a, "--joystick") || !strcmp(a, "--key-stick") || !strncmp(a, "--joy-", 6)) && v) {   /* joymap.h */
+            if (!joymap_set_option(&g_jm, a + 2, v)) { fprintf(stderr, "%s: not a valid value: %s (see docs/controllers.md)\n", a, v); return 2; }
             i++;
         }
         else if (!strcmp(a, "--screenshots") && v) { snprintf(g_pictures_dir, sizeof g_pictures_dir, "%s", v); i++; }
@@ -2370,6 +2817,8 @@ int main(int argc, char **argv)
 "             [--subtitle-size auto|normal] [--subtitle-position bottom|top] [--screenshot-note yes|no]\n"
                 "             [--screenshots DIR] [--mac-sounds DIR] [--music-source default|mac|dos] [--sound-source default|mac|dos] [--adlib-effects | --no-adlib-effects]\n"
                 "             [--remap A:B] [--pad-deadzone N] [--pad-fire1 N] [--pad-fire2 N] [--pad-invert-x Y|N] [--pad-invert-y Y|N] [--pad-keys B:KEY,...]\n"
+                "             [--joystick auto|yes|no] [--key-stick yes|no] [--joy-stick-x|--joy-stick-y|--joy-throttle|--joy-fire1|--joy-fire2 CONTROL]\n"
+                "             [--joy-keys CONTROL:KEY|...] [--joy-switches CONTROL:gear|flaps|brakes|...] (docs/controllers.md)\n"
                 "             [--mt32-seed N] [--coverage FILE] [--replay-fixes log|cli]\n"
                 "             [--audio-dump FILE] [--present scan|replay|interp|rerun] [--present-scale N]\n"
                 "             [--present-line-width auto|0..20] [--present-age interp|extrapolate] [--present-log FILE]\n"
@@ -2497,6 +2946,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
         return 1;
     }
+    vjoy_setup();
     SDL_Window *win = NULL;
     SDL_Renderer *ren = NULL;
     int win_w = 320 * scale, win_h = 240 * scale;
@@ -2619,15 +3069,10 @@ int main(int argc, char **argv)
 #endif
     midistream_init(&H.midi);
 
-    SDL_Gamepad *pad = NULL;
-    SDL_Joystick *joy = NULL;
     {
         int n = 0;
         SDL_JoystickID *ids = SDL_GetJoysticks(&n);
-        if (ids && n > 0) {
-            if (SDL_IsGamepad(ids[0])) pad = SDL_OpenGamepad(ids[0]);
-            else joy = SDL_OpenJoystick(ids[0]);
-        }
+        for (int i = 0; ids && i < n; i++) dev_open(ids[i]);
         SDL_free(ids);
     }
 
@@ -3063,14 +3508,21 @@ int main(int argc, char **argv)
         while (SDL_PollEvent(&ev)) {
             switch (ev.type) {
             case SDL_EVENT_QUIT: running = 0; break;
+            case SDL_EVENT_JOYSTICK_ADDED: dev_open(ev.jdevice.which); break;
+            case SDL_EVENT_JOYSTICK_REMOVED: dev_close(ev.jdevice.which); break;
             case SDL_EVENT_GAMEPAD_BUTTON_DOWN: case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
+                if (ev.type == SDL_EVENT_JOYSTICK_BUTTON_DOWN) {         /* a gamepad's press arrives as both events: the gamepad one counts */
+                    const int d = dev_index(ev.jbutton.which);
+                    if (d >= 0 && g_dev[d].pad) break;
+                }
                 if (g_set.open && g_set.padkey_stage == 1) {        /* Controller button as key: this is the button */
                     g_set.padkey_button = ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ? ev.gbutton.button : ev.jbutton.button;
                     if (g_set.padkey_button >= 0 && g_set.padkey_button <= 31) {
                         g_set.padkey_stage = 2;
                         snprintf(g_set.note, sizeof g_set.note, "Button %d", g_set.padkey_button);
                     }
-                } else if (ref_open && ref_wait) {                  /* the Keys tab: a controller button for this row's game key */
+                } else if (ref_open && ref_wait && dev_index(ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ? ev.gbutton.which : ev.jbutton.which) == 0 &&
+                           g_dev[0].pad) {                          /* the Keys tab: the first gamepad's button for this row's game key (others: bind_detect) */
                     const int button = ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ? ev.gbutton.button : ev.jbutton.button;
                     int n; const keyref_row *rows = keyref_rows(ref_page, &n);
                     const char *def = ref_cursor >= 0 && ref_cursor < n ? keyref_row_default(&rows[ref_cursor]) : NULL;
@@ -3172,7 +3624,7 @@ int main(int argc, char **argv)
                     tabs_on = 1; switch_to_settings = 1; esc_swallow = 1;                   /* ` in flight: the menu, on its Settings tab */
                 }
                 if (down && tabs_on && ev.key.scancode == SDL_SCANCODE_TAB) {              /* Tab: the other tab (not from inside a sub-screen) */
-                    if (g_set.open && g_set.page==SETTINGS_MAIN && !g_set.key_picker && !g_set.picker && !g_set.flight_picker && !g_set.text_picker && !g_set.padkey_stage) {
+                    if (g_set.open && g_set.page==SETTINGS_MAIN && !g_set.key_picker && !g_set.picker && !g_set.flight_picker && !g_set.text_picker && !g_set.padkey_stage && !g_set.bind_target) {
                         settings_key_event(&g_set, SKEY_ESC);                              /* close Settings without saving, keep the pause */
                         SDL_StopTextInput(win);
                         if (menu_paused) { paused_ns += SDL_GetTicksNS() - pause_began; paused = 0; menu_paused = 0; }
@@ -3315,6 +3767,7 @@ int main(int argc, char **argv)
                             int kept = 0;
                             for (int j = 0; j < g_npadkeys; j++) if (g_padkeys[j].key != pad_key) g_padkeys[kept++] = g_padkeys[j];
                             if (kept != g_npadkeys) { g_npadkeys = kept; padkeys_save(settings_path); }
+                            if (joymap_clear_key(&g_jm, def)) joy_save_lists(settings_path);   /* nor any joystick control */
                         } else if (sc == SDL_SCANCODE_ESCAPE) {
                             ref_open = 0;
                             if (ref_paused) { paused_ns += SDL_GetTicksNS() - pause_began; paused = 0; ref_paused = 0; }
@@ -3324,6 +3777,19 @@ int main(int argc, char **argv)
                 }
                 if (g_set.open) {                           /* the menu has the keyboard */
                     if (down) {
+                        if (g_set.bind_target && g_set.bind_stage == 2) {   /* Control as a key: this is the key */
+                            const SDL_Scancode bsc = ev.key.scancode;
+                            const char *name = SDL_GetScancodeName(bsc);
+                            if (bsc == SDL_SCANCODE_ESCAPE) g_set.note[0] = 0;
+                            else if (name && *name && joymap_set_key(&g_jm, &g_bind_src, name)) {
+                                joy_save_lists(settings_path);
+                                char desc[96];
+                                jm_source_describe(&g_bind_src, desc, sizeof desc);
+                                snprintf(g_set.note, sizeof g_set.note, "%.40s: %.20s", desc, name);
+                            } else snprintf(g_set.note, sizeof g_set.note, "Could not bind that key");
+                            g_set.bind_target = 0; g_set.bind_stage = 0;
+                            break;
+                        }
                         if (g_set.padkey_stage) {           /* Controller button as key: stage 1 waits for a button, stage 2 for this key */
                             const SDL_Scancode psc = ev.key.scancode;
                             if (psc == SDL_SCANCODE_ESCAPE) g_set.padkey_stage = 0;
@@ -3453,7 +3919,23 @@ int main(int argc, char **argv)
                         break;
                     }
                 }
-                if (!paused && live) key_event(remap_apply(ev.key.scancode), down);   /* repeats re-send the make code */
+                if (live) {
+                    const SDL_Scancode gk = remap_apply(ev.key.scancode);
+                    int bit = 0;
+                    switch (gk) {
+                    case SDL_SCANCODE_LEFT: case SDL_SCANCODE_KP_4: bit = 1; break;
+                    case SDL_SCANCODE_RIGHT: case SDL_SCANCODE_KP_6: bit = 2; break;
+                    case SDL_SCANCODE_UP: case SDL_SCANCODE_KP_8: bit = 4; break;
+                    case SDL_SCANCODE_DOWN: case SDL_SCANCODE_KP_2: bit = 8; break;
+                    case SDL_SCANCODE_KP_7: bit = 1 | 4; break;
+                    case SDL_SCANCODE_KP_9: bit = 2 | 4; break;
+                    case SDL_SCANCODE_KP_1: bit = 1 | 8; break;
+                    case SDL_SCANCODE_KP_3: bit = 2 | 8; break;
+                    default: break;
+                    }
+                    if (bit) { if (down) g_keystick_held |= bit; else g_keystick_held &= ~bit; }   /* the diagonals hold two directions */
+                    if (!paused) key_event(gk, down);                 /* repeats re-send the make code */
+                }
                 break;
             }
             case SDL_EVENT_TEXT_INPUT:                  /* typed text for the Folders screen */
@@ -3483,33 +3965,85 @@ int main(int argc, char **argv)
         if (!running) break;
 
         /* The analog stick on the game port: axes 0..255, buttons (controls.h: dead zone, inversion, fire buttons). */
-        if ((pad || joy) && live) {
-            int rx, ry;
-            unsigned held = 0;
-            if (pad) {
-                rx = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTX);
-                ry = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTY);
-                if (SDL_GetGamepadButton(pad, (SDL_GamepadButton)g_pad.fire1)) held |= 1u << g_pad.fire1;
-                if (SDL_GetGamepadButton(pad, (SDL_GamepadButton)g_pad.fire2)) held |= 1u << g_pad.fire2;
-            } else {
-                rx = SDL_GetJoystickAxis(joy, 0);
-                ry = SDL_GetJoystickAxis(joy, 1);
-                if (SDL_GetJoystickButton(joy, g_pad.fire1)) held |= 1u << g_pad.fire1;
-                if (SDL_GetJoystickButton(joy, g_pad.fire2)) held |= 1u << g_pad.fire2;
+        {
+            const uint64_t now_ns = SDL_GetTicksNS();
+            static uint64_t last_stick_ns;
+            const double dt = last_stick_ns ? (double)(now_ns - last_stick_ns) / 1e9 : 0.0;
+            last_stick_ns = now_ns;
+            static int joy_replay = -1;
+            if (joy_replay < 0) joy_replay = getenv("F117_JOY_IN_REPLAY") != NULL;
+            const int feed = live || joy_replay;
+            if (g_nvscript) {                                 /* the script's clock: the machine's, plus time spent paused (the menu) */
+                const uint64_t paused_all = paused_ns + (paused ? now_ns - pause_began : 0);
+                vjoy_run(H.m.cpu.icount + (uint64_t)((double)paused_all * (double)ips / 1e9));
             }
-            for (int j = 0; j < g_npadkeys; j++) {              /* buttons that act as keys: a press or release of the key */
-                const int now = pad ? SDL_GetGamepadButton(pad, (SDL_GamepadButton)g_padkeys[j].button)
-                                    : SDL_GetJoystickButton(joy, g_padkeys[j].button);
-                if (now != g_padkeys[j].held) {
-                    g_padkeys[j].held = now;
-                    if (!paused) key_event(g_padkeys[j].key, now);
+            bind_frame(&g_set, settings_path);
+            if (ref_open && ref_wait && !g_set.open) {         /* the Keys tab: any joystick control for this row's game key */
+                int nrows; const keyref_row *krows = keyref_rows(ref_page, &nrows);
+                const char *def = ref_cursor >= 0 && ref_cursor < nrows ? keyref_row_default(&krows[ref_cursor]) : NULL;
+                jm_source src;
+                if (def && bind_detect(1, JM_CAPTURE_PRESS, 1, &src)) {
+                    if (joymap_set_key(&g_jm, &src, def)) joy_save_lists(settings_path);
+                    ref_wait = 0;
+                }
+            } else if (!(g_set.open && g_set.bind_target)) bind_detect(0, 0, 0, NULL);
+            /* SETUP stays hidden only while our answers run (about 1.3 s of machine time); if it is still up after
+             * 5 s something unexpected is on screen, so show it */
+            if (g_setup_hide && H.m.cpu.icount - g_setup_icount > (uint64_t)(H.m.ips ? H.m.ips : 60000000u) * 5u) {
+                g_setup_hide = 0;
+                fprintf(stderr, "[setup] still running after 5 s: showing it\n");
+            }
+            hotas_tick(now_ns, feed && !paused && !g_set.open && !ref_open);
+            /* The analog stick on the game port: axes 0..255, buttons (controls.h: dead zone, inversion, fire buttons;
+             * joymap.h: other axes and buttons, the keyboard on the stick). */
+            if (feed && H.m.cpu.icount > g_calib_until) {         /* buttons that act as keys work with the game's joystick on or off */
+                int present;
+                for (int j = 0; j < g_npadkeys; j++) {              /* buttons that act as keys: a press or release of the key */
+                    const int now = !g_ndev ? 0 : g_dev[0].pad ? SDL_GetGamepadButton(g_dev[0].pad, (SDL_GamepadButton)g_padkeys[j].button)
+                                                                  : SDL_GetJoystickButton(g_dev[0].joy, g_padkeys[j].button);
+                    if (now != g_padkeys[j].held) {
+                        g_padkeys[j].held = now;
+                        if (!paused) key_event(g_padkeys[j].key, now);
+                    }
+                }
+                for (int j = 0; j < g_jm.nkeys; j++) {              /* any control of any device as a key */
+                    const int raw = src_raw(&g_jm.keys[j].src, &present);
+                    const int now = present && jm_pressed(&g_jm.keys[j].src, raw, g_jkheld[j]);
+                    if (now != g_jkheld[j]) {
+                        g_jkheld[j] = now;
+                        const SDL_Scancode sc = SDL_GetScancodeFromName(g_jm.keys[j].key);
+                        if (!paused && sc != SDL_SCANCODE_UNKNOWN) key_event(sc, now);
+                    }
                 }
             }
-            const unsigned b = controls_buttons(&g_pad, held);
-            unsigned axis[4] = { controls_axis(&g_pad, rx, g_pad.invert_x), controls_axis(&g_pad, ry, g_pad.invert_y), 0x100, 0x100 };
-            if (axis[0] != last_axis[0] || axis[1] != last_axis[1] || b != last_buttons) {
-                machine_joystick(&H.m, 1, axis, b);
-                last_axis[0] = axis[0]; last_axis[1] = axis[1]; last_buttons = b;
+            const int port_on = g_jm.joystick != 0 && (g_setup_sound ? g_stick_yes : g_ndev > 0);
+            if (feed && port_on && H.m.cpu.icount > g_calib_until) {
+                int rx = 0, ry = 0, present;
+                unsigned held = 0;
+                if (g_jm.stick_x.kind == JM_AXIS) rx = jm_axis(&g_jm.stick_x, src_raw(&g_jm.stick_x, &present));
+                else if (g_ndev) rx = g_dev[0].pad ? SDL_GetGamepadAxis(g_dev[0].pad, SDL_GAMEPAD_AXIS_LEFTX) : SDL_GetJoystickAxis(g_dev[0].joy, 0);
+                if (g_jm.stick_y.kind == JM_AXIS) ry = jm_axis(&g_jm.stick_y, src_raw(&g_jm.stick_y, &present));
+                else if (g_ndev) ry = g_dev[0].pad ? SDL_GetGamepadAxis(g_dev[0].pad, SDL_GAMEPAD_AXIS_LEFTY) : SDL_GetJoystickAxis(g_dev[0].joy, 1);
+                if (g_jm.key_stick) {                               /* the arrow keys on the stick: the game ignores them while a stick is on */
+                    jm_key_stick(g_keystick_held, dt, &g_keystick_x, &g_keystick_y);
+                    rx += g_keystick_x; ry += g_keystick_y;
+                    if (rx > 32767) rx = 32767; if (rx < -32767) rx = -32767;
+                    if (ry > 32767) ry = 32767; if (ry < -32767) ry = -32767;
+                }
+                const jm_source *fs[2] = { &g_jm.fire1, &g_jm.fire2 };
+                const int fbtn[2] = { g_pad.fire1, g_pad.fire2 };
+                for (int f = 0; f < 2; f++) {
+                    int on = 0;
+                    if (fs[f]->kind != JM_NONE) { const int raw = src_raw(fs[f], &present); on = present && jm_pressed(fs[f], raw, g_firehold[f]); g_firehold[f] = on; }
+                    else if (g_ndev) on = g_dev[0].pad ? SDL_GetGamepadButton(g_dev[0].pad, (SDL_GamepadButton)fbtn[f]) : SDL_GetJoystickButton(g_dev[0].joy, fbtn[f]);
+                    if (on) held |= 1u << fbtn[f];
+                }
+                const unsigned b = controls_buttons(&g_pad, held);
+                unsigned axis[4] = { controls_axis(&g_pad, rx, g_pad.invert_x), controls_axis(&g_pad, ry, g_pad.invert_y), 0x100, 0x100 };
+                if (axis[0] != last_axis[0] || axis[1] != last_axis[1] || b != last_buttons) {
+                    machine_joystick(&H.m, 1, axis, b);
+                    last_axis[0] = axis[0]; last_axis[1] = axis[1]; last_buttons = b;
+                }
             }
         }
 
@@ -4449,7 +4983,9 @@ int main(int argc, char **argv)
         if (WIDE_IS(show)) { const int sh = remaster_shake_px(w); if (sh > 0) dstv.x -= (float)sh * dstv.w / (float)w; }   /* F117_REMASTER_SHAKE (opt-in) */
         SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
         SDL_RenderClear(ren);
-        if (g_crt_gpu_state && crt_any_active()) {
+        if (g_setup_hide && !g_set.open) {
+            /* SETUP is being answered for the player: its text and calibration screens are not shown */
+        } else if (g_crt_gpu_state && crt_any_active()) {
             float tw = 0.0f, th = 0.0f;
             SDL_GetTextureSize(show, &tw, &th);
             crt_gpu_uniforms u;
@@ -4483,6 +5019,7 @@ int main(int argc, char **argv)
             const int shot_ready=(!shot_state ||
                 (!strcmp(shot_state,"audio") && g_set.page==SETTINGS_AUDIO) ||
                 (!strcmp(shot_state,"advanced") && g_set.page==SETTINGS_ADVANCED) ||
+                (!strcmp(shot_state,"controls") && g_set.page==SETTINGS_CONTROLS) ||
                 (!strcmp(shot_state,"keys") && g_set.key_picker && !g_set.key_target) ||
                 (!strcmp(shot_state,"targets") && g_set.key_picker && g_set.key_target) ||
                 (!strcmp(shot_state,"reset") && g_set.reset_all)) &&

@@ -12,6 +12,14 @@ output, speaker speech and AdLib emulation. Music from and Effects from choose w
 Advanced Settings contains machine timing, the instruction budget, simulation
 steps per second and the CPU engine. These can affect game behavior.
 
+Controls holds Joystick (SETUP's joystick answer: auto says yes when a controller
+is connected), Arrow keys fly, the gamepad's dead zone, fire buttons and
+inversion, and the press-to-bind rows: stick left/right and forward/back, the
+throttle lever, Fire 1 and 2, the gear, flaps and brake switches, Control as a
+key, and Clear joystick bindings. A row waits for you to move or press the
+control (Esc cancels); the binding is used and saved at once, as key remaps are.
+See [controllers.md](controllers.md).
+
 Save writes option changes. Fullscreen applies immediately; restart-only
 changes offer a restart. The restart keeps unrelated launch arguments and uses
 the newly saved choices in place of conflicting arguments. An active explicit
@@ -19,7 +27,7 @@ sound-driver selection is preserved so SETUP receives its normal joystick and
 sound answers. Selecting Sound Driver **Ask** deliberately shows those questions.
 
 Reset All Settings to Default selects the menu defaults and clears custom
-keyboard/controller mappings and custom fix choices when you Save. Close
+keyboard/controller/joystick mappings and custom fix choices when you Save. Close
 without saving cancels that pending reset. Game, MT-32 ROM and Mac recording
 folders are kept. The default sound driver is **Ask**, so a factory reset can
 bring SETUP's questions back. Original pilot/mission options remain the game's
@@ -35,7 +43,9 @@ Backspace restores the row's default. A row whose binding is not the default
 shows the new key in blue. Host shortcuts continue using physical keys. Changes
 take effect and save immediately. Settings no longer has Remap a Key or Clear Key
 Remaps; Reset All Settings to Default still clears the remaps. Controller buttons are assigned there too: press a button instead of a key while a
-row waits, and Backspace on a row also clears its buttons (shown as "+ pad N").
+row waits, and Backspace on a row also clears its buttons (shown as "+ pad N"). The first gamepad's buttons are
+stored as controller keys (`pad-keys`); a button, hat or axis of any other device is stored as a joystick key
+(`joy-keys`), and Backspace clears those too.
 Settings no longer lists the controller-button rows. Fix-picker selections are saved as a custom
 set and take effect after restart.
 

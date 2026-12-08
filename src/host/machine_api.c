@@ -143,6 +143,17 @@ API int f117_machine_mouse(run_api *r, uint64_t at, int x, int y, unsigned butto
     machine_input_at(&r->m, &in);
     return !r->m.fault[0];
 }
+/* The game port at clock `at`: four axes 0..255 (0x100 = no pot) and the button bits (bit 0 fire 1, bit 1 fire 2). */
+API int f117_machine_joy(run_api *r, uint64_t at, int present, unsigned a0, unsigned a1, unsigned a2, unsigned a3, unsigned buttons)
+{
+    if (at < r->m.cpu.icount || r->m.in_qn >= (int)(sizeof r->m.in_q / sizeof r->m.in_q[0])) return 0;
+    machine_input in = {0};
+    in.at = at; in.type = INPUT_JOY; in.present = (uint8_t)!!present;
+    in.axis[0] = (uint16_t)a0; in.axis[1] = (uint16_t)a1; in.axis[2] = (uint16_t)a2; in.axis[3] = (uint16_t)a3;
+    in.buttons = (uint16_t)buttons;
+    machine_input_at(&r->m, &in);
+    return !r->m.fault[0];
+}
 API int f117_machine_cadence(run_api *r, unsigned hz)
 {
     if (r->record || r->m.cpu.icount || (hz != 8 && hz != 15)) return 0;

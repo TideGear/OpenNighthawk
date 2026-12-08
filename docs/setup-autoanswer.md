@@ -1,7 +1,7 @@
 # Answering SETUP's questions from the settings
 
-Part of the in-game settings in [roadmap.md](roadmap.md) (Phase 3). The sound-driver answer is implemented; the joystick
-answer is a fixed "no".
+Part of the in-game settings in [roadmap.md](roadmap.md) (Phase 3). Both answers are implemented: the sound driver, and
+the joystick with its calibration (8 December 2026, below).
 
 ## Purpose
 
@@ -48,9 +48,20 @@ are included. Sound Driver Ask explicitly shows the questions; factory reset
 returns it to Ask. See [host-acceptance.md](host-acceptance.md). This retains the
 existing type-ahead schedule; it does not claim the precise-read injection below.
 
+## The joystick answer (8 December 2026)
+
+`joystick = auto|yes|no` ([controllers.md](controllers.md)): auto answers Y when a controller is connected at startup.
+After a Y, SETUP calibrates (matched `setup_questions`, SETUP 0000:0010): press fire 1 and let go, fire 1 with the stick
+centred, then the stick to a corner until fire 2. The app sends those as game-port readings at fixed machine times
+(`jm_calibration` in `src/host/joymap.c`). It sends the centre, then (0,0) and (255,255) before fire 2, so the game
+learns both ranges on both axes. Pressing fire 2 at the same moment as reaching one corner measured a range of only 6
+counts. The first press waits 0.42 s because SETUP first times 16 screen refreshes (`0FC0`), and the release waits for
+SETUP's tick wait (`0A4B`); 50 ms and 150 ms gaps failed, 0.3 s and more worked. Checked headless: SETUP ended
+after 77.4M clocks (1.3 s), and START's tables held min 20, centre 523, max 1065 on both axes. The answers are recorded as
+inputs, as the sound answer is. While the app answers, SETUP is not drawn; it is shown if still running after 5 s.
+
 ## Not done
 
-- Answering yes to the joystick (SETUP then calibrates).
 - A single `hybrid` choice in the sound-driver row ([sound-board.md](sound-board.md)): the effect exists through Music from, Effects from and `--adlib-effects`, but not as one driver option.
 - A separate run-SETUP-now action; Sound Driver Ask already shows the prompts on restart.
 - Injecting at the DOS key reads instead of by delay. That needs locating the joystick prompt's read in SETUP (about an

@@ -247,7 +247,8 @@ build\f117a.exe --data "C:\GOG Games\F-117A"
 ```
 
 The game asks its original SETUP questions at each start (joystick, sound
-card), as it did in 1991. Answer 2 for AdLib, or 3 for Roland with `roland`
+card), as it did in 1991, unless a sound driver is chosen in the settings: then
+the app answers them (and calibrates a connected joystick) without showing SETUP. Answer 2 for AdLib, or 3 for Roland with `roland`
 set (and, for Munt, `mt32-roms`).
 
 **Game and fixes**
@@ -308,6 +309,7 @@ set (and, for Munt, `mt32-roms`).
 | `--watch latest\|SESSION`, `--seek SECONDS`, `--replay-fixes log\|cli` | play a recorded session again (from the sessions folder beside the save folder), starting this many seconds in; use the fix set recorded in the log, or this command line's |
 | `--remap A:B` | swap two keys, in SDL key names (`Q:W`, `Left Shift`, `F5`, `Keypad 4`); repeatable. The Keys tab in the settings menu does the same |
 | `--pad-deadzone N`, `--pad-fire1 N`, `--pad-fire2 N`, `--pad-invert-x`, `--pad-invert-y`, `--pad-keys B:KEY,...` | controller options: the stick dead zone (0 to 50), the fire buttons, axis inversion, and extra buttons sent as keys (for example `2:G,3:Left Shift`) |
+| `--joystick auto\|yes\|no`, `--key-stick yes\|no`, `--joy-stick-x`, `--joy-stick-y`, `--joy-throttle`, `--joy-fire1`, `--joy-fire2` CONTROL, `--joy-keys`, `--joy-switches` LIST | joysticks, HOTAS and pedals: SETUP's joystick answer, the arrow keys on the stick, and which control of which device does what ([controllers.md](docs/controllers.md)) |
 | `--colourblind off\|protanopia\|deuteranopia\|tritanopia` | a colour-vision aid for the HUD colours |
 | `--subtitles` | show radio calls as text so they can be read as well as heard |
 | `--subtitle-size auto\|normal`, `--subtitle-position bottom\|top` | subtitle look: `auto` (default) is large when the line fits and wraps longer lines at the smaller size, `normal` always uses the smaller size; `bottom` (default) or `top` of the picture. Short messages such as the screenshot note use the other edge, so the two never overlap (settings menu: Video, applied at once) |
@@ -352,10 +354,12 @@ Assignments are live and saved immediately; *Clear key remaps* removes them all.
 each setting has a description. *Reset all settings to default* takes effect when you Save and keeps game/sound folders.
 See the [settings guide](docs/settings.md) for restart, reset and key-mapping behavior.
 
-**Controllers and joysticks.** In the same menu: *Stick dead zone %*, *Invert stick X / Y*, *Fire 1 button* and *Fire 2 button* (0 south,
-1 east, 2 west, 3 north, in SDL's gamepad order), and *Controller button as key...* (press a controller button, then the key it should act
-as; *Clear controller keys* empties the list). The same in `f117a.ini`: `pad-deadzone`, `pad-invert-x`, `pad-invert-y`, `pad-fire1`,
-`pad-fire2`, `pad-keys = 2:G,3:Left Shift`.
+**Controllers, joysticks and HOTAS.** Settings, then *Controls*: *Joystick* (auto, yes or no: SETUP's question, answered
+and calibrated for you), *Arrow keys fly*, the gamepad's dead zone, inversion and fire buttons, and press-to-bind rows for the
+stick axes, a throttle lever, the fire buttons, gear, flaps and brake switches (toe brakes too) and any control as a key. Any
+number of devices, plugged in or out while the game runs. On the Keys tab, a controller button or joystick control can be
+pressed instead of a key. See [controllers.md](docs/controllers.md) for how the throttle and switches drive the game's own
+keys, and the `f117a.ini` names (`joystick`, `joy-throttle`, `joy-switches`, `joy-keys` and the `pad-` settings).
 
 ### Settings file
 

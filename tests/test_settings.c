@@ -123,6 +123,42 @@ int main(void)
         const int listed = settings_menu_rows(&s, rows, 48);
         for (int k = 0; k < listed; k++) CHECK(rows[k] != n + 2 && rows[k] != n + 3 && rows[k] != n + 7 && rows[k] != n + 8);
     }
+    /* the Controls page: the joystick settings and the press-to-bind rows, which the host serves */
+    {
+        const int back_cursor = s.cursor, back_top = s.top;
+        CHECK(settings_group("joystick") == SETTINGS_CONTROLS && settings_group("key-stick") == SETTINGS_CONTROLS &&
+              settings_group("pad-fire1") == SETTINGS_CONTROLS && settings_group("fixes") == SETTINGS_MAIN);
+        const int steps = settings_steps_to_row(&s, n + 15);
+        CHECK(steps > 0);
+        for (int k = 0; k < steps; k++) settings_key_event(&s, SKEY_DOWN);
+        CHECK(s.cursor == n + 15);
+        settings_key_event(&s, SKEY_ENTER);
+        CHECK(s.page == SETTINGS_CONTROLS);
+        int rows[48];
+        const int listed = settings_menu_rows(&s, rows, 48);
+        int binds = 0, joystick_row = -1;
+        for (int k = 0; k < listed; k++) {
+            if (rows[k] >= n + SETTINGS_BIND_ROW && rows[k] < n + SETTINGS_BIND_ROW + SETTINGS_BINDS) binds++;
+            if (rows[k] == find("joystick")) joystick_row = rows[k];
+        }
+        CHECK(binds == SETTINGS_BINDS && joystick_row >= 0 && rows[listed - 1] == n + 13);
+        CHECK(!strcmp(settings_value(&s, joystick_row), "auto"));
+        s.cursor = n + SETTINGS_BIND_ROW + SBIND_THROTTLE;
+        settings_key_event(&s, SKEY_ENTER);
+        CHECK(s.bind_target == SBIND_THROTTLE + 1 && s.bind_stage == 1);
+        CHECK(settings_key_event(&s, SKEY_DOWN) && s.cursor == n + SETTINGS_BIND_ROW + SBIND_THROTTLE);   /* keys wait */
+        settings_key_event(&s, SKEY_ESC);
+        CHECK(!s.bind_target && s.open && s.page == SETTINGS_CONTROLS);                                   /* Esc cancels only the wait */
+        s.cursor = n + SETTINGS_BIND_ROW + SBIND_CLEAR;
+        settings_key_event(&s, SKEY_ENTER);
+        CHECK(s.clear_joy && !s.bind_target);
+        s.clear_joy = 0;
+        settings_set_bind_text(&s, SBIND_GEAR, "Throttle button 3");
+        CHECK(!strcmp(s.bind_text[SBIND_GEAR], "Throttle button 3"));
+        settings_key_event(&s, SKEY_ESC);
+        CHECK(s.page == SETTINGS_MAIN && s.cursor == n + 15);
+        s.cursor = back_cursor; s.top = back_top;
+    }
     /* the fix picker: the host lists the fixes, Enter opens it, Enter switches one, Esc comes back with the change noted */
     s.cursor = n + 4;
     settings_key_event(&s, SKEY_ENTER);

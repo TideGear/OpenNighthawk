@@ -85,6 +85,7 @@ class Machine:
             "key": (C.c_int, [C.c_void_p, C.c_uint64, C.c_uint8]),
             "type": (C.c_int, [C.c_void_p, C.c_uint64, C.c_uint64, C.c_uint64, C.c_char_p]),
             "mouse": (C.c_int, [C.c_void_p, C.c_uint64, C.c_int, C.c_int, C.c_uint]),
+            "joy": (C.c_int, [C.c_void_p, C.c_uint64, C.c_int, C.c_uint, C.c_uint, C.c_uint, C.c_uint, C.c_uint]),
             "record": (C.c_int, [C.c_void_p, C.c_char_p]),
             "screen": (C.c_int, [C.c_void_p, C.c_char_p]),
             "fix": (C.c_int, [C.c_void_p, C.c_char_p, C.c_int]),
@@ -95,7 +96,7 @@ class Machine:
         for name, (result, args) in signatures.items():
             # A library built before fixes existed lacks the switch; it can
             # still run every unfixed machine.
-            if name in ("fix", "stage_write16", "cadence") and not hasattr(self.dll, "f117_machine_" + name):
+            if name in ("fix", "stage_write16", "cadence", "joy") and not hasattr(self.dll, "f117_machine_" + name):
                 continue
             fn = getattr(self.dll, "f117_machine_" + name)
             fn.restype, fn.argtypes = result, args
@@ -205,6 +206,12 @@ class Machine:
 
     def mouse(self, at, x, y, buttons=0):
         self._input("mouse", at, x, y, buttons)
+
+    def joy(self, at, x, y, buttons=0, *, present=1, x2=0x100, y2=0x100):
+        """The game port at clock `at`: stick axes 0..255 (128 centre), button bits."""
+        if "joy" not in self.fn:
+            raise RuntimeError("library has no joystick input; rebuild it")
+        self._input("joy", at, present, x, y, x2, y2, buttons)
 
     def record(self, path):
         if not self._call("record", self._path(path)):
