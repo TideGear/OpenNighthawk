@@ -64,6 +64,7 @@
 #include "inputlog.h"
 #include "keys.h"
 #include "host_clock.h"
+#include "runhealth.h"
 #include "config.h"
 #include "mt32.h"
 #include "drawfeed.h"
@@ -364,6 +365,21 @@ static int wide_prepare(int wide_w)
 
 /* The Enhanced picture's fine pixels with the 3D view replaced by the Remastered render (remaster_live_composite); the
  * original fine picture when there is nothing to compose. */
+static int g_pw_done_taken;             /* the late-picture check has already taken the worker's "done" (issue #4) */
+static int g_pw_late_noted;             /* this picture has been counted late once */
+static uint64_t g_pw_release_ns;        /* when the worker was given the picture under way (default path), for the log's slowest picture */
+static runhealth g_health;               /* sound gaps, dropped game time and late pictures, for the log (runhealth.h) */
+/* Issue #4: may the loop leave a picture the worker has not finished and run the machine on? cond: the path allows it (main.c's check) */
+static int late_picture_skip_ok(int cond)
+{
+    static int off = -1;
+    if (off < 0) {   /* the switch, and every picture check: a check wants each picture, so it waits as before */
+        const char *e = getenv("F117_LATE_PICTURE_WAIT");
+        off = (e && atoi(e) != 0) || getenv("F117_REMASTER_THREADCHECK") || getenv("F117_GPU_COMPOSE_CHECK") || getenv("F117_WORKER_COMPOSE_CHECK") ||
+              getenv("F117_BLEND_CHECK") || getenv("F117_STAGE2_PAIR_CHECK");
+    }
+    return cond && !off;
+}
 static int g_pipe;                      /* F117_PIPELINE=1 (Part B): the setup of the next picture runs on its own thread while the previous picture is drawn; the picture shown is one frame older (docs/gpu-compositor.md) */
 static int g_pw_compose = 1;            /* F117_NO_WORKER_COMPOSE=1: the main thread composes, as before */
 static int diag_pic_fp(void) { static int on = -1; if (on < 0) on = getenv("F117_PIC_FP") != NULL; return on; }     /* diagnostics that fingerprint each picture and composite (docs/gpu-compositor.md, step 5) */
@@ -967,7 +983,7 @@ static void pw_release_a(void)
 /* block: at the end of the iteration, wait for the oldest unreleased picture's own stage A before releasing its stage B (the next picture's A is already queued behind it); elsewhere B is released only when A is already known to be finished. */
 static void pw_release_ex(int block)
 {
-    if (!g_pipe) { if (g_pw_pending) { g_pw_pending = 0; SDL_SignalSemaphore(g_pwx.go); } return; }
+    if (!g_pipe) { if (g_pw_pending) { g_pw_pending = 0; g_pw_release_ns = SDL_GetTicksNS(); SDL_SignalSemaphore(g_pwx.go); } return; }
     pw_release_a();
     for (int i = 0; i < g_pwx.nfifo; i++) {         /* stage B, in order, for the first picture not yet released: once its own stage A has finished (waited for here: the next picture's scene is committed without waiting for it) */
         present_worker *w = &g_pws[g_pwx.fifo[i]];
@@ -2073,6 +2089,15 @@ static void app_module_load(void *user, machine_t *m, const char *name, const ui
     recomp_module_load(user, m, name, file, len, kind, load_seg, reloc);
     if(getenv("F117_SETTINGS_TRACE") && (kind!=MODLOAD_OVERLAY))
         fprintf(stderr,"[settings-module] child=%d %s clock=%llu seg=%04X\n",g_settings_child,name,(unsigned long long)m->cpu.icount,(unsigned)load_seg);
+    if (kind == MODLOAD_OVERLAY && strlen(name) == 10 && !SDL_strcasecmp(name + 1, "SOUND.117")) {   /* the driver SETUP chose, for the log (issue #4) */
+        static char last;
+        const char c = (char)SDL_toupper((unsigned char)name[0]);
+        if (c != last) {
+            last = c;
+            fprintf(stderr, "[sound] the game loaded %s (%s); AdLib effects beside it %s, Mac recordings %s\n", name,
+                    c == 'A' ? "AdLib" : c == 'R' ? "Roland" : c == 'I' ? "PC speaker" : "?", g_side ? "on" : "off", g_mac ? "on" : "off");
+        }
+    }
     if (kind != MODLOAD_OVERLAY) {
         m->exec_hook_n = 0;
         g_speed_hook = ~0u;
@@ -3059,6 +3084,14 @@ int main(int argc, char **argv)
     SDL_AudioSpec spec = { SDL_AUDIO_S16, 2, AUDIO_RATE };
     SDL_AudioStream *stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, NULL, NULL);
     if (stream) SDL_ResumeAudioStreamDevice(stream);
+    {   /* the log: the sound device, for reports (issue #4) */
+        SDL_AudioSpec dev = { 0 }; int dev_frames = 0;
+        const SDL_AudioDeviceID id = stream ? SDL_GetAudioStreamDevice(stream) : 0;
+        const char *dn = id ? SDL_GetAudioDeviceName(id) : NULL;
+        if (!stream) fprintf(stderr, "[sound] no sound device: %s\n", SDL_GetError());
+        else if (id && SDL_GetAudioDeviceFormat(id, &dev, &dev_frames))
+            fprintf(stderr, "[sound] device %s (%s), %d Hz, %d channels, %d-frame buffer\n", dn ? dn : "?", SDL_GetCurrentAudioDriver(), dev.freq, dev.channels, dev_frames);
+    }
     /* A replay's clock must be known before creating either audio backend. */
     if (replay) {
         inputlog_read_header(replay, &ips, &time_us);
@@ -4107,6 +4140,11 @@ int main(int argc, char **argv)
                  * quarter second, drop the backlog rather than lag. */
                 if (stream && replay_x4 == 4 && !seek_target && !paused) {   /* keep a cushion in the queue (host_audio_speed) */
                     static int low = 1 << 30; static uint64_t window; static float speed = 1.0f;
+                    static int fed, was_dry;          /* the queue has had sound in it: before that, empty is not a gap */
+                    const int dry = fed && queued_before == 0;   /* the device had taken everything: it is playing silence, or about to */
+                    if (dry && !was_dry) runhealth_dry(&g_health);   /* each dry spell once */
+                    was_dry = dry;
+                    if (produced_frames) fed = 1;
                     const uint64_t now = SDL_GetTicksNS();
                     if (queued_before < low) low = queued_before;
                     if (now - window > 500000000ull) {
@@ -4233,6 +4271,7 @@ int main(int argc, char **argv)
         /* Show the last frame the VGA scanned out, or with --present interp the
          * in-between frame at the machine's clock now. */
         uint64_t frame_wait_ns = 0, frame_copy_ns = 0;
+        int picture_skipped = 0;                                /* a late picture: this pass built and showed nothing (issue #4) */
         const uint64_t lt_build0 = g_loop_timing ? SDL_GetTicksNS() : 0;
         if (!H.have_frame) present_capture(&H.m, &H.frame);
         int got = 0;
@@ -4254,6 +4293,14 @@ int main(int argc, char **argv)
                 if (H.m.ips && !H.frame.text) drawfeed_flush_stale(&g_feed, H.m.cpu.icount, H.m.ips / 8);
                 if (g_live.thread) drawlive_collector_kick(&g_live, 1); else drawlive_collect(&g_live, &g_feed);
                 if (g_loop_timing) { bt1 = SDL_GetTicksNS(); g_bt[0] += bt1 - bt0; bt0 = bt1; }
+                /* Issue #4: a picture that is not ready does not hold the game up. Waiting for it slowed the machine below real time, and the sound,
+                 * which the machine makes as it runs, ran dry. While the worker still draws, the loop goes back to running the machine (after at most
+                 * 1 ms here, so it never spins) and shows the picture when it is done. Only on the default path: the pipeline, Stage 2, checks, seeks
+                 * and fixed-cadence replays wait as before; F117_LATE_PICTURE_WAIT=1 restores the wait everywhere. */
+                if (g_pw.busy && late_picture_skip_ok(!g_pipe && !g_s2.scene && !g_live.check && !seek_target && !replay_frame_clocks)) {
+                    if (SDL_WaitSemaphoreTimeout(g_pwx.done, 1)) g_pw_done_taken = 1;
+                    else { if (!g_pw_late_noted) { g_pw_late_noted = 1; runhealth_late(&g_health); } picture_skipped = 1; goto picture_not_ready; }
+                }
                 /* Overlap (docs/gpu-compositor.md, step 5): while the worker still draws the previous picture, publish, plan and run the copy for the next one, and
                  * only then wait. Safe because the plan carries the steps it names and the replayed picture, the oldest step is released after the wait, the copy
                  * writes its own record list and staged frame (committed after the wait), and the wide width is unchanged. */
@@ -4308,7 +4355,9 @@ int main(int argc, char **argv)
                 g_fine = NULL;
                 if (g_pw.busy) {
                     pw_release();                            /* (a job planned and never released would be waited for for ever) */
-                    SDL_WaitSemaphore(g_pwx.done);
+                    if (!g_pw_done_taken) SDL_WaitSemaphore(g_pwx.done);   /* (taken: the late-picture check above already saw it finish) */
+                    g_pw_done_taken = 0; g_pw_late_noted = 0;
+                    if (!g_pipe && g_pw_release_ns) runhealth_wait(&g_health, (double)(SDL_GetTicksNS() - g_pw_release_ns) / 1e6);
                     if (g_loop_timing) { bt1 = SDL_GetTicksNS(); frame_wait_ns = bt1 - bt0; g_bt[1] += frame_wait_ns; bt0 = bt1; }
                     g_pw.busy = 0;
                     if (g_pipe) { g_pwx.fifo[0] = g_pwx.fifo[1]; g_pwx.nfifo--; }
@@ -4994,6 +5043,14 @@ int main(int argc, char **argv)
                     (unsigned long long)H.m.cpu.icount, (double)g_cost_ns / 1e6,
                     (double)frame_wait_ns / 1e6, (double)frame_copy_ns / 1e6, (double)g_iter_run_ns / 1e6, (double)g_iter_collect_ns / 1e6,
                     g_ph[0], g_ph[1], g_ph[2], g_ph[3], g_ph[4], g_ph[5], g_ph[6], g_ph[7]);
+    picture_not_ready:                                        /* (a late picture: nothing was built or shown this pass; the machine runs on) */
+        {   /* the log's health lines (runhealth.h): game time dropped because the machine fell behind the wall clock, outside seeks */
+            static uint64_t disc_seen;
+            if (discarded_clocks > disc_seen && !seek_target && H.m.ips) runhealth_behind(&g_health, (double)(discarded_clocks - disc_seen) * 1000.0 / (double)H.m.ips);
+            disc_seen = discarded_clocks;
+            char hl[320];
+            if (runhealth_tick(&g_health, SDL_GetTicksNS(), H.m.cpu.icount, H.m.ips, hl, sizeof hl)) fprintf(stderr, "%s\n", hl);
+        }
         if (g_loop_timing) {                                  /* F117_LOOP_TIMING: where the loop's wall time goes, every 2 s */
             const uint64_t now = SDL_GetTicksNS();
             if (!g_lt_last) { g_lt_last = now; g_lt_icount = H.m.cpu.icount; g_lt_disc = discarded_clocks; }
@@ -5061,7 +5118,7 @@ int main(int argc, char **argv)
             if (mode && mode->refresh_rate >= 10) g_frame_ips = (uint64_t)((double)H.m.ips / mode->refresh_rate);
             display_logged = 1;
         }
-        if (g_present_log)                                    /* when the frame went out, and what it showed */
+        if (g_present_log && !picture_skipped)                /* when the frame went out, and what it showed (a skipped pass showed nothing) */
             fprintf(g_present_log, "%llu %llu %llu %llu %.6f %d %llu\n", (unsigned long long)(SDL_GetTicksNS() - start_ns),
                     (unsigned long long)H.m.cpu.icount, (unsigned long long)older, (unsigned long long)newer, t_shown, got, (unsigned long long)g_cost_ns);
         /* Roland chosen in the game with no MIDI output: say so once, rather
@@ -5076,6 +5133,11 @@ int main(int argc, char **argv)
         }
     }
 
+    {   /* the log's health summary (runhealth.h) */
+        char hl[320];
+        runhealth_summary(&g_health, (double)(SDL_GetTicksNS() - start_ns) / 1e9, hl, sizeof hl);
+        fprintf(stderr, "%s\n", hl);
+    }
     drawlive_collector_stop(&g_live);
     if (g_pwx.thread) {
         if (g_pipe) {
@@ -5087,7 +5149,7 @@ int main(int argc, char **argv)
             SDL_WaitThread(g_pwx.sthread, NULL);
         } else {
             pw_release();
-            if (g_pw.busy) SDL_WaitSemaphore(g_pwx.done);
+            if (g_pw.busy && !g_pw_done_taken) SDL_WaitSemaphore(g_pwx.done);
             g_pwx.quit = 1;
         }
         SDL_SignalSemaphore(g_pwx.go);

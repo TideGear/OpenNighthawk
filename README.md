@@ -390,6 +390,9 @@ as relative paths.
 **Logs.** When the game is started from a shortcut, Explorer or RecompLauncher, what it prints (warnings, and the
 fault and stack of a crash) goes to `logs\f117a-<date>-<time>.log` beside `f117a.exe`; the newest ten are kept.
 Started from a console or with its output redirected, it prints there as before. Setup's own logs are separate.
+The log names the sound device and the sound driver the game loaded, and adds a `[health]` line for any five seconds in
+which the sound ran dry or the game fell behind real time (with how many pictures were late), plus a summary at exit:
+attach it to a report about sound or speed.
 
 ### Presentation
 
