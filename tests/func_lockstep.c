@@ -495,6 +495,14 @@ static unsigned g_step_cap = 100000;
  * 58,000 bytes of 2Eh) spins here for ever. Such a state cannot be compared, so it is stopped as a long run and counted. */
 #define PREFIX_RUN_LIMIT 64
 static unsigned long long g_prefix_runaways;
+static unsigned long long g_code_restored;   /* states whose code window a fixture write had changed, restored from the snapshot at the state's start */
+/* F117_LOCKSTEP_TRACE_STATE=N, read once: the state whose setup and run are traced (-1: none). */
+static int trace_state(void)
+{
+    static int n = -2;
+    if (n == -2) { const char *e = getenv("F117_LOCKSTEP_TRACE_STATE"); n = e ? atoi(e) : -1; }
+    return n;
+}
 static int prefix_runaway(const cpu_t *c)
 {
     uint16_t ip = c->ip;
@@ -5365,7 +5373,7 @@ static int run_to_ret(cpu_t *a, uint16_t entry_sp, int kind, int *steps, uint16_
         if (wait_prefix_boundary(a, cs, entry_sp)) return 1;
         if (prefix_runaway(a)) { *steps = (int)g_step_cap; return 0; }          /* a slide through prefix bytes: a long run, not a comparison */
         if (watching && !g_self_written && memcmp(a->mem + watch, g_pristine + watch, watch_bytes)) g_self_written = 1;
-        if (g_trace) printf("      %04X:%04X clk %llu sp %04X\n", a->seg[S_CS], a->ip, (unsigned long long)a->icount, a->r[R_SP]);
+        if (g_trace) printf("      %04X:%04X clk %llu sp %04X flags %04X DS %04X SI %04X DI %04X\n", a->seg[S_CS], a->ip, (unsigned long long)a->icount, a->r[R_SP], a->flags, a->seg[S_DS], a->r[R_SI], a->r[R_DI]);
         const uint16_t here = a->ip;
         const int own = a->seg[S_CS] == cs && (uint16_t)(here - g_from) < g_span;
         if (entry_is("START.EXE", 0x0000, 0x07EE) && own && a->mem == g_mem[0]) {
@@ -5690,7 +5698,13 @@ static int step_runner_run(machine_t *mm)
         const int changed = g_cov >= 0 && changed_return(c, from_cs, from_ip);
         const int destroyed = g_cov >= 0 && destroyed_return(c, from_cs, from_ip);
         const int depth_before = c->int_depth;
+        const uint16_t flags_before = c->flags;
         cpu_step(c);
+        if (g_trace) {           /* what the callee ran: its bytes, and the flags either side */
+            printf("        bytes");
+            for (int k = 0; k < 6; k++) printf(" %02X", mem_read8(c, phys(from_cs, (uint16_t)(from_ip + k))));
+            printf("  flags %04X -> %04X\n", flags_before, c->flags);
+        }
         /* A fault inside original code a body called ends the replay where run_to_ret ends the
          * original's: at the first interrupt entry. The fixtures below compare that state; following
          * the fault vector's random target on to the clock limit compared two different moments. */
@@ -61055,6 +61069,10 @@ FL_NOINLINE static int fixture_chunk_38(fixture_ctx *fx)
         r[R_DX] = (uint16_t)((uint32_t)prod >> 16);
     } else if (!strcmp(o->module, "VGAME.EXE") && o->seg == 0x1377 &&
                (o->ip == 0x0043 || o->ip == 0x004C || o->ip == 0x0055 || o->ip == 0x005E)) {
+        {   /* never plant the cell into the code image: at one seed DS:85F2 fell on the thunk's own CALL (1377:0062), and the original ran the cell's bytes */
+            const uint32_t cell = phys(seg[S_DS], 0x85F2);
+            if (cell + 1 >= fx->at && cell < fx->at + fx->m->size + 2) seg[S_DS] = 0x7000;
+        }
         XW16(seg[S_DS], 0x85F2, 0x8600);
         XW16(cs, 0x8602, 0xF1C0); XW16(cs, 0x8604, 0xF200); XW16(cs, 0x8606, 0xF240); XW16(cs, 0x8608, 0xF280);
         XW8(cs, 0xF1C0, 0xC3); XW8(cs, 0xF200, 0xC3); XW8(cs, 0xF240, 0xC3); XW8(cs, 0xF280, 0xC3);
@@ -61950,6 +61968,13 @@ static int fixture_chunk_43(fixture_ctx *fx)
             XW8(seg[S_DS], (uint16_t)(0x2000 + strlen(st)), 0);
         } else if (o->ip == 0x1429 || o->ip == 0x1454 || o->ip == 0x149C) {
             seg[S_SS] = 0x6000; r[R_BP] = 0x8000; r[R_SP] = 0x7F00; seg[S_DS] = 0x5000; r[R_BX] = 0x2000;
+            if (o->ip == 0x1429) {
+                /* The argument at [bp+4] is the same memory word in every state of a half-run, so a seed could meet no negative number and
+                 * never reach the minus-sign arm (0xC0FFEE, 8 Dec 2026: 19 of 20 instructions). It changes with the state: both signs, one to five digits. */
+                static const uint16_t value[] = { 0x0000, 0x0001, 0x0009, 0x000A, 0x0063, 0x0064, 0x03E7, 0x03E8, 0x270F, 0x2710, 0x7FFF, 0x8000,
+                                                  0xFFFF, 0xFFF6, 0xFF9C, 0xFC18, 0xD8F0, 0x8001, 0x1234, 0xEDCC };
+                XW16(seg[S_SS], (uint16_t)(r[R_BP] + 4), value[s % (sizeof value / sizeof value[0])]);
+            }
         } else if (o->ip == 0x1640 || o->ip == 0x198E || o->ip == 0x1C40) {
             XJMP_RET(o->ip == 0x1640 ? 0x198Eu : 0x15DEu);
         } else if (o->ip == 0x1680) {
@@ -63801,6 +63826,14 @@ int main(int argc, char **argv)
         const int isound0545_dual_base = forced_base < 0 && !strcmp(o->module, "ISOUND.LOG") && o->seg == 0 && o->ip == 0x0545;
         for (int s = 0; s < states; s++) {
             g_wd_module = o->module; g_wd_seg = o->seg; g_wd_ip = o->ip; g_wd_state = s;
+            {   /* F117_LOCKSTEP_TRACE_STATE=N: the routine's first code bytes as each state starts, before its fixture writes anything (pristine, side 0, side 1, the loaded image) */
+                if (s == trace_state()) {
+                    const uint32_t e0 = phys(cs, o->ip);
+                    printf("      state start, code at entry:");
+                    for (int q = 0; q < 6; q++) printf(" %02X/%02X/%02X/%02X", g_pristine[e0 + (uint32_t)q], g_mem[0][e0 + (uint32_t)q], g_mem[1][e0 + (uint32_t)q], g_loaded_image[(e0 - at) + (uint32_t)q]);
+                    printf("\n");
+                }
+            }
             if (isound0545_dual_base) {
                 base = (s & 1) ? 0x169B : 0x0800;
                 at = (uint32_t)base * 16u + m->origin;
@@ -63829,6 +63862,22 @@ int main(int argc, char **argv)
                 patch_image_for(g_pristine, o);
                 memcpy(g_mem[0], g_pristine, MEM_SIZE);
                 memcpy(g_mem[1], g_pristine, MEM_SIZE);
+            }
+            {   /* The routine's own code window starts every state as it was loaded and patched. A fixture write that lands in code (a data
+                 * segment equal to CS, a stack there) goes to the saved baseline too, so it would otherwise reach every later state: the matched
+                 * body then meets code the original runs differently and the game could never hold (8 Dec 2026: END 55DB and START 8691 at two
+                 * seeds). The snapshot is taken where the image is (re)loaded, so once-only image patches stay. */
+                enum { CODE_WINDOW = 0x600 };
+                static uint8_t snap[CODE_WINDOW];
+                static uint32_t snap_at;
+                const uint32_t e0 = phys(cs, o->ip), w0 = e0 >= 0x80 ? e0 - 0x80 : 0;
+                if (s == 0 || s == states / 2 || isound0545_dual_base || snap_at != w0) { memcpy(snap, g_pristine + w0, CODE_WINDOW); snap_at = w0; }
+                else if (memcmp(g_pristine + w0, snap, CODE_WINDOW)) {
+                    memcpy(g_pristine + w0, snap, CODE_WINDOW);
+                    memcpy(g_mem[0] + w0, snap, CODE_WINDOW);
+                    memcpy(g_mem[1] + w0, snap, CODE_WINDOW);
+                    g_code_restored++;
+                }
             }
             /* batch bg: isolate optional fixture controls for this state. */
             memset(g_io_force, 0, sizeof g_io_force); g_cap_hint = 0; g_p2fs_bios_cs = 0; g_stop_delta_on = 0;
@@ -63892,6 +63941,15 @@ int main(int argc, char **argv)
             for (unsigned ci = 0; ci < sizeof FIXTURE_CHUNKS / sizeof FIXTURE_CHUNKS[0]; ci++) {
                 const int frc = FIXTURE_CHUNKS[ci](&fx);
                 if (frc) return frc;
+                {   /* F117_LOCKSTEP_TRACE_STATE=N: the chunk after which the routine's first six code bytes (and the jump byte at entry+0xF) first differ from the loaded image */
+                    if (s == trace_state()) {
+                        const uint32_t e0 = phys(cs, o->ip);
+                        int bad = 0;
+                        for (int q = 0; q < 16; q++) if (g_mem[0][e0 + (uint32_t)q] != g_loaded_image[(e0 - at) + (uint32_t)q]) bad |= 1 << q;
+                        static int last_bad = -1;
+                        if (bad != last_bad) { printf("      chunk %u: entry bytes differ from the loaded image at mask %04X\n", ci, (unsigned)bad); last_bad = bad; }
+                    }
+                }
             }
             { const int frc = p2fv_fixture(&fx); if (frc) return frc; }
             flags = fx.flags;
@@ -63899,6 +63957,18 @@ int main(int argc, char **argv)
                 setup_side(k ? &g_m.cpu : &g_cpu[0], o, cs, ip, r, seg, flags, back, s, small);
             int steps = 0;
             cpu_t *a = &g_cpu[0];
+            {   /* F117_LOCKSTEP_TRACE_STATE=N: each side's own registers and the bytes it will read at DS:SI+6 and DS:DI, to catch a difference between the sides */
+                if (s == trace_state())
+                    for (int k = 0; k < 2; k++) {
+                        const cpu_t *cc = k ? &g_m.cpu : &g_cpu[0];
+                        const uint32_t l6 = (((uint32_t)cc->seg[S_DS] << 4) + (uint16_t)(cc->r[R_SI] + 6)) & 0xFFFFF;
+                        const uint32_t ld = (((uint32_t)cc->seg[S_DS] << 4) + (uint16_t)(cc->r[R_SI] - 0x5172u + 0x5212u)) & 0xFFFFF;
+                        printf("      side %d: DS %04X SI %04X; [DS:SI+6] %02X at %05X; [DS:SI+0xA0] %02X at %05X; entry byte %02X; code bytes at entry+0xE:", k, cc->seg[S_DS], cc->r[R_SI],
+                               g_mem[k][l6], (unsigned)l6, g_mem[k][ld], (unsigned)ld, g_mem[k][((((uint32_t)cs << 4) + ip)) & 0xFFFFF]);
+                        for (int q = 0; q < 6; q++) printf(" %02X", g_mem[k][(((uint32_t)cs << 4) + ip + 0xEu + (uint32_t)q) & 0xFFFFF]);
+                        printf("\n");
+                    }
+            }
             /* Run the original until the routine's own near RET - the first
              * one taken with the stack back at the caller's level - and
              * accept the state only when it returns to the pushed address. */
@@ -63908,8 +63978,7 @@ int main(int argc, char **argv)
             g_self_written = 0;
             if (g_cov >= 0) { memset(g_cov_seen, 0, sizeof g_cov_seen); memset(g_cov_nsp, 0, sizeof g_cov_nsp); }
             if (nc_out) nc_begin(g_nc_orig);
-            const char *trace_state = getenv("F117_LOCKSTEP_TRACE_STATE");
-            g_trace = trace_state && s == atoi(trace_state);
+            g_trace = s == trace_state();
             const int returned = run_to_ret(a, entry_sp, o->matched, &steps, cs, ip);
             g_nc_track = NULL;
             if (zero_loops && s == 1 && (returned != 1 || g_self_written)) {
@@ -64261,9 +64330,9 @@ int main(int argc, char **argv)
                     int st3 = 0;
                     if (g_m.cpu.ip != back) run_to_ret(&g_m.cpu, entry_sp, o->matched, &st3, cs, ip);
                     g_trace = 0;
-                    printf("    state: AX %04X CX %04X DX %04X BX %04X SP %04X BP %04X SI %04X DI %04X"
+                    printf("    state %d: AX %04X CX %04X DX %04X BX %04X SP %04X BP %04X SI %04X DI %04X"
                            " DS %04X ES %04X SS %04X flags %04X, %d steps\n",
-                           r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], seg[S_DS], seg[S_ES], seg[S_SS], flags, steps);
+                           s, r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], seg[S_DS], seg[S_ES], seg[S_SS], flags, steps);
                     for (int k = 0; k < 2; k++) {
                         const cpu_t *x = &g_cpu[k];
                         printf("    %s: AX %04X CX %04X DX %04X BX %04X SP %04X BP %04X SI %04X DI %04X IP %04X flags %04X\n",
@@ -64467,6 +64536,7 @@ int main(int argc, char **argv)
             printf("  %s instructions run by compared states: %u, by states completing the named region: %u (of %u)\n",
                    COVERED[g_cov].what, all, whole, COVERED[g_cov].insns);
             if (g_prefix_runaways) printf("  note: %llu state(s) stopped by the prefix-run guard (more than %d consecutive prefix bytes: no instruction completes)\n", g_prefix_runaways, PREFIX_RUN_LIMIT);
+            if (g_code_restored) { printf("  note: %llu state(s) began with the routine's code window put back as loaded (a fixture's code patches are written again each state; random writes into code are undone)\n", g_code_restored); g_code_restored = 0; }
             printf("  skipped: %llu fault, %llu long run, %llu bad return, %llu code written, %llu declined, %llu unfinished\n",
                    g_cov_skips[0], g_cov_skips[1], g_cov_skips[2], g_cov_skips[3], g_cov_skips[4], g_cov_skips[5]);
             /* Seeds reach flight input 1,260-1,274 and the frame update

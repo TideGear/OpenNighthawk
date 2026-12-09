@@ -13,7 +13,7 @@ class CommitTitles(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root/'tools').mkdir()
-            prefix = '(P1 100.00%, P2v3 10.00%, P3 20.00%, All 30.00%)'
+            prefix = '(P1 100.00%, P2v4 10.00%, P3 20.00%, All 30.00%)'
             (root/'tools/progress.py').write_text(f'print({prefix!r})')
             self.assertEqual(current_prefix(root), prefix)
             (root/'tools/progress.py').write_text('print("missing score")')

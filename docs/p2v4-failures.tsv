@@ -1,0 +1,9 @@
+# P2v4: matched routines that do not pass the original-routine lockstep at every gate seed (owner, 8 Dec 2026). Their bytes are not credited.
+# Edit by hand when a routine is found failing or fixed; tools/progress.py subtracts the bytes. Columns: module, segment, entry, own-code bytes (tools/progress.own_walk), seeds that fail, what differs.
+# Empty (only comments) means P2v4 equals P2v3. The gate runs func_lockstep at its default seed, 0xC0FFEE and the HEAD-hash seed; the rotating seed means a new one can appear at any gate.
+# 8 Dec 2026: the first four found (PLAYER 026B:01B7, END 0000:55DB, VGAME 1377:005E, START 0000:8691, at seeds 0xC0FFEE and
+# 0xb55501e20ab6) were fixture inputs the game cannot produce, not body faults: fixture writes into the routines' own code had
+# carried into later states, and the dispatch thunk's DS:85F2 cell could land on the thunk's own CALL. tests/func_lockstep.c now
+# puts each routine's code window back as loaded at every state and keeps that cell out of the code; the whole table then passed
+# at all three seeds with 0 mismatching. A fifth failure at 0xC0FFEE was a coverage floor, not a mismatch: SETUP 1429's argument was one value for the
+# whole run, so no seed was sure to meet a negative number; the fixture now varies it per state.

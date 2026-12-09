@@ -227,6 +227,24 @@ def refresh_p2v2(data, detail, data_dir, route_dir):
     p2v2.write_remaining(runs_v3, p2v2.REMAINING_V3, "P2v3")
 
 
+FAILURES = os.path.join(ROOT, "docs", "p2v4-failures.tsv")
+
+
+def lockstep_failures(path=FAILURES):
+    """P2v4 (owner, 8 Dec 2026): matched routines that do not pass the original-routine lockstep at every gate seed.
+    Rows: module, segment, entry, own-code bytes, seeds, what differs. Their bytes are not credited."""
+    rows = []
+    if os.path.exists(path):
+        for line in open(path, encoding="utf-8"):
+            if not line.strip() or line.startswith("#"):
+                continue
+            c = line.rstrip("\n").split("\t")
+            if len(c) < 6:
+                raise ValueError("p2v4-failures.tsv: a row needs module, segment, entry, bytes, seeds, note: %r" % line)
+            rows.append(dict(module=c[0], seg=c[1], entry=c[2], bytes=int(c[3]), seeds=c[4], note=c[5]))
+    return rows
+
+
 def compute(data):
     c = data["census"]
     share, fixed, catalogued, closed = fixes_share()
@@ -244,6 +262,10 @@ def compute(data):
         measures["p2v2_score"] = c["p2v2"]["credited"] / c["p2v2"]["denominator"]
     if "p2v3" in c:
         measures["p2v3_score"] = c["p2v3"]["credited"] / c["p2v3"]["denominator"]
+        failing = sum(f["bytes"] for f in lockstep_failures())
+        if failing > c["p2v3"]["credited"]:
+            raise ValueError("p2v4-failures.tsv lists more bytes than P2v3 credits")
+        measures["p2v4_score"] = (c["p2v3"]["credited"] - failing) / c["p2v3"]["denominator"]
     if "gameplay" in c:
         g = c["gameplay"]
         measures["gameplay_score"] = (g["matched_route_run"] + g["stays_original_reviewed"]) / g["denominator"]
@@ -377,6 +399,14 @@ def main():
                  q["kinds"]["matched_route"], q["kinds"]["matched_fixture_only"], q["kinds"]["original_by_design"], q["excluded"],
                  q["remaining"], ", ".join("%s %d" % (k.replace("_", "-"), q["kinds"][k]) for k in
                                            ("machine_option_only", "probable_dead", "needs_route", "other_reviewed", "unreviewed") if q["kinds"][k])))
+    if "p2v3" in c:
+        fails = lockstep_failures()
+        v3 = c["p2v3"]
+        print("P2v4 (P2v3 minus matched routines that fail the original-routine lockstep at a gate seed): %.2f%% of %d code bytes = %d credited; "
+              "%d routines, %d bytes, not credited (docs/p2v4-failures.tsv)%s"
+              % (100.0 * (v3["credited"] - sum(f["bytes"] for f in fails)) / v3["denominator"], v3["denominator"],
+                 v3["credited"] - sum(f["bytes"] for f in fails), len(fails), sum(f["bytes"] for f in fails),
+                 "".join("\n  %s %s:%s %d bytes (%s): %s" % (f["module"], f["seg"], f["entry"], f["bytes"], f["seeds"], f["note"]) for f in fails)))
     if "p2v3" in c:
         v = c["p2v3"]
         print("P2v3 (whole binary, fixture-only code explained): %.2f%% of %d code bytes = %d credited; remaining %d "

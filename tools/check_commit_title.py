@@ -32,7 +32,7 @@ def current_prefix(root):
     result = subprocess.run([sys.executable, str(root/'tools/progress.py'), '--title'],
                             cwd=root, capture_output=True, text=True, check=True)
     prefix = result.stdout.strip()
-    if not re.fullmatch(r'\(P1 \d+\.\d{2}%, P2v3 \d+\.\d{2}%, P3 \d+\.\d{2}%, All \d+\.\d{2}%\)', prefix):
+    if not re.fullmatch(r'\(P1 \d+\.\d{2}%, P2v4 \d+\.\d{2}%, P3 \d+\.\d{2}%, All \d+\.\d{2}%\)', prefix):
         raise ValueError('Could not obtain a valid score from tools/progress.py --title')
     return prefix
 

@@ -72,7 +72,11 @@ that nothing re-argues. `py tools/progress.py --stale [DAYS]` lists the estimate
 evidence text with its date, then the figure). The figures drop when an item is added for work that was not scored
 (17 Nov 2026: P3 94.03% to 93.40%), which is the intended reading.
 
-### Phase 2 in commit titles: P2v3 (owner, 2 December 2026)
+### Phase 2 in commit titles: P2v4 (owner, 8 December 2026)
+
+P2v4 is P2v3 with one more obligation: a matched routine must pass the original-routine lockstep (`func_lockstep`) at every gate seed, not only the default one. The gate runs the default seed, `0xC0FFEE` and a seed taken from the HEAD hash, so a routine whose body only fails on unusual inputs can show up at any gate. On 8 Dec the first four found were fixture inputs the game cannot produce; with the harness fixed the whole table passed at all three seeds and P2v4 is 100.00%. The routines known to fail are listed in `docs/p2v4-failures.tsv` with their own-code bytes (`progress.own_walk`); those bytes are not credited, and the list empties as the routines are fixed (or their fixtures corrected, when the input is one the game can never reach). Everything below about P2v3 still holds.
+
+### P2v3 (owner, 2 December 2026)
 
 P2v3 counts every code byte, including code no route runs (`tools/p2v2.py`). A byte counts when it is matched and proved or stays original by design; it leaves the total only with a
 certificate. A matched byte that only a fixture runs also needs a reviewed reason in `docs/reference-reviewed.tsv`. What remains is listed in `docs/p2v3-remaining.tsv`. The measures below are earlier ones that feed it.

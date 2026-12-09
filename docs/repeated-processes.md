@@ -768,6 +768,18 @@ picture checksums and the end-of-run machine hash as guards: [gpu-compositor.md]
 
 ## Phase 2 proofs (matched routines)
 
+**P2v4 and the lockstep harness (8 December 2026).** A matched routine counts only while it passes `func_lockstep` at every gate
+seed (the default, `0xC0FFEE` and the HEAD-hash seed), so a seed that finds a mismatch puts the routine in
+`docs/p2v4-failures.tsv` until it is fixed (`py tools/progress.py` prints the list). Before blaming a body, trace the state:
+`F117_LOCKSTEP_TRACE_STATE=N func_lockstep --verbose --only MODULE:IP --seed S` prints each side's registers, the routine's
+code bytes at the state's start and after each fixture chunk, and every original instruction with its flags; the mismatch
+report names the state (`state N:`). Two harness faults looked like body faults on 8 Dec: a fixture write into a routine's own
+code (a data or stack segment equal to CS) went to the saved baseline and reached every later state, so the harness now puts
+each routine's 0x600-byte code window back as loaded at every state (END 55DB, START 8691, PLAYER 026B:01B7; the note
+`began with the routine's code window put back` counts it, and it also removed thousands of spurious "code written" skips);
+and a fixture cell that fell on the routine's own instruction (VGAME 1377:005E). A coverage floor ("fixtures reached too little")
+at one seed means a fixture value was constant across the run (SETUP 1429's argument): vary it per state.
+
 **Process.** Each proof uses its own `D:/f117-gate/p2-*` directory and
 `py D:/f117-gate/kit/kit.py DIR` with `init`, `build`, `lock`, `seeds`,
 `mutations`, `checkpoints`, `verdict` and `integrate` (`defines` prints the

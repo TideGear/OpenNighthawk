@@ -8,7 +8,7 @@ Preserve DOS F-117A Nighthawk Stealth Fighter 2.0 in a lockstep-verified Windows
 
 Start at the stopping point in [handoff.md](../handoff.md), which keeps tasks, settings and evidence; reconcile dated notes with code.
 
-**Current (8 Dec).** Released `v2026.12.08`: HOTAS support (R94, needs testers' hardware), R93, and the 8 Dec audit (unused switches and dead code removed). Its checks: `864/864` CTests, statehash `dd47aec12ff0547b`, renderer gate pass, all 63 routes IDENTICAL, `func_lockstep` `0` mismatching at the default seed. Open: four routines mismatch at seeds `0xC0FFEE` and `0xb55501e20ab6` (predate the audit; handoff); the A3 scan spots (handoff). R93 and R94 await the owner.
+**Current (8 Dec).** Released `v2026.12.08`: HOTAS support (R94, needs testers' hardware), R93, and the 8 Dec audit (unused switches and dead code removed). Its checks: `864/864` CTests, statehash `dd47aec12ff0547b`, renderer gate pass, all 63 routes IDENTICAL, `func_lockstep` `0` mismatching at the default seed. P2v4 (owner, 8 Dec) adds the lockstep at every gate seed and is 100%; open: the A3 scan spots (handoff). R93 and R94 await the owner.
 
 **Other open rows** in [owner-issues.md](owner-issues.md), adding no cost 4K/60 cannot carry. Prove each by "Picture correctness" and run `private/step6/gate.sh` alone. Review clips are headless.
 

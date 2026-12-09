@@ -124,7 +124,7 @@ and about 2 GB of temporary disk space.
 
 ## Status
 
-Progress: **P1 100.00%, P2v3 100.00%, P3 95.44%, All 98.85%**. Work commit titles start with the
+Progress: **P1 100.00%, P2v4 100.00%, P3 98.54%, All 99.63%**. Work commit titles start with the
 current figures (`py tools/progress.py --title`); [docs/progress.md](docs/progress.md) says what
 they measure and [docs/roadmap.md](docs/roadmap.md) what is done and what is left.
 
@@ -137,7 +137,7 @@ they measure and [docs/roadmap.md](docs/roadmap.md) what is done and what is lef
 | **Other machines** | The emulated PC is held to GOG's DOSBox (the machine the game is sold on: the machine probe, the intro's pictures and music), DOSBox-X, and 86Box running a 386DX/33 with MS-DOS 5.00. The 386DX/33 timing profile plays at a period PC's pace. |
 | **Releases** | Steam's game files are byte-identical to GOG's (`tools/verify_install.py`), and the app finds its install. |
 | **Visuals** | Optional sharper and smoother visuals (finer polygon geometry and HUD strokes up to 4K, original bitmap text and artwork kept) are **experimental**; the original picture is the verified one. See [Presentation](#presentation). |
-| **What is left** | The code side (Phase 2) is complete: every code byte is matched and proved, original by design, or certified as not needed (`P2v3`, [docs/progress.md](docs/progress.md)). Next: checking the Remastered picture against the original's own drawing code, then the rest of [Phase 3](docs/roadmap.md#phase-3---fixes-and-enhancements-switchable). Not scored: play by a person at the keyboard, rendered Roland output against an independent reference and listening checks, refresh rates above 60 Hz and other hardware ([Phase 4](docs/roadmap.md#phase-4---checked-by-people-and-independent-references)). |
+| **What is left** | The code side (Phase 2) is complete: every code byte is matched and proved, original by design, or certified as not needed, and every matched routine passes the lockstep against the original at every gate seed (`P2v4`, [docs/progress.md](docs/progress.md)). Next: checking the Remastered picture against the original's own drawing code, then the rest of [Phase 3](docs/roadmap.md#phase-3---fixes-and-enhancements-switchable). Not scored: play by a person at the keyboard, rendered Roland output against an independent reference and listening checks, refresh rates above 60 Hz and other hardware ([Phase 4](docs/roadmap.md#phase-4---checked-by-people-and-independent-references)). |
 | **Re-release features** | Partly built: see the list above and the [roadmap](docs/roadmap.md#phase-3---fixes-and-enhancements-switchable). The game's logic is the same under every presentation. |
 
 How the parity claim is built and checked:

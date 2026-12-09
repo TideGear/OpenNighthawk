@@ -24,6 +24,9 @@ P2v3 (owner, 2 December 2026) has the same universe and exclusions, but a matche
 only when a reviewed entry (docs/reference-reviewed.tsv, any status) says why no route runs it; without one it is
 remaining as `fixture-only-unexplained` (docs/p2v3-remaining.tsv). The reason is the check on the route set: a piece
 that normal play reaches needs a route, not a note.
+
+P2v4 (owner, 8 December 2026) is P2v3 minus the matched routines that fail the original-routine lockstep (func_lockstep) at any gate
+seed; tools/progress.py reads them from docs/p2v4-failures.tsv, so this module and the P2v3 byte sets are unchanged.
 """
 import collections
 import glob
