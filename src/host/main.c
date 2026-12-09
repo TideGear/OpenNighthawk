@@ -65,6 +65,7 @@
 #include "keys.h"
 #include "host_clock.h"
 #include "runhealth.h"
+#include "rashader.h"
 #include "config.h"
 #include "mt32.h"
 #include "drawfeed.h"
@@ -836,6 +837,33 @@ static int g_crt_curve = 0;                 /* --crt-curve off|subtle|medium: 0=
 static SDL_GPUDevice *g_crt_gpu_dev;
 static SDL_GPUShader *g_crt_gpu_shader;
 static SDL_GPURenderState *g_crt_gpu_state;
+/* --shader PRESET.slangp: a RetroArch shader preset through librashader (rashader.h), Original presentation;
+ * --shader-params "name=value;name=value" sets its parameters. It replaces the built-in CRT while it runs. */
+static rashader *g_rashader;
+static char g_shader_path[1024], g_shader_params[2048];
+static int g_shader_used;                   /* the last picture went through the preset (the Tab shot reads it back) */
+static void shader_apply_params(void)
+{
+    char buf[2048];
+    snprintf(buf, sizeof buf, "%s", g_shader_params);
+    for (char *tok = strtok(buf, ";"); tok; tok = strtok(NULL, ";")) {
+        char *eq = strchr(tok, '=');
+        if (!eq) continue;
+        *eq = 0;
+        while (*tok == ' ') tok++;
+        if (!rashader_set_param_named(g_rashader, tok, (float)atof(eq + 1)))
+            if (rashader_param_count(g_rashader)) fprintf(stderr, "[shader] the preset has no parameter %s (or it already holds that value)\n", tok);
+    }
+}
+static void shader_init(SDL_Renderer *ren)
+{
+    if (!g_shader_path[0] || g_rashader) return;
+    char why[400];
+    g_rashader = rashader_open(ren, g_shader_path, why, sizeof why);
+    if (!g_rashader) { fprintf(stderr, "[shader] RetroArch preset off: %s\n", why); return; }
+    if (g_crt || g_crt_mask || g_crt_glow || g_crt_curve > 0) fprintf(stderr, "[shader] the built-in CRT effect is off while the RetroArch preset runs\n");
+    shader_apply_params();
+}
 
 typedef struct {
     float dst_x, dst_y, dst_w, dst_h;
@@ -2620,6 +2648,8 @@ int main(int argc, char **argv)
             else { fprintf(stderr, "--crt-scanlines takes 0, 25, 50, 75 or 100\n"); return 2; }
             i++;
         }
+        else if (!strcmp(a, "--shader") && v) { snprintf(g_shader_path, sizeof g_shader_path, "%s", v); i++; }
+        else if (!strcmp(a, "--shader-params") && v) { snprintf(g_shader_params, sizeof g_shader_params, "%s", v); i++; }
         else if (!strcmp(a, "--crt-lines") && v) {
             if (!strcmp(v, "200") || !strcmp(v, "240") || !strcmp(v, "400") || !strcmp(v, "480")) g_crt_lines = atoi(v);
             else { fprintf(stderr, "--crt-lines takes 200, 240, 400 or 480\n"); return 2; }
@@ -2884,7 +2914,7 @@ int main(int argc, char **argv)
                 "             [--presentation original|enhanced|remastered] [--fixes original|recommended|custom] [--sound ask|adlib|roland|speaker] [--watch latest|SESSION] [--seek SECONDS]\n"
                 "             [--draw-distance maximum|far|near|original|N] [--dot-distance original|near|far|maximum] [--far-light-size original|perspective] [--map-marker-size N] [--map-marker-angle N] [--pick-order exact|fast] [--remaster-view wide|4:3] [--model-detail full|original]\n"
                 "             [--crt] [--crt-scanlines 0|25|50|75|100] [--crt-lines 200|240|400|480] [--crt-beam sharp|soft|bloom]\n"
-                "             [--crt-mask] [--crt-mask-type aperture|slot|shadow] [--crt-brightness 100|115|130|145] [--crt-glow] [--crt-curve off|subtle|medium]\n"
+                "             [--crt-mask] [--crt-mask-type aperture|slot|shadow] [--crt-brightness 100|115|130|145] [--crt-glow] [--crt-curve off|subtle|medium] [--shader PRESET.slangp] [--shader-params \"name=value;...\"]\n"
                 "             [--colourblind off|protanopia|deuteranopia|tritanopia] [--subtitles]\n"
 "             [--subtitle-size auto|normal] [--subtitle-position bottom|top] [--screenshot-note yes|no]\n"
                 "             [--screenshots DIR] [--mac-sounds DIR] [--music-source default|mac|dos] [--sound-source default|mac|dos] [--adlib-effects | --no-adlib-effects]\n"
@@ -3042,8 +3072,9 @@ int main(int argc, char **argv)
         win = SDL_CreateWindow("F-117A Nighthawk Stealth Fighter 2.0", win_w, win_h, win_flags);
         ren = win ? SDL_CreateGPURenderer(NULL, win) : NULL;
         if (win && !ren) { fprintf(stderr, "[gpu-present] no GPU renderer (%s): the ordinary renderer is used\n", SDL_GetError()); SDL_DestroyWindow(win); win = NULL; }
-        else if (ren) { g_gpu_present = 1; gpu_crt_init(ren); }
+        else if (ren) { g_gpu_present = 1; gpu_crt_init(ren); shader_init(ren); }
     }
+    if (g_shader_path[0] && !g_rashader && !g_gpu_present) fprintf(stderr, "[shader] RetroArch preset off: it needs the GPU renderer, which this run does not use\n");
     if (!win && !SDL_CreateWindowAndRenderer("F-117A Nighthawk Stealth Fighter 2.0", win_w, win_h, win_flags, &win, &ren)) {
         fprintf(stderr, "SDL_CreateWindowAndRenderer: %s\n", SDL_GetError());
         return 1;
@@ -4907,7 +4938,9 @@ int main(int argc, char **argv)
                 if (shake_n < (size_t)w * h) { free(shake_px); shake_px = (uint32_t *)malloc((size_t)w * h * 4); shake_n = shake_px ? (size_t)w * h : 0; }
                 if (shake_px) { for (int r = 0; r < h; r++) { memcpy(shake_px + (size_t)r * w, px + (size_t)r * w + sh_px, (size_t)(w - sh_px) * 4); memset(shake_px + (size_t)r * w + (w - sh_px), 0, (size_t)sh_px * 4); } px = shake_px; }
             }
-            SDL_Surface *sf = SDL_CreateSurfaceFrom(w, h, SDL_PIXELFORMAT_XRGB8888, (void *)px, w * 4);
+            int shot_w = w, shot_h = h;
+            if (g_shader_used && g_rashader && show == tex && !rashader_read(g_rashader, &px, &shot_w, &shot_h)) { shot_w = w; shot_h = h; }   /* what the window shows: the preset's last output */
+            SDL_Surface *sf = SDL_CreateSurfaceFrom(shot_w, shot_h, SDL_PIXELFORMAT_XRGB8888, (void *)px, shot_w * 4);
             const int ok = sf && (legacy ? SDL_SaveBMP(sf, path) : SDL_SavePNG(sf, path));
             if (sf) SDL_DestroySurface(sf);
             fprintf(stderr, "[shot] %s%s\n", ok ? "" : "could not write ", path);
@@ -4924,8 +4957,16 @@ int main(int argc, char **argv)
         if (WIDE_IS(show)) { const int sh = remaster_shake_px(w); if (sh > 0) dstv.x -= (float)sh * dstv.w / (float)w; }   /* F117_REMASTER_SHAKE (opt-in) */
         SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
         SDL_RenderClear(ren);
+        SDL_Texture *shader_tex = NULL;
+        g_shader_used = 0;
         if (g_setup_hide && !g_set.open) {
             /* SETUP is being answered for the player: its text and calibration screens are not shown */
+        } else if (g_rashader && show == tex && !wide &&
+                   (shader_tex = rashader_frame(g_rashader, crt_view_cpu(pixels, w, h, 0), w, h, (int)SDL_lroundf(dstv.w), (int)SDL_lroundf(dstv.h))) != NULL) {
+            /* the RetroArch preset, Original picture: drawn 1:1 into the picture's place */
+            SDL_FRect at = { SDL_roundf(dstv.x), SDL_roundf(dstv.y), SDL_roundf(dstv.w), SDL_roundf(dstv.h) };
+            SDL_RenderTexture(ren, shader_tex, NULL, &at);
+            g_shader_used = 1;
         } else if (g_crt_gpu_state && crt_any_active()) {
             float tw = 0.0f, th = 0.0f;
             SDL_GetTextureSize(show, &tw, &th);
@@ -5208,6 +5249,7 @@ int main(int argc, char **argv)
     if (g_host_accept) { if (fclose(g_host_accept)) H.audio_failed = 1; g_host_accept = NULL; }
     audio_destroy(H.audio);
     if (g_side) { if (getenv("F117_SOUND_LOG")) fprintf(stderr, "[sidecar] %llu requests (%llu failed), %llu ticks, %llu OPL writes\n", (unsigned long long)g_side_requests, (unsigned long long)g_side_failed, (unsigned long long)g_side_ticks, (unsigned long long)g_side_writes); sidecar_free(g_side); audio_destroy(g_side_audio); }
+    if (g_rashader) { rashader_close(g_rashader); g_rashader = NULL; }
     if (g_crt_gpu_state) { SDL_DestroyGPURenderState(g_crt_gpu_state); g_crt_gpu_state = NULL; }
     if (g_crt_gpu_shader && g_crt_gpu_dev) { SDL_ReleaseGPUShader(g_crt_gpu_dev, g_crt_gpu_shader); g_crt_gpu_shader = NULL; }
     if(getenv("F117_SETTINGS_TRACE"))fprintf(stderr,"[settings-exit] child=%d rc=%d\n",g_settings_child,H.audio_failed ? 1 : 0);

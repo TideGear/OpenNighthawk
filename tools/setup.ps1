@@ -11,6 +11,7 @@ $ProgressPreference = 'SilentlyContinue'     # Windows PowerShell's download pro
 . (Join-Path $PSScriptRoot 'setup-retry.ps1')
 . (Join-Path $PSScriptRoot 'setup-python.ps1')
 . (Join-Path $PSScriptRoot 'setup-sources.ps1')
+. (Join-Path $PSScriptRoot 'setup-shaders.ps1')
 . (Join-Path $PSScriptRoot 'setup-build-tools.ps1')
 . (Join-Path $PSScriptRoot 'setup-licences.ps1')
 . (Join-Path $PSScriptRoot 'setup-mac.ps1')
@@ -63,6 +64,12 @@ if ($InstallDir) {
     foreach ($file in $files) { Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $InstallDir $file.Name) -Force }
     $exe = Join-Path $InstallDir 'f117a.exe'
     if (-not (Test-Path -LiteralPath $exe)) { throw 'Installing the game executable failed.' }
+    try {
+        Install-F117ShaderRuntime -InstallDir $InstallDir -Work $Work -DxcExe $tools.Dxc -ArchiveFolder $ArchiveFolder
+        Write-Host '## RetroArch shader support installed (librashader.dll; use --shader PRESET.slangp)'
+    } catch {
+        Write-Host "## RetroArch shader support not installed: $($_.Exception.Message) The game runs without it."
+    }
     if (-not $LauncherInstall) {
         # The marker the uninstaller requires before it deletes anything, and the uninstaller itself.
         [IO.File]::WriteAllText((Join-Path $InstallDir '.opennighthawk-install'), "OpenNighthawk install made by setup`r`n")

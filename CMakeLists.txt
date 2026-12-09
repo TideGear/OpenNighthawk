@@ -166,7 +166,7 @@ if(F117R_BUILD_APP)
   add_executable(audio_render tools/audio_render.c src/host/audio.c src/host/speaker.c)
   f117r_audio_target(audio_render)
 
-  set(F117R_APP_SOURCES src/host/main.c src/host/audio.c src/host/speaker.c src/host/config.c src/host/settings.c src/host/crt.c src/host/colourblind.c src/host/controls.c src/host/joymap.c src/host/couch.c src/host/hostfiles.c src/host/remap.c src/host/keyref.c src/host/subtitles.c src/host/soundpolicy.c src/host/macsound.c src/host/sidecar.c src/present/gpu_compose.c)
+  set(F117R_APP_SOURCES src/host/main.c src/host/audio.c src/host/speaker.c src/host/config.c src/host/settings.c src/host/crt.c src/host/colourblind.c src/host/controls.c src/host/joymap.c src/host/couch.c src/host/hostfiles.c src/host/remap.c src/host/keyref.c src/host/subtitles.c src/host/soundpolicy.c src/host/macsound.c src/host/sidecar.c src/host/rashader.c src/present/gpu_compose.c)
   add_executable(f117a WIN32 ${F117R_APP_SOURCES})
   if(F117_GPU_TIMESTAMPS)
     enable_language(CXX)
