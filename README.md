@@ -362,6 +362,11 @@ number of devices, plugged in or out while the game runs. On the Keys tab, a con
 pressed instead of a key. See [controllers.md](docs/controllers.md) for how the throttle and switches drive the game's own
 keys, and the `f117a.ini` names (`joystick`, `joy-throttle`, `joy-switches`, `joy-keys` and the `pad-` settings).
 
+**From the couch.** A gamepad alone is enough: A and B answer SETUP's joystick question and the D-pad picks its sound
+driver (left 1, down 2, right 3); Back opens the settings menu, where the D-pad moves, A selects and B goes back;
+*Quit OpenNighthawk* in the menu quits. Steam Big Picture and Steam Deck start in full screen unless `f117a.ini` sets
+`fullscreen` ([controllers.md](docs/controllers.md#from-the-couch-a-gamepad-only)).
+
 ### Settings file
 
 Any option except `--config`, `--no-config` and `--list-fixes` can also be
@@ -375,6 +380,16 @@ only those two; leaving fix settings out keeps all fixes enabled for normal play
 Relative paths are taken from the file's folder, and an option given on the
 command line still wins (any Roland option there replaces all of the file's).
 `--config FILE` reads another file; `--no-config` ignores it.
+
+**Portable mode.** Put an empty file named `portable.txt` beside `f117a.exe` (or answer yes to setup's *Portable install* question, `-Portable` when scripted) and the
+pilots, recorded flights and watch copy go to `userdata\`, screenshots to `screenshots\` and logs to `logs\`, all in the
+install folder, so it can be moved or copied with its data. Settings (`f117a.ini`) and the Mac recordings are always
+there. To carry the game files or the MT-32 ROMs along too, copy them into the folder and give `data` and `mt32-roms`
+as relative paths.
+
+**Logs.** When the game is started from a shortcut, Explorer or RecompLauncher, what it prints (warnings, and the
+fault and stack of a crash) goes to `logs\f117a-<date>-<time>.log` beside `f117a.exe`; the newest ten are kept.
+Started from a console or with its output redirected, it prints there as before. Setup's own logs are separate.
 
 ### Presentation
 

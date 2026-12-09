@@ -122,6 +122,20 @@ int main(void)
         int rows[48];
         const int listed = settings_menu_rows(&s, rows, 48);
         for (int k = 0; k < listed; k++) CHECK(rows[k] != n + 2 && rows[k] != n + 3 && rows[k] != n + 7 && rows[k] != n + 8);
+        CHECK(listed >= 2 && rows[listed - 2] == n + SETTINGS_QUIT_ROW && rows[listed - 1] == n + 9);   /* Quit, then Close last */
+    }
+    /* Quit OpenNighthawk (controller-only exit): drops pending edits as Close does, closes the menu and asks the host to quit */
+    {
+        settings_state q = s;
+        q.quit_now = 0;
+        const int steps = settings_steps_to_row(&q, n + SETTINGS_QUIT_ROW);
+        CHECK(steps >= 0);
+        for (int k = 0; k < steps; k++) settings_key_event(&q, SKEY_DOWN);
+        CHECK(q.cursor == n + SETTINGS_QUIT_ROW);
+        settings_key_event(&q, SKEY_ENTER);
+        CHECK(q.quit_now && !q.open && !q.saved_now);
+        settings_open(&q);
+        CHECK(!q.quit_now);
     }
     /* the Controls page: the joystick settings and the press-to-bind rows, which the host serves */
     {

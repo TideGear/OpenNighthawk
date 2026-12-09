@@ -8,8 +8,9 @@ The current state of the work is the top of [../handoff.md](../handoff.md) (the 
 The Remastered renderer ([remastered-design.md](remastered-design.md), [scenery-distance.md](scenery-distance.md), [coastline-reconstruction.md](coastline-reconstruction.md)), the settings menu and
 Keys tab ([settings.md](settings.md), checked by [host-acceptance.md](host-acceptance.md)), hybrid sound ([sound-board.md](sound-board.md)), controllers and key remapping, radio subtitles, the CRT filter, flight replays
 (`--watch`), the colour-blind aid, and the 33 normal-play fixes ([bugs.md](bugs.md)). The owner's reports are tracked one by one in [owner-issues.md](owner-issues.md): read it before changing anything visible.
-What is planned and not built: the asset library and import wizard (one library folder for the DOS game, the Mac sounds converted to WAV at import and the Roland ROMs; a first-run wizard that copies and hash-checks
-them; every source optional), a real controller or HOTAS on hardware, other cameras in replays, controller-only startup/exit, `portable.txt` portable mode, rotating logs, the Macintosh version's cockpit and other graphics read from the player's own Mac copy (owner, 10 Nov 2026; [roadmap.md](roadmap.md), "Planned: Macintosh-version graphics"), and realistic lighting after the PixelWings
+Built by setup instead of a separate library (owner, 8 Dec 2026): the game is verified and read in place, the Mac sounds are imported to WAV, the ROMs are checked by hash; copying the game and ROMs into a portable install is optional and not built until wanted.
+Also built (8 Dec 2026): controller-only startup and exit, `portable.txt` portable mode and rotating runtime logs ([controllers.md](controllers.md), README).
+What is planned and not built: a real controller or HOTAS on hardware, other cameras in replays, the Macintosh version's cockpit and other graphics read from the player's own Mac copy (owner, 10 Nov 2026; [roadmap.md](roadmap.md), "Planned: Macintosh-version graphics"), and realistic lighting after the PixelWings
 Cockpit & Palette mod (owner, 9 Nov 2026; [roadmap.md](roadmap.md), "Planned: realistic lighting"; promoted to the to-do list 10 Nov) alongside a realistic night sky generated from the mission's date, time, and theatre using an open-source night-sky generator (owner, 29 Nov 2026).
 
 ## Rules that hold

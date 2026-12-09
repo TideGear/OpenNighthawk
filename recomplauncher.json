@@ -175,7 +175,7 @@
     },
     {
       "id": "logs",
-      "label": "Open setup logs",
+      "label": "Open logs (setup and game)",
       "open": "logs"
     }
   ]

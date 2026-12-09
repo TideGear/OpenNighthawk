@@ -915,10 +915,10 @@ Each is fixed; the named regressions keep the failing seed or case.
       *Rules:* presentation never feeds the simulation, proved by equal simulation state across the three presentations on the same
       inputs; the mission clock stays real; saves carry their fix set and warn across the bug boundary. Conveniences that change play
       (save anywhere, difficulty) are not planned; if added they sit apart from both settings, off by default.
-- [ ] **Controller-only startup and exit** (owner, 16 Nov 2026): make the original DOS setup prompts, the settings and quitting usable from the couch, and honor Big Picture fullscreen preferences.
-- [ ] **Portable saves and settings** (owner, 16 Nov 2026): honor `portable.txt`, so players can move an install and its data together.
-- [ ] **Rotating runtime logs** (owner, 16 Nov 2026): keep recent crash diagnostics in a known folder. The launcher manifest currently points to setup logs.
-- [ ] **Document every INI option** (owner, 16 Nov 2026): bring the commented example (`f117a.example.ini`) up to date with the full settings and command-line reference.
+- [x] **Controller-only startup and exit** (owner, 16 Nov 2026; done 8 Dec 2026): A/B and the D-pad answer SETUP's prompts, Back opens the menu (D-pad, A, B), *Quit OpenNighthawk* in the menu, and Steam Big Picture or a Steam Deck starts in full screen unless the settings say ([controllers.md](controllers.md#from-the-couch-a-gamepad-only), `src/host/couch.c`, `tests/test_couch.c`). Not tried on physical hardware.
+- [x] **Portable saves and settings** (owner, 16 Nov 2026; done 8 Dec 2026): `portable.txt` beside the exe (setup `-Portable`) keeps pilots, flights, screenshots and logs in the install folder (`src/host/hostfiles.c`). Optional, not built until wanted (owner, 8 Dec): a setup step that copies the game files and MT-32 ROMs into a portable install.
+- [x] **Rotating runtime logs** (owner, 16 Nov 2026; done 8 Dec 2026): without a console the app's output, crash traces included, goes to `logs\f117a-<date>-<time>.log` beside the exe; the newest ten are kept. RecompLauncher's logs action opens that folder.
+- [x] **Document every INI option** (owner, 16 Nov 2026; done 8 Dec 2026): `f117a.example.ini` lists every player-facing option; developer and test options are in the README's command-line reference.
 
 ## Possible future work (decided against for now, not scored)
 

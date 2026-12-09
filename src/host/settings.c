@@ -223,7 +223,7 @@ int settings_menu_rows(const settings_state *s, int *rows, int capacity)
     if (s->page == SETTINGS_MAIN) {
         ROW(NDEFS + 15); ROW(NDEFS + 11); ROW(NDEFS + 10);
         for (int i = 0; i < 9; ++i) if (i != 2 && i != 3 && i != 7 && i != 8) ROW(NDEFS + i);   /* key and controller-button assignment live on the Keys tab */
-        ROW(NDEFS + 12); ROW(NDEFS + 9);
+        ROW(NDEFS + 12); ROW(NDEFS + SETTINGS_QUIT_ROW); ROW(NDEFS + 9);
     } else ROW(NDEFS + 13);
 #undef ROW
     return count;
@@ -358,6 +358,7 @@ void settings_open(settings_state *s)
     s->want_restart = 0;
     s->saved_now = 0;
     s->watch_now = 0;
+    s->quit_now = 0;
     memcpy(s->at_open, s->value, sizeof s->at_open);
 }
 
@@ -529,6 +530,10 @@ int settings_key_event(settings_state *s, settings_key k)
             settings_menu_rows(s, rows, 48); s->cursor = rows[0]; s->top = 0;
             return 1;
         } else if (s->cursor == NDEFS + 12) settings_reset_defaults(s);
+        else if (s->cursor == NDEFS + SETTINGS_QUIT_ROW) {   /* Quit: edits are dropped, as at Close */
+            revert(s);
+            s->quit_now = 1;
+        }
         else if (s->cursor == NDEFS + 13) {
             s->page = SETTINGS_MAIN; s->cursor = s->parent_cursor; s->top = s->parent_top;
             return 1;
@@ -638,6 +643,7 @@ static const char *action_help(int action)
         "Press a toe brake, a switch or a button: held means brakes on, released means off.",
         "Press any button, hat or axis, then the keyboard key it should act as in the game.",
         "Forgets every joystick binding above. Gamepad settings and controller keys are kept.",
+        "Quits the game now, as Ctrl+Alt+F12 does. Unsaved setting changes are dropped; a flight in progress is not saved.",   /* SETTINGS_QUIT_ROW */
     };
     return action >= 0 && action < (int)(sizeof help / sizeof help[0]) ? help[action] : "";
 }
@@ -733,7 +739,7 @@ void settings_render(const settings_state *s, uint32_t *px, int w, int h)
             if (!DEFS[i].live && changed(s,i)) put_text(px, w, h, x0 + 370, y, "*", 0xFF60E060u);
         } else put_text(px, w, h, x0 + 30, y, i == NDEFS ? "Save" : i == NDEFS + 1 ? "Watch last flight" :
                   i == NDEFS + 4 ? "Choose fixes..." : i == NDEFS + 5 ? "Watch a flight..." : i == NDEFS + 6 ? "Folders..." : i == NDEFS + 10 ? "Advanced settings..." : i == NDEFS + 11 ? "Audio settings..." :
-                  i == NDEFS + 14 ? "Video settings..." : i == NDEFS + 15 ? "Controls..." : i == NDEFS + 12 ? "Reset all settings to default" : i == NDEFS + 13 ? "Back" :
+                  i == NDEFS + 14 ? "Video settings..." : i == NDEFS + 15 ? "Controls..." : i == NDEFS + 12 ? "Reset all settings to default" : i == NDEFS + 13 ? "Back" : i == NDEFS + SETTINGS_QUIT_ROW ? "Quit OpenNighthawk" :
                   i >= NDEFS + SETTINGS_BIND_ROW && i < NDEFS + SETTINGS_BIND_ROW + SETTINGS_BINDS ? bind_label(i - NDEFS - SETTINGS_BIND_ROW) : "Close without saving", color);
         if (i >= NDEFS + SETTINGS_BIND_ROW && i < NDEFS + SETTINGS_BIND_ROW + SETTINGS_BINDS - 1) {
             const char *t = s->bind_text[i - NDEFS - SETTINGS_BIND_ROW];

@@ -1,8 +1,9 @@
 # In-game settings
 
-Open the menu with the tilde key. Use Up/Down to choose a row, Left/Right
+Open the menu with the tilde key (or a gamepad's Back button). Use Up/Down to choose a row, Left/Right
 to change a value, and Enter to open a page or choose an action. Escape goes
-back one page. A description below the list explains the selected setting.
+back one page. On a gamepad the D-pad moves, A is Enter and B is Escape. Quit OpenNighthawk, near the end of the main
+page, quits the game (edits not saved are dropped). A description below the list explains the selected setting.
 Blue values differ from their defaults; a star marks a pending restart change.
 Valid launch values outside the presets remain visible and are preserved until
 you deliberately choose a preset or reset defaults.

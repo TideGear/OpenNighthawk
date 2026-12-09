@@ -33,6 +33,9 @@ enum { SETTINGS_MAIN, SETTINGS_AUDIO, SETTINGS_ADVANCED, SETTINGS_VIDEO, SETTING
 enum { SBIND_STICK_X, SBIND_STICK_Y, SBIND_THROTTLE, SBIND_FIRE1, SBIND_FIRE2, SBIND_GEAR, SBIND_FLAPS, SBIND_BRAKES,
     SBIND_KEY, SBIND_CLEAR, SETTINGS_BINDS };
 #define SETTINGS_BIND_ROW 16
+/* The main page's Quit OpenNighthawk row (menu row NDEFS + SETTINGS_QUIT_ROW): edits are dropped, as at Close, and the
+ * host quits (controller-only exit, docs/controllers.md). */
+#define SETTINGS_QUIT_ROW (SETTINGS_BIND_ROW + SETTINGS_BINDS)
 
 typedef struct {
     int open;
@@ -66,6 +69,7 @@ typedef struct {
     int flight_picker;             /* the flight list is up */
     char watch_name[40];           /* the flight chosen; empty with watch_now means the newest */
     int watch_now;                 /* "Watch last flight" was chosen: the host restarts into the newest recording */
+    int quit_now;                  /* "Quit OpenNighthawk" was chosen: the host quits */
     int want_restart;              /* Save was chosen with a restart-only setting changed */
     int text_picker;               /* the Folders screen is up */
     int text_edit;                 /* the row being typed into, or -1 */

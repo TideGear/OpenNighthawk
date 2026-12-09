@@ -43,6 +43,8 @@
 #include "colourblind.h"
 #include "controls.h"
 #include "joymap.h"
+#include "couch.h"
+#include "hostfiles.h"
 #include "remap.h"
 #include "keyref.h"
 #include "subtitles.h"
@@ -183,6 +185,10 @@ static uint64_t g_lt_run, g_lt_build, g_lt_upload, g_lt_present, g_lt_last, g_lt
 /* Ctrl+Alt+C: the picture as shown, saved as screenshots/<session>-clock<flight clock>.bmp beside the sessions folder: the
  * session names the flight, the clock the moment a replay of it jumps to */
 static char g_shots_dir[800], g_session_name[64];
+static int g_portable;                     /* portable.txt beside the exe: data, screenshots and logs in the install folder (hostfiles.h) */
+static char g_base_dir[800];                /* the exe's folder, ending with a separator */
+static int g_setup_running;                 /* SETUP.EXE is the running program */
+static int g_setup_yn;                      /* its joystick question has had its Y or N (couch.h: the D-pad then picks the driver) */
 static char g_pictures_dir[800];           /* --screenshots DIR (ini: screenshots): where Tab saves PNG pictures; empty: Pictures\OpenNighthawk */
 static int g_shot_legacy;                  /* a replay (or F117_TAB_SHOT_AT, test tooling): the older screenshots/<session>-clock<N>.bmp names, which the test scripts read */
 static char g_shot_note_buf[160];
@@ -1423,6 +1429,7 @@ static void key_event(SDL_Scancode s, int down)
     }
     const unsigned code = pc_scancode(s);
     if (!code) return;
+    if (down && g_setup_running && (s == SDL_SCANCODE_Y || s == SDL_SCANCODE_N)) g_setup_yn = 1;
     if (code & 0x100) machine_key_byte(&H.m, 0xE0);
     machine_key_byte(&H.m, (uint8_t)((code & 0x7F) | (down ? 0 : 0x80)));
 }
@@ -1531,7 +1538,8 @@ static void pulse_tick(uint64_t now)
     g_pulse.free_ns = now + 40000000ull;
 }
 
-/* F117_VJOY="name:axes:buttons:hats;..." (diagnostic, tests): virtual joysticks, attached before the game starts.
+/* F117_VJOY="name:axes:buttons:hats[:pad];..." (diagnostic, tests): virtual joysticks, attached before the game starts; with
+ * :pad, an SDL virtual gamepad (its buttons in SDL_GamepadButton order: 0 south ... 4 back ... 11-14 the D-pad).
  * F117_VJOY_SCRIPT="clock:device:a|b|h:index:value,..." (clocks ascending; the machine clock plus the time spent
  * paused, in clocks): from that clock, an axis (-32768 to
  * 32767), a button (0 or 1) or a hat (SDL_HAT_* bits) of the numbered virtual joystick (from 0) takes that value;
@@ -1554,10 +1562,11 @@ static int vjoy_setup(void)
     for (char *item = strtok(buf, ";"); item && g_nvjoy < 8; item = strtok(NULL, ";")) {
         char name[64] = "Virtual";
         int axes = 4, buttons = 8, hats = 1;
-        if (sscanf(item, "%63[^:]:%d:%d:%d", name, &axes, &buttons, &hats) < 1) continue;
+        char kind[8] = "";
+        if (sscanf(item, "%63[^:]:%d:%d:%d:%7s", name, &axes, &buttons, &hats, kind) < 1) continue;
         SDL_VirtualJoystickDesc d;
         SDL_INIT_INTERFACE(&d);
-        d.type = SDL_JOYSTICK_TYPE_FLIGHT_STICK;
+        d.type = !strcmp(kind, "pad") ? SDL_JOYSTICK_TYPE_GAMEPAD : SDL_JOYSTICK_TYPE_FLIGHT_STICK;
         d.naxes = (Uint16)axes; d.nbuttons = (Uint16)buttons; d.nhats = (Uint16)hats;
         d.name = SDL_strdup(name);
         const SDL_JoystickID id = SDL_AttachVirtualJoystick(&d);
@@ -2072,6 +2081,8 @@ static void app_module_load(void *user, machine_t *m, const char *name, const ui
         g_hook_flight = !SDL_strcasecmp(name, "VGAME.EXE");
         g_vgame_ds = g_hook_flight ? (uint16_t)(load_seg + 0x1E42) : 0;     /* VGAME's DGROUP (tools/landing_pilot.py) */
         g_setup_hide = 0;
+        g_setup_running = !SDL_strcasecmp(name, "SETUP.EXE");
+        g_setup_yn = 0;
         g_vgame_start_hold = g_hook_flight;
         g_vgame_start_icount = m->cpu.icount;
         if (g_mac || g_side || g_subtitles) {                                  /* each program's sound stub: a far jump slot the driver patches */
@@ -2282,6 +2293,15 @@ static void write_custom_fixes(settings_state *st, const char *path)
  * (a test can point it at a scratch folder); elsewhere the platform's preference folder is used. The result ends with a path separator. */
 static void default_data_folder(char *out, size_t cap)
 {
+    if (g_portable) {                                   /* portable.txt: everything stays in the install folder */
+        hostfiles_portable_data(out, cap, g_base_dir);
+        char dir[800];
+        snprintf(dir, sizeof dir, "%s", out);
+        const size_t n = strlen(dir);
+        if (n && (dir[n - 1] == '\\' || dir[n - 1] == '/')) dir[n - 1] = 0;
+        SDL_CreateDirectory(dir);
+        return;
+    }
 #ifdef _WIN32
     const char *appdata = getenv("APPDATA");
     if (appdata && *appdata) {
@@ -2309,7 +2329,8 @@ static void default_data_folder(char *out, size_t cap)
 }
 
 #ifdef _WIN32
-/* F117_CRASH_TRACE=1 (diagnostic): on a crash, the fault and a symbolised stack on stderr (dbghelp.dll loaded at run time; the .pdb beside the executable). */
+/* On a crash (always installed, 8 Dec 2026; formerly F117_CRASH_TRACE): the fault and a symbolised stack on stderr, so the runtime log keeps it
+ * (dbghelp.dll loaded at run time; the .pdb beside the executable). */
 #include <dbghelp.h>
 typedef BOOL (WINAPI *symInit_fn)(HANDLE, PCSTR, BOOL);
 typedef BOOL (WINAPI *symFromAddr_fn)(HANDLE, DWORD64, PDWORD64, PSYMBOL_INFO);
@@ -2345,12 +2366,117 @@ static LONG WINAPI crash_trace_filter(EXCEPTION_POINTERS *ep)
     fflush(stderr);
     return EXCEPTION_CONTINUE_SEARCH;
 }
+
+/* Rotating runtime logs (hostfiles.h): with no console, file or pipe taking the output (started from a shortcut, Explorer or
+ * RecompLauncher), what the app prints goes to logs\f117a-YYYYMMDD-HHMMSS.log beside the exe, and only the newest
+ * HOSTLOG_KEEP are kept. Output that is already redirected (scripts, tests, the gates) is left as it is. */
+static void runtime_log_open(int argc, char **argv)
+{
+    HANDLE h = GetStdHandle(STD_ERROR_HANDLE);
+    if (h != NULL && h != INVALID_HANDLE_VALUE && GetFileType(h) != FILE_TYPE_UNKNOWN) return;
+    char dir[900];
+    snprintf(dir, sizeof dir, "%slogs", g_base_dir);
+    CreateDirectoryA(dir, NULL);
+    char pattern[960], *names[256];
+    int n = 0;
+    snprintf(pattern, sizeof pattern, "%s\\f117a-*.log", dir);
+    WIN32_FIND_DATAA fd;
+    HANDLE find = FindFirstFileA(pattern, &fd);
+    if (find != INVALID_HANDLE_VALUE) {
+        do if (n < 256 && !(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) names[n++] = _strdup(fd.cFileName);
+        while (FindNextFileA(find, &fd));
+        FindClose(find);
+    }
+    int old[256];
+    const int drop = hostlog_old((const char *const *)names, n, HOSTLOG_KEEP, old);
+    char path[1100];
+    for (int i = 0; i < drop; i++) { snprintf(path, sizeof path, "%s\\%s", dir, names[old[i]]); DeleteFileA(path); }
+    for (int i = 0; i < n; i++) free(names[i]);
+    SYSTEMTIME t;
+    GetLocalTime(&t);
+    char name[64];
+    hostlog_name(name, sizeof name, t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
+    snprintf(path, sizeof path, "%s\\%s", dir, name);
+    for (int k = 2; GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES && k < 50; k++)   /* two starts in one second */
+        snprintf(path, sizeof path, "%s\\%.*s-%d.log", dir, (int)strlen(name) - 4, name, k);
+    if (!freopen(path, "a", stderr)) return;
+    setvbuf(stderr, NULL, _IONBF, 0);                   /* a crash report must reach the file */
+    if (freopen(path, "a", stdout)) setvbuf(stdout, NULL, _IONBF, 0);
+    fprintf(stderr, "OpenNighthawk runtime log, started %04d-%02d-%02d %02d:%02d:%02d%s\ncommand line:", t.wYear, t.wMonth, t.wDay,
+            t.wHour, t.wMinute, t.wSecond, g_portable ? " (portable)" : "");
+    for (int i = 0; i < argc; i++) fprintf(stderr, " %s", argv[i]);
+    fputc('\n', stderr);
+}
 #endif
+
+/* ---- the couch: a gamepad alone (couch.h) ---------------------------------- */
+_Static_assert(COUCH_BTN_SOUTH == (int)SDL_GAMEPAD_BUTTON_SOUTH && COUCH_BTN_EAST == (int)SDL_GAMEPAD_BUTTON_EAST &&
+               COUCH_BTN_BACK == (int)SDL_GAMEPAD_BUTTON_BACK && COUCH_BTN_START == (int)SDL_GAMEPAD_BUTTON_START &&
+               COUCH_BTN_DPAD_UP == (int)SDL_GAMEPAD_BUTTON_DPAD_UP && COUCH_BTN_DPAD_DOWN == (int)SDL_GAMEPAD_BUTTON_DPAD_DOWN &&
+               COUCH_BTN_DPAD_LEFT == (int)SDL_GAMEPAD_BUTTON_DPAD_LEFT && COUCH_BTN_DPAD_RIGHT == (int)SDL_GAMEPAD_BUTTON_DPAD_RIGHT,
+               "couch.h button numbers are SDL's");
+_Static_assert(COUCH_SC_RETURN == (int)SDL_SCANCODE_RETURN && COUCH_SC_ESCAPE == (int)SDL_SCANCODE_ESCAPE && COUCH_SC_GRAVE == (int)SDL_SCANCODE_GRAVE &&
+               COUCH_SC_UP == (int)SDL_SCANCODE_UP && COUCH_SC_DOWN == (int)SDL_SCANCODE_DOWN && COUCH_SC_LEFT == (int)SDL_SCANCODE_LEFT &&
+               COUCH_SC_RIGHT == (int)SDL_SCANCODE_RIGHT, "couch.h key numbers are SDL's");
+
+/* A key press and release for the app's own keyboard handling (the menu), as if typed. */
+static void push_host_key(SDL_Scancode sc)
+{
+    SDL_Event e;
+    SDL_zero(e);
+    e.type = SDL_EVENT_KEY_DOWN; e.key.scancode = sc; e.key.key = SDL_GetKeyFromScancode(sc, SDL_KMOD_NONE, false); e.key.down = true;
+    SDL_PushEvent(&e);
+    e.type = SDL_EVENT_KEY_UP; e.key.down = false;
+    SDL_PushEvent(&e);
+}
+
+/* Back is the player's own when a controller key or fire button uses it. */
+static int couch_back_bound(void)
+{
+    if (g_pad.fire1 == SDL_GAMEPAD_BUTTON_BACK || g_pad.fire2 == SDL_GAMEPAD_BUTTON_BACK) return 1;
+    for (int j = 0; j < g_npadkeys; j++) if (g_padkeys[j].button == SDL_GAMEPAD_BUTTON_BACK) return 1;
+    return 0;
+}
+
+/* A gamepad button press: SETUP's answers while it waits for them, the menu's keys while it is open, Back to open it.
+ * Returns 1 when the press was taken here. live: not a replay; menu_ok: the menu can open (a settings file, its texture). */
+static int couch_button(const settings_state *set, int button, int live, int menu_ok, int ref_open, int ref_wait)
+{
+    if (set->open || ref_open) {
+        if (ref_wait || set->bind_target || set->text_edit >= 0) return 0;   /* waiting for a control, or typing */
+        if (button == SDL_GAMEPAD_BUTTON_BACK && couch_back_toggles(couch_back_bound())) { push_host_key(SDL_SCANCODE_GRAVE); return 1; }
+        const int sc = couch_menu_scancode(button);
+        if (sc) { push_host_key((SDL_Scancode)sc); return 1; }
+        return 0;
+    }
+    if (live && g_setup_running && !g_setup_hide) {      /* SETUP is asking: typed keys, recorded like the keyboard's */
+        const char ch = couch_setup_key(button, g_setup_yn);
+        if (ch) {
+            setup_key(&H.m, H.m.cpu.icount, ch);
+            if (ch == 'Y' || ch == 'N') g_setup_yn = 1;
+            return 1;
+        }
+    }
+    if (button == SDL_GAMEPAD_BUTTON_BACK && live && menu_ok && couch_back_toggles(couch_back_bound())) {
+        push_host_key(SDL_SCANCODE_GRAVE);
+        return 1;
+    }
+    return 0;
+}
 
 int main(int argc, char **argv)
 {
+    {   /* the exe's folder; portable.txt there keeps the data in it (hostfiles.h) */
+        const char *b = SDL_GetBasePath();
+        snprintf(g_base_dir, sizeof g_base_dir, "%s", b ? b : "");
+        char marker[900];
+        SDL_PathInfo info;
+        snprintf(marker, sizeof marker, "%sportable.txt", g_base_dir);
+        g_portable = g_base_dir[0] && SDL_GetPathInfo(marker, &info) && info.type == SDL_PATHTYPE_FILE;
+    }
 #ifdef _WIN32
-    if (getenv("F117_CRASH_TRACE")) SetUnhandledExceptionFilter(crash_trace_filter);
+    runtime_log_open(argc, argv);
+    SetUnhandledExceptionFilter(crash_trace_filter);    /* a crash leaves its fault and stack in the output (the runtime log) */
 #endif
     g_settings_child=getenv("F117_SETTINGS_CHILD")!=NULL;
     const char *data = NULL, *save = NULL, *log_path = NULL;
@@ -2876,6 +3002,15 @@ int main(int argc, char **argv)
         int ww = 0, wh = 0;
         if (spec && sscanf(spec, "%dx%d", &ww, &wh) == 2 && ww >= 320 && wh >= 240 && ww <= 8192 && wh <= 8192) { win_w = ww; win_h = wh; }
     }
+    {   /* Steam Big Picture or a Steam Deck starts in full screen unless the settings file says fullscreen (couch.h) */
+        int ini_says = 0;
+        if (settings_path[0]) {
+            char *text = config_read_file(settings_path), value[16];
+            ini_says = text && config_get(text, "fullscreen", value, sizeof value);
+            free(text);
+        }
+        fullscreen = couch_start_fullscreen(fullscreen, ini_says, getenv("SteamTenfoot"), getenv("SteamDeck"));
+    }
     const Uint64 win_flags = SDL_WINDOW_RESIZABLE | (fullscreen ? SDL_WINDOW_FULLSCREEN : 0) |
                              (getenv("F117_HIDDEN_WINDOW") ? SDL_WINDOW_HIDDEN : 0);   /* diagnostic: a real renderer (GPU) without showing a window, for timing */
     if (gpu_present_wanted()) {                /* piece 3: SDL's own GPU renderer, shared with the GPU compositor and CRT post-process */
@@ -3353,6 +3488,9 @@ int main(int argc, char **argv)
                     const int d = dev_index(ev.jbutton.which);
                     if (d >= 0 && g_dev[d].pad) break;
                 }
+                if (ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && couch_button(&g_set, ev.gbutton.button, live, settings_path[0] != 0 && tex_menu != NULL,
+                                                                ref_open, ref_wait))
+                    break;
                 if (ref_open && ref_wait && dev_index(ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ? ev.gbutton.which : ev.jbutton.which) == 0 &&
                            g_dev[0].pad) {                          /* the Keys tab: the first gamepad's button for this row's game key (others: bind_detect) */
                     const int button = ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ? ev.gbutton.button : ev.jbutton.button;
@@ -3676,6 +3814,7 @@ int main(int argc, char **argv)
                             SDL_StopTextInput(win);
                             if (menu_paused) { paused_ns += SDL_GetTicksNS() - pause_began; paused = 0; menu_paused = 0; }
                             if (g_set.watch_now) { restart_game(orig_argv, "--watch", g_set.watch_name[0] ? g_set.watch_name : "latest"); running = 0; }
+                            if (g_set.quit_now) { g_set.quit_now = 0; running = 0; }   /* Quit OpenNighthawk (couch.h) */
                             if (g_set.saved_now) {
                                 const int restart = g_set.want_restart;
                                 int bindings_ok=1;
@@ -4692,6 +4831,7 @@ int main(int argc, char **argv)
                     snprintf(path, sizeof path, "%s/%s-clock%llu-%u.bmp", g_shots_dir, g_session_name[0] ? g_session_name : "replay", (unsigned long long)H.m.cpu.icount, suffix);
             } else {
                 /* Pictures\OpenNighthawk\OpenNighthawk 2026-11-07 15-30-12.png (a second one in the same second gets " (2)") */
+                if (!g_pictures_dir[0] && g_portable) hostfiles_portable_pictures(g_pictures_dir, sizeof g_pictures_dir, g_base_dir);
                 if (!g_pictures_dir[0]) { const char *pic = SDL_GetUserFolder(SDL_FOLDER_PICTURES); snprintf(g_pictures_dir, sizeof g_pictures_dir, "%sOpenNighthawk", pic ? pic : "./"); }
                 SDL_CreateDirectory(g_pictures_dir);
                 time_t now = time(NULL); struct tm *lt = localtime(&now);
@@ -4826,6 +4966,12 @@ int main(int argc, char **argv)
                     fclose(sf);
                 }
             }
+            SDL_UpdateTexture(tex_menu, NULL, menu_pixels, 640 * 4);
+            SDL_RenderTexture(ren, tex_menu, NULL, &dst);
+        }
+        if (live && g_setup_running && !g_setup_hide && tex_menu && g_ndev > 0 && g_dev[0].pad) {   /* SETUP's questions from the couch (couch.h) */
+            memset(menu_pixels, 0, sizeof menu_pixels);
+            draw_note(menu_pixels, couch_setup_hint(g_setup_yn));
             SDL_UpdateTexture(tex_menu, NULL, menu_pixels, 640 * 4);
             SDL_RenderTexture(ren, tex_menu, NULL, &dst);
         }

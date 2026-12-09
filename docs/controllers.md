@@ -22,6 +22,19 @@ devices.
 
 With a plain gamepad you need none of step 3: the left stick and the pad's fire buttons work as before.
 
+## From the couch (a gamepad only)
+
+- **SETUP's questions** (Sound driver *Ask*): A answers yes and B no at "Do you have a joystick?"; then the D-pad
+  picks the sound driver: left 1 (PC speaker), down 2 (AdLib), right 3 (Roland). A hint at the top of the picture
+  says so while SETUP waits. The answers are typed keys, recorded like the keyboard's. After a yes, SETUP's
+  calibration uses the stick and the fire buttons as always.
+- **The settings menu:** Back opens it (and closes it again). The D-pad moves and changes values, A selects, B goes
+  back a page and then closes the menu. A row waiting for a control, and typing a folder name, still take the
+  control or the keyboard. If you bind Back yourself (a controller key or a fire button), it is left to you.
+- **Quitting:** *Quit OpenNighthawk*, near the end of the menu's main page, quits at once, as Ctrl+Alt+F12 does.
+- **Steam Big Picture and Steam Deck** start the game in full screen unless `fullscreen` is set in `f117a.ini`
+  (or on the command line).
+
 ## What each control does
 
 | Control | How it works |

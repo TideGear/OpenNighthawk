@@ -2,11 +2,11 @@
 # shows only its stage lines ('## ...') and a live progress line, writes everything to a log, installs the settings, and removes the build
 # workspace. A Windows PowerShell 5.1 pipeline inside one process would turn any tool's warning on standard error into a fatal error, so the
 # build runs in a child whose combined output is read line by line.
-# Scripted use: -AcceptLicences asks nothing and takes the defaults (or -InstallDir, -NoDesktopShortcut, -StartMenu, -KeepBuildFiles).
+# Scripted use: -AcceptLicences asks nothing and takes the defaults (or -InstallDir, -NoDesktopShortcut, -StartMenu, -KeepBuildFiles, -Portable).
 # -LauncherProgress (used by RecompLauncher through prepare.cmd) also prints lines like 'progress 0.40 Compiling the game' on standard output as the stages pass.
 [CmdletBinding()]
 param([string]$Data,[string]$Work,[string]$ArchiveFolder,[ValidateSet('Zig','VisualStudio')][string]$Compiler='Zig',
-      [string]$InstallDir,[switch]$NoDesktopShortcut,[switch]$StartMenu,[switch]$KeepBuildFiles,[switch]$NoSystemEntries,[string]$MacSource,[string]$Mt32Roms,
+      [string]$InstallDir,[switch]$NoDesktopShortcut,[switch]$StartMenu,[switch]$KeepBuildFiles,[switch]$NoSystemEntries,[switch]$Portable,[string]$MacSource,[string]$Mt32Roms,
       [ValidateSet('original','enhanced','remastered')][string]$Presentation,[ValidateSet('wide','4:3')][string]$RemasterView,
       [ValidateSet('original','near','far','maximum')][string]$DrawDistance,[switch]$AcceptLicences,[switch]$LauncherProgress)
 $ErrorActionPreference = 'Stop'
@@ -130,6 +130,7 @@ function Test-Mt32Folder([string]$folder) {
 }
 
 $exitCode = 1
+$portableAsked = $false
 try {
     $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..')).TrimEnd('\')
     if ($LauncherProgress) {
@@ -220,6 +221,11 @@ try {
         }
         if (-not $NoDesktopShortcut) { $NoDesktopShortcut = -not (Ask-YesNo 'Add a desktop shortcut?' $true) }
         if (-not $StartMenu) { $StartMenu = Ask-YesNo 'Add OpenNighthawk to the Start menu?' $true }
+        if (-not $Portable) {
+            Write-F117Text 'A portable install keeps your pilots, recorded flights, screenshots and logs in the install folder instead of your user profile, so the folder can be moved or copied with them.'
+            $Portable = Ask-YesNo 'Make it a portable install?' (Test-Path -LiteralPath (Join-Path $InstallDir 'portable.txt'))
+            $portableAsked = $true
+        }
     } elseif (-not $InstallDir) { $InstallDir = $defaultInstall }
     $InstallDir = Assert-F117OutputPath -Path $InstallDir -GameDirectory $Data -LauncherInstall:$LauncherProgress
     if ($InstallDir -ieq $Work -or $InstallDir.StartsWith($Work + '\', [StringComparison]::OrdinalIgnoreCase)) { throw 'Choose an install folder outside the build workspace.' }
@@ -429,7 +435,9 @@ try {
 
     # The Mac recordings, if they were imported, are used by default (the game's own order: Mac, then Roland, then AdLib).
     $macDir = Join-Path $InstallDir 'mac-sounds'
-    if ($MacSource -and (Test-Path -LiteralPath $macDir) -and @(Get-ChildItem -LiteralPath $macDir -Filter '*.wav').Count) { $settings['mac-sounds'] = $macDir }
+    if ($MacSource -and (Test-Path -LiteralPath $macDir) -and @(Get-ChildItem -LiteralPath $macDir -Filter '*.wav').Count) {
+        $settings['mac-sounds'] = if ($Portable) { 'mac-sounds' } else { $macDir }   # relative to f117a.ini when the folder may move
+    }
 
     # Settings: kept (this install's f117a.ini, or the earlier build's) when the user said so, with the sound choices merged in;
     # otherwise written from the choices. Lines are 'key = value'.
@@ -446,6 +454,17 @@ try {
     if ($settings.Count -or -not $keep -or -not (Test-Path -LiteralPath $ini)) {
         [IO.File]::WriteAllLines($ini, $lines)
         Log ('Settings written: ' + (($lines | Where-Object { $_ -notmatch '^\s*;' }) -join ', '))
+    }
+    # -Portable: portable.txt beside f117a.exe keeps pilots, recorded flights, screenshots and logs in the install folder
+    # (src/host/hostfiles.h), so it can be moved or copied with its data.
+    if ($Portable) {
+        [IO.File]::WriteAllLines((Join-Path $InstallDir 'portable.txt'), [string[]]@(
+            'OpenNighthawk portable mode: while this file is here, pilots, recorded flights and the watch copy are kept in',
+            'userdata\, screenshots in screenshots\ and logs in logs\, all in this folder. Delete it to use your user profile.'))
+        Log 'Portable mode: portable.txt written'
+    } elseif ($portableAsked -and (Test-Path -LiteralPath (Join-Path $InstallDir 'portable.txt'))) {
+        Remove-Item -LiteralPath (Join-Path $InstallDir 'portable.txt') -Force
+        Log 'Portable mode: off (portable.txt removed); the data folder is in the user profile again'
     }
 
     # A desktop shortcut left by the earlier build points into the workspace being removed: drop it unless setup just replaced it.

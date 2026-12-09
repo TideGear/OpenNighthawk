@@ -12,6 +12,8 @@ free space while it builds, and about 5 to 15 minutes.
 2. **Install folder.** Default `%LOCALAPPDATA%\Programs\OpenNighthawk` (press Enter to
    accept). Only the game itself, about 35 MB, goes there.
 3. **Shortcuts.** A desktop shortcut and a Start menu entry, each optional.
+   **Portable install** (default no): keep pilots, recorded flights, screenshots and logs in the install
+   folder instead of your user profile, so the folder can be moved or copied with them (`portable.txt`).
 4. **Sound (optional).** AdLib music, effects and speech are the default and need
    nothing. If you have the two Roland MT-32 ROM files, give their folder (setup checks
    them by hash) for MT-32 music. If you have the Macintosh version of F-117A, give its
@@ -63,7 +65,8 @@ antivirus quarantines something, setup stops with a message rather than continui
 `setup.cmd -AcceptLicences` asks nothing and takes the defaults. Further options:
 `-Data FOLDER` (the game folder; if it does not hold a verified game, setup stops
 rather than using another installation it finds), `-InstallDir FOLDER`,
-`-NoDesktopShortcut`, `-StartMenu`, `-KeepBuildFiles`, `-Mt32Roms FOLDER`,
+`-NoDesktopShortcut`, `-StartMenu`, `-KeepBuildFiles`, `-Portable` (writes `portable.txt`: the install folder keeps
+its pilots, flights, screenshots and logs; see the README), `-Mt32Roms FOLDER`,
 `-MacSource PATH`, `-Presentation original|enhanced|remastered`, `-RemasterView wide|4:3`,
 `-DrawDistance original|near|far|maximum`, `-Work FOLDER` (the temporary build workspace, default
 `%LOCALAPPDATA%\OpenNighthawk\setup-work`). Scripted runs keep existing settings and
