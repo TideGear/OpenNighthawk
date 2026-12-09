@@ -496,6 +496,13 @@ static unsigned g_step_cap = 100000;
 #define PREFIX_RUN_LIMIT 64
 static unsigned long long g_prefix_runaways;
 static unsigned long long g_code_restored;   /* states whose code window a fixture write had changed, restored from the snapshot at the state's start */
+/* F117_LOCKSTEP_NO_CODE_RESTORE, read once: diagnostic, leaves a fixture's writes into the routine's code in place (the pre-8 Dec harness). */
+static int no_restore(void)
+{
+    static int on = -1;
+    if (on < 0) on = getenv("F117_LOCKSTEP_NO_CODE_RESTORE") != NULL;
+    return on;
+}
 /* F117_LOCKSTEP_TRACE_STATE=N, read once: the state whose setup and run are traced (-1: none). */
 static int trace_state(void)
 {
@@ -63829,6 +63836,19 @@ int main(int argc, char **argv)
             {   /* F117_LOCKSTEP_TRACE_STATE=N: the routine's first code bytes as each state starts, before its fixture writes anything (pristine, side 0, side 1, the loaded image) */
                 if (s == trace_state()) {
                     const uint32_t e0 = phys(cs, o->ip);
+                    {   /* every byte of the routine's code window (entry-0x80 .. entry+0x580) that differs from the loaded image, as offset from the entry: pristine/side 0 */
+                        int shown = 0, total = 0;
+                        for (int q = -0x80; q < 0x580; q++) {
+                            const uint32_t a = e0 + (uint32_t)q;
+                            if (a < at || a >= at + m->size) continue;
+                            if (g_mem[0][a] != g_loaded_image[a - at]) {
+                                total++;
+                                if (shown < 24) { printf("%s%+X:%02X>%02X", shown ? " " : "      window differs from the loaded image at (offset from entry, image>now): ", q, g_loaded_image[a - at], g_mem[0][a]); shown++; }
+                            }
+                        }
+                        if (total) printf("%s\n", total > shown ? " ..." : "");
+                        else printf("      window equals the loaded image\n");
+                    }
                     printf("      state start, code at entry:");
                     for (int q = 0; q < 6; q++) printf(" %02X/%02X/%02X/%02X", g_pristine[e0 + (uint32_t)q], g_mem[0][e0 + (uint32_t)q], g_mem[1][e0 + (uint32_t)q], g_loaded_image[(e0 - at) + (uint32_t)q]);
                     printf("\n");
@@ -63872,7 +63892,7 @@ int main(int argc, char **argv)
                 static uint32_t snap_at;
                 const uint32_t e0 = phys(cs, o->ip), w0 = e0 >= 0x80 ? e0 - 0x80 : 0;
                 if (s == 0 || s == states / 2 || isound0545_dual_base || snap_at != w0) { memcpy(snap, g_pristine + w0, CODE_WINDOW); snap_at = w0; }
-                else if (memcmp(g_pristine + w0, snap, CODE_WINDOW)) {
+                else if (!no_restore() && memcmp(g_pristine + w0, snap, CODE_WINDOW)) {   /* F117_LOCKSTEP_NO_CODE_RESTORE=1 replays the harness as it was before 8 Dec 2026, to trace what the restore fixes */
                     memcpy(g_pristine + w0, snap, CODE_WINDOW);
                     memcpy(g_mem[0] + w0, snap, CODE_WINDOW);
                     memcpy(g_mem[1] + w0, snap, CODE_WINDOW);

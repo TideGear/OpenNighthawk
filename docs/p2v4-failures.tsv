@@ -5,5 +5,7 @@
 # 0xb55501e20ab6) were fixture inputs the game cannot produce, not body faults: fixture writes into the routines' own code had
 # carried into later states, and the dispatch thunk's DS:85F2 cell could land on the thunk's own CALL. tests/func_lockstep.c now
 # puts each routine's code window back as loaded at every state and keeps that cell out of the code; the whole table then passed
-# at all three seeds with 0 mismatching. A fifth failure at 0xC0FFEE was a coverage floor, not a mismatch: SETUP 1429's argument was one value for the
+# at all three seeds with 0 mismatching. Proved per routine with F117_LOCKSTEP_NO_CODE_RESTORE=1 (the old harness) and the state trace:
+# PLAYER state 2977 had its cli / mov al,20h at 01EF-01F1 overwritten with 8B D5 F9 (the original then wrote 4Ah to port 20h); END state 2420 had
+# 5620-5621 overwritten; START 8691 had its first opcode changed; VGAME's cell sat on its own CALL. A fifth failure at 0xC0FFEE was a coverage floor, not a mismatch: SETUP 1429's argument was one value for the
 # whole run, so no seed was sure to meet a negative number; the fixture now varies it per state.

@@ -779,6 +779,14 @@ each routine's 0x600-byte code window back as loaded at every state (END 55DB, S
 `began with the routine's code window put back` counts it, and it also removed thousands of spurious "code written" skips);
 and a fixture cell that fell on the routine's own instruction (VGAME 1377:005E). A coverage floor ("fixtures reached too little")
 at one seed means a fixture value was constant across the run (SETUP 1429's argument): vary it per state.
+`F117_LOCKSTEP_NO_CODE_RESTORE=1` turns the restore off (the harness as it was before 8 Dec) and the state trace then lists every byte of the
+routine's window that differs from the loaded image, so a suspected fixture write into code can be shown, not inferred.
+
+**Census inputs, fresh (8 Dec 2026).** `progress.py --census` needs a named-cover directory that covers every matched routine and a route-cover
+directory of interpreter captures; stored ones from earlier batches are incremental and fail with "named coverage lacks N matched routines".
+Both are cheap to remake together with a lockstep re-run: shard `func_lockstep --states 4000 --seed S --shard K/N` with its own
+`F117_NAMED_COVER=FILE` per shard (one file per process: they append), and run every route session once on the interpreter with
+`--coverage` (`build_recomp.session_groups`, `headless("interp", ...)`; a fresh file per session, since coverage appends).
 
 **Process.** Each proof uses its own `D:/f117-gate/p2-*` directory and
 `py D:/f117-gate/kit/kit.py DIR` with `init`, `build`, `lock`, `seeds`,
