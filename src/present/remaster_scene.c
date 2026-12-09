@@ -242,11 +242,6 @@ static int emit(void *user, const scene_material *c)
             }
         }
         if (taken < c->count) {
-            if (getenv("F117_REMASTER_DEBUG") && remaster_scene_dropped[2] < 6) {
-                fprintf(stderr, "[nochain] model %u kind %d count %u taken %u edges:", (unsigned)x->model, c->kind, c->count, taken);
-                for (unsigned k = 0; k < c->count; k++) fprintf(stderr, " %u-%u", (unsigned)x->mesh->edge[c->item[k]].a, (unsigned)x->mesh->edge[c->item[k]].b);
-                fprintf(stderr, "\n");
-            }
             remaster_scene_dropped[2]++;
             if (c->kind == SCENE_POLYGON) {                   /* not one chain: fill it from its edge set all the same */
                 unsigned ids[32];
@@ -282,16 +277,15 @@ static F117_TLS unsigned g_lod_shift;
 void remaster_scene_lod_shift(unsigned bits) { g_lod_shift = bits; }
 /* Model detail (the Remastered setting, R29 in docs/owner-issues.md). Each model has versions chosen by distance from limits in the game's own data;
  * a building's lights belong only to the finer ones, so at long draw distances the lights appeared only as each building crossed its limit. Full
- * (1, the default) always takes the finest version; Original (0) chooses by distance as the game does. F117_LOD_FINEST=0/1 overrides (diagnostic). */
-static int g_full_detail = -1;      /* -1: not set yet (the default, Full, unless F117_LOD_FINEST says otherwise) */
+ * (1, the default) always takes the finest version; Original (0) chooses by distance as the game does. */
+static int g_full_detail = -1;      /* -1: not set yet (the default, Full) */
 void remaster_scene_set_full_detail(int on)
 {
-    const char *e = getenv("F117_LOD_FINEST");
-    g_full_detail = e ? (e[0] && e[0] != '0') : (on != 0);
+    g_full_detail = on != 0;
 }
 static int full_detail(void)
 {
-    if (g_full_detail < 0) remaster_scene_set_full_detail(1);     /* first use: the default, with the environment override applied */
+    if (g_full_detail < 0) remaster_scene_set_full_detail(1);     /* first use: the default */
     return g_full_detail;
 }
 int remaster_scene_add(remaster_scene *s, const uint8_t *mem, size_t mem_size, uint16_t ds, uint16_t bank_segment,
@@ -347,9 +341,9 @@ static void build_part(const scene_mesh *mesh, scene_pose *p, unsigned k)
 }
 static void complete_parts(const scene_mesh *mesh, scene_pose *p, const uint8_t *dsp)
 {
-    static int on = -1, check = -1;
-    if (on < 0) { const char *e = getenv("F117_REMASTER_PART_POSE"); on = !(e && atoi(e) == 0); check = getenv("F117_PART_POSE_CHECK") != NULL; }
-    if ((!on && !check) || p->nparts < 2) return;
+    static int check = -1;                     /* F117_PART_POSE_CHECK=1 (checker): our parts against the ones the game built */
+    if (check < 0) check = getenv("F117_PART_POSE_CHECK") != NULL;
+    if (p->nparts < 2) return;
     int set = (int16_t)(dsp[0x7D58] | dsp[0x7D59] << 8);
     if (set < 1) set = 1;
     if (check && set >= (int)p->nparts) {      /* the game built every part: compare ours with it */
@@ -368,16 +362,11 @@ static void complete_parts(const scene_mesh *mesh, scene_pose *p, const uint8_t 
             if (++n % 5000 == 1) fprintf(stderr, "[part-pose-check] %u parts compared; worst difference: matrix %d, translation %d, eye %d, light %d\n", n, worst[0], worst[1], worst[2], worst[3]);
         }
     }
-    if (on) for (unsigned k = (unsigned)set; k < p->nparts; k++) build_part(mesh, p, k);
+    for (unsigned k = (unsigned)set; k < p->nparts; k++) build_part(mesh, p, k);
 }
 
 int remaster_scene_add_at(remaster_scene *s, const uint8_t *dsp, const uint8_t *bank, uint16_t model, const int16_t position[3], remaster_frame *f)
 {
-    {   /* F117_HIDE_MODELS=a,b,... (diagnostic, R55): those models (by index) emit nothing, to show by difference which pixels a model draws */
-        static int init; static unsigned char hide[128];
-        if (!init) { init = 1; for (const char *q = getenv("F117_HIDE_MODELS"); q && *q; ) { const int v = atoi(q); if (v >= 0 && v < 128) hide[v] = 1; q = strchr(q, ','); if (q) q++; } }
-        if (model < 128 && hide[model]) return 0;
-    }
     int16_t camera[9];
     for (int k = 0; k < 9; k++) camera[k] = (int16_t)(dsp[0x7B28 + 2 * k] | dsp[0x7B28 + 2 * k + 1] << 8);
     uint32_t depth32 = scene_model_depth(position, camera);
@@ -386,34 +375,10 @@ int remaster_scene_add_at(remaster_scene *s, const uint8_t *dsp, const uint8_t *
     const uint16_t depth = (uint16_t)depth32;
     cache_entry *entry = lookup(s, bank, bank_signature_cached(s, bank), model, depth);
     if (!entry) return -1;
-    {   /* F117_LOD_LOG=1 (diagnostic, R72 A8): the depth and detail level Remastered uses for a model, beside the game's own |[7CDC]| in this memory */
-        static int ll = -1; if (ll < 0) ll = getenv("F117_LOD_LOG") != NULL;
-        if (ll) {
-            const int16_t gz = (int16_t)(dsp[0x7CDC] | dsp[0x7CDD] << 8);
-            uint16_t glod = 0; (void)scene_mesh_lod(bank, model, (uint16_t)(gz < 0 ? -gz : gz), &glod);
-            fprintf(stderr, "[lod] model %u pos %d %d %d depth %u lod %04X | game |7CDC| %d lod %04X\n", (unsigned)model, position[0], position[1], position[2],
-                    (unsigned)depth, (unsigned)entry->mesh->lod, gz < 0 ? -gz : gz, (unsigned)glod);
-        }
-    }
     const scene_mesh *mesh = entry->mesh;
     s->serial = (s->serial + 1) & 0xFFFFF;
     if (!scene_pose_read(&s->pose, mesh, dsp, SCENE_SEGMENT)) return -1;
     complete_parts(mesh, &s->pose, dsp);
-    {   /* F117_POSE_LOG_MODEL=N (diagnostic, R55): each part's 32-bit translation and first matrix row as read for model N */
-        static int want = -2; if (want == -2) { const char *e = getenv("F117_POSE_LOG_MODEL"); want = e ? atoi(e) : -1; }
-        if ((want >= 0 && (int)model == want) || (want == 999 && s->pose.nparts > 1)) {   /* 999: every model of more than one part */
-            fprintf(stderr, "[pose] model %u src %d parts %u set %d pos %d %d %d", (unsigned)model, remaster_prim_source, s->pose.nparts,
-                    (int16_t)(dsp[0x7D58] | dsp[0x7D59] << 8), position[0], position[1], position[2]);
-            for (unsigned k = 0; k < s->pose.nparts; k++) {
-                fprintf(stderr, " | p%u", k);
-                if (k) fprintf(stderr, " angle %u axis %u value %d", mesh->part[k].angle, mesh->part[k].axis, s->pose.setting[mesh->part[k].angle & 127]);
-                fprintf(stderr, " t %d %d %d e %d %d %d l %d %d %d m", (int)s->pose.part[k].translation[0], (int)s->pose.part[k].translation[1], (int)s->pose.part[k].translation[2],
-                        s->pose.part[k].eye[0], s->pose.part[k].eye[1], s->pose.part[k].eye[2], s->pose.part[k].light[0], s->pose.part[k].light[1], s->pose.part[k].light[2]);
-                for (int j = 0; j < 9; j++) fprintf(stderr, " %d", s->pose.part[k].matrix[j]);
-            }
-            fprintf(stderr, "\n");
-        }
-    }
     const uint32_t (*offsets)[3] = NULL;
     if (s->pose.nparts == 1 && !(mesh->raw_vertices & 0x8000) && mesh->nvertices <= CACHED_VERTICES) {
         const int16_t *matrix = s->pose.part[0].matrix;

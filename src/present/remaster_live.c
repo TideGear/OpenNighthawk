@@ -169,10 +169,8 @@ struct remaster_live {
     size_t src_native_prims, src_native_objs;   /* this frame: primitives and objects placed natively (F117_SRC_SPLIT) */
     int gpu_begun;                      /* remaster_live_gpu_begin ran for the picture being made and its compose has not finished it */
     ring_correction native_correction[4];
-    unsigned frames, want_frame;
+    unsigned frames;
     int w, h;
-    char *out_path;
-    int written;
     unsigned requests, added, refused, overwritten, ortho_skipped, skipped;
     /* F117_REMASTER_VALIDATE: per model, how many vertices' projections match the game's own (the 8-byte records at
      * DS:D6B4 + 8 * id, signed pixel offsets from the origin) and how many do not */
@@ -180,7 +178,7 @@ struct remaster_live {
     unsigned nchecks;
     int32_t band_rec[BAND_REC_FINE];  /* the sky and ground band pass's starting state (band_state.h), for the frame in progress */
     int have_band, camera_mfd;
-    int16_t cam_rec[12]; int have_cam, cam_kinds;   /* the frame in progress: its view matrix and attitude (first model request), and how many different matrices it saw */
+    int16_t cam_rec[12]; int have_cam;   /* the frame in progress: its view matrix and attitude (first model request) */
     remaster_frame done;                /* the last completed frame, with its band state, origin and window, for compositing */
     int32_t done_band[BAND_REC_FINE];
     int done_have_band, have_done, done_origin[2], done_window[4];
@@ -203,17 +201,13 @@ struct remaster_live {
     int origin[2], window[4];       /* the game's screen origin [8602],[8604] and clip window [85FA],[85FC],[85FE],[8600] */
 };
 
-remaster_live *remaster_live_new(int w, int h, unsigned frame, const char *out_path)
+remaster_live *remaster_live_new(int w, int h)
 {
     remaster_live *r = (remaster_live *)calloc(1, sizeof *r);
     if (!r) return NULL;
     r->scene = remaster_scene_new();
     r->hud_at = r->done_hud_at = -1;
-    r->w = w; r->h = h; r->want_frame = frame;
-    if (out_path) {
-        r->out_path = (char *)malloc(strlen(out_path) + 1);
-        if (r->out_path) strcpy(r->out_path, out_path);
-    }
+    r->w = w; r->h = h;
     if (!r->scene) { remaster_live_free(r); return NULL; }
     return r;
 }
@@ -240,7 +234,6 @@ void remaster_live_free(remaster_live *r)
     remaster_scene_free(r->scene);
     remaster_frame_free(&r->frame);
     remaster_frame_free(&r->done);
-    free(r->out_path);
     free(r);
 }
 
@@ -252,7 +245,7 @@ void remaster_live_copy_begin(remaster_live *r)
     memset(&r->frame_projectiles, 0, sizeof r->frame_projectiles);
     r->pending = 0;
     r->nunits = 0;
-    r->have_band = 0; r->camera_mfd = 0; r->have_cam = 0; r->cam_kinds = 0;
+    r->have_band = 0; r->camera_mfd = 0; r->have_cam = 0;
     if (r->deferred) {              /* the done frame stays as the worker has it; the copy's result is staged and committed later */
         r->have_staged = 0; r->staged.n = 0; r->copy_open = 1;
         r->staged_hud_set = 0;
@@ -340,16 +333,15 @@ static int word_colour(const machine_t *m, unsigned word, unsigned darken, uint3
 /* R35: lines and dots of objects drawn beyond the original's reach shrink with distance. The original draws a terrain model only while its depth is
  * under 8191 units of its own ring (z >> 14 in the drawn level's units, then >> shrink); beyond that the width is one game pixel x reach / depth,
  * never under one screen pixel. The game's own drawing (shrink 0) and anything within reach keep the full width. The setting Far light size
- * (remaster_live_set_far_light_size); F117_FAR_LIGHT_SIZE overrides it for testing. */
+ * (remaster_live_set_far_light_size). */
 static int g_far_light_size = -1;
 void remaster_live_set_far_light_size(int perspective)
 {
-    const char *e = getenv("F117_FAR_LIGHT_SIZE");
-    g_far_light_size = e ? atoi(e) != 0 : perspective != 0;
+    g_far_light_size = perspective != 0;
 }
 static int far_light_size(void)
 {
-    if (g_far_light_size < 0) remaster_live_set_far_light_size(1);     /* first use: the default, with the environment override applied */
+    if (g_far_light_size < 0) remaster_live_set_far_light_size(1);     /* first use: the default */
     return g_far_light_size;
 }
 int remaster_live_far_light_size(void) { return far_light_size(); }
@@ -397,31 +389,6 @@ static uint32_t dac_colour(const machine_t *m, unsigned index)
     return 0xFF000000u | (uint32_t)r << 16 | (uint32_t)g << 8 | (uint32_t)b;
 }
 
-/* F117_REMASTER_DEBUG: how a polygon's colour word, index and shade relate to the pixel the original drew at the
- * polygon's centre (the machine's last scanned-out picture, 320 x 200). A research aid for the colour mapping. */
-static void debug_colours(const remaster_live *r, const machine_t *m)
-{
-    enum { MAXK = 400 };
-    static struct { unsigned word, index, shade, pixel, n; } k[MAXK];
-    unsigned nk = 0;
-    for (size_t i = 0; i < r->frame.n; i++) {
-        const remaster_prim *p = &r->frame.prim[i];
-        if (p->kind != SCENE_POLYGON || p->n < 3) continue;
-        double x = 0, y = 0, z = 0;
-        for (int v = 0; v < p->n; v++) { x += p->v[v].x; y += p->v[v].y; z += p->v[v].z; }
-        x /= p->n; y /= p->n; z /= p->n;
-        if (z < 0x10000) continue;
-        const int sx = (int)(160.0 + 256.0 * x / z), sy = (int)(100.0 + 256.0 * y / z);
-        if (sx < 0 || sx >= 320 || sy < 0 || sy >= 200) continue;
-        const unsigned pixel = m->scan_pixels[sy * 320 + sx];
-        unsigned j = 0;
-        while (j < nk && !(k[j].word == p->colour_word && k[j].index == p->colour_index && k[j].shade == p->shade && k[j].pixel == pixel)) j++;
-        if (j == nk && nk < MAXK) { k[nk].word = p->colour_word; k[nk].index = p->colour_index; k[nk].shade = p->shade; k[nk].pixel = pixel; k[nk].n = 0; nk++; }
-        if (j < nk) k[j].n++;
-    }
-    for (unsigned j = 0; j < nk; j++)
-        fprintf(stderr, "[colour] word %04X index %3u shade %3u -> pixel %3u  x%u\n", k[j].word, k[j].index, k[j].shade, k[j].pixel, k[j].n);
-}
 
 static uint32_t mean_colour(uint32_t a, uint32_t b)
 {
@@ -435,11 +402,6 @@ static uint32_t mean_colour(uint32_t a, uint32_t b)
 static void draw_scene_ex(const machine_t *m, remaster_target *t, const remaster_frame *fr, const int32_t band_rec[],
                           int have_band, const int origin[2], const int window[4], double ux, double uy, double xoff, int wide, int stage,
                           double *timing, int *late_palette_safe);
-static void draw_scene(const machine_t *m, remaster_target *t, const remaster_frame *fr, const int32_t band_rec[],
-                       int have_band, const int origin[2], const int window[4], double ux, double uy)
-{
-    draw_scene_ex(m, t, fr, band_rec, have_band, origin, window, ux, uy, 0.0, 0, 0, NULL, NULL);
-}
 
 /* xoff is the target pixel at which the game's own 320-pixel-wide picture starts, and wide asks for the world to fill the
  * target: the bands run off every side and nothing is cut at the game's clip window. stage 0 draws everything; when workers share
@@ -517,18 +479,6 @@ static void draw_scene_ex(const machine_t *m, remaster_target *t, const remaster
                 for (long i = (long)remaster_row_lo(t) * t->w; i < (long)remaster_row_hi(t) * t->w; i++) t->inv_z[i] = 0.0f;   /* the bands are behind everything */
         }
     }
-    if (do1 && getenv("F117_REMASTER_LEFT")) {   /* diagnostic: how many primitives lie wholly left of the original's screen (the margin's), by model */
-        unsigned count[64] = { 0 }; size_t n_left = 0;
-        for (size_t i = 0; i < fr->n; i++) {
-            const remaster_prim *p = &fr->prim[i];
-            double x1b = -1e9; int front = 0;
-            for (int k = 0; k < p->n; k++) if (p->v[k].z > 0) { const double sx = origin[0] + 256.0 * p->v[k].x / p->v[k].z; if (sx > x1b) x1b = sx; front++; }
-            if (front && x1b < 0) { n_left++; count[p->model & 63]++; }
-        }
-        fprintf(stderr, "[left] clock %llu: %zu of %zu primitives wholly left of the screen; by model:", (unsigned long long)m->cpu.icount, n_left, fr->n);
-        for (int k = 0; k < 64; k++) if (count[k]) fprintf(stderr, " %d:%u", k, count[k]);
-        fprintf(stderr, "\n");
-    }
     {   /* F117_REMASTER_PROBE=X,Y (game pixels): every primitive of one frame (the 700th drawn) whose screen box holds that point, and
          * how many primitives the frame has, to see why Remastered draws nothing where the original drew something */
         static int calls;
@@ -537,9 +487,7 @@ static void draw_scene_ex(const machine_t *m, remaster_target *t, const remaster
         const char *pbox = getenv("F117_REMASTER_PROBE_BOX");     /* X0,Y0,X1,Y1: every primitive whose box overlaps this rectangle, not one point */
         const int use_box = pbox && sscanf(pbox, "%lf,%lf,%lf,%lf", &bx0, &by0, &bx1, &by1) == 4;
         if (use_box && !probe) probe = "0,0";
-        static unsigned long long probe_from; static int probe_done, probe_init;
-        if (!probe_init) { probe_init = 1; const char *f = getenv("F117_REMASTER_PROBE_FROM"); probe_from = f ? strtoull(f, NULL, 0) : 0; }   /* the first frame from this clock, else the 700th */
-        const int probe_now = probe_from ? (!probe_done && m->cpu.icount >= probe_from && (probe_done = 1)) : ++calls == 700;
+        const int probe_now = ++calls == 700;
         if (do1 && probe && sscanf(probe, "%lf,%lf", &px, &py) == 2 && probe_now) {
             fprintf(stderr, "[probe] frame of %zu primitives, point %.1f,%.1f, clock %llu\n", fr->n, px, py, (unsigned long long)m->cpu.icount);
             for (size_t i = 0; i < fr->n; i++) {
@@ -559,32 +507,10 @@ static void draw_scene_ex(const machine_t *m, remaster_target *t, const remaster
                 word_colour(m, p->colour_word, p->darken, &colour);
                 fprintf(stderr, "[probe] prim %zu model %u kind %d n %d word %04X colour %06X behind %d box x %.1f..%.1f y %.1f..%.1f z %d inv %.6f true %.0f owner %08X flat %u\n",
                         i, (unsigned)p->model, (int)p->kind, p->n, (unsigned)p->colour_word, (unsigned)(colour & 0xFFFFFF), p->n - front, x0b, x1b, y0b, y1b, front ? (int)p->v[0].z : 0, p->inv_depth_scale, front ? (double)p->v[0].z / (p->inv_depth_scale > 0.0 ? p->inv_depth_scale : 1.0) : 0.0, p->owner, (unsigned)p->flat);
-                if (p->kind == SCENE_LINES || p->kind == SCENE_DOTS || getenv("F117_REMASTER_PROBE_VERTICES"))
+                if (p->kind == SCENE_LINES || p->kind == SCENE_DOTS)
                     for (int k = 0; k < p->n; ++k)
                         fprintf(stderr, "[probe]   vertex %d: %d,%d,%d\n", k, p->v[k].x, p->v[k].y, p->v[k].z);
             }
-        }
-    }
-    {   /* F117_REMASTER_TRACK=X0,Y0,X1,Y1,FROM,UNTIL (diagnostic, R55): every frame in the clock window, each dot, line or polygon vertex (in front of the eye) whose
-         * screen position is in the box: clock, primitive, kind, model, colour word, screen x, y and depth, to see whether a light moves rigidly with the scenery round it */
-        static int tr_init; static double tb[4]; static unsigned long long tf, tu;
-        if (!tr_init) { tr_init = 1; const char *e = getenv("F117_REMASTER_TRACK"); if (!e || sscanf(e, "%lf,%lf,%lf,%lf,%llu,%llu", &tb[0], &tb[1], &tb[2], &tb[3], &tf, &tu) != 6) tu = 0; }
-        if (do1 && tu && m->cpu.icount >= tf && m->cpu.icount < tu) {
-            for (size_t i = 0; i < fr->n; i++) {
-                const remaster_prim *p = &fr->prim[i];
-                int touch = 0;                      /* a primitive with any vertex in the box is logged whole (a line reaching out of the box keeps both ends) */
-                for (int k = 0; k < p->n && !touch; k++) {
-                    if (p->v[k].z <= 0) continue;
-                    const double sx = origin[0] + 256.0 * p->v[k].x / p->v[k].z, sy = origin[1] + 256.0 * p->v[k].y / p->v[k].z;
-                    touch = !(sx < tb[0] || sx > tb[2] || sy < tb[1] || sy > tb[3]);
-                }
-                for (int k = 0; touch && k < p->n; k++) {
-                    if (p->v[k].z <= 0) continue;
-                    const double sx = origin[0] + 256.0 * p->v[k].x / p->v[k].z, sy = origin[1] + 256.0 * p->v[k].y / p->v[k].z;
-                    fprintf(stderr, "[track] %llu %zu %d %u %04X %d %.3f %.3f %d %.6g %08X %u src %u\n", (unsigned long long)m->cpu.icount, i, (int)p->kind, (unsigned)p->model, (unsigned)p->colour_word, k, sx, sy, (int)p->v[k].z, p->inv_depth_scale, (unsigned)p->owner, (unsigned)p->flat, (unsigned)p->source);
-                }
-            }
-            fprintf(stderr, "[track-frame] %llu origin %.3f %.3f\n", (unsigned long long)m->cpu.icount, origin[0], origin[1]);
         }
     }
     const double tq2 = timing ? now_ms() : 0.0;
@@ -695,51 +621,6 @@ static void draw_scene_ex(const machine_t *m, remaster_target *t, const remaster
     }
 }
 
-static void write_frame(remaster_live *r, const machine_t *m)
-{
-    remaster_target t;
-    t.w = r->w; t.h = r->h;
-    t.color = (uint32_t *)malloc((size_t)r->w * r->h * 4);
-    t.inv_z = (float *)malloc((size_t)r->w * r->h * 4);
-    t.index = (uint16_t *)malloc((size_t)r->w * r->h * 2);
-    t.stroke_z = NULL; t.stroke_aux_x = t.stroke_aux_y = NULL; t.stroke_owner = NULL; t.line_point = 0;
-    t.inv_depth_scale = 1.0;
-    t.line_bias = 0.0; t.line_slope = 0.0; t.line_ref_z = NULL; t.line_strong = NULL; t.line_tmp_z = NULL; t.line_order = 0; t.owner = NULL; t.paint_owner = 0; t.line_decal = 0;
-    if (!t.color || !t.inv_z || !t.index) { free(t.color); free(t.inv_z); free(t.index); return; }
-    if (getenv("F117_REMASTER_DEBUG")) {
-        debug_colours(r, m);
-        fprintf(stderr, "[view] origin %d,%d window x %d..%d y %d..%d\n", r->origin[0], r->origin[1], r->window[0], r->window[2], r->window[1], r->window[3]);
-    }
-    draw_scene(m, &t, &r->frame, r->band_rec, r->have_band, r->origin, r->window, r->h / 240.0, r->h / 200.0);
-    FILE *f = fopen(r->out_path, "wb");
-    if (f) {
-        fprintf(f, "P6\n%d %d\n255\n", r->w, r->h);
-        for (long i = 0; i < (long)r->w * r->h; i++) {
-            const uint32_t c = t.color[i];
-            const unsigned char px[3] = { (unsigned char)(c >> 16), (unsigned char)(c >> 8), (unsigned char)c };
-            fwrite(px, 1, 3, f);
-        }
-        fclose(f);
-        r->written = 1;
-    }
-    free(t.color);
-    free(t.inv_z);
-    free(t.index);
-    if (r->written && strlen(r->out_path) < 900) {                  /* the original's last picture, 320 x 200, beside it */
-        char path[1024];
-        snprintf(path, sizeof path, "%s.orig.ppm", r->out_path);
-        FILE *o = fopen(path, "wb");
-        if (o) {
-            fprintf(o, "P6\n320 200\n255\n");
-            for (int i = 0; i < 64000; i++) {
-                const uint8_t *d = &m->scan_dac[m->scan_pixels[i] * 3];
-                const unsigned char px[3] = { (unsigned char)(d[0] << 2 | d[0] >> 4), (unsigned char)(d[1] << 2 | d[1] >> 4), (unsigned char)(d[2] << 2 | d[2] >> 4) };
-                fwrite(px, 1, 3, o);
-            }
-            fclose(o);
-        }
-    }
-}
 
 /* Pixels the Enhanced presentation drew for the 3D view (model polygons, the sky and ground strips, and their fallbacks):
  * the ones Remastered replaces. Strokes, text, sprites and blits (the HUD, the panels, the cockpit art) stay. */
@@ -846,12 +727,10 @@ typedef struct {
  * belongs to a surface (a door line on its wall, a marking on the ground) lies at about the surface's depth, but the horizon line is far
  * behind a jet or a hangar and must not show through its thin parts (a tail, a wing). The weak pass left the surface's depth in inv_z where it
  * rejected the line; the strong pass left the line's own depth in line_tmp_z. 1/z: the line is behind when its value is under 0.9 of the
- * surface's. F117_WIDE_LINE_HIDE=0 (diagnostic) takes every whole line as before. */
+ * surface's. */
 static int line_behind_surface(const remaster_target *t, long ti)
 {
-    static int on = -1;
-    if (on < 0) { const char *e = getenv("F117_WIDE_LINE_HIDE"); on = !(e && e[0] == '0'); }
-    if (!on || !t->line_tmp_z) return 0;
+    if (!t->line_tmp_z) return 0;
     const float surface = t->inv_z[ti], line = t->line_tmp_z[ti];
     return surface > 0.0f && line > 0.0f && line < surface * 0.9f;
 }
@@ -947,7 +826,7 @@ static void replace_part(void *arg, int part)
 /* Whether the scene owns its background as well as its surfaces (a complete reconstruction: the sky and ground bands can be rebuilt from the recorded state). */
 static int scene_is_complete(const remaster_live *r)
 {
-    int complete = r->done_complete && r->done_have_band && !getenv("F117_REMASTER_NATIVE_FOOTPRINT");
+    int complete = r->done_complete && r->done_have_band;
     if (complete) {
         band_state background;
         band_exact_list exact;
@@ -965,7 +844,7 @@ static int scene_is_complete(const remaster_live *r)
  * recorded on the calling thread, stages 2 and 3 (the whole-line pass, then the ordinary line pass and the mask) on a helper thread, and the helper's records are appended to
  * the caller's: the order of a serial draw (stage 0 runs 1, 2, 3 in that order). The stages already run one after another on separate calls in the CPU compositor with the
  * target state reset for each (scene_rows_part), so neither reads state the other leaves. The recorder's state (the hook, the record buffer, the flags) is thread-local.
- * F117_RECORD_SPLIT=0 records serially; F117_RECORD_CHECK=1 records both ways every picture and compares the records byte for byte. One caller at a time (the helper's
+ * F117_RECORD_CHECK=1 records both ways every picture and compares the records byte for byte. One caller at a time (the helper's
  * job is shared). F117_RECORD_SPANS=1 passes the two consecutive spans directly to the compositor. */
 #ifdef _WIN32
 static SRWLOCK g_rec_lock = SRWLOCK_INIT;
@@ -1227,12 +1106,9 @@ static size_t record_scene(scene_job *sj, const gpu_trace_rec **line_recs)
     g_depth = (record_depth){ 0 };
     *line_recs = NULL;
 #ifdef _WIN32
-    static F117_TLS int mode = -1;      /* 0 serial, 1 split, 2 split and checked against serial */
-    if (mode < 0) {
-        const char *e = getenv("F117_RECORD_SPLIT");
-        mode = e && e[0] == '0' ? 0 : getenv("F117_RECORD_CHECK") ? 2 : 1;
-    }
-    const int have_helper = mode && TryAcquireSRWLockExclusive(&g_rec_lock);
+    static F117_TLS int mode = -1;      /* 1 split, 2 split and checked against serial */
+    if (mode < 0) mode = getenv("F117_RECORD_CHECK") ? 2 : 1;
+    const int have_helper = TryAcquireSRWLockExclusive(&g_rec_lock);
     if (have_helper && rec_split_ready()) {
         const char *spans = getenv("F117_RECORD_SPANS");
         g_rec.borrow_buffer = mode == 1 && !(spans && *spans == '0');
@@ -1334,7 +1210,7 @@ static int gpu_prepare(remaster_live *r, const machine_t *m, int n, int w, int h
     const char *spans_env = getenv("F117_RECORD_SPANS");
     if (rec_parallel_on() && !(spans_env && *spans_env == '0') && r->done.n >= 1024 &&
         !(lines_env && !strcmp(lines_env, "old")) && !getenv("F117_FLAT_SHOW") &&
-        !getenv("F117_REMASTER_LEFT") && !getenv("F117_REMASTER_PROBE") && !getenv("F117_REMASTER_TRACK") &&
+        !getenv("F117_REMASTER_PROBE") &&
         !getenv("F117_RECORD_CHECK") && TryAcquireSRWLockExclusive(&g_rec_lock)) {
         if (rec_par_ready()) {
             const char *depth = getenv("F117_RECORD_DEPTH_BOUND");
@@ -1591,9 +1467,7 @@ int remaster_live_compose(remaster_live *r, const machine_t *m, int n, const uin
         static F117_TLS decal_face_cache part_faces[REMASTER_PARTS];
         if (decal_faces_enabled()) sj.faces = part_faces;
         sj.timing = timed ? worker_timing : NULL;
-        const char *tile = getenv("F117_REMASTER_ROW_TILE");
-        sj.row_tile = tile ? atoi(tile) : parts >= 8 && h >= 1200 ? 64 : 0;
-        if (sj.row_tile < 16 || sj.row_tile > 1024) sj.row_tile = 0;
+        sj.row_tile = parts >= 8 && h >= 1200 ? 64 : 0;
         static int trace_done; const char *trace_spec = trace_done ? NULL : getenv("F117_GPU_DUMP");
         int tracing = 0;
         if (trace_spec && parts == 1 && r->done.n > 50) {
@@ -1624,82 +1498,11 @@ int remaster_live_compose(remaster_live *r, const machine_t *m, int n, const uin
         }
     }
     const double tm1 = timed ? now_ms() : 0.0;
-    {                                           /* F117_REMASTER_DUMP=FILE.ppm: the render itself, once, for a look */
-        static int dumped; const char *path = getenv("F117_REMASTER_DUMP");
-        const char *from = getenv("F117_REMASTER_DUMP_FROM");
-        if (path && !dumped && r->done.n > 50 && (!from || m->cpu.icount >= strtoull(from, NULL, 0))) {
-            FILE *f = fopen(path, "wb");
-            if (f) {
-                fprintf(f, "P6\n%d %d\n255\n", tw, h);
-                for (long i = 0; i < (long)tw * h; i++) { const uint32_t c = t.color[i]; const unsigned char px[3] = { (unsigned char)(c >> 16), (unsigned char)(c >> 8), (unsigned char)c }; fwrite(px, 1, 3, f); }
-                fclose(f); dumped = 1;
-                char tags_path[1024];
-                snprintf(tags_path, sizeof tags_path, "%s.tags.pgm", path);
-                f = fopen(tags_path, "wb");
-                if (f) {
-                    fprintf(f, "P5\n%d %d\n255\n", w, h);
-                    fwrite(tag, 1, (size_t)w * h, f);
-                    fclose(f);
-                }
-                fprintf(stderr, "[remaster] dumped %d x %d, %zu primitives; frames %u requests %u read %u refused %u overwritten %u dropped %u/%u/%u\n", w, h, r->done.n, r->frames, r->requests, r->added, r->refused, r->overwritten, remaster_scene_dropped[0], remaster_scene_dropped[1], remaster_scene_dropped[2]);
-            }
-        }
-    }
     memcpy(dst, src, (size_t)w * h);
     if (mask) memset(mask, 0, (size_t)w * h);
     const int x0 = (int)(r->done_window[0] * n), x1 = (int)((r->done_window[2] + 1) * n);
     const int y0 = (int)(r->done_window[1] * n), y1 = (int)((r->done_window[3] + 1) * n);
     long replaced = 0;
-    if (getenv("F117_REMASTER_SEA")) {            /* every bluish polygon of the frame: where the sea should be */
-        static int said, calls;
-        if (!said && ++calls == 60) { said = 1;
-            for (size_t i = 0; i < r->done.n; i++) {
-                const remaster_prim *q = &r->done.prim[i];
-                uint32_t c;
-                if (q->kind != SCENE_POLYGON || !word_colour(m, q->colour_word, q->darken, &c)) continue;
-                const int cr = (int)(c >> 16 & 255), cg = (int)(c >> 8 & 255), cb = (int)(c & 255);
-                if (!(cb > cr + 16 && cb >= cg)) continue;
-                double x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e18, z1 = 0;
-                for (int v = 0; v < q->n; v++) {
-                    if (q->v[v].z <= 0) continue;
-                    const double sx = r->done_origin[0] + 256.0 * q->v[v].x / q->v[v].z, sy = r->done_origin[1] + 256.0 * q->v[v].y / q->v[v].z;
-                    if (sx < x0) x0 = sx; if (sx > x1) x1 = sx; if (sy < y0) y0 = sy; if (sy > y1) y1 = sy;
-                    if (q->v[v].z < z0) z0 = q->v[v].z; if (q->v[v].z > z1) z1 = q->v[v].z;
-                }
-                fprintf(stderr, "[blue] prim %zu model %u word %04X colour %06X n %d screen x %.0f..%.0f y %.0f..%.0f z %.0f..%.0f\n",
-                        i, (unsigned)q->model, (unsigned)q->colour_word, c & 0xFFFFFF, q->n, x0, x1, y0, y1, z0, z1);
-            }
-            for (size_t i = 0; i < r->done.n; i++) {                /* the raw vertices of the blue polygons that are never in front */
-                const remaster_prim *q = &r->done.prim[i];
-                uint32_t c;
-                if (q->kind != SCENE_POLYGON || !word_colour(m, q->colour_word, q->darken, &c) || !((int)(c & 255) > (int)(c >> 16 & 255) + 16)) continue;
-                int front = 0; for (int v = 0; v < q->n; v++) if (q->v[v].z > 0) front = 1;
-                if (front) continue;
-                for (int v = 0; v < q->n; v++) fprintf(stderr, "[blue-raw] prim %zu v%d x %d y %d z %d (hex %08X %08X %08X)\n", i, v, (int)q->v[v].x, (int)q->v[v].y, (int)q->v[v].z, (unsigned)q->v[v].x, (unsigned)q->v[v].y, (unsigned)q->v[v].z);
-            }
-            fprintf(stderr, "[blue] done: %zu primitives in the frame\n", r->done.n);
-        }
-    }
-    if (getenv("F117_REMASTER_DEBUG")) {          /* which origin tags the 3D window holds, and how many have Remastered geometry */
-        static int said, calls;
-        if (!said && ++calls == 60) {
-            said = 1;
-            long count[64] = {0}, geom[64] = {0};
-            for (int y = y0 < 0 ? 0 : y0; y < y1 && y < h; y++)
-                for (int x = x0 < 0 ? 0 : x0; x < x1 && x < w; x++) { const long i = (long)y * w + x; count[tag[i] & 63]++; if (t.inv_z[i] > 0.0f) geom[tag[i] & 63]++; }
-            for (int k = 0; k < 64; k++) if (count[k]) fprintf(stderr, "[tags] tag %d: %ld pixels, %ld with model geometry\n", k, count[k], geom[k]);
-            for (int y = 150; y < 166; y++) {                 /* one column through the hangar and the horizon strip */
-                const int x = 130;
-                const long pi = (long)y * w + x;
-                fprintf(stderr, "[col] y %d tag %u inv_z %g render %06X\n", y, (unsigned)tag[pi], (double)t.inv_z[pi], (unsigned)(t.color[pi] & 0xFFFFFF));
-            }
-            {   /* one sky pixel, followed through */
-                const int px = 620 % w, py = 60 % h; const long pi = (long)py * w + px;
-                fprintf(stderr, "[pixel] (%d,%d) tag %u inv_z %g render %06X scene_tag %d span_tag %d window x %d..%d y %d..%d\n", px, py, (unsigned)tag[pi], (double)t.inv_z[pi], (unsigned)(t.color[pi] & 0xFFFFFF), is_scene_tag(tag[pi]), is_span_tag(tag[pi]), x0, x1, y0, y1);
-            }
-            fprintf(stderr, "[tags] scene range %d..%d, span tags %d and %d..%d\n", DT_MODEL_SOLID, DT_SPAN_SHADE, DT_SPANPOLY_FINE, DT_SPAN_NOT_POLY, DT_SPAN_SHADE);
-        }
-    }
     long kept_hist[64] = { 0 };
     {
         replace_job rj;
@@ -1961,18 +1764,13 @@ static void report_validation(const remaster_live *r)
 
 static void model_camera_correction(machine_t *m, const double camera_offset[3], int32_t correction[3])
 {
-    correction[0] = correction[1] = correction[2] = 0;
-    static int native_ring_eye = -1;
-    if (native_ring_eye < 0) native_ring_eye = getenv("F117_REMASTER_NATIVE_RING_EYE") != NULL;
-    if (!native_ring_eye) {
-        /* Use the prepared view basis, not an object's part rotation. Geometry is already emitted, so facing/material rules and
-         * original machine state remain untouched. */
-        for (int axis = 0; axis < 3; ++axis) {
-            double value = 0.0;
-            for (int world = 0; world < 3; ++world)
-                value += camera_offset[world] * (int16_t)peek16(m, m->cpu.seg[S_DS], (uint16_t)(0x7B28 + 2 * (3 * world + axis)));
-            correction[axis] = (int32_t)llround(value);
-        }
+    /* Use the prepared view basis, not an object's part rotation. Geometry is already emitted, so facing/material rules and
+     * original machine state remain untouched. */
+    for (int axis = 0; axis < 3; ++axis) {
+        double value = 0.0;
+        for (int world = 0; world < 3; ++world)
+            value += camera_offset[world] * (int16_t)peek16(m, m->cpu.seg[S_DS], (uint16_t)(0x7B28 + 2 * (3 * world + axis)));
+        correction[axis] = (int32_t)llround(value);
     }
 }
 
@@ -2025,12 +1823,9 @@ static void capture_template(remaster_live *r, machine_t *m)
     if (i == r->ntmpl) {
         if (r->ntmpl == sizeof r->tmpl / sizeof r->tmpl[0]) return;
         r->ntmpl++;
-        if (getenv("F117_TEMPLATE_LOG"))     /* diagnostic: when each model's template is first learned (far instances of a model cannot be drawn natively before it) */
-            fprintf(stderr, "[template] clock %llu: learned bank %04X model %u parts %d (%u templates)\n", (unsigned long long)m->cpu.icount, (unsigned)r->bank, (unsigned)r->model, parts, r->ntmpl);
     }
     r->tmpl[i].bank = r->bank; r->tmpl[i].model = r->model;
     r->tmpl[i].parts = remaster_scene_has_shared(r->scene) ? -1 : parts;      /* -1: shared vertices, always the game's own pose */
-    if (getenv("F117_TEMPLATE_LOG")) fprintf(stderr, "[template-parts] bank %04X model %u [7D58] %d decoded parts %u -> %d\n", (unsigned)r->bank, (unsigned)r->model, parts, remaster_scene_parts(r->scene), r->tmpl[i].parts);
     memcpy(r->tmpl[i].bytes, m->mem + (((uint32_t)ds << 4) + TEMPLATE_AT), TEMPLATE_LEN);
 }
 
@@ -2309,33 +2104,6 @@ int remaster_live_native(remaster_live *r, machine_t *m, const void *spec)
             cached->valid = 1;
         }
         finish_model(r->scene, target, first, n->shrink, ldexp(1.0, 2 * (4 - n->level)), cached->value, 1);
-        /* Diagnostic only: carry one real model origin through the same terrain
-         * primitive path as its faces, for comparison with a HUD target. */
-        {
-            static int probe = -1; static long px, py;
-            if (probe < 0) {
-                const char *s = getenv("F117_SCENE_ANCHOR_PROBE");
-                probe = s && sscanf(s, "%ld,%ld", &px, &py) == 2;
-            }
-            const int ring = probe ? n->level - n->shrink / 2 : 0;
-            const int64_t ws = ring >= 1 && ring <= 4 ? (int64_t)1 << (2 * (ring - 1)) : 0;
-            if (ws && (int64_t)n->world[0] * ws == px && (int64_t)n->world[1] * ws == py) {
-                int32_t origin[3]; remaster_scene_origin(r->scene, origin);
-                remaster_prim point = target->prim[first];
-                point.kind = SCENE_DOTS; point.n = 1; point.mesh_item = 0xFFFFFFFEu;
-                int32_t *xyz[3] = { &point.v[0].x, &point.v[0].y, &point.v[0].z };
-                for (int axis = 0; axis < 3; axis++) {
-                    const uint32_t bits = (uint32_t)origin[axis] + (uint32_t)cached->value[axis];
-                    *xyz[axis] = bits <= INT32_MAX ? (int32_t)bits : -(int32_t)(UINT32_MAX - bits) - 1;
-                }
-                if (target->n == target->cap) {
-                    const size_t cap = target->cap ? target->cap * 2 : 256;
-                    remaster_prim *p = realloc(target->prim, cap * sizeof *p);
-                    if (p) { target->prim = p; target->cap = cap; }
-                }
-                if (target->n < target->cap) target->prim[target->n++] = point;
-            }
-        }
         {   /* F117_FAR_EXACT_LOG=1|2 (diagnostic, R62): the object's origin as placed (integer position in level units through 7B28, plus the ring correction)
              * against the exact one (world - eye in level units, double, through the same matrix), in screen pixels; 1: running statistics per level, 2: every object */
             static int xl = -1; if (xl < 0) { const char *e = getenv("F117_FAR_EXACT_LOG"); xl = e ? atoi(e) : 0; }
@@ -2491,16 +2259,15 @@ int remaster_live_exec(remaster_live *r, machine_t *m, unsigned k)
         for (int a = 0; a < 9; a++) c[a] = (int16_t)peek16(m, cds, (uint16_t)(0x7B28 + 2 * a));
         for (int a = 0; a < 3; a++) c[9 + a] = (int16_t)peek16(m, cds, (uint16_t)(0x2DEE + 2 * a));
         if (!r->have_cam) {
-            memcpy(r->cam_rec, c, sizeof c); r->have_cam = 1; r->cam_kinds = 1;
+            memcpy(r->cam_rec, c, sizeof c); r->have_cam = 1;
             r->forward = peek16(m, cds, 0xC0A6) == 0;
             r->eye[0] = peek16(m, cds, 0xB2B4) | (uint32_t)peek16(m, cds, 0xB2B6) << 16;
             r->eye[1] = peek16(m, cds, 0xB77E) | (uint32_t)peek16(m, cds, 0xB780) << 16;
             r->height = (int16_t)peek16(m, cds, 0xB788);
         }
-        else if (memcmp(r->cam_rec, c, 9 * sizeof c[0])) r->cam_kinds++;
     }
-    static int reach_log = -1, extra_count = -1;
-    if (reach_log < 0) { reach_log = getenv("F117_REACH_LOG") != NULL; extra_count = getenv("F117_EXTRA_COUNT") != NULL; }
+    static int reach_log = -1;
+    if (reach_log < 0) reach_log = getenv("F117_REACH_LOG") != NULL;
     if (reach_log && !rerun_extra_active()) {   /* diagnostic: where each model's body stops being drawn (the game's own walk only) */
         static struct { unsigned key, req, faced, size; double far_faced; } row[512];
         static unsigned nrow, tick; static int pending = -1; static double pending_real;
@@ -2530,23 +2297,6 @@ int remaster_live_exec(remaster_live *r, machine_t *m, unsigned k)
             pending = -1;
         }
     }
-    if (extra_count) {                       /* diagnostic: what the extra walks ask of the game, and how much survives its cull */
-        static unsigned long placed[2], asked[2], faces[2], total;
-        static unsigned long long mark, phase_a, phase_b, phase_c, other;
-        static int phase = -1;                              /* 0 after a placement, 1 after a model request, 2 after the faces hook */
-        const int x = rerun_extra_active() ? 1 : 0;
-        const unsigned long long now = m->cpu.icount;
-        if (x) {
-            if (phase == 0) phase_a += now - mark; else if (phase == 1) phase_b += now - mark; else if (phase == 2) phase_c += now - mark;
-            mark = now;
-            phase = k == 4 ? 0 : k == 0 ? 1 : k == 1 ? 2 : phase;
-        } else phase = -1;
-        if (k == 4) placed[x]++; else if (k == 0) asked[x]++; else if (k == 1) faces[x]++;
-        (void)other;
-        if (k == 4 && ++total % 200000 == 0)
-            fprintf(stderr, "[count] game walk: %lu placements, %lu model requests, %lu face draws | extra walks: %lu, %lu, %lu | extra instructions: placement %llu, request to faces %llu, faces onward %llu\n",
-                    placed[0], asked[0], faces[0], placed[1], asked[1], faces[1], phase_a, phase_b, phase_c);
-    }
     if (k == 0) {                                           /* the model request: return IP, CS, then the model */
         const uint16_t ss = m->cpu.seg[S_SS], sp = m->cpu.r[R_SP];
         {   const uint16_t caller = peek16(m, ss, sp);        /* the deferred pass D87C draws through DC46 (0DE00h to 0DFFFh); the immediate objects return into E2B6 */
@@ -2557,23 +2307,6 @@ int remaster_live_exec(remaster_live *r, machine_t *m, unsigned k)
         r->requests++;
         r->model = peek16(m, ss, (uint16_t)(sp + 4));
         r->bank = peek16(m, m->cpu.seg[S_DS], 0x8590);
-        {   /* F117_MODEL_BANK_DUMP=MODEL,PATH (diagnostic): the first request for that model writes its 64 KB model bank segment to PATH */
-            static int dump_model = -2; static char dump_path[512];
-            if (dump_model == -2) {
-                const char *e = getenv("F117_MODEL_BANK_DUMP"); dump_model = -1;
-                const char *comma = e ? strchr(e, ',') : NULL;
-                if (comma) { dump_model = atoi(e); snprintf(dump_path, sizeof dump_path, "%s", comma + 1); }
-            }
-            if (dump_model >= 0 && (r->model & 0x7FFF) == (unsigned)dump_model) {
-                FILE *df = fopen(dump_path, "wb");
-                if (df) {
-                    for (uint32_t a = 0; a < 65536; a++) fputc(m->mem[(((uint32_t)r->bank << 4) + a) & (MEM_SIZE - 1)], df);
-                    fclose(df);
-                    fprintf(stderr, "[bank-dump] model word %04X bank segment %04X written to %s\n", r->model, r->bank, dump_path);
-                }
-                dump_model = -1;
-            }
-        }
         r->origin[0] = (int16_t)peek16(m, m->cpu.seg[S_DS], 0x8602);
         r->origin[1] = (int16_t)peek16(m, m->cpu.seg[S_DS], 0x8604);
         r->window[0] = (int16_t)peek16(m, m->cpu.seg[S_DS], 0x85FA);
@@ -2638,9 +2371,7 @@ int remaster_live_exec(remaster_live *r, machine_t *m, unsigned k)
                 (rerun_extra_active() || (skip_own_faces && r->replay_copy && r->pending_terrain))) {
                 /* The copy's terrain geometry is in the frame now, and the
                  * renderer draws it from that, so the game's own face drawing is skipped (model_faces ends in a plain near RET). */
-                static int skip = -1;
-                if (skip < 0) { const char *e = getenv("F117_EXTRA_SKIP_FACES"); skip = !(e && e[0] == '0'); }
-                if (skip) { r->skipped++; m->cpu.ip = cpu_pop16(&m->cpu); }
+                r->skipped++; m->cpu.ip = cpu_pop16(&m->cpu);
             }
             if (n < 0) r->refused++; else r->added++;
             if (n >= 0 && validate_on()) validate_model(r, m);
@@ -2673,10 +2404,6 @@ int remaster_live_exec(remaster_live *r, machine_t *m, unsigned k)
                 const unsigned cls = m->mem[(((uint32_t)ds << 4) + (uint16_t)(tab + lo)) & 0xFFFFF];
                 cnt[hi][lo][(cls & 0x80) ? 1 : 0]++;
                 if (++n % 2000 == 0) { fprintf(stderr, "[class] after %u placements, immediate (bit 7 clear) / deferred by table.model:", n); for (unsigned i = 0; i < 8; i++) for (unsigned j = 0; j < 128; j++) if (cnt[i][j][0] || cnt[i][j][1]) fprintf(stderr, " %u.%u=%u/%u", i, j, cnt[i][j][0], cnt[i][j][1]); fputc(10, stderr); } } }
-        {   /* F117_REMASTER_PLACEMENT_MODEL=N (diagnostic, R55): every placement of model N (low seven bits), before the range test below */
-            static int want = -2; if (want == -2) { const char *e = getenv("F117_REMASTER_PLACEMENT_MODEL"); want = e ? atoi(e) : -1; }
-            if (want >= 0 && (int)(type & 0x7F) == want) fprintf(stderr, "[place-model] clock %llu model %u caller %04X ring %u shift %d recorded %d\n", (unsigned long long)m->cpu.icount, type, peek16(m, ss, sp), ring, shift, shift >= -16 && shift <= 16 && r->nunits < UNITS_MAX);
-        }
         if (shift >= -16 && shift <= 16 && r->nunits < UNITS_MAX) {
             const unsigned u = r->nunits++;
             r->units[u].bank = peek16(m, ds, (uint16_t)(0xB78A + 2 * (type >> 8)));
@@ -2713,7 +2440,7 @@ int remaster_live_exec(remaster_live *r, machine_t *m, unsigned k)
             if (placement_all < 0) { placement_from = getenv("F117_REMASTER_PLACEMENT_LOG_FROM"); placement_all = getenv("F117_REMASTER_PLACEMENT_LOG_ALL") != NULL; }
             static unsigned placements_logged[5];
             if (placement_from && ring <= 4 && placements_logged[ring] < (placement_all ? ~0u : 4u) &&
-                (caller == 0x06A6 || caller == 0x075E || getenv("F117_REMASTER_PLACEMENT_LOG_EVERY")) &&
+                (caller == 0x06A6 || caller == 0x075E) &&
                 m->cpu.icount >= strtoull(placement_from, NULL, 0)) {
                 fprintf(stderr, "[placement] clock %llu ring %u caller %04X model %u view %u,%u,%u native-eye %d,%d,%d position %d,%d,%d shift %d offset %.3f,%.3f,%.3f\n",
                         (unsigned long long)m->cpu.icount, ring, caller, type, view[0], view[1], view[2],
@@ -2727,7 +2454,6 @@ int remaster_live_exec(remaster_live *r, machine_t *m, unsigned k)
         rerun_prof_mark(4);
         {   /* F117_DS_DUMP=N,FILE (diagnostic): the data segment as the Nth render copy reaches its HUD pass, to diff one walk mode against another */
             static int want = -2; static const char *path; static unsigned seen;
-            { static unsigned dbg; if (getenv("F117_DS_DEBUG") && dbg++ < 3) fprintf(stderr, "[ds-dump] the HUD pass hook ran (%u)\n", dbg); }
             if (want == -2) { const char *e = getenv("F117_DS_DUMP"); want = e ? atoi(e) : -1; const char *c = e ? strchr(e, ',') : NULL; path = c ? c + 1 : NULL; }
             if (want >= 0 && path && ++seen == (unsigned)want) {
                 FILE *df = fopen(path, "wb");
@@ -2780,43 +2506,7 @@ int remaster_live_exec(remaster_live *r, machine_t *m, unsigned k)
                 if (c->cap >= r->frame.n) { memcpy(c->prim, r->frame.prim, r->frame.n * sizeof *c->prim); c->n = r->frame.n; c->origin[0] = r->origin[0]; c->origin[1] = r->origin[1]; g_live_ring_steps++; }
             }
         }
-        {   /* F117_STEP_PAIR=1 (diagnostic, the live instance only): how well the primitives of one logic step pair with the previous step's, by index and by (model, kind, vertex count) */
-            static int on = -1;
-            if (on < 0) on = getenv("F117_STEP_PAIR") != NULL;
-            if (on && !r->replay_copy && r->frame.n > 50) {
-                static remaster_prim *prev; static size_t pn, pcap; static unsigned steps; static double sum_idx, sum_key, sum_move; static unsigned long long moved_n;
-                size_t same_idx = 0, same_key = 0;
-                const size_t n = r->frame.n < pn ? r->frame.n : pn;
-                for (size_t i = 0; i < n; i++) {
-                    const remaster_prim *a2 = &r->frame.prim[i], *b2 = &prev[i];
-                    if (a2->model == b2->model && a2->kind == b2->kind && a2->n == b2->n) {
-                        same_idx++;
-                        double d = 0; for (int v = 0; v < a2->n; v++) d += fabs((double)a2->v[v].x - b2->v[v].x) / 256.0;
-                        sum_move += d / (a2->n ? a2->n : 1); moved_n++;
-                    }
-                }
-                /* by key, in order within the key: a greedy match of each primitive to the first unused previous one with the same (model, kind, n, colour word) */
-                static unsigned char *used; static size_t ucap;
-                if (ucap < pn) { free(used); used = (unsigned char *)malloc(pn); ucap = used ? pn : 0; }
-                if (used) {
-                    memset(used, 0, pn);
-                    size_t from = 0;
-                    for (size_t i = 0; i < r->frame.n; i++) {
-                        const remaster_prim *a2 = &r->frame.prim[i];
-                        for (size_t j = from; j < pn; j++)
-                            if (!used[j] && prev[j].model == a2->model && prev[j].kind == a2->kind && prev[j].n == a2->n && prev[j].colour_word == a2->colour_word) { used[j] = 1; same_key++; if (j == from) from++; break; }
-                    }
-                }
-                steps++; sum_idx += pn ? (double)same_idx / (double)(r->frame.n > pn ? r->frame.n : pn) : 0; sum_key += pn ? (double)same_key / (double)(r->frame.n > pn ? r->frame.n : pn) : 0;
-                if (steps % 20 == 1)
-                    fprintf(stderr, "[step-pair] step %u: %zu primitives (previous %zu): %zu pair by index, %zu by key; means over %u steps: %.1f%% by index, %.1f%% by key; mean x movement of index pairs %.2f game pixels\n",
-                            steps, r->frame.n, pn, same_idx, same_key, steps, 100.0 * sum_idx / steps, 100.0 * sum_key / steps, moved_n ? sum_move / (double)moved_n : 0.0);
-                if (pcap < r->frame.n) { prev = (remaster_prim *)realloc(prev, r->frame.n * sizeof *prev); pcap = prev ? r->frame.n : 0; }
-                if (prev) { memcpy(prev, r->frame.prim, r->frame.n * sizeof *prev); pn = r->frame.n; }
-            }
-        }
         if (validate_on() && r->frames == 40) report_validation(r);
-        if (r->out_path && !r->written && r->frames == r->want_frame && r->frame.n) write_frame(r, m);
         {   /* F117_FRAME_HASH=FROM (diagnostic): one line per completed frame from that clock, a hash of every primitive, to compare two runs (F117_FAR_PAR=0 against the default) */
             static int hs = -1; static unsigned long long from;
             if (hs < 0) { const char *e = getenv("F117_FRAME_HASH"); hs = e != NULL; from = e ? strtoull(e, NULL, 0) : 0; }
@@ -2870,11 +2560,7 @@ int remaster_live_exec(remaster_live *r, machine_t *m, unsigned k)
             r->have_band = 1;
         }
         r->frames++;
-        { static int ck = -1; static unsigned nck; if (ck < 0) ck = getenv("F117_CAM_KINDS") != NULL; static unsigned nmulti, nall;
-          if (ck) { nall++; if (r->cam_kinds > 1) nmulti++;
-                    if (r->cam_kinds > 1 && nck < 20) { nck++; fprintf(stderr, "[cam-kinds] frame %u: %d view matrices (heading %d)\n", r->frames, r->cam_kinds, r->cam_rec[9]); }
-                    if (nall % 100 == 0) fprintf(stderr, "[cam-kinds] %u frames, %u with more than one view matrix\n", nall, nmulti); } }
-        r->have_cam = 0; r->cam_kinds = 0;
+        r->have_cam = 0;
         remaster_frame_clear(&r->frame);
         memset(&r->frame_projectiles, 0, sizeof r->frame_projectiles);
         r->frame_complete = 1;
@@ -3490,7 +3176,6 @@ int remaster_stage2_pair(remaster_stage2_pairs *pr, const remaster_frame_copy *a
 typedef struct { const remaster_frame_copy *nr, *fr; const int *match; double wf; remaster_prim *out; int parts;
     int reproj, near_is_a; double off; s2_cam cn, cf, ct; const remaster_stage2_pairs *pr;
     int have_view, view_static; double view_matrix[3][3], view_shift[3];
-    int probe_valid; double probe_x, probe_y;
     const uint8_t *obj_moving;           /* per primitive of the nearer step: its object's still (0) or moving (1) decision, 255 none (s2_rigid_objects); NULL: per face */
     struct { size_t proj_min; uint32_t max_serial; uint32_t proj_owner[RERUN_PROJECTILE_COUNT]; unsigned proj_has; } part_stat[16];
 } stage2_blend_job;
@@ -3764,12 +3449,10 @@ static int s2_face_moving(const stage2_blend_job *j, size_t i, const double dl[3
 /* A model is rigid: it is still or moving as a whole. Faces were decided one by one, and in some pairings 8 of a parked jet's ~30 faces were judged moving (its
  * depth scale's travel measured from 8 samples), so in a held stretch they slid up to 34 game pixels off the rest (owner's parked jets, 21 Nov). Before the
  * parallel blend, the faces of each model object (a run of one request, neither terrain nor flat) vote, and the majority of those with a test decides for all
- * of them. F117_STAGE2_RIGID=0: per face (the first version). Returns the decisions (255: not a model face), or NULL when off. */
+ * of them. Returns the decisions (255: not a model face), or NULL when off. */
 static const uint8_t *s2_rigid_objects(const stage2_blend_job *j)
 {
-    static int on = -1;
-    if (on < 0) { const char *e = getenv("F117_STAGE2_RIGID"); on = !(e && atoi(e) == 0); }
-    if (!on || !j->reproj || !j->have_view || !j->view_static) return NULL;
+    if (!j->reproj || !j->have_view || !j->view_static) return NULL;
     static uint8_t *dec; static size_t cap;
     static const remaster_frame_copy *c_nr, *c_fr;
     static const remaster_stage2_pairs *c_pr;
@@ -3812,9 +3495,6 @@ static void stage2_blend_part(void *arg, int part)
     const int parts = j->parts > 0 ? j->parts : g_s2_parts;
     const size_t n = j->nr->n, from = n * (size_t)part / (size_t)parts, to = n * (size_t)(part + 1) / (size_t)parts;
     double tcls[8], tdl[8][3]; int ntc = 0, tok[8];      /* this part's travel per depth scale, looked up once (s2_cls_delta) */
-    static int freeze_lights = -1, plog = -1;     /* F117_STAGE2_FREEZE_LIGHTS=1 (experiment): lines and dots (the lights) keep the nearer step's own place, no blend */
-    if (freeze_lights < 0) freeze_lights = getenv("F117_STAGE2_FREEZE_LIGHTS") != NULL;
-    if (plog < 0) plog = getenv("F117_PROJ_BLEND_LOG") != NULL;
     static double light_max = -1.0;
     if (light_max < 0.0) { const char *e = getenv("F117_STAGE2_LIGHT_MAX"); light_max = e && *e ? atof(e) : 1.5; }
     size_t p_proj_min = SIZE_MAX;
@@ -3830,11 +3510,6 @@ static void stage2_blend_part(void *arg, int part)
             if (i < p_proj_min) p_proj_min = i;
             p_proj_owner[src->projectile - 1] = serial;
             p_proj_has |= 1u << (src->projectile - 1);
-            if (plog) {
-                const remaster_prim *q = j->match[i] >= 0 ? &j->fr->prim[j->match[i]] : NULL;
-                fprintf(stderr, "[proj-blend] slot %u face %u wf %.3f reproj %d reprojectable %d partner %d near v0 %d,%d,%d far v0 %d,%d,%d\n", (unsigned)src->projectile, (unsigned)src->face, j->wf, j->reproj,
-                        s2_reprojectable(j->nr, i), q != NULL, src->v[0].x >> 12, src->v[0].y >> 12, src->v[0].z >> 12, q ? q->v[0].x >> 12 : 0, q ? q->v[0].y >> 12 : 0, q ? q->v[0].z >> 12 : 0);
-            }
         }
         if (j->have_view && (src->terrain || src->flat) && (j->nr->hud_at < 0 || (long)i < j->nr->hud_at)) {
             const double scale = src->inv_depth_scale > 0 ? src->inv_depth_scale : 1.0;
@@ -3893,7 +3568,7 @@ static void stage2_blend_part(void *arg, int part)
                 continue;
             }
         }
-        if (j->match[i] >= 0 && !(freeze_lights && src->kind != SCENE_POLYGON)) {
+        if (j->match[i] >= 0) {
             S2_PATH(g_s2_path && g_s2_path[i] == 6 ? 6 : g_s2_path && g_s2_path[i] == 7 ? 4 : 5);
             const remaster_prim *q = &j->fr->prim[j->match[i]];
             if (src->owner == 0xFFFFF7FDu) {
@@ -3964,19 +3639,6 @@ static int s2_terrain_view(stage2_blend_job *j, const rerun_forward_view *view, 
     /* The coarsest ring uses 1/64 world units and the matrix has 14 fractional bits. */
     for (int axis = 0; axis < 3; axis++)
         j->view_shift[axis] = 256.0 * (to[axis][0] * delta[0] + to[axis][1] * delta[1] + to[axis][2] * delta[2]);
-    {
-        static int probe = -1; static long px, py;
-        if (probe < 0) { const char *s = getenv("F117_SCENE_ANCHOR_PROBE"); probe = s && sscanf(s, "%ld,%ld", &px, &py) == 2; }
-        if (probe) {
-            const double w[3] = { (double)px - src->eye[0], -(double)(src->height < 2 ? 2 : src->height), (double)src->eye[1] - py };
-            double old[3], p[3];
-            for (int axis = 0; axis < 3; axis++)
-                old[axis] = (src->cam[axis] * w[0] + src->cam[3 + axis] * w[1] + src->cam[6 + axis] * w[2]) / 16384.0;
-            for (int axis = 0; axis < 3; axis++)
-                p[axis] = j->view_matrix[axis][0] * old[0] + j->view_matrix[axis][1] * old[1] + j->view_matrix[axis][2] * old[2] + j->view_shift[axis] / 256.0;
-            if (p[2] > 0) { j->probe_valid = 1; j->probe_x = src->origin[0] + 256.0 * p[0] / p[2]; j->probe_y = src->origin[1] + 256.0 * p[1] / p[2]; }
-        }
-    }
     if (marker_view) {
         /* The scene vertices start in the source's true guest matrix, then
          * pass through view_matrix. Its fitted inverse deliberately cancels
@@ -4138,15 +3800,6 @@ int remaster_live_stage2_blend(remaster_live *r, const remaster_frame_copy *a, c
         } else {
             r->staged_proj_indexed = 0;
         }
-        if (job.probe_valid) for (size_t i = 0; i < nr->n; i++) {
-            const remaster_prim *p = &o->prim[i];
-            if (p->mesh_item == 0xFFFFFFFEu && p->n == 1 && p->v[0].z > 0) {
-                const double x = nr->origin[0] + 256.0 * p->v[0].x / p->v[0].z;
-                const double y = nr->origin[1] + 256.0 * p->v[0].y / p->v[0].z;
-                fprintf(stderr, "[scene-anchor] scene %.9f %.9f marker %.9f %.9f delta %.9f %.9f\n",
-                        x, y, job.probe_x, job.probe_y, x - job.probe_x, y - job.probe_y);
-            }
-        }
         if (path_log && g_s2_path) s2_path_report(nr, o->prim, g_s2_path, t, nb, view, &job);
     }
     o->n = nr->n;
@@ -4216,10 +3869,6 @@ unsigned remaster_stage2_projectile_slots(const remaster_frame_copy *a, const re
 
 int remaster_stage2_add_projectiles(remaster_live *r, const remaster_live *pass, unsigned slots)
 {
-    if (getenv("F117_STAGE2_PROJECTILE_TRACE") && pass && r)
-        fprintf(stderr, "[projectile-frame] primary %d,%d pass %d,%d complete %d prims %zu first slot %u clip %03x\n",
-                r->staged_origin[0], r->staged_origin[1], pass->origin[0], pass->origin[1], pass->frame_complete,
-                pass->frame.n, pass->frame.n ? pass->frame.prim[0].projectile : 0, pass->frame_projectiles.clipped);
     if (!r || !r->have_staged || !pass || !pass->frame_complete) return 0;
     size_t add = 0;
     unsigned drawn = 0;
@@ -4315,10 +3964,7 @@ static double blend_pos(const remaster_prim *p, int axis)
 static void pair_by_key(const remaster_frame_copy *x, const remaster_frame_copy *y, int *match)
 {
     /* For each primitive of x, the unused primitive of y with the same (model, kind, vertex count, colour word) whose first vertex is nearest on the screen: the first of several identical
-     * ones (the windows of one building) is not necessarily the right one. F117_BLEND_FIRST=1 takes the first, as the step-pair diagnostic does. */
-    static int first = -1, face_key = -1;
-    if (first < 0) first = getenv("F117_BLEND_FIRST") != NULL;
-    if (face_key < 0) face_key = getenv("F117_BLEND_NO_FACE") == NULL;
+     * ones (the windows of one building) is not necessarily the right one. */
     unsigned char *used = (unsigned char *)calloc(y->n ? y->n : 1, 1);
     for (size_t i = 0; i < x->n; i++) {
         match[i] = -1;
@@ -4327,8 +3973,7 @@ static void pair_by_key(const remaster_frame_copy *x, const remaster_frame_copy 
         const double xa = blend_pos(&x->prim[i], 0), ya = blend_pos(&x->prim[i], 1);
         for (size_t j = 0; j < y->n; j++) {
             if (used[j] || y->prim[j].model != x->prim[i].model || y->prim[j].kind != x->prim[i].kind || y->prim[j].n != x->prim[i].n || y->prim[j].colour_word != x->prim[i].colour_word) continue;
-            if (face_key && y->prim[j].face != x->prim[i].face) continue;        /* the same face of the same model: F117_BLEND_NO_FACE=1 leaves it out */
-            if (first) { bj = (int)j; break; }
+            if (y->prim[j].face != x->prim[i].face) continue;        /* the same face of the same model */
             const double dx = blend_pos(&y->prim[j], 0) - xa, dy = blend_pos(&y->prim[j], 1) - ya, d = dx * dx + dy * dy;
             if (d < best) { best = d; bj = (int)j; }
         }

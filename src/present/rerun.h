@@ -124,7 +124,7 @@ typedef struct {
      * after them), 1 tracers and 0 the blast (the display pass 9EFA, the last thing the frame draws; tracers before the blast). Each layer sits at its own depth, 0.2 percent apart, so a
      * tie cannot reorder them. */
     /* native_commit for the picks k0 .. k1 - 1 (all of them taken by native_batch, no other pick between them), at once: the same frame as the one-at-a-time commits, with the
-     * copying done on the helper threads (F117_FAR_PAR_COMMIT). NULL: the host has none. */
+     * copying done on the helper threads. NULL: the host has none. */
     void (*native_commit_range)(void *user, machine_t *m, size_t k0, size_t k1);
     void (*far_air_dot)(void *user, double x, double y, double size, int depth, unsigned unit, unsigned colour_word);
 } rerun_collector;

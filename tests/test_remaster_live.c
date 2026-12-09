@@ -41,7 +41,7 @@ int main(void)
     const int terrain=150*320+120, hud=150*320+121, art=150*320+122;
     tags[hud]=DT_HUD_FINE;tags[art]=DT_SPRITE;
     for(int scenario=0;scenario<3;scenario++) {
-        remaster_live *r=remaster_live_new(320,200,~0u,NULL); CHECK(r);
+        remaster_live *r=remaster_live_new(320, 200); CHECK(r);
         ds[0x990E]=(uint8_t)(scenario==2 ? 2 : 3);
         remaster_live_exec(r,m,2); /* start a complete frame */
         put(stack,0x104,0,2);remaster_live_exec(r,m,0);remaster_live_exec(r,m,1);
@@ -60,7 +60,7 @@ int main(void)
         remaster_live_free(r);
     }
     for (int mode = 0; mode < 3; mode++) {
-        remaster_live *r = remaster_live_new(320, 200, ~0u, NULL);
+        remaster_live *r = remaster_live_new(320, 200);
         CHECK(r);
         remaster_live_set_deferred(r, mode == 2);
         if (mode) remaster_live_copy_begin(r);

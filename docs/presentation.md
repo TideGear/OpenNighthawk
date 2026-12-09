@@ -131,7 +131,7 @@ without its dashes (`present = rerun`).
 
 | Setting | Effect |
 |---|---|
-| `--presentation original\|enhanced\|remastered` | app only: `scan`, `rerun` at the display height's scale, or the Remastered renderer ([in short](#in-short)) ||enhanced` | app only: `scan`, or `rerun` at the display height's scale ([in short](#in-short)) |
+| `--presentation original\|enhanced\|remastered` | app only: `scan`, `rerun` at the display height's scale, or the Remastered renderer ([in short](#in-short)) |
 | `--present scan` | the scanned-out picture, the original at every scale (default) |
 | `--present replay` | the replayed display, one logic frame at a time ([live path](#the-live-path-feed-replay-pacing-and-picture-age)) |
 | `--present interp` | in-between pictures by moving paired primitives ([Stage 3](#stage-3-interpolation-between-logic-frames)), drawn on a worker thread in the app |
@@ -154,6 +154,22 @@ At N = 1 every logic-frame replay is exact, line quirks included. Do not force `
 presentation run: it reseeds every phase and prevents pairing. `f117run` with `interp` or `rerun` also checks every
 pair at both ends (and, for `rerun`, every copy), which the app does not; its `--shots`, `--screen` and `--frame-log`
 record the presented picture.
+
+### Developer switches kept in the code
+
+Of the 161 switches no document or script named, the audit of 8 December 2026 removed 109: experiments whose outcome
+is now fixed in the code, one-off logs and dumps, and five menu autotests. The 52 that stay are all off unless set, and none changes game logic.
+
+| Kind | Switches |
+|---|---|
+| Correctness checks (each runs a second path and compares) | `F117_RECORD_CHECK`, `F117_RECORD_DEPTH_BOUND_CHECK`, `F117_REMASTER_VALIDATE`, `F117_GPU_PRESENT_CHECK`, `F117_GPU_CHECK_DUMP`, `F117_BIN_CHECK` with `F117_BIN_REF`, `F117_SETUP_CHECK`, `F117_PART_POSE_CHECK`, `F117_STEPA_CHECK`, `F117_HW_BUILD_SERIAL`, `F117_STAGE2_PAIR_SERIAL`, `F117_BLEND_PICTURE` (with `F117_BLEND_CHECK`) |
+| Run fingerprints, to compare two runs | `F117_FRAME_HASH`, `F117_PIC_FP`, `F117_COPY_FP`, `F117_REPLAY_HASH_FROM`, `F117_STAGE2_PAIRSTAT` |
+| Timing meters | `F117_REMASTER_TIMING`, `F117_WORK_METER`, `F117_SETUP_TIMING`, `F117_SETUP_SLOW`, `F117_STAGE2_SLOW`, `F117_GPU_PASS_TIMES`, `F117_GPU_PRESENT_SPLIT`, `F117_RECORD_TIME`, `F117_BEGIN_SPLIT`, `F117_CLASSIFY_SPLIT`, `F117_CLASSIFY_COUNTERS`, `F117_SRC_SPLIT`, `F117_STAGE2_PAIR_TIMING`, `F117_RERUN_STEP_DIAG`, `F117_PROFILE_SLOW` |
+| Traces | `F117R_TRACE_KEYS`, `F117R_TRACE_PIT`, `F117R_TRACE_VGA`, `F117R_T386_MEM`, `F117R_COVERAGE`, `F117_MIDI_LOG=FILE`, `F117_STAGE2_EVENTS=CLOCK`, `F117_REMASTER_PLACEMENT_LOG_FROM` |
+| Used by the renderer gate and replay scripts | `F117_TAB_SHOT_AT`, `F117_SHOT_PNG`, `F117_REPLAY_OUT_FROM`, `F117_REPLAY_OUT_UNTIL`, `F117_STAGE2_SLICE_ADAPT` |
+| Staging and tuning | `F117_STAGE_BLAST=X` (an air blast, beside `F117_STAGE_PUFFS`), `F117_PAIR_THREADS` (beside `F117_CHOOSE_THREADS`), `F117_STAGE2_HIT_PROJECTILES=0` (turns off the owner-approved projectiles at a hit) |
+| Internal | `F117_SETTINGS_CHILD` (the app sets it for its own settings process) |
+| Opt-in experiment, not adopted | `F117_STEPA` with `F117_GPU_HUD`: the HUD strokes drawn on the GPU. Pixel-identical, but slower on the late flight (26 November). It stays because removing it reaches into the GPU stroke shader |
 
 ## Stages
 

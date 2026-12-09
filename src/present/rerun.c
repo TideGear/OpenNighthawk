@@ -266,11 +266,10 @@ static void nudge_att(uint8_t *dst, uint16_t ds, const uint8_t *amem, uint16_t a
  * +0/+2/+4 X/Y/height, +6 speed, +8/+0A/+0C heading/pitch/roll, +0E life, +10 type, only one alive with the same type
  * in both). */
 static F117_TLS struct { int valid; int32_t x, y; int16_t z; } g_proj_exact[RERUN_PROJECTILE_COUNT];
-/* F117_WIDE_FX_PRECISE (opt-in, the owner's 28 Nov "flare, puff and blast do not move smoothly"): the decoy flare ([C0D2] x, [C0E4] y in map units,
+/* The flare (the owner's 28 Nov "flare, puff and blast do not move smoothly"): the decoy flare ([C0D2] x, [C0E4] y in map units,
  * [C62E] height; placed as model 11 through BB0D from 9E43, returning to 9E46, matched.c 34806) moved once a step and in whole map units (32 scene units).
  * Its exact position between the two steps, in scene units, for the copy's BB0D hook. */
 static F117_TLS struct { int valid; int32_t x, y; int16_t z; } g_flare_exact;
-static int fx_precise(void) { static int on = -1; if (on < 0) { const char *e = getenv("F117_WIDE_FX_PRECISE"); on = !(e && atoi(e) == 0); } return on; }
 static void nudge_projectile(uint8_t *dst, uint16_t ds, uint16_t at,
                              const uint8_t *a, uint16_t ads, const uint8_t *b, uint16_t bds, double t)
 {
@@ -317,7 +316,7 @@ static void nudge(uint8_t *dst, uint16_t ds, const uint8_t *amem, const uint8_t 
     for (int i = 0; i < RERUN_PROJECTILE_COUNT; i++)
         nudge_projectile(dst, ds, (uint16_t)(0x3C3A + 0x1C * i), amem, ds, bmem, bds, t);
     g_flare_exact.valid = 0;
-    if (fx_precise() && (int16_t)rd16(amem, ds, 0xC62E) > 0 && (int16_t)rd16(bmem, bds, 0xC62E) > 0) {   /* a flare alive in both steps */
+    if ((int16_t)rd16(amem, ds, 0xC62E) > 0 && (int16_t)rd16(bmem, bds, 0xC62E) > 0) {   /* a flare alive in both steps */
         const uint16_t xa = rd16(amem, ds, 0xC0D2), ya = rd16(amem, ds, 0xC0E4), za = rd16(amem, ds, 0xC62E);
         const int dx = sdiff(xa, rd16(bmem, bds, 0xC0D2)), dy = sdiff(ya, rd16(bmem, bds, 0xC0E4)), dz = sdiff(za, rd16(bmem, bds, 0xC62E));
         if (abs(dx) < 64 && abs(dy) < 64 && abs(dz) < 2048) {                      /* not a new flare: a step's fall and drift */
@@ -365,19 +364,15 @@ static int g_wide_pct;   /* defined below (rerun_set_wide) */
  * half a unit against a camera that moves smoothly in scene units: the owner's jittery missile (25 Nov 23:27). The restricted copy keeps
  * each reposed slot's exact position in scene units here and hands it to BB0D in place of the rounded one. */
 static int g_proj_k = -1;      /* the render copy's BB0D hook (the wide copy): the same exact position for every picture copy, not only the restricted one */
-static F117_TLS uint64_t g_proj_icount0;
 static int projectile_exact_exec(machine_t *m)
 {
     cpu_t *c = &m->cpu;
     if (c->ip == 0xBB0D) {
-        if (getenv("F117_STAGE2_PROJECTILE_TRACE") && rd16(m->mem, c->seg[S_SS], c->r[R_SP]) == 0x9DE1)
-            fprintf(stderr, "[projectile-run] model call reached after %llu instructions\n", (unsigned long long)(c->icount - g_proj_icount0));
         /* The projectile loop's model call (9DDE, returning to 9DE1) with SI the slot's record offset: words at SP+4/6 the 32-bit x,
          * SP+8/A the 32-bit y, SP+C the height (matched.c, projectile loop and VGAME BB0D). Give it the exact interpolated position. */
         const uint16_t ss = c->seg[S_SS], sp = c->r[R_SP];
         const unsigned slot = c->r[R_SI] / 0x1C;
-        static int proj_on = -1; if (proj_on < 0) { const char *e = getenv("F117_WIDE_PROJ_EXACT"); proj_on = !(e && atoi(e) == 0); }   /* the hook also serves the flare (F117_WIDE_FX_PRECISE) */
-        if (proj_on && rd16(m->mem, ss, sp) == 0x9DE1 && c->r[R_SI] % 0x1C == 0 && slot < RERUN_PROJECTILE_COUNT && g_proj_exact[slot].valid) {
+        if (rd16(m->mem, ss, sp) == 0x9DE1 && c->r[R_SI] % 0x1C == 0 && slot < RERUN_PROJECTILE_COUNT && g_proj_exact[slot].valid) {
             wr16(m->mem, ss, (uint16_t)(sp + 4), (uint16_t)g_proj_exact[slot].x);
             wr16(m->mem, ss, (uint16_t)(sp + 6), (uint16_t)((uint32_t)g_proj_exact[slot].x >> 16));
             wr16(m->mem, ss, (uint16_t)(sp + 8), (uint16_t)g_proj_exact[slot].y);
@@ -400,10 +395,8 @@ static int projectile_copy_exec(void *user, machine_t *m, unsigned hook)
         const int r = remaster_live_exec(user, m, hook);
         /* The per-frame draw routine's entry (VGAME 1450, the horizon bands: 16 sky and 16 ground fills in software, about 214,000 of this pass's
          * 221,000 instructions, 4.5 of its 4.7 ms) paints nothing this pass keeps: only the projectile's own primitives are used. Return from it
-         * (a near call; the caller pops its argument). F117_PROJECTILE_COPY_SKY=1 runs it. */
-        static int sky = -1;
-        if (sky < 0) sky = getenv("F117_PROJECTILE_COPY_SKY") != NULL;
-        if (!sky && hook == 2 && m->cpu.ip == 0x1450) m->cpu.ip = cpu_pop16(&m->cpu);
+         * (a near call; the caller pops its argument). */
+        if (hook == 2 && m->cpu.ip == 0x1450) m->cpu.ip = cpu_pop16(&m->cpu);
         return r;
     }
     cpu_t *c = &m->cpu;
@@ -441,9 +434,6 @@ static int projectile_copy_exec(void *user, machine_t *m, unsigned hook)
                 for (int row = 0; row < 3; row++)
                     wr16(m->mem, ds, (uint16_t)(0xB082 + 6 * col + 2 * row), (uint16_t)saved[3 * col + row]);
             have_saved = 0;
-            if (getenv("F117_STAGE2_PROJECTILE_TRACE"))
-                fprintf(stderr, "[projectile-choice] slot record %04X screen x %d [DEBE] %d (model when on screen and above -32)\n",
-                        c->r[R_SI], (int16_t)rd16(m->mem, ds, 0x4A10), (int16_t)rd16(m->mem, ds, 0xDEBE));
             return 0;
         }
     }
@@ -481,10 +471,9 @@ int rerun_draw_projectiles(const rerun_snap *a, const rerun_snap *b, double t,
 
     copy_machine_init(&copy, mem, a);
     copy.engine = ENGINE_INTERP;   /* this pass stops within a matched scene routine */
-    if (!getenv("F117_PROJECTILE_COPY_IRQ")) {   /* the pass draws a model; the sound driver's timer interrupt took about 90% of its 221,000 instructions (sampled 26 Nov: segments 291E and 087B), and nothing it does is drawn */
-        copy.pic_imr = 0xFF;
-        copy.irq0_next = ~0ull;
-    }
+    /* the pass draws a model; the sound driver's timer interrupt took about 90% of its 221,000 instructions (sampled 26 Nov: segments 291E and 087B), and nothing it does is drawn */
+    copy.pic_imr = 0xFF;
+    copy.irq0_next = ~0ull;
     if (b && b->valid && t > 0)
         nudge(mem, ds, a->mem, b->mem, b->m.cpu.seg[S_DS], t > 1 ? 1 : t);
     for (unsigned slot = 0; slot < RERUN_PROJECTILE_COUNT; slot++) {
@@ -511,16 +500,6 @@ int rerun_draw_projectiles(const rerun_snap *a, const rerun_snap *b, double t,
             }
             if (pose_b && pose_b->valid)
                 nudge_projectile(mem, ds, at, pose_a->mem, ads, pose_b->mem, pose_b->m.cpu.seg[S_DS], pose_t);
-            if (getenv("F117_STAGE2_PROJECTILE_TRACE")) {
-                const uint16_t bds = pose_b && pose_b->valid ? pose_b->m.cpu.seg[S_DS] : 0;
-                fprintf(stderr, "[projectile-pose] slot %u t %.3f a %d,%d,%d life %u b %d,%d,%d life %u -> %d,%d,%d | eye a %u,%u b %u,%u\n", slot, pose_t,
-                        (int16_t)rd16(pose_a->mem, ads, at), (int16_t)rd16(pose_a->mem, ads, (uint16_t)(at + 2)), (int16_t)rd16(pose_a->mem, ads, (uint16_t)(at + 4)),
-                        rd16(pose_a->mem, ads, (uint16_t)(at + 0x0E)),
-                        bds ? (int16_t)rd16(pose_b->mem, bds, at) : 0, bds ? (int16_t)rd16(pose_b->mem, bds, (uint16_t)(at + 2)) : 0,
-                        bds ? (int16_t)rd16(pose_b->mem, bds, (uint16_t)(at + 4)) : 0, bds ? rd16(pose_b->mem, bds, (uint16_t)(at + 0x0E)) : 0,
-                        (int16_t)rd16(mem, ds, at), (int16_t)rd16(mem, ds, (uint16_t)(at + 2)), (int16_t)rd16(mem, ds, (uint16_t)(at + 4)),
-                        rd16(pose_a->mem, ads, 0xC0D0), rd16(pose_a->mem, ads, 0xC0DE), bds ? rd16(pose_b->mem, bds, 0xC0D0) : 0, bds ? rd16(pose_b->mem, bds, 0xC0DE) : 0);
-            }
         } else wr16(mem, ds, (uint16_t)(at + 0x0E), 0);
     }
     for (unsigned slot = 0; slot < 16; slot++)
@@ -552,16 +531,7 @@ int rerun_draw_projectiles(const rerun_snap *a, const rerun_snap *b, double t,
     observe_set(NULL);
     observe_pending_clear();
     fixes_pending_restore(a->fix_pending);
-    const uint64_t icount0 = copy.cpu.icount;
-    g_proj_icount0 = icount0;
-    if (getenv("F117_STAGE2_PROJECTILE_TRACE"))
-        fprintf(stderr, "[projectile-start] %04X:%04X sp %04X | next events: vsync %lld scan %lld irq0 %lld | ips %llu frame_len %llu\n", copy.cpu.seg[S_CS], copy.cpu.ip, copy.cpu.r[R_SP],
-                (long long)(copy.vsync_next - icount0), (long long)(copy.scan_next - icount0), (long long)(copy.irq0_next - icount0), (unsigned long long)copy.ips, (unsigned long long)copy.frame_len);
-    int result;
-    if (getenv("F117_STAGE2_PROJECTILE_IP")) {   /* diagnostic: where the pass spends its instructions (the IP every 4,000) */
-        do { result = machine_run(&copy, copy.cpu.icount + 4000); { const uint16_t ssg = copy.cpu.seg[S_SS], sp0 = copy.cpu.r[R_SP]; fprintf(stderr, "[projectile-ip] +%llu %04X:%04X sp %04X stack %04X %04X %04X %04X %04X %04X %04X %04X\n", (unsigned long long)(copy.cpu.icount - icount0), copy.cpu.seg[S_CS], copy.cpu.ip, sp0, rd16(copy.mem, ssg, sp0), rd16(copy.mem, ssg, (uint16_t)(sp0 + 2)), rd16(copy.mem, ssg, (uint16_t)(sp0 + 4)), rd16(copy.mem, ssg, (uint16_t)(sp0 + 6)), rd16(copy.mem, ssg, (uint16_t)(sp0 + 8)), rd16(copy.mem, ssg, (uint16_t)(sp0 + 10)), rd16(copy.mem, ssg, (uint16_t)(sp0 + 12)), rd16(copy.mem, ssg, (uint16_t)(sp0 + 14))); } } while (result == RUN_SLICE);
-    } else result = machine_run(&copy, copy.cpu.icount + 1000000);
-    if (getenv("F117_STAGE2_PROJECTILE_TRACE")) fprintf(stderr, "[projectile-run] %llu instructions (result %d)\n", (unsigned long long)(copy.cpu.icount - icount0), result);
+    const int result = machine_run(&copy, copy.cpu.icount + 1000000);
     fixes_pending_restore(fix_pending);
     observe_pending_restore(pending);
     observe_set(observer);
@@ -672,45 +642,18 @@ void rerun_prof_mark(int label)
 F117_TLS static int g_coarse_busy;
 int rerun_coarse_active(void) { return g_coarse_busy; }
 int rerun_extra_active(void) { return g_walk_busy; }
-static int g_fine2 = 1, g_fine2_test;                    /* ring 1 past its reach, drawn at ring 2's scale; test: no ring-1 passes, all children coarse */
 static int walk_second(machine_t *m)
 {
     cpu_t *c = &m->cpu;
     static int env_done;
     if (!env_done) {
         env_done = 1;
-        if (getenv("F117_FINE2_OFF")) g_fine2 = 0;
-        if (getenv("F117_FINE2_TEST")) g_fine2_test = 1;
         const char *e = getenv("F117_WIDE_DISTANCE");
         if (e) g_distance = atoi(e) < 0 ? 0 : atoi(e);
         const char *s = getenv("F117_WIDE_SCENERY");
         if (s && atoi(s) == 0) g_distance = 0;
     }
     if (g_distance <= 0) return 0;
-    if (getenv("F117_FINE_DIAG")) {
-        static int once;
-        if (!once) {
-            once = 1;
-            const uint16_t dsd = c->seg[S_DS];
-            for (int r = 1; r <= 4; r++) {
-                unsigned lo = 0xFFFF, hi = 0, tot = 0, used = 0;
-                for (int t = 0; t < 32; t++) {
-                    const unsigned p = rd16(m->mem, dsd, (uint16_t)(0xE330 + 2 * (r * 32 + t))), n = rd16(m->mem, dsd, (uint16_t)(0x061E + 2 * (r * 32 + t)));
-                    if (n) { used++; if (p < lo) lo = p; if (p + 7 * n > hi) hi = p + 7 * n; tot += n; }
-                }
-                fprintf(stderr, "[fine] ring %d: %u tiles used, %u entries, lists %04X..%04X\n", r, used, tot, lo, hi);
-            }
-            unsigned best = 0, best_at = 0, run = 0;
-            for (unsigned a = 0; a < 0x10000; a++) {
-                if (m->mem[(((uint32_t)dsd << 4) + a) & 0xFFFFF] == 0) { if (++run > best) { best = run; best_at = a - run + 1; } } else run = 0;
-            }
-            fprintf(stderr, "[fine] DS %04X SS %04X SP %04X; longest zero run %u at %04X\n", dsd, c->seg[S_SS], c->r[R_SP], best, best_at);
-            for (int t = 0; t < 4; t++) fprintf(stderr, "[fine] ring1 tile %d ptr %04X n %u first entry %04X %04X %04X %02X\n", t,
-                rd16(m->mem, dsd, (uint16_t)(0xE330 + 2 * (32 + t))), rd16(m->mem, dsd, (uint16_t)(0x061E + 2 * (32 + t))),
-                rd16(m->mem, dsd, rd16(m->mem, dsd, (uint16_t)(0xE330 + 2 * (32 + t)))), rd16(m->mem, dsd, (uint16_t)(rd16(m->mem, dsd, (uint16_t)(0xE330 + 2 * (32 + t))) + 2)),
-                rd16(m->mem, dsd, (uint16_t)(rd16(m->mem, dsd, (uint16_t)(0xE330 + 2 * (32 + t))) + 4)), m->mem[(((uint32_t)dsd << 4) + (uint16_t)(rd16(m->mem, dsd, (uint16_t)(0xE330 + 2 * (32 + t))) + 6)) & 0xFFFFF]);
-        }
-    }
     const uint64_t icount_before = c->icount;
     const double ms_before = walk_ms();
     int passes = 0;
@@ -747,7 +690,6 @@ static int walk_second(machine_t *m)
         if (radius < 2) radius = 2;
         for (int r = 1; r <= 4; r++) wr16(m->mem, ds, (uint16_t)(0x04FA + 2 * r), r == ring ? enable[r] : 0);
         if (!enable[ring]) continue;
-        if (ring == 1 && g_fine2_test) continue;
         const int base_x = cell_base(ring, arguments[2] | (uint32_t)arguments[3] << 16), base_y = cell_base(ring, arguments[4] | (uint32_t)arguments[5] << 16);
         int dx[256], dy[256], n = 0;                              /* outward from the viewer's cell, skipping the nine the game's own call draws */
         for (int k = 0; k <= radius; k++)
@@ -790,7 +732,7 @@ static int walk_second(machine_t *m)
         }
         ring_ms[ring] += walk_ms() - ring_t0; ring_ins[ring] += (double)(c->icount - ring_ic); ring_cells[ring] += n; ring_passes[ring] += passes - ring_p0;
     }
-    if (enable[1] && enable[2] && g_fine2) {
+    if (enable[1] && enable[2]) {               /* ring 1 past its reach, drawn at ring 2's scale */
         /* Ring 1's small objects past its own 16-bit reach, drawn through ring 2's coarser scale (a quarter of the units, so four times the
          * range). The ring-2 cell is a 4 x 4 block of ring-1 cells (block table 9B38), so for each ring-2 cell a merged tile list is built in
          * scratch memory from its ring-1 children: each entry's x and y moved by the child's place in the block and all three divided by 4. The
@@ -826,7 +768,7 @@ static int walk_second(machine_t *m)
                             for (int i = 0; i < 4; i++) {
                                 const int fx = (b2x + px) * 4 + i, fy = (b2y + py) * 4 + j;
                                 const int dxc = fx - b1x, dyc = fy - b1y, d = (dxc < 0 ? -dxc : dxc) > (dyc < 0 ? -dyc : dyc) ? (dxc < 0 ? -dxc : dxc) : (dyc < 0 ? -dyc : dyc);
-                                if ((!g_fine2_test && d <= r1) || d > ring1_cells) continue;
+                                if (d <= r1 || d > ring1_cells) continue;
                                 const int t1 = cell_tile(m, ds, 1, fx, fy);
                                 if (t1 < 0) continue;
                                 const unsigned cnt = rd16(m->mem, ds, (uint16_t)(0x061E + 2 * (32 + t1))), p = rd16(m->mem, ds, (uint16_t)(0xE330 + 2 * (32 + t1)));
@@ -894,7 +836,6 @@ static int walk_second(machine_t *m)
                 }
             }
             for (unsigned k = 0; k < SCRATCH; k++) m->mem[(((uint32_t)ds << 4) + scratch_at + k) & 0xFFFFF] = keep[k];
-            if (getenv("F117_FINE_DIAG")) fprintf(stderr, "[fine] coarse: %d cells, %u scratch bytes\n", nitems, used);
         }
     }
     ring_n++;
@@ -1017,13 +958,12 @@ static int g_up_raised;                          /* the wide copy raised the up 
 static const uint16_t *g_allow_saved;           /* the across-test table as the copy had it (the wide copy raises it), before far_scenery lowers it for the coarser levels */
 static F117_TLS int g_cull_reason;                       /* which check of the last far_cull call rejected the object (1 far plane, 2 near plane, 3 across, 4 up, 5 metric), diagnostic */
 /* The environment switches far_cull and the choosing read, taken once before the choosing runs on several threads. */
-static int why_on, nskip, skip, force_base;
+static int why_on, skip, force_base;
 static void far_cull_init(void)
 {
     static int done;
     if (done) return;
     why_on = getenv("F117_CULL_WHY") != NULL;
-    nskip = getenv("F117_CULL_SKIP_NEAR") != NULL;                       /* diagnostic: own-level objects ignore the per-class near plane */
     { const char *e = getenv("F117_CULL_SKIP"); skip = e ? atoi(e) : 0; }  /* diagnostic mask: 1 across test, 2 up test, 4 metric test (own-level objects only) */
     force_base = getenv("F117_NATIVE_FORCE_BASE") != NULL;               /* experiment, native-walk: ring 4's first entry of a tile is never culled */
     done = 1;
@@ -1035,7 +975,7 @@ static int far_cull(const machine_t *m, uint16_t ds, uint16_t ss, const int16_t 
 #define CULL_FAIL(k) do { g_cull_reason = (k) + 1; if (why_on && shift == 0) { why[k]++; if ((why[0] + why[1] + why[2] + why[3] + why[4] + why[5] + why[6]) % 20000 == 0) fprintf(stderr, "[cull-why] own-level objects: far plane %u, near plane %u, across %u, up %u, metric %u, visible %u, early-visible %u\n", why[0], why[1], why[2], why[3], why[4], why[5], why[6]); } return 0; } while (0)
     if (zh > (int16_t)rd16(m->mem, ds, 0x48E6)) CULL_FAIL(0);
     const uint16_t lod2 = (uint16_t)(lod << 1);
-    if (zh < (int16_t)rd16(m->mem, ds, (uint16_t)(lod2 + 0x48F6)) && !(nskip && shift == 0)) CULL_FAIL(1);
+    if (zh < (int16_t)rd16(m->mem, ds, (uint16_t)(lod2 + 0x48F6))) CULL_FAIL(1);
     if (rd16(m->mem, ds, 0x438E) != 0) return 1;
     const int16_t xh = far_axis(matrix, 0, x, y, z), yh = far_axis(matrix, 1, x, y, z);
     const int16_t di = (int16_t)(zh < 0 ? (uint16_t)(-zh) : (uint16_t)zh);   /* |z|, 8000h staying 8000h */
@@ -1252,10 +1192,6 @@ static void far_choose_row(const choose_ctx *cc, const choose_ring *rg, int64_t 
                 }
                 pk.darken = far_detail(m, ds, zf, klass & 7u);
             }
-            {   /* F117_FAR_DARKEN=N (experiment, R29): every far pick's darken byte set to N, to test whether lights appear with it */
-                static int forced = -2; if (forced == -2) { const char *e = getenv("F117_FAR_DARKEN"); forced = e ? atoi(e) : -1; }
-                if (forced >= 0) pk.darken = (uint8_t)forced;
-            }
             /* The comparator groups by ring first, so the ring's scale and
              * the square root do not affect ordering within that group. */
             pk.distance_squared = (uint32_t)(ddx * ddx + ddy * ddy + ddz * ddz);
@@ -1269,8 +1205,7 @@ static void far_choose_row(const choose_ctx *cc, const choose_ring *rg, int64_t 
             }
             static unsigned long long why_from; static int why_from_init;
             if (!why_from_init) { why_from_init = 1; const char *e2 = getenv("F117_FAR_WHY_FROM"); why_from = e2 ? strtoull(e2, NULL, 0) : 0; }
-            static int why_all = -1; if (why_all < 0) why_all = getenv("F117_FAR_WHY_ALL") != NULL;   /* every cell, not only those around the viewer */
-            if (why_left && c->icount >= why_from && (why_all || (dcx >= -2 && dcx <= 3 && dcy >= -2 && dcy <= 3))) {
+            if (why_left && c->icount >= why_from && ((dcx >= -2 && dcx <= 3 && dcy >= -2 && dcy <= 3))) {
                 const unsigned mi = model_by_type[f->type & 0x7F] & 0x7F;
                 for (int q = 0; q < why_n; q++)
                     if ((int)mi == why_models[q]) {
@@ -1293,7 +1228,6 @@ static void far_choose_row(const choose_ctx *cc, const choose_ring *rg, int64_t 
             if (own && game_draws[r]) continue;
             pk.own = (uint8_t)own; pk.own_k = (int8_t)own_k;
         }
-        pk.idx = (int)i; pk.ring = r;
         pk.idx = (int)i; pk.ring = r;
         if (o->n == o->cap) {
             const size_t nc = o->cap ? o->cap * 2 : 256;
@@ -1321,12 +1255,10 @@ static void (*g_choose_par)(void (*fn)(void *, int), void *arg, int parts);
 static int g_choose_parts;
 void rerun_set_parallel(void (*run)(void (*fn)(void *, int), void *arg, int parts), int parts) { g_choose_par = run; g_choose_parts = parts; }
 
-/* F117_FAR_YIELD (default on, 0 off): the far scenery's phases may yield to the display loop between them (see far_scenery_body). */
+/* The far scenery's phases yield to the display loop between them (see far_scenery_body). */
 static void far_yield(void)
 {
-    static int on = -1;
-    if (on < 0) { const char *e = getenv("F117_FAR_YIELD"); on = e ? atoi(e) != 0 : 1; }
-    if (on) rerun_yield_point();
+    rerun_yield_point();
 }
 static int far_scenery_body(machine_t *m);
 static int far_scenery(machine_t *m)
@@ -1478,7 +1410,7 @@ static int far_scenery_body(machine_t *m)
             npick += bufs[j].n; tr_seen += bufs[j].seen; tr_culled += bufs[j].culled; tr_deep += bufs[j].deep;
         }
     }
-    far_yield();       /* F117_FAR_YIELD (default on): a sliced copy can give the display loop its turn between the far scenery's phases too (choosing, sort, the batch were one stretch of 7 to 8 ms that no slice budget could split) */
+    far_yield();       /* a sliced copy can give the display loop its turn between the far scenery's phases too (choosing, sort, the batch were one stretch of 7 to 8 ms that no slice budget could split) */
     const double sort_t0 = walk_ms();
     far_sort_picks(picks, npick);
     far_yield();
@@ -1563,31 +1495,14 @@ static int far_scenery_body(machine_t *m)
             }
         }
     }
-    /* F117_FAR_PAR_COMMIT (default on, 0 off): a run of picks the batch took is committed at once (the copying on the helper threads) when the next pick that is not one of them comes, or at the end:
+    /* A run of picks the batch took is committed at once (the copying on the helper threads) when the next pick that is not one of them comes, or at the end:
      * the same frame, serial numbers and order as one commit after another, since nothing else adds to the frame inside a run. */
-    static int range_on = -1;
-    if (range_on < 0) { const char *e = getenv("F117_FAR_PAR_COMMIT"); range_on = e ? atoi(e) != 0 : 1; }
-    const int use_range = range_on && g_collector.native_commit_range;
+    const int use_range = g_collector.native_commit_range != NULL;
     size_t run0 = 0; int in_run = 0;
     for (size_t k = 0; k < npick; k++) {
         if ((k & 63) == 63) rerun_yield_point();      /* a sliced copy gives the display loop its turn here (state is clean between picks) */
         const far_pick *pk = &picks[k];
         const far_inst *f = &g_inst[pk->idx];
-        {   /* F117_FAR_LOG_MODEL=N (diagnostic, R55): each far pick of model N: world position, eye, level units, and the view matrix 7B28, for an exact reference */
-            /* a comma list of models; F117_FAR_LOG_NEAR=X,Y,R keeps only picks within R world units of X,Y */
-            static int want = -2; static unsigned char wanted[128]; static long nx, ny, nr = -1;
-            if (want == -2) {
-                const char *e = getenv("F117_FAR_LOG_MODEL"); want = e ? 1 : -1;
-                for (const char *q = e; q && *q; ) { const int v = atoi(q); if (v >= 0 && v < 128) wanted[v] = 1; q = strchr(q, ','); if (q) q++; }
-                const char *b = getenv("F117_FAR_LOG_NEAR"); if (b) sscanf(b, "%ld,%ld,%ld", &nx, &ny, &nr);
-            }
-            if (want > 0 && wanted[pk->model & 0x7F] && (nr < 0 || (labs((long)f->x - nx) <= nr && labs((long)f->y - ny) <= nr))) {
-                fprintf(stderr, "[far-pick] %llu model %u ring %d level %d world %d %d %d eye %d %d %d pick %d %d %d origin %d %d %d m", (unsigned long long)m->cpu.icount, (unsigned)pk->model, f->ring, pk->level,
-                        f->x, f->y, f->z, (int32_t)eye_long[0], (int32_t)eye_long[1], (int32_t)eye_long[2], pk->x, pk->y, pk->z, pk->ox, pk->oy, pk->oz);
-                for (int i = 0; i < 9; i++) fprintf(stderr, " %d", (int16_t)rd16(m->mem, ds, (uint16_t)(0x7B28 + 2 * i)));
-                fprintf(stderr, "\n");
-            }
-        }
         if (use_range && batched && btook[k]) { if (!in_run) { run0 = k; in_run = 1; } native++; continue; }
         if (in_run) { const double ct0 = stats ? walk_ms() : 0.0; g_collector.native_commit_range(g_collector.user, m, run0, k); if (stats) commit_ms_acc += walk_ms() - ct0; in_run = 0; }
         if (batched && btook[k]) { const double ct0 = stats ? walk_ms() : 0.0; g_collector.native_commit(g_collector.user, m, k); if (stats) commit_ms_acc += walk_ms() - ct0; native++; continue; }
@@ -1757,8 +1672,6 @@ static void wide_puff_overlay(machine_t *m, uint16_t ds, int sx, int sy, int siz
                 if (i == dw || c != run_c) {                                  /* the run [run_x, i) of colour run_c ends */
                     if (run_c) {
                         const int xa = x0 + run_x, xb = x0 + i;
-                        { static int rl = -1; if (rl < 0) rl = getenv("F117_WIDE_PUFF_RECTS") != NULL;      /* every run of the generated sprite, to compare with the game's own footprint */
-                          if (rl && full) fprintf(stderr, "[puff-rect] puff %d,%d size %d: x %d y %d w %d colour %d\n", sx, sy, size, xa, y0 + r, xb - xa, run_c); }
                         if (all) g_collector.overlay_rect(g_collector.user, (double)xa, (double)(y0 + r), (double)(xb - xa), 1.0, 0xFF00u | (unsigned)run_c, 1, layer);
                         else if (xa < 0) g_collector.overlay_rect(g_collector.user, (double)xa, (double)(y0 + r), (double)((xb < 0 ? xb : 0) - xa), 1.0, 0xFF00u | (unsigned)run_c, 1, layer);
                         if (!all && xb > 320) { const int xs = xa > 320 ? xa : 320; g_collector.overlay_rect(g_collector.user, (double)xs, (double)(y0 + r), (double)(xb - xs), 1.0, 0xFF00u | (unsigned)run_c, 1, layer); }
@@ -1776,7 +1689,7 @@ static void wide_puff_overlay(machine_t *m, uint16_t ds, int sx, int sy, int siz
 /* A puff past the game's cut (|[DEBE]| >= 256, so the sprite would be one game pixel or less): the loop does not draw it (9A0E, 9A15), the overlay draws it at its true size,
  * 256 / |[DEBE]| times the age factor (1/2, 5/8, 3/4, 7/8, 1) game pixels square, at least one screen pixel (the compositor's minimum), in the sprite's most frequent colour: below one game
  * pixel the blitter's footprint is one source pixel that is often transparent, so a colour has to be chosen; the mode is the choice, stated in the audit. Rows clip to the 3D window. */
-/* F117_WIDE_FX_PRECISE (opt-in, owner 28 Nov): a puff or blast sprite drawn whole as overlay rectangles at a fractional top left (x0, y0) and drawn size
+/* (Owner 28 Nov) A puff or blast sprite drawn whole as overlay rectangles at a fractional top left (x0, y0) and drawn size
  * dw x dh in game pixels, each source pixel dw/sw x dh/sh (the game's blitter scales by whole pixels with Bresenham steps; here the same source pixels are
  * spread evenly, so the sprite moves and grows smoothly picture by picture). Runs of one colour in a source row are one rectangle; colour 0 is transparent;
  * rows are kept inside the 3D clip window as the blitter's own clip does. */
@@ -1961,7 +1874,6 @@ static void wide_tracer_line(machine_t *m, uint16_t ds, uint16_t ss, double hx, 
         if (tlog) fprintf(stderr, "[wide-tracer] clock %llu slot %d (%d player slots) from %.1f,%.1f to %.1f,%.1f pen %02X\n", (unsigned long long)m->cpu.icount, slot, players, x0, y0, x1, y1, colour & 255);
     }
     /* the part with x < 0 and the part with x >= 320, by the line's parameter */
-    if (getenv("F117_WIDE_TRACER_FULL")) { g_collector.overlay_line(g_collector.user, x0, y0, x1, y1, colour); return; }
     const double lim[2] = { 0.0, 320.0 };
     for (int side = 0; side < 2; side++) {
         double t0 = 0.0, t1 = 1.0;
@@ -1978,7 +1890,6 @@ static void wide_tracer_line(machine_t *m, uint16_t ds, uint16_t ss, double hx, 
 
 static F117_TLS struct { int i, range; machine_t *m; int16_t pt[3]; unsigned colour; } g_air_late[64];   /* i < 0: a projectile dot, slot -1 - i, at pt (x, y, alt) */
 static F117_TLS int g_air_nlate;
-static F117_TLS int g_box_dbg = -1, g_box_dbg_on; static F117_TLS double g_box_dbg_fx, g_box_dbg_fy;   /* F117_BOX_DEBUG: the precise box's position beside the game's own (4A10/4A18 at the next dot call) */
 
 /* B5DC subtracts positions as 16-bit map units. Wrap the same range
  * in scene units so the low five fractional bits survive. */
@@ -2243,9 +2154,6 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
     static int log = -1;
     if (log < 0) { const char *e = getenv("F117_WIDE_DOTS_LOG"); log = e ? (e[0] == '2' ? 2 : 1) : 0; }
     const unsigned view = m->mem[(((uint32_t)ds << 4) + 0xC0A6) & 0xFFFFF], zoom = m->mem[(((uint32_t)ds << 4) + 0x294B) & 0xFFFFF];
-    {   static int rl = -1; static unsigned left = 4000;      /* F117_DOT_RET_LOG=1 (diagnostic): each B5DC call a render copy makes, by return address and view */
-        if (rl < 0) rl = getenv("F117_DOT_RET_LOG") != NULL;
-        if (rl && left) { left--; fprintf(stderr, "[dot-ret] clock %llu ret %04X view %02X\n", (unsigned long long)m->cpu.icount, ret, view); } }
     if (marker_audit_on() || rerun_hud_markers_precise()) {
         marker_projection_capture(&g_marker_audit, m, ret);
         if (g_marker_audit.caller && marker_audit_on()) {
@@ -2263,8 +2171,6 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
      * own view matrix (7B28, as the far dots), no integer divisions; the box's geometry is B171's (half-width size, half-height size - size >> 2, size halved on the small
      * HUD, nothing when [368C] is 0), drawn as four lines in the game's pen, clipped to the HUD clip box of 881F ((48, 15)-(271, 90), small HUD (99, 30)-(220, 90)).
      * The game's own box is not drawn in this render copy: the call's point is moved behind the eye, so B5DC reports it off and section 1 skips the marker. */
-    if (g_box_dbg < 0) g_box_dbg = getenv("F117_BOX_DEBUG") != NULL;
-    if (g_box_dbg_on) { g_box_dbg_on = 0; fprintf(stderr, "[box-dbg] mine %.2f %.2f game %d %d\n", g_box_dbg_fx, g_box_dbg_fy, (int16_t)rd16(m->mem, ds, 0x4A10), (int16_t)rd16(m->mem, ds, 0x4A18)); }
     /* F117_WIDE_TRACER_PRECISE (on by default; flat-overlay audit, 27 Nov): gun tracers (symbology section 2, matched.c 68460): the tail is projected by B5DC
      * from 0xA200 (return A203), the head, half a velocity step ahead, from 0xA233 (return A236), and the library line joins the two whole-pixel points. Here both
      * are placed at fine precision from the same scene-unit view origin as the models, the line drawn in the tracer's pen (0Dh, the cycling colour, for the
@@ -2275,8 +2181,6 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
             const int16_t x = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 2)), y = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 4)), alt = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 6));
             double fx, fy;
             const int on = fine_screen_point(m, ds, (int32_t)((uint32_t)(uint16_t)x << 5), (int32_t)((uint32_t)(uint16_t)y << 5), alt, zoom, &fx, &fy, NULL);
-            if (g_box_dbg < 0) g_box_dbg = getenv("F117_BOX_DEBUG") != NULL;
-            if (g_box_dbg) fprintf(stderr, "[tracer-dbg] clock %llu ret %04X on %d at %.1f %.1f game-units %d %d %d\n", (unsigned long long)m->cpu.icount, ret, on, on ? fx : 0.0, on ? fy : 0.0, x, y, alt);
             if (ret == 0xA203) { g_tracer_tail.valid = on; g_tracer_tail.x = fx; g_tracer_tail.y = fy; return; }
             if (on && g_tracer_tail.valid) {
                 const int idx = (int16_t)rd16(m->mem, ss, (uint16_t)(m->cpu.r[R_BP] - 0x24)), players = (int16_t)rd16(m->mem, ds, 0xB198);
@@ -2303,7 +2207,6 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
             const double v[3] = { weapon_box_map_offset((uint32_t)ox - (uint32_t)X),
                                   (double)(int16_t)((uint16_t)Z - rd16(m->mem, ds, 0x2DF4)) / 32.0,
                                   weapon_box_map_offset((uint32_t)Y + (uint32_t)oy - 0x00100000u) };
-            if (g_box_dbg) fprintf(stderr, "[box-dbg] whole %d %d\n", (int16_t)(rd16(m->mem, ds, 0xC0D0) - (uint16_t)x), (int16_t)((uint16_t)y - rd16(m->mem, ds, 0xC0DE)));
             double M[3][3];
             for (int c = 0; c < 3; c++) for (int a = 0; a < 3; a++) {
                 const double w = (int16_t)rd16(m->mem, ds, (uint16_t)(0x7B28 + 2 * (3 * c + a)));
@@ -2315,7 +2218,6 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
             const int rows = rd16(m->mem, ds, 0x368C) != 0;
             if (comp[2] < 0.0 && rows) {
                 const double fx = comp[0] * 256.0 / comp[2] + 160.0 + 0.5, fy = comp[1] * 256.0 / comp[2] * 0.75 + (zoom ? 0x3C : 0x34) + 0.5;
-                if (g_box_dbg) { g_box_dbg_on = 1; g_box_dbg_fx = fx; g_box_dbg_fy = fy; }
                 const double size = zoom ? 3.0 : 6.0, hh = zoom ? 3.0 : 5.0;
                 const double cx0 = zoom ? 99.0 : 48.0, cx1 = zoom ? 221.0 : 272.0, cy0 = zoom ? 30.0 : 15.0, cy1 = 91.0;
                 const double L = fx - size, R = fx + size, T = fy - hh, B = fy + hh;
@@ -2333,7 +2235,6 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
                     if (keep) g_collector.overlay_line(g_collector.user, e[k][0] + dx * t0, e[k][1] + dy * t0, e[k][0] + dx * t1, e[k][1] + dy * t1, colour);
                 }
             }
-            if (g_box_dbg) { if (comp[2] >= 0.0) { g_box_dbg_on = 1; g_box_dbg_fx = g_box_dbg_fy = -9999; } fprintf(stderr, "[box-dbg] clock %llu slot %d v %.1f %.2f %.1f comp %.1f %.1f %.1f\n", (unsigned long long)m->cpu.icount, slot, v[0], v[1], v[2], comp[0], comp[1], comp[2]); return; }
             /* the game's own box off: the point 64 units behind the eye */
             const double wx = (int16_t)rd16(m->mem, ds, 0xB082 + 4), wa = (int16_t)rd16(m->mem, ds, 0xB088 + 4), wy = (int16_t)rd16(m->mem, ds, 0xB08E + 4);
             const double l = sqrt(wx * wx + wa * wa + wy * wy);
@@ -2346,8 +2247,8 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
             return;
         }
     }
-    if ((ret == 0x9A04 || ret == 0xA298) && fx_precise() && !(view & 0x80) && g_collector.overlay_rect) {
-        /* F117_WIDE_FX_PRECISE: a smoke puff (trail slot, SI) or the impact blast at its exact place and size for this picture, from the scene-unit
+    if ((ret == 0x9A04 || ret == 0xA298) && !(view & 0x80) && g_collector.overlay_rect) {
+        /* A smoke puff (trail slot, SI) or the impact blast at its exact place and size for this picture, from the scene-unit
          * view origin (fine_screen_point, as the precise box), the game's own sprite then kept off (the point behind the eye: the trail loop skips the
          * puff, the blast pass skips its sprite and still counts its clock). The game's choices stand: the puff only while -256 < [DEBE] < 0 (9A0E), its
          * size camimage_scale(age, 256 / |[DEBE]|) (EE0C) and kind (age & 14) >> 1; the blast 256 / |[DEBE]| (A2A6), doubled on the ground (A2B3), phase
@@ -2355,12 +2256,9 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
         const int16_t x = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 2)), y = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 4)), alt = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 6));
         double fx, fy;
         const int front = fine_screen_point(m, ds, (int32_t)((uint32_t)(uint16_t)x << 5), (int32_t)((uint32_t)(uint16_t)y << 5), alt, zoom, &fx, &fy, NULL);
-        /* fine_screen_point's depth is twice the game's z' (measured, F117_FX_DEPTH_LOG: ratio 1.9 to 2.05), and [DEBE] = z' >> 3, an arithmetic shift that rounds
+        /* fine_screen_point's depth is twice the game's z' (measured: ratio 1.9 to 2.05), and [DEBE] = z' >> 3, an arithmetic shift that rounds
          * towards minus infinity: the middle of its interval, (z' - 3.5) / 8, keeps the sizes continuous and equal to the game's on average */
         const double debe = (g_fine_z / 2.0 - 3.5) / 8.0;
-        {   static int zl = -1; if (zl < 0) zl = getenv("F117_FX_DEPTH_LOG") != NULL;   /* diagnostic: the fine depth against the game's own z' for the same point */
-            if (zl) { int16_t cv[3]; air_vector(m, ds, x, y, alt, cv); int32_t cz = 0; for (int c = 0; c < 3; c++) cz += air_fixmul(g_air_orig[c][2], cv[c]);
-                      fprintf(stderr, "[fx-depth] clock %llu ret %04X fine z %.1f game z %d ratio %.3f\n", (unsigned long long)m->cpu.icount, ret, g_fine_z, (int)cz, cz ? g_fine_z / cz : 0.0); } }
         if (front && debe < 0.0) {
             if (ret == 0x9A04 && debe > -256.0) {
                 const uint16_t si = m->cpu.r[R_SI];
@@ -2492,7 +2390,7 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
             tracer_on = tx >= 0.0 && tx < 320.0;
         }
         if (ret == 0xA203) { g_tail.front = tracer_front; g_tail.on = tracer_on; g_tail.x = tx; g_tail.y = ty; }
-        else if (tr_on && tracer_front && (getenv("F117_WIDE_TRACER_FULL") || !(tracer_on && g_tail.on))) wide_tracer_line(m, ds, ss, tx, ty); /* FULL draws across the game's own line for comparison. */
+        else if (tr_on && tracer_front && !(tracer_on && g_tail.on)) wide_tracer_line(m, ds, ss, tx, ty); /* FULL draws across the game's own line for comparison. */
         if (ret == 0xA236) g_tail.front = 0;
     }
     g_dot_prev.valid = ret == 0x9BDF || ret == 0x9D89 || ret == 0xA203 || ret == 0xA236; g_dot_prev.on = on; g_dot_prev.sx = (int16_t)sx; g_dot_prev.sy = sy; g_dot_prev.ret = ret;
@@ -2504,8 +2402,6 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
      * copy: the call's point is moved 64 units behind the eye, so the routine reports it behind ([DEBE] >= 0) and the loop goes on to the next aircraft (matched.c 34700).
      * Projectile dots (the projectile loop, 9D89, a missile or shell too far for its model) the same way, in the game's pen (29h for slots 0-7, 0Dh for 8-11: matched.c 34773);
      * the routine marks a point behind the eye off screen ([4A10] = FFFFh), which the projectile loop skips (matched.c 34788). Flat-overlay audit, 27 Nov. */
-    {   static int dp = -1; if (dp < 0) dp = getenv("F117_DOT_PRE_LOG") != NULL;    /* diagnostic: this prediction against the game's own dot ([4A10], [4A18]) */
-        if (dp && (ret == 0x9BDF || ret == 0x9D89)) fprintf(stderr, "[dot-pre] clock %llu ret %04X view %02X on %d predicted %lld,%d game %d,%d\n", (unsigned long long)m->cpu.icount, ret, view, on, (long long)sx, sy, (int16_t)rd16(m->mem, ds, 0x4A10), (int16_t)rd16(m->mem, ds, 0x4A18)); }
     if ((ret == 0x9BDF || ret == 0x9D89) && (on || sx < 0 || sx > 0x13F || sy < 0 || sy > 199) && g_collector.overlay_rect) {
         static int fine = -1; if (fine < 0) { const char *e = getenv("F117_FAR_AIR_FINE"); fine = !(e && atoi(e) == 0); }
         const double wx = (int16_t)rd16(m->mem, ds, 0xB082 + 4), wa = (int16_t)rd16(m->mem, ds, 0xB088 + 4), wy = (int16_t)rd16(m->mem, ds, 0xB08E + 4);
@@ -2588,20 +2484,13 @@ static void far_air_project(machine_t *m, int i, int range, const int16_t *pt, u
     /* The game's matrix, [vector component][axis] = the word at B082 + 6c + 2a, as the aircraft test multiplies it (comp[a] = sum of M[c][a] * v[c], the same as the verified
      * margin-dot prediction above). Until 20 Nov this code built the array the other way round and multiplied by its transpose, the inverse rotation: in a bank the dot went the
      * wrong way (R45, the owner's far white dot). The game's own words for this frame are what the aircraft hook saved at its first call (g_air_orig: the words in memory by now are
-     * the hook's widened ones); without a call this frame, the words in memory are the game's. F117_FAR_AIR_EARLY=1 restores the old projection at the frame's start. */
-    static int old_way = -1;
-    if (old_way < 0) old_way = getenv("F117_FAR_AIR_EARLY") != NULL;
-    int16_t A[3][3];
-    for (int a = 0; a < 3; a++) for (int c = 0; c < 3; c++) A[a][c] = (int16_t)rd16(m->mem, ds, (uint16_t)(0xB082 + 6 * c + 2 * a));
-    int16_t M[3][3];
-    for (int c = 0; c < 3; c++) for (int a = 0; a < 3; a++) M[c][a] = old_way ? A[c][a] : g_air_done ? g_air_orig[c][a] : A[a][c];
+     * the hook's widened ones); without a call this frame, the words in memory are the game's. */
+    int16_t M[3][3];                 /* the picture's own view matrix, in the aircraft test's layout */
     /* The game's own B082 matrix is the same for every in-between picture of a step (it is copied from the aircraft's state at the step: owner, 20 Nov, with the log of both): the
      * game's own dots move 15 times a second against a scene that moves every picture. The scene's view matrix at 7B28 is built for the picture's moment, and B082 is it, measured
      * on the owner's takeoff and bank to 0.8%: twice every word, the second column (the vertical axis) divided by the 0.75 squash the game draws with, the second and third rows
-     * negated. The far dots use that for the picture's own moment (F117_FAR_AIR_STEP=1 keeps the step's B082). */
-    static int step_matrix = -1;
-    if (step_matrix < 0) step_matrix = getenv("F117_FAR_AIR_STEP") != NULL;
-    if (!old_way && !step_matrix) {
+     * negated. The far dots use that for the picture's own moment. */
+    {
         for (int c = 0; c < 3; c++) for (int a = 0; a < 3; a++) {
             const double w = (int16_t)rd16(m->mem, ds, (uint16_t)(0x7B28 + 2 * (3 * c + a)));
             double b = 2.0 * w * (a == 1 ? 4.0 / 3.0 : 1.0) * (c == 0 ? 1.0 : -1.0);
@@ -2617,7 +2506,7 @@ static void far_air_project(machine_t *m, int i, int range, const int16_t *pt, u
         if (ml && left && i == 3) {
             left--;
             fprintf(stderr, "[air-matrix] clock %llu done %d B082", (unsigned long long)m->cpu.icount, g_air_done);
-            for (int c = 0; c < 3; c++) for (int a = 0; a < 3; a++) fprintf(stderr, " %d", g_air_done ? g_air_orig[c][a] : A[a][c]);
+            for (int c = 0; c < 3; c++) for (int a = 0; a < 3; a++) fprintf(stderr, " %d", g_air_done ? g_air_orig[c][a] : (int16_t)rd16(m->mem, ds, (uint16_t)(0xB082 + 6 * c + 2 * a)));
             fprintf(stderr, " 7B28");
             for (int w = 0; w < 9; w++) fprintf(stderr, " %d", (int16_t)rd16(m->mem, ds, (uint16_t)(0x7B28 + 2 * w)));
             fprintf(stderr, " att %d %d %d\n", (int16_t)rd16(m->mem, ds, 0x2DEE), (int16_t)rd16(m->mem, ds, 0x2DF0), (int16_t)rd16(m->mem, ds, 0x2DF2));
@@ -2667,7 +2556,7 @@ static void far_air_project(machine_t *m, int i, int range, const int16_t *pt, u
 }
 /* The units the walk hook found (R45, 20 Nov): their dots are projected when the overlays are flushed, not at the frame's start. At the walk hook the matrix at B082 is still the
  * one the snapshot's step left, so every in-between picture of a step put the dot in one place and it moved only 15 times a second, against a scene that moves every picture
- * (the owner's far white dot on takeoff, 'up and down more than it should when banking'). F117_FAR_AIR_EARLY=1 restores the projection at the frame's start. */
+ * (the owner's far white dot on takeoff, 'up and down more than it should when banking'). */
 static void far_aircraft_dots(machine_t *m)
 {
     {   /* F117_WIDE_DOT_ROW=Y (test only): a row of far dots, one game pixel every 3 pixels from x -50 to 370 at row Y, drawn through the same layer as the far aircraft dots: which of them a building hides, and which survive over sky and ground, in one picture */
@@ -2700,11 +2589,7 @@ static void far_aircraft_dots(machine_t *m)
         int range = (dx > dy ? dx : dy) + ((dx > dy ? dy : dx) >> 1);
         if (range > 0x7FFF) range = 0x7FFF;
         if (on == 1 && (range < 4800 || range > g_distance)) continue;                              /* the game draws it, or the setting's reach ends */
-        {   static int early = -1;
-            if (early < 0) early = getenv("F117_FAR_AIR_EARLY") != NULL;
-            if (!early) { if (g_air_nlate < 64) { g_air_late[g_air_nlate].i = i; g_air_late[g_air_nlate].range = range; g_air_late[g_air_nlate].m = m; g_air_late[g_air_nlate].colour = 0xFF0Fu; g_air_nlate++; } continue; }   /* white, as the game's own (9B16); without it the dot took colour 0 (black) or an earlier weapon's */
-        }
-        far_air_project(m, i, range, NULL, 0xFF0F);
+        if (g_air_nlate < 64) { g_air_late[g_air_nlate].i = i; g_air_late[g_air_nlate].range = range; g_air_late[g_air_nlate].m = m; g_air_late[g_air_nlate].colour = 0xFF0Fu; g_air_nlate++; }   /* white, as the game's own (9B16); without it the dot took colour 0 (black) or an earlier weapon's */
     }
 }
 
@@ -2800,16 +2685,6 @@ static int wide_air_exec(void *user, machine_t *m, unsigned k)
     }
     if ((int)k == g_air_ret_k) {         /* 9BDF: back from B5DC for an aircraft; the arguments x, y, alt are still at SS:SP */
         const uint16_t dsr = m->cpu.seg[S_DS], ssr = m->cpu.seg[S_SS], spr = m->cpu.r[R_SP];
-        {   /* F117_WIDE_AIR_CULL_LOG=FROM (diagnostic): each aircraft the loop tests from that clock on (2000 lines): its unit, whether it draws as a model, and where the game put it ([4A10], [4A18]) and how deep */
-            static int log_init; static uint64_t log_from; static unsigned log_left;
-            if (!log_init) { const char *e = getenv("F117_WIDE_AIR_CULL_LOG"); log_from = e ? strtoull(e, NULL, 0) : 0; log_left = e ? 2000 : 0; log_init = 1; }
-            if (log_left && m->cpu.icount >= log_from) {
-                log_left--;
-                fprintf(stderr, "[air-cull] clock %llu unit %u model %d x %d y %d depth %d\n", (unsigned long long)m->cpu.icount,
-                        (unsigned)rd16(m->mem, ssr, (uint16_t)(m->cpu.r[R_BP] - 34)), g_air_last_model,
-                        (int16_t)rd16(m->mem, dsr, 0x4A10), (int16_t)rd16(m->mem, dsr, 0x4A18), (int16_t)rd16(m->mem, dsr, 0xDEBE));
-            }
-        }
         if (!(m->mem[(((uint32_t)dsr << 4) + 0xC0A6) & 0xFFFFF] & 0x80)) {
             const int16_t x = (int16_t)rd16(m->mem, ssr, spr), y = (int16_t)rd16(m->mem, ssr, (uint16_t)(spr + 2)), alt = (int16_t)rd16(m->mem, ssr, (uint16_t)(spr + 4));
             const int16_t ox = (int16_t)(rd16(m->mem, dsr, 0xC0D0) - (uint16_t)x), oy = (int16_t)((uint16_t)y - rd16(m->mem, dsr, 0xC0DE));
@@ -2851,13 +2726,7 @@ static int wide_air_exec(void *user, machine_t *m, unsigned k)
         return 0;
     }
     if ((int)k != g_air_k) {
-        const int r = g_collector.exec ? g_collector.exec(user, m, k) : 0;
-        /* F117_COPY_SKIP_SKY=1 (experiment, 26 Nov): the render copy's horizon bands (VGAME 1450: 16 sky and 16 ground software fills, about 214,000 instructions,
-         * 4.5 ms) are drawn natively from the band state the collector took at this entry, so the copy's own raster of them is skipped (a near call: return at once). */
-        static int skip = -1;
-        if (skip < 0) skip = getenv("F117_COPY_SKIP_SKY") != NULL;
-        if (skip && k < 5 && m->cpu.ip == 0x1450) m->cpu.ip = cpu_pop16(&m->cpu);
-        return r;
+        return g_collector.exec ? g_collector.exec(user, m, k) : 0;
     }
     const uint16_t ds = m->cpu.seg[S_DS];
     if (!g_air_done) {
@@ -2943,8 +2812,6 @@ static int wide_air_exec(void *user, machine_t *m, unsigned k)
         } else if (ret == 0x9D89) model = depth > -32;
         else if (ret == 0x9DFD) model = depth < 0 && depth > -256;
         g_air_last_model = model;
-        {   static int dm = -1; if (dm < 0) dm = getenv("F117_DOT_PRE_LOG") != NULL;
-            if (dm && ret == 0x9BDF) fprintf(stderr, "[air-model] clock %llu unit %d depth %d cl %u model %d zoom %dn", (unsigned long long)m->cpu.icount, (int16_t)rd16(m->mem, ss, (uint16_t)(m->cpu.r[R_BP] - 34)), (int)depth, (unsigned)m->mem[(((uint32_t)ss << 4) + (uint16_t)(m->cpu.r[R_BP] - 38)) & 0xFFFFF], model, m->mem[(((uint32_t)ds << 4) + 0x294B) & 0xFFFFF] != 0); }
         int16_t (*mat)[3] = model ? (reach_call ? g_air_w : g_air_ow) : g_air_orig;
         /* R46 (owner, 20 Nov): the aircraft loop's point test also cuts on the screen rows the original cockpit hides, and in the wide margins those rows are visible beside it:
          * the parked jet by the tower vanished while its place in the margin was on screen (default renderer, model 3, 2,359,016,397). For an aircraft the game's own test would drop
@@ -3110,28 +2977,7 @@ int rerun_begin(const rerun_snap *a, const rerun_snap *b, double t, rerun_list *
         if (env == -2) { const char *e = getenv("F117_WIDE_VIEW"); env = e ? atoi(e) : -1; }   /* F117_WIDE_VIEW=PERCENT (diagnostic; 100: off) overrides */
         const int pct = env >= 100 ? env : g_wide_pct;
         if (pct > 100) {
-            /* F117_WIDE_REACH=N (experiment, R9): the draw distance raised by N detail steps in the copy: D4A5 sets the six ring sizes
-             * [48D6 + 2i] = 0x20 << (i + d), [48E2] = [48DE] + [48E0] and the far plane [48E6] = (d + 1) x 0xD05 from the detail d = [990E];
-             * the same words are rewritten here for d + N. The side allowance then has to leave room: the cull adds it to |z'| in 16 bits. */
-            static int reach = -1;
-            if (reach < 0) { const char *e = getenv("F117_WIDE_REACH"); reach = e ? atoi(e) : 0; }
-            unsigned allowance = 18000u;
-            if (reach > 0) {
-                const unsigned d = (unsigned)rd16(g_copy_mem, ds, 0x990E) + (unsigned)reach;
-                for (unsigned i = 0; i < 6; i++) wr16(g_copy_mem, ds, (uint16_t)(0x48D6 + 2 * i), (uint16_t)(0x20u << (i + d)));
-                wr16(g_copy_mem, ds, 0x48E2, (uint16_t)(rd16(g_copy_mem, ds, 0x48DE) + rd16(g_copy_mem, ds, 0x48E0)));
-                const unsigned far_ = (d + 1u) * 0xD05u;
-                wr16(g_copy_mem, ds, 0x48E6, (uint16_t)far_);
-                allowance = far_ < 30000u ? 32000u - far_ : 2000u;
-                if (allowance > 18000u) allowance = 18000u;
-            }
-            static int far_env = -1;
-            if (far_env < 0) { const char *e = getenv("F117_WIDE_FAR"); far_env = e ? atoi(e) : 0; }   /* F117_WIDE_FAR=UNITS (experiment, R9): the far plane [48E6] in the copy */
-            if (far_env > 0) {
-                wr16(g_copy_mem, ds, 0x48E6, (uint16_t)far_env);
-                allowance = far_env < 30000 ? (unsigned)(32000 - far_env) : 2000u;      /* |z'| + allowance must stay under 0x7FFF */
-                if (allowance > 18000u) allowance = 18000u;
-            }
+            const unsigned allowance = 18000u;          /* the side allowance raised to, every class (the cull adds it to |z'| in 16 bits) */
             const uint16_t base = rd16(g_copy_mem, ds, 0xE56A);
             for (int md = 0; md < 8; md++) {
                 const uint16_t at = (uint16_t)(base + 2 * md);
@@ -3213,14 +3059,14 @@ int rerun_begin(const rerun_snap *a, const rerun_snap *b, double t, rerun_list *
                         break;
                     }
             g_proj_k = -1;
-            { const char *pe = getenv("F117_WIDE_PROJ_EXACT");
-            if (g_air_k >= 0 && s->exec_hook_n < EXEC_HOOKS_MAX && (!(pe && atoi(pe) == 0) || fx_precise())) {   /* R52: the missile's exact position for this copy too */
+            {
+            if (g_air_k >= 0 && s->exec_hook_n < EXEC_HOOKS_MAX) {   /* R52: the missile's exact position for this copy too */
                 g_proj_k = (int)s->exec_hook_n;
                 s->exec_hook[s->exec_hook_n].cs = s->exec_hook[g_air_k].cs;
                 s->exec_hook[s->exec_hook_n].ip = 0xBB0D;
                 s->exec_hook_n++;
             } }
-            if (g_air_k >= 0 && (getenv("F117_WIDE_AIR_PROBE") || getenv("F117_WIDE_AIR_CULL_LOG")) && s->exec_hook_n < EXEC_HOOKS_MAX) {
+            if (g_air_k >= 0 && getenv("F117_WIDE_AIR_PROBE") && s->exec_hook_n < EXEC_HOOKS_MAX) {
                 g_air_ret_k = (int)s->exec_hook_n;
                 s->exec_hook[s->exec_hook_n].cs = s->exec_hook[g_air_k].cs;
                 s->exec_hook[s->exec_hook_n].ip = 0x9BDF;
@@ -3234,16 +3080,6 @@ int rerun_begin(const rerun_snap *a, const rerun_snap *b, double t, rerun_list *
                     warned = 1;
                     fprintf(stderr, "[wide] WARNING: render-copy hooks missing (table of %d full or no draw watch): aircraft test %s, far scenery walk %s, probe %s\n",
                             (int)EXEC_HOOKS_MAX, g_air_k >= 0 ? "on" : "MISSING", g_walk_k >= 0 ? "on" : "MISSING", !want_probe ? "not asked" : g_air_ret_k >= 0 ? "on" : "MISSING");
-                }
-            }
-            if (getenv("F117_WIDE_SCENERY_DIAG_FROM")) {
-                static int reported;
-                if (!reported) {
-                    reported = 1;
-                    fprintf(stderr,"[scenery] armed view %d distance %d hooks %u walk %d copy %04X:%04X\n",
-                        pct,g_distance,s->exec_hook_n,g_walk_k,
-                        s->exec_hook_n ? s->exec_hook[0].cs : 0,
-                        s->exec_hook_n ? s->exec_hook[0].ip : 0);
                 }
             }
         }
@@ -3320,9 +3156,7 @@ static int rerun_step_run(uint64_t budget_ns)
     g_run_machine = s; g_run_limit = limit;
     int finished;
 #ifdef _WIN32
-    static int use_fibers = -1;
-    if (use_fibers < 0) { const char *e = getenv("F117_NO_COPY_FIBER"); use_fibers = !(e && e[0] == '1'); }
-    if (use_fibers && (g_fiber || budget_ns != ~0ull)) {
+    if (g_fiber || budget_ns != ~0ull) {
         if (!g_main_fiber) g_main_fiber = IsThreadAFiber() ? GetCurrentFiber() : ConvertThreadToFiber(NULL);
         if (!g_fiber && g_main_fiber) { g_fiber_done = 0; g_fiber_failed = 0; g_fiber = CreateFiberEx(1 << 16, 64u << 20, 0, copy_fiber_proc, NULL); }
     }
@@ -3395,12 +3229,6 @@ static int rerun_step_run(uint64_t budget_ns)
         }
     }
     if (getenv("F117_WIDE_VIEW_DIAG")) fprintf(stderr, "[wide] copy records %d, vertices-ish values %zu\n", out->nrec, out->nvals);
-    if (getenv("F117_WIDE_SCENERY_DIAG_FROM")) {
-        static unsigned reported;
-        if (reported++ < 4)
-            fprintf(stderr,"[scenery] draw clock %llu walk calls %u collector %d\n",
-                (unsigned long long)g_job.a_icount,g_walk_calls,g_collector.exec != NULL);
-    }
     g_out = NULL;
     observe_set(real);
     observe_pending_restore(g_pending);
@@ -3440,7 +3268,7 @@ static int rerun_step_run(uint64_t budget_ns)
     }
     g_job.ok = out->presented && g_done && !g_blocked;
     g_job.running = 0;
-    acc_post += walk_ms() - te0 - (walk_ms() - te0 > 0 ? 0 : 0);
+    acc_post += walk_ms() - te0;
     if (tdiag && ++njobs % 10 == 0) fprintf(stderr, "[rerun-step] %u copies: machine run %.2f ms, collector end + post %.2f ms (end alone %.2f), longest single slice %.2f ms\n", njobs, acc_run / njobs, acc_post / njobs, acc_end / njobs, worst_run);
     return 1;
 }

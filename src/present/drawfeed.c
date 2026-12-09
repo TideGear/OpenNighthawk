@@ -347,50 +347,20 @@ static void keep_step(drawlive_step *s, const drawfeed_frame *fr)
  * (with a scale, its fine picture goes to inter_hi). */
 static const uint8_t *draw_recs_ex(drawlive *r, const drawlive_step *skel, const interp_rec *rec, int nrec, int use_pre)
 {
-    static double t_copy, t_feed, t_hi, t_guard; static unsigned n; static int prb = -1;
-    if (prb < 0) prb = getenv("F117_DRAW_PROBE") != NULL;
-    const double d0 = prb ? probe_ms() : 0;
-    if (prb) { static unsigned calls, wantpre, havepre; calls++; if (r->prehud_on) wantpre++; if (skel->have_prehud) havepre++; if (calls % 600 == 0) fprintf(stderr, "[prehud] calls %u, prehud_on %u, step has snapshot %u, use_pre %d\n", calls, wantpre, havepre, use_pre); }
-    {   /* F117_PREH_DUMP=N (diagnostic): the record kinds of the Nth picture drawn here, with each 'N' and 'D' record's first values (R54: where the weapon box is drawn) */
-        static long want = -2, seen; if (want == -2) { const char *e = getenv("F117_PREH_DUMP"); want = e ? atol(e) : -1; }
-        if (want >= 0 && ++seen == want) {
-            for (int i = 0; i < nrec; i++) {
-                const char k = rec[i].kind;
-                static int all = -1; if (all < 0) all = getenv("F117_PREH_DUMP_ALL") != NULL;
-                if (all || k == 'N' || k == 'D' || k == 'h' || k == 'p' || k == 'C' || k == 'Z' || k == 'Y') {
-                    fprintf(stderr, "[preh-dump] %d %c", i, k);
-                    for (int q = 0; q < rec[i].n && q < 8; q++) fprintf(stderr, " %d", rec[i].v[q]);
-                    fputc(10, stderr);
-                }
-            }
-        }
-    }
     int from = 0;
     if (use_pre) {
         for (int i = 0; i < nrec; i++) if (rec[i].kind == 'h') { from = i; break; }
         if (!rec || nrec <= 0 || rec[from].kind != 'h') use_pre = 0;
-        else if (skel->prehud_from >= 0 && skel->prehud_from <= from && 1) from = skel->prehud_from;   /* R54: where the snapshot was taken */
+        else if (skel->prehud_from >= 0 && skel->prehud_from <= from) from = skel->prehud_from;   /* R54: where the snapshot was taken */
         else use_pre = 0;
     }
     drawlist_copy(&r->scratch, use_pre ? &skel->prehud : &skel->start);
     hires *h = NULL;
     if (r->scale) { memcpy(r->scratch_hr, use_pre ? skel->prehud_hires : skel->start_hires, sizeof *r->scratch_hr); h = r->scratch_hr; }
     if (!use_pre) from = 0;
-    const double d1 = prb ? probe_ms() : 0;
-    if (prb) { static double kt[128], seg_t[3]; static unsigned kn[128], seg_n[3], np; int seg = 0; for (int i = from; i < nrec; i++) { const double q0 = probe_ms(); feed(&r->scratch, h, rec[i].kind, rec[i].v, rec[i].n); const int k = rec[i].kind & 127; const double dq = probe_ms() - q0; kt[k] += dq; kn[k]++; if (rec[i].kind == 'h') seg = 1; else if (rec[i].kind == 'p') seg = 2; seg_t[seg] += dq; seg_n[seg]++; }
-        if (np % 300 == 299) fprintf(stderr, "[segprobe] per picture: before h %.3f ms (%.0f recs), h to p %.3f ms (%.0f recs), p to end %.3f ms (%.0f recs)\n",seg_t[0] / (np + 1), (double)seg_n[0] / (np + 1), seg_t[1] / (np + 1), (double)seg_n[1] / (np + 1), seg_t[2] / (np + 1), (double)seg_n[2] / (np + 1));
-        if (++np % 300 == 0) { for (int k = 0; k < 128; k++) if (kn[k] && kt[k] / np > 0.02) fprintf(stderr, "[kindprobe] '%c' %.3f ms/picture, %.1f recs/picture, %.2f us each\n", k, kt[k] / np, (double)kn[k] / np, 1000.0 * kt[k] / kn[k]); } }
-    else for (int i = from; i < nrec; i++) feed(&r->scratch, h, rec[i].kind, rec[i].v, rec[i].n);
-    if (prb) {   /* where the HUD's state record ('h') sits in the list: the records before it and after it */
-        static unsigned nh, sb4, saft; static double fb;
-        int first_h = -1; for (int i = 0; i < nrec; i++) if (rec[i].kind == 'h') { first_h = i; break; }
-        if (first_h >= 0) { nh++; sb4 += (unsigned)first_h; saft += (unsigned)(nrec - first_h); fb += (double)first_h / nrec; }
-        if (nh && nh % 300 == 0) fprintf(stderr, "[hudpos] 'h' at record %.0f on average of %.0f (%.0f%% in): %.0f records before it, %.0f after\n",(double)sb4 / nh, (double)(sb4 + saft) / nh, 100.0 * fb / nh, (double)sb4 / nh, (double)saft / nh);
-    }
-    const double d2 = prb ? probe_ms() : 0;
+    for (int i = from; i < nrec; i++) feed(&r->scratch, h, rec[i].kind, rec[i].v, rec[i].n);
     drawlist_page *disp = (drawlist_page *)drawlist_get(&r->scratch, 0xA000);
     if (!disp || disp->size < 64000) return NULL;
-    double d3 = d2, d4 = d2;
     if (r->scale) {
         if (r->inter_hi && disp->hi && disp->n == r->scale) {
             uint8_t *tmp = r->inter_hi; r->inter_hi = disp->hi; disp->hi = tmp;
@@ -404,15 +374,9 @@ static const uint8_t *draw_recs_ex(drawlive *r, const drawlive_step *skel, const
                 memcpy(r->inter_tag, disp->tag, (size_t)320 * r->scale * 200 * r->scale);
             }
         }
-        d3 = prb ? probe_ms() : 0;
         uint64_t flat = 0, agree = 0;
         hires_guard_masked_tag(disp->b, r->inter_hi, r->scale, disp->strokes, &flat, &agree,
                                r->inter_tag && disp->tag ? r->inter_tag : NULL);
-        d4 = prb ? probe_ms() : 0;
-    }
-    if (prb) {
-        t_copy += d1 - d0; t_feed += d2 - d1; t_hi += d3 - d2; t_guard += d4 - d3;
-        if (++n % 300 == 0) fprintf(stderr, "[drawprobe] per picture: start copy %.3f, feed %.3f, hi copy %.3f, guard %.3f ms (scale %d, %d recs)\n", t_copy / n, t_feed / n, t_hi / n, t_guard / n, r->scale, nrec);
     }
     return disp->b;
 }
@@ -449,7 +413,7 @@ static const uint8_t *draw_hud_stepa(drawlive *r, const drawlive_step *skel, con
     int from = -1;
     for (int i = 0; i < nrec; i++) if (rec[i].kind == 'h') { from = i; break; }
     if (from < 0) return NULL;
-    if (skel->prehud_from >= 0 && skel->prehud_from <= from && 1) from = skel->prehud_from;   /* R54: where the snapshot was taken */
+    if (skel->prehud_from >= 0 && skel->prehud_from <= from) from = skel->prehud_from;   /* R54: where the snapshot was taken */
     else return NULL;
     static double t_restore, t_feed, t_diff, t_inter; const double q0 = probe_ms();
     const uint64_t key = skel->gen;
@@ -464,22 +428,6 @@ static const uint8_t *draw_hud_stepa(drawlive *r, const drawlive_step *skel, con
     memcpy(r->scratch_hr, skel->prehud_hires, sizeof *r->scratch_hr);
     const double q1 = probe_ms();
     if (r->gpu_hud) { r->sink.page = drawlist_get(&r->scratch, 0xA000); r->sink.page2 = r->scratch.seg != 0xA000 ? drawlist_get(&r->scratch, r->scratch.seg) : NULL; r->sink.n = r->sink.n2 = 0; drawlist_set_stroke_sink(&r->sink); }
-    static int who = -1; if (who < 0) who = getenv("F117_STEPA_WHO") != NULL;   /* diagnostic: which record kinds still change the display page's coarse rows, and where */
-    if (who) {
-        static unsigned cnt[128], lo[128], hi[128], np; static uint8_t before[64000];
-        drawlist_page *dp = drawlist_page_of(&r->scratch, 0xA000);
-        for (int i = from; i < nrec; i++) {
-            if (dp) memcpy(before, dp->b, 64000);
-            feed(&r->scratch, r->scratch_hr, rec[i].kind, rec[i].v, rec[i].n);
-            if (dp && memcmp(before, dp->b, 64000)) {
-                int a = 0; while (before[a] == dp->b[a]) a++;
-                int b = 63999; while (before[b] == dp->b[b]) b--;
-                const int k = rec[i].kind & 127; if (!cnt[k]) { lo[k] = 200; hi[k] = 0; }
-                cnt[k]++; if ((unsigned)(a / 320) < lo[k]) lo[k] = (unsigned)(a / 320); if ((unsigned)(b / 320) > hi[k]) hi[k] = (unsigned)(b / 320);
-            }
-        }
-        if (++np % 300 == 0) for (int k = 0; k < 128; k++) if (cnt[k]) fprintf(stderr, "[stepa-who] '%c' changed the display %.1f times a picture, rows %u-%u\n", k, (double)cnt[k] / np, lo[k], hi[k]);
-    } else
     for (int i = from; i < nrec; i++) feed(&r->scratch, r->scratch_hr, rec[i].kind, rec[i].v, rec[i].n);
     if (r->gpu_hud) { drawlist_set_stroke_sink(NULL); r->shown_strokes = r->sink.n; }
     const double q2 = probe_ms();
@@ -567,8 +515,6 @@ static const uint8_t *draw_list_hud(drawlive *r, const drawlive_step *skel)
     const uint8_t *p = draw_list_hud_inner(r, skel);
     if (r->prehud_auto) {
         prehud_control(r, probe_ms() - t0, used_pre);
-        static int log = -1; static unsigned n; if (log < 0) log = getenv("F117_PREHUD_LOG") != NULL;
-        if (log && ++n % 300 == 0) fprintf(stderr, "[prehud-auto] picture %u: layer %s, smoothed whole-layer cost %.2f ms, hold %d\n", n, r->prehud_on ? "PREHUD on" : "whole", r->pre_ema, r->pre_hold);
     }
     return p;
 }
@@ -828,7 +774,6 @@ static void close_frame(drawlive *r, drawfeed *f, const drawfeed_frame *fr)
     if (!r->list.have_seg || !disp || disp->size < 64000) { r->unseeded++; return; }
     if (memcmp(disp->b, fr->display, 64000)) {
         r->inexact++;
-        if (getenv("F117_MAP_DIAG")) fprintf(stderr, "[mapdiag] frame %llu not equal to the display: list reset, kept rectangles lost (%d kept)\n", (unsigned long long)fr->seq, r->list.noverlay);
         qlock(r); r->queue[r->nqueue++] = -1; qunlock(r);   /* nothing is shown until the next exact frame */
         drawlist_reset_keep_overlays(&r->list);
         if (r->scale) hires_init(r->hr, r->scale);
@@ -1203,9 +1148,7 @@ int drawlive_render(drawlive *r, const drawlive_plan *plan, present_frame *f)
         if (plan->stage2 && !plan->extrapolate) {        /* the picture layer (the HUD), then the scene: the blend the host staged */
             {   /* The picture layer at this picture's own time (17 November 2026): the two steps' draw lists interpolated and drawn, as the Enhanced path does, with no machine copy.
                  * The nearer step's finished picture moved the HUD's horizon bar and pitch ladder at the game's 15 steps a second while the world under them moved every picture. */
-                static int hud_step = -1;
-                if (hud_step < 0) hud_step = getenv("F117_STAGE2_HUD_STEP") != NULL;      /* =1: the nearer step's own picture, as before */
-                if (!hud_step && b->pair && a->parsed && b->parsed) {
+                if (b->pair && a->parsed && b->parsed) {
                     int sb;
                     /* F117_PREHUD replays only from the HUD pass on, on the skeleton's own snapshot: interpolating the records before it is wasted */
                     const int from_hud = r->prehud_on && r->scale && a->have_prehud && b->have_prehud ? INTERP_FROM_HUD : 0;
@@ -1232,11 +1175,6 @@ int drawlive_render(drawlive *r, const drawlive_plan *plan, present_frame *f)
         }
         if (r->rerun && !plan->extrapolate) {
             const uint8_t *p = plan->rerun_ready ? draw_copy(r, a, b, plan->t, &r->rlist_job) : plan->rerun_inline ? draw_rerun(r, a, b, plan->t) : NULL;
-            {   /* F117_RERUN_FALLBACK_AT=N (diagnostic): the Nth picture made on a copy is treated as late, as a slow machine would */
-                static long forced = -2, n;
-                if (forced == -2) { const char *e = getenv("F117_RERUN_FALLBACK_AT"); forced = e ? atol(e) : -1; }
-                if (p && forced >= 0 && ++n == forced) p = NULL;
-            }
             if (p) {
                 memcpy(f->vram, p, 64000);
                 if (r->scale) { r->shown_hi = r->inter_hi; r->shown_tag = r->inter_tag; }
