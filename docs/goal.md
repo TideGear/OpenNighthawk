@@ -8,9 +8,7 @@ Preserve DOS F-117A Nighthawk Stealth Fighter 2.0 in a lockstep-verified Windows
 
 Start at the stopping point in [handoff.md](../handoff.md), which keeps tasks, settings and evidence; reconcile dated notes with code.
 
-**Renderer gate green.** Build `3FB2D7B7...` passed `gate_20261207_mtn_map_arcs` (`dd47aec12ff0547b`, `805/805 + 57/57` CTests, `func_lockstep` `2,600` routines / `5,615,865` states / `0` mismatching, `12/12` host acceptance, `0` live CPU/GPU diffs, and `12/12` guard streams byte-identical after LF restore + 127-row R70 proof); `ONTests` & PresentMon `frozen/` match.
-
-**7 Dec sign-off and release.** Owner closed `R41`, `R50`, `R53`, `R70`, `R75`, `R76`, `R90` and the `busy` flicker fix. Host-only fixes since the gate: GPU CRT black screen (R91), wrapped screenshot note and subtitles with menu settings (R92). Released as `v2026.12.07-2` (the morning `v2026.12.07` predates these fixes).
+**Current (8 Dec).** Released `v2026.12.08`: HOTAS support (R94, needs testers' hardware), R93, and the 8 Dec audit (unused switches and dead code removed). Its checks: `864/864` CTests, statehash `dd47aec12ff0547b`, renderer gate pass, all 63 routes IDENTICAL, `func_lockstep` `0` mismatching at the default seed. Open: four routines mismatch at seeds `0xC0FFEE` and `0xb55501e20ab6` (predate the audit; handoff); the A3 scan spots (handoff). R93 and R94 await the owner.
 
 **Other open rows** in [owner-issues.md](owner-issues.md), adding no cost 4K/60 cannot carry. Prove each by "Picture correctness" and run `private/step6/gate.sh` alone. Review clips are headless.
 

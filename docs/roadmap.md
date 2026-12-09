@@ -960,10 +960,11 @@ this project did not build. Not scored by `tools/progress.py` (owner, 15 Oct 202
       Moved here on 17 Oct 2026: the owner has no convenient high-refresh
       display to test on, so it cannot be judged by the people who would use it. (4 November 2026: the owner's goal for Remastered is now 4K at 144 fps and 1080p well past 120,
       checked by measurement, by capturing the scene once per game step instead of running parallel copies: [gpu-compositor.md](gpu-compositor.md), last section.)
-- [ ] **Coastline transitions:** the coastline's topology transitions are an
+- [x] **Coastline transitions:** the coastline's topology transitions are an
       issue of the original game itself (the owner, 17 Oct 2026; its jitter
       shows in the GOG DOSBox release too). Not planned for Original or Enhanced;
-      Remastered's new renderer replaces it (Phase 3).
+      Remastered's new renderer replaces it (Phase 3, "no road or coastline
+      jitter", done). Closed by the owner, 8 Dec 2026.
 
 - [ ] **Maybe: line widths by drawing role, and a physical-panel review of the
       finer modes.** The remaining open parts of the high-resolution re-draw

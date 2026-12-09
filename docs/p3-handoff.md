@@ -9,7 +9,7 @@ The Remastered renderer ([remastered-design.md](remastered-design.md), [scenery-
 Keys tab ([settings.md](settings.md), checked by [host-acceptance.md](host-acceptance.md)), hybrid sound ([sound-board.md](sound-board.md)), controllers and key remapping, radio subtitles, the CRT filter, flight replays
 (`--watch`), the colour-blind aid, and the 33 normal-play fixes ([bugs.md](bugs.md)). The owner's reports are tracked one by one in [owner-issues.md](owner-issues.md): read it before changing anything visible.
 What is planned and not built: the asset library and import wizard (one library folder for the DOS game, the Mac sounds converted to WAV at import and the Roland ROMs; a first-run wizard that copies and hash-checks
-them; every source optional), a real controller or HOTAS on hardware, other cameras in replays, controller-only startup/exit, `portable.txt` portable mode, rotating logs, updated `f117a.example.ini`, the Macintosh version's cockpit and other graphics read from the player's own Mac copy (owner, 10 Nov 2026; [roadmap.md](roadmap.md), "Planned: Macintosh-version graphics"), and realistic lighting after the PixelWings
+them; every source optional), a real controller or HOTAS on hardware, other cameras in replays, controller-only startup/exit, `portable.txt` portable mode, rotating logs, the Macintosh version's cockpit and other graphics read from the player's own Mac copy (owner, 10 Nov 2026; [roadmap.md](roadmap.md), "Planned: Macintosh-version graphics"), and realistic lighting after the PixelWings
 Cockpit & Palette mod (owner, 9 Nov 2026; [roadmap.md](roadmap.md), "Planned: realistic lighting"; promoted to the to-do list 10 Nov) alongside a realistic night sky generated from the mission's date, time, and theatre using an open-source night-sky generator (owner, 29 Nov 2026).
 
 ## Rules that hold
@@ -51,4 +51,4 @@ crashes near clock 3.54 billion (R28). Never stop `f117a` by name (the owner tes
 - Build from PowerShell: `.\tools\build.cmd`. A worktree needs `-DF117R_GEN_DIR=C:/Users/Tideg/f117-recomp-local/gen` (or the lockstep tests are not registered) and, to reuse the fetched SDL,
   `-DFETCHCONTENT_SOURCE_DIR_SDL3="C:/Dev/F-117A Recomp/build/_deps/sdl3-src"`; keep builds at BelowNormal while a gate runs. `tools/build_recomp.py` compiles the main tree, so run a gate from a clean tree.
 - `tools/present_light_check.py` refuses changes to `drawfeed.c/.h` and `rerun.c/.h`: those need the full gate.
-- Known, not Phase 3's: `func_lockstep` fails four sound routines (RSOUND.LOG `03A2`, RSOUND.117 `0D07` and `0ACE`, ASOUND.117 `005E`: "with N clocks of room the body declined") on a clean checkout too.
+- Known, not Phase 3's: at the default seed `func_lockstep` passes all 2,600 matched routines (8 Dec gate; the four sound routines once listed here as declining now pass). At seeds `0xC0FFEE` and `0xb55501e20ab6` four other routines mismatch on a clean checkout too ([handoff.md](../handoff.md)).
