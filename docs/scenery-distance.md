@@ -441,7 +441,7 @@ Not done: a settings-menu row for it (the owner's request was an independent ter
 
 ## Terrain dots setting and native options default-on (4 November 2026)
 
-**Terrain dots** (`dot-distance` in f117a.ini, `--dot-distance original|near|far|maximum`, Video settings, applied at once; default original): how many coarser
+**Terrain dots** (`dot-distance` in f117a.ini, `--dot-distance original|near|far|maximum`, World detail page of the settings menu, applied at once; default original): how many coarser
 levels beyond its own ring an object's dark dots are drawn (0, 1, 2, 3). Draw distance still decides lights and buildings. At the owner's capture clock (session
 20261104-134053, 7,160,7xx,xxx, Maximum) the default draws no specks, `maximum` brings them back (1,356 pixels differ between them; the shots are a fraction
 of a frame apart, so a few dozen more differ from motion). The dark threshold (every channel under 80) is a first choice the owner has not reviewed.
@@ -535,7 +535,7 @@ before each entry (`F117_NATIVE_C06E=1`, experiment). Remaining unexamined for t
 
 ## Far object order setting (4 November 2026)
 
-Video settings row "Far object order" (`pick-order` in f117a.ini, `--pick-order exact|fast`), default Exact. Exact is the qsort of the far-scenery picks every picture comparison was made
+World detail row "Far object order" (`pick-order` in f117a.ini, `--pick-order exact|fast`), default Exact. Exact is the qsort of the far-scenery picks every picture comparison was made
 against; Fast is the stable radix sort (formerly only `F117_PICK_RADIX=1`), which orders objects tied on distance by their listing order. Neither is proven to be the original's tie order.
 Runway replay, 1080p Maximum, hidden window, CPU compositor, work per frame (`cost_ns`) over 901 frames:
 

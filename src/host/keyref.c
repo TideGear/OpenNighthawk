@@ -104,6 +104,7 @@ static const char *const NOTES[KEYREF_PAGES] = {
 /* Remapping. A row with a default key (its third field) can be given another physical key. Assigning P to a row whose game key is D
  * makes P send D and D send what P sent (a swap), so no key is left sending the same thing twice. */
 const char *keyref_row_default(const keyref_row *row) { return row && row->what ? row->def : NULL; }
+const char *keyref_note(int page) { return page >= 0 && page < KEYREF_PAGES ? NOTES[page] : ""; }
 
 const keyref_row *keyref_rows(int page, int *count)
 {
@@ -171,7 +172,7 @@ void keyref_render_bind(int page, uint32_t *px, int w, int h, int cursor, int wa
         if (len <= 0) len = 66;
         memcpy(buf, note, (size_t)len);
         buf[len] = 0;
-        put_text(px, w, h, x0 + 16, y0 + ph - 56 + line * 16, buf, 0xFF909090u);
+        put_text(px, w, h, x0 + 16, y0 + ph - 54 + line * 16, buf, 0xFF909090u);   /* below a 16th row (ends at 318), above the footer (350) */
         note += len;
         while (*note == ' ') note++;
     }

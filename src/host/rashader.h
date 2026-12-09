@@ -24,6 +24,11 @@ void rashader_close(rashader *s);
  * The shader's GPU work is submitted before the renderer's, so the picture is the same frame's (no added latency).
  * NULL if the frame failed (the reason is logged once); draw the plain picture then. */
 SDL_Texture *rashader_frame(rashader *s, const uint32_t *xrgb, int w, int h, int out_w, int out_h);
+/* The same for a picture already on the GPU (the compositor's wide texture): w x h of it is used. */
+SDL_Texture *rashader_frame_gpu(rashader *s, SDL_Texture *picture, int w, int h, int out_w, int out_h);
+/* A picture taller than this many lines is box-filtered down to it (width by its shape) before the preset sees it, so a
+ * CRT preset draws its scanlines for that many lines, not for every line of a detailed picture. 0 = as it is. */
+void rashader_set_virtual_lines(rashader *s, int lines);
 int rashader_param_count(const rashader *s);
 const rashader_param *rashader_param_at(const rashader *s, int i);
 /* Set a parameter by index (clamped to its range); returns 1 if it changed. */

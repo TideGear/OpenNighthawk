@@ -106,6 +106,7 @@ static const setting_def DEFS[] = {
 };
 #define NDEFS ((int)(sizeof DEFS / sizeof DEFS[0]))
 #define SETTINGS_VISIBLE 10                           /* leave room for the selected setting's description */
+#define HELP_LINES 5                                  /* the description under the list: 5 lines of 46 columns (tests/test_settings.c checks every text fits) */
 
 static int changed(const settings_state *s,int i)
 {return (s->fixes_edited && !strcmp(DEFS[i].key,"fixes")) || s->value[i]!=s->saved[i] || strcmp(s->custom[i],s->saved_custom[i]);}
@@ -142,15 +143,15 @@ const char *settings_description(const char *key)
         { "sim-hz", "Chooses simulation updates per second. This changes the game's update cadence, not the monitor refresh rate." },
         { "opl", "Chooses the AdLib synthesizer. DBOPL is faster; Nuked favors chip emulation accuracy." },
         { "no-aspect", "Stretches the original pixels without correcting their intended 4:3 display shape." },
-        { "draw-distance", "Remastered only: how far scenery is drawn. The game stops drawing each object at a fixed depth, so buildings appear suddenly; each step here draws far objects one scale coarser, four times farther: Near one step (the default, almost free), Far two, Maximum the whole map. Original keeps the game's own reach. Farther costs picture rate." },
-        { "pick-order", "Remastered only: the order far objects are drawn in. Exact keeps the game's own order for objects the same distance away. Fast sorts them with a cheaper method that saves about 0.65 ms a frame at Maximum draw distance and lets objects tied on distance swap places, which changes a few edge pixels in some frames." },
-        { "model-detail", "Remastered only: Full draws every building and object in its most detailed version at any distance, so their lights no longer appear suddenly as you fly closer (costs about 1 ms a frame at 4K). Original picks the version by distance, as the game does." },
-        { "far-light-size", "Remastered only: how big far lights and lines look. Original draws them one game pixel wide at any distance, so far lights become blocks. Perspective shrinks those beyond the game's own reach with distance, down to one screen pixel. Has no effect at Draw distance Original." },
+        { "draw-distance", "Remastered only: how far scenery is drawn. Each step draws far objects one scale coarser, four times farther, so buildings stop popping in: Near (default, almost free), Far, Maximum (whole map). Original keeps the game's reach." },
+        { "pick-order", "Remastered only: the order far objects are drawn in. Exact keeps the game's own order. Fast sorts more cheaply (about 0.65 ms a frame at Maximum distance); objects at the same distance may swap, changing a few edge pixels." },
+        { "model-detail", "Remastered only: Full draws every building and object in its most detailed version at any distance, so lights stop appearing suddenly as you close in (about 1 ms a frame at 4K). Original picks by distance, as the game does." },
+        { "far-light-size", "Remastered only: how big far lights and lines look. Original keeps them one game pixel wide, so far lights become blocks; Perspective shrinks them with distance to one screen pixel. No effect at Draw distance Original." },
         { "map-marker-size", "Remastered only: the size of your aircraft's triangle on the cockpit map. 100 is as long as the original's marker." },
         { "map-marker-angle", "Remastered only: the angle at the nose of your aircraft's triangle on the cockpit map, in degrees. Smaller is thinner; 40 is closest to the original's marker." },
-        { "remaster-view", "Remastered only: Wide fills a wide window with a wider view of the world. 4:3 keeps the original's framing, with black bars at the sides of a wide window; the picture is still redrawn without the original's road and coastline jitter." },
-        { "dot-distance", "Remastered only: how far the small dark dots that add detail to plain ground are drawn. Original keeps the game's own reach; each step reaches one scale coarser, up to Maximum. Far lights and buildings follow Draw distance instead." },
-        { "present-scale", "Sets render resolution as a multiplier on the original 320 x 200 picture: 3 draws three pixels per original pixel on each axis (960 x 600), 9 draws 2880 x 1800. The size is shown beside the number. Auto fits the display. Higher values cost more CPU time." },
+        { "remaster-view", "Remastered only: Wide fills a wide window with a wider view of the world; 4:3 keeps the original's framing, with black bars at the sides. Both redraw the picture without the original's road and coastline jitter." },
+        { "dot-distance", "Remastered only: how far the small dark dots that add detail to plain ground are drawn. Original keeps the game's reach; each step reaches one scale coarser, up to Maximum. Far lights and buildings follow Draw distance." },
+        { "present-scale", "Render resolution as a multiple of the original 320 x 200 picture: 3 draws 960 x 600, 9 draws 2880 x 1800 (shown beside the number). Auto fits the display. Higher values cost more CPU time." },
         { "present-line-width", "Changes fine-line thickness. Auto scales the width with resolution." },
         { "present-age", "Interpolate gives smooth motion with some delay. Extrapolate predicts ahead and can overshoot sudden changes." },
         { "joystick", "Tells the game a joystick is there. Auto says yes when a controller is connected at startup." },
@@ -201,8 +202,14 @@ static int fix_height(const settings_state *s, int index)
 int settings_group(const char *key)
 {
     static const char *const audio[] = { "sound", "music-source", "sound-source", "roland", "adlib-effects", "speaker", "opl", NULL };
-    static const char *const video[] = { "presentation", "scale", "fullscreen", "crt", "crt-scanlines", "crt-lines", "crt-beam", "crt-mask", "crt-mask-type", "crt-brightness", "crt-glow", "crt-curve", "colourblind", "subtitles", "subtitle-size", "subtitle-position", "screenshot-note", "no-aspect", "draw-distance", "dot-distance", "model-detail", "far-light-size", "map-marker-size", "map-marker-angle", "pick-order", "remaster-view", "present-scale", "present-line-width", "present-age", NULL };
+    static const char *const video[] = { "presentation", "scale", "fullscreen", "no-aspect", "remaster-view", "present-scale", "present-line-width", "present-age", NULL };
+    static const char *const filters[] = { "crt", "crt-scanlines", "crt-lines", "crt-beam", "crt-mask", "crt-mask-type", "crt-brightness", "crt-glow", "crt-curve", "colourblind", NULL };
+    static const char *const world[] = { "draw-distance", "dot-distance", "model-detail", "far-light-size", "pick-order", "map-marker-size", "map-marker-angle", NULL };
+    static const char *const text[] = { "subtitles", "subtitle-size", "subtitle-position", "screenshot-note", NULL };
     for (int i = 0; video[i]; ++i) if (!strcmp(key, video[i])) return SETTINGS_VIDEO;
+    for (int i = 0; filters[i]; ++i) if (!strcmp(key, filters[i])) return SETTINGS_FILTERS;
+    for (int i = 0; world[i]; ++i) if (!strcmp(key, world[i])) return SETTINGS_WORLD;
+    for (int i = 0; text[i]; ++i) if (!strcmp(key, text[i])) return SETTINGS_TEXT;
     static const char *const advanced[] = { "timing", "ips", "sim-hz", "engine", NULL };
     static const char *const controls[] = { "joystick", "key-stick", "pad-deadzone", "pad-fire1", "pad-fire2", "pad-invert-x", "pad-invert-y", NULL };
     for (int i = 0; controls[i]; ++i) if (!strcmp(key, controls[i])) return SETTINGS_CONTROLS;
@@ -211,20 +218,41 @@ int settings_group(const char *key)
     return SETTINGS_MAIN;
 }
 
+/* A setting that does nothing while the switch it belongs to is off is not listed (CRT scanline rows without CRT scanlines,
+ * the mask style without the mask). */
+static int value_is(const settings_state *s, const char *key, const char *value)
+{
+    for (int i = 0; i < NDEFS; ++i) if (!strcmp(DEFS[i].key, key)) return !strcmp(settings_value(s, i), value);
+    return 0;
+}
+static int row_hidden(const settings_state *s, int i)
+{
+    const char *k = DEFS[i].key;
+    if (!strcmp(k, "crt-scanlines") || !strcmp(k, "crt-lines") || !strcmp(k, "crt-beam")) return value_is(s, "crt", "no");
+    if (!strcmp(k, "crt-mask-type")) return value_is(s, "crt-mask", "no");
+    return 0;
+}
+
 int settings_menu_rows(const settings_state *s, int *rows, int capacity)
 {
     int count = 0;
 #define ROW(value_) do { if (rows && count < capacity) rows[count] = (value_); ++count; } while (0)
-    if (s->page == SETTINGS_MAIN) ROW(NDEFS + 14);
-    for (int i = 0; i < NDEFS; ++i)
-        if (settings_group(DEFS[i].key) == s->page) ROW(i);
-    if (s->page == SETTINGS_CONTROLS)
-        for (int i = 0; i < SETTINGS_BINDS; ++i) ROW(NDEFS + SETTINGS_BIND_ROW + i);
     if (s->page == SETTINGS_MAIN) {
-        ROW(NDEFS + 15); ROW(NDEFS + 11); ROW(NDEFS + 10);
-        for (int i = 0; i < 9; ++i) if (i != 2 && i != 3 && i != 7 && i != 8) ROW(NDEFS + i);   /* key and controller-button assignment live on the Keys tab */
-        ROW(NDEFS + 12); ROW(NDEFS + SETTINGS_QUIT_ROW); ROW(NDEFS + 9);
-    } else ROW(NDEFS + 13);
+        /* the pages, then Save and Close (reachable without scrolling), then the rest */
+        ROW(NDEFS + 14); ROW(NDEFS + SETTINGS_FILTERS_ROW); ROW(NDEFS + SETTINGS_WORLD_ROW); ROW(NDEFS + SETTINGS_TEXT_ROW);
+        ROW(NDEFS + 11); ROW(NDEFS + 15); ROW(NDEFS + 10);
+        ROW(NDEFS + 0); ROW(NDEFS + 9);
+        for (int i = 0; i < NDEFS; ++i) if (settings_group(DEFS[i].key) == SETTINGS_MAIN) ROW(i);    /* Fixes */
+        ROW(NDEFS + 4); ROW(NDEFS + 6); ROW(NDEFS + 1); ROW(NDEFS + 5);   /* Choose fixes, Folders, Watch last flight, Watch a flight */
+        ROW(NDEFS + 12); ROW(NDEFS + SETTINGS_QUIT_ROW);
+    } else {
+        for (int i = 0; i < NDEFS; ++i)
+            if (settings_group(DEFS[i].key) == s->page && !row_hidden(s, i)) ROW(i);
+        if (s->page == SETTINGS_CONTROLS)
+            for (int i = 0; i < SETTINGS_BINDS; ++i) ROW(NDEFS + SETTINGS_BIND_ROW + i);
+        if (s->page == SETTINGS_FILTERS) ROW(NDEFS + SETTINGS_SHADER_ROW);
+        ROW(NDEFS + 13);
+    }
 #undef ROW
     return count;
 }
@@ -445,6 +473,13 @@ int settings_key_event(settings_state *s, settings_key k)
         if (k == SKEY_ESC) { s->bind_target = 0; s->bind_stage = 0; s->note[0] = 0; }
         return 1;
     }
+    if (s->sm.open) {                              /* the RetroArch shader screen has the keys */
+        static const shadermenu_key map[] = { [SKEY_UP] = SMK_UP, [SKEY_DOWN] = SMK_DOWN, [SKEY_LEFT] = SMK_LEFT, [SKEY_RIGHT] = SMK_RIGHT,
+            [SKEY_ENTER] = SMK_ENTER, [SKEY_ESC] = SMK_ESC, [SKEY_BACKSPACE] = SMK_BACKSPACE, [SKEY_PAGEUP] = SMK_PAGEUP, [SKEY_PAGEDOWN] = SMK_PAGEDOWN,
+            [SKEY_HOME] = SMK_PAGEUP, [SKEY_END] = SMK_PAGEDOWN };
+        shadermenu_key_event(&s->sm, map[k]);
+        return 1;
+    }
     if (s->text_picker) {                          /* the Folders screen has the keys */
         if (s->text_edit >= 0) {                   /* typing: Enter keeps it, Esc puts the old text back */
             char *v = s->text_val[s->text_edit];
@@ -517,16 +552,20 @@ int settings_key_event(settings_state *s, settings_key k)
             if (s->pick_count) { s->picker = 1; s->pick_cursor = 0; s->pick_top = 0; s->picks_changed = 0; }
         } else if (s->cursor == NDEFS + 5) {       /* Watch a flight: the list of recordings, if there are any */
             if (s->flight_count) { s->flight_picker = 1; s->pick_cursor = 0; s->pick_top = 0; }
+        } else if (s->cursor == NDEFS + SETTINGS_SHADER_ROW) {   /* RetroArch shader: the host fills the screen (prep) */
+            s->sm.open = 1; s->sm.prep = 1; s->sm.browsing = 0; s->sm.cursor = 0; s->sm.top = 0; s->sm.closed = 0;
         } else if (s->cursor == NDEFS + 6) {       /* Folders: the typed entries */
             s->text_picker = 1; s->text_edit = -1; s->pick_cursor = 0;
         } else if (s->cursor >= NDEFS + SETTINGS_BIND_ROW && s->cursor < NDEFS + SETTINGS_BIND_ROW + SETTINGS_BINDS) {
             const int code = s->cursor - NDEFS - SETTINGS_BIND_ROW;   /* press-to-bind: the host waits for the control */
             if (code == SBIND_CLEAR) s->clear_joy = 1;
             else { s->bind_target = code + 1; s->bind_stage = 1; s->note[0] = 0; }
-        } else if (s->cursor == NDEFS + 10 || s->cursor == NDEFS + 11 || s->cursor == NDEFS + 14 || s->cursor == NDEFS + 15) {
+        } else if (s->cursor == NDEFS + 10 || s->cursor == NDEFS + 11 || s->cursor == NDEFS + 14 || s->cursor == NDEFS + 15 ||
+                   s->cursor == NDEFS + SETTINGS_FILTERS_ROW || s->cursor == NDEFS + SETTINGS_WORLD_ROW || s->cursor == NDEFS + SETTINGS_TEXT_ROW) {
             s->parent_cursor = s->cursor; s->parent_top = s->top;
             s->page = s->cursor == NDEFS + 10 ? SETTINGS_ADVANCED : s->cursor == NDEFS + 11 ? SETTINGS_AUDIO :
-                      s->cursor == NDEFS + 15 ? SETTINGS_CONTROLS : SETTINGS_VIDEO;
+                      s->cursor == NDEFS + 15 ? SETTINGS_CONTROLS : s->cursor == NDEFS + SETTINGS_FILTERS_ROW ? SETTINGS_FILTERS :
+                      s->cursor == NDEFS + SETTINGS_WORLD_ROW ? SETTINGS_WORLD : s->cursor == NDEFS + SETTINGS_TEXT_ROW ? SETTINGS_TEXT : SETTINGS_VIDEO;
             settings_menu_rows(s, rows, 48); s->cursor = rows[0]; s->top = 0;
             return 1;
         } else if (s->cursor == NDEFS + 12) settings_reset_defaults(s);
@@ -631,7 +670,7 @@ static const char *action_help(int action)
         "Groups the DOS driver, music and effects sources, Roland output and sound emulation options.",
         "Restores defaults and key mappings; Sound becomes Ask. Game and sound folders stay. Save applies; Close cancels.",
         "Returns to the main settings list, keeping your pending selections.",
-        "Presentation, draw distance, picture detail and display options.",
+        "Presentation (Original, Enhanced, Remastered), window size, fullscreen, picture detail and the Remastered view.",
         "Joysticks, throttles, pedals and gamepads: the stick, fire buttons, throttle lever and switches.",
         "Move the stick to the right. Any axis of any connected device can be the stick's left and right.",
         "Pull the stick back toward you. Any axis of any connected device can be the stick's forward and back.",
@@ -644,6 +683,10 @@ static const char *action_help(int action)
         "Press any button, hat or axis, then the keyboard key it should act as in the game.",
         "Forgets every joystick binding above. Gamepad settings and controller keys are kept.",
         "Quits the game now, as Ctrl+Alt+F12 does. Unsaved setting changes are dropped; a flight in progress is not saved.",   /* SETTINGS_QUIT_ROW */
+        "Draw the picture through a RetroArch shader preset (CRT-Royale, crt-geom, your own): choose it from a folder and move its settings live. Needs the GPU renderer; replaces the built-in CRT effect while on.",   /* SETTINGS_SHADER_ROW */
+        "The built-in CRT effect (scanlines, phosphor mask, glow, curvature), a RetroArch shader preset, and the colour-blind aid.",   /* SETTINGS_FILTERS_ROW */
+        "Remastered scenery: draw distance, terrain dots, model detail, far lights, far object order and the map marker.",   /* SETTINGS_WORLD_ROW */
+        "Radio subtitles (size and position) and the message shown after a screenshot.",   /* SETTINGS_TEXT_ROW */
     };
     return action >= 0 && action < (int)(sizeof help / sizeof help[0]) ? help[action] : "";
 }
@@ -657,18 +700,34 @@ static const char *bind_label(int code)
 
 static int s_auto_scale;     /* what Picture detail "auto" resolves to on this display, for the menu's label (0: unknown) */
 void settings_set_auto_scale(int n) { s_auto_scale = n; }
+void settings_text_at(uint32_t *px, int w, int h, int x, int y, const char *t, uint32_t color) { put_text(px, w, h, x, y, t, color); }
+int settings_text_lines(const char *text, int columns)
+{
+    int lines = 0;
+    while (text && *text) {
+        const int n = wrap_piece(text, columns);
+        if (n <= 0) return 99;
+        text += n;
+        while (*text == ' ') ++text;
+        ++lines;
+    }
+    return lines;
+}
+const char *settings_action_help(int action) { return action_help(action); }
+void settings_wrapped_at(uint32_t *px, int w, int h, int x, int y, const char *t, int columns, int lines, uint32_t color) { put_wrapped(px, w, h, x, y, t, columns, lines, color); }
 
 void settings_render(const settings_state *s, uint32_t *px, int w, int h)
 {
     int rows[48];
     const int total = settings_menu_rows(s, rows, 48), shown = total < SETTINGS_VISIBLE ? total : SETTINGS_VISIBLE;
-    const int pw = 400, ph = 24 + shown * 20 + 104;
-    const int x0 = (w - pw) / 2, y0 = (h - ph) / 2;
+    const int pw = 400, ph = 24 + shown * 20 + 104 + 2 * 16;     /* room for HELP_LINES of help over the two footer lines */
+    const int x0 = (w - pw) / 2, y0 = (h - ph) / 2 < 32 ? 32 : (h - ph) / 2;   /* below the Settings/Keys tab bar (y 6..30) */
     for (int y = y0; y < y0 + ph; y++)
         for (int x = x0; x < x0 + pw; x++) {
             const int edge = x < x0 + 2 || x >= x0 + pw - 2 || y < y0 + 2 || y >= y0 + ph - 2;
             px[(size_t)y * (size_t)w + (size_t)x] = edge ? 0xFFA0A0A0u : 0xFF101820u;
         }
+    if (s->sm.open) { shadermenu_render(&s->sm, px, w, h, x0, y0, pw, ph); return; }
     if (s->text_picker) {                          /* the Folders screen */
         put_text(px, w, h, x0 + 16, y0 + 10, "FOLDERS", 0xFFFFFFFFu);
         for (int i = 0; i < SETTINGS_TEXTS; i++) {
@@ -684,8 +743,8 @@ void settings_render(const settings_state *s, uint32_t *px, int w, int h)
             else snprintf(line, sizeof line, "%s%s", v[0] ? v : "(the game's default)", editing ? "_" : "");
             put_text(px, w, h, x0 + 46, y + 18, line, editing ? 0xFFFFFFFFu : s->text_val[i][0] ? 0xFF60B0FFu : 0xFFA0A0A0u);
         }
-        put_wrapped(px, w, h, x0 + 16, y0 + ph - 86, settings_description(TEXTS[s->pick_cursor].key), 46, 3, 0xFFB0B0B0u);
-        put_text(px, w, h, x0 + 16, y0 + ph - 38, s->text_edit >= 0 ? "Type or paste (Ctrl+V). Enter keeps, Esc undoes." : "Enter: edit   Backspace: clear   Esc: back", 0xFF909090u);
+        put_wrapped(px, w, h, x0 + 16, y0 + ph - 40 - HELP_LINES * 16, settings_description(TEXTS[s->pick_cursor].key), 46, HELP_LINES, 0xFFB0B0B0u);
+        put_text(px, w, h, x0 + 16, y0 + ph - 38, s->text_edit >= 0 ? "Type or paste (Ctrl+V). Enter: keep  Esc: undo" : "Enter: edit   Backspace: clear   Esc: back", 0xFF909090u);
         put_text(px, w, h, x0 + 16, y0 + ph - 22, "(applies after restart)", 0xFF909090u);
         return;
     }
@@ -717,7 +776,7 @@ void settings_render(const settings_state *s, uint32_t *px, int w, int h)
         put_text(px, w, h, x0 + 16, y0 + ph - 22, "Enter: toggle   Esc: back (restart needed)", 0xFF909090u);
         return;
     }
-    put_text(px, w, h, x0 + 16, y0 + 10, s->page == SETTINGS_VIDEO ? "VIDEO SETTINGS" : s->page == SETTINGS_AUDIO ? "AUDIO SETTINGS" : s->page == SETTINGS_ADVANCED ? "ADVANCED SETTINGS" : s->page == SETTINGS_CONTROLS ? "CONTROLS" : "SETTINGS", 0xFFFFFFFFu);
+    put_text(px, w, h, x0 + 16, y0 + 10, s->page == SETTINGS_VIDEO ? "DISPLAY" : s->page == SETTINGS_FILTERS ? "PICTURE FILTERS" : s->page == SETTINGS_WORLD ? "WORLD DETAIL" : s->page == SETTINGS_TEXT ? "TEXT AND MESSAGES" : s->page == SETTINGS_AUDIO ? "AUDIO SETTINGS" : s->page == SETTINGS_ADVANCED ? "ADVANCED SETTINGS" : s->page == SETTINGS_CONTROLS ? "CONTROLS" : "SETTINGS", 0xFFFFFFFFu);
     for (int row = s->top; row < s->top + shown && row < total; row++) {
         const int i = rows[row];
         const int y = y0 + 34 + (row - s->top) * 20, on = i == s->cursor;
@@ -731,15 +790,16 @@ void settings_render(const settings_state *s, uint32_t *px, int w, int h)
                 const int is_auto = !strcmp(val, "auto");
                 const int n = is_auto ? s_auto_scale : atoi(val);
                 if (n < 1 || n > 16) snprintf(v, sizeof v, "< %s >", val);
-                else if (is_auto) snprintf(v, sizeof v, "< auto (%d: %dx%d) >", n, 320 * n, 200 * n);
-                else snprintf(v, sizeof v, "< %d (%dx%d) >", n, 320 * n, 200 * n);
+                else if (is_auto) snprintf(v, sizeof v, "< auto: %dx%d >", 320 * n, 200 * n);
+                else snprintf(v, sizeof v, "< %d: %dx%d >", n, 320 * n, 200 * n);
             } else snprintf(v, sizeof v, "< %s >", val);
             put_text(px, w, h, x0 + 30, y, DEFS[i].label, color);
             put_text(px, w, h, x0 + 200, y, v, s->custom[i][0] || s->value[i] != DEFS[i].def ? 0xFF60B0FFu : color);
             if (!DEFS[i].live && changed(s,i)) put_text(px, w, h, x0 + 370, y, "*", 0xFF60E060u);
         } else put_text(px, w, h, x0 + 30, y, i == NDEFS ? "Save" : i == NDEFS + 1 ? "Watch last flight" :
-                  i == NDEFS + 4 ? "Choose fixes..." : i == NDEFS + 5 ? "Watch a flight..." : i == NDEFS + 6 ? "Folders..." : i == NDEFS + 10 ? "Advanced settings..." : i == NDEFS + 11 ? "Audio settings..." :
-                  i == NDEFS + 14 ? "Video settings..." : i == NDEFS + 15 ? "Controls..." : i == NDEFS + 12 ? "Reset all settings to default" : i == NDEFS + 13 ? "Back" : i == NDEFS + SETTINGS_QUIT_ROW ? "Quit OpenNighthawk" :
+                  i == NDEFS + 4 ? "Choose fixes..." : i == NDEFS + 5 ? "Watch a flight..." : i == NDEFS + 6 ? "Folders..." : i == NDEFS + 10 ? "Advanced..." : i == NDEFS + 11 ? "Audio..." :
+                  i == NDEFS + SETTINGS_SHADER_ROW ? "RetroArch shader..." : i == NDEFS + SETTINGS_FILTERS_ROW ? "Picture filters..." : i == NDEFS + SETTINGS_WORLD_ROW ? "World detail..." :
+                  i == NDEFS + SETTINGS_TEXT_ROW ? "Text and messages..." : i == NDEFS + 14 ? "Display..." : i == NDEFS + 15 ? "Controls..." : i == NDEFS + 12 ? "Reset all settings to default" : i == NDEFS + 13 ? "Back" : i == NDEFS + SETTINGS_QUIT_ROW ? "Quit OpenNighthawk" :
                   i >= NDEFS + SETTINGS_BIND_ROW && i < NDEFS + SETTINGS_BIND_ROW + SETTINGS_BINDS ? bind_label(i - NDEFS - SETTINGS_BIND_ROW) : "Close without saving", color);
         if (i >= NDEFS + SETTINGS_BIND_ROW && i < NDEFS + SETTINGS_BIND_ROW + SETTINGS_BINDS - 1) {
             const char *t = s->bind_text[i - NDEFS - SETTINGS_BIND_ROW];
@@ -751,7 +811,7 @@ void settings_render(const settings_state *s, uint32_t *px, int w, int h)
     }
     if (s->top > 0) put_text(px, w, h, x0 + pw - 40, y0 + 10, "^", 0xFF909090u);
     if (s->top + shown < total) put_text(px, w, h, x0 + pw - 24, y0 + 10, "v", 0xFF909090u);
-    put_wrapped(px, w, h, x0 + 16, y0 + ph - 86, s->cursor < NDEFS ? settings_description(DEFS[s->cursor].key) : action_help(s->cursor - NDEFS), 46, 3, 0xFFB0B0B0u);
+    put_wrapped(px, w, h, x0 + 16, y0 + ph - 40 - HELP_LINES * 16, s->cursor < NDEFS ? settings_description(DEFS[s->cursor].key) : action_help(s->cursor - NDEFS), 46, HELP_LINES, 0xFFB0B0B0u);
     const int fy = y0 + ph - 38;
     if (s->bind_target) {
         static const char *const ask[SETTINGS_BINDS] = { "Move the stick right", "Pull the stick back", "Push the throttle forward",

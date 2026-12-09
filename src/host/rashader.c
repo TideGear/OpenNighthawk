@@ -37,6 +37,7 @@ static struct {
     bridge_barrier_fn barrier;
 } L;
 
+#define RASHADER_LEVELS 6
 struct rashader {
     SDL_Renderer *ren;
     SDL_GPUDevice *dev;
@@ -46,6 +47,8 @@ struct rashader {
     int nparams;
     rashader_param params[RASHADER_MAX_PARAMS];
     SDL_GPUTexture *in_tex; int in_w, in_h;
+    int virt_h;                                 /* 0, or the line count a bigger picture is box-filtered down to before the preset */
+    struct { SDL_GPUTexture *t; int w, h; } lv[RASHADER_LEVELS];
     SDL_GPUTransferBuffer *in_buf;
     SDL_GPUTexture *out_tex; SDL_Texture *out_view; int out_w, out_h;
     size_t frame_count;
@@ -69,19 +72,19 @@ static void libra_why(libra_error_t err, const char *what, char *why, size_t n)
 static const char *missing_runtime(void)
 {
     static const struct { const char *dll, *from; } need[] = {
-        { "vcruntime140.dll", "the Microsoft Visual C++ 2015-2022 Redistributable (x64)" },
-        { "vcruntime140_1.dll", "the Microsoft Visual C++ 2015-2022 Redistributable (x64)" },
-        { "msvcp140.dll", "the Microsoft Visual C++ 2015-2022 Redistributable (x64)" },
-        { "d3dx9_43.dll", "the DirectX End-User Runtime (June 2010)" },
-        { "d3dcompiler_47.dll", "Windows' Direct3D shader compiler" },
+        { "vcruntime140.dll", "the Visual C++ 2015-2022 x64 runtime" },
+        { "vcruntime140_1.dll", "the Visual C++ 2015-2022 x64 runtime" },
+        { "msvcp140.dll", "the Visual C++ 2015-2022 x64 runtime" },
+        { "d3dx9_43.dll", "the DirectX June 2010 runtime" },
+        { "d3dcompiler_47.dll", "Windows" },
         /* librashader makes a DXC compiler for every chain (a missing one is a crash, not an error) */
-        { "dxcompiler.dll", "Microsoft's DirectX Shader Compiler (setup puts it beside f117a.exe)" },
-        { "dxil.dll", "Microsoft's DirectX Shader Compiler (setup puts it beside f117a.exe)" },
+        { "dxcompiler.dll", "Microsoft's DXC; setup installs it" },
+        { "dxil.dll", "Microsoft's DXC; setup installs it" },
     };
     static char out[200];
     for (size_t i = 0; i < sizeof need / sizeof need[0]; i++) {
         HMODULE h = LoadLibraryExA(need[i].dll, NULL, LOAD_LIBRARY_SEARCH_APPLICATION_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
-        if (!h) { snprintf(out, sizeof out, "%s is missing; it comes with %s", need[i].dll, need[i].from); return out; }
+        if (!h) { snprintf(out, sizeof out, "%s is missing (%s)", need[i].dll, need[i].from); return out; }
     }
     return NULL;
 }
@@ -94,11 +97,11 @@ static int load(void)
     char path[1024];
     snprintf(path, sizeof path, "%slibrashader.dll", base ? base : "");
     if (!SDL_GetPathInfo(path, NULL)) {
-        snprintf(L.why, sizeof L.why, "librashader.dll is not beside f117a.exe (setup can download it)");
+        snprintf(L.why, sizeof L.why, "librashader.dll is not beside f117a.exe (setup installs it)");
         return 0;
     }
     const char *missing = missing_runtime();
-    if (missing) { snprintf(L.why, sizeof L.why, "librashader.dll cannot load: %s", missing); return 0; }
+    if (missing) { snprintf(L.why, sizeof L.why, "%s", missing); return 0; }
     wchar_t wpath[1024];
     if (!MultiByteToWideChar(CP_UTF8, 0, path, -1, wpath, 1024) ||
         !LoadLibraryExW(wpath, NULL, LOAD_WITH_ALTERED_SEARCH_PATH)) {
@@ -183,7 +186,7 @@ rashader *rashader_open(SDL_Renderer *ren, const char *preset_path, char *why, s
     }
     uint32_t passes = 0;
     if (!L.libra.d3d12_filter_chain_get_active_pass_count(&s->chain, &passes)) s->passes = (int)passes;
-    fprintf(stderr, "[shader] loaded %s: %d passes, %d parameters, compiled in %.0f ms (%s)\n", preset_path, s->passes, s->nparams,
+    fprintf(stderr, "[shader] loaded %s: %d pass(es), %d parameters, compiled in %.0f ms (%s)\n", preset_path, s->passes, s->nparams,
             (double)(SDL_GetTicksNS() - t0) / 1e6, L.why);
     snprintf(why, why_n, "%d passes", s->passes);
     return s;
@@ -219,6 +222,7 @@ void rashader_close(rashader *s)
     drop_output(s);
     drop_input(s);
     drop_readback(s);
+    for (int i = 0; i < RASHADER_LEVELS; i++) if (s->lv[i].t) SDL_ReleaseGPUTexture(s->dev, s->lv[i].t);
     SDL_free(s);
 }
 
@@ -273,27 +277,47 @@ static int ensure_output(rashader *s, int w, int h)
     return 1;
 }
 
-SDL_Texture *rashader_frame(rashader *s, const uint32_t *xrgb, int w, int h, int out_w, int out_h)
+/* The virtual-resolution chain: successive 2x linear blits are exact box filters, the last one a smaller step. Returns the
+ * texture the preset reads (a texture of this module's, never the caller's) and its size. */
+static SDL_GPUTexture *virtual_source(rashader *s, SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *src, int sw, int sh, int *ow, int *oh)
 {
-    if (!s || !xrgb || w <= 0 || h <= 0 || out_w <= 0 || out_h <= 0) return NULL;
-    if (!ensure_input(s, w, h) || !ensure_output(s, out_w, out_h)) return NULL;
-    uint32_t *dst = (uint32_t *)SDL_MapGPUTransferBuffer(s->dev, s->in_buf, true);
-    if (!dst) { fail(s, "the shader's upload"); return NULL; }
-    const size_t n = (size_t)w * h;
-    for (size_t i = 0; i < n; i++) dst[i] = xrgb[i] | 0xFF000000u;    /* XRGB has no alpha; presets may read it */
-    SDL_UnmapGPUTransferBuffer(s->dev, s->in_buf);
-    SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(s->dev);   /* its own: librashader binds its own descriptor heaps */
-    if (!cmd) { fail(s, "the shader's command buffer"); return NULL; }
-    SDL_GPUCopyPass *cp = SDL_BeginGPUCopyPass(cmd);
-    SDL_GPUTextureTransferInfo src; memset(&src, 0, sizeof src);
-    src.transfer_buffer = s->in_buf; src.pixels_per_row = (Uint32)w; src.rows_per_layer = (Uint32)h;
-    SDL_GPUTextureRegion reg; memset(&reg, 0, sizeof reg);
-    reg.texture = s->in_tex; reg.w = (Uint32)w; reg.h = (Uint32)h; reg.d = 1;
-    SDL_UploadToGPUTexture(cp, &src, &reg, false);
-    SDL_EndGPUCopyPass(cp);
+    int th = s->virt_h > 0 && s->virt_h < sh ? s->virt_h : sh;
+    int tw = (int)SDL_lroundf((float)th * (float)sw / (float)sh);
+    if (tw < 1) tw = 1;
+    SDL_GPUTexture *cur = src;
+    int cw = sw, ch = sh, level = 0;
+    while (cw != tw || ch != th) {
+        int nw = cw / 2 >= tw ? cw / 2 : tw, nh = ch / 2 >= th ? ch / 2 : th;
+        if (level >= RASHADER_LEVELS) break;
+        if (!s->lv[level].t || s->lv[level].w != nw || s->lv[level].h != nh) {
+            if (s->lv[level].t) { SDL_WaitForGPUIdle(s->dev); SDL_ReleaseGPUTexture(s->dev, s->lv[level].t); }
+            SDL_GPUTextureCreateInfo ti;
+            memset(&ti, 0, sizeof ti);
+            ti.type = SDL_GPU_TEXTURETYPE_2D; ti.format = SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM;
+            ti.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER | SDL_GPU_TEXTUREUSAGE_COLOR_TARGET; ti.width = (Uint32)nw; ti.height = (Uint32)nh;
+            ti.layer_count_or_depth = 1; ti.num_levels = 1; ti.sample_count = SDL_GPU_SAMPLECOUNT_1;
+            s->lv[level].t = SDL_CreateGPUTexture(s->dev, &ti);
+            s->lv[level].w = nw; s->lv[level].h = nh;
+            if (!s->lv[level].t) return NULL;
+        }
+        SDL_GPUBlitInfo bi;
+        memset(&bi, 0, sizeof bi);
+        bi.source.texture = cur; bi.source.w = (Uint32)cw; bi.source.h = (Uint32)ch;
+        bi.destination.texture = s->lv[level].t; bi.destination.w = (Uint32)nw; bi.destination.h = (Uint32)nh;
+        bi.load_op = SDL_GPU_LOADOP_DONT_CARE; bi.filter = SDL_GPU_FILTER_LINEAR;
+        SDL_BlitGPUTexture(cmd, &bi);
+        cur = s->lv[level].t; cw = nw; ch = nh; level++;
+    }
+    *ow = cw; *oh = ch;
+    return cur;
+}
+
+/* Run the preset on `in` (a texture of this module's, w x h) into the output; the command buffer is submitted here. */
+static SDL_Texture *run_chain(rashader *s, SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *in, int out_w, int out_h)
+{
     ID3D12GraphicsCommandList *list = (ID3D12GraphicsCommandList *)L.list(cmd);
-    ID3D12Resource *in_res = (ID3D12Resource *)L.texture(s->in_tex), *out_res = (ID3D12Resource *)L.texture(s->out_tex);
-    L.barrier(cmd, s->in_tex, ST_ALL_SHADER_RESOURCE, ST_PIXEL_SHADER_RESOURCE);
+    ID3D12Resource *in_res = (ID3D12Resource *)L.texture(in), *out_res = (ID3D12Resource *)L.texture(s->out_tex);
+    L.barrier(cmd, in, ST_ALL_SHADER_RESOURCE, ST_PIXEL_SHADER_RESOURCE);
     L.barrier(cmd, s->out_tex, ST_ALL_SHADER_RESOURCE, ST_RENDER_TARGET);
     libra_image_d3d12_t in_img, out_img;
     memset(&in_img, 0, sizeof in_img); memset(&out_img, 0, sizeof out_img);
@@ -312,7 +336,7 @@ SDL_Texture *rashader_frame(rashader *s, const uint32_t *xrgb, int w, int h, int
     s->last_ns = now;
     libra_error_t err = (in_res && out_res && list) ? L.libra.d3d12_filter_chain_frame(&s->chain, list, s->frame_count++, in_img, out_img, &vp, NULL, &fo) : NULL;
     L.barrier(cmd, s->out_tex, ST_RENDER_TARGET, ST_ALL_SHADER_RESOURCE);
-    L.barrier(cmd, s->in_tex, ST_PIXEL_SHADER_RESOURCE, ST_ALL_SHADER_RESOURCE);
+    L.barrier(cmd, in, ST_PIXEL_SHADER_RESOURCE, ST_ALL_SHADER_RESOURCE);
     SDL_SubmitGPUCommandBuffer(cmd);
     if (err || !in_res || !out_res || !list) {
         if (!s->failed_logged) {
@@ -326,6 +350,65 @@ SDL_Texture *rashader_frame(rashader *s, const uint32_t *xrgb, int w, int h, int
     }
     return s->out_view;
 }
+
+SDL_Texture *rashader_frame(rashader *s, const uint32_t *xrgb, int w, int h, int out_w, int out_h)
+{
+    if (!s || !xrgb || w <= 0 || h <= 0 || out_w <= 0 || out_h <= 0) return NULL;
+    if (!ensure_input(s, w, h) || !ensure_output(s, out_w, out_h)) return NULL;
+    uint32_t *dst = (uint32_t *)SDL_MapGPUTransferBuffer(s->dev, s->in_buf, true);
+    if (!dst) { fail(s, "the shader's upload"); return NULL; }
+    const size_t n = (size_t)w * h;
+    for (size_t i = 0; i < n; i++) dst[i] = xrgb[i] | 0xFF000000u;    /* XRGB has no alpha; presets may read it */
+    SDL_UnmapGPUTransferBuffer(s->dev, s->in_buf);
+    SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(s->dev);   /* its own: librashader binds its own descriptor heaps */
+    if (!cmd) { fail(s, "the shader's command buffer"); return NULL; }
+    SDL_GPUCopyPass *cp = SDL_BeginGPUCopyPass(cmd);
+    SDL_GPUTextureTransferInfo src; memset(&src, 0, sizeof src);
+    src.transfer_buffer = s->in_buf; src.pixels_per_row = (Uint32)w; src.rows_per_layer = (Uint32)h;
+    SDL_GPUTextureRegion reg; memset(&reg, 0, sizeof reg);
+    reg.texture = s->in_tex; reg.w = (Uint32)w; reg.h = (Uint32)h; reg.d = 1;
+    SDL_UploadToGPUTexture(cp, &src, &reg, false);
+    SDL_EndGPUCopyPass(cp);
+    int vw = w, vh = h;
+    SDL_GPUTexture *in = virtual_source(s, cmd, s->in_tex, w, h, &vw, &vh);
+    if (!in) { SDL_SubmitGPUCommandBuffer(cmd); fail(s, "the shader's virtual picture"); return NULL; }
+    return run_chain(s, cmd, in, out_w, out_h);
+}
+
+SDL_Texture *rashader_frame_gpu(rashader *s, SDL_Texture *picture, int w, int h, int out_w, int out_h)
+{
+    if (!s || !picture || w <= 0 || h <= 0 || out_w <= 0 || out_h <= 0) return NULL;
+    SDL_GPUTexture *src = (SDL_GPUTexture *)SDL_GetPointerProperty(SDL_GetTextureProperties(picture), SDL_PROP_TEXTURE_GPU_TEXTURE_POINTER, NULL);
+    if (!src || !ensure_output(s, out_w, out_h)) return NULL;
+    SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(s->dev);
+    if (!cmd) { fail(s, "the shader's command buffer"); return NULL; }
+    int vw = w, vh = h;
+    SDL_GPUTexture *in = NULL;
+    /* always through a texture of this module's: the preset needs its input in a state only a texture of ours is known to be in */
+    in = virtual_source(s, cmd, src, w, h, &vw, &vh);
+    if (in == src) {   /* no step was needed: copy once */
+        SDL_GPUBlitInfo bi; memset(&bi, 0, sizeof bi);
+        if (!s->lv[0].t || s->lv[0].w != w || s->lv[0].h != h) {
+            if (s->lv[0].t) { SDL_WaitForGPUIdle(s->dev); SDL_ReleaseGPUTexture(s->dev, s->lv[0].t); }
+            SDL_GPUTextureCreateInfo ti; memset(&ti, 0, sizeof ti);
+            ti.type = SDL_GPU_TEXTURETYPE_2D; ti.format = SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM;
+            ti.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER | SDL_GPU_TEXTUREUSAGE_COLOR_TARGET; ti.width = (Uint32)w; ti.height = (Uint32)h;
+            ti.layer_count_or_depth = 1; ti.num_levels = 1; ti.sample_count = SDL_GPU_SAMPLECOUNT_1;
+            s->lv[0].t = SDL_CreateGPUTexture(s->dev, &ti); s->lv[0].w = w; s->lv[0].h = h;
+        }
+        if (s->lv[0].t) {
+            bi.source.texture = src; bi.source.w = (Uint32)w; bi.source.h = (Uint32)h;
+            bi.destination.texture = s->lv[0].t; bi.destination.w = (Uint32)w; bi.destination.h = (Uint32)h;
+            bi.load_op = SDL_GPU_LOADOP_DONT_CARE; bi.filter = SDL_GPU_FILTER_NEAREST;
+            SDL_BlitGPUTexture(cmd, &bi);
+            in = s->lv[0].t;
+        } else in = NULL;
+    }
+    if (!in) { SDL_SubmitGPUCommandBuffer(cmd); fail(s, "the shader's virtual picture"); return NULL; }
+    return run_chain(s, cmd, in, out_w, out_h);
+}
+
+void rashader_set_virtual_lines(rashader *s, int lines) { if (s) s->virt_h = lines > 0 ? lines : 0; }
 
 int rashader_param_count(const rashader *s) { return s ? s->nparams : 0; }
 const rashader_param *rashader_param_at(const rashader *s, int i) { return s && i >= 0 && i < s->nparams ? &s->params[i] : NULL; }
@@ -399,6 +482,8 @@ int rashader_available(char *why, size_t why_n) { if (why && why_n) snprintf(why
 rashader *rashader_open(SDL_Renderer *ren, const char *p, char *why, size_t n) { (void)ren; (void)p; rashader_available(why, n); return NULL; }
 void rashader_close(rashader *s) { (void)s; }
 SDL_Texture *rashader_frame(rashader *s, const uint32_t *x, int w, int h, int ow, int oh) { (void)s; (void)x; (void)w; (void)h; (void)ow; (void)oh; return NULL; }
+SDL_Texture *rashader_frame_gpu(rashader *s, SDL_Texture *p, int w, int h, int ow, int oh) { (void)s; (void)p; (void)w; (void)h; (void)ow; (void)oh; return NULL; }
+void rashader_set_virtual_lines(rashader *s, int lines) { (void)s; (void)lines; }
 int rashader_param_count(const rashader *s) { (void)s; return 0; }
 const rashader_param *rashader_param_at(const rashader *s, int i) { (void)s; (void)i; return NULL; }
 int rashader_set_param(rashader *s, int i, float v) { (void)s; (void)i; (void)v; return 0; }

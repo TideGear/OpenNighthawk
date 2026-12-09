@@ -841,6 +841,7 @@ static SDL_GPURenderState *g_crt_gpu_state;
  * --shader-params "name=value;name=value" sets its parameters. It replaces the built-in CRT while it runs. */
 static rashader *g_rashader;
 static char g_shader_path[1024], g_shader_params[2048];
+static int g_shader_lines;                   /* --shader-lines N: a detailed picture is box-filtered down to N lines before the preset (0: as it is) */
 static int g_shader_used;                   /* the last picture went through the preset (the Tab shot reads it back) */
 static void shader_apply_params(void)
 {
@@ -862,6 +863,7 @@ static void shader_init(SDL_Renderer *ren)
     g_rashader = rashader_open(ren, g_shader_path, why, sizeof why);
     if (!g_rashader) { fprintf(stderr, "[shader] RetroArch preset off: %s\n", why); return; }
     if (g_crt || g_crt_mask || g_crt_glow || g_crt_curve > 0) fprintf(stderr, "[shader] the built-in CRT effect is off while the RetroArch preset runs\n");
+    rashader_set_virtual_lines(g_rashader, g_shader_lines);
     shader_apply_params();
 }
 
@@ -1779,6 +1781,114 @@ static int bind_detect(int active, int mode, int skip_pad0, jm_source *out)
     return 0;
 }
 
+/* The settings menu's RetroArch shader screen (shadermenu.h): the host lists folders, loads and turns off presets, and applies slider moves. */
+static void joy_save(const char *settings_path, const char *key, const char *value);
+typedef struct { shadermenu *m; } shader_list_ctx;
+static SDL_EnumerationResult shader_list_cb(void *ud, const char *dirname, const char *fname)
+{
+    shadermenu *m = ((shader_list_ctx *)ud)->m;
+    char full[SM_PATH + SM_NAME];
+    const size_t dl = strlen(dirname);
+    snprintf(full, sizeof full, "%s%s%s", dirname, dl && (dirname[dl - 1] == '/' || dirname[dl - 1] == '\\') ? "" : "/", fname);
+    SDL_PathInfo info;
+    if (!SDL_GetPathInfo(full, &info)) return SDL_ENUM_CONTINUE;
+    const size_t fl = strlen(fname);
+    const int dir = info.type == SDL_PATHTYPE_DIRECTORY;
+    if (!dir && !(fl > 7 && !SDL_strcasecmp(fname + fl - 7, ".slangp"))) return SDL_ENUM_CONTINUE;
+    if (fname[0] == '.' || fl >= SM_NAME) return SDL_ENUM_CONTINUE;
+    shadermenu_add_entry(m, fname, dir);
+    return SDL_ENUM_CONTINUE;
+}
+static int shader_entry_cmp(const void *a, const void *b) { return SDL_strcasecmp((const char *)a, (const char *)b); }
+static void shader_list_dir(shadermenu *m)
+{
+    shadermenu_clear_entries(m);
+    shader_list_ctx ctx = { m };
+    SDL_EnumerateDirectory(m->dir, shader_list_cb, &ctx);
+    /* folders first, then presets, each by name (the entries are sorted with a flag in front, then split again) */
+    struct { char key[SM_NAME + 2]; } sorted[SM_MAX_ENTRIES];
+    for (int i = 0; i < m->nentries; i++) snprintf(sorted[i].key, sizeof sorted[i].key, "%c%s", m->eisdir[i] ? '0' : '1', m->ename[i]);
+    qsort(sorted, (size_t)m->nentries, sizeof sorted[0], shader_entry_cmp);
+    const int n = m->nentries;
+    m->nentries = 0;
+    for (int i = 0; i < n; i++) shadermenu_add_entry(m, sorted[i].key + 1, sorted[i].key[0] == '0');
+    m->list_want = 0;
+}
+static void shader_menu_params(shadermenu *m)
+{
+    shadermenu_clear_params(m);
+    for (int i = 0; g_rashader && i < rashader_param_count(g_rashader); i++) {
+        const rashader_param *p = rashader_param_at(g_rashader, i);
+        shadermenu_add_param(m, p->name, p->desc, p->initial, p->minimum, p->maximum, p->step, p->value);
+    }
+}
+static void shader_menu_service(SDL_Renderer *ren, settings_state *set, const char *settings_path)
+{
+    shadermenu *m = &set->sm;
+    if (m->prep) {
+        m->prep = 0;
+        snprintf(m->preset, sizeof m->preset, "%s", g_shader_path);
+        for (char *c = m->preset; *c; c++) if (*c == '\\') *c = '/';
+        char start[SM_PATH] = "";
+        if (m->preset[0]) { snprintf(start, sizeof start, "%s", m->preset); char *sl = strrchr(start, '/'); if (sl) *sl = 0; }
+        if (!start[0] && m->dir[0]) snprintf(start, sizeof start, "%s", m->dir);
+        if (!start[0]) {   /* where a player keeps RetroArch's shaders */
+            const char *appdata = getenv("APPDATA");
+            char cand[4][SM_PATH];
+            snprintf(cand[0], SM_PATH, "%s/RetroArch/shaders/shaders_slang", appdata ? appdata : "");
+            snprintf(cand[1], SM_PATH, "%s/RetroArch/shaders", appdata ? appdata : "");
+            snprintf(cand[2], SM_PATH, "C:/RetroArch-Win64/shaders/shaders_slang");
+            snprintf(cand[3], SM_PATH, "C:/RetroArch/shaders/shaders_slang");
+            for (int i = 0; i < 4 && !start[0]; i++) { SDL_PathInfo pi; if (cand[i][0] != '/' && SDL_GetPathInfo(cand[i], &pi) && pi.type == SDL_PATHTYPE_DIRECTORY) snprintf(start, sizeof start, "%s", cand[i]); }
+        }
+        if (!start[0]) { const char *base = SDL_GetBasePath(); snprintf(start, sizeof start, "%s", base ? base : "C:/"); }
+        for (char *c = start; *c; c++) if (*c == '\\') *c = '/';
+        { size_t n = strlen(start); while (n > 3 && start[n - 1] == '/') start[--n] = 0; }
+        snprintf(m->dir, sizeof m->dir, "%s", start);
+        shader_menu_params(m);
+        char why[160] = "";
+        if (!g_rashader) rashader_available(why, sizeof why);
+        if (!g_gpu_present) snprintf(m->status, sizeof m->status, "Needs the GPU renderer: this window does not use it.");
+        else if (g_rashader) snprintf(m->status, sizeof m->status, "In use: %d pass%s, %d settings.%s", rashader_pass_count(g_rashader), rashader_pass_count(g_rashader) == 1 ? "" : "es", rashader_param_count(g_rashader), (g_remaster || g_replay == 2) && g_shader_lines <= 0 ? " Shown on the Original picture; Enhanced and Remastered are on trial." : "");
+        else snprintf(m->status, sizeof m->status, "%s", g_shader_path[0] ? "The preset did not load; see the log." : (why[0] && strncmp(why, "librashader ABI", 15) ? why : "Choose a preset to start."));
+    }
+    if (m->list_want) shader_list_dir(m);
+    if (m->off_req) {
+        m->off_req = 0;
+        if (g_rashader) { rashader_close(g_rashader); g_rashader = NULL; }
+        g_shader_path[0] = 0; g_shader_params[0] = 0;
+        shadermenu_clear_params(m);
+        shadermenu_set_status(m, "Off: the plain picture is shown.");
+    }
+    if (m->load_req) {
+        m->load_req = 0;
+        char why[300];
+        if (g_rashader) { rashader_close(g_rashader); g_rashader = NULL; }
+        snprintf(g_shader_path, sizeof g_shader_path, "%s", m->load_path);
+        g_shader_params[0] = 0;
+        g_rashader = g_gpu_present ? rashader_open(ren, g_shader_path, why, sizeof why) : NULL;
+        if (!g_gpu_present) snprintf(why, sizeof why, "Needs the GPU renderer: this window does not use it.");
+        if (g_rashader) rashader_set_virtual_lines(g_rashader, g_shader_lines);
+        snprintf(m->preset, sizeof m->preset, "%s", m->load_path);
+        shader_menu_params(m);
+        if (g_rashader) snprintf(m->status, sizeof m->status, "Loaded: %d pass%s, %d settings.%s", rashader_pass_count(g_rashader), rashader_pass_count(g_rashader) == 1 ? "" : "es", rashader_param_count(g_rashader), (g_remaster || g_replay == 2) && g_shader_lines <= 0 ? " Shown on the Original picture; Enhanced and Remastered are on trial." : "");
+        else { snprintf(m->status, sizeof m->status, "Not loaded: %s", why); g_shader_path[0] = 0; }
+    }
+    if (m->param_req) {
+        const int i = m->param_req - 1;
+        m->param_req = 0;
+        if (g_rashader && i >= 0 && i < m->nparams) rashader_set_param(g_rashader, i, m->pval[i]);
+    }
+    if (m->closed) {
+        m->closed = 0;
+        char list[2048];
+        shadermenu_format_params(m, list, sizeof list);
+        snprintf(g_shader_params, sizeof g_shader_params, "%s", list);
+        joy_save(settings_path, "shader", g_rashader ? g_shader_path : NULL);
+        joy_save(settings_path, "shader-params", g_rashader && list[0] ? list : NULL);
+    }
+}
+
 /* One f117a.ini key written now (NULL removes it), as the controller keys are. */
 static void joy_save(const char *settings_path, const char *key, const char *value)
 {
@@ -2649,6 +2759,7 @@ int main(int argc, char **argv)
             i++;
         }
         else if (!strcmp(a, "--shader") && v) { snprintf(g_shader_path, sizeof g_shader_path, "%s", v); i++; }
+        else if (!strcmp(a, "--shader-lines") && v) { g_shader_lines = atoi(v); if (g_shader_lines < 0) g_shader_lines = 0; i++; }
         else if (!strcmp(a, "--shader-params") && v) { snprintf(g_shader_params, sizeof g_shader_params, "%s", v); i++; }
         else if (!strcmp(a, "--crt-lines") && v) {
             if (!strcmp(v, "200") || !strcmp(v, "240") || !strcmp(v, "400") || !strcmp(v, "480")) g_crt_lines = atoi(v);
@@ -2914,7 +3025,7 @@ int main(int argc, char **argv)
                 "             [--presentation original|enhanced|remastered] [--fixes original|recommended|custom] [--sound ask|adlib|roland|speaker] [--watch latest|SESSION] [--seek SECONDS]\n"
                 "             [--draw-distance maximum|far|near|original|N] [--dot-distance original|near|far|maximum] [--far-light-size original|perspective] [--map-marker-size N] [--map-marker-angle N] [--pick-order exact|fast] [--remaster-view wide|4:3] [--model-detail full|original]\n"
                 "             [--crt] [--crt-scanlines 0|25|50|75|100] [--crt-lines 200|240|400|480] [--crt-beam sharp|soft|bloom]\n"
-                "             [--crt-mask] [--crt-mask-type aperture|slot|shadow] [--crt-brightness 100|115|130|145] [--crt-glow] [--crt-curve off|subtle|medium] [--shader PRESET.slangp] [--shader-params \"name=value;...\"]\n"
+                "             [--crt-mask] [--crt-mask-type aperture|slot|shadow] [--crt-brightness 100|115|130|145] [--crt-glow] [--crt-curve off|subtle|medium] [--shader PRESET.slangp] [--shader-lines N] [--shader-params \"name=value;...\"]\n"
                 "             [--colourblind off|protanopia|deuteranopia|tritanopia] [--subtitles]\n"
 "             [--subtitle-size auto|normal] [--subtitle-position bottom|top] [--screenshot-note yes|no]\n"
                 "             [--screenshots DIR] [--mac-sounds DIR] [--music-source default|mac|dos] [--sound-source default|mac|dos] [--adlib-effects | --no-adlib-effects]\n"
@@ -3658,7 +3769,7 @@ int main(int argc, char **argv)
                     tabs_on = 1; switch_to_settings = 1; esc_swallow = 1;                   /* ` in flight: the menu, on its Settings tab */
                 }
                 if (down && tabs_on && ev.key.scancode == SDL_SCANCODE_TAB) {              /* Tab: the other tab (not from inside a sub-screen) */
-                    if (g_set.open && g_set.page==SETTINGS_MAIN && !g_set.picker && !g_set.flight_picker && !g_set.text_picker && !g_set.bind_target) {
+                    if (g_set.open && g_set.page==SETTINGS_MAIN && !g_set.picker && !g_set.flight_picker && !g_set.text_picker && !g_set.sm.open && !g_set.bind_target) {
                         settings_key_event(&g_set, SKEY_ESC);                              /* close Settings without saving, keep the pause */
                         SDL_StopTextInput(win);
                         if (menu_paused) { paused_ns += SDL_GetTicksNS() - pause_began; paused = 0; menu_paused = 0; }
@@ -3956,6 +4067,7 @@ int main(int argc, char **argv)
             }
         }
         if (!running) break;
+        if (g_set.open) shader_menu_service(ren, &g_set, settings_path);
 
         /* The analog stick on the game port: axes 0..255, buttons (controls.h: dead zone, inversion, fire buttons). */
         {
@@ -4939,7 +5051,7 @@ int main(int argc, char **argv)
                 if (shake_px) { for (int r = 0; r < h; r++) { memcpy(shake_px + (size_t)r * w, px + (size_t)r * w + sh_px, (size_t)(w - sh_px) * 4); memset(shake_px + (size_t)r * w + (w - sh_px), 0, (size_t)sh_px * 4); } px = shake_px; }
             }
             int shot_w = w, shot_h = h;
-            if (g_shader_used && g_rashader && show == tex && !rashader_read(g_rashader, &px, &shot_w, &shot_h)) { shot_w = w; shot_h = h; }   /* what the window shows: the preset's last output */
+            if (g_shader_used && g_rashader && !rashader_read(g_rashader, &px, &shot_w, &shot_h)) { shot_w = w; shot_h = h; }   /* what the window shows: the preset's last output */
             SDL_Surface *sf = SDL_CreateSurfaceFrom(shot_w, shot_h, SDL_PIXELFORMAT_XRGB8888, (void *)px, shot_w * 4);
             const int ok = sf && (legacy ? SDL_SaveBMP(sf, path) : SDL_SavePNG(sf, path));
             if (sf) SDL_DestroySurface(sf);
@@ -4961,9 +5073,12 @@ int main(int argc, char **argv)
         g_shader_used = 0;
         if (g_setup_hide && !g_set.open) {
             /* SETUP is being answered for the player: its text and calibration screens are not shown */
-        } else if (g_rashader && show == tex && !wide &&
-                   (shader_tex = rashader_frame(g_rashader, crt_view_cpu(pixels, w, h, 0), w, h, (int)SDL_lroundf(dstv.w), (int)SDL_lroundf(dstv.h))) != NULL) {
-            /* the RetroArch preset, Original picture: drawn 1:1 into the picture's place */
+        } else if (g_rashader && (g_shader_lines > 0 || (!WIDE_IS(show) && show != tex_fine)) &&   /* Enhanced and Remastered only on trial (--shader-lines) */
+                   (shader_tex = WIDE_IS(show) ? ((g_gpu && gpu_tex_mode() == 1)
+                                                      ? rashader_frame_gpu(g_rashader, show, w, h, (int)SDL_lroundf(dstv.w), (int)SDL_lroundf(dstv.h))
+                                                      : rashader_frame(g_rashader, g_wpix, w, h, (int)SDL_lroundf(dstv.w), (int)SDL_lroundf(dstv.h)))
+                                             : rashader_frame(g_rashader, crt_view_cpu(show == tex_fine ? fine_pixels : pixels, w, h, 0), w, h, (int)SDL_lroundf(dstv.w), (int)SDL_lroundf(dstv.h))) != NULL) {
+            /* the RetroArch preset, whichever picture is shown: drawn 1:1 into the picture's place */
             SDL_FRect at = { SDL_roundf(dstv.x), SDL_roundf(dstv.y), SDL_roundf(dstv.w), SDL_roundf(dstv.h) };
             SDL_RenderTexture(ren, shader_tex, NULL, &at);
             g_shader_used = 1;

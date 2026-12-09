@@ -72,6 +72,24 @@ int main(void)
         CHECK(lit > 20000 && !outside);
     }
     free(px);
+    for (int page = 0; page < KEYREF_PAGES; page++) {   /* every text fits where it is drawn (as the settings test checks its own) */
+        int n, lines = 0;
+        const keyref_row *rows = keyref_rows(page, &n);
+        CHECK(32 + (n - 1) * 18 + 16 <= 372 - 54);          /* the last row ends above the note */
+        for (int i = 0; i < n; i++) {
+            if (rows[i].what) { CHECK(strlen(rows[i].what) <= KEYREF_WHAT_CHARS); CHECK(strlen(rows[i].keys) <= 42); }
+            else CHECK(strlen(rows[i].keys) <= 66);
+        }
+        for (const char *t = keyref_note(page); *t; lines++) {   /* the renderer's wrap: up to 66 columns, back to a space */
+            int len = (int)strlen(t) > 66 ? 66 : (int)strlen(t);
+            if (t[len]) while (len > 0 && t[len] != ' ') len--;
+            if (len <= 0) len = 66;
+            t += len;
+            while (*t == ' ') t++;
+        }
+        if (lines > 2) printf("page %d note takes %d lines: %s\n", page, lines, keyref_note(page));
+        CHECK(lines <= 2);
+    }
     puts("key reference passes");
     return 0;
 }

@@ -10,6 +10,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include "shadermenu.h"
 
 typedef struct {
     const char *key;               /* the f117a.ini key */
@@ -27,7 +28,8 @@ typedef enum { SKEY_UP, SKEY_DOWN, SKEY_LEFT, SKEY_RIGHT, SKEY_ENTER, SKEY_ESC, 
 
 #define SETTINGS_TEXTS 5             /* the folders the Folders screen edits: the game's, the MT-32 ROMs', the Mac recordings', the save folder, the screenshots folder */
 #define SETTINGS_TEXT_MAX 260
-enum { SETTINGS_MAIN, SETTINGS_AUDIO, SETTINGS_ADVANCED, SETTINGS_VIDEO, SETTINGS_CONTROLS };
+/* The pages. SETTINGS_VIDEO is the Display page (the name is kept for the code that uses it). */
+enum { SETTINGS_MAIN, SETTINGS_AUDIO, SETTINGS_ADVANCED, SETTINGS_VIDEO, SETTINGS_CONTROLS, SETTINGS_FILTERS, SETTINGS_WORLD, SETTINGS_TEXT };
 
 /* The Controls page's press-to-bind rows (menu row NDEFS + SETTINGS_BIND_ROW + code); the host does the waiting. */
 enum { SBIND_STICK_X, SBIND_STICK_Y, SBIND_THROTTLE, SBIND_FIRE1, SBIND_FIRE2, SBIND_GEAR, SBIND_FLAPS, SBIND_BRAKES,
@@ -36,6 +38,12 @@ enum { SBIND_STICK_X, SBIND_STICK_Y, SBIND_THROTTLE, SBIND_FIRE1, SBIND_FIRE2, S
 /* The main page's Quit OpenNighthawk row (menu row NDEFS + SETTINGS_QUIT_ROW): edits are dropped, as at Close, and the
  * host quits (controller-only exit, docs/controllers.md). */
 #define SETTINGS_QUIT_ROW (SETTINGS_BIND_ROW + SETTINGS_BINDS)
+/* The Video page's RetroArch shader row (menu row NDEFS + SETTINGS_SHADER_ROW): opens the shader screen (shadermenu.h). */
+#define SETTINGS_SHADER_ROW (SETTINGS_QUIT_ROW + 1)
+/* The main page's links to the Picture filters, World detail and Text and messages pages. */
+#define SETTINGS_FILTERS_ROW (SETTINGS_SHADER_ROW + 1)
+#define SETTINGS_WORLD_ROW (SETTINGS_SHADER_ROW + 2)
+#define SETTINGS_TEXT_ROW (SETTINGS_SHADER_ROW + 3)
 
 typedef struct {
     int open;
@@ -76,6 +84,7 @@ typedef struct {
     char text_val[SETTINGS_TEXTS][SETTINGS_TEXT_MAX];    /* what the screen shows */
     char text_saved[SETTINGS_TEXTS][SETTINGS_TEXT_MAX];  /* what the file holds */
     char text_old[SETTINGS_TEXT_MAX];                    /* the row's value before this edit, for Esc */
+    shadermenu sm;                 /* the RetroArch shader screen: preset browser and parameter sliders */
 } settings_state;
 
 /* the table and its length */
@@ -133,6 +142,13 @@ const char *settings_value(const settings_state *s, int i);
 /* Draw the menu into an ARGB buffer (w*h, w >= 400, h >= 280), over whatever it holds: a dark panel
  * centred, 8x16 text. */
 void settings_render(const settings_state *s, uint32_t *pixels, int w, int h);
+/* 8x16 text, for the screens drawn by other modules (shadermenu.c) */
+void settings_text_at(uint32_t *pixels, int w, int h, int x, int y, const char *text, uint32_t color);
+/* How many lines text takes word-wrapped at `columns` (the menu's help text has 5 lines of 46), and the help of action row i (row NDEFS + i). */
+int settings_text_lines(const char *text, int columns);
+const char *settings_action_help(int action);
+/* Word-wrapped text: at most `lines` lines of `columns` characters. */
+void settings_wrapped_at(uint32_t *pixels, int w, int h, int x, int y, const char *text, int columns, int lines, uint32_t color);
 void settings_set_auto_scale(int n);     /* what Picture detail "auto" resolves to on this display (the menu shows it); 0 unknown */
 
 #endif
