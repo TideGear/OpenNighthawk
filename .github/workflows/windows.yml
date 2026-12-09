@@ -164,3 +164,37 @@ jobs:
         run: python tests/test_census_classify.py
       - name: Encoded static-code review validator
         run: python tests/test_encoded_code.py
+  zig-clang:
+    # Setup, and so RecompLauncher, builds with Zig's clang. It rejects code that MSVC only warns about: v2026.12.07-2 failed to
+    # install on observe.c because clang 16 and later make an implicit function declaration an error. Build the application the
+    # same way here, without the game's translated code (no game files are needed), so that class of error stops a commit.
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
+        with:
+          python-version: '3.12'
+      - name: Install Ninja
+        run: python -m pip install ninja
+      - name: Download the Zig compiler setup uses (pinned by checksum)
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'zig.zip'
+          Invoke-WebRequest -UseBasicParsing -Uri 'https://ziglang.org/download/0.14.1/zig-x86_64-windows-0.14.1.zip' -OutFile $zip
+          if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne '554f5378228923ffd558eac35e21af020c73789d87afeabf4bfd16f2e6feed2c') { throw 'Zig download checksum mismatch' }
+          Expand-Archive -LiteralPath $zip -DestinationPath $env:RUNNER_TEMP
+          "ZIG=$env:RUNNER_TEMP\zig-x86_64-windows-0.14.1\zig.exe" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Configure with Zig, as setup does
+        shell: pwsh
+        run: |
+          # setup removes Visual Studio from PATH so that Zig never sees MSVC headers
+          $env:PATH = (($env:PATH -split ';' | Where-Object { $_ -notmatch 'Microsoft Visual Studio|Windows Kits' }) -join ';')
+          cmake -S . -B build-zig -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_TOOLCHAIN_FILE=tools/cmake/zig-windows.cmake" "-DF117R_ZIG_EXECUTABLE=$env:ZIG" -DF117R_GEN_DIR= -DF117R_BUILD_APP=ON -DF117R_BUILD_TESTS=OFF
+      - name: Build the application with Zig's clang
+        shell: pwsh
+        run: |
+          $env:PATH = (($env:PATH -split ';' | Where-Object { $_ -notmatch 'Microsoft Visual Studio|Windows Kits' }) -join ';')
+          cmake --build build-zig --target f117a --parallel
