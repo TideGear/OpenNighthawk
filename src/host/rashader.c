@@ -184,6 +184,14 @@ rashader *rashader_open(SDL_Renderer *ren, const char *preset_path, char *why, s
         SDL_free(s);
         return NULL;
     }
+    /* The game's picture is never interlaced, but presets that guess from the line count (CRT-Royale: 289 to 576 lines) would
+     * light every other line of a 400-line virtual picture. Their switch starts off here; the player can still turn it on. */
+    for (int i = 0; i < s->nparams; i++)
+        if (!strcmp(s->params[i].name, "interlace_detect_toggle") && s->params[i].value != 0.0f &&
+            !L.libra.d3d12_filter_chain_set_param(&s->chain, s->params[i].name, 0.0f)) {
+            s->params[i].value = s->params[i].initial = 0.0f;
+            fprintf(stderr, "[shader] %s turned off: the game's picture is not interlaced\n", s->params[i].name);
+        }
     uint32_t passes = 0;
     if (!L.libra.d3d12_filter_chain_get_active_pass_count(&s->chain, &passes)) s->passes = (int)passes;
     fprintf(stderr, "[shader] loaded %s: %d pass(es), %d parameters, compiled in %.0f ms (%s)\n", preset_path, s->passes, s->nparams,
