@@ -84,6 +84,11 @@ int jm_pressed(const jm_source *s, int raw, int was_pressed);
 int jm_throttle_level(int lever, int previous_level);
 /* The key that moves the game's throttle `current` toward `target`: '=', '-', '+' (full) or '_' (none), 0 when there. */
 int jm_throttle_key(int current, int target);
+/* Whether to stop pressing: `key` is the next press, `last_key` the one before (0: none yet) and `unchanged` how many
+ * presses in a row left the game's throttle where it was. With engine damage the game caps the throttle every frame at
+ * a value its keys may not reach, so the presses would go back and forth or push against the cap: stop when the
+ * direction reverses, or after three presses that changed nothing (one dropped from a full keyboard buffer is retried). */
+int jm_throttle_stuck(int key, int last_key, int unchanged);
 
 /* The game's state of a switch, from VGAME's gear byte [A098] and switch byte [9B34]. */
 int jm_switch_state(int what, uint8_t gear, uint8_t switches);

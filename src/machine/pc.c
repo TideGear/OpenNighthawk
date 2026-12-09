@@ -782,7 +782,7 @@ static void io_write8(machine_t *m, uint16_t port, uint8_t v)
         wake(m);
         break;
     case 0x21:
-        if (m->pic_icw_step) { m->pic_icw_step--; if (m->pic_icw_step == 1 && 0) {} break; }
+        if (m->pic_icw_step) { m->pic_icw_step--; break; }
         m->pic_imr = v;
         wake(m);
         break;

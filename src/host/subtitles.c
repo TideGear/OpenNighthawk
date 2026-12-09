@@ -18,11 +18,6 @@ static const char *const WORD_NAME[SUB_WORDS] = {
 #define PHRASE_GAP_MS 1500          /* a word this long after the last starts a new line */
 #define SHOW_MS 2500                /* how long the line stays after its last word */
 
-const char *sub_word_name(int word)
-{
-    return word >= 0 && word < SUB_WORDS ? WORD_NAME[word] : "";
-}
-
 int sub_init(subtitles *s, const uint8_t *speech, size_t size)
 {
     memset(s, 0, sizeof *s);

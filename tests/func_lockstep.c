@@ -7527,7 +7527,7 @@ FL_NOINLINE static int fixture_chunk_00(fixture_ctx *fx)
         NW8(dg,cursor+8,NEXT());NW8(dg,cursor+9,NEXT());
         NW16(dg,cursor-2,NEXT());
         static const uint16_t keys[]={0,0x1000,0x4800,0x4B00,0x4D00,0x5000,0x5300,8,13,27,65,0xFFFF};
-        const uint16_t key=keys[(s-1)%12];
+        const uint16_t key=keys[(s+11)%12];   /* (s-1)%12 read keys[-1] at state 0 (its key is not used there: s&64 is 0) */
         NW16(dg,front?0xB306:0x55BC,(s&64)?key:keys[NEXT()%12]);
         NW16(dg,0xF600,NEXT()&1);NW16(dg,0xF602,NEXT()&1);
         const uint16_t table=(s%31==0 && seg[S_SS]==dg)?0xFFE0:0x1200;

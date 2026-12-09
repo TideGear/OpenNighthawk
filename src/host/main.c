@@ -1362,15 +1362,6 @@ static int draw_distance_units(const char *v)
     return *v && !*end && n >= 0 && n <= (1 << 26) ? (int)n : -1;
 }
 
-static void fill_bindings(settings_state *s)
-{
-    int row=0;
-    for(int id=1;id<SDL_SCANCODE_COUNT;id++) if(pc_scancode((SDL_Scancode)id) || id==SDL_SCANCODE_PAUSE) {
-        const SDL_Scancode target=remap_apply((SDL_Scancode)id);
-        settings_set_binding(s,row++,id,SDL_GetScancodeName((SDL_Scancode)id),target,SDL_GetScancodeName(target));
-    }
-    if(getenv("F117_SETTINGS_TRACE"))fprintf(stderr,"[settings-bindings] supported=%d listed=%d\n",row,s->key_count);
-}
 
 /* The Keys tab as the remapper: the next row of the page that has a default game key, from `from` in direction dir (or from if none). */
 static int keyref_step(int page, int from, int dir)
@@ -1630,7 +1621,7 @@ static uint16_t vgame_peek16(uint16_t off) { return (uint16_t)(vgame_peek8(off) 
  * that moves makes its setting pending; the key is pressed, the game's state read again, until they agree or a few
  * seconds pass (the gear does not move on the ground). Nothing happens while nothing moves, so the keyboard's
  * throttle and switch keys keep working. */
-static struct { int level, pending; uint64_t next_ns, give_up_ns; } g_thr = { -1, 0, 0, 0 };
+static struct { int level, pending, last_key, last_value, unchanged; uint64_t next_ns, give_up_ns; } g_thr = { -1, 0, 0, 0, 0, 0, 0 };
 static struct { int pressed, known, pending; uint64_t next_ns, give_up_ns; } g_swst[JM_MAX_SWITCHES];
 static int g_hotas_flight;                 /* VGAME's DS the state above belongs to */
 
@@ -1649,7 +1640,7 @@ static void hotas_tick(uint64_t now, int active)
         const int raw = src_raw(&g_jm.throttle, &present);
         if (present) {
             const int level = jm_throttle_level(jm_axis(&g_jm.throttle, raw), g_thr.level);
-            if (g_thr.level >= 0 && level != g_thr.level) { g_thr.pending = 1; g_thr.give_up_ns = now + 3000000000ull; }
+            if (g_thr.level >= 0 && level != g_thr.level) { g_thr.pending = 1; g_thr.last_key = 0; g_thr.unchanged = 0; g_thr.give_up_ns = now + 3000000000ull; }
             if (hotas_log() && level != g_thr.level) fprintf(stderr, "[hotas] clock=%llu throttle lever %d\n", (unsigned long long)H.m.cpu.icount, level);
             g_thr.level = level;
         }
@@ -1668,8 +1659,9 @@ static void hotas_tick(uint64_t now, int active)
     if (g_thr.pending && now >= g_thr.next_ns) {
         const int current = vgame_peek16(0x2E0A);          /* the throttle, 0..100 (VGAME 1F2D) */
         const int key = jm_throttle_key(current, g_thr.level);
-        if (!key || now > g_thr.give_up_ns) { g_thr.pending = 0; if (hotas_log()) fprintf(stderr, "[hotas] clock=%llu throttle settled game=%d lever=%d%s\n", (unsigned long long)H.m.cpu.icount, current, g_thr.level, key ? " (gave up)" : ""); }
-        else { pulse_start(key, now); g_thr.next_ns = now + 150000000ull; return; }
+        if (g_thr.last_key) g_thr.unchanged = current == g_thr.last_value ? g_thr.unchanged + 1 : 0;
+        if (!key || now > g_thr.give_up_ns || jm_throttle_stuck(key, g_thr.last_key, g_thr.unchanged)) { g_thr.pending = 0; if (hotas_log()) fprintf(stderr, "[hotas] clock=%llu throttle settled game=%d lever=%d%s\n", (unsigned long long)H.m.cpu.icount, current, g_thr.level, key ? " (gave up)" : ""); }
+        else { pulse_start(key, now); g_thr.last_key = key; g_thr.last_value = current; g_thr.next_ns = now + 150000000ull; return; }
     }
     for (int j = 0; j < g_jm.nswitches; j++) {
         if (!g_swst[j].pending || now < g_swst[j].next_ns) continue;
@@ -3361,13 +3353,7 @@ int main(int argc, char **argv)
                     const int d = dev_index(ev.jbutton.which);
                     if (d >= 0 && g_dev[d].pad) break;
                 }
-                if (g_set.open && g_set.padkey_stage == 1) {        /* Controller button as key: this is the button */
-                    g_set.padkey_button = ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ? ev.gbutton.button : ev.jbutton.button;
-                    if (g_set.padkey_button >= 0 && g_set.padkey_button <= 31) {
-                        g_set.padkey_stage = 2;
-                        snprintf(g_set.note, sizeof g_set.note, "Button %d", g_set.padkey_button);
-                    }
-                } else if (ref_open && ref_wait && dev_index(ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ? ev.gbutton.which : ev.jbutton.which) == 0 &&
+                if (ref_open && ref_wait && dev_index(ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ? ev.gbutton.which : ev.jbutton.which) == 0 &&
                            g_dev[0].pad) {                          /* the Keys tab: the first gamepad's button for this row's game key (others: bind_detect) */
                     const int button = ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ? ev.gbutton.button : ev.jbutton.button;
                     int n; const keyref_row *rows = keyref_rows(ref_page, &n);
@@ -3470,7 +3456,7 @@ int main(int argc, char **argv)
                     tabs_on = 1; switch_to_settings = 1; esc_swallow = 1;                   /* ` in flight: the menu, on its Settings tab */
                 }
                 if (down && tabs_on && ev.key.scancode == SDL_SCANCODE_TAB) {              /* Tab: the other tab (not from inside a sub-screen) */
-                    if (g_set.open && g_set.page==SETTINGS_MAIN && !g_set.key_picker && !g_set.picker && !g_set.flight_picker && !g_set.text_picker && !g_set.padkey_stage && !g_set.bind_target) {
+                    if (g_set.open && g_set.page==SETTINGS_MAIN && !g_set.picker && !g_set.flight_picker && !g_set.text_picker && !g_set.bind_target) {
                         settings_key_event(&g_set, SKEY_ESC);                              /* close Settings without saving, keep the pause */
                         SDL_StopTextInput(win);
                         if (menu_paused) { paused_ns += SDL_GetTicksNS() - pause_began; paused = 0; menu_paused = 0; }
@@ -3569,7 +3555,6 @@ int main(int argc, char **argv)
                         settings_mark_saved(&g_set, "map-marker-angle", g_marker_angle_choice);
                     }
                     fill_fix_picker(&g_set);
-                    fill_bindings(&g_set);
                     fill_flight_list(&g_set, save);
                     if (!paused) { paused = 1; pause_began = SDL_GetTicksNS(); menu_paused = 1; }
                     break;
@@ -3636,17 +3621,6 @@ int main(int argc, char **argv)
                             g_set.bind_target = 0; g_set.bind_stage = 0;
                             break;
                         }
-                        if (g_set.padkey_stage) {           /* Controller button as key: stage 1 waits for a button, stage 2 for this key */
-                            const SDL_Scancode psc = ev.key.scancode;
-                            if (psc == SDL_SCANCODE_ESCAPE) g_set.padkey_stage = 0;
-                            else if (g_set.padkey_stage == 2) {
-                                padkeys_set(g_set.padkey_button, psc);
-                                padkeys_save(settings_path);
-                                snprintf(g_set.note, sizeof g_set.note, "Button %d now presses %s", g_set.padkey_button, SDL_GetScancodeName(psc));
-                                g_set.padkey_stage = 0;
-                            }
-                            break;
-                        }
                         const SDL_Scancode sc = ev.key.scancode;
                         const int k = sc == SDL_SCANCODE_UP ? SKEY_UP : sc == SDL_SCANCODE_DOWN ? SKEY_DOWN :
                                       sc == SDL_SCANCODE_LEFT ? SKEY_LEFT : sc == SDL_SCANCODE_RIGHT ? SKEY_RIGHT :
@@ -3658,37 +3632,7 @@ int main(int argc, char **argv)
                             char *clip = SDL_GetClipboardText();
                             if (clip) { settings_text_input(&g_set, clip); SDL_free(clip); }
                         } else if (k >= 0) settings_key_event(&g_set, (settings_key)k);
-                        if(g_set.key_assign) {
-                            g_set.key_assign=0;
-                            char *before=remap_export();
-                            int valid=before!=NULL;
-                            if(valid && g_set.remap_from==g_set.remap_to)remap_remove((SDL_Scancode)g_set.remap_from);
-                            else if(valid) {
-                                valid=remap_set((SDL_Scancode)g_set.remap_from,(SDL_Scancode)g_set.remap_to);
-                            }
-                            if(!valid || !save_remaps(settings_path)) {
-                                if(before) {remap_clear();remap_add(before);}
-                                snprintf(g_set.note,sizeof g_set.note,"Could not save key binding");
-                            } else snprintf(g_set.note,sizeof g_set.note,"Key binding saved");
-                            free(before);fill_bindings(&g_set);
-                        }
                         if (g_set.picks_changed && !g_set.picker) { g_set.picks_changed = 0; write_custom_fixes(&g_set, settings_path); }
-                        if (g_set.clear_padkeys) {          /* Clear controller keys: forget them now and in the file */
-                            g_set.clear_padkeys = 0;
-                            g_npadkeys = 0;
-                            padkeys_save(settings_path);
-                            snprintf(g_set.note, sizeof g_set.note, "Controller keys cleared");
-                        }
-                        if (g_set.clear_remaps) {           /* Clear key remaps: forget them now and in the file */
-                            g_set.clear_remaps = 0;
-                            char *before=remap_export();
-                            if(before) {
-                                remap_clear();
-                                if(!save_remaps(settings_path)) {remap_add(before);snprintf(g_set.note,sizeof g_set.note,"Could not save key bindings");}
-                                else snprintf(g_set.note,sizeof g_set.note,"Key remaps cleared");
-                                free(before);fill_bindings(&g_set);
-                            }
-                        }
                         if (g_set.changed_live) {
                             g_set.changed_live = 0;
                             int n; const setting_def *d = settings_defs(&n);
@@ -3744,7 +3688,7 @@ int main(int argc, char **argv)
                                 if (!wrote) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "F-117A", "Could not write f117a.ini", win);
                                 free(text);
                                 free(out);
-                                if(wrote && g_set.reset_all) {remap_clear();g_npadkeys=0;fill_bindings(&g_set);}
+                                if(wrote && g_set.reset_all) {remap_clear();g_npadkeys=0;}
                                 if (wrote && restart && restart_wanted(win)) {
                                     char **next=settings_restart_args(&g_set,orig_argv,settings_path);
                                     if(next && restart_game(next,NULL,NULL))running=0;
@@ -4823,15 +4767,12 @@ int main(int argc, char **argv)
             settings_render(&g_set, menu_pixels, 640, 400);
             if (tabs_on) keyref_tabs(0, menu_pixels, 640, 400);
             const char *shot = getenv("F117_MENU_SHOT");
-            const char *shot_state=getenv("F117_MENU_SHOT_STATE"), *shot_key=getenv("F117_MENU_SHOT_KEY");
+            const char *shot_state=getenv("F117_MENU_SHOT_STATE");
             const int shot_ready=(!shot_state ||
                 (!strcmp(shot_state,"audio") && g_set.page==SETTINGS_AUDIO) ||
                 (!strcmp(shot_state,"advanced") && g_set.page==SETTINGS_ADVANCED) ||
                 (!strcmp(shot_state,"controls") && g_set.page==SETTINGS_CONTROLS) ||
-                (!strcmp(shot_state,"keys") && g_set.key_picker && !g_set.key_target) ||
-                (!strcmp(shot_state,"targets") && g_set.key_picker && g_set.key_target) ||
-                (!strcmp(shot_state,"reset") && g_set.reset_all)) &&
-                (!shot_key || (g_set.key_picker && g_set.keys[g_set.key_cursor].physical==SDL_GetScancodeFromName(shot_key)));
+                (!strcmp(shot_state,"reset") && g_set.reset_all));
             if (shot && shot_ready) {
                 FILE *sf = fopen(shot, "wb");
                 if (sf) {

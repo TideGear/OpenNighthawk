@@ -70,7 +70,7 @@ logic unless it says it is a fix; "optional" means off until you ask for it):
     watched again with `--watch`, with seek, speed and jump keys.
   - *An in-game settings menu* (the ` key) with a description for every
     option, changed values in blue, and a Keys tab.
-  - *Key remapping* (all 101 game keys) and *controller support* (dead zone,
+  - *Key remapping* (on the Keys tab, or any key with `--remap`) and *controller support* (dead zone,
     inversion, fire buttons, any button sent as a key).
   - *Sound*: AdLib through an OPL emulator, the PC speaker with smoothed
     digitised speech, and Roland music through Munt using your own MT-32 ROMs
@@ -346,9 +346,10 @@ Host keys (chosen so as not to collide with the game's):
 Esc is the game's own (it cancels the Alt+Q quit dialog in flight, skips the title animation, cancels a text entry), so it
 only does anything in the menu while the menu is open. `Ctrl+Alt+S` and `Ctrl+Alt+K` still open the menu on the Settings and Keys tabs.
 
-**Changing keys.** Choose *Remap a key...*, select a physical key, then select what it should send to the game. All 101 supported
-game keys are listed; changed mappings appear in blue. Backspace restores one key, and Page Up/Down or Home/End moves through the list.
-Assignments are live and saved immediately; *Clear key remaps* removes them all. The Keys tab lists the game's default commands.
+**Changing keys.** On the Keys tab, move to a command's row, press Enter, then press the new key (Escape cancels). The keys swap,
+so no two keys do the same thing; changed rows show the new key in blue, and Backspace restores a row's default. A controller button
+or joystick control pressed instead of a key is bound to that row. Assignments are live and saved immediately; *Reset all settings
+to default* clears them.
 
 **Settings pages.** Video, Audio and Advanced pages group the picture controls, the sound controls and the machine/simulation controls. Nondefault values are blue;
 each setting has a description. *Reset all settings to default* takes effect when you Save and keeps game/sound folders.

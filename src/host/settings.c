@@ -252,14 +252,6 @@ void settings_reset_defaults(settings_state *s)
     snprintf(s->note, sizeof s->note, "Defaults selected. Save to keep them.");
 }
 
-void settings_set_binding(settings_state *s, int index, int physical, const char *name, int target, const char *target_name)
-{
-    if (index < 0 || index >= 128) return;
-    s->keys[index].physical=physical; s->keys[index].target=target;
-    snprintf(s->keys[index].name,sizeof s->keys[index].name,"%s",name);
-    snprintf(s->keys[index].target_name,sizeof s->keys[index].target_name,"%s",target_name);
-    if (index >= s->key_count) s->key_count=index+1;
-}
 
 void settings_set_bind_text(settings_state *s, int code, const char *text)
 {
@@ -452,33 +444,6 @@ int settings_key_event(settings_state *s, settings_key k)
         if (k == SKEY_ESC) { s->bind_target = 0; s->bind_stage = 0; s->note[0] = 0; }
         return 1;
     }
-    if (s->key_picker) {
-        const int count=s->key_count;
-        if (!count) { if(k==SKEY_ESC)s->key_picker=0; return 1; }
-        if (k==SKEY_UP) s->key_cursor=(s->key_cursor+count-1)%count;
-        else if (k==SKEY_DOWN) s->key_cursor=(s->key_cursor+1)%count;
-        else if (k==SKEY_PAGEUP) s->key_cursor=s->key_cursor<10 ? 0 : s->key_cursor-10;
-        else if (k==SKEY_PAGEDOWN) s->key_cursor=s->key_cursor+10<count ? s->key_cursor+10 : count-1;
-        else if (k==SKEY_HOME) s->key_cursor=0;
-        else if (k==SKEY_END) s->key_cursor=count-1;
-        else if (k==SKEY_ENTER) {
-            if (!s->key_target) {
-                s->key_from=s->key_cursor; s->key_source_top=s->key_top; s->key_target=1;
-                for(int i=0;i<count;i++) if(s->keys[i].physical==s->keys[s->key_from].target)s->key_cursor=i;
-            } else {
-                s->remap_from=s->keys[s->key_from].physical; s->remap_to=s->keys[s->key_cursor].physical; s->key_assign=1;
-                s->key_target=0; s->key_cursor=s->key_from; s->key_top=s->key_source_top;
-            }
-        } else if(k==SKEY_BACKSPACE && !s->key_target) {
-            s->remap_from=s->remap_to=s->keys[s->key_cursor].physical; s->key_assign=1;
-        } else if(k==SKEY_ESC) {
-            if(s->key_target) {s->key_target=0;s->key_cursor=s->key_from;s->key_top=s->key_source_top;}
-            else s->key_picker=0;
-        }
-        if(s->key_cursor<s->key_top)s->key_top=s->key_cursor;
-        if(s->key_cursor>=s->key_top+10)s->key_top=s->key_cursor-9;
-        return 1;
-    }
     if (s->text_picker) {                          /* the Folders screen has the keys */
         if (s->text_edit >= 0) {                   /* typing: Enter keeps it, Esc puts the old text back */
             char *v = s->text_val[s->text_edit];
@@ -547,20 +512,12 @@ int settings_key_event(settings_state *s, settings_key k)
         } else if (s->cursor == NDEFS + 1) {       /* Watch last flight: edits are dropped, as at Close */
             revert(s);
             s->watch_now = 1;
-        } else if (s->cursor == NDEFS + 2) {       /* Remap a key: the host takes the next two key presses */
-            s->key_picker = 1; s->key_target = s->key_cursor = s->key_top = 0;
-        } else if (s->cursor == NDEFS + 3) {       /* Clear key remaps: the host empties the list at once */
-            s->clear_remaps = 1;
         } else if (s->cursor == NDEFS + 4) {       /* Choose fixes: the picker, if the host listed the fixes */
             if (s->pick_count) { s->picker = 1; s->pick_cursor = 0; s->pick_top = 0; s->picks_changed = 0; }
         } else if (s->cursor == NDEFS + 5) {       /* Watch a flight: the list of recordings, if there are any */
             if (s->flight_count) { s->flight_picker = 1; s->pick_cursor = 0; s->pick_top = 0; }
         } else if (s->cursor == NDEFS + 6) {       /* Folders: the typed entries */
             s->text_picker = 1; s->text_edit = -1; s->pick_cursor = 0;
-        } else if (s->cursor == NDEFS + 7) {       /* Controller button as key: the host takes a button, then a key */
-            s->padkey_stage = 1;
-        } else if (s->cursor == NDEFS + 8) {       /* Clear controller keys: the host empties the list at once */
-            s->clear_padkeys = 1;
         } else if (s->cursor >= NDEFS + SETTINGS_BIND_ROW && s->cursor < NDEFS + SETTINGS_BIND_ROW + SETTINGS_BINDS) {
             const int code = s->cursor - NDEFS - SETTINGS_BIND_ROW;   /* press-to-bind: the host waits for the control */
             if (code == SBIND_CLEAR) s->clear_joy = 1;
@@ -657,13 +614,13 @@ static const char *action_help(int action)
     static const char *const help[] = {
         "Writes your selected settings. A restart is offered when needed; fullscreen changes immediately.",
         "Restarts into the newest recorded flight using a private copy of its starting saves.",
-        "Lists keyboard bindings. Choose a physical key to change what it sends to the game.",
-        "Restores every keyboard key to its original binding.",
+        "",                                        /* rows 2 and 3 (Remap a key, Clear key remaps) are gone: the Keys tab remaps */
+        "",
         "Shows the switchable game repairs. Read each description before choosing a custom set.",
         "Lists recorded flights so you can choose one to watch from its start.",
         "Sets the locations of your original game files, MT-32 ROMs and Macintosh recordings.",
-        "Choose a controller button, then the keyboard key that button should press in the game.",
-        "Removes controller-button keyboard assignments. The normal fire-button settings are kept.",
+        "",                                        /* rows 7 and 8 (controller buttons as keys) are gone: the Controls page binds them */
+        "",
         "Closes the menu and discards pending option changes.",
         "CPU timing and simulation controls. Changes here can affect game behavior and compatibility.",
         "Groups the DOS driver, music and effects sources, Roland output and sound emulation options.",
@@ -706,24 +663,6 @@ void settings_render(const settings_state *s, uint32_t *px, int w, int h)
             const int edge = x < x0 + 2 || x >= x0 + pw - 2 || y < y0 + 2 || y >= y0 + ph - 2;
             px[(size_t)y * (size_t)w + (size_t)x] = edge ? 0xFFA0A0A0u : 0xFF101820u;
         }
-    if (s->key_picker) {
-        put_text(px,w,h,x0+16,y0+10,s->key_target ? "CHOOSE OUTPUT KEY" : "KEY BINDINGS",0xFFFFFFFFu);
-        for(int i=s->key_top;i<s->key_count && i<s->key_top+10;i++) {
-            const int y=y0+34+(i-s->key_top)*20;
-            const uint32_t selected=i==s->key_cursor ? 0xFFFFE060u : 0xFFD0D0D0u;
-            if(i==s->key_cursor)put_text(px,w,h,x0+12,y,">",selected);
-            put_text(px,w,h,x0+30,y,s->keys[i].name,selected);
-            if(!s->key_target)put_text(px,w,h,x0+218,y,s->keys[i].target_name,
-                s->keys[i].physical!=s->keys[i].target ? 0xFF60B0FFu : selected);
-        }
-        char help[160];
-        if(s->key_target)snprintf(help,sizeof help,"Choose what %s sends to the game. Enter assigns; Escape cancels.",s->keys[s->key_from].name);
-        else snprintf(help,sizeof help,"Physical keys on the left, game keys on the right. Blue means changed from default. Host shortcuts use physical keys.");
-        put_wrapped(px,w,h,x0+16,y0+ph-86,help,46,3,0xFFB0B0B0u);
-        put_text(px,w,h,x0+16,y0+ph-38,s->key_target ? "Enter: assign   Esc: cancel" : "Enter: change  Backspace: default  Esc: back",0xFF909090u);
-        put_text(px,w,h,x0+16,y0+ph-22,"PgUp/PgDn: page   Home/End: first/last",0xFF909090u);
-        return;
-    }
     if (s->text_picker) {                          /* the Folders screen */
         put_text(px, w, h, x0 + 16, y0 + 10, "FOLDERS", 0xFFFFFFFFu);
         for (int i = 0; i < SETTINGS_TEXTS; i++) {
@@ -792,9 +731,8 @@ void settings_render(const settings_state *s, uint32_t *px, int w, int h)
             put_text(px, w, h, x0 + 30, y, DEFS[i].label, color);
             put_text(px, w, h, x0 + 200, y, v, s->custom[i][0] || s->value[i] != DEFS[i].def ? 0xFF60B0FFu : color);
             if (!DEFS[i].live && changed(s,i)) put_text(px, w, h, x0 + 370, y, "*", 0xFF60E060u);
-        } else put_text(px, w, h, x0 + 30, y, i == NDEFS ? "Save" : i == NDEFS + 1 ? "Watch last flight" : i == NDEFS + 2 ? "Remap a key..." :
-                  i == NDEFS + 3 ? "Clear key remaps" : i == NDEFS + 4 ? "Choose fixes..." : i == NDEFS + 5 ? "Watch a flight..." : i == NDEFS + 6 ? "Folders..." : i == NDEFS + 7 ? "Controller button as key..." :
-                  i == NDEFS + 8 ? "Clear controller keys" : i == NDEFS + 10 ? "Advanced settings..." : i == NDEFS + 11 ? "Audio settings..." :
+        } else put_text(px, w, h, x0 + 30, y, i == NDEFS ? "Save" : i == NDEFS + 1 ? "Watch last flight" :
+                  i == NDEFS + 4 ? "Choose fixes..." : i == NDEFS + 5 ? "Watch a flight..." : i == NDEFS + 6 ? "Folders..." : i == NDEFS + 10 ? "Advanced settings..." : i == NDEFS + 11 ? "Audio settings..." :
                   i == NDEFS + 14 ? "Video settings..." : i == NDEFS + 15 ? "Controls..." : i == NDEFS + 12 ? "Reset all settings to default" : i == NDEFS + 13 ? "Back" :
                   i >= NDEFS + SETTINGS_BIND_ROW && i < NDEFS + SETTINGS_BIND_ROW + SETTINGS_BINDS ? bind_label(i - NDEFS - SETTINGS_BIND_ROW) : "Close without saving", color);
         if (i >= NDEFS + SETTINGS_BIND_ROW && i < NDEFS + SETTINGS_BIND_ROW + SETTINGS_BINDS - 1) {
@@ -817,11 +755,6 @@ void settings_render(const settings_state *s, uint32_t *px, int w, int h)
         if (s->bind_target - 1 == SBIND_KEY && s->bind_stage == 2) snprintf(line, sizeof line, "Press the key it should act as");
         else snprintf(line, sizeof line, "%s (Esc: cancel)", ask[(s->bind_target - 1) % SETTINGS_BINDS]);
         put_text(px, w, h, x0 + 16, fy, line, 0xFFFFE060u);
-        put_text(px, w, h, x0 + 16, fy + 16, s->note, 0xFF909090u);
-        return;
-    }
-    if (s->padkey_stage) {
-        put_text(px, w, h, x0 + 16, fy, s->padkey_stage == 1 ? "Press the controller button (Esc: cancel)" : "Press the key it should act as", 0xFFFFE060u);
         put_text(px, w, h, x0 + 16, fy + 16, s->note, 0xFF909090u);
         return;
     }

@@ -32,9 +32,6 @@ void recomp_set_coverage(machine_t *m, const char *path);
 void recomp_shutdown(machine_t *m);
 /* Counters: translated vs interpreted instructions, invalidations, misses. */
 void recomp_report(machine_t *m, FILE *f);
-/* Write every interpreted address inside a registered module (the misses
- * the next recompile should cover) to `path`, appending. */
-void recomp_write_misses(machine_t *m, const char *path);
 
 /* ---- code overrides ----------------------------------------------------
  * Hand-written C that replaces the original's code at one address of one
@@ -67,7 +64,6 @@ int  recomp_override_enable(const char *id, int on);
 /* Hooks the render copy's thread uses: request() before the program table changes (a module load, an override switch) must return only when no other thread runs guest code
  * through the runtime, release() after it. Left unset: nothing to do. */
 void recomp_set_quiesce(void (*request)(void), void (*release)(void));
-void recomp_override_list(FILE *f);
 /* Overrides sharing a place, printed; the count of those not in `allowed` ("MODULE SEG:OFF"). */
 int recomp_override_duplicates(FILE *f, const char *const *allowed);
 /* 1 when an enabled fix (not a matched routine) is placed at a linear

@@ -1,4 +1,4 @@
-"""make_boot_floppy.py: a copy of the FreeDOS 1.3 boot floppy whose startup
+r"""make_boot_floppy.py: a copy of the FreeDOS 1.3 boot floppy whose startup
 script installs the boot code and system onto the hard disk image that
 build_hdd.py makes, unattended: `fdisk /mbr`, then `sys c:`, then a marker file
 C:\SYSDONE.TXT. Run in D:/86box (needs `pip install pyfatfs`); writes vm/boot.img."""

@@ -179,7 +179,7 @@ def decode(code, start, ip, limit=None):
     # --- by opcode --------------------------------------------------------
     if op < 0x40:
         low = op & 7
-        if op == 0x0F or op in (0x26, 0x2E, 0x36, 0x3E):
+        if op == 0x0F:                    # (26h, 2Eh, 36h and 3Eh never get here: the prefix loop takes them)
             ins.kind = K_INVALID          # 0x0F faults on the 286
             return finish()
         if low <= 3:

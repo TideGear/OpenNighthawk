@@ -103,7 +103,6 @@ def run(app, data, session, out, timeout=45):
         if name!="fresh restart":env["F117_RESTART_DRYRUN"]="1"
         if shot_state=="keys-tab":env.update(F117_MENU_SHOT=str(folder/"menu.ppm"),F117_REF_AUTOTEST="1")
         elif shot_state:env.update(F117_MENU_SHOT=str(folder/"menu.ppm"),F117_MENU_SHOT_STATE=shot_state)
-        if shot_key:env["F117_MENU_SHOT_KEY"]=shot_key
         # The final backslash exercises actual Windows restart argument quoting.
         save=str(folder/"save")+("\\" if os.name=="nt" else "/")
         command=[str(app),"--config",str(config),"--data",str(data),"--save",save,"--no-record",
@@ -120,8 +119,6 @@ def run(app, data, session, out, timeout=45):
             while "[settings-exit] child=1" not in log and time.monotonic()<deadline:
                 time.sleep(.1);log=(folder/"process.log").read_text()
             check_restart(log)
-        counts=re.findall(r"\[settings-bindings\] supported=(\d+) listed=(\d+)",log)
-        if shot_state!="keys-tab":require(counts and all(int(a)==int(b) and 80<=int(a)<=128 for a,b in counts),f"{name}: incomplete key list")
         values=ini_values(config.read_text())
         if name=="reset":
             require(all(values.get(k)==v for k,v in DEFAULTS.items()),"reset did not persist every default")
@@ -149,7 +146,7 @@ def run(app, data, session, out, timeout=45):
                     for x in range(640):
                         if not (120<=x<520 and 36<=y<364) and not (40<=x<600 and 6<=y<30):
                             require(picture.getpixel((x,y))==(0,0,0),f"{name}: menu text spills outside its panel")
-        report["cases"].append(dict(name=name,status="pass",supported_keys=int(counts[-1][0]) if counts else 0))
+        report["cases"].append(dict(name=name,status="pass"))
         (out/"report.json").write_text(json.dumps(report,indent=2))
     report.update(status="pass",seconds=time.monotonic()-started)
     (out/"report.json").write_text(json.dumps(report,indent=2))

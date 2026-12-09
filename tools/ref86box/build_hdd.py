@@ -31,7 +31,7 @@ for n in ("fdconfig.sys",):
     fs.writebytes("/" + n, fd.readbytes("/" + n))
 fs.writebytes("/KERNEL.SYS", fd.readbytes("/KERNEL.SYS"))
 # the boot script: environment only, then the game directory
-fs.writetext("/FDAUTO.BAT", fd.readtext("/fdauto.bat").split("alias reboot")[0] + "\r\ncd \F117A\r\n")
+fs.writetext("/FDAUTO.BAT", fd.readtext("/fdauto.bat").split("alias reboot")[0] + "\r\ncd \\F117A\r\n")
 game = Path("D:/GOG/F-117A")
 fs.makedirs("/F117A", recreate=True)
 n = 0

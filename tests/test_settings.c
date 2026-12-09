@@ -437,12 +437,6 @@ int main(void)
         for(int i=1;next[i];i++)CHECK(strcmp(next[i],"--fix") && strcmp(next[i],"--fixes"));free(next);
         settings_set_fix(&s,0,"QUIZ","Optional quiz",1);s.pick_default[0]=0;
         settings_reset_defaults(&s);CHECK(!s.pick_on[0]);
-        settings_set_binding(&s,0,4,"A",4,"A");settings_set_binding(&s,1,41,"Escape",41,"Escape");
-        s.key_picker=1;s.key_cursor=0;s.key_target=0;
-        settings_key_event(&s,SKEY_ENTER);settings_key_event(&s,SKEY_END);settings_key_event(&s,SKEY_ENTER);
-        CHECK(s.key_assign && s.remap_from==4 && s.remap_to==41 && !s.key_target);
-        s.key_assign=0;settings_key_event(&s,SKEY_BACKSPACE);CHECK(s.key_assign && s.remap_from==s.remap_to);
-        settings_key_event(&s,SKEY_ESC);CHECK(!s.key_picker && s.open);
     }
     puts("settings menu passes");
     return 0;

@@ -280,13 +280,6 @@ int recomp_override_duplicates(FILE *f, const char *const *allowed)
     return n;
 }
 
-void recomp_override_list(FILE *f)
-{
-    for (int i = 0; i < g_nov; i++)
-        fprintf(f, "%-6s %-3s %s %04X:%04X  %s\n", g_ov[i].id, g_ov_on[i] ? "on" : "off",
-                g_ov[i].module, g_ov[i].seg, g_ov[i].ip, g_ov[i].what ? g_ov[i].what : "");
-}
-
 /* F117R_SHADOW=FROM:TO (instruction counts): in that window every matched
  * routine that runs is checked against the original on the live machine. The
  * state is saved, the matched routine runs and its result is kept, the state
@@ -881,16 +874,6 @@ static void flush_coverage(instance *in)
     }
     fclose(f);
     memset(in->seen, 0, size);
-}
-
-void recomp_write_misses(machine_t *m, const char *path)
-{
-    (void)m;
-    char keep[600];
-    snprintf(keep, sizeof keep, "%s", g_rt.coverage_path);
-    snprintf(g_rt.coverage_path, sizeof g_rt.coverage_path, "%s", path);
-    for (int i = 0; i < MAX_INST; i++) if (g_rt.inst[i].live) flush_coverage(&g_rt.inst[i]);
-    snprintf(g_rt.coverage_path, sizeof g_rt.coverage_path, "%s", keep);
 }
 
 void recomp_shutdown(machine_t *m)

@@ -19,6 +19,5 @@ int        sidecar_request(sidecar_t *s, uint16_t id);
 int        sidecar_request_arg(sidecar_t *s, uint16_t id, uint16_t value);
 /* One game timer tick: entry 3 (the sequencer) on six ticks in seven, entry 4 (the noise step) every tick. */
 int        sidecar_tick(sidecar_t *s);
-uint64_t   sidecar_icount(const sidecar_t *s);
 
 #endif

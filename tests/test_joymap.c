@@ -132,6 +132,27 @@ int main(void)
             if (presses > 11) { fprintf(stderr, "throttle %d -> %d takes %d presses\n", L[a], L[b], presses); failures++; }
         }
     CHECK(jm_throttle_key(50, 50) == 0);
+    /* engine damage: the game caps the throttle at a multiple of 4 every frame, which its keys may not reach */
+    for (int cap = 0; cap <= 100; cap += 4)
+        for (int b = 0; b < 12; b++) {
+            static const int L[] = { 0, 5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100 };
+            int cur = cap, last = 0, last_value = 0, unchanged = 0, presses = 0;
+            for (;;) {
+                const int k = jm_throttle_key(cur, L[b]);
+                if (last) unchanged = cur == last_value ? unchanged + 1 : 0;
+                if (!k || jm_throttle_stuck(k, last, unchanged)) break;
+                last = k; last_value = cur;
+                if (k == '=') cur += cur < 10 ? 5 : 10;
+                else if (k == '-') cur -= 10;
+                else if (k == '+') cur = 100;
+                else if (k == '_') cur = 0;
+                if (cur < 0) cur = 0;
+                if (cur > cap) cur = cap;
+                if (++presses > 14) break;
+            }
+            if (presses > 14) { fprintf(stderr, "damaged throttle (cap %d) toward %d never stops\n", cap, L[b]); failures++; }
+        }
+    CHECK(jm_throttle_stuck('=', '-', 0) && jm_throttle_stuck('+', '-', 0) && !jm_throttle_stuck('=', '=', 2) && jm_throttle_stuck('+', '+', 3));
 
     /* switches: as the game's bytes read in flight (gear byte 1 down; switch bits 1 flaps, 3 brakes) */
     CHECK(jm_switch_state(JM_GEAR, 1, 0) == 1 && jm_switch_state(JM_GEAR, 0, 0xFF) == 0);
@@ -182,6 +203,7 @@ int main(void)
         base.button[5] = 1;                                             /* a button already held is not a press */
         base.hat[0] = 0;
         jm_source cap;
+        memset(&cap, 0, sizeof cap);                                    /* jm_capture leaves the device to its caller, as main.c clears it */
         now = base;
         now.axis[0] = 9000; now.axis[1] = -15000;                       /* drift and small moves are nothing */
         CHECK(!jm_capture(&base, &now, JM_CAPTURE_AXIS, &cap) && !jm_capture(&base, &now, JM_CAPTURE_PRESS, &cap));

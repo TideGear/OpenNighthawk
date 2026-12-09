@@ -250,8 +250,6 @@ static inline uint16_t cpu_flags_fixed(const cpu_t *c)
     return (c->model >= CPU_80286) ? 0x0002u : FLAGS_8086_SET;
 }
 
-const char *cpu_stop_name(int reason);
-void cpu_dump(const cpu_t *c, FILE *f);
 
 /* Called whenever IF, TF or the interrupt shadow may have changed, so the
  * run loop re-examines pending interrupts at the next boundary. Supplied

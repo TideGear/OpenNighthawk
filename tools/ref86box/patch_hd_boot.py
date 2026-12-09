@@ -1,4 +1,4 @@
-"""patch_hd_boot.py IMG: make build_hdd.py's image bootable on 86Box's ami286.
+r"""patch_hd_boot.py IMG: make build_hdd.py's image bootable on 86Box's ami286.
 
 The MBR build_hdd.py writes has a partition table and no boot code, and the
 FAT boot sector's BPB has zero sectors/track and heads (FreeDOS then fails

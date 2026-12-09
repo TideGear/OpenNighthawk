@@ -391,7 +391,7 @@ static int fix_d34_lookup(machine_t *m)
     int found = -1, scanned = 0;
     uint8_t type = 0;
     for (int i = D34_ROOM + d34_n - 1; i >= 0 && found < 0; i--) {
-        if (i >= D34_ROOM + d34_n || (i < D34_ROOM && i >= in_table)) continue;
+        if (i < D34_ROOM && i >= in_table) continue;
         uint8_t rec[5];
         for (int k = 0; k < 5; k++)
             rec[k] = i < D34_ROOM ? mem_read8(c, phys(c->seg[S_DS], (uint16_t)(0xB79E + i * 5 + k)))

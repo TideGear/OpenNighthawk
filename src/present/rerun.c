@@ -640,7 +640,6 @@ void rerun_prof_mark(int label)
     g_prof_ic[label] = g_prof_m->cpu.icount; g_prof_ms[label] = walk_ms(); g_prof_set[label] = 1;
 }
 F117_TLS static int g_coarse_busy;
-int rerun_coarse_active(void) { return g_coarse_busy; }
 int rerun_extra_active(void) { return g_walk_busy; }
 static int walk_second(machine_t *m)
 {
@@ -2577,13 +2576,10 @@ static void far_aircraft_dots(machine_t *m)
     /* Every view: the outside views (bit 7 of [C0A6]) are widescreen and reach as far as the cockpit's; air_vector takes the camera's offset (R72 A1) */
     const int count = (int16_t)rd16(m->mem, ds, 0xDEFC);
     if (count <= 0 || count > 64) return;
-    int16_t A[3][3];
-    for (int a = 0; a < 3; a++) for (int c = 0; c < 3; c++) A[a][c] = (int16_t)rd16(m->mem, ds, (uint16_t)(0xB082 + 6 * c + 2 * a));
-    const int rows = rd16(m->mem, ds, 0x368C) != 0, zoom = m->mem[(((uint32_t)ds << 4) + 0x294B) & 0xFFFFF] != 0;
     for (int i = 0; i < count; i++) {
         const uint16_t rec = (uint16_t)(0xC16A + 36 * i);
         if (!(m->mem[(((uint32_t)ds << 4) + rec + 0x18) & 0xFFFFF] & 2)) continue;                 /* the loop's first test: flags (C182) & 2 */
-        const int16_t x = (int16_t)rd16(m->mem, ds, (uint16_t)(rec + 2)), y = (int16_t)rd16(m->mem, ds, (uint16_t)(rec + 4)), alt = (int16_t)rd16(m->mem, ds, (uint16_t)(rec + 6));
+        const int16_t x = (int16_t)rd16(m->mem, ds, (uint16_t)(rec + 2)), y = (int16_t)rd16(m->mem, ds, (uint16_t)(rec + 4));
         int dx = (int16_t)(rd16(m->mem, ds, 0xC0D0) - (uint16_t)x), dy = (int16_t)(rd16(m->mem, ds, 0xC0DE) - (uint16_t)y);      /* point_range, then vg_dist */
         dx = dx < 0 ? -dx : dx; dy = dy < 0 ? -dy : dy;
         int range = (dx > dy ? dx : dy) + ((dx > dy ? dy : dx) >> 1);
@@ -3118,7 +3114,6 @@ int rerun_job_ok(void)
 #endif
     return g_job.ok;
 }
-int rerun_job_running(void) { return g_job.running; }
 
 static int rerun_step_run(uint64_t budget_ns)
 {

@@ -386,35 +386,6 @@ void cpu_reset(cpu_t *c)
     c->inhibit_at = ~0ull;
 }
 
-const char *cpu_stop_name(int reason)
-{
-    switch (reason) {
-    case STOP_NONE:       return "none";
-    case STOP_STEPS:      return "step-budget";
-    case STOP_BREAKPOINT: return "breakpoint";
-    case STOP_HLT:        return "hlt";
-    case STOP_EXIT:       return "exit";
-    case STOP_FAULT:      return "fault";
-    case STOP_WATCHDOG:   return "watchdog";
-    default:              return "?";
-    }
-}
-
-void cpu_dump(const cpu_t *c, FILE *f)
-{
-    fprintf(f,
-        "AX=%04X BX=%04X CX=%04X DX=%04X SP=%04X BP=%04X SI=%04X DI=%04X\n"
-        "DS=%04X ES=%04X SS=%04X CS=%04X IP=%04X FL=%04X [%c%c%c%c%c%c%c%c%c]\n",
-        c->r[R_AX], c->r[R_BX], c->r[R_CX], c->r[R_DX],
-        c->r[R_SP], c->r[R_BP], c->r[R_SI], c->r[R_DI],
-        c->seg[S_DS], c->seg[S_ES], c->seg[S_SS], c->seg[S_CS], c->ip, c->flags,
-        (c->flags & F_OF) ? 'O' : '-', (c->flags & F_DF) ? 'D' : '-',
-        (c->flags & F_IF) ? 'I' : '-', (c->flags & F_TF) ? 'T' : '-',
-        (c->flags & F_SF) ? 'S' : '-', (c->flags & F_ZF) ? 'Z' : '-',
-        (c->flags & F_AF) ? 'A' : '-', (c->flags & F_PF) ? 'P' : '-',
-        (c->flags & F_CF) ? 'C' : '-');
-}
-
 /* ===================================================================== */
 /* Execution                                                             */
 /* ===================================================================== */

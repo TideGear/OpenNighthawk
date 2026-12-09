@@ -54,7 +54,5 @@ void sub_call(subtitles *s, const int *words, int n, unsigned long now_ms);
 /* The subtitle to show at now_ms, or NULL. */
 const char *sub_text(const subtitles *s, unsigned long now_ms);
 
-/* The word names, for tests and display. */
-const char *sub_word_name(int word);
 
 #endif

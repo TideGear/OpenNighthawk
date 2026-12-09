@@ -80,7 +80,6 @@ void drawlist_init(drawlist *d);
  * drawlist_diag_stroke_tag is what the next fine stroke takes (hires.c, for a thin strip). */
 void drawlist_box_overlay(int on);       /* the render copy draws the precise weapon box in the game's place (Remastered) */
 void drawlist_diag_enable(int on);
-int  drawlist_diag_enabled(void);
 void drawlist_diag_stroke_tag(uint8_t tag);
 
 /* Keep a picture n times finer (1 or more; 0 none) on the pages seeded from

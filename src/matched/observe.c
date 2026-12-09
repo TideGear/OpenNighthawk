@@ -481,6 +481,9 @@ void observe_frame_compose(machine_t *m)
     const f117_observer *o = g_f117_observer;
     if (o && o->compose) o->compose(o->user, m);
 }
+static int hook_fill_rows(machine_t *m);
+static int hook_outline_begin(machine_t *m);
+static int hook_outline_edge(machine_t *m);
 void observe_poly_edge(machine_t *m) { hook_poly_edge(m); }
 void observe_span_polygon(machine_t *m) { hook_span_polygon(m); }
 void observe_poly_fill(machine_t *m) { hook_poly_fill(m); }

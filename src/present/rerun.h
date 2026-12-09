@@ -67,7 +67,6 @@ int rerun_job_ok(void);
 /* The Stage 2 scene copy's step: rerun_step, or with F117_COPY_THREAD=1 the whole job on a thread of its own (poll: 0 running, 1 finished; budget ~0 waits). The thread runs `init` once first. */
 int rerun_step_scene(uint64_t budget_ns);
 void rerun_set_thread_init(void (*fn)(void));
-int rerun_job_running(void);
 
 /* Run the forward view's moving-object pass for the selected projectile
  * slots on a separate render copy. The collector receives only that pass. */
@@ -133,8 +132,6 @@ void rerun_set_collector(const rerun_collector *c);   /* NULL clears it */
 void rerun_set_wide(int percent);
 /* The extra terrain walks' reach in world units (0 turns them off; the 16-bit limit of the guest's cell offsets caps every ring, whatever is asked). */
 void rerun_set_distance(int units);
-/* Nonzero while the copy runs its coarse-scale passes: ring-1 objects drawn at ring 2's scale, whose model vertices the renderer shrinks by 4. */
-int rerun_coarse_active(void);
 /* Nonzero while the copy runs any extra terrain walk (not the game's own): the renderer takes those models from their geometry, so the copy skips the game's own face drawing for them. */
 int rerun_extra_active(void);
 void rerun_flush_overlays(const machine_t *m);   /* m: the machine whose frame is flushing (only its own dots); NULL: all */   /* adds the far overlays kept since the frame's start (rerun.c) */

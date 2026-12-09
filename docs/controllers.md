@@ -28,7 +28,7 @@ With a plain gamepad you need none of step 3: the left stick and the pad's fire 
 |---|---|
 | Stick | Any axis of any device. The game only reads two axes. |
 | Fire 1, Fire 2 | Any button, hat direction or axis (a trigger). Fire 1 is the cannon, Fire 2 the selected weapon. |
-| Throttle lever | The game's throttle only takes key steps: 0, 5, 10, 20 and so on up to 100. When you move the lever, the game's `=`, `-`, `+` (full) and `_` (idle) keys are pressed until the game's throttle matches the nearest step. The ends always give idle and full. The keyboard keys keep working: nothing is pressed until the lever moves again. |
+| Throttle lever | The game's throttle only takes key steps: 0, 5, 10, 20 and so on up to 100. When you move the lever, the game's `=`, `-`, `+` (full) and `_` (idle) keys are pressed until the game's throttle matches the nearest step. If the game's throttle stops following (damage can cap it), the presses stop after three that change nothing, or when they would overshoot and turn back. The ends always give idle and full. The keyboard keys keep working: nothing is pressed until the lever moves again. |
 | Gear, flaps, brakes | A switch or held button means on (gear down, flaps out, brakes on). When it changes, the game's `6`, `9` or `0` key is pressed until the game agrees. The game ignores the gear key on the ground, so after 10 seconds it stops trying. A new flight takes your switches as they are and presses nothing. |
 | Toe brakes | Bind a pedal's toe-brake axis to *Brakes*: pressed past half way is brakes on, released below a quarter is off. Bind each pedal if you like. |
 | Control as a key | Any button, hat direction or axis (past half way) acts as any keyboard key, held for as long as the control is. |

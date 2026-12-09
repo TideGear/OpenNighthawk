@@ -332,7 +332,7 @@ class Discovery:
             o = self.m.off(s, ip)
             n = r.insns[ip].length
             if 0 <= o and o + n <= len(cov):
-                cov[o:o + n] = b"" * n
+                cov[o:o + n] = b"\x01" * n
         return cov
 
     def code_spans(self, cov):

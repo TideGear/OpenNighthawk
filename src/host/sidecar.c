@@ -94,5 +94,3 @@ int sidecar_tick(sidecar_t *s)
     s->tick++;
     return far_call(s, E_NOISE, 0, 0, 0) && ok;
 }
-
-uint64_t sidecar_icount(const sidecar_t *s) { return s->m->cpu.icount; }

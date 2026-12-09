@@ -17,7 +17,6 @@ static int s16(int32_t v) { return (int16_t)(uint16_t)v; }
 static int g_diag;
 static F117_TLS uint8_t cur_tag, cur_stroke;
 void drawlist_diag_enable(int on) { g_diag = on; }
-int drawlist_diag_enabled(void) { return g_diag; }
 void drawlist_diag_stroke_tag(uint8_t tag) { cur_stroke = tag; }
 
 /* Python's floor division and remainder, as the line rule uses them */

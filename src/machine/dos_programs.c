@@ -186,6 +186,7 @@ uint16_t dos_load_program(machine_t *m, const char *name, const exec_params *ep,
         dos_guest_write(c, phys(load_seg, 0), raw + hdr_size, avail < image ? avail : image);
         uint16_t nreloc = hdr[3], reloc_off = hdr[12];
         for (unsigned i = 0; i < nreloc; i++) {
+            if ((uint32_t)reloc_off + i * 4 + 4 > (uint32_t)fsz) break;     /* a damaged file: its table runs past the end */
             uint16_t ro, rs;
             memcpy(&ro, raw + reloc_off + i * 4, 2);
             memcpy(&rs, raw + reloc_off + i * 4 + 2, 2);
@@ -284,6 +285,7 @@ uint16_t dos_load_overlay(machine_t *m, const char *name, uint16_t load_seg,
         dos_guest_write(c, phys(load_seg, 0), raw + hdr_size, body);
         nreloc = hdr[3];
         for (unsigned i = 0; i < nreloc; i++) {
+            if ((uint32_t)hdr[12] + i * 4 + 4 > (uint32_t)fsz) { nreloc = i; break; }     /* a damaged file: its table runs past the end */
             uint16_t ro, rs;
             memcpy(&ro, raw + hdr[12] + i * 4, 2);
             memcpy(&rs, raw + hdr[12] + i * 4 + 2, 2);

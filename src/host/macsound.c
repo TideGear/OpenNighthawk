@@ -41,7 +41,7 @@ static int load_wav(const char *path, int rate, clip *out)
     for (long at = 12; at + 8 <= size;) {
         const unsigned long len = rd32(b + at + 4);
         const uint8_t *body = b + at + 8;
-        if (at + 8 + (long)len > size) break;
+        if (len > (unsigned long)(size - at - 8)) break;     /* compared unsigned: a length of 2 GB or more is negative as a long */
         if (!memcmp(b + at, "fmt ", 4) && len >= 16 && rd16(body) == 1) { channels = rd16(body + 2); src_rate = rd32(body + 4); bits = rd16(body + 14); }
         else if (!memcmp(b + at, "data", 4)) { data = body; data_len = len; }
         at += 8 + (long)len + (long)(len & 1);

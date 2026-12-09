@@ -304,6 +304,13 @@ int jm_throttle_key(int current, int target)
     return target > current ? '=' : '-';
 }
 
+int jm_throttle_stuck(int key, int last_key, int unchanged)
+{
+    const int up = key == '=' || key == '+', last_up = last_key == '=' || last_key == '+';
+    if (last_key && key && up != last_up) return 1;
+    return unchanged >= 3;
+}
+
 int jm_switch_state(int what, uint8_t gear, uint8_t switches)
 {
     switch (what) {

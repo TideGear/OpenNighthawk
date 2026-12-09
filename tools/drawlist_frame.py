@@ -372,6 +372,7 @@ def main(path=None, page_factory=bytearray, hook=None, on_phase=None):
         path = sys.argv[1]
     page = None              # the replay, a bytearray of the 64 KB page
     seg = origin = None
+    start_origin = None      # the work page's origin when its phase began (none before the first 'Z')
     phase = 0
     totals = Counter()
     colour = None            # the library's current colour (entries 32/33)
@@ -398,8 +399,8 @@ def main(path=None, page_factory=bytearray, hook=None, on_phase=None):
                 size = min(len(z), len(rep))
                 diff = [a for a in range(size) if rep[a] != z[a]]
                 changed = sum(1 for a in range(size) if start[a] != z[a])
-                print("phase %d %s page (origin at start %04X): %d bytes changed; replay differs at %d%s%s" % (
-                    phase, name, start_origin, changed, len(diff),
+                print("phase %d %s page (origin at start %s): %d bytes changed; replay differs at %d%s%s" % (
+                    phase, name, "none" if start_origin is None else "%04X" % start_origin, changed, len(diff),
                     "" if not diff else " (first %s)" % ", ".join("%04X:%d/%d" % (a, rep[a], z[a]) for a in diff[:4]),
                     "; %d bytes copied, not replayed" % len(copied) if k == "Z" else ""))
                 totals[name + " phases"] += 1
