@@ -3475,13 +3475,6 @@ int main(int argc, char **argv)
     /* Live input during a replay would make it a different session. */
     const int live = player == NULL;
     unsigned last_axis[2] = { 0x200, 0x200 }, last_buttons = 0x100;
-    if (stream) {
-        /* 60 ms of silence first, so the device never waits on the first
-         * frames the machine produces. */
-        static int16_t silence[AUDIO_RATE / 1000 * 60 * 2];
-        SDL_PutAudioStreamData(stream, silence, (int)sizeof silence);
-    }
-
     static uint32_t pixels[640 * 400];
     static int16_t abuf[AUDIO_RATE * 2];
     FILE *audio_queue_log = audio_queue_log_path ? fopen(audio_queue_log_path, "w") : NULL;
@@ -4308,6 +4301,15 @@ int main(int argc, char **argv)
                 const int queued_before = stream ? SDL_GetAudioStreamQueued(stream) : 0;
                 size_t produced_frames = 0;
                 size_t n;
+                static int primed;
+                if (stream && !primed) {
+                    /* 60 ms of silence ahead of the first sound, so the device never waits on the frames that follow. Queued here, with
+                     * all start-up work behind: queued before it, Remastered's setup and slow first pass used the cushion up and the
+                     * sound ran dry (R98). */
+                    static int16_t silence[AUDIO_RATE / 1000 * 60 * 2];
+                    SDL_PutAudioStreamData(stream, silence, (int)sizeof silence);
+                    primed = 1;
+                }
                 if (g_side) { side_run(&H.m, ips); audio_advance(g_side_audio, H.m.cpu.icount); }
                 while ((n = audio_take(H.audio, abuf, AUDIO_RATE)) > 0) {
                     const uint64_t first = g_host_accept ? audio_next_frame(H.audio) - n : 0;
