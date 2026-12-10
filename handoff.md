@@ -15,11 +15,10 @@ for timings and the [margin audit](docs/wide-margin-audit.md) for wide-view evid
 RetroArch shader presets, off until a player picks one (issue #1, R96: `` ` `` menu, Picture filters; the reply to the reporter is
 not posted). After the release, on master: mission start in 4:3 (R97), the sound's start-up gaps (R98), the screenshot hitch (R100).
 
-**Next (owner, 9 Dec): 4K/60 on the default path.** The 7 December PresentMon proof that closed R39 ran the opt-in fast path
-(`F117_STAGE2`, `F117_PIPELINE`; no player gets it). The default was last measured on 3 December: about 57 pictures a second on
-`session-20261203-103228` and `session-20261110-125342`. Measure the default at 4K on the busy flights (a visible window; ask first).
-If it holds 60, remove the fast path (owner agreed); if not, the owner chooses between making that path usable (one frame of
-latency, the A3 flags) and speeding up the default. The A3 flicker flags are not pursued (R99).
+**Next: 4K/60 (R101; owner decides the route).** Measured 9 Dec, full screen: the default renderer gives 56.4 and 50.6 pictures a second on
+`session-20261203-103228` and `session-20261110-125342`; the opt-in fast path (`F117_STAGE2`, `F117_PIPELINE`) holds 60.0 on both, so it
+stays. First test: the default with `F117_LATE_PICTURE_WAIT=1` (a visible window; ask first), since the second flight is worse than on
+3 December. Then the owner chooses: speed up the default, or make the fast path usable (added latency, the A3 flags, R99).
 
 **Also open:** R93 and R94 await the owner (R94 needs testers' hardware); R98 not yet heard on a real sound device.
 
