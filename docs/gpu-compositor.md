@@ -623,10 +623,24 @@ identical, so the check is sound):
 
 The copy went from 11.2 to 8.3 ms (hidden, long2 at 12 to 14.4 G); the far scenery from 7.8 to 4.8 ms.
 
-**After** (visible, the new build, the late-picture skip on): busy 60.0 pictures a second, 0.07% of intervals over 20.9 ms, p99 19.5 ms; long2 55.7 (33.8 before), 9.9% late, none over 33.4 ms;
-the 3 December flight 56.3 (43.4 before), 7.4% late. The sound ran dry 0 times and the game never fell behind real time in any of these.
+**After** (visible, the committed build 8270ddce, the late-picture skip on, all eight flights, `D:/F117A-Scratch-Files/default4k-1209/base4/result.txt`; before in brackets: pictures a second, share of
+intervals over 20.9 ms):
+
+| Flight | After | Before |
+|---|---|---|
+| runway | 60.0, 0.16% | (59.9, 0.2%) |
+| busy | 60.0, 0.12% | (57.3, 7.1%) |
+| long1 | 59.5, 1.1% | (48.8, 39%) |
+| late | 59.2, 3.3% | (47.6, 39%) |
+| 3 Dec flight | 56.3, 7.0% | (36.8, 100%) |
+| secret | 54.3, 21.6%, none over 33.4 ms | (41.8, 47%, 948 over 33.4 ms) |
+| long2 | 49.4, 33% (three other runs: 55.7 to 55.8, 9.9 to 10.2%) | (33.6, 100%) |
+| airair | 46.0, 32%, 1,095 over 33.4 ms, p99 58.7 ms | (39.3, 38%, 2,656 over 33.4 ms) |
+
+The sound ran dry 0 times and the game fell behind real time by 0 ms in every run. The worker's p99 is 11 to 14 ms (17.5 on secret). Runs of one flight vary by several fps (the GPU was 12% busy before
+these runs and 1 to 10% before earlier ones; Windows and the vendor overlay account for some); read a difference of under 5 fps as noise.
 
 **Still open.** About 4% of copies cost 11 to 14 ms (one 24 ms): the batch declines the 5,600 to 6,600 picks whose model template was captured under an older light (`F117_FAR_SLOW=MS` prints
 each slow copy's split and the decline reasons; reason 4, "light differs", is the whole cause). The one-at-a-time path then places them (9 to 12 ms) after the game's own placement of the first of each
 model refreshes its template. They are the turns, where the camera-space light changes every picture. The exact fix re-runs the batch for a model's later picks after its first game-placed pick.
-The late share is still 7 to 10% on long2 and the 3 December flight, and 12 ms of headroom is not reached on them.
+Airair and secret stall the machine's thread for 30 to 60 ms at a time (1,095 intervals over 33.4 ms on airair; the worker is not the cause, p99 13.7 ms); that is not traced yet. The target (60 pictures a second with a p99 of 12 ms) is met on runway and busy and nearly on long1 and late.

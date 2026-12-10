@@ -15,10 +15,10 @@ for timings and the [margin audit](docs/wide-margin-audit.md) for wide-view evid
 RetroArch shader presets, off until a player picks one (issue #1, R96: `` ` `` menu, Picture filters; the reply to the reporter is
 not posted). After the release, on master: mission start in 4:3 (R97), the sound's start-up gaps (R98), the screenshot hitch (R100).
 
-**Next: 4K/60 (R101; owner decides the route).** Measured 9 Dec, full screen: the default renderer gives 56.4 and 50.6 pictures a second on
-`session-20261203-103228` and `session-20261110-125342`; the opt-in fast path (`F117_STAGE2`, `F117_PIPELINE`) holds 60.0 on both, so it
-stays. First test: the default with `F117_LATE_PICTURE_WAIT=1` (a visible window; ask first), since the second flight is worse than on
-3 December. Then the owner chooses: speed up the default, or make the fast path usable (added latency, the A3 flags, R99).
+**Next: 4K/60 on the default path (R101; owner, 9 Dec: 60 with a 12 ms p99, lossless first, 120 later).** 10 Dec: the render copy is 8.3 ms (was 11.2), the collector thread is on by default,
+and the default now gives 60.0 on runway and busy, 59.2 to 59.5 on late and long1, 56.3 on the 3 Dec flight, 54.3 secret, 49.4 long2, 46.0 airair (visible, full screen; docs/gpu-compositor.md, last section).
+The opt-in fast path (`F117_STAGE2`, `F117_PIPELINE`) stays until the default holds 60 on all eight (`D:/F117A-Scratch-Files/default4k-1209/baseline.py`). Next: (1) the 4% slow copies: re-run the
+native batch after a model's template is refreshed (`F117_FAR_SLOW=7.5` shows them; exact by `F117_COPY_FP`); (2) airair and secret's 30-60 ms stalls; (3) less CPU in the worker's 4 ms picture stage.
 
 **Also open:** R93 and R94 await the owner (R94 needs testers' hardware); R98 not yet heard on a real sound device.
 
