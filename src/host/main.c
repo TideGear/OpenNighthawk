@@ -1001,6 +1001,16 @@ static const uint32_t *crt_view_cpu(const uint32_t *px, int w, int h, int with_c
     return g_crt_buf;
 }
 static const uint32_t *crt_view(const uint32_t *px, int w, int h) { return crt_view_cpu(px, w, h, 1); }
+/* With a RetroArch preset on, the preset reads the CPU picture, so the 4:3 texture is not drawn and its upload was a second copy of
+ * every frame. It is left owed (the size here) and made only if the picture is drawn without the preset after all. */
+static struct { int w, h; } g_due_tex, g_due_fine;
+static void upload_due(SDL_Texture *t, const uint32_t *px, int *w, int *h)
+{
+    if (!*w) return;
+    SDL_Rect r = { 0, 0, *w, *h };
+    SDL_UpdateTexture(t, &r, crt_view_cpu(px, *w, *h, g_crt_gpu_state == NULL), *w * 4);
+    *w = *h = 0;
+}
 static const uint8_t *g_fine;         /* the finer picture to show, or NULL */
 static FILE *g_present_log;           /* --present-log */
 
@@ -4949,8 +4959,8 @@ int main(int argc, char **argv)
                     convert_fine(H.frame.dac, g_fine, fine_pixels, (size_t)w * h);
                     remaster_true_colour(fine_pixels, (size_t)w * h);
                 }
-                SDL_Rect src = { 0, 0, w, h };
-                SDL_UpdateTexture(tex_fine, &src, crt_view_cpu(fine_pixels, w, h, g_crt_gpu_state == NULL), w * 4);
+                g_due_fine.w = w; g_due_fine.h = h;
+                if (!(g_rashader && g_shader_all)) upload_due(tex_fine, fine_pixels, &g_due_fine.w, &g_due_fine.h);
                 show = tex_fine;
             }
         } else if (want_start_hold && g_vgame_start_hold) {
@@ -4959,8 +4969,8 @@ int main(int argc, char **argv)
         } else {
             const uint64_t blink_ns = (paused ? pause_began : SDL_GetTicksNS()) - paused_ns;
             present_render(&H.frame, pixels, &w, &h, (int)((blink_ns / 266666666ull) & 1));
-            SDL_Rect src = { 0, 0, w, h };
-            SDL_UpdateTexture(tex, &src, crt_view_cpu(pixels, w, h, g_crt_gpu_state == NULL), w * 4);
+            g_due_tex.w = w; g_due_tex.h = h;
+            if (!g_rashader) upload_due(tex, pixels, &g_due_tex.w, &g_due_tex.h);
             if (!g_hook_flight) { g_hold_w = w; g_hold_h = h; }
         }
         if (g_loop_timing) g_lt_upload += SDL_GetTicksNS() - lt_upload0;
@@ -5132,6 +5142,8 @@ int main(int argc, char **argv)
             SDL_RenderTexture(ren, shader_tex, NULL, &at);
             g_shader_used = 1;
         } else if (g_crt_gpu_state && crt_any_active()) {
+            if (show == tex) upload_due(tex, pixels, &g_due_tex.w, &g_due_tex.h);
+            if (tex_fine && show == tex_fine) upload_due(tex_fine, fine_pixels, &g_due_fine.w, &g_due_fine.h);
             float tw = 0.0f, th = 0.0f;
             SDL_GetTextureSize(show, &tw, &th);
             crt_gpu_uniforms u;
@@ -5153,6 +5165,8 @@ int main(int argc, char **argv)
             SDL_RenderTexture(ren, show, &srcf, &dstv);
             SDL_SetGPURenderState(ren, NULL);
         } else {
+            if (show == tex) upload_due(tex, pixels, &g_due_tex.w, &g_due_tex.h);
+            if (tex_fine && show == tex_fine) upload_due(tex_fine, fine_pixels, &g_due_fine.w, &g_due_fine.h);
             SDL_RenderTexture(ren, show, &srcf, &dstv);
         }
         if (!g_set.open && !ref_open) tabs_on = 0;
