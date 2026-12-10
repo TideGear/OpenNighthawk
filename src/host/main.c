@@ -3528,7 +3528,8 @@ int main(int argc, char **argv)
                 }
             }
             if (g_s2.scene) s2_warmup();
-            if (g_pwx.thread && getenv("F117_COLLECT_THREAD") && atoi(getenv("F117_COLLECT_THREAD")) != 0 && g_replay == 2) {   /* the replay of each closed frame on a helper thread (docs/gpu-compositor.md); sync (a fixed cadence) keeps the results independent of timing */
+            const char *collect_env = getenv("F117_COLLECT_THREAD");
+            if (g_pwx.thread && (collect_env ? atoi(collect_env) != 0 : 1) && g_replay == 2) {   /* the replay of each closed frame on a helper thread, on by default since 10 Dec (R101: it took 4.4 ms off every fourth pass of the main thread; F117_COLLECT_THREAD=0 turns it off); sync (a fixed cadence) keeps the results independent of timing */
                 const int sync = getenv("F117_REPLAY_FIXED_CADENCE") != NULL;
                 if (drawlive_collector_start(&g_live, &g_feed, sync, &g_collector_ops)) fprintf(stderr, "[collector] on%s: closed frames are replayed on a helper thread\n", sync ? " (synchronised)" : "");
             }

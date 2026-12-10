@@ -7,6 +7,7 @@ are in [archive/gpu-compositor-log-20261203.md](archive/gpu-compositor-log-20261
 
 - The GPU compositor draws and presents by default (`F117_GPU_COMPOSE`, `F117_GPU_PRESENT`). The CPU compositor (`src/present/remaster_raster.c`) is the checker and the fallback.
 - **Hardware drawing** is the shipped default. `F117_HW_RASTER=0` selects the exact compute compositor used by the picture guards. Clipped bands, ground ties, point-light instancing (`F117_HW_POINT_INSTANCES=0` disables), recording depth bounds (`F117_RECORD_DEPTH_BOUND=0`), parallel recording with borrowed line spans (`F117_RECORD_PARALLEL=0`, `F117_RECORD_SPANS=0`), Stage 2 projectile tail merge (`F117_STAGE2_PROJ_TAIL=0`), and startup compositor/target warmup are also enabled by default.
+- **The default at 4K (10 Dec 2026, R101):** the render copy fell from 11.2 to 8.3 ms and busy flights reach 60 pictures a second again; section at the end. The collector thread (`F117_COLLECT_THREAD`) is now on by default.
 - **The fast path** adds Stage 2 (one scene per game step, blended into every picture) and the pipeline (`F117_STAGE2=1 F117_PIPELINE=1`). It is opt-in.
 - **A late picture never holds the game up** (9 Dec 2026, issue #4, R95): on the default path, while the worker still draws, the loop waits at most 1 ms and runs the game on, so the game keeps real time and its sound does not run dry; the picture is shown when done. The pipeline, Stage 2, seeks, fixed-cadence replays (the guards) and every picture check (`F117_REMASTER_THREADCHECK`, the compose, blend and pairing checks) wait as before; `F117_LATE_PICTURE_WAIT=1` restores the wait. `--present-log` has a row only for a pass that showed a picture.
 - Guards and how to run them: [repeated-processes.md](repeated-processes.md#presentation-checks).
@@ -593,3 +594,39 @@ Seven further lossless GPU + CPU optimizations landed behind opt-out env vars (`
 - **Phase A alone (`suite7_phaseA`, `airair` `0..9.6 G`):** `wall 316.4 s -> 291.9 s`, `comp` `p50 6.54 -> 5.66 ms` (`-13.5%`), `p95 13.43 -> 12.38 ms`, `>16.7: 438 -> 100` (`-77%`), `>33: 0`, `airair[7G]` `p95 18.36 -> 16.58 ms` (`>16.7: 146 -> 59`).
 - **Combined Phase A+B (`suite7_lossless_all`, all 7 flights strictly alone):** `0` self-caused frames `> 33 ms` post-seek across all 7 flights; `airair` (`0..9.6 G`, `n=36,313`): `wall 272.2 s` (`-14.0%`), `comp p50 5.39 ms` (`~185 fps`), `p95 11.82 ms`, `>16.7: 42` (`0` worker frames `>16.7`, `15` CPU bursts `19–22 ms`, `27` OS-preempted), `airair[start]` `p50 3.85 / p95 7.22 / max 8.00 ms`, `airair[4G]` `p50 8.03 / p95 13.95 ms` (`>16.7: 7`), `airair[7G]` `p50 8.73 / p95 15.93 ms` (`>16.7: 12`, down from `146`), `worker p50 4.96 / p95 7.44` (`pic p50 4.06 / p95 6.25`, `cmp p50 0.91`); other 6 flights `worker p95`: `runway 5.79`, `late 6.58`, `long2 8.60`, `long1 6.57`, `busy 5.42`, `secret 8.28 ms` (`secret >16.7` `70 -> 3`).
 - **Parity & Gate:** `580/580` Stage-2 pairings (`F117_STAGE2_PAIR_CHECK=1`: `0 differ`), `24/24` byte-identical 4K captures, Quick CTest `42/42` (`10.36 s`), `63/63` route parity `IDENTICAL`, isolated `private/step6/gate.sh gate_20261207_lossless_opts` (`F117_FLAT_UNSCALE=0`) **GATE-PASS** (`stage 1 17 min, stage 2 9 min`), and `34/34` ONTests & PresentMon `frozen/` refreshed.
+
+
+## The default renderer at 4K 60 (9-10 December 2026, R101)
+
+Measured in a visible full-screen 3840x2160 window at 60 Hz with vsync, Draw distance Maximum, sound to a dummy device, each flight replayed from a seek with the first 5 s
+left out; the PC idle for 45 s before each run and the GPU near idle (logged). Scripts and results: `D:/F117A-Scratch-Files/default4k-1209/` (`baseline.py`, `base*/result.txt`).
+
+**Before** (build 47bf37e2, the default a player gets, against the opt-in fast path): the default gave 59.9 (runway), 57.3 (busy), 47.6 (late), 48.8 (long1), 41.8 (secret),
+39.3 (airair), 36.8 (3 Dec flight) and 33.6 (long2) pictures a second; the fast path 57.7 to 60.0. The 7 December PresentMon proof that closed R39 was the fast path, not the default.
+
+**Where the time went** (`F117_LOOP_TIMING`, `F117_PROFILE`, `F117_WIDE_WALK_STATS`, `F117_SLOW_FRAME_TRACE`): the GPU is not the limit (8 to 10 ms a picture, `F117_GPU_TIMESTAMP_LOG` with
+`F117_GPU_TIMESTAMP_LAZY=1`; without the lazy switch the log itself waits on the GPU every picture). The worker takes 8.8 ms. The machine's thread did three things in turn: the game's step (3 to 4 ms),
+on every fourth picture the draw-feed collection (4.4 ms), and the render copy (11.2 ms on the busy part of long2: 7.8 ms of it the far scenery, whose `qsort` of about 23,000 picks alone took
+1.9 ms). Almost all of the 991 passes over 16.7 ms in a long2 run were passes that closed a game step. Overlapping the copy with the worker (the old wait) does not help: both use the CPU's helper
+threads, and each then takes about twice as long (the worker 8.8 to 16 ms). The late-picture skip of issue #4 (R95) leaves them in turn, which is why it is the better setting.
+
+**Changes, all with the same output** (`F117_COPY_FP`: the fingerprints of all 1,527 render copies of long2 from 0.9 to 12.6 G, fixed cadence, identical to the build before; two runs of one build are
+identical, so the check is sound):
+
+| Change | Effect |
+|---|---|
+| The pick sort is the platform `qsort`'s own algorithm (`src/present/farsort.h`, the Universal CRT's median-of-three quicksort) on 16-byte records with the comparison inlined; `farsort_selfcheck` compares it with the platform `qsort` before the first use and a platform whose `qsort` differs keeps its own. `F117_PICK_QSORT=1` calls `qsort` itself. Test `present_far_sort`: 5,808 arrays, ties plentiful, 0 differ | 1.9 ms to 0.75 ms |
+| The native placements on the helper threads take 16 picks at a time from a shared counter (`nat_part`), not equal blocks: the picks are sorted farthest first, so the nearest, most detailed ones came last and one thread finished alone | placing 3.1 ms to 1.4 ms (with the next row) |
+| `F117_CHOOSE_THREADS` (the copy's pool: choosing, placing, committing) defaults to 8 with 16 or more logical cores on a large picture, as the composite's, else 4 | about 1 ms |
+| The collector thread (`F117_COLLECT_THREAD`, the replay of each closed game frame on a helper) is on by default; `=0` turns it off; fixed-cadence replays use its synchronised mode | 4.4 ms off every fourth pass |
+| The 60 ms of silence that starts the sound queue is queued whenever feeding starts (the start of the loop, the end of a seek, a return to normal speed), not once before the start-up work (R98) | 1 to 4 dry spells a run to none |
+
+The copy went from 11.2 to 8.3 ms (hidden, long2 at 12 to 14.4 G); the far scenery from 7.8 to 4.8 ms.
+
+**After** (visible, the new build, the late-picture skip on): busy 60.0 pictures a second, 0.07% of intervals over 20.9 ms, p99 19.5 ms; long2 55.7 (33.8 before), 9.9% late, none over 33.4 ms;
+the 3 December flight 56.3 (43.4 before), 7.4% late. The sound ran dry 0 times and the game never fell behind real time in any of these.
+
+**Still open.** About 4% of copies cost 11 to 14 ms (one 24 ms): the batch declines the 5,600 to 6,600 picks whose model template was captured under an older light (`F117_FAR_SLOW=MS` prints
+each slow copy's split and the decline reasons; reason 4, "light differs", is the whole cause). The one-at-a-time path then places them (9 to 12 ms) after the game's own placement of the first of each
+model refreshes its template. They are the turns, where the camera-space light changes every picture. The exact fix re-runs the batch for a model's later picks after its first game-placed pick.
+The late share is still 7 to 10% on long2 and the 3 December flight, and 12 ms of headroom is not reached on them.
