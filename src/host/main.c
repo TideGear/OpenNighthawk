@@ -2692,6 +2692,35 @@ static int couch_button(const settings_state *set, int button, int live, int men
     return 0;
 }
 
+/* A game window started from another program (a launcher, a script) opens behind the window in use, and Windows then composes it
+ * instead of flipping it straight to the screen: a full-screen 4K picture ran 51 against 58 pictures a second behind VS Code.
+ * Ask for the foreground at start, and again for the first second of the loop if another window still holds it. */
+static int window_is_foreground(SDL_Window *w)
+{
+#ifdef _WIN32
+    HWND h = (HWND)SDL_GetPointerProperty(SDL_GetWindowProperties(w), SDL_PROP_WINDOW_WIN32_HWND_POINTER, NULL);
+    return h && GetForegroundWindow() == h;
+#else
+    return (SDL_GetWindowFlags(w) & SDL_WINDOW_INPUT_FOCUS) != 0;
+#endif
+}
+static void window_take_foreground(SDL_Window *w)
+{
+    if (!w || getenv("F117_NO_FOREGROUND") || (SDL_GetWindowFlags(w) & SDL_WINDOW_HIDDEN) || window_is_foreground(w)) return;
+#ifdef _WIN32
+    HWND h = (HWND)SDL_GetPointerProperty(SDL_GetWindowProperties(w), SDL_PROP_WINDOW_WIN32_HWND_POINTER, NULL);
+    if (h) {
+        HWND fg = GetForegroundWindow();
+        const DWORD ft = fg ? GetWindowThreadProcessId(fg, NULL) : 0, me = GetCurrentThreadId();
+        if (ft && ft != me) AttachThreadInput(me, ft, TRUE);      /* the foreground lock lets a thread that shares input with the foreground window change it */
+        SetForegroundWindow(h);
+        BringWindowToTop(h);
+        if (ft && ft != me) AttachThreadInput(me, ft, FALSE);
+    }
+#endif
+    SDL_RaiseWindow(w);
+}
+
 int main(int argc, char **argv)
 {
     {   /* the exe's folder; portable.txt there keeps the data in it (hostfiles.h) */
@@ -3256,6 +3285,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "SDL_CreateWindowAndRenderer: %s\n", SDL_GetError());
         return 1;
     }
+    window_take_foreground(win);
     SDL_SetRenderVSync(ren, getenv("F117_NO_VSYNC") ? 0 : 1);   /* F117_NO_VSYNC=1 (benchmarks only): with vsync the GPU renderer blocks in its draw calls for the next swapchain image, which the work-per-frame column counts */
     g_ren = ren; g_aspect_on = aspect;
     if (g_fit_scale) {
@@ -3621,6 +3651,7 @@ int main(int argc, char **argv)
 
     while (running) {
         g_iter_ns = SDL_GetTicksNS(); g_iter_cyc = thread_cycles();
+        { static int fg_tries; if (fg_tries < 60 && !window_is_foreground(win)) { fg_tries++; window_take_foreground(win); } else fg_tries = 60; }
         /* A bounded integration script uses ordinary SDL keys, never guest edits.
          * Comma-separated SDL key names; Open means the normal menu shortcut. */
         {
@@ -5344,8 +5375,9 @@ int main(int argc, char **argv)
             const SDL_DisplayMode *mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(win));
             SDL_GetCurrentRenderOutputSize(ren, &width, &height);
             SDL_GetRenderVSync(ren, &vsync);
-            fprintf(g_present_log, "# display renderer=%s output=%dx%d refresh=%.6f vsync=%d scale=%d\n",
-                    SDL_GetRendererName(ren), width, height, mode ? mode->refresh_rate : 0.0, vsync, g_scale);
+            fprintf(g_present_log, "# display renderer=%s output=%dx%d refresh=%.6f vsync=%d scale=%d fullscreen=%d foreground=%d\n",
+                    SDL_GetRendererName(ren), width, height, mode ? mode->refresh_rate : 0.0, vsync, g_scale,
+                    (SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN) != 0, window_is_foreground(win));
             if (mode && mode->refresh_rate >= 10) g_frame_ips = (uint64_t)((double)H.m.ips / mode->refresh_rate);
             display_logged = 1;
         }

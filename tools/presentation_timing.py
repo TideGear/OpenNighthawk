@@ -21,7 +21,7 @@ def check(text, width=3840, height=2160, refresh=60.0, ips=9000000,
     if min(width, height, ips, min_frames) <= 0 or not math.isfinite(refresh) or refresh <= 0:
         raise ValueError("resolution, refresh, ips and minimum frames must be positive")
     errors = []
-    settings = set(re.findall(r"^# display renderer=(\S+) output=(\d+)x(\d+) refresh=([\d.]+) vsync=(-?\d+) scale=(\d+)$", text, re.M))
+    settings = set(re.findall(r"^# display renderer=(\S+) output=(\d+)x(\d+) refresh=([\d.]+) vsync=(-?\d+) scale=(\d+)(?: fullscreen=\d+ foreground=\d+)?$", text, re.M))
     if len(settings) != 1:
         raise ValueError("missing or ambiguous display metadata")
     backend, w, h, hz, vsync, scale = next(iter(settings))
