@@ -3197,7 +3197,8 @@ static nat_worker g_nw[8];
 static nat_rec *g_nrec; static size_t g_nrec_cap;
 /* decline reasons (diagnostic): 0 bank range, 1 no template, 2 template parts<0, 3 matrix differs, 4 light differs, 5 refused */
 unsigned g_decl[6];
-typedef struct { remaster_live *r; const machine_t *m; const rerun_native *spec; const unsigned char *elig; size_t n; int parts; int refresh_matrix, range_cull; size_t ds_at; } nat_job;
+typedef struct { remaster_live *r; const machine_t *m; const rerun_native *spec; const unsigned char *elig; size_t n; int parts; int refresh_matrix, range_cull; size_t ds_at; volatile LONG next; } nat_job;
+#define NAT_CHUNK 16          /* picks a helper takes at a time: the picks are sorted farthest first, so the last ones (the nearest, finest models) cost far more; equal blocks left the last helper working alone */
 
 static uint16_t nld16(const uint8_t *ds, unsigned off) { return (uint16_t)(ds[off] | ds[off + 1] << 8); }
 static void nst16(uint8_t *ds, unsigned off, uint16_t v) { ds[off] = (uint8_t)v; ds[off + 1] = (uint8_t)(v >> 8); }
@@ -3208,12 +3209,13 @@ static void nat_part(void *vj, int part)
     nat_worker *w = &g_nw[part];
     const remaster_live *r = j->r;
     const machine_t *m = j->m;
-    const size_t k0 = j->n * (size_t)part / (size_t)j->parts, k1 = j->n * (size_t)(part + 1) / (size_t)j->parts;
     remaster_frame_clear(&w->frame);
     memcpy(w->ds, m->mem + j->ds_at, SCENE_SEGMENT);
     for (int i = 0; i < 4; i++) w->corr[i].valid = 0;
     uint8_t *dsp = w->ds + TEMPLATE_AT;
-    for (size_t k = k0; k < k1; k++) {
+    for (size_t c0; (c0 = (size_t)(InterlockedIncrement(&j->next) - 1) * NAT_CHUNK) < j->n; ) {
+    const size_t k1 = c0 + NAT_CHUNK < j->n ? c0 + NAT_CHUNK : j->n;
+    for (size_t k = c0; k < k1; k++) {
         nat_rec *rc = &g_nrec[k];
         rc->took = 0; rc->part = (uint8_t)part; rc->first = (uint32_t)w->frame.n; rc->n = 0; rc->incomplete = 0;
         if (!j->elig[k]) continue;
@@ -3319,6 +3321,7 @@ static void nat_part(void *vj, int part)
         rc->first = (uint32_t)first; rc->n = (uint32_t)(w->frame.n - first); rc->incomplete = (uint8_t)incomplete;
         rc->took = 2;
     }
+    }
 }
 
 int remaster_live_native_batch(remaster_live *r, machine_t *m, const void *vspec, const unsigned char *elig, size_t n, unsigned char *took)
@@ -3344,7 +3347,7 @@ int remaster_live_native_batch(remaster_live *r, machine_t *m, const void *vspec
         if (!g_nw[i].ds) g_nw[i].ds = (uint8_t *)malloc(SCENE_SEGMENT);
         if (!g_nw[i].scene || !g_nw[i].ds) return 0;
     }
-    nat_job job = { r, m, (const rerun_native *)vspec, elig, n, parts, refresh_matrix, range_cull, ds_at };
+    nat_job job = { r, m, (const rerun_native *)vspec, elig, n, parts, refresh_matrix, range_cull, ds_at, 0 };
     g_s2_run(nat_part, &job, parts);
     for (size_t k = 0; k < n; k++) took[k] = g_nrec[k].took != 0;
     return 1;

@@ -3555,8 +3555,9 @@ int main(int argc, char **argv)
                     if (g_par[k].go && g_par[k].done) { g_par[k].thread = SDL_CreateThread(par_helper_main, "remaster-rows", &g_par[k]); made += g_par[k].thread != NULL; }
                 }
                 if (made + 1 == parts) remaster_live_set_parallel(par_run, parts);
-                {   /* the copy's own pool, for the far scenery's choosing: F117_CHOOSE_THREADS (1 turns it off), default 4 */
-                    int cparts = 4;
+                {   /* the copy's own pool, for the far scenery's choosing and placing: F117_CHOOSE_THREADS (1 turns it off), default 8 on large pictures
+                     * with 16 or more logical cores (as the composite's), else 4. The output is the same either way (R101). */
+                    int cparts = g_scale >= 6 && SDL_GetNumLogicalCPUCores() >= 16 ? 8 : 4;
                     const char *ct = getenv("F117_CHOOSE_THREADS");
                     if (ct && atoi(ct) >= 1 && atoi(ct) <= 1 + PAR_HELPERS) cparts = atoi(ct);
                     int cmade = 0;

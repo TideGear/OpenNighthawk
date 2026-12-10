@@ -533,6 +533,12 @@ open question (a per-copy count of model 37 primitives by source has not been ta
 Also tried, no effect on the picture or the counts (81, 51, 10, 20 for models 37, 39, 40, 44; total 494): setting the drawing-flag words `[C070]` and `[C06E]` from `[98A4]` before each guest placement, as the game's walk does
 before each entry (`F117_NATIVE_C06E=1`, experiment). Remaining unexamined for the own-cell deferring objects: the per-copy count of their primitives by source, and the deferred list's contents at the moment the game draws it.
 
+## The Exact order, fast (10 December 2026)
+
+Exact is no longer a `qsort` call: `src/present/farsort.h` is the Universal CRT's own quicksort run on 16-byte {key, index} records with the comparison inlined, which moves tied picks exactly as `qsort`
+does (the algorithm sees only comparison results). 0.75 ms for 23,000 picks against 1.9. Unit test `present_far_sort` compares it with the platform's `qsort` on 5,808 tie-heavy arrays, the game checks it
+once before its first use and falls back to `qsort` on a platform where they differ, and the render copy's fingerprints over 1,527 copies are identical (`F117_COPY_FP`). Fast (radix) stays as it was.
+
 ## Far object order setting (4 November 2026)
 
 World detail row "Far object order" (`pick-order` in f117a.ini, `--pick-order exact|fast`), default Exact. Exact is the qsort of the far-scenery picks every picture comparison was made
@@ -550,7 +556,7 @@ Fast lowers the mean by about 0.8 ms; the p95 moves run to run by more than that
 
 ## The choosing on several threads (5 November 2026)
 
-Step 2 above (the level and the cull, `far_choose_row` in `rerun.c`) runs one row of cells per job on a pool of its own (`F117_CHOOSE_THREADS`, default 4; 1 turns it off), each job writing its own list, the lists
+Step 2 above (the level and the cull, `far_choose_row` in `rerun.c`) runs one row of cells per job on a pool of its own (`F117_CHOOSE_THREADS`, default 8 with 16 or more logical cores on a large picture, else 4 (10 Dec 2026); 1 turns it off), each job writing its own list, the lists
 joined in row order. The pick list, and `qsort`'s result on it, are therefore the same as the single loop's: 901 of 901 composed-image checksums identical at Near, Far and Maximum, and the end-of-run machine hash
 identical. `F117_FAR_WHY`, `F117_CULL_WHY` and `F117_NATIVE_FORCE_BASE` keep the choosing on one thread (they print or count while choosing). The placing (step 4) stays on one thread: it patches the machine's
 template area and uses a scene reader with caches, so threading it needs private copies per thread. Timings and guards: [gpu-compositor.md](gpu-compositor.md), last section.

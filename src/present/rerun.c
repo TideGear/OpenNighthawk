@@ -4,6 +4,7 @@
 #include "drawlist.h"
 #include "map_marks.h"
 #include "tls.h"
+#include "farsort.h"
 #include "observe.h"
 #include "../recomp/recomp_rt.h"
 #include "../fixes/fixes.h"
@@ -1071,6 +1072,27 @@ static void far_sort_picks(far_pick *p, size_t n)
     if (g_pick_fast < 0) g_pick_fast = getenv("F117_PICK_RADIX") != NULL;        /* the Far object order setting wins once it has been set */
     const int use_qsort = !g_pick_fast;
     if (n < 2) return;
+    if (use_qsort && !g_order_own && n <= 0x7FFFFFFF) {
+        /* The exact order, fast (R101): the platform qsort's own algorithm on compact records (farsort.h), checked against the platform's qsort before its first use.
+         * F117_PICK_QSORT=1 keeps the qsort call itself (to compare the two). */
+        static int exact = -1;
+        if (exact < 0) { const char *e = getenv("F117_PICK_QSORT"); exact = !(e && atoi(e)) && farsort_selfcheck(); }
+        if (exact) {
+            static farsort_rec *rec; static far_pick *out; static size_t rcap;
+            if (rcap < n) {
+                farsort_rec *r2 = (farsort_rec *)realloc(rec, n * sizeof *rec); if (r2) rec = r2;
+                far_pick *o2 = (far_pick *)realloc(out, n * sizeof *out); if (o2) out = o2;
+                rcap = rec && out ? n : 0;
+            }
+            if (rcap >= n) {
+                for (size_t i = 0; i < n; i++) { rec[i].key = ((uint64_t)(uint32_t)p[i].level << 32) | p[i].distance_squared; rec[i].idx = (uint32_t)i; }
+                farsort_exact(rec, n);
+                for (size_t i = 0; i < n; i++) out[i] = p[rec[i].idx];
+                memcpy(p, out, n * sizeof *p);
+                return;
+            }
+        }
+    }
     if (use_qsort || n > 0x7FFFFFFF) { qsort(p, n, sizeof *p, far_pick_cmp); return; }
     if (cap < n) { far_pick *q = (far_pick *)realloc(tmp, n * sizeof *tmp); if (!q) { qsort(p, n, sizeof *p, far_pick_cmp); return; } tmp = q; cap = n; }
     static unsigned count[2048];
@@ -1412,6 +1434,7 @@ static int far_scenery_body(machine_t *m)
     far_yield();       /* a sliced copy can give the display loop its turn between the far scenery's phases too (choosing, sort, the batch were one stretch of 7 to 8 ms that no slice budget could split) */
     const double sort_t0 = walk_ms();
     far_sort_picks(picks, npick);
+    const double sort_ms = walk_ms() - sort_t0;
     far_yield();
     { static double acc; static unsigned nn; acc += walk_ms() - sort_t0; if (++nn % 600 == 0 && getenv("F117_SORT_PROBE")) fprintf(stderr, "[sort] %.3f ms a copy to sort %zu picks\n", acc / nn, npick); }
     {   /* F117_FAR_TRACE=FROM: one line a copy from that clock: the attitude, and what the far scenery chose */
@@ -1432,7 +1455,9 @@ static int far_scenery_body(machine_t *m)
     const uint64_t until = m->run_until, stop = c->stop_at;
     int bad = 0; unsigned native = 0, guest = 0, guest_inel = 0;
     static int stats = -1;
-    if (stats < 0) stats = getenv("F117_WIDE_WALK_STATS") != NULL;
+    static double slow_far_ms = -1;                    /* F117_FAR_SLOW=MS (diagnostic): a line for each copy whose far scenery took longer than MS, with where the time went */
+    if (slow_far_ms < 0) { const char *e = getenv("F117_FAR_SLOW"); slow_far_ms = e ? atof(e) : 0; }
+    if (stats < 0) stats = getenv("F117_WIDE_WALK_STATS") != NULL || slow_far_ms > 0;
     double guest_ms = 0.0;
     /* the walker's frame, as the renderer's hook reads it: the eye longs at BP + 8, BP + 0Ch, BP + 10h */
     for (int i = 0; i < 8; i++) c->r[i] = sv_r[i];
@@ -1459,6 +1484,8 @@ static int far_scenery_body(machine_t *m)
     }
     /* F117_FAR_PAR (default on, 0 off): the native placements built on helper threads first, merged below in pick order (the collector's native_batch / native_commit) */
     static rerun_native *bspec; static unsigned char *belig, *btook; static size_t bcap; static double batch_ms_acc, commit_ms_acc;
+    const double commit_before = commit_ms_acc, batch_before = batch_ms_acc;
+    extern unsigned g_decl[6]; unsigned decl_before[6]; memcpy(decl_before, g_decl, sizeof decl_before);
     int batched = 0;
     {
         static int par_on = -1;
@@ -1570,6 +1597,16 @@ static int far_scenery_body(machine_t *m)
         static int tr = -1; static unsigned mx;
         if (tr < 0) tr = getenv("F117_FAR_TRACE") != NULL;
         if (tr) { const unsigned d = rd16(m->mem, ds, 0x49F4); if (d > mx) mx = d; fprintf(stderr, "[far-trace] deferred %u of 50 (most %u), guest-placed %u, native %u\n", d, mx, guest, native); }
+    }
+    if (slow_far_ms > 0) {
+        const double all = walk_ms() - ms0;
+        if (all > slow_far_ms)
+            fprintf(stderr, "[far-slow] clock %llu: %.1f ms in all: choosing %.1f, sort %.1f (%zu picks), the rest of the placing %.1f (batch %.1f, commit %.1f, by the game %.1f for %u of them)\n",
+                    (unsigned long long)c->icount, all, ms1 - ms0 - sort_ms, sort_ms, npick, all - (ms1 - ms0) - (batch_ms_acc - batch_before) - (commit_ms_acc - commit_before) - guest_ms,
+                    batch_ms_acc - batch_before, commit_ms_acc - commit_before, guest_ms, guest);
+        if (all > slow_far_ms)
+            fprintf(stderr, "[far-slow]   batched %d, native %u, by the game %u; batch declined (bank, no template, parts<0, matrix, light, refused): %u %u %u %u %u %u\n",
+                    batched, native, guest, g_decl[0] - decl_before[0], g_decl[1] - decl_before[1], g_decl[2] - decl_before[2], g_decl[3] - decl_before[3], g_decl[4] - decl_before[4], g_decl[5] - decl_before[5]);
     }
     {
         static double sel_ms, run_ms, fallback_ms; static unsigned n, picked, total, nat, gst, gst_inel;
