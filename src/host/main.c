@@ -727,6 +727,12 @@ static int copy_native_batch(void *user, machine_t *m, const rerun_native *spec,
     return COLL() ? remaster_live_native_batch(COLL(), m, spec, elig, n, took) : 0;
 }
 
+static int copy_native_rebatch(void *user, machine_t *m, const rerun_native *spec, const unsigned char *elig, size_t n, unsigned char *took)
+{
+    (void)user;
+    return COLL() ? remaster_live_native_rebatch(COLL(), m, spec, elig, n, took) : 0;
+}
+
 static void copy_native_commit(void *user, machine_t *m, size_t k)
 {
     (void)user;
@@ -2334,7 +2340,7 @@ static void app_module_load(void *user, machine_t *m, const char *name, const ui
                     m->exec_hook[g_marker_hook].ip = 0xB5DC;
                 } else fprintf(stderr, "[marker] no slot for the read-only projection watch\n");
             }
-            static const rerun_collector coll = { copy_begin, copy_exec, NULL, NULL, copy_native, copy_placement_return, copy_native_batch, copy_native_commit, copy_overlay_dot, copy_overlay_rect, copy_overlay_line, copy_native_commit_range, copy_far_air_dot };
+            static const rerun_collector coll = { copy_begin, copy_exec, NULL, NULL, copy_native, copy_placement_return, copy_native_batch, copy_native_commit, copy_overlay_dot, copy_overlay_rect, copy_overlay_line, copy_native_commit_range, copy_far_air_dot, copy_native_rebatch };
             if (g_rlive && !g_rlive_copy) {                 /* the copies' collector: the same watched entries (the snapshot keeps the table) */
                 g_rlive_copy = remaster_live_new(960, 720);
                 if (getenv("F117_STAGE2")) g_s2.scene = remaster_live_new(960, 720);   /* Stage 2: the sliced scene copies' own instance (not deferred: its done frame is cloned at once) */

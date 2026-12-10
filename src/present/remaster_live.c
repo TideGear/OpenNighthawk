@@ -3197,7 +3197,7 @@ static nat_worker g_nw[8];
 static nat_rec *g_nrec; static size_t g_nrec_cap;
 /* decline reasons (diagnostic): 0 bank range, 1 no template, 2 template parts<0, 3 matrix differs, 4 light differs, 5 refused */
 unsigned g_decl[6];
-typedef struct { remaster_live *r; const machine_t *m; const rerun_native *spec; const unsigned char *elig; size_t n; int parts; int refresh_matrix, range_cull; size_t ds_at; volatile LONG next; } nat_job;
+typedef struct { remaster_live *r; const machine_t *m; const rerun_native *spec; const unsigned char *elig; size_t n; int parts; int refresh_matrix, range_cull; size_t ds_at; volatile LONG next; int append; } nat_job;
 #define NAT_CHUNK 16          /* picks a helper takes at a time: the picks are sorted farthest first, so the last ones (the nearest, finest models) cost far more; equal blocks left the last helper working alone */
 
 static uint16_t nld16(const uint8_t *ds, unsigned off) { return (uint16_t)(ds[off] | ds[off + 1] << 8); }
@@ -3209,7 +3209,7 @@ static void nat_part(void *vj, int part)
     nat_worker *w = &g_nw[part];
     const remaster_live *r = j->r;
     const machine_t *m = j->m;
-    remaster_frame_clear(&w->frame);
+    if (!j->append) remaster_frame_clear(&w->frame);     /* a repeat batch adds to the frames the first one made: the picks it did not repeat still point into them */
     memcpy(w->ds, m->mem + j->ds_at, SCENE_SEGMENT);
     for (int i = 0; i < 4; i++) w->corr[i].valid = 0;
     uint8_t *dsp = w->ds + TEMPLATE_AT;
@@ -3217,6 +3217,7 @@ static void nat_part(void *vj, int part)
     const size_t k1 = c0 + NAT_CHUNK < j->n ? c0 + NAT_CHUNK : j->n;
     for (size_t k = c0; k < k1; k++) {
         nat_rec *rc = &g_nrec[k];
+        if (j->append && !j->elig[k]) continue;
         rc->took = 0; rc->part = (uint8_t)part; rc->first = (uint32_t)w->frame.n; rc->n = 0; rc->incomplete = 0;
         if (!j->elig[k]) continue;
         const rerun_native *n = &j->spec[k];
@@ -3324,7 +3325,7 @@ static void nat_part(void *vj, int part)
     }
 }
 
-int remaster_live_native_batch(remaster_live *r, machine_t *m, const void *vspec, const unsigned char *elig, size_t n, unsigned char *took)
+static int native_batch_impl(remaster_live *r, machine_t *m, const void *vspec, const unsigned char *elig, size_t n, unsigned char *took, int append)
 {
     static int off = -1;
     if (off < 0) off = getenv("F117_NATIVE_CHECK") || getenv("F117_NATIVE_TIMING") || getenv("F117_NATIVE_SIZES") || getenv("F117_FAR_WHY") || getenv("F117_FAR_DOTS_OFF");
@@ -3347,10 +3348,20 @@ int remaster_live_native_batch(remaster_live *r, machine_t *m, const void *vspec
         if (!g_nw[i].ds) g_nw[i].ds = (uint8_t *)malloc(SCENE_SEGMENT);
         if (!g_nw[i].scene || !g_nw[i].ds) return 0;
     }
-    nat_job job = { r, m, (const rerun_native *)vspec, elig, n, parts, refresh_matrix, range_cull, ds_at, 0 };
+    nat_job job = { r, m, (const rerun_native *)vspec, elig, n, parts, refresh_matrix, range_cull, ds_at, 0, append };
     g_s2_run(nat_part, &job, parts);
-    for (size_t k = 0; k < n; k++) took[k] = g_nrec[k].took != 0;
+    for (size_t k = 0; k < n; k++) if (!append || elig[k]) took[k] = g_nrec[k].took != 0;
     return 1;
+}
+int remaster_live_native_batch(remaster_live *r, machine_t *m, const void *vspec, const unsigned char *elig, size_t n, unsigned char *took)
+{
+    return native_batch_impl(r, m, vspec, elig, n, took, 0);
+}
+/* The same for the picks flagged in elig only, under the memory and templates as they stand now (the game has placed a pick since the first batch and may have refreshed a template);
+ * the picks not flagged keep what the first batch made. Only after a first batch of the same copy. */
+int remaster_live_native_rebatch(remaster_live *r, machine_t *m, const void *vspec, const unsigned char *elig, size_t n, unsigned char *took)
+{
+    return native_batch_impl(r, m, vspec, elig, n, took, 1);
 }
 
 void remaster_live_native_commit(remaster_live *r, machine_t *m, size_t k)

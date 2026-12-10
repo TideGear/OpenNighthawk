@@ -126,6 +126,9 @@ typedef struct {
      * copying done on the helper threads. NULL: the host has none. */
     void (*native_commit_range)(void *user, machine_t *m, size_t k0, size_t k1);
     void (*far_air_dot)(void *user, double x, double y, double size, int depth, unsigned unit, unsigned colour_word);
+    /* native_batch again for the picks flagged in elig only, after the game has placed a pick itself (which can refresh that model's template, so that picks the first batch declined as
+     * stale can now be made exactly as native would): the picks not flagged keep their results. NULL: the host has none. */
+    int  (*native_rebatch)(void *user, machine_t *m, const rerun_native *spec, const unsigned char *elig, size_t n, unsigned char *took);
 } rerun_collector;
 void rerun_set_collector(const rerun_collector *c);   /* NULL clears it */
 /* The copies' view widened to this percent (100 = the game's own): the cull's side planes only, in the copy only. */

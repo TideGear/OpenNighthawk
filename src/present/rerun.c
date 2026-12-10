@@ -5,6 +5,7 @@
 #include "map_marks.h"
 #include "tls.h"
 #include "farsort.h"
+extern unsigned g_decl[6];     /* remaster_live.c: why the native batch declined a pick (diagnostic) */
 #include "observe.h"
 #include "../recomp/recomp_rt.h"
 #include "../fixes/fixes.h"
@@ -1485,7 +1486,7 @@ static int far_scenery_body(machine_t *m)
     /* F117_FAR_PAR (default on, 0 off): the native placements built on helper threads first, merged below in pick order (the collector's native_batch / native_commit) */
     static rerun_native *bspec; static unsigned char *belig, *btook; static size_t bcap; static double batch_ms_acc, commit_ms_acc;
     const double commit_before = commit_ms_acc, batch_before = batch_ms_acc;
-    extern unsigned g_decl[6]; unsigned decl_before[6]; memcpy(decl_before, g_decl, sizeof decl_before);
+    unsigned decl_before[6]; memcpy(decl_before, g_decl, sizeof decl_before);
     int batched = 0;
     {
         static int par_on = -1;
@@ -1525,6 +1526,30 @@ static int far_scenery_body(machine_t *m)
      * the same frame, serial numbers and order as one commit after another, since nothing else adds to the frame inside a run. */
     const int use_range = g_collector.native_commit_range != NULL;
     size_t run0 = 0; int in_run = 0;
+    /* The picks the batch declined as stale (their model's template was captured under an older light or camera: the camera turns) are placed one at a time below, the first of each model by
+     * the game, which refreshes that model's template. After such a placement the model's later declined picks are made again by the batch (the template is fresh now): each one then sees the
+     * memory and the templates the one-at-a-time path would see at its turn, so the picture is the same and a slow copy (9 to 12 ms of placing in a turn) is not. F117_FAR_REBATCH=0 turns it off. */
+    static unsigned *rcand; static unsigned char *relig, *rmade; static size_t rcap;
+    size_t ncand = 0, cpos = 0, ncand0 = 0, rb_calls = 0, rb_made = 0; int rb_posechg = 0;     /* (the last three: F117_FAR_SLOW reports them) */
+    uint16_t hopeless_bank[64], hopeless_model[64]; unsigned nhopeless = 0;       /* models whose repeat took nothing: not tried again in this copy */
+    {
+        static int rebatch_on = -1;
+        if (rebatch_on < 0) { const char *e = getenv("F117_FAR_REBATCH"); rebatch_on = !(e && atoi(e) == 0); }
+        if (batched && rebatch_on && g_collector.native_rebatch) {
+            if (npick > rcap) {
+                free(rcand); free(relig); free(rmade);
+                rcap = npick + npick / 2;
+                rcand = (unsigned *)malloc(rcap * sizeof *rcand); relig = (unsigned char *)calloc(rcap, 1); rmade = (unsigned char *)calloc(rcap, 1);
+                if (!rcand || !relig || !rmade) { free(rcand); free(relig); free(rmade); rcand = NULL; relig = rmade = NULL; rcap = 0; }
+            }
+            if (rcap) {
+                memset(relig, 0, npick); memset(rmade, 0, npick);
+                for (size_t k = 0; k < npick; k++) if (belig[k] && !btook[k]) rcand[ncand++] = (unsigned)k;
+                if (ncand < 48) ncand = 0;
+                ncand0 = ncand;
+            }
+        }
+    }
     for (size_t k = 0; k < npick; k++) {
         if ((k & 63) == 63) rerun_yield_point();      /* a sliced copy gives the display loop its turn here (state is clean between picks) */
         const far_pick *pk = &picks[k];
@@ -1547,6 +1572,11 @@ static int far_scenery_body(machine_t *m)
             const int took = g_collector.native(g_collector.user, m, &spec);
             remaster_prim_source = 0;
             if (took) { native++; continue; }
+        }
+        uint8_t pose_before[24];
+        if (ncand) {                                           /* the camera matrix and the light words the helpers' results depend on, as they stand before the game places this one */
+            for (int q = 0; q < 18; q++) pose_before[q] = m->mem[(((uint32_t)ds << 4) + 0x7B28 + q) & 0xFFFFF];
+            for (int q = 0; q < 6; q++) pose_before[18 + q] = m->mem[(((uint32_t)ds << 4) + 0x7C9C + q) & 0xFFFFF];
         }
         guest++; if (pk->own && pk->defers) guest_inel++;
         remaster_prim_source = pk->own && pk->defers ? 3 : 2;
@@ -1579,6 +1609,43 @@ static int far_scenery_body(machine_t *m)
             }
         }
         g_walk_busy = 0; g_scale_shift = 0; remaster_prim_source = 0;
+        if (ncand) {
+            int same = 1;
+            for (int q = 0; q < 18; q++) if (m->mem[(((uint32_t)ds << 4) + 0x7B28 + q) & 0xFFFFF] != pose_before[q]) same = 0;
+            for (int q = 0; q < 6; q++) if (m->mem[(((uint32_t)ds << 4) + 0x7C9C + q) & 0xFFFFF] != pose_before[18 + q]) same = 0;
+            /* The game's placement can set the camera matrix and light words (at the start of a copy they are whatever the last drawn thing left: in a turn none of the templates match and the batch
+             * declines every pick; the first placement sets the terrain's). What the helpers made under the old words is then dropped, and every declined pick is made again under the new ones.
+             * Unchanged words: only this model's later picks are (its template was just refreshed). */
+            if (!same) {
+                for (size_t j = k + 1; j < npick; j++) if (rmade[j]) { btook[j] = 0; rmade[j] = 0; }
+                rb_posechg++;
+                if (rb_posechg > 4) ncand = 0;
+            }
+            if (ncand) {
+                const uint16_t gb = bspec[k].bank, gm = bspec[k].model;
+                int tried = 0;
+                if (same) for (unsigned h = 0; h < nhopeless; h++) if (hopeless_bank[h] == gb && hopeless_model[h] == gm) tried = 1;
+                if (!tried) {
+                    while (cpos < ncand && rcand[cpos] <= k) cpos++;
+                    size_t cnt = 0;
+                    for (size_t q = cpos; q < ncand; q++) { const unsigned j = rcand[q]; if (!btook[j] && (!same || (bspec[j].bank == gb && bspec[j].model == gm))) { relig[j] = 1; cnt++; } }
+                    if (cnt >= 48) {
+                        const double bt0 = stats ? walk_ms() : 0.0;
+                        const int ok = g_collector.native_rebatch(g_collector.user, m, bspec, relig, npick, btook);
+                        if (stats) batch_ms_acc += walk_ms() - bt0;
+                        size_t made = 0; rb_calls++;
+                        for (size_t q = cpos; q < ncand; q++) { const unsigned j = rcand[q]; if (relig[j]) { relig[j] = 0; if (ok && btook[j]) { rmade[j] = 1; made++; } } }
+                        rb_made += made;
+                        if (!made) {
+                            if (!same) ncand = 0;
+                            else if (nhopeless < 64) { hopeless_bank[nhopeless] = gb; hopeless_model[nhopeless] = gm; nhopeless++; }
+                        }
+                    } else {
+                        for (size_t q = cpos; q < ncand; q++) relig[rcand[q]] = 0;
+                    }
+                }
+            }
+        }
     }
     if (in_run) { const double ct0 = stats ? walk_ms() : 0.0; g_collector.native_commit_range(g_collector.user, m, run0, npick); if (stats) commit_ms_acc += walk_ms() - ct0; in_run = 0; }
     g_walk_busy = 0; g_scale_shift = 0; remaster_prim_source = 0;
@@ -1607,6 +1674,8 @@ static int far_scenery_body(machine_t *m)
         if (all > slow_far_ms)
             fprintf(stderr, "[far-slow]   batched %d, native %u, by the game %u; batch declined (bank, no template, parts<0, matrix, light, refused): %u %u %u %u %u %u\n",
                     batched, native, guest, g_decl[0] - decl_before[0], g_decl[1] - decl_before[1], g_decl[2] - decl_before[2], g_decl[3] - decl_before[3], g_decl[4] - decl_before[4], g_decl[5] - decl_before[5]);
+        if (all > slow_far_ms)
+            fprintf(stderr, "[far-slow]   repeat batch: %zu candidates, %zu calls, %zu picks made, camera or light words changed by the game %d times\n", ncand0, rb_calls, rb_made, rb_posechg);
     }
     {
         static double sel_ms, run_ms, fallback_ms; static unsigned n, picked, total, nat, gst, gst_inel;
