@@ -4526,7 +4526,7 @@ int main(int argc, char **argv)
                         memcpy(H.frame.dac, g_pw.frame.dac, sizeof H.frame.dac);
                         H.frame.text = g_pw.frame.text;
                         const int start_hold_discard = !start_hold_disabled() && g_vgame_start_hold && g_remaster && g_scale >= 1 &&
-                                                       wide_width() > 0 && !compose_skipped() && g_hold_w > 0 && g_hold_h > 0 &&
+                                                       !compose_skipped() && g_hold_w > 0 && g_hold_h > 0 &&   /* (R97: the 4:3 framing holds too) */
                                                        g_hook_flight && !H.frame.text &&
                                                        !(H.m.ips && H.m.cpu.icount - g_vgame_start_icount > H.m.ips * 3) &&
                                                        (!vgame_start_ready(older, newer, t_shown) ||
@@ -4877,8 +4877,11 @@ int main(int argc, char **argv)
             pal_note(&g_pal_shown, H.frame.dac);
             if (H.m.scan_valid) pal_note(&g_pal_scanned, H.m.scan_dac);
         }
+        /* R97: the 4:3 framing holds the loading screen too. Its first pictures cost the same to compose (the render copy builds its
+         * model templates on first sight), and without the hold the game ran on in real time while the main thread spent about 90 ms
+         * on each: 0.7 to 0.8 s of game time dropped as the mission started. */
         const int want_start_hold = !start_hold_disabled() && g_vgame_start_hold && g_remaster && g_scale >= 1 &&
-                                    wide_width() > 0 && !compose_skipped() && g_hold_w > 0 && g_hold_h > 0;
+                                    !compose_skipped() && g_hold_w > 0 && g_hold_h > 0;
         if (g_vgame_start_hold && (!g_hook_flight || H.frame.text || compose_skipped() || (H.m.ips && H.m.cpu.icount - g_vgame_start_icount > H.m.ips * 3)))
             g_vgame_start_hold = 0;
         if (flight_clear && g_fine && !(want_start_hold && g_vgame_start_hold)) {
@@ -4896,14 +4899,15 @@ int main(int argc, char **argv)
             const int wide_ready = wide_make(ren, aspect);
             /* Extra scenery belongs to the render copy. The live scene can make
              * a valid wide picture before the first copy is available. */
-            if (wide_ready && (!want_start_hold ||
-                               (vgame_start_ready(older, newer, t_shown) &&
-                                (flight_copy || draw_distance_units(g_draw_choice) == 0)))) {
+            const int hold_ready = !want_start_hold || (vgame_start_ready(older, newer, t_shown) &&
+                                                        (flight_copy || draw_distance_units(g_draw_choice) == 0));
+            if (wide_ready && hold_ready) {
                 g_vgame_start_hold = 0;
                 show = g_wshow ? g_wshow : g_wtex; w = g_ww; h = g_wh; wide = 1;
-            } else if (want_start_hold && g_vgame_start_hold) {
+            } else if (want_start_hold && g_vgame_start_hold && (!hold_ready || wide_width() > 0)) {
                 w = g_hold_w; h = g_hold_h; show = tex;
             } else {
+                if (want_start_hold && hold_ready) g_vgame_start_hold = 0;   /* 4:3: the first real picture is ready (and composed: it was not discarded) */
                 if (!fine_ready) {
                     convert_fine(H.frame.dac, g_fine, fine_pixels, (size_t)w * h);
                     remaster_true_colour(fine_pixels, (size_t)w * h);
