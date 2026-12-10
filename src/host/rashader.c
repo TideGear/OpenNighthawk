@@ -45,7 +45,7 @@ struct rashader {
     char preset[1024];
     int passes;
     int nparams;
-    rashader_param params[RASHADER_MAX_PARAMS];
+    rashader_param *params;                     /* nparams of them, names allocated */
     SDL_GPUTexture *in_tex; int in_w, in_h;
     int virt_h;                                 /* 0, or the line count a bigger picture is box-filtered down to before the preset */
     struct { SDL_GPUTexture *t; int w, h; } lv[RASHADER_LEVELS];
@@ -163,10 +163,13 @@ rashader *rashader_open(SDL_Renderer *ren, const char *preset_path, char *why, s
     libra_preset_param_list_t list;
     memset(&list, 0, sizeof list);
     if (!L.libra.preset_get_runtime_params(&preset, &list)) {
-        for (uint64_t i = 0; i < list.length && s->nparams < RASHADER_MAX_PARAMS; i++) {
-            rashader_param *p = &s->params[s->nparams++];
+        s->params = list.length ? (rashader_param *)SDL_calloc((size_t)list.length, sizeof *s->params) : NULL;
+        for (uint64_t i = 0; s->params && i < list.length; i++) {
             const libra_preset_param_t *q = &list.parameters[i];
-            snprintf(p->name, sizeof p->name, "%s", q->name ? q->name : "");
+            char *name = SDL_strdup(q->name ? q->name : "");
+            if (!name) break;
+            rashader_param *p = &s->params[s->nparams++];
+            p->name = name;
             snprintf(p->desc, sizeof p->desc, "%s", q->description && q->description[0] ? q->description : p->name);
             p->initial = p->value = q->initial; p->minimum = q->minimum; p->maximum = q->maximum; p->step = q->step;
         }
@@ -181,6 +184,8 @@ rashader *rashader_open(SDL_Renderer *ren, const char *preset_path, char *why, s
     err = L.libra.d3d12_filter_chain_create(&preset, (ID3D12Device *)d3d, &opt, &s->chain);   /* consumes the preset */
     if (err || !s->chain) {
         libra_why(err, "the preset did not compile", why, why_n);
+        for (int i = 0; i < s->nparams; i++) SDL_free(s->params[i].name);
+        SDL_free(s->params);
         SDL_free(s);
         return NULL;
     }
@@ -231,6 +236,8 @@ void rashader_close(rashader *s)
     drop_input(s);
     drop_readback(s);
     for (int i = 0; i < RASHADER_LEVELS; i++) if (s->lv[i].t) SDL_ReleaseGPUTexture(s->dev, s->lv[i].t);
+    for (int i = 0; i < s->nparams; i++) SDL_free(s->params[i].name);
+    SDL_free(s->params);
     SDL_free(s);
 }
 

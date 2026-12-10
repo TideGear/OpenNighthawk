@@ -1,27 +1,49 @@
 /* shadermenu.c - see shadermenu.h. */
 #include "shadermenu.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define VISIBLE 9
 
+const int shadermenu_line_choices[4] = { 240, 400, 600, 0 };
+
 void shadermenu_open(shadermenu *m, const char *preset, const char *start_dir)
 {
     m->open = 1; m->browsing = 0; m->cursor = 0; m->top = 0; m->closed = 0;
-    m->load_req = m->off_req = m->param_req = 0;
+    m->load_req = m->off_req = m->param_req = m->option_req = 0;
     snprintf(m->preset, sizeof m->preset, "%s", preset ? preset : "");
     if (start_dir && start_dir[0]) snprintf(m->dir, sizeof m->dir, "%s", start_dir);
 }
 
-void shadermenu_clear_params(shadermenu *m) { m->nparams = 0; }
+void shadermenu_clear_params(shadermenu *m)
+{
+    for (int i = 0; i < m->nparams; i++) { free(m->p[i].name); m->p[i].name = NULL; }
+    m->nparams = 0;
+}
+
+void shadermenu_free(shadermenu *m)
+{
+    shadermenu_clear_params(m);
+    free(m->p);
+    m->p = NULL; m->pcap = 0;
+}
 
 int shadermenu_add_param(shadermenu *m, const char *name, const char *desc, float initial, float min, float max, float step, float value)
 {
-    if (m->nparams >= SM_MAX_PARAMS) return 0;
-    const int i = m->nparams++;
-    snprintf(m->pname[i], sizeof m->pname[i], "%s", name);
-    snprintf(m->pdesc[i], sizeof m->pdesc[i], "%s", desc ? desc : "");
-    m->pinit[i] = initial; m->pmin[i] = min; m->pmax[i] = max; m->pstep[i] = step; m->pval[i] = value;
+    if (m->nparams >= m->pcap) {
+        const int cap = m->pcap ? m->pcap * 2 : 64;
+        sm_param *np = (sm_param *)realloc(m->p, (size_t)cap * sizeof *np);
+        if (!np) return 0;
+        m->p = np; m->pcap = cap;
+    }
+    char *copy = (char *)malloc(strlen(name) + 1);
+    if (!copy) return 0;
+    strcpy(copy, name);
+    sm_param *q = &m->p[m->nparams++];
+    q->name = copy;
+    snprintf(q->desc, sizeof q->desc, "%s", desc ? desc : "");
+    q->init = initial; q->min = min; q->max = max; q->step = step; q->val = value;
     return 1;
 }
 
@@ -48,17 +70,33 @@ void shadermenu_parent(char *dir)
 
 static float step_of(const shadermenu *m, int i)
 {
-    if (m->pstep[i] > 0.0f) return m->pstep[i];
-    const float span = m->pmax[i] - m->pmin[i];
+    if (m->p[i].step > 0.0f) return m->p[i].step;
+    const float span = m->p[i].max - m->p[i].min;
     return span > 0.0f ? span / 50.0f : 0.01f;
 }
 
 static void set_param(shadermenu *m, int i, float v)
 {
-    if (m->pmax[i] > m->pmin[i]) { if (v < m->pmin[i]) v = m->pmin[i]; if (v > m->pmax[i]) v = m->pmax[i]; }
-    if (v == m->pval[i]) return;
-    m->pval[i] = v;
+    sm_param *q = &m->p[i];
+    if (q->max > q->min) { if (v < q->min) v = q->min; if (v > q->max) v = q->max; }
+    if (v == q->val) return;
+    q->val = v;
     m->param_req = i + 1;
+}
+
+/* 0 (the full picture) is the largest choice. */
+static long line_rank(int lines) { return lines > 0 ? lines : 1000000L; }
+
+static void step_lines(shadermenu *m, int dir)
+{
+    int best = m->lines;
+    long best_rank = -1;
+    for (int i = 0; i < 4; i++) {
+        const int c = shadermenu_line_choices[i];
+        const long r = line_rank(c), cur = line_rank(m->lines);
+        if (dir > 0 ? r > cur && (best_rank < 0 || r < best_rank) : r < cur && (best_rank < 0 || r > best_rank)) { best = c; best_rank = r; }
+    }
+    if (best_rank >= 0 && best != m->lines) { m->lines = best; m->option_req = 1; }
 }
 
 static void keep_in_view(int *cursor, int *top, int count)
@@ -98,7 +136,7 @@ int shadermenu_key_event(shadermenu *m, shadermenu_key k)
         keep_in_view(&m->bcursor, &m->btop, n);
         return 1;
     }
-    const int rows = 2 + m->nparams;
+    const int rows = SM_FIRST_PARAM + m->nparams;
     int c = m->cursor;
     if (k == SMK_UP) c = (c + rows - 1) % rows;
     else if (k == SMK_DOWN) c = (c + 1) % rows;
@@ -106,30 +144,33 @@ int shadermenu_key_event(shadermenu *m, shadermenu_key k)
     else if (k == SMK_PAGEDOWN) c = c + VISIBLE < rows ? c + VISIBLE : rows - 1;
     else if (k == SMK_ESC) { m->open = 0; m->closed = 1; }
     else if (c == 0 && (k == SMK_ENTER || k == SMK_RIGHT)) { m->browsing = 1; m->list_want = 1; m->bcursor = 0; m->btop = 0; }
-    else if (c == 1 && (k == SMK_ENTER || k == SMK_RIGHT)) { m->off_req = 1; m->preset[0] = 0; m->nparams = 0; }
-    else if (c >= 2) {
-        const int i = c - 2;
-        if (k == SMK_LEFT) set_param(m, i, m->pval[i] - step_of(m, i));
-        else if (k == SMK_RIGHT || k == SMK_ENTER) set_param(m, i, m->pval[i] + step_of(m, i));
-        else if (k == SMK_BACKSPACE) set_param(m, i, m->pinit[i]);
+    else if (c == 1 && (k == SMK_ENTER || k == SMK_RIGHT)) { m->off_req = 1; m->preset[0] = 0; shadermenu_clear_params(m); }
+    else if (c == 2 && (k == SMK_ENTER || k == SMK_LEFT || k == SMK_RIGHT)) { m->use_all = !m->use_all; m->option_req = 1; }
+    else if (c == 3 && (k == SMK_LEFT || k == SMK_RIGHT || k == SMK_ENTER)) step_lines(m, k == SMK_LEFT ? -1 : 1);
+    else if (c >= SM_FIRST_PARAM) {
+        const int i = c - SM_FIRST_PARAM;
+        if (k == SMK_LEFT) set_param(m, i, m->p[i].val - step_of(m, i));
+        else if (k == SMK_RIGHT || k == SMK_ENTER) set_param(m, i, m->p[i].val + step_of(m, i));
+        else if (k == SMK_BACKSPACE) set_param(m, i, m->p[i].init);
     }
     m->cursor = c;
     keep_in_view(&m->cursor, &m->top, rows);
     return 1;
 }
 
-void shadermenu_format_params(const shadermenu *m, char *out, size_t n)
+int shadermenu_format_params(const shadermenu *m, char *out, size_t n)
 {
     size_t at = 0;
     if (n) out[0] = 0;
     for (int i = 0; i < m->nparams; i++) {
-        if (m->pval[i] == m->pinit[i]) continue;
-        char one[96];
-        const int len = snprintf(one, sizeof one, "%s%s=%g", at ? ";" : "", m->pname[i], (double)m->pval[i]);
-        if (len < 0 || at + (size_t)len + 1 > n) break;
+        if (m->p[i].val == m->p[i].init) continue;
+        char one[400];
+        const int len = snprintf(one, sizeof one, "%s%s=%.7g", at ? ";" : "", m->p[i].name, (double)m->p[i].val);
+        if (len < 0 || len >= (int)sizeof one || at + (size_t)len + 1 > n) return 0;   /* a name too long to keep, or no room left */
         memcpy(out + at, one, (size_t)len + 1);
         at += (size_t)len;
     }
+    return 1;
 }
 
 /* ---- drawing: 8x16 text through the settings menu's own helpers is not reachable from here, so a small copy ---- */
@@ -174,7 +215,7 @@ void shadermenu_render(const shadermenu *m, uint32_t *px, int w, int h, int x0, 
         return;
     }
     settings_text_at(px, w, h, x0 + 16, y0 + 10, "RETROARCH SHADER", 0xFFFFFFFFu);
-    const int rows = 2 + m->nparams;
+    const int rows = SM_FIRST_PARAM + m->nparams;
     for (int r = m->top; r < m->top + VISIBLE && r < rows; r++) {
         const int y = y0 + 34 + (r - m->top) * 18, on = r == m->cursor;
         const uint32_t col = on ? 0xFFFFE060u : 0xFFD0D0D0u;
@@ -184,27 +225,34 @@ void shadermenu_render(const shadermenu *m, uint32_t *px, int w, int h, int x0, 
             snprintf(line, sizeof line, "Preset  %.30s", m->preset[0] ? (name ? name + 1 : m->preset) : "(none: plain picture)");
             settings_text_at(px, w, h, x0 + 30, y, line, col);
         } else if (r == 1) settings_text_at(px, w, h, x0 + 30, y, "Turn the preset off", col);
-        else {
-            const int i = r - 2;
-            snprintf(line, sizeof line, "%.19s", m->pdesc[i][0] ? m->pdesc[i] : m->pname[i]);
+        else if (r == 2) {
+            snprintf(line, sizeof line, "Use on  < %s >", m->use_all ? "all pictures" : "Original only");
+            settings_text_at(px, w, h, x0 + 30, y, line, col);
+        } else if (r == 3) {
+            if (m->lines > 0) snprintf(line, sizeof line, "Lines   < %d >", m->lines);
+            else snprintf(line, sizeof line, "Lines   < full picture >");
+            settings_text_at(px, w, h, x0 + 30, y, line, col);
+        } else {
+            const sm_param *q = &m->p[r - SM_FIRST_PARAM];
+            snprintf(line, sizeof line, "%.19s", q->desc[0] ? q->desc : q->name);
             settings_text_at(px, w, h, x0 + 30, y, line, col);
             const int bx = x0 + 200, bw = 110;
             fill(px, w, h, bx, y + 6, bw, 4, 0xFF303840u);
-            if (m->pmax[i] > m->pmin[i]) {
-                float f = (m->pval[i] - m->pmin[i]) / (m->pmax[i] - m->pmin[i]);
+            if (q->max > q->min) {
+                float f = (q->val - q->min) / (q->max - q->min);
                 if (f < 0.0f) f = 0.0f;
                 if (f > 1.0f) f = 1.0f;
-                fill(px, w, h, bx, y + 6, (int)(f * (float)bw), 4, m->pval[i] != m->pinit[i] ? 0xFF60B0FFu : 0xFF909090u);
+                fill(px, w, h, bx, y + 6, (int)(f * (float)bw), 4, q->val != q->init ? 0xFF60B0FFu : 0xFF909090u);
                 fill(px, w, h, bx + (int)(f * (float)bw) - 1, y + 3, 3, 10, col);
             }
-            snprintf(line, sizeof line, "%.4g", (double)m->pval[i]);   /* at most 9 columns: x 322..394 */
-            settings_text_at(px, w, h, x0 + 322, y, line, m->pval[i] != m->pinit[i] ? 0xFF60B0FFu : col);
+            snprintf(line, sizeof line, "%.4g", (double)q->val);   /* at most 9 columns: x 322..394 */
+            settings_text_at(px, w, h, x0 + 322, y, line, q->val != q->init ? 0xFF60B0FFu : col);
         }
     }
     if (m->top > 0) settings_text_at(px, w, h, x0 + pw - 40, y0 + 10, "^", 0xFF909090u);
     if (m->top + VISIBLE < rows) settings_text_at(px, w, h, x0 + pw - 24, y0 + 10, "v", 0xFF909090u);
     if (m->status[0]) settings_wrapped_at(px, w, h, x0 + 16, y0 + ph - 40 - 4 * 16, m->status, 46, 4, 0xFFB0B0B0u);
-    settings_text_at(px, w, h, x0 + 16, y0 + ph - 38, m->cursor >= 2 ? "Left/Right: change   Backspace: preset's value" : "Enter: choose a preset, or turn it off", 0xFF909090u);
+    settings_text_at(px, w, h, x0 + 16, y0 + ph - 38, m->cursor >= 2 ? (m->cursor >= SM_FIRST_PARAM ? "Left/Right: change   Backspace: preset's value" : "Left/Right: change") : "Enter: choose a preset, or turn it off", 0xFF909090u);
     settings_text_at(px, w, h, x0 + 16, y0 + ph - 22, "Esc: back (the choice is saved)", 0xFF909090u);
     (void)pw;
 }

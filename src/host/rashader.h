@@ -7,11 +7,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define RASHADER_MAX_PARAMS 256
-
+/* Every parameter the preset declares (no cap: big presets declare hundreds). */
 typedef struct rashader_param {
-    char name[64];
-    char desc[96];
+    char *name;                 /* whole, however long: it is the key a saved value is set by */
+    char desc[96];              /* shortened if longer: only shown */
     float initial, minimum, maximum, step, value;
 } rashader_param;
 
