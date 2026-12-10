@@ -640,7 +640,28 @@ intervals over 20.9 ms):
 The sound ran dry 0 times and the game fell behind real time by 0 ms in every run. The worker's p99 is 11 to 14 ms (17.5 on secret). Runs of one flight vary by several fps (the GPU was 12% busy before
 these runs and 1 to 10% before earlier ones; Windows and the vendor overlay account for some); read a difference of under 5 fps as noise.
 
-**Still open.** About 4% of copies cost 11 to 14 ms (one 24 ms): the batch declines the 5,600 to 6,600 picks whose model template was captured under an older light (`F117_FAR_SLOW=MS` prints
+**Slow copies at the turns** (commit 94b99387). About 4% of copies cost 11 to 14 ms: the batch declined the picks whose model template was captured under an older light (`F117_FAR_SLOW=MS` prints each slow copy's split and the decline reasons; reason 4, "light differs"), and the one-at-a-time path placed them. Now, after the game's own placement of a pick refreshes a template, the declined picks are made again by the batch (`F117_FAR_REBATCH=0` turns it off): 365 slow copies in one turn became 6, fingerprints identical on four flights (31,377 copies).
+
+**The game window was behind another window** (commit be66e2e2). A game started by a script or a launcher opened behind the window in use, and Windows composed it instead of flipping it to the screen: the same long2 run gave 57.9 pictures a second in front and 51.1 behind VS Code. That was why the first run after a rest was fast and a repeat slow, and it skewed the measurements above. The game now takes the foreground when it starts (`F117_NO_FOREGROUND=1` leaves it; hidden windows are left alone), and the present log's display line records `fullscreen=` and `foreground=`.
+
+**Objects of several parts, natively** (R101, 10 Dec). Airair's slow stretches were about 110 objects a copy with turning or separate parts (radar sites), always placed by the game's emulated code (11.5 ms a slow copy). They now have templates of their own, kept by the detail level the game picks by depth (its part stream gives the parts and their pivots): a part's matrices and light come from the template, its translation is the base's plus the template's constant difference (`120A:043C`), its eye the base eye less the pivot through the part's own rotation (`1452:021B`). A template holds while the camera, the light and each part's angle word (the settings table at `[7D4E]`) are unchanged; a part that turned sends the object back to the game. The darkening byte is the one the game's own placement sets (by the drawn level's depth), so nothing changes on screen: see below. Checks: `F117_MULTI_CHECK=1` rebuilds each game-placed object's pose from the template and compares every pose word (2,632 objects, 0 differ); the copies' primitives are identical on airair (`F117_COPY_FP`, `F117_COPY_DUMP=N` writes copy N's primitives and records). Hidden, airair 0.6 to 4.2 G: copies over 6 ms of far scenery 641 to 262, their mean 16.4 to 6.8 ms, the most 34.8 to 20.3 ms. Two things differ from before: the game's own records for those objects (its fills, `X 46`, and the geometry records `G` and `V`) are not made, as for every object placed natively; and the copy runs fewer emulated instructions, so in 1 of 145 pictures a cockpit lamp (BRAKE) went out one picture later. `F117_NATIVE_MULTI=0` turns it off. Open for the owner: these objects keep the pre-R47 fade (the game's own, by the drawn level's depth) while their single-part neighbours have the true-depth fade.
+
+**Measured again with the game in front** (visible, build be66e2e2, before the multi-part change, `base7/result.txt`; pictures a second, share of intervals over 20.9 ms, interval p99, worker p99):
+
+| Flight | Result |
+|---|---|
+| runway | 60.0, 0.03%, 18.9 ms, 12.7 ms |
+| late | 60.0, 0.04%, 19.0 ms, 12.7 ms |
+| long1 | 60.0, 0.08%, 18.9 ms, 12.3 ms |
+| busy | 60.0, 0.10%, 18.7 ms, 13.8 ms |
+| 3 Dec flight | 59.8, 0.05%, 18.9 ms, 10.9 ms |
+| secret | 59.5, 3.3%, 22.6 ms, 17.3 ms |
+| long2 | 57.4, 0.85%, 20.7 ms, 10.7 ms |
+| airair | 49.5, 28.6%, 49.1 ms (760 over 33.4 ms), 12.7 ms |
+
+The sound never ran dry and the game never fell behind real time. Sixty is held on five flights; the 12 ms p99 is not met anywhere: the machine's thread runs the game step (3 to 4 ms) and the render copy (about 8 ms) back to back every picture.
+
+**Next (owner, 10 Dec).** (1) Run the render copy one picture ahead on its own thread, its output identical (one frame of latency, which the owner accepts). The opt-in fast path is not this: `F117_PIPELINE` pipelines the worker's setup (it added nothing measurable on its own) and `F117_STAGE2` replaces the per-picture copy with per-step scenes blended, which changes the output. (2) Then make the copy cheaper, each step proven the same way, towards 120.
 each slow copy's split and the decline reasons; reason 4, "light differs", is the whole cause). The one-at-a-time path then places them (9 to 12 ms) after the game's own placement of the first of each
 model refreshes its template. They are the turns, where the camera-space light changes every picture. The exact fix re-runs the batch for a model's later picks after its first game-placed pick.
 Airair and secret stall the machine's thread for 30 to 60 ms at a time (1,095 intervals over 33.4 ms on airair; the worker is not the cause, p99 13.7 ms); that is not traced yet. The target (60 pictures a second with a p99 of 12 ms) is met on runway and busy and nearly on long1 and late.

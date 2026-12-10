@@ -4927,6 +4927,11 @@ int main(int argc, char **argv)
                         static unsigned n_fp;
                         fprintf(stderr, "[copyfp] %u clock %llu t %.6f frame %016llx records %016llx\n", ++n_fp, (unsigned long long)H.m.cpu.icount, plan.t,
                                 remaster_live_done_fingerprint(g_rlive_copy), drawlive_job_fingerprint(&g_live));
+                        const char *dump = getenv("F117_COPY_DUMP");   /* F117_COPY_DUMP=N: copy N's primitives and records to copydump_prims.txt and copydump_records.txt */
+                        if (dump && (unsigned)atoi(dump) == n_fp) {
+                            FILE *f = fopen("copydump_prims.txt", "w"); if (f) { remaster_live_done_dump(g_rlive_copy, f); fclose(f); }
+                            f = fopen("copydump_records.txt", "w"); if (f) { drawlive_job_dump(&g_live, f); fclose(f); }
+                        }
                     }
                     if (g_loop_timing) { bt1 = SDL_GetTicksNS(); frame_copy_ns = bt1 - bt0; g_bt[4] += frame_copy_ns; bt0 = bt1; }
                     g_pw.plan = plan;

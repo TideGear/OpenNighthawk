@@ -627,6 +627,18 @@ unsigned long long drawlive_job_fingerprint(const drawlive *r)
     return h;
 }
 
+/* F117_COPY_DUMP (diagnostic): the job's copy records, one a line. */
+void drawlive_job_dump(const drawlive *r, FILE *f)
+{
+    const rerun_list *l = &r->rlist_job;
+    for (int i = l->first < 0 ? 0 : l->first; i < l->nrec; i++) {
+        const interp_rec *x = &l->rec[i];
+        fprintf(f, "%c", x->kind);
+        for (int k = 0; k < x->n; k++) fprintf(f, " %d", (int)x->v[k]);
+        fprintf(f, "\n");
+    }
+}
+
 /* Hand the copy's records to the job: swap them into rlist_job (the next copy fills the other list). Call it when no job is drawing from rlist_job. */
 void drawlive_commit_rerun(drawlive *r, const drawlive_plan *plan)
 {

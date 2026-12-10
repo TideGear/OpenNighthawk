@@ -38,7 +38,11 @@ nine cells per ring as always):
    *template* of the game's pose state (`DS:7B28 .. 7DA0`). Every later object of that model patches only what depends on its place: the position words, the
    eye (the position negated, and for a model with one base part also through the part's matrix, `1452:021B`), the 32-bit translation (`1452:0330`) and the
    darkening byte; then the renderer builds the primitives (`remaster_scene_add`) exactly as it does for the game's own placements. Models with two or
-   more parts, with shared vertices, or in orthographic views keep the game's own placement (about 3 to 4 percent of objects).
+   more parts (R101, 10 Dec) have templates of their own, kept by the detail level the game picks by depth: each further part's translation is the base's
+   plus the template's constant difference (`120A:043C`) and its eye the base eye less the part's pivot through its own rotation (`1452:021B`); a template
+   holds while each part's angle word (`[7D4E]` table) is unchanged, so a turning radar goes back to the game when it has turned. Their darkening byte is
+   the one the game's own placement gives (the drawn level's depth, not R47's true depth). Models with shared vertices or in orthographic views keep the
+   game's own placement. Details and checks: [gpu-compositor.md](gpu-compositor.md), last section.
 
 The game's placement of an extra object also skips its own face drawing (the renderer draws the model from its geometry): zero differing pixels over three
 runway moments (3 Nov).

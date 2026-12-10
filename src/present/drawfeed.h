@@ -12,6 +12,7 @@
 #ifndef F117R_DRAWFEED_H
 #define F117R_DRAWFEED_H
 
+#include <stdio.h>
 #include "observe.h"
 #include "drawlist.h"
 #include "interp.h"
@@ -243,6 +244,7 @@ void drawlive_publish(drawlive *r);
 void drawlive_release_pending(drawlive *r);
 void drawlive_release_pending_n(drawlive *r, int n);
 unsigned long long drawlive_job_fingerprint(const drawlive *r);   /* F117_COPY_FP */
+void drawlive_job_dump(const drawlive *r, FILE *f);               /* F117_COPY_DUMP */
 void drawlive_commit_rerun(drawlive *r, const drawlive_plan *plan);   /* after drawlive_prepare_rerun, when no job draws from the job list */
 
 /* The collector thread (F117_COLLECT_THREAD=1, with the picture worker): the replay of each closed frame (about 3 to 5 ms of the machine

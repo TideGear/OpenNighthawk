@@ -1047,7 +1047,7 @@ static int far_override(const machine_t *m, uint16_t ds, const far_inst *f)
     return -1;
 }
 
-typedef struct { int idx, level, ring; uint32_t distance_squared; int16_t x, y, z, ox, oy, oz; uint16_t model; uint8_t darken; uint8_t own, defers; int8_t own_k; uint8_t entry; } far_pick;
+typedef struct { int idx, level, ring; uint32_t distance_squared; int16_t x, y, z, ox, oy, oz; uint16_t model; uint8_t darken, darken_game; uint8_t own, defers; int8_t own_k; uint8_t entry; } far_pick;
 static int g_order_own;
 static int far_pick_cmp(const void *a, const void *b)
 {
@@ -1213,6 +1213,7 @@ static void far_choose_row(const choose_ctx *cc, const choose_ring *rg, int64_t 
                     zf = (int16_t)(own > 32767 ? 32767 : own);
                 }
                 pk.darken = far_detail(m, ds, zf, klass & 7u);
+                pk.darken_game = far_detail(m, ds, zh, klass & 7u);   /* the game's own, by the drawn level's depth: what its placement of the object sets */
             }
             /* The comparator groups by ring first, so the ring's scale and
              * the square root do not affect ordering within that group. */
@@ -1510,7 +1511,7 @@ static int far_scenery_body(machine_t *m)
                     spec->pos[0] = (int16_t)(uint16_t)(pk->x - pk->ox);
                     spec->pos[1] = (int16_t)(uint16_t)(pk->z - pk->oz);
                     spec->pos[2] = (int16_t)(uint16_t)(0 - (uint16_t)(pk->y - pk->oy));
-                    spec->darken = pk->darken; spec->level = pk->level; spec->shrink = 2 * (pk->level - f->ring);
+                    spec->darken = pk->darken; spec->darken_game = pk->darken_game; spec->level = pk->level; spec->shrink = 2 * (pk->level - f->ring);
                     spec->eye[0] = eye_long[0]; spec->eye[1] = eye_long[1]; spec->eye[2] = eye_long[2];
                     spec->world[0] = f->x; spec->world[1] = f->y; spec->world[2] = f->z;
                 }
@@ -1565,7 +1566,7 @@ static int far_scenery_body(machine_t *m)
             spec.pos[0] = (int16_t)(uint16_t)(pk->x - pk->ox);
             spec.pos[1] = (int16_t)(uint16_t)(pk->z - pk->oz);
             spec.pos[2] = (int16_t)(uint16_t)(0 - (uint16_t)(pk->y - pk->oy));
-            spec.darken = pk->darken; spec.level = pk->level; spec.shrink = 2 * (pk->level - f->ring);
+            spec.darken = pk->darken; spec.darken_game = pk->darken_game; spec.level = pk->level; spec.shrink = 2 * (pk->level - f->ring);
             spec.eye[0] = eye_long[0]; spec.eye[1] = eye_long[1]; spec.eye[2] = eye_long[2];
             spec.world[0] = f->x; spec.world[1] = f->y; spec.world[2] = f->z;
             remaster_prim_source = 1;

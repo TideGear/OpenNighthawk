@@ -94,6 +94,7 @@ typedef struct {
     uint16_t bank, model;
     int16_t  pos[3];
     uint8_t  darken;
+    uint8_t  darken_game;   /* the darken the game's own placement sets (by the drawn level's depth, before R47): objects of several parts, which the game always placed, keep it */
     int      level, shrink;
     uint32_t eye[3];
     int32_t  world[3];   /* the object's own world position (far_inst x, y, z), for the exact-placement check (F117_FAR_EXACT_LOG, R62) */

@@ -15,10 +15,11 @@ for timings and the [margin audit](docs/wide-margin-audit.md) for wide-view evid
 RetroArch shader presets, off until a player picks one (issue #1, R96: `` ` `` menu, Picture filters; the reply to the reporter is
 not posted). After the release, on master: mission start in 4:3 (R97), the sound's start-up gaps (R98), the screenshot hitch (R100).
 
-**Next: 4K/60 on the default path (R101; owner, 9 Dec: 60 with a 12 ms p99, lossless first, 120 later).** 10 Dec: the render copy is 8.3 ms (was 11.2), the collector thread is on by default,
-and the default now gives 60.0 on runway and busy, 59.2 to 59.5 on late and long1, 56.3 on the 3 Dec flight, 54.3 secret, 49.4 long2, 46.0 airair (visible, full screen; docs/gpu-compositor.md, last section).
-The opt-in fast path (`F117_STAGE2`, `F117_PIPELINE`) stays until the default holds 60 on all eight (`D:/F117A-Scratch-Files/default4k-1209/baseline.py`). Next: (1) the 4% slow copies: re-run the
-native batch after a model's template is refreshed (`F117_FAR_SLOW=7.5` shows them; exact by `F117_COPY_FP`); (2) airair and secret's 30-60 ms stalls; (3) less CPU in the worker's 4 ms picture stage.
+**Next: 4K/60 on the default path (R101; owner, 9 Dec: 60 with a 12 ms p99, lossless first, 120 later).** 10 Dec: copy 8.3 ms (was 11.2), the collector thread on by default, the slow copies at the turns re-batched,
+the game window takes the foreground (behind VS Code it ran 51 instead of 58), objects of several parts placed natively (airair). In front: 60.0 on runway, late, long1, busy; 59.8 3 Dec; 59.5 secret; 57.4 long2; 49.5 airair
+(before the multi-part change; `D:/F117A-Scratch-Files/default4k-1209/baseline7.py`, base7). Interval p99 about 19 ms: the game step and the copy run back to back on the machine's thread.
+Owner, 10 Dec: (1) run the render copy one picture ahead on its own thread, identical output (`F117_COPY_FP`), one frame of latency; `F117_PIPELINE` is not this (it pipelines the worker's setup) and `F117_STAGE2` changes the output;
+(2) then make the copy cheaper. Owner question open: objects of several parts keep the pre-R47 fade. Details: docs/gpu-compositor.md, last section.
 
 **Also open:** R93 and R94 await the owner (R94 needs testers' hardware); R98 not yet heard on a real sound device.
 

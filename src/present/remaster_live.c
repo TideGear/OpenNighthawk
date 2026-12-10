@@ -154,6 +154,11 @@ struct remaster_live {
      * this frame; a later object of the same model patches only what depends on its place (remaster_live_native). */
     struct { uint16_t bank, model; int parts; uint8_t bytes[TEMPLATE_LEN]; } tmpl[96];
     unsigned ntmpl, native_drawn, native_missed;
+    /* Templates for terrain objects of several parts (R101): kept by the game's detail level (the record its range table picked by depth), whose part stream
+     * gives the part count and each further part's pivot. The part matrices and lights depend only on the camera and the light, so they are the template's;
+     * a part's translation is the base's plus a constant (120A:043C) and its eye the base eye less the pivot through the part's own rotation (1452:021B). */
+    struct { uint16_t bank, model, lod; int parts; int16_t off[SCENE_PARTS][3]; uint16_t angle_at[SCENE_PARTS], angle[SCENE_PARTS]; uint8_t bytes[TEMPLATE_LEN]; } mtmpl[64];
+    unsigned nmtmpl, mtmpl_next;
     remaster_frame chk_frame;                 /* F117_NATIVE_CHECK: a native object's primitives are built here, never in the frame */
     struct { uint16_t bank, model; int16_t pos[3]; int shrink; double inv_depth; remaster_prim *prim; size_t n; uint8_t pose[TEMPLATE_LEN]; } *chk;
     unsigned nchk, chk_cap, chk_ok, chk_bad, chk_expired, chk_empty, chk_alloc_failed;
@@ -1811,12 +1816,152 @@ static void poke16(machine_t *m, uint16_t seg, uint16_t off, uint16_t v)
     m->mem[at & 0xFFFFF] = (uint8_t)v; m->mem[(at + 1) & 0xFFFFF] = (uint8_t)(v >> 8);
 }
 
+static uint16_t nld16(const uint8_t *ds, unsigned off);
+static void nst16(uint8_t *ds, unsigned off, uint16_t v);
+/* F117_NATIVE_MULTI=0 (diagnostic): objects of several parts are always placed by the game */
+static int multi_parts_on(void)
+{
+    static int on = -1;
+    if (on < 0) { const char *e = getenv("F117_NATIVE_MULTI"); on = !(e && atoi(e) == 0); }
+    return on;
+}
+
+/* The multi-part template for an object whose camera-space translation is `translation` (the game picks the detail level by |high word of z|), or -1. */
+static int multi_find(const remaster_live *r, const machine_t *m, uint16_t bank, uint16_t model, const uint32_t translation[3])
+{
+    if (!r->nmtmpl) return -1;
+    { static int mcheck = -1; if (mcheck < 0) mcheck = getenv("F117_MULTI_CHECK") != NULL; if (mcheck) return -1; }   /* the checker needs the game to place them */
+    const uint16_t z = (uint16_t)(translation[2] >> 16), depth = z & 0x8000 ? (uint16_t)(0u - z) : z;
+    uint16_t lod;
+    if (((uint32_t)bank << 4) + SCENE_SEGMENT > 0x100000 || !scene_mesh_lod(m->mem + ((uint32_t)bank << 4), model, depth, &lod)) return -1;
+    for (unsigned i = 0; i < r->nmtmpl; i++)
+        if (r->mtmpl[i].bank == bank && r->mtmpl[i].model == model && r->mtmpl[i].lod == lod) return (int)i;
+    return -1;
+}
+
+/* A part turns (a radar): its rotation is the angle word the part stream's byte picks in the settings table ([7D4E]), so the template holds while those words do. */
+static int multi_fresh(const remaster_live *r, int i, const uint8_t *ds)
+{
+    for (int k = 1; k < r->mtmpl[i].parts; k++)
+        if (nld16(ds, r->mtmpl[i].angle_at[k]) != r->mtmpl[i].angle[k]) return 0;
+    return 1;
+}
+
+/* The further parts of a multi-part template's object, in the segment `ds` (offsets as in DS) where the template is in place and the base part's eye (7C6C) and
+ * translation (7CDE) are already this object's: each part's translation the base's plus the template's constant difference (120A:043C adds the pivot through
+ * the base matrix and, negated, through the part's to the base translation), its eye the base eye less the pivot through the transpose at the part's pair + 12h
+ * (1452:021B: the high words of the three products summed, doubled). The lights are the template's (they do not depend on the place). */
+static uint32_t le32(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
+static void multi_patch(uint8_t *ds, const uint8_t *tbytes, int parts, const int16_t (*off)[3])
+{
+    for (int k = 1; k < parts; k++) {
+        for (int a = 0; a < 3; a++) {
+            const unsigned at = 0x7CDE + 12 * k + 4 * a, base = 0x7CDE + 4 * a;
+            const uint32_t v = le32(tbytes + at - TEMPLATE_AT) - le32(tbytes + base - TEMPLATE_AT) + le32(ds + base);
+            ds[at] = (uint8_t)v; ds[at + 1] = (uint8_t)(v >> 8); ds[at + 2] = (uint8_t)(v >> 16); ds[at + 3] = (uint8_t)(v >> 24);
+        }
+        int16_t e[3];
+        for (int a = 0; a < 3; a++) e[a] = (int16_t)(uint16_t)((uint16_t)(ds[0x7C6C + 2 * a] | ds[0x7C6D + 2 * a] << 8) - (uint16_t)off[k][a]);
+        const unsigned tr = 0x7B5E + 0x24 * k;
+        for (int c = 0; c < 3; c++) {
+            uint16_t sum = 0;
+            for (int row = 0; row < 3; row++) {
+                const int16_t mv = (int16_t)(uint16_t)(ds[tr + 6 * row + 2 * c] | ds[tr + 6 * row + 2 * c + 1] << 8);
+                sum = (uint16_t)(sum + (uint16_t)(((int32_t)e[row] * mv) >> 16));
+            }
+            const uint16_t out = (uint16_t)(sum << 1);
+            ds[0x7C6C + 6 * k + 2 * c] = (uint8_t)out; ds[0x7C6D + 6 * k + 2 * c] = (uint8_t)(out >> 8);
+        }
+    }
+}
+
 /* The pose state of the terrain object just placed, kept for its model when it has no parts (the part count [7D58] not above zero) and is a
  * perspective one: every terrain object is placed with zero angles, so a model's pose differs between two of them only by position. */
 static void capture_template(remaster_live *r, machine_t *m)
 {
     const uint16_t ds = m->cpu.seg[S_DS];
     const int parts = (int16_t)peek16(m, ds, 0x7D58);
+    if (parts > 1 && parts <= SCENE_PARTS && !m->mem[(((uint32_t)ds << 4) + 0x7D8E) & 0xFFFFF] && !remaster_scene_has_shared(r->scene) &&
+        ((uint32_t)r->bank << 4) + SCENE_SEGMENT <= 0x100000 && multi_parts_on()) {
+        /* the detail level the game chose: by the depth of the base part's translation (7CDE, the copy 120A:0317 keeps; 7CD2 holds the part being projected) */
+        const uint16_t z = peek16(m, ds, 0x7CE8), depth = z & 0x8000 ? (uint16_t)(0u - z) : z;
+        uint16_t lod;
+        if (!scene_mesh_lod(m->mem + ((uint32_t)r->bank << 4), r->model, depth, &lod) || (int16_t)peek16(m, r->bank, (uint16_t)(lod + 2)) != parts) return;
+        unsigned i = 0;
+        while (i < r->nmtmpl && !(r->mtmpl[i].bank == r->bank && r->mtmpl[i].model == r->model && r->mtmpl[i].lod == lod)) i++;
+        static int mcheck = -1;
+        if (mcheck < 0) mcheck = getenv("F117_MULTI_CHECK") != NULL;
+        if (mcheck && i < r->nmtmpl && ((uint32_t)ds << 4) + SCENE_SEGMENT <= 0x100000) {
+            /* F117_MULTI_CHECK=1 (checker): the pose this object would have had from the template, against the one the game built */
+            static uint8_t tmp[SCENE_SEGMENT];
+            static unsigned same, differ, stale; static int shown;
+            const uint8_t *live = m->mem + ((uint32_t)ds << 4), *tb = r->mtmpl[i].bytes;
+            if (memcmp(live + TEMPLATE_AT, tb, 18) || memcmp(live + 0x7C9C, tb + (0x7C9C - TEMPLATE_AT), 6) || !multi_fresh(r, (int)i, live)) stale++;
+            else {
+                memcpy(tmp, live, SCENE_SEGMENT);
+                memcpy(tmp + TEMPLATE_AT, tb, TEMPLATE_LEN);
+                int16_t pos[3];
+                for (int a = 0; a < 3; a++) { pos[a] = (int16_t)nld16(live, 0x7CCC + 2 * a); nst16(tmp, 0x7CCC + 2 * a, (uint16_t)pos[a]); }
+                uint32_t tr[3] = { 0, 0, 0 };
+                for (int k = 0; k < 3; k++) for (int row = 0; row < 3; row++) tr[k] += (uint32_t)((int32_t)pos[row] * (int16_t)nld16(tmp, TEMPLATE_AT + 2 * (3 * row + k)));
+                uint16_t eye[3], out[3];
+                for (int a = 0; a < 3; a++) eye[a] = (uint16_t)(0 - (uint16_t)pos[a]);
+                for (int k = 0; k < 3; k++) {
+                    uint16_t sum = 0;
+                    for (int row = 0; row < 3; row++) sum = (uint16_t)(sum + (uint16_t)(((int32_t)(int16_t)eye[row] * (int16_t)nld16(tmp, 0x7B5E + 6 * row + 2 * k)) >> 16));
+                    out[k] = (uint16_t)(sum << 1);
+                }
+                for (int a = 0; a < 3; a++) nst16(tmp, 0x7C6C + 2 * a, out[a]);
+                for (int k = 0; k < 3; k++) {
+                    nst16(tmp, 0x7CD2 + 4 * k, (uint16_t)tr[k]); nst16(tmp, 0x7CD4 + 4 * k, (uint16_t)(tr[k] >> 16));
+                    nst16(tmp, 0x7CDE + 4 * k, (uint16_t)tr[k]); nst16(tmp, 0x7CE0 + 4 * k, (uint16_t)(tr[k] >> 16));
+                }
+                multi_patch(tmp, tb, r->mtmpl[i].parts, r->mtmpl[i].off);
+                static const struct { const char *what; unsigned at, stride, len; } f[] = {
+                    { "matrix", 0x7B4C, 36, 36 }, { "translation", 0x7CDE, 12, 12 }, { "eye", 0x7C6C, 6, 6 }, { "light", 0x7C9C, 6, 6 } };
+                int bad = 0;
+                for (unsigned q = 0; q < 4; q++)
+                    for (int k = 0; k < parts; k++) {
+                        const unsigned at = f[q].at + f[q].stride * (unsigned)k;
+                        if (memcmp(tmp + at, live + at, f[q].len)) {
+                            bad = 1;
+                            if (shown < 40) {
+                                shown++;
+                                fprintf(stderr, "[multi-check] bank %04X model %u lod %04X parts %d: part %d %s differs:", (unsigned)r->bank, (unsigned)r->model, (unsigned)lod, parts, k, f[q].what);
+                                for (unsigned b = 0; b < f[q].len; b += 2) fprintf(stderr, " %04X/%04X", nld16(tmp, at + b), nld16(live, at + b));
+                                fprintf(stderr, "\n");
+                            }
+                        }
+                    }
+                {   /* everything else the template carries that the scene reads */
+                    static const unsigned words[] = { 0x7D4E, 0x7D50, 0x7D58, 0x7D5A, 0x7D5C, 0x7D80, 0x7D8A };
+                    for (unsigned q = 0; q < sizeof words / sizeof words[0]; q++)
+                        if (nld16(tmp, words[q]) != nld16(live, words[q])) {
+                            bad = 1;
+                            if (shown < 40) { shown++; fprintf(stderr, "[multi-check] model %u: DS:%04X template %04X game %04X\n", (unsigned)r->model, words[q], nld16(tmp, words[q]), nld16(live, words[q])); }
+                        }
+                }
+                if (bad) differ++; else same++;
+            }
+            if ((same + differ + stale) % 200 == 0) fprintf(stderr, "[multi-check] %u same, %u differ, %u stale template\n", same, differ, stale);
+        }
+        if (i == r->nmtmpl) {                                            /* a new one; with the table full, in place of the oldest */
+            if (r->nmtmpl == sizeof r->mtmpl / sizeof r->mtmpl[0]) i = r->mtmpl_next++ % r->nmtmpl;
+            else r->nmtmpl++;
+        }
+        r->mtmpl[i].bank = r->bank; r->mtmpl[i].model = r->model; r->mtmpl[i].lod = lod; r->mtmpl[i].parts = parts;
+        const uint16_t pivots = (uint16_t)(lod + 4 + 2 * (parts - 1));     /* the stream: the part count, two bytes of rotation per further part, then six of pivot */
+        for (int k = 1; k < parts; k++)
+            for (int a = 0; a < 3; a++) r->mtmpl[i].off[k][a] = (int16_t)peek16(m, r->bank, (uint16_t)(pivots + 6 * (k - 1) + 2 * a));
+        const uint16_t settings = peek16(m, ds, 0x7D4E);
+        for (int k = 1; k < parts; k++) {
+            const uint8_t pick = m->mem[(((uint32_t)r->bank << 4) + (uint16_t)(lod + 4 + 2 * (k - 1))) & 0xFFFFF];
+            r->mtmpl[i].angle_at[k] = (uint16_t)(settings + 2 * pick);
+            r->mtmpl[i].angle[k] = peek16(m, ds, r->mtmpl[i].angle_at[k]);
+        }
+        memcpy(r->mtmpl[i].bytes, m->mem + (((uint32_t)ds << 4) + TEMPLATE_AT), TEMPLATE_LEN);
+        return;
+    }
     if (parts < 0 || parts > 1 || m->mem[(((uint32_t)ds << 4) + 0x7D8E) & 0xFFFFF]) return;     /* none or the base part only; more parts: the game's own pose */
     unsigned i = 0;
     while (i < r->ntmpl && !(r->tmpl[i].bank == r->bank && r->tmpl[i].model == r->model)) i++;
@@ -1972,14 +2117,26 @@ int remaster_live_native(remaster_live *r, machine_t *m, const void *spec)
     unsigned t = 0;
     while (t < r->ntmpl && !(r->tmpl[t].bank == n->bank && r->tmpl[t].model == n->model)) t++;
     if (t < r->ntmpl && r->tmpl[t].parts < 0) { if (timing) unsupported++; return 0; }
-    if (t == r->ntmpl) { if (timing) no_template++; r->native_missed++; { static int shown; if (shown++ < 6) fprintf(stderr, "[native] no template for bank %04X model %u (%u templates)\n", (unsigned)n->bank, (unsigned)n->model, r->ntmpl); } return 0; }
+    uint32_t translation[3] = { 0, 0, 0 };
+    for (int k = 0; k < 3; k++)
+        for (int row = 0; row < 3; row++)
+            translation[k] += (uint32_t)((int32_t)n->pos[row] *
+                (int16_t)peek16(m, ds, (uint16_t)(TEMPLATE_AT + 2 * (3 * row + k))));
+    const uint8_t *tb; int tparts; const int16_t (*toff)[3] = NULL;
+    if (t < r->ntmpl) { tb = r->tmpl[t].bytes; tparts = r->tmpl[t].parts; }
+    else {
+        const int mi = multi_find(r, m, n->bank, n->model, translation);
+        if (mi < 0) { if (timing) no_template++; r->native_missed++; { static int shown; if (shown++ < 6) fprintf(stderr, "[native] no template for bank %04X model %u (%u templates)\n", (unsigned)n->bank, (unsigned)n->model, r->ntmpl); } return 0; }
+        if (!multi_fresh(r, mi, m->mem + ((uint32_t)ds << 4))) { if (timing) stale++; r->native_missed++; return 0; }
+        tb = r->mtmpl[mi].bytes; tparts = r->mtmpl[mi].parts; toff = r->mtmpl[mi].off;
+    }
     uint8_t *dsp = m->mem + (((uint32_t)ds << 4) + TEMPLATE_AT);
     /* the template belongs to this frame's camera and light: the matrix and the light words must still be what they were */
-    const int matrix_same = !memcmp(dsp, r->tmpl[t].bytes, 18);
-    const int light_same = !memcmp(dsp + (0x7C9C - TEMPLATE_AT), r->tmpl[t].bytes + (0x7C9C - TEMPLATE_AT), 6);
+    const int matrix_same = !memcmp(dsp, tb, 18);
+    const int light_same = !memcmp(dsp + (0x7C9C - TEMPLATE_AT), tb + (0x7C9C - TEMPLATE_AT), 6);
     static int refresh_matrix = -1;
     if (refresh_matrix < 0) refresh_matrix = env_default_on("F117_NATIVE_REFRESH_PART");
-    const int refresh = refresh_matrix && !matrix_same && r->tmpl[t].parts == 1;
+    const int refresh = refresh_matrix && !matrix_same && tparts == 1;
     if ((!matrix_same && !refresh) || !light_same) {
         if (timing) stale++;
         r->native_missed++;
@@ -1990,19 +2147,14 @@ int remaster_live_native(remaster_live *r, machine_t *m, const void *spec)
     static int check = -1, range_cull = -1;
     if (check < 0) check = getenv("F117_NATIVE_CHECK") != NULL;
     if (range_cull < 0) range_cull = env_default_on("F117_NATIVE_RANGE_CULL");
-    uint32_t translation[3] = { 0, 0, 0 };
-    for (int k = 0; k < 3; k++)
-        for (int row = 0; row < 3; row++)
-            translation[k] += (uint32_t)((int32_t)n->pos[row] *
-                (int16_t)peek16(m, ds, (uint16_t)(TEMPLATE_AT + 2 * (3 * row + k))));
-    const uint8_t *pose = r->tmpl[t].bytes;
+    const uint8_t *pose = tb;
     if (!check && range_cull && !pose[0x7D8E - TEMPLATE_AT]) {
         const uint16_t size = pose[0x7D5E - TEMPLATE_AT] | (uint16_t)pose[0x7D5F - TEMPLATE_AT] << 8;
         if (model_range(m, n->bank, n->model, translation, size) == 0) return 1;
     }
     uint8_t saved[TEMPLATE_LEN], keep48c4 = m->mem[(((uint32_t)ds << 4) + 0x48C4) & 0xFFFFF];
     memcpy(saved, dsp, TEMPLATE_LEN);
-    memcpy(dsp, r->tmpl[t].bytes, TEMPLATE_LEN);
+    memcpy(dsp, tb, TEMPLATE_LEN);
     double exact_m[3][3], int_m[3][3];
     int have_exact_m = 0;
     if (refresh) {
@@ -2029,7 +2181,7 @@ int remaster_live_native(remaster_live *r, machine_t *m, const void *spec)
          * each element the high words of its three products summed and doubled, 16 bits) */
         uint16_t eye[3];
         for (int i = 0; i < 3; i++) eye[i] = (uint16_t)(0 - (uint16_t)n->pos[i]);
-        if (r->tmpl[t].parts == 1) {
+        if (tparts >= 1) {
             uint16_t out[3];
             for (int k = 0; k < 3; k++) {
                 uint16_t sum = 0;
@@ -2045,12 +2197,13 @@ int remaster_live_native(remaster_live *r, machine_t *m, const void *spec)
         const uint32_t acc = translation[k];
         poke16(m, ds, (uint16_t)(0x7CD2 + 4 * k), (uint16_t)acc);
         poke16(m, ds, (uint16_t)(0x7CD4 + 4 * k), (uint16_t)(acc >> 16));
-        if (r->tmpl[t].parts == 1) {                                                           /* a base part's translation is the copy at 7CDE */
+        if (tparts >= 1) {                                                                     /* a base part's translation is the copy at 7CDE */
             poke16(m, ds, (uint16_t)(0x7CDE + 4 * k), (uint16_t)acc);
             poke16(m, ds, (uint16_t)(0x7CE0 + 4 * k), (uint16_t)(acc >> 16));
         }
     }
-    m->mem[(((uint32_t)ds << 4) + 0x48C4) & 0xFFFFF] = n->darken;
+    if (toff) multi_patch(m->mem + ((uint32_t)ds << 4), tb, tparts, toff);
+    m->mem[(((uint32_t)ds << 4) + 0x48C4) & 0xFFFFF] = toff ? n->darken_game : n->darken;
     remaster_frame *target = check ? &r->chk_frame : &r->frame;
     if (check) {
         target->n = 0;
@@ -2688,6 +2841,18 @@ unsigned long long remaster_live_done_fingerprint(const remaster_live *r)
 #undef FP
     return h;
 }
+/* F117_COPY_DUMP (diagnostic): the finished frame's primitives, one a line, with the fields the fingerprint takes and the source. */
+void remaster_live_done_dump(const remaster_live *r, FILE *f)
+{
+    if (!r->have_done) return;
+    for (size_t i = 0; i < r->done.n; i++) {
+        const remaster_prim *p = &r->done.prim[i];
+        fprintf(f, "kind %d n %d colour %u/%u shade %u darken %u face %u model %u owner %u flat %u source %u:", (int)p->kind, (int)p->n, (unsigned)p->colour_index, (unsigned)p->colour_word,
+                (unsigned)p->shade, (unsigned)p->darken, (unsigned)p->face, (unsigned)p->model, (unsigned)p->owner, (unsigned)p->flat, (unsigned)p->source);
+        for (int v = 0; v < p->n && v < REMASTER_PRIM_VERTICES; v++) fprintf(f, " %d,%d,%d", p->v[v].x, p->v[v].y, p->v[v].z);
+        fprintf(f, "\n");
+    }
+}
 unsigned remaster_live_frames(const remaster_live *r) { return r->frames; }
 
 /* ---- Piece 2: the blend check (F117_BLEND_CHECK=1, docs/gpu-compositor.md) ---- */
@@ -3224,17 +3389,24 @@ static void nat_part(void *vj, int part)
         if (((size_t)n->bank << 4) + SCENE_SEGMENT > 0x100000) { g_decl[0]++; continue; }
         unsigned t = 0;
         while (t < r->ntmpl && !(r->tmpl[t].bank == n->bank && r->tmpl[t].model == n->model)) t++;
-        if (t == r->ntmpl) { g_decl[1]++; continue; }
-        if (r->tmpl[t].parts < 0) { g_decl[2]++; continue; }
-        const int matrix_same = !memcmp(dsp, r->tmpl[t].bytes, 18);
-        const int light_same = !memcmp(dsp + (0x7C9C - TEMPLATE_AT), r->tmpl[t].bytes + (0x7C9C - TEMPLATE_AT), 6);
-        const int refresh = j->refresh_matrix && !matrix_same && r->tmpl[t].parts == 1;
-        if ((!matrix_same && !refresh) || !light_same) { g_decl[3 + (!light_same)]++; continue; }
         uint32_t translation[3] = { 0, 0, 0 };
         for (int kk = 0; kk < 3; kk++)
             for (int row = 0; row < 3; row++)
                 translation[kk] += (uint32_t)((int32_t)n->pos[row] * (int16_t)nld16(w->ds, (unsigned)(TEMPLATE_AT + 2 * (3 * row + kk))));
-        const uint8_t *pose = r->tmpl[t].bytes;
+        const uint8_t *tb; int tparts; const int16_t (*toff)[3] = NULL;
+        if (t < r->ntmpl) { tb = r->tmpl[t].bytes; tparts = r->tmpl[t].parts; }
+        else {
+            const int mi = multi_find(r, m, n->bank, n->model, translation);
+            if (mi < 0) { g_decl[1]++; continue; }
+            if (!multi_fresh(r, mi, w->ds)) { g_decl[3]++; continue; }
+            tb = r->mtmpl[mi].bytes; tparts = r->mtmpl[mi].parts; toff = r->mtmpl[mi].off;
+        }
+        if (tparts < 0) { g_decl[2]++; continue; }
+        const int matrix_same = !memcmp(dsp, tb, 18);
+        const int light_same = !memcmp(dsp + (0x7C9C - TEMPLATE_AT), tb + (0x7C9C - TEMPLATE_AT), 6);
+        const int refresh = j->refresh_matrix && !matrix_same && tparts == 1;
+        if ((!matrix_same && !refresh) || !light_same) { g_decl[3 + (!light_same)]++; continue; }
+        const uint8_t *pose = tb;
         if (j->range_cull && !pose[0x7D8E - TEMPLATE_AT]) {
             const uint16_t size = pose[0x7D5E - TEMPLATE_AT] | (uint16_t)pose[0x7D5F - TEMPLATE_AT] << 8;
             if (model_range(m, n->bank, n->model, translation, size) == 0) { rc->took = 1; continue; }
@@ -3242,7 +3414,7 @@ static void nat_part(void *vj, int part)
         uint8_t saved[TEMPLATE_LEN];
         const uint8_t keep48c4 = w->ds[0x48C4];
         memcpy(saved, dsp, TEMPLATE_LEN);
-        memcpy(dsp, r->tmpl[t].bytes, TEMPLATE_LEN);
+        memcpy(dsp, tb, TEMPLATE_LEN);
         if (refresh) {
             memcpy(dsp, saved, 18);
             for (int row = 0; row < 3; row++)
@@ -3260,7 +3432,7 @@ static void nat_part(void *vj, int part)
         {
             uint16_t eye[3];
             for (int i = 0; i < 3; i++) eye[i] = (uint16_t)(0 - (uint16_t)n->pos[i]);
-            if (r->tmpl[t].parts == 1) {
+            if (tparts >= 1) {
                 uint16_t out[3];
                 for (int kk = 0; kk < 3; kk++) {
                     uint16_t sum = 0;
@@ -3276,12 +3448,13 @@ static void nat_part(void *vj, int part)
             const uint32_t acc = translation[kk];
             nst16(w->ds, (unsigned)(0x7CD2 + 4 * kk), (uint16_t)acc);
             nst16(w->ds, (unsigned)(0x7CD4 + 4 * kk), (uint16_t)(acc >> 16));
-            if (r->tmpl[t].parts == 1) {
+            if (tparts >= 1) {
                 nst16(w->ds, (unsigned)(0x7CDE + 4 * kk), (uint16_t)acc);
                 nst16(w->ds, (unsigned)(0x7CE0 + 4 * kk), (uint16_t)(acc >> 16));
             }
         }
-        w->ds[0x48C4] = n->darken;
+        if (toff) multi_patch(w->ds, tb, tparts, toff);
+        w->ds[0x48C4] = toff ? n->darken_game : n->darken;
         const size_t first = w->frame.n;
         unsigned dropped[3];
         memcpy(dropped, remaster_scene_dropped, sizeof dropped);
