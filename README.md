@@ -98,6 +98,12 @@ logic unless it says it is a fix; "optional" means off until you ask for it):
     suddenly as you fly closer.
   - *CRT look* (scanlines, phosphor mask, glow, curvature), drawn on the GPU
     with no extra frame delay when the GPU present path is on.
+  - *RetroArch shader presets* (`.slangp`: CRT-Royale, crt-geom and the
+    rest of RetroArch's library) through librashader, on any presentation,
+    with a preset browser and live sliders for every parameter in the settings
+    menu (Picture filters, RetroArch shader). Off until you choose a preset;
+    the presets themselves are yours (RetroArch's shaders folder, or
+    libretro's slang-shaders). Setup installs librashader.
 - **Optional sound**
   - *Hybrid sound*: Roland music with AdLib effects together, or the Macintosh
     version's recordings in place of the DOS sounds, from files you supply.
@@ -299,7 +305,9 @@ set (and, for Munt, `mt32-roms`).
 | `--map-marker-size N`, `--map-marker-angle N` | Remastered: your aircraft's triangle on the cockpit map: its length in per cent of the original's marker (25-400, default 100) and the angle at its nose in degrees (10-120, default 40) |
 | `--remaster-view wide\|4:3` | Remastered: `wide` (default) fills a wide window with a wider view; `4:3` keeps the original's framing, with black bars in a wide window. Either way the picture is redrawn without the original's road and coastline jitter |
 | `--pick-order exact\|fast` | Remastered: the order far objects are sorted in. `exact` (default) is the order every picture comparison was made against; `fast` is cheaper by about 0.8 ms a frame at Maximum and lets objects tied on distance swap places, changing a few edge pixels in some frames |
-| `--crt`, `--crt-mask`, `--crt-glow` | a CRT look: dark scanlines, a coloured phosphor mask, and a soft glow around bright parts (settings menu: Video) |
+| `--crt`, `--crt-mask`, `--crt-glow` | a CRT look: dark scanlines, a coloured phosphor mask, and a soft glow around bright parts (settings menu: Picture filters) |
+| `--shader PRESET.slangp`, `--shader-params "name=value;..."` | a RetroArch shader preset in place of the built-in CRT look, and its changed parameters (settings menu: Picture filters, RetroArch shader; it writes both) |
+| `--shader-lines N`, `--shader-pictures all\|original` | the preset on Enhanced and Remastered: their detailed picture is first reduced to N lines so a CRT preset's scanlines show (default 400; 240 is a softer TV look, 0 the full picture); `original` keeps the preset to the Original picture |
 
 **Recording, replay, controls and accessibility**
 
@@ -312,8 +320,8 @@ set (and, for Munt, `mt32-roms`).
 | `--joystick auto\|yes\|no`, `--key-stick yes\|no`, `--joy-stick-x`, `--joy-stick-y`, `--joy-throttle`, `--joy-fire1`, `--joy-fire2` CONTROL, `--joy-keys`, `--joy-switches` LIST | joysticks, HOTAS and pedals: SETUP's joystick answer, the arrow keys on the stick, and which control of which device does what ([controllers.md](docs/controllers.md)) |
 | `--colourblind off\|protanopia\|deuteranopia\|tritanopia` | a colour-vision aid for the HUD colours |
 | `--subtitles` | show radio calls as text so they can be read as well as heard |
-| `--subtitle-size auto\|normal`, `--subtitle-position bottom\|top` | subtitle look: `auto` (default) is large when the line fits and wraps longer lines at the smaller size, `normal` always uses the smaller size; `bottom` (default) or `top` of the picture. Short messages such as the screenshot note use the other edge, so the two never overlap (settings menu: Video, applied at once) |
-| `--screenshot-note yes\|no` | the brief on-screen message after a screenshot (default `yes`; settings menu: Video) |
+| `--subtitle-size auto\|normal`, `--subtitle-position bottom\|top` | subtitle look: `auto` (default) is large when the line fits and wraps longer lines at the smaller size, `normal` always uses the smaller size; `bottom` (default) or `top` of the picture. Short messages such as the screenshot note use the other edge, so the two never overlap (settings menu: Text and messages, applied at once) |
+| `--screenshot-note yes\|no` | the brief on-screen message after a screenshot (default `yes`; settings menu: Text and messages) |
 
 Any option the app does not recognise (for example `--help`) prints a usage
 summary. Diagnostic options not in the table: `--log FILE` (the machine log, ending with the final state hash),

@@ -56,7 +56,38 @@ struct rashader {
     int failed_logged;
     SDL_GPUTransferBuffer *rb; uint32_t rb_size;
     uint32_t *read; size_t read_cap;
+    /* F117_SHADER_TIMES=1: a measuring mode (it waits for the GPU between steps, so the game runs slower with it):
+     * every 5 s the log gets the CPU copy, the GPU's upload and downscale, and the preset's own passes, each alone. */
+    int times;
+    struct { int n; double cpu, prep, preset, cpu_max, prep_max, preset_max; uint64_t since; int in_w, in_h, v_w, v_h, out_w, out_h; } tm;
 };
+
+static void times_add(double *sum, double *max, double v) { *sum += v; if (v > *max) *max = v; }
+static double ms_since(uint64_t t0) { return (double)(SDL_GetTicksNS() - t0) / 1e6; }
+static void times_report(rashader *s)
+{
+    const uint64_t now = SDL_GetTicksNS();
+    if (!s->tm.since) s->tm.since = now;
+    if (now - s->tm.since < 5000000000ull || !s->tm.n) return;
+    const double n = (double)s->tm.n;
+    fprintf(stderr, "[shader-times] %d frames: picture %dx%d -> preset input %dx%d -> output %dx%d; CPU copy %.2f ms (max %.2f), "
+            "GPU upload+downscale %.2f ms (max %.2f), GPU preset %.2f ms (max %.2f)\n",
+            s->tm.n, s->tm.in_w, s->tm.in_h, s->tm.v_w, s->tm.v_h, s->tm.out_w, s->tm.out_h,
+            s->tm.cpu / n, s->tm.cpu_max, s->tm.prep / n, s->tm.prep_max, s->tm.preset / n, s->tm.preset_max);
+    memset(&s->tm, 0, sizeof s->tm);
+    s->tm.since = now;
+}
+
+/* In the measuring mode: submit what is recorded, wait for it, and return the wait in ms plus a fresh command buffer. */
+static double times_split(rashader *s, SDL_GPUCommandBuffer **cmd)
+{
+    const uint64_t t0 = SDL_GetTicksNS();
+    SDL_SubmitGPUCommandBuffer(*cmd);
+    SDL_WaitForGPUIdle(s->dev);
+    const double ms = ms_since(t0);
+    *cmd = SDL_AcquireGPUCommandBuffer(s->dev);
+    return ms;
+}
 
 static void libra_why(libra_error_t err, const char *what, char *why, size_t n)
 {
@@ -159,6 +190,7 @@ rashader *rashader_open(SDL_Renderer *ren, const char *preset_path, char *why, s
     rashader *s = (rashader *)SDL_calloc(1, sizeof *s);
     if (!s) { L.libra.preset_free(&preset); snprintf(why, why_n, "out of memory"); return NULL; }
     s->ren = ren; s->dev = dev;
+    s->times = SDL_getenv("F117_SHADER_TIMES") && SDL_atoi(SDL_getenv("F117_SHADER_TIMES")) > 0;
     snprintf(s->preset, sizeof s->preset, "%s", preset_path);
     libra_preset_param_list_t list;
     memset(&list, 0, sizeof list);
@@ -352,7 +384,14 @@ static SDL_Texture *run_chain(rashader *s, SDL_GPUCommandBuffer *cmd, SDL_GPUTex
     libra_error_t err = (in_res && out_res && list) ? L.libra.d3d12_filter_chain_frame(&s->chain, list, s->frame_count++, in_img, out_img, &vp, NULL, &fo) : NULL;
     L.barrier(cmd, s->out_tex, ST_RENDER_TARGET, ST_ALL_SHADER_RESOURCE);
     L.barrier(cmd, in, ST_PIXEL_SHADER_RESOURCE, ST_ALL_SHADER_RESOURCE);
-    SDL_SubmitGPUCommandBuffer(cmd);
+    if (s->times) {
+        const uint64_t t0 = SDL_GetTicksNS();
+        SDL_SubmitGPUCommandBuffer(cmd);
+        SDL_WaitForGPUIdle(s->dev);
+        times_add(&s->tm.preset, &s->tm.preset_max, ms_since(t0));
+        s->tm.n++; s->tm.out_w = out_w; s->tm.out_h = out_h;
+        times_report(s);
+    } else SDL_SubmitGPUCommandBuffer(cmd);
     if (err || !in_res || !out_res || !list) {
         if (!s->failed_logged) {
             char why[300];
@@ -370,11 +409,14 @@ SDL_Texture *rashader_frame(rashader *s, const uint32_t *xrgb, int w, int h, int
 {
     if (!s || !xrgb || w <= 0 || h <= 0 || out_w <= 0 || out_h <= 0) return NULL;
     if (!ensure_input(s, w, h) || !ensure_output(s, out_w, out_h)) return NULL;
+    if (s->times) SDL_WaitForGPUIdle(s->dev);    /* measuring: the renderer's earlier work is not counted as ours */
+    const uint64_t t_cpu = SDL_GetTicksNS();
     uint32_t *dst = (uint32_t *)SDL_MapGPUTransferBuffer(s->dev, s->in_buf, true);
     if (!dst) { fail(s, "the shader's upload"); return NULL; }
     const size_t n = (size_t)w * h;
     for (size_t i = 0; i < n; i++) dst[i] = xrgb[i] | 0xFF000000u;    /* XRGB has no alpha; presets may read it */
     SDL_UnmapGPUTransferBuffer(s->dev, s->in_buf);
+    if (s->times) times_add(&s->tm.cpu, &s->tm.cpu_max, ms_since(t_cpu));
     SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(s->dev);   /* its own: librashader binds its own descriptor heaps */
     if (!cmd) { fail(s, "the shader's command buffer"); return NULL; }
     SDL_GPUCopyPass *cp = SDL_BeginGPUCopyPass(cmd);
@@ -387,6 +429,11 @@ SDL_Texture *rashader_frame(rashader *s, const uint32_t *xrgb, int w, int h, int
     int vw = w, vh = h;
     SDL_GPUTexture *in = virtual_source(s, cmd, s->in_tex, w, h, &vw, &vh);
     if (!in) { SDL_SubmitGPUCommandBuffer(cmd); fail(s, "the shader's virtual picture"); return NULL; }
+    if (s->times) {
+        times_add(&s->tm.prep, &s->tm.prep_max, times_split(s, &cmd));
+        s->tm.in_w = w; s->tm.in_h = h; s->tm.v_w = vw; s->tm.v_h = vh;
+        if (!cmd) { fail(s, "the shader's command buffer"); return NULL; }
+    }
     return run_chain(s, cmd, in, out_w, out_h);
 }
 
@@ -395,6 +442,7 @@ SDL_Texture *rashader_frame_gpu(rashader *s, SDL_Texture *picture, int w, int h,
     if (!s || !picture || w <= 0 || h <= 0 || out_w <= 0 || out_h <= 0) return NULL;
     SDL_GPUTexture *src = (SDL_GPUTexture *)SDL_GetPointerProperty(SDL_GetTextureProperties(picture), SDL_PROP_TEXTURE_GPU_TEXTURE_POINTER, NULL);
     if (!src || !ensure_output(s, out_w, out_h)) return NULL;
+    if (s->times) SDL_WaitForGPUIdle(s->dev);
     SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(s->dev);
     if (!cmd) { fail(s, "the shader's command buffer"); return NULL; }
     int vw = w, vh = h;
@@ -420,6 +468,11 @@ SDL_Texture *rashader_frame_gpu(rashader *s, SDL_Texture *picture, int w, int h,
         } else in = NULL;
     }
     if (!in) { SDL_SubmitGPUCommandBuffer(cmd); fail(s, "the shader's virtual picture"); return NULL; }
+    if (s->times) {
+        times_add(&s->tm.prep, &s->tm.prep_max, times_split(s, &cmd));
+        s->tm.in_w = w; s->tm.in_h = h; s->tm.v_w = vw; s->tm.v_h = vh;
+        if (!cmd) { fail(s, "the shader's command buffer"); return NULL; }
+    }
     return run_chain(s, cmd, in, out_w, out_h);
 }
 

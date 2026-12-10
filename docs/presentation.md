@@ -147,6 +147,7 @@ without its dashes (`present = rerun`).
 | `F117_PRESENT_THREADS_OFF` (any value) | app: everything on the main thread, for comparison |
 | `F117_PRESENT_SHOTS=PREFIX`, `_FROM`, `_COUNT` | app: writes the pictures it presents as `PREFIX<clock>.ppm` from machine clock `_FROM`, `_COUNT` of them (default 60); the only capture of the threaded live path |
 | `F117_PRESENT_DIAG=DIR` and its `_HIST`, `_RECT`, `_HIST_ONLY`, `_TRACE` | the pixel-origin diagnostic ([below](#where-the-blockiness-comes-from-the-pixel-origin-diagnostic)) |
+| `F117_SHADER_TIMES=1` | app, with a RetroArch preset: every 5 s the log gets the CPU copy, the GPU upload and downscale, and the preset's own passes, each timed alone (it waits for the GPU between them, so the game runs slower with it) |
 | `F117_RERUN_DEBUG` (any value) | `rerun` diagnostics on stderr: the smoothed clock's position at each plan, and (in `f117run`, first twelve steps) where an unnudged copy's records first differ from its step's |
 | `F117R_OBSERVE_PAGES`, `_HUD`, `_BANDS`, `_KINDS`, `_SCENE`, `_IDENT` | observer log options for `f117run --observe` ([record kinds](#stage-0-and-1-the-observer-and-the-draw-list)) |
 
