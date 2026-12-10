@@ -4301,15 +4301,17 @@ int main(int argc, char **argv)
                 const int queued_before = stream ? SDL_GetAudioStreamQueued(stream) : 0;
                 size_t produced_frames = 0;
                 size_t n;
-                static int primed;
-                if (stream && !primed) {
-                    /* 60 ms of silence ahead of the first sound, so the device never waits on the frames that follow. Queued here, with
-                     * all start-up work behind: queued before it, Remastered's setup and slow first pass used the cushion up and the
-                     * sound ran dry (R98). */
+                static int feeding_was;
+                const int feeding = stream && replay_x4 == 4 && !seek_target;
+                if (feeding && !feeding_was) {
+                    /* 60 ms of silence ahead of the sound whenever it starts being fed (the start, the end of a seek, a replay back at normal
+                     * speed), so the device never waits on the frames that follow. Queued here, with all start-up work behind: queued before
+                     * it, Remastered's setup and slow first pass used the cushion up and the sound ran dry (R98); queued once at the start, a
+                     * seek used it up. */
                     static int16_t silence[AUDIO_RATE / 1000 * 60 * 2];
                     SDL_PutAudioStreamData(stream, silence, (int)sizeof silence);
-                    primed = 1;
                 }
+                feeding_was = feeding;
                 if (g_side) { side_run(&H.m, ips); audio_advance(g_side_audio, H.m.cpu.icount); }
                 while ((n = audio_take(H.audio, abuf, AUDIO_RATE)) > 0) {
                     const uint64_t first = g_host_accept ? audio_next_frame(H.audio) - n : 0;
