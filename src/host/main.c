@@ -197,6 +197,43 @@ static char g_shot_note_buf[160];
 static unsigned g_shot_now;
 static uint64_t g_shot_note_until;
 static const char *g_shot_note;
+/* A screenshot is written by its own thread: compressing a 4K PNG on the main thread held the game for about a quarter of a second.
+ * The thread gets its own copy of the picture; one save runs at a time (a second shot waits for the first, so names stay unique). */
+static struct { SDL_Thread *thread; SDL_AtomicInt done; SDL_Surface *sf; char path[1000], name[200], err[200]; int bmp, ok; } g_shot_job;
+static int SDLCALL shot_save_main(void *unused)
+{
+    (void)unused;
+    g_shot_job.ok = g_shot_job.bmp ? SDL_SaveBMP(g_shot_job.sf, g_shot_job.path) : SDL_SavePNG(g_shot_job.sf, g_shot_job.path);
+    if (!g_shot_job.ok) snprintf(g_shot_job.err, sizeof g_shot_job.err, "%s", SDL_GetError());
+    SDL_SetAtomicInt(&g_shot_job.done, 1);
+    return 0;
+}
+/* Report a finished save; with wait, finish the one running first. */
+static void shot_finish(int wait)
+{
+    if (!g_shot_job.sf || (!wait && !SDL_GetAtomicInt(&g_shot_job.done))) return;
+    if (g_shot_job.thread) { SDL_WaitThread(g_shot_job.thread, NULL); g_shot_job.thread = NULL; }
+    SDL_DestroySurface(g_shot_job.sf);
+    g_shot_job.sf = NULL;
+    fprintf(stderr, "[shot] %s%s\n", g_shot_job.ok ? "" : "could not write ", g_shot_job.path);
+    if (!g_shot_job.ok) fprintf(stderr, "[shot] %s\n", g_shot_job.err);
+    if (g_shot_job.ok && g_shot_job.name[0]) { snprintf(g_shot_note_buf, sizeof g_shot_note_buf, "Saved %s", g_shot_job.name); g_shot_note = g_shot_note_buf; }
+    else g_shot_note = g_shot_job.ok ? "Screenshot saved" : "Screenshot failed - see console";
+    g_shot_note_until = SDL_GetTicks() + 2500;
+}
+static void shot_save(const uint32_t *px, int w, int h, const char *path, const char *name, int bmp)
+{
+    shot_finish(1);
+    SDL_Surface *sf = SDL_CreateSurface(w, h, SDL_PIXELFORMAT_XRGB8888);
+    if (!sf) { fprintf(stderr, "[shot] %s\n", SDL_GetError()); g_shot_note = "Screenshot failed - see console"; g_shot_note_until = SDL_GetTicks() + 2500; return; }
+    for (int y = 0; y < h; y++) memcpy((uint8_t *)sf->pixels + (size_t)y * sf->pitch, px + (size_t)y * w, (size_t)w * 4);
+    g_shot_job.sf = sf; g_shot_job.bmp = bmp; g_shot_job.ok = 0; g_shot_job.err[0] = 0;
+    snprintf(g_shot_job.path, sizeof g_shot_job.path, "%s", path);
+    snprintf(g_shot_job.name, sizeof g_shot_job.name, "%s", name);
+    SDL_SetAtomicInt(&g_shot_job.done, 0);
+    g_shot_job.thread = SDL_CreateThread(shot_save_main, "screenshot", NULL);
+    if (!g_shot_job.thread) shot_save_main(NULL);
+}
 static unsigned g_lt_iter;
 static uint64_t g_lt_hook[3], g_lt_calls[3];   /* ticks and calls: OPL writes, speaker toggles, vsyncs */
 static struct { uint32_t lin; uint16_t cs, ip; unsigned n; } g_lt_slow[64];   /* where the machine was when a slice ran slow */
@@ -5028,8 +5065,10 @@ int main(int argc, char **argv)
             if (!init) { init = 1; const char *e = getenv("F117_TAB_SHOT_AT"); while (e && *e && n_at < 1024) { at[n_at++] = strtoull(e, (char **)&e, 0); if (*e == ',') e++; else break; } }
             while (next < n_at && H.m.cpu.icount >= at[next]) { next++; g_shot_now++; }
         }
+        shot_finish(0);
         while (g_shot_now) {
             --g_shot_now;
+            shot_finish(1);                                     /* the file before this one exists before its name is chosen */
             char path[1000], shown_name[200] = "";
             SDL_PathInfo info;
             const int legacy = (g_shot_legacy || getenv("F117_TAB_SHOT_AT")) && !g_pictures_dir[0] && !getenv("F117_SHOT_PNG");   /* an explicit --screenshots folder (or F117_SHOT_PNG, test tooling) always gets the new PNG names, replays included */
@@ -5069,14 +5108,7 @@ int main(int argc, char **argv)
             }
             int shot_w = w, shot_h = h;
             if (g_shader_used && g_rashader && !rashader_read(g_rashader, &px, &shot_w, &shot_h)) { shot_w = w; shot_h = h; }   /* what the window shows: the preset's last output */
-            SDL_Surface *sf = SDL_CreateSurfaceFrom(shot_w, shot_h, SDL_PIXELFORMAT_XRGB8888, (void *)px, shot_w * 4);
-            const int ok = sf && (legacy ? SDL_SaveBMP(sf, path) : SDL_SavePNG(sf, path));
-            if (sf) SDL_DestroySurface(sf);
-            fprintf(stderr, "[shot] %s%s\n", ok ? "" : "could not write ", path);
-            if (!ok) fprintf(stderr, "[shot] %s\n", SDL_GetError());
-            if (ok && shown_name[0]) { snprintf(g_shot_note_buf, sizeof g_shot_note_buf, "Saved %s", shown_name); g_shot_note = g_shot_note_buf; }
-            else g_shot_note = ok ? "Screenshot saved" : "Screenshot failed - see console";
-            g_shot_note_until = SDL_GetTicks() + 2500;
+            shot_save(px, shot_w, shot_h, path, shown_name, legacy);
         }
         SDL_FRect srcf = { 0, 0, (float)w, (float)h };
         g_wide_shown = wide;
@@ -5382,6 +5414,7 @@ int main(int argc, char **argv)
     audio_destroy(H.audio);
     if (g_side) { if (getenv("F117_SOUND_LOG")) fprintf(stderr, "[sidecar] %llu requests (%llu failed), %llu ticks, %llu OPL writes\n", (unsigned long long)g_side_requests, (unsigned long long)g_side_failed, (unsigned long long)g_side_ticks, (unsigned long long)g_side_writes); sidecar_free(g_side); audio_destroy(g_side_audio); }
     if (g_rashader) { rashader_close(g_rashader); g_rashader = NULL; }
+    shot_finish(1);
     shadermenu_free(&g_set.sm);
     if (g_crt_gpu_state) { SDL_DestroyGPURenderState(g_crt_gpu_state); g_crt_gpu_state = NULL; }
     if (g_crt_gpu_shader && g_crt_gpu_dev) { SDL_ReleaseGPUShader(g_crt_gpu_dev, g_crt_gpu_shader); g_crt_gpu_shader = NULL; }
