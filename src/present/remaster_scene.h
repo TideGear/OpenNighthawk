@@ -20,22 +20,26 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define REMASTER_PRIM_VERTICES 16
+/* R101 step 4: 8 vertices a primitive (was 16; 240 bytes a primitive, now 136). Every face the game's models can make fits: tools/model_census.c over
+ * every shipped bank (*.3DX, every model and detail level, 11 Dec) finds polygon commands of at most 6 edges and 6 distinct vertices, so a chain has at
+ * most 7 (one per edge and the first) and an unchained face at most 6; lines are 2 a primitive, the far lights 4, and the banks hold no dot commands.
+ * remaster_scene.c keeps the cap and says so once if a vertex is ever left out (remaster_prim_capped). */
+#define REMASTER_PRIM_VERTICES 8
 
 typedef struct {
     int kind;                               /* SCENE_POLYGON, SCENE_LINES or SCENE_DOTS (scene_mesh.h) */
     int n;                                  /* vertices in v */
     remaster_v3 v[REMASTER_PRIM_VERTICES];  /* camera space, the game's units */
-    uint8_t colour_index;
-    uint16_t colour_word;                   /* the model's palette entry for the colour index */
-    uint8_t shade;                          /* the face's shade (the plane's, or the model's base) */
-    uint8_t darken;                         /* the object's byte at DS:48C4 (model_fill_begin darkens shaded colours by it) */
-    uint16_t face;
-    uint16_t model;
+    double inv_depth_scale;                 /* native inverse depth to common world units (0: 1) */
     uint32_t mesh_item;                     /* material command offset and edge id; stable across camera motion (Stage 2 pairing) */
     uint32_t owner;                         /* the object (one request of the frame) and face it belongs to: request << 12 | face */
+    uint16_t colour_word;                   /* the model's palette entry for the colour index */
+    uint16_t face;
+    uint16_t model;
+    uint8_t colour_index;
+    uint8_t shade;                          /* the face's shade (the plane's, or the model's base) */
+    uint8_t darken;                         /* the object's byte at DS:48C4 (model_fill_begin darkens shaded colours by it) */
     uint8_t flat;                           /* part of a ground object (every polygon of it level: the runway, an apron); also bit 11 of owner */
-    double inv_depth_scale;                 /* native inverse depth to common world units (0: 1) */
     uint8_t shrink;                         /* bits (2 per ring) by which a placed object is drawn coarser than its own ring; 0: the game's own drawing (R35) */
     uint8_t source;                         /* diagnostic: 0 the game's own drawing, 1 the native walk, 2 placed through the game, 3 placed through the game and deferred (rerun.c) */
     uint8_t terrain;                        /* placed by the terrain walk, so its world geometry is stationary */

@@ -125,8 +125,15 @@ static int grow(remaster_frame *f)
     return 1;
 }
 
+static void prim_capped(void)                /* a vertex left out by REMASTER_PRIM_VERTICES: the census says none can be; say so once if one ever is */
+{
+    static volatile long said;
+    if (!said) { said = 1; fprintf(stderr, "[remaster] a face has more than %d vertices; the rest were left out (REMASTER_PRIM_VERTICES, remaster_scene.h)\n", REMASTER_PRIM_VERTICES); }
+}
+
 static void put_vertex(remaster_prim *p, const scene_geometry *g, unsigned id)
 {
+    if (p->n >= REMASTER_PRIM_VERTICES) { prim_capped(); return; }
     p->v[p->n].x = g->camera[id][0];
     p->v[p->n].y = g->camera[id][1];
     p->v[p->n].z = g->camera[id][2];
