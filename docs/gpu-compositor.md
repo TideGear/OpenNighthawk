@@ -691,3 +691,13 @@ Airair and secret stall the machine's thread for 30 to 60 ms at a time (1,095 in
 under 0.6 ms. The copy line counts the wait for the copy-ahead thread, which there takes about 14 ms (`F117_PROFILE=1 F117_PROFILE_SLOW=4`): terrain
 walk to far scenery done 8.5 ms (`F117_FAR_SLOW=3`: choosing 1.0, sorting about 42,000 picks 1.6, batch 3.2, commit 1.8), far scenery to the HUD
 pass 3.8 ms, the rest 2 ms. There is no stall of its own: the copy is at its peak, and the fix is the cheaper copy (step 4).
+
+**Step 4, where the far scenery's time goes (11 Dec, hidden airair 6.0 to 7.2 G, temporary cycle counters, not kept).** The batch's helpers are busy alike
+(work summed over the 8 helpers about 56 M cycles a batch, wall 7.7 M). By pick: the scene reader `remaster_scene_add_at` 60% (its own steps, about 1,740
+cycles a call making 6.5 primitives: model lookup and pose 23%, vertices 24%, materials and emit 45%, the ground test 8%), finishing 18%, the pose patch
+(three 632-byte copies) 14%, the template search 7%. No single step dominates: the template search, a smaller pose patch and the ground test cached by
+mesh would save about a fifth together. A copy pool of 16 threads instead of 8 (16 cores, 32 logical) made the batch 20% faster (wall 8.3 to 6.7 M
+cycles), as the extra threads are hyperthreads. Hidden replays are not picture-deterministic run to run (5 of 11 Tab pictures differed between two runs
+with the same settings; `F117_COPY_FP` includes object serial numbers, which drift with timing), so such changes are proved by the gate's guards, not by
+two hidden runs. A large cut needs less work per pick: instancing (each far object as a model and a transform, the primitives made once per model and
+camera) or keeping unchanged objects between copies.

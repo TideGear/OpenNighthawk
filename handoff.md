@@ -19,7 +19,7 @@ beside the GPU setup (`F117_PICTURE_THREAD=0` off); the window is topmost while 
 palette upload is 512-aligned (SDL's D3D12 made a buffer per unaligned upload: the 25-45 ms stall). Final visible `base13`: eight flights 60.0,
 one picture over 20.9 ms (airair 6.9207 G), taskbar on top 0 times. That picture (11 Dec): the main thread waits 9.2 ms for the copy at its
 ~14 ms peak (far scenery 8.5 ms, 42,000 picks); fixed only by a cheaper copy. `F117_SLOW_FRAME_TRACE=1` prints the build's steps per pass.
-**Next: a cheaper copy** (far scenery first) towards 120 and zero added latency; `F117_STAGE2`/`F117_PIPELINE` removal only with the owner's OK.
+**Next: a cheaper copy** (far scenery first; profile 11 Dec in gpu-compositor.md "Step 4": no single hot step, instancing is the big cut) towards 120 and zero added latency; `F117_STAGE2`/`F117_PIPELINE` removal only with the owner's OK.
 
 **R102 (11 Dec, gate `r102glide` passed; owner to review the clips):** clean dot-to-model swap with a glide onto the model's drawn
 centre (`F117_AIR_SWAP`, `F117_AIR_SWAP_PX` 0, `F117_AIR_GLIDE` 30), precise far dots without the half pixel (`F117_FAR_AIR_PRECISE`),
