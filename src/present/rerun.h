@@ -143,6 +143,7 @@ void rerun_flush_overlays(const machine_t *m);   /* m: the machine whose frame i
 void rerun_prof_mark(int label);
 /* The scale difference, in bits (2 per ring), between the unit the object being placed is drawn in and its own ring's: the renderer shrinks its model by that much. */
 int rerun_scale_shift(void);
+int rerun_far_darken(void);   /* while the copy's far scenery has the game place a pick: that pick's darkening byte by its true depth (R47); else -1 */
 
 /* R61: identify a HUD marker line from the original clipping call's stack.
  * Returns its B5DC caller, or zero for unrelated/fixed HUD geometry.

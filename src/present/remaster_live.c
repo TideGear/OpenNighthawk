@@ -1818,6 +1818,15 @@ static void poke16(machine_t *m, uint16_t seg, uint16_t off, uint16_t v)
 
 static uint16_t nld16(const uint8_t *ds, unsigned off);
 static void nst16(uint8_t *ds, unsigned off, uint16_t v);
+/* R47's fade (by the true depth) for every far object, the game-placed ones and those of several parts too (owner, 10 Dec 16:41, after the pictures: a few
+ * distant specks a shade darker); F117_FAR_FADE_ALL=0 gives those objects the game's own fade (by the drawn level's depth) as before */
+static int far_fade_all(void)
+{
+    static int on = -1;
+    if (on < 0) { const char *e = getenv("F117_FAR_FADE_ALL"); on = !(e && atoi(e) == 0); }
+    return on;
+}
+
 /* F117_NATIVE_MULTI=0 (diagnostic): objects of several parts are always placed by the game */
 static int multi_parts_on(void)
 {
@@ -2203,7 +2212,7 @@ int remaster_live_native(remaster_live *r, machine_t *m, const void *spec)
         }
     }
     if (toff) multi_patch(m->mem + ((uint32_t)ds << 4), tb, tparts, toff);
-    m->mem[(((uint32_t)ds << 4) + 0x48C4) & 0xFFFFF] = toff ? n->darken_game : n->darken;
+    m->mem[(((uint32_t)ds << 4) + 0x48C4) & 0xFFFFF] = toff && !far_fade_all() ? n->darken_game : n->darken;
     remaster_frame *target = check ? &r->chk_frame : &r->frame;
     if (check) {
         target->n = 0;
@@ -2499,7 +2508,16 @@ int remaster_live_exec(remaster_live *r, machine_t *m, unsigned k)
             unsigned dropped[3];
             memcpy(dropped, remaster_scene_dropped, sizeof dropped);
             remaster_scene_lod_shift(r->pending_shrink > 0 ? (unsigned)r->pending_shrink : 0);
+            /* R47's fade for every far object (owner, 10 Dec; F117_FAR_FADE_ALL=0 turns it off): a far pick the game places itself (the first of its model in a copy, and every
+             * object of several parts before R101's templates) is read with the pick's darkening byte by its true depth, as the native placements are, not the
+             * one the game's own E2B6 set by the drawn level's depth; DS:48C4 is put back at once, so the copy's own state is unchanged */
+            const int fade_all = far_fade_all();
+            const int far_darken = fade_all && r->pending_terrain ? rerun_far_darken() : -1;
+            uint8_t *d48 = &m->mem[(((uint32_t)m->cpu.seg[S_DS] << 4) + 0x48C4) & 0xFFFFF];
+            const uint8_t keep48 = *d48;
+            if (far_darken >= 0) *d48 = (uint8_t)far_darken;
             const int n = remaster_scene_add(r->scene, m->mem, 0x100000, m->cpu.seg[S_DS], r->bank, r->model, r->position, &r->frame);
+            *d48 = keep48;
             if (n < 0 || memcmp(dropped, remaster_scene_dropped, sizeof dropped)) r->frame_complete = 0;
             if (r->frame.n > first) {
                 int32_t correction[3];
@@ -3454,7 +3472,7 @@ static void nat_part(void *vj, int part)
             }
         }
         if (toff) multi_patch(w->ds, tb, tparts, toff);
-        w->ds[0x48C4] = toff ? n->darken_game : n->darken;
+        w->ds[0x48C4] = toff && !far_fade_all() ? n->darken_game : n->darken;
         const size_t first = w->frame.n;
         unsigned dropped[3];
         memcpy(dropped, remaster_scene_dropped, sizeof dropped);

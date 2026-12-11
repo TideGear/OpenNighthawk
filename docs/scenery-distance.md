@@ -40,8 +40,8 @@ nine cells per ring as always):
    darkening byte; then the renderer builds the primitives (`remaster_scene_add`) exactly as it does for the game's own placements. Models with two or
    more parts (R101, 10 Dec) have templates of their own, kept by the detail level the game picks by depth: each further part's translation is the base's
    plus the template's constant difference (`120A:043C`) and its eye the base eye less the part's pivot through its own rotation (`1452:021B`); a template
-   holds while each part's angle word (`[7D4E]` table) is unchanged, so a turning radar goes back to the game when it has turned. Their darkening byte is
-   the one the game's own placement gives (the drawn level's depth, not R47's true depth). Models with shared vertices or in orthographic views keep the
+   holds while each part's angle word (`[7D4E]` table) is unchanged, so a turning radar goes back to the game when it has turned. Every far object,
+   these and the game-placed ones, has R47's darkening by its true depth (owner, 10 Dec; `F117_FAR_FADE_ALL=0`: the game's own for them). Models with shared vertices or in orthographic views keep the
    game's own placement. Details and checks: [gpu-compositor.md](gpu-compositor.md), last section.
 
 The game's placement of an extra object also skips its own face drawing (the renderer draws the model from its geometry): zero differing pixels over three

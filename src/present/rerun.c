@@ -881,6 +881,8 @@ static far_inst *g_inst; static size_t g_ninst, g_cap_inst; static uint64_t g_wo
  * objects start, with one more entry at the end. */
 static uint32_t *g_cell_first[5]; static int g_cell_lo[5], g_cell_side[5];
 F117_TLS static int g_scale_shift;
+F117_TLS static int g_far_darken = -1;   /* the far pick being placed by the game: its R47 darkening byte (by the depth in its own ring), for F117_FAR_FADE_ALL */
+int rerun_far_darken(void) { return g_far_darken; }
 int rerun_scale_shift(void) { return g_scale_shift ? g_scale_shift : (g_coarse_busy ? 2 : 0); }
 
 static uint64_t world_key(const machine_t *m, uint16_t ds)
@@ -1587,6 +1589,7 @@ static int far_scenery_body(machine_t *m)
         wr16(m->mem, ds, 0xE328, (uint16_t)pk->level);
         wr16(m->mem, ds, 0x49AC, (uint16_t)pk->ox); wr16(m->mem, ds, 0x49AE, (uint16_t)pk->oy); wr16(m->mem, ds, 0x49B0, (uint16_t)pk->oz);
         g_scale_shift = 2 * (pk->level - f->ring);
+        g_far_darken = pk->darken;
         g_walk_busy = 1;
         c->r[R_SP] = frame_sp;
         cpu_push16(c, (uint16_t)pk->z); cpu_push16(c, (uint16_t)pk->y); cpu_push16(c, (uint16_t)pk->x);
@@ -1609,7 +1612,7 @@ static int far_scenery_body(machine_t *m)
                 fprintf(stderr, "[why] model %u ring %d level %d own %d defers %d: placed by the game, result %s\n", (unsigned)(pk->model & 0x7F), pk->ring, pk->level, pk->own, pk->defers, rc == RUN_TRAP ? "returned" : "did not return");
             }
         }
-        g_walk_busy = 0; g_scale_shift = 0; remaster_prim_source = 0;
+        g_walk_busy = 0; g_scale_shift = 0; g_far_darken = -1; remaster_prim_source = 0;
         if (ncand) {
             int same = 1;
             for (int q = 0; q < 18; q++) if (m->mem[(((uint32_t)ds << 4) + 0x7B28 + q) & 0xFFFFF] != pose_before[q]) same = 0;
@@ -1649,7 +1652,7 @@ static int far_scenery_body(machine_t *m)
         }
     }
     if (in_run) { const double ct0 = stats ? walk_ms() : 0.0; g_collector.native_commit_range(g_collector.user, m, run0, npick); if (stats) commit_ms_acc += walk_ms() - ct0; in_run = 0; }
-    g_walk_busy = 0; g_scale_shift = 0; remaster_prim_source = 0;
+    g_walk_busy = 0; g_scale_shift = 0; g_far_darken = -1; remaster_prim_source = 0;
     while (n_nodefer) { n_nodefer--; m->mem[(((uint32_t)ds << 4) + nodefer[n_nodefer].at) & 0xFFFFF] = nodefer[n_nodefer].was; }
     m->trap_on = on; m->trap_cs = tcs; m->trap_ip = tip; m->trap_sp = tsp; m->run_until = until; c->stop_at = stop;
     wr16(m->mem, ds, 0x48E6, far_was);
