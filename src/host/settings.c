@@ -19,6 +19,7 @@ static const char *const C_SOURCE[] = { "default", "mac", "dos", NULL };      /*
 static const char *const C_ROLAND[] = { "munt", "windows", "off", NULL };
 static const char *const C_HZ[] = { "8", "15", NULL };
 static const char *const C_OPL[] = { "dbopl", "nuked", NULL };
+static const char *const C_SPEECH[] = { "dac", "opl", NULL };
 static const char *const C_WIDTH[] = { "auto", "1", "2", "3", "4", NULL };
 static const char *const C_AGE[] = { "interp", "extrapolate", NULL };
 static const char *const C_DEAD[] = { "0", "5", "10", "15", "20", "25", "30", NULL };
@@ -83,6 +84,7 @@ static const setting_def DEFS[] = {
     { "adlib-effects", "AdLib effects",   C_YESNO,        1, 0 },     /* on unless the file says no: the default with Roland */
     { "sim-hz",       "Game steps a sec", C_HZ,           1, 0 },
     { "opl",          "AdLib emulation",  C_OPL,          0, 0 },
+    { "adlib-speech", "AdLib speech",     C_SPEECH,       0, 0 },     /* R103: dac (the default) plays the speech as a Sound Blaster would */
     { "no-aspect",    "Ignore 4:3 shape", C_YESNO,        0, 0 },
     { "draw-distance", "Draw distance",   C_DRAW,         0, 1 },     /* Remastered: how far scenery is drawn; applied at once */
     { "dot-distance", "Terrain dots",     C_DOTS,         1, 1 },
@@ -141,6 +143,7 @@ const char *settings_description(const char *key)
         { "roland", "Munt plays MT-32 music using your ROMs. Windows sends MIDI to a device. Off disables Roland output." },
         { "adlib-effects", "Plays AdLib effects beside Roland music, using a separate copy of the original AdLib driver." },
         { "sim-hz", "Chooses simulation updates per second. This changes the game's update cadence, not the monitor refresh rate." },
+        { "adlib-speech", "DAC plays digitized speech at Sound Blaster loudness. OPL keeps the original AdLib method, which is much quieter." },
         { "opl", "Chooses the AdLib synthesizer. DBOPL is faster; Nuked favors chip emulation accuracy." },
         { "no-aspect", "Stretches the original pixels without correcting their intended 4:3 display shape." },
         { "draw-distance", "Remastered only: how far scenery is drawn. Each step draws far objects one scale coarser, four times farther, so buildings stop popping in: Near (default, almost free), Far, Maximum (whole map). Original keeps the game's reach." },
@@ -201,7 +204,7 @@ static int fix_height(const settings_state *s, int index)
 
 int settings_group(const char *key)
 {
-    static const char *const audio[] = { "sound", "music-source", "sound-source", "roland", "adlib-effects", "speaker", "opl", NULL };
+    static const char *const audio[] = { "sound", "music-source", "sound-source", "roland", "adlib-effects", "speaker", "adlib-speech", "opl", NULL };
     static const char *const video[] = { "presentation", "scale", "fullscreen", "no-aspect", "remaster-view", "present-scale", "present-line-width", "present-age", NULL };
     static const char *const filters[] = { "crt", "crt-scanlines", "crt-lines", "crt-beam", "crt-mask", "crt-mask-type", "crt-brightness", "crt-glow", "crt-curve", "colourblind", NULL };
     static const char *const world[] = { "draw-distance", "dot-distance", "model-detail", "far-light-size", "pick-order", "map-marker-size", "map-marker-angle", NULL };

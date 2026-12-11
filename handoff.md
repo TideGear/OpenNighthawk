@@ -26,8 +26,8 @@ centre (`F117_AIR_SWAP`, `F117_AIR_SWAP_PX` 0, `F117_AIR_GLIDE` 30), precise far
 the half pixel off the weapon box and tracers (`F117_FINE_HALF_PIXEL=0` undoes). Projectiles have no gap. Clips and the box picture in ONShots
 (`20261211-0*`). Diagnostics: `F117_AIR_REC_LOG`, `F117_AIR_SWAP_LOG`, `F117_PROJ_SWAP_LOG`. Hidden runs: `D:/F117A-Scratch-Files/default4k-1209/hid.py`
 (`HID_SUB="old|new"` edits the ini, e.g. `presentation = original`).
-**GitHub #5 (no reply needed):** R103 speech quieter than DOSBox's OPL speech (our default plays the Mac recordings at unity, `macsound_mix`):
-measure speech against the engine, then set the level. R104: zoomed-in map, the white triangle lost on the white nav line: read the matched
+**GitHub #5 (no reply needed):** R103 fixed 11 Dec: DOSBox Pure's Sound Blaster takes ASOUND's DAC arm; ours had
+none, so the OPL arm played; `adlib-speech = dac` (default) decodes the levels to DAC samples (owner to listen, ONShots `20261211-023500-r103-*`). R104: zoomed-in map, the white triangle lost on the white nav line: read the matched
 colours and order first.
 
 **Measuring traps:** test exes need every `*.dxil` beside them; replay stats start after "replay seek done"; a run's first 2 s of copies differ

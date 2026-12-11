@@ -402,7 +402,7 @@ int main(void)
         settings_key_event(&s, SKEY_ENTER);
         CHECK(s.page == SETTINGS_AUDIO && s.open);
         count = settings_menu_rows(&s, menu, 48);
-        CHECK(count == 8);
+        CHECK(count == 9);                      /* eight audio rows (R103 added AdLib speech) and Back */
         for (int i = 0; i < count - 1; ++i) CHECK(settings_group(defs[menu[i]].key) == SETTINGS_AUDIO);
         settings_key_event(&s, SKEY_ESC);
         settings_reset_defaults(&s);

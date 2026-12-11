@@ -148,6 +148,38 @@ int main(void)
         CHECK(!memcmp(x, y, nt * 4));
         audio_destroy(t); audio_destroy(u);
     }
-    puts("DBOPL/Nuked timestamped audio and the 8254 speaker pass");
+    /* R103: speech on channel 0 (frequency 0, key-on, one carrier level a
+     * sample) plays as DAC samples; music and the off switch are untouched. */
+    {
+        audio_t *s = audio_create(AUDIO_RATE), *o = audio_create(AUDIO_RATE); CHECK(s && o);
+        audio_set_speech_dac(s, 1);
+        audio_opl_write(s, 0, 0xA0, 0x00); audio_opl_write(o, 0, 0xA0, 0x00);
+        audio_opl_write(s, 0, 0xB0, 0x20); audio_opl_write(o, 0, 0xB0, 0x20);
+        audio_opl_write(s, 100, 0x43, 0x3F);   /* byte 00h-03h: index 0 */
+        audio_opl_write(o, 100, 0x43, 0x3F);
+        audio_opl_write(s, 200, 0x43, 0x00);   /* indices 60-63: byte F8h */
+        audio_opl_write(o, 200, 0x43, 0x00);
+        audio_opl_write(s, 300, 0x43, 0x08);   /* indices 31-32: byte 80h, silence */
+        audio_opl_write(o, 300, 0x43, 0x08);
+        audio_opl_write(s, 400, 0xB0, 0x00); audio_opl_write(o, 400, 0xB0, 0x00);
+        audio_advance(s, 500); audio_advance(o, 500);
+        CHECK(audio_take(s, x, 500) == 500 && audio_take(o, y, 500) == 500);
+        CHECK(x[150 * 2] == (2 - 128) * 256);
+        CHECK(x[250 * 2] == (0xF8 - 128) * 256);
+        CHECK(x[350 * 2] == 0 && x[450 * 2] == 0);
+        int quiet = 1;
+        for (int i = 0; i < 1000; ++i) quiet &= abs(y[i]) < 3000;
+        CHECK(quiet);                           /* the OPL's own speech is far quieter */
+        /* A tone with a real frequency is music, not speech. */
+        audio_t *m2 = audio_create(AUDIO_RATE), *m3 = audio_create(AUDIO_RATE); CHECK(m2 && m3);
+        audio_set_speech_dac(m2, 1);
+        tone(m2, 0); tone(m3, 0);
+        audio_opl_write(m2, 10, 0x43, 0x05); audio_opl_write(m3, 10, 0x43, 0x05);
+        audio_advance(m2, 4000); audio_advance(m3, 4000);
+        CHECK(audio_take(m2, x, 4000) == 4000 && audio_take(m3, y, 4000) == 4000);
+        CHECK(!memcmp(x, y, 4000 * 4));
+        audio_destroy(s); audio_destroy(o); audio_destroy(m2); audio_destroy(m3);
+    }
+    puts("DBOPL/Nuked timestamped audio, the 8254 speaker and the speech DAC pass");
     return 0;
 }

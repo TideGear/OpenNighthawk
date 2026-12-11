@@ -2890,6 +2890,7 @@ int main(int argc, char **argv)
     uint64_t time_us = 0, exit_after = 0;
     audio_opl_backend opl_backend = AUDIO_OPL_DBOPL;
     int speaker_model = 0;                  /* speaker.h: realsound */
+    int speech_dac = 1;                     /* R103: AdLib speech as DAC samples */
     int no_record = 0;
     const char *mt32_control = NULL, *mt32_pcm = NULL;
     unsigned int mt32_seed = 0;
@@ -3108,6 +3109,12 @@ int main(int argc, char **argv)
             else { fprintf(stderr, "--opl requires dbopl or nuked\n"); return 2; }
             i++;
         }
+        else if (!strcmp(a, "--adlib-speech") && v) {
+            if (!strcmp(v, "dac")) speech_dac = 1;
+            else if (!strcmp(v, "opl")) speech_dac = 0;
+            else { fprintf(stderr, "--adlib-speech takes dac or opl\n"); return 2; }
+            i++;
+        }
         else if (!strcmp(a, "--speaker") && v) {
             if (!strcmp(v, "realsound")) speaker_model = 0;
             else if (!strcmp(v, "pwm")) speaker_model = 1;
@@ -3255,7 +3262,7 @@ int main(int argc, char **argv)
                 "             [--scale N] [--fullscreen] [--no-aspect] [--midi N] [--log FILE]\n"
                 "             [--record FILE | --no-record] [--replay FILE] [--time-us N]\n"
                 "             [--sim-hz 8|15] (D1REAL cadence; default 15 at 60000000 ips; replay restores recorded choice)\n"
-                "             [--exit-after CLOCKS] [--opl dbopl|nuked] [--speaker realsound|pwm]\n"
+                "             [--exit-after CLOCKS] [--opl dbopl|nuked] [--speaker realsound|pwm] [--adlib-speech dac|opl]\n"
                 "             [--audio-queue-log FILE]\n"
                 "             [--presentation original|enhanced|remastered] [--fixes original|recommended|custom] [--sound ask|adlib|roland|speaker] [--watch latest|SESSION] [--seek SECONDS]\n"
                 "             [--draw-distance maximum|far|near|original|N] [--dot-distance original|near|far|maximum] [--far-light-size original|perspective] [--map-marker-size N] [--map-marker-angle N] [--pick-order exact|fast] [--remaster-view wide|4:3] [--model-detail full|original]\n"
@@ -3497,6 +3504,7 @@ int main(int argc, char **argv)
     }
     H.audio = audio_create_backend(ips, opl_backend);
     if (H.audio) audio_set_speaker_model(H.audio, speaker_model);
+    audio_set_speech_dac(H.audio, speech_dac);
     if (replay) {   /* the AdLib sidecar changes the machine's timeline: a replay has what the recorded flight had (R28, 7 November) */
         int logged;
         if (inputlog_read_adlib_effects(replay, &logged)) {
@@ -3513,6 +3521,7 @@ int main(int argc, char **argv)
         if (df) { fseek(df, 0, SEEK_END); dlen = ftell(df); rewind(df); dfile = dlen > 0 ? malloc((size_t)dlen) : NULL;
                   if (dfile && fread(dfile, 1, (size_t)dlen, df) != (size_t)dlen) { free(dfile); dfile = NULL; } fclose(df); }
         g_side_audio = audio_create_backend(ips, opl_backend);
+        audio_set_speech_dac(g_side_audio, speech_dac);
         if (dfile && g_side_audio) g_side = sidecar_new_adlib(dfile, (size_t)dlen, side_opl, NULL);
         free(dfile);
         if (!g_side) { fprintf(stderr, "--adlib-effects: could not start the AdLib driver from %s\n", path); audio_destroy(g_side_audio); g_side_audio = NULL; }
@@ -4051,6 +4060,7 @@ int main(int argc, char **argv)
                         if (g_setup_sound) settings_mark_saved(&g_set, "sound", g_setup_sound == '1' ? "speaker" : g_setup_sound == '2' ? "adlib" : "roland");
                         g_set.preserve_sound=g_setup_sound!=0;
                         settings_mark_saved(&g_set,"speaker",speaker_model ? "pwm" : "realsound");
+                        settings_mark_saved(&g_set,"adlib-speech",speech_dac ? "dac" : "opl");
                         settings_mark_saved(&g_set,"opl",opl_backend==AUDIO_OPL_NUKED ? "nuked" : "dbopl");
                         settings_mark_saved(&g_set,"music-source",g_source[SP_MUSIC]==SP_NONE ? "default" : g_source[SP_MUSIC]==SP_MAC ? "mac" : "dos");
                         settings_mark_saved(&g_set,"sound-source",g_source[SP_SOUND]==SP_NONE ? "default" : g_source[SP_SOUND]==SP_MAC ? "mac" : "dos");

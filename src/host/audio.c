@@ -23,7 +23,41 @@ struct audio {
     speaker_t spk;                        /* PIT counter 2 and port 61h, run here */
     uint8_t  spk_port61;                  /* the bits the speaker model last saw */
     float    spk_dc;                      /* a DC blocker's memory */
+    int      speech_dac;                  /* R103: play OPL speech as DAC samples */
+    int      speech_on;                   /* channel 0 keyed on at frequency 0 */
+    uint8_t  ch0_a0;                      /* channel 0's last frequency low byte */
+    int      dac;                         /* the held DAC sample, -32768..32767 */
 };
+
+/* ASOUND.117's speech level table (file offset 1D78h): carrier total level
+ * for the sample's top six bits. */
+static const uint8_t SPEECH_TL[64] = {
+    0x3F,0x2D,0x26,0x23,0x20,0x1D,0x1B,0x19,0x18,0x16,0x15,0x14,0x13,0x12,0x11,0x10,
+    0x10,0x0F,0x0E,0x0E,0x0D,0x0D,0x0C,0x0C,0x0B,0x0B,0x0A,0x0A,0x09,0x09,0x09,0x08,
+    0x08,0x07,0x07,0x07,0x06,0x06,0x06,0x06,0x05,0x05,0x05,0x04,0x04,0x04,0x04,0x03,
+    0x03,0x03,0x03,0x02,0x02,0x02,0x02,0x02,0x01,0x01,0x01,0x01,0x00,0x00,0x00,0x00 };
+
+/* The 8-bit sample a carrier level stands for, as a signed 16-bit DAC value:
+ * the middle of the table entries with that level (a level the table never
+ * gives takes the nearest one's). */
+static int speech_sample(uint8_t tl)
+{
+    tl &= 0x3F;
+    for (int d = 0; d < 64; ++d)
+        for (int s = -1; s <= 1; s += 2) {
+            const int t = tl + s * d;
+            int lo = -1, hi = -1;
+            for (int n = 0; n < 64; ++n)
+                if (SPEECH_TL[n] == t) { if (lo < 0) lo = n; hi = n; }
+            if (lo >= 0) {
+                const int x2 = (lo + hi) * 4 + 4;    /* twice the byte: (lo+hi)/2 * 4 + 2 */
+                return (x2 - 256) * 128;
+            }
+        }
+    return 0;
+}
+
+void audio_set_speech_dac(audio_t *a, int on) { if (a) a->speech_dac = on != 0; }
 
 static uint64_t muldiv(uint64_t a, uint64_t b, uint64_t d)
 {
@@ -79,7 +113,7 @@ static void render_frame(audio_t *a, int16_t roland_left, int16_t roland_right)
      * gain before mixing the separately driven speaker and clipping. */
     int l = 2 * opl_mixer_sample(s[0], &a->opl_last[0]) + (int)sp;
     int r = 2 * opl_mixer_sample(s[1], &a->opl_last[1]) + (int)sp;
-    l += roland_left; r += roland_right;
+    l += roland_left + a->dac; r += roland_right + a->dac;
     if (l > 32767) l = 32767;
     if (l < -32768) l = -32768;
     if (r > 32767) r = 32767;
@@ -119,6 +153,19 @@ void audio_advance(audio_t *a, uint64_t icount)
 void audio_opl_write(audio_t *a, uint64_t icount, uint8_t reg, uint8_t val)
 {
     audio_advance(a, icount);
+    if (a->speech_dac) {
+        if (reg == 0xA0) a->ch0_a0 = val;
+        else if (reg == 0xB0) {
+            /* ASOUND keys channel 0 on at frequency 0 for speech (B0h = 20h
+             * after A0h = 00h) and off with B0h = 00h; music never plays a
+             * zero frequency. */
+            a->speech_on = val == 0x20 && a->ch0_a0 == 0;
+            a->dac = 0;
+        } else if (reg == 0x43 && a->speech_on) {
+            a->dac = speech_sample(val);
+            val |= 0x3F;                          /* the carrier stays silent */
+        }
+    }
     if (a->dbopl) dbopl_write(a->dbopl, reg, val);
     else OPL3_WriteReg(&a->opl, reg, val);
 }

@@ -906,6 +906,13 @@ removes the carrier and leaves the level GOG DOSBox 0.74 and 86Box derive from
 the count (with the hardware's polarity and the full 10,000 swing tones have);
 `pwm` keeps the 15.1 kHz carrier, as the PC sends it. Under AdLib the speech
 is OPL writes (bug D2) and the speaker stays off (port 61h bit 1 clear).
+ASOUND.117 has a Sound Blaster arm (command 6 at 09F2 when [17F2] is set);
+our machine has no Sound Blaster, so the speech takes the OPL arm: channel 0
+keyed on at frequency 0, one carrier total level per sample from the table at
+file offset 1D78h, about 14-18 dB below the DAC. `adlib-speech = dac` (the
+default, R103, `src/host/audio.c`) decodes each level back to its sample,
+plays it as the DAC would ((byte-128)*256) and holds the carrier silent;
+`opl` keeps the original.
 `tools/speaker_parity.py` holds the port-level stream and the intro's speaker
 audio to DOSBox-X ([roadmap.md](roadmap.md)).
 

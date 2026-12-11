@@ -36,6 +36,12 @@ void     audio_speaker_event(audio_t *a, uint64_t icount, uint8_t port61,
 /* The speaker model (speaker.h: 0 realsound, the default; 1 pwm). Choose it
  * before the first speaker change; returns zero otherwise. */
 int      audio_set_speaker_model(audio_t *a, int model);
+/* R103: AdLib speech. With no Sound Blaster, ASOUND.117 plays digitized speech
+ * on OPL channel 0 (frequency 0, key-on, one carrier level per sample), far
+ * quieter than the Sound Blaster DAC it uses when one is present. On (the
+ * default), those levels are decoded back to the 8-bit samples and played as
+ * a DAC would; the carrier is held silent. Off plays them on the OPL. */
+void     audio_set_speech_dac(audio_t *a, int on);
 /* Enable before rendering starts. Returns zero with a diagnostic on failure. */
 int      audio_enable_mt32(audio_t *a, const char *control, const char *pcm,
                            char *error, size_t error_size);
