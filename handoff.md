@@ -26,7 +26,7 @@ flights: 60.0 everywhere, at most 0.10% over 20.9 ms, main p99 1.0 to 1.3 ms, wo
 Visible `base11` (21:05): all eight 60.0, at most 0.04% over 20.9 ms, none over 33.4, main p99 1.0-1.1, worker work p99 3.2-8.7 ms.
 **Taskbar fixed (22:40, gate `palalign`):** topmost while full screen and in front (`F117_FULLSCREEN_TOPMOST=0` off): 0 of 529 checks. Rare 25-45 ms stall: SDL's D3D12 made a buffer per unaligned texture upload; palette now 512-aligned.
 **R102 (owner's dot gap):** fix in `D:/F117A-Scratch-Files/default4k-1209/rerun_handoff.c` (not in the tree), clip in ONShots; owner to review.
-**Next (owner's /goal):** (1)-(3) done; confirm the stall gone hidden. (4) Cheaper copy towards 120 and zero added latency.
+Stall gone: 0 slow uploads in 4 hidden runs. **Next (owner's /goal):** (1)-(3) done. (4) Cheaper copy towards 120 and zero added latency.
 (5) `F117_STAGE2`/`F117_PIPELINE` removal only with the owner's OK.
 **Fade (committed 10 Dec):** every far object gets R47's fade (`F117_FAR_FADE_ALL=0` off). Gate `fadeall` passed but for the guards: identical with the fade off; on, 511 pixels in 90 guard pictures, all darker. Both guard baselines renewed with the fade (old: `*-prefade-20261210`).
 **Measuring traps (10 Dec):** test exes need every `*.dxil` beside them, or the CPU compositor runs (591 ms a picture); replay stats must start
