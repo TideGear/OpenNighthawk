@@ -281,7 +281,7 @@ if(F117R_BUILD_APP)
     target_link_libraries(f117a PRIVATE f117recomp_none)
   endif()
   if(WIN32)
-    target_link_libraries(f117a PRIVATE winmm)
+    target_link_libraries(f117a PRIVATE winmm ole32)
     add_custom_command(TARGET f117a POST_BUILD
       COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:SDL3::SDL3> $<TARGET_FILE_DIR:f117a>)
   endif()

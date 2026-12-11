@@ -85,6 +85,7 @@
 #include <windows.h>
 #include <intrin.h>
 #include <mmsystem.h>
+#include <objbase.h>
 #endif
 
 typedef struct {
@@ -1090,6 +1091,40 @@ static void pw_release_ex(int block)
 }
 /* Stage A of the pipeline (on its own thread): the GPU compositor's setup for the scene committed for this picture, the same call the legacy worker makes first. */
 static void pw_release(void) { pw_release_ex(0); }
+
+/* F117_COPY_AHEAD=1 (R101, owner 10 Dec: one frame of latency for headroom): the render copy of the next picture runs on its own thread. At the end of a pass that
+ * handed a picture to the worker, the main thread publishes and plans the next picture as the early copy would at the start of the next pass, and this thread runs
+ * its copy while the main thread presents and runs the game's next step; the next pass takes the finished copy where the early copy ran. For a given clock the
+ * plan and so the copy are the same as without it; the picture is drawn one pass later. The copy works on snapshot machines and writes only its record list and
+ * the copy's scene instance; the main thread waits for it (copy_ahead_drain) before anything that changes what a copy reads: a seek, a live setting, the end. */
+static struct {
+    SDL_Thread *thread;
+    SDL_Semaphore *go, *done;
+    drawlive_plan plan;
+    int busy, quit, ww, valid;
+    double ms;                            /* the last copy's own time (diagnostic) */
+} g_ca;
+static int copy_ahead_main(void *u)
+{
+    (void)u;
+    for (;;) {
+        SDL_WaitSemaphore(g_ca.go);
+        if (g_ca.quit) break;
+        const uint64_t t0 = SDL_GetTicksNS();
+        remaster_live_ignore_palette_override(1);   /* the worker may be composing with its frame's palette override (as the early copy) */
+        drawlive_prepare_rerun(&g_live, &g_ca.plan);
+        remaster_live_ignore_palette_override(0);
+        g_ca.ms = (double)(SDL_GetTicksNS() - t0) / 1e6;
+        SDL_SignalSemaphore(g_ca.done);
+    }
+    return 0;
+}
+/* Wait for a copy in flight; its result is not used (the next pass plans and copies afresh). */
+static void copy_ahead_drain(void)
+{
+    if (g_ca.busy) { SDL_WaitSemaphore(g_ca.done); g_ca.busy = 0; }
+    g_ca.valid = 0;
+}
 static int pw_a_applies(const present_worker *w)
 {
     return g_gpu && g_pw_compose && g_rlive_copy && w->ww && !compose_skipped() && (w->plan.rerun_ready || w->plan.rerun_inline || w->plan.stage2);
@@ -1175,7 +1210,7 @@ static int present_worker_main(void *u)
     unsigned long long timing_frame = 0;
     if (timing_path && *timing_path && !timing)
         fprintf(stderr, "[worker-timing] cannot open %s\n", timing_path);
-    if (timing) fprintf(timing, "frame,got,composed,gpu_begin_ns,picture_ns,compose_ns,total_ns,gpu_wait_ns,gpu_span_ns,step\n");
+    if (timing) fprintf(timing, "frame,got,composed,gpu_begin_ns,picture_ns,compose_ns,total_ns,gpu_wait_ns,gpu_span_ns,step,fence_ns\n");
     for (;;) {
         SDL_WaitSemaphore(g_pwx.go);
         if (g_pwx.quit) break;
@@ -1210,10 +1245,11 @@ static int present_worker_main(void *u)
             double gspan = 0.0;
             if (g_gpu) gpu_compose_times(g_gpu, NULL, &gspan, NULL);
             const double gwait = g_gpu ? gpu_compose_wait_ms(g_gpu) : 0.0;
-            fprintf(timing, "%llu,%d,%d,%llu,%llu,%llu,%llu,%llu,%llu,%llu\n", ++timing_frame, w->got, w->composed,
+            fprintf(timing, "%llu,%d,%d,%llu,%llu,%llu,%llu,%llu,%llu,%llu,%llu\n", ++timing_frame, w->got, w->composed,
                     (unsigned long long)(wt1 - wt0), (unsigned long long)(wt2 - wt1),
                     (unsigned long long)(wt3 - wt2), (unsigned long long)(wt3 - wt0),
-                    (unsigned long long)(gwait * 1e6), (unsigned long long)(gspan * 1e6), (unsigned long long)w->plan.newer);
+                    (unsigned long long)(gwait * 1e6), (unsigned long long)(gspan * 1e6), (unsigned long long)w->plan.newer,
+                    (unsigned long long)(gpu_compose_fence_wait_ms() * 1e6));   /* fence_ns: the begin's wait for the GPU to finish the set's previous picture (R101) */
         }
         SDL_SignalSemaphore(g_pwx.done);
     }
@@ -2721,6 +2757,71 @@ static void window_take_foreground(SDL_Window *w)
     SDL_RaiseWindow(w);
 }
 
+/* The taskbar over a full-screen game (R101, 10 Dec): Windows keeps the taskbar above every window except one its shell has taken for a full-screen
+ * program, and after another window had the focus for a moment (a dialog, a launcher, a script) the shell went on keeping it above the game once the
+ * game was in front again; Windows then composed the game instead of flipping it to the screen. The game marks its window as full screen
+ * (ITaskbarList2::MarkFullscreenWindow) and, while it is full screen and in front, looks once a second at what is on top at the bottom edge of its
+ * window; the taskbar there is marked again and put back under the game. F117_NO_FULLSCREEN_MARK=1 leaves it. The checks and the times the taskbar
+ * was found on top go to the log at the end ("[taskbar]"). */
+static unsigned g_tb_checks, g_tb_over;
+#ifdef _WIN32
+typedef struct tbl2 tbl2;
+typedef struct {
+    HRESULT (STDMETHODCALLTYPE *QueryInterface)(tbl2 *, const IID *, void **);
+    ULONG (STDMETHODCALLTYPE *AddRef)(tbl2 *);
+    ULONG (STDMETHODCALLTYPE *Release)(tbl2 *);
+    HRESULT (STDMETHODCALLTYPE *HrInit)(tbl2 *);
+    HRESULT (STDMETHODCALLTYPE *AddTab)(tbl2 *, HWND);
+    HRESULT (STDMETHODCALLTYPE *DeleteTab)(tbl2 *, HWND);
+    HRESULT (STDMETHODCALLTYPE *ActivateTab)(tbl2 *, HWND);
+    HRESULT (STDMETHODCALLTYPE *SetActiveAlt)(tbl2 *, HWND);
+    HRESULT (STDMETHODCALLTYPE *MarkFullscreenWindow)(tbl2 *, HWND, BOOL);
+} tbl2_vtbl;
+struct tbl2 { const tbl2_vtbl *v; };
+static const GUID clsid_taskbar = { 0x56FDF344, 0xFD6D, 0x11d0, { 0x95, 0x8A, 0x00, 0x60, 0x97, 0xC9, 0xA0, 0x90 } };
+static const GUID iid_taskbar2 = { 0x602D4995, 0xB13A, 0x429b, { 0xA6, 0x6E, 0x19, 0x35, 0xE4, 0x4F, 0x43, 0x17 } };
+static void window_mark_fullscreen(HWND h)
+{
+    tbl2 *t = NULL;
+    const HRESULT ci = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
+    if (SUCCEEDED(CoCreateInstance(&clsid_taskbar, NULL, CLSCTX_INPROC_SERVER, &iid_taskbar2, (void **)&t)) && t) {
+        t->v->HrInit(t); t->v->MarkFullscreenWindow(t, h, TRUE); t->v->Release(t);
+    }
+    if (SUCCEEDED(ci)) CoUninitialize();
+}
+#endif
+static void window_keep_over_taskbar(SDL_Window *w, int fullscreen)
+{
+#ifdef _WIN32
+    static int off = -1; static Uint64 next;
+    if (off < 0) off = getenv("F117_NO_FULLSCREEN_MARK") != NULL;
+    if (off || !w || !fullscreen || (SDL_GetWindowFlags(w) & SDL_WINDOW_HIDDEN)) return;
+    const Uint64 now = SDL_GetTicks();
+    if (now < next) return;
+    next = now + 1000;
+    if (!window_is_foreground(w)) return;
+    HWND h = (HWND)SDL_GetPointerProperty(SDL_GetWindowProperties(w), SDL_PROP_WINDOW_WIN32_HWND_POINTER, NULL);
+    RECT rc;
+    if (!h || !GetWindowRect(h, &rc)) return;
+    static HWND marked;
+    if (marked != h) { marked = h; window_mark_fullscreen(h); }
+    POINT pt = { (rc.left + rc.right) / 2, rc.bottom - 2 };
+    HWND top = GetAncestor(WindowFromPoint(pt), GA_ROOT);
+    g_tb_checks++;
+    if (top && top != h) {
+        char cls[64] = "";
+        GetClassNameA(top, cls, sizeof cls);
+        if (!strcmp(cls, "Shell_TrayWnd") || !strcmp(cls, "Shell_SecondaryTrayWnd")) {
+            g_tb_over++;
+            window_mark_fullscreen(h);
+            SetWindowPos(h, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        }
+    }
+#else
+    (void)w; (void)fullscreen;
+#endif
+}
+
 int main(int argc, char **argv)
 {
     {   /* the exe's folder; portable.txt there keeps the data in it (hostfiles.h) */
@@ -3548,6 +3649,11 @@ int main(int argc, char **argv)
                 if (g_pipe) fprintf(stderr, "[pipeline] on: the next picture's setup runs while the previous one is drawn; the picture shown is one frame older\n");
             }
             if (g_pwx.go && g_pwx.done) g_pwx.thread = SDL_CreateThread(present_worker_main, "present-draw", NULL);
+            if (g_pwx.thread && !g_pipe && g_remaster && getenv("F117_COPY_AHEAD") && atoi(getenv("F117_COPY_AHEAD")) != 0) {
+                g_ca.go = SDL_CreateSemaphore(0); g_ca.done = SDL_CreateSemaphore(0);
+                if (g_ca.go && g_ca.done) g_ca.thread = SDL_CreateThread(copy_ahead_main, "render-copy", NULL);
+                if (g_ca.thread) fprintf(stderr, "[copy-ahead] on: the next picture's render copy runs on its own thread while the game runs; the picture shown is one frame older\n");
+            }
             if (g_pwx.thread && g_rlive_copy && !g_rlive_copies[0]) g_rlive_copies[0] = g_rlive_copy;
             if (g_pwx.thread && g_rlive_copy && !getenv("F117_BLEND_CHECK"))
                 for (int k = 0; k < 2; k++) if (g_rlive_copies[k]) remaster_live_set_deferred(g_rlive_copies[k], 1);   /* the copy stages its frame; the loop commits it after the copy */
@@ -3652,6 +3758,7 @@ int main(int argc, char **argv)
     while (running) {
         g_iter_ns = SDL_GetTicksNS(); g_iter_cyc = thread_cycles();
         { static int fg_tries; if (fg_tries < 60 && !window_is_foreground(win)) { fg_tries++; window_take_foreground(win); } else fg_tries = 60; }
+        window_keep_over_taskbar(win, fullscreen);
         /* A bounded integration script uses ordinary SDL keys, never guest edits.
          * Comma-separated SDL key names; Open means the normal menu shortcut. */
         {
@@ -3797,6 +3904,7 @@ int main(int argc, char **argv)
                             jump_typing = 0;
                             const double now_s = (double)H.m.cpu.icount / (double)ips;
                             if ((double)jump_secs > now_s) {              /* on: flat out, muted, to there */
+                                copy_ahead_drain();
                                 seek_target = (uint64_t)jump_secs * ips;
                                 fprintf(stderr, "replay seek to second %lu (clock %llu)\n", jump_secs, (unsigned long long)seek_target);
                             } else {                                      /* back: start again, flat out to there */
@@ -3818,6 +3926,7 @@ int main(int argc, char **argv)
                     else if (rs == SDL_SCANCODE_MINUS || rs == SDL_SCANCODE_KP_MINUS) { if (replay_x4 > 1) replay_x4 /= 2; }
                     else if (rs == SDL_SCANCODE_0 || rs == SDL_SCANCODE_KP_0) replay_x4 = 4;
                     else if (rs == SDL_SCANCODE_RIGHTBRACKET) {          /* ] jumps 30 seconds on: flat out, muted */
+                        copy_ahead_drain();
                         seek_target = H.m.cpu.icount + 30 * ips;
                         fprintf(stderr, "replay seek to clock %llu, wall %llu ms\n", (unsigned long long)seek_target, (unsigned long long)SDL_GetTicks());
                         changed = 0;
@@ -4040,6 +4149,7 @@ int main(int argc, char **argv)
                         if (g_set.picks_changed && !g_set.picker) { g_set.picks_changed = 0; write_custom_fixes(&g_set, settings_path); }
                         if (g_set.changed_live) {
                             g_set.changed_live = 0;
+                            copy_ahead_drain();   /* (a live setting can change what the copy reads) */
                             int n; const setting_def *d = settings_defs(&n);
                             for (int i = 0; i < n; i++) {
                                 if (!strcmp(d[i].key, "pick-order")) { rerun_set_pick_order(!strcmp(settings_value(&g_set, i), "fast")); g_pick_choice = d[i].choices[g_set.value[i]]; }
@@ -4554,7 +4664,21 @@ int main(int argc, char **argv)
                 if (g_pipe && g_rlive_copies[1]) g_rlive_copy = g_rlive_copies[g_pwc - g_pws];       /* this slot's scene instance: the previous picture of the slot has finished */
                 int early = 0, early_planned = 0, early_copied = 0;
                 drawlive_plan eplan;
-                {
+                if (g_ca.busy) {   /* F117_COPY_AHEAD: the copy started at the end of the last pass (published and planned there) takes the early copy's place */
+                    const uint64_t cw0 = SDL_GetTicksNS();
+                    SDL_WaitSemaphore(g_ca.done);
+                    g_ca.busy = 0;
+                    if (g_loop_timing) { const uint64_t cw1 = SDL_GetTicksNS(); g_bt[4] += cw1 - cw0; bt0 = cw1; }   /* the wait for it counts as the copy */
+                    { static double wsum, csum; static unsigned wn; wsum += (double)(SDL_GetTicksNS() - cw0) / 1e6; csum += g_ca.ms; wn++;
+                      if (getenv("F117_COPY_AHEAD_LOG") && wn % 300 == 0) fprintf(stderr, "[copy-ahead] %u copies: %.2f ms each on its thread, the loop waited %.2f ms each for it\n", wn, csum / wn, wsum / wn); }
+                    const int ww0 = wide_width();
+                    if (g_ca.valid && ww0 == g_ca.ww && ww0 == g_pw.ww && g_pw.busy && g_remaster && g_rlive && g_rlive_copy && !g_live.check && g_live.defer_release) {
+                        early = early_planned = early_copied = 1;
+                        eplan = g_ca.plan;
+                    }
+                    g_ca.valid = 0;
+                }
+                if (!early) {
                     static int overlap = -1;
                     if (overlap < 0) overlap = !getenv("F117_BLEND_CHECK") && !getenv("F117_STAGE2");   /* the copy runs before the wait: the picture costs the larger of its halves, not their sum (docs/gpu-compositor.md, step 5) */
                     if (overlap && g_pw.busy && g_remaster && g_rlive && g_rlive_copy && g_scale >= 1 && !g_live.check && g_live.defer_release) {
@@ -4947,6 +5071,26 @@ int main(int argc, char **argv)
                     }
                     g_pw_pending = 1;
                     pw_release_a();                        /* released before the present call (pw_release) */
+                    if (g_ca.thread && getenv("F117_COPY_AHEAD_LOG")) {
+                        static int shown;
+                        if (shown < 8 && (g_ca.busy || g_s2.scene || seek_target || !g_rlive_copy || !g_live.defer_release || wide_width() != g_pw.ww)) {
+                            shown++;
+                            fprintf(stderr, "[copy-ahead] not started: busy %d stage2 %d seek %d copy %d defer %d wide %d/%d\n", g_ca.busy, g_s2.scene != NULL, seek_target != 0,
+                                    g_rlive_copy != NULL, g_live.defer_release, wide_width(), g_pw.ww);
+                        }
+                    }
+                    if (g_ca.thread && !g_ca.busy && !g_s2.scene && !seek_target && g_remaster && g_rlive && g_rlive_copy && g_scale >= 1 && !g_live.check && g_live.defer_release) {
+                        /* F117_COPY_AHEAD: the next picture's plan and copy, as the early copy would make them at the start of the next pass (see copy_ahead_main) */
+                        const int ww0 = wide_width();
+                        if (ww0 == g_pw.ww && (ww0 == 0 || (g_wtex && g_wpix && g_ww == ww0))) {
+                            drawlive_publish(&g_live);
+                            if (drawlive_plan_interp(&g_live, &H.m, &fresh, H.m.cpu.icount + (g_age ? g_frame_ips : 0), &g_ca.plan)) {
+                                rerun_set_wide(ww0 ? ww0 * 130 / (320 * g_scale) : 100);
+                                g_ca.ww = ww0; g_ca.valid = 1; g_ca.busy = 1;
+                                SDL_SignalSemaphore(g_ca.go);
+                            }
+                        }
+                    }
                 }
             } else {
                 if (H.m.ips && !H.frame.text) drawfeed_flush_stale(&g_feed, H.m.cpu.icount, H.m.ips / 8);
@@ -5406,6 +5550,9 @@ int main(int argc, char **argv)
         runhealth_summary(&g_health, (double)(SDL_GetTicksNS() - start_ns) / 1e9, hl, sizeof hl);
         fprintf(stderr, "%s\n", hl);
     }
+    if (g_tb_checks) fprintf(stderr, "[taskbar] checked %u times while the game was full screen and in front; on top of it %u times\n", g_tb_checks, g_tb_over);
+    copy_ahead_drain();
+    if (g_ca.thread) { g_ca.quit = 1; SDL_SignalSemaphore(g_ca.go); SDL_WaitThread(g_ca.thread, NULL); g_ca.thread = NULL; }
     drawlive_collector_stop(&g_live);
     if (g_pwx.thread) {
         if (g_pipe) {

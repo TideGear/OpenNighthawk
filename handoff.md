@@ -1,6 +1,6 @@
 # Handoff
 
-## Current state: 9 December 2026 (read first)
+## Current state: 10 December 2026, evening (read first)
 
 **Limit this file to 10,000 characters** (`py tools/progress.py --title` warns). This section is the only current one: replace it, do not
 stack another above it. Older text stays in git: `git log -p -- handoff.md docs/archive`.
@@ -15,17 +15,33 @@ for timings and the [margin audit](docs/wide-margin-audit.md) for wide-view evid
 RetroArch shader presets, off until a player picks one (issue #1, R96: `` ` `` menu, Picture filters; the reply to the reporter is
 not posted). After the release, on master: mission start in 4:3 (R97), the sound's start-up gaps (R98), the screenshot hitch (R100).
 
-**Next: 4K/60 on the default path (R101; owner, 9 Dec: 60 with a 12 ms p99, lossless first, 120 later).** 10 Dec: copy 8.3 ms (was 11.2), the collector thread on by default, the slow copies at the turns re-batched,
-the game window takes the foreground (behind VS Code it ran 51 instead of 58), objects of several parts placed natively (airair). In front: 60.0 on runway, late, long1, busy; 59.8 3 Dec; 59.5 secret; 57.4 long2; 49.5 airair
-(before the multi-part change; `D:/F117A-Scratch-Files/default4k-1209/baseline7.py`, base7). Interval p99 about 19 ms: the game step and the copy run back to back on the machine's thread.
-Owner, 10 Dec: (1) run the render copy one picture ahead on its own thread, identical output (`F117_COPY_FP`), one frame of latency; `F117_PIPELINE` is not this (it pipelines the worker's setup) and `F117_STAGE2` changes the output;
-(2) then make the copy cheaper. Owner question open: objects of several parts keep the pre-R47 fade. Details: docs/gpu-compositor.md, last section.
+**R101, 4K/60 on the default path** (owner: 60 with main and worker p99 at most 12 ms, lossless, at most one frame of latency; 120 later). Done 10 Dec
+(all on origin): copy 11.2 to 8.3 ms, collector thread on, rebatch at the turns, the window takes the foreground, objects of several parts placed
+natively (1084558d). Visible default, counted from 5 s after each replay's seek: 60.0 on six flights, long2 58.4, airair 55.9; main p99 6.3 to 13.3.
+**Copy ahead** (`F117_COPY_AHEAD=1`, opt-in; owner approved one frame of latency): the next picture's render copy runs on its own thread
+(`copy_ahead_main` in main.c; published and planned at the end of the pass, taken where the early copy ran; drained at seeks, live settings
+and the end). Identical copies, one pass later (fixed cadence, long2 from the start, 758 copies). Visible (`base9`): 60.0 on seven flights,
+at most 0.05% over 20.9 ms, main p99 1.0 to 1.3 ms; runway 59.9, 0.23%, all at its 3D entry (1.30 to 1.35 G, as in the default; the owner
+waived such entry ticks for R39 on 7 Dec: ask before counting them).
+**Next, in order:** (1) the hot-moments visible run (`D:/F117A-Scratch-Files/default4k-1209/baseline_hot.py default ahead`, about 12 min:
+airair 5.4 to 6.0 G, long2 10.35 to 10.9 G, runway to 1.6 G; copy the current exe and every `*.dxil` into `basehot/app` first) and
+`restat.py basehot/*`: it confirms the taskbar fix (`[taskbar] ... on top of it N times` in out.txt) and splits the worker's p99 (about 18 ms
+with the copy ahead) into the fence wait (`fence_ns`, the vsync-held wait for the set's previous picture) and work. (2) If the worker's work is
+within 12 ms: show the owner the numbers, then make the copy ahead the default (full eight-flight run, gate). (3) Pools: the composite's 8, the
+copy's 8 and the GPU setup's 8 (`F117_SETUP_THREADS`) oversubscribe 16 cores; 6 + 6 measured better hidden (worker p99 13.4 to 10.6).
+(4) Cheaper copy towards 120. (5) Removing `F117_STAGE2`/`F117_PIPELINE` only with the owner's OK.
+**Open for the owner:** objects of several parts keep the pre-R47 fade (brighter than their neighbours); the runway 3D-entry ticks.
+**Measuring traps (10 Dec):** test exes need every `*.dxil` beside them, or the CPU compositor runs (591 ms a picture); replay stats must start
+after "replay seek done" (the seek shows pictures flat out); a run's first 2 s of copies differ run to run in every build (compare after them);
+the taskbar can sit over the full-screen game after any focus change (the game now marks itself and checks once a second); never use
+`start /wait` from Git Bash (it opened an error dialog on the owner's screen); ask before any visible run and keep it short.
+Docs: docs/gpu-compositor.md last section, R101 in docs/owner-issues.md.
 
 **Also open:** R93 and R94 await the owner (R94 needs testers' hardware); R98 not yet heard on a real sound device.
 
 **Baselines.** `dd47aec12ff0547b` is the required hash at 4.8 G (`guards.sh statehash`). Source `private/step6/gate_env.sh`
 (`+ F117_FLAT_UNSCALE=0` against older baselines) before guard checks. Gate: `private/step6/gate.sh NAME` (latest:
-`gate_20261209_r97`). Run bash scripts with `C:/Program Files/Git/bin/bash.exe` (never WSL).
+`copyahead`, 10 Dec). Run bash scripts with `C:/Program Files/Git/bin/bash.exe` (never WSL).
 
 **Hardware drawing is the default** (owner, 3 Dec); `F117_HW_RASTER=0` turns it off and the guards pin it off (exact compositor).
 **Renderer evidence** (`docs/renderer-audit.md`): R72 closed; precipitation likely absent. Replay each flight with

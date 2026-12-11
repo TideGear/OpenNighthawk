@@ -281,7 +281,16 @@ gpu_compose *gpu_compose_create_on(SDL_GPUDevice *device, const char *shader_dir
     return device ? compose_new(device, shader_dir, 0) : NULL;
 }
 
+static F117_TLS double g_fence_wait_ms;   /* the last lazy_fence_wait's time on this thread (worker timing, R101) */
+double gpu_compose_fence_wait_ms(void) { return g_fence_wait_ms; }
+static void lazy_fence_wait_impl(gpu_compose *g);
 static void lazy_fence_wait(gpu_compose *g)
+{
+    const Uint64 t0 = SDL_GetTicksNS();
+    lazy_fence_wait_impl(g);
+    g_fence_wait_ms = (double)(SDL_GetTicksNS() - t0) / 1e6;
+}
+static void lazy_fence_wait_impl(gpu_compose *g)
 {
     if (!GS(g)->lazy_fence) return;
     static int poll_on = -1;
@@ -935,6 +944,7 @@ static int setup_threads(void)
 {
     if (g_setup_threads >= 0) return g_setup_threads;
     int n = SDL_GetNumLogicalCPUCores() / 2; if (n > 8) n = 8; if (n < 1) n = 1;
+    { const char *e = getenv("F117_SETUP_THREADS"); if (e && atoi(e) >= 1 && atoi(e) <= 8) n = atoi(e); }   /* (R101: the pools together oversubscribe 16 cores) */
     if (getenv("F117_BIN_CHECK")) n = 1;      /* the check modes keep static counters */
     g_setup_threads = n;
     return n;
