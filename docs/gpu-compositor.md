@@ -701,3 +701,14 @@ cycles), as the extra threads are hyperthreads. Hidden replays are not picture-d
 with the same settings; `F117_COPY_FP` includes object serial numbers, which drift with timing), so such changes are proved by the gate's guards, not by
 two hidden runs. A large cut needs less work per pick: instancing (each far object as a model and a transform, the primitives made once per model and
 camera) or keeping unchanged objects between copies. Tried and dropped: copying only a primitive's used vertices in the commit (most far primitives use 1 or 2 of 16 slots) left the commit as it was (0.84 to 0.85 ms a copy, 1.4 ms median at slow copies): the partly written cache lines cost as much as whole ones.
+
+**Step 4, instancing: the design question (11 Dec, not started; owner's go-ahead first).** Today each far pick is made into primitives on the copy's helpers
+(camera-space vertices, `remaster_prim`, about 240 bytes each, 6.5 a pick), committed into the frame, paired across steps by `mesh_item` (Stage 2 blend),
+turned into `gpu_trace_rec` records in painter order and rasterised. Instancing would carry a far pick as (mesh, part poses, translation, darken, shrink)
+and expand it late. What has to hold: (1) the vertices the GPU draws equal today's integer camera-space ones (the rotated offsets are already cached per
+mesh and matrix, `entry->offsets`; the translation add is exact), so the expansion can be moved, not changed; (2) the per-pick decisions that depend on the
+translation stay on the CPU or move with it: back-face and material choice (`scene_mesh_materials`), the far-dot darkening, the ground test, the
+out-of-range cull; (3) the Stage 2 pairing and the painter order see the same items (expanded lazily, or keyed per pick instead of per primitive).
+The cheapest first stage: keep everything per pick on the CPU but stop materialising primitives for picks whose model and pose repeat, emitting
+references into one expanded copy per (mesh, matrix, light) plus the translation, and expand only where the trace records are built. Gate guards prove
+it; the airair 6.92 G peak and the eight visible flights measure it.
