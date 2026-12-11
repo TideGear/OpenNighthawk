@@ -700,4 +700,4 @@ mesh would save about a fifth together. A copy pool of 16 threads instead of 8 (
 cycles), as the extra threads are hyperthreads. Hidden replays are not picture-deterministic run to run (5 of 11 Tab pictures differed between two runs
 with the same settings; `F117_COPY_FP` includes object serial numbers, which drift with timing), so such changes are proved by the gate's guards, not by
 two hidden runs. A large cut needs less work per pick: instancing (each far object as a model and a transform, the primitives made once per model and
-camera) or keeping unchanged objects between copies.
+camera) or keeping unchanged objects between copies. Tried and dropped: copying only a primitive's used vertices in the commit (most far primitives use 1 or 2 of 16 slots) left the commit as it was (0.84 to 0.85 ms a copy, 1.4 ms median at slow copies): the partly written cache lines cost as much as whole ones.
