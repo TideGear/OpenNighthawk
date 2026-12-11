@@ -29,7 +29,7 @@ with the copy ahead) into the fence wait (`fence_ns`, the vsync-held wait for th
 within 12 ms: show the owner the numbers, then make the copy ahead the default (full eight-flight run, gate). (3) Pools: the composite's 8, the
 copy's 8 and the GPU setup's 8 (`F117_SETUP_THREADS`) oversubscribe 16 cores; 6 + 6 measured better hidden (worker p99 13.4 to 10.6).
 (4) Cheaper copy towards 120. (5) Removing `F117_STAGE2`/`F117_PIPELINE` only with the owner's OK.
-**Fade, NOT COMMITTED (do first):** owner, 10 Dec: every far object gets R47's fade, on by default (`F117_FAR_FADE_ALL=0` off). In the working tree (rerun.c/.h, remaster_live.c, four docs); gate `private/step6/fadeall.txt`. If it passes, or only guards differ by darker distant specks, commit by name and push.
+**Fade, NOT COMMITTED (do first):** owner, 10 Dec: every far object gets R47's fade, on by default (`F117_FAR_FADE_ALL=0` off). In the working tree (rerun.c/.h, remaster_live.c, four docs); gate `private/step6/fadeall.txt`. If it passes, or only guards differ by darker distant specks, commit by name, push.
 **Measuring traps (10 Dec):** test exes need every `*.dxil` beside them, or the CPU compositor runs (591 ms a picture); replay stats must start
 after "replay seek done" (the seek shows pictures flat out); a run's first 2 s of copies differ run to run in every build (compare after them);
 the taskbar can sit over the full-screen game after any focus change (the game now marks itself and checks once a second); never use
