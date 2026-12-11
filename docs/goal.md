@@ -8,7 +8,7 @@ Preserve DOS F-117A Nighthawk Stealth Fighter 2.0 in a lockstep-verified Windows
 
 Start at the stopping point in [handoff.md](../handoff.md), which keeps tasks, settings and evidence; reconcile dated notes with code.
 
-**Current (10 Dec).** Released `v2026.12.09-2`: the issue #4 sound fix (R95) and RetroArch shaders (R96). After it: R97, R98 and R100 fixed. Open: the default renderer at 4K (R101, 10 Dec, game window in front): 60.0 on four test flights, 57.4 to 59.8 on three, 49.5 airair before the multi-part placement; the 12 ms p99 target is met nowhere. Next (owner, 10 Dec): the render copy one picture ahead on its own thread with identical output (built, opt-in `F117_COPY_AHEAD=1`: 60.0 on seven flights, main p99 about 1 ms), then a cheaper copy, towards 120; R94 and R95 need other people's hardware or word. The A3 scan spots are not pursued (R99).
+**Current (10 Dec).** Released `v2026.12.09-2`: the issue #4 sound fix (R95) and RetroArch shaders (R96). After it: R97, R98 and R100 fixed. Open: the default renderer at 4K (R101). Done 10 Dec: the render copy runs one picture ahead on its own thread, default (identical pictures, one frame later; visible, eight flights 60.0, main p99 1.0-1.3 ms), and the 2D picture is drawn beside the GPU setup (hidden worker p99 9.6 ms at most). Next (owner's /goal, 10 Dec): a visible eight-flight run, any interval over 33.4 ms, the taskbar, then a cheaper copy towards 120 and zero added latency; R94 and R95 need other people's hardware or word. The A3 scan spots are not pursued (R99).
 
 **Other open rows** in [owner-issues.md](owner-issues.md), adding no cost 4K/60 cannot carry. Prove each by "Picture correctness" and run `private/step6/gate.sh` alone. Review clips are headless.
 

@@ -21,10 +21,11 @@ natively (1084558d). Visible default, counted from 5 s after each replay's seek:
 **Copy ahead: the default (10 Dec 19:30, gate `caheaddef`)**; `F117_COPY_AHEAD=0` off. Fixed first: the worker got the current pass's frame (palette) with the
 previous plan (1 guard picture in 901). Guards pin it off; the gate's `ahead` check compares one picture later (`guards.sh SHIFT=1`). Visible `base10`, eight
 flights: 60.0 everywhere, at most 0.10% over 20.9 ms, main p99 1.0 to 1.3 ms, worker work p99 6.9 to 10.1 but airair 13.3, secret 13.1.
-**Next:** (1) the 4 intervals over 33.4 ms (airair 6.467 G, busy 7.791 G, secret 8.422 G with a cheap main pass; secret 8.466 G a 34 ms main pass):
-trace them hidden first. (2) Worker work on airair/secret: vertex build 3.2 + upload 3.4 ms p99 every picture (no reuse: each picture's scene is new);
-drop the always-1.0 colour float (lossless), or build on the copy-ahead thread (shared recording globals: big change). (3) Taskbar: on top in every
-run but the first after idle; PresentMon needs an elevated PowerShell (owner); `F117_FULLSCREEN_TOPMOST=1` untested. (4) Cheaper copy towards 120.
+**Picture thread (10 Dec 21:00, gate `picthread`, guards identical):** the game's 2D picture is drawn on its own thread beside the GPU setup
+(`F117_PICTURE_THREAD=0` off). Hidden 4K worker work p99: airair 13.7 to 9.6, secret 12.6 to 8.5, busy 7.4 to 4.0. The rare 25-45 ms stalls were
+in recording the GPU command list (`F117_HW_TIMING=1` prints `[hw-slow]`); since, only 8-9 ms ones, in the three-call copy pass (descheduling?).
+**Next (owner's /goal, 10 Dec 20:42):** (1) visible eight-flight run (ask first). (2) Any interval still over 33.4 ms: trace hidden. (3) Taskbar:
+elevated PresentMon with the owner; `F117_FULLSCREEN_TOPMOST=1` untested. (4) Cheaper copy towards 120 and zero added latency.
 (5) `F117_STAGE2`/`F117_PIPELINE` removal only with the owner's OK.
 **Fade (committed 10 Dec):** every far object gets R47's fade (`F117_FAR_FADE_ALL=0` off). Gate `fadeall` passed but for the guards: identical with the fade off; on, 511 pixels in 90 guard pictures, all darker. Both guard baselines renewed with the fade (old: `*-prefade-20261210`).
 **Measuring traps (10 Dec):** test exes need every `*.dxil` beside them, or the CPU compositor runs (591 ms a picture); replay stats must start

@@ -1631,6 +1631,7 @@ static int hw_push(vec *v, float x, float y, float d, uint32_t col, uint32_t idx
 static int hw_ensure_tex(gpu_compose *g, gset *s, int w, int h)
 {
     if (s->hw.w == w && s->hw.h == h && s->hw.pt[0]) return 1;
+    if (getenv("F117_HW_TIMING")) fprintf(stderr, "[hw-raster] set %d: targets made for %dx%d (were %dx%d)\n", (int)(s - g->set), w, h, s->hw.w, s->hw.h);
     for (int k = 0; k < 4; k++) if (s->hw.pt[k]) { SDL_ReleaseGPUTexture(g->dev, s->hw.pt[k]); s->hw.pt[k] = NULL; }
     if (s->hw.tout) { SDL_ReleaseGPUTexture(g->dev, s->hw.tout); s->hw.tout = NULL; }
     if (s->hw.dpt) { SDL_ReleaseGPUTexture(g->dev, s->hw.dpt); s->hw.dpt = NULL; }
@@ -2011,11 +2012,15 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
         s->hw.up = SDL_CreateGPUTransferBuffer(g->dev, &ti); s->hw.upcap = s->hw.up ? ti.size : 0;
         if (!s->hw.up) return 0;
     }
+    Uint64 t_mapped = 0, t_copied = 0, t_acq = 0;
+    const Uint64 t_ensured = SDL_GetTicksNS();
     {
         Uint8 *m = (Uint8 *)SDL_MapGPUTransferBuffer(g->dev, s->hw.up, true);
         if (!m) return 0;
+        t_mapped = SDL_GetTicksNS();
         cc.m = m;
         if (nvtx) pool_run(hw_copy_job, &cc, 4 * nch); else memset(m, 0, sizeof(hw_vtx));
+        t_copied = SDL_GetTicksNS();
         memcpy(m + vbytes, in->palette, 1024);
         uint32_t *fl = (uint32_t *)(m + vbytes + 1024);
         for (int k = 0; k < 256; k++) fl[k] = in->tagflags[k];
@@ -2023,6 +2028,7 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
     }
     SDL_GPUCommandBuffer *cb = SDL_AcquireGPUCommandBuffer(g->dev);
     if (!cb) return 0;
+    t_acq = SDL_GetTicksNS();
     profile_mark(g, cb, "hw_upload_begin");
     SDL_GPUCopyPass *cp = SDL_BeginGPUCopyPass(cb);
     { SDL_GPUTransferBufferLocation f = { s->hw.up, 0 }; SDL_GPUBufferRegion t = { s->hw.vb, 0, vbytes }; SDL_UploadToGPUBuffer(cp, &f, &t, false); }
@@ -2030,6 +2036,7 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
     { SDL_GPUTransferBufferLocation f = { s->hw.up, vbytes + 1024 }; SDL_GPUBufferRegion t = { s->tf.buf, 0, 1024 }; SDL_UploadToGPUBuffer(cp, &f, &t, false); }
     SDL_EndGPUCopyPass(cp);
     profile_mark(g, cb, "hw_upload_end");
+    const Uint64 t_cpass = SDL_GetTicksNS(); Uint64 slow_begin = 0; int slow_k = -1;
     int first = 1, clear_depth = 1;
     SDL_GPURenderPass *rp = NULL;           /* one render pass until a depth reset (pipelines and stencil references change inside it) */
     for (int k = 0; k < nseg; k++) {
@@ -2066,7 +2073,7 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
         for (int j = 0; j < 4; j++) { cti[j].texture = s->hw.pt[j]; cti[j].load_op = first ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD; cti[j].store_op = SDL_GPU_STOREOP_STORE; }
         SDL_GPUDepthStencilTargetInfo dti; memset(&dti, 0, sizeof dti); dti.texture = s->hw.dpt; dti.load_op = clear_depth ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD; dti.store_op = SDL_GPU_STOREOP_STORE; dti.clear_depth = 0.0f;
         dti.stencil_load_op = clear_depth ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD; dti.stencil_store_op = SDL_GPU_STOREOP_STORE; dti.clear_stencil = 0;
-        rp = SDL_BeginGPURenderPass(cb, cti, (Uint32)ntarget, &dti);
+        { const Uint64 q = SDL_GetTicksNS(); rp = SDL_BeginGPURenderPass(cb, cti, (Uint32)ntarget, &dti); if (SDL_GetTicksNS() - q > slow_begin) { slow_begin = SDL_GetTicksNS() - q; slow_k = k; } }
         if (!rp) { fprintf(stderr, "[hw-raster] render pass refused: %s\n", SDL_GetError()); SDL_CancelGPUCommandBuffer(cb); return 0; }
         first = 0; clear_depth = 0;
         }
@@ -2111,11 +2118,13 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
     }
     if (rp) SDL_EndGPURenderPass(rp);
     profile_mark(g, cb, "hw_raster_end");
+    const Uint64 t_ras = SDL_GetTicksNS(); Uint64 t_res = 0, t_exp = 0;
     s->hw_resolved = 0;
     if (need_export) {
         if (!hw_resolve(g, s, cb)) { SDL_CancelGPUCommandBuffer(cb); return 0; }
         s->hw_resolved = 1;
     }
+    t_res = SDL_GetTicksNS();
     s->hw_used = 1;
     s->hw_exported = 0;
     if (need_export) {
@@ -2132,6 +2141,7 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
         SDL_EndGPUComputePass(c);
         s->hw_exported = 1;
     }
+    t_exp = SDL_GetTicksNS();
     if (!in->late_palette) profile_mark(g, cb, "hw_export_end");
     profile_resolve(g, cb);
     const Uint64 t_prepass = SDL_GetTicksNS();
@@ -2144,6 +2154,10 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
     {   /* F117_HW_TIMING (diagnostic): the CPU side of a hardware picture, mean of each 120 */
         static int on = -1; static double sb, sg; static unsigned n; static double nvs;
         if (on < 0) on = getenv("F117_HW_TIMING") ? (atoi(getenv("F117_HW_TIMING")) == 2 ? 2 : 1) : 0;
+        if (on && t_prepass - t_built > 8000000)   /* R101: which call a slow upload spends its time in */
+            fprintf(stderr, "[hw-slow] ensure %.2f map %.2f copy %.2f acquire %.2f record %.2f (copy pass %.2f raster %.2f, slowest render pass begin %.2f at segment %d of %d; resolve %.2f export %.2f profile %.2f)\n",
+                    (double)(t_ensured - t_built) / 1e6, (double)(t_mapped - t_ensured) / 1e6, (double)(t_copied - t_mapped) / 1e6, (double)(t_acq - t_copied) / 1e6, (double)(t_prepass - t_acq) / 1e6,
+                    (double)(t_cpass - t_acq) / 1e6, (double)(t_ras - t_cpass) / 1e6, (double)slow_begin / 1e6, slow_k, nseg, (double)(t_res - t_ras) / 1e6, (double)(t_exp - t_res) / 1e6, (double)(t_prepass - t_exp) / 1e6);
         if (on == 2)   /* =2: every picture (R101: which part of the setup grows) */
             fprintf(stderr, "[hw-pic] build %.2f upload %.2f nvtx %zu nrec %u\n", (double)(t_built - t_start) / 1e6, (double)(t_prepass - t_built) / 1e6, nvtx, in->nrec);
         if (on) {

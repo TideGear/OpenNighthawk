@@ -1201,6 +1201,20 @@ static void pw_wait_a(void)
         if (w->a_released && !w->a_done) { SDL_WaitSemaphore(g_pwx.sdone); w->a_done = 1; }
     }
 }
+/* R101: the game's picture made on its own thread while the worker starts the GPU's scene (the two share no data: the setup reads the render copy's
+ * scene, the picture the steps' records; F117_PIPELINE's setup thread already ran them side by side). F117_PICTURE_THREAD=0 makes them one after the other. */
+static struct { SDL_Thread *thread; SDL_Semaphore *go, *done; present_worker *w; int quit; } g_pic;
+static int picture_main(void *u)
+{
+    (void)u;
+    for (;;) {
+        SDL_WaitSemaphore(g_pic.go);
+        if (g_pic.quit) break;
+        g_pic.w->got = drawlive_render(&g_live, &g_pic.w->plan, &g_pic.w->frame);
+        SDL_SignalSemaphore(g_pic.done);
+    }
+    return 0;
+}
 static int present_worker_main(void *u)
 {
     (void)u;
@@ -1222,6 +1236,8 @@ static int present_worker_main(void *u)
             remaster_live_set_gpu_begun(w->rl ? w->rl : g_rlive_copy, w->a_ok);
         }
         const Uint64 wt0 = timing ? SDL_GetTicksNS() : 0;
+        const int side = !g_pipe && g_pic.thread && pw_a_applies(w);
+        if (side) { g_pic.w = w; SDL_SignalSemaphore(g_pic.go); }     /* the picture, meanwhile */
         if (!g_pipe && pw_a_applies(w)) {
             /* the GPU draws the scene (it needs none of the game's own picture) while this thread makes that picture below */
             remaster_live_set_palette(w->frame.dac);
@@ -1229,7 +1245,8 @@ static int present_worker_main(void *u)
             remaster_live_set_palette(NULL);
         }
         const Uint64 wt1 = timing ? SDL_GetTicksNS() : 0;
-        w->got = drawlive_render(&g_live, &w->plan, &w->frame);
+        if (side) SDL_WaitSemaphore(g_pic.done);              /* picture_ns: then only what the picture took past the setup */
+        else w->got = drawlive_render(&g_live, &w->plan, &w->frame);
         const Uint64 wt2 = timing ? SDL_GetTicksNS() : 0;
         w->composed = 0;
         if (w->got && g_pw_compose) {
@@ -3672,6 +3689,10 @@ int main(int argc, char **argv)
                 if (g_ca.go && g_ca.done) g_ca.thread = SDL_CreateThread(copy_ahead_main, "render-copy", NULL);
                 if (g_ca.thread) fprintf(stderr, "[copy-ahead] on: the next picture's render copy runs on its own thread while the game runs; the picture shown is one frame older\n");
             }
+            if (g_pwx.thread && !g_pipe && g_remaster && !(getenv("F117_PICTURE_THREAD") && atoi(getenv("F117_PICTURE_THREAD")) == 0)) {   /* R101, on by default */
+                g_pic.go = SDL_CreateSemaphore(0); g_pic.done = SDL_CreateSemaphore(0);
+                if (g_pic.go && g_pic.done) g_pic.thread = SDL_CreateThread(picture_main, "present-picture", NULL);
+            }
             if (g_pwx.thread && g_rlive_copy && !g_rlive_copies[0]) g_rlive_copies[0] = g_rlive_copy;
             if (g_pwx.thread && g_rlive_copy && !getenv("F117_BLEND_CHECK"))
                 for (int k = 0; k < 2; k++) if (g_rlive_copies[k]) remaster_live_set_deferred(g_rlive_copies[k], 1);   /* the copy stages its frame; the loop commits it after the copy */
@@ -5593,6 +5614,7 @@ int main(int argc, char **argv)
         SDL_SignalSemaphore(g_pwx.go);
         SDL_WaitThread(g_pwx.thread, NULL);
     }
+    if (g_pic.thread) { g_pic.quit = 1; SDL_SignalSemaphore(g_pic.go); SDL_WaitThread(g_pic.thread, NULL); g_pic.thread = NULL; }
     for (int k = 0; k < PAL_HELPERS; k++)
         if (g_pal[k].thread) {
             g_pal[k].quit = 1;
