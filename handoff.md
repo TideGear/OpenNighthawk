@@ -21,8 +21,7 @@ natively (1084558d). Visible default, counted from 5 s after each replay's seek:
 **Copy ahead** (`F117_COPY_AHEAD=1`, opt-in; owner approved one frame of latency): the next picture's render copy runs on its own thread
 (`copy_ahead_main` in main.c; published and planned at the end of the pass, taken where the early copy ran; drained at seeks, live settings
 and the end). Identical copies, one pass later (fixed cadence, long2 from the start, 758 copies). Visible (`base9`): 60.0 on seven flights,
-at most 0.05% over 20.9 ms, main p99 1.0 to 1.3 ms; runway 59.9, 0.23%, all at its 3D entry (1.30 to 1.35 G, as in the default; the owner
-waived such entry ticks for R39 on 7 Dec, and again for R101 on 10 Dec: the 3D entry does not count).
+at most 0.05% over 20.9 ms, main p99 1.0 to 1.3 ms; runway 59.9, 0.23%, all at its 3D entry (1.30 to 1.35 G, as in the default; owner, 10 Dec: the 3D entry does not count).
 **Next, in order:** (1) the hot-moments visible run (`D:/F117A-Scratch-Files/default4k-1209/baseline_hot.py default ahead`, about 12 min:
 airair 5.4 to 6.0 G, long2 10.35 to 10.9 G, runway to 1.6 G; copy the current exe and every `*.dxil` into `basehot/app` first) and
 `restat.py basehot/*`: it confirms the taskbar fix (`[taskbar] ... on top of it N times` in out.txt) and splits the worker's p99 (about 18 ms
