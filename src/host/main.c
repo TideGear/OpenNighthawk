@@ -124,7 +124,7 @@ static void replay_trace_out(cpu_t *cpu, uint16_t port, uint32_t value, int widt
 
 /* --present replay */
 static int g_loop_timing;                 /* F117_LOOP_TIMING */
-static uint64_t g_bt[6];                 /* F117_LOOP_TIMING: the build's steps (collect, wait for the worker, apply the picture, publish and plan, the copy, other) */
+static uint64_t g_bt[6], g_bt_pass0[6];                /* F117_LOOP_TIMING: the build's steps (collect, wait for the worker, apply the picture, publish and plan, the copy, other) */
 static int co_entry(void *arg);
 static void *co_mutex_new(void) { return SDL_CreateMutex(); }
 static void co_lock(void *m) { SDL_LockMutex((SDL_Mutex *)m); }
@@ -139,6 +139,7 @@ static void co_join(void *t) { SDL_WaitThread((SDL_Thread *)t, NULL); }
 static const drawlive_sync_ops g_collector_ops = { co_mutex_new, co_lock, co_unlock, co_cond_new, co_wait, co_broadcast, co_spawn, co_join };
 static double g_ph[8];   /* F117_SLOW_FRAME_TRACE: this iteration's copy-block phases in ms: slice, job done, begin, pairing, blend, block total, commit_rerun, live_commit */
 static uint64_t g_iter_run_ns, g_iter_collect_ns;   /* this loop iteration's machine step, and the draw-feed collection inside it (F117_SLOW_FRAME_TRACE) */
+static uint64_t g_sf_t[4];   /* F117_SLOW_FRAME_TRACE: this pass's step end, build start and end, upload end */
 static uint64_t g_iter_ns, g_cost_ns;     /* the loop iteration's start, and its work before the present call (the --present-log cost column) */
 
 /* F117_WORK_METER=1 (also on with F117_SLOW_FRAME_TRACE): the main thread's own CPU time per loop iteration (QueryThreadCycleTime, cycles turned into ms by the TSC rate measured at the
@@ -4486,6 +4487,7 @@ int main(int argc, char **argv)
             }
             g_iter_run_ns = SDL_GetTicksNS() - lt_run0;
             g_lt_run += g_iter_run_ns;
+            if (g_loop_timing) g_sf_t[0] = SDL_GetTicksNS();
             mouse_follow_game(win, ren, aspect, replay != NULL || g_set.open);
             if (H.audio) {
                 audio_advance(H.audio, H.m.cpu.icount);
@@ -4671,6 +4673,8 @@ int main(int argc, char **argv)
         uint64_t frame_wait_ns = 0, frame_copy_ns = 0;
         int picture_skipped = 0;                                /* a late picture: this pass built and showed nothing (issue #4) */
         const uint64_t lt_build0 = g_loop_timing ? SDL_GetTicksNS() : 0;
+        g_sf_t[1] = lt_build0;
+        memcpy(g_bt_pass0, g_bt, sizeof g_bt);
         if (!H.have_frame) present_capture(&H.m, &H.frame);
         int got = 0;
         double t_shown = 0;
@@ -5155,7 +5159,7 @@ int main(int argc, char **argv)
             }
             g_presented += (uint64_t)got;
         }
-        if (g_loop_timing) g_lt_build += SDL_GetTicksNS() - lt_build0;
+        if (g_loop_timing) g_lt_build += (g_sf_t[2] = SDL_GetTicksNS()) - lt_build0;
         const uint64_t lt_upload0 = g_loop_timing ? SDL_GetTicksNS() : 0;
         int w, h, wide = 0;
         SDL_Texture *show = tex;
@@ -5212,7 +5216,7 @@ int main(int argc, char **argv)
             if (!g_rashader) upload_due(tex, pixels, &g_due_tex.w, &g_due_tex.h);
             if (!g_hook_flight) { g_hold_w = w; g_hold_h = h; }
         }
-        if (g_loop_timing) g_lt_upload += SDL_GetTicksNS() - lt_upload0;
+        if (g_loop_timing) g_lt_upload += (g_sf_t[3] = SDL_GetTicksNS()) - lt_upload0;
         if (frame_hash_from && got && H.m.cpu.icount >= frame_hash_clock) {
             const uint32_t *px = crt_view(WIDE_IS(show) ? g_wpix : show == tex_fine ? fine_pixels : pixels, w, h);
             static uint32_t *shake_px; static size_t shake_n;
@@ -5496,11 +5500,20 @@ int main(int argc, char **argv)
         SDL_RenderPresent(ren);
         g_lt_present += SDL_GetTicksNS() - lt_pr0;
         if (work_meter_on && got) work_meter_frame_cyc((double)g_cost_ns / 1e6, (double)frame_wait_ns / 1e6, wm_cyc);
-        if (slow_frame_trace && got && g_cost_ns >= 12000000ull)
-            fprintf(stderr, "[slow-frame] clock %llu total %.3f ms, worker wait %.3f, render copy %.3f, machine step %.3f, of it draw-feed collection %.3f; copy phases: slice %.1f, done %.1f, begin %.1f, pair %.1f, blend %.1f, s2 block %.1f, commit_rerun %.1f, live_commit %.1f\n",
-                    (unsigned long long)H.m.cpu.icount, (double)g_cost_ns / 1e6,
+        static uint64_t slow_frame_ns = 0;
+        if (slow_frame_trace && !slow_frame_ns) { const char *e = getenv("F117_SLOW_FRAME_MS"); slow_frame_ns = (uint64_t)((e ? atof(e) : 12.0) * 1e6); if (!slow_frame_ns) slow_frame_ns = 1; }
+        if (slow_frame_trace && got && g_cost_ns >= slow_frame_ns)
+            fprintf(stderr, "[slow-frame] clock %llu segments: to the step's end %.3f, to the build %.3f, build %.3f, upload %.3f, to the present %.3f; total %.3f ms, worker wait %.3f, render copy %.3f, machine step %.3f, of it draw-feed collection %.3f; copy phases: slice %.1f, done %.1f, begin %.1f, pair %.1f, blend %.1f, s2 block %.1f, commit_rerun %.1f, live_commit %.1f\n",
+                    (unsigned long long)H.m.cpu.icount,
+                    (double)(g_sf_t[0] - g_iter_ns) / 1e6, (double)(g_sf_t[1] - g_sf_t[0]) / 1e6, (double)(g_sf_t[2] - g_sf_t[1]) / 1e6, (double)(g_sf_t[3] - g_sf_t[2]) / 1e6, (double)(lt_pr0 - g_sf_t[3]) / 1e6,
+                    (double)g_cost_ns / 1e6,
                     (double)frame_wait_ns / 1e6, (double)frame_copy_ns / 1e6, (double)g_iter_run_ns / 1e6, (double)g_iter_collect_ns / 1e6,
                     g_ph[0], g_ph[1], g_ph[2], g_ph[3], g_ph[4], g_ph[5], g_ph[6], g_ph[7]);
+        if (slow_frame_trace && got && g_cost_ns >= slow_frame_ns && g_loop_timing)   /* this pass's build steps (F117_LOOP_TIMING), the rest of the build unnamed */
+            fprintf(stderr, "[slow-frame] build steps: collect %.3f, wait %.3f, apply %.3f, publish and plan %.3f, copy %.3f, other %.3f ms\n",
+                    (double)(g_bt[0] - g_bt_pass0[0]) / 1e6, (double)(g_bt[1] - g_bt_pass0[1]) / 1e6, (double)(g_bt[2] - g_bt_pass0[2]) / 1e6,
+                    (double)(g_bt[3] - g_bt_pass0[3]) / 1e6, (double)(g_bt[4] - g_bt_pass0[4]) / 1e6,
+                    (double)((g_sf_t[2] - g_sf_t[1]) - (g_bt[0] - g_bt_pass0[0]) - (g_bt[1] - g_bt_pass0[1]) - (g_bt[2] - g_bt_pass0[2]) - (g_bt[3] - g_bt_pass0[3]) - (g_bt[4] - g_bt_pass0[4])) / 1e6);
     picture_not_ready:                                        /* (a late picture: nothing was built or shown this pass; the machine runs on) */
         {   /* the log's health lines (runhealth.h): game time dropped because the machine fell behind the wall clock, outside seeks */
             static uint64_t disc_seen;

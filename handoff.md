@@ -1,6 +1,6 @@
 # Handoff
 
-## Current state: 10 December 2026, evening (read first)
+## Current state: 11 December 2026, early (read first)
 
 **Limit this file to 10,000 characters** (`py tools/progress.py --title` warns). This section is the only current one: replace it, do not
 stack another above it. Older text stays in git: `git log -p -- handoff.md docs/archive`.
@@ -11,42 +11,40 @@ for timings and the [margin audit](docs/wide-margin-audit.md) for wide-view evid
 **Phase 2 is complete.** P1 and P2v4 are 100.00% (`docs/p2v4-failures.tsv`). A fixture-only matched byte needs a reason in
 `docs/reference-reviewed.tsv`. After any change to matched code, refresh the census before trusting `--title`.
 
-**Released** `v2026.12.09-2` (latest). 9 Dec: a late picture no longer holds the game up (issue #4, R95; needs the reporter's word);
-RetroArch shader presets, off until a player picks one (issue #1, R96: `` ` `` menu, Picture filters; the reply to the reporter is
-not posted). After the release, on master: mission start in 4:3 (R97), the sound's start-up gaps (R98), the screenshot hitch (R100).
+**Released** `v2026.12.09-2` (latest): issue #4 (R95, needs the reporter's word), RetroArch presets (R96). On master since: R97, R98, R100.
 
-**R101, 4K/60 on the default path** (owner: 60 with main and worker p99 at most 12 ms, lossless, at most one frame of latency; 120 later). Done 10 Dec
-(all on origin): copy 11.2 to 8.3 ms, collector thread on, rebatch at the turns, the window takes the foreground, objects of several parts placed
-natively (1084558d). Visible default, counted from 5 s after each replay's seek: 60.0 on six flights, long2 58.4, airair 55.9; main p99 6.3 to 13.3.
-**Copy ahead: the default (10 Dec 19:30, gate `caheaddef`)**; `F117_COPY_AHEAD=0` off. Fixed first: the worker got the current pass's frame (palette) with the
-previous plan (1 guard picture in 901). Guards pin it off; the gate's `ahead` check compares one picture later (`guards.sh SHIFT=1`). Visible `base10`, eight
-flights: 60.0 everywhere, at most 0.10% over 20.9 ms, main p99 1.0 to 1.3 ms, worker work p99 6.9 to 10.1 but airair 13.3, secret 13.1.
-**Picture thread (10 Dec 21:00, gate `picthread`, guards identical):** the game's 2D picture is drawn on its own thread beside the GPU setup
-(`F117_PICTURE_THREAD=0` off). Hidden 4K worker work p99: airair 13.7 to 9.6, secret 12.6 to 8.5, busy 7.4 to 4.0. `F117_HW_TIMING=1` prints `[hw-slow]`.
-Visible `base11` (21:05): all eight 60.0, at most 0.04% over 20.9 ms, none over 33.4, main p99 1.0-1.1, worker work p99 3.2-8.7 ms.
-**Taskbar fixed (22:40, gate `palalign`):** topmost while full screen and in front (`F117_FULLSCREEN_TOPMOST=0` off): 0 of 529 checks. Rare 25-45 ms stall: SDL's D3D12 made a buffer per unaligned texture upload; palette now 512-aligned.
-**R102 (owner's dot gap):** fix in `D:/F117A-Scratch-Files/default4k-1209/rerun_handoff.c` (not in the tree), clip in ONShots; owner to review.
-Stall gone: 0 slow uploads in 4 hidden runs. Final visible `base13` (23:18): all eight 60.0, 1 picture over 20.9 ms in flight, taskbar 0. **Next (owner's /goal):** (1)-(3) done. (4) Cheaper copy towards 120 and zero added latency.
-(5) `F117_STAGE2`/`F117_PIPELINE` removal only with the owner's OK.
-**Fade (committed 10 Dec):** every far object gets R47's fade (`F117_FAR_FADE_ALL=0` off). Gate `fadeall` passed but for the guards: identical with the fade off; on, 511 pixels in 90 guard pictures, all darker. Both guard baselines renewed with the fade (old: `*-prefade-20261210`).
-**Measuring traps (10 Dec):** test exes need every `*.dxil` beside them, or the CPU compositor runs (591 ms a picture); replay stats must start
-after "replay seek done" (the seek shows pictures flat out); a run's first 2 s of copies differ run to run in every build (compare after them);
-flights run at different MIPS (airair 9, long2 60): seek in game seconds at the flight's rate (`restat.py` now uses wall time); never use
-`start /wait` from Git Bash (it opened an error dialog on the owner's screen); ask before any visible run and keep it short.
-Docs: docs/gpu-compositor.md last section, R101 in docs/owner-issues.md.
+**R101, 4K/60 on the default path: met 10 Dec** (owner: 60, main and worker p99 at most 12 ms, lossless, at most one frame of latency; 120 later).
+Copy ahead is the default (`F117_COPY_AHEAD=0` off; guards pin it off, the gate's `ahead` check compares one picture later); the 2D picture is drawn
+beside the GPU setup (`F117_PICTURE_THREAD=0` off); the window is topmost while full screen and in front (`F117_FULLSCREEN_TOPMOST=0` off); the
+palette upload is 512-aligned (SDL's D3D12 made a buffer per unaligned upload: the 25-45 ms stall). Final visible `base13`: eight flights 60.0,
+one picture over 20.9 ms (airair 6.9207 G), taskbar on top 0 times. That picture (11 Dec): the main thread waits 9.2 ms for the copy at its
+~14 ms peak (far scenery 8.5 ms, 42,000 picks); fixed only by a cheaper copy. `F117_SLOW_FRAME_TRACE=1` prints the build's steps per pass.
+**Next: a cheaper copy** (far scenery first) towards 120 and zero added latency; `F117_STAGE2`/`F117_PIPELINE` removal only with the owner's OK.
+
+**R102 (11 Dec, gate `r102glide` passed; owner to review the clips):** clean dot-to-model swap with a glide onto the model's drawn
+centre (`F117_AIR_SWAP`, `F117_AIR_SWAP_PX` 0, `F117_AIR_GLIDE` 30), precise far dots without the half pixel (`F117_FAR_AIR_PRECISE`),
+the half pixel off the weapon box and tracers (`F117_FINE_HALF_PIXEL=0` undoes). Projectiles have no gap. Clips and the box picture in ONShots
+(`20261211-0*`). Diagnostics: `F117_AIR_REC_LOG`, `F117_AIR_SWAP_LOG`, `F117_PROJ_SWAP_LOG`. Hidden runs: `D:/F117A-Scratch-Files/default4k-1209/hid.py`
+(`HID_SUB="old|new"` edits the ini, e.g. `presentation = original`).
+**GitHub #5 (no reply needed):** R103 speech quieter than DOSBox's OPL speech (our default plays the Mac recordings at unity, `macsound_mix`):
+measure speech against the engine, then set the level. R104: zoomed-in map, the white triangle lost on the white nav line: read the matched
+colours and order first.
+
+**Measuring traps:** test exes need every `*.dxil` beside them; replay stats start after "replay seek done"; a run's first 2 s of copies differ
+run to run; flights run at different MIPS (seek in game seconds); never `start /wait` from Git Bash; ask before any visible run (screensaver off).
 
 **Also open:** R93 and R94 await the owner (R94 needs testers' hardware); R98 not yet heard on a real sound device.
 
 **Baselines.** `dd47aec12ff0547b` is the required hash at 4.8 G (`guards.sh statehash`). Source `private/step6/gate_env.sh`
 (`+ F117_FLAT_UNSCALE=0` against older baselines) before guard checks. Gate: `private/step6/gate.sh NAME` (latest:
-`copyahead`, 10 Dec). Run bash scripts with `C:/Program Files/Git/bin/bash.exe` (never WSL).
+`r102glide`, 11 Dec). Guard baselines include R47's fade for every far object (old: `*-prefade-20261210`). Run bash scripts with `C:/Program Files/Git/bin/bash.exe` (never WSL).
 
 **Hardware drawing is the default** (owner, 3 Dec); `F117_HW_RASTER=0` turns it off and the guards pin it off (exact compositor).
 **Renderer evidence** (`docs/renderer-audit.md`): R72 closed; precipitation likely absent. Replay each flight with
 its own sound setup (same file), and take the Original's picture before blaming Remastered:
 `D:/F117A-Scratch-Files/partb1203/o2.sh FLIGHT CLOCK original|enhanced|remastered TAG`.
 
-**Staging a view:** merge key records into a copy of `input.log` (Shift+F2: `K <clock> 2A`, `3C`, `BC`, `AA`).
+**Staging a view:** merge key records into a copy of `input.log` (Shift+F2: `K <clock> 2A`, `3C`, `BC`, `AA`), or `F117_POKE=CLOCK:43B86:8400` (long2 chase view).
 
 **The seven test flights** (`private/partb/flicker/scan.sh` has their clocks):
 

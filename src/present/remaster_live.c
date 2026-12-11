@@ -148,6 +148,10 @@ struct remaster_live {
     int pending_shrink;                       /* the bits (2 per ring) by which the object is drawn at a coarser scale than its own ring: its vertices shrink by that much about its origin */
     int pending_terrain;                      /* the pending request was placed by the terrain walker: its pose may become a template */
     unsigned pending_projectile;
+    int pending_air, pending_air_id, pending_air_unit;   /* R102: the aircraft's depth, held dot and unit when this is an aircraft's model (rerun_air_hold_take), else 0 */
+    unsigned air_frame, air_model_frame[64];   /* R102: frames counted at each reset; the frame each unit last showed its model (the latch) */
+    struct { uint16_t model; int depth, id, unit; } air_place[32];   /* R102: the aircraft models the loop placed this frame (BB0D's model argument), their depths and held dots */
+    unsigned nair;
     projectile_scene frame_projectiles, staged_projectiles, done_projectiles;
     struct { uint16_t bank, model; int16_t position[3]; uint8_t projectile; double inv_depth, camera_offset[3]; int shrink, terrain; } units[UNITS_MAX];
     /* Templates for natively drawn static terrain objects: the game's pose state (DS:7B28 .. 7DA0) as it stood for one terrain object of a model
@@ -249,7 +253,7 @@ void remaster_live_copy_begin(remaster_live *r)
     remaster_frame_clear(&r->frame);
     memset(&r->frame_projectiles, 0, sizeof r->frame_projectiles);
     r->pending = 0;
-    r->nunits = 0;
+    r->nunits = 0; r->nair = 0;
     r->have_band = 0; r->camera_mfd = 0; r->have_cam = 0;
     if (r->deferred) {              /* the done frame stays as the worker has it; the copy's result is staged and committed later */
         r->have_staged = 0; r->staged.n = 0; r->copy_open = 1;
@@ -1816,6 +1820,7 @@ static void poke16(machine_t *m, uint16_t seg, uint16_t off, uint16_t v)
     m->mem[at & 0xFFFFF] = (uint8_t)v; m->mem[(at + 1) & 0xFFFFF] = (uint8_t)(v >> 8);
 }
 
+static void air_model_or_dot(remaster_live *r, machine_t *m, size_t first, int depth, int id, int unit);
 static uint16_t nld16(const uint8_t *ds, unsigned off);
 static void nst16(uint8_t *ds, unsigned off, uint16_t v);
 /* R47's fade (by the true depth) for every far object, the game-placed ones and those of several parts too (owner, 10 Dec 16:41, after the pictures: a few
@@ -2476,6 +2481,9 @@ int remaster_live_exec(remaster_live *r, machine_t *m, unsigned k)
         r->window[2] = (int16_t)peek16(m, m->cpu.seg[S_DS], 0x85FE);
         r->window[3] = (int16_t)peek16(m, m->cpu.seg[S_DS], 0x8600);
         for (int i = 0; i < 3; i++) r->position[i] = (int16_t)peek16(m, ss, (uint16_t)(sp + 6 + 2 * i));
+        r->pending_air = 0; r->pending_air_id = 0; r->pending_air_unit = -1;
+        for (unsigned a = 0; a < r->nair; a++)              /* R102: an aircraft's model: the first placement of this model not yet drawn */
+            if (r->air_place[a].model == r->model && r->air_place[a].id > 0) { r->pending_air = r->air_place[a].depth; r->pending_air_id = r->air_place[a].id; r->pending_air_unit = r->air_place[a].unit; r->air_place[a].id = 0; break; }
         r->pending_inv_depth = 1.0;
         r->pending_shrink = 0;
         r->pending_terrain = 0;
@@ -2518,11 +2526,14 @@ int remaster_live_exec(remaster_live *r, machine_t *m, unsigned k)
             if (far_darken >= 0) *d48 = (uint8_t)far_darken;
             const int n = remaster_scene_add(r->scene, m->mem, 0x100000, m->cpu.seg[S_DS], r->bank, r->model, r->position, &r->frame);
             *d48 = keep48;
+            {   static int plog = -1; if (plog < 0) plog = getenv("F117_PROJ_SWAP_LOG") != NULL;   /* R102 item 2 (diagnostic): faces each projectile model gave, 0 = the game drew nothing */
+                if (plog && r->pending_projectile) fprintf(stderr, "[proj-faces] clock %llu slot %u faces %zu\n", (unsigned long long)m->cpu.icount, r->pending_projectile - 1u, r->frame.n - first); }
             if (n < 0 || memcmp(dropped, remaster_scene_dropped, sizeof dropped)) r->frame_complete = 0;
             if (r->frame.n > first) {
                 int32_t correction[3];
                 model_camera_correction(m, r->pending_camera_offset, correction);
                 finish_model(r->scene, &r->frame, first, n >= 0 ? r->pending_shrink : 0, r->pending_inv_depth, correction, r->pending_terrain);
+                if (r->pending_air_id > 0) air_model_or_dot(r, m, first, r->pending_air, r->pending_air_id, r->pending_air_unit);
                 if (r->pending_projectile) {
                     const unsigned slot = r->pending_projectile - 1;
                     r->frame_projectiles.key[slot] = rerun_projectile_read(m->mem, m->cpu.seg[S_DS], slot);
@@ -2588,6 +2599,22 @@ int remaster_live_exec(remaster_live *r, machine_t *m, unsigned k)
             memset(r->units[u].camera_offset, 0, sizeof r->units[u].camera_offset);
             const unsigned caller = peek16(m, ss, sp);
             r->units[u].projectile = 0;
+            if (caller == 0xBC59 && peek16(m, ss, (uint16_t)(m->cpu.r[R_BP] + 2)) == 0x9B11) {   /* BB0D from the aircraft loop: the aircraft's own model (9B0E; 9CA5 is its shadow) */
+                int id = 0, unit = -1;
+                const int depth = rerun_air_hold_take(&id, &unit);
+                if (id > 0 && r->nair < 32) { r->air_place[r->nair].model = peek16(m, ss, (uint16_t)(m->cpu.r[R_BP] + 4)); r->air_place[r->nair].depth = depth; r->air_place[r->nair].id = id; r->air_place[r->nair].unit = unit; r->nair++; }
+            }
+            {   static int alog = -1; if (alog < 0) alog = getenv("F117_AIR_SWAP_LOG") != NULL;
+                if (alog && caller == 0xBC59 && peek16(m, ss, (uint16_t)(m->cpu.r[R_BP] + 2)) == 0x9B11) {
+                    fprintf(stderr, "[air-swap] clock %llu place model %u, %u aircraft placed; bank %04X model %u at %d %d %d shift %d; levels", (unsigned long long)m->cpu.icount, peek16(m, ss, (uint16_t)(m->cpu.r[R_BP] + 4)), r->nair,
+                            (unsigned)r->units[u].bank, (unsigned)r->units[u].model, r->units[u].position[0], r->units[u].position[1], r->units[u].position[2], shift);
+                    const uint8_t *bk = m->mem + ((uint32_t)r->units[u].bank << 4);
+                    if (((uint32_t)r->units[u].bank << 4) + SCENE_SEGMENT <= 0x100000 && r->units[u].model < (unsigned)(bk[0] | bk[1] << 8)) {
+                        unsigned at = (unsigned)(bk[2 + 2 * r->units[u].model] | bk[3 + 2 * r->units[u].model] << 8);
+                        for (int g = 0; g < 8 && at + 4 <= SCENE_SEGMENT; g++, at += 4) { const unsigned rg = bk[at] | bk[at + 1] << 8; fprintf(stderr, " %u", rg); if (rg >= 0x7FFF) break; }
+                    }
+                    fputc('\n', stderr);
+                } }
             if (caller == 0xBC59) {
                 const uint16_t bp = m->cpu.r[R_BP];
                 if (peek16(m, ss, (uint16_t)(bp + 2)) == 0x9DE1) {
@@ -2595,6 +2622,8 @@ int remaster_live_exec(remaster_live *r, machine_t *m, unsigned k)
                     const unsigned offset = peek16(m, ss, (uint16_t)(bp - 0x12));
                     if (offset % 0x1C == 0 && offset / 0x1C < RERUN_PROJECTILE_COUNT)
                         r->units[u].projectile = (uint8_t)(offset / 0x1C + 1);
+                    static int plog = -1; if (plog < 0) plog = getenv("F117_PROJ_SWAP_LOG") != NULL;
+                    if (plog) fprintf(stderr, "[proj-place] clock %llu slot %u model %u\n", (unsigned long long)m->cpu.icount, offset / 0x1C, peek16(m, ss, (uint16_t)(bp + 4)));
                 }
             }
             uint32_t view[3] = { 0, 0, 0 };
@@ -2621,6 +2650,7 @@ int remaster_live_exec(remaster_live *r, machine_t *m, unsigned k)
             }
         }
     } else if (k == 3) {                                    /* the HUD pass: what follows is drawn over the HUD */
+        rerun_air_held_release(m);                          /* R102: the aircraft dots no model took over */
         rerun_flush_overlays(m);                            /* far overlays no deferred model came for */
         rerun_prof_mark(4);
         {   /* F117_DS_DUMP=N,FILE (diagnostic): the data segment as the Nth render copy reaches its HUD pass, to diff one walk mode against another */
@@ -2639,7 +2669,7 @@ int remaster_live_exec(remaster_live *r, machine_t *m, unsigned k)
         if (r->hud_at < 0) r->hud_at = (long)r->frame.n;
     } else if (k == 2) {                                    /* the per-frame draw routine: the last frame is complete */
         rerun_prof_mark(1);
-        r->nunits = 0;
+        r->nunits = 0; r->nair = 0; r->air_frame++;
         {   static int diag = -1;
             if (diag < 0) diag = getenv("F117_HUD_ORDER") != NULL;
             if (diag) fprintf(stderr, "[hud-order] clock %llu: %zu primitives, HUD pass after %ld\n", (unsigned long long)m->cpu.icount, r->frame.n, r->hud_at);
@@ -2738,6 +2768,48 @@ int remaster_live_exec(remaster_live *r, machine_t *m, unsigned k)
         r->pending = 0;
     }
     return 0;
+}
+
+/* R102 (rerun_air_swap): an aircraft's model is drawn, and its held far dot (rerun.c) cancelled, once one of its faces covers F117_AIR_SWAP_PX square game
+ * pixels (default 0: any face; owner, 11 Dec 00:17, the model already reads at 4K when its biggest face is 0.2: long2 13.898 G); a smaller model's faces are
+ * dropped and the dot shows.
+ * Once a unit shows its model it stays a model while it is drawn as one (30 pictures of latch), so a roll edge-on does not bring the dot back.
+ * A model the game's drawer emits nothing for never comes here, so its dot shows too. Face area, not extent: a model seen edge-on is three game pixels
+ * long and almost no pixels filled (long2 13.88 G: 2.9 x 1.0 across, biggest face 0.2). The prims are camera space: x / z * 256 + origin is the game pixel. */
+static void air_model_or_dot(remaster_live *r, machine_t *m, size_t first, int depth, int id, int unit)
+{
+    static double swap_px = -1.0;
+    if (swap_px < 0.0) { const char *e = getenv("F117_AIR_SWAP_PX"); swap_px = e ? atof(e) : 0.0; if (swap_px < 0.0) swap_px = 0.0; }
+    double x0 = 1e30, y0 = 1e30, x1 = -1e30, y1 = -1e30, big = 0.0;
+    for (size_t i = first; i < r->frame.n; i++) {
+        const remaster_prim *p = &r->frame.prim[i];
+        double px[16], py[16];
+        for (int k = 0; k < p->n; k++) {
+            if (p->v[k].z <= 0) { rerun_air_hold_cancel(id); return; }   /* a vertex behind the eye: near, a model */
+            const double x = (double)p->v[k].x * 256.0 / p->v[k].z + r->origin[0], y = (double)p->v[k].y * 256.0 / p->v[k].z + r->origin[1];
+            if (k < 16) { px[k] = x; py[k] = y; }
+            if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        }
+        if (p->kind == SCENE_POLYGON && p->n >= 3 && p->n <= 16) {                   /* the face's projected area in game pixels (shoelace) */
+            double a = 0.0;
+            for (int k = 0; k < p->n; k++) { const int j = (k + 1) % p->n; a += px[k] * py[j] - px[j] * py[k]; }
+            a = a < 0 ? -a / 2 : a / 2;
+            if (a > big) big = a;
+        }
+    }
+    {   static int alog = -1; if (alog < 0) alog = getenv("F117_AIR_SWAP_LOG") != NULL;
+        if (alog) fprintf(stderr, "[air-swap] clock %llu id %d faces depth %d extent %.2f x %.2f biggest face %.3f at %.1f,%.1f prims %zu would cull %d\n", (unsigned long long)m->cpu.icount, id, depth, x1 - x0, y1 - y0, big, (x0 + x1) / 2, (y0 + y1) / 2, r->frame.n - first, rerun_air_hold_would_cull(id, m)); }
+    if (x1 >= x0 && rerun_air_hold_would_cull(id, m)) {           /* drawn only through the lift: its centre for the dot's glide, and not shown */
+        rerun_air_hold_centre(id, (x0 + x1) / 2, (y0 + y1) / 2);
+        r->frame.n = first;
+        return;
+    }
+    const int latched = unit >= 0 && unit < 64 && r->air_model_frame[unit] && r->air_frame - r->air_model_frame[unit] <= 30;
+    if (big >= swap_px || latched) {                               /* a face of at least F117_AIR_SWAP_PX square game pixels: the model, without its dot */
+        if (unit >= 0 && unit < 64) r->air_model_frame[unit] = r->air_frame;   /* the latch: once a model, it stays one (a roll edge-on does not bring the dot back) */
+        rerun_air_hold_cancel(id); return;
+    }
+    r->frame.n = first;                                            /* smaller: the held far dot shows instead (rerun_air_held_release) */
 }
 
 void remaster_live_overlay_dot(remaster_live *r, double x, double y, unsigned colour_word)

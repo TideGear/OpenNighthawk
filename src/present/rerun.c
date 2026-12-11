@@ -881,6 +881,65 @@ static far_inst *g_inst; static size_t g_ninst, g_cap_inst; static uint64_t g_wo
  * objects start, with one more entry at the end. */
 static uint32_t *g_cell_first[5]; static int g_cell_lo[5], g_cell_side[5];
 F117_TLS static int g_scale_shift;
+F117_TLS static int g_air_hold, g_air_hold_id, g_air_hold_unit;   /* R102: the depth and held dot of the aircraft whose model the loop is about to place (rerun_air_hold_take) */
+int rerun_air_hold_take(int *id, int *unit) { const int d = g_air_hold; *id = g_air_hold_id; *unit = g_air_hold_unit; g_air_hold = 0; g_air_hold_id = 0; return d; }
+/* R102 (owner, 10 Dec 23:15, after the first try kept the dot under the model: "Can't we do a clean swap from dot to model?"): at 4K the model the game
+ * swaps in at its dot depth is a few dark screen pixels or none (the game's own drawer emits nothing for it at first, the Original too: long2 13.790 to
+ * 13.885 G shows no pixel of it), so the dot vanished and nothing showed for over a second. An aircraft the loop draws as a model (the game's choice or the
+ * Remastered reach) keeps its far dot, the same white dot from the same projection as beyond the game's swap (far_air_project), held until the frame's HUD
+ * pass; the renderer cancels it (rerun_air_hold_cancel) and draws the model instead once a face of the model covers F117_AIR_SWAP_PX square game pixels
+ * (default 0, any face; remaster_live.c air_model_or_dot; then latched); a smaller model's faces are dropped. Never both. F117_AIR_SWAP=0: as before (the reach's models keep the game's
+ * dot as well, R72 A9; the game's own models are drawn at any size). */
+int rerun_air_swap(void) { static int on = -1; if (on < 0) { const char *e = getenv("F117_AIR_SWAP"); on = !(e && atoi(e) == 0); } return on; }
+static F117_TLS struct { int id, unit, range, cancelled, would_cull, would_cull_set, have_centre; double cx, cy; machine_t *m; } g_air_held[32];
+static F117_TLS int g_air_nheld, g_air_held_seq;
+void rerun_air_hold_cancel(int id) { for (int k = 0; k < g_air_nheld; k++) if (g_air_held[k].id == id) g_air_held[k].cancelled = 1; }
+void rerun_air_hold_centre(int id, double x, double y) { for (int k = 0; k < g_air_nheld; k++) if (g_air_held[k].id == id) { g_air_held[k].have_centre = 1; g_air_held[k].cx = x; g_air_held[k].cy = y; } }
+/* R102, the lift (F117_AIR_LIFT, default on; 0 off): after the game's swap the aircraft loop places the model, but VGAME E3BF culls it past the object far
+ * limits (matched.c camera_cull: the z high word beyond [48E6] or past the class's [48F6 + 2 * [49AA]], the range metric [49A8] beyond [48E6]), so the game
+ * draws nothing of it (long2 13.796 to 13.883 G). For a held aircraft the render copy lifts both limits for that one call (BB0D from 9B0E) and puts them back
+ * at the next point test (B5DC: every later aircraft, projectile and flare passes it first), the HUD pass or the next frame. The model the game then draws is
+ * not shown: the renderer takes its drawn centre (rerun_air_hold_centre) and drops it while the saved limits would have culled it, so the held dot can glide
+ * onto the place the model appears. Only the copy's memory is touched; the game is not. */
+F117_TLS static int g_lift_on, g_lift_id; F117_TLS static machine_t *g_lift_m; F117_TLS static uint16_t g_lift_save[9];
+static int air_lift_enabled(void) { static int on = -1; if (on < 0) { const char *e = getenv("F117_AIR_LIFT"); on = !(e && atoi(e) == 0); } return on; }
+static void air_lift(machine_t *m, int id)
+{
+    if (g_lift_on) return;
+    const uint16_t ds = m->cpu.seg[S_DS];
+    g_lift_save[0] = rd16(m->mem, ds, 0x48E6);
+    for (int i = 0; i < 8; i++) g_lift_save[1 + i] = rd16(m->mem, ds, (uint16_t)(0x48F6 + 2 * i));
+    wr16(m->mem, ds, 0x48E6, 0x7FFF);
+    for (int i = 0; i < 8; i++) wr16(m->mem, ds, (uint16_t)(0x48F6 + 2 * i), 0x8000);
+    g_lift_on = 1; g_lift_id = id; g_lift_m = m;
+}
+static int air_would_cull(machine_t *m)               /* E3BF's tests with the saved limits, on what it left: z at 4990 (high word 4992), class 49AA, metric 49A8 */
+{
+    const uint16_t ds = m->cpu.seg[S_DS];
+    const int16_t di = (int16_t)rd16(m->mem, ds, 0x4992);
+    {   static int fl = -1; if (fl < 0) fl = getenv("F117_AIR_REC_LOG") != NULL;
+        if (fl) fprintf(stderr, "[air-lift] clock %llu z hi %d class %u limit %d class limit %d metric %d | z %08X x %08X y %08X\n", (unsigned long long)m->cpu.icount, di, rd16(m->mem, ds, 0x49AA) & 7,
+                        (int16_t)g_lift_save[0], (int16_t)g_lift_save[1 + (rd16(m->mem, ds, 0x49AA) & 7)], (int16_t)rd16(m->mem, ds, 0x49A8),
+                        (unsigned)rd16(m->mem, ds, 0x4992) << 16 | rd16(m->mem, ds, 0x4990), (unsigned)rd16(m->mem, ds, 0x498A) << 16 | rd16(m->mem, ds, 0x4988), (unsigned)rd16(m->mem, ds, 0x498E) << 16 | rd16(m->mem, ds, 0x498C)); }
+    if (di > (int16_t)g_lift_save[0]) return 1;
+    if (di < (int16_t)g_lift_save[1 + (rd16(m->mem, ds, 0x49AA) & 7)]) return 1;
+    return (int16_t)rd16(m->mem, ds, 0x49A8) > (int16_t)g_lift_save[0];
+}
+static void air_unlift(machine_t *m)
+{
+    if (!g_lift_on || (m && g_lift_m != m)) return;
+    const uint16_t ds = g_lift_m->cpu.seg[S_DS];
+    const int wc = air_would_cull(g_lift_m);
+    for (int k = 0; k < g_air_nheld; k++) if (g_air_held[k].id == g_lift_id && !g_air_held[k].would_cull_set) { g_air_held[k].would_cull = wc; g_air_held[k].would_cull_set = 1; }
+    wr16(g_lift_m->mem, ds, 0x48E6, g_lift_save[0]);
+    for (int i = 0; i < 8; i++) wr16(g_lift_m->mem, ds, (uint16_t)(0x48F6 + 2 * i), g_lift_save[1 + i]);
+    g_lift_on = 0;
+}
+int rerun_air_hold_would_cull(int id, machine_t *m)
+{
+    for (int k = 0; k < g_air_nheld; k++) if (g_air_held[k].id == id && g_air_held[k].would_cull_set) return g_air_held[k].would_cull;
+    return g_lift_on && g_lift_id == id ? air_would_cull(m) : 0;
+}
 F117_TLS static int g_far_darken = -1;   /* the far pick being placed by the game: its R47 darkening byte (by the depth in its own ring), for F117_FAR_FADE_ALL */
 int rerun_far_darken(void) { return g_far_darken; }
 int rerun_scale_shift(void) { return g_scale_shift ? g_scale_shift : (g_coarse_busy ? 2 : 0); }
@@ -1997,7 +2056,9 @@ static void wide_tracer_line(machine_t *m, uint16_t ds, uint16_t ss, double hx, 
     }
 }
 
-static F117_TLS struct { int i, range; machine_t *m; int16_t pt[3]; unsigned colour; } g_air_late[64];   /* i < 0: a projectile dot, slot -1 - i, at pt (x, y, alt) */
+static F117_TLS struct { int i, range; machine_t *m; int16_t pt[3]; unsigned colour; double tx, ty, tw; } g_air_late[64];   /* tw > 0: glide the dot that far onto (tx, ty) (R102) */
+static F117_TLS double g_glide_tx, g_glide_ty, g_glide_tw;
+static F117_TLS unsigned g_glide_n[64]; static F117_TLS uint64_t g_glide_last[64];   /* i < 0: a projectile dot, slot -1 - i, at pt (x, y, alt) */
 static F117_TLS int g_air_nlate;
 
 /* B5DC subtracts positions as 16-bit map units. Wrap the same range
@@ -2036,6 +2097,15 @@ static int fine_screen_point_camera(const machine_t *m, uint16_t ds, int32_t X, 
     *fx = comp[0] * 256.0 / comp[2] + 160.0 + 0.5;
     *fy = comp[1] * 256.0 / comp[2] * 0.75 + (zoom ? 0x3C : 0x34) + 0.5;
     return 1;
+}
+/* R102 (11 Dec): the precise tracer and weapon box took the exact point plus half a game pixel, the centre of a whole pixel; but their lines are scene lines
+ * projected as a model's vertices are (remaster_live_overlay_line; remaster_project: 256 v / z + 160, no half pixel), so they sat half a game pixel right of and
+ * below the missile they mark (4.5 screen pixels at 4K), as the far dots did. The game's own box at the truncated pixel averages the exact point too.
+ * F117_FINE_HALF_PIXEL=0 puts the half pixel back. (The puffs already take it off; the HUD markers keep it for now.) */
+static double fine_half_pixel(void)
+{
+    static int on = -1; if (on < 0) { const char *e = getenv("F117_FINE_HALF_PIXEL"); on = !(e && atoi(e) == 0); }
+    return on ? 0.5 : 0.0;
 }
 static int fine_screen_point(const machine_t *m, uint16_t ds, int32_t X, int32_t Y, int Z, unsigned zoom, double *fx, double *fy, double v_out[3])
 {
@@ -2290,6 +2360,7 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
             const int16_t x = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 2)), y = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 4)), alt = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 6));
             double fx, fy;
             const int on = fine_screen_point(m, ds, (int32_t)((uint32_t)(uint16_t)x << 5), (int32_t)((uint32_t)(uint16_t)y << 5), alt, zoom, &fx, &fy, NULL);
+            fx -= fine_half_pixel(); fy -= fine_half_pixel();   /* R102: at the exact point, as the models are drawn */
             if (ret == 0xA203) { g_tracer_tail.valid = on; g_tracer_tail.x = fx; g_tracer_tail.y = fy; return; }
             if (on && g_tracer_tail.valid) {
                 const int idx = (int16_t)rd16(m->mem, ss, (uint16_t)(m->cpu.r[R_BP] - 0x24)), players = (int16_t)rd16(m->mem, ds, 0xB198);
@@ -2326,7 +2397,7 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
             if (zoom) { comp[0] /= 2.0; comp[1] /= 2.0; }
             const int rows = rd16(m->mem, ds, 0x368C) != 0;
             if (comp[2] < 0.0 && rows) {
-                const double fx = comp[0] * 256.0 / comp[2] + 160.0 + 0.5, fy = comp[1] * 256.0 / comp[2] * 0.75 + (zoom ? 0x3C : 0x34) + 0.5;
+                const double fx = comp[0] * 256.0 / comp[2] + 160.0 + 0.5 - fine_half_pixel(), fy = comp[1] * 256.0 / comp[2] * 0.75 + (zoom ? 0x3C : 0x34) + 0.5 - fine_half_pixel();
                 const double size = zoom ? 3.0 : 6.0, hh = zoom ? 3.0 : 5.0;
                 const double cx0 = zoom ? 99.0 : 48.0, cx1 = zoom ? 221.0 : 272.0, cy0 = zoom ? 30.0 : 15.0, cy1 = 91.0;
                 const double L = fx - size, R = fx + size, T = fy - hh, B = fy + hh;
@@ -2524,7 +2595,7 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
             if (range > 0x7FFF) range = 0x7FFF;
             g_air_late[g_air_nlate].i = ret == 0x9D89 ? -1 - unit : unit; g_air_late[g_air_nlate].range = range; g_air_late[g_air_nlate].m = m;
             g_air_late[g_air_nlate].pt[0] = x; g_air_late[g_air_nlate].pt[1] = y; g_air_late[g_air_nlate].pt[2] = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 6));
-            g_air_late[g_air_nlate].colour = ret == 0x9D89 ? (unit < 8 ? 0xFF29u : 0xFF0Du) : 0xFF0Fu; g_air_nlate++;
+            g_air_late[g_air_nlate].colour = ret == 0x9D89 ? (unit < 8 ? 0xFF29u : 0xFF0Du) : 0xFF0Fu; g_air_late[g_air_nlate].tw = 0.0; g_air_nlate++;
             const int ox = (int)lround(64.0 * wx / l), oy = (int)lround(64.0 * wy / l), oa = (int)lround(64.0 * wa / l);   /* offsets x = C0D0 - x, y = y - C0DE, alt = (alt - 2DF4) >> 5 */
             int cam[3]; air_camera_offset(m, ds, cam);       /* behind the camera, which in an outside view is not the aircraft (A1) */
             wr16(m->mem, ss, (uint16_t)(sp + 2), (uint16_t)(rd16(m->mem, ds, 0xC0D0) - (uint16_t)(cam[0] + ox)));
@@ -2558,12 +2629,38 @@ static F117_TLS struct { double x, y, w; int depth; unsigned unit; const machine
 static F117_TLS int g_npend;
 static void far_air_project(machine_t *m, int i, int range, const int16_t *pt, unsigned colour);
 static int far_air_shared(void) { static int s = -1; if (s < 0) s = getenv("F117_FAR_AIR_SHARED") != NULL; return s; }
+/* R102: at the HUD pass, every model has been drawn: the held dots no model took over join the far dots (rerun_flush_overlays draws them next) */
+void rerun_air_held_release(const machine_t *m)
+{
+    air_unlift((machine_t *)m);
+    int keep = 0;
+    for (int k = 0; k < g_air_nheld; k++) {
+        if (m && g_air_held[k].m != m) { g_air_held[keep++] = g_air_held[k]; continue; }
+        if (!g_air_held[k].cancelled && g_air_nlate < 64) {
+            const int u = g_air_held[k].unit;
+            g_air_late[g_air_nlate].i = u; g_air_late[g_air_nlate].range = g_air_held[k].range; g_air_late[g_air_nlate].m = g_air_held[k].m;
+            g_air_late[g_air_nlate].colour = 0xFF0Fu; g_air_late[g_air_nlate].tw = 0.0;
+            if (u >= 0 && u < 64) {                      /* the glide: from the dot's own place onto the model's drawn centre over F117_AIR_GLIDE pictures (default 30) */
+                static int frames = -1; if (frames < 0) { const char *e = getenv("F117_AIR_GLIDE"); frames = e ? atoi(e) : 30; if (frames < 1) frames = 1; }
+                if (g_walk_calls - g_glide_last[u] > 2) g_glide_n[u] = 0;
+                g_glide_last[u] = g_walk_calls;
+                if (g_air_held[k].have_centre) {
+                    const unsigned n = ++g_glide_n[u];
+                    g_air_late[g_air_nlate].tx = g_air_held[k].cx; g_air_late[g_air_nlate].ty = g_air_held[k].cy;
+                    g_air_late[g_air_nlate].tw = n >= (unsigned)frames ? 1.0 : (double)n / frames;
+                }
+            }
+            g_air_nlate++;
+        }
+    }
+    g_air_nheld = keep;
+}
 void rerun_flush_overlays(const machine_t *m)
 {
     const int shared = far_air_shared();
     {   int keep = 0, foreign = 0;
         for (int k = 0; k < g_air_nlate; k++) {
-            if (shared || g_air_late[k].m == m || !m) { far_air_project(g_air_late[k].m, g_air_late[k].i, g_air_late[k].range, g_air_late[k].i < 0 ? g_air_late[k].pt : NULL, g_air_late[k].colour); }
+            if (shared || g_air_late[k].m == m || !m) { g_glide_tx = g_air_late[k].tx; g_glide_ty = g_air_late[k].ty; g_glide_tw = g_air_late[k].i >= 0 ? g_air_late[k].tw : 0.0; far_air_project(g_air_late[k].m, g_air_late[k].i, g_air_late[k].range, g_air_late[k].i < 0 ? g_air_late[k].pt : NULL, g_air_late[k].colour); }
             else { g_air_late[keep++] = g_air_late[k]; foreign++; }
         }
         g_air_nlate = shared ? 0 : keep;
@@ -2649,9 +2746,47 @@ static void far_air_project(machine_t *m, int i, int range, const int16_t *pt, u
         double fx = (double)sx + 0.5, fy = (double)sy + 0.5;
         if (fine) {
             const double qf = (double)comp[1] * 256.0 / (double)comp[2];
-            fx = (double)comp[0] * 256.0 / (double)comp[2] + 160.0 + 0.5;
-            fy = qf * 0.75 + (rows ? (zoom ? 0x3C : 0x34) : 0x64) + 0.5;
+            /* R102 (11 Dec): the exact point is the dot's centre, as a model's vertex is drawn at its exact point (draw_scene_ex: x * ux + xoff). Until
+             * then this added half a pixel, taking the whole pixel's centre sx + 0.5 for the point; but sx is the point truncated, whose pixel's centre
+             * averages the point itself, so every fine far dot sat half a game pixel right of and below where its model appears (long2 13.896 G: the
+             * dot 14 screen pixels right of the MiG's body and 3.5 below; without the half pixel, y matches). */
+            fx = (double)comp[0] * 256.0 / (double)comp[2] + 160.0;
+            fy = qf * 0.75 + (rows ? (zoom ? 0x3C : 0x34) : 0x64);
         }
+        double px = fx, py = fy; int precise_ok = 0;
+        {   /* R102 (11 Dec), F117_FAR_AIR_PRECISE (default on; 0 off): an aircraft's dot from its 32-bit position (the record's words at +8..+14, the ones its model is
+             * placed from: matched.c 34995) and the eye's (BA3C, C056; the outside views' camera B2B4, B77E, as air_vector), not the 16-bit ones the game's point
+             * test uses, which are those divided by 32 and rounded down (long2 13.883 G: x 925,038 / 32 = 28,907.4, the word 28,907): the dot stepped by a whole
+             * unit, about a game pixel at the swap depth, and sat half a unit short of the model on average. */
+            static int precise = -1; if (precise < 0) { const char *e = getenv("F117_FAR_AIR_PRECISE"); precise = !(e && atoi(e) == 0); }
+            if (precise && fine && !pt && i >= 0) {
+                const int outside = (m->mem[(((uint32_t)ds << 4) + 0xC0A6) & 0xFFFFF] & 0x80) != 0;
+                const int32_t ax = (int32_t)((uint32_t)rd16(m->mem, ds, (uint16_t)(rec + 10)) << 16 | rd16(m->mem, ds, (uint16_t)(rec + 8)));
+                const int32_t ay = (int32_t)((uint32_t)rd16(m->mem, ds, (uint16_t)(rec + 14)) << 16 | rd16(m->mem, ds, (uint16_t)(rec + 12)));
+                const int32_t ex = (int32_t)((uint32_t)rd16(m->mem, ds, outside ? 0xB2B6 : 0xBA3E) << 16 | rd16(m->mem, ds, outside ? 0xB2B4 : 0xBA3C));
+                const int32_t ey = (int32_t)((uint32_t)rd16(m->mem, ds, outside ? 0xB780 : 0xC058) << 16 | rd16(m->mem, ds, outside ? 0xB77E : 0xC056));
+                const double ea = outside ? (double)(int16_t)rd16(m->mem, ds, 0xB788) : (double)(int16_t)rd16(m->mem, ds, 0x2DF4);
+                const double model_alt = (double)alt - (outside ? 0.0 : 16.0);   /* the model's height: 16 below the record's outside the outside views (matched.c 34992) */
+                const double vd[3] = { (double)(int32_t)((uint32_t)ex - (uint32_t)ax) / 32.0, (model_alt - ea) / 32.0,
+                                       (double)(int32_t)((uint32_t)ay + (uint32_t)ey - 0x00100000u) / 32.0 };
+                double cd[3];
+                for (int a = 0; a < 3; a++) { cd[a] = 0.0; for (int c = 0; c < 3; c++) cd[a] += (double)M[c][a] * vd[c] / 16384.0; }
+                if (zoom) { cd[0] /= 2.0; cd[1] /= 2.0; }
+                /* the two agree to the coarse words' rounding, or the precise words are not what they are taken for: then the coarse result stands */
+                if (cd[2] < 0.0 && fabs(vd[0] - v[0]) < 2.0 && fabs(vd[2] - v[2]) < 2.0 && fabs(vd[1] - v[1]) < 2.0) {
+                    px = cd[0] * 256.0 / cd[2] + 160.0;
+                    py = cd[1] * 256.0 / cd[2] * 0.75 + (rows ? (zoom ? 0x3C : 0x34) : 0x64);
+                    precise_ok = 1;
+                }
+            }
+        }
+        {   static int fl = -1; if (fl < 0) fl = getenv("F117_AIR_REC_LOG") != NULL;
+            if (fl) fprintf(stderr, "[air-dot] clock %llu unit %d centre %.3f,%.3f precise %.3f,%.3f (%s) whole pixel %lld,%d depth %.0f\n", (unsigned long long)m->cpu.icount, i, fx, fy, px, py, precise_ok ? "used" : "not used", (long long)sx, sy, depth); }
+        fx = px; fy = py;
+        if (g_glide_tw > 0.0) { fx += g_glide_tw * (g_glide_tx - fx); fy += g_glide_tw * (g_glide_ty - fy); }
+        {   static int fl2 = -1; if (fl2 < 0) fl2 = getenv("F117_AIR_REC_LOG") != NULL;
+            if (fl2 && g_glide_tw > 0.0) fprintf(stderr, "[air-glide] clock %llu unit %d weight %.3f target %.3f,%.3f dot %.3f,%.3f\n", (unsigned long long)m->cpu.icount, i, g_glide_tw, g_glide_tx, g_glide_ty, fx, fy); }
+        g_glide_tw = 0.0;
         if (g_npend < 160) {
             g_pend[g_npend].x = fx - w / 2;
             g_pend[g_npend].y = fy - w / 2;
@@ -2695,7 +2830,7 @@ static void far_aircraft_dots(machine_t *m)
         int range = (dx > dy ? dx : dy) + ((dx > dy ? dy : dx) >> 1);
         if (range > 0x7FFF) range = 0x7FFF;
         if (on == 1 && (range < 4800 || range > g_distance)) continue;                              /* the game draws it, or the setting's reach ends */
-        if (g_air_nlate < 64) { g_air_late[g_air_nlate].i = i; g_air_late[g_air_nlate].range = range; g_air_late[g_air_nlate].m = m; g_air_late[g_air_nlate].colour = 0xFF0Fu; g_air_nlate++; }   /* white, as the game's own (9B16); without it the dot took colour 0 (black) or an earlier weapon's */
+        if (g_air_nlate < 64) { g_air_late[g_air_nlate].i = i; g_air_late[g_air_nlate].range = range; g_air_late[g_air_nlate].m = m; g_air_late[g_air_nlate].colour = 0xFF0Fu; g_air_late[g_air_nlate].tw = 0.0; g_air_nlate++; }   /* white, as the game's own (9B16); without it the dot took colour 0 (black) or an earlier weapon's */
     }
 }
 
@@ -2763,6 +2898,8 @@ static int wide_air_exec(void *user, machine_t *m, unsigned k)
                     (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 6)), (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 8)), (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 10)), rd16(m->mem, ss, sp));
         return 0;
     }
+    if ((int)k == g_proj_k && m->cpu.ip == 0xBB0D && g_air_hold_id > 0 && air_lift_enabled() &&
+        rd16(m->mem, m->cpu.seg[S_SS], m->cpu.r[R_SP]) == 0x9B11) air_lift(m, g_air_hold_id);   /* R102: a held aircraft's model, past the object far limits */
     if ((int)k == g_proj_k) return projectile_exact_exec(m);   /* BB0D: a close projectile at its exact interpolated position (R52) */
     if ((int)k == g_walk_k) {
         /* VGAME BCEF's camera MFD uses the guest terrain walk, as the
@@ -2771,6 +2908,8 @@ static int wide_air_exec(void *user, machine_t *m, unsigned k)
         g_walk_calls++;
         g_npend = 0;                                /* a frame's pending far overlays never carry over */
         g_air_nlate = 0;
+        air_unlift(m);
+        g_air_nheld = 0;
         stage_puffs(m);
         far_aircraft_dots(m);
         {   /* F117_VIEW_LOG=1 (diagnostic): once per frame the view matrix words [49BE..] and the aircraft test's [B082..] (the turned-view reference warps one
@@ -2834,6 +2973,7 @@ static int wide_air_exec(void *user, machine_t *m, unsigned k)
     if ((int)k != g_air_k) {
         return g_collector.exec ? g_collector.exec(user, m, k) : 0;
     }
+    air_unlift(m);                                   /* R102: the lift lasts one model call */
     const uint16_t ds = m->cpu.seg[S_DS];
     if (!g_air_done) {
         g_air_done = 1;
@@ -2935,7 +3075,34 @@ static int wide_air_exec(void *user, machine_t *m, unsigned k)
         for (int a = 0; a < 3; a++)
             for (int c = 0; c < 3; c++)
                 wr16(m->mem, ds, (uint16_t)(0xB082 + 6 * c + 2 * a), (uint16_t)(margin_air && a == 1 ? (int)mat[c][a] * 100 / up : mat[c][a]));
-        if (model && ret == 0x9BDF && g_collector.overlay_rect) {   /* R72 A9: the reach makes this aircraft a model where the game would draw its one-pixel dot; a model smaller than a pixel shows nothing, so the dot stays too */
+        if (ret == 0x9BDF) { g_air_hold = 0; g_air_hold_id = 0; }
+        if (ret == 0x9D89) {   static int plog = -1; if (plog < 0) plog = getenv("F117_PROJ_SWAP_LOG") != NULL;   /* R102 item 2 (diagnostic): the projectile loop's model-or-dot choice */
+            if (plog) { int32_t zo = 0; for (int c = 0; c < 3; c++) zo += air_fixmul(g_air_orig[c][2], v[c]);
+                fprintf(stderr, "[proj-test] clock %llu slot %d model %d depth %d game depth %d\n", (unsigned long long)m->cpu.icount, (int)(int16_t)rd16(m->mem, ss, (uint16_t)(m->cpu.r[R_BP] - 0x22)), model, depth, (int16_t)(uint16_t)(zo >> 3)); } }
+        if (model && ret == 0x9BDF && rerun_air_swap()) {    /* R102: the dot is held; the renderer cancels it when the model's faces are big enough (remaster_live.c) */
+            int32_t zh = 0;
+            for (int c = 0; c < 3; c++) zh += air_fixmul(g_air_orig[c][2], v[c]);
+            g_air_hold = zh < 0 ? (int)(-zh > 0x7FFFFFFF ? 0x7FFFFFFF : -zh) : 0;
+            const int unit = (int16_t)rd16(m->mem, ss, (uint16_t)(m->cpu.r[R_BP] - 0x22));
+            {   static int rl = -1; if (rl < 0) rl = getenv("F117_AIR_REC_LOG") != NULL;   /* (diagnostic) the point test's words beside the model's */
+                if (rl && unit >= 0 && unit < 64) { const uint16_t rb = (uint16_t)(0xC16A + 36 * unit);
+                    fprintf(stderr, "[air-rec] clock %llu unit %d test %d %d %d model x %d:%u y %d:%u alt %d angles %d %d %d depth %d\n", (unsigned long long)m->cpu.icount, unit,
+                            (int16_t)rd16(m->mem, ds, (uint16_t)(rb + 2)), (int16_t)rd16(m->mem, ds, (uint16_t)(rb + 4)), (int16_t)rd16(m->mem, ds, (uint16_t)(rb + 6)),
+                            (int16_t)rd16(m->mem, ds, (uint16_t)(rb + 10)), rd16(m->mem, ds, (uint16_t)(rb + 8)), (int16_t)rd16(m->mem, ds, (uint16_t)(rb + 14)), rd16(m->mem, ds, (uint16_t)(rb + 12)),
+                            (int16_t)rd16(m->mem, ds, (uint16_t)(rb + 6)), (int16_t)rd16(m->mem, ds, (uint16_t)(rb + 16)), (int16_t)rd16(m->mem, ds, (uint16_t)(rb + 18)), (int16_t)rd16(m->mem, ds, (uint16_t)(rb + 20)), g_air_hold); } }
+            if (g_air_hold > 0 && unit >= 0 && unit < 64 && g_air_nheld < 32 && g_collector.overlay_rect) {
+                const int16_t x = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 2)), y = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 4));
+                int dx = (int16_t)(rd16(m->mem, ds, 0xC0D0) - (uint16_t)x), dy = (int16_t)(rd16(m->mem, ds, 0xC0DE) - (uint16_t)y);
+                dx = dx < 0 ? -dx : dx; dy = dy < 0 ? -dy : dy;
+                int range = (dx > dy ? dx : dy) + ((dx > dy ? dy : dx) >> 1);
+                if (range > 0x7FFF) range = 0x7FFF;
+                g_air_hold_id = ++g_air_held_seq > 0 ? g_air_held_seq : (g_air_held_seq = 1);
+                g_air_hold_unit = unit;
+                g_air_held[g_air_nheld].id = g_air_hold_id; g_air_held[g_air_nheld].unit = unit; g_air_held[g_air_nheld].range = range;
+                g_air_held[g_air_nheld].cancelled = 0; g_air_held[g_air_nheld].m = m;
+                g_air_held[g_air_nheld].would_cull = 0; g_air_held[g_air_nheld].would_cull_set = 0; g_air_held[g_air_nheld].have_centre = 0; g_air_nheld++;
+            }
+        } else if (model && ret == 0x9BDF && g_collector.overlay_rect) {   /* R72 A9: the reach makes this aircraft a model where the game would draw its one-pixel dot; a model smaller than a pixel shows nothing, so the dot stays too */
             static int keep = -1; if (keep < 0) { const char *e = getenv("F117_AIR_REACH_DOT"); keep = !(e && atoi(e) == 0); }
             int32_t zg = 0;
             for (int c = 0; c < 3; c++) zg += air_fixmul(g_air_orig[c][2], v[c]);
@@ -2951,7 +3118,7 @@ static int wide_air_exec(void *user, machine_t *m, unsigned k)
                 if (range > 0x7FFF) range = 0x7FFF;
                 g_air_late[g_air_nlate].i = unit; g_air_late[g_air_nlate].range = range; g_air_late[g_air_nlate].m = m;
                 g_air_late[g_air_nlate].pt[0] = x; g_air_late[g_air_nlate].pt[1] = y; g_air_late[g_air_nlate].pt[2] = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 6));
-                g_air_late[g_air_nlate].colour = 0xFF0Fu; g_air_nlate++;
+                g_air_late[g_air_nlate].colour = 0xFF0Fu; g_air_late[g_air_nlate].tw = 0.0; g_air_nlate++;
             }
         }
         wide_dot_at_entry(m, ds, ss, sp, (model && ret != 0x9DFD) ? 0 : ret);
