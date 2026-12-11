@@ -2143,7 +2143,9 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
     g_last_phase[0] = (double)(t_built - t_start) / 1e6; g_last_phase[4] = (double)(t_prepass - t_built) / 1e6; g_last_phase[5] = (double)(nvtx / 3);
     {   /* F117_HW_TIMING (diagnostic): the CPU side of a hardware picture, mean of each 120 */
         static int on = -1; static double sb, sg; static unsigned n; static double nvs;
-        if (on < 0) on = getenv("F117_HW_TIMING") != NULL;
+        if (on < 0) on = getenv("F117_HW_TIMING") ? (atoi(getenv("F117_HW_TIMING")) == 2 ? 2 : 1) : 0;
+        if (on == 2)   /* =2: every picture (R101: which part of the setup grows) */
+            fprintf(stderr, "[hw-pic] build %.2f upload %.2f nvtx %zu nrec %u\n", (double)(t_built - t_start) / 1e6, (double)(t_prepass - t_built) / 1e6, nvtx, in->nrec);
         if (on) {
             sb += (double)(t_built - t_start) / 1e6; sg += (double)(t_prepass - t_built) / 1e6; nvs += (double)(nvtx / 3);
             if (++n % 120 == 0) fprintf(stderr, "[hw-timing] mean of %u: vertices built in %.2f ms (%.0f triangles), uploaded and submitted in %.2f ms\n", n, sb / n, nvs / n, sg / n);

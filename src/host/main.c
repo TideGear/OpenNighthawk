@@ -2799,14 +2799,31 @@ static void window_keep_over_taskbar(SDL_Window *w, int fullscreen)
     const Uint64 now = SDL_GetTicks();
     if (now < next) return;
     next = now + 1000;
-    if (!window_is_foreground(w)) return;
+    static int topmost_on = -1, topmost;   /* F117_FULLSCREEN_TOPMOST=1 (experiment, R101): topmost while full screen and in front, so the taskbar cannot sit above */
+    if (topmost_on < 0) topmost_on = getenv("F117_FULLSCREEN_TOPMOST") && atoi(getenv("F117_FULLSCREEN_TOPMOST")) != 0;
     HWND h = (HWND)SDL_GetPointerProperty(SDL_GetWindowProperties(w), SDL_PROP_WINDOW_WIN32_HWND_POINTER, NULL);
+    if (!window_is_foreground(w)) {
+        if (topmost && h) { topmost = 0; SetWindowPos(h, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); }
+        return;
+    }
     RECT rc;
     if (!h || !GetWindowRect(h, &rc)) return;
     static HWND marked;
     if (marked != h) { marked = h; window_mark_fullscreen(h); }
+    if (topmost_on && !topmost) { topmost = 1; SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); }
     POINT pt = { (rc.left + rc.right) / 2, rc.bottom - 2 };
     HWND top = GetAncestor(WindowFromPoint(pt), GA_ROOT);
+    if (!g_tb_checks && getenv("F117_TASKBAR_DIAG")) {   /* once: the game's and the monitor's rectangles, the window at the bottom edge and its styles */
+        MONITORINFO mi = { sizeof mi };
+        GetMonitorInfoA(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST), &mi);
+        char cls[64] = ""; RECT tr = { 0 };
+        if (top) { GetClassNameA(top, cls, sizeof cls); GetWindowRect(top, &tr); }
+        fprintf(stderr, "[taskbar-diag] game %ld,%ld-%ld,%ld style %08lx ex %08lx; monitor %ld,%ld-%ld,%ld; at the bottom edge %s %ld,%ld-%ld,%ld ex %08lx visible %d; dpi awareness %d\n",
+                rc.left, rc.top, rc.right, rc.bottom, (unsigned long)GetWindowLongA(h, GWL_STYLE), (unsigned long)GetWindowLongA(h, GWL_EXSTYLE),
+                mi.rcMonitor.left, mi.rcMonitor.top, mi.rcMonitor.right, mi.rcMonitor.bottom, cls, tr.left, tr.top, tr.right, tr.bottom,
+                top ? (unsigned long)GetWindowLongA(top, GWL_EXSTYLE) : 0ul, top ? IsWindowVisible(top) : -1,
+                (int)GetAwarenessFromDpiAwarenessContext(GetThreadDpiAwarenessContext()));
+    }
     g_tb_checks++;
     if (top && top != h) {
         char cls[64] = "";
