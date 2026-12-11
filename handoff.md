@@ -22,7 +22,7 @@ natively (1084558d). Visible default, counted from 5 s after each replay's seek:
 (`copy_ahead_main` in main.c; published and planned at the end of the pass, taken where the early copy ran; drained at seeks, live settings
 and the end). Identical copies, one pass later (fixed cadence, long2 from the start, 758 copies). Visible (`base9`): 60.0 on seven flights,
 at most 0.05% over 20.9 ms, main p99 1.0 to 1.3 ms; runway 59.9, 0.23%, all at its 3D entry (1.30 to 1.35 G, as in the default; the owner
-waived such entry ticks for R39 on 7 Dec: ask before counting them).
+waived such entry ticks for R39 on 7 Dec, and again for R101 on 10 Dec: the 3D entry does not count).
 **Next, in order:** (1) the hot-moments visible run (`D:/F117A-Scratch-Files/default4k-1209/baseline_hot.py default ahead`, about 12 min:
 airair 5.4 to 6.0 G, long2 10.35 to 10.9 G, runway to 1.6 G; copy the current exe and every `*.dxil` into `basehot/app` first) and
 `restat.py basehot/*`: it confirms the taskbar fix (`[taskbar] ... on top of it N times` in out.txt) and splits the worker's p99 (about 18 ms
@@ -30,7 +30,7 @@ with the copy ahead) into the fence wait (`fence_ns`, the vsync-held wait for th
 within 12 ms: show the owner the numbers, then make the copy ahead the default (full eight-flight run, gate). (3) Pools: the composite's 8, the
 copy's 8 and the GPU setup's 8 (`F117_SETUP_THREADS`) oversubscribe 16 cores; 6 + 6 measured better hidden (worker p99 13.4 to 10.6).
 (4) Cheaper copy towards 120. (5) Removing `F117_STAGE2`/`F117_PIPELINE` only with the owner's OK.
-**Open for the owner:** objects of several parts keep the pre-R47 fade (brighter than their neighbours); the runway 3D-entry ticks.
+**Open for the owner:** objects of several parts keep the pre-R47 fade (brighter than their neighbours; recommended: give them R47's, pictures first).
 **Measuring traps (10 Dec):** test exes need every `*.dxil` beside them, or the CPU compositor runs (591 ms a picture); replay stats must start
 after "replay seek done" (the seek shows pictures flat out); a run's first 2 s of copies differ run to run in every build (compare after them);
 the taskbar can sit over the full-screen game after any focus change (the game now marks itself and checks once a second); never use
