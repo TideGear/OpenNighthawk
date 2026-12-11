@@ -1128,33 +1128,67 @@ static int far_pick_cmp(const void *a, const void *b)
 static int g_pick_fast = -1;                      /* the Far object order setting: 0 exact (qsort), 1 fast (radix); -1 not set: F117_PICK_RADIX decides */
 void rerun_set_pick_order(int fast) { g_pick_fast = fast ? 1 : 0; }
 
+/* Whether the exact fast sort below will order the picks (then far_sort_exact can also give the permutation). */
+static int far_sort_exact_on(size_t n)
+{
+    if (g_pick_fast < 0) g_pick_fast = getenv("F117_PICK_RADIX") != NULL;        /* the Far object order setting wins once it has been set */
+    /* The exact order, fast (R101): the platform qsort's own algorithm on compact records (farsort.h), checked against the platform's qsort before its first use.
+     * F117_PICK_QSORT=1 keeps the qsort call itself (to compare the two). */
+    static int exact = -1;
+    if (exact < 0) { const char *e = getenv("F117_PICK_QSORT"); exact = !(e && atoi(e)) && farsort_selfcheck(); }
+    return !g_pick_fast && !g_order_own && n <= 0x7FFFFFFF && exact;
+}
+/* The picks in the exact order; perm (if not NULL) gets each sorted place's index before the sort. 0: not done (no memory), the picks untouched. */
+static int far_sort_exact(far_pick *p, size_t n, uint32_t *perm)
+{
+    static farsort_rec *rec; static far_pick *out; static size_t rcap;
+    if (rcap < n) {
+        farsort_rec *r2 = (farsort_rec *)realloc(rec, n * sizeof *rec); if (r2) rec = r2;
+        far_pick *o2 = (far_pick *)realloc(out, n * sizeof *out); if (o2) out = o2;
+        rcap = rec && out ? n : 0;
+    }
+    if (rcap < n) return 0;
+    for (size_t i = 0; i < n; i++) { rec[i].key = ((uint64_t)(uint32_t)p[i].level << 32) | p[i].distance_squared; rec[i].idx = (uint32_t)i; }
+    farsort_exact(rec, n);
+    for (size_t i = 0; i < n; i++) out[i] = p[rec[i].idx];
+    memcpy(p, out, n * sizeof *p);
+    if (perm) for (size_t i = 0; i < n; i++) perm[i] = rec[i].idx;
+    return 1;
+}
+
+/* The sort as the calling thread's share of the batch (F117_FAR_SORT_OVERLAP). */
+typedef struct { far_pick *p; size_t n; uint32_t *perm; int ran, ok; double ms; } far_sort_job;
+static void far_sort_job_run(void *arg)
+{
+    far_sort_job *j = (far_sort_job *)arg;
+    const double t0 = walk_ms();
+    j->ok = far_sort_exact(j->p, j->n, j->perm);
+    j->ms = walk_ms() - t0;
+    j->ran = 1;
+}
+/* The batch's inputs and results, made in the picks' order before the sort, in the sorted order: place k gets what was at perm[k]. */
+static int far_permute_batch(const uint32_t *perm, size_t n, rerun_native *spec, unsigned char *elig, unsigned char *took)
+{
+    static rerun_native *ts; static unsigned char *te, *tt; static size_t cap;
+    if (n > cap) {
+        rerun_native *a = (rerun_native *)realloc(ts, n * sizeof *a); if (a) ts = a;
+        unsigned char *b = (unsigned char *)realloc(te, n); if (b) te = b;
+        unsigned char *c = (unsigned char *)realloc(tt, n); if (c) tt = c;
+        if (!a || !b || !c) return 0;
+        cap = n;
+    }
+    for (size_t k = 0; k < n; k++) { ts[k] = spec[perm[k]]; te[k] = elig[perm[k]]; tt[k] = took[perm[k]]; }
+    memcpy(spec, ts, n * sizeof *ts); memcpy(elig, te, n); memcpy(took, tt, n);
+    return 1;
+}
+
 static void far_sort_picks(far_pick *p, size_t n)
 {
     static far_pick *tmp; static size_t cap;
     if (g_pick_fast < 0) g_pick_fast = getenv("F117_PICK_RADIX") != NULL;        /* the Far object order setting wins once it has been set */
     const int use_qsort = !g_pick_fast;
     if (n < 2) return;
-    if (use_qsort && !g_order_own && n <= 0x7FFFFFFF) {
-        /* The exact order, fast (R101): the platform qsort's own algorithm on compact records (farsort.h), checked against the platform's qsort before its first use.
-         * F117_PICK_QSORT=1 keeps the qsort call itself (to compare the two). */
-        static int exact = -1;
-        if (exact < 0) { const char *e = getenv("F117_PICK_QSORT"); exact = !(e && atoi(e)) && farsort_selfcheck(); }
-        if (exact) {
-            static farsort_rec *rec; static far_pick *out; static size_t rcap;
-            if (rcap < n) {
-                farsort_rec *r2 = (farsort_rec *)realloc(rec, n * sizeof *rec); if (r2) rec = r2;
-                far_pick *o2 = (far_pick *)realloc(out, n * sizeof *out); if (o2) out = o2;
-                rcap = rec && out ? n : 0;
-            }
-            if (rcap >= n) {
-                for (size_t i = 0; i < n; i++) { rec[i].key = ((uint64_t)(uint32_t)p[i].level << 32) | p[i].distance_squared; rec[i].idx = (uint32_t)i; }
-                farsort_exact(rec, n);
-                for (size_t i = 0; i < n; i++) out[i] = p[rec[i].idx];
-                memcpy(p, out, n * sizeof *p);
-                return;
-            }
-        }
-    }
+    if (far_sort_exact_on(n) && far_sort_exact(p, n, NULL)) return;
     if (use_qsort || n > 0x7FFFFFFF) { qsort(p, n, sizeof *p, far_pick_cmp); return; }
     if (cap < n) { far_pick *q = (far_pick *)realloc(tmp, n * sizeof *tmp); if (!q) { qsort(p, n, sizeof *p, far_pick_cmp); return; } tmp = q; cap = n; }
     static unsigned count[2048];
@@ -1495,9 +1529,57 @@ static int far_scenery_body(machine_t *m)
         }
     }
     far_yield();       /* a sliced copy can give the display loop its turn between the far scenery's phases too (choosing, sort, the batch were one stretch of 7 to 8 ms that no slice budget could split) */
+    /* R101 step 4 (F117_FAR_SORT_OVERLAP, default on, 0 off): when the helpers will place the picks (the batch below), the calling thread sorts them as its own share of
+     * that batch while the helpers place them unsorted (each pick is made alone, whatever its place), and the results are put in the sorted order after; the commits,
+     * the game's own placements and every number keep the sorted order. Only with the exact sort and when the deferral bits to clear (below) are few enough that
+     * all of them are cleared in any order. */
+    static int par_on = -1;
+    if (par_on < 0) { const char *e = getenv("F117_FAR_PAR"); par_on = e ? atoi(e) != 0 : 1; }
+    static int overlap_on = -1;
+    if (overlap_on < 0) { const char *e = getenv("F117_FAR_SORT_OVERLAP"); overlap_on = !(e && atoi(e) == 0); }
+    int overlap = overlap_on && par_on && g_collector.native && g_collector.native_batch && g_collector.native_commit && npick >= 2048 && far_sort_exact_on(npick);
+    int defer_late = 0;            /* the deferral bits below cleared after the sort (in its order), not before the batch */
+    if (overlap) {
+        /* The bits cleared are the first 256 deferring picks' in the sorted order. Few enough: the same set in any order. More: they are cleared after the sort, which
+         * is the same only if the batch cannot read them: every class byte outside what the helpers read of the data segment (48C4, 4EE6, the pose and template
+         * 7B28 to 7DFF, the part angle words from [7D4E]) and outside every model bank they read. Else no overlap. */
+        unsigned clear = 0; uint32_t lo = 0xFFFFFFFFu, hi = 0;          /* distinct bytes: the loop clears each once, later picks of it find the bit clear */
+        uint16_t distinct[257];
+        static uint32_t stamp[32768], gen;                               /* the byte depends on the model word only: each looked at once a copy */
+        if (++gen == 0) { memset(stamp, 0, sizeof stamp); gen = 1; }
+        for (size_t k = 0; k < npick; k++) {
+            if (picks[k].own || !picks[k].defers) continue;
+            if (stamp[picks[k].model & 0x7FFF] == gen) continue;
+            stamp[picks[k].model & 0x7FFF] = gen;
+            const unsigned bank_idx = (picks[k].model & 0x7FFF) >> 8, idx = picks[k].model & 0x7F;
+            const uint16_t at = (uint16_t)(rd16(m->mem, ds, (uint16_t)(0x0A60 + 2 * bank_idx)) + idx);
+            if (!(m->mem[(((uint32_t)ds << 4) + at) & 0xFFFFF] & 0x80)) continue;
+            if (at < lo) lo = at;
+            if (at > hi) hi = at;
+            unsigned d = 0; while (d < clear && d < 257 && distinct[d] != at) d++;
+            if (d == clear && clear < 257) distinct[clear++] = at;
+        }
+        if (clear > 256) {
+            const uint32_t settings = rd16(m->mem, ds, 0x7D4E);
+            const uint32_t reads[4][2] = { { 0x48C4, 0x48C5 }, { 0x4EE6, 0x4EE7 }, { 0x7B28, 0x7DFF }, { settings, settings + 511 } };
+            int apart = 1;
+            for (int q = 0; q < 4; q++) if (!(hi < reads[q][0] || lo > reads[q][1])) apart = 0;
+            const uint32_t alo = ((uint32_t)ds << 4) + lo, ahi = ((uint32_t)ds << 4) + hi;
+            uint16_t seen[64]; unsigned nseen = 0;
+            for (size_t k = 0; k < npick && apart; k++) {
+                const uint16_t bank = rd16(m->mem, ds, (uint16_t)(0xB78A + 2 * ((picks[k].model & 0x7FFF) >> 8)));
+                unsigned s = 0; while (s < nseen && seen[s] != bank) s++;
+                if (s < nseen) continue;
+                if (nseen < 64) seen[nseen++] = bank; else { apart = 0; break; }
+                const uint32_t b0 = (uint32_t)bank << 4, b1 = b0 + 0xFFFF;
+                if (!(ahi < b0 || alo > b1)) apart = 0;
+            }
+            if (apart) defer_late = 1; else overlap = 0;
+        }
+    }
     const double sort_t0 = walk_ms();
-    far_sort_picks(picks, npick);
-    const double sort_ms = walk_ms() - sort_t0;
+    if (!overlap) far_sort_picks(picks, npick);
+    double sort_ms = walk_ms() - sort_t0;
     far_yield();
     { static double acc; static unsigned nn; acc += walk_ms() - sort_t0; if (++nn % 600 == 0 && getenv("F117_SORT_PROBE")) fprintf(stderr, "[sort] %.3f ms a copy to sort %zu picks\n", acc / nn, npick); }
     {   /* F117_FAR_TRACE=FROM: one line a copy from that clock: the attitude, and what the far scenery chose */
@@ -1536,7 +1618,7 @@ static int far_scenery_body(machine_t *m)
      * banking). In the copy, while the far scenery is placed, those bits are cleared so such an object is drawn at once (the renderer orders by depth),
      * and put back after: the list the game's own frame uses is not touched. */
     struct { uint16_t at; uint8_t was; } nodefer[256]; unsigned n_nodefer = 0;
-    for (size_t k = 0; k < npick && n_nodefer < 256; k++) {
+    for (size_t k = 0; k < npick && n_nodefer < 256 && !defer_late; k++) {     /* (defer_late: below, once the picks are sorted) */
         if (picks[k].own || !picks[k].defers) continue;                /* own cells keep deferral, and selection already read the class bits */
         const unsigned bank_idx = (picks[k].model & 0x7FFF) >> 8, idx = picks[k].model & 0x7F;
         const uint16_t at = (uint16_t)(rd16(m->mem, ds, (uint16_t)(0x0A60 + 2 * bank_idx)) + idx);
@@ -1549,10 +1631,8 @@ static int far_scenery_body(machine_t *m)
     static rerun_native *bspec; static unsigned char *belig, *btook; static size_t bcap; static double batch_ms_acc, commit_ms_acc;
     const double commit_before = commit_ms_acc, batch_before = batch_ms_acc;
     unsigned decl_before[6]; memcpy(decl_before, g_decl, sizeof decl_before);
-    int batched = 0;
+    int batched = 0, sorted = !overlap;
     {
-        static int par_on = -1;
-        if (par_on < 0) { const char *e = getenv("F117_FAR_PAR"); par_on = e ? atoi(e) != 0 : 1; }
         if (par_on && g_collector.native && g_collector.native_batch && g_collector.native_commit && npick >= 2048) {
             if (npick > bcap) {
                 free(bspec); free(belig); free(btook);
@@ -1578,11 +1658,30 @@ static int far_scenery_body(machine_t *m)
                 }
                 far_yield();
                 const double bt0 = stats ? walk_ms() : 0.0;
+                far_sort_job sj = { picks, npick, NULL, 0, 0, 0.0 };
+                static uint32_t *perm; static size_t perm_cap;
+                if (overlap && perm_cap < npick) { uint32_t *q = (uint32_t *)realloc(perm, (npick + npick / 2) * sizeof *q); if (q) { perm = q; perm_cap = npick + npick / 2; } }
+                if (overlap && perm_cap >= npick) { sj.perm = perm; remaster_live_batch_first(far_sort_job_run, &sj); }
                 batched = g_collector.native_batch(g_collector.user, m, bspec, belig, npick, btook);
+                remaster_live_batch_first(NULL, NULL);
                 if (stats) batch_ms_acc += walk_ms() - bt0;
+                if (overlap) {
+                    if (sj.ran) { sorted = sj.ok; sort_ms = sj.ms; }
+                    /* the batch made the picks in their order before the sort: put its results in the sorted order, or drop them */
+                    if (batched && !(sj.ran && sj.ok && far_permute_batch(perm, npick, bspec, belig, btook) && remaster_live_native_permute(perm, npick))) batched = 0;                }
                 far_yield();
             }
         }
+    }
+    if (!sorted) { const double t0 = walk_ms(); far_sort_picks(picks, npick); sort_ms = walk_ms() - t0; }   /* the overlap could not sort (no memory, or no batch ran) */
+    for (size_t k = 0; k < npick && n_nodefer < 256 && defer_late; k++) {      /* the same clearing as above, in the sorted order (the batch cannot read these bytes) */
+        if (picks[k].own || !picks[k].defers) continue;
+        const unsigned bank_idx = (picks[k].model & 0x7FFF) >> 8, idx = picks[k].model & 0x7F;
+        const uint16_t at = (uint16_t)(rd16(m->mem, ds, (uint16_t)(0x0A60 + 2 * bank_idx)) + idx);
+        uint8_t *p = &m->mem[(((uint32_t)ds << 4) + at) & 0xFFFFF];
+        if (!(*p & 0x80)) continue;
+        nodefer[n_nodefer].at = at; nodefer[n_nodefer].was = *p; n_nodefer++;
+        *p &= 0x7F;
     }
     /* A run of picks the batch took is committed at once (the copying on the helper threads) when the next pick that is not one of them comes, or at the end:
      * the same frame, serial numbers and order as one commit after another, since nothing else adds to the frame inside a run. */

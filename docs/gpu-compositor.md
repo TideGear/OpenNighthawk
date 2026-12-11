@@ -712,3 +712,14 @@ out-of-range cull; (3) the Stage 2 pairing and the painter order see the same it
 The cheapest first stage: keep everything per pick on the CPU but stop materialising primitives for picks whose model and pose repeat, emitting
 references into one expanded copy per (mesh, matrix, light) plus the translation, and expand only where the trace records are built. Gate guards prove
 it; the airair 6.92 G peak and the eight visible flights measure it.
+
+**Step 4, the sort beside the batch (11 Dec, default on; `F117_FAR_SORT_OVERLAP=0` turns it off).** The far scenery's sort (2.2 to 2.7 ms at airair's
+peak) ran alone on the copy thread while the batch's helpers waited. Each pick is made alone, whatever its place, so the batch now places the picks in
+their order before the sort while the calling thread sorts them as its own share of the batch (`remaster_live_batch_first`), and the results are put
+in the sorted order after (`remaster_live_native_permute`); the commits, the game's own placements and every serial number keep the sorted order. The
+deferral bits cleared for the game's placement (at most 256 distinct class bytes, in the sorted order) are the same set in any order when there are
+no more than 256; with more, they are cleared after the sort, and only when every class byte lies outside what the helpers read (DS 48C4, 4EE6,
+7B28 to 7DFF, the part angle words from [7D4E], and every model bank), else the old order is kept. Hidden airair 0.6 to 7.2 G, copies with over
+6 ms of far scenery: 1,818 to 1,521, their median 9.2 to 8.5 ms, 95th percentile 11.5 to 10.4 ms; the worst at 6.92 G 12.8 to 11.8-12.1 ms. The
+commit grew by about 1 ms at the peak (it now reads the helpers' output out of order), which keeps the gain there to about 1 ms. Gate `r101sort`:
+GATE-PASS, every guard checksum identical (CPU, GPU, copy ahead, at the three distances), 0 live pixels differ, lockstep 0 mismatches.

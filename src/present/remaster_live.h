@@ -68,6 +68,10 @@ void remaster_live_placement_return(remaster_live *r, machine_t *m, int returned
 /* The far scenery's native placements on helper threads (rerun_collector.native_batch / native_commit); spec is an array of rerun_native. */
 int remaster_live_native_batch(remaster_live *r, machine_t *m, const void *spec, const unsigned char *elig, size_t n, unsigned char *took);
 int remaster_live_native_rebatch(remaster_live *r, machine_t *m, const void *spec, const unsigned char *elig, size_t n, unsigned char *took);   /* rerun_collector.native_rebatch */
+/* R101 step 4: work for the calling thread's share of the next native batch, done before it takes picks (the far scenery's sort, overlapped with the
+ * helpers' placing); one-shot. Then the batch's results reordered so that pick k's are what pick perm[k]'s were. */
+void remaster_live_batch_first(void (*fn)(void *), void *arg);
+int  remaster_live_native_permute(const uint32_t *perm, size_t n);
 void remaster_live_native_commit(remaster_live *r, machine_t *m, size_t k);
 void remaster_live_native_commit_range(remaster_live *r, machine_t *m, size_t k0, size_t k1);   /* picks k0 .. k1 - 1 at once, the same frame as one commit after another */
 /* A flat dot the copy's game dropped outside the 4:3 window (rerun_collector.overlay_dot): one game pixel at that screen position (a square polygon),

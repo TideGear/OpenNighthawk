@@ -3452,7 +3452,7 @@ static nat_worker g_nw[8];
 static nat_rec *g_nrec; static size_t g_nrec_cap;
 /* decline reasons (diagnostic): 0 bank range, 1 no template, 2 template parts<0, 3 matrix differs, 4 light differs, 5 refused */
 unsigned g_decl[6];
-typedef struct { remaster_live *r; const machine_t *m; const rerun_native *spec; const unsigned char *elig; size_t n; int parts; int refresh_matrix, range_cull; size_t ds_at; volatile LONG next; int append; } nat_job;
+typedef struct { remaster_live *r; const machine_t *m; const rerun_native *spec; const unsigned char *elig; size_t n; int parts; int refresh_matrix, range_cull; size_t ds_at; volatile LONG next; int append; void (*first)(void *); void *first_arg; } nat_job;
 #define NAT_CHUNK 16          /* picks a helper takes at a time: the picks are sorted farthest first, so the last ones (the nearest, finest models) cost far more; equal blocks left the last helper working alone */
 
 static uint16_t nld16(const uint8_t *ds, unsigned off) { return (uint16_t)(ds[off] | ds[off + 1] << 8); }
@@ -3467,6 +3467,7 @@ static void nat_part(void *vj, int part)
     if (!j->append) remaster_frame_clear(&w->frame);     /* a repeat batch adds to the frames the first one made: the picks it did not repeat still point into them */
     memcpy(w->ds, m->mem + j->ds_at, SCENE_SEGMENT);
     for (int i = 0; i < 4; i++) w->corr[i].valid = 0;
+    if (part == 0 && j->first) j->first(j->first_arg);      /* the caller's own work first (the far scenery's sort); the helpers take the picks meanwhile */
     uint8_t *dsp = w->ds + TEMPLATE_AT;
     for (size_t c0; (c0 = (size_t)(InterlockedIncrement(&j->next) - 1) * NAT_CHUNK) < j->n; ) {
     const size_t k1 = c0 + NAT_CHUNK < j->n ? c0 + NAT_CHUNK : j->n;
@@ -3588,6 +3589,18 @@ static void nat_part(void *vj, int part)
     }
 }
 
+static void (*g_batch_first)(void *); static void *g_batch_first_arg;
+void remaster_live_batch_first(void (*fn)(void *), void *arg) { g_batch_first = fn; g_batch_first_arg = arg; }
+int remaster_live_native_permute(const uint32_t *perm, size_t n)
+{
+    static nat_rec *tmp; static size_t cap;
+    if (n > g_nrec_cap) return 0;
+    if (n > cap) { nat_rec *q = (nat_rec *)realloc(tmp, n * sizeof *q); if (!q) return 0; tmp = q; cap = n; }
+    for (size_t k = 0; k < n; k++) tmp[k] = g_nrec[perm[k]];
+    memcpy(g_nrec, tmp, n * sizeof *tmp);
+    return 1;
+}
+
 static int native_batch_impl(remaster_live *r, machine_t *m, const void *vspec, const unsigned char *elig, size_t n, unsigned char *took, int append)
 {
     static int off = -1;
@@ -3611,7 +3624,8 @@ static int native_batch_impl(remaster_live *r, machine_t *m, const void *vspec, 
         if (!g_nw[i].ds) g_nw[i].ds = (uint8_t *)malloc(SCENE_SEGMENT);
         if (!g_nw[i].scene || !g_nw[i].ds) return 0;
     }
-    nat_job job = { r, m, (const rerun_native *)vspec, elig, n, parts, refresh_matrix, range_cull, ds_at, 0, append };
+    nat_job job = { r, m, (const rerun_native *)vspec, elig, n, parts, refresh_matrix, range_cull, ds_at, 0, append, append ? NULL : g_batch_first, g_batch_first_arg };
+    if (!append) g_batch_first = NULL;
     g_s2_run(nat_part, &job, parts);
     for (size_t k = 0; k < n; k++) if (!append || elig[k]) took[k] = g_nrec[k].took != 0;
     return 1;
