@@ -32,6 +32,7 @@ void hud_overlay_map_triangle(int on);
 /* its length in per cent of the sprite's (100) and the angle at its nose in degrees (40: the sprite's length and area) */
 void hud_overlay_map_marker_size(int percent);
 void hud_overlay_map_marker_angle(int degrees);
+void hud_overlay_map_marker_outline(double game_pixels);   /* R104: the dark outline round it, in game pixels (0 none) */
 
 /* What the HUD did on this replay: HUD passes seen, passes drawn from state, passes left on the original
  * path (no driver tick table, no font yet, no page), records that left the prediction, records replaced and

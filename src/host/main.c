@@ -341,7 +341,7 @@ static unsigned g_marker_hook = ~0u;
 static SDL_Renderer *g_ren;            /* the window's renderer, for its output size */
 static int g_aspect_on = 1;            /* the 4:3 shape is kept (not --no-aspect) */
 static const char *g_view_choice = "wide";   /* Remastered view: wide (fills a wide window) or 4:3 (the original's framing, black bars at the sides) */
-static const char *g_marker_size_choice = "100", *g_marker_angle_choice = "40"; /* Map marker size and nose angle (R69) */
+static const char *g_marker_size_choice = "100", *g_marker_angle_choice = "40", *g_marker_outline_choice = "0", *g_marker_choice = "triangle"; /* Map marker size and nose angle (R69) */
 static const char *g_far_light_choice = "perspective"; /* Far light size: original or perspective (R35) */
 static const char *g_detail_choice = "full"; /* Model detail: full (every model at its finest version, the default) or original (by distance, as the game does) */
 static SDL_Texture *g_wtex;
@@ -3225,6 +3225,16 @@ int main(int argc, char **argv)
             if (size) { hud_overlay_map_marker_size(n); g_marker_size_choice = v; } else { hud_overlay_map_marker_angle(n); g_marker_angle_choice = v; }
             i++;
         }
+        else if (!strcmp(a, "--map-marker") && v) {                   /* Remastered: the map's aircraft as the triangle (the default) or the original's arrow sprite */
+            if (strcmp(v, "triangle") && strcmp(v, "original")) { fprintf(stderr, "--map-marker takes triangle or original\n"); return 2; }
+            g_marker_choice = v; i++;
+        }
+        else if (!strcmp(a, "--map-marker-outline") && v) {          /* Remastered (R104): the dark outline round the map triangle, in game pixels */
+            char *end; const double t = strtod(v, &end);
+            if (end == v || *end || t < 0 || t > 4) { fprintf(stderr, "--map-marker-outline takes 0 to 4 (game pixels; 0 none)\n"); return 2; }
+            hud_overlay_map_marker_outline(t); g_marker_outline_choice = v;
+            i++;
+        }
         else if (!strcmp(a, "--dot-distance") && v) {                  /* Remastered: how far the small dark ground dots are drawn (original, near, far, maximum) */
             if (dot_levels(v) < 0) { fprintf(stderr, "--dot-distance takes original, near, far or maximum\n"); return 2; }
             remaster_live_set_dot_levels(dot_levels(v)); g_dot_choice = v; i++;
@@ -3265,7 +3275,7 @@ int main(int argc, char **argv)
                 "             [--exit-after CLOCKS] [--opl dbopl|nuked] [--speaker realsound|pwm] [--adlib-speech dac|opl]\n"
                 "             [--audio-queue-log FILE]\n"
                 "             [--presentation original|enhanced|remastered] [--fixes original|recommended|custom] [--sound ask|adlib|roland|speaker] [--watch latest|SESSION] [--seek SECONDS]\n"
-                "             [--draw-distance maximum|far|near|original|N] [--dot-distance original|near|far|maximum] [--far-light-size original|perspective] [--map-marker-size N] [--map-marker-angle N] [--pick-order exact|fast] [--remaster-view wide|4:3] [--model-detail full|original]\n"
+                "             [--draw-distance maximum|far|near|original|N] [--dot-distance original|near|far|maximum] [--far-light-size original|perspective] [--map-marker triangle|original] [--map-marker-size N] [--map-marker-angle N] [--map-marker-outline N] [--pick-order exact|fast] [--remaster-view wide|4:3] [--model-detail full|original]\n"
                 "             [--crt] [--crt-scanlines 0|25|50|75|100] [--crt-lines 200|240|400|480] [--crt-beam sharp|soft|bloom]\n"
                 "             [--crt-mask] [--crt-mask-type aperture|slot|shadow] [--crt-brightness 100|115|130|145] [--crt-glow] [--crt-curve off|subtle|medium] [--shader PRESET.slangp] [--shader-lines N (default 400, 0 = full picture)] [--shader-pictures all|original] [--shader-params \"name=value;...\"]\n"
                 "             [--colourblind off|protanopia|deuteranopia|tritanopia] [--subtitles]\n"
@@ -3283,7 +3293,7 @@ int main(int argc, char **argv)
             return 2;
         }
     }
-    hud_overlay_map_triangle(g_remaster);
+    hud_overlay_map_triangle(g_remaster && strcmp(g_marker_choice, "original"));
     if(getenv("F117_SETTINGS_TRACE"))fprintf(stderr,"[settings-start] child=%d sound=%c presentation=%s ips=%llu\n",
         g_settings_child,g_setup_sound ? g_setup_sound : '?',g_remaster ? "remastered" : g_replay==2 ? "enhanced" : "original",(unsigned long long)ips);
     /* --roland and --mt32-roms: the simple form of the Roland options */
@@ -4120,6 +4130,8 @@ int main(int argc, char **argv)
                         settings_mark_saved(&g_set, "far-light-size", g_far_light_choice);
                         settings_mark_saved(&g_set, "map-marker-size", g_marker_size_choice);
                         settings_mark_saved(&g_set, "map-marker-angle", g_marker_angle_choice);
+                        settings_mark_saved(&g_set, "map-marker-outline", g_marker_outline_choice);
+                        settings_mark_saved(&g_set, "map-marker", g_marker_choice);
                     }
                     fill_fix_picker(&g_set);
                     fill_flight_list(&g_set, save);
@@ -4210,6 +4222,8 @@ int main(int argc, char **argv)
                                 if (!strcmp(d[i].key, "model-detail")) { g_detail_choice = d[i].choices[g_set.value[i]]; remaster_scene_set_full_detail(!strcmp(g_detail_choice, "full")); }
                                 if (!strcmp(d[i].key, "far-light-size")) { g_far_light_choice = d[i].choices[g_set.value[i]]; remaster_live_set_far_light_size(!strcmp(g_far_light_choice, "perspective")); }
                                 if (!strcmp(d[i].key, "map-marker-size")) { g_marker_size_choice = d[i].choices[g_set.value[i]]; hud_overlay_map_marker_size(atoi(settings_value(&g_set, i))); }
+                                if (!strcmp(d[i].key, "map-marker")) { g_marker_choice = d[i].choices[g_set.value[i]]; hud_overlay_map_triangle(g_remaster && strcmp(g_marker_choice, "original")); }
+                                if (!strcmp(d[i].key, "map-marker-outline")) { g_marker_outline_choice = d[i].choices[g_set.value[i]]; hud_overlay_map_marker_outline(atof(settings_value(&g_set, i))); }
                                 if (!strcmp(d[i].key, "map-marker-angle")) { g_marker_angle_choice = d[i].choices[g_set.value[i]]; hud_overlay_map_marker_angle(atoi(settings_value(&g_set, i))); }
                                 if (!strcmp(d[i].key, "dot-distance")) { remaster_live_set_dot_levels(dot_levels(settings_value(&g_set, i))); g_dot_choice = d[i].choices[g_set.value[i]]; }
                                 if (!strcmp(d[i].key, "draw-distance")) { rerun_set_distance(draw_distance_units(settings_value(&g_set, i))); g_draw_choice = d[i].choices[g_set.value[i]]; }

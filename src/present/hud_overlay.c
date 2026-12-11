@@ -325,9 +325,11 @@ static int draw_panel_item(drawlist *d, const hud_panel_item *it, const int32_t 
 /* ---- the moving map's arrow ('m', then its entry-73 blit) ----------------------------------------------------------- */
 static int g_map_triangle;
 static int g_marker_size = 100, g_marker_angle = 40;
+static double g_marker_outline = 0;       /* R104: the dark outline round the triangle, in game pixels (0, the default: none; owner 11 Dec) */
 
 void hud_overlay_map_marker_size(int percent) { g_marker_size = percent < 25 ? 25 : percent > 400 ? 400 : percent; }
 void hud_overlay_map_marker_angle(int degrees) { g_marker_angle = degrees < 10 ? 10 : degrees > 120 ? 120 : degrees; }
+void hud_overlay_map_marker_outline(double game_pixels) { g_marker_outline = game_pixels < 0 ? 0 : game_pixels > 4 ? 4 : game_pixels; }
 
 void hud_overlay_map_triangle(int on)
 {
@@ -338,20 +340,10 @@ void hud_overlay_map_triangle(int on)
 /* A solid isosceles triangle, its nose along the heading, the middle of its length on (cx, cy) in cells. The shape is set
  * in screen proportions: a cell is 1.2 times as tall as it is wide. The sprite is 3 cells long, so 3.6 of its widths. The map's
  * own window clips it, as the game's copy of the window to the screen clips the sprite. */
-static void draw_map_triangle(const canvas *c, double cx, double cy, double hdg, int colour)
+static void fill_map_triangle(const canvas *c, const double x[3], const double y[3], int colour, int cl, int ct, int cr, int cb)
 {
-    enum { MAP_L = 74, MAP_T = 110, MAP_R = 151, MAP_B = 170 };
-    const double half = 1.8 * g_marker_size / 100.0, wide = 2 * half * tan(g_marker_angle * (3.141592653589793 / 360.0));
-    const double shape[3][2] = { { 0, half }, { wide, -half }, { -wide, -half } };      /* right of the heading, along it; in cell widths */
-    const int N = c->n, cl = MAP_L * N, ct = MAP_T * N, cr = MAP_R * N, cb = MAP_B * N;
-    const double a = hdg * (6.283185307179586 / 65536.0), sn = sin(a), cs = cos(a);
-    double x[3], y[3], top = 1e9, bottom = -1e9;
-    for (int k = 0; k < 3; k++) {
-        x[k] = (cx + shape[k][0] * cs + shape[k][1] * sn) * N;
-        y[k] = (cy + (shape[k][0] * sn - shape[k][1] * cs) / 1.2) * N;
-        if (y[k] < top) top = y[k];
-        if (y[k] > bottom) bottom = y[k];
-    }
+    double top = 1e9, bottom = -1e9;
+    for (int k = 0; k < 3; k++) { if (y[k] < top) top = y[k]; if (y[k] > bottom) bottom = y[k]; }
     for (int row = (int)ceil(top - 0.5); row + 0.5 < bottom; row++) {                        /* each fine row: between the two edges its centre crosses */
         double l = 1e9, r = -1e9;
         for (int k = 0; k < 3; k++) {
@@ -363,6 +355,38 @@ static void draw_map_triangle(const canvas *c, double cx, double cy, double hdg,
         }
         if (r > l) fill_rect(c, l, row, r, row + 1, colour, cl, ct, cr, cb);
     }
+}
+
+/* R104 (GitHub #5, owner 11 Dec): zoomed in, the route's first leg is drawn white (pen 0Fh, VGAME 09216) and the triangle, white too, was lost on it, in
+ * the original as well. With g_marker_outline above 0 the triangle is drawn over a dark one (palette 0, black) whose every edge lies that many game pixels
+ * further out, so the band is as wide along each edge and the corners stay sharp (owner, 14:42). The offset is taken in fine pixels, as they are shown:
+ * the triangle scaled about its incentre by (inradius + band) / inradius. */
+static void fill_map_outline(const canvas *c, const double x[3], const double y[3], double band, int colour, int cl, int ct, int cr, int cb)
+{
+    double len[3], per = 0;
+    for (int k = 0; k < 3; k++) { const int a = (k + 1) % 3, b = (k + 2) % 3; len[k] = hypot(x[a] - x[b], y[a] - y[b]); per += len[k]; }
+    const double area = fabs((x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0])) / 2;
+    if (!(per > 0 && area > 0)) return;
+    const double ix = (len[0] * x[0] + len[1] * x[1] + len[2] * x[2]) / per, iy = (len[0] * y[0] + len[1] * y[1] + len[2] * y[2]) / per;
+    const double rin = 2 * area / per, grow = (rin + band) / rin;
+    double ox[3], oy[3];
+    for (int k = 0; k < 3; k++) { ox[k] = ix + (x[k] - ix) * grow; oy[k] = iy + (y[k] - iy) * grow; }
+    fill_map_triangle(c, ox, oy, colour, cl, ct, cr, cb);
+}
+static void draw_map_triangle(const canvas *c, double cx, double cy, double hdg, int colour)
+{
+    enum { MAP_L = 74, MAP_T = 110, MAP_R = 151, MAP_B = 170 };
+    const double half = 1.8 * g_marker_size / 100.0, wide = 2 * half * tan(g_marker_angle * (3.141592653589793 / 360.0));
+    const double shape[3][2] = { { 0, half }, { wide, -half }, { -wide, -half } };      /* right of the heading, along it; in cell widths */
+    const int N = c->n, cl = MAP_L * N, ct = MAP_T * N, cr = MAP_R * N, cb = MAP_B * N;
+    const double a = hdg * (6.283185307179586 / 65536.0), sn = sin(a), cs = cos(a);
+    double x[3], y[3];
+    for (int k = 0; k < 3; k++) {
+        x[k] = (cx + shape[k][0] * cs + shape[k][1] * sn) * N;
+        y[k] = (cy + (shape[k][0] * sn - shape[k][1] * cs) / 1.2) * N;
+    }
+    if (g_marker_outline > 0) fill_map_outline(c, x, y, g_marker_outline * N, 0, cl, ct, cr, cb);
+    fill_map_triangle(c, x, y, colour, cl, ct, cr, cb);
 }
 
 static int draw_map_arrow(drawlist *d, const int32_t *v, int n)
