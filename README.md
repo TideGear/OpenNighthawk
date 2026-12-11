@@ -87,8 +87,8 @@ logic unless it says it is a fix; "optional" means off until you ask for it):
     smooth motion between the game's steps. Road and coastline jitter is
     gone, and `--remaster-view 4:3` keeps the original's framing with it.
   - *GPU compositor and GPU present path*, on by default for Remastered in a
-    real window on Windows with a Direct3D 12 GPU (about 50 to 60 frames a
-    second at 4K in the author's flights; the CPU compositor is used without
+    real window on Windows with a Direct3D 12 GPU (60 frames a second at 4K
+    in the author's eight test flights; the CPU compositor is used without
     a GPU). `F117_GPU_COMPOSE=0` and `F117_GPU_PRESENT=0` turn them off. The
     GPU compute compositor matched the CPU compositor pixel for pixel in
     verification. The experimental hardware rasterizer may differ at the
@@ -429,7 +429,8 @@ itself:
 - `--presentation remastered` rebuilds the 3-D view with this project's own renderer from a render copy of the machine: a wide view in a widescreen window, depth-correct drawing, and
   far scenery out to the whole map (the *Draw distance*, *Terrain dots* and *Far object order* settings), drawn at the display's refresh rate. It is experimental. Remastered composes and presents the picture on the GPU
   (Windows with a Direct3D 12 GPU; the CPU compositor is used automatically without one, and `F117_GPU_COMPOSE=0` / `F117_GPU_PRESENT=0` turn the GPU path off): at 4K on the author's
-  machine it holds 60 pictures a second on most flights and about 47 in the busiest stretches. See [docs/gpu-compositor.md](docs/gpu-compositor.md).
+  machine it holds 60 pictures a second on all eight test flights. The next picture's render copy runs one picture ahead on its own thread (one frame of
+  added latency; `F117_COPY_AHEAD=0` turns it off). See [docs/gpu-compositor.md](docs/gpu-compositor.md).
   In widescreen with extended draw distance, the mission loading picture stays up until the distant scenery is ready.
   The cockpit map moves its warning outlines smoothly between game steps and keeps the game's separate warning strokes.
 

@@ -1092,7 +1092,7 @@ static void pw_release_ex(int block)
 /* Stage A of the pipeline (on its own thread): the GPU compositor's setup for the scene committed for this picture, the same call the legacy worker makes first. */
 static void pw_release(void) { pw_release_ex(0); }
 
-/* F117_COPY_AHEAD=1 (R101, owner 10 Dec: one frame of latency for headroom): the render copy of the next picture runs on its own thread. At the end of a pass that
+/* The copy ahead (R101, owner 10 Dec: one frame of latency for headroom; on by default, F117_COPY_AHEAD=0 off): the render copy of the next picture runs on its own thread. At the end of a pass that
  * handed a picture to the worker, the main thread publishes and plans the next picture as the early copy would at the start of the next pass, and this thread runs
  * its copy while the main thread presents and runs the game's next step; the next pass takes the finished copy where the early copy ran. For a given clock the
  * plan and so the copy are the same as without it; the picture is drawn one pass later. The copy works on snapshot machines and writes only its record list and
@@ -1101,7 +1101,8 @@ static struct {
     SDL_Thread *thread;
     SDL_Semaphore *go, *done;
     drawlive_plan plan;
-    int busy, quit, ww, valid;
+    present_frame frame;                  /* the machine's frame the plan was made from: the worker draws the copy with it (its palette), as the default pairs a plan with its own pass's frame */
+    int busy, quit, ww, valid, used;
     double ms;                            /* the last copy's own time (diagnostic) */
 } g_ca;
 static int copy_ahead_main(void *u)
@@ -3666,7 +3667,7 @@ int main(int argc, char **argv)
                 if (g_pipe) fprintf(stderr, "[pipeline] on: the next picture's setup runs while the previous one is drawn; the picture shown is one frame older\n");
             }
             if (g_pwx.go && g_pwx.done) g_pwx.thread = SDL_CreateThread(present_worker_main, "present-draw", NULL);
-            if (g_pwx.thread && !g_pipe && g_remaster && getenv("F117_COPY_AHEAD") && atoi(getenv("F117_COPY_AHEAD")) != 0) {
+            if (g_pwx.thread && !g_pipe && g_remaster && !(getenv("F117_COPY_AHEAD") && atoi(getenv("F117_COPY_AHEAD")) == 0)) {   /* on by default (owner, 10 Dec); F117_COPY_AHEAD=0 turns it off */
                 g_ca.go = SDL_CreateSemaphore(0); g_ca.done = SDL_CreateSemaphore(0);
                 if (g_ca.go && g_ca.done) g_ca.thread = SDL_CreateThread(copy_ahead_main, "render-copy", NULL);
                 if (g_ca.thread) fprintf(stderr, "[copy-ahead] on: the next picture's render copy runs on its own thread while the game runs; the picture shown is one frame older\n");
@@ -4681,6 +4682,7 @@ int main(int argc, char **argv)
                 if (g_pipe && g_rlive_copies[1]) g_rlive_copy = g_rlive_copies[g_pwc - g_pws];       /* this slot's scene instance: the previous picture of the slot has finished */
                 int early = 0, early_planned = 0, early_copied = 0;
                 drawlive_plan eplan;
+                g_ca.used = 0;
                 if (g_ca.busy) {   /* F117_COPY_AHEAD: the copy started at the end of the last pass (published and planned there) takes the early copy's place */
                     const uint64_t cw0 = SDL_GetTicksNS();
                     SDL_WaitSemaphore(g_ca.done);
@@ -4692,6 +4694,7 @@ int main(int argc, char **argv)
                     if (g_ca.valid && ww0 == g_ca.ww && ww0 == g_pw.ww && g_pw.busy && g_remaster && g_rlive && g_rlive_copy && !g_live.check && g_live.defer_release) {
                         early = early_planned = early_copied = 1;
                         eplan = g_ca.plan;
+                        g_ca.used = 1;
                     }
                     g_ca.valid = 0;
                 }
@@ -4820,6 +4823,7 @@ int main(int argc, char **argv)
                 }
                 if (g_loop_timing) { bt1 = SDL_GetTicksNS(); g_bt[2] += bt1 - bt0; bt0 = bt1; }
                 if (!early) drawlive_publish(&g_live);   /* the worker is idle: nothing renders from the old steps (early: published before the wait) */
+                if (getenv("F117_EARLY_LOG")) fprintf(stderr, "[early] clock %llu early %d copied %d ahead %d\n", (unsigned long long)H.m.cpu.icount, early, early_copied, g_ca.thread != NULL);   /* diagnostic (R101): which path planned this pass's picture */
                 if (g_pipe) {   /* the picture planned a frame later may still draw from the steps queued after its plan: free only what was queued before it */
                     const int keep = g_pwx.nfifo > 0 ? g_pws[g_pwx.fifo[0]].rel_mark : g_live.nrelease;
                     drawlive_release_pending_n(&g_live, keep);
@@ -5077,7 +5081,8 @@ int main(int argc, char **argv)
                     if (g_loop_timing) { bt1 = SDL_GetTicksNS(); frame_copy_ns = bt1 - bt0; g_bt[4] += frame_copy_ns; bt0 = bt1; }
                     g_pw.plan = plan;
                     g_pw.plan_clock = H.m.cpu.icount;
-                    g_pw.frame = fresh;
+                    g_pw.frame = g_ca.used ? g_ca.frame : fresh;   /* the copy ahead's plan was made from the previous pass's frame (10 Dec: its palette, at a fade, changed 1 picture in 901) */
+                    g_ca.used = 0;
                     g_pw.rl = g_rlive_copy;
                     g_pw.busy = 1;
                     if (g_pipe) {
@@ -5102,6 +5107,7 @@ int main(int argc, char **argv)
                         if (ww0 == g_pw.ww && (ww0 == 0 || (g_wtex && g_wpix && g_ww == ww0))) {
                             drawlive_publish(&g_live);
                             if (drawlive_plan_interp(&g_live, &H.m, &fresh, H.m.cpu.icount + (g_age ? g_frame_ips : 0), &g_ca.plan)) {
+                                g_ca.frame = fresh;
                                 rerun_set_wide(ww0 ? ww0 * 130 / (320 * g_scale) : 100);
                                 g_ca.ww = ww0; g_ca.valid = 1; g_ca.busy = 1;
                                 SDL_SignalSemaphore(g_ca.go);

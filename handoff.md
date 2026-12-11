@@ -18,16 +18,14 @@ not posted). After the release, on master: mission start in 4:3 (R97), the sound
 **R101, 4K/60 on the default path** (owner: 60 with main and worker p99 at most 12 ms, lossless, at most one frame of latency; 120 later). Done 10 Dec
 (all on origin): copy 11.2 to 8.3 ms, collector thread on, rebatch at the turns, the window takes the foreground, objects of several parts placed
 natively (1084558d). Visible default, counted from 5 s after each replay's seek: 60.0 on six flights, long2 58.4, airair 55.9; main p99 6.3 to 13.3.
-**Copy ahead** (`F117_COPY_AHEAD=1`, opt-in; owner approved one frame of latency): the next picture's render copy runs on its own thread
-(`copy_ahead_main` in main.c; published and planned at the end of the pass, taken where the early copy ran; drained at seeks, live settings
-and the end). Identical copies, one pass later (fixed cadence, long2 from the start, 758 copies). Visible (`base9`): 60.0 on seven flights,
-at most 0.05% over 20.9 ms, main p99 1.0 to 1.3 ms; runway 59.9, 0.23%, all at its 3D entry (1.30 to 1.35 G, as in the default; owner, 10 Dec: the 3D entry does not count).
-**Hot run done (10 Dec 17:24, `basehot`):** airair copy ahead 60.0, 0.03%, main p99 1.0; worker work (total less `fence_ns`) p99 14.4 ms, over 12:
-vertex build (p99 3.2) and upload (3.4, about 20 MB) every picture though the scene changes every 4th/8th; pools 8/8/8 to 4/4/4 change nothing (keep).
-Taskbar on top in every check and the game always "Composed: Flip" (PresentMon 7 Dec): the mark does not work. **Next:** (1) with the owner's OK for
-the screen, `pm.py` (PresentMon, ~1 min each) off vs `F117_FULLSCREEN_TOPMOST=1` (in the working tree, untested), see `[taskbar-diag]`. (2) Owner OK, then
-copy ahead default (eight-flight visible run, gate). (3) Worker work: build the scene's vertices once, off the worker (copy-ahead thread), reuse per set.
-(4) Cheaper copy towards 120. (5) `F117_STAGE2`/`F117_PIPELINE` removal only with the owner's OK.
+**Copy ahead: the default (10 Dec 19:30, gate `caheaddef`)**; `F117_COPY_AHEAD=0` off. Fixed first: the worker got the current pass's frame (palette) with the
+previous plan (1 guard picture in 901). Guards pin it off; the gate's `ahead` check compares one picture later (`guards.sh SHIFT=1`). Visible `base10`, eight
+flights: 60.0 everywhere, at most 0.10% over 20.9 ms, main p99 1.0 to 1.3 ms, worker work p99 6.9 to 10.1 but airair 13.3, secret 13.1.
+**Next:** (1) the 4 intervals over 33.4 ms (airair 6.467 G, busy 7.791 G, secret 8.422 G with a cheap main pass; secret 8.466 G a 34 ms main pass):
+trace them hidden first. (2) Worker work on airair/secret: vertex build 3.2 + upload 3.4 ms p99 every picture (no reuse: each picture's scene is new);
+drop the always-1.0 colour float (lossless), or build on the copy-ahead thread (shared recording globals: big change). (3) Taskbar: on top in every
+run but the first after idle; PresentMon needs an elevated PowerShell (owner); `F117_FULLSCREEN_TOPMOST=1` untested. (4) Cheaper copy towards 120.
+(5) `F117_STAGE2`/`F117_PIPELINE` removal only with the owner's OK.
 **Fade (committed 10 Dec):** every far object gets R47's fade (`F117_FAR_FADE_ALL=0` off). Gate `fadeall` passed but for the guards: identical with the fade off; on, 511 pixels in 90 guard pictures, all darker. Both guard baselines renewed with the fade (old: `*-prefade-20261210`).
 **Measuring traps (10 Dec):** test exes need every `*.dxil` beside them, or the CPU compositor runs (591 ms a picture); replay stats must start
 after "replay seek done" (the seek shows pictures flat out); a run's first 2 s of copies differ run to run in every build (compare after them);

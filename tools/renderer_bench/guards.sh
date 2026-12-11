@@ -14,6 +14,9 @@ BASE=${BASE:-$ROOT/private/renderer-bench/baseline}
 export F117_DECAL_SIMPLE=${F117_DECAL_SIMPLE:-0}
 # The baselines are the exact compute compositor's; hardware drawing is the default since 3 December 2026 and differs by a pixel here and there.
 export F117_HW_RASTER=${F117_HW_RASTER:-0}
+# The copy ahead is the default since 10 December 2026 (R101): it shows each picture one pass later, so the checksums at a clock are the previous picture's.
+# The guards turn it off; SHIFT=1 with F117_COPY_AHEAD=1 compares its checksums with the baseline one picture later (every picture after the first).
+export F117_COPY_AHEAD=${F117_COPY_AHEAD:-0}
 C="F117_REPLAY_FIXED_CADENCE=1 F117_PRESENT_HASH_FROM=3900000000 F117_REMASTER_THREADS=8"
 hashes() {   # TAG DEST [env...]
   local tag=$1 dest=$2; shift 2
@@ -36,7 +39,14 @@ case "$1" in
     tag=$2; shift 2
     hashes "$tag" "$WORK" "$@" >/dev/null
     for d in near far maximum; do
-      if cmp -s "$BASE/hash_base_$d.txt" "$WORK/hash_${tag}_$d.txt"; then echo "$d: IDENTICAL ($(wc -l < "$WORK/hash_${tag}_$d.txt") checksums)"
+      if [ -n "${SHIFT:-}" ]; then
+        py -I - "$BASE/hash_base_$d.txt" "$WORK/hash_${tag}_$d.txt" "$d" <<'PY'
+import sys
+a = [l.split()[-1] for l in open(sys.argv[1]) if l.strip()]; b = [l.split()[-1] for l in open(sys.argv[2]) if l.strip()]
+bad = [i for i in range(1, len(b)) if i - 1 >= len(a) or b[i] != a[i - 1]]
+print("%s: %s (%d checksums one picture later)" % (sys.argv[3], "IDENTICAL" if len(b) == len(a) and not bad else "DIFFERENT at %s" % bad[:5], len(b) - 1))
+PY
+      elif cmp -s "$BASE/hash_base_$d.txt" "$WORK/hash_${tag}_$d.txt"; then echo "$d: IDENTICAL ($(wc -l < "$WORK/hash_${tag}_$d.txt") checksums)"
       else echo "$d: DIFFERENT"; diff "$BASE/hash_base_$d.txt" "$WORK/hash_${tag}_$d.txt" | head -3; fi
     done ;;
   statehash)
