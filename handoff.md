@@ -24,7 +24,8 @@ flights: 60.0 everywhere, at most 0.10% over 20.9 ms, main p99 1.0 to 1.3 ms, wo
 **Picture thread (10 Dec 21:00, gate `picthread`, guards identical):** the game's 2D picture is drawn on its own thread beside the GPU setup
 (`F117_PICTURE_THREAD=0` off). Hidden 4K worker work p99: airair 13.7 to 9.6, secret 12.6 to 8.5, busy 7.4 to 4.0. The rare 25-45 ms stalls were
 in recording the GPU command list (`F117_HW_TIMING=1` prints `[hw-slow]`); since, only 8-9 ms ones, in the three-call copy pass (descheduling?).
-**Next (owner's /goal, 10 Dec 20:42):** (1) visible eight-flight run (ask first). (2) Any interval still over 33.4 ms: trace hidden. (3) Taskbar:
+Visible `base11` (21:05): all eight 60.0, at most 0.04% over 20.9 ms, none over 33.4, main p99 1.0-1.1, worker work p99 3.2-8.7 ms.
+**Next (owner's /goal, 10 Dec 20:42):** (1) done. (2) done (none over 33.4 ms). (3) Taskbar (on top in 7 of 8; owner saw it):
 elevated PresentMon with the owner; `F117_FULLSCREEN_TOPMOST=1` untested. (4) Cheaper copy towards 120 and zero added latency.
 (5) `F117_STAGE2`/`F117_PIPELINE` removal only with the owner's OK.
 **Fade (committed 10 Dec):** every far object gets R47's fade (`F117_FAR_FADE_ALL=0` off). Gate `fadeall` passed but for the guards: identical with the fade off; on, 511 pixels in 90 guard pictures, all darker. Both guard baselines renewed with the fade (old: `*-prefade-20261210`).
