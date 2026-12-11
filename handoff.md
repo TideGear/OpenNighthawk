@@ -22,11 +22,11 @@ natively (1084558d). Visible default, counted from 5 s after each replay's seek:
 previous plan (1 guard picture in 901). Guards pin it off; the gate's `ahead` check compares one picture later (`guards.sh SHIFT=1`). Visible `base10`, eight
 flights: 60.0 everywhere, at most 0.10% over 20.9 ms, main p99 1.0 to 1.3 ms, worker work p99 6.9 to 10.1 but airair 13.3, secret 13.1.
 **Picture thread (10 Dec 21:00, gate `picthread`, guards identical):** the game's 2D picture is drawn on its own thread beside the GPU setup
-(`F117_PICTURE_THREAD=0` off). Hidden 4K worker work p99: airair 13.7 to 9.6, secret 12.6 to 8.5, busy 7.4 to 4.0. The rare 25-45 ms stalls were
-in recording the GPU command list (`F117_HW_TIMING=1` prints `[hw-slow]`); since, only 8-9 ms ones, in the three-call copy pass (descheduling?).
+(`F117_PICTURE_THREAD=0` off). Hidden 4K worker work p99: airair 13.7 to 9.6, secret 12.6 to 8.5, busy 7.4 to 4.0. `F117_HW_TIMING=1` prints `[hw-slow]`.
 Visible `base11` (21:05): all eight 60.0, at most 0.04% over 20.9 ms, none over 33.4, main p99 1.0-1.1, worker work p99 3.2-8.7 ms.
-**Next (owner's /goal, 10 Dec 20:42):** (1) done. (2) done (none over 33.4 ms). (3) Taskbar (on top in 7 of 8; owner saw it):
-elevated PresentMon with the owner; `F117_FULLSCREEN_TOPMOST=1` untested. (4) Cheaper copy towards 120 and zero added latency.
+**Taskbar fixed (22:40, gate `palalign`):** topmost while full screen and in front (`F117_FULLSCREEN_TOPMOST=0` off): 0 of 529 checks. Rare 25-45 ms stall: SDL's D3D12 made a buffer per unaligned texture upload; palette now 512-aligned.
+**R102 (owner's dot gap):** fix in `D:/F117A-Scratch-Files/default4k-1209/rerun_handoff.c` (not in the tree), clip in ONShots; owner to review.
+**Next (owner's /goal):** (1)-(3) done; confirm the stall gone hidden. (4) Cheaper copy towards 120 and zero added latency.
 (5) `F117_STAGE2`/`F117_PIPELINE` removal only with the owner's OK.
 **Fade (committed 10 Dec):** every far object gets R47's fade (`F117_FAR_FADE_ALL=0` off). Gate `fadeall` passed but for the guards: identical with the fade off; on, 511 pixels in 90 guard pictures, all darker. Both guard baselines renewed with the fade (old: `*-prefade-20261210`).
 **Measuring traps (10 Dec):** test exes need every `*.dxil` beside them, or the CPU compositor runs (591 ms a picture); replay stats must start

@@ -2005,7 +2005,9 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
         for (int k = 0; k < 3; k++) if (!gbuf_ensure(g->dev, expbufs[k], RW, pbytes)) return 0;
     }
     if (!gbuf_ensure(g->dev, &s->tf, RO, 1024) || !gbuf_ensure(g->dev, &s->src, RO, game_bytes) || !gbuf_ensure(g->dev, &s->tag, RO, game_bytes) || !gbuf_ensure(g->dev, &s->dac, RO, 768)) return 0;
-    const Uint32 total = vbytes + 1024 + 1024;
+    /* the palette at a 512-byte boundary: SDL's D3D12 upload makes a new buffer for every texture upload from an offset that is not one (D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT), and that creation stalled the worker 25-45 ms now and then (R101, 10 Dec) */
+    const Uint32 pal_off = (vbytes + 511u) & ~511u;
+    const Uint32 total = pal_off + 1024 + 1024;
     if (s->hw.upcap < total) {
         if (s->hw.up) SDL_ReleaseGPUTransferBuffer(g->dev, s->hw.up);
         SDL_GPUTransferBufferCreateInfo ti = { SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, total + total / 2, 0 };
@@ -2021,8 +2023,8 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
         cc.m = m;
         if (nvtx) pool_run(hw_copy_job, &cc, 4 * nch); else memset(m, 0, sizeof(hw_vtx));
         t_copied = SDL_GetTicksNS();
-        memcpy(m + vbytes, in->palette, 1024);
-        uint32_t *fl = (uint32_t *)(m + vbytes + 1024);
+        memcpy(m + pal_off, in->palette, 1024);
+        uint32_t *fl = (uint32_t *)(m + pal_off + 1024);
         for (int k = 0; k < 256; k++) fl[k] = in->tagflags[k];
         SDL_UnmapGPUTransferBuffer(g->dev, s->hw.up);
     }
@@ -2032,8 +2034,8 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
     profile_mark(g, cb, "hw_upload_begin");
     SDL_GPUCopyPass *cp = SDL_BeginGPUCopyPass(cb);
     { SDL_GPUTransferBufferLocation f = { s->hw.up, 0 }; SDL_GPUBufferRegion t = { s->hw.vb, 0, vbytes }; SDL_UploadToGPUBuffer(cp, &f, &t, false); }
-    { SDL_GPUTextureTransferInfo f = { s->hw.up, vbytes, 256, 1 }; SDL_GPUTextureRegion t; memset(&t, 0, sizeof t); t.texture = s->hw.tpal; t.w = 256; t.h = 1; t.d = 1; SDL_UploadToGPUTexture(cp, &f, &t, false); }
-    { SDL_GPUTransferBufferLocation f = { s->hw.up, vbytes + 1024 }; SDL_GPUBufferRegion t = { s->tf.buf, 0, 1024 }; SDL_UploadToGPUBuffer(cp, &f, &t, false); }
+    { SDL_GPUTextureTransferInfo f = { s->hw.up, pal_off, 256, 1 }; SDL_GPUTextureRegion t; memset(&t, 0, sizeof t); t.texture = s->hw.tpal; t.w = 256; t.h = 1; t.d = 1; SDL_UploadToGPUTexture(cp, &f, &t, false); }
+    { SDL_GPUTransferBufferLocation f = { s->hw.up, pal_off + 1024 }; SDL_GPUBufferRegion t = { s->tf.buf, 0, 1024 }; SDL_UploadToGPUBuffer(cp, &f, &t, false); }
     SDL_EndGPUCopyPass(cp);
     profile_mark(g, cb, "hw_upload_end");
     const Uint64 t_cpass = SDL_GetTicksNS(); Uint64 slow_begin = 0; int slow_k = -1;

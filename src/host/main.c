@@ -2813,22 +2813,25 @@ static void window_keep_over_taskbar(SDL_Window *w, int fullscreen)
 #ifdef _WIN32
     static int off = -1; static Uint64 next;
     if (off < 0) off = getenv("F117_NO_FULLSCREEN_MARK") != NULL;
+    /* Topmost while full screen and in front, so the taskbar cannot sit above (R101, on by default 10 Dec: the taskbar was over the game in 7 of 8 flights, 0 of 3 with it;
+     * F117_FULLSCREEN_TOPMOST=0 turns it off). Dropped at once, every call, when the game leaves the front, full screen or view, so it never covers another window. */
+    static int topmost_on = -1, topmost;
+    static HWND topmost_h;
+    if (topmost_on < 0) topmost_on = !(getenv("F117_FULLSCREEN_TOPMOST") && atoi(getenv("F117_FULLSCREEN_TOPMOST")) == 0);
+    if (topmost && (off || !w || !fullscreen || (SDL_GetWindowFlags(w) & SDL_WINDOW_HIDDEN) || !window_is_foreground(w))) {
+        topmost = 0; SetWindowPos(topmost_h, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    }
     if (off || !w || !fullscreen || (SDL_GetWindowFlags(w) & SDL_WINDOW_HIDDEN)) return;
     const Uint64 now = SDL_GetTicks();
     if (now < next) return;
     next = now + 1000;
-    static int topmost_on = -1, topmost;   /* F117_FULLSCREEN_TOPMOST=1 (experiment, R101): topmost while full screen and in front, so the taskbar cannot sit above */
-    if (topmost_on < 0) topmost_on = getenv("F117_FULLSCREEN_TOPMOST") && atoi(getenv("F117_FULLSCREEN_TOPMOST")) != 0;
     HWND h = (HWND)SDL_GetPointerProperty(SDL_GetWindowProperties(w), SDL_PROP_WINDOW_WIN32_HWND_POINTER, NULL);
-    if (!window_is_foreground(w)) {
-        if (topmost && h) { topmost = 0; SetWindowPos(h, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); }
-        return;
-    }
+    if (!window_is_foreground(w)) return;
     RECT rc;
     if (!h || !GetWindowRect(h, &rc)) return;
     static HWND marked;
     if (marked != h) { marked = h; window_mark_fullscreen(h); }
-    if (topmost_on && !topmost) { topmost = 1; SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); }
+    if (topmost_on && !topmost) { topmost = 1; topmost_h = h; SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); }
     POINT pt = { (rc.left + rc.right) / 2, rc.bottom - 2 };
     HWND top = GetAncestor(WindowFromPoint(pt), GA_ROOT);
     if (!g_tb_checks && getenv("F117_TASKBAR_DIAG")) {   /* once: the game's and the monitor's rectangles, the window at the bottom edge and its styles */
