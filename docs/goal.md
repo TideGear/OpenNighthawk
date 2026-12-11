@@ -8,7 +8,7 @@ Preserve DOS F-117A Nighthawk Stealth Fighter 2.0 in a lockstep-verified Windows
 
 Start at the stopping point in [handoff.md](../handoff.md), which keeps tasks, settings and evidence; reconcile dated notes with code.
 
-**Current (10 Dec).** Released `v2026.12.09-2`: the issue #4 sound fix (R95) and RetroArch shaders (R96). After it: R97, R98 and R100 fixed. Open: the default renderer at 4K (R101). Done 10 Dec: the render copy runs one picture ahead on its own thread, default (identical pictures, one frame later; visible, eight flights 60.0, main p99 1.0-1.3 ms), and the 2D picture is drawn beside the GPU setup; visible, eight flights: 60.0, none over 33.4 ms, main p99 1.1 and worker p99 8.7 ms at most. Next (owner's /goal): the taskbar, then a cheaper copy towards 120 and zero added latency; R94 and R95 need other people's hardware or word. The A3 scan spots are not pursued (R99).
+**Current (10 Dec).** Released `v2026.12.09-2`: the issue #4 sound fix (R95) and RetroArch shaders (R96). After it: R97, R98 and R100 fixed. Open: the default renderer at 4K (R101). Done 10 Dec: the render copy runs one picture ahead on its own thread, default (identical pictures, one frame later), the 2D picture beside the GPU setup, the taskbar fixed; final visible run: eight flights 60.0, none over 33.4 ms, main p99 1.5 and worker p99 8.2 ms at most. Next: R102's dot swap, then a cheaper copy towards 120 and zero added latency; R94 and R95 need other people's hardware or word. The A3 scan spots are not pursued (R99).
 
 **Other open rows** in [owner-issues.md](owner-issues.md), adding no cost 4K/60 cannot carry. Prove each by "Picture correctness" and run `private/step6/gate.sh` alone. Review clips are headless.
 
