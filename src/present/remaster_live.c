@@ -2502,7 +2502,7 @@ int remaster_live_exec(remaster_live *r, machine_t *m, unsigned k)
         }
         {   /* F117_MODEL_LOG=MODEL,FROM (diagnostic): every request for that model, its position, and whether its faces follow (see k == 1) */
             static int want = -2; static unsigned long long from;
-            if (want == -2) { const char *e = getenv("F117_MODEL_LOG"); want = e ? atoi(e) : -2; const char *c = e ? strchr(e, ',') : NULL; from = c ? strtoull(c + 1, NULL, 0) : 0; }
+            if (want == -2) { const char *e = getenv("F117_MODEL_LOG"); want = e ? atoi(e) : -3; const char *c = e ? strchr(e, ',') : NULL; from = c ? strtoull(c + 1, NULL, 0) : 0; }   /* -3 unset (was -2, read again every call: 2.4% of the copy thread, 11 Dec) */
             if (want >= -1 && (want < 0 || r->model == (unsigned)want) && m->cpu.icount >= from)
                 fprintf(stderr, "[req] clock %llu model %u pos %d %d %d\n", (unsigned long long)m->cpu.icount, (unsigned)r->model, r->position[0], r->position[1], r->position[2]);
         }
