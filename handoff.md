@@ -1,52 +1,46 @@
 # Handoff
 
-## Current state: 11 December 2026, early (read first)
+## Current state: 11 December 2026, 22:45 (read first)
 
 **Limit this file to 10,000 characters** (`py tools/progress.py --title` warns). This section is the only current one: replace it, do not
 stack another above it. Older text stays in git: `git log -p -- handoff.md docs/archive`.
 
-Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it. See the [compositor audit](docs/gpu-compositor.md)
-for timings and the [margin audit](docs/wide-margin-audit.md) for wide-view evidence.
+Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it. Timings: [compositor audit](docs/gpu-compositor.md) "Step 4".
 
 **Phase 2 is complete.** P1 and P2v4 are 100.00% (`docs/p2v4-failures.tsv`). A fixture-only matched byte needs a reason in
 `docs/reference-reviewed.tsv`. After any change to matched code, refresh the census before trusting `--title`.
 
-**Released** `v2026.12.09-2` (latest): issue #4 (R95, needs the reporter's word), RetroArch presets (R96). On master since: R97, R98, R100.
+**Released** `v2026.12.09-2` (latest). On master since: R97, R98, R100, R101 copy cuts, R102, R103, R104.
 
-**R101, 4K/60 on the default path: met 10 Dec** (owner: 60, main and worker p99 at most 12 ms, lossless, at most one frame of latency; 120 later).
-Copy ahead is the default (`F117_COPY_AHEAD=0` off; guards pin it off, the gate's `ahead` check compares one picture later); the 2D picture is drawn
-beside the GPU setup (`F117_PICTURE_THREAD=0` off); the window is topmost while full screen and in front (`F117_FULLSCREEN_TOPMOST=0` off); the
-palette upload is 512-aligned (SDL's D3D12 made a buffer per unaligned upload: the 25-45 ms stall). Final visible `base13`: eight flights 60.0,
-one picture over 20.9 ms (airair 6.9207 G), taskbar on top 0 times. That picture (11 Dec): the main thread waits 9.2 ms for the copy at its
-~14 ms peak (far scenery 8.5 ms, 42,000 picks); fixed only by a cheaper copy. `F117_SLOW_FRAME_TRACE=1` prints the build's steps per pass.
-**Next: a cheaper copy** (far scenery first; 11 Dec: the sort runs beside the batch, about 1 ms off the peak, gate passed; no single hot step left, instancing is the big cut; gpu-compositor.md "Step 4") towards 120 and zero added latency; `F117_STAGE2`/`F117_PIPELINE` removal only with the owner's OK.
+**R101: 4K 60 is met in flight on all eight flights; 120 is the next goal.** Visible full screen, 11 Dec (`prof8`, counted after each seek):
+60.0 everywhere; seven flights longest 17.8-19.0 ms; secret: one 22.0 ms picture in flight at 8.412 G in the first of three runs (not in the two reruns) and a 33.7 ms one at the step out of 3D (8.466 G, like the 3D entry).
+The copy's peak is about 14 ms at airair 6.92 G; 120 allows 8.3. **Next, in order (owner, 11 Dec 22:31):** (1) a GPU timestamp check at 120
+on long2 and airair; (2) two render copies in flight at 120 Hz only (identical pictures, 16.7 ms latency, 60 Hz unchanged); (3) far-scenery
+instancing under a pixel tolerance only as the fallback. **The plan, the state to make per copy, the scripts and the dead ends:
+[docs/r101-120-plan.md](docs/r101-120-plan.md).** Copy cuts landed 11 Dec (gated, identical pictures): the pool at 12 threads (20f028fe),
+a per-call `getenv` read once (0199952f), the far scenery's placement records built and reordered on the pool (7befa16d, gate `r101prep`).
 
-**R102 (11 Dec, gate `r102glide` passed; owner to review the clips):** clean dot-to-model swap with a glide onto the model's drawn
-centre (`F117_AIR_SWAP`, `F117_AIR_SWAP_PX` 0, `F117_AIR_GLIDE` 30), precise far dots without the half pixel (`F117_FAR_AIR_PRECISE`),
-the half pixel off the weapon box and tracers (`F117_FINE_HALF_PIXEL=0` undoes). Projectiles have no gap. Clips and the box picture in ONShots
-(`20261211-0*`). Diagnostics: `F117_AIR_REC_LOG`, `F117_AIR_SWAP_LOG`, `F117_PROJ_SWAP_LOG`. Hidden runs: `D:/F117A-Scratch-Files/default4k-1209/hid.py`
-(`HID_SUB="old|new"` edits the ini, e.g. `presentation = original`).
-**GitHub #5 (no reply needed):** R103 fixed 11 Dec: DOSBox Pure's Sound Blaster takes ASOUND's DAC arm; ours had
-none, so the OPL arm played; `adlib-speech = dac` (default) decodes the levels to DAC samples (owner to listen, ONShots `20261211-023500-r103-*`). R104: zoomed-in map, the white triangle lost on the white nav line: read the matched
-colours and order first.
+**Measuring traps:** a replay's pictures before "replay seek done" are inline copies (copy ahead off): airair's "1.13% late" were all
+there (airair's seek ends at 5.4 G, long2's 10.8 G, secret's 8.1 G). Test exes need every `*.dxil` beside them; a run's first 2 s differ
+run to run; compare two runs of each build, alternating; fingerprints (`fp.sh`) only from sequential runs; never `start /wait` from Git Bash;
+ask before any visible run (screensaver off); no game runs during a gate.
 
-**Measuring traps:** test exes need every `*.dxil` beside them; replay stats start after "replay seek done"; a run's first 2 s of copies differ
-run to run; flights run at different MIPS (seek in game seconds); never `start /wait` from Git Bash; ask before any visible run (screensaver off).
-
+**Owner reviews pending (not blocking):** R102 fixed and confirmed; open: whether the HUD markers' fine point needs the half-pixel fix too.
+R103 speech louder (`adlib-speech = dac`); open: a level comparison against DOSBox, and Music/Effects/Speech volume settings (asked for).
+R104 map marker outline built (`map-marker-outline` 0-2, off; `map-marker` triangle or arrow); open: a picture for the owner.
 **Also open:** R93 and R94 await the owner (R94 needs testers' hardware); R98 not yet heard on a real sound device.
 
 **Baselines.** `dd47aec12ff0547b` is the required hash at 4.8 G (`guards.sh statehash`). Source `private/step6/gate_env.sh`
-(`+ F117_FLAT_UNSCALE=0` against older baselines) before guard checks. Gate: `private/step6/gate.sh NAME` (latest:
-`r102glide`, 11 Dec). Guard baselines include R47's fade for every far object (old: `*-prefade-20261210`). Run bash scripts with `C:/Program Files/Git/bin/bash.exe` (never WSL).
+(`+ F117_FLAT_UNSCALE=0` against older baselines) before guard checks. Gate: `private/step6/gate.sh NAME` (about 26 min; latest
+`r101prep`, 11 Dec). Run bash scripts with `C:/Program Files/Git/bin/bash.exe` (never WSL).
 
 **Hardware drawing is the default** (owner, 3 Dec); `F117_HW_RASTER=0` turns it off and the guards pin it off (exact compositor).
-**Renderer evidence** (`docs/renderer-audit.md`): R72 closed; precipitation likely absent. Replay each flight with
-its own sound setup (same file), and take the Original's picture before blaming Remastered:
-`D:/F117A-Scratch-Files/partb1203/o2.sh FLIGHT CLOCK original|enhanced|remastered TAG`.
+Copy ahead is the default (`F117_COPY_AHEAD=0` off). **Renderer evidence** (`docs/renderer-audit.md`): replay each flight with its own
+sound setup, and take the Original's picture before blaming Remastered: `D:/F117A-Scratch-Files/partb1203/o2.sh FLIGHT CLOCK original|enhanced|remastered TAG`.
 
 **Staging a view:** merge key records into a copy of `input.log` (Shift+F2: `K <clock> 2A`, `3C`, `BC`, `AA`), or `F117_POKE=CLOCK:43B86:8400` (long2 chase view).
 
-**The seven test flights** (`private/partb/flicker/scan.sh` has their clocks):
+**The eight test flights** (`private/partb/flicker/scan.sh` has clocks; `proftime8.py` has seeks and ends):
 
 | Name | Recording |
 |---|---|
@@ -57,6 +51,7 @@ its own sound setup (same file), and take the Original's picture before blaming 
 | busy | `session-20261015-203305` |
 | airair | `D:/F117A-Scratch-Files/route-sessions/airair_type7` |
 | secret | `D:/F117A-Scratch-Files/route-sessions/secret_airstrip_return` |
+| today | `session-20261203-103228` |
 
 ## Build and run
 
