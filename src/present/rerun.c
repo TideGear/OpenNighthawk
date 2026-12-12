@@ -1386,6 +1386,62 @@ static int far_scenery(machine_t *m)
     rerun_prof_mark(3);
     return rc;
 }
+/* The batch's inputs built, and after the batch put in the sorted order, on the copy's pool (11 Dec, R101 step 4): the same bytes as the loops on one
+ * thread (each place written once, from inputs no part writes), about 0.27 ms off the copy thread at airair's peak. F117_FAR_PREP_PAR=0: one thread. */
+typedef struct { const far_pick *picks; size_t n; uint16_t ds; const uint8_t *mem; const uint32_t *eye; rerun_native *spec; unsigned char *elig; int parts; } far_prep_job;
+static void far_prep_part(void *vj, int part)
+{
+    const far_prep_job *j = (const far_prep_job *)vj;
+    const size_t from = j->n * (size_t)part / (size_t)j->parts, to = j->n * (size_t)(part + 1) / (size_t)j->parts;
+    for (size_t k = from; k < to; k++) {
+        const far_pick *pk = &j->picks[k];
+        const far_inst *f = &g_inst[pk->idx];
+        rerun_native *spec = &j->spec[k];
+        j->elig[k] = !(pk->own && pk->defers);
+        const unsigned bank_idx = (pk->model & 0x7FFF) >> 8;
+        spec->bank = rd16(j->mem, j->ds, (uint16_t)(0xB78A + 2 * bank_idx));
+        spec->model = (uint16_t)(pk->model & 0x7F);
+        spec->pos[0] = (int16_t)(uint16_t)(pk->x - pk->ox);
+        spec->pos[1] = (int16_t)(uint16_t)(pk->z - pk->oz);
+        spec->pos[2] = (int16_t)(uint16_t)(0 - (uint16_t)(pk->y - pk->oy));
+        spec->darken = pk->darken; spec->darken_game = pk->darken_game; spec->level = pk->level; spec->shrink = 2 * (pk->level - f->ring);
+        spec->eye[0] = j->eye[0]; spec->eye[1] = j->eye[1]; spec->eye[2] = j->eye[2];
+        spec->world[0] = f->x; spec->world[1] = f->y; spec->world[2] = f->z;
+    }
+}
+static int far_prep_par_on(size_t n)
+{
+    static int on = -1;
+    if (on < 0) { const char *e = getenv("F117_FAR_PREP_PAR"); on = !(e && e[0] == '0'); }
+    return on && g_choose_par && g_choose_parts > 1 && n >= 4096;
+}
+typedef struct { const uint32_t *perm; size_t n; rerun_native *spec, *ts; unsigned char *elig, *took, *te, *tt; int parts, back; } far_perm_job;
+static void far_perm_part(void *vj, int part)
+{
+    const far_perm_job *j = (const far_perm_job *)vj;
+    const size_t from = j->n * (size_t)part / (size_t)j->parts, to = j->n * (size_t)(part + 1) / (size_t)j->parts;
+    if (!j->back) for (size_t k = from; k < to; k++) { j->ts[k] = j->spec[j->perm[k]]; j->te[k] = j->elig[j->perm[k]]; j->tt[k] = j->took[j->perm[k]]; }
+    else { memcpy(j->spec + from, j->ts + from, (to - from) * sizeof *j->ts); memcpy(j->elig + from, j->te + from, to - from); memcpy(j->took + from, j->tt + from, to - from); }
+}
+/* far_permute_batch on the pool: every place gathered first (reads only the old arrays), then copied back. */
+static int far_permute_batch_par(const uint32_t *perm, size_t n, rerun_native *spec, unsigned char *elig, unsigned char *took)
+{
+    if (!far_prep_par_on(n)) return far_permute_batch(perm, n, spec, elig, took);
+    static rerun_native *ts; static unsigned char *te, *tt; static size_t cap;
+    if (n > cap) {
+        rerun_native *a = (rerun_native *)realloc(ts, n * sizeof *a); if (a) ts = a;
+        unsigned char *b = (unsigned char *)realloc(te, n); if (b) te = b;
+        unsigned char *c = (unsigned char *)realloc(tt, n); if (c) tt = c;
+        if (!a || !b || !c) return 0;
+        cap = n;
+    }
+    far_perm_job j = { perm, n, spec, ts, elig, took, te, tt, g_choose_parts, 0 };
+    g_choose_par(far_perm_part, &j, j.parts);
+    j.back = 1;
+    g_choose_par(far_perm_part, &j, j.parts);
+    return 1;
+}
+
 static int far_scenery_body(machine_t *m)
 {
     cpu_t *c = &m->cpu;
@@ -1640,8 +1696,12 @@ static int far_scenery_body(machine_t *m)
                 bspec = (rerun_native *)malloc(bcap * sizeof *bspec); belig = (unsigned char *)malloc(bcap); btook = (unsigned char *)malloc(bcap);
                 if (!bspec || !belig || !btook) { free(bspec); free(belig); free(btook); bspec = NULL; belig = btook = NULL; bcap = 0; }
             }
+            if (bcap && far_prep_par_on(npick)) {
+                far_prep_job pj = { picks, npick, ds, m->mem, eye_long, bspec, belig, g_choose_parts };
+                g_choose_par(far_prep_part, &pj, pj.parts);
+            }
             if (bcap) {
-                for (size_t k = 0; k < npick; k++) {
+                for (size_t k = 0; k < npick && !far_prep_par_on(npick); k++) {
                     const far_pick *pk = &picks[k];
                     const far_inst *f = &g_inst[pk->idx];
                     rerun_native *spec = &bspec[k];
@@ -1668,7 +1728,7 @@ static int far_scenery_body(machine_t *m)
                 if (overlap) {
                     if (sj.ran) { sorted = sj.ok; sort_ms = sj.ms; }
                     /* the batch made the picks in their order before the sort: put its results in the sorted order, or drop them */
-                    if (batched && !(sj.ran && sj.ok && far_permute_batch(perm, npick, bspec, belig, btook) && remaster_live_native_permute(perm, npick))) batched = 0;                }
+                    if (batched && !(sj.ran && sj.ok && far_permute_batch_par(perm, npick, bspec, belig, btook) && remaster_live_native_permute(perm, npick))) batched = 0;                }
                 far_yield();
             }
         }
