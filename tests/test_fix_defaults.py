@@ -13,9 +13,9 @@ import sys
 import tempfile
 import unittest
 
-REPAIRS = {"D1", "D1TTL", "D1SLOT", "D1ACCEL", "D2", "D3", "D4", "D5", "D6", "D8", "D11", "D12", "D34", "Q7", "Q12", "Q14", "Q15", "Q16", "Q17", "Q18", "Q19", "Q20", "Q13a", "Q21", "Q22", "Q4", "Q13b", "D18", "Q23", "D101", "Q12b"}
+REPAIRS = {"D1", "D1TTL", "D1SLOT", "D1ACCEL", "D2", "D3", "D4", "D5", "D6", "D8", "D11", "D12", "D34", "Q7", "Q12", "Q14", "Q15", "Q16", "Q17", "Q18", "Q19", "Q20", "Q13a", "Q21", "Q22", "Q4", "Q13b", "D18", "Q23", "D101", "Q12b", "SEA"}
 OPTIONS = {"D1REAL", "D1PROX"}
-EXPLICIT = {"QUIZ", "SEA"}
+EXPLICIT = {"QUIZ"}
 APP = RUNNER = None
 
 
@@ -32,10 +32,12 @@ def enabled(exe, args, app=False):
 
 
 class DefaultsTests(unittest.TestCase):
-    def test_sea_is_opt_in(self):
+    def test_sea_follows_normal_repairs(self):
+        self.assertIn("SEA", enabled(APP, [], True))
+        self.assertNotIn("SEA", enabled(RUNNER, []))
         for exe in (APP, RUNNER):
-            self.assertNotIn("SEA", enabled(exe, [], exe == APP))
-            self.assertNotIn("SEA", enabled(exe, ["--fix", "all"], exe == APP))
+            self.assertNotIn("SEA", enabled(exe, ["--fix", "none"], exe == APP))
+            self.assertIn("SEA", enabled(exe, ["--fix", "all"], exe == APP))
             self.assertEqual(enabled(exe, ["--fix", "none", "--fix", "SEA"], exe == APP), {"SEA"})
 
     def test_original_presentation_overrides_a_remastered_config(self):

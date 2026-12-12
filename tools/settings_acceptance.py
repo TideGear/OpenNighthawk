@@ -128,7 +128,7 @@ def run(app, data, session, out, timeout=45):
             require(values.get("data")==str(data) and values.get("mt32-roms")=="kept-rom-folder","reset removed resource folders")
             require("--fix none" not in log,"reset restart retained a conflicting fixes override")
             defaults=dict(re.findall(r"\[settings-default-fix\] (\w+)=(\d)",log))
-            require(len(defaults)>30 and {key for key,value in defaults.items() if value=="0"}=={"QUIZ","SEA"}
+            require(len(defaults)>30 and {key for key,value in defaults.items() if value=="0"}=={"QUIZ"} and defaults.get("SEA")=="1"
                     and set(defaults.values())=={"0","1"},"reset fix-picker defaults disagree with normal-play policy")
         elif name=="cancel-reset":require(config.read_text()==text,"cancelled reset changed the file")
         elif name=="keys-remap":require(values.get("remap")=="Q:=,=:Q","Keys tab did not save the swapped binding")

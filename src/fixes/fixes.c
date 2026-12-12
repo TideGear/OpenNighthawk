@@ -1133,7 +1133,7 @@ static const struct { const char *id, *what; } FIXES[] = {
     { "D8", "the laser-guided bomb's guidance can flatten its dive: the 11.25-degree pitch clamp is skipped" },
     { "D3", "keypad digits answer SETUP's sound question with NumLock off, instead of quitting to DOS" },
     { "D6", "no terrain sector hides the player completely: a detection cover of 0 reads as the lowest nonzero cover" },
-    { "SEA", "OPTION (off unless named): close the green seam in Vietnam's open water" },
+    { "SEA", "close the green seam in Vietnam's open water" },
     { "QUIZ", "OPTION (off unless named): START's aircraft-identification quiz, the copy protection GOG's build skips" },
 };
 #define NFIXES (sizeof FIXES / sizeof FIXES[0])
@@ -1141,7 +1141,7 @@ static const struct { const char *id, *what; } FIXES[] = {
 static int g_on[NFIXES];
 
 /* Explicit options stay off under all and are cleared by none. */
-static int is_option(const char *id) { return !strcmp(id, "QUIZ") || !strcmp(id, "SEA"); }
+static int is_option(const char *id) { return !strcmp(id, "QUIZ"); }
 
 int fixes_default_enabled(const char *id)
 {
