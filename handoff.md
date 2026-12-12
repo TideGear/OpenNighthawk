@@ -12,11 +12,11 @@ Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it
 
 **Released** `v2026.12.09-2` (latest). On master since: R97, R98, R100, R101 copy cuts, R102, R103, R104.
 
-**12 Dec.** R105 Vietnam sea strip reproduced in both renderers. Opt in with SEA under Custom fixes. See docs/bugs.md and ONShots 20261212-R105-Airair-SEA.png. Awaiting owner review. R101 full-screen recheck found zero misses on six flights including Secret, five on Runway and one on Long2 during profiler readback. See [recording details](docs/gpu-compositor.md#11-december-full-screen-check). Keep counting every interval after the first 3D picture.
+**12 Dec.** R105 Vietnam sea strip reproduced in both renderers. SEA enabled in Recommended. QUIZ alone remains off. See docs/bugs.md and ONShots 20261212-R105-Airair-SEA.png. Owner approved 12 Dec. R101 full-screen recheck found zero misses on six flights including Secret, five on Runway and one on Long2 during profiler readback. See [recording details](docs/gpu-compositor.md#11-december-full-screen-check). Keep counting every interval after the first 3D picture.
 
 **R101: all eight averaged 60 fps. Isolated hitches under investigation.** Visible full screen, 11 Dec (`prof8`, old five-second warm-up exclusion):
 60.0 everywhere; seven flights longest 17.8-19.0 ms; secret: one 22.0 ms picture in flight at 8.412 G in the first of three runs (not in the two reruns) and a 33.7 ms one at the step out of 3D (8.466 G, like the 3D entry).
-**Next (owner, 11 Dec).** Use [the benchmark](docs/frame-benchmark.md) for 60/120 Hz. Investigate Secret at 8412332874 in prof8, including worker frame 4269 and its 21.1019 ms fence wait. Verify the association before assigning cause. Recheck all eight flights. Only the 2D-to-3D transition gets a hitch allowance. Count all 3D play including warm-up. Then audit R102 HUD alignment, compare R103 speech with DOSBox and add independent Music, Effects and Speech settings. Defer the [120 optimization plan](docs/r101-120-plan.md) until these are complete. The proposed 16.7 ms buffering delay is theoretical.
+**Next (12 Dec).** Runway step 3 to 4 now keeps distant scenery and takes 15.71 ms. Eight earlier misses remain after the first picture. Retest all eight with the [benchmark](docs/frame-benchmark.md). Secret did not repeat visibly. Hidden fence delays exceed GPU spans, cause unresolved. Then R102 marker audit, R103 DOSBox balance and independent volumes before 120 optimization.
 
 Copy cuts landed 11 Dec (gated, identical pictures): the pool at 12 threads (20f028fe),
 a per-call `getenv` read once (0199952f), the far scenery's placement records built and reordered on the pool (7befa16d, gate `r101prep`).

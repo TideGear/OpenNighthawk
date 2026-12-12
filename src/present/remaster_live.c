@@ -268,6 +268,26 @@ void remaster_live_copy_begin(remaster_live *r)
     r->hud_at = -1;
 }
 
+static void stage_frame(remaster_live *r)
+{
+    remaster_frame tmp = r->staged; r->staged = r->frame; r->frame = tmp;
+    memcpy(r->staged_band, r->band_rec, sizeof r->staged_band);
+    r->staged_have_band = r->have_band; r->have_staged = r->staged.n > 0;
+    memcpy(r->staged_cam, r->cam_rec, sizeof r->staged_cam); r->staged_have_cam = r->have_cam;
+    memcpy(r->staged_eye, r->eye, sizeof r->eye); r->staged_height = r->height; r->staged_forward = r->forward;
+    r->staged_complete = r->frame_complete;
+    r->staged_projectiles = r->frame_projectiles;
+    memcpy(r->staged_origin, r->origin, sizeof r->origin); memcpy(r->staged_window, r->window, sizeof r->window);
+    r->staged_hud_at = r->hud_at; r->staged_hud_set = 1;
+}
+
+int remaster_live_end_hold(remaster_live *r)
+{
+    if (!r || !r->deferred || !r->copy_open || r->camera_mfd || !r->frame.n || r->hud_at < 0 || !r->have_band) return 0;
+    stage_frame(r);
+    return r->have_staged;
+}
+
 void remaster_live_set_deferred(remaster_live *r, int on) { if (r) r->deferred = on != 0; }
 
 /* Deferred mode: make the copy's finished frame the one a composite uses, exactly as the end of a copy did without deferral (a copy that completed
@@ -2726,15 +2746,7 @@ int remaster_live_exec(remaster_live *r, machine_t *m, unsigned k)
             }
         }
         if (!r->camera_mfd && r->deferred) {    /* the completed frame is staged: the main thread commits it when the worker is idle */
-            remaster_frame tmp = r->staged; r->staged = r->frame; r->frame = tmp;
-            memcpy(r->staged_band, r->band_rec, sizeof r->staged_band);
-            r->staged_have_band = r->have_band; r->have_staged = r->staged.n > 0;
-            memcpy(r->staged_cam, r->cam_rec, sizeof r->staged_cam); r->staged_have_cam = r->have_cam;
-            memcpy(r->staged_eye, r->eye, sizeof r->eye); r->staged_height = r->height; r->staged_forward = r->forward;
-            r->staged_complete = r->frame_complete;
-            r->staged_projectiles = r->frame_projectiles;
-            memcpy(r->staged_origin, r->origin, sizeof r->origin); memcpy(r->staged_window, r->window, sizeof r->window);
-            r->staged_hud_at = r->hud_at; r->staged_hud_set = 1;
+            stage_frame(r);
         } else if (!r->camera_mfd) {            /* the completed frame becomes the one a composite uses */
             remaster_frame tmp = r->done; r->done = r->frame; r->frame = tmp;
             memcpy(r->done_band, r->band_rec, sizeof r->done_band);

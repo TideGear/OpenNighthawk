@@ -59,10 +59,10 @@ int main(void)
         }
         remaster_live_free(r);
     }
-    for (int mode = 0; mode < 3; mode++) {
+    for (int mode = 0; mode < 4; mode++) {
         remaster_live *r = remaster_live_new(320, 200);
         CHECK(r);
-        remaster_live_set_deferred(r, mode == 2);
+        remaster_live_set_deferred(r, mode >= 2);
         if (mode) remaster_live_copy_begin(r);
         put(ds, 0x4070, 0x1100, 2);
         put(stack, 0x102, 0x1000, 2);
@@ -71,6 +71,16 @@ int main(void)
         remaster_live_exec(r, m, 0);
         remaster_live_exec(r, m, 1);
         CHECK(remaster_live_prims(r) == 2);
+        CHECK(!remaster_live_end_hold(r)); /* not yet through the HUD */
+        if (mode == 3) {
+            remaster_live_exec(r, m, 3);
+            CHECK(remaster_live_end_hold(r));
+            remaster_live_commit(r);
+            CHECK(remaster_live_done_prims(r) == 2);
+            CHECK(!remaster_live_end_hold(r));
+            remaster_live_free(r);
+            continue;
+        }
         put(stack, 0x102, 0x1100, 2);
         remaster_live_exec(r, m, 2); /* finish the main view and begin the camera MFD */
         for (int i = 0; i < 2; i++) {
@@ -78,6 +88,7 @@ int main(void)
             remaster_live_exec(r, m, 1);
         }
         CHECK(remaster_live_prims(r) == 4);
+        CHECK(!remaster_live_end_hold(r)); /* never publish the camera MFD */
         put(stack, 0x102, 0x1000, 2);
         remaster_live_exec(r, m, 2); /* finish the MFD */
         remaster_live_commit(r);

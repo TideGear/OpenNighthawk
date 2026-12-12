@@ -21,6 +21,7 @@ typedef struct {
     uint8_t  *mem;           /* MEM_SIZE bytes, or NULL */
     void     *fix_pending;   /* the fixes' host state at the same moment */
     int       valid;
+    int       held;          /* drawfeed closed this presented frame during a blocking wait */
 } rerun_snap;
 
 typedef struct {
@@ -130,6 +131,7 @@ typedef struct {
     /* native_batch again for the picks flagged in elig only, after the game has placed a pick itself (which can refresh that model's template, so that picks the first batch declined as
      * stale can now be made exactly as native would): the picks not flagged keep their results. NULL: the host has none. */
     int  (*native_rebatch)(void *user, machine_t *m, const rerun_native *spec, const unsigned char *elig, size_t n, unsigned char *took);
+    int (*end_hold)(void *user);  /* finish an already drawn main view without starting another */
 } rerun_collector;
 void rerun_set_collector(const rerun_collector *c);   /* NULL clears it */
 /* The copies' view widened to this percent (100 = the game's own): the cull's side planes only, in the copy only. */

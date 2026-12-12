@@ -109,6 +109,7 @@ struct gpu_compose {
     SDL_GPUTransferBuffer *tgt_down;
     SDL_GPUFence *warmup_fence;
     int warmup_done;
+    int first_submitted;
     gset set[GSETS];
     Uint32 pix_cap;
     int said;
@@ -2703,7 +2704,11 @@ int gpu_compose_finish(gpu_compose *g, const uint8_t *src, const uint8_t *tag, c
 #else
     const int profiling_sync = 0;
 #endif
-    if (lazy && !wide_out && !profiling_sync && g->targets[0]) {
+    /* Finish the first picture while the loading screen is still up.
+     * Otherwise the second worker job pays the entire cold fence wait. */
+    const int cold = !g->first_submitted;
+    g->first_submitted = 1;
+    if (lazy && !cold && !wide_out && !profiling_sync && g->targets[0]) {
         /* Nothing reads this picture back on the CPU: the queue orders the renderer's draw after it, and the set waits for this fence before its next use. */
         GS(g)->lazy_fence = fence;
         GS(g)->wait_ms = 0.0;

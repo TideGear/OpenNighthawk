@@ -225,6 +225,7 @@ int drawfeed_flush_stale(drawfeed *f, uint64_t icount, uint64_t max_age)
     if (icount - f->presented_at < max_age) return 0;
     drawfeed_frame *fr = open_frame(f);
     if (!fr->phases) return 0;
+    if (fr->have_compose) fr->snap.held = 1;
     close_open_frame(f, icount);
     f->just_flushed = 1;
     return 1;

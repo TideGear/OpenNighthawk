@@ -77,11 +77,15 @@ static void static_hold_and_flush(void)
     drawfeed_set_rerun(&feed);
     const int32_t d44[5] = { 44, 64000, 0xA000, 0xA000, 0 };
     feed.obs.frame_phase(feed.obs.user, 1000000);
+    feed.frame[feed.open].have_compose = 1;
     feed.obs.prim(feed.obs.user, 1001000, 'D', d44, 5);
     CHECK(feed.count == 0 && feed.presented == 1);
     CHECK(drawfeed_flush_stale(&feed, 1001000 + m.ips / 16, m.ips / 8) == 0);
     CHECK(drawfeed_flush_stale(&feed, 1001000 + m.ips / 8, m.ips / 8) == 1);
     CHECK(feed.count == 1 && feed.presented == 0 && feed.just_flushed == 1);
+    CHECK(feed.frame[feed.head].snap.held);
+    rerun_snap_swap(&feed.frame[feed.head].snap, &feed.next_snap);
+    CHECK(feed.next_snap.held && !feed.frame[feed.head].snap.held);
     feed.obs.frame_phase(feed.obs.user, 1001000 + m.ips);
     CHECK(feed.just_flushed == 0);
     drawfeed_free(&feed);

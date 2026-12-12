@@ -29,6 +29,7 @@ void rerun_snap_take(rerun_snap *s, const machine_t *m)
     s->m = *m;
     memcpy(s->mem, m->mem, MEM_SIZE);
     fixes_pending_save(s->fix_pending);
+    s->held = 0;
     s->valid = 1;
 }
 
@@ -46,6 +47,7 @@ void rerun_snap_swap(rerun_snap *a, rerun_snap *b)
     uint8_t *mem = a->mem; a->mem = b->mem; b->mem = mem;
     void *fix_pending = a->fix_pending; a->fix_pending = b->fix_pending; b->fix_pending = fix_pending;
     const int valid = a->valid; a->valid = b->valid; b->valid = valid;
+    const int held = a->held; a->held = b->held; b->held = held;
 }
 
 void rerun_list_free(rerun_list *l)
@@ -59,6 +61,8 @@ void rerun_list_free(rerun_list *l)
 
 static rerun_list *g_out;
 static int g_done;            /* the frame closed: a phase after the present */
+static int g_end_at_present;
+static rerun_collector g_collector;
 
 static void append(char kind, uint64_t icount, const int32_t *v, int n)
 {
@@ -78,7 +82,10 @@ static void append(char kind, uint64_t icount, const int32_t *v, int n)
     p[0] = kind; p[1] = n; p[2] = (int32_t)(uint32_t)icount; p[3] = (int32_t)(uint32_t)(icount >> 32);
     if (n) memcpy(p + 4, v, (size_t)n * sizeof *v);
     g_out->nvals = need;
-    if (kind == 'D' && n >= 1 && v[0] == 44) g_out->presented = 1;
+    if (kind == 'D' && n >= 1 && v[0] == 44) {
+        g_out->presented = 1;
+        if (g_end_at_present && g_collector.end_hold && g_collector.end_hold(g_collector.user)) g_done = 1;
+    }
 }
 
 static void on_vertex(void *u, uint64_t icount, const int32_t xf[3], const int32_t px[2], int range, uint16_t xf_at, uint16_t px_at)
@@ -542,7 +549,6 @@ int rerun_draw_projectiles(const rerun_snap *a, const rerun_snap *b, double t,
     return result == RUN_TRAP;
 }
 
-static rerun_collector g_collector;
 void rerun_set_collector(const rerun_collector *c)
 {
     if (c) g_collector = *c; else memset(&g_collector, 0, sizeof g_collector);
@@ -3763,6 +3769,11 @@ int rerun_step_scene(uint64_t budget_ns)
 int rerun_draw(const rerun_snap *a, const rerun_snap *b, double t, rerun_list *out, int check)
 {
     if (!rerun_begin(a, b, t, out, check)) return 0;
+    /* The feed already closed this picture at a blocking hold. Waiting for
+     * the next phase here would exhaust the copy budget and drop the scene. */
+    g_end_at_present = a->held && b && b->valid &&
+        b->m.cpu.icount > g_job.limit;
     while (!rerun_step(~0ull)) {}
+    g_end_at_present = 0;
     return g_job.ok;
 }

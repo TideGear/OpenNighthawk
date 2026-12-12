@@ -727,6 +727,7 @@ static void s2_warmup(void)
     if (!g_s2.proj_scene) g_s2.proj_scene = remaster_live_new(960, 720);
 }
 static void copy_begin(void *user) { (void)user; if (COLL()) remaster_live_copy_begin(COLL()); }
+static int copy_end_hold(void *user) { (void)user; return remaster_live_end_hold(COLL()); }
 static int copy_exec(void *user, machine_t *m, unsigned index)
 {
     (void)user;
@@ -2421,7 +2422,7 @@ static void app_module_load(void *user, machine_t *m, const char *name, const ui
                     m->exec_hook[g_marker_hook].ip = 0xB5DC;
                 } else fprintf(stderr, "[marker] no slot for the read-only projection watch\n");
             }
-            static const rerun_collector coll = { copy_begin, copy_exec, NULL, NULL, copy_native, copy_placement_return, copy_native_batch, copy_native_commit, copy_overlay_dot, copy_overlay_rect, copy_overlay_line, copy_native_commit_range, copy_far_air_dot, copy_native_rebatch };
+            static const rerun_collector coll = { copy_begin, copy_exec, NULL, NULL, copy_native, copy_placement_return, copy_native_batch, copy_native_commit, copy_overlay_dot, copy_overlay_rect, copy_overlay_line, copy_native_commit_range, copy_far_air_dot, copy_native_rebatch, copy_end_hold };
             if (g_rlive && !g_rlive_copy) {                 /* the copies' collector: the same watched entries (the snapshot keeps the table) */
                 g_rlive_copy = remaster_live_new(960, 720);
                 if (getenv("F117_STAGE2")) g_s2.scene = remaster_live_new(960, 720);   /* Stage 2: the sliced scene copies' own instance (not deferred: its done frame is cloned at once) */
@@ -3766,7 +3767,8 @@ int main(int argc, char **argv)
             if (g_s2.scene) s2_warmup();
             const char *collect_env = getenv("F117_COLLECT_THREAD");
             if (g_pwx.thread && (collect_env ? atoi(collect_env) != 0 : 1) && g_replay == 2) {   /* the replay of each closed frame on a helper thread, on by default since 10 Dec (R101: it took 4.4 ms off every fourth pass of the main thread; F117_COLLECT_THREAD=0 turns it off); sync (a fixed cadence) keeps the results independent of timing */
-                const int sync = getenv("F117_REPLAY_FIXED_CADENCE") != NULL;
+                const int sync = getenv("F117_REPLAY_FIXED_CADENCE") != NULL ||
+                                 getenv("F117_REPLAY_FIXED_HZ") != NULL;
                 if (drawlive_collector_start(&g_live, &g_feed, sync, &g_collector_ops)) fprintf(stderr, "[collector] on%s: closed frames are replayed on a helper thread\n", sync ? " (synchronised)" : "");
             }
             if (g_pwx.thread) g_live.defer_release = 1;   /* the oldest step is released after the loop has waited for the worker */
