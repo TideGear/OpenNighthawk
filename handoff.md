@@ -14,10 +14,9 @@ Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it
 
 **R101: 4K 60 is met in flight on all eight flights; 120 is the next goal.** Visible full screen, 11 Dec (`prof8`, counted after each seek):
 60.0 everywhere; seven flights longest 17.8-19.0 ms; secret: one 22.0 ms picture in flight at 8.412 G in the first of three runs (not in the two reruns) and a 33.7 ms one at the step out of 3D (8.466 G, like the 3D entry).
-The copy's peak is about 14 ms at airair 6.92 G; 120 allows 8.3. **Next, in order (owner, 11 Dec 22:31):** (1) a GPU timestamp check at 120
-on long2 and airair; (2) two render copies in flight at 120 Hz only (identical pictures, 16.7 ms latency, 60 Hz unchanged); (3) far-scenery
-instancing under a pixel tolerance only as the fallback. **The plan, the state to make per copy, the scripts and the dead ends:
-[docs/r101-120-plan.md](docs/r101-120-plan.md).** Copy cuts landed 11 Dec (gated, identical pictures): the pool at 12 threads (20f028fe),
+**Next (owner, 11 Dec).** Build one benchmark for 60/120 Hz. Investigate Secret at 8412332874 in prof8, including worker frame 4269 and its 21.1019 ms fence wait. Verify the association before assigning cause. Recheck all eight flights. Then audit R102 HUD alignment, compare R103 speech with DOSBox and add independent Music, Effects and Speech settings. Defer the [120 optimization plan](docs/r101-120-plan.md) until these are complete. The proposed 16.7 ms buffering delay is theoretical.
+
+Copy cuts landed 11 Dec (gated, identical pictures): the pool at 12 threads (20f028fe),
 a per-call `getenv` read once (0199952f), the far scenery's placement records built and reordered on the pool (7befa16d, gate `r101prep`).
 
 **Measuring traps:** a replay's pictures before "replay seek done" are inline copies (copy ahead off): airair's "1.13% late" were all
@@ -25,10 +24,7 @@ there (airair's seek ends at 5.4 G, long2's 10.8 G, secret's 8.1 G). Test exes n
 run to run; compare two runs of each build, alternating; fingerprints (`fp.sh`) only from sequential runs; never `start /wait` from Git Bash;
 ask before any visible run (screensaver off); no game runs during a gate.
 
-**Owner reviews pending (not blocking):** R102 fixed and confirmed; open: whether the HUD markers' fine point needs the half-pixel fix too.
-R103 speech louder (`adlib-speech = dac`); open: a level comparison against DOSBox, and Music/Effects/Speech volume settings (asked for).
-R104 map marker outline built (`map-marker-outline` 0-2, off; `map-marker` triangle or arrow); open: a picture for the owner.
-**Also open:** R93 and R94 await the owner (R94 needs testers' hardware); R98 not yet heard on a real sound device.
+**Reviews.** R93 and R104 approved. R102 dot swap approved, remaining HUD markers need checking. R103 DAC speech is louder, reference balance unverified. R94 awaits hardware, R95 reporter confirmation, R97 owner check and R98 listening on real hardware.
 
 **Baselines.** `dd47aec12ff0547b` is the required hash at 4.8 G (`guards.sh statehash`). Source `private/step6/gate_env.sh`
 (`+ F117_FLAT_UNSCALE=0` against older baselines) before guard checks. Gate: `private/step6/gate.sh NAME` (about 26 min; latest
