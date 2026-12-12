@@ -69,6 +69,7 @@ typedef struct {
     hud_map   map;                /* the map arrow's state ('m'), while map_valid */
     int       map_valid;
     int       marks;              /* the map record draws moving marks, including the arrow */
+    struct { int32_t seg; int colour; double x, y, hdg; } tri[2];   /* R104: the triangle last drawn on each display page (colour 0: none), drawn again over the legs drawn straight onto it */
     /* what the HUD did, for reports */
     uint64_t  passes, drawn, no_ticks, no_font, no_page, mismatched, replaced, kept, unsupported, leaked, panel_replaced;
     uint64_t  panel_passes, panel_drawn, panel_missed, panel_no_art, art_changed, map_drawn, map_kept;

@@ -331,6 +331,37 @@ void hud_overlay_map_marker_size(int percent) { g_marker_size = percent < 25 ? 2
 void hud_overlay_map_marker_angle(int degrees) { g_marker_angle = degrees < 10 ? 10 : degrees > 120 ? 120 : degrees; }
 void hud_overlay_map_marker_outline(double game_pixels) { g_marker_outline = game_pixels < 0 ? 0 : game_pixels > 4 ? 4 : game_pixels; }
 
+/* R104 (owner 11 Dec): the outline's colour is set in RGB, black by default. The fine picture holds palette entries, so the entry nearest
+ * the colour in the presented frame's palette is drawn (owner's choice: it then fades with the cockpit). Ties go to the lowest entry, so
+ * black is entry 0 whenever entry 0 is black, as before the setting. Worked out on the main thread when the palette or the colour changes;
+ * the replay reads one int. */
+static uint32_t g_outline_rgb;
+static uint8_t g_outline_pal[768];
+static int g_outline_have_pal;
+static volatile int g_outline_index;
+static void outline_pick(void)
+{
+    if (!g_outline_have_pal) return;
+    const int r = (int)(g_outline_rgb >> 16 & 255), g = (int)(g_outline_rgb >> 8 & 255), b = (int)(g_outline_rgb & 255);
+    long best = -1;
+    int at = 0;
+    for (int i = 0; i < 256; i++) {
+        const uint8_t *p = &g_outline_pal[i * 3];
+        const int dr = (p[0] << 2 | p[0] >> 4) - r, dg = (p[1] << 2 | p[1] >> 4) - g, db = (p[2] << 2 | p[2] >> 4) - b;
+        const long e = 2L * dr * dr + 4L * dg * dg + 3L * db * db;
+        if (best < 0 || e < best) { best = e; at = i; }
+    }
+    g_outline_index = at;
+}
+void hud_overlay_map_marker_outline_colour(uint32_t rgb) { g_outline_rgb = rgb & 0xFFFFFFu; outline_pick(); }
+void hud_overlay_note_palette(const uint8_t *dac)
+{
+    if (!dac || (g_outline_have_pal && !memcmp(g_outline_pal, dac, sizeof g_outline_pal))) return;
+    memcpy(g_outline_pal, dac, sizeof g_outline_pal);
+    g_outline_have_pal = 1;
+    outline_pick();
+}
+
 void hud_overlay_map_triangle(int on)
 {
     const char *e = getenv("F117_MAP_TRIANGLE");
@@ -358,7 +389,7 @@ static void fill_map_triangle(const canvas *c, const double x[3], const double y
 }
 
 /* R104 (GitHub #5, owner 11 Dec): zoomed in, the route's first leg is drawn white (pen 0Fh, VGAME 09216) and the triangle, white too, was lost on it, in
- * the original as well. With g_marker_outline above 0 the triangle is drawn over a dark one (palette 0, black) whose every edge lies that many game pixels
+ * the original as well. With g_marker_outline above 0 the triangle is drawn over another (g_outline_index: black by default) whose every edge lies that many game pixels
  * further out, so the band is as wide along each edge and the corners stay sharp (owner, 14:42). The offset is taken in fine pixels, as they are shown:
  * the triangle scaled about its incentre by (inradius + band) / inradius. */
 static void fill_map_outline(const canvas *c, const double x[3], const double y[3], double band, int colour, int cl, int ct, int cr, int cb)
@@ -385,7 +416,7 @@ static void draw_map_triangle(const canvas *c, double cx, double cy, double hdg,
         x[k] = (cx + shape[k][0] * cs + shape[k][1] * sn) * N;
         y[k] = (cy + (shape[k][0] * sn - shape[k][1] * cs) / 1.2) * N;
     }
-    if (g_marker_outline > 0) fill_map_outline(c, x, y, g_marker_outline * N, 0, cl, ct, cr, cb);
+    if (g_marker_outline > 0) fill_map_outline(c, x, y, g_marker_outline * N, g_outline_index, cl, ct, cr, cb);
     fill_map_triangle(c, x, y, colour, cl, ct, cr, cb);
 }
 
@@ -432,7 +463,7 @@ static void draw_map_arc(const canvas *c, const int32_t *q, int width, int cl, i
 
 /* Every moving mark on the cockpit map, on the display, in the order the game draws them, the player's marker last.
  * A dot covers the cells of its position rounded down, so on average it starts half a cell before the position. */
-static void draw_map_marks(drawlist *d, const int32_t *v, int n)
+static void draw_map_marks(drawlist *d, char kind, const int32_t *v, int n)
 {
     if (n < MW_HEAD || v[MW_COUNT] < 0 || n < MW_HEAD + MM_N * v[MW_COUNT]) return;
     drawlist_page *p = drawlist_page_of(d, (uint16_t)v[MW_SEG]);
@@ -456,10 +487,22 @@ static void draw_map_marks(drawlist *d, const int32_t *v, int n)
         map_marks_screen(v, q[MM_X1] / 256.0, q[MM_Y1] / 256.0, &x1, &y1);
         thick_line(&c, x0 * N, y0 * N, x1 * N, y1 * N, d->line_width ? d->line_width : N, q[MM_COLOUR], cl, ct, cr, cb);
     }
+    /* R104 (owner 11 Dec): the triangle stays on top. The legs and arcs of an arcs record are drawn straight onto the display, over the map
+     * the page already shows, whose triangle they crossed (the route's white first leg broke its outline): that triangle is drawn again after them. */
+    hud_ov *o = &d->hud;
+    int slot = o->tri[0].colour && o->tri[0].seg == v[MW_SEG] ? 0 : o->tri[1].colour && o->tri[1].seg == v[MW_SEG] ? 1 : -1;
+    if (kind == MAP_ARCS_RECORD) {
+        if (slot >= 0) draw_map_triangle(&c, o->tri[slot].x, o->tri[slot].y, o->tri[slot].hdg, o->tri[slot].colour);
+        return;
+    }
+    if (slot < 0) slot = !o->tri[0].colour ? 0 : 1;
+    o->tri[slot].seg = v[MW_SEG];
+    o->tri[slot].colour = v[MW_COLOUR];
     if (v[MW_COLOUR]) {
         double x, y;
         map_marks_screen(v, v[MW_X] / 256.0, v[MW_Y] / 256.0, &x, &y);
         draw_map_triangle(&c, x, y, v[MW_HDG] / 256.0, v[MW_COLOUR]);
+        o->tri[slot].x = x; o->tri[slot].y = y; o->tri[slot].hdg = v[MW_HDG] / 256.0;
     }
 }
 
@@ -467,8 +510,8 @@ int hud_overlay_hook(drawlist *d, char kind, const int32_t *v, int n)
 {
     hud_ov *o = &d->hud;
     const int marks = g_map_triangle && d->n > 1 && hud_overlay_enabled();
-    if (marks && kind == MAP_MARKS_RECORD) { o->marks = 1; draw_map_marks(d, v, n); return 1; }
-    if (marks && kind == MAP_ARCS_RECORD) { draw_map_marks(d, v, n); return 1; }
+    if (marks && kind == MAP_MARKS_RECORD) { o->marks = 1; draw_map_marks(d, kind, v, n); return 1; }
+    if (marks && kind == MAP_ARCS_RECORD) { draw_map_marks(d, kind, v, n); return 1; }
     if (marks && kind == 'N' && n == 8 && v[7] == MAP_MARK_LINE_MAGIC) { run_without_fine(d, kind, v, n); return 1; }
     switch (kind) {
     case 'P':

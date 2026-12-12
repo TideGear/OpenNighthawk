@@ -33,6 +33,8 @@ void hud_overlay_map_triangle(int on);
 void hud_overlay_map_marker_size(int percent);
 void hud_overlay_map_marker_angle(int degrees);
 void hud_overlay_map_marker_outline(double game_pixels);   /* R104: the dark outline round it, in game pixels (0 none) */
+void hud_overlay_map_marker_outline_colour(uint32_t rgb);  /* R104: its colour, 0xRRGGBB (black by default); the nearest of the game's palette is drawn */
+void hud_overlay_note_palette(const uint8_t *dac);          /* the presented frame's 768 six-bit DAC bytes, for that nearest colour (the main thread) */
 
 /* What the HUD did on this replay: HUD passes seen, passes drawn from state, passes left on the original
  * path (no driver tick table, no font yet, no page), records that left the prediction, records replaced and

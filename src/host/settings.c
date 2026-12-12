@@ -36,6 +36,7 @@ static const char *const C_FAR_LIGHT[] = { "original", "perspective", NULL };
 static const char *const C_MARK_SIZE[] = { "50", "75", "100", "125", "150", "200", "250", "300", NULL };
 static const char *const C_MARKER[] = { "triangle", "original", NULL };
 static const char *const C_MARK_OUTLINE[] = { "0", "0.25", "0.5", "0.75", "1", "1.5", "2", NULL };
+static const char *const C_MARK_OUTLINE_RGB[] = { "000000", "FFFFFF", "FF0000", "FFFF00", "00FF00", "00FFFF", "0000FF", "FF00FF", NULL };   /* black, white, red, yellow, green, cyan, blue, magenta */
 static const char *const C_MARK_ANGLE[] = { "20", "25", "30", "35", "40", "45", "50", "55", "60", "70", NULL };
 static const char *const C_COLOURBLIND[] = { "off", "protanopia", "deuteranopia", "tritanopia", NULL };
 static const char *const C_CRT_STR[] = { "0", "25", "50", "75", "100", NULL };
@@ -96,6 +97,7 @@ static const setting_def DEFS[] = {
     { "map-marker-size", "Map marker size %", C_MARK_SIZE, 2, 1 },     /* Remastered: the aircraft on the moving map; applied at once */
     { "map-marker-angle", "Map marker angle", C_MARK_ANGLE, 4, 1 },
     { "map-marker-outline", "Map marker outline", C_MARK_OUTLINE, 0, 1 },     /* Remastered (R104): the triangle's dark outline in game pixels; applied at once */
+    { "map-marker-outline-colour", "Map outline colour", C_MARK_OUTLINE_RGB, 0, 1 },     /* Remastered (R104): RRGGBB, any hex from the file or command line; black by default; applied at once */
     { "remaster-view", "Remastered view", C_VIEW,         0, 1 },     /* Remastered: wide (fills a wide window) or 4:3 (the original's framing); applied at once */
     { "pick-order", "Far object order", C_PICKORD,    0, 1 },     /* Remastered: exact (the game's own order) or fast (cheaper by about 0.65 ms a frame); applied at once */     /* Remastered: how far the small dark ground dots are drawn; applied at once */
     { "present-scale", "Picture detail",  C_PSCALE,       0, 0 },     /* fine pixels per original pixel; auto fits the display */
@@ -157,6 +159,7 @@ const char *settings_description(const char *key)
         { "map-marker", "Remastered only: your aircraft on the cockpit map. Triangle draws a smooth triangle along your heading; Original keeps the game's small arrow. The size, angle and outline settings apply to the triangle." },
         { "map-marker-size", "Remastered only: the size of your aircraft's triangle on the cockpit map. 100 is as long as the original's marker." },
         { "map-marker-outline", "Remastered only: a dark outline round your aircraft's triangle on the cockpit map, so it stays visible on the white route line when zoomed in. In game pixels; 0 (the default) is none." },
+        { "map-marker-outline-colour", "Remastered only: the outline's colour as RRGGBB hex, black (000000) by default. Any hex works in the settings file; the nearest of the game's colours is drawn." },
         { "map-marker-angle", "Remastered only: the angle at the nose of your aircraft's triangle on the cockpit map, in degrees. Smaller is thinner; 40 is closest to the original's marker." },
         { "remaster-view", "Remastered only: Wide fills a wide window with a wider view of the world; 4:3 keeps the original's framing, with black bars at the sides. Both redraw the picture without the original's road and coastline jitter." },
         { "dot-distance", "Remastered only: how far the small dark dots that add detail to plain ground are drawn. Original keeps the game's reach; each step reaches one scale coarser, up to Maximum. Far lights and buildings follow Draw distance." },
@@ -213,7 +216,7 @@ int settings_group(const char *key)
     static const char *const audio[] = { "sound", "music-source", "sound-source", "roland", "adlib-effects", "speaker", "adlib-speech", "opl", NULL };
     static const char *const video[] = { "presentation", "scale", "fullscreen", "no-aspect", "remaster-view", "present-scale", "present-line-width", "present-age", NULL };
     static const char *const filters[] = { "crt", "crt-scanlines", "crt-lines", "crt-beam", "crt-mask", "crt-mask-type", "crt-brightness", "crt-glow", "crt-curve", "colourblind", NULL };
-    static const char *const world[] = { "draw-distance", "dot-distance", "model-detail", "far-light-size", "pick-order", "map-marker", "map-marker-size", "map-marker-angle", "map-marker-outline", NULL };
+    static const char *const world[] = { "draw-distance", "dot-distance", "model-detail", "far-light-size", "pick-order", "map-marker", "map-marker-size", "map-marker-angle", "map-marker-outline", "map-marker-outline-colour", NULL };
     static const char *const text[] = { "subtitles", "subtitle-size", "subtitle-position", "screenshot-note", NULL };
     for (int i = 0; video[i]; ++i) if (!strcmp(key, video[i])) return SETTINGS_VIDEO;
     for (int i = 0; filters[i]; ++i) if (!strcmp(key, filters[i])) return SETTINGS_FILTERS;

@@ -342,6 +342,23 @@ static SDL_Renderer *g_ren;            /* the window's renderer, for its output 
 static int g_aspect_on = 1;            /* the 4:3 shape is kept (not --no-aspect) */
 static const char *g_view_choice = "wide";   /* Remastered view: wide (fills a wide window) or 4:3 (the original's framing, black bars at the sides) */
 static const char *g_marker_size_choice = "100", *g_marker_angle_choice = "40", *g_marker_outline_choice = "0", *g_marker_choice = "triangle"; /* Map marker size and nose angle (R69) */
+static const char *g_marker_outline_colour_choice = "000000";   /* R104: the outline's colour, RRGGBB; black by default (owner 11 Dec) */
+/* "RRGGBB" or "#RRGGBB" hex into 0xRRGGBB: 1, else 0 */
+static int parse_rgb_hex(const char *s, uint32_t *rgb)
+{
+    if (!s) return 0;
+    if (*s == '#') s++;
+    uint32_t x = 0;
+    for (int k = 0; k < 6; k++) {
+        const char c = s[k];
+        const int d = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+        if (d < 0) return 0;
+        x = x << 4 | (uint32_t)d;
+    }
+    if (s[6]) return 0;
+    *rgb = x;
+    return 1;
+}
 static const char *g_far_light_choice = "perspective"; /* Far light size: original or perspective (R35) */
 static const char *g_detail_choice = "full"; /* Model detail: full (every model at its finest version, the default) or original (by distance, as the game does) */
 static SDL_Texture *g_wtex;
@@ -1452,6 +1469,7 @@ static void on_vsync(void *u, uint64_t icount)
     const uint64_t t0 = g_loop_timing ? SDL_GetPerformanceCounter() : 0;
     if (g_loop_timing) g_lt_calls[2]++;
     present_capture(&H.m, &H.frame);
+    hud_overlay_note_palette(H.frame.dac);
     if (g_loop_timing && g_replay != 1) g_lt_hook[2] += SDL_GetPerformanceCounter() - t0;
     if (g_replay == 1) {                  /* interp is drawn when the host presents */
         drawlive_update(&g_live, &g_feed);
@@ -3235,6 +3253,12 @@ int main(int argc, char **argv)
             hud_overlay_map_marker_outline(t); g_marker_outline_choice = v;
             i++;
         }
+        else if (!strcmp(a, "--map-marker-outline-colour") && v) {   /* Remastered (R104): the outline's colour, RRGGBB hex (the nearest of the game's colours is drawn) */
+            uint32_t rgb;
+            if (!parse_rgb_hex(v, &rgb)) { fprintf(stderr, "--map-marker-outline-colour takes RRGGBB (hex, e.g. 000000 black)\n"); return 2; }
+            hud_overlay_map_marker_outline_colour(rgb); g_marker_outline_colour_choice = v;
+            i++;
+        }
         else if (!strcmp(a, "--dot-distance") && v) {                  /* Remastered: how far the small dark ground dots are drawn (original, near, far, maximum) */
             if (dot_levels(v) < 0) { fprintf(stderr, "--dot-distance takes original, near, far or maximum\n"); return 2; }
             remaster_live_set_dot_levels(dot_levels(v)); g_dot_choice = v; i++;
@@ -4131,6 +4155,7 @@ int main(int argc, char **argv)
                         settings_mark_saved(&g_set, "map-marker-size", g_marker_size_choice);
                         settings_mark_saved(&g_set, "map-marker-angle", g_marker_angle_choice);
                         settings_mark_saved(&g_set, "map-marker-outline", g_marker_outline_choice);
+                        settings_mark_saved(&g_set, "map-marker-outline-colour", g_marker_outline_colour_choice);
                         settings_mark_saved(&g_set, "map-marker", g_marker_choice);
                     }
                     fill_fix_picker(&g_set);
@@ -4224,6 +4249,7 @@ int main(int argc, char **argv)
                                 if (!strcmp(d[i].key, "map-marker-size")) { g_marker_size_choice = d[i].choices[g_set.value[i]]; hud_overlay_map_marker_size(atoi(settings_value(&g_set, i))); }
                                 if (!strcmp(d[i].key, "map-marker")) { g_marker_choice = d[i].choices[g_set.value[i]]; hud_overlay_map_triangle(g_remaster && strcmp(g_marker_choice, "original")); }
                                 if (!strcmp(d[i].key, "map-marker-outline")) { g_marker_outline_choice = d[i].choices[g_set.value[i]]; hud_overlay_map_marker_outline(atof(settings_value(&g_set, i))); }
+                                if (!strcmp(d[i].key, "map-marker-outline-colour")) { uint32_t rgb; if (parse_rgb_hex(settings_value(&g_set, i), &rgb)) { g_marker_outline_colour_choice = settings_value(&g_set, i); hud_overlay_map_marker_outline_colour(rgb); } }
                                 if (!strcmp(d[i].key, "map-marker-angle")) { g_marker_angle_choice = d[i].choices[g_set.value[i]]; hud_overlay_map_marker_angle(atoi(settings_value(&g_set, i))); }
                                 if (!strcmp(d[i].key, "dot-distance")) { remaster_live_set_dot_levels(dot_levels(settings_value(&g_set, i))); g_dot_choice = d[i].choices[g_set.value[i]]; }
                                 if (!strcmp(d[i].key, "draw-distance")) { rerun_set_distance(draw_distance_units(settings_value(&g_set, i))); g_draw_choice = d[i].choices[g_set.value[i]]; }
@@ -4700,6 +4726,7 @@ int main(int argc, char **argv)
         g_sf_t[1] = lt_build0;
         memcpy(g_bt_pass0, g_bt, sizeof g_bt);
         if (!H.have_frame) present_capture(&H.m, &H.frame);
+        hud_overlay_note_palette(H.frame.dac);      /* R104: the map outline's nearest colour */
         int got = 0;
         double t_shown = 0;
         uint64_t older = 0, newer = 0;
@@ -4708,6 +4735,7 @@ int main(int argc, char **argv)
         int flight_copy = 0;
         if (g_replay == 2) {
             present_capture(&H.m, &H.frame);
+            hud_overlay_note_palette(H.frame.dac);
             flight_clear = g_hook_flight && present_graphics_cleared(&H.frame);
             if (g_pwx.thread) {
                 /* The machine as it stands now: the next plan and its palette come from this, not from the
