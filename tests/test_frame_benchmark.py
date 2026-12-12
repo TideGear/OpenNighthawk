@@ -63,6 +63,14 @@ class Timing(unittest.TestCase):
         r = analyze(self.d)
         self.assertEqual([e["phase"] for e in r["slow"]], ["loading", "loading", "entry", "warmup"])
         self.assertEqual(r["play_hitches"], 1)
+        self.assertEqual(r["initial_pair_hitches"], 1)
+        self.assertTrue(r["slow"][-1]["initial_pair"])
+        # Once a new pair appears, even a return to the old pair is play.
+        log[16] = log[16].replace(" 1 2 0.5 ", " 2 3 0.5 ")
+        (self.d / "present.txt").write_text("\n".join(log))
+        r = analyze(self.d)
+        self.assertEqual(r["initial_pair_ms"], {})
+        self.assertEqual(r["play_hitches"], 1)
 
     def test_missing_seek_and_trace(self):
         self.record()

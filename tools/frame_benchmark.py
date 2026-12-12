@@ -105,7 +105,7 @@ def analyze(directory, hz=60, no_seek=False):
             raise ValueError(f"Worker mismatch at {clock}")
         if clock < seek or int(trace.get("seeking", 0)):
             continue
-        samples.append((ns, clock, got, trace, worker))
+        samples.append((ns, clock, got, trace, worker, tuple(fields[2:4])))
     times = defaultdict(list)
     stages = defaultdict(list)
     events = []
@@ -119,11 +119,13 @@ def analyze(directory, hz=60, no_seek=False):
     # intervals in the totals and tag short trailing scene fragments.
     active = False
     ended = False
-    scenes = [int(t.get("scene", got)) for _, _, got, t, _ in samples]
+    scenes = [int(t.get("scene", got)) for _, _, got, t, _, _ in samples]
+    initial_pair = None
+    initial_intervals = []
     # A short residual picture can follow a clear. Never discard a
     # sustained return to flight, even when a loading flag is absent.
     last_run = max((j for j in range(len(scenes)-2) if all(scenes[j:j+3])), default=-1)
-    for i, (ns, clock, got, trace, worker) in enumerate(samples):
+    for i, (ns, clock, got, trace, worker, pair) in enumerate(samples):
         scene = int(trace.get("scene", got))
         if int(trace.get("loading", 0)) and not active:
             phase = "loading"
@@ -132,6 +134,7 @@ def analyze(directory, hz=60, no_seek=False):
                 phase = "exit"  # residual scene after clear, no new load
             else:
                 phase = "entry"
+                initial_pair = pair if got and i and int(samples[i-1][3].get("loading", 0)) else None
                 first = ns
                 active = True
                 ended = False
@@ -154,6 +157,13 @@ def analyze(directory, hz=60, no_seek=False):
         if dt <= 0:
             raise ValueError("Non-increasing host time")
         times[phase].append(dt)
+        # A repeated pair can still interpolate motion. Report the subset,
+        # never silently discard it without independent picture evidence.
+        if not got or not scene or pair != initial_pair or phase not in ("entry", "warmup", "flight"):
+            initial_pair = None
+        initial = initial_pair is not None and phase != "entry"
+        if initial:
+            initial_intervals.append(dt)
         metrics = {}
         for name in ("game", "copy", "sync", "present", "plan_age"):
             value = int(trace.get(name + "_ns", 0))
@@ -189,7 +199,7 @@ def analyze(directory, hz=60, no_seek=False):
             for key, value in metrics.items():
                 stages[key].append(value)
         if dt > 1250 / hz:
-            events.append(dict(clock=clock, phase=phase, ms=dt,
+            events.append(dict(clock=clock, phase=phase, ms=dt, initial_pair=initial,
                                frame=int(worker["frame"]) if worker else None, **metrics))
     flight = times["warmup"] + times["flight"]
     fps = 1000 * len(flight) / sum(flight) if flight else None
@@ -206,6 +216,8 @@ def analyze(directory, hz=60, no_seek=False):
                              "ordinal" if ordinal_ok else "partial ordinal"),
                 fps=round(fps, 4) if fps else None, threshold_ms=1250 / hz,
                 play_ms=summary(flight), play_hitches=sum(t > 1250/hz for t in flight),
+                initial_pair_ms=summary(initial_intervals),
+                initial_pair_hitches=sum(t > 1250/hz for t in initial_intervals),
                 intervals_ms={k: summary(v) for k, v in times.items() if v},
                 guest_clocks_per_picture=summary(guest_clocks),
                 flight_ms={k: summary(v) for k, v in stages.items()},

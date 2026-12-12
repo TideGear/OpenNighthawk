@@ -779,3 +779,7 @@ In D:/F117A-Scratch-Files/default4k-1209/ compare r101-compare2 and r101-compare
 Full-screen r101-visible-v4/runway_default took 15.71 ms at the step change including 4.99 ms of copy work. Eight earlier intervals still missed after first presentation, peaking at 26.15 ms. GPU spans initially around 22 ms fell to about 5 ms. The measurements do not establish why. Identical screenshots did not imply identical raster inputs, so no scene cache was retained.
 
 Combined build with SEA recommended passed private/step6/r101default1212 (868 tests, 5,615,851 lockstep states, zero mismatches). All 63 routes passed presentation_check.py --mode rerun --scales 1 against fresh interpreter baselines in D:/F117A-Scratch-Files/r101-default-routes1212.
+
+### 12 December full-screen recheck
+
+D:/F117A-Scratch-Files/default4k-1209/r101-visible-v5, default 4K/60, all eight, no interruptions, audio underruns or lost time. Six raw misses. Runway had four at frames 21–24 (24.52–28.11 ms), 32–112 ms after entry within the initial pair. Separate fixed captures showed the initial picture held still. Report these as startup. Step 3 to 4 took 16.62 ms. Long2 had two moving-play misses at 12744436236 and 14503573980 (21.97 and 22.27 ms, fence waits 15.10 and 15.05 ms, prior GPU spans 9.65 and 10.42 ms). Cause unresolved. All other flights were clean including Secret at 17.5811 ms maximum.
