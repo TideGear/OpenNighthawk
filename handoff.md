@@ -16,7 +16,7 @@ Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it
 
 **R101: all eight averaged 60 fps. Isolated hitches under investigation.** Visible full screen, 11 Dec (`prof8`, old five-second warm-up exclusion):
 60.0 everywhere; seven flights longest 17.8-19.0 ms; secret: one 22.0 ms picture in flight at 8.412 G in the first of three runs (not in the two reruns) and a 33.7 ms one at the step out of 3D (8.466 G, like the 3D entry).
-**Next (12 Dec).** [Latest full-screen check](docs/gpu-compositor.md#12-december-full-screen-recheck) found four Runway misses during the initial static picture and two in moving Long2 play. Secret clean again. Investigate Long2, then R102 and R103 before 120 optimization.
+**Next (12 Dec).** [Latest full-screen check](docs/gpu-compositor.md#12-december-full-screen-recheck) found four Runway misses during the initial static picture and two in moving Long2 play. Secret clean again. Long2 clean in two hidden repeats. [Secret GPU timing](docs/gpu-compositor.md#secret-gpu-timing-investigation-12-december) suggests memory clock transitions. Next R102 and R103 before 120 optimization.
 
 Copy cuts landed 11 Dec (gated, identical pictures): the pool at 12 threads (20f028fe),
 a per-call `getenv` read once (0199952f), the far scenery's placement records built and reordered on the pool (7befa16d, gate `r101prep`).

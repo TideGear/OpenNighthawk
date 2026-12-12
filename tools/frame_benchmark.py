@@ -28,6 +28,7 @@ def rows(file):
 def gpu_spans(path):
     """Sum adjacent timestamp intervals, including any gap between GPU submissions."""
     spans, gaps, end = {}, {}, {}
+    passes = defaultdict(dict)
     for row in rows(path):
         if not row.get("to") or ("frame" in row and not row["frame"]):
             raise ValueError(f"Invalid GPU trace row: {row}")
@@ -44,9 +45,13 @@ def gpu_spans(path):
             if float(row.get("gap_before_ms", -1)) >= 0:
                 gaps[key] = float(row["gap_before_ms"])
             spans[key] = spans.get(key, 0) + value
+            for label in ("hw_upload", "hw_raster", "picture_upload", "replace"):
+                if row["to"] == label + "_end":
+                    passes[key][label] = value
+                    break
     if any(label != "download_end" for label in end.values()):
         raise ValueError("Incomplete GPU timing sequence")
-    return spans, gaps
+    return spans, gaps, passes
 
 
 def analyze(directory, hz=60, no_seek=False):
@@ -75,7 +80,7 @@ def analyze(directory, hz=60, no_seek=False):
         if key in workers:
             raise ValueError(f"Duplicate worker job {key}")
         workers[key] = row
-    gpu, gaps = gpu_spans(d / "gpu.csv")
+    gpu, gaps, passes = gpu_spans(d / "gpu.csv")
     missing = []
     if detail and (d / "gpu.csv").exists() and workers:
         missing = [k for k, row in workers.items() if int(row["composed"]) and k not in gpu]
@@ -199,6 +204,12 @@ def analyze(directory, hz=60, no_seek=False):
             for key, value in metrics.items():
                 stages[key].append(value)
         if dt > 1250 / hz:
+            if worker:
+                # The normal single-set worker waits for the previous job.
+                # Keep the adjacent jobs distinct, even across a missing ID.
+                for offset, name in ((-2, "before_previous"), (-1, "previous"), (0, "current")):
+                    if frame + offset in passes:
+                        metrics[name + "_gpu_pass_ms"] = passes[frame + offset]
             events.append(dict(clock=clock, phase=phase, ms=dt, initial_pair=initial,
                                frame=int(worker["frame"]) if worker else None, **metrics))
     flight = times["warmup"] + times["flight"]

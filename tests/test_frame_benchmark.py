@@ -97,7 +97,10 @@ class Timing(unittest.TestCase):
             analyze(self.d)
         (self.d / "gpu.csv").write_text(
             "from,to,gpu_ms,frame,gap_before_ms\n"
-            "hw_upload_begin,download_end,5.5,41,11.1\n"
+            "picture_upload_begin,picture_upload_end,0.54,40,10.0\n"
+            "picture_upload_end,download_end,1.0,40,10.0\n"
+            "picture_upload_begin,picture_upload_end,1.53,41,11.1\n"
+            "picture_upload_end,download_end,3.97,41,11.1\n"
             "hw_upload_begin,hw_upload_end,0.1,42,12.2\n"
             "hw_upload_end,download_end,5.0,42,12.2\n")
         report = analyze(self.d)
@@ -106,6 +109,9 @@ class Timing(unittest.TestCase):
         self.assertAlmostEqual(event["wait_after_poll"], .1019)
         self.assertEqual(event["readback"], .012)
         self.assertEqual(event["previous_gpu_span"], 5.5)
+        self.assertEqual(event["before_previous_gpu_pass_ms"]["picture_upload"], .54)
+        self.assertEqual(event["previous_gpu_pass_ms"]["picture_upload"], 1.53)
+        self.assertEqual(event["current_gpu_pass_ms"], {"hw_upload": .1})
         self.assertEqual(event["gpu_span"], 5.1)
         self.assertEqual(event["plan_age"], 31)
         self.assertEqual(event["copy"], 5.1)
