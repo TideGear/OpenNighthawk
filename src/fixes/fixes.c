@@ -1085,6 +1085,13 @@ typedef struct {
  * Cape, becomes 1 as in the Gulf; North Cape's two airstrips gain flag
  * bit 0, which the flight engine needs to credit a landing. */
 static const data_fix DATA[] = {
+    /* Vietnam model 60 meets open water model 20. Extend the latter's
+     * west edge from -2048 to -2056 to cover the projection gap.
+     * All coastline vertices and the source file stay untouched. */
+    { "SEA", "VN.3DX", 50745, 6062, 0x00, 0xf8 },
+    { "SEA", "VN.3DX", 50745, 6063, 0xf8, 0xf7 },
+    { "SEA", "VN.3DX", 50745, 6068, 0x00, 0xf8 },
+    { "SEA", "VN.3DX", 50745, 6069, 0xf8, 0xf7 },
     { "D4", "LB.WLD", 2159, 0x53A, 0x00, 0x01 },
     { "D4", "ME.WLD", 2146, 0x597, 0x00, 0x01 },
     { "D4", "NC.WLD", 2383, 0x607, 0x00, 0x01 },
@@ -1126,14 +1133,15 @@ static const struct { const char *id, *what; } FIXES[] = {
     { "D8", "the laser-guided bomb's guidance can flatten its dive: the 11.25-degree pitch clamp is skipped" },
     { "D3", "keypad digits answer SETUP's sound question with NumLock off, instead of quitting to DOS" },
     { "D6", "no terrain sector hides the player completely: a detection cover of 0 reads as the lowest nonzero cover" },
+    { "SEA", "OPTION (off unless named): close the green seam in Vietnam's open water" },
     { "QUIZ", "OPTION (off unless named): START's aircraft-identification quiz, the copy protection GOG's build skips" },
 };
 #define NFIXES (sizeof FIXES / sizeof FIXES[0])
 
 static int g_on[NFIXES];
 
-/* Options are not repairs: `all` never switches one on, so they are named explicitly (--fix QUIZ); `none` clears them. */
-static int is_option(const char *id) { return !strcmp(id, "QUIZ"); }
+/* Explicit options stay off under all and are cleared by none. */
+static int is_option(const char *id) { return !strcmp(id, "QUIZ") || !strcmp(id, "SEA"); }
 
 int fixes_default_enabled(const char *id)
 {

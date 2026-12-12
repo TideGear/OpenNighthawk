@@ -15,7 +15,7 @@ import unittest
 
 REPAIRS = {"D1", "D1TTL", "D1SLOT", "D1ACCEL", "D2", "D3", "D4", "D5", "D6", "D8", "D11", "D12", "D34", "Q7", "Q12", "Q14", "Q15", "Q16", "Q17", "Q18", "Q19", "Q20", "Q13a", "Q21", "Q22", "Q4", "Q13b", "D18", "Q23", "D101", "Q12b"}
 OPTIONS = {"D1REAL", "D1PROX"}
-QUIZ = {"QUIZ"}          # START's copy-protection quiz: an option that no switch but its own name turns on
+EXPLICIT = {"QUIZ", "SEA"}
 APP = RUNNER = None
 
 
@@ -25,13 +25,19 @@ def enabled(exe, args, app=False):
     result = subprocess.run(command, capture_output=True, text=True, env=env, timeout=15)
     if result.returncode:
         raise AssertionError("%s: %s" % (command, result.stdout + result.stderr))
-    rows = dict(re.findall(r"^([DQ]\w+)\s+(on|off)\s", result.stdout, re.M))
-    if set(rows) != REPAIRS | OPTIONS | QUIZ:
+    rows = dict(re.findall(r"^(\w+)\s+(on|off)\s", result.stdout, re.M))
+    if set(rows) != REPAIRS | OPTIONS | EXPLICIT:
         raise AssertionError("missing or unexpected fix rows: %s" % result.stdout)
     return {name for name, state in rows.items() if state == "on"}
 
 
 class DefaultsTests(unittest.TestCase):
+    def test_sea_is_opt_in(self):
+        for exe in (APP, RUNNER):
+            self.assertNotIn("SEA", enabled(exe, [], exe == APP))
+            self.assertNotIn("SEA", enabled(exe, ["--fix", "all"], exe == APP))
+            self.assertEqual(enabled(exe, ["--fix", "none", "--fix", "SEA"], exe == APP), {"SEA"})
+
     def test_original_presentation_overrides_a_remastered_config(self):
         with tempfile.TemporaryDirectory() as folder:
             root=Path(folder);data=root/"data";data.mkdir();(data/"F117.COM").write_bytes(b"\xeb\xfe")

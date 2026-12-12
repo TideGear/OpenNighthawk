@@ -9,7 +9,7 @@ recompiled code is the original's machine code translated instruction for
 instruction, so it does what the original did, defects included. That is
 what 1:1 parity means. Fixes are switchable patches layered on top (see
 [How a fix attaches](#how-a-fix-attaches)). The app's normal play enables all
-33 fixes in the summary's Fix column (34 registered including the `QUIZ` option; Q11 was retired), including the D1REAL timing and D1PROX
+33 fixes in the summary's Fix column (35 registered including the `QUIZ` and `SEA` options, Q11 retired), including the D1REAL timing and D1PROX
 balance choices (owner's decision, 17 October 2026). In the app,
 `--fixes original` turns them all off and `--fixes recommended` restores the
 set; `--fix none` clears it and a following `--fix ID` selects a subset;
@@ -19,6 +19,17 @@ fix-specific checks enable only theirs, so the original's behaviour stays
 independently testable. Replays restore the recorded set; a log without a
 fix header means the original. The [`QUIZ` option](#the-copy-protection-quiz-option)
 is never part of the normal-play set.
+
+The optional `--fix SEA` (R105) closes a strip of exposed green ground in
+Vietnam. Select SEA in the Custom fix picker or name it explicitly. Recommended
+and `--fix all` leave it off. It changes the two western corners of open-water
+model 20 by 8 of 4096 tile units when reading the 50,745-byte VN.3DX.
+The neighbouring coast model and installed files stay unchanged. This applies
+to every use of that water model in Vietnam. In the Airair bank, both the
+original 320×200 view and Remastered showed the strip at clock 6305000000.
+With SEA enabled, 40 samples per view at 50 ms intervals starting at
+6296000000 show no bright green strip. Other times and theatres have no
+clock-based or screen-space filtering.
 
 Most entries were first established by the Reimp, the author's earlier
 private project (see [provenance.md](provenance.md)). They are restated here

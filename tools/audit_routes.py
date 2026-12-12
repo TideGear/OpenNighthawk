@@ -39,7 +39,7 @@ def run(args, route, tag, extra):
 def fix_ids(args):
     app = args.app
     res = subprocess.run([str(app), "--fix", "none", "--list-fixes"], capture_output=True, text=True)
-    skip = {"QUIZ", "D1REAL", "D1PROX"}          # the quiz and the two timing options: not repairs (D1REAL moves the clock of every route)
+    skip = {"QUIZ", "SEA", "D1REAL", "D1PROX"}  # optional changes (D1REAL moves the clock of every route)
     return [line.split()[0] for line in res.stdout.splitlines() if line.strip() and line.split()[0] not in skip]
 
 
