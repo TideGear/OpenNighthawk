@@ -1318,7 +1318,7 @@ static int pal_helper_main(void *u)
 }
 
 /* Helpers for the Remastered composite: a picture's rows are shared among them and the calling thread (remaster_live_set_parallel). */
-#define PAR_HELPERS 7
+#define PAR_HELPERS 15
 typedef struct {
     SDL_Thread *thread;
     SDL_Semaphore *go, *done;
@@ -3784,9 +3784,10 @@ int main(int argc, char **argv)
                     if (g_par[k].go && g_par[k].done) { g_par[k].thread = SDL_CreateThread(par_helper_main, "remaster-rows", &g_par[k]); made += g_par[k].thread != NULL; }
                 }
                 if (made + 1 == parts) remaster_live_set_parallel(par_run, parts);
-                {   /* the copy's own pool, for the far scenery's choosing and placing: F117_CHOOSE_THREADS (1 turns it off), default 8 on large pictures
-                     * with 16 or more logical cores (as the composite's), else 4. The output is the same either way (R101). */
-                    int cparts = g_scale >= 6 && SDL_GetNumLogicalCPUCores() >= 16 ? 8 : 4;
+                {   /* the copy's own pool, for the far scenery's choosing and placing: F117_CHOOSE_THREADS (1 turns it off, at most 16), default on large pictures
+                     * 12 with 24 or more logical cores, 8 with 16 or more, else 4. The output is the same either way (R101). */
+                    /* 12 with 24 or more logical cores (11 Dec, airair 6.4-6.95 G: the batch's p90 2.5 to 1.8 ms, the copy's 10.6 to 9.9; 16 gained nothing more) */
+                    int cparts = g_scale >= 6 && SDL_GetNumLogicalCPUCores() >= 24 ? 12 : g_scale >= 6 && SDL_GetNumLogicalCPUCores() >= 16 ? 8 : 4;
                     const char *ct = getenv("F117_CHOOSE_THREADS");
                     if (ct && atoi(ct) >= 1 && atoi(ct) <= 1 + PAR_HELPERS) cparts = atoi(ct);
                     int cmade = 0;
@@ -3795,7 +3796,8 @@ int main(int argc, char **argv)
                         g_cpar[k].done = SDL_CreateSemaphore(0);
                         if (g_cpar[k].go && g_cpar[k].done) { g_cpar[k].thread = SDL_CreateThread(par_helper_main, "copy-scenery", &g_cpar[k]); cmade += g_cpar[k].thread != NULL; }
                     }
-                    if (cparts > 1 && cmade + 1 == cparts) { rerun_set_parallel(par_run_copy, cparts); remaster_live_set_stage2_parallel(par_run_copy, cparts); }
+                    /* the Stage 2 blend and the commit keep at most 8 parts; the far scenery's choosing and its native batch take the whole pool */
+                    if (cparts > 1 && cmade + 1 == cparts) { rerun_set_parallel(par_run_copy, cparts); remaster_live_set_stage2_parallel(par_run_copy, cparts > 8 ? 8 : cparts); remaster_live_set_batch_parts(cparts); }
                     if (cparts > 1 && cmade + 1 == cparts && getenv("F117_COPY_THREAD") && atoi(getenv("F117_COPY_THREAD"))) {
                         int bmade = 0;
                         for (int k = 0; k + 1 < cparts; k++) {
