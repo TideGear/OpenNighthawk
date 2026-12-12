@@ -1052,6 +1052,7 @@ typedef struct {
     remaster_live *rl;                    /* pipeline: the scene instance this picture was committed into (its setup and its composite read this one) */
     drawlive_plan plan;
     uint64_t plan_clock;
+    Uint64 timing_id, planned_ns, copy_ns;
     int late_flash_palette;
     present_frame frame;
     int got;
@@ -1121,6 +1122,7 @@ static struct {
     drawlive_plan plan;
     present_frame frame;                  /* the machine's frame the plan was made from: the worker draws the copy with it (its palette), as the default pairs a plan with its own pass's frame */
     int busy, quit, ww, valid, used;
+    Uint64 planned_ns;
     double ms;                            /* the last copy's own time (diagnostic) */
 } g_ca;
 static int copy_ahead_main(void *u)
@@ -1243,7 +1245,7 @@ static int present_worker_main(void *u)
     unsigned long long timing_frame = 0;
     if (timing_path && *timing_path && !timing)
         fprintf(stderr, "[worker-timing] cannot open %s\n", timing_path);
-    if (timing) fprintf(timing, "frame,got,composed,gpu_begin_ns,picture_ns,compose_ns,total_ns,gpu_wait_ns,gpu_span_ns,step,fence_ns\n");
+    if (timing) fprintf(timing, "frame,got,composed,gpu_begin_ns,picture_ns,compose_ns,total_ns,gpu_wait_ns,gpu_span_ns,step,fence_ns,max_poll_ns,poll_ns,release_ns,readback_ns\n");
     for (;;) {
         SDL_WaitSemaphore(g_pwx.go);
         if (g_pwx.quit) break;
@@ -1252,6 +1254,10 @@ static int present_worker_main(void *u)
             gpu_compose_use_set(w->set);
             g_apply_rl = w->rl;
             remaster_live_set_gpu_begun(w->rl ? w->rl : g_rlive_copy, w->a_ok);
+        }
+        if (timing) {
+            w->timing_id = ++timing_frame;
+            gpu_compose_timing_frame(timing_frame);
         }
         const Uint64 wt0 = timing ? SDL_GetTicksNS() : 0;
         const int side = !g_pipe && g_pic.thread && pw_a_applies(w);
@@ -1281,11 +1287,13 @@ static int present_worker_main(void *u)
             double gspan = 0.0;
             if (g_gpu) gpu_compose_times(g_gpu, NULL, &gspan, NULL);
             const double gwait = g_gpu ? gpu_compose_wait_ms(g_gpu) : 0.0;
-            fprintf(timing, "%llu,%d,%d,%llu,%llu,%llu,%llu,%llu,%llu,%llu,%llu\n", ++timing_frame, w->got, w->composed,
+            fprintf(timing, "%llu,%d,%d,%llu,%llu,%llu,%llu,%llu,%llu,%llu,%llu,%llu,%llu,%llu,%llu\n", timing_frame, w->got, w->composed,
                     (unsigned long long)(wt1 - wt0), (unsigned long long)(wt2 - wt1),
                     (unsigned long long)(wt3 - wt2), (unsigned long long)(wt3 - wt0),
                     (unsigned long long)(gwait * 1e6), (unsigned long long)(gspan * 1e6), (unsigned long long)w->plan.newer,
-                    (unsigned long long)(gpu_compose_fence_wait_ms() * 1e6));   /* fence_ns: the begin's wait for the GPU to finish the set's previous picture (R101) */
+                    (unsigned long long)(gpu_compose_fence_wait_ms() * 1e6), (unsigned long long)gpu_compose_max_poll_ns(),
+                    (unsigned long long)gpu_compose_poll_ns(), (unsigned long long)gpu_compose_cleanup_ns(),
+                    (unsigned long long)gpu_compose_readback_ns());   /* fence_ns: the begin's wait for the GPU to finish the set's previous picture (R101) */
         }
         SDL_SignalSemaphore(g_pwx.done);
     }
@@ -3831,7 +3839,26 @@ int main(int argc, char **argv)
     if (work_meter_on) work_meter_init();
     const char *frame_hash_from = getenv("F117_PRESENT_HASH_FROM");
     const uint64_t frame_hash_clock = frame_hash_from ? strtoull(frame_hash_from, NULL, 0) : 0;
-    const uint64_t replay_frame_clocks = player && getenv("F117_REPLAY_FIXED_CADENCE") ? ips / 60 : 0;
+    /* Fixed guest clocks are a repeatable workload, not a display measurement. */
+    const char *fixed_hz = getenv("F117_REPLAY_FIXED_HZ");
+    if (fixed_hz && strcmp(fixed_hz, "60") && strcmp(fixed_hz, "120")) {
+        fprintf(stderr, "F117_REPLAY_FIXED_HZ must be 60 or 120\n");
+        return 2;
+    }
+    const unsigned replay_hz = fixed_hz ? (unsigned)atoi(fixed_hz) : getenv("F117_REPLAY_FIXED_CADENCE") ? 60 : 0;
+    const uint64_t replay_frame_clocks = player && replay_hz ? ips / replay_hz : 0;
+    if (player && fixed_hz) g_frame_ips = replay_frame_clocks;
+    const char *frame_path = getenv("F117_FRAME_TIMING");
+    FILE *frames = frame_path ? fopen(frame_path, "w") : NULL;
+    if (frame_path && (!frames || !g_present_log)) {
+        fprintf(stderr, "Frame timing needs --present-log and a writable F117_FRAME_TIMING path\n");
+        return 2;
+    }
+    Uint64 game_ns = 0, sync_ns = 0;
+    if (frames) {
+        fprintf(frames, "host_ns,frame,game_ns,copy_ns,sync_ns,present_ns,plan_age_ns,seeking,dry,lost_ms,loading,scene,clear\n");
+        fprintf(stderr, "[benchmark] fixed_hz=%u seek=%.3f hidden=%d\n", player ? replay_hz : 0, seek_secs, getenv("F117_HIDDEN_WINDOW") != NULL);
+    }
     g_loop_timing = slow_frame_trace || work_meter_on || getenv("F117_LOOP_TIMING") != NULL;
     g_pw_compose = getenv("F117_NO_WORKER_COMPOSE") == NULL;
     int replay_x4 = 4;                              /* a replay's speed in quarters: 4 is normal */
@@ -4539,6 +4566,7 @@ int main(int argc, char **argv)
             }
             g_iter_run_ns = SDL_GetTicksNS() - lt_run0;
             g_lt_run += g_iter_run_ns;
+            if (frames) game_ns += g_iter_run_ns;
             if (g_loop_timing) g_sf_t[0] = SDL_GetTicksNS();
             mouse_follow_game(win, ren, aspect, replay != NULL || g_set.open);
             if (H.audio) {
@@ -4723,6 +4751,8 @@ int main(int argc, char **argv)
         /* Show the last frame the VGA scanned out, or with --present interp the
          * in-between frame at the machine's clock now. */
         uint64_t frame_wait_ns = 0, frame_copy_ns = 0;
+        Uint64 shown_id = 0, shown_plan = 0, shown_copy = 0, present_ns = 0, plan_age_ns = 0;
+        int scene_shown = 0;
         int picture_skipped = 0;                                /* a late picture: this pass built and showed nothing (issue #4) */
         const uint64_t lt_build0 = g_loop_timing ? SDL_GetTicksNS() : 0;
         g_sf_t[1] = lt_build0;
@@ -4754,7 +4784,10 @@ int main(int argc, char **argv)
                  * 1 ms here, so it never spins) and shows the picture when it is done. Only on the default path: the pipeline, Stage 2, checks, seeks
                  * and fixed-cadence replays wait as before; F117_LATE_PICTURE_WAIT=1 restores the wait everywhere. */
                 if (g_pw.busy && late_picture_skip_ok(!g_pipe && !g_s2.scene && !g_live.check && !seek_target && !replay_frame_clocks)) {
-                    if (SDL_WaitSemaphoreTimeout(g_pwx.done, 1)) g_pw_done_taken = 1;
+                    const Uint64 wait_start = frames ? SDL_GetTicksNS() : 0;
+                    const int ready = SDL_WaitSemaphoreTimeout(g_pwx.done, 1);
+                    if (frames) sync_ns += SDL_GetTicksNS() - wait_start;
+                    if (ready) g_pw_done_taken = 1;
                     else { if (!g_pw_late_noted) { g_pw_late_noted = 1; runhealth_late(&g_health); } picture_skipped = 1; goto picture_not_ready; }
                 }
                 /* Overlap (docs/gpu-compositor.md, step 5): while the worker still draws the previous picture, publish, plan and run the copy for the next one, and
@@ -4768,6 +4801,7 @@ int main(int argc, char **argv)
                 if (g_ca.busy) {   /* F117_COPY_AHEAD: the copy started at the end of the last pass (published and planned there) takes the early copy's place */
                     const uint64_t cw0 = SDL_GetTicksNS();
                     SDL_WaitSemaphore(g_ca.done);
+                    if (frames) sync_ns += SDL_GetTicksNS() - cw0;
                     g_ca.busy = 0;
                     if (g_loop_timing) { const uint64_t cw1 = SDL_GetTicksNS(); g_bt[4] += cw1 - cw0; bt0 = cw1; }   /* the wait for it counts as the copy */
                     { static double wsum, csum; static unsigned wn; wsum += (double)(SDL_GetTicksNS() - cw0) / 1e6; csum += g_ca.ms; wn++;
@@ -4827,7 +4861,9 @@ int main(int argc, char **argv)
                 g_fine = NULL;
                 if (g_pw.busy) {
                     pw_release();                            /* (a job planned and never released would be waited for for ever) */
-                    if (!g_pw_done_taken) SDL_WaitSemaphore(g_pwx.done);   /* (taken: the late-picture check above already saw it finish) */
+                    const Uint64 done_start = frames ? SDL_GetTicksNS() : 0;
+                    if (!g_pw_done_taken) SDL_WaitSemaphore(g_pwx.done);
+                    if (frames) sync_ns += SDL_GetTicksNS() - done_start;   /* (taken: the late-picture check above already saw it finish) */
                     g_pw_done_taken = 0; g_pw_late_noted = 0;
                     if (!g_pipe && g_pw_release_ns) runhealth_wait(&g_health, (double)(SDL_GetTicksNS() - g_pw_release_ns) / 1e6);
                     if (g_loop_timing) { bt1 = SDL_GetTicksNS(); frame_wait_ns = bt1 - bt0; g_bt[1] += frame_wait_ns; bt0 = bt1; }
@@ -4836,6 +4872,9 @@ int main(int argc, char **argv)
                     older = g_pw.plan.older; newer = g_pw.plan.newer; t_shown = g_pw.plan.t_shown;
                     g_present_plan_age = H.m.cpu.icount >= g_pw.plan_clock ? H.m.cpu.icount - g_pw.plan_clock : 0;
                     got = g_pw.got;
+                    shown_id = g_pw.timing_id;
+                    shown_plan = g_pw.planned_ns;
+                    shown_copy = g_pw.copy_ns;
                     if (got) {
                         flight_copy = g_live.shown_copy;
                         memcpy(H.frame.vram, g_pw.frame.vram, sizeof H.frame.vram);
@@ -5162,6 +5201,8 @@ int main(int argc, char **argv)
                     }
                     if (g_loop_timing) { bt1 = SDL_GetTicksNS(); frame_copy_ns = bt1 - bt0; g_bt[4] += frame_copy_ns; bt0 = bt1; }
                     g_pw.plan = plan;
+                    g_pw.planned_ns = g_ca.used ? g_ca.planned_ns : 0;
+                    g_pw.copy_ns = g_ca.used ? (Uint64)(g_ca.ms * 1e6) : 0;
                     g_pw.plan_clock = H.m.cpu.icount;
                     g_pw.frame = g_ca.used ? g_ca.frame : fresh;   /* the copy ahead's plan was made from the previous pass's frame (10 Dec: its palette, at a fade, changed 1 picture in 901) */
                     g_ca.used = 0;
@@ -5189,6 +5230,7 @@ int main(int argc, char **argv)
                         if (ww0 == g_pw.ww && (ww0 == 0 || (g_wtex && g_wpix && g_ww == ww0))) {
                             drawlive_publish(&g_live);
                             if (drawlive_plan_interp(&g_live, &H.m, &fresh, H.m.cpu.icount + (g_age ? g_frame_ips : 0), &g_ca.plan)) {
+                                g_ca.planned_ns = frames ? SDL_GetTicksNS() : 0;
                                 g_ca.frame = fresh;
                                 rerun_set_wide(ww0 ? ww0 * 130 / (320 * g_scale) : 100);
                                 g_ca.ww = ww0; g_ca.valid = 1; g_ca.busy = 1;
@@ -5548,11 +5590,14 @@ int main(int argc, char **argv)
         }
         if (g_pipe && !g_a_new) pw_wait_a();     /* no picture was planned this iteration: the setup still running is the previous one's */
         pw_release_ex(1);
+        if (frames) scene_shown = wide || (tex_fine && show == tex_fine);
         const uint64_t lt_pr0 = SDL_GetTicksNS();
         g_cost_ns = lt_pr0 - g_iter_ns;                         /* everything this iteration did before presenting: the machine, the picture, the upload */
         const uint64_t wm_cyc = work_meter_on && got ? thread_cycles() - g_iter_cyc : 0;
         SDL_RenderPresent(ren);
-        g_lt_present += SDL_GetTicksNS() - lt_pr0;
+        present_ns = SDL_GetTicksNS() - lt_pr0;
+        if (shown_plan) plan_age_ns = lt_pr0 + present_ns - shown_plan;
+        g_lt_present += present_ns;
         if (work_meter_on && got) work_meter_frame_cyc((double)g_cost_ns / 1e6, (double)frame_wait_ns / 1e6, wm_cyc);
         static uint64_t slow_frame_ns = 0;
         if (slow_frame_trace && !slow_frame_ns) { const char *e = getenv("F117_SLOW_FRAME_MS"); slow_frame_ns = (uint64_t)((e ? atof(e) : 12.0) * 1e6); if (!slow_frame_ns) slow_frame_ns = 1; }
@@ -5641,12 +5686,22 @@ int main(int argc, char **argv)
             fprintf(g_present_log, "# display renderer=%s output=%dx%d refresh=%.6f vsync=%d scale=%d fullscreen=%d foreground=%d\n",
                     SDL_GetRendererName(ren), width, height, mode ? mode->refresh_rate : 0.0, vsync, g_scale,
                     (SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN) != 0, window_is_foreground(win));
-            if (mode && mode->refresh_rate >= 10) g_frame_ips = (uint64_t)((double)H.m.ips / mode->refresh_rate);
+            if (!(player && fixed_hz) && mode && mode->refresh_rate >= 10) g_frame_ips = (uint64_t)((double)H.m.ips / mode->refresh_rate);
             display_logged = 1;
         }
-        if (g_present_log && !picture_skipped)                /* when the frame went out, and what it showed (a skipped pass showed nothing) */
-            fprintf(g_present_log, "%llu %llu %llu %llu %.6f %d %llu\n", (unsigned long long)(SDL_GetTicksNS() - start_ns),
+        if (g_present_log && !picture_skipped) {              /* when the frame went out, and what it showed (a skipped pass showed nothing) */
+            const Uint64 logged = SDL_GetTicksNS();
+            if (frames) {
+                fprintf(frames, "%llu,%llu,%llu,%llu,%llu,%llu,%llu,%d,%u,%.6f,%d,%d,%d\n",
+                        logged - start_ns, shown_id, game_ns, shown_copy, sync_ns, present_ns,
+                        plan_age_ns, seek_target != 0,
+                        g_health.dry_all, g_health.behind_all_ms, g_vgame_start_hold != 0,
+                        scene_shown, flight_clear);
+                game_ns = sync_ns = 0;
+            }
+            fprintf(g_present_log, "%llu %llu %llu %llu %.6f %d %llu\n", (unsigned long long)(logged - start_ns),
                     (unsigned long long)H.m.cpu.icount, (unsigned long long)older, (unsigned long long)newer, t_shown, got, (unsigned long long)g_cost_ns);
+        }
         /* Roland chosen in the game with no MIDI output: say so once, rather
          * than play an unexplained silence. */
         if (H.roland_unheard == 1) {
@@ -5704,6 +5759,8 @@ int main(int argc, char **argv)
         }
     }
     if (H.record) fclose(H.record);
+    gpu_compose_finish_profile(g_gpu);
+    if (frames) fclose(frames);
     if (g_present_log) fclose(g_present_log);
     inputlog_close(player);
     if (H.m.log) {

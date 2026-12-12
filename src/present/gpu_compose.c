@@ -73,6 +73,7 @@ typedef struct {
 #ifdef F117_GPU_TIMESTAMPS
     void *profile;
     FILE *profile_log;
+    uint64_t profile_frame;
     int profile_pending, profile_failed;   /* 1 recording, 2 submitted and ready to read after its fence */
 #endif
     int begun, hw_used, hw_resolved, hw_exported; /* gpu_compose_begin has run and gpu_compose_finish has not; HW path state */
@@ -157,7 +158,7 @@ static void profile_init(gpu_compose *g)
             fprintf(stderr, "[gpu-timestamp] query resources or output unavailable on set %d\n", i);
             break;
         }
-        fprintf(s->profile_log, "from,to,gpu_ms\n");
+        fputs(getenv("F117_FRAME_TIMING") ? "from,to,gpu_ms,frame,gap_before_ms\n" : "from,to,gpu_ms\n", s->profile_log);
     }
 #else
     (void)g;
@@ -189,7 +190,7 @@ static void profile_resolve(gpu_compose *g, SDL_GPUCommandBuffer *cb)
 static void profile_read(gset *s)
 {
     if (!s->profile || s->profile_pending != 2) return;
-    if (s->profile_failed || !f117_timestamp_read_after_fence(s->profile, s->profile_log)) {
+    if (s->profile_failed || !f117_timestamp_read_after_fence(s->profile, s->profile_log, s->profile_frame)) {
         fprintf(stderr, "[gpu-timestamp] invalid sample; profiling disabled for this set\n");
         f117_timestamp_destroy(s->profile); s->profile = NULL;
     }
@@ -281,18 +282,31 @@ gpu_compose *gpu_compose_create_on(SDL_GPUDevice *device, const char *shader_dir
     return device ? compose_new(device, shader_dir, 0) : NULL;
 }
 
+static F117_TLS uint64_t g_timing_frame, g_max_poll_ns, g_poll_ns, g_cleanup_ns, g_readback_ns;
 static F117_TLS double g_fence_wait_ms;   /* the last lazy_fence_wait's time on this thread (worker timing, R101) */
+void gpu_compose_timing_frame(uint64_t id)
+{
+    g_timing_frame = id;
+    g_max_poll_ns = g_poll_ns = g_cleanup_ns = g_readback_ns = 0;
+    g_fence_wait_ms = 0;
+}
+uint64_t gpu_compose_poll_ns(void) { return g_poll_ns; }
+uint64_t gpu_compose_cleanup_ns(void) { return g_cleanup_ns; }
+uint64_t gpu_compose_readback_ns(void) { return g_readback_ns; }
+uint64_t gpu_compose_max_poll_ns(void) { return g_max_poll_ns; }
 double gpu_compose_fence_wait_ms(void) { return g_fence_wait_ms; }
 static void lazy_fence_wait_impl(gpu_compose *g);
 static void lazy_fence_wait(gpu_compose *g)
 {
     const Uint64 t0 = SDL_GetTicksNS();
+    g_max_poll_ns = g_poll_ns = g_cleanup_ns = g_readback_ns = 0;
     lazy_fence_wait_impl(g);
-    g_fence_wait_ms = (double)(SDL_GetTicksNS() - t0) / 1e6;
+    g_fence_wait_ms = (double)(SDL_GetTicksNS() - t0 - g_cleanup_ns - g_readback_ns) / 1e6;
 }
 static void lazy_fence_wait_impl(gpu_compose *g)
 {
     if (!GS(g)->lazy_fence) return;
+    const Uint64 poll_start = g_timing_frame ? SDL_GetTicksNS() : 0;
     static int poll_on = -1;
     if (poll_on < 0) { const char *e = getenv("F117_GPU_FENCE_POLL"); poll_on = !(e && atoi(e) == 0); }
     if (poll_on) {
@@ -302,20 +316,47 @@ static void lazy_fence_wait_impl(gpu_compose *g)
         const Uint64 t0 = SDL_GetTicksNS();
         while (!SDL_QueryGPUFence(g->dev, GS(g)->lazy_fence)) {
             if (SDL_GetTicksNS() - t0 > 500000000ull) break;
+            const Uint64 before = g_timing_frame ? SDL_GetTicksNS() : 0;
             SDL_DelayNS(250000);
+            if (g_timing_frame) {
+                const Uint64 elapsed = SDL_GetTicksNS() - before;
+                if (elapsed > g_max_poll_ns) g_max_poll_ns = elapsed;
+            }
         }
     }
+    if (g_timing_frame) g_poll_ns = SDL_GetTicksNS() - poll_start;
     SDL_WaitForGPUFences(g->dev, true, &GS(g)->lazy_fence, 1);
+    const Uint64 cleanup = g_timing_frame ? SDL_GetTicksNS() : 0;
     SDL_ReleaseGPUFence(g->dev, GS(g)->lazy_fence);
     GS(g)->lazy_fence = NULL;
+    if (g_timing_frame) g_cleanup_ns = SDL_GetTicksNS() - cleanup;
 #ifdef F117_GPU_TIMESTAMPS
     profile_read(GS(g));
+    if (g_timing_frame) g_readback_ns = SDL_GetTicksNS() - cleanup - g_cleanup_ns;
 #endif
 }
 
 static void setup_pool_shutdown(void);
 static void faces_thread_shutdown(gpu_compose *g);
 static int faces_start_chunks(gpu_compose *g);
+
+void gpu_compose_finish_profile(gpu_compose *g)
+{
+#ifdef F117_GPU_TIMESTAMPS
+    if (!g || !g->set[0].profile_log) return;
+    SDL_WaitForGPUIdle(g->dev);
+    for (int i = 0; i < GSETS; i++) {
+        gset *s = &g->set[i];
+        profile_read(s);
+        f117_timestamp_destroy(s->profile);
+        s->profile = NULL;
+        if (s->profile_log) fclose(s->profile_log);
+        s->profile_log = NULL;
+    }
+#else
+    (void)g;
+#endif
+}
 
 void gpu_compose_destroy(gpu_compose *g)
 {
@@ -325,14 +366,7 @@ void gpu_compose_destroy(gpu_compose *g)
         for (int si = 0; si < 2; si++) if (g->set[si].lazy_fence) { SDL_ReleaseGPUFence(g->dev, g->set[si].lazy_fence); g->set[si].lazy_fence = NULL; }
         if (g->warmup_fence) { SDL_ReleaseGPUFence(g->dev, g->warmup_fence); g->warmup_fence = NULL; }
     }
-#ifdef F117_GPU_TIMESTAMPS
-    for (int i = 0; i < GSETS; i++) {
-        gset *s = &g->set[i];
-        profile_read(s);
-        f117_timestamp_destroy(s->profile);
-        if (s->profile_log) fclose(s->profile_log);
-    }
-#endif
+    gpu_compose_finish_profile(g);
     if (g->dev) {
         for (int si = 0; si < 2; si++) {
             gset *q = &g->set[si];
@@ -2183,6 +2217,7 @@ int gpu_compose_begin(gpu_compose *g, const gpu_compose_in *in)
         f117_timestamp_destroy(profile_set->profile); profile_set->profile = NULL;
         fprintf(stderr, "[gpu-timestamp] incomplete previous frame; profiling disabled for this set\n");
     }
+    profile_set->profile_frame = g_timing_frame;
     profile_set->profile_pending = profile_set->profile != NULL;
 #endif
     faces_wait(SC(g));       /* a previous call on this set that returned early may have left the face list running */

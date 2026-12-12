@@ -741,3 +741,31 @@ no more than 256; with more, they are cleared after the sort, and only when ever
 6 ms of far scenery: 1,818 to 1,521, their median 9.2 to 8.5 ms, 95th percentile 11.5 to 10.4 ms; the worst at 6.92 G 12.8 to 11.8-12.1 ms. The
 commit grew by about 1 ms at the peak (it now reads the helpers' output out of order), which keeps the gain there to about 1 ms. Gate `r101sort`:
 GATE-PASS, every guard checksum identical (CPU, GPU, copy ahead, at the three distances), 0 live pixels differ, lockstep 0 mismatches. Visible airair (`base14`, build ed58c00e, two runs, counted from 5 s after the seek at 5.4 G): 60.0 a second, 0.01% over 20.9 ms, none over 33.4, worker p99 17.5 (work 8.0), as `base13`. No picture over 20.9 ms at 6.92 G in either run; run 2 had one at 6.7069 G (27.9 ms), so the one slow picture in flight moves from run to run and is not fixed by this step. The many intervals of 21 to 28 ms at 3.0 to 5.4 G in the raw log are the seek, as in `base13`.
+
+
+### R101 frame timing audit, 11 December
+
+The [frame benchmark](frame-benchmark.md) counts every interval after the first 3D picture, including the first five seconds. Older measurements above often excluded that window. The post-seek 22.0097 ms interval on Secret at 8412332874 was the 4,269th replayed picture, with steps 4111/4112. The successful worker job sequence agrees through this point. Worker 4269 took 22.0190 ms with 21.1019 ms inside the old fence helper. Its timer included cleanup and logging. The 33.7 ms interval at 8.466 G followed the clear at the end of 3D. Neither of the two historical reruns reproduced the earlier hitch.
+
+New captures join worker jobs, GPU timestamps and presented plans by ID. In a silent hidden 4K replay of Secret after its seek, the synced run averaged 60.005 fps. Five of 2,336 play intervals exceeded 20.833 ms at different clocks. The worst took 29.33 ms at 8217126154. Worker 2908 spent 26.04 ms polling the fence, 0.076 ms waiting after polling and 0.023 ms on timestamp readback. The preceding GPU span was 16.854 ms after an 11.513 ms gap. The undisturbed guest-clock run with vsync off averaged 182.99 fps and peaked at 8.845 ms over 7,126 intervals. Neither run lost game time or starved dummy audio during play.
+
+The fixed 120 Hz workload advanced a median 75,000 guest clocks per picture and ran uncapped at 208.38 presentations per second. Dummy audio ran dry 70 times during this artificial timing test. It does not qualify as a 120 Hz display or audio check. These traces point to variable queue and GPU timing. They cannot identify the original hitch's precise trigger, and another session was using the machine. No extra buffering, driver setting or change to default pacing was applied.
+
+### 11 December full-screen check
+
+On the 60 Hz 3840 × 2160 display, all eight flights met the mean cadence check. These are the default renderer runs in r101-visible-v2 (first five) and v3 (last three, after restarting Airair following user input). Audio used the dummy device. The machine was shared with another session. All eight had zero recorded play underruns or lost guest time.
+
+| Flight | FPS | Max play ms | Over 20.833 ms |
+|---|---:|---:|---:|
+| Runway | 59.9722 | 46.1805 | 5 |
+| Late | 60.0001 | 19.8931 | 0 |
+| Long1 | 59.9976 | 19.0382 | 0 |
+| Long2 | 59.9581 | 127.5927 | 1 |
+| Busy | 59.9985 | 18.3563 | 0 |
+| Airair | 60.0037 | 19.1922 | 0 |
+| Secret | 60.0032 | 17.8196 | 0 |
+| Today | 60.0041 | 20.1099 | 0 |
+
+Secret's nearest recorded clock was 8412301947 at 16.5834 ms. The old hitch did not repeat. Runway's slow frames followed first presentation, so all five count. Long2 worker 3158 at 13135452912 spent 111.174 ms in timestamp readback and logging, with only 11.059 ms in fence wait. The correlated profiler now delays mapping and writing until shutdown. A first hidden trial lacked the explicit shutdown flush and its GPU log was empty. Discard that trial for GPU attribution.
+
+The corrected hidden runs (r101-v3) have complete GPU data. Maximum worker-side timestamp bookkeeping was 0.0017 ms over 4,800 Long2 play intervals and 0.0015 ms over 2,336 Secret intervals. Long2 still had one 24.582 ms interval at 14836696145. Secret had three at 8142950301, 8186154667 and 8304961283, respectively 21.237, 21.681 and 22.178 ms. Fence waits were 19.451 to 20.562 ms while preceding GPU spans were 6.820 to 6.868 ms. Those spans alone cannot account for the waits. Scheduling and queue contention remain possible. Neither flight lost guest time or ran dry during play.
