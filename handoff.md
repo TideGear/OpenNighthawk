@@ -18,7 +18,7 @@ Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it
 
 **R101 checkpoint (13 Dec).** [Secret/Long2 normal vs 4-core GPU-profiled decision](docs/frame-benchmark.md#secret-and-long2-normal-vs-reduced-cpu-decision-13-dec-2026) complete on `fc65da6b` (16 `-full` runs, zero missing GPU jobs/underruns/lost time). `F117_OVERLAP_COPY=1` stays opt-in at 60 Hz: plan age fell to ~33.1 ms, but applied-to-view overlapped on Secret (`282–283` ms) and 4-core Long2 lost headroom (copy p99 `10.94–11.24` -> `11.79–12.00` ms, worker ex-fence p99 `6.81–6.92` -> `7.25–7.44` ms). GPU span p99 `6.14–7.22` ms confirms 120 Hz headroom.
 
-**Next /goal** Continue [docs/r101-120-plan.md](docs/r101-120-plan.md): real `F117_COPY_AHEAD2=1` works (`long2` `88.42->97.08 fps`, hitches `1,280->299`; `airair` `137.85->145.12 fps`, hitches `1,236->765`; 60 Hz untouched), but `F117_COPY_FP=1` diverges at copy #1. Diff `F117_COPY_DUMP=1` (`ca1` vs `ca2`) to fix remaining shared state, then profile `worker_minus_fence` (`9.65 ms` p99 on `airair` peak). Ask before visible runs.
+**Next /goal** Continue [docs/r101-120-plan.md](docs/r101-120-plan.md): real `F117_COPY_AHEAD2=1` works (`long2` `88.4->97.1 fps`, hitches `1,280->299`; `airair` `137.9->145.1 fps`, hitches `1,236->765`; 60 Hz untouched), but `F117_COPY_FP=1` diverges at copy #1. Diff `F117_COPY_DUMP=1` (`ca1` vs `ca2`), then profile `worker_minus_fence` (`9.65 ms` p99). Ask before visible runs.
 
 Copy cuts landed 11 Dec (gated, identical pictures): the pool at 12 threads (20f028fe),
 a per-call `getenv` read once (0199952f), the far scenery's placement records built and reordered on the pool (7befa16d, gate `r101prep`).
