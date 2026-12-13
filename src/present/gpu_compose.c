@@ -89,8 +89,8 @@ typedef struct {
     Uint64 t_begin;
     struct {                                /* the hardware-rasterised path's (F117_HW_RASTER) per-set resources */
         SDL_GPUTexture *pt[4], *tout, *tpal, *dpt, *edge[2], *surf; int w, h, edge_dirty;
-        SDL_GPUBuffer *vb; Uint32 vcap;
-        SDL_GPUTransferBuffer *up; Uint32 upcap;
+        SDL_GPUBuffer *vb, *far_vtx_vb, *far_inst_vb; Uint32 vcap, far_vtx_cap, far_inst_cap;
+        SDL_GPUTransferBuffer *up, *far_up; Uint32 upcap, far_up_cap;
         vec v, seg;
         hw_chunk ch[HW_CHUNKS];
     } hw;
@@ -99,7 +99,7 @@ typedef struct {
 
 struct gpu_compose {
     char shader_dir[512];
-    struct { int tried, ok, point_instances; SDL_GPUGraphicsPipeline *pipe[HK_N], *rpipe; SDL_GPUComputePipeline *pexport, *preplace_tex; SDL_GPUSampler *smp; } hw;
+    struct { int tried, ok, point_instances; SDL_GPUGraphicsPipeline *pipe[HK_N], *rpipe, *far_pipe; SDL_GPUComputePipeline *pexport, *preplace_tex; SDL_GPUSampler *smp; } hw;
     SDL_GPUDevice *dev;
     SDL_GPUComputePipeline *p_bands, *p_polys, *p_strokes, *p_replace, *p_present, *p_hud;
     int own_device;
@@ -1622,6 +1622,46 @@ static int hw_init(gpu_compose *g)
     if (ground_obj_vs) SDL_ReleaseGPUShader(d, ground_obj_vs);
     if (edge_ps) SDL_ReleaseGPUShader(d, edge_ps);
     if (point_ps) SDL_ReleaseGPUShader(d, point_ps);
+    {   /* Opt-in GPU far-scenery instancing pipeline (F117_GPU_FAR_INST=1, Step 3): reuses ps(VOut i) and 5-target depth/stencil state. */
+        SDL_GPUShader *far_vs = hw_shader(d, dir, "gpu_hw_far_vs.dxil", SDL_GPU_SHADERSTAGE_VERTEX, "far_inst_vs", 1);
+        if (far_vs) {
+            SDL_GPUColorTargetDescription ct[5];
+            for (int j = 0; j < 4; j++) ct[j] = hw_target(FC, HB_OVR);
+            ct[4] = hw_target(SDL_GPU_TEXTUREFORMAT_R32G32_UINT, HB_OVR);
+            SDL_GPUVertexBufferDescription fvb[2] = {
+                { 0, sizeof(gpu_far_vtx), SDL_GPU_VERTEXINPUTRATE_VERTEX, 0 },
+                { 1, sizeof(gpu_far_inst), SDL_GPU_VERTEXINPUTRATE_INSTANCE, 0 },
+            };
+            SDL_GPUVertexAttribute fat[7] = {
+                { 0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, offsetof(gpu_far_vtx, lx) },
+                { 1, 0, SDL_GPU_VERTEXELEMENTFORMAT_UINT,   offsetof(gpu_far_vtx, color) },
+                { 2, 0, SDL_GPU_VERTEXELEMENTFORMAT_UINT,   offsetof(gpu_far_vtx, idx_bias) },
+                { 3, 1, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, offsetof(gpu_far_inst, ox) },
+                { 4, 1, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT,  offsetof(gpu_far_inst, scale) },
+                { 5, 1, SDL_GPU_VERTEXELEMENTFORMAT_UINT,   offsetof(gpu_far_inst, own) },
+                { 6, 1, SDL_GPU_VERTEXELEMENTFORMAT_UINT,   offsetof(gpu_far_inst, tag) },
+            };
+            SDL_GPUGraphicsPipelineCreateInfo pi; memset(&pi, 0, sizeof pi);
+            pi.vertex_shader = far_vs; pi.fragment_shader = ps;
+            pi.vertex_input_state.vertex_buffer_descriptions = fvb; pi.vertex_input_state.num_vertex_buffers = 2;
+            pi.vertex_input_state.vertex_attributes = fat; pi.vertex_input_state.num_vertex_attributes = 7;
+            pi.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+            pi.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL; pi.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE; pi.rasterizer_state.enable_depth_clip = false;
+            pi.multisample_state.sample_count = SDL_GPU_SAMPLECOUNT_1;
+            pi.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_GREATER_OR_EQUAL;
+            pi.depth_stencil_state.enable_depth_test = true;
+            pi.depth_stencil_state.enable_depth_write = true;
+            SDL_GPUStencilOpState so; memset(&so, 0, sizeof so);
+            so.fail_op = SDL_GPU_STENCILOP_KEEP; so.depth_fail_op = SDL_GPU_STENCILOP_KEEP; so.pass_op = SDL_GPU_STENCILOP_REPLACE;
+            so.compare_op = SDL_GPU_COMPAREOP_ALWAYS;
+            pi.depth_stencil_state.enable_stencil_test = true; pi.depth_stencil_state.front_stencil_state = so; pi.depth_stencil_state.back_stencil_state = so;
+            pi.depth_stencil_state.compare_mask = 7; pi.depth_stencil_state.write_mask = 7;
+            pi.target_info.color_target_descriptions = ct; pi.target_info.num_color_targets = hw_stroke_depth() ? 5 : 4;
+            pi.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT_S8_UINT; pi.target_info.has_depth_stencil_target = true;
+            g->hw.far_pipe = SDL_CreateGPUGraphicsPipeline(d, &pi);
+            SDL_ReleaseGPUShader(d, far_vs);
+        }
+    }
     {
         SDL_GPUColorTargetDescription ct = hw_target(FC, HB_OVR);
         SDL_GPUGraphicsPipelineCreateInfo pi; memset(&pi, 0, sizeof pi);
@@ -2073,6 +2113,47 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
     { SDL_GPUTransferBufferLocation f = { s->hw.up, pal_off + 1024 }; SDL_GPUBufferRegion t = { s->tf.buf, 0, 1024 }; SDL_UploadToGPUBuffer(cp, &f, &t, false); }
     SDL_EndGPUCopyPass(cp);
     profile_mark(g, cb, "hw_upload_end");
+    const int have_far = in->nfar_inst > 0 && in->nfar_vtx > 0 && g->hw.far_pipe != NULL;
+    if (have_far) {
+        const Uint32 vbytes = in->nfar_vtx * (Uint32)sizeof(gpu_far_vtx);
+        const Uint32 ibytes = in->nfar_inst * (Uint32)sizeof(gpu_far_inst);
+        if (vbytes > s->hw.far_vtx_cap) {
+            if (s->hw.far_vtx_vb) SDL_ReleaseGPUBuffer(g->dev, s->hw.far_vtx_vb);
+            SDL_GPUBufferCreateInfo bi = { SDL_GPU_BUFFERUSAGE_VERTEX, vbytes, 0 };
+            s->hw.far_vtx_vb = SDL_CreateGPUBuffer(g->dev, &bi);
+            s->hw.far_vtx_cap = s->hw.far_vtx_vb ? vbytes : 0;
+        }
+        if (ibytes > s->hw.far_inst_cap) {
+            if (s->hw.far_inst_vb) SDL_ReleaseGPUBuffer(g->dev, s->hw.far_inst_vb);
+            SDL_GPUBufferCreateInfo bi = { SDL_GPU_BUFFERUSAGE_VERTEX, ibytes, 0 };
+            s->hw.far_inst_vb = SDL_CreateGPUBuffer(g->dev, &bi);
+            s->hw.far_inst_cap = s->hw.far_inst_vb ? ibytes : 0;
+        }
+        const Uint32 fbytes = vbytes + ibytes;
+        if (fbytes > s->hw.far_up_cap) {
+            if (s->hw.far_up) SDL_ReleaseGPUTransferBuffer(g->dev, s->hw.far_up);
+            SDL_GPUTransferBufferCreateInfo ti = { SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, fbytes, 0 };
+            s->hw.far_up = SDL_CreateGPUTransferBuffer(g->dev, &ti);
+            s->hw.far_up_cap = s->hw.far_up ? fbytes : 0;
+        }
+        if (s->hw.far_vtx_vb && s->hw.far_inst_vb && s->hw.far_up) {
+            uint8_t *m = (uint8_t *)SDL_MapGPUTransferBuffer(g->dev, s->hw.far_up, true);
+            if (m) {
+                memcpy(m, in->far_vtx, vbytes);
+                memcpy(m + vbytes, in->far_inst, ibytes);
+                SDL_UnmapGPUTransferBuffer(g->dev, s->hw.far_up);
+                SDL_GPUCopyPass *fcp = SDL_BeginGPUCopyPass(cb);
+                if (fcp) {
+                    SDL_GPUTransferBufferLocation sv = { s->hw.far_up, 0 }; SDL_GPUBufferRegion dv = { s->hw.far_vtx_vb, 0, vbytes };
+                    SDL_UploadToGPUBuffer(fcp, &sv, &dv, true);
+                    SDL_GPUTransferBufferLocation si = { s->hw.far_up, vbytes }; SDL_GPUBufferRegion di = { s->hw.far_inst_vb, 0, ibytes };
+                    SDL_UploadToGPUBuffer(fcp, &si, &di, true);
+                    SDL_EndGPUCopyPass(fcp);
+                }
+            }
+        }
+    }
+    int far_drawn = 0;
     const Uint64 t_cpass = SDL_GetTicksNS(); Uint64 slow_begin = 0; int slow_k = -1;
     int first = 1, clear_depth = 1;
     SDL_GPURenderPass *rp = NULL;           /* one render pass until a depth reset (pipelines and stencil references change inside it) */
@@ -2113,6 +2194,21 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
         { const Uint64 q = SDL_GetTicksNS(); rp = SDL_BeginGPURenderPass(cb, cti, (Uint32)ntarget, &dti); if (SDL_GetTicksNS() - q > slow_begin) { slow_begin = SDL_GetTicksNS() - q; slow_k = k; } }
         if (!rp) { fprintf(stderr, "[hw-raster] render pass refused: %s\n", SDL_GetError()); SDL_CancelGPUCommandBuffer(cb); return 0; }
         first = 0; clear_depth = 0;
+        if (have_far && !far_drawn && s->hw.far_vtx_vb && s->hw.far_inst_vb) {
+            far_drawn = 1;
+            SDL_BindGPUGraphicsPipeline(rp, g->hw.far_pipe);
+            SDL_SetGPUStencilReference(rp, 0);
+            SDL_PushGPUVertexUniformData(cb, 0, &in->far_proj, sizeof in->far_proj);
+            SDL_GPUBufferBinding fbb[2] = { { s->hw.far_vtx_vb, 0 }, { s->hw.far_inst_vb, 0 } };
+            SDL_BindGPUVertexBuffers(rp, 0, fbb, 2);
+            for (uint32_t fi = 0; fi < in->nfar_inst; ) {
+                const uint32_t fv = in->far_inst[fi].first_vtx, nv = in->far_inst[fi].nvtx;
+                uint32_t cnt = 1;
+                while (fi + cnt < in->nfar_inst && in->far_inst[fi + cnt].first_vtx == fv && in->far_inst[fi + cnt].nvtx == nv) cnt++;
+                if (nv) SDL_DrawGPUPrimitives(rp, nv, cnt, fv, fi);
+                fi += cnt;
+            }
+        }
         }
         const int kind = S[k].kind;
         if (kind == HK_POINT) {
