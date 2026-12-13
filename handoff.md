@@ -1,6 +1,6 @@
 # Handoff
 
-## Current state: 12 December 2026 (read first)
+## Current state: 13 December 2026 (read first)
 
 **Limit this file to 10,000 characters** (`py tools/progress.py --title` warns). This section is the only current one: replace it, do not
 stack another above it. Older text stays in git: `git log -p -- handoff.md docs/archive`.
@@ -14,8 +14,11 @@ Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it
 
 **12 Dec.** R105 Vietnam sea strip reproduced in both renderers. SEA enabled in Recommended. QUIZ alone remains off. See docs/bugs.md and ONShots 20261212-R105-Airair-SEA.png. Owner approved 12 Dec. R101 now uses alternating scratch buffers for the GPU renderer with 60 Hz vsync. [All eight flights](docs/gpu-compositor.md#alternating-gpu-buffers) passed in motion. Keep four initial Runway hold misses visible. Median plan-to-present cost increased 6.6–9.6 ms. `F117_ROTATE_BUFFERS=0` restores the previous path. Optional F117_OVERLAP_COPY=1 passed all eight full-screen flights at 32.85–33.17 ms median plan age. Left off for worker headroom. See r101-visible-low1 and gate r101low1212.
 
-**Next (12 Dec).** R102 marker alignment verified (263dd7d). See Desktop/ONShots/20261212-R102-HUD-alignment.html. R103 speech comparison finished. See docs/r103-audio.md. Music, Effects and Speech controls passed private/step6/r103volume1212 (868 CTest, 12 host, 5,615,851 states). Default DAC and OPL PCM files under ours-*-vol1 match ours-*-1. Speaker and Munt replay checks in docs/r103-audio.md. Hardware MIDI untested. Owner wants low latency by default if proven safe. Repeat 60 Hz comparisons with tighter CPU headroom and normal load. Preserve quality, audio, pacing and GPU headroom. Keep a fallback. See D:/F117A-Scratch-Files/r103-reference and private/r103_*.py. The 86Box profile needs the isolated firmware folder there. DOSBox-X -silent turns off Sound Blaster. Use the invisible desktop with dummy audio and verify the FM mix as well as speech.
+**Checkpoint 12 Dec.** R102 verified (263dd7d, 63 routes, Desktop/ONShots/20261212-R102-HUD-alignment.html). R103 speech comparison 7c53a7ca and live Music, Effects and Speech levels bb625033 pushed. Gate r103volume1212 passed 868 CTest, 12 host, 5,615,851 states. DAC and OPL defaults byte-identical. Speaker and Munt tested, physical MIDI untested. [Audio evidence](docs/r103-audio.md) in D:/F117A-Scratch-Files/r103-reference. Use private/r103_*.py, isolated 86Box firmware and hidden dummy audio. DOSBox-X -silent disables SB.
 
+**R101 checkpoint.** [Replay input timing](docs/frame-benchmark.md#replay-input-timing) added. Gate r101input1212 passed (868 CTest, 12 host, zero mismatches). All 10 benchmark tests passed. Long2 4K/60 baseline, overlap, overlap, baseline matched 428 events each. Zero hitches or audio losses. Median plan age 40–41 to 33 ms. Input to first later view 163–167 ms in BOTH modes at 15 simulation Hz. Worker p99 outside fence waits rose to 7.21–7.56 from 6.06–6.74 ms. Leave overlap opt-in. [Results](docs/frame-benchmark.md#long2-checkpoint) under D:/F117A-Scratch-Files/default4k-1209/r101-rotate-input2.
+
+**Next /goal** Continue from master. Use private/r101_latency.py with -full names. Test Secret and Long2 with GPU profiling and reduced CPU availability (private/r101_bound.py prepared, untested). Preserve quality, headroom and audio. Only change the 60 Hz default for a repeatable benefit. Ask before visible tests. Then resume docs/r101-120-plan.md.
 
 Copy cuts landed 11 Dec (gated, identical pictures): the pool at 12 threads (20f028fe),
 a per-call `getenv` read once (0199952f), the far scenery's placement records built and reordered on the pool (7befa16d, gate `r101prep`).

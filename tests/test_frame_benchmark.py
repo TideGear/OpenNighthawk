@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from frame_benchmark import analyze, gpu_spans, summary
+from frame_benchmark import analyze, gpu_spans, input_latency, summary
 
 
 class Timing(unittest.TestCase):
@@ -25,6 +25,18 @@ class Timing(unittest.TestCase):
             for clock, (dt, got) in enumerate(seq + list(extra)):
                 ns += dt
                 f.write(f"{ns} {clock} 1 2 0.5 {got} 50\n")
+
+    def test_input_to_view(self):
+        p = self.d / "inputs.csv"
+        self.assertIsNone(input_latency(p, []))
+        p.write_text("host_ns,clock\n1,1\n2000000,10\n3000000,11\n7000000,13\n")
+        pics = [("entry", 1000000, 2), ("warmup", 4000000, 10), ("warmup", 5000000, 0),
+                ("flight", 6000000, 12), ("flight", 8000000, 12),
+                ("exit", 9000000, 14), ("entry", 10000000, 15)]
+        self.assertEqual(input_latency(p, pics), dict(applied_to_view_ms=summary([4, 3]), unmatched=1))
+        p.write_text("host_ns,clock\n1,2\n2,1\n")
+        with self.assertRaises(ValueError):
+            input_latency(p, pics)
 
     def test_secret(self):
         self.record(extra=[(22_009_700, 1)] + [(30_000_000, 0)] * 4)

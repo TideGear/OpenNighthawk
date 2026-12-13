@@ -82,6 +82,37 @@ def gpu_set(path):
     return spans, gaps, passes, starts
 
 
+def input_latency(path, pictures):
+    """Match applied replay events to the first later view used by a presentation."""
+    if not path.exists():
+        return None
+    if not pictures:
+        raise ValueError("Input timing requires matching presentation timestamps")
+    events = [(int(r["host_ns"]), int(r["clock"])) for r in rows(path)]
+    if any(a > b or c > d for (a, c), (b, d) in zip(events, events[1:])):
+        raise ValueError("Input timing is out of order")
+    delays, pending, pos, missed = [], [], 0, 0
+    for phase, returned, view in pictures:
+        if phase not in ("warmup", "flight"):
+            missed += len(pending)
+            pending.clear()
+            while pos < len(events) and events[pos][0] <= returned:
+                pos += 1
+            continue
+        while pos < len(events) and events[pos][0] <= returned:
+            pending.append(events[pos])
+            pos += 1
+        if view:
+            count = 0
+            for when, clock in pending:
+                if clock >= view:
+                    break
+                delays.append((returned - when) / 1e6)
+                count += 1
+            del pending[:count]
+    return dict(applied_to_view_ms=summary(delays), unmatched=missed + len(pending))
+
+
 def analyze(directory, hz=60, no_seek=False):
     if hz not in (60, 120):
         raise ValueError("Expected 60 or 120 Hz")
@@ -142,6 +173,7 @@ def analyze(directory, hz=60, no_seek=False):
     times = defaultdict(list)
     stages = defaultdict(list)
     events = []
+    pictures = []
     first = None
     flight_health = {"underruns": 0, "lost_ms": 0.0} if detail else None
     previous = None
@@ -182,6 +214,10 @@ def analyze(directory, hz=60, no_seek=False):
             phase = "2d"
         if phase == "loading":
             ended = False
+        if "return_ns" in trace:
+            returned = int(trace["return_ns"])
+            if returned:
+                pictures.append((phase, returned, int(trace["view_clock"]) if got and scene else 0))
         if previous is None:
             previous = ns
             continue
@@ -255,6 +291,7 @@ def analyze(directory, hz=60, no_seek=False):
                              "ordinal" if ordinal_ok else "partial ordinal"),
                 fps=round(fps, 4) if fps else None, threshold_ms=1250 / hz,
                 play_ms=summary(flight), play_hitches=sum(t > 1250/hz for t in flight),
+                input_timing=input_latency(d / "inputs.csv", pictures),
                 initial_pair_ms=summary(initial_intervals),
                 initial_pair_hitches=sum(t > 1250/hz for t in initial_intervals),
                 intervals_ms={k: summary(v) for k, v in times.items() if v},

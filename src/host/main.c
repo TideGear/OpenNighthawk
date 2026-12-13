@@ -1063,7 +1063,7 @@ typedef struct {
     remaster_live *rl;                    /* pipeline: the scene instance this picture was committed into (its setup and its composite read this one) */
     drawlive_plan plan;
     uint64_t plan_clock;
-    Uint64 timing_id, planned_ns, copy_ns;
+    Uint64 timing_id, planned_ns, copy_ns, view_clock;
     int late_flash_palette;
     present_frame frame;
     int got;
@@ -1471,8 +1471,13 @@ static void on_speaker(void *u, uint64_t icount)
     }
 }
 
+/* Replay timing records only arrival times. Never log key or pointer values. */
+static FILE *input_times;
+static Uint64 input_origin;
+
 static void on_input(void *u, const machine_input *in)
 {
+    if (input_times) fprintf(input_times, "%llu,%llu\n", SDL_GetTicksNS() - input_origin, H.m.cpu.icount);
     (void)u;
     if (H.record) {
         inputlog_write(H.record, in);
@@ -3952,9 +3957,19 @@ int main(int argc, char **argv)
         fprintf(stderr, "Frame timing needs --present-log and a writable F117_FRAME_TIMING path\n");
         return 2;
     }
+    const char *input_path = getenv("F117_INPUT_TIMING");
+    if (input_path) {
+        if (!player || !frames || !(input_times = fopen(input_path, "w"))) {
+            fprintf(stderr, "Input timing needs a replay, frame timing and a writable F117_INPUT_TIMING path\n");
+            return 2;
+        }
+        fprintf(input_times, "host_ns,clock\n");
+        input_origin = start_ns;
+        H.m.on_input = on_input;
+    }
     Uint64 game_ns = 0, sync_ns = 0;
     if (frames) {
-        fprintf(frames, "host_ns,frame,game_ns,copy_ns,sync_ns,present_ns,plan_age_ns,seeking,dry,lost_ms,loading,scene,clear\n");
+        fprintf(frames, "host_ns,frame,game_ns,copy_ns,sync_ns,present_ns,plan_age_ns,seeking,dry,lost_ms,loading,scene,clear,return_ns,view_clock\n");
         fprintf(stderr, "[benchmark] fixed_hz=%u seek=%.3f hidden=%d\n", player ? replay_hz : 0, seek_secs, getenv("F117_HIDDEN_WINDOW") != NULL);
     }
     g_loop_timing = slow_frame_trace || work_meter_on || getenv("F117_LOOP_TIMING") != NULL;
@@ -4862,6 +4877,7 @@ int main(int argc, char **argv)
         /* Show the last frame the VGA scanned out, or with --present interp the
          * in-between frame at the machine's clock now. */
         uint64_t frame_wait_ns = 0, frame_copy_ns = 0;
+        Uint64 view_clock = 0, returned_ns = 0;
         Uint64 shown_id = 0, shown_plan = 0, shown_copy = 0, present_ns = 0, plan_age_ns = 0;
         int scene_shown = 0;
         int picture_skipped = 0;                                /* a late picture: this pass built and showed nothing (issue #4) */
@@ -4989,6 +5005,7 @@ int main(int argc, char **argv)
                     got = g_pw.got;
                     shown_id = g_pw.timing_id;
                     shown_plan = g_pw.planned_ns;
+                    view_clock = g_pw.view_clock;
                     shown_copy = g_pw.copy_ns;
                     if (got) {
                         flight_copy = g_live.shown_copy;
@@ -5316,6 +5333,17 @@ int main(int argc, char **argv)
                     }
                     if (g_loop_timing) { bt1 = SDL_GetTicksNS(); frame_copy_ns = bt1 - bt0; g_bt[4] += frame_copy_ns; bt0 = bt1; }
                     g_pw.plan = plan;
+                    g_pw.view_clock = 0;
+                    if (input_times && plan.kind >= PLAN_OLDER) {
+                        /* Freeze the contributing snapshot clock before releasing the ring slot. */
+                        int newer_view = plan.kind == PLAN_NEWER || (plan.kind == PLAN_BETWEEN && plan.t > 0);
+                        int slot = newer_view ? plan.sb : plan.sa;
+                        if (slot >= 0 && slot < DRAWLIVE_POOL) {
+                            const drawlive_step *step = &g_live.step[slot];
+                            if (step->seq == (newer_view ? plan.newer : plan.older) && step->snap.valid)
+                                g_pw.view_clock = step->snap.m.cpu.icount;
+                        }
+                    }
                     g_pw.planned_ns = g_ca.used ? g_ca.planned_ns : early_ns;
                     g_pw.copy_ns = g_ca.used ? (Uint64)(g_ca.ms * 1e6) : early_copy_ns;
                     g_pw.plan_clock = H.m.cpu.icount;
@@ -5697,7 +5725,8 @@ int main(int argc, char **argv)
         g_cost_ns = lt_pr0 - g_iter_ns;                         /* everything this iteration did before presenting: the machine, the picture, the upload */
         const uint64_t wm_cyc = work_meter_on && got ? thread_cycles() - g_iter_cyc : 0;
         SDL_RenderPresent(ren);
-        present_ns = SDL_GetTicksNS() - lt_pr0;
+        returned_ns = SDL_GetTicksNS();
+        present_ns = returned_ns - lt_pr0;
         if (shown_plan) plan_age_ns = lt_pr0 + present_ns - shown_plan;
         g_lt_present += present_ns;
         if (work_meter_on && got) work_meter_frame_cyc((double)g_cost_ns / 1e6, (double)frame_wait_ns / 1e6, wm_cyc);
@@ -5794,11 +5823,11 @@ int main(int argc, char **argv)
         if (g_present_log && !picture_skipped) {              /* when the frame went out, and what it showed (a skipped pass showed nothing) */
             const Uint64 logged = SDL_GetTicksNS();
             if (frames) {
-                fprintf(frames, "%llu,%llu,%llu,%llu,%llu,%llu,%llu,%d,%u,%.6f,%d,%d,%d\n",
+                fprintf(frames, "%llu,%llu,%llu,%llu,%llu,%llu,%llu,%d,%u,%.6f,%d,%d,%d,%llu,%llu\n",
                         logged - start_ns, shown_id, game_ns, shown_copy, sync_ns, present_ns,
                         plan_age_ns, seek_target != 0,
                         g_health.dry_all, g_health.behind_all_ms, g_vgame_start_hold != 0,
-                        scene_shown, flight_clear);
+                        scene_shown, flight_clear, returned_ns ? returned_ns - start_ns : 0, view_clock);
                 game_ns = sync_ns = 0;
             }
             fprintf(g_present_log, "%llu %llu %llu %llu %.6f %d %llu\n", (unsigned long long)(logged - start_ns),
@@ -5862,6 +5891,7 @@ int main(int argc, char **argv)
     }
     if (H.record) fclose(H.record);
     gpu_compose_finish_profile(g_gpu);
+    if (input_times) { fclose(input_times); input_times = NULL; }
     if (frames) fclose(frames);
     if (g_present_log) fclose(g_present_log);
     inputlog_close(player);
