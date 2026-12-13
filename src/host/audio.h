@@ -15,7 +15,11 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "soundpolicy.h"
 typedef struct audio audio_t;
+void audio_set_levels(audio_t *a, const int levels[SP_KINDS]);
+void audio_opl_voice(audio_t *a, uint64_t icount, uint8_t reg, uint8_t val, sp_kind kind);
+void audio_speaker_music(audio_t *a, int music);
 
 /* GOG DOSBox's configured OPL/mixer rate. Output is stereo int16. */
 #define AUDIO_RATE 44100
@@ -46,6 +50,9 @@ void     audio_set_speech_dac(audio_t *a, int on);
 int      audio_enable_mt32(audio_t *a, const char *control, const char *pcm,
                            char *error, size_t error_size);
 /* Returns zero if the enabled backend rejects a message. */
+/* When parsing on the host, advance at each byte and deliver complete messages. */
+void audio_midi_advance(audio_t *a, uint64_t icount);
+int audio_midi_message(audio_t *a, const uint8_t *msg, size_t len);
 int      audio_midi_byte(audio_t *a, uint64_t icount, uint8_t byte);
 /* Render everything up to icount into the internal buffer. */
 void     audio_advance(audio_t *a, uint64_t icount);

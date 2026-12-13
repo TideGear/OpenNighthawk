@@ -29,6 +29,22 @@ int main(void)
         for (int i = 0; i < n; ++i) CHECK(strlen(settings_description(defs[i].key)) > 20);
     }
 
+    {
+        int m = find("music-volume"), e = find("effects-volume"), v = find("speech-volume");
+        CHECK(m >= 0 && e >= 0 && v >= 0);
+        settings_load(&s, "");
+        CHECK(s.value[m] == 100 && s.value[e] == 100 && s.value[v] == 100);
+        s.value[m] = 0;
+        s.value[e] = 37;
+        s.value[v] = 99;
+        CHECK(!settings_needs_restart(&s));
+        char *ini = settings_apply(&s, "");
+        CHECK(ini);
+        settings_load(&s, ini);
+        free(ini);
+        CHECK(s.value[m] == 0 && s.value[e] == 37 && s.value[v] == 99);
+    }
+
     /* the colour-blind aid is a menu row with its four choices, off first */
     {
         const int cb = find("colourblind");
@@ -402,7 +418,13 @@ int main(void)
         settings_key_event(&s, SKEY_ENTER);
         CHECK(s.page == SETTINGS_AUDIO && s.open);
         count = settings_menu_rows(&s, menu, 48);
-        CHECK(count == 9);                      /* eight audio rows (R103 added AdLib speech) and Back */
+        s.cursor = find("music-volume");
+        settings_key_event(&s, SKEY_RIGHT);
+        CHECK(s.value[s.cursor] == 100);
+        settings_key_event(&s, SKEY_LEFT);
+        CHECK(s.value[s.cursor] == 99 && s.changed_live);
+        settings_key_event(&s, SKEY_RIGHT);
+        CHECK(count == 12);                     /* eleven audio rows and Back */
         for (int i = 0; i < count - 1; ++i) CHECK(settings_group(defs[menu[i]].key) == SETTINGS_AUDIO);
         settings_key_event(&s, SKEY_ESC);
         settings_reset_defaults(&s);

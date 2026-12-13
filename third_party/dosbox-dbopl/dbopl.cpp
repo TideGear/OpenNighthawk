@@ -1174,6 +1174,21 @@ Bit32u Chip::WriteAddr( Bit32u port, Bit8u val ) {
 	return 0;
 }
 
+// OpenNighthawk 2026-12-12: scale channel contributions before summing.
+// As in GenerateBlock2 with one sample, percussion advances as a group.
+Bit32s Chip::GenerateFrameLevels(const Bit8u *levels) {
+	static const Bit8u reg[] = {0, 3, 1, 4, 2, 5, 6, 7, 8};
+	ForwardLFO(1);
+	Bit32s sum = 0;
+	for (Channel *ch = chan; ch < chan + 9; ) {
+		const Bit8u gain = levels[reg[ch - chan]];
+		Bit32s sample = 0;
+		ch = (ch->*(ch->synthHandler))(this, 1, &sample);
+		sum += sample * gain / 100;
+	}
+	return sum;
+}
+
 void Chip::GenerateBlock2( Bitu total, Bit32s* output ) {
 	while ( total > 0 ) {
 		Bit32u samples = ForwardLFO( total );

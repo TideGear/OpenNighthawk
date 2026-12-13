@@ -47,6 +47,19 @@ int main(void)
     feed(&m, &out, recover, sizeof recover);
     CHECK(out.count == 3 && out.length[1] == 2 && out.message[1][1] == 42);
     CHECK(out.length[2] == 3 && !memcmp(out.message[2], "\x80\x3d\0", 3));
+    midi_levels parts;
+    midi_levels_init(&parts);
+    memset(&out, 0, sizeof out);
+    const uint8_t melody[] = {0x91, 60, 90}, effect[] = {0x92, 40, 100}, expr[] = {0xb1, 11, 80};
+    midi_levels_send(&parts, melody, 3, 1, 100, 100, output, &out);
+    midi_levels_send(&parts, effect, 3, 0, 100, 100, output, &out);
+    CHECK(out.count == 2 && !memcmp(out.message[0], melody, 3) && !memcmp(out.message[1], effect, 3));
+    midi_levels_update(&parts, 50, 0, output, &out);
+    CHECK(out.count == 4 && !memcmp(out.message[2], "\xb1\x0b\x40", 3) && !memcmp(out.message[3], "\xb2\x0b\0", 3));
+    midi_levels_send(&parts, expr, 3, 0, 50, 0, output, &out);
+    CHECK(out.count == 5 && out.message[4][2] == 40);
+    midi_levels_update(&parts, 100, 100, output, &out);
+    CHECK(out.count == 7 && !memcmp(out.message[5], expr, 3) && out.message[6][2] == 127);
     puts("MIDI reassembly, real-time interleaving, bounded SysEx and recovery pass");
     return 0;
 }

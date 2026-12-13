@@ -37,6 +37,8 @@ int macsound_play_tick(macsound *s, int id, unsigned tick);
 void macsound_stop_all(macsound *s);
 
 /* Add up to `frames` stereo frames of what is playing into out (which already holds the other sources). */
+#include "soundpolicy.h"
+void macsound_mix_levels(macsound *s, int16_t *out, size_t frames, const int levels[SP_KINDS]);
 void macsound_mix(macsound *s, int16_t *out, size_t frames);
 
 #endif

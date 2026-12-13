@@ -235,6 +235,8 @@ struct Chip {
 
 	Bit32u WriteAddr( Bit32u port, Bit8u val );
 
+	// OpenNighthawk 2026-12-12: optional OPL2 channel gains.
+	Bit32s GenerateFrameLevels(const Bit8u *levels);
 	void GenerateBlock2( Bitu samples, Bit32s* output );
 	void GenerateBlock3( Bitu samples, Bit32s* output );
 

@@ -132,6 +132,7 @@ struct _opl3_chip {
     uint8_t tremoloshift;
     uint32_t noise;
     int16_t zeromod;
+    const uint8_t *levels; /* OpenNighthawk 2026-12-12: optional OPL2 channel gains */
     int32_t mixbuff[4];
     uint8_t rm_hh_bit2;
     uint8_t rm_hh_bit3;

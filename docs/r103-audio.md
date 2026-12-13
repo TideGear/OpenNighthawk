@@ -32,3 +32,23 @@ Local evidence is in D:/F117A-Scratch-Files/r103-reference and Desktop/ONShots/2
 Example for the GOG reference from its capture directory
 
     python PATH/TO/tools/audio_levels.py mps_logo_000.wav 375.45 376.15
+
+## Independent volume controls
+
+The host applies the three [Audio Settings](settings.md) levels after driver selection. The guest continues to run with the same requests and clocks at every setting. Mac recordings retain the category of each voice, including calls assembled from several words. The speaker uses its active tune for tones and the mode 0 waveform for speech. DAC speech has a separate held sample.
+
+For AdLib, tag each keyed voice by its sequence and retain that assignment through key release. Channel zero at frequency zero carries speech. The second AdLib chip carries effects. DBOPL and Nuked scale channel contributions before summing, using the same gain for both stereo outputs. At 100% the normal synthesis path stays in use.
+
+Roland parts follow the sequence selected at note-on. Munt and Windows MIDI receive expression changes on the affected parts, preserving the driver's own expression and running status. A physical receiver must implement CC11. Synth response, noise floor and reverb depend on the device.
+
+### Replay checks
+
+The two 71,413,952-byte stereo captures of cargo_pilot at default levels matched the pre-change DAC and OPL captures respectively. The SHA-256 prefixes are `981f907962` and `34436a9a5a`. The following values are left-channel RMS in signed PCM16 units. The comparison kept effects at 100 and muted music and speech together. The speaker and Munt checks used the same input with the initial driver selection changed. Munt used control 1.07 and seed 1.
+
+| Driver | Logo effect, 1–5 s, before / after | Intro, 10–20 s, before / after |
+| --- | ---: | ---: |
+| AdLib DAC | 3718.8 / 3718.8 | 1873.5 / 4.0 |
+| Speaker | 4735.5 / 4735.5 | 3885.0 / 0.0 |
+| Munt | 1210.3 / 1210.3 | 418.7 / 3.5 |
+
+AdLib's muted intro was a constant −4. Its call window at 375.8–376.6 seconds fell from 4531.7 to zero and the engine stayed at 2251.3 over 387–391 seconds. At 50% music, Munt measured 80.7 during the intro. Hardware MIDI was not auditioned.

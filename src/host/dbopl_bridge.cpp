@@ -19,6 +19,10 @@ void dbopl_write(dbopl_t *chip, uint8_t reg, uint8_t value)
 {
     chip->chip.WriteReg(reg, value);
 }
+int32_t dbopl_generate_levels(dbopl_t *chip, const uint8_t *levels)
+{
+    return chip->chip.GenerateFrameLevels(levels);
+}
 void dbopl_generate(dbopl_t *chip, int32_t *out, size_t frames)
 {
     while (frames) {

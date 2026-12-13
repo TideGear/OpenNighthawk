@@ -58,6 +58,20 @@ const char *settings_text_label(int i) { return i >= 0 && i < SETTINGS_TEXTS ? T
 const char *settings_text_key(int i) { return i >= 0 && i < SETTINGS_TEXTS ? TEXTS[i].key : ""; }
 
 /* Fullscreen is live (Alt+Enter does the same); the rest are read when the game starts. */
+static const char *const C_VOLUME[] = {
+    "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
+    "10", "11", "12", "13", "14", "15", "16", "17", "18", "19",
+    "20", "21", "22", "23", "24", "25", "26", "27", "28", "29",
+    "30", "31", "32", "33", "34", "35", "36", "37", "38", "39",
+    "40", "41", "42", "43", "44", "45", "46", "47", "48", "49",
+    "50", "51", "52", "53", "54", "55", "56", "57", "58", "59",
+    "60", "61", "62", "63", "64", "65", "66", "67", "68", "69",
+    "70", "71", "72", "73", "74", "75", "76", "77", "78", "79",
+    "80", "81", "82", "83", "84", "85", "86", "87", "88", "89",
+    "90", "91", "92", "93", "94", "95", "96", "97", "98", "99",
+    "100", NULL
+};
+
 static const setting_def DEFS[] = {
     { "presentation", "Presentation",     C_PRESENTATION, 0, 0 },
     { "fixes",        "Fixes",            C_FIXES,        1, 0 },
@@ -88,6 +102,9 @@ static const setting_def DEFS[] = {
     { "sim-hz",       "Game steps a sec", C_HZ,           1, 0 },
     { "opl",          "AdLib emulation",  C_OPL,          0, 0 },
     { "adlib-speech", "AdLib speech",     C_SPEECH,       0, 0 },     /* R103: dac (the default) plays the speech as a Sound Blaster would */
+    { "music-volume", "Music volume %", C_VOLUME, 100, 1 },
+    { "effects-volume", "Effects volume %", C_VOLUME, 100, 1 },
+    { "speech-volume", "Speech volume %", C_VOLUME, 100, 1 },
     { "no-aspect",    "Ignore 4:3 shape", C_YESNO,        0, 0 },
     { "draw-distance", "Draw distance",   C_DRAW,         0, 1 },     /* Remastered: how far scenery is drawn; applied at once */
     { "dot-distance", "Terrain dots",     C_DOTS,         1, 1 },
@@ -149,6 +166,9 @@ const char *settings_description(const char *key)
         { "roland", "Munt plays MT-32 music using your ROMs. Windows sends MIDI to a device. Off disables Roland output." },
         { "adlib-effects", "Plays AdLib effects beside Roland music, using a separate copy of the original AdLib driver." },
         { "sim-hz", "Chooses simulation updates per second. This changes the game's update cadence, not the monitor refresh rate." },
+        { "music-volume", "Adjust music from 0 (mute) to 100 (original level). Changes take effect immediately." },
+        { "effects-volume", "Adjust effects from 0 (mute) to 100 (original level). Changes take effect immediately." },
+        { "speech-volume", "Adjust speech from 0 (mute) to 100 (original level). Changes take effect immediately." },
         { "adlib-speech", "DAC plays digitized speech at Sound Blaster loudness. OPL keeps the original AdLib method, which is much quieter." },
         { "opl", "Chooses the AdLib synthesizer. DBOPL is faster; Nuked favors chip emulation accuracy." },
         { "no-aspect", "Stretches the original pixels without correcting their intended 4:3 display shape." },
@@ -213,7 +233,7 @@ static int fix_height(const settings_state *s, int index)
 
 int settings_group(const char *key)
 {
-    static const char *const audio[] = { "sound", "music-source", "sound-source", "roland", "adlib-effects", "speaker", "adlib-speech", "opl", NULL };
+    static const char *const audio[] = { "sound", "music-source", "sound-source", "roland", "adlib-effects", "speaker", "adlib-speech", "opl", "music-volume", "effects-volume", "speech-volume", NULL };
     static const char *const video[] = { "presentation", "scale", "fullscreen", "no-aspect", "remaster-view", "present-scale", "present-line-width", "present-age", NULL };
     static const char *const filters[] = { "crt", "crt-scanlines", "crt-lines", "crt-beam", "crt-mask", "crt-mask-type", "crt-brightness", "crt-glow", "crt-curve", "colourblind", NULL };
     static const char *const world[] = { "draw-distance", "dot-distance", "model-detail", "far-light-size", "pick-order", "map-marker", "map-marker-size", "map-marker-angle", "map-marker-outline", "map-marker-outline-colour", NULL };
@@ -546,6 +566,11 @@ int settings_key_event(settings_state *s, settings_key k)
         if (s->cursor < NDEFS) {
             const int n = count_of(&DEFS[s->cursor]);
             if(s->custom[s->cursor][0]) {s->custom[s->cursor][0]=0;s->value[s->cursor]=k==SKEY_RIGHT ? 0 : n-1;}
+            else if (DEFS[s->cursor].choices == C_VOLUME) {
+                int percent = s->value[s->cursor] + (k == SKEY_RIGHT ? 1 : -1);
+                if (percent < 0 || percent > 100) break;
+                s->value[s->cursor] = percent;
+            }
             else s->value[s->cursor] = (s->value[s->cursor] + (k == SKEY_RIGHT ? 1 : n - 1)) % n;
             if (DEFS[s->cursor].live) s->changed_live = 1;
         }

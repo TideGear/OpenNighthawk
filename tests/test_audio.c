@@ -7,7 +7,7 @@
 #include <string.h>
 #include <math.h>
 #define CHECK(x) do { if (!(x)) { fprintf(stderr, "line %d: %s\n", __LINE__, #x); return 1; } } while (0)
-static void tone(audio_t *a, uint64_t at)
+static void channel_tone(audio_t *a, uint64_t at, uint8_t channel, sp_kind kind)
 {
     static const uint8_t pairs[][2] = {
         {0x20,0x21},{0x23,0x21},{0x40,0x10},{0x43,0},
@@ -15,7 +15,11 @@ static void tone(audio_t *a, uint64_t at)
         {0xc0,0},{0xa0,0x98},{0xb0,0x31}
     };
     for (size_t i = 0; i < sizeof pairs / sizeof pairs[0]; ++i)
-        audio_opl_write(a, at, pairs[i][0], pairs[i][1]);
+        audio_opl_voice(a, at, (uint8_t)(pairs[i][0] + channel), pairs[i][1], kind);
+}
+static void tone(audio_t *a, uint64_t at)
+{
+    channel_tone(a, at, 0, SP_SOUND);
 }
 int main(void)
 {
@@ -48,6 +52,20 @@ int main(void)
         CHECK(audible);
         CHECK(audio_take(a, x, 1) == 0);
         audio_destroy(a); audio_destroy(b);
+    }
+    /* A muted second channel must not change the first channel's samples. */
+    for (int backend = AUDIO_OPL_DBOPL; backend <= AUDIO_OPL_NUKED; ++backend) {
+        audio_t *mix = audio_create_backend(AUDIO_RATE, (audio_opl_backend)backend);
+        audio_t *solo = audio_create_backend(AUDIO_RATE, (audio_opl_backend)backend);
+        CHECK(mix && solo);
+        const int levels[SP_KINDS] = {100, 0, 100};
+        audio_set_levels(mix, levels);
+        tone(mix, 0); tone(solo, 0);
+        channel_tone(mix, 0, 1, SP_MUSIC);
+        audio_advance(mix, 3000); audio_advance(solo, 3000);
+        CHECK(audio_take(mix, x, 3000) == 3000 && audio_take(solo, y, 3000) == 3000);
+        CHECK(!memcmp(x, y, 3000 * 4));
+        audio_destroy(mix); audio_destroy(solo);
     }
     audio_t *a = audio_create(AUDIO_RATE); CHECK(a);
     char error[256];
@@ -148,6 +166,32 @@ int main(void)
         CHECK(!memcmp(x, y, nt * 4));
         audio_destroy(t); audio_destroy(u);
     }
+    for (int backend = AUDIO_OPL_DBOPL; backend <= AUDIO_OPL_NUKED; ++backend) {
+        audio_t *a = audio_create_backend(AUDIO_RATE, (audio_opl_backend)backend);
+        audio_t *b = audio_create_backend(AUDIO_RATE, (audio_opl_backend)backend);
+        CHECK(a && b);
+        tone(a, 0); tone(b, 0);
+        audio_opl_voice(a, 0, 0xb0, 0x31, SP_MUSIC);
+        int levels[SP_KINDS] = {100, 0, 100};
+        audio_set_levels(a, levels);
+        audio_advance(a, 1000);
+        levels[SP_MUSIC] = 50;
+        audio_set_levels(a, levels);
+        audio_advance(a, 2000);
+        levels[SP_MUSIC] = 100;
+        audio_set_levels(a, levels);
+        audio_advance(a, 3000); audio_advance(b, 3000);
+        CHECK(audio_take(a, x, 3000) == 3000 && audio_take(b, y, 3000) == 3000);
+        int peak = 0;
+        for (int i = 0; i < 2000; ++i) {
+            CHECK(!x[i]);
+            if (abs(y[i]) > peak) peak = abs(y[i]);
+        }
+        CHECK(peak > 100);
+        for (int i = 2020; i < 4000; ++i) CHECK(abs(x[i] * 2 - y[i]) <= 10);
+        CHECK(!memcmp(x + 4020, y + 4020, 1980 * sizeof *x));
+        audio_destroy(a); audio_destroy(b);
+    }
     /* R103: speech on channel 0 (frequency 0, key-on, one carrier level a
      * sample) plays as DAC samples; music and the off switch are untouched. */
     {
@@ -169,6 +213,15 @@ int main(void)
         CHECK(x[350 * 2] == 0 && x[450 * 2] == 0);
         int quiet = 1;
         for (int i = 0; i < 1000; ++i) quiet &= abs(y[i]) < 3000;
+        const int half[SP_KINDS] = {50, 100, 100}, mute[SP_KINDS] = {0, 100, 100};
+        audio_opl_write(s, 500, 0xb0, 0x20);
+        audio_opl_write(s, 500, 0x43, 0);
+        audio_set_levels(s, half);
+        audio_advance(s, 600);
+        audio_set_levels(s, mute);
+        audio_advance(s, 700);
+        CHECK(audio_take(s, x, 200) == 200);
+        CHECK(x[100] == (0xf8 - 128) * 128 && x[300] == 0);
         CHECK(quiet);                           /* the OPL's own speech is far quieter */
         /* A tone with a real frequency is music, not speech. */
         audio_t *m2 = audio_create(AUDIO_RATE), *m3 = audio_create(AUDIO_RATE); CHECK(m2 && m3);

@@ -9,7 +9,7 @@
 #define VOICES 8
 
 typedef struct { int16_t *pcm; size_t frames; } clip;    /* mono, at the mixer's rate */
-typedef struct { const clip *c; size_t pos; int res; } voice;
+typedef struct { const clip *c; size_t pos; int res; sp_kind kind; } voice;
 #define SPEECH_FIRST 1000                             /* the Mac's nine words are resources 1000 to 1008 */
 
 struct macsound {
@@ -176,6 +176,7 @@ int macsound_play_tick(macsound *s, int id, unsigned tick)
         for (int k = 0; k < n; k++) { memcpy(pcm + at, s->word[words[k]].pcm, s->word[words[k]].frames * sizeof *pcm); at += s->word[words[k]].frames; }
         free(s->phrase[slot].pcm);                      /* this voice's last call is over or being replaced */
         s->phrase[slot].pcm = pcm; s->phrase[slot].frames = total;
+        s->voice[slot].kind = SP_SPEECH;
         s->voice[slot].c = &s->phrase[slot]; s->voice[slot].pos = 0; s->voice[slot].res = SPEECH_FIRST + id;
         return 1;
     }
@@ -187,6 +188,7 @@ int macsound_play_tick(macsound *s, int id, unsigned tick)
     v->c = &s->clip[r];
     v->pos = 0;
     v->res = r;
+    v->kind = id == 3 || (id >= 36 && id <= 39) ? SP_MUSIC : SP_SOUND;
     return 1;
 }
 
@@ -197,6 +199,12 @@ void macsound_stop_all(macsound *s)
 
 void macsound_mix(macsound *s, int16_t *out, size_t frames)
 {
+    static const int unity[SP_KINDS] = {100,100,100};
+    macsound_mix_levels(s, out, frames, unity);
+}
+
+void macsound_mix_levels(macsound *s, int16_t *out, size_t frames, const int levels[SP_KINDS])
+{
     if (!s) return;
     for (int i = 0; i < VOICES; i++) {
         voice *v = &s->voice[i];
@@ -204,7 +212,7 @@ void macsound_mix(macsound *s, int16_t *out, size_t frames)
         size_t n = v->c->frames - v->pos;
         if (n > frames) n = frames;
         for (size_t k = 0; k < n; k++) {
-            const int x = v->c->pcm[v->pos + k];
+            const int x = v->c->pcm[v->pos + k] * levels[v->kind] / 100;
             for (int ch = 0; ch < 2; ch++) {
                 int sum = out[2 * k + ch] + x;
                 out[2 * k + ch] = (int16_t)(sum > 32767 ? 32767 : sum < -32768 ? -32768 : sum);

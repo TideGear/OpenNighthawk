@@ -83,6 +83,18 @@ int main(int argc, char **argv)
         memset(o, 0, sizeof o);
         macsound_mix(sp, o, 100);
         CHECK(o[0] == 0);
+        int levels[SP_KINDS] = {0, 50, 0};
+        CHECK(macsound_play(sp, 36) && macsound_play(sp, 4) && macsound_play_tick(sp, 43, 1));
+        macsound_mix_levels(sp, o, 1, levels);
+        CHECK(o[0] == 8192 && o[1] == 8192);
+        levels[SP_MUSIC] = 0;
+        levels[SP_SOUND] = 100;
+        macsound_mix_levels(sp, o + 2, 1, levels);
+        CHECK(o[2] == -16384 && o[3] == -16384);
+        levels[SP_SOUND] = 0;
+        levels[SP_SPEECH] = 50;
+        macsound_mix_levels(sp, o + 4, 129, levels);
+        CHECK(o[258] == 4096 && o[260] == 6144);
         macsound_free(sp);
     }
     puts("mac sound passes");

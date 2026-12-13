@@ -96,6 +96,7 @@ typedef struct {
     int             have_frame;
     int             audio_failed;
     midistream      midi;
+    midi_levels     parts;
     FILE           *record;           /* --record: every input as it is applied */
     int             roland_out;       /* Roland MIDI goes somewhere: Munt or a Windows MIDI device */
     int             roland_unheard;   /* the game sent Roland MIDI with nowhere to play it */
@@ -666,6 +667,15 @@ static uint64_t g_stub_passed_at;
 static FILE *g_host_accept;          /* optional host integration evidence; never guest state */
 static int g_adlib_effects = -1;      /* --adlib-effects: the AdLib driver in a sidecar plays the effects (Roland: music); unset: on with --sound roland */
 static audio_t *g_side_audio;
+static const char *const volume_keys[SP_KINDS] = {"speech-volume", "music-volume", "effects-volume"};
+static int g_levels[SP_KINDS] = {100, 100, 100};
+static char g_driver;
+
+static unsigned sound_word(unsigned offset)
+{
+    unsigned addr = ((unsigned)H.m.cpu.seg[S_DS] << 4) + offset;
+    return H.m.mem[addr & 0xfffff] | (H.m.mem[(addr + 1) & 0xfffff] << 8);
+}
 static uint64_t g_side_now, g_side_last, g_side_ticks, g_side_writes, g_side_requests, g_side_failed;
 static void side_opl(void *user, uint64_t icount, uint8_t reg, uint8_t val)
 {
@@ -1426,7 +1436,16 @@ static void on_opl(void *u, uint64_t icount, uint8_t reg, uint8_t val)
 {
     (void)u;
     const uint64_t t0 = g_loop_timing ? SDL_GetPerformanceCounter() : 0;
-    if (H.audio) audio_opl_write(H.audio, icount, reg, val);
+    if (H.audio) {
+        sp_kind kind = SP_SOUND;
+        if (g_driver == 'A' && reg >= 0xb0 && reg <= 0xb5 && (val & 32)) {
+            /* ASOUND stores the initial score pointer in each voice at +0Eh.
+             * Music tables flank the effects table. Channels 6-8 carry effects. */
+            unsigned tune = sound_word(0x190a + (reg - 0xb0) * 0x1e + 14);
+            if ((tune >= 0x766 && tune <= 0xe24) || (tune >= 0xfe0 && tune <= 0x154c)) kind = SP_MUSIC;
+        }
+        audio_opl_voice(H.audio, icount, reg, val, kind);
+    }
     if (g_loop_timing) { g_lt_hook[0] += SDL_GetPerformanceCounter() - t0; g_lt_calls[0]++; }
 }
 
@@ -1435,7 +1454,14 @@ static void on_speaker(void *u, uint64_t icount)
     (void)u;
     const uint64_t t0 = g_loop_timing ? SDL_GetPerformanceCounter() : 0;
     if (g_loop_timing) g_lt_calls[1]++;
-    if (H.audio) audio_speaker(H.audio, &H.m, icount);
+    if (H.audio) {
+        audio_speaker(H.audio, &H.m, icount);
+        if (g_driver == 'I' && (H.m.port61 & 3) == 3 && H.m.pit[2].mode != 0) {
+            /* The single ISOUND voice stores its current sequence at DS:37h. */
+            unsigned tune = sound_word(0x37);
+            audio_speaker_music(H.audio, tune == 0x25d || tune == 0x13f2 || tune == 0x17f4 || tune == 0xeac);
+        }
+    }
     if (g_loop_timing) g_lt_hook[1] += SDL_GetPerformanceCounter() - t0;
     if (g_sub.ready) {          /* the radio calls as text: the counts written to PIT counter 2 in mode 0 */
         const uint8_t p61 = H.m.port61 & 3;
@@ -1536,6 +1562,29 @@ static void midi_send(void *user, const uint8_t *msg, size_t len)
 }
 #endif
 
+static void midi_output(void *u, const uint8_t *msg, size_t len)
+{
+    (void)u;
+    if (!audio_midi_message(H.audio, msg, len)) H.audio_failed = 1;
+#ifdef _WIN32
+    midi_send(NULL, msg, len);
+#endif
+}
+
+static void midi_part(void *u, const uint8_t *msg, size_t len)
+{
+    int music = 0;
+    if (g_driver == 'R' && len == 3 && (msg[0] & 0xf0) == 0x90 && msg[2]) {
+        int ch = msg[0] & 15;
+        if ((ch >= 1 && ch <= 7) || ch == 9) {
+            /* RSOUND uses parts 1-7 and 9, with the score pointer at +14h. */
+            unsigned tune = sound_word(0x2290 + (ch == 9 ? 7 : ch - 1) * 0x22 + 0x14);
+            music = tune >= 0x1b8 && tune <= 0x12b2;
+        }
+    }
+    midi_levels_send(&H.parts, msg, len, music, g_levels[SP_MUSIC], g_levels[SP_SOUND], midi_output, u);
+}
+
 static void on_midi(void *u, uint64_t icount, uint8_t b)
 {
     (void)u;
@@ -1545,12 +1594,10 @@ static void on_midi(void *u, uint64_t icount, uint8_t b)
         if (mlog) fprintf(mlog, "%llu %02X\n", (unsigned long long)icount, (unsigned)b);
     }
     if (!H.roland_out && !H.roland_unheard) H.roland_unheard = 1;
-    if (H.audio && !audio_midi_byte(H.audio, icount, b)) H.audio_failed = 1;
-#ifdef _WIN32
-    midistream_byte(&H.midi, b, midi_send, NULL);
-#else
-    (void)b;
-#endif
+    audio_midi_advance(H.audio, icount);
+    unsigned long dropped = H.midi.dropped;
+    midistream_byte(&H.midi, b, midi_part, NULL);
+    if (H.midi.dropped != dropped) H.audio_failed = 1;
 }
 
 /* ---- input --------------------------------------------------------------- */
@@ -2401,6 +2448,7 @@ static void app_module_load(void *user, machine_t *m, const char *name, const ui
     if (kind == MODLOAD_OVERLAY && strlen(name) == 10 && !SDL_strcasecmp(name + 1, "SOUND.117")) {   /* the driver SETUP chose, for the log (issue #4) */
         static char last;
         const char c = (char)SDL_toupper((unsigned char)name[0]);
+        g_driver = c;
         if (c != last) {
             last = c;
             fprintf(stderr, "[sound] the game loaded %s (%s); AdLib effects beside it %s, Mac recordings %s\n", name,
@@ -3160,6 +3208,14 @@ int main(int argc, char **argv)
             else { fprintf(stderr, "--opl requires dbopl or nuked\n"); return 2; }
             i++;
         }
+        else if ((!strcmp(a, "--music-volume") || !strcmp(a, "--speech-volume") || !strcmp(a, "--effects-volume")) && v) {
+            if (!*v || strspn(v, "0123456789") != strlen(v) || strtol(v, NULL, 10) > 100) {
+                fprintf(stderr, "%s takes an integer from 0 to 100\n", a);
+                return 2;
+            }
+            for (int k = 0; k < SP_KINDS; ++k) if (!strcmp(a + 2, volume_keys[k])) g_levels[k] = atoi(v);
+            i++;
+        }
         else if (!strcmp(a, "--adlib-speech") && v) {
             if (!strcmp(v, "dac")) speech_dac = 1;
             else if (!strcmp(v, "opl")) speech_dac = 0;
@@ -3329,6 +3385,7 @@ int main(int argc, char **argv)
                 "             [--scale N] [--fullscreen] [--no-aspect] [--midi N] [--log FILE]\n"
                 "             [--record FILE | --no-record] [--replay FILE] [--time-us N]\n"
                 "             [--sim-hz 8|15] (D1REAL cadence; default 15 at 60000000 ips; replay restores recorded choice)\n"
+                "             [--music-volume 0..100] [--effects-volume 0..100] [--speech-volume 0..100]\n"
                 "             [--exit-after CLOCKS] [--opl dbopl|nuked] [--speaker realsound|pwm] [--adlib-speech dac|opl]\n"
                 "             [--audio-queue-log FILE]\n"
                 "             [--presentation original|enhanced|remastered] [--fixes original|recommended|custom] [--sound ask|adlib|roland|speaker] [--watch latest|SESSION] [--seek SECONDS]\n"
@@ -3571,6 +3628,7 @@ int main(int argc, char **argv)
     }
     H.audio = audio_create_backend(ips, opl_backend);
     if (H.audio) audio_set_speaker_model(H.audio, speaker_model);
+    audio_set_levels(H.audio, g_levels);
     audio_set_speech_dac(H.audio, speech_dac);
     if (replay) {   /* the AdLib sidecar changes the machine's timeline: a replay has what the recorded flight had (R28, 7 November) */
         int logged;
@@ -3588,6 +3646,7 @@ int main(int argc, char **argv)
         if (df) { fseek(df, 0, SEEK_END); dlen = ftell(df); rewind(df); dfile = dlen > 0 ? malloc((size_t)dlen) : NULL;
                   if (dfile && fread(dfile, 1, (size_t)dlen, df) != (size_t)dlen) { free(dfile); dfile = NULL; } fclose(df); }
         g_side_audio = audio_create_backend(ips, opl_backend);
+        audio_set_levels(g_side_audio, g_levels);
         audio_set_speech_dac(g_side_audio, speech_dac);
         if (dfile && g_side_audio) g_side = sidecar_new_adlib(dfile, (size_t)dlen, side_opl, NULL);
         free(dfile);
@@ -3611,6 +3670,7 @@ int main(int argc, char **argv)
     }
 #endif
     midistream_init(&H.midi);
+    midi_levels_init(&H.parts);
 
     {
         int n = 0;
@@ -4152,6 +4212,11 @@ int main(int argc, char **argv)
                     settings_set_live(&g_set, "fullscreen", fullscreen ? 1 : 0);
                     {   /* the menu shows what is running: options given on the command line (a .bat) are not in the file, so mark them */
                         char b[40];
+                        for (int cat = 0; cat < SP_KINDS; ++cat) {
+                            snprintf(b, sizeof b, "%d", g_levels[cat]);
+                            settings_mark_saved(&g_set, volume_keys[cat], b);
+                            settings_set_live(&g_set, volume_keys[cat], g_levels[cat]);
+                        }
                         settings_mark_saved(&g_set, "presentation", g_remaster ? "remastered" : g_replay == 2 ? "enhanced" : "original");
                         settings_mark_saved(&g_set,"fixes",fix_choice);
                         if (g_replay == 2 || g_remaster) {
@@ -4306,6 +4371,14 @@ int main(int argc, char **argv)
                         if (g_set.picks_changed && !g_set.picker) { g_set.picks_changed = 0; write_custom_fixes(&g_set, settings_path); }
                         if (g_set.changed_live) {
                             g_set.changed_live = 0;
+                            int count;
+                            const setting_def *defs = settings_defs(&count);
+                            for (int j = 0; j < count; ++j)
+                                for (int cat = 0; cat < SP_KINDS; ++cat)
+                                    if (!strcmp(defs[j].key, volume_keys[cat])) g_levels[cat] = g_set.value[j];
+                            midi_levels_update(&H.parts, g_levels[SP_MUSIC], g_levels[SP_SOUND], midi_output, NULL);
+                            audio_set_levels(H.audio, g_levels);
+                            audio_set_levels(g_side_audio, g_levels);
                             copy_ahead_drain();   /* (a live setting can change what the copy reads) */
                             int n; const setting_def *d = settings_defs(&n);
                             for (int i = 0; i < n; i++) {
@@ -4639,7 +4712,7 @@ int main(int argc, char **argv)
                             abuf[k] = (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
                         }
                     }
-                    macsound_mix(g_mac, abuf, n);                     /* the Mac recordings over the driver's output */
+                    macsound_mix_levels(g_mac, abuf, n, g_levels);                     /* the Mac recordings over the driver's output */
                     if (g_host_accept) {
                         double mix_energy = 0.0;
                         for (size_t k = 0; k < n * 2; ++k) mix_energy += (double)abuf[k] * abuf[k];

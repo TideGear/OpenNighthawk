@@ -57,6 +57,12 @@ static void send(void *user, const uint8_t *message, size_t length)
     }
 }
 
+int mt32_message(mt32_t *s, const uint8_t *msg, size_t len)
+{
+    send(s, msg, len);
+    return !s->failed;
+}
+
 int mt32_byte(mt32_t *s, uint8_t byte)
 {
     unsigned long dropped = s->input.dropped;
@@ -106,6 +112,8 @@ int mt32_find_roms(const char *const *files, int n, const char **control, const 
 }
 #else
 struct mt32 { int unused; };
+int mt32_message(mt32_t *s, const uint8_t *msg, size_t len)
+{ (void)s; (void)msg; (void)len; return 1; }
 mt32_t *mt32_create(const char *control, const char *pcm, unsigned rate,
                     char *error, size_t error_size)
 {

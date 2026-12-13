@@ -9,7 +9,15 @@ Valid launch values outside the presets remain visible and are preserved until
 you deliberately choose a preset or reset defaults.
 
 Audio Settings groups the DOS sound driver, music/effects sources, Roland
-output, speaker speech, AdLib speech and AdLib emulation. AdLib speech (R103) plays the AdLib driver's digitised speech as a Sound Blaster DAC would (`dac`, the default) or by the original, much quieter OPL method (`opl`; `--adlib-speech`). Music from and Effects from choose which version's sound plays: the best available (default), the Macintosh recordings you supplied, or the DOS drivers (`--music-source`, `--sound-source`). All eight controls remain available.
+output, speaker speech, AdLib speech and AdLib emulation. AdLib speech (R103) plays the AdLib driver's digitised speech as a Sound Blaster DAC would (`dac`, the default) or by the original, much quieter OPL method (`opl`; `--adlib-speech`). Music from and Effects from choose which version's sound plays: the best available (default), the Macintosh recordings you supplied, or the DOS drivers (`--music-source`, `--sound-source`).
+
+Music volume, Effects volume and Speech volume change immediately. Each ranges from
+0 (mute) to 100 (original level, the default). Muting leaves playback running.
+Use Save to keep your choices in f117a.ini. The keys are `music-volume`,
+`effects-volume` and `speech-volume`. The same names with a leading `--` work
+on the command line. Roland uses MIDI expression, so the response depends on
+the synthesizer and existing reverb can decay after a change.
+
 Advanced Settings contains machine timing, the instruction budget, simulation
 steps per second and the CPU engine. These can affect game behavior.
 

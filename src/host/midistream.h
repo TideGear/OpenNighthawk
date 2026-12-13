@@ -30,4 +30,14 @@ void midistream_init(midistream *m);
 /* Feed one byte; `out` gets each complete message (status byte first). */
 void midistream_byte(midistream *m, uint8_t b, midistream_fn out, void *user);
 
+/* Host expression is applied after parsing so controller changes never
+ * disturb running status. Each part retains the original expression. */
+typedef struct {
+    uint8_t expression[16], sent[16], active[16], music[16];
+} midi_levels;
+void midi_levels_init(midi_levels *m);
+void midi_levels_update(midi_levels *m, int music, int effects, midistream_fn out, void *user);
+void midi_levels_send(midi_levels *m, const uint8_t *msg, size_t len, int is_music,
+                      int music, int effects, midistream_fn out, void *user);
+
 #endif

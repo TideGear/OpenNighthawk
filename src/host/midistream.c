@@ -65,3 +65,48 @@ void midistream_byte(midistream *m, uint8_t b, midistream_fn out, void *user)
         m->have = 0;                         /* running status continues */
     }
 }
+
+void midi_levels_init(midi_levels *m)
+{
+    memset(m, 0, sizeof *m);
+    memset(m->expression, 127, sizeof m->expression);
+    memset(m->sent, 127, sizeof m->sent);
+}
+
+static void expression(midi_levels *m, int ch, int music, int effects, int force,
+                       midistream_fn out, void *user)
+{
+    int gain = m->music[ch] ? music : effects;
+    uint8_t value = (uint8_t)((m->expression[ch] * gain + 50) / 100);
+    if (force || m->sent[ch] != value) {
+        uint8_t cc[] = {(uint8_t)(0xb0 | ch), 11, value};
+        out(user, cc, sizeof cc);
+        m->sent[ch] = value;
+    }
+}
+
+void midi_levels_update(midi_levels *m, int music, int effects, midistream_fn out, void *user)
+{
+    for (int ch = 0; ch < 16; ++ch)
+        if (m->active[ch]) expression(m, ch, music, effects, 0, out, user);
+}
+
+void midi_levels_send(midi_levels *m, const uint8_t *msg, size_t len, int is_music,
+                      int music, int effects, midistream_fn out, void *user)
+{
+    int ch = msg[0] & 15, type = msg[0] & 0xf0;
+    if (len == 3 && type == 0x90 && msg[2]) {
+        m->active[ch] = 1;
+        m->music[ch] = is_music != 0;
+        expression(m, ch, music, effects, 0, out, user);
+    } else if (len == 3 && type == 0xb0 && msg[1] == 11) {
+        m->expression[ch] = msg[2];
+        expression(m, ch, music, effects, 1, out, user);
+        return;
+    }
+    out(user, msg, len);
+    if (len == 3 && type == 0xb0 && msg[1] == 121) {
+        m->sent[ch] = m->expression[ch] = 127;
+        if (m->active[ch]) expression(m, ch, music, effects, 0, out, user);
+    }
+}
