@@ -59,8 +59,8 @@ void rerun_list_free(rerun_list *l)
 
 /* ---- the copy's observer ------------------------------------------------- */
 
-static rerun_list *g_out;
-static int g_done;            /* the frame closed: a phase after the present */
+static F117_TLS rerun_list *g_out;
+static F117_TLS int g_done;            /* the frame closed: a phase after the present */
 static int g_end_at_present;
 static rerun_collector g_collector;
 
@@ -98,7 +98,7 @@ static void on_vertex(void *u, uint64_t icount, const int32_t xf[3], const int32
 static unsigned marker_audit_prim(uint64_t icount, char kind, const int32_t *v, int n);
 static int marker_audit_on(void);
 static const machine_t *rerun_marker_copy_machine(void);
-static machine_t g_copy;
+static F117_TLS machine_t g_copy;
 static int map_prim(uint64_t icount, char kind, const int32_t *v, int n)      /* the cockpit map's marks (map_marks.h) */
 {
     int32_t mark[8];
@@ -137,14 +137,14 @@ static f117_observer g_copy_audit_obs;
 
 /* ---- the copy -------------------------------------------------------------- */
 
-static machine_t g_copy;
-static uint8_t  *g_copy_mem;
-static void     *g_pending;
-static void     *g_fix_pending;
-static void     *g_fix_after;
-static machine_t g_before;
-static uint8_t *g_before_mem;
-static int g_blocked;
+static F117_TLS machine_t g_copy;
+static F117_TLS uint8_t  *g_copy_mem;
+static F117_TLS void     *g_pending;
+static F117_TLS void     *g_fix_pending;
+static F117_TLS void     *g_fix_after;
+static F117_TLS machine_t g_before;
+static F117_TLS uint8_t *g_before_mem;
+static F117_TLS int g_blocked;
 
 /* No DOS operation, including a chained call to its native stub, may touch
  * the host from a speculative draw. BIOS/device operations use the copy. */
@@ -372,7 +372,7 @@ static int g_wide_pct;   /* defined below (rerun_set_wide) */
  * units). A missile one to four map units from the eye, interpolated between two steps and rounded to a whole map unit, snapped by up to
  * half a unit against a camera that moves smoothly in scene units: the owner's jittery missile (25 Nov 23:27). The restricted copy keeps
  * each reposed slot's exact position in scene units here and hands it to BB0D in place of the rounded one. */
-static int g_proj_k = -1;      /* the render copy's BB0D hook (the wide copy): the same exact position for every picture copy, not only the restricted one */
+static F117_TLS int g_proj_k = -1;      /* the render copy's BB0D hook (the wide copy): the same exact position for every picture copy, not only the restricted one */
 static int projectile_exact_exec(machine_t *m)
 {
     cpu_t *c = &m->cpu;
@@ -606,7 +606,7 @@ static int64_t cell_scaled(int level, uint32_t v)
 }
 static int cell_base(int level, uint32_t v) { return (int)(cell_scaled(level, v) >> 12); }
 extern F117_TLS int remaster_prim_source;     /* remaster_scene.c: which placement is emitting primitives (diagnostic, F117_PRIM_HIST) */
-static int g_walk_k = -1;               /* the copy's own exec-hook index: set in rerun_begin before the job runs, read by the copy's hooks (shared on purpose) */
+static F117_TLS int g_walk_k = -1;               /* the copy's own exec-hook index: set in rerun_begin before the job runs, read by the copy's hooks (shared on purpose) */
 /* The copy's far-scenery placement is running (rerun_extra_active). Per thread: with the copy on its own thread (F117_COPY_THREAD=1) a shared flag let the
  * live machine's model hook see the copy's placement as its own, so the live game skipped drawing a model's faces (remaster_live_exec pops the return:
  * less work, ahead in the same clocks, a different screen and machine hash; the copy thread's parity race, slice 307, 24 Nov). */
@@ -635,11 +635,11 @@ static int air_reach(void)
     if (env == -2) { const char *e = getenv("F117_WIDE_AIR_REACH"); env = e ? (atoi(e) < 100 ? 100 : atoi(e)) : -1; }
     return env > 0 ? env : g_distance > 0 ? 200 : 100;
 }
-static unsigned g_walk_calls;
+static F117_TLS unsigned g_walk_calls;
 enum { PROF_MARKS = 8 };
 static int g_prof = -1;
-static uint64_t g_prof_ic[PROF_MARKS]; static double g_prof_ms[PROF_MARKS]; static int g_prof_set[PROF_MARKS];
-static machine_t *g_prof_m;
+static F117_TLS uint64_t g_prof_ic[PROF_MARKS]; static F117_TLS double g_prof_ms[PROF_MARKS]; static F117_TLS int g_prof_set[PROF_MARKS];
+static F117_TLS machine_t *g_prof_m;
 static double walk_ms(void);
 static void rerun_yield_point(void);
 void rerun_prof_mark(int label)
@@ -1919,12 +1919,12 @@ static int far_scenery_body(machine_t *m)
     return 0;
 }
 
-static int g_air_k = -1, g_air_done, g_air_pct = 100;
+static F117_TLS int g_air_k = -1, g_air_done; static int g_air_pct = 100;
 /* R41/R42 groundwork (F117_WIDE_AIR_PROBE=1, diagnostic): the game's own matrix is left alone and, at the return of the aircraft loop's call of 0xB5DC (9BDF),
  * the point's true camera-space x', y', z' and screen position are computed from the unwidened matrix and compared with what the routine stored in [4A10]/[4A18]. */
-static int g_air_ret_k = -1;
+static F117_TLS int g_air_ret_k = -1;
 static int16_t g_air_orig[3][3];       /* the matrix words as the game left them, [vector component][axis] (B082 + 6c + 2a) */
-static int16_t g_air_r[3][3], g_air_w[3][3];   /* F117_WIDE_DOTS: this frame's matrix divided by the reach only, and also with the x row widened */
+static F117_TLS int16_t g_air_r[3][3], g_air_w[3][3];   /* F117_WIDE_DOTS: this frame's matrix divided by the reach only, and also with the x row widened */
 static int16_t g_air_ow[3][3];                 /* F117_WIDE_DOTS: the game's own matrix with only the x row widened (a model of a caller without the reach) */
 /* The offset 0xB5DC turns into the body frame: ([C0D0] - x, (alt - [2DF4]) >> 5, y - [C0DE]) as B792 pairs them with the matrix's rows, in the
  * outside view ([C0A6] bit 7) less the camera's own offset, the 32-bit [BA3C] - [B2B4], [B788] - [2DF4] and [C056] - [B77E], each >> 5 (0x0EF74). */
@@ -2087,7 +2087,7 @@ static void wide_puff_far(machine_t *m, uint16_t ds, int64_t z, int64_t x, int64
     g_collector.overlay_rect(g_collector.user, fx - size / 2, fy - size / 2, size, size, 0xFF00u | c, 1, -(int)(-z > 2147483647 ? 2147483647 : -z));   /* true depth (-z', not |[DEBE]| = -z' >> 3): the original depth-sorts puffs with the other deferred objects */ }
 }
 
-static struct { int valid, on; int16_t sx, sy; uint16_t ret; } g_dot_prev;
+static F117_TLS struct { int valid, on; int16_t sx, sy; uint16_t ret; } g_dot_prev;
 static uint16_t abs_w(uint16_t v) { const uint16_t sg = (v & 0x8000) ? 0xFFFF : 0; return (uint16_t)((v ^ sg) - sg); }
 /* The falling wreck (the call returning to 9DFD) and what the game draws of it. Every step below is read from the matched code:
  * - 9E00..9E0F (matched.c 34805): the wreck model (model 11, BB0D) is requested only when [C62E] is not zero and -256 < [DEBE] < 0, [DEBE] = z' >> 3 of the call's own B5DC;
@@ -2166,7 +2166,7 @@ static void wide_wreck(machine_t *m, uint16_t ds, uint16_t ss, const int32_t com
  * A236; the game draws the line (114A:0006, clipped to the 320 x 91 view) only when BOTH ends are on the screen: "the gun's reach is the window". A tracer with an end off the 320 screen
  * but both ends in front of the eye is drawn here by the part of the line outside x 0..319, in the pen the game would use: 0Dh for the player's slots (index below [B198]), 29h for an
  * enemy's (A24E..A251; the slot is the caller's local at bp - 24h). The hit tests are the game's own and stay: a tracer in a margin cannot hit, as in the original. */
-static struct { int front, on; double x, y; } g_tail;
+static F117_TLS struct { int front, on; double x, y; } g_tail;
 
 static int tracer_precise(void)
 {
@@ -3054,7 +3054,7 @@ static void stage_puffs(machine_t *m)
     }
 }
 
-static int g_probe_label_k = -1, g_probe_marker_k = -1;   /* F117_RING_PROBE=1 (diagnostic): hooks at B4F5 (marker label) and B171 (lock marker) */
+static F117_TLS int g_probe_label_k = -1, g_probe_marker_k = -1;   /* F117_RING_PROBE=1 (diagnostic): hooks at B4F5 (marker label) and B171 (lock marker) */
 static int wide_air_exec(void *user, machine_t *m, unsigned k)
 {
     if ((int)k == g_probe_label_k || (int)k == g_probe_marker_k) {   /* log the arguments (cdecl: [sp+2..] after the return address) */
@@ -3300,10 +3300,10 @@ static int wide_air_exec(void *user, machine_t *m, unsigned k)
  * wall-time budget is spent, and is resumed where it stopped on the next call of rerun_step. Same thread, so the observer, the recompiled-code runtime and the thread-local
  * state behave as in rerun_draw. A copy run without a budget (rerun_draw) does not use the fiber. Elsewhere the copy yields only between machine slices. */
 #ifdef _WIN32
-static void *g_fiber, *g_main_fiber;
-static int g_in_fiber, g_fiber_done;
-static double g_deadline_ms = 1e300;
-static int g_fiber_failed;
+static F117_TLS void *g_fiber, *g_main_fiber;
+static F117_TLS int g_in_fiber, g_fiber_done;
+static F117_TLS double g_deadline_ms = 1e300;
+static F117_TLS int g_fiber_failed;
 /* F117_COPY_THREAD=1 (Part B, off by default): a Stage 2 scene copy runs on a thread of its own (rerun_step_scene), start to finish, while the display loop carries on; the loop only
  * polls for the end. The thread has its own observer and fixes state (thread-local), and parks at the copy's yield points while the runtime changes its program table (a module load or
  * an override switch: recomp_set_quiesce), when the job in flight is marked stale and its result is dropped. */
@@ -3332,8 +3332,8 @@ static void rerun_yield_point(void)
     }
 #endif
 }
-static machine_t *g_run_machine;
-static uint64_t g_run_limit;
+static F117_TLS machine_t *g_run_machine;
+static F117_TLS uint64_t g_run_limit;
 /* the copy's machine loop: until the frame closes, the instruction limit or a fault */
 static int copy_run_body(void)
 {
@@ -3357,14 +3357,14 @@ static void CALLBACK copy_fiber_proc(void *arg)
 /* ---- A copy run in slices (Part B, Stage 2): rerun_begin does the setup, rerun_step runs the copy for a wall-time budget and puts the real observer back in between, so the
  * display loop can spend a few milliseconds a frame on a copy instead of seventeen at once. The copy needs the snapshots only in rerun_begin (it takes its own copy of the
  * memory and of the fixes' state there); one copy at a time. rerun_draw below is begin and step without a budget. */
-static struct {
+static F117_TLS struct {
     int running, began, ok, check;
     rerun_list *out;
     const machine_t *real_machine;
     uint64_t start, limit, a_icount;
     int (*marker_next_exec)(void *, machine_t *, unsigned);
 } g_job;
-static void *g_cpend, *g_cfix;     /* the copy's own observer and fixes state, kept while the real ones are in place between slices */
+static F117_TLS void *g_cpend, *g_cfix;     /* the copy's own observer and fixes state, kept while the real ones are in place between slices */
 
 static int marker_copy_exec(void *user, machine_t *m, unsigned k)
 {
@@ -3728,13 +3728,38 @@ static void rerun_quiesce_request(void)
     if (!g_q_parked && !g_thr_done) fprintf(stderr, "[rerun] the copy thread did not park within 5 s; going on\n");
 }
 static void rerun_quiesce_release(void) { InterlockedExchange(&g_q_flag, 0); }
+static struct {
+    machine_t copy, before;
+    uint8_t *copy_mem, *before_mem;
+    void *pending, *fix_pending, *fix_after, *cpend, *cfix;
+    rerun_list *out;
+    int done, blocked, proj_k, walk_k, air_k, air_ret_k, probe_label_k, probe_marker_k;
+    int job_running, job_began, job_ok, job_check;
+    rerun_list *job_out;
+    const machine_t *job_real_machine;
+    uint64_t job_start, job_limit, job_a_icount;
+    int (*job_marker_next_exec)(void *, machine_t *, unsigned);
+} g_thr_ctx;
 static DWORD WINAPI copy_thread_main(LPVOID u)
 {
     (void)u;
     if (g_thr_init) g_thr_init();
     for (;;) {
         WaitForSingleObject(g_thr_go, INFINITE);
+        g_copy = g_thr_ctx.copy; g_copy.cpu.user = &g_copy; g_before = g_thr_ctx.before;
+        g_copy_mem = g_thr_ctx.copy_mem; g_before_mem = g_thr_ctx.before_mem;
+        g_pending = g_thr_ctx.pending; g_fix_pending = g_thr_ctx.fix_pending; g_fix_after = g_thr_ctx.fix_after;
+        g_cpend = g_thr_ctx.cpend; g_cfix = g_thr_ctx.cfix;
+        g_out = g_thr_ctx.out; g_done = g_thr_ctx.done; g_blocked = g_thr_ctx.blocked;
+        g_proj_k = g_thr_ctx.proj_k; g_walk_k = g_thr_ctx.walk_k; g_air_k = g_thr_ctx.air_k; g_air_ret_k = g_thr_ctx.air_ret_k;
+        g_probe_label_k = g_thr_ctx.probe_label_k; g_probe_marker_k = g_thr_ctx.probe_marker_k;
+        g_job.running = g_thr_ctx.job_running; g_job.began = g_thr_ctx.job_began; g_job.ok = g_thr_ctx.job_ok; g_job.check = g_thr_ctx.job_check;
+        g_job.out = g_thr_ctx.job_out; g_job.real_machine = g_thr_ctx.job_real_machine;
+        g_job.start = g_thr_ctx.job_start; g_job.limit = g_thr_ctx.job_limit; g_job.a_icount = g_thr_ctx.job_a_icount;
+        g_job.marker_next_exec = g_thr_ctx.job_marker_next_exec;
         rerun_step_run(~0ull);
+        g_thr_ctx.done = g_done; g_thr_ctx.blocked = g_blocked;
+        g_thr_ctx.job_running = g_job.running; g_thr_ctx.job_began = g_job.began; g_thr_ctx.job_ok = g_job.ok;
         InterlockedExchange(&g_thr_done, 1);
         SetEvent(g_thr_fin);
     }
@@ -3759,10 +3784,23 @@ int rerun_step_scene(uint64_t budget_ns)
         if (g_thr_h) {
             if (!g_thr_started) {
                 if (!g_job.running) return 1;
+                g_thr_ctx.copy = g_copy; g_thr_ctx.before = g_before;
+                g_thr_ctx.copy_mem = g_copy_mem; g_thr_ctx.before_mem = g_before_mem;
+                g_thr_ctx.pending = g_pending; g_thr_ctx.fix_pending = g_fix_pending; g_thr_ctx.fix_after = g_fix_after;
+                g_thr_ctx.cpend = g_cpend; g_thr_ctx.cfix = g_cfix;
+                g_thr_ctx.out = g_out; g_thr_ctx.done = g_done; g_thr_ctx.blocked = g_blocked;
+                g_thr_ctx.proj_k = g_proj_k; g_thr_ctx.walk_k = g_walk_k; g_thr_ctx.air_k = g_air_k; g_thr_ctx.air_ret_k = g_air_ret_k;
+                g_thr_ctx.probe_label_k = g_probe_label_k; g_thr_ctx.probe_marker_k = g_probe_marker_k;
+                g_thr_ctx.job_running = g_job.running; g_thr_ctx.job_began = g_job.began; g_thr_ctx.job_ok = g_job.ok; g_thr_ctx.job_check = g_job.check;
+                g_thr_ctx.job_out = g_job.out; g_thr_ctx.job_real_machine = g_job.real_machine;
+                g_thr_ctx.job_start = g_job.start; g_thr_ctx.job_limit = g_job.limit; g_thr_ctx.job_a_icount = g_job.a_icount;
+                g_thr_ctx.job_marker_next_exec = g_job.marker_next_exec;
                 g_thr_started = 1; g_thr_done = 0; ResetEvent(g_thr_fin); SetEvent(g_thr_go);
             }
             if (budget_ns == ~0ull) WaitForSingleObject(g_thr_fin, INFINITE);
             if (!g_thr_done) return 0;
+            g_done = g_thr_ctx.done; g_blocked = g_thr_ctx.blocked;
+            g_job.running = g_thr_ctx.job_running; g_job.began = g_thr_ctx.job_began; g_job.ok = g_thr_ctx.job_ok;
             g_thr_started = 0;
             return 1;
         }

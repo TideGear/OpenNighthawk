@@ -330,7 +330,7 @@ static int g_early_ran;                     /* an early scene slice ran in this 
 static remaster_live *g_rlive_copy;       /* Remastered's collector for the rerun copies (rerun.h): the frame of the picture a copy drew */
 /* Part B pipeline (16 November 2026): one collector instance per pipeline slot, so the next picture's scene can be committed while the previous picture's setup still reads its own;
  * g_rlive_copy is the current slot's instance (main thread). g_apply_rl is the instance the calling thread's composite is for (the worker's stage B, per picture). */
-static remaster_live *g_rlive_copies[2];
+static remaster_live *g_rlive_copies[3];
 static F117_TLS remaster_live *g_apply_rl;
 static remaster_live *g_rlive;         /* Remastered's view of the running game (remaster_live.h) */
 static unsigned g_rlive_base = ~0u;
@@ -1138,6 +1138,24 @@ static struct {
     Uint64 planned_ns;
     double ms;                            /* the last copy's own time (diagnostic) */
 } g_ca;
+typedef struct {
+    SDL_Thread *thread;
+    SDL_Semaphore *go, *done;
+    drawlive_plan plan;
+    present_frame frame;
+    int id, buf, quit, ww, valid;
+    Uint64 planned_ns;
+    double ms;
+} ca2_slot;
+static struct {
+    int on, head, count, next_buf, used, used_buf;
+    Uint64 used_planned_ns;
+    double used_ms;
+    present_frame used_frame;
+    ca2_slot slot[2];
+    rerun_list rlist[3];
+} g_ca2;
+static int copy_ahead2_main(void *u);
 static int copy_ahead_main(void *u)
 {
     (void)u;
@@ -1158,6 +1176,12 @@ static void copy_ahead_drain(void)
 {
     if (g_ca.busy) { SDL_WaitSemaphore(g_ca.done); g_ca.busy = 0; }
     g_ca.valid = 0;
+    while (g_ca2.count > 0) {
+        SDL_WaitSemaphore(g_ca2.slot[g_ca2.head].done);
+        g_ca2.slot[g_ca2.head].valid = 0;
+        g_ca2.head = (g_ca2.head + 1) & 1;
+        g_ca2.count--;
+    }
 }
 static int pw_a_applies(const present_worker *w)
 {
@@ -1207,8 +1231,27 @@ static uint64_t g_frame_ips;          /* guest clocks in one host frame */
 
 /* Plan once per displayed picture. A late worker can yield back to the game
  * loop while this copy is running. Its snapshot and palette remain paired. */
+static void copy_ahead2_start(const present_frame *fresh, int timed)
+{
+    if (!g_ca2.on || g_ca2.count >= 2 || g_s2.scene || !g_remaster || !g_rlive || !g_rlive_copies[2] ||
+        g_scale < 1 || g_live.check || !g_live.defer_release) return;
+    const int ww = wide_width();
+    if (ww != g_pw.ww || (ww && (!g_wtex || !g_wpix || g_ww != ww))) return;
+    ca2_slot *s = &g_ca2.slot[(g_ca2.head + g_ca2.count) & 1];
+    drawlive_publish(&g_live);
+    if (!drawlive_plan_interp(&g_live, &H.m, fresh, H.m.cpu.icount + (g_age ? g_frame_ips : 0), &s->plan)) return;
+    s->buf = g_ca2.next_buf;
+    g_ca2.next_buf = (g_ca2.next_buf + 1) % 3;
+    s->planned_ns = timed ? SDL_GetTicksNS() : 0;
+    s->frame = *fresh;
+    rerun_set_wide(ww ? ww * 130 / (320 * g_scale) : 100);
+    s->ww = ww; s->valid = 1;
+    g_ca2.count++;
+    SDL_SignalSemaphore(s->go);
+}
 static void copy_ahead_start(const present_frame *fresh, int timed)
 {
+    if (g_ca2.on) { copy_ahead2_start(fresh, timed); return; }
     if (!g_ca.thread || g_ca.busy || g_s2.scene || !g_remaster || !g_rlive || !g_rlive_copy ||
         g_scale < 1 || g_live.check || !g_live.defer_release) return;
     const int ww = wide_width();
@@ -1372,7 +1415,27 @@ typedef struct {
 } par_helper;
 static par_helper g_par[PAR_HELPERS];
 static par_helper g_cpar[PAR_HELPERS];                /* the render copy's own helpers (the far scenery's choosing), apart from the composite's */
+static par_helper g_cpar2[PAR_HELPERS];
+static F117_TLS par_helper *g_copy_pool;
 static par_helper g_bpar[PAR_HELPERS];                /* the Stage 2 blend's own helpers: the scene copy may run on its own thread (F117_COPY_THREAD) beside the display loop */
+static int copy_ahead2_main(void *u)
+{
+    ca2_slot *s = (ca2_slot *)u;
+    g_copy_pool = s->id ? g_cpar2 : g_cpar;
+    for (;;) {
+        SDL_WaitSemaphore(s->go);
+        if (s->quit) break;
+        const uint64_t t0 = SDL_GetTicksNS();
+        g_coll = g_rlive_copies[s->buf];
+        remaster_live_ignore_palette_override(1);
+        drawlive_prepare_rerun_to(&g_live, &s->plan, &g_ca2.rlist[s->buf]);
+        remaster_live_ignore_palette_override(0);
+        g_coll = NULL;
+        s->ms = (double)(SDL_GetTicksNS() - t0) / 1e6;
+        SDL_SignalSemaphore(s->done);
+    }
+    return 0;
+}
 static par_helper g_ppar[PAR_HELPERS];                /* the Stage 2 pairing thread's own helpers (a pool serves one caller at a time) */
 
 static int par_helper_main(void *u)
@@ -1402,7 +1465,7 @@ static void par_run_on(par_helper *pool, void (*fn)(void *, int), void *arg, int
         if (used & (1 << h)) SDL_WaitSemaphore(pool[h].done);
 }
 static void par_run(void (*fn)(void *, int), void *arg, int parts) { par_run_on(g_par, fn, arg, parts); }
-static void par_run_copy(void (*fn)(void *, int), void *arg, int parts) { par_run_on(g_cpar, fn, arg, parts); }
+static void par_run_copy(void (*fn)(void *, int), void *arg, int parts) { par_run_on(g_copy_pool ? g_copy_pool : g_cpar, fn, arg, parts); }
 static void par_run_pair(void (*fn)(void *, int), void *arg, int parts) { par_run_on(g_ppar, fn, arg, parts); }
 static void par_run_blend(void (*fn)(void *, int), void *arg, int parts) { par_run_on(g_bpar, fn, arg, parts); }
 
@@ -2505,10 +2568,11 @@ static void app_module_load(void *user, machine_t *m, const char *name, const ui
                 g_rlive_copy = remaster_live_new(960, 720);
                 if (getenv("F117_STAGE2")) g_s2.scene = remaster_live_new(960, 720);   /* Stage 2: the sliced scene copies' own instance (not deferred: its done frame is cloned at once) */
                 g_rlive_copies[0] = g_rlive_copy;
-                if (g_rlive_copy && getenv("F117_PIPELINE")) g_rlive_copies[1] = remaster_live_new(960, 720);   /* the other pipeline slot's instance */
+                if (g_rlive_copy && (getenv("F117_PIPELINE") || g_ca2.on)) g_rlive_copies[1] = remaster_live_new(960, 720);
+                if (g_rlive_copy && g_ca2.on) g_rlive_copies[2] = remaster_live_new(960, 720);
                 /* worker mode: the copy stages its frame and the loop commits it (this object exists only once the game is loaded, after the worker thread was made) */
                 if (g_rlive_copy && g_pwx.thread && !getenv("F117_BLEND_CHECK"))
-                    for (int k = 0; k < 2; k++) if (g_rlive_copies[k]) remaster_live_set_deferred(g_rlive_copies[k], 1);
+                    for (int k = 0; k < 3; k++) if (g_rlive_copies[k]) remaster_live_set_deferred(g_rlive_copies[k], 1);
             }
             if (g_rlive_copy) rerun_set_collector(&coll);
         }
@@ -3859,10 +3923,25 @@ int main(int argc, char **argv)
             if (g_pwx.thread && g_pwx.rotate_buffers)
                 fprintf(stderr, "[gpu-compose] alternating GPU scratch buffers\n");
             if (g_pwx.thread && !g_pipe && g_remaster && !(getenv("F117_COPY_AHEAD") && atoi(getenv("F117_COPY_AHEAD")) == 0)) {   /* on by default (owner, 10 Dec); F117_COPY_AHEAD=0 turns it off */
-                g_ca.go = SDL_CreateSemaphore(0); g_ca.done = SDL_CreateSemaphore(0);
-                if (g_ca.go && g_ca.done) g_ca.thread = SDL_CreateThread(copy_ahead_main, "render-copy", NULL);
-                if (g_ca.thread && g_pwx.overlap_copy)
-                    fprintf(stderr, "[copy-ahead] planning after game advance, overlapping the previous draw\n");
+                const char *ca2_env = getenv("F117_COPY_AHEAD2");
+                if (ca2_env && atoi(ca2_env) != 0) {
+                    int ok2 = 1;
+                    for (int s = 0; s < 2; s++) {
+                        g_ca2.slot[s].id = s;
+                        g_ca2.slot[s].go = SDL_CreateSemaphore(0);
+                        g_ca2.slot[s].done = SDL_CreateSemaphore(0);
+                        if (g_ca2.slot[s].go && g_ca2.slot[s].done)
+                            g_ca2.slot[s].thread = SDL_CreateThread(copy_ahead2_main, s ? "render-copy-1" : "render-copy-0", &g_ca2.slot[s]);
+                        if (!g_ca2.slot[s].thread) ok2 = 0;
+                    }
+                    if (ok2) { g_ca2.on = 1; fprintf(stderr, "[copy-ahead2] on: two render copies in flight (experimental 120 Hz)\n"); }
+                }
+                if (!g_ca2.on) {
+                    g_ca.go = SDL_CreateSemaphore(0); g_ca.done = SDL_CreateSemaphore(0);
+                    if (g_ca.go && g_ca.done) g_ca.thread = SDL_CreateThread(copy_ahead_main, "render-copy", NULL);
+                    if (g_ca.thread && g_pwx.overlap_copy)
+                        fprintf(stderr, "[copy-ahead] planning after game advance, overlapping the previous draw\n");
+                }
                 else if (g_ca.thread)
                     fprintf(stderr, "[copy-ahead] on: the next picture's render copy runs on its own thread while the game runs; the picture shown is one frame older\n");
             }
@@ -3926,6 +4005,11 @@ int main(int argc, char **argv)
                         g_cpar[k].go = SDL_CreateSemaphore(0);
                         g_cpar[k].done = SDL_CreateSemaphore(0);
                         if (g_cpar[k].go && g_cpar[k].done) { g_cpar[k].thread = SDL_CreateThread(par_helper_main, "copy-scenery", &g_cpar[k]); cmade += g_cpar[k].thread != NULL; }
+                        if (g_ca2.on) {
+                            g_cpar2[k].go = SDL_CreateSemaphore(0);
+                            g_cpar2[k].done = SDL_CreateSemaphore(0);
+                            if (g_cpar2[k].go && g_cpar2[k].done) g_cpar2[k].thread = SDL_CreateThread(par_helper_main, "copy-scenery-2", &g_cpar2[k]);
+                        }
                     }
                     /* the Stage 2 blend and the commit keep at most 8 parts; the far scenery's choosing and its native batch take the whole pool */
                     if (cparts > 1 && cmade + 1 == cparts) { rerun_set_parallel(par_run_copy, cparts); remaster_live_set_stage2_parallel(par_run_copy, cparts > 8 ? 8 : cparts); remaster_live_set_batch_parts(cparts); }
@@ -4958,7 +5042,28 @@ int main(int argc, char **argv)
                 Uint64 early_ns = 0, early_copy_ns = 0;
                 drawlive_plan eplan;
                 g_ca.used = 0;
-                if (g_ca.busy) {   /* Consume the threaded copy, whether planned last pass or above before the worker check. */
+                g_ca2.used = 0;
+                if (g_ca2.on && g_pw.busy && !seek_target && g_ca2.count == 1) copy_ahead2_start(&fresh, frames != NULL);
+                if (g_ca2.on && g_ca2.count > 0) {
+                    ca2_slot *s = &g_ca2.slot[g_ca2.head];
+                    const uint64_t cw0 = SDL_GetTicksNS();
+                    SDL_WaitSemaphore(s->done);
+                    if (frames) sync_ns += SDL_GetTicksNS() - cw0;
+                    if (g_loop_timing) { const uint64_t cw1 = SDL_GetTicksNS(); g_bt[4] += cw1 - cw0; bt0 = cw1; }
+                    g_ca2.head = (g_ca2.head + 1) & 1;
+                    g_ca2.count--;
+                    const int ww0 = wide_width();
+                    if (s->valid && ww0 == s->ww && ww0 == g_pw.ww && g_pw.busy && g_remaster && g_rlive && g_rlive_copies[s->buf] && !g_live.check && g_live.defer_release) {
+                        early = early_planned = early_copied = 1;
+                        eplan = s->plan;
+                        g_ca2.used = 1;
+                        g_ca2.used_buf = s->buf;
+                        g_ca2.used_planned_ns = s->planned_ns;
+                        g_ca2.used_ms = s->ms;
+                        g_ca2.used_frame = s->frame;
+                    }
+                    s->valid = 0;
+                } else if (g_ca.busy) {   /* Consume the threaded copy, whether planned last pass or above before the worker check. */
                     const uint64_t cw0 = SDL_GetTicksNS();
                     SDL_WaitSemaphore(g_ca.done);
                     if (frames) sync_ns += SDL_GetTicksNS() - cw0;
@@ -5346,10 +5451,12 @@ int main(int argc, char **argv)
                     } else if (!early_copied)
                     drawlive_prepare_rerun(&g_live, &plan);   /* the copy runs here, on the machine's thread (early: it ran before the wait) */
                     const double pc0 = (double)SDL_GetTicksNS() / 1e6;
-                    drawlive_commit_rerun(&g_live, &plan);   /* its records go to the job */
+                    if (g_ca2.used) drawlive_commit_rerun_from(&g_live, &plan, &g_ca2.rlist[g_ca2.used_buf]);
+                    else drawlive_commit_rerun(&g_live, &plan);   /* its records go to the job */
                     g_ph[6] = (double)SDL_GetTicksNS() / 1e6 - pc0;
                     if (g_pipe && !g_rlive_copies[1]) pw_wait_a();   /* one shared instance: the setup of the previous picture reads the committed scene and must have finished before the next replaces it */
                     const double lc0 = (double)SDL_GetTicksNS() / 1e6;
+                    if (g_ca2.used) { g_rlive_copy = g_rlive_copies[g_ca2.used_buf]; g_pw.rl = g_rlive_copy; }
                     if (g_rlive_copy) remaster_live_commit(g_rlive_copy);   /* its frame becomes the one the worker will compose (deferred mode: the worker is idle here) */
                     g_ph[7] = (double)SDL_GetTicksNS() / 1e6 - lc0;
                     if (g_rlive_copy && plan.rerun_ready && diag_copy_fp()) {   /* diagnostic: what this copy produced, to compare runs */
@@ -5375,11 +5482,12 @@ int main(int argc, char **argv)
                                 g_pw.view_clock = step->snap.m.cpu.icount;
                         }
                     }
-                    g_pw.planned_ns = g_ca.used ? g_ca.planned_ns : early_ns;
-                    g_pw.copy_ns = g_ca.used ? (Uint64)(g_ca.ms * 1e6) : early_copy_ns;
+                    g_pw.planned_ns = g_ca2.used ? g_ca2.used_planned_ns : g_ca.used ? g_ca.planned_ns : early_ns;
+                    g_pw.copy_ns = g_ca2.used ? (Uint64)(g_ca2.used_ms * 1e6) : g_ca.used ? (Uint64)(g_ca.ms * 1e6) : early_copy_ns;
                     g_pw.plan_clock = H.m.cpu.icount;
-                    g_pw.frame = g_ca.used ? g_ca.frame : fresh;   /* the copy ahead's plan was made from the previous pass's frame (10 Dec: its palette, at a fade, changed 1 picture in 901) */
+                    g_pw.frame = g_ca2.used ? g_ca2.used_frame : g_ca.used ? g_ca.frame : fresh;   /* the copy ahead's plan was made from the previous pass's frame (10 Dec: its palette, at a fade, changed 1 picture in 901) */
                     g_ca.used = 0;
+                    g_ca2.used = 0;
                     g_pw.rl = g_rlive_copy;
                     g_pw.busy = 1;
                     if (g_pipe) {
@@ -5884,6 +5992,20 @@ int main(int argc, char **argv)
     if (g_tb_checks) fprintf(stderr, "[taskbar] checked %u times while the game was full screen and in front; on top of it %u times\n", g_tb_checks, g_tb_over);
     copy_ahead_drain();
     if (g_ca.thread) { g_ca.quit = 1; SDL_SignalSemaphore(g_ca.go); SDL_WaitThread(g_ca.thread, NULL); g_ca.thread = NULL; }
+    for (int s = 0; s < 2; s++) {
+        if (g_ca2.slot[s].thread) {
+            g_ca2.slot[s].quit = 1; SDL_SignalSemaphore(g_ca2.slot[s].go);
+            SDL_WaitThread(g_ca2.slot[s].thread, NULL); g_ca2.slot[s].thread = NULL;
+        }
+        if (g_ca2.slot[s].go) SDL_DestroySemaphore(g_ca2.slot[s].go);
+        if (g_ca2.slot[s].done) SDL_DestroySemaphore(g_ca2.slot[s].done);
+    }
+    for (int k = 0; k < PAR_HELPERS; k++)
+        if (g_cpar2[k].thread) {
+            g_cpar2[k].quit = 1; SDL_SignalSemaphore(g_cpar2[k].go);
+            SDL_WaitThread(g_cpar2[k].thread, NULL); g_cpar2[k].thread = NULL;
+            SDL_DestroySemaphore(g_cpar2[k].go); SDL_DestroySemaphore(g_cpar2[k].done);
+        }
     drawlive_collector_stop(&g_live);
     if (g_pwx.thread) {
         if (g_pipe) {

@@ -3460,13 +3460,13 @@ void remaster_live_set_blend_parallel(void (*run)(void (*)(void *, int), void *,
  * native would (no template yet, a stale one, the scene reader refusing) is left to the serial path, which also keeps its counters. */
 typedef struct { uint32_t first, n; uint8_t part, took, incomplete; } nat_rec;     /* took: 0 left to the serial path, 1 out of range (nothing drawn, no number used), 2 drawn */
 typedef struct { remaster_scene *scene; remaster_frame frame; uint8_t *ds; ring_correction corr[4]; } nat_worker;
-static nat_worker g_nw[16];
+static F117_TLS nat_worker *g_nw_tls;
 static int g_nat_parts;                  /* the batch's parts (the copy's pool, up to 16): the picks are merged in pick order, so the count does not change the output */
 void remaster_live_set_batch_parts(int parts) { g_nat_parts = parts > 16 ? 16 : parts; }
-static nat_rec *g_nrec; static size_t g_nrec_cap;
+static F117_TLS nat_rec *g_nrec; static F117_TLS size_t g_nrec_cap;
 /* decline reasons (diagnostic): 0 bank range, 1 no template, 2 template parts<0, 3 matrix differs, 4 light differs, 5 refused */
 unsigned g_decl[6];
-typedef struct { remaster_live *r; const machine_t *m; const rerun_native *spec; const unsigned char *elig; size_t n; int parts; int refresh_matrix, range_cull; size_t ds_at; volatile LONG next; int append; void (*first)(void *); void *first_arg; } nat_job;
+typedef struct { remaster_live *r; const machine_t *m; const rerun_native *spec; const unsigned char *elig; size_t n; int parts; int refresh_matrix, range_cull; size_t ds_at; volatile LONG next; int append; void (*first)(void *); void *first_arg; nat_worker *nw; nat_rec *nrec; } nat_job;
 #define NAT_CHUNK 16          /* picks a helper takes at a time: the picks are sorted farthest first, so the last ones (the nearest, finest models) cost far more; equal blocks left the last helper working alone */
 
 static uint16_t nld16(const uint8_t *ds, unsigned off) { return (uint16_t)(ds[off] | ds[off + 1] << 8); }
@@ -3475,7 +3475,7 @@ static void nst16(uint8_t *ds, unsigned off, uint16_t v) { ds[off] = (uint8_t)v;
 static void nat_part(void *vj, int part)
 {
     nat_job *j = (nat_job *)vj;
-    nat_worker *w = &g_nw[part];
+    nat_worker *w = &j->nw[part];
     const remaster_live *r = j->r;
     const machine_t *m = j->m;
     if (!j->append) remaster_frame_clear(&w->frame);     /* a repeat batch adds to the frames the first one made: the picks it did not repeat still point into them */
@@ -3486,7 +3486,7 @@ static void nat_part(void *vj, int part)
     for (size_t c0; (c0 = (size_t)(InterlockedIncrement(&j->next) - 1) * NAT_CHUNK) < j->n; ) {
     const size_t k1 = c0 + NAT_CHUNK < j->n ? c0 + NAT_CHUNK : j->n;
     for (size_t k = c0; k < k1; k++) {
-        nat_rec *rc = &g_nrec[k];
+        nat_rec *rc = &j->nrec[k];
         if (j->append && !j->elig[k]) continue;
         rc->took = 0; rc->part = (uint8_t)part; rc->first = (uint32_t)w->frame.n; rc->n = 0; rc->incomplete = 0;
         if (!j->elig[k]) continue;
@@ -3603,11 +3603,11 @@ static void nat_part(void *vj, int part)
     }
 }
 
-static void (*g_batch_first)(void *); static void *g_batch_first_arg;
+static F117_TLS void (*g_batch_first)(void *); static F117_TLS void *g_batch_first_arg;
 void remaster_live_batch_first(void (*fn)(void *), void *arg) { g_batch_first = fn; g_batch_first_arg = arg; }
 int remaster_live_native_permute(const uint32_t *perm, size_t n)
 {
-    static nat_rec *tmp; static size_t cap;
+    static F117_TLS nat_rec *tmp; static F117_TLS size_t cap;
     if (n > g_nrec_cap) return 0;
     if (n > cap) { nat_rec *q = (nat_rec *)realloc(tmp, n * sizeof *q); if (!q) return 0; tmp = q; cap = n; }
     for (size_t k = 0; k < n; k++) tmp[k] = g_nrec[perm[k]];
@@ -3632,13 +3632,14 @@ static int native_batch_impl(remaster_live *r, machine_t *m, const void *vspec, 
         if (!q) return 0;
         g_nrec = q; g_nrec_cap = n + n / 2;
     }
+    if (!g_nw_tls && !(g_nw_tls = (nat_worker *)calloc(16, sizeof *g_nw_tls))) return 0;
     const int parts = g_nat_parts > 1 ? g_nat_parts : g_s2_parts > 8 ? 8 : g_s2_parts;
     for (int i = 0; i < parts; i++) {
-        if (!g_nw[i].scene) g_nw[i].scene = remaster_scene_new();
-        if (!g_nw[i].ds) g_nw[i].ds = (uint8_t *)malloc(SCENE_SEGMENT);
-        if (!g_nw[i].scene || !g_nw[i].ds) return 0;
+        if (!g_nw_tls[i].scene) g_nw_tls[i].scene = remaster_scene_new();
+        if (!g_nw_tls[i].ds) g_nw_tls[i].ds = (uint8_t *)malloc(SCENE_SEGMENT);
+        if (!g_nw_tls[i].scene || !g_nw_tls[i].ds) return 0;
     }
-    nat_job job = { r, m, (const rerun_native *)vspec, elig, n, parts, refresh_matrix, range_cull, ds_at, 0, append, append ? NULL : g_batch_first, g_batch_first_arg };
+    nat_job job = { r, m, (const rerun_native *)vspec, elig, n, parts, refresh_matrix, range_cull, ds_at, 0, append, append ? NULL : g_batch_first, g_batch_first_arg, g_nw_tls, g_nrec };
     if (!append) g_batch_first = NULL;
     g_s2_run(nat_part, &job, parts);
     for (size_t k = 0; k < n; k++) if (!append || elig[k]) took[k] = g_nrec[k].took != 0;
@@ -3669,7 +3670,7 @@ void remaster_live_native_commit(remaster_live *r, machine_t *m, size_t k)
         if (!p) return;
         f->prim = p; f->cap = cap;
     }
-    const remaster_prim *src = g_nw[rc->part].frame.prim + rc->first;
+    const remaster_prim *src = g_nw_tls[rc->part].frame.prim + rc->first;
     for (uint32_t i = 0; i < rc->n; i++) {
         remaster_prim *d = &f->prim[f->n + i];
         *d = src[i];
@@ -3683,14 +3684,14 @@ void remaster_live_native_commit(remaster_live *r, machine_t *m, size_t k)
 }
 /* The commit of a run of picks at once: the serial numbers and the destination offsets are taken in pick order (a prefix sum over what each pick drew), then the primitives are copied
  * into their places on the helper threads (disjoint ranges of the frame), so the frame is byte for byte what one commit after another makes. */
-typedef struct { remaster_prim *dst; const uint32_t *k; const uint32_t *serial; const size_t *off; size_t n; int parts; } commit_job;
+typedef struct { remaster_prim *dst; const uint32_t *k; const uint32_t *serial; const size_t *off; size_t n; int parts; const nat_worker *nw; const nat_rec *nrec; } commit_job;
 static void commit_part(void *vj, int part)
 {
     commit_job *j = (commit_job *)vj;
     const size_t from = j->n * (size_t)part / (size_t)j->parts, to = j->n * (size_t)(part + 1) / (size_t)j->parts;
     for (size_t q = from; q < to; q++) {
-        const nat_rec *rc = &g_nrec[j->k[q]];
-        const remaster_prim *src = g_nw[rc->part].frame.prim + rc->first;
+        const nat_rec *rc = &j->nrec[j->k[q]];
+        const remaster_prim *src = j->nw[rc->part].frame.prim + rc->first;
         remaster_prim *d = j->dst + j->off[q];
         for (uint32_t i = 0; i < rc->n; i++) {
             d[i] = src[i];
@@ -3703,7 +3704,7 @@ static void commit_part(void *vj, int part)
 void remaster_live_native_commit_range(remaster_live *r, machine_t *m, size_t k0, size_t k1)
 {
     (void)m;
-    static uint32_t *ks, *serials; static size_t *offs; static size_t cap;
+    static F117_TLS uint32_t *ks, *serials; static F117_TLS size_t *offs; static F117_TLS size_t cap;
     if (k1 <= k0) return;
     const size_t span = k1 - k0;
     if (span > cap) {
@@ -3728,7 +3729,7 @@ void remaster_live_native_commit_range(remaster_live *r, machine_t *m, size_t k0
         if (!p) return;
         f->prim = p; f->cap = c;
     }
-    commit_job job = { f->prim, ks, serials, offs, n, 1 };
+    commit_job job = { f->prim, ks, serials, offs, n, 1, g_nw_tls, g_nrec };
     if (g_s2_run && g_s2_parts > 1 && total >= 8192) { job.parts = g_s2_parts > 8 ? 8 : g_s2_parts; g_s2_run(commit_part, &job, job.parts); }
     else commit_part(&job, 0);
     f->n += total;

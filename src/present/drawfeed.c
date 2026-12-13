@@ -537,7 +537,7 @@ static const uint8_t *draw_list(drawlive *r, const drawlive_step *skel)
 
 /* rerun: the original's own drawing at t between steps a and b on a copy of a's machine, spliced after a's records
  * from before its composition, then replayed from a's start. NULL when it could not be made. */
-static int run_copy(drawlive *r, const drawlive_step *a, const drawlive_step *b, double t)
+static int run_copy_to(drawlive *r, const drawlive_step *a, const drawlive_step *b, double t, rerun_list *out)
 {
     if (!a->have_compose || !a->snap.valid) return 0;
     {   /* F117_SKIP_COMPOSE_BEFORE=CLOCK (test tooling, host main.c compose_skipped): before that clock no Remastered picture is made, so the render copy is not run either: it would be thrown away */
@@ -545,9 +545,13 @@ static int run_copy(drawlive *r, const drawlive_step *a, const drawlive_step *b,
         if (!init) { const char *e = getenv("F117_SKIP_COMPOSE_BEFORE"); until = e ? strtoull(e, NULL, 0) : 0; init = 1; }
         if (until && a->snap.m.cpu.icount < until) return 0;
     }
-    if (!rerun_draw(&a->snap, b && b->have_compose ? &b->snap : NULL, t, &r->rlist, r->check) || r->rlist.first < 0) return 0;
-    r->rerun_insn += r->rlist.insn;
+    if (!rerun_draw(&a->snap, b && b->have_compose ? &b->snap : NULL, t, out, r->check) || out->first < 0) return 0;
+    r->rerun_insn += out->insn;
     return 1;
+}
+static int run_copy(drawlive *r, const drawlive_step *a, const drawlive_step *b, double t)
+{
+    return run_copy_to(r, a, b, t, &r->rlist);
 }
 
 /* the step's own start state, then the copy's drawing from where the step begins (its first phase) */
@@ -581,13 +585,17 @@ static const uint8_t *draw_rerun(drawlive *r, const drawlive_step *a, const draw
     return run_copy(r, a, b, t) ? draw_copy(r, a, b, t, &r->rlist) : NULL;
 }
 
-void drawlive_prepare_rerun(drawlive *r, drawlive_plan *plan)
+void drawlive_prepare_rerun_to(drawlive *r, drawlive_plan *plan, rerun_list *out)
 {
     plan->rerun_ready = 0;
     if (!r->rerun || plan->kind != PLAN_BETWEEN || plan->extrapolate || r->ib < 0) return;
     const int ia = plan->sa >= 0 ? plan->sa : (r->smooth ? r->im : r->ia), ib = plan->sb >= 0 ? plan->sb : r->ib;
     if (ia < 0 || ib < 0) return;
-    plan->rerun_ready = run_copy(r, &r->step[ia], &r->step[ib], plan->t);
+    plan->rerun_ready = run_copy_to(r, &r->step[ia], &r->step[ib], plan->t, out);
+}
+void drawlive_prepare_rerun(drawlive *r, drawlive_plan *plan)
+{
+    drawlive_prepare_rerun_to(r, plan, &r->rlist);
 }
 
 int drawlive_stage2_view(const drawlive *r, const drawlive_plan *plan, rerun_forward_view *view)
@@ -644,6 +652,10 @@ void drawlive_job_dump(const drawlive *r, FILE *f)
 void drawlive_commit_rerun(drawlive *r, const drawlive_plan *plan)
 {
     if (plan->rerun_ready) { const rerun_list tmp = r->rlist; r->rlist = r->rlist_job; r->rlist_job = tmp; }
+}
+void drawlive_commit_rerun_from(drawlive *r, const drawlive_plan *plan, rerun_list *src)
+{
+    if (plan->rerun_ready && src) { const rerun_list tmp = *src; *src = r->rlist_job; r->rlist_job = tmp; }
 }
 
 /* rerun: at t = 0 the copy, unchanged, must draw a's own picture exactly. */

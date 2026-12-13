@@ -246,6 +246,7 @@ void drawlive_release_pending_n(drawlive *r, int n);
 unsigned long long drawlive_job_fingerprint(const drawlive *r);   /* F117_COPY_FP */
 void drawlive_job_dump(const drawlive *r, FILE *f);               /* F117_COPY_DUMP */
 void drawlive_commit_rerun(drawlive *r, const drawlive_plan *plan);   /* after drawlive_prepare_rerun, when no job draws from the job list */
+void drawlive_commit_rerun_from(drawlive *r, const drawlive_plan *plan, rerun_list *src);
 
 /* The collector thread (F117_COLLECT_THREAD=1, with the picture worker): the replay of each closed frame (about 3 to 5 ms of the machine
  * thread's step frame, the sub-pixel builder) and the close run on a helper thread. The host calls drawlive_collector_kick in place of
@@ -310,6 +311,7 @@ int drawlive_scene_ok(void);
  * can then render the plan. A render never runs a copy unless the plan says it may (rerun_inline: the single-threaded
  * drawlive_present_interp); otherwise an unprepared plan is interpolated. */
 void drawlive_prepare_rerun(drawlive *r, drawlive_plan *plan);
+void drawlive_prepare_rerun_to(drawlive *r, drawlive_plan *plan, rerun_list *out);
 int drawlive_stage2_view(const drawlive *r, const drawlive_plan *plan, rerun_forward_view *view);
 
 #endif
