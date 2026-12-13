@@ -26,9 +26,33 @@ def rows(file):
 
 
 def gpu_spans(path):
+    """Merge both scratch sets in worker order. Per-set gaps include other jobs."""
+    spans, gaps, passes, starts, prior = {}, {}, {}, {}, {}
+    for file in (path, path.with_name(path.name + ".set1")):
+        durations, idle, stages, first = gpu_set(file)
+        if spans.keys() & durations.keys():
+            raise ValueError("Duplicate GPU job across buffer sets")
+        keys = list(durations)
+        prior.update(zip(keys[1:], keys))
+        if spans and durations:
+            gaps.clear()
+        else:
+            gaps.update(idle)
+        spans.update(durations)
+        starts.update(first)
+        passes.update(stages)
+    for frame, start in starts.items():
+        if frame - 1 in starts:
+            # A pipelined scene can overlap its predecessor's resolve.
+            gaps[frame] = max(0.0, start - starts[frame - 1] - spans[frame - 1])
+    return spans, gaps, passes, prior
+
+
+def gpu_set(path):
     """Sum adjacent timestamp intervals, including any gap between GPU submissions."""
     spans, gaps, end = {}, {}, {}
     passes = defaultdict(dict)
+    starts = {}
     for row in rows(path):
         if not row.get("to") or ("frame" in row and not row["frame"]):
             raise ValueError(f"Invalid GPU trace row: {row}")
@@ -36,6 +60,10 @@ def gpu_spans(path):
             continue  # Old GPU captures cannot be joined across dropped or uncomposed frames.
         key = int(row["frame"])
         if key:
+            if row.get("start_ms") and key not in starts:
+                starts[key] = float(row["start_ms"])
+                if not math.isfinite(starts[key]):
+                    raise ValueError("Invalid GPU start time")
             if key in end and (end[key] == "download_end" or row["from"] != end[key]):
                 raise ValueError(f"Broken GPU timing sequence for worker {key}")
             end[key] = row["to"]
@@ -51,7 +79,7 @@ def gpu_spans(path):
                     break
     if any(label != "download_end" for label in end.values()):
         raise ValueError("Incomplete GPU timing sequence")
-    return spans, gaps, passes
+    return spans, gaps, passes, starts
 
 
 def analyze(directory, hz=60, no_seek=False):
@@ -80,7 +108,7 @@ def analyze(directory, hz=60, no_seek=False):
         if key in workers:
             raise ValueError(f"Duplicate worker job {key}")
         workers[key] = row
-    gpu, gaps, passes = gpu_spans(d / "gpu.csv")
+    gpu, gaps, passes, prior = gpu_spans(d / "gpu.csv")
     missing = []
     if detail and (d / "gpu.csv").exists() and workers:
         missing = [k for k, row in workers.items() if int(row["composed"]) and k not in gpu]
@@ -205,8 +233,8 @@ def analyze(directory, hz=60, no_seek=False):
                 stages[key].append(value)
         if dt > 1250 / hz:
             if worker:
-                # The normal single-set worker waits for the previous job.
-                # Keep the adjacent jobs distinct, even across a missing ID.
+                if frame in prior:
+                    metrics["previous_same_set_frame"] = prior[frame]
                 for offset, name in ((-2, "before_previous"), (-1, "previous"), (0, "current")):
                     if frame + offset in passes:
                         metrics[name + "_gpu_pass_ms"] = passes[frame + offset]

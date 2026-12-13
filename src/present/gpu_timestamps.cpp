@@ -152,8 +152,9 @@ extern "C" void f117_timestamp_destroy(void *profiler)
                     gap = ms;
                     continue;
                 }
-                std::fprintf(p->log, "%s,%s,%.6f,%llu,%.6f\n", p->marks[i-1].label,
-                             p->marks[i].label, ms, p->marks[i].frame, gap);
+                std::fprintf(p->log, "%s,%s,%.6f,%llu,%.6f,%.6f\n", p->marks[i-1].label,
+                             p->marks[i].label, ms, p->marks[i].frame, gap,
+                             1000.0 * static_cast<double>(ticks[i-1]) / p->frequency);
             }
             D3D12_RANGE no_write = {0, 0};
             p->readback->Unmap(0, &no_write);

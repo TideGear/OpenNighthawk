@@ -1069,6 +1069,7 @@ static present_worker *g_pwc = &g_pws[0];
 static struct {
     SDL_Thread *thread, *sthread;
     SDL_Semaphore *go, *done, *sgo, *sdone;
+    int rotate_buffers;
     int quit;
     int bq[8], bh, bt, aq[8], ah, at;
     int fifo[2], nfifo, jobs;             /* the pictures in flight, oldest first, by slot; how many have been planned */
@@ -1240,6 +1241,7 @@ static int present_worker_main(void *u)
 {
     (void)u;
     present_worker *w = &g_pws[0];
+    unsigned buffer_index = 0;
     /* Diagnostic CPU elapsed times; GPU execution overlaps these stages. */
     const char *timing_path = getenv("F117_WORKER_TIMING");
     FILE *timing = timing_path && *timing_path ? fopen(timing_path, "w") : NULL;
@@ -1255,6 +1257,11 @@ static int present_worker_main(void *u)
             gpu_compose_use_set(w->set);
             g_apply_rl = w->rl;
             remaster_live_set_gpu_begun(w->rl ? w->rl : g_rlive_copy, w->a_ok);
+        } else if (g_pwx.rotate_buffers && pw_a_applies(w)) {
+            /* Reuse each scratch set only after its own fence. This gives
+             * the preceding submission time to finish without queueing an
+             * extra render copy or changing the swapchain limit. */
+            gpu_compose_use_set(buffer_index++ & 1);
         }
         if (timing) {
             w->timing_id = ++timing_frame;
@@ -3739,7 +3746,14 @@ int main(int argc, char **argv)
                 g_pipe = g_pwx.sgo && g_pwx.sdone && (g_pwx.sthread = SDL_CreateThread(present_setup_main, "present-setup", NULL)) != NULL;
                 if (g_pipe) fprintf(stderr, "[pipeline] on: the next picture's setup runs while the previous one is drawn; the picture shown is one frame older\n");
             }
+            const char *rotate = getenv("F117_ROTATE_BUFFERS");
+            int vsync = 0;
+            g_pwx.rotate_buffers = !g_pipe && g_remaster && g_gpu_present &&
+                (rotate ? atoi(rotate) != 0 : mode && hz >= 59 && hz <= 61 &&
+                 SDL_GetRenderVSync(ren, &vsync) && vsync == 1);
             if (g_pwx.go && g_pwx.done) g_pwx.thread = SDL_CreateThread(present_worker_main, "present-draw", NULL);
+            if (g_pwx.thread && g_pwx.rotate_buffers)
+                fprintf(stderr, "[gpu-compose] alternating GPU scratch buffers\n");
             if (g_pwx.thread && !g_pipe && g_remaster && !(getenv("F117_COPY_AHEAD") && atoi(getenv("F117_COPY_AHEAD")) == 0)) {   /* on by default (owner, 10 Dec); F117_COPY_AHEAD=0 turns it off */
                 g_ca.go = SDL_CreateSemaphore(0); g_ca.done = SDL_CreateSemaphore(0);
                 if (g_ca.go && g_ca.done) g_ca.thread = SDL_CreateThread(copy_ahead_main, "render-copy", NULL);
@@ -4798,6 +4812,7 @@ int main(int argc, char **argv)
                 if (g_pipe) pw_select();
                 if (g_pipe && g_rlive_copies[1]) g_rlive_copy = g_rlive_copies[g_pwc - g_pws];       /* this slot's scene instance: the previous picture of the slot has finished */
                 int early = 0, early_planned = 0, early_copied = 0;
+                Uint64 early_ns = 0, early_copy_ns = 0;
                 drawlive_plan eplan;
                 g_ca.used = 0;
                 if (g_ca.busy) {   /* F117_COPY_AHEAD: the copy started at the end of the last pass (published and planned there) takes the early copy's place */
@@ -4826,11 +4841,13 @@ int main(int argc, char **argv)
                             drawlive_publish(&g_live);
                             if (drawlive_plan_interp(&g_live, &H.m, &fresh, H.m.cpu.icount + (g_age ? g_frame_ips : 0), &eplan)) {
                                 early_planned = 1;
+                                if (frames) early_ns = SDL_GetTicksNS();
                                 rerun_set_wide(ww0 ? ww0 * 130 / (320 * g_scale) : 100);
                                 {
                                     remaster_live_ignore_palette_override(1);   /* the worker may be composing with its frame's palette override */
                                     const uint64_t ec0 = g_loop_timing ? SDL_GetTicksNS() : 0;
                                     drawlive_prepare_rerun(&g_live, &eplan);
+                                    if (frames) early_copy_ns = SDL_GetTicksNS() - early_ns;
                                     remaster_live_ignore_palette_override(0);
                                     early_copied = 1;
                                     if (g_loop_timing) { const uint64_t ec1 = SDL_GetTicksNS(); g_bt[4] += ec1 - ec0; bt0 = ec1; }   /* the early copy is counted as the copy, not as the wait */
@@ -5203,8 +5220,8 @@ int main(int argc, char **argv)
                     }
                     if (g_loop_timing) { bt1 = SDL_GetTicksNS(); frame_copy_ns = bt1 - bt0; g_bt[4] += frame_copy_ns; bt0 = bt1; }
                     g_pw.plan = plan;
-                    g_pw.planned_ns = g_ca.used ? g_ca.planned_ns : 0;
-                    g_pw.copy_ns = g_ca.used ? (Uint64)(g_ca.ms * 1e6) : 0;
+                    g_pw.planned_ns = g_ca.used ? g_ca.planned_ns : early_ns;
+                    g_pw.copy_ns = g_ca.used ? (Uint64)(g_ca.ms * 1e6) : early_copy_ns;
                     g_pw.plan_clock = H.m.cpu.icount;
                     g_pw.frame = g_ca.used ? g_ca.frame : fresh;   /* the copy ahead's plan was made from the previous pass's frame (10 Dec: its palette, at a fade, changed 1 picture in 901) */
                     g_ca.used = 0;

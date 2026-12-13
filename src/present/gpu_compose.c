@@ -159,7 +159,7 @@ static void profile_init(gpu_compose *g)
             fprintf(stderr, "[gpu-timestamp] query resources or output unavailable on set %d\n", i);
             break;
         }
-        fputs(getenv("F117_FRAME_TIMING") ? "from,to,gpu_ms,frame,gap_before_ms\n" : "from,to,gpu_ms\n", s->profile_log);
+        fputs(getenv("F117_FRAME_TIMING") ? "from,to,gpu_ms,frame,gap_before_ms,start_ms\n" : "from,to,gpu_ms\n", s->profile_log);
     }
 #else
     (void)g;

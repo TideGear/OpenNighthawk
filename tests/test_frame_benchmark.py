@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from frame_benchmark import analyze, summary
+from frame_benchmark import analyze, gpu_spans, summary
 
 
 class Timing(unittest.TestCase):
@@ -44,6 +44,21 @@ class Timing(unittest.TestCase):
         (self.d / "gpu.csv").write_text("from,to,gpu_ms,frame,gap_before_ms\nGPU timestamp map failed\n")
         with self.assertRaises(ValueError):
             analyze(self.d)
+
+    def test_two_gpu_sets(self):
+        path = self.d / "gpu.csv"
+        header = "from,to,gpu_ms,frame,gap_before_ms,start_ms\n"
+        path.write_text(header + "hw_upload_begin,download_end,6,41,-1,10\n"
+                                 "hw_upload_begin,download_end,7,43,27,43\n")
+        second = self.d / "gpu.csv.set1"
+        second.write_text(header + "hw_upload_begin,download_end,5,42,-1,27\n")
+        spans, gaps, _, prior = gpu_spans(path)
+        self.assertEqual(spans, {41: 6, 42: 5, 43: 7})
+        self.assertEqual(gaps, {42: 11, 43: 11})
+        self.assertEqual(prior, {43: 41})
+        second.write_text(path.read_text())
+        with self.assertRaises(ValueError):
+            gpu_spans(path)
 
     def test_first_scene_only(self):
         self.record()

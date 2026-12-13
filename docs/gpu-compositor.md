@@ -791,3 +791,28 @@ Under D:/F117A-Scratch-Files/default4k-1209, five hidden paced Secret runs (secr
 In prof8 there are 4,538 composed jobs, starting at worker 3, with no holes through 4269. The first 4,538 timestamp groups precede 80 resolve groups. In order, worker 4268 maps to group 4266. Upload there rose from 0.54 to 1.53 ms for 12 jobs then fell to 0.39 ms. This is strong circumstantial evidence for the same event. Historical GPU IDs and hardware clocks were not recorded.
 
 In r101-aligned1212 NVML graphics and memory clocks were sampled every ~6 ms, aligned using the minimum observed offset between completed frame timestamps and their CSV becoming readable. Sampling is coarse in practice (clock updates roughly every 250 ms). All four Secret misses preceded a reported memory clock change from 5001 to 810 MHz by 49–148 ms, followed by recovery to 5001. This fits a GPU power-state change but cannot establish exact transition time or causality. No system settings changed. The two full-screen Long2 misses lack this signature. Neither recurred in two hidden checks (maxima 19.0431 and 19.5324 ms). External contention remains unproven. Keep both visible misses on record.
+
+### Temperature and background-load check, 12 December
+
+Hidden 4K/60, same pre-HUD code, NVML sampling. Secret in r101-thermal1212 had five misses over 2,336 play intervals, max 22.0586 ms at 60 °C, flight range 60–62 °C. After the owner closed the other recomp project, Plex and Steam, r101-quiet1212/secret-sync still had five misses, max 22.0765 ms, flight range 55–57 °C. Long2 in r101-quiet1212 had zero misses over 4,800 intervals, maximum 18.8382 ms. No audio underruns or lost time. Both GPU thermal slowdown counters remained at zero. No CPU temperature trace. Background load was not isolated by process. These checks do not qualify full-screen pacing.
+
+### Alternating GPU buffers
+
+At startup the Remastered GPU worker now alternates its two existing scratch sets for a 59–61 Hz display with vsync 1. The older pipeline has its own set selection. F117_ROTATE_BUFFERS=0 restores the single set and 1 forces rotation on the ordinary GPU worker. Each set retains its fence. A short delay completing the previous picture can now overlap work on the next one. Presentation still uses SDL's one-frame limit. The cost is additional latency from planning to the return from present, measured below. This does not measure physical button-to-screen response.
+
+12 December, D:/F117A-Scratch-Files/default4k-1209/r101-visible-rotate1 against r101-visible-v5, same 4K/60 full-screen flight windows, Maximum, vsync, timestamps. Forced rotation before enabling it by default. All eight had complete GPU samples, no audio starvation and no lost game time. Runway's four slow intervals occurred during the initial static picture, verified separately. All other intervals in play were below 20.833 ms.
+
+| Flight | Max ms including initial hold | Median plan age before → after (ms) |
+|---|---:|---:|
+| Runway | 26.23 | 33.73 → 42.79 |
+| Late | 16.95 | 33.89 → 41.63 |
+| Long1 | 16.96 | 33.86 → 41.80 |
+| Long2 | 17.14 | 33.91 → 40.53 |
+| Busy | 16.96 | 33.76 → 42.74 |
+| Airair | 17.38 | 33.81 → 42.99 |
+| Secret | 16.92 | 33.64 → 43.25 |
+| Today | 17.06 | 33.92 → 40.85 |
+
+In r101-ident1 eight matched screenshots per flight for Runway, Secret and Long2 were pixel-identical across buffer modes. Final hashes matched (d0120391aeefb007, df958ce6fc249747 and 2d7ce2f41ac33e87). In r101-rotate-direct1 disabling the copy ahead reduced median plan age to 27.74 and 24.72 ms for Secret and Long2, but Long2 missed at 21.07 ms. Retained copy ahead.
+
+Peak moving plan age was 44.2618 ms on Runway, versus 74.586 ms during the initial hold. Runway peaked at 16.9719 ms per interval after the hold. The final default selection was confirmed in r101-default-final1212 with zero misses for hidden Secret (19.9728 ms) and Long2 (17.5471 ms). The combined gate r101buffers1212 passed 868 tests, host acceptance and 5,615,851 lockstep states without a mismatch.
