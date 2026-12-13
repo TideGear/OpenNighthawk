@@ -97,7 +97,7 @@ static int hud_sources(void)
         CHECK(!memcmp(&m, &before, sizeof m) && !memcmp(memory, saved, MEM_SIZE));
         if (cases[k][3]) {
             /* Capture the point at B5DC, then read its geometry later. A
-             * simple camera gives the known fractional centre (160.5,52.5). */
+             * simple camera gives the exact projection origin (160,52). */
             m.cpu.seg[S_DS] = 0x1000;
             hud_word(m.cpu.r[R_SP], (uint16_t)cases[k][3]);
             hud_word((uint16_t)(m.cpu.r[R_SP]+2),10);
@@ -132,7 +132,7 @@ static int hud_sources(void)
             const int32_t line[7]={74,63,75,64,0,0xA000,4848}; int32_t record[INTERP_MARKER_WORDS];
             CHECK(rerun_hud_marker_record(&m,line,record));
             CHECK(!memcmp(record,line,sizeof line) && record[7] == (int32_t)cases[k][3]);
-            CHECK(record[8] == 160*65536+32768 && record[9] == 52*65536+32768);
+            CHECK(record[8] == 160*65536 && record[9] == 52*65536);
             CHECK(record[10] == 122 && record[11] == 79 && record[16] == (int32_t)(target_key << 2 | 2));
             CHECK(!memcmp(&m,&before,sizeof m) && !memcmp(memory,saved,MEM_SIZE));
             /* The compact scene camera already halves the perspective
@@ -146,7 +146,7 @@ static int hud_sources(void)
             before=m; memcpy(saved,memory,MEM_SIZE);
             rerun_hud_marker_project(&m);
             CHECK(rerun_hud_marker_record(&m,line,record));
-            CHECK(record[8] == 224*65536+32768 && record[9] == 60*65536+32768 && record[16] == (int32_t)(target_key << 2 | 3));
+            CHECK(record[8] == 224*65536 && record[9] == 60*65536 && record[16] == (int32_t)(target_key << 2 | 3));
             CHECK(!memcmp(&m,&before,sizeof m) && !memcmp(memory,saved,MEM_SIZE));
             if (cases[k][3] == 0xAADF || cases[k][3] == 0xAD26) {
                 hud_ds_word(0xDEFC,1);
@@ -160,12 +160,12 @@ static int hud_sources(void)
                 before=m; memcpy(saved,memory,MEM_SIZE);
                 rerun_hud_marker_project(&m);
                 CHECK(rerun_hud_marker_record(&m,line,record));
-                CHECK(record[8] == 228*65536+32768 && record[16] == (1 << 2 | 3));
+                CHECK(record[8] == 228*65536 && record[16] == (1 << 2 | 3));
                 CHECK(!memcmp(&m,&before,sizeof m) && !memcmp(memory,saved,MEM_SIZE));
                 hud_ds_word(0xC176,32); /* stale motion doesn't match the call */
                 rerun_hud_marker_project(&m);
                 CHECK(rerun_hud_marker_record(&m,line,record));
-                CHECK(record[8] == 224*65536+32768);
+                CHECK(record[8] == 224*65536);
             }
             /* Unsupported views retain their original fine mirror rather
              * than suppressing it using a stale forward camera. */

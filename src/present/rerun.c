@@ -2259,14 +2259,14 @@ static int fine_screen_point_camera(const machine_t *m, uint16_t ds, int32_t X, 
     if (zoom && !camera) { comp[0] /= 2.0; comp[1] /= 2.0; }
     g_fine_z = comp[2];
     if (!(comp[2] < 0.0)) return 0;
-    *fx = comp[0] * 256.0 / comp[2] + 160.0 + 0.5;
-    *fy = comp[1] * 256.0 / comp[2] * 0.75 + (zoom ? 0x3C : 0x34) + 0.5;
+    *fx = comp[0] * 256.0 / comp[2] + 160.0;
+    *fy = comp[1] * 256.0 / comp[2] * 0.75 + (zoom ? 0x3C : 0x34);
     return 1;
 }
 /* R102 (11 Dec): the precise tracer and weapon box took the exact point plus half a game pixel, the centre of a whole pixel; but their lines are scene lines
  * projected as a model's vertices are (remaster_live_overlay_line; remaster_project: 256 v / z + 160, no half pixel), so they sat half a game pixel right of and
  * below the missile they mark (4.5 screen pixels at 4K), as the far dots did. The game's own box at the truncated pixel averages the exact point too.
- * F117_FINE_HALF_PIXEL=0 puts the half pixel back. (The puffs already take it off; the HUD markers keep it for now.) */
+ * F117_FINE_HALF_PIXEL=0 puts the half pixel back for those effects. */
 static double fine_half_pixel(void)
 {
     static int on = -1; if (on < 0) { const char *e = getenv("F117_FINE_HALF_PIXEL"); on = !(e && atoi(e) == 0); }
@@ -2274,7 +2274,12 @@ static double fine_half_pixel(void)
 }
 static int fine_screen_point(const machine_t *m, uint16_t ds, int32_t X, int32_t Y, int Z, unsigned zoom, double *fx, double *fy, double v_out[3])
 {
-    return fine_screen_point_camera(m, ds, X, Y, Z, zoom, NULL, fx, fy, v_out);
+    if (!fine_screen_point_camera(m, ds, X, Y, Z, zoom, NULL, fx, fy, v_out)) return 0;
+    /* Preserve the old effect callers' pixel-centred convention. Projected
+     * HUD strokes consume the continuous camera point directly. */
+    *fx += 0.5;
+    *fy += 0.5;
+    return 1;
 }
 
 /* Move a B5DC call's point (x, y, alt words at SP+2/4/6) 64 units behind the eye, so the game reports it off and draws nothing for it (render copy only). */

@@ -122,7 +122,20 @@ int main(void)
         .eye = {1000,2000}, .height = 124, .valid = 1
     };
     interp_project_markers(&moved, &camera);
-    CHECK(moved.n == 1 && moved.rec[0].v[8] == 170*65536 + 32768 && moved.rec[0].v[9] == 57*65536 + 32768);
+    CHECK(moved.n == 1 && moved.rec[0].v[8] == 170*65536 && moved.rec[0].v[9] == 57*65536);
+    /* The segment is centred on the projected point, even at odd scale.
+     * A second pixel-centre offset here would shift it by 4.5 at N=9. */
+    for (int scale = 4; scale <= 9; scale += 5) {
+        start(&fine, scale, 0);
+        drawlist_stroke_sink sink = { .page = drawlist_get(&fine, SEG) };
+        drawlist_set_stroke_sink(&sink);
+        drawlist_record(&fine, 'N', moved.rec[0].v, moved.rec[0].n);
+        drawlist_set_stroke_sink(NULL);
+        CHECK(sink.n == 1 && !sink.dropped);
+        CHECK(sink.s[0].ax == 164*scale && sink.s[0].bx == 176*scale);
+        CHECK(sink.s[0].ay == 57*scale && sink.s[0].by == 57*scale);
+        free(sink.s);
+    }
     CHECK(stationary[8] == 120*65536 && stationary[9] == 60*65536);
     CHECK(!memcmp(moved.rec[0].v, stationary, 8*sizeof(int32_t)));
     interp_list_free(&moved);
@@ -139,7 +152,7 @@ int main(void)
         .eye = {1000,2000}, .height = 124, .valid = 1
     };
     interp_project_markers(&moved, &rolled);
-    CHECK(moved.pool_n == words && moved.rec[0].v[8] == 155*65536 + 32768 && moved.rec[0].v[9] == 62*65536 + 32768);
+    CHECK(moved.pool_n == words && moved.rec[0].v[8] == 155*65536 && moved.rec[0].v[9] == 62*65536);
     interp_list_free(&moved); interp_pairing_free(pair); interp_frame_free(af);
 
     /* Source-view reprojection adds camera translation after transforming the
@@ -151,7 +164,7 @@ int main(void)
     af = interp_parse(still,1); CHECK(af);
     CHECK(interp_inbetween(af,af,NULL,0,&moved,&skeleton,NULL) == 1);
     interp_project_markers(&moved, &shifted);
-    CHECK(moved.rec[0].v[8] == 171*65536 + 32768 && moved.rec[0].v[9] == 56*65536 + 32768);
+    CHECK(moved.rec[0].v[8] == 171*65536 && moved.rec[0].v[9] == 56*65536);
     interp_list_free(&moved); interp_frame_free(af);
 
     /* The steering diamond uses its own world point through the same
@@ -160,7 +173,7 @@ int main(void)
     af = interp_parse(still,1); CHECK(af);
     CHECK(interp_inbetween(af,af,NULL,0,&moved,&skeleton,NULL) == 1);
     interp_project_markers(&moved, &camera);
-    CHECK(moved.rec[0].v[8] == 170*65536 + 32768 && moved.rec[0].v[9] == 57*65536 + 32768);
+    CHECK(moved.rec[0].v[8] == 170*65536 && moved.rec[0].v[9] == 57*65536);
     interp_list_free(&moved); interp_frame_free(af);
 
     /* Compact mode ([294B] != 0) carries doubled z-scale in the scene camera
@@ -179,7 +192,7 @@ int main(void)
     interp_project_markers(&moved, &camera); /* mismatched mode leaves record unchanged */
     CHECK(moved.rec[0].v[8] == 120*65536 && moved.rec[0].v[9] == 60*65536);
     interp_project_markers(&moved, &compact_cam);
-    CHECK(moved.rec[0].v[8] == 165*65536 + 32768 && moved.rec[0].v[9] == 63*65536);
+    CHECK(moved.rec[0].v[8] == 165*65536 && moved.rec[0].v[9] == 62*65536 + 32768);
     interp_list_free(&moved); interp_frame_free(af);
 
     /* Moving air markers interpolate their world point between steps before
@@ -195,7 +208,7 @@ int main(void)
     CHECK(interp_inbetween(af,bf,pair,0.5,&moved,&skeleton,NULL) == 1);
     CHECK(moved.rec[0].v[17] == 1020 && moved.rec[0].v[19] == 110);
     interp_project_markers(&moved, &camera);
-    CHECK(moved.rec[0].v[8] == 180*65536 + 32768 && moved.rec[0].v[9] == 62*65536 + 32768);
+    CHECK(moved.rec[0].v[8] == 180*65536 && moved.rec[0].v[9] == 62*65536);
     interp_list_free(&moved); interp_pairing_free(pair); interp_frame_free(bf);
     air_b[16] = 2 | (2 << 2);
     bf = interp_parse(air_bb,1); CHECK(bf);

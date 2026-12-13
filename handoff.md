@@ -12,11 +12,10 @@ Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it
 
 **Released** `v2026.12.09-2` (latest). On master since: R97, R98, R100, R101 copy cuts, R102, R103, R104.
 
-**12 Dec.** R105 Vietnam sea strip reproduced in both renderers. SEA enabled in Recommended. QUIZ alone remains off. See docs/bugs.md and ONShots 20261212-R105-Airair-SEA.png. Owner approved 12 Dec. R101 full-screen recheck found zero misses on six flights including Secret, five on Runway and one on Long2 during profiler readback. See [recording details](docs/gpu-compositor.md#11-december-full-screen-check). Keep counting every interval after the first 3D picture.
+**12 Dec.** R105 Vietnam sea strip reproduced in both renderers. SEA enabled in Recommended. QUIZ alone remains off. See docs/bugs.md and ONShots 20261212-R105-Airair-SEA.png. Owner approved 12 Dec. R101 now uses alternating scratch buffers for the GPU renderer with 60 Hz vsync. [All eight flights](docs/gpu-compositor.md#alternating-gpu-buffers) passed in motion. Keep four initial Runway hold misses visible. Median plan-to-present cost increased 6.6–9.6 ms. `F117_ROTATE_BUFFERS=0` restores the previous path.
 
-**R101: all eight averaged 60 fps. Isolated hitches under investigation.** Visible full screen, 11 Dec (`prof8`, old five-second warm-up exclusion):
-60.0 everywhere; seven flights longest 17.8-19.0 ms; secret: one 22.0 ms picture in flight at 8.412 G in the first of three runs (not in the two reruns) and a 33.7 ms one at the step out of 3D (8.466 G, like the 3D entry).
-**Next (12 Dec).** [Latest full-screen check](docs/gpu-compositor.md#12-december-full-screen-recheck) found four Runway misses during the initial static picture and two in moving Long2 play. Secret clean again. Long2 clean in two hidden repeats. [Secret GPU timing](docs/gpu-compositor.md#secret-gpu-timing-investigation-12-december) suggests memory clock transitions. Next R102 and R103 before 120 optimization.
+**Next (12 Dec).** R102 marker correction and comparison in Desktop/ONShots/20261212-R102-HUD-alignment.html. R103 speech comparison (GOG DOSBox, custom DOSBox-X and custom 86Box) and category controls before 120 optimization.
+
 
 Copy cuts landed 11 Dec (gated, identical pictures): the pool at 12 threads (20f028fe),
 a per-call `getenv` read once (0199952f), the far scenery's placement records built and reordered on the pool (7befa16d, gate `r101prep`).
@@ -26,7 +25,7 @@ there (airair's seek ends at 5.4 G, long2's 10.8 G, secret's 8.1 G). Test exes n
 run to run; compare two runs of each build, alternating; fingerprints (`fp.sh`) only from sequential runs; never `start /wait` from Git Bash;
 ask before any visible run (screensaver off); no game runs during a gate.
 
-**Reviews.** R93 and R104 approved. R102 dot swap approved, remaining HUD markers need checking. R103 DAC speech is louder, reference balance unverified. R94 awaits hardware, R95 reporter confirmation, R97 owner check and R98 listening on real hardware.
+**Reviews.** R93 and R104 approved. R102 dot swap approved, projected strokes corrected, 63/63 routes exact. R103 DAC speech is louder, reference balance unverified. R94 awaits hardware, R95 reporter confirmation, R97 owner check and R98 listening on real hardware.
 
 **Baselines.** `dd47aec12ff0547b` is the required hash at 4.8 G (`guards.sh statehash`). Source `private/step6/gate_env.sh`
 (`+ F117_FLAT_UNSCALE=0` against older baselines) before guard checks. Gate: `private/step6/gate.sh NAME` (about 26 min; latest

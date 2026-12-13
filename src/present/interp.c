@@ -901,8 +901,8 @@ void interp_project_markers(interp_list *list, const interp_marker_view *view)
         /* B5DC's own screen origin (0A0h, and 34h or 3Ch zoomed), not the model
          * origin [8602]/[8604]: the same fine point the default path records
          * (fine_screen_point_camera), so the box keeps the Original's place. */
-        const double x = 160.0 + 0.5 + 256.0 * p[0] / p[2];
-        const double y = (view->compact ? 0x3C : 0x34) + 0.5 + 256.0 * p[1] / p[2];
+        const double x = 160.0 + 256.0 * p[0] / p[2];
+        const double y = (view->compact ? 0x3C : 0x34) + 256.0 * p[1] / p[2];
         if (!(fabs(x) < 32760 && fabs(y) < 32760)) continue;
         if (audit && (v[7] != previous_source || v[16] != previous_key)) {
             fprintf(stderr, "[marker-scene] source %04X key %d record %llu from %.6f %.6f to %.6f %.6f point %d %d %d depth %.6f\n",
