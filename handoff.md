@@ -18,7 +18,7 @@ Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it
 
 **R101 checkpoint (13 Dec).** [Secret/Long2 normal vs 4-core GPU-profiled decision](docs/frame-benchmark.md#secret-and-long2-normal-vs-reduced-cpu-decision-13-dec-2026) complete on `fc65da6b` (16 `-full` runs, zero missing GPU jobs/underruns/lost time). `F117_OVERLAP_COPY=1` stays opt-in at 60 Hz: plan age fell to ~33.1 ms, but applied-to-view overlapped on Secret (`282–283` ms) and 4-core Long2 lost headroom (copy p99 `10.94–11.24` -> `11.79–12.00` ms, worker ex-fence p99 `6.81–6.92` -> `7.25–7.44` ms). GPU span p99 `6.14–7.22` ms confirms 120 Hz headroom.
 
-**Next /goal** Continue [docs/r101-120-plan.md](docs/r101-120-plan.md): `F117_COPY_AHEAD2=1` is race-free (47/47 CTests, 0 diffs copy #1; 60 Hz untouched). `airair` peak `worker.csv` + `F117_HW_TIMING=1` (`r101-120-hwprof-1213a`) proved `hw_build_job` is only ~3.5 ms; ~6–7 ms of `gpu_begin_ns` (`10.65 ms` p99) is in `remaster_live_gpu_begin_ex` (`src/present/remaster_live.c`). Profile/optimize `remaster_live_gpu_begin_ex` or scope Step 3 GPU instancing. Ask before visible runs.
+**Next /goal** Continue [docs/r101-120-plan.md](docs/r101-120-plan.md): `F117_COPY_AHEAD2=1` is race-free (60 Hz untouched). `airair` peak (`r101-120-hwprof-1213a`) proved `hw_build_job` is ~3.5 ms; ~6–7 ms of `gpu_begin_ns` (`10.65 ms` p99) is in `remaster_live_gpu_begin_ex` (`remaster_live.c`). Profile/optimize it or scope Step 3 GPU instancing. Ask before visible runs.
 
 Copy cuts landed 11 Dec (gated, identical pictures): the pool at 12 threads (20f028fe),
 a per-call `getenv` read once (0199952f), the far scenery's placement records built and reordered on the pool (7befa16d, gate `r101prep`).
