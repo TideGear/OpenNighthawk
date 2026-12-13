@@ -3951,17 +3951,19 @@ int main(int argc, char **argv)
             }
             if (g_pwx.thread && g_rlive_copy && !g_rlive_copies[0]) g_rlive_copies[0] = g_rlive_copy;
             if (g_pwx.thread && g_rlive_copy && !getenv("F117_BLEND_CHECK"))
-                for (int k = 0; k < 2; k++) if (g_rlive_copies[k]) remaster_live_set_deferred(g_rlive_copies[k], 1);   /* the copy stages its frame; the loop commits it after the copy */
+                for (int k = 0; k < 3; k++) if (g_rlive_copies[k]) remaster_live_set_deferred(g_rlive_copies[k], 1);   /* the copy stages its frame; the loop commits it after the copy */
             if (g_remaster && !g_rlive) {
                 g_rlive = remaster_live_new(960, 720);
                 if (g_rlive && !g_rlive_copy) {
                     g_rlive_copy = remaster_live_new(960, 720);
                     if (getenv("F117_STAGE2")) g_s2.scene = remaster_live_new(960, 720);
                     g_rlive_copies[0] = g_rlive_copy;
-                    if (g_rlive_copy && getenv("F117_PIPELINE"))
+                    if (g_rlive_copy && (getenv("F117_PIPELINE") || g_ca2.on))
                         g_rlive_copies[1] = remaster_live_new(960, 720);
+                    if (g_rlive_copy && g_ca2.on)
+                        g_rlive_copies[2] = remaster_live_new(960, 720);
                     if (g_rlive_copy && g_pwx.thread && !getenv("F117_BLEND_CHECK"))
-                        for (int k = 0; k < 2; k++) if (g_rlive_copies[k]) remaster_live_set_deferred(g_rlive_copies[k], 1);
+                        for (int k = 0; k < 3; k++) if (g_rlive_copies[k]) remaster_live_set_deferred(g_rlive_copies[k], 1);
                 }
             }
             if (g_s2.scene) s2_warmup();
