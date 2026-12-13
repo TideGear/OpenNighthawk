@@ -12,7 +12,7 @@ Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it
 
 **Released** `v2026.12.09-2` (latest). On master since: R97, R98, R100, R101 copy cuts, R102, R103, R104.
 
-**12 Dec.** R105 Vietnam sea strip reproduced in both renderers. SEA enabled in Recommended. QUIZ alone remains off. See docs/bugs.md and ONShots 20261212-R105-Airair-SEA.png. Owner approved 12 Dec. R101 now uses alternating scratch buffers for the GPU renderer with 60 Hz vsync. [All eight flights](docs/gpu-compositor.md#alternating-gpu-buffers) passed in motion. Keep four initial Runway hold misses visible. Median plan-to-present cost increased 6.6–9.6 ms. `F117_ROTATE_BUFFERS=0` restores the previous path.
+**12 Dec.** R105 Vietnam sea strip reproduced in both renderers. SEA enabled in Recommended. QUIZ alone remains off. See docs/bugs.md and ONShots 20261212-R105-Airair-SEA.png. Owner approved 12 Dec. R101 now uses alternating scratch buffers for the GPU renderer with 60 Hz vsync. [All eight flights](docs/gpu-compositor.md#alternating-gpu-buffers) passed in motion. Keep four initial Runway hold misses visible. Median plan-to-present cost increased 6.6–9.6 ms. `F117_ROTATE_BUFFERS=0` restores the previous path. Optional F117_OVERLAP_COPY=1 passed all eight full-screen flights at 32.85–33.17 ms median plan age. Left off for worker headroom. See r101-visible-low1 and gate r101low1212.
 
 **Next (12 Dec).** R102 marker correction and comparison in Desktop/ONShots/20261212-R102-HUD-alignment.html. R103 speech comparison (GOG DOSBox, custom DOSBox-X and custom 86Box) and category controls before 120 optimization.
 

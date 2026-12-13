@@ -813,6 +813,27 @@ At startup the Remastered GPU worker now alternates its two existing scratch set
 | Secret | 16.92 | 33.64 → 43.25 |
 | Today | 17.06 | 33.92 → 40.85 |
 
-In r101-ident1 eight matched screenshots per flight for Runway, Secret and Long2 were pixel-identical across buffer modes. Final hashes matched (d0120391aeefb007, df958ce6fc249747 and 2d7ce2f41ac33e87). In r101-rotate-direct1 disabling the copy ahead reduced median plan age to 27.74 and 24.72 ms for Secret and Long2, but Long2 missed at 21.07 ms. Retained copy ahead.
+Two r101-ident1 sequences (Runway and Long2) were still seeking because their recordings use 60M clocks/s. Repeated both after seek in r101-ident2 using the input header rate. Eight 4K images per flight matched across buffer modes for Runway and Long2 there and Secret in r101-ident1. Final hashes matched (ab5e9ade7ccd8c02, 24c19ade25b42a35 and df958ce6fc249747 respectively). In r101-rotate-direct1 disabling the copy ahead reduced median plan age to 27.74 and 24.72 ms for Secret and Long2, but Long2 missed at 21.07 ms. Retained copy ahead.
 
 Peak moving plan age was 44.2618 ms on Runway, versus 74.586 ms during the initial hold. Runway peaked at 16.9719 ms per interval after the hold. The final default selection was confirmed in r101-default-final1212 with zero misses for hidden Secret (19.9728 ms) and Long2 (17.5471 ms). The combined gate r101buffers1212 passed 868 tests, host acceptance and 5,615,851 lockstep states without a mismatch.
+
+### Later render-copy planning at 60 Hz
+
+The experiment starts the threaded copy after advancing the game, while the previous draw can still be running. A late draw can still yield to the game and audio. The copy holds the same snapshot and palette together. In r101-ident2 all 24 fixed-clock 4K shots matched the rotating-buffer path one replay frame earlier across Runway, Long2 and Secret, with identical final hashes.
+
+Full-screen 3840×2160, r101-visible-low1 compared with r101-visible-rotate1. Times in ms. Plan age starts at interpolation planning and ends at software presentation. It excludes input sampling and display scanout.
+
+| Flight | Intervals | Maximum | Plan age median before → after | GPU span p99 before → after |
+|---|---:|---:|---:|---:|
+| Runway | 3397 | 19.25 | 42.79 → 33.16 | 6.08 → 6.15 |
+| Late | 4299 | 16.92 | 41.63 → 33.16 | 6.13 → 6.14 |
+| Long1 | 8999 | 17.00 | 41.80 → 33.16 | 6.14 → 6.15 |
+| Long2 | 4801 | 17.95 | 40.53 → 33.16 | 6.33 → 6.27 |
+| Busy | 8999 | 17.07 | 42.74 → 33.17 | 5.90 → 5.92 |
+| Airair | 13334 | 16.96 | 42.99 → 32.85 | 6.25 → 6.25 |
+| Secret | 2336 | 16.93 | 43.25 → 33.15 | 5.72 → 5.71 |
+| Today | 7999 | 17.51 | 40.85 → 33.15 | 6.24 → 6.22 |
+
+Zero intervals over 20.833 ms in 54,164, including 47 in Runway's initial pair. Peak plan age including that pair was 46.083 ms. All eight runs had complete GPU correlations, zero audio underruns and zero game time lost. Long2 game p99 rose from 3.43 to 4.84 ms in this comparison.
+
+F117_OVERLAP_COPY=1 opts in when rotating buffers and the copy thread are active. Unset or 0 keeps the earlier planning default. In r101-rotate-profile-pairs1 the same binary ran hidden Long2 in baseline, overlap, overlap, baseline order. All four held 60 Hz with zero misses. Mean game times were 1.204, 1.202, 1.315 and 1.236 ms. Game p99 varied even between controls (3.55 and 5.40 ms). Worker time excluding fence waits at p99 was 6.78, 7.00, 7.13 and 6.54 ms. Keep the additional worker headroom by default. These are elapsed times, not CPU utilization.

@@ -1069,7 +1069,7 @@ static present_worker *g_pwc = &g_pws[0];
 static struct {
     SDL_Thread *thread, *sthread;
     SDL_Semaphore *go, *done, *sgo, *sdone;
-    int rotate_buffers;
+    int rotate_buffers, overlap_copy;
     int quit;
     int bq[8], bh, bt, aq[8], ah, at;
     int fifo[2], nfifo, jobs;             /* the pictures in flight, oldest first, by slot; how many have been planned */
@@ -1193,6 +1193,23 @@ static int present_setup_main(void *u)
     return 0;
 }
 static uint64_t g_frame_ips;          /* guest clocks in one host frame */
+
+/* Plan once per displayed picture. A late worker can yield back to the game
+ * loop while this copy is running. Its snapshot and palette remain paired. */
+static void copy_ahead_start(const present_frame *fresh, int timed)
+{
+    if (!g_ca.thread || g_ca.busy || g_s2.scene || !g_remaster || !g_rlive || !g_rlive_copy ||
+        g_scale < 1 || g_live.check || !g_live.defer_release) return;
+    const int ww = wide_width();
+    if (ww != g_pw.ww || (ww && (!g_wtex || !g_wpix || g_ww != ww))) return;
+    drawlive_publish(&g_live);
+    if (!drawlive_plan_interp(&g_live, &H.m, fresh, H.m.cpu.icount + (g_age ? g_frame_ips : 0), &g_ca.plan)) return;
+    g_ca.planned_ns = timed ? SDL_GetTicksNS() : 0;
+    g_ca.frame = *fresh;
+    rerun_set_wide(ww ? ww * 130 / (320 * g_scale) : 100);
+    g_ca.ww = ww; g_ca.valid = 1; g_ca.busy = 1;
+    SDL_SignalSemaphore(g_ca.go);
+}
 
 /* Distinct palettes, presented and scanned out, for the summary: a presentation that freezes the palette
  * shows one against the machine's many (the colour cycling of the gun rounds, fades). */
@@ -3751,13 +3768,18 @@ int main(int argc, char **argv)
             g_pwx.rotate_buffers = !g_pipe && g_remaster && g_gpu_present &&
                 (rotate ? atoi(rotate) != 0 : mode && hz >= 59 && hz <= 61 &&
                  SDL_GetRenderVSync(ren, &vsync) && vsync == 1);
+            const char *overlap = getenv("F117_OVERLAP_COPY");
+            g_pwx.overlap_copy = g_pwx.rotate_buffers && overlap && atoi(overlap) != 0;
             if (g_pwx.go && g_pwx.done) g_pwx.thread = SDL_CreateThread(present_worker_main, "present-draw", NULL);
             if (g_pwx.thread && g_pwx.rotate_buffers)
                 fprintf(stderr, "[gpu-compose] alternating GPU scratch buffers\n");
             if (g_pwx.thread && !g_pipe && g_remaster && !(getenv("F117_COPY_AHEAD") && atoi(getenv("F117_COPY_AHEAD")) == 0)) {   /* on by default (owner, 10 Dec); F117_COPY_AHEAD=0 turns it off */
                 g_ca.go = SDL_CreateSemaphore(0); g_ca.done = SDL_CreateSemaphore(0);
                 if (g_ca.go && g_ca.done) g_ca.thread = SDL_CreateThread(copy_ahead_main, "render-copy", NULL);
-                if (g_ca.thread) fprintf(stderr, "[copy-ahead] on: the next picture's render copy runs on its own thread while the game runs; the picture shown is one frame older\n");
+                if (g_ca.thread && g_pwx.overlap_copy)
+                    fprintf(stderr, "[copy-ahead] planning after game advance, overlapping the previous draw\n");
+                else if (g_ca.thread)
+                    fprintf(stderr, "[copy-ahead] on: the next picture's render copy runs on its own thread while the game runs; the picture shown is one frame older\n");
             }
             if (g_pwx.thread && !g_pipe && g_remaster && !(getenv("F117_PICTURE_THREAD") && atoi(getenv("F117_PICTURE_THREAD")) == 0)) {   /* R101, on by default */
                 g_pic.go = SDL_CreateSemaphore(0); g_pic.done = SDL_CreateSemaphore(0);
@@ -4795,6 +4817,7 @@ int main(int argc, char **argv)
                 if (H.m.ips && !H.frame.text) drawfeed_flush_stale(&g_feed, H.m.cpu.icount, H.m.ips / 8);
                 if (g_live.thread) drawlive_collector_kick(&g_live, 1); else drawlive_collect(&g_live, &g_feed);
                 if (g_loop_timing) { bt1 = SDL_GetTicksNS(); g_bt[0] += bt1 - bt0; bt0 = bt1; }
+                if (g_pwx.overlap_copy && g_pw.busy && !seek_target) copy_ahead_start(&fresh, frames != NULL);
                 /* Issue #4: a picture that is not ready does not hold the game up. Waiting for it slowed the machine below real time, and the sound,
                  * which the machine makes as it runs, ran dry. While the worker still draws, the loop goes back to running the machine (after at most
                  * 1 ms here, so it never spins) and shows the picture when it is done. Only on the default path: the pipeline, Stage 2, checks, seeks
@@ -4815,7 +4838,7 @@ int main(int argc, char **argv)
                 Uint64 early_ns = 0, early_copy_ns = 0;
                 drawlive_plan eplan;
                 g_ca.used = 0;
-                if (g_ca.busy) {   /* F117_COPY_AHEAD: the copy started at the end of the last pass (published and planned there) takes the early copy's place */
+                if (g_ca.busy) {   /* Consume the threaded copy, whether planned last pass or above before the worker check. */
                     const uint64_t cw0 = SDL_GetTicksNS();
                     SDL_WaitSemaphore(g_ca.done);
                     if (frames) sync_ns += SDL_GetTicksNS() - cw0;
@@ -5243,20 +5266,7 @@ int main(int argc, char **argv)
                                     g_rlive_copy != NULL, g_live.defer_release, wide_width(), g_pw.ww);
                         }
                     }
-                    if (g_ca.thread && !g_ca.busy && !g_s2.scene && !seek_target && g_remaster && g_rlive && g_rlive_copy && g_scale >= 1 && !g_live.check && g_live.defer_release) {
-                        /* F117_COPY_AHEAD: the next picture's plan and copy, as the early copy would make them at the start of the next pass (see copy_ahead_main) */
-                        const int ww0 = wide_width();
-                        if (ww0 == g_pw.ww && (ww0 == 0 || (g_wtex && g_wpix && g_ww == ww0))) {
-                            drawlive_publish(&g_live);
-                            if (drawlive_plan_interp(&g_live, &H.m, &fresh, H.m.cpu.icount + (g_age ? g_frame_ips : 0), &g_ca.plan)) {
-                                g_ca.planned_ns = frames ? SDL_GetTicksNS() : 0;
-                                g_ca.frame = fresh;
-                                rerun_set_wide(ww0 ? ww0 * 130 / (320 * g_scale) : 100);
-                                g_ca.ww = ww0; g_ca.valid = 1; g_ca.busy = 1;
-                                SDL_SignalSemaphore(g_ca.go);
-                            }
-                        }
-                    }
+                    if (!g_pwx.overlap_copy && !seek_target) copy_ahead_start(&fresh, frames != NULL);
                 }
             } else {
                 if (H.m.ips && !H.frame.text) drawfeed_flush_stale(&g_feed, H.m.cpu.icount, H.m.ips / 8);
