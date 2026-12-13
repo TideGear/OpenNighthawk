@@ -1,6 +1,6 @@
 # Handoff
 
-## Current state: 11 December 2026, 22:45 (read first)
+## Current state: 12 December 2026 (read first)
 
 **Limit this file to 10,000 characters** (`py tools/progress.py --title` warns). This section is the only current one: replace it, do not
 stack another above it. Older text stays in git: `git log -p -- handoff.md docs/archive`.
@@ -14,7 +14,7 @@ Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it
 
 **12 Dec.** R105 Vietnam sea strip reproduced in both renderers. SEA enabled in Recommended. QUIZ alone remains off. See docs/bugs.md and ONShots 20261212-R105-Airair-SEA.png. Owner approved 12 Dec. R101 now uses alternating scratch buffers for the GPU renderer with 60 Hz vsync. [All eight flights](docs/gpu-compositor.md#alternating-gpu-buffers) passed in motion. Keep four initial Runway hold misses visible. Median plan-to-present cost increased 6.6–9.6 ms. `F117_ROTATE_BUFFERS=0` restores the previous path. Optional F117_OVERLAP_COPY=1 passed all eight full-screen flights at 32.85–33.17 ms median plan age. Left off for worker headroom. See r101-visible-low1 and gate r101low1212.
 
-**Next (12 Dec).** R102 marker correction and comparison in Desktop/ONShots/20261212-R102-HUD-alignment.html. R103 speech comparison (GOG DOSBox, custom DOSBox-X and custom 86Box) and category controls before 120 optimization.
+**Next (12 Dec).** R102 marker alignment verified (263dd7d). See Desktop/ONShots/20261212-R102-HUD-alignment.html. R103 speech comparison finished. See docs/r103-audio.md. Next category controls before further latency or 120 work. Owner wants low latency by default if proven safe. Repeat 60 Hz comparisons with tighter CPU headroom and normal load. Preserve quality, audio, pacing and GPU headroom. Keep a fallback. See D:/F117A-Scratch-Files/r103-reference and private/r103_*.py. The 86Box profile needs the isolated firmware folder there. DOSBox-X -silent turns off Sound Blaster. Use the invisible desktop with dummy audio and verify the FM mix as well as speech.
 
 
 Copy cuts landed 11 Dec (gated, identical pictures): the pool at 12 threads (20f028fe),
@@ -25,7 +25,7 @@ there (airair's seek ends at 5.4 G, long2's 10.8 G, secret's 8.1 G). Test exes n
 run to run; compare two runs of each build, alternating; fingerprints (`fp.sh`) only from sequential runs; never `start /wait` from Git Bash;
 ask before any visible run (screensaver off); no game runs during a gate.
 
-**Reviews.** R93 and R104 approved. R102 dot swap approved, projected strokes corrected, 63/63 routes exact. R103 DAC speech is louder, reference balance unverified. R94 awaits hardware, R95 reporter confirmation, R97 owner check and R98 listening on real hardware.
+**Reviews.** R93 and R104 approved. R102 dot swap approved, projected strokes corrected, 63/63 routes exact. R103 DAC speech +12.53 dB over engine, GOG SB Pro 2 +11.87. Keep gain. Clips in Desktop/ONShots/20261212-R103-speech. R94 awaits hardware, R95 reporter confirmation, R97 owner check and R98 listening on real hardware.
 
 **Baselines.** `dd47aec12ff0547b` is the required hash at 4.8 G (`guards.sh statehash`). Source `private/step6/gate_env.sh`
 (`+ F117_FLAT_UNSCALE=0` against older baselines) before guard checks. Gate: `private/step6/gate.sh NAME` (about 26 min; latest
