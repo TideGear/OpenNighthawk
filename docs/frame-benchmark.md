@@ -65,3 +65,20 @@ On 12 December 2026, after bb625033, four hidden muted 3840 × 2160 runs used th
 Keep `F117_OVERLAP_COPY=1` opt-in. Its shorter plan age was consistent. The measured input-to-view ranges overlapped and the worker took longer at p99. These runs used the Ryzen 9 7950X with all 32 logical processors available. They did not measure GPU timestamps or physical input-to-photon delay. The short pilot in r101-rotate-input1 had just 24 events per run.
 
 Local reproduction uses `private/r101_latency.py` with directory `r101-rotate-input2` and arguments `long2-base-full long2-low-full long2-low2-full long2-base2-full`. Use a new directory name each time. Include `profile` in the name to enable GPU timestamps on the profiling build. The final clock is 15,600,000,000. Run `tools/frame_benchmark.py --hz 60` on each directory after normal shutdown. Set `F117_BENCH_ARCHIVE` to D:/F117A-Scratch-Files/default4k-1209 when running tests/test_frame_benchmark.py to include the historical Secret 22.0097 ms regression.
+
+### Secret and Long2 normal vs reduced-CPU decision (13 Dec 2026)
+
+On 13 December 2026, on `fc65da6b` with `F117_GPU_TIMESTAMPS=ON`, 16 hidden muted 3840 × 2160 runs compared Secret (2,336 intervals, 358 matched / 6 unmatched events) and Long2 (4,801 intervals, 428 matched / 0 unmatched events) in both orders (`base`, `low`, `low2`, `base2`, all `-full`) under normal CPU availability (32 logical processors, `r101-rotate-profile-1213a` via `private/r101_latency.py`) and reduced CPU availability (`R101_CORES=4`, 8 logical processors, `r101-rotate-profile-bound4-1213a` via `private/r101_bound.py`). All 16 runs had zero missing GPU jobs, zero audio underruns and `0.0` ms lost time; 15 of 16 had zero play hitches (`secret-base2-full` on 4 cores had one isolated `25.55` ms present/fence wait at clock `8,204,907,833` with `4.07` ms GPU span). Units are milliseconds.
+
+| Suite / Flight | Mode | Median plan age | Median applied to view | Max applied to view | Copy p99 | Worker p99 ex-fence | GPU span p50 / p99 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Normal CPU / Secret | Baseline | 43.24 / 44.54 | 282.19 / 298.07 | 383.22 / 383.24 | 5.82 / 5.78 | 1.52 / 1.67 | 5.63–4.47 / 6.14–6.99 |
+| Normal CPU / Secret | Overlap | 33.09 / 33.06 | 282.30 / 282.27 | 366.43 / 366.72 | 5.67 / 7.02 | 1.47 / 1.90 | 5.60–4.99 / 6.15–6.99 |
+| Normal CPU / Long2 | Baseline | 40.63 / 40.63 | 175.40 / 166.94 | 211.55 / 208.03 | 8.80 / 8.99 | 5.90 / 6.18 | 5.71–5.72 / 6.40–6.35 |
+| Normal CPU / Long2 | Overlap | 33.14 / 33.16 | 164.77 / 159.87 | 215.85 / 194.68 | 9.21 / 9.15 | 5.91 / 6.12 | 5.70–5.70 / 6.31–6.40 |
+| 4-core CPU / Secret | Baseline | 44.41 / 44.30 | 283.35 / 290.38 | 383.00 / 385.12 | 5.71 / 5.74 | 1.84 / 1.77 | 4.50–4.58 / 7.16–7.22 |
+| 4-core CPU / Secret | Overlap | 33.11 / 33.10 | 283.03 / 282.21 | 366.44 / 366.39 | 5.79 / 5.64 | 1.88 / 1.84 | 4.57–4.56 / 7.15–7.11 |
+| 4-core CPU / Long2 | Baseline | 40.56 / 40.51 | 166.61 / 166.72 | 199.94 / 200.02 | 10.94 / 11.24 | 6.81 / 6.92 | 5.83–5.88 / 6.41–6.39 |
+| 4-core CPU / Long2 | Overlap | 33.18 / 33.18 | 158.64 / 159.17 | 213.20 / 199.71 | 12.00 / 11.79 | 7.44 / 7.25 | 5.79–5.83 / 6.45–6.38 |
+
+**Decision:** Keep `F117_OVERLAP_COPY=1` opt-in at 60 Hz. Median `plan_age` dropped consistently to ~33.1 ms, but `applied_to_view_ms` overlapped on Secret (`282–283` ms in both modes) and had a higher max on 4-core Long2 (`213.20` vs `200.02` ms), while 4-core Long2 lost CPU headroom (copy p99 `10.94–11.24` to `11.79–12.00` ms, worker ex-fence p99 `6.81–6.92` to `7.25–7.44` ms). GPU span remained `6.14–7.22` ms at p99 across both flights, confirming GPU headroom for the 120 Hz plan (`8.33` ms budget).
