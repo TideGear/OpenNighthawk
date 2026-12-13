@@ -19,6 +19,27 @@ typedef struct {
 } gpu_trace_span;
 
 typedef struct {
+    float lx, ly, lz;
+    uint32_t color;
+    uint32_t idx_bias;
+} gpu_far_vtx;
+
+typedef struct {
+    float ox, oy, oz;
+    float scale;
+    uint32_t own;
+    uint32_t tag;
+    uint32_t first_vtx;
+    uint32_t nvtx;
+} gpu_far_inst;
+
+typedef struct {
+    float cx, cy, sx, sy;
+    float inv_fw2, inv_fh2, ds, near_z;
+    float m0[4], m1[4], m2[4];
+} gpu_far_proj;
+
+typedef struct {
     const gpu_trace_rec *recs;
     uint32_t nrec;
     const uint32_t *palette;        /* 256 colours (0xAARRGGBB): the AND / OR / stipple fills */
@@ -36,6 +57,11 @@ typedef struct {
     uint32_t nspans;
     double max_inv_z;              /* positive if the live recorder already found the depth bound */
     int late_palette;               /* hardware raster defers DAC entry 0x0D to finish */
+    const gpu_far_vtx *far_vtx;     /* optional GPU-instanced far scenery (F117_GPU_FAR_INST=1) */
+    uint32_t nfar_vtx;
+    const gpu_far_inst *far_inst;
+    uint32_t nfar_inst;
+    gpu_far_proj far_proj;
 } gpu_compose_in;
 
 /* shader_dir holds gpu_bands_fast.dxil, gpu_polys.dxil, gpu_strokes.dxil, gpu_replace.dxil and gpu_present.dxil. NULL when there is no usable GPU device. */

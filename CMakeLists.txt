@@ -237,7 +237,7 @@ if(F117R_BUILD_APP)
       DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/present/gpu/crt.hlsl)
     add_custom_target(gpu_shaders_present ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/gpu_present.dxil ${CMAKE_CURRENT_BINARY_DIR}/gpu_crt.dxil)
     # the hardware-rasterised composite (F117_HW_RASTER): graphics shaders from hw.hlsl, the export compute shader
-    foreach(entry vs:vs_6_0:hw_vs ground_vs:vs_6_0:hw_ground_vs under_vs:vs_6_0:hw_under_vs ground_obj_vs:vs_6_0:hw_ground_obj_vs edge_ps:ps_6_0:hw_edge_ps point_vs:vs_6_0:hw_point_vs point_ps:ps_6_0:hw_point_ps ps:ps_6_0:hw_ps rvs:vs_6_0:hw_rvs rps:ps_6_0:hw_rps)
+    foreach(entry vs:vs_6_0:hw_vs ground_vs:vs_6_0:hw_ground_vs under_vs:vs_6_0:hw_under_vs ground_obj_vs:vs_6_0:hw_ground_obj_vs edge_ps:ps_6_0:hw_edge_ps point_vs:vs_6_0:hw_point_vs far_inst_vs:vs_6_0:hw_far_vs point_ps:ps_6_0:hw_point_ps ps:ps_6_0:hw_ps rvs:vs_6_0:hw_rvs rps:ps_6_0:hw_rps)
       string(REPLACE ":" ";" parts ${entry})
       list(GET parts 0 e)
       list(GET parts 1 prof)

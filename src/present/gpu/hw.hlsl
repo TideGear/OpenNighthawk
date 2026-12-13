@@ -25,6 +25,41 @@ VOut point_vs(PointIn instance, uint vertex : SV_VertexID)
     i.tag = instance.tag;
     return vs(i);
 }
+cbuffer FarProj : register(b0, space1) {
+    float4 fp_proj;    // cx, cy, sx, sy
+    float4 fp_screen;  // 2/fw, 2/fh, DS, near_z
+    float4 fp_m0;      // camera matrix row 0 (xyz)
+    float4 fp_m1;      // camera matrix row 1 (xyz)
+    float4 fp_m2;      // camera matrix row 2 (xyz)
+};
+struct FarVtxIn {
+    float3 lpos : TEXCOORD0;
+    uint color : TEXCOORD1;
+    uint idx_bias : TEXCOORD2; // low 16: palette idx, high 16: face tie index
+};
+struct FarInstIn {
+    float3 origin : TEXCOORD3;
+    float scale : TEXCOORD4;
+    uint own : TEXCOORD5;
+    uint tag : TEXCOORD6;
+};
+VOut far_inst_vs(FarVtxIn v, FarInstIn inst)
+{
+    float3 p = v.lpos * inst.scale;
+    float3 cam = float3(dot(fp_m0.xyz, p), dot(fp_m1.xyz, p), dot(fp_m2.xyz, p)) + inst.origin;
+    float z = max(cam.z, fp_screen.w);
+    float px = fp_proj.x + fp_proj.z * cam.x / z;
+    float py = fp_proj.y + fp_proj.w * cam.y / z;
+    float tie = 1.0 + (float)(v.idx_bias >> 16) * 0.0001;
+    VIn i;
+    i.p = float2(px * fp_screen.x - 1.0, 1.0 - py * fp_screen.y);
+    i.d = (1.0 / z) * fp_screen.z * tie;
+    i.c = float4(float3((v.color >> 16) & 255u, (v.color >> 8) & 255u, v.color & 255u) / 255.0, 1.0);
+    i.idx = v.idx_bias & 0xFFFFu;
+    i.own = inst.own;
+    i.tag = inst.tag;
+    return vs(i);
+}
 VOut ground_vs(VIn i) { i.d /= 0.97; return vs(i); }
 VOut ground_obj_vs(VIn i) { i.d /= 1.03; return vs(i); }   /* ground over another object: only where clearly in front (the exact compositor's k = 1.03) */
 VOut under_vs(VIn i) { i.d = 0.0; return vs(i); }   /* the ground under a polygon is pushed to the far plane first (the exact compositor's k = 0 over ground) */
