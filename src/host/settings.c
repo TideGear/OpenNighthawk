@@ -128,6 +128,9 @@ static const setting_def DEFS[] = {
     { "pad-invert-x", "Invert stick X",   C_YESNO,        0, 0 },
     { "pad-invert-y", "Invert stick Y",   C_YESNO,        0, 0 },
     { "engine",       "CPU engine",       C_ENGINE,       0, 0 },
+    { "vsync",        "VSync",            C_YESNO,        1, 0 },     /* synchronises presentation with display refresh (on by default) */
+    { "low-latency",  "Low-latency copy", C_YESNO,        0, 1 },     /* overlaps next render copy with GPU worker for shorter plan age (opt-in); applied at once */
+    { "screen-shake", "Screen shake",     C_YESNO,        1, 1 },     /* Remastered damage jolt matching original CRTC shake (on by default); applied at once */
 };
 #define NDEFS ((int)(sizeof DEFS / sizeof DEFS[0]))
 #define SETTINGS_VISIBLE 10                           /* leave room for the selected setting's description */
@@ -143,6 +146,9 @@ const char *settings_description(const char *key)
         { "fixes", "Original disables repairs. Recommended enables them. Custom uses your choices in Choose fixes." },
         { "scale", "Sets the starting window size. Picture detail controls how finely the world is drawn." },
         { "fullscreen", "Fills the display with the game. Alt+Enter also switches this immediately." },
+        { "vsync", "Synchronises pictures with display refresh. Off can help with VRR displays. Restart to apply." },
+        { "low-latency", "Starts the next render copy earlier for shorter plan age, using more CPU headroom." },
+        { "screen-shake", "Jolts the Remastered picture on aircraft damage, matching the original hardware shake." },
         { "speaker", "RealSound reconstructs digitized speech. PWM reproduces the original speaker pulses." },
         { "timing", "Selects the emulated CPU timing model. Changing this can affect game behavior and compatibility." },
         { "ips", "Sets the emulated instruction budget per second. Higher values use more CPU and can affect behavior." },
@@ -234,7 +240,7 @@ static int fix_height(const settings_state *s, int index)
 int settings_group(const char *key)
 {
     static const char *const audio[] = { "sound", "music-source", "sound-source", "roland", "adlib-effects", "speaker", "adlib-speech", "opl", "music-volume", "effects-volume", "speech-volume", NULL };
-    static const char *const video[] = { "presentation", "scale", "fullscreen", "no-aspect", "remaster-view", "present-scale", "present-line-width", "present-age", NULL };
+    static const char *const video[] = { "presentation", "scale", "fullscreen", "no-aspect", "remaster-view", "present-scale", "present-line-width", "present-age", "vsync", "low-latency", "screen-shake", NULL };
     static const char *const filters[] = { "crt", "crt-scanlines", "crt-lines", "crt-beam", "crt-mask", "crt-mask-type", "crt-brightness", "crt-glow", "crt-curve", "colourblind", NULL };
     static const char *const world[] = { "draw-distance", "dot-distance", "model-detail", "far-light-size", "pick-order", "map-marker", "map-marker-size", "map-marker-angle", "map-marker-outline", "map-marker-outline-colour", NULL };
     static const char *const text[] = { "subtitles", "subtitle-size", "subtitle-position", "screenshot-note", NULL };

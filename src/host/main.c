@@ -249,6 +249,7 @@ static uint64_t g_presented;          /* VGA frames shown from the replay */
 static int g_scale, g_age, g_line_width; /* optional presentation settings */
 static int g_fit_scale;               /* --presentation enhanced: --present-scale from the display's height */
 static int g_sub_normal, g_sub_top, g_shot_note_on = 1;   /* --subtitle-size normal, --subtitle-position top, --screenshot-note no */
+static int g_vsync_opt = 1, g_low_latency_opt = 0, g_screen_shake = 1;   /* --vsync, --low-latency, --screen-shake */
 static int g_subtitles;                /* --subtitles: show the radio calls as text (subtitles.h) */
 static subtitles g_sub;
 static macsound *g_mac;                /* --mac-sounds DIR: the Macintosh recordings (macsound.h); NULL: none */
@@ -1518,8 +1519,8 @@ static void vga_census(const machine_t *m, uint64_t icount)
  * moves it by the same amount in picture pixels. Returns the shift in picture pixels. */
 static int remaster_shake_px(int w)
 {
-    static int on = -1; if (on < 0) { const char *e = getenv("F117_REMASTER_SHAKE"); on = !(e && atoi(e) == 0); }
-    if (!on || H.frame.text) return 0;
+    const char *e = getenv("F117_REMASTER_SHAKE");
+    if ((e ? atoi(e) == 0 : !g_screen_shake) || H.frame.text) return 0;
     const int start = H.frame.start % 320;
     if (start <= 0 || start > 12) return 0;
     (void)w;
@@ -3164,6 +3165,24 @@ int main(int argc, char **argv)
             else { fprintf(stderr, "--screenshot-note takes yes or no\n"); return 2; }
             i++;
         }
+        else if (!strcmp(a, "--vsync") && v) {
+            if (!strcmp(v, "yes")) g_vsync_opt = 1;
+            else if (!strcmp(v, "no")) g_vsync_opt = 0;
+            else { fprintf(stderr, "--vsync takes yes or no\n"); return 2; }
+            i++;
+        }
+        else if (!strcmp(a, "--low-latency") && v) {
+            if (!strcmp(v, "yes")) g_low_latency_opt = 1;
+            else if (!strcmp(v, "no")) g_low_latency_opt = 0;
+            else { fprintf(stderr, "--low-latency takes yes or no\n"); return 2; }
+            i++;
+        }
+        else if (!strcmp(a, "--screen-shake") && v) {
+            if (!strcmp(v, "yes")) g_screen_shake = 1;
+            else if (!strcmp(v, "no")) g_screen_shake = 0;
+            else { fprintf(stderr, "--screen-shake takes yes or no\n"); return 2; }
+            i++;
+        }
         else if (!strcmp(a, "--adlib-effects")) g_adlib_effects = 1;
         else if (!strcmp(a, "--no-adlib-effects")) g_adlib_effects = 0;
         else if (!strcmp(a, "--mac-sounds") && v) { mac_sounds_path=v;g_mac = macsound_load(v, AUDIO_RATE); if (!g_mac) fprintf(stderr, "--mac-sounds: no NNN.wav recordings in %s\n", v); i++; }
@@ -3399,6 +3418,7 @@ int main(int argc, char **argv)
                 "             [--crt-mask] [--crt-mask-type aperture|slot|shadow] [--crt-brightness 100|115|130|145] [--crt-glow] [--crt-curve off|subtle|medium] [--shader PRESET.slangp] [--shader-lines N (default 400, 0 = full picture)] [--shader-pictures all|original] [--shader-params \"name=value;...\"]\n"
                 "             [--colourblind off|protanopia|deuteranopia|tritanopia] [--subtitles]\n"
 "             [--subtitle-size auto|normal] [--subtitle-position bottom|top] [--screenshot-note yes|no]\n"
+"             [--vsync yes|no] [--low-latency yes|no] [--screen-shake yes|no]\n"
                 "             [--screenshots DIR] [--mac-sounds DIR] [--music-source default|mac|dos] [--sound-source default|mac|dos] [--adlib-effects | --no-adlib-effects]\n"
                 "             [--remap A:B] [--pad-deadzone N] [--pad-fire1 N] [--pad-fire2 N] [--pad-invert-x Y|N] [--pad-invert-y Y|N] [--pad-keys B:KEY,...]\n"
                 "             [--joystick auto|yes|no] [--key-stick yes|no] [--joy-stick-x|--joy-stick-y|--joy-throttle|--joy-fire1|--joy-fire2 CONTROL]\n"
@@ -3562,7 +3582,7 @@ int main(int argc, char **argv)
         return 1;
     }
     window_take_foreground(win);
-    SDL_SetRenderVSync(ren, getenv("F117_NO_VSYNC") ? 0 : 1);   /* F117_NO_VSYNC=1 (benchmarks only): with vsync the GPU renderer blocks in its draw calls for the next swapchain image, which the work-per-frame column counts */
+    SDL_SetRenderVSync(ren, (getenv("F117_NO_VSYNC") || !g_vsync_opt) ? 0 : 1);   /* F117_NO_VSYNC=1 or --vsync no: with vsync the GPU renderer blocks in its draw calls for the next swapchain image, which the work-per-frame column counts */
     g_ren = ren; g_aspect_on = aspect;
     if (g_fit_scale) {
         /* Enhanced: as fine as the display's height allows at 4:3 (2160 lines: 9, 1440: 6, 1080: 4) */
@@ -3834,7 +3854,7 @@ int main(int argc, char **argv)
                 (rotate ? atoi(rotate) != 0 : mode && hz >= 59 && hz <= 61 &&
                  SDL_GetRenderVSync(ren, &vsync) && vsync == 1);
             const char *overlap = getenv("F117_OVERLAP_COPY");
-            g_pwx.overlap_copy = g_pwx.rotate_buffers && overlap && atoi(overlap) != 0;
+            g_pwx.overlap_copy = g_pwx.rotate_buffers && (overlap ? atoi(overlap) != 0 : g_low_latency_opt);
             if (g_pwx.go && g_pwx.done) g_pwx.thread = SDL_CreateThread(present_worker_main, "present-draw", NULL);
             if (g_pwx.thread && g_pwx.rotate_buffers)
                 fprintf(stderr, "[gpu-compose] alternating GPU scratch buffers\n");
@@ -4280,6 +4300,11 @@ int main(int argc, char **argv)
                         settings_set_live(&g_set, "subtitle-position", g_sub_top);
                         settings_mark_saved(&g_set, "screenshot-note", g_shot_note_on ? "yes" : "no");
                         settings_set_live(&g_set, "screenshot-note", g_shot_note_on);
+                        settings_mark_saved(&g_set, "vsync", g_vsync_opt ? "yes" : "no");
+                        settings_mark_saved(&g_set, "low-latency", g_low_latency_opt ? "yes" : "no");
+                        settings_set_live(&g_set, "low-latency", g_low_latency_opt);
+                        settings_mark_saved(&g_set, "screen-shake", g_screen_shake ? "yes" : "no");
+                        settings_set_live(&g_set, "screen-shake", g_screen_shake);
                         settings_mark_saved(&g_set, "no-aspect", g_aspect_on ? "no" : "yes");
                         settings_mark_saved(&g_set, "adlib-effects", g_adlib_effects > 0 ? "yes" : "no");
                         snprintf(b, sizeof b, "%llu", (unsigned long long)ips);
@@ -4429,6 +4454,12 @@ int main(int argc, char **argv)
                                 if (!strcmp(d[i].key, "subtitle-size")) g_sub_normal = !strcmp(settings_value(&g_set, i), "normal");
                                 if (!strcmp(d[i].key, "subtitle-position")) g_sub_top = !strcmp(settings_value(&g_set, i), "top");
                                 if (!strcmp(d[i].key, "screenshot-note")) g_shot_note_on = !strcmp(settings_value(&g_set, i), "yes");
+                                if (!strcmp(d[i].key, "low-latency")) {
+                                    g_low_latency_opt = !strcmp(settings_value(&g_set, i), "yes");
+                                    const char *ov = getenv("F117_OVERLAP_COPY");
+                                    g_pwx.overlap_copy = g_pwx.rotate_buffers && (ov ? atoi(ov) != 0 : g_low_latency_opt);
+                                }
+                                if (!strcmp(d[i].key, "screen-shake")) g_screen_shake = !strcmp(settings_value(&g_set, i), "yes");
                                 if (!strcmp(d[i].key, "crt-curve")) {
                                     const char *cv = settings_value(&g_set, i);
                                     g_crt_curve = !strcmp(cv, "subtle") ? 1 : !strcmp(cv, "medium") ? 2 : 0;
