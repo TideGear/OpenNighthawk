@@ -417,8 +417,8 @@ static int projectile_copy_exec(void *user, machine_t *m, unsigned hook)
          * margins, or at up to twice the game's distance, is drawn as a model there. This copy makes the same call with
          * the same matrix, or it would drop a missile the step scenes drew and the picture would switch between the
          * two (owner, 25 Nov 23:27). The matrix is the game's own again when the call returns. */
-        static int16_t saved[9];
-        static int have_saved;
+        static F117_TLS int16_t saved[9];
+        static F117_TLS int have_saved;
         const uint16_t ds = c->seg[S_DS];
         if (c->ip == 0xB5DC && rd16(m->mem, c->seg[S_SS], c->r[R_SP]) == 0x9D89) {
             const int reach = air_reach();
@@ -1147,7 +1147,7 @@ static int far_sort_exact_on(size_t n)
 /* The picks in the exact order; perm (if not NULL) gets each sorted place's index before the sort. 0: not done (no memory), the picks untouched. */
 static int far_sort_exact(far_pick *p, size_t n, uint32_t *perm)
 {
-    static farsort_rec *rec; static far_pick *out; static size_t rcap;
+    static F117_TLS farsort_rec *rec; static F117_TLS far_pick *out; static F117_TLS size_t rcap;
     if (rcap < n) {
         farsort_rec *r2 = (farsort_rec *)realloc(rec, n * sizeof *rec); if (r2) rec = r2;
         far_pick *o2 = (far_pick *)realloc(out, n * sizeof *out); if (o2) out = o2;
@@ -1175,7 +1175,7 @@ static void far_sort_job_run(void *arg)
 /* The batch's inputs and results, made in the picks' order before the sort, in the sorted order: place k gets what was at perm[k]. */
 static int far_permute_batch(const uint32_t *perm, size_t n, rerun_native *spec, unsigned char *elig, unsigned char *took)
 {
-    static rerun_native *ts; static unsigned char *te, *tt; static size_t cap;
+    static F117_TLS rerun_native *ts; static F117_TLS unsigned char *te, *tt; static F117_TLS size_t cap;
     if (n > cap) {
         rerun_native *a = (rerun_native *)realloc(ts, n * sizeof *a); if (a) ts = a;
         unsigned char *b = (unsigned char *)realloc(te, n); if (b) te = b;
@@ -1190,14 +1190,14 @@ static int far_permute_batch(const uint32_t *perm, size_t n, rerun_native *spec,
 
 static void far_sort_picks(far_pick *p, size_t n)
 {
-    static far_pick *tmp; static size_t cap;
+    static F117_TLS far_pick *tmp; static F117_TLS size_t cap;
     if (g_pick_fast < 0) g_pick_fast = getenv("F117_PICK_RADIX") != NULL;        /* the Far object order setting wins once it has been set */
     const int use_qsort = !g_pick_fast;
     if (n < 2) return;
     if (far_sort_exact_on(n) && far_sort_exact(p, n, NULL)) return;
     if (use_qsort || n > 0x7FFFFFFF) { qsort(p, n, sizeof *p, far_pick_cmp); return; }
     if (cap < n) { far_pick *q = (far_pick *)realloc(tmp, n * sizeof *tmp); if (!q) { qsort(p, n, sizeof *p, far_pick_cmp); return; } tmp = q; cap = n; }
-    static unsigned count[2048];
+    static F117_TLS unsigned count[2048];
     far_pick *from = p, *to = tmp;
     for (int pass = 0; pass < 4; pass++) {
         const int buckets = pass == 3 ? 4 : 2048;
@@ -1433,7 +1433,7 @@ static void far_perm_part(void *vj, int part)
 static int far_permute_batch_par(const uint32_t *perm, size_t n, rerun_native *spec, unsigned char *elig, unsigned char *took)
 {
     if (!far_prep_par_on(n)) return far_permute_batch(perm, n, spec, elig, took);
-    static rerun_native *ts; static unsigned char *te, *tt; static size_t cap;
+    static F117_TLS rerun_native *ts; static F117_TLS unsigned char *te, *tt; static F117_TLS size_t cap;
     if (n > cap) {
         rerun_native *a = (rerun_native *)realloc(ts, n * sizeof *a); if (a) ts = a;
         unsigned char *b = (unsigned char *)realloc(te, n); if (b) te = b;
@@ -1525,11 +1525,11 @@ static int far_scenery_body(machine_t *m)
         class_by_type[type] = m->mem[(((uint32_t)ds << 4) + (uint16_t)(classes + (model & 0x7F))) & 0xFFFFF];
     }
     /* the picks: each object once, at the finest level where its camera depth is under the game's reach (8191 units; 8000 here) */
-    static far_pick *picks; static size_t pick_cap;
+    static F117_TLS far_pick *picks; static F117_TLS size_t pick_cap;
     size_t npick = 0;
     const int level_lim = 24000, reach = 8000;
     unsigned tr_seen = 0, tr_culled = 0, tr_deep = 0;
-    static choose_row *rows; static choose_buf *bufs; static size_t rows_cap;
+    static F117_TLS choose_row *rows; static F117_TLS choose_buf *bufs; static F117_TLS size_t rows_cap;
     choose_ring rings[4];
     int nrows = 0;
     for (int ring_i = 1; ring_i <= 4; ring_i++) {
@@ -1690,7 +1690,7 @@ static int far_scenery_body(machine_t *m)
         *p &= 0x7F;
     }
     /* F117_FAR_PAR (default on, 0 off): the native placements built on helper threads first, merged below in pick order (the collector's native_batch / native_commit) */
-    static rerun_native *bspec; static unsigned char *belig, *btook; static size_t bcap; static double batch_ms_acc, commit_ms_acc;
+    static F117_TLS rerun_native *bspec; static F117_TLS unsigned char *belig, *btook; static F117_TLS size_t bcap; static double batch_ms_acc, commit_ms_acc;
     const double commit_before = commit_ms_acc, batch_before = batch_ms_acc;
     unsigned decl_before[6]; memcpy(decl_before, g_decl, sizeof decl_before);
     int batched = 0, sorted = !overlap;
@@ -1725,7 +1725,7 @@ static int far_scenery_body(machine_t *m)
                 far_yield();
                 const double bt0 = stats ? walk_ms() : 0.0;
                 far_sort_job sj = { picks, npick, NULL, 0, 0, 0.0 };
-                static uint32_t *perm; static size_t perm_cap;
+                static F117_TLS uint32_t *perm; static F117_TLS size_t perm_cap;
                 if (overlap && perm_cap < npick) { uint32_t *q = (uint32_t *)realloc(perm, (npick + npick / 2) * sizeof *q); if (q) { perm = q; perm_cap = npick + npick / 2; } }
                 if (overlap && perm_cap >= npick) { sj.perm = perm; remaster_live_batch_first(far_sort_job_run, &sj); }
                 batched = g_collector.native_batch(g_collector.user, m, bspec, belig, npick, btook);
@@ -1756,7 +1756,7 @@ static int far_scenery_body(machine_t *m)
     /* The picks the batch declined as stale (their model's template was captured under an older light or camera: the camera turns) are placed one at a time below, the first of each model by
      * the game, which refreshes that model's template. After such a placement the model's later declined picks are made again by the batch (the template is fresh now): each one then sees the
      * memory and the templates the one-at-a-time path would see at its turn, so the picture is the same and a slow copy (9 to 12 ms of placing in a turn) is not. F117_FAR_REBATCH=0 turns it off. */
-    static unsigned *rcand; static unsigned char *relig, *rmade; static size_t rcap;
+    static F117_TLS unsigned *rcand; static F117_TLS unsigned char *relig, *rmade; static F117_TLS size_t rcap;
     size_t ncand = 0, cpos = 0, ncand0 = 0, rb_calls = 0, rb_made = 0; int rb_posechg = 0;     /* (the last three: F117_FAR_SLOW reports them) */
     uint16_t hopeless_bank[64], hopeless_model[64]; unsigned nhopeless = 0;       /* models whose repeat took nothing: not tried again in this copy */
     {
@@ -2660,7 +2660,7 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
     if (zoom) { comp[0] >>= 1; comp[1] >>= 1; }     /* SAR, RCR: the 32-bit value halved */
     if (ret == 0xA203) g_tail.front = 0;
     if (log && ret == 0x9D89 && comp[2] < 0) {     /* step 1 of the far-size question: how deep do missiles and bullets get? a line at each new record, per projectile slot class */
-        static int32_t deepest[2];
+        static F117_TLS int32_t deepest[2];
         const int player = (int16_t)rd16(m->mem, ss, (uint16_t)(m->cpu.r[R_BP] - 0x22)) >= 8;
         if (-comp[2] > deepest[player]) { deepest[player] = -comp[2]; fprintf(stderr, "[proj-depth] clock %llu %s projectile: new deepest %d world units\n", (unsigned long long)m->cpu.icount, player ? "player" : "enemy", (int)deepest[player]); }
     }
