@@ -2080,9 +2080,32 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
         for (int k = 0; k < 3; k++) if (!gbuf_ensure(g->dev, expbufs[k], RW, pbytes)) return 0;
     }
     if (!gbuf_ensure(g->dev, &s->tf, RO, 1024) || !gbuf_ensure(g->dev, &s->src, RO, game_bytes) || !gbuf_ensure(g->dev, &s->tag, RO, game_bytes) || !gbuf_ensure(g->dev, &s->dac, RO, 768)) return 0;
+    const int have_far = in->nfar_inst > 0 && in->nfar_vtx > 0 && g->hw.far_pipe != NULL;
+    const Uint32 far_vbytes = have_far ? in->nfar_vtx * (Uint32)sizeof(gpu_far_vtx) : 0;
+    const Uint32 far_ibytes = have_far ? in->nfar_inst * (Uint32)sizeof(gpu_far_inst) : 0;
+    if (have_far) {
+        if (far_vbytes > s->hw.far_vtx_cap) {
+            if (s->hw.far_vtx_vb) SDL_ReleaseGPUBuffer(g->dev, s->hw.far_vtx_vb);
+            Uint32 cap = s->hw.far_vtx_cap ? s->hw.far_vtx_cap : (1u << 16);
+            while (cap < far_vbytes) cap *= 2u;
+            SDL_GPUBufferCreateInfo bi = { SDL_GPU_BUFFERUSAGE_VERTEX, cap, 0 };
+            s->hw.far_vtx_vb = SDL_CreateGPUBuffer(g->dev, &bi);
+            s->hw.far_vtx_cap = s->hw.far_vtx_vb ? cap : 0;
+        }
+        if (far_ibytes > s->hw.far_inst_cap) {
+            if (s->hw.far_inst_vb) SDL_ReleaseGPUBuffer(g->dev, s->hw.far_inst_vb);
+            Uint32 cap = s->hw.far_inst_cap ? s->hw.far_inst_cap : (1u << 18);
+            while (cap < far_ibytes) cap *= 2u;
+            SDL_GPUBufferCreateInfo bi = { SDL_GPU_BUFFERUSAGE_VERTEX, cap, 0 };
+            s->hw.far_inst_vb = SDL_CreateGPUBuffer(g->dev, &bi);
+            s->hw.far_inst_cap = s->hw.far_inst_vb ? cap : 0;
+        }
+    }
     /* the palette at a 512-byte boundary: SDL's D3D12 upload makes a new buffer for every texture upload from an offset that is not one (D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT), and that creation stalled the worker 25-45 ms now and then (R101, 10 Dec) */
     const Uint32 pal_off = (vbytes + 511u) & ~511u;
-    const Uint32 total = pal_off + 1024 + 1024;
+    const Uint32 far_voff = pal_off + 2048u;
+    const Uint32 far_ioff = (far_voff + far_vbytes + 15u) & ~15u;
+    const Uint32 total = have_far ? far_ioff + far_ibytes : pal_off + 1024 + 1024;
     if (s->hw.upcap < total) {
         if (s->hw.up) SDL_ReleaseGPUTransferBuffer(g->dev, s->hw.up);
         SDL_GPUTransferBufferCreateInfo ti = { SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, total + total / 2, 0 };
@@ -2101,6 +2124,10 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
         memcpy(m + pal_off, in->palette, 1024);
         uint32_t *fl = (uint32_t *)(m + pal_off + 1024);
         for (int k = 0; k < 256; k++) fl[k] = in->tagflags[k];
+        if (have_far) {
+            memcpy(m + far_voff, in->far_vtx, far_vbytes);
+            memcpy(m + far_ioff, in->far_inst, far_ibytes);
+        }
         SDL_UnmapGPUTransferBuffer(g->dev, s->hw.up);
     }
     SDL_GPUCommandBuffer *cb = SDL_AcquireGPUCommandBuffer(g->dev);
@@ -2111,48 +2138,14 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
     { SDL_GPUTransferBufferLocation f = { s->hw.up, 0 }; SDL_GPUBufferRegion t = { s->hw.vb, 0, vbytes }; SDL_UploadToGPUBuffer(cp, &f, &t, false); }
     { SDL_GPUTextureTransferInfo f = { s->hw.up, pal_off, 256, 1 }; SDL_GPUTextureRegion t; memset(&t, 0, sizeof t); t.texture = s->hw.tpal; t.w = 256; t.h = 1; t.d = 1; SDL_UploadToGPUTexture(cp, &f, &t, false); }
     { SDL_GPUTransferBufferLocation f = { s->hw.up, pal_off + 1024 }; SDL_GPUBufferRegion t = { s->tf.buf, 0, 1024 }; SDL_UploadToGPUBuffer(cp, &f, &t, false); }
+    if (have_far && s->hw.far_vtx_vb && s->hw.far_inst_vb) {
+        SDL_GPUTransferBufferLocation sv = { s->hw.up, far_voff }; SDL_GPUBufferRegion dv = { s->hw.far_vtx_vb, 0, far_vbytes };
+        SDL_UploadToGPUBuffer(cp, &sv, &dv, false);
+        SDL_GPUTransferBufferLocation si = { s->hw.up, far_ioff }; SDL_GPUBufferRegion di = { s->hw.far_inst_vb, 0, far_ibytes };
+        SDL_UploadToGPUBuffer(cp, &si, &di, false);
+    }
     SDL_EndGPUCopyPass(cp);
     profile_mark(g, cb, "hw_upload_end");
-    const int have_far = in->nfar_inst > 0 && in->nfar_vtx > 0 && g->hw.far_pipe != NULL;
-    if (have_far) {
-        const Uint32 vbytes = in->nfar_vtx * (Uint32)sizeof(gpu_far_vtx);
-        const Uint32 ibytes = in->nfar_inst * (Uint32)sizeof(gpu_far_inst);
-        if (vbytes > s->hw.far_vtx_cap) {
-            if (s->hw.far_vtx_vb) SDL_ReleaseGPUBuffer(g->dev, s->hw.far_vtx_vb);
-            SDL_GPUBufferCreateInfo bi = { SDL_GPU_BUFFERUSAGE_VERTEX, vbytes, 0 };
-            s->hw.far_vtx_vb = SDL_CreateGPUBuffer(g->dev, &bi);
-            s->hw.far_vtx_cap = s->hw.far_vtx_vb ? vbytes : 0;
-        }
-        if (ibytes > s->hw.far_inst_cap) {
-            if (s->hw.far_inst_vb) SDL_ReleaseGPUBuffer(g->dev, s->hw.far_inst_vb);
-            SDL_GPUBufferCreateInfo bi = { SDL_GPU_BUFFERUSAGE_VERTEX, ibytes, 0 };
-            s->hw.far_inst_vb = SDL_CreateGPUBuffer(g->dev, &bi);
-            s->hw.far_inst_cap = s->hw.far_inst_vb ? ibytes : 0;
-        }
-        const Uint32 fbytes = vbytes + ibytes;
-        if (fbytes > s->hw.far_up_cap) {
-            if (s->hw.far_up) SDL_ReleaseGPUTransferBuffer(g->dev, s->hw.far_up);
-            SDL_GPUTransferBufferCreateInfo ti = { SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, fbytes, 0 };
-            s->hw.far_up = SDL_CreateGPUTransferBuffer(g->dev, &ti);
-            s->hw.far_up_cap = s->hw.far_up ? fbytes : 0;
-        }
-        if (s->hw.far_vtx_vb && s->hw.far_inst_vb && s->hw.far_up) {
-            uint8_t *m = (uint8_t *)SDL_MapGPUTransferBuffer(g->dev, s->hw.far_up, true);
-            if (m) {
-                memcpy(m, in->far_vtx, vbytes);
-                memcpy(m + vbytes, in->far_inst, ibytes);
-                SDL_UnmapGPUTransferBuffer(g->dev, s->hw.far_up);
-                SDL_GPUCopyPass *fcp = SDL_BeginGPUCopyPass(cb);
-                if (fcp) {
-                    SDL_GPUTransferBufferLocation sv = { s->hw.far_up, 0 }; SDL_GPUBufferRegion dv = { s->hw.far_vtx_vb, 0, vbytes };
-                    SDL_UploadToGPUBuffer(fcp, &sv, &dv, true);
-                    SDL_GPUTransferBufferLocation si = { s->hw.far_up, vbytes }; SDL_GPUBufferRegion di = { s->hw.far_inst_vb, 0, ibytes };
-                    SDL_UploadToGPUBuffer(fcp, &si, &di, true);
-                    SDL_EndGPUCopyPass(fcp);
-                }
-            }
-        }
-    }
     int far_drawn = 0;
     const Uint64 t_cpass = SDL_GetTicksNS(); Uint64 slow_begin = 0; int slow_k = -1;
     int first = 1, clear_depth = 1;
