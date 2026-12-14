@@ -41,10 +41,18 @@ typedef struct {
     uint8_t darken;                         /* the object's byte at DS:48C4 (model_fill_begin darkens shaded colours by it) */
     uint8_t flat;                           /* part of a ground object (every polygon of it level: the runway, an apron); also bit 11 of owner */
     uint8_t shrink;                         /* bits (2 per ring) by which a placed object is drawn coarser than its own ring; 0: the game's own drawing (R35) */
-    uint8_t source;                         /* diagnostic: 0 the game's own drawing, 1 the native walk, 2 placed through the game, 3 placed through the game and deferred (rerun.c) */
+    uint8_t source;                         /* 0 the game's own drawing, 1 the native walk, 2 placed through the game, 3 placed through the game and deferred (rerun.c) */
     uint8_t terrain;                        /* placed by the terrain walk, so its world geometry is stationary */
     uint8_t projectile;                     /* the game's projectile slot plus one, or zero */
 } remaster_prim;
+
+/* R106. FE6F cuts water into the land ramp. Extending that cut beyond
+ * VGAME's own ring splits the coast near an airstrip. Leave this mask
+ * to the game's placements, with the usual R24 ring correction. */
+static inline int remaster_extended_water_cut(const remaster_prim *p)
+{
+    return p->source && p->kind == SCENE_POLYGON && p->colour_word == 0xFE6F;
+}
 
 extern F117_TLS int remaster_prim_source;            /* set by the far-scenery placement while it places an object (diagnostic, F117_PRIM_HIST) */
 

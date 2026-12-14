@@ -20,7 +20,7 @@ typedef struct {
 
 typedef struct {
     float lx, ly, lz;
-    uint32_t color;
+    uint32_t mesh_item;
     uint32_t idx_bias;
 } gpu_far_vtx;
 
@@ -36,6 +36,7 @@ typedef struct {
 typedef struct {
     float cx, cy, sx, sy;
     float inv_fw2, inv_fh2, ds, near_z;
+    uint32_t colors[256];
     float m0[4], m1[4], m2[4];
 } gpu_far_proj;
 
@@ -70,6 +71,7 @@ gpu_compose *gpu_compose_create(const char *shader_dir);
 struct SDL_GPUDevice;
 struct SDL_GPUTexture;
 gpu_compose *gpu_compose_create_on(struct SDL_GPUDevice *device, const char *shader_dir);
+int gpu_compose_can_instance(const gpu_compose *g);
 void gpu_compose_destroy(gpu_compose *g);
 /* After the last worker has joined, before SDL tears down the renderer. */
 void gpu_compose_finish_profile(gpu_compose *g);

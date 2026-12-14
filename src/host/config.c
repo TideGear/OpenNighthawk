@@ -6,13 +6,18 @@
 #include <stdlib.h>
 #include <string.h>
 
+int config_high_refresh(refresh_mode mode, int gpu_remaster, double hz, int vsync)
+{
+    return gpu_remaster && (mode == REFRESH_ON || (mode == REFRESH_AUTO && (hz > 65.0 || !vsync)));
+}
+
 /* The options a file may set: the value-taking ones, which of them are paths,
  * and the switches. */
 static const char *const VALUED[] = {
     "data", "save", "engine", "ips", "sim-hz", "scale", "midi", "log", "record", "replay", "time-us",
     "exit-after", "opl", "audio-queue-log", "audio-dump", "mt32-control", "mt32-pcm", "mt32-seed",
     "coverage", "fix", "roland", "mt32-roms", "speaker", "adlib-speech", "music-volume", "effects-volume", "speech-volume", "present", "present-scale", "draw-distance", "dot-distance", "model-detail", "far-light-size", "map-marker-size", "map-marker-angle", "map-marker-outline", "map-marker-outline-colour", "map-marker","pick-order", "remaster-view", "present-line-width", "present-age", "present-log", "timing",
-    "shader", "shader-params", "shader-lines", "shader-pictures", "crt-scanlines", "crt-lines", "crt-beam", "crt-mask-type", "crt-brightness", "crt-curve", "subtitle-size", "subtitle-position", "screenshot-note", "vsync", "low-latency", "screen-shake",
+    "shader", "shader-params", "shader-lines", "shader-pictures", "crt-scanlines", "crt-lines", "crt-beam", "crt-mask-type", "crt-brightness", "crt-curve", "subtitle-size", "subtitle-position", "screenshot-note", "vsync", "high-refresh", "low-latency", "screen-shake",
     "presentation", "fixes", "pad-deadzone", "pad-fire1", "pad-fire2", "pad-invert-x", "pad-invert-y", "pad-keys", "joystick", "key-stick", "joy-stick-x", "joy-stick-y", "joy-throttle", "joy-fire1", "joy-fire2", "joy-keys", "joy-switches", "remap", "sound", "mac-sounds", "screenshots", "music-source", "sound-source", "colourblind", NULL };
 static const char *const PATHS[] = {
     "data", "save", "log", "record", "replay", "audio-queue-log", "audio-dump", "mt32-control",

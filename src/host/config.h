@@ -16,6 +16,9 @@
 
 #include <stddef.h>
 
+typedef enum { REFRESH_OFF, REFRESH_AUTO, REFRESH_ON } refresh_mode;
+int config_high_refresh(refresh_mode mode, int gpu_remaster, double hz, int vsync);
+
 /* The separator config_merge places between the file's options and the
  * command line's: the parser skips it and from then on knows which is which. */
 #define CONFIG_CLI_MARK "\x01" "cli"

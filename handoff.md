@@ -1,6 +1,6 @@
 # Handoff
 
-## Current state: 13 December 2026 (read first)
+## Current state, 14 December 2026 (read first)
 
 **Limit this file to 10,000 characters** (`py tools/progress.py --title` warns). This section is the only current one: replace it, do not
 stack another above it. Older text stays in git: `git log -p -- handoff.md docs/archive`.
@@ -14,9 +14,11 @@ Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it
 
 **R101 4K/60 (settled, 12–13 Dec).** Alternating GPU buffers at 60 Hz vsync passed [all eight flights](docs/gpu-compositor.md#alternating-gpu-buffers) visibly (`F117_ROTATE_BUFFERS=0` restores previous). `F117_OVERLAP_COPY=1` stays opt-in after [16 normal/4-core runs](docs/frame-benchmark.md#secret-and-long2-normal-vs-reduced-cpu-decision-13-dec-2026). VSync, Low-latency copy and Screen shake are in Video settings (`1b063eba`).
 
-**R101 4K/120 checkpoint (13 Dec night).** Opt-in `F117_COPY_AHEAD2=1 F117_GPU_FAR_INST=1` (60 Hz untouched) passed full gate **`r101step3_1213` `GATE-PASS`** (868/868 CTests, 12/12 host, 5,615,851 states / 0 mismatches, 0 guard pixel diffs, hash `dd47aec12ff0547b`) and **63/63 `presentation_check.py --mode rerun` `exact`**. Hidden 4K/120 8-flight sweep (`r101-120-sweep8-1213a`, `0.0 ms` lost time, median plan age `15.6–23.9 ms` vs 60 Hz `40–44 ms`): `runway`/`late`/`long1`/`busy`/`airair`/`secret` `165–196 fps` (`2–29` hitches, `wnf` p99 `6.46–7.82 ms`); `long2`/`today` `128–131 fps` (`wnf` p99 `9.27`/`9.07 ms`). R105 `SEA` is 100% 4K-identical (`0/6.9M` px) with `farinst`; R104 `11.004 G` yellow map square is present in both Original and Remastered. Owner's physical display is **4K/60 Hz only** (no visible 120 Hz VSync on this PC).
+**R101 4K/120** The 13 Dec baseline lacked gpu_hw_far_vs.dxil. The old gate covered the default path. Its opt-in timing cannot establish performance with complete scenery. The display is 4K/60 only. Off/Auto/On is in Video and needs restart. Auto uses Remastered GPU above 65 Hz or VSync off. R106 owner chose B in both Remastered paths. See docs/coastline-reconstruction.md. Matched code and Original remain unchanged.
 
-**Next /goal** Finish [docs/r101-120-plan.md](docs/r101-120-plan.md) Step 3 polish & settings (60 Hz untouched): (1) fix `farinst` `!msame` `0x7B5E*TEMPLATE_AT>>15 -> 0x7B4C` turn matrix + `0xFB` skip + `far_pipe` pass order (`long2` `10.82 G`; check owner decision on pre-existing `R106` coarse-`OR 0x80`-over-far-`AND 0x6F` peninsula spikes in [docs/owner-issues.md](docs/owner-issues.md)); (2) split mixed polygon+line/dot templates in `g_ftmpl` so `long2`/`today` drop `< 8.33 ms` `wnf` p99; (3) add owner-approved `High-refresh mode (120+ Hz): Off / Auto / On` (default `Off`) to Video menu / `f117a.ini` / CLI, re-verify 4K parity + 8-flight 120 Hz sweep + CTests.
+**Next /goal** Tune experimental 120 Hz. Use tools/frame_benchmark.py and docs/r101-120-plan.md. Airair lost time early (5.40–5.76 G). Isolate copy vs GPU overhead with alternating controls. Long2/Today still above 8.33 ms worker p99. Keep R24, SEA and default 60 Hz. Owner approved R106 visually. Check for delayed water on other coasts.
+
+**14 Dec checks** r101polish1214 GATE-FAIL only on old image checksums. Exactly 22/901 Runway frames changed per distance. CPU/GPU equal, copy ahead equal one later. Isolated r106control14 disabled only the FE6F predicate and reproduced all 15 historical sequences. Historical references preserved. r106refs1214 GATE-PASS (20+9 min), all 15 comparisons exact using baseline-r106 and baseline-farair-r106 (SHA-256 in tools/renderer_bench/README.md). Runway Maximum 24/24 changed pixels match Original-distance Remastered. Recheck fullscreen default 4K/60 before release with owner permission. 805 matched + 63 other tests passed, 5,615,851 lockstep states exact, 12/12 host including R24, machine hash unchanged. 47 focused tests passed. Final fixed-clock comparisons r101-polish14 match all 3 frames. No visible tests.
 
 **Measuring traps:** a replay's pictures before "replay seek done" are inline copies (copy ahead off): airair's "1.13% late" were all
 there (airair's seek ends at 5.4 G, long2's 10.8 G, secret's 8.1 G). Test exes need every `*.dxil` beside them; a run's first 2 s differ

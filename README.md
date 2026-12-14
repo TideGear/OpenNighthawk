@@ -438,6 +438,14 @@ itself:
   In widescreen with extended draw distance, the mission loading picture stays up until the distant scenery is ready.
   The cockpit map moves its warning outlines smoothly between game steps and keeps the game's separate warning strokes.
 
+**High-refresh mode (120+ Hz)** is experimental. Set `high-refresh = off|auto|on`
+in the INI, use `--high-refresh off|auto|on`, or change it in Video and restart.
+Off is the default. Auto enables it for Remastered GPU rendering above 65 Hz
+or with VSync off, including a 60 Hz display with VSync disabled. On forces
+it for Remastered GPU rendering. It allows two render copies in flight and
+shares distant geometry on compatible GPUs. It does not set the display
+refresh rate or guarantee 120 fps.
+
 **Higher resolution (`--present-scale` above 1) and higher frame rates
 (`interp`, `rerun`) are experimental.** Both redraw what the original draws,
 so they keep the original renderer's quirks: roads, coastlines and other

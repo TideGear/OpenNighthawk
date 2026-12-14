@@ -31,7 +31,7 @@ typedef struct { double x, y, iz; } sv;
 
 typedef struct { SDL_GPUBuffer *buf; Uint32 cap; } gbuf;
 typedef struct { size_t first, count; int kind; } hw_seg_t;
-enum { HK_POLY, HK_LINE, HK_ZRESET, HK_AND, HK_OR, HK_STIP, HK_DOT, HK_GROUND, HK_GROUND_TIE, HK_UNDER, HK_OBJ, HK_GROUND_OBJ, HK_LINE_GROUND, HK_POINT, HK_EDGE_UNDER, HK_EDGE_NEAR, HK_EDGE_LAST, HK_EDGE_LAST_GROUND, HK_N };   /* HK_OBJ: a polygon of an object (owner not 0, not ground): stencil bit 2 marks it; HK_GROUND_OBJ: ground over such a pixel */
+enum { HK_POLY, HK_LINE, HK_ZRESET, HK_AND, HK_OR, HK_STIP, HK_DOT, HK_GROUND, HK_GROUND_TIE, HK_UNDER, HK_OBJ, HK_GROUND_OBJ, HK_LINE_GROUND, HK_POINT, HK_EDGE_UNDER, HK_EDGE_NEAR, HK_EDGE_LAST, HK_EDGE_LAST_GROUND, HK_N, HK_FAR };   /* HK_OBJ: a polygon of an object (owner not 0, not ground): stencil bit 2 marks it; HK_GROUND_OBJ: ground over such a pixel */
 
 typedef struct {
     float a1, b1, a2, b2, ciz, diz1, diz2;
@@ -359,6 +359,11 @@ void gpu_compose_finish_profile(gpu_compose *g)
 #endif
 }
 
+int gpu_compose_can_instance(const gpu_compose *g)
+{
+    return g && g->hw.ok && g->hw.far_pipe;
+}
+
 void gpu_compose_destroy(gpu_compose *g)
 {
     if (!g) return;
@@ -383,6 +388,8 @@ void gpu_compose_destroy(gpu_compose *g)
             if (q->hw.dpt) SDL_ReleaseGPUTexture(g->dev, q->hw.dpt);
             for (int e = 0; e < 2; e++) if (q->hw.edge[e]) SDL_ReleaseGPUTexture(g->dev, q->hw.edge[e]);
             if (q->hw.surf) SDL_ReleaseGPUTexture(g->dev, q->hw.surf);
+            if (q->hw.far_vtx_vb) SDL_ReleaseGPUBuffer(g->dev, q->hw.far_vtx_vb);
+            if (q->hw.far_inst_vb) SDL_ReleaseGPUBuffer(g->dev, q->hw.far_inst_vb);
             if (q->hw.vb) SDL_ReleaseGPUBuffer(g->dev, q->hw.vb);
             if (q->hw.up) SDL_ReleaseGPUTransferBuffer(g->dev, q->hw.up);
             free(q->hw.v.p);
@@ -394,6 +401,7 @@ void gpu_compose_destroy(gpu_compose *g)
             }
         }
         for (int k = 0; k < HK_N; k++) if (g->hw.pipe[k]) SDL_ReleaseGPUGraphicsPipeline(g->dev, g->hw.pipe[k]);
+        if (g->hw.far_pipe) SDL_ReleaseGPUGraphicsPipeline(g->dev, g->hw.far_pipe);
         if (g->hw.rpipe) SDL_ReleaseGPUGraphicsPipeline(g->dev, g->hw.rpipe);
         if (g->hw.pexport) SDL_ReleaseGPUComputePipeline(g->dev, g->hw.pexport);
         if (g->hw.preplace_tex) SDL_ReleaseGPUComputePipeline(g->dev, g->hw.preplace_tex);
@@ -1463,7 +1471,8 @@ static SDL_GPUShader *hw_shader(SDL_GPUDevice *d, const char *dir, const char *n
     size_t sz = 0; void *code = SDL_LoadFile(path, &sz);
     if (!code) return NULL;
     SDL_GPUShaderCreateInfo ci; memset(&ci, 0, sizeof ci);
-    ci.code = (const Uint8 *)code; ci.code_size = sz; ci.entrypoint = entry; ci.format = SDL_GPU_SHADERFORMAT_DXIL; ci.stage = st; ci.num_samplers = samplers;
+    ci.code = (const Uint8 *)code; ci.code_size = sz; ci.entrypoint = entry; ci.format = SDL_GPU_SHADERFORMAT_DXIL; ci.stage = st; if (st == SDL_GPU_SHADERSTAGE_VERTEX) ci.num_uniform_buffers = samplers;
+    else ci.num_samplers = samplers;
     SDL_GPUShader *s = SDL_CreateGPUShader(d, &ci);
     SDL_free(code);
     return s;
@@ -1634,7 +1643,7 @@ static int hw_init(gpu_compose *g)
             };
             SDL_GPUVertexAttribute fat[7] = {
                 { 0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, offsetof(gpu_far_vtx, lx) },
-                { 1, 0, SDL_GPU_VERTEXELEMENTFORMAT_UINT,   offsetof(gpu_far_vtx, color) },
+                { 1, 0, SDL_GPU_VERTEXELEMENTFORMAT_UINT,   offsetof(gpu_far_vtx, mesh_item) },
                 { 2, 0, SDL_GPU_VERTEXELEMENTFORMAT_UINT,   offsetof(gpu_far_vtx, idx_bias) },
                 { 3, 1, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, offsetof(gpu_far_inst, ox) },
                 { 4, 1, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT,  offsetof(gpu_far_inst, scale) },
@@ -1735,7 +1744,7 @@ static int hw_ensure_tex(gpu_compose *g, gset *s, int w, int h)
 }
 
 /* the same job as gpu_compose_begin's compute path, for F117_HW_RASTER; 1 on success, 0 when the compute path has to be used */
-typedef struct { const gpu_compose_in *in; hw_chunk *ch; double fw, fh; float DS; int clip_bands, ground_ties, poly_tie, square_lines, stroke_depth, point_instances; } hw_build_ctx;
+typedef struct { const gpu_compose_in *in; hw_chunk *ch; double fw, fh; float DS; int clip_bands, ground_ties, poly_tie, square_lines, stroke_depth, point_instances; uint32_t far_at; } hw_build_ctx;
 /* a polygon that takes part in the same-object tie: a flat polygon, not a far dot, not ground (with the ground rules on) */
 static int hw_tie_counted(const hw_build_ctx *x, const gpu_trace_rec *r)
 {
@@ -1787,6 +1796,11 @@ static void hw_build_job(void *vc, int k)
         const gpu_trace_rec *r = trace_cursor_at(&cur_poly, i);
         const double cx = r->cx, cy = r->cy, sx = r->sx, sy = r->sy, nz = (double)r->near_z, sc = r->inv_depth_scale > 0 ? r->inv_depth_scale : 1.0;
         const size_t nv0 = pv->n / sizeof(hw_vtx);
+        if (i == x->far_at) {
+            HSEG(curfirst, nv0 - curfirst, cur);
+            curfirst = nv0;
+            if (!hw_seg_push(&ck->seg, 0, 0, HK_FAR)) { ck->fail = 1; return; }
+        }
         if (r->kind == REMASTER_T_CLEAR) {
             const uint32_t own = 16;
             if (!hw_push(pv, -1, 1, 1e-6f, r->color, 0xFFFF, own, 0) || !hw_push(pv, 1, 1, 1e-6f, r->color, 0xFFFF, own, 0) || !hw_push(pv, -1, -1, 1e-6f, r->color, 0xFFFF, own, 0) ||
@@ -2013,7 +2027,17 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
         nch = in->nrec >= 4096 && !serial ? HW_CHUNKS : 1;
         static int clip_bands = -1;
         if (clip_bands < 0) { const char *e = getenv("F117_HW_CLIP_BANDS"); clip_bands = !(e && atoi(e) == 0); }
-        hw_build_ctx bx = { in, s->hw.ch, fw, fh, DS, clip_bands, hw_ground_ties(), hw_poly_tie(), hw_square_lines(), hw_stroke_depth(), g->hw.point_instances };
+        hw_build_ctx bx = { in, s->hw.ch, fw, fh, DS, clip_bands, hw_ground_ties(), hw_poly_tie(), hw_square_lines(), hw_stroke_depth(), g->hw.point_instances, UINT32_MAX };
+        /* Split the stream after the background, even when the first
+         * object would otherwise merge with the last band. */
+        if (in->nfar_inst) {
+            bx.far_at = 0;
+            while (bx.far_at < in->nrec) {
+                int kind = trace_record_at(in, bx.far_at)->kind;
+                if (kind != REMASTER_T_CLEAR && kind != REMASTER_T_SHADED && kind != REMASTER_T_ZRESET) break;
+                bx.far_at++;
+            }
+        }
         if (in->nscene > 0 && in->nscene < in->nrec) {
             const uint32_t nlines = in->nrec - in->nscene;
             for (int k = 0; k < nch; k++) {
@@ -2046,6 +2070,7 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
             }
             cc.base[0][k] = base; base += c->poly.n / sizeof(hw_vtx);
         }
+        if (bx.far_at == in->nrec && !hw_seg_push(&s->hw.seg, 0, 0, HK_FAR)) return 0;
         size_t start[5]; start[1] = base;
         for (int list = 1; list <= 3; list++) {
             size_t at = start[list];
@@ -2100,6 +2125,7 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
             s->hw.far_inst_vb = SDL_CreateGPUBuffer(g->dev, &bi);
             s->hw.far_inst_cap = s->hw.far_inst_vb ? cap : 0;
         }
+        if (!s->hw.far_vtx_vb || !s->hw.far_inst_vb) return 0;
     }
     /* the palette at a 512-byte boundary: SDL's D3D12 upload makes a new buffer for every texture upload from an offset that is not one (D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT), and that creation stalled the worker 25-45 ms now and then (R101, 10 Dec) */
     const Uint32 pal_off = (vbytes + 511u) & ~511u;
@@ -2146,7 +2172,7 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
     }
     SDL_EndGPUCopyPass(cp);
     profile_mark(g, cb, "hw_upload_end");
-    int far_drawn = 0;
+
     const Uint64 t_cpass = SDL_GetTicksNS(); Uint64 slow_begin = 0; int slow_k = -1;
     int first = 1, clear_depth = 1;
     SDL_GPURenderPass *rp = NULL;           /* one render pass until a depth reset (pipelines and stencil references change inside it) */
@@ -2187,10 +2213,16 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
         { const Uint64 q = SDL_GetTicksNS(); rp = SDL_BeginGPURenderPass(cb, cti, (Uint32)ntarget, &dti); if (SDL_GetTicksNS() - q > slow_begin) { slow_begin = SDL_GetTicksNS() - q; slow_k = k; } }
         if (!rp) { fprintf(stderr, "[hw-raster] render pass refused: %s\n", SDL_GetError()); SDL_CancelGPUCommandBuffer(cb); return 0; }
         first = 0; clear_depth = 0;
-        if (have_far && !far_drawn && s->hw.far_vtx_vb && s->hw.far_inst_vb) {
-            far_drawn = 1;
+        }
+        if (S[k].kind == HK_FAR) {
+            if (!have_far) continue;
+            static int reported;
+            if (!reported) {
+                fprintf(stderr, "[hw-raster] first distant batch %u instances, %u template vertices\n", in->nfar_inst, in->nfar_vtx);
+                reported = 1;
+            }
             SDL_BindGPUGraphicsPipeline(rp, g->hw.far_pipe);
-            SDL_SetGPUStencilReference(rp, 0);
+            SDL_SetGPUStencilReference(rp, 4); /* same object marker as HK_OBJ */
             SDL_PushGPUVertexUniformData(cb, 0, &in->far_proj, sizeof in->far_proj);
             SDL_GPUBufferBinding fbb[2] = { { s->hw.far_vtx_vb, 0 }, { s->hw.far_inst_vb, 0 } };
             SDL_BindGPUVertexBuffers(rp, 0, fbb, 2);
@@ -2201,7 +2233,7 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
                 if (nv) SDL_DrawGPUPrimitives(rp, nv, cnt, fv, fi);
                 fi += cnt;
             }
-        }
+            continue;
         }
         const int kind = S[k].kind;
         if (kind == HK_POINT) {

@@ -15,6 +15,37 @@ A speed change is accepted only when every distance prints `IDENTICAL` and the f
 replay needs: without it the replay crashes near clock 3.54 billion, owner issue R28) and `baseline/hash_base_{near,far,maximum}.txt` (taken from the build at `03c6631`; 901 checksums each). If they are lost,
 regenerate the baseline with `guards.sh baseline` from a build at or before `85ec934`; the flight is the owner's session `20261103-154444` under `%APPDATA%\OpenNighthawk\sessions`.
 
+## R106 Runway references (14 December 2026)
+
+The historical files above remain unchanged. Set `BASE` explicitly for current
+checks. The local gate uses these two directories under `private/renderer-bench/`.
+Each has three 901-line files. CPU and GPU share each set. Copy-ahead uses
+the aircraft-on set with `SHIFT=1 F117_COPY_AHEAD=1` (900 aligned pairs).
+
+```bash
+B="$PWD/private/renderer-bench"
+BASE="$B/baseline-farair-r106" bash tools/renderer_bench/guards.sh checksums cpu
+BASE="$B/baseline-r106" bash tools/renderer_bench/guards.sh checksums cpu0 F117_WIDE_FAR_AIRCRAFT=0
+```
+
+Only the same 22 picture hashes per file changed. Disabling the extended
+FE6F water cut reproduced all 15 historical comparisons. Machine-state and
+lockstep expectations are unchanged. To recover missing references, use
+`guards.sh baseline` with a fresh temporary BASE for each aircraft setting
+(export `F117_WIDE_FAR_AIRCRAFT=1` or `0`) using the R106 build and the
+same private replay and INI. Verify SHA-256 before installing the files.
+
+```text
+5d7b48ee765cb3ad82b7a26362e7591f20d9f937c8bf7f7facf517275712e80c  baseline-farair-r106/hash_base_far.txt
+5d7b48ee765cb3ad82b7a26362e7591f20d9f937c8bf7f7facf517275712e80c  baseline-farair-r106/hash_base_maximum.txt
+3b46cc71a74b62962952f3eb3b32154cecd0a3ec186242cdf8ff001a140f284c  baseline-farair-r106/hash_base_near.txt
+5d7b48ee765cb3ad82b7a26362e7591f20d9f937c8bf7f7facf517275712e80c  baseline-r106/hash_base_far.txt
+5d7b48ee765cb3ad82b7a26362e7591f20d9f937c8bf7f7facf517275712e80c  baseline-r106/hash_base_maximum.txt
+3b46cc71a74b62962952f3eb3b32154cecd0a3ec186242cdf8ff001a140f284c  baseline-r106/hash_base_near.txt
+```
+
+## Timing
+
 Worker-stage diagnostics: set `F117_WORKER_TIMING` to an output CSV path. The presentation worker writes one row per job, with `frame`, `got`, `composed`, `gpu_begin_ns`, `picture_ns`, `compose_ns`, `total_ns`, `gpu_wait_ns` (how long the compose call blocked on the GPU fence) and `gpu_span_ns` (from the scene's submission to that fence; it overlaps the picture layer). The stages measure CPU elapsed time around GPU begin/submission, `drawlive_render`, and `remaster_apply_ex`. Their sum is `total_ns`; the semaphore wait and CSV write are excluded. `got` and `composed` identify jobs that produced and composed a picture. The file is buffered and closes when the worker exits.
 
 These are elapsed times on the worker thread, including waits inside each call. They are not CPU execution time or GPU timestamp measurements: GPU work can overlap picture drawing, and composition can wait for it. Keep diagnostic runs separate from acceptance timing runs, since CSV output adds work. Leave the variable unset for normal play and performance acceptance. Compare picture checksums and the final machine hash with diagnostics enabled before accepting an instrumentation change.

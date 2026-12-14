@@ -11,6 +11,7 @@
 static const char *const C_PRESENTATION[] = { "original", "enhanced", "remastered", NULL };
 static const char *const C_FIXES[] = { "original", "recommended", "custom", NULL };
 static const char *const C_SCALE[] = { "1", "2", "3", "4", "5", "6", NULL };
+static const char *const C_REFRESH[] = { "off", "auto", "on", NULL };
 static const char *const C_YESNO[] = { "no", "yes", NULL };
 static const char *const C_SPEAKER[] = { "realsound", "pwm", NULL };
 static const char *const C_TIMING[] = { "dosbox", "386", NULL };
@@ -129,6 +130,7 @@ static const setting_def DEFS[] = {
     { "pad-invert-y", "Invert stick Y",   C_YESNO,        0, 0 },
     { "engine",       "CPU engine",       C_ENGINE,       0, 0 },
     { "vsync",        "VSync",            C_YESNO,        1, 0 },     /* synchronises presentation with display refresh (on by default) */
+    { "high-refresh", "High-refresh mode", C_REFRESH, 0, 0 },
     { "low-latency",  "Low-latency copy", C_YESNO,        0, 1 },     /* overlaps next render copy with GPU worker for shorter plan age (opt-in); applied at once */
     { "screen-shake", "Screen shake",     C_YESNO,        1, 1 },     /* Remastered damage jolt matching original CRTC shake (on by default); applied at once */
 };
@@ -147,6 +149,7 @@ const char *settings_description(const char *key)
         { "scale", "Sets the starting window size. Picture detail controls how finely the world is drawn." },
         { "fullscreen", "Fills the display with the game. Alt+Enter also switches this immediately." },
         { "vsync", "Synchronises pictures with display refresh. Off can help with VRR displays. Restart to apply." },
+        { "high-refresh", "Experimental Remastered GPU mode for 120+ Hz displays. Auto uses it above 65 Hz or with VSync off. Restart to apply." },
         { "low-latency", "Starts the next render copy earlier for shorter plan age, using more CPU headroom." },
         { "screen-shake", "Jolts the Remastered picture on aircraft damage, matching the original hardware shake." },
         { "speaker", "RealSound reconstructs digitized speech. PWM reproduces the original speaker pulses." },
@@ -240,7 +243,7 @@ static int fix_height(const settings_state *s, int index)
 int settings_group(const char *key)
 {
     static const char *const audio[] = { "sound", "music-source", "sound-source", "roland", "adlib-effects", "speaker", "adlib-speech", "opl", "music-volume", "effects-volume", "speech-volume", NULL };
-    static const char *const video[] = { "presentation", "scale", "fullscreen", "no-aspect", "remaster-view", "present-scale", "present-line-width", "present-age", "vsync", "low-latency", "screen-shake", NULL };
+    static const char *const video[] = { "presentation", "scale", "fullscreen", "no-aspect", "remaster-view", "present-scale", "present-line-width", "present-age", "vsync", "low-latency", "screen-shake", "high-refresh", NULL };
     static const char *const filters[] = { "crt", "crt-scanlines", "crt-lines", "crt-beam", "crt-mask", "crt-mask-type", "crt-brightness", "crt-glow", "crt-curve", "colourblind", NULL };
     static const char *const world[] = { "draw-distance", "dot-distance", "model-detail", "far-light-size", "pick-order", "map-marker", "map-marker-size", "map-marker-angle", "map-marker-outline", "map-marker-outline-colour", NULL };
     static const char *const text[] = { "subtitles", "subtitle-size", "subtitle-position", "screenshot-note", NULL };

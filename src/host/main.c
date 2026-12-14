@@ -249,6 +249,7 @@ static uint64_t g_presented;          /* VGA frames shown from the replay */
 static int g_scale, g_age, g_line_width; /* optional presentation settings */
 static int g_fit_scale;               /* --presentation enhanced: --present-scale from the display's height */
 static int g_sub_normal, g_sub_top, g_shot_note_on = 1;   /* --subtitle-size normal, --subtitle-position top, --screenshot-note no */
+static refresh_mode g_refresh_opt;
 static int g_vsync_opt = 1, g_low_latency_opt = 0, g_screen_shake = 1;   /* --vsync, --low-latency, --screen-shake */
 static int g_subtitles;                /* --subtitles: show the radio calls as text (subtitles.h) */
 static subtitles g_sub;
@@ -3229,6 +3230,13 @@ int main(int argc, char **argv)
             else { fprintf(stderr, "--screenshot-note takes yes or no\n"); return 2; }
             i++;
         }
+        else if (!strcmp(a, "--high-refresh") && v) {
+            if (!strcmp(v, "off")) g_refresh_opt = REFRESH_OFF;
+            else if (!strcmp(v, "auto")) g_refresh_opt = REFRESH_AUTO;
+            else if (!strcmp(v, "on")) g_refresh_opt = REFRESH_ON;
+            else { fprintf(stderr, "--high-refresh takes off, auto or on\n"); return 2; }
+            i++;
+        }
         else if (!strcmp(a, "--vsync") && v) {
             if (!strcmp(v, "yes")) g_vsync_opt = 1;
             else if (!strcmp(v, "no")) g_vsync_opt = 0;
@@ -3482,7 +3490,7 @@ int main(int argc, char **argv)
                 "             [--crt-mask] [--crt-mask-type aperture|slot|shadow] [--crt-brightness 100|115|130|145] [--crt-glow] [--crt-curve off|subtle|medium] [--shader PRESET.slangp] [--shader-lines N (default 400, 0 = full picture)] [--shader-pictures all|original] [--shader-params \"name=value;...\"]\n"
                 "             [--colourblind off|protanopia|deuteranopia|tritanopia] [--subtitles]\n"
 "             [--subtitle-size auto|normal] [--subtitle-position bottom|top] [--screenshot-note yes|no]\n"
-"             [--vsync yes|no] [--low-latency yes|no] [--screen-shake yes|no]\n"
+"             [--high-refresh off|auto|on] [--vsync yes|no] [--low-latency yes|no] [--screen-shake yes|no]\n"
                 "             [--screenshots DIR] [--mac-sounds DIR] [--music-source default|mac|dos] [--sound-source default|mac|dos] [--adlib-effects | --no-adlib-effects]\n"
                 "             [--remap A:B] [--pad-deadzone N] [--pad-fire1 N] [--pad-fire2 N] [--pad-invert-x Y|N] [--pad-invert-y Y|N] [--pad-keys B:KEY,...]\n"
                 "             [--joystick auto|yes|no] [--key-stick yes|no] [--joy-stick-x|--joy-stick-y|--joy-throttle|--joy-fire1|--joy-fire2 CONTROL]\n"
@@ -3914,6 +3922,10 @@ int main(int argc, char **argv)
             }
             const char *rotate = getenv("F117_ROTATE_BUFFERS");
             int vsync = 0;
+            const int synced = SDL_GetRenderVSync(ren, &vsync) ? vsync != 0 : g_vsync_opt && !getenv("F117_NO_VSYNC");
+            const int high_refresh = config_high_refresh(g_refresh_opt, g_remaster && g_gpu_present && g_gpu, hz, synced);
+            const char *inst = getenv("F117_GPU_FAR_INST");
+            remaster_live_far_instances(gpu_compose_can_instance(g_gpu) && (inst ? atoi(inst) != 0 : high_refresh));
             g_pwx.rotate_buffers = !g_pipe && g_remaster && g_gpu_present &&
                 (rotate ? atoi(rotate) != 0 : mode && hz >= 59 && hz <= 61 &&
                  SDL_GetRenderVSync(ren, &vsync) && vsync == 1);
@@ -3924,7 +3936,7 @@ int main(int argc, char **argv)
                 fprintf(stderr, "[gpu-compose] alternating GPU scratch buffers\n");
             if (g_pwx.thread && !g_pipe && g_remaster && !(getenv("F117_COPY_AHEAD") && atoi(getenv("F117_COPY_AHEAD")) == 0)) {   /* on by default (owner, 10 Dec); F117_COPY_AHEAD=0 turns it off */
                 const char *ca2_env = getenv("F117_COPY_AHEAD2");
-                if (ca2_env && atoi(ca2_env) != 0) {
+                if (ca2_env ? atoi(ca2_env) != 0 : high_refresh) {
                     int ok2 = 1;
                     for (int s = 0; s < 2; s++) {
                         g_ca2.slot[s].id = s;
@@ -4386,6 +4398,7 @@ int main(int argc, char **argv)
                         settings_set_live(&g_set, "subtitle-position", g_sub_top);
                         settings_mark_saved(&g_set, "screenshot-note", g_shot_note_on ? "yes" : "no");
                         settings_set_live(&g_set, "screenshot-note", g_shot_note_on);
+                        settings_mark_saved(&g_set, "high-refresh", g_refresh_opt == REFRESH_ON ? "on" : g_refresh_opt == REFRESH_AUTO ? "auto" : "off");
                         settings_mark_saved(&g_set, "vsync", g_vsync_opt ? "yes" : "no");
                         settings_mark_saved(&g_set, "low-latency", g_low_latency_opt ? "yes" : "no");
                         settings_set_live(&g_set, "low-latency", g_low_latency_opt);

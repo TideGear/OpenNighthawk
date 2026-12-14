@@ -45,6 +45,22 @@ int main(void)
         CHECK(s.value[m] == 0 && s.value[e] == 37 && s.value[v] == 99);
     }
 
+    {
+        const int h = find("high-refresh");
+        CHECK(h >= 0);
+        settings_load(&s, "");
+        CHECK(s.value[h] == 0);
+        settings_load(&s, "high-refresh = auto\n");
+        CHECK(s.value[h] == 1);
+        s.value[h] = 2;
+        CHECK(settings_needs_restart(&s));
+        char *ini = settings_apply(&s, "");
+        CHECK(ini);
+        settings_load(&s, ini);
+        free(ini);
+        CHECK(s.value[h] == 2);
+    }
+
     /* the colour-blind aid is a menu row with its four choices, off first */
     {
         const int cb = find("colourblind");

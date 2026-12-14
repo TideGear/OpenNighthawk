@@ -5,6 +5,14 @@ to change a value, and Enter to open a page or choose an action. Escape goes
 back one page. On a gamepad the D-pad moves, A is Enter and B is Escape. Quit OpenNighthawk, near the end of the main
 page, quits the game (edits not saved are dropped). A description below the list explains the selected setting.
 Blue values differ from their defaults; a star marks a pending restart change.
+
+**High-refresh mode (120+ Hz)** is experimental. Set `high-refresh = off|auto|on`
+in the INI, use `--high-refresh off|auto|on`, or change it in Video and restart.
+Off is the default. Auto enables it for Remastered GPU rendering above 65 Hz
+or with VSync off, including a 60 Hz display with VSync disabled. On forces
+it for Remastered GPU rendering. It allows two render copies in flight and
+shares distant geometry on compatible GPUs. It does not set the display
+refresh rate or guarantee 120 fps.
 Valid launch values outside the presets remain visible and are preserved until
 you deliberately choose a preset or reset defaults.
 

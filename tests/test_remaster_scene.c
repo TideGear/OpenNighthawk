@@ -56,6 +56,23 @@ static void fixture(int shared, int ordered)
 
 int main(void)
 {
+    /* R106 leaves the game's masks intact, including coarse sea.
+     * Extra native and deferred copies must use the same rule. */
+    remaster_prim coast = {0};
+    coast.kind = SCENE_POLYGON;
+    coast.colour_word = 0xFE6F;
+    CHECK(!remaster_extended_water_cut(&coast));
+    for (unsigned src = 1; src <= 3; src++) {
+        coast.source = (uint8_t)src;
+        CHECK(remaster_extended_water_cut(&coast));
+    }
+    coast.kind = SCENE_LINES;
+    CHECK(!remaster_extended_water_cut(&coast));
+    coast.kind = SCENE_POLYGON;
+    coast.colour_word = 0xFD80;
+    CHECK(!remaster_extended_water_cut(&coast));
+    coast.colour_word = 0xFE7F;
+    CHECK(!remaster_extended_water_cut(&coast));
     fixture(0, 0);
     ds[0x7D8E] = 21;                                         /* orthographic: every vertex is projected, as in test_scene_mesh */
     memcpy(mem + 0x20000, bank, sizeof bank);                /* the bank at segment 2000h */

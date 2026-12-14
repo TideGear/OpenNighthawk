@@ -28,14 +28,15 @@ VOut point_vs(PointIn instance, uint vertex : SV_VertexID)
 cbuffer FarProj : register(b0, space1) {
     float4 fp_proj;    // cx, cy, sx, sy
     float4 fp_screen;  // 2/fw, 2/fh, DS, near_z
+    uint4 fp_palette[64];
     float4 fp_m0;      // camera matrix row 0 (xyz)
     float4 fp_m1;      // camera matrix row 1 (xyz)
     float4 fp_m2;      // camera matrix row 2 (xyz)
 };
 struct FarVtxIn {
     float3 lpos : TEXCOORD0;
-    uint color : TEXCOORD1;
-    uint idx_bias : TEXCOORD2; // low 16: palette idx, high 16: face tie index
+    uint mesh_item : TEXCOORD1;
+    uint idx_bias : TEXCOORD2; // low 16: colour word, high 16: face tie index
 };
 struct FarInstIn {
     float3 origin : TEXCOORD3;
@@ -50,15 +51,17 @@ VOut far_inst_vs(FarVtxIn v, FarInstIn inst)
     float z = max(cam.z, fp_screen.w);
     float px = fp_proj.x + fp_proj.z * cam.x / z;
     float py = fp_proj.y + fp_proj.w * cam.y / z;
-    float tie = 1.0 + (float)(v.idx_bias >> 16) * 0.0001;
     VIn i;
     i.p = float2(px * fp_screen.x - 1.0, 1.0 - py * fp_screen.y);
-    i.d = (1.0 / z) * fp_screen.z * tie;
-    float fade = clamp(1.0 - (float)(inst.tag & 15u) * 0.0625, 0.25, 1.0);
-    i.c = float4(float3((v.color >> 16) & 255u, (v.color >> 8) & 255u, v.color & 255u) * (fade / 255.0), 1.0);
-    i.idx = v.idx_bias & 0xFFFFu;
-    i.own = inst.own;
-    i.tag = inst.tag & ~15u;
+    i.d = (1.0 / z) * fp_screen.z * pow(1.0 / 0.9999, float(v.idx_bias >> 16));
+    // Same palette ramp as word_style. Colour pairs use the high byte.
+    uint hi = (v.idx_bias >> 8) & 255u, idx = hi == 255u ? v.idx_bias & 255u : hi;
+    if (hi == 255u && idx >= 160u) idx = max(idx & 240u, idx - (inst.tag & 15u));
+    uint rgb = fp_palette[idx >> 2][idx & 3u];
+    i.c = float4(float3((rgb >> 16) & 255u, (rgb >> 8) & 255u, rgb & 255u) / 255.0, 1.0);
+    i.idx = idx;
+    i.own = 0;
+    i.tag = inst.own;
     return vs(i);
 }
 VOut ground_vs(VIn i) { i.d /= 0.97; return vs(i); }

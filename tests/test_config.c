@@ -35,6 +35,14 @@ int main(void)
         "--fullscreen", "--fix", "D4", "--fix", "D5", CONFIG_CLI_MARK, "--scale", "4", NULL };
     CHECK(n == 15);
     CHECK(same(v, n, want));
+    CHECK(!config_high_refresh(REFRESH_OFF, 1, 120, 0));
+    CHECK(!config_high_refresh(REFRESH_AUTO, 1, 65, 1));
+    CHECK(config_high_refresh(REFRESH_AUTO, 1, 66, 1));
+    CHECK(config_high_refresh(REFRESH_AUTO, 1, 60, 0));
+    CHECK(config_high_refresh(REFRESH_ON, 1, 60, 1));
+    CHECK(!config_high_refresh(REFRESH_ON, 0, 120, 0));
+    n = config_merge("high-refresh = auto\n", NULL, 1, argv, &v, err, sizeof err);
+    CHECK(n == 4 && !strcmp(v[1], "--high-refresh") && !strcmp(v[2], "auto"));
     /* no file folder: a relative path stays as written */
     n = config_merge("save = saves\n", NULL, 1, argv, &v, err, sizeof err);
     const char *const want2[] = { "f117a", "--save", "saves", CONFIG_CLI_MARK, NULL };

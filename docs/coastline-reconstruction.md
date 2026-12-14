@@ -118,3 +118,43 @@ the original eye floor. Research binaries and original game data stay ignored.
 The owner confirmed on 3 November that "the coastline seems good" (R24 in [owner-issues.md](owner-issues.md); the hangar and coast relationship was not independently compared). Continue broader theatre/mission coverage
 and fast turns, including centre/margin ground joins while banked and near the
 surface, before claiming every terrain/motion case is complete.
+
+## R106, 14 December 2026
+
+Long2 at 10,820,000,000 clocks isolates an additional problem in the extended
+scenery. The matched VGAME fill selector uses FE for AND and FD for OR.
+The operand alone does not identify land. Its result depends on the palette
+index underneath. At (2840,682) on the 3840 by 1800 capture, the extra FE6F
+mask turns the land blue. Neutralizing the later FD80 pass alone left the
+spikes. Neutralizing extra FE6F restored land. Skipping the extra mask also
+preserves the underlying band gradient. The corrected pixel is (19,17,3),
+matching Remastered at Original distance. At (2920,682) the sea remains blue.
+
+Keep VGAME's own FE6F masks and the R24 camera and height corrections.
+Only the extra walk defers this particular water mask until VGAME places
+it. This applies across locations, with no airfield or camera coordinates
+in the renderer. It can delay other distant water features using FE6F.
+Check such features during approach. SEA is a separate model 20 fix.
+Private controls under D:/F117A-Scratch-Files/default4k-1209 include
+r101-polish3 (operand controls), r101-polish4 (Original distance) and
+r101-polish10 (both modes).
+
+Long2 changed 3,571 pixels, 1,012 of them outside x = 2500..3019.
+All 3,571 match the original-distance R24 reference on whether blue is
+the dominant channel. 3,536 match its RGB exactly. This is a screen
+comparison, not a world map classification. Airair at 6.305 G was unchanged.
+At 6.40 G three gray pixels became blue. These checks use a control build
+with only the FE6F predicate disabled (r106-control14). On the approach
+recording at 12.60 and 13.10 G the 1,421 and 863 changed pixels respectively
+all matched the original-distance Remastered reference exactly, including
+shading (r101-polish5/long2-base-fly-nearonly versus r101-polish14).
+The owner approved the Long2 comparison on 14 December. Other coastlines
+may still need review if a different mask or geometry is involved.
+
+Runway also exercises the rule. At Maximum distance, the 22 changed
+1280x600 frames contained 24 changed pixels in total (21 frames with
+one pixel each and one with three). All 24 now match the RGB values of
+Remastered at Original draw distance. None matched before the change.
+The three captures in r106-runway14 used fixed cadence and no copy ahead.
+See the [renderer checks](../tools/renderer_bench/README.md#r106-runway-references-14-december-2026)
+for the versioned references.
