@@ -156,6 +156,40 @@ class Timing(unittest.TestCase):
         self.assertFalse(analyze(self.d)["cadence_matches"])
         self.assertEqual(summary(range(1000))["p99.9"], 998)
 
+    def test_skip_compose_excluded_from_flight(self):
+        self.record(120, [(10_500_000, 1)])
+        lines = (self.d / "present.txt").read_text().splitlines()[2:]
+        # First 10 are seeking (clock < 10); next 20 are composed=0 skip_compose (with slow intervals);
+        # remaining frames are composed=1 with 1 slow frame at the end.
+        with (self.d / "frames.csv").open("w") as f, (self.d / "worker.csv").open("w") as wf:
+            f.write("host_ns,frame,seeking,dry,lost_ms,loading,scene,clear\n")
+            wf.write("frame,got,composed,total_ns,step,fence_ns\n")
+            for i, line in enumerate(lines):
+                ns = int(line.split()[0])
+                fr = i + 1
+                f.write(f"{ns},{fr},{int(i < 10)},0,0,0,1,0\n")
+                composed = 0 if 10 <= i < 30 else 1
+                wf.write(f"{fr},1,{composed},1000000,2,100000\n")
+        # Make skip_compose frames slow (20ms) so they would trigger hitches if counted.
+        log = (self.d / "present.txt").read_text().splitlines()
+        new_log = log[:2]
+        ns = 0
+        for i, line in enumerate(lines):
+            dt = 20_000_000 if 11 <= i < 30 else (10_500_000 if i == len(lines) - 1 else round(1e9 / 120))
+            ns += dt
+            rest = line.split(" ", 1)[1]
+            new_log.append(f"{ns} {rest}")
+        (self.d / "present.txt").write_text("\n".join(new_log))
+        trace = (self.d / "frames.csv").read_text().splitlines()
+        for k, line in enumerate(new_log[2:]):
+            trace[k + 1] = line.split()[0] + "," + trace[k + 1].split(",", 1)[1]
+        (self.d / "frames.csv").write_text("\n".join(trace))
+        r = analyze(self.d, 120)
+        self.assertIn("skip_compose", r["intervals_ms"])
+        self.assertEqual(r["intervals_ms"]["skip_compose"]["count"], 19)
+        self.assertEqual(r["play_hitches"], 1)
+        self.assertEqual(r["flight_ms"]["worker_minus_fence"]["count"], r["play_ms"]["count"])
+
     @unittest.skipUnless(os.environ.get("F117_BENCH_ARCHIVE"), "private recordings unavailable")
     def test_archived_flights(self):
         root = Path(os.environ["F117_BENCH_ARCHIVE"])

@@ -192,8 +192,11 @@ def analyze(directory, hz=60, no_seek=False):
     last_run = max((j for j in range(len(scenes)-2) if all(scenes[j:j+3])), default=-1)
     for i, (ns, clock, got, trace, worker, pair) in enumerate(samples):
         scene = int(trace.get("scene", got))
+        skip_compose = worker is not None and not int(worker["composed"])
         if int(trace.get("loading", 0)) and not active:
             phase = "loading"
+        elif scene and skip_compose and not active:
+            phase = "skip_compose"
         elif scene and not active:
             if ended and i > last_run:
                 phase = "exit"  # residual scene after clear, no new load
