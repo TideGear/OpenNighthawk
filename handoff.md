@@ -10,18 +10,13 @@ Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it
 **Phase 2 is complete.** P1 and P2v4 are 100.00% (`docs/p2v4-failures.tsv`). A fixture-only matched byte needs a reason in
 `docs/reference-reviewed.tsv`. After any change to matched code, refresh the census before trusting `--title`.
 
-**Released** `v2026.12.09-2` (latest). On master since: R97, R98, R100, R101 copy cuts, R102, R103, R104.
+**Released** `v2026.12.09-2` (latest). On master since: R97, R98, R100, R101 copy cuts (`20f028fe`, `0199952f`, `7befa16d`), R102 (`263dd7d`, 63/63 routes exact), [R103 audio](docs/r103-audio.md) (`7c53a7ca` speech + `bb625033` live Music/Effects/Speech levels, byte-identical defaults), R104, and R105 (`SEA` on in Recommended, `QUIZ` alone off; owner approved 12 Dec).
 
-**12 Dec.** R105 Vietnam sea strip reproduced in both renderers; SEA on in Recommended, QUIZ alone off (docs/bugs.md, ONShots 20261212-R105-Airair-SEA.png, owner approved). R101 uses alternating GPU buffers at 60 Hz vsync; [all eight flights](docs/gpu-compositor.md#alternating-gpu-buffers) passed in motion (4 initial Runway misses visible; median plan-to-present +6.6–9.6 ms; `F117_ROTATE_BUFFERS=0` restores previous). Opt-in `F117_OVERLAP_COPY=1` passed all eight at 32.85–33.17 ms median plan age; left off for worker headroom (r101-visible-low1, gate r101low1212).
+**R101 4K/60 (settled, 12–13 Dec).** Alternating GPU buffers at 60 Hz vsync passed [all eight flights](docs/gpu-compositor.md#alternating-gpu-buffers) visibly (`F117_ROTATE_BUFFERS=0` restores previous). `F117_OVERLAP_COPY=1` stays opt-in after [16 normal/4-core runs](docs/frame-benchmark.md#secret-and-long2-normal-vs-reduced-cpu-decision-13-dec-2026). VSync, Low-latency copy and Screen shake are in Video settings (`1b063eba`).
 
-**Checkpoint 12 Dec.** R102 verified (263dd7d, 63 routes, Desktop/ONShots/20261212-R102-HUD-alignment.html). R103 speech 7c53a7ca + live Music/Effects/Speech levels bb625033 pushed. Gate r103volume1212 passed 868 CTest, 12 host, 5,615,851 states; DAC/OPL defaults byte-identical. [Audio evidence](docs/r103-audio.md) in D:/F117A-Scratch-Files/r103-reference.
+**R101 4K/120 checkpoint (13 Dec night).** Opt-in `F117_COPY_AHEAD2=1 F117_GPU_FAR_INST=1` (60 Hz untouched) passed full gate **`r101step3_1213` `GATE-PASS`** (868/868 CTests, 12/12 host, 5,615,851 states / 0 mismatches, 0 guard pixel diffs, hash `dd47aec12ff0547b`) and **63/63 `presentation_check.py --mode rerun` `exact`**. Hidden 4K/120 8-flight sweep (`r101-120-sweep8-1213a`, `0.0 ms` lost time, median plan age `15.6–23.9 ms` vs 60 Hz `40–44 ms`): `runway`/`late`/`long1`/`busy`/`airair`/`secret` `165–196 fps` (`2–29` hitches, `wnf` p99 `6.46–7.82 ms`); `long2`/`today` `128–131 fps` (`wnf` p99 `9.27`/`9.07 ms`). R105 `SEA` is 100% 4K-identical (`0/6.9M` px) with `farinst`; R104 `11.004 G` yellow map square is present in both Original and Remastered. Owner's physical display is **4K/60 Hz only** (no visible 120 Hz VSync on this PC).
 
-**R101 checkpoint (13 Dec).** [Secret/Long2 normal vs 4-core decision](docs/frame-benchmark.md#secret-and-long2-normal-vs-reduced-cpu-decision-13-dec-2026) on `fc65da6b` (16 `-full` runs, 0 missing GPU jobs/underruns/lost time): `F117_OVERLAP_COPY=1` stays opt-in at 60 Hz (plan age ~33.1 ms, but applied-to-view overlapped on Secret `282–283` ms and 4-core Long2 lost headroom). GPU span p99 `6.14–7.22` ms confirms 120 Hz headroom.
-
-**Next /goal** Step 3 (`F117_COPY_AHEAD2=1 F117_GPU_FAR_INST=1`, opt-in; 60 Hz untouched) is gate-verified (`r101step3_1213` `GATE-PASS`, 868/868 CTests, 5,615,851 lockstep states, 63/63 `presentation_check.py --mode rerun` `exact`, **99.924% / 99.998% 4K pixel-identical** on `long2`/`airair` peak). Hidden 4K/120 (`r101-120-sweep8-1213a`, `0.0 ms` lost time everywhere): `runway`/`late`/`long1`/`busy`/`airair`/`secret` hit `165–196 fps` (`2–29` hitches, `wnf` p99 `6.46–7.82 ms`), `long2`/`today` `128–131 fps` (`wnf` p99 `9.07–9.27 ms`). Awaiting owner review of comparison sheets (`r101-120-step3-tmpl-parity-1213a`), permission for visible 4K/120 VSync check, and how/whether to expose 120 Hz mode in settings.
-
-Copy cuts landed 11 Dec (gated, identical pictures): the pool at 12 threads (20f028fe),
-a per-call `getenv` read once (0199952f), the far scenery's placement records built and reordered on the pool (7befa16d, gate `r101prep`).
+**Next /goal** Finish [docs/r101-120-plan.md](docs/r101-120-plan.md) Step 3 polish & settings (60 Hz untouched): (1) fix `farinst` `!msame` `0x7B5E*TEMPLATE_AT>>15 -> 0x7B4C` turn matrix + `0xFB` skip + `far_pipe` pass order (`long2` `10.82 G`; check owner decision on pre-existing `R106` coarse-`OR 0x80`-over-far-`AND 0x6F` peninsula spikes in [docs/owner-issues.md](docs/owner-issues.md)); (2) split mixed polygon+line/dot templates in `g_ftmpl` so `long2`/`today` drop `< 8.33 ms` `wnf` p99; (3) add owner-approved `High-refresh mode (120+ Hz): Off / Auto / On` (default `Off`) to Video menu / `f117a.ini` / CLI, re-verify 4K parity + 8-flight 120 Hz sweep + CTests.
 
 **Measuring traps:** a replay's pictures before "replay seek done" are inline copies (copy ahead off): airair's "1.13% late" were all
 there (airair's seek ends at 5.4 G, long2's 10.8 G, secret's 8.1 G). Test exes need every `*.dxil` beside them; a run's first 2 s differ
@@ -32,7 +27,7 @@ ask before any visible run (screensaver off); no game runs during a gate.
 
 **Baselines.** `dd47aec12ff0547b` is the required hash at 4.8 G (`guards.sh statehash`). Source `private/step6/gate_env.sh`
 (`+ F117_FLAT_UNSCALE=0` against older baselines) before guard checks. Gate: `private/step6/gate.sh NAME` (about 26 min; latest
-`r101prep`, 11 Dec). Run bash scripts with `C:/Program Files/Git/bin/bash.exe` (never WSL).
+`r101step3_1213`, 13 Dec). Run bash scripts with `C:/Program Files/Git/bin/bash.exe` (never WSL).
 
 **Hardware drawing is the default** (owner, 3 Dec); `F117_HW_RASTER=0` turns it off and the guards pin it off (exact compositor).
 Copy ahead is the default (`F117_COPY_AHEAD=0` off). **Renderer evidence** (`docs/renderer-audit.md`): replay each flight with its own
