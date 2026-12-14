@@ -54,10 +54,11 @@ VOut far_inst_vs(FarVtxIn v, FarInstIn inst)
     VIn i;
     i.p = float2(px * fp_screen.x - 1.0, 1.0 - py * fp_screen.y);
     i.d = (1.0 / z) * fp_screen.z * tie;
-    i.c = float4(float3((v.color >> 16) & 255u, (v.color >> 8) & 255u, v.color & 255u) / 255.0, 1.0);
+    float fade = clamp(1.0 - (float)(inst.tag & 15u) * 0.0625, 0.25, 1.0);
+    i.c = float4(float3((v.color >> 16) & 255u, (v.color >> 8) & 255u, v.color & 255u) * (fade / 255.0), 1.0);
     i.idx = v.idx_bias & 0xFFFFu;
     i.own = inst.own;
-    i.tag = inst.tag;
+    i.tag = inst.tag & ~15u;
     return vs(i);
 }
 VOut ground_vs(VIn i) { i.d /= 0.97; return vs(i); }
