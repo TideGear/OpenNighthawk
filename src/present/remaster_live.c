@@ -137,6 +137,8 @@ typedef struct {
     int valid;
 } ring_correction;
 
+typedef struct { gpu_far_vtx *vtx; uint32_t nvtx, vcap; gpu_far_inst *inst; uint32_t ninst, icap; } remaster_far_buf;
+
 struct remaster_live {
     remaster_scene *scene;
     remaster_frame frame;
@@ -153,6 +155,7 @@ struct remaster_live {
     struct { uint16_t model; int depth, id, unit; } air_place[32];   /* R102: the aircraft models the loop placed this frame (BB0D's model argument), their depths and held dots */
     unsigned nair;
     projectile_scene frame_projectiles, staged_projectiles, done_projectiles;
+    remaster_far_buf far, staged_far, done_far;
     struct { uint16_t bank, model; int16_t position[3]; uint8_t projectile; double inv_depth, camera_offset[3]; int shrink, terrain; } units[UNITS_MAX];
     /* Templates for natively drawn static terrain objects: the game's pose state (DS:7B28 .. 7DA0) as it stood for one terrain object of a model
      * this frame; a later object of the same model patches only what depends on its place (remaster_live_native). */
@@ -243,6 +246,9 @@ void remaster_live_free(remaster_live *r)
     remaster_scene_free(r->scene);
     remaster_frame_free(&r->frame);
     remaster_frame_free(&r->done);
+    free(r->far.vtx); free(r->far.inst);
+    free(r->staged_far.vtx); free(r->staged_far.inst);
+    free(r->done_far.vtx); free(r->done_far.inst);
     free(r);
 }
 
@@ -251,6 +257,7 @@ void remaster_live_copy_begin(remaster_live *r)
     r->replay_copy = 1;
     expire_native_checks(r);
     remaster_frame_clear(&r->frame);
+    r->far.nvtx = 0; r->far.ninst = 0;
     memset(&r->frame_projectiles, 0, sizeof r->frame_projectiles);
     r->pending = 0;
     r->nunits = 0; r->nair = 0;
@@ -271,6 +278,7 @@ void remaster_live_copy_begin(remaster_live *r)
 static void stage_frame(remaster_live *r)
 {
     remaster_frame tmp = r->staged; r->staged = r->frame; r->frame = tmp;
+    { remaster_far_buf tf = r->staged_far; r->staged_far = r->far; r->far = tf; }
     memcpy(r->staged_band, r->band_rec, sizeof r->staged_band);
     r->staged_have_band = r->have_band; r->have_staged = r->staged.n > 0;
     memcpy(r->staged_cam, r->cam_rec, sizeof r->staged_cam); r->staged_have_cam = r->have_cam;
@@ -298,6 +306,7 @@ void remaster_live_commit(remaster_live *r)
     r->copy_open = 0;
     if (r->have_staged) {
         remaster_frame tmp = r->done; r->done = r->staged; r->staged = tmp;
+        { remaster_far_buf tf = r->done_far; r->done_far = r->staged_far; r->staged_far = tf; }
         memcpy(r->done_band, r->staged_band, sizeof r->done_band);
         r->done_have_band = r->staged_have_band; r->have_done = r->done.n > 0;
         memcpy(r->done_cam, r->staged_cam, sizeof r->done_cam); r->done_have_cam = r->staged_have_cam;
@@ -1320,6 +1329,23 @@ rec_done:
     gin->x0 = (int)(r->done_window[0] * n); gin->x1 = (int)((r->done_window[2] + 1) * n);
     gin->y0 = (int)(r->done_window[1] * n); gin->y1 = (int)((r->done_window[3] + 1) * n);
     gin->complete = complete; gin->tagflags = flags;
+    if (r->done_far.ninst > 0 && r->done_far.nvtx > 0) {
+        const double max_iz = g_depth.max_inv_z > 0.0 ? g_depth.max_inv_z : 0.01;
+        const float ds = (float)(0.9 / (max_iz * 1.1));
+        gin->far_vtx = r->done_far.vtx;
+        gin->nfar_vtx = r->done_far.nvtx;
+        gin->far_inst = r->done_far.inst;
+        gin->nfar_inst = r->done_far.ninst;
+        gin->far_proj.cx = (float)(r->done_origin[0] * (double)n + (double)xoff);
+        gin->far_proj.cy = (float)(r->done_origin[1] * (double)n);
+        gin->far_proj.sx = (float)(256.0 * (double)n);
+        gin->far_proj.sy = (float)(256.0 * (double)n);
+        gin->far_proj.inv_fw2 = (float)(2.0 / (double)tw);
+        gin->far_proj.inv_fh2 = (float)(2.0 / (double)h);
+        gin->far_proj.ds = ds;
+        gin->far_proj.near_z = 1.0f;
+        gin->far_proj.m0[0] = 1.0f; gin->far_proj.m1[1] = 1.0f; gin->far_proj.m2[2] = 1.0f;
+    }
     return 1;
 }
 
@@ -2775,6 +2801,7 @@ int remaster_live_exec(remaster_live *r, machine_t *m, unsigned k)
         r->frames++;
         r->have_cam = 0;
         remaster_frame_clear(&r->frame);
+    r->far.nvtx = 0; r->far.ninst = 0;
         memset(&r->frame_projectiles, 0, sizeof r->frame_projectiles);
         r->frame_complete = 1;
         r->pending = 0;
@@ -3701,11 +3728,18 @@ static void commit_part(void *vj, int part)
     }
 }
 
+static int far_inst_on(void)
+{
+    static int on = -1;
+    if (on < 0) { const char *e = getenv("F117_GPU_FAR_INST"); on = e && atoi(e) != 0; }
+    return on;
+}
+
 void remaster_live_native_commit_range(remaster_live *r, machine_t *m, size_t k0, size_t k1)
 {
-    (void)m;
     static F117_TLS uint32_t *ks, *serials; static F117_TLS size_t *offs; static F117_TLS size_t cap;
     if (k1 <= k0) return;
+    const int use_far = far_inst_on() && r->replay_copy;
     const size_t span = k1 - k0;
     if (span > cap) {
         free(ks); free(serials); free(offs);
@@ -3718,6 +3752,49 @@ void remaster_live_native_commit_range(remaster_live *r, machine_t *m, size_t k0
     for (size_t k = k0; k < k1; k++) {
         const nat_rec *rc = &g_nrec[k];
         if (rc->took != 2) continue;
+        if (use_far && rc->n > 0) {
+            const remaster_prim *src = g_nw_tls[rc->part].frame.prim + rc->first;
+            uint32_t add_v = 0; int ok = 1;
+            for (uint32_t i = 0; i < rc->n; i++) {
+                if (src[i].kind != SCENE_POLYGON || src[i].n < 3) { ok = 0; break; }
+                for (int v = 0; v < src[i].n; v++) if (src[i].v[v].z < 1.0) { ok = 0; break; }
+                if (!ok) break;
+                add_v += (uint32_t)(src[i].n - 2) * 3u;
+            }
+            if (ok && add_v > 0) {
+                if (r->far.nvtx + add_v > r->far.vcap) {
+                    uint32_t nc = r->far.vcap ? r->far.vcap : 65536u;
+                    while (nc < r->far.nvtx + add_v) nc *= 2u;
+                    gpu_far_vtx *nv = (gpu_far_vtx *)realloc(r->far.vtx, (size_t)nc * sizeof *nv);
+                    if (nv) { r->far.vtx = nv; r->far.vcap = nc; } else ok = 0;
+                }
+                if (ok && r->far.ninst + 1u > r->far.icap) {
+                    uint32_t nc = r->far.icap ? r->far.icap : 8192u;
+                    while (nc < r->far.ninst + 1u) nc *= 2u;
+                    gpu_far_inst *ni = (gpu_far_inst *)realloc(r->far.inst, (size_t)nc * sizeof *ni);
+                    if (ni) { r->far.inst = ni; r->far.icap = nc; } else ok = 0;
+                }
+                if (ok) {
+                    const uint32_t serial = remaster_scene_next_serial(r->scene);
+                    const uint32_t first_v = r->far.nvtx;
+                    for (uint32_t i = 0; i < rc->n; i++) {
+                        uint32_t c = 0xFF808080u;
+                        word_colour(m, src[i].colour_word, src[i].darken, &c);
+                        const uint32_t ib = 0xFFFFu | ((i & 0xFFFFu) << 16);
+                        for (int t = 1; t + 1 < src[i].n; t++) {
+                            const int idx3[3] = { 0, t, t + 1 };
+                            for (int j = 0; j < 3; j++) {
+                                const remaster_v3 *vp = &src[i].v[idx3[j]];
+                                r->far.vtx[r->far.nvtx++] = (gpu_far_vtx){ (float)vp->x, (float)vp->y, (float)vp->z, c, ib };
+                            }
+                        }
+                    }
+                    r->far.inst[r->far.ninst++] = (gpu_far_inst){ 0.0f, 0.0f, 0.0f, 1.0f, 0u, serial << 12, first_v, r->far.nvtx - first_v };
+                    if (rc->incomplete) incomplete = 1;
+                    continue;
+                }
+            }
+        }
         ks[n] = (uint32_t)k; serials[n] = remaster_scene_next_serial(r->scene); offs[n] = f->n + total;
         total += rc->n; if (rc->incomplete) incomplete = 1;
         n++;
