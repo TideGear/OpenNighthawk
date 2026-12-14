@@ -82,3 +82,52 @@ On 13 December 2026, on `fc65da6b` with `F117_GPU_TIMESTAMPS=ON`, 16 hidden mute
 | 4-core CPU / Long2 | Overlap | 33.18 / 33.18 | 158.64 / 159.17 | 213.20 / 199.71 | 12.00 / 11.79 | 7.44 / 7.25 | 5.79–5.83 / 6.45–6.38 |
 
 **Decision:** Keep `F117_OVERLAP_COPY=1` opt-in at 60 Hz. Median `plan_age` dropped consistently to ~33.1 ms, but `applied_to_view_ms` overlapped on Secret (`282–283` ms in both modes) and had a higher max on 4-core Long2 (`213.20` vs `200.02` ms), while 4-core Long2 lost CPU headroom (copy p99 `10.94–11.24` to `11.79–12.00` ms, worker ex-fence p99 `6.81–6.92` to `7.25–7.44` ms). GPU span remained `6.14–7.22` ms at p99 across both flights, confirming GPU headroom for the 120 Hz plan (`8.33` ms budget).
+
+## 14 December release checks
+
+Candidate `6c97ff6b`, 3840×2160 fullscreen VSync at 60 Hz, dummy sound,
+High-refresh off. Local captures under `D:/F117A-Scratch-Files/default4k-1209/`.
+**Hold release.** The first 3D picture is exempt. Keep subsequent intervals
+including warmup and all raw counts. No missed interval was deleted.
+
+- `release60-1214` (private/release60_1214.py default) had 54,163 play
+  intervals across eight flights, zero underruns and zero lost simulation
+  time. Late, Long1, Long2, Busy, Secret and Today had no misses. Runway
+  had two (28.31 and 24.06 ms) on pair 2/3 at interpolation 1.0.
+  The separate `release-heldshot1214` capture confirms the picture held.
+  Airair had 21.18 ms on the second picture after seeking 600 s. Its
+  replay pair advanced, so it counts.
+- `release60-1214b` repeated those two flights without optional GPU profiling.
+  Runway had four initial-pair misses, max 28.98 ms, 47 ms lost over the
+  whole run and none in flight. Airair had 25.21 ms after seek. The host
+  spent 18.39 and 22.52 ms in synchronization respectively on the two
+  Airair runs. Hidden `private/seek14.py seek14a airair` reproduced 25.10 ms.
+- `release60-continuous1214` (private/release60_continuous.py default)
+  ran Airair from zero. All intervals from 600 s onward were at most
+  17.57 ms. Of 29,041 play intervals one took 23.36 ms at clock
+  3,044,569,203 (frame 35, pair 3/4, interpolation advanced). GPU fence
+  wait was 22.04 ms. No underruns or lost time. Investigate this separately
+  from the seek. Never treat the whole opening as loading.
+- Hidden `private/entry14.py profile-entry14a airair airair-2` seeks to
+  325 s before 3D entry. Maxima 19.55 and 23.38 ms. Forcing hw_resolve
+  during loading in a separate executable (`profile-warm14a`) gave
+  18.68, 17.37 and 38.01 ms. Reject this change. No release code changed.
+- Hidden `private/clock14.py profile-clock14a airair airair-2` sampled
+  NVML clocks. The run with two misses (max 26.86 ms) reached 1807/7501 MHz
+  graphics/memory about 11.66 s before process exit. The clean run (max
+  17.22 ms) reached those clocks about 13.25 s before exit. The 3D segment
+  lasts about 11.8 s. This suggests a difference in boost timing. Log a
+  common timebase before attributing individual frames to GPU frequency.
+
+### Release verification paths
+
+The 14 December source ZIP and SHA-256 are under D:/F117A-Scratch-Files/
+(OpenNighthawk-setup-20261214.zip). Packaging tests, root manifest schema
+and Windows CI passed. Repackage after code changes. No release published.
+DOSBox-X passed under pc-parity-release1214. Its GOG and 86Box checks
+used stale paths. Both passed under pc-parity-release1214b using private
+path overrides in private/parity14/pc_parity.py with --no-dosbox-x.
+Under the same scratch root use f117-local/video/intro-qlh_wi26 for
+--gog-reference, f117-local/video/gog-music/mps_logo_000.dro for
+--gog-music and r103-reference/roms for the 86Box profile junctions
+and trace_86box.ps1. Keep the private assets local.

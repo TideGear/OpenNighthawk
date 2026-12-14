@@ -12,13 +12,15 @@ Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it
 
 **Released** `v2026.12.09-2` (latest). On master since: R97, R98, R100, R101 copy cuts (`20f028fe`, `0199952f`, `7befa16d`), R102 (`263dd7d`, 63/63 routes exact), [R103 audio](docs/r103-audio.md) (`7c53a7ca` speech + `bb625033` live Music/Effects/Speech levels, byte-identical defaults), R104, and R105 (`SEA` on in Recommended, `QUIZ` alone off; owner approved 12 Dec).
 
-**R101 4K/60 (settled, 12–13 Dec).** Alternating GPU buffers at 60 Hz vsync passed [all eight flights](docs/gpu-compositor.md#alternating-gpu-buffers) visibly (`F117_ROTATE_BUFFERS=0` restores previous). `F117_OVERLAP_COPY=1` stays opt-in after [16 normal/4-core runs](docs/frame-benchmark.md#secret-and-long2-normal-vs-reduced-cpu-decision-13-dec-2026). VSync, Low-latency copy and Screen shake are in Video settings (`1b063eba`).
+**R101 4K/60 (prior pass, 12–13 Dec).** Alternating GPU buffers at 60 Hz vsync passed [all eight flights](docs/gpu-compositor.md#alternating-gpu-buffers) visibly (`F117_ROTATE_BUFFERS=0` restores previous). `F117_OVERLAP_COPY=1` stays opt-in after [16 normal/4-core runs](docs/frame-benchmark.md#secret-and-long2-normal-vs-reduced-cpu-decision-13-dec-2026). VSync, Low-latency copy and Screen shake are in Video settings (`1b063eba`).
 
 **R101 4K/120** The 13 Dec baseline lacked gpu_hw_far_vs.dxil. The old gate covered the default path. Its opt-in timing cannot establish performance with complete scenery. The display is 4K/60 only. Off/Auto/On is in Video and needs restart. Auto uses Remastered GPU above 65 Hz or VSync off. R106 owner chose B in both Remastered paths. See docs/coastline-reconstruction.md. Matched code and Original remain unchanged.
 
-**Next /goal** Tune experimental 120 Hz. Use tools/frame_benchmark.py and docs/r101-120-plan.md. Airair lost time early (5.40–5.76 G). Isolate copy vs GPU overhead with alternating controls. Long2/Today still above 8.33 ms worker p99. Keep R24, SEA and default 60 Hz. Owner approved R106 visually. Check for delayed water on other coasts.
+**Release HELD at 6c97ff6b.** Owner requested release after 4K/60 passes. No tag published. [14 Dec checks, commands and recovered parity paths](docs/frame-benchmark.md#14-december-release-checks). Runway held first picture. Airair missed on picture two after seek (21.18/25.21 ms). Continuous Airair cleared that stretch but hit 23.36 ms at 3.044569203 G, 22.04 ms GPU fence. Count it. Reject warm14a. Clock ramp is a lead only.
 
-**14 Dec checks** r101polish1214 GATE-FAIL only on old image checksums. Exactly 22/901 Runway frames changed per distance. CPU/GPU equal, copy ahead equal one later. Isolated r106control14 disabled only the FE6F predicate and reproduced all 15 historical sequences. Historical references preserved. r106refs1214 GATE-PASS (20+9 min), all 15 comparisons exact using baseline-r106 and baseline-farair-r106 (SHA-256 in tools/renderer_bench/README.md). Runway Maximum 24/24 changed pixels match Original-distance Remastered. Recheck fullscreen default 4K/60 before release with owner permission. 805 matched + 63 other tests passed, 5,615,851 lockstep states exact, 12/12 host including R24, machine hash unchanged. 47 focused tests passed. Final fixed-clock comparisons r101-polish14 match all 3 frames. No visible tests.
+**Next /goal** Fix both Airair cases hidden, then ask before fullscreen verification. Rebuild, gate and repackage before release. Then tune [120 Hz](docs/r101-120-plan.md): profile1214d worker p99 Long2 8.83, Today 8.25, Airair 9.36 ms with 7.934 s lost. Keep Off default.
+
+**14 Dec checks** r106refs1214 GATE-PASS. 805+63 tests, 5,615,851 lockstep states exact, 12/12 host. R106 owner approved. 22/901 Runway hashes changed per distance, all 24 changed Maximum pixels match Original-distance Remastered. r106control14 restored all 15 historical comparisons. New baseline[-farair]-r106 references documented in tools/renderer_bench/README.md. Three fixed-clock shots exact.
 
 **Measuring traps:** a replay's pictures before "replay seek done" are inline copies (copy ahead off): airair's "1.13% late" were all
 there (airair's seek ends at 5.4 G, long2's 10.8 G, secret's 8.1 G). Test exes need every `*.dxil` beside them; a run's first 2 s differ
@@ -28,8 +30,8 @@ ask before any visible run (screensaver off); no game runs during a gate.
 **Reviews.** R93 and R104 approved. R102 dot swap approved, projected strokes corrected, 63/63 routes exact. R103 DAC speech +12.53 dB over engine, GOG SB Pro 2 +11.87. Keep gain. Clips in Desktop/ONShots/20261212-R103-speech. R94 awaits hardware, R95 reporter confirmation, R97 owner check and R98 listening on real hardware.
 
 **Baselines.** `dd47aec12ff0547b` is the required hash at 4.8 G (`guards.sh statehash`). Source `private/step6/gate_env.sh`
-(`+ F117_FLAT_UNSCALE=0` against older baselines) before guard checks. Gate: `private/step6/gate.sh NAME` (about 26 min; latest
-`r101step3_1213`, 13 Dec). Run bash scripts with `C:/Program Files/Git/bin/bash.exe` (never WSL).
+(`+ F117_FLAT_UNSCALE=0` against older baselines) before guard checks. Gate: `private/step6/gate.sh NAME` (about 29 min; latest
+`r106refs1214`, 14 Dec). Run bash scripts with `C:/Program Files/Git/bin/bash.exe` (never WSL).
 
 **Hardware drawing is the default** (owner, 3 Dec); `F117_HW_RASTER=0` turns it off and the guards pin it off (exact compositor).
 Copy ahead is the default (`F117_COPY_AHEAD=0` off). **Renderer evidence** (`docs/renderer-audit.md`): replay each flight with its own
