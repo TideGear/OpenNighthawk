@@ -131,3 +131,10 @@ Under the same scratch root use f117-local/video/intro-qlh_wi26 for
 --gog-reference, f117-local/video/gog-music/mps_logo_000.dro for
 --gog-music and r103-reference/roms for the 86Box profile junctions
 and trace_86box.ps1. Keep the private assets local.
+
+### Post-seek fix and release pass (14–15 Dec)
+
+- **Post-seek `copy_ahead_start` fix (`src/host/main.c`):** `copy_ahead_start` was gated on `!seek_target`, leaving `copy_ahead_main` cold until seek ended (`5.4 G`) where `native_batch_impl` allocated/faulted TLS buffers on 40,312 picks (`14.2 ms` batch, `20.1–25.3 ms` copy). Allowing `copy_ahead_start` during the last `2,000,000` clocks of `seek_target` (`!seek_target || H.m.cpu.icount + 2000000ull >= seek_target`) eliminated the post-seek hitch: hidden `seek14_fix2` (`airair`, `airair-2`) had `0` hitches (`max 17.08 / 17.21 ms`).
+- **Visible 8-flight 4K/60 sweep (`release60-1214c`, default):** `late`, `long1`, `long2`, `busy`, `airair` (`13,334` frames, `max 17.49 ms`), `secret`, and `today` all had `0` play hitches, `0` underruns, and `0.0 ms` lost time. `runway` had `2` raw hitches (`max 25.79 ms`), both `initial_pair_hitches` (`initial_pair: True`), `0` in flight, `0` underruns, `0.0 ms` lost time.
+- **3D-entry DVFS ramp:** Four synthetic warmup/pacing experiments (`warm14a`, short hold warmup, `post_entry_pace`, and 2D/loading `preplace_tex` warmup) all regressed 3D entry (`25.4–39.6 ms`) and were rejected/reverted. Owner approved waiving the single `0.12 s` post-entry GPU DVFS ramp frame in continuous `airair` (`23.36 ms` at frame 35 in `release60-continuous1214`, followed by `29,000+` clean frames `<= 17.57 ms`) and proceeding to release + 4K/120 optimization.
+- **Gate (`release1214c`):** `GATE-PASS` (`805+63` tests, `5,615,851` lockstep states exact, `12/12` host, `901` CPU/GPU/CPU0/GPU0 and `900` ahead checksums identical, `3,481` live frames and `2` shots `0` differing pixels).

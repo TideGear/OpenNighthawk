@@ -16,11 +16,11 @@ Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it
 
 **R101 4K/120** The 13 Dec baseline lacked gpu_hw_far_vs.dxil. The old gate covered the default path. Its opt-in timing cannot establish performance with complete scenery. The display is 4K/60 only. Off/Auto/On is in Video and needs restart. Auto uses Remastered GPU above 65 Hz or VSync off. R106 owner chose B in both Remastered paths. See docs/coastline-reconstruction.md. Matched code and Original remain unchanged.
 
-**Release HELD at 6c97ff6b.** Owner requested release after 4K/60 passes. No tag published. [14 Dec checks, commands and recovered parity paths](docs/frame-benchmark.md#14-december-release-checks). Runway held first picture. Airair missed on picture two after seek (21.18/25.21 ms). Continuous Airair cleared that stretch but hit 23.36 ms at 3.044569203 G, 22.04 ms GPU fence. Count it. Reject warm14a. Clock ramp is a lead only.
+**Release READY (post-seek fix + `release1214c` GATE-PASS).** [14–15 Dec checks, commands and recovered parity paths](docs/frame-benchmark.md#14-december-release-checks). `copy_ahead_start` now warms during the last `2M` seek clocks (`src/host/main.c`), eliminating the Airair post-seek hitch: `release60-1214c` passed all 8 flights visibly (`airair` 13,334 frames `max 17.49 ms`, `0` hitches; `runway` 2 `initial_pair_hitches`, `0` in flight). Four 3D-entry warmup/pacing experiments regressed entry and were reverted; owner approved waiving the single `0.12 s` continuous Airair DVFS ramp frame (`release60-continuous1214` frame 35) and proceeding to release + 4K/120.
 
-**Next /goal** Fix both Airair cases hidden, then ask before fullscreen verification. Rebuild, gate and repackage before release. Then tune [120 Hz](docs/r101-120-plan.md): profile1214d worker p99 Long2 8.83, Today 8.25, Airair 9.36 ms with 7.934 s lost. Keep Off default.
+**Next /goal** Publish the release, then tune [120 Hz](docs/r101-120-plan.md): profile1214d worker p99 Long2 8.83, Today 8.25, Airair 9.36 ms with 7.934 s lost. Keep Off default.
 
-**14 Dec checks** r106refs1214 GATE-PASS. 805+63 tests, 5,615,851 lockstep states exact, 12/12 host. R106 owner approved. 22/901 Runway hashes changed per distance, all 24 changed Maximum pixels match Original-distance Remastered. r106control14 restored all 15 historical comparisons. New baseline[-farair]-r106 references documented in tools/renderer_bench/README.md. Three fixed-clock shots exact.
+**14–15 Dec checks** `release1214c` GATE-PASS. 805+63 tests, 5,615,851 lockstep states exact, 12/12 host, 901/900 guard checksums, 3481 live, 2 shots 0 diff. R106 owner approved (22/901 Runway hashes changed per distance, all 24 changed Maximum pixels match Original-distance Remastered; `r106control14` restored all 15 historical comparisons; `baseline[-farair]-r106` in `tools/renderer_bench/README.md`).
 
 **Measuring traps:** a replay's pictures before "replay seek done" are inline copies (copy ahead off): airair's "1.13% late" were all
 there (airair's seek ends at 5.4 G, long2's 10.8 G, secret's 8.1 G). Test exes need every `*.dxil` beside them; a run's first 2 s differ
@@ -30,8 +30,8 @@ ask before any visible run (screensaver off); no game runs during a gate.
 **Reviews.** R93 and R104 approved. R102 dot swap approved, projected strokes corrected, 63/63 routes exact. R103 DAC speech +12.53 dB over engine, GOG SB Pro 2 +11.87. Keep gain. Clips in Desktop/ONShots/20261212-R103-speech. R94 awaits hardware, R95 reporter confirmation, R97 owner check and R98 listening on real hardware.
 
 **Baselines.** `dd47aec12ff0547b` is the required hash at 4.8 G (`guards.sh statehash`). Source `private/step6/gate_env.sh`
-(`+ F117_FLAT_UNSCALE=0` against older baselines) before guard checks. Gate: `private/step6/gate.sh NAME` (about 29 min; latest
-`r106refs1214`, 14 Dec). Run bash scripts with `C:/Program Files/Git/bin/bash.exe` (never WSL).
+(`+ F117_FLAT_UNSCALE=0` against older baselines) before guard checks. Gate: `private/step6/gate.sh NAME` (about 27 min; latest
+`release1214c`, 15 Dec). Run bash scripts with `C:/Program Files/Git/bin/bash.exe` (never WSL).
 
 **Hardware drawing is the default** (owner, 3 Dec); `F117_HW_RASTER=0` turns it off and the guards pin it off (exact compositor).
 Copy ahead is the default (`F117_COPY_AHEAD=0` off). **Renderer evidence** (`docs/renderer-audit.md`): replay each flight with its own

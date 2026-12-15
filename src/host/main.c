@@ -5521,7 +5521,7 @@ int main(int argc, char **argv)
                                     g_rlive_copy != NULL, g_live.defer_release, wide_width(), g_pw.ww);
                         }
                     }
-                    if (!g_pwx.overlap_copy && !seek_target) copy_ahead_start(&fresh, frames != NULL);
+                    if (!g_pwx.overlap_copy && (!seek_target || H.m.cpu.icount + 2000000ull >= seek_target)) copy_ahead_start(&fresh, frames != NULL);
                 }
             } else {
                 if (H.m.ips && !H.frame.text) drawfeed_flush_stale(&g_feed, H.m.cpu.icount, H.m.ips / 8);
