@@ -883,6 +883,9 @@ static int walk_second(machine_t *m)
  * all) are left to it. The copy only: the live machine is never touched. */
 typedef struct { int32_t x, y, z; int16_t cx, cy; uint8_t ring, type, entry; } far_inst;
 static far_inst *g_inst; static size_t g_ninst, g_cap_inst; static uint64_t g_world_key;
+#ifdef _WIN32
+static SRWLOCK g_inst_lock = SRWLOCK_INIT;
+#endif
 /* The objects are listed cell by cell (row-major per ring), so a window of cells is a few runs of the list: cell_first[ring][row * side + column] is where a cell's
  * objects start, with one more entry at the end. */
 static uint32_t *g_cell_first[5]; static int g_cell_lo[5], g_cell_side[5];
@@ -1467,8 +1470,20 @@ static int far_scenery_body(machine_t *m)
     uint16_t arguments[8];
     for (int i = 0; i < 8; i++) arguments[i] = rd16(m->mem, ss, (uint16_t)(c->r[R_SP] + 2 + 2 * i));
     const uint64_t key = world_key(m, ds);
+#ifdef _WIN32
+    AcquireSRWLockShared(&g_inst_lock);
+    if (key != g_world_key || !g_ninst) {
+        ReleaseSRWLockShared(&g_inst_lock);
+        AcquireSRWLockExclusive(&g_inst_lock);
+        if (key != g_world_key || !g_ninst) { world_build(m, ds); g_world_key = key; }
+        ReleaseSRWLockExclusive(&g_inst_lock);
+        AcquireSRWLockShared(&g_inst_lock);
+    }
+    if (!g_ninst) { ReleaseSRWLockShared(&g_inst_lock); return 0; }
+#else
     if (key != g_world_key || !g_ninst) { world_build(m, ds); g_world_key = key; }
     if (!g_ninst) return 0;
+#endif
     const uint32_t eye_long[3] = { arguments[2] | (uint32_t)arguments[3] << 16, arguments[4] | (uint32_t)arguments[5] << 16, arguments[6] | (uint32_t)arguments[7] << 16 };
     int64_t eye_l[5][3];                                                    /* the eye in each level's units, 810's rounding */
     for (int l = 1; l <= 4; l++) for (int a = 0; a < 3; a++) eye_l[l][a] = cell_scaled(l, eye_long[a]);
@@ -1563,7 +1578,12 @@ static int far_scenery_body(machine_t *m)
                 choose_buf *b2 = (choose_buf *)realloc(bufs, nc * sizeof *b2);
                 if (r2) rows = r2;
                 if (b2) { memset(b2 + rows_cap, 0, (nc - rows_cap) * sizeof *b2); bufs = b2; }
-                if (!r2 || !b2) return 0;
+                if (!r2 || !b2) {
+#ifdef _WIN32
+                    ReleaseSRWLockShared(&g_inst_lock);
+#endif
+                    return 0;
+                }
                 rows_cap = nc;
             }
             rows[nrows].ring = ring_i; rows[nrows].cy = cy; nrows++;
@@ -1577,12 +1597,26 @@ static int far_scenery_body(machine_t *m)
         if (!serial && g_choose_par && g_choose_parts > 1 && nrows >= 8) { cx.parts = g_choose_parts; g_choose_par(far_choose_part, &cx, cx.parts); }
         else far_choose_part(&cx, 0);
         size_t total = 0;
-        for (int j = 0; j < nrows; j++) { if (bufs[j].fail) return 0; total += bufs[j].n; }
+        for (int j = 0; j < nrows; j++) {
+            if (bufs[j].fail) {
+#ifdef _WIN32
+                ReleaseSRWLockShared(&g_inst_lock);
+#endif
+                return 0;
+            }
+            total += bufs[j].n;
+        }
         if (total > pick_cap) {
             size_t nc = pick_cap ? pick_cap : 1024;
             while (nc < total) nc *= 2;
             far_pick *q = (far_pick *)realloc(picks, nc * sizeof *picks);
-            if (!q) { pick_cap = npick = 0; return 0; }
+            if (!q) {
+                pick_cap = npick = 0;
+#ifdef _WIN32
+                ReleaseSRWLockShared(&g_inst_lock);
+#endif
+                return 0;
+            }
             picks = q; pick_cap = nc;
         }
         for (int j = 0; j < nrows; j++) {
@@ -1590,6 +1624,9 @@ static int far_scenery_body(machine_t *m)
             npick += bufs[j].n; tr_seen += bufs[j].seen; tr_culled += bufs[j].culled; tr_deep += bufs[j].deep;
         }
     }
+#ifdef _WIN32
+    ReleaseSRWLockShared(&g_inst_lock);
+#endif
     far_yield();       /* a sliced copy can give the display loop its turn between the far scenery's phases too (choosing, sort, the batch were one stretch of 7 to 8 ms that no slice budget could split) */
     /* R101 step 4 (F117_FAR_SORT_OVERLAP, default on, 0 off): when the helpers will place the picks (the batch below), the calling thread sorts them as its own share of
      * that batch while the helpers place them unsorted (each pick is made alone, whatever its place), and the results are put in the sorted order after; the commits,
