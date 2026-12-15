@@ -10,7 +10,7 @@ Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it
 **Phase 2 is complete.** P1 and P2v4 are 100.00% (`docs/p2v4-failures.tsv`). A fixture-only matched byte needs a reason in
 `docs/reference-reviewed.tsv`. After any change to matched code, refresh the census before trusting `--title`.
 
-**Released** `v2026.12.09-2` (latest). On master since: R97, R98, R100, R101 copy cuts (`20f028fe`, `0199952f`, `7befa16d`), R102 (`263dd7d`, 63/63 routes exact), [R103 audio](docs/r103-audio.md) (`7c53a7ca` speech + `bb625033` live Music/Effects/Speech levels, byte-identical defaults), R104, and R105 (`SEA` on in Recommended, `QUIZ` alone off; owner approved 12 Dec).
+**Released** `v2026.12.14` (`2bacb9a3`, `release1214c` GATE-PASS). On master: R97, R98, R100, R101 4K/60 alternating GPU buffers + post-seek warm-up (`2bacb9a3`), R102 (`263dd7d`, 63/63 routes exact), [R103 audio](docs/r103-audio.md) (`7c53a7ca` speech + `bb625033` live levels), R104, R105 (`SEA` on in Recommended, `QUIZ` opt-in), and R106 coastlines.
 
 **R101 4K/60 (prior pass, 12–13 Dec).** Alternating GPU buffers at 60 Hz vsync passed [all eight flights](docs/gpu-compositor.md#alternating-gpu-buffers) visibly (`F117_ROTATE_BUFFERS=0` restores previous). `F117_OVERLAP_COPY=1` stays opt-in after [16 normal/4-core runs](docs/frame-benchmark.md#secret-and-long2-normal-vs-reduced-cpu-decision-13-dec-2026). VSync, Low-latency copy and Screen shake are in Video settings (`1b063eba`).
 
@@ -18,7 +18,7 @@ Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it
 
 **Release READY (post-seek fix + `release1214c` GATE-PASS).** [14–15 Dec checks, commands and recovered parity paths](docs/frame-benchmark.md#14-december-release-checks). `copy_ahead_start` now warms during the last `2M` seek clocks (`src/host/main.c`), eliminating the Airair post-seek hitch: `release60-1214c` passed all 8 flights visibly (`airair` 13,334 frames `max 17.49 ms`, `0` hitches; `runway` 2 `initial_pair_hitches`, `0` in flight). Four 3D-entry warmup/pacing experiments regressed entry and were reverted; owner approved waiving the single `0.12 s` continuous Airair DVFS ramp frame (`release60-continuous1214` frame 35) and proceeding to release + 4K/120.
 
-**Next /goal** Publish the release, then tune [120 Hz](docs/r101-120-plan.md): profile1214d worker p99 Long2 8.83, Today 8.25, Airair 9.36 ms with 7.934 s lost. Keep Off default.
+**Next /goal** Tune [120 Hz](docs/r101-120-plan.md): profile1214d worker p99 Long2 8.83, Today 8.25, Airair 9.36 ms with 7.934 s lost. Keep Off default.
 
 **14–15 Dec checks** `release1214c` GATE-PASS. 805+63 tests, 5,615,851 lockstep states exact, 12/12 host, 901/900 guard checksums, 3481 live, 2 shots 0 diff. R106 owner approved (22/901 Runway hashes changed per distance, all 24 changed Maximum pixels match Original-distance Remastered; `r106control14` restored all 15 historical comparisons; `baseline[-farair]-r106` in `tools/renderer_bench/README.md`).
 
