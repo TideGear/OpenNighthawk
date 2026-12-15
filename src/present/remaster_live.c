@@ -899,7 +899,7 @@ static struct {
 static F117_TLS gpu_trace_rec *g_line_recs;
 static F117_TLS size_t g_line_cap;
 
-#define REC_CHUNKS 8
+#define REC_CHUNKS 12
 typedef struct {
     gpu_trace_rec *poly, *line;
     size_t npoly, poly_cap, nline, line_cap;
@@ -962,23 +962,40 @@ static void rec_par_job(int k)
     const int track_depth = g_rec_par.track_depth, late_palette = g_rec_par.late_palette;
     ck->npoly = 0; ck->nline = 0; ck->max_inv_z = 0.0; ck->scale = 0.0; ck->near_z = 0;
     ck->failed = 0; ck->late_palette_safe = 1;
+    const size_t nchunk = to - from;
+    if (nchunk > ck->poly_cap) {
+        gpu_trace_rec *q = (gpu_trace_rec *)realloc(ck->poly, nchunk * sizeof *q);
+        if (!q) { ck->failed = 1; return; }
+        ck->poly = q; ck->poly_cap = nchunk;
+    }
+    int has_cw = 0, last_ok = 0, last_style = 0;
+    uint16_t last_cw = 0; uint8_t last_dk = 0;
+    uint32_t last_col = 0; unsigned last_idx = 0;
     for (size_t i = from; i < to; i++) {
         const remaster_prim *pr = &fr->prim[i];
         const int is_poly = pr->kind == SCENE_POLYGON && pr->n >= 3;
         const int is_line = pr->kind == SCENE_LINES || pr->kind == SCENE_DOTS;
         if ((!is_poly && !is_line) || remaster_extended_water_cut(pr)) continue;
         uint32_t colour;
-        if (!word_colour_pal(palette, pr->colour_word, pr->darken, &colour)) continue;
         unsigned idx = 0;
-        const int style = word_style(pr->colour_word, pr->darken, &idx);
+        int style = 0;
+        if (has_cw && pr->colour_word == last_cw && pr->darken == last_dk) {
+            if (!last_ok) continue;
+            colour = last_col; style = last_style; idx = last_idx;
+        } else {
+            has_cw = 1; last_cw = pr->colour_word; last_dk = pr->darken;
+            last_ok = word_colour_pal(palette, last_cw, last_dk, &last_col);
+            if (!last_ok) continue;
+            last_style = word_style(last_cw, last_dk, &last_idx);
+            colour = last_col; style = last_style; idx = last_idx;
+        }
         if (late_palette) {
             const unsigned high = pr->colour_word >> 8 & 255, low = pr->colour_word & 255;
             if ((high < 0xFB && (high == 0x0D || low == 0x0D)) || (style == 3 && is_poly)) ck->late_palette_safe = 0;
         }
         const int32_t near_z = pr->flat ? (int32_t)remaster_ground_near_z(pr->inv_depth_scale) : 0x10000;
         if (is_poly) {
-            gpu_trace_rec *r = rec_chunk_push(&ck->poly, &ck->npoly, &ck->poly_cap, &ck->failed);
-            if (!r) return;
+            gpu_trace_rec *r = &ck->poly[ck->npoly++];
             const int n = pr->n < 16 ? pr->n : 16;
             r->n = pr->n;
             for (int m = 0; m < n; m++) r->v[m] = pr->v[m];

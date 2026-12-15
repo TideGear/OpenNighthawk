@@ -44,7 +44,7 @@ typedef struct {
 typedef struct { ctri *t; size_t n, cap; } clist;
 
 typedef struct { void *p; size_t n, cap; } vec;     /* a growing array of bytes */
-#define HW_CHUNKS 8
+#define HW_CHUNKS 12
 typedef struct { vec poly, line, info, point, seg; int fail, pt_x0, pt_y0, pt_x1, pt_y1, has_pt; uint32_t from, to, line_from, line_to; } hw_chunk;   /* one slice of the records' vertices, built on a setup thread (hw_begin) */
 
 /* The CPU setup's lists and arrays for one picture: the classified triangles, the per-chunk lists they are merged from, the decal face list and the words packed for the upload. */
@@ -986,8 +986,8 @@ static void setup_pool_shutdown(void)
 static int setup_threads(void)
 {
     if (g_setup_threads >= 0) return g_setup_threads;
-    int n = SDL_GetNumLogicalCPUCores() / 2; if (n > 8) n = 8; if (n < 1) n = 1;
-    { const char *e = getenv("F117_SETUP_THREADS"); if (e && atoi(e) >= 1 && atoi(e) <= 8) n = atoi(e); }   /* (R101: the pools together oversubscribe 16 cores) */
+    int n = SDL_GetNumLogicalCPUCores() / 2; if (n > 12) n = 12; if (n < 1) n = 1;
+    { const char *e = getenv("F117_SETUP_THREADS"); if (e && atoi(e) >= 1 && atoi(e) <= 12) n = atoi(e); }   /* (R101: the pools together oversubscribe 16 cores) */
     if (getenv("F117_BIN_CHECK")) n = 1;      /* the check modes keep static counters */
     g_setup_threads = n;
     return n;

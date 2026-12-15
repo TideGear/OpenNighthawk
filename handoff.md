@@ -18,7 +18,7 @@ Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it
 
 **Release READY (post-seek fix + `release1214c` GATE-PASS).** [14–15 Dec checks, commands and recovered parity paths](docs/frame-benchmark.md#14-december-release-checks). `copy_ahead_start` now warms during the last `2M` seek clocks (`src/host/main.c`), eliminating the Airair post-seek hitch: `release60-1214c` passed all 8 flights visibly (`airair` 13,334 frames `max 17.49 ms`, `0` hitches; `runway` 2 `initial_pair_hitches`, `0` in flight). Four 3D-entry warmup/pacing experiments regressed entry and were reverted; owner approved waiving the single `0.12 s` continuous Airair DVFS ramp frame (`release60-continuous1214` frame 35) and proceeding to release + 4K/120.
 
-**Next /goal** Tune [120 Hz](docs/r101-120-plan.md): `hw_build_job` cuts (`long2` `139.64 fps`, `1` hitch; `airair` `920->298`, `wnf` p99 `8.87 ms`). Cut `~0.6 ms` in `gpu_prepare`/upload, then 8-flight sweep + gate. Keep Off default.
+**Next /goal** Tune [120 Hz](docs/r101-120-plan.md): 12-thread `HW/REC_CHUNKS` + `hw_build_job` cuts: `long2` `140.85 fps` (`1` hitch), `airair` `920->229` (`wnf` p99 `8.55 ms`). Cut `~0.25 ms` more, then 8-flight sweep + gate. Keep Off default.
 
 **14–15 Dec checks** `release1214c` GATE-PASS. 805+63 tests, 5,615,851 lockstep states exact, 12/12 host, 901/900 guard checksums, 3481 live, 2 shots 0 diff. R106 owner approved (22/901 Runway hashes changed per distance, all 24 changed Maximum pixels match Original-distance Remastered; `r106control14` restored all 15 historical comparisons; `baseline[-farair]-r106` in `tools/renderer_bench/README.md`).
 
