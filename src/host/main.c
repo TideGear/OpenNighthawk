@@ -1251,6 +1251,13 @@ static void copy_ahead2_start(const present_frame *fresh, int timed)
     g_ca2.count++;
     SDL_SignalSemaphore(s->go);
 }
+/* May the copy of the next picture start here? Not during a replay's seek, except at its end: with two copies in flight (High refresh), both threads and all
+ * three record lists make their first copies, which are slow, over the last steps of the seek (a fifth of a second of the game each) and not in the first pictures after it. */
+static int copy_ahead_seek_ok(uint64_t seek_target)
+{
+    const uint64_t left = g_ca2.on ? H.m.ips * 8 / 5 : 2000000ull;
+    return !seek_target || H.m.cpu.icount + left >= seek_target;
+}
 static void copy_ahead_start(const present_frame *fresh, int timed)
 {
     if (g_ca2.on) { copy_ahead2_start(fresh, timed); return; }
@@ -3993,7 +4000,8 @@ int main(int argc, char **argv)
             if (g_s2.scene) s2_warmup();
             const char *collect_env = getenv("F117_COLLECT_THREAD");
             if (g_pwx.thread && (collect_env ? atoi(collect_env) != 0 : 1) && g_replay == 2) {   /* the replay of each closed frame on a helper thread, on by default since 10 Dec (R101: it took 4.4 ms off every fourth pass of the main thread; F117_COLLECT_THREAD=0 turns it off); sync (a fixed cadence) keeps the results independent of timing */
-                const int sync = getenv("F117_REPLAY_FIXED_CADENCE") != NULL ||
+                const char *sync_env = getenv("F117_COLLECT_SYNC");      /* diagnostic: 0 times a fixed-rate replay with the helper running free, as in play (its pictures then depend on timing) */
+                const int sync = sync_env ? atoi(sync_env) != 0 : getenv("F117_REPLAY_FIXED_CADENCE") != NULL ||
                                  getenv("F117_REPLAY_FIXED_HZ") != NULL;
                 if (drawlive_collector_start(&g_live, &g_feed, sync, &g_collector_ops)) fprintf(stderr, "[collector] on%s: closed frames are replayed on a helper thread\n", sync ? " (synchronised)" : "");
             }
@@ -5075,7 +5083,7 @@ int main(int argc, char **argv)
                 drawlive_plan eplan;
                 g_ca.used = 0;
                 g_ca2.used = 0;
-                if (g_ca2.on && g_pw.busy && !seek_target && g_ca2.count == 1) copy_ahead2_start(&fresh, frames != NULL);
+                if (g_ca2.on && g_pw.busy && copy_ahead_seek_ok(seek_target) && g_ca2.count == 1) copy_ahead2_start(&fresh, frames != NULL);
                 if (g_ca2.on && g_ca2.count > 0) {
                     ca2_slot *s = &g_ca2.slot[g_ca2.head];
                     const uint64_t cw0 = SDL_GetTicksNS();
@@ -5538,7 +5546,7 @@ int main(int argc, char **argv)
                                     g_rlive_copy != NULL, g_live.defer_release, wide_width(), g_pw.ww);
                         }
                     }
-                    if (!g_pwx.overlap_copy && (!seek_target || H.m.cpu.icount + 2000000ull >= seek_target)) copy_ahead_start(&fresh, frames != NULL);
+                    if (!g_pwx.overlap_copy && copy_ahead_seek_ok(seek_target)) copy_ahead_start(&fresh, frames != NULL);
                 }
             } else {
                 if (H.m.ips && !H.frame.text) drawfeed_flush_stale(&g_feed, H.m.cpu.icount, H.m.ips / 8);

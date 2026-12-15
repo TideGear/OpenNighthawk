@@ -1,16 +1,45 @@
 // The hardware-rasterised composite (gpu_compose.c, F117_HW_RASTER; docs/gpu-compositor.md "hardware path"): the sea's logic fills as blend MIN/MAX on bit planes, then a resolve pass.
 // Targets: 0 colour (bytes B,G,R,A of the CPU's 0xAARRGGBB), 1 bits 0..3 of the palette index, 2 bits 4..7, 3 flags (r valid, g touched by a logic fill, b OR 0x80 count x 0.2 or 1.0 for a stroke, a drawn after the bands).
-struct VIn { float2 p : TEXCOORD0; float d : TEXCOORD1; float4 c : TEXCOORD2; uint idx : TEXCOORD3; uint own : TEXCOORD4; uint tag : TEXCOORD5; };
+struct PackedIn { float2 p : TEXCOORD0; float d : TEXCOORD1; uint c : TEXCOORD2; uint own : TEXCOORD3; uint tag : TEXCOORD4; };      // hw_vtx in hw_vertex.h, which says how it is packed
+struct VIn { float2 p; float d; float4 c; uint idx; uint own; uint tag; };
 struct VOut { float4 pos : SV_Position; float4 c : TEXCOORD0; nointerpolation uint idx : TEXCOORD1; nointerpolation uint own : TEXCOORD2; nointerpolation uint tag : TEXCOORD3; };
-VOut vs(VIn i) { VOut o; o.pos = float4(i.p.x, i.p.y, i.d, 1.0); o.c = i.c; o.idx = i.idx; o.own = i.own; o.tag = i.tag; return o; }
+VOut emit(VIn i) { VOut o; o.pos = float4(i.p.x, i.p.y, i.d, 1.0); o.c = i.c; o.idx = i.idx; o.own = i.own; o.tag = i.tag; return o; }
+float3 rgb_of(uint c) { return float3((c >> 16) & 255u, (c >> 8) & 255u, c & 255u) / 255.0; }
+uint index_of(uint c, uint own) { return (own & 0x100u) ? 0xFFFFu : c >> 24; }
+float channel(uint u) { return asfloat(u ? u + (96u << 23) : 0u); }
+VIn unpack_vtx(PackedIn v)
+{
+    VIn i;
+    i.p = v.p;
+    i.d = v.d;                      // below zero at a steep line's corner past the far plane
+    if (v.d < 0.0 && v.tag >= 0xE0000000u) {                // a shaded band
+        i.d = -v.d;
+        i.c = float4(channel(v.c & 0xFFFFFFFu), channel((v.c >> 28) | ((v.own & 0xFFFFFFu) << 4)), channel((v.own >> 24) | ((v.tag & 0xFFFFFu) << 8)), 1.0);
+        const uint idx = (v.tag >> 20) & 0x1FFu;
+        i.idx = idx == 256u ? 0xFFFFu : idx;
+        i.own = 16u | 32u;
+        i.tag = 0u;
+    } else if (v.own & 0x200u) {    // a line's slopes, for edge_ps
+        i.c = float4(asfloat(v.c), asfloat(v.tag), 0.0, 1.0);
+        i.idx = 0u;
+        i.own = v.own;
+        i.tag = 0u;
+    } else {
+        i.c = float4(rgb_of(v.c), 1.0);
+        i.idx = index_of(v.c, v.own);
+        i.own = v.own;
+        i.tag = v.tag;
+    }
+    return i;
+}
+VOut vs(PackedIn v) { return emit(unpack_vtx(v)); }
 struct PointIn {
     float2 lo : TEXCOORD0;
     float d : TEXCOORD1;
     float2 hi : TEXCOORD2;
-    uint idx : TEXCOORD3;
+    uint c : TEXCOORD3;
     uint own : TEXCOORD4;
     uint tag : TEXCOORD5;
-    uint color : TEXCOORD6;
 };
 VOut point_vs(PointIn instance, uint vertex : SV_VertexID)
 {
@@ -19,11 +48,11 @@ VOut point_vs(PointIn instance, uint vertex : SV_VertexID)
     i.p = float2(vertex == 1 || vertex == 2 || vertex == 4 ? instance.hi.x : instance.lo.x,
                  vertex == 2 || vertex == 4 || vertex == 5 ? instance.hi.y : instance.lo.y);
     i.d = instance.d;
-    i.c = float4(float3((instance.color >> 16) & 255u, (instance.color >> 8) & 255u, instance.color & 255u) / 255.0, 1.0);
-    i.idx = instance.idx;
+    i.c = float4(rgb_of(instance.c), 1.0);
+    i.idx = index_of(instance.c, instance.own);
     i.own = instance.own;
     i.tag = instance.tag;
-    return vs(i);
+    return emit(i);
 }
 cbuffer FarProj : register(b0, space1) {
     float4 fp_proj;    // cx, cy, sx, sy
@@ -58,15 +87,15 @@ VOut far_inst_vs(FarVtxIn v, FarInstIn inst)
     uint hi = (v.idx_bias >> 8) & 255u, idx = hi == 255u ? v.idx_bias & 255u : hi;
     if (hi == 255u && idx >= 160u) idx = max(idx & 240u, idx - (inst.tag & 15u));
     uint rgb = fp_palette[idx >> 2][idx & 3u];
-    i.c = float4(float3((rgb >> 16) & 255u, (rgb >> 8) & 255u, rgb & 255u) / 255.0, 1.0);
+    i.c = float4(rgb_of(rgb), 1.0);
     i.idx = idx;
     i.own = 0;
     i.tag = inst.own;
-    return vs(i);
+    return emit(i);
 }
-VOut ground_vs(VIn i) { i.d /= 0.97; return vs(i); }
-VOut ground_obj_vs(VIn i) { i.d /= 1.03; return vs(i); }   /* ground over another object: only where clearly in front (the exact compositor's k = 1.03) */
-VOut under_vs(VIn i) { i.d = 0.0; return vs(i); }   /* the ground under a polygon is pushed to the far plane first (the exact compositor's k = 0 over ground) */
+VOut ground_vs(PackedIn v) { VIn i = unpack_vtx(v); i.d /= 0.97; return emit(i); }
+VOut ground_obj_vs(PackedIn v) { VIn i = unpack_vtx(v); i.d /= 1.03; return emit(i); }   /* ground over another object: only where clearly in front (the exact compositor's k = 1.03) */
+VOut under_vs(PackedIn v) { VIn i = unpack_vtx(v); i.d = 0.0; return emit(i); }   /* the ground under a polygon is pushed to the far plane first (the exact compositor's k = 0 over ground) */
 struct POut { float4 col : SV_Target0; float4 a : SV_Target1; float4 b : SV_Target2; float4 f : SV_Target3; };
 struct POut5 { POut p; uint2 s : SV_Target4; };      // s: a polygon's owner and depth, for the lights (point_ps)
 static const uint bayer[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
