@@ -1782,10 +1782,12 @@ static int hw_band_clip(hw_band_vertex *v, int n, double w, double h)
 static void hw_build_job(void *vc, int k)
 {
     hw_build_ctx *x = (hw_build_ctx *)vc; hw_chunk *ck = &x->ch[k]; const gpu_compose_in *in = x->in;
-    const double fw = x->fw, fh = x->fh; const float DS = x->DS;
+    const double fw = x->fw, fh = x->fh, inv_fw2 = 2.0 / fw, inv_fh2 = 2.0 / fh; const float DS = x->DS;
+    static double tie_tbl[64]; static int tie_init;
+    if (!tie_init) { for (int tk = 0; tk < 64; tk++) tie_tbl[tk] = pow(0.9999, (double)tk); tie_init = 1; }
     vec *pv = &ck->poly; pv->n = 0; ck->line.n = 0; ck->info.n = 0; ck->point.n = 0; ck->seg.n = 0; ck->fail = 0; ck->has_pt = 0;
-#define HNDCX(x) ((float)((x) * 2.0 / fw - 1.0))
-#define HNDCY(y) ((float)(1.0 - (y) * 2.0 / fh))
+#define HNDCX(x) ((float)((x) * inv_fw2 - 1.0))
+#define HNDCY(y) ((float)(1.0 - (y) * inv_fh2))
 #define HSEG(hf, hc, hk) do { if ((hc) && !hw_seg_push(&ck->seg, (hf), (hc), (hk))) { ck->fail = 1; return; } } while (0)
     int cur = HK_POLY; size_t curfirst = 0;
     uint32_t prev_obj = 0xFFFFFFFFu;        /* the object of the last polygon (hw_poly_tie) */
@@ -1849,12 +1851,18 @@ static void hw_build_job(void *vc, int k)
                     }
                 } else if (obj == prev_obj) run_k++;
                 else run_k = 0;
-                if (run_k) tie_scale = pow(0.9999, (double)run_k);
+                if (run_k) tie_scale = run_k < 64 ? tie_tbl[run_k] : pow(0.9999, (double)run_k);
                 prev_obj = obj;
             }
             hw_dv c[40]; const int m = hw_clip(r->v, r->n, nz, c); if (m < 3) continue;
             float px_[40], py_[40], pd[40];
-            for (int k = 0; k < m; k++) { px_[k] = HNDCX(cx + sx * c[k].x / c[k].z); py_[k] = HNDCY(cy + sy * c[k].y / c[k].z); pd[k] = (float)(sc / c[k].z * DS / tie_scale); }
+            const double d_scale = sc * (double)DS / tie_scale;
+            for (int k = 0; k < m; k++) {
+                const double iz = 1.0 / c[k].z;
+                px_[k] = HNDCX(cx + sx * c[k].x * iz);
+                py_[k] = HNDCY(cy + sy * c[k].y * iz);
+                pd[k] = (float)(d_scale * iz);
+            }
             float min_x = px_[0], max_x = px_[0], min_y = py_[0], max_y = py_[0];
             for (int k = 1; k < m; k++) {
                 if (px_[k] < min_x) min_x = px_[k]; if (px_[k] > max_x) max_x = px_[k];
@@ -1873,12 +1881,31 @@ static void hw_build_job(void *vc, int k)
                 else { sk = HK_AND; own = 1; }
             }
             if (sk != cur) { HSEG(curfirst, nv0 - curfirst, cur); cur = sk; curfirst = nv0; }
+            const size_t nv_add = (size_t)(m - 2) * 3;
+            if (!vec_reserve(pv, (nv0 + nv_add) * sizeof(hw_vtx))) { ck->fail = 1; return; }
+            hw_vtx *out = (hw_vtx *)pv->p + nv0;
+            const uint32_t tag = r->kind == REMASTER_T_POLYGON ? r->paint_owner : 0u;
+            const float inv255 = 1.0f / 255.0f;
+            const float c0r = (float)((col0 >> 16) & 255) * inv255;
+            const float c0g = (float)((col0 >> 8) & 255) * inv255;
+            const float c0b = (float)(col0 & 255) * inv255;
+            const int shaded = r->kind == REMASTER_T_SHADED;
             for (int k = 1; k + 1 < m; k++) {
                 const int idxs[3] = { 0, k, k + 1 };
                 for (int q = 0; q < 3; q++) {
-                    const int vi = idxs[q]; uint32_t col = col0;
-                    if (r->kind == REMASTER_T_SHADED && vi < r->n) col = r->colors[vi];
-                    if (!hw_push(pv, px_[vi], py_[vi], pd[vi], col, idx, own, r->kind == REMASTER_T_POLYGON ? r->paint_owner : 0u)) { ck->fail = 1; return; }
+                    const int vi = idxs[q];
+                    out->x = px_[vi]; out->y = py_[vi]; out->d = pd[vi];
+                    if (shaded && vi < r->n) {
+                        const uint32_t col = r->colors[vi];
+                        out->c[0] = (float)((col >> 16) & 255) * inv255;
+                        out->c[1] = (float)((col >> 8) & 255) * inv255;
+                        out->c[2] = (float)(col & 255) * inv255;
+                    } else {
+                        out->c[0] = c0r; out->c[1] = c0g; out->c[2] = c0b;
+                    }
+                    out->c[3] = 1.0f;
+                    out->idx = idx; out->own = own; out->tag = tag;
+                    out++;
                 }
             }
         }
@@ -1944,9 +1971,24 @@ static void hw_build_job(void *vc, int k)
                 for (int q = 0; q < 8; q++) { while (nh >= 2 && (P[H[nh-1]][0] - P[H[nh-2]][0]) * (P[idx[q]][1] - P[H[nh-2]][1]) - (P[H[nh-1]][1] - P[H[nh-2]][1]) * (P[idx[q]][0] - P[H[nh-2]][0]) <= 0) nh--; H[nh++] = idx[q]; }
                 for (int q = 6, lo = nh + 1; q >= 0; q--) { while (nh >= lo && (P[H[nh-1]][0] - P[H[nh-2]][0]) * (P[idx[q]][1] - P[H[nh-2]][1]) - (P[H[nh-1]][1] - P[H[nh-2]][1]) * (P[idx[q]][0] - P[H[nh-2]][0]) <= 0) nh--; H[nh++] = idx[q]; }
                 nh--;                                      /* the last point repeats the first */
-                for (int q = 1; q + 1 < nh; q++) {
-                    const int t3[3] = { H[0], H[q], H[q + 1] };
-                    for (int v = 0; v < 3; v++) if (!hw_push(lv, HNDCX(P[t3[v]][0]), HNDCY(P[t3[v]][1]), (float)P[t3[v]][2], r->color, pi, own, centre)) { ck->fail = 1; return; }
+                if (nh >= 3) {
+                    const size_t nlv = line_from / sizeof(hw_vtx), nv_add = (size_t)(nh - 2) * 3;
+                    if (!vec_reserve(lv, (nlv + nv_add) * sizeof(hw_vtx))) { ck->fail = 1; return; }
+                    hw_vtx *lout = (hw_vtx *)lv->p + nlv;
+                    const float inv255 = 1.0f / 255.0f;
+                    const float c0r = (float)((r->color >> 16) & 255) * inv255;
+                    const float c0g = (float)((r->color >> 8) & 255) * inv255;
+                    const float c0b = (float)(r->color & 255) * inv255;
+                    for (int q = 1; q + 1 < nh; q++) {
+                        const int t3[3] = { H[0], H[q], H[q + 1] };
+                        for (int v = 0; v < 3; v++) {
+                            const int vi = t3[v];
+                            lout->x = HNDCX(P[vi][0]); lout->y = HNDCY(P[vi][1]); lout->d = (float)P[vi][2];
+                            lout->c[0] = c0r; lout->c[1] = c0g; lout->c[2] = c0b; lout->c[3] = 1.0f;
+                            lout->idx = pi; lout->own = own; lout->tag = centre;
+                            lout++;
+                        }
+                    }
                 }
                 if (x->stroke_depth && !is_point) {     /* the same shape again, with the slope in place of the colour */
                     const size_t bytes = lv->n - line_from, at = ck->info.n;
@@ -1956,9 +1998,28 @@ static void hw_build_job(void *vc, int k)
                 }
                 continue;
             }
-            if (!hw_push(lv, HNDCX(ax0 + nx), HNDCY(ay0 + ny), da, r->color, pi, own, 0) || !hw_push(lv, HNDCX(ax0 - nx), HNDCY(ay0 - ny), da, r->color, pi, own, 0) ||
-                !hw_push(lv, HNDCX(bx0 + nx), HNDCY(by0 + ny), db, r->color, pi, own, 0) || !hw_push(lv, HNDCX(ax0 - nx), HNDCY(ay0 - ny), da, r->color, pi, own, 0) ||
-                !hw_push(lv, HNDCX(bx0 - nx), HNDCY(by0 - ny), db, r->color, pi, own, 0) || !hw_push(lv, HNDCX(bx0 + nx), HNDCY(by0 + ny), db, r->color, pi, own, 0)) { ck->fail = 1; return; }
+            {
+                const size_t nlv = lv->n / sizeof(hw_vtx);
+                if (!vec_reserve(lv, (nlv + 6) * sizeof(hw_vtx))) { ck->fail = 1; return; }
+                hw_vtx *lout = (hw_vtx *)lv->p + nlv;
+                const float inv255 = 1.0f / 255.0f;
+                const float c0r = (float)((r->color >> 16) & 255) * inv255;
+                const float c0g = (float)((r->color >> 8) & 255) * inv255;
+                const float c0b = (float)(r->color & 255) * inv255;
+                const float x_p = HNDCX(ax0 + nx), y_p = HNDCY(ay0 + ny);
+                const float x_m = HNDCX(ax0 - nx), y_m = HNDCY(ay0 - ny);
+                const float x_bp = HNDCX(bx0 + nx), y_bp = HNDCY(by0 + ny);
+                const float x_bm = HNDCX(bx0 - nx), y_bm = HNDCY(by0 - ny);
+                const hw_vtx qv[6] = {
+                    { x_p, y_p, da, { c0r, c0g, c0b, 1.0f }, pi, own, 0 },
+                    { x_m, y_m, da, { c0r, c0g, c0b, 1.0f }, pi, own, 0 },
+                    { x_bp, y_bp, db, { c0r, c0g, c0b, 1.0f }, pi, own, 0 },
+                    { x_m, y_m, da, { c0r, c0g, c0b, 1.0f }, pi, own, 0 },
+                    { x_bm, y_bm, db, { c0r, c0g, c0b, 1.0f }, pi, own, 0 },
+                    { x_bp, y_bp, db, { c0r, c0g, c0b, 1.0f }, pi, own, 0 },
+                };
+                memcpy(lout, qv, sizeof qv);
+            }
         }
     }
 #undef HNDCX
