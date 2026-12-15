@@ -30,10 +30,11 @@ int main(void)
     }
 
     {
-        int m = find("music-volume"), e = find("effects-volume"), v = find("speech-volume");
-        CHECK(m >= 0 && e >= 0 && v >= 0);
+        int mv = find("master-volume"), m = find("music-volume"), e = find("effects-volume"), v = find("speech-volume");
+        CHECK(mv >= 0 && m >= 0 && e >= 0 && v >= 0);
         settings_load(&s, "");
-        CHECK(s.value[m] == 100 && s.value[e] == 100 && s.value[v] == 100);
+        CHECK(s.value[mv] == 50 && s.value[m] == 100 && s.value[e] == 100 && s.value[v] == 100);
+        s.value[mv] = 75;
         s.value[m] = 0;
         s.value[e] = 37;
         s.value[v] = 99;
@@ -42,7 +43,7 @@ int main(void)
         CHECK(ini);
         settings_load(&s, ini);
         free(ini);
-        CHECK(s.value[m] == 0 && s.value[e] == 37 && s.value[v] == 99);
+        CHECK(s.value[mv] == 75 && s.value[m] == 0 && s.value[e] == 37 && s.value[v] == 99);
     }
 
     {
@@ -440,7 +441,7 @@ int main(void)
         settings_key_event(&s, SKEY_LEFT);
         CHECK(s.value[s.cursor] == 99 && s.changed_live);
         settings_key_event(&s, SKEY_RIGHT);
-        CHECK(count == 12);                     /* eleven audio rows and Back */
+        CHECK(count == 13);                     /* twelve audio rows and Back */
         for (int i = 0; i < count - 1; ++i) CHECK(settings_group(defs[menu[i]].key) == SETTINGS_AUDIO);
         settings_key_event(&s, SKEY_ESC);
         settings_reset_defaults(&s);

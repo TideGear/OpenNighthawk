@@ -671,6 +671,7 @@ static int g_adlib_effects = -1;      /* --adlib-effects: the AdLib driver in a 
 static audio_t *g_side_audio;
 static const char *const volume_keys[SP_KINDS] = {"speech-volume", "music-volume", "effects-volume"};
 static int g_levels[SP_KINDS] = {100, 100, 100};
+static int g_master_volume = 50;
 static char g_driver;
 
 static unsigned sound_word(unsigned offset)
@@ -3304,6 +3305,14 @@ int main(int argc, char **argv)
             else { fprintf(stderr, "--opl requires dbopl or nuked\n"); return 2; }
             i++;
         }
+        else if (!strcmp(a, "--master-volume") && v) {
+            if (!*v || strspn(v, "0123456789") != strlen(v) || strtol(v, NULL, 10) > 100) {
+                fprintf(stderr, "%s takes an integer from 0 to 100\n", a);
+                return 2;
+            }
+            g_master_volume = atoi(v);
+            i++;
+        }
         else if ((!strcmp(a, "--music-volume") || !strcmp(a, "--speech-volume") || !strcmp(a, "--effects-volume")) && v) {
             if (!*v || strspn(v, "0123456789") != strlen(v) || strtol(v, NULL, 10) > 100) {
                 fprintf(stderr, "%s takes an integer from 0 to 100\n", a);
@@ -3481,7 +3490,7 @@ int main(int argc, char **argv)
                 "             [--scale N] [--fullscreen] [--no-aspect] [--midi N] [--log FILE]\n"
                 "             [--record FILE | --no-record] [--replay FILE] [--time-us N]\n"
                 "             [--sim-hz 8|15] (D1REAL cadence; default 15 at 60000000 ips; replay restores recorded choice)\n"
-                "             [--music-volume 0..100] [--effects-volume 0..100] [--speech-volume 0..100]\n"
+                "             [--master-volume 0..100] [--music-volume 0..100] [--effects-volume 0..100] [--speech-volume 0..100]\n"
                 "             [--exit-after CLOCKS] [--opl dbopl|nuked] [--speaker realsound|pwm] [--adlib-speech dac|opl]\n"
                 "             [--audio-queue-log FILE]\n"
                 "             [--presentation original|enhanced|remastered] [--fixes original|recommended|custom] [--sound ask|adlib|roland|speaker] [--watch latest|SESSION] [--seek SECONDS]\n"
@@ -3689,7 +3698,10 @@ int main(int argc, char **argv)
 
     SDL_AudioSpec spec = { SDL_AUDIO_S16, 2, AUDIO_RATE };
     SDL_AudioStream *stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, NULL, NULL);
-    if (stream) SDL_ResumeAudioStreamDevice(stream);
+    if (stream) {
+        SDL_SetAudioStreamGain(stream, (float)g_master_volume / 100.0f);
+        SDL_ResumeAudioStreamDevice(stream);
+    }
     {   /* the log: the sound device, for reports (issue #4) */
         SDL_AudioSpec dev = { 0 }; int dev_frames = 0;
         const SDL_AudioDeviceID id = stream ? SDL_GetAudioStreamDevice(stream) : 0;
@@ -4512,9 +4524,14 @@ int main(int argc, char **argv)
                             g_set.changed_live = 0;
                             int count;
                             const setting_def *defs = settings_defs(&count);
-                            for (int j = 0; j < count; ++j)
+                            for (int j = 0; j < count; ++j) {
+                                if (!strcmp(defs[j].key, "master-volume")) {
+                                    g_master_volume = g_set.value[j];
+                                    if (stream) SDL_SetAudioStreamGain(stream, (float)g_master_volume / 100.0f);
+                                }
                                 for (int cat = 0; cat < SP_KINDS; ++cat)
                                     if (!strcmp(defs[j].key, volume_keys[cat])) g_levels[cat] = g_set.value[j];
+                            }
                             midi_levels_update(&H.parts, g_levels[SP_MUSIC], g_levels[SP_SOUND], midi_output, NULL);
                             audio_set_levels(H.audio, g_levels);
                             audio_set_levels(g_side_audio, g_levels);

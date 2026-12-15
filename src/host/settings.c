@@ -103,6 +103,7 @@ static const setting_def DEFS[] = {
     { "sim-hz",       "Game steps a sec", C_HZ,           1, 0 },
     { "opl",          "AdLib emulation",  C_OPL,          0, 0 },
     { "adlib-speech", "AdLib speech",     C_SPEECH,       0, 0 },     /* R103: dac (the default) plays the speech as a Sound Blaster would */
+    { "master-volume", "Master volume %", C_VOLUME, 50, 1 },
     { "music-volume", "Music volume %", C_VOLUME, 100, 1 },
     { "effects-volume", "Effects volume %", C_VOLUME, 100, 1 },
     { "speech-volume", "Speech volume %", C_VOLUME, 100, 1 },
@@ -175,6 +176,7 @@ const char *settings_description(const char *key)
         { "roland", "Munt plays MT-32 music using your ROMs. Windows sends MIDI to a device. Off disables Roland output." },
         { "adlib-effects", "Plays AdLib effects beside Roland music, using a separate copy of the original AdLib driver." },
         { "sim-hz", "Chooses simulation updates per second. This changes the game's update cadence, not the monitor refresh rate." },
+        { "master-volume", "Adjust overall game volume from 0 (mute) to 100 (original DOSBox level). Changes take effect immediately." },
         { "music-volume", "Adjust music from 0 (mute) to 100 (original level). Changes take effect immediately." },
         { "effects-volume", "Adjust effects from 0 (mute) to 100 (original level). Changes take effect immediately." },
         { "speech-volume", "Adjust speech from 0 (mute) to 100 (original level). Changes take effect immediately." },
@@ -242,7 +244,7 @@ static int fix_height(const settings_state *s, int index)
 
 int settings_group(const char *key)
 {
-    static const char *const audio[] = { "sound", "music-source", "sound-source", "roland", "adlib-effects", "speaker", "adlib-speech", "opl", "music-volume", "effects-volume", "speech-volume", NULL };
+    static const char *const audio[] = { "sound", "music-source", "sound-source", "roland", "adlib-effects", "speaker", "adlib-speech", "opl", "master-volume", "music-volume", "effects-volume", "speech-volume", NULL };
     static const char *const video[] = { "presentation", "scale", "fullscreen", "no-aspect", "remaster-view", "present-scale", "present-line-width", "present-age", "vsync", "low-latency", "screen-shake", "high-refresh", NULL };
     static const char *const filters[] = { "crt", "crt-scanlines", "crt-lines", "crt-beam", "crt-mask", "crt-mask-type", "crt-brightness", "crt-glow", "crt-curve", "colourblind", NULL };
     static const char *const world[] = { "draw-distance", "dot-distance", "model-detail", "far-light-size", "pick-order", "map-marker", "map-marker-size", "map-marker-angle", "map-marker-outline", "map-marker-outline-colour", NULL };
