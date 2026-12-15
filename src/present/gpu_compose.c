@@ -987,7 +987,7 @@ static void setup_pool_shutdown(void)
 static int setup_threads(void)
 {
     if (g_setup_threads >= 0) return g_setup_threads;
-    int n = SDL_GetNumLogicalCPUCores() / 2; if (n > 16) n = 16; if (n < 1) n = 1;
+    int n = SDL_GetNumLogicalCPUCores() / 2; if (n > 12) n = 12; if (n < 1) n = 1;
     { const char *e = getenv("F117_SETUP_THREADS"); if (e && atoi(e) >= 1 && atoi(e) <= 16) n = atoi(e); }   /* (R101: the pools together oversubscribe 16 cores) */
     if (getenv("F117_BIN_CHECK")) n = 1;      /* the check modes keep static counters */
     g_setup_threads = n;
