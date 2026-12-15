@@ -5,6 +5,7 @@
 #include "remaster_raster.h"
 #include "decal_faces.h"
 #include "remaster_scene.h"
+#include "remaster_eval.h"
 #include "scene_mesh.h"
 #include "band_state.h"
 #include "diagtag.h"
@@ -385,29 +386,7 @@ static int far_light_size(void)
 int remaster_live_far_light_size(void) { return far_light_size(); }
 static double far_width(const remaster_prim *p, int k0, int k1, double width)
 {
-    if (!p->shrink || !far_light_size()) return width;
-    const double z = ((double)p->v[k0].z + (double)p->v[k1].z) * 0.5;
-    const double reach = (double)((8191ll << 14) >> p->shrink);
-    if (z <= reach) return width;
-    const double w = width * reach / z;
-    return w < 1.0 ? 1.0 : w;
-}
-
-static int word_style(unsigned word, unsigned darken, unsigned *idx)
-{
-    const unsigned ah = word >> 8 & 255, al = word & 255;
-    if (ah == 0xFB) return -1;
-    if (ah == 0xFF) {
-        unsigned pixel = al;
-        if (al >= 0xA0) { const unsigned base = al & 0xF0; pixel = al >= darken + base ? al - darken : base; }
-        *idx = pixel;
-        return 0;
-    }
-    if (ah == 0xFE) { *idx = al; return 1; }
-    if (ah == 0xFD) { *idx = al; return 2; }
-    if (ah == 0xFC) { *idx = al; return 3; }
-    *idx = ah;                                       /* a colour pair: the first colour stands for it */
-    return 0;
+    return remaster_far_width(p, k0, k1, width, far_light_size());
 }
 
 /* the game's palette entry as 0xAARRGGBB; the DAC holds six bits a channel */
@@ -920,26 +899,6 @@ static struct {
     int track_depth, late_palette;
 } g_rec_par;
 
-static inline int word_colour_pal(const uint32_t palette[256], unsigned word, unsigned darken, uint32_t *out)
-{
-    const unsigned ah = word >> 8 & 255, al = word & 255;
-    if (ah == 0xFB) return 0;
-    if (ah == 0xFF) {
-        unsigned pixel = al;
-        if (al >= 0xA0) {
-            const unsigned base = al & 0xF0;
-            pixel = al >= darken + base ? al - darken : base;
-        }
-        *out = palette[pixel];
-        return 1;
-    }
-    if (ah > 0xFB) { *out = palette[al]; return 1; }
-    const uint32_t a = palette[ah], b = palette[al];
-    *out = 0xFF000000u | ((((a >> 16 & 255) + (b >> 16 & 255)) / 2) << 16) | ((((a >> 8 & 255) + (b >> 8 & 255)) / 2) << 8) |
-           (((a & 255) + (b & 255)) / 2);
-    return 1;
-}
-
 static inline gpu_trace_rec *rec_chunk_push(gpu_trace_rec **arr, size_t *n, size_t *cap, int *failed)
 {
     if (*n == *cap) {
@@ -1264,10 +1223,47 @@ static int gpu_prepare(remaster_live *r, const machine_t *m, int n, int w, int h
 #ifdef _WIN32
     const char *lines_env = getenv("F117_LINES");
     const char *spans_env = getenv("F117_RECORD_SPANS");
+    const char *hw_env = getenv("F117_HW_RASTER");
+    const char *raw_hw_off = getenv("F117_RAW_HW_OFF");
+    const int use_raw_hw = !(hw_env && *hw_env == '0') && !(raw_hw_off && *raw_hw_off == '1');
+    const remaster_prim *raw_prims = NULL;
+    uint32_t nraw_prims = 0;
     if (rec_parallel_on() && !(spans_env && *spans_env == '0') && r->done.n >= 1024 &&
         !(lines_env && !strcmp(lines_env, "old")) && !getenv("F117_FLAT_SHOW") &&
         !getenv("F117_REMASTER_PROBE") &&
-        !getenv("F117_RECORD_CHECK") && TryAcquireSRWLockExclusive(&g_rec_lock)) {
+        !getenv("F117_RECORD_CHECK")) {
+        if (use_raw_hw) {
+            const char *depth = getenv("F117_RECORD_DEPTH_BOUND");
+            g_track_depth = !(depth && *depth == '0');
+            g_depth = (record_depth){ 0 };
+            g_trace_n = 0; g_record_failed = 0; g_record_only = 1; remaster_trace_hook = gpu_trace_hook;
+            remaster_frame empty_fr; memset(&empty_fr, 0, sizeof empty_fr);
+            scene_job hdr = sj; hdr.fr = &empty_fr; hdr.stage = 1;
+            run_parts(scene_rows_part, &hdr, 1);
+            remaster_trace_hook = NULL; g_record_only = 0;
+            if (g_track_depth) {
+                int last_flat = -1; double last_scale = -1.0; double max_iz = 0.0;
+                const remaster_prim *pr = r->done.prim;
+                const size_t np = r->done.n;
+                for (size_t i = 0; i < np; i++) {
+                    if (pr[i].flat != last_flat || pr[i].inv_depth_scale != last_scale) {
+                        last_flat = pr[i].flat; last_scale = pr[i].inv_depth_scale;
+                        const int32_t nz = last_flat ? (int32_t)remaster_ground_near_z(last_scale) : 0x10000;
+                        if (nz > 0) {
+                            const double iz = (last_scale > 0.0 ? last_scale : 1.0) / nz;
+                            if (iz > max_iz) max_iz = iz;
+                        }
+                    }
+                }
+                g_depth.max_inv_z = max_iz;
+            }
+            poly_count = g_trace_n;
+            record_count = g_trace_n;
+            raw_prims = r->done.prim;
+            nraw_prims = (uint32_t)r->done.n;
+            goto rec_done;
+        }
+        if (TryAcquireSRWLockExclusive(&g_rec_lock)) {
         if (rec_par_ready()) {
             const char *depth = getenv("F117_RECORD_DEPTH_BOUND");
             g_track_depth = !(depth && *depth == '0');
@@ -1315,6 +1311,7 @@ static int gpu_prepare(remaster_live *r, const machine_t *m, int n, int w, int h
             goto rec_done;
         }
         ReleaseSRWLockExclusive(&g_rec_lock);
+        }
     }
 #endif
     line_count = record_scene(&sj, &line_recs);
@@ -1347,6 +1344,16 @@ rec_done:
     gin->x0 = (int)(r->done_window[0] * n); gin->x1 = (int)((r->done_window[2] + 1) * n);
     gin->y0 = (int)(r->done_window[1] * n); gin->y1 = (int)((r->done_window[3] + 1) * n);
     gin->complete = complete; gin->tagflags = flags;
+    if (raw_prims && nraw_prims) {
+        gin->raw_prims = raw_prims;
+        gin->nraw_prims = nraw_prims;
+        gin->raw_cx = r->done_origin[0] * (double)n + (double)xoff;
+        gin->raw_cy = r->done_origin[1] * (double)n;
+        gin->raw_sx = 256.0 * (double)n;
+        gin->raw_sy = 256.0 * (double)n;
+        gin->raw_line_w = (double)n > 1.0 ? (double)n : 1.0;
+        gin->raw_far_light_perspective = far_light_size();
+    }
     if (r->done_far.ninst > 0 && r->done_far.nvtx > 0) {
         const double max_iz = g_depth.max_inv_z > 0.0 ? g_depth.max_inv_z : 0.01;
         const float ds = (float)(1.0 / max_iz);

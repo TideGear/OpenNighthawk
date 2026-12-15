@@ -10,6 +10,7 @@
 #include "exact.h"
 #include "decal_faces.h"
 #include "square_pen.h"
+#include "remaster_eval.h"
 #include <SDL3/SDL.h>
 #include <math.h>
 #include <stddef.h>
@@ -45,7 +46,7 @@ typedef struct { ctri *t; size_t n, cap; } clist;
 
 typedef struct { void *p; size_t n, cap; } vec;     /* a growing array of bytes */
 #define HW_CHUNKS 16
-typedef struct { vec poly, line, info, point, seg; int fail, pt_x0, pt_y0, pt_x1, pt_y1, has_pt; uint32_t from, to, line_from, line_to; } hw_chunk;   /* one slice of the records' vertices, built on a setup thread (hw_begin) */
+typedef struct { vec poly, line, info, point, seg; int fail, late_palette_unsafe, pt_x0, pt_y0, pt_x1, pt_y1, has_pt; uint32_t from, to, line_from, line_to; } hw_chunk;   /* one slice of the records' vertices, built on a setup thread (hw_begin) */
 
 /* The CPU setup's lists and arrays for one picture: the classified triangles, the per-chunk lists they are merged from, the decal face list and the words packed for the upload. */
 typedef struct {
@@ -1778,6 +1779,239 @@ static int hw_band_clip(hw_band_vertex *v, int n, double w, double h)
     }
     return n;
 }
+static inline int hw_emit_poly(hw_build_ctx *x, hw_chunk *ck, const gpu_compose_in *in,
+                               int *cur, size_t *curfirst, uint32_t *prev_obj, unsigned *run_k,
+                               const double tie_tbl[64], double inv_fw2, double inv_fh2,
+                               uint32_t r_kind, uint8_t r_op, uint32_t r_value, uint32_t r_color,
+                               uint32_t r_paint_index, uint32_t r_paint_owner,
+                               const remaster_v3 *r_v, int r_n, const uint32_t *r_colors,
+                               double cx, double cy, double sx, double sy, double nz, double sc,
+                               uint32_t rec_idx, int is_raw)
+{
+    const float DS = x->DS;
+    vec *pv = &ck->poly;
+    const size_t nv0 = pv->n / sizeof(hw_vtx);
+#define HNDCX(vx) ((float)((vx) * inv_fw2 - 1.0))
+#define HNDCY(vy) ((float)(1.0 - (vy) * inv_fh2))
+    double tie_scale = 1.0;
+    const int counted = x->poly_tie && r_kind == REMASTER_T_POLYGON && r_paint_owner != 0xFFFFF7FEu && !(x->ground_ties && (r_paint_owner & 0x800u));
+    if (counted) {
+        const uint32_t obj = r_paint_owner >> 12;
+        if (*prev_obj == 0xFFFFFFFFu) {
+            *run_k = 0;
+            if (is_raw) {
+                const remaster_prim *raw = (const remaster_prim *)in->raw_prims;
+                for (uint32_t j = rec_idx; j-- > 0; ) {
+                    const remaster_prim *q = &raw[j];
+                    if (q->kind != SCENE_POLYGON || q->n < 3 || remaster_extended_water_cut(q)) continue;
+                    unsigned tmp_idx = 0;
+                    if (word_style(q->colour_word, q->darken, &tmp_idx) != 0) continue;
+                    if (!(x->poly_tie && q->owner != 0xFFFFF7FEu && !(x->ground_ties && (q->owner & 0x800u)))) continue;
+                    if ((q->owner >> 12) != obj) break;
+                    (*run_k)++;
+                }
+            } else {
+                for (uint32_t j = rec_idx; j-- > 0; ) {
+                    const gpu_trace_rec *q = trace_record_at(in, j);
+                    if (!hw_tie_counted(x, q)) continue;
+                    if ((q->paint_owner >> 12) != obj) break;
+                    (*run_k)++;
+                }
+            }
+        } else if (obj == *prev_obj) (*run_k)++;
+        else *run_k = 0;
+        if (*run_k) tie_scale = *run_k < 64 ? tie_tbl[*run_k] : pow(0.9999, (double)*run_k);
+        *prev_obj = obj;
+    }
+    float px_[40], py_[40], pd[40];
+    const double d_scale = sc * (double)DS / tie_scale;
+    int all_front = r_n >= 3 && r_n <= 40;
+    for (int k = 0; k < r_n && all_front; k++) if (r_v[k].z < nz) all_front = 0;
+    int m;
+    if (all_front) {
+        m = r_n;
+        for (int k = 0; k < m; k++) {
+            const double iz = 1.0 / (double)r_v[k].z;
+            px_[k] = HNDCX(cx + sx * (double)r_v[k].x * iz);
+            py_[k] = HNDCY(cy + sy * (double)r_v[k].y * iz);
+            pd[k] = (float)(d_scale * iz);
+        }
+    } else {
+        hw_dv c[40]; m = hw_clip(r_v, r_n, nz, c); if (m < 3) return 1;
+        for (int k = 0; k < m; k++) {
+            const double iz = 1.0 / c[k].z;
+            px_[k] = HNDCX(cx + sx * c[k].x * iz);
+            py_[k] = HNDCY(cy + sy * c[k].y * iz);
+            pd[k] = (float)(d_scale * iz);
+        }
+    }
+    float min_x = px_[0], max_x = px_[0], min_y = py_[0], max_y = py_[0];
+    for (int k = 1; k < m; k++) {
+        if (px_[k] < min_x) min_x = px_[k]; if (px_[k] > max_x) max_x = px_[k];
+        if (py_[k] < min_y) min_y = py_[k]; if (py_[k] > max_y) max_y = py_[k];
+    }
+    if (max_x < -1.0f || min_x > 1.0f || max_y < -1.0f || min_y > 1.0f) return 1;
+    int sk = HK_POLY; uint32_t own = r_kind == REMASTER_T_SHADED ? 16u | 32u : 0u, idx = r_paint_index, col0 = r_color;
+    if (in->late_palette && r_kind == REMASTER_T_POLYGON && idx == 0x0D) own |= 128u;
+    if (r_kind == REMASTER_T_POLYGON && r_paint_owner == 0xFFFFF7FEu) sk = HK_DOT;
+    if (x->ground_ties && r_kind == REMASTER_T_POLYGON && (r_paint_owner & 0x800u)) sk = HK_GROUND;
+    if (x->ground_ties && r_kind == REMASTER_T_POLYGON && sk == HK_POLY && (r_paint_owner >> 12) != 0) sk = HK_OBJ;
+    if (r_kind == REMASTER_T_LOGIC) {
+        idx = r_value & 255u;
+        if (r_op == REMASTER_STIPPLE) { sk = HK_STIP; own = 2; col0 = in->palette[r_value & 255]; }
+        else if (r_op == REMASTER_OR) { sk = HK_OR; own = 1 | (r_value == 0x80 ? 4u : 0u); }
+        else { sk = HK_AND; own = 1; }
+    }
+    if (sk != *cur) {
+        if (nv0 > *curfirst && !hw_seg_push(&ck->seg, *curfirst, nv0 - *curfirst, *cur)) { ck->fail = 1; return 0; }
+        *cur = sk; *curfirst = nv0;
+    }
+    const size_t nv_add = (size_t)(m - 2) * 3;
+    if (!vec_reserve(pv, (nv0 + nv_add) * sizeof(hw_vtx))) { ck->fail = 1; return 0; }
+    hw_vtx *out = (hw_vtx *)pv->p + nv0;
+    const uint32_t tag = r_kind == REMASTER_T_POLYGON ? r_paint_owner : 0u;
+    const float inv255 = 1.0f / 255.0f;
+    const float c0r = (float)((col0 >> 16) & 255) * inv255;
+    const float c0g = (float)((col0 >> 8) & 255) * inv255;
+    const float c0b = (float)(col0 & 255) * inv255;
+    const int shaded = r_kind == REMASTER_T_SHADED && r_colors != NULL;
+    for (int k = 1; k + 1 < m; k++) {
+        const int idxs[3] = { 0, k, k + 1 };
+        for (int q = 0; q < 3; q++) {
+            const int vi = idxs[q];
+            out->x = px_[vi]; out->y = py_[vi]; out->d = pd[vi];
+            if (shaded && vi < r_n) {
+                const uint32_t col = r_colors[vi];
+                out->c[0] = (float)((col >> 16) & 255) * inv255;
+                out->c[1] = (float)((col >> 8) & 255) * inv255;
+                out->c[2] = (float)(col & 255) * inv255;
+            } else {
+                out->c[0] = c0r; out->c[1] = c0g; out->c[2] = c0b;
+            }
+            out->c[3] = 1.0f;
+            out->idx = idx; out->own = own; out->tag = tag;
+            out++;
+        }
+    }
+#undef HNDCX
+#undef HNDCY
+    return 1;
+}
+
+static inline int hw_emit_line(hw_build_ctx *x, hw_chunk *ck, const gpu_compose_in *in,
+                               double inv_fw2, double inv_fh2,
+                               const remaster_v3 v0, const remaster_v3 v1,
+                               double cx, double cy, double sx, double sy, double nz, double sc, double bias,
+                               double r_width, uint32_t r_color, uint32_t r_paint_index, uint32_t r_paint_owner)
+{
+    const double fw = x->fw, fh = x->fh; const float DS = x->DS;
+#define HNDCX(vx) ((float)((vx) * inv_fw2 - 1.0))
+#define HNDCY(vy) ((float)(1.0 - (vy) * inv_fh2))
+    if (v0.z < nz && v1.z < nz) return 1;
+    hw_dv a = { v0.x, v0.y, v0.z }, b = { v1.x, v1.y, v1.z };
+    if (a.z < nz) { const double k = (nz - a.z) / (b.z - a.z); a = (hw_dv){ a.x + k * (b.x - a.x), a.y + k * (b.y - a.y), nz }; }
+    else if (b.z < nz) { const double k = (nz - b.z) / (a.z - b.z); b = (hw_dv){ b.x + k * (a.x - b.x), b.y + k * (a.y - b.y), nz }; }
+    const double ax = cx + sx * a.x / a.z, ay = cy + sy * a.y / a.z, bx = cx + sx * b.x / b.z, by = cy + sy * b.y / b.z;
+    double dx = bx - ax, dy = by - ay, L = sqrt(dx * dx + dy * dy); const double hwid = (r_width > 1.0 ? r_width : 1.0) * 0.5;
+    if ((ax < -hwid - 2.0 && bx < -hwid - 2.0) || (ax > fw + hwid + 2.0 && bx > fw + hwid + 2.0) ||
+        (ay < -hwid - 2.0 && by < -hwid - 2.0) || (ay > fh + hwid + 2.0 && by > fh + hwid + 2.0))
+        return 1;
+    if (L < 1e-6) { dx = 1; dy = 0; L = 1; }
+    const double nx = -dy / L * hwid, ny = dx / L * hwid, ex = dx / L * hwid, ey = dy / L * hwid;
+    const double ax0 = ax - ex, ay0 = ay - ey, bx0 = bx + ex, by0 = by + ey;
+    const double line_tol = 0.97;
+    const float da = (float)(bias * sc / a.z * DS / line_tol), db = (float)(bias * sc / b.z * DS / line_tol);
+    const uint32_t pi = r_paint_index;
+    const int is_point = x->stroke_depth && v0.x == v1.x && v0.y == v1.y && v0.z == v1.z;
+    vec *lv = is_point ? &ck->point : &ck->line;
+    uint32_t own = x->stroke_depth ? 8u | ((r_paint_owner & 0x800u) ? 64u : 0u) | (r_paint_owner & 0xFFFFF000u) : 8u;
+    if (in->late_palette && pi == 0x0D) own |= 128u;
+    const uint32_t centre = is_point ? ax >= 0 && ay >= 0 && ax < 8191 && ay < 8191 ? (uint32_t)(ax * 8.0 + 0.5) << 16 | (uint32_t)(ay * 8.0 + 0.5) : 0xFFFFFFFFu : 0u;
+    if (is_point) {
+        int x0 = (int)floor(ax - hwid - 2.0), y0 = (int)floor(ay - hwid - 2.0);
+        int x1 = (int)ceil(ax + hwid + 2.0), y1 = (int)ceil(ay + hwid + 2.0);
+        if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0;
+        if (x1 > (int)fw) x1 = (int)fw; if (y1 > (int)fh) y1 = (int)fh;
+        if (x0 < x1 && y0 < y1) {
+            if (!ck->has_pt) { ck->pt_x0 = x0; ck->pt_y0 = y0; ck->pt_x1 = x1; ck->pt_y1 = y1; ck->has_pt = 1; }
+            else { if (x0 < ck->pt_x0) ck->pt_x0 = x0; if (y0 < ck->pt_y0) ck->pt_y0 = y0; if (x1 > ck->pt_x1) ck->pt_x1 = x1; if (y1 > ck->pt_y1) ck->pt_y1 = y1; }
+        }
+    }
+    if (is_point && x->point_instances) {
+        const size_t offset = lv->n;
+        if (!vec_reserve(lv, offset + sizeof(hw_point))) { ck->fail = 1; return 0; }
+        hw_point *point = (hw_point *)((char *)lv->p + offset);
+        *point = (hw_point){ HNDCX(ax - hwid), HNDCY(ay - hwid), da, HNDCX(ax + hwid), HNDCY(ay + hwid), r_color, 0, pi, own, centre };
+        return 1;
+    }
+    const size_t line_from = lv->n;
+    const double slope = L > 1e-6 && x->stroke_depth ? ((double)db - da) / (L * L) : 0.0, slope_x = slope * dx, slope_y = slope * dy;
+    if (x->square_lines) {
+        double P[8][3]; int np = 0;
+        for (int e = 0; e < 2; e++) for (int c = 0; c < 4; c++) {
+            const double px = (e ? bx : ax) + ((c & 1) ? hwid : -hwid), py = (e ? by : ay) + ((c & 2) ? hwid : -hwid);
+            P[np][0] = px; P[np][1] = py; P[np][2] = x->stroke_depth ? da + slope_x * (px - ax) + slope_y * (py - ay) : e ? db : da; np++;
+        }
+        int idx[8]; for (int q = 0; q < 8; q++) idx[q] = q;
+        for (int q = 1; q < 8; q++) { const int v = idx[q]; int w = q - 1; while (w >= 0 && (P[idx[w]][0] > P[v][0] || (P[idx[w]][0] == P[v][0] && P[idx[w]][1] > P[v][1]))) { idx[w + 1] = idx[w]; w--; } idx[w + 1] = v; }
+        int H[16], nh = 0;
+        for (int q = 0; q < 8; q++) { while (nh >= 2 && (P[H[nh-1]][0] - P[H[nh-2]][0]) * (P[idx[q]][1] - P[H[nh-2]][1]) - (P[H[nh-1]][1] - P[H[nh-2]][1]) * (P[idx[q]][0] - P[H[nh-2]][0]) <= 0) nh--; H[nh++] = idx[q]; }
+        for (int q = 6, lo = nh + 1; q >= 0; q--) { while (nh >= lo && (P[H[nh-1]][0] - P[H[nh-2]][0]) * (P[idx[q]][1] - P[H[nh-2]][1]) - (P[H[nh-1]][1] - P[H[nh-2]][1]) * (P[idx[q]][0] - P[H[nh-2]][0]) <= 0) nh--; H[nh++] = idx[q]; }
+        nh--;
+        if (nh >= 3) {
+            const size_t nlv = line_from / sizeof(hw_vtx), nv_add = (size_t)(nh - 2) * 3;
+            if (!vec_reserve(lv, (nlv + nv_add) * sizeof(hw_vtx))) { ck->fail = 1; return 0; }
+            hw_vtx *lout = (hw_vtx *)lv->p + nlv;
+            const float inv255 = 1.0f / 255.0f;
+            const float c0r = (float)((r_color >> 16) & 255) * inv255;
+            const float c0g = (float)((r_color >> 8) & 255) * inv255;
+            const float c0b = (float)(r_color & 255) * inv255;
+            for (int q = 1; q + 1 < nh; q++) {
+                const int t3[3] = { H[0], H[q], H[q + 1] };
+                for (int v = 0; v < 3; v++) {
+                    const int vi = t3[v];
+                    lout->x = HNDCX(P[vi][0]); lout->y = HNDCY(P[vi][1]); lout->d = (float)P[vi][2];
+                    lout->c[0] = c0r; lout->c[1] = c0g; lout->c[2] = c0b; lout->c[3] = 1.0f;
+                    lout->idx = pi; lout->own = own; lout->tag = centre;
+                    lout++;
+                }
+            }
+        }
+        if (x->stroke_depth && !is_point) {
+            const size_t bytes = lv->n - line_from, at = ck->info.n;
+            if (!vec_reserve(&ck->info, at + bytes)) { ck->fail = 1; return 0; }
+            memcpy((char *)ck->info.p + at, (char *)lv->p + line_from, bytes);
+            for (hw_vtx *q = (hw_vtx *)((char *)ck->info.p + at), *end = (hw_vtx *)((char *)ck->info.p + ck->info.n); q < end; q++) { q->c[0] = (float)slope_x; q->c[1] = (float)slope_y; }
+        }
+        return 1;
+    }
+    {
+        const size_t nlv = lv->n / sizeof(hw_vtx);
+        if (!vec_reserve(lv, (nlv + 6) * sizeof(hw_vtx))) { ck->fail = 1; return 0; }
+        hw_vtx *lout = (hw_vtx *)lv->p + nlv;
+        const float inv255 = 1.0f / 255.0f;
+        const float c0r = (float)((r_color >> 16) & 255) * inv255;
+        const float c0g = (float)((r_color >> 8) & 255) * inv255;
+        const float c0b = (float)(r_color & 255) * inv255;
+        const float x_p = HNDCX(ax0 + nx), y_p = HNDCY(ay0 + ny);
+        const float x_m = HNDCX(ax0 - nx), y_m = HNDCY(ay0 - ny);
+        const float x_bp = HNDCX(bx0 + nx), y_bp = HNDCY(by0 + ny);
+        const float x_bm = HNDCX(bx0 - nx), y_bm = HNDCY(by0 - ny);
+        const hw_vtx qv[6] = {
+            { x_p, y_p, da, { c0r, c0g, c0b, 1.0f }, pi, own, 0 },
+            { x_m, y_m, da, { c0r, c0g, c0b, 1.0f }, pi, own, 0 },
+            { x_bp, y_bp, db, { c0r, c0g, c0b, 1.0f }, pi, own, 0 },
+            { x_m, y_m, da, { c0r, c0g, c0b, 1.0f }, pi, own, 0 },
+            { x_bm, y_bm, db, { c0r, c0g, c0b, 1.0f }, pi, own, 0 },
+            { x_bp, y_bp, db, { c0r, c0g, c0b, 1.0f }, pi, own, 0 },
+        };
+        memcpy(lout, qv, sizeof qv);
+    }
+#undef HNDCX
+#undef HNDCY
+    return 1;
+}
+
 /* Chunk k of the hardware path's vertex build: the polygons and logic fills of the records from..to in order (with the segments of equal kind they make), then their strokes. */
 static void hw_build_job(void *vc, int k)
 {
@@ -1785,13 +2019,123 @@ static void hw_build_job(void *vc, int k)
     const double fw = x->fw, fh = x->fh, inv_fw2 = 2.0 / fw, inv_fh2 = 2.0 / fh; const float DS = x->DS;
     static double tie_tbl[64]; static int tie_init;
     if (!tie_init) { for (int tk = 0; tk < 64; tk++) tie_tbl[tk] = pow(0.9999, (double)tk); tie_init = 1; }
-    vec *pv = &ck->poly; pv->n = 0; ck->line.n = 0; ck->info.n = 0; ck->point.n = 0; ck->seg.n = 0; ck->fail = 0; ck->has_pt = 0;
+    vec *pv = &ck->poly; pv->n = 0; ck->line.n = 0; ck->info.n = 0; ck->point.n = 0; ck->seg.n = 0; ck->fail = 0; ck->late_palette_unsafe = 0; ck->has_pt = 0;
 #define HNDCX(x) ((float)((x) * inv_fw2 - 1.0))
 #define HNDCY(y) ((float)(1.0 - (y) * inv_fh2))
 #define HSEG(hf, hc, hk) do { if ((hc) && !hw_seg_push(&ck->seg, (hf), (hc), (hk))) { ck->fail = 1; return; } } while (0)
     int cur = HK_POLY; size_t curfirst = 0;
     uint32_t prev_obj = 0xFFFFFFFFu;        /* the object of the last polygon (hw_poly_tie) */
     unsigned run_k = 0;                     /* its place in a run of one object's faces */
+    if (in->raw_prims && in->nraw_prims) {
+        if (k == 0) {
+            trace_cursor cur_hdr;
+            if (in->nrec) trace_cursor_init(&cur_hdr, in, 0);
+            for (uint32_t i = 0; i < in->nrec; i++) {
+                const gpu_trace_rec *r = trace_cursor_at(&cur_hdr, i);
+                const double cx = r->cx, cy = r->cy, sx = r->sx, sy = r->sy, nz = (double)r->near_z, sc = r->inv_depth_scale > 0 ? r->inv_depth_scale : 1.0;
+                const size_t nv0 = pv->n / sizeof(hw_vtx);
+                if (i == x->far_at) {
+                    HSEG(curfirst, nv0 - curfirst, cur);
+                    curfirst = nv0;
+                    if (!hw_seg_push(&ck->seg, 0, 0, HK_FAR)) { ck->fail = 1; return; }
+                }
+                if (r->kind == REMASTER_T_CLEAR) {
+                    const uint32_t own = 16;
+                    if (!hw_push(pv, -1, 1, 1e-6f, r->color, 0xFFFF, own, 0) || !hw_push(pv, 1, 1, 1e-6f, r->color, 0xFFFF, own, 0) || !hw_push(pv, -1, -1, 1e-6f, r->color, 0xFFFF, own, 0) ||
+                        !hw_push(pv, 1, 1, 1e-6f, r->color, 0xFFFF, own, 0) || !hw_push(pv, 1, -1, 1e-6f, r->color, 0xFFFF, own, 0) || !hw_push(pv, -1, -1, 1e-6f, r->color, 0xFFFF, own, 0)) { ck->fail = 1; return; }
+                } else if (r->kind == REMASTER_T_ZRESET) {
+                    HSEG(curfirst, nv0 - curfirst, cur); curfirst = nv0; cur = HK_POLY;
+                    if (!hw_seg_push(&ck->seg, 0, 0, HK_ZRESET)) { ck->fail = 1; return; }
+                } else if (r->kind == REMASTER_T_POLYGON || r->kind == REMASTER_T_SHADED || r->kind == REMASTER_T_LOGIC) {
+                    if (x->clip_bands && r->kind == REMASTER_T_SHADED && r->n >= 3 && r->n <= 16) {
+                        hw_band_vertex b[48]; int valid = 1;
+                        for (int bk = 0; bk < r->n; bk++) {
+                            if (r->v[bk].z < nz) { valid = 0; break; }
+                            b[bk].x = cx + sx * (double)r->v[bk].x / r->v[bk].z;
+                            b[bk].y = cy + sy * (double)r->v[bk].y / r->v[bk].z;
+                            for (int j = 0; j < 3; j++) b[bk].c[j] = (double)(r->colors[bk] >> (16 - 8 * j) & 255) / 255.0;
+                        }
+                        if (!valid) continue;
+                        const int m = hw_band_clip(b, r->n, fw, fh);
+                        if (cur != HK_POLY) { HSEG(curfirst, nv0 - curfirst, cur); cur = HK_POLY; curfirst = nv0; }
+                        for (int bk = 1; bk + 1 < m; bk++) {
+                            const int ix[3] = { 0, bk, bk + 1 };
+                            for (int j = 0; j < 3; j++) {
+                                const hw_band_vertex *v = &b[ix[j]];
+                                if (!hw_push(pv, HNDCX(v->x), HNDCY(v->y), (float)(sc / r->v[0].z * DS), 0, r->paint_index, 16 | 32, 0)) { ck->fail = 1; return; }
+                                hw_vtx *dst = (hw_vtx *)pv->p + pv->n / sizeof(hw_vtx) - 1;
+                                for (int channel = 0; channel < 3; channel++) dst->c[channel] = (float)v->c[channel];
+                            }
+                        }
+                        continue;
+                    }
+                    if (!hw_emit_poly(x, ck, in, &cur, &curfirst, &prev_obj, &run_k, tie_tbl, inv_fw2, inv_fh2,
+                                      r->kind, r->op, r->value, r->color, r->paint_index, r->paint_owner,
+                                      r->v, r->n, r->colors, cx, cy, sx, sy, nz, sc, i, 0)) return;
+                }
+            }
+            if (x->far_at == in->nrec) {
+                const size_t nv0 = pv->n / sizeof(hw_vtx);
+                HSEG(curfirst, nv0 - curfirst, cur);
+                curfirst = nv0;
+                if (!hw_seg_push(&ck->seg, 0, 0, HK_FAR)) { ck->fail = 1; return; }
+            }
+        }
+        const remaster_prim *raw = (const remaster_prim *)in->raw_prims;
+        const double cx = in->raw_cx, cy = in->raw_cy, sx = in->raw_sx, sy = in->raw_sy, line_w = in->raw_line_w;
+        const int far_persp = in->raw_far_light_perspective, late_palette = in->late_palette;
+        const uint32_t *palette = in->palette;
+        int has_cw = 0, last_ok = 0, last_style = 0;
+        uint16_t last_cw = 0; uint8_t last_dk = 0;
+        uint32_t last_col = 0; unsigned last_idx = 0;
+        for (uint32_t i = ck->from; i < ck->to; i++) {
+            const remaster_prim *pr = &raw[i];
+            const int is_poly = pr->kind == SCENE_POLYGON && pr->n >= 3;
+            const int is_line = pr->kind == SCENE_LINES || pr->kind == SCENE_DOTS;
+            if ((!is_poly && !is_line) || remaster_extended_water_cut(pr)) continue;
+            uint32_t colour; unsigned idx = 0; int style = 0;
+            if (has_cw && pr->colour_word == last_cw && pr->darken == last_dk) {
+                if (!last_ok) continue;
+                colour = last_col; style = last_style; idx = last_idx;
+            } else {
+                has_cw = 1; last_cw = pr->colour_word; last_dk = pr->darken;
+                last_ok = word_colour_pal(palette, last_cw, last_dk, &last_col);
+                if (!last_ok) continue;
+                last_style = word_style(last_cw, last_dk, &last_idx);
+                colour = last_col; style = last_style; idx = last_idx;
+            }
+            if (late_palette) {
+                const unsigned high = pr->colour_word >> 8 & 255, low = pr->colour_word & 255;
+                if ((high < 0xFB && (high == 0x0D || low == 0x0D)) || (style == 3 && is_poly)) { ck->late_palette_unsafe = 1; return; }
+            }
+            const double nz = pr->flat ? remaster_ground_near_z(pr->inv_depth_scale) : (double)0x10000;
+            const double sc = pr->inv_depth_scale > 0.0 ? pr->inv_depth_scale : 1.0;
+            if (is_poly) {
+                if (style >= 1) {
+                    const uint8_t op = (uint8_t)(style == 1 ? REMASTER_AND : style == 2 ? REMASTER_OR : REMASTER_STIPPLE);
+                    if (!hw_emit_poly(x, ck, in, &cur, &curfirst, &prev_obj, &run_k, tie_tbl, inv_fw2, inv_fh2,
+                                      REMASTER_T_LOGIC, op, idx, 0, 0, 0,
+                                      pr->v, pr->n, NULL, cx, cy, sx, sy, nz, sc, i, 1)) return;
+                } else {
+                    if (!hw_emit_poly(x, ck, in, &cur, &curfirst, &prev_obj, &run_k, tie_tbl, inv_fw2, inv_fh2,
+                                      REMASTER_T_POLYGON, 0, 0, colour, (uint16_t)idx, pr->owner,
+                                      pr->v, pr->n, NULL, cx, cy, sx, sy, nz, sc, i, 1)) return;
+                }
+            } else {
+                const int is_lines = pr->kind == SCENE_LINES;
+                const int count = is_lines ? (pr->n > 1 ? pr->n - 1 : 0) : pr->n;
+                for (int m = 0; m < count; m++) {
+                    const double w_px = is_lines ? remaster_far_width(pr, m, m + 1, line_w, far_persp)
+                                                 : remaster_far_width(pr, m, m, line_w * 1.5, far_persp);
+                    const remaster_v3 v1 = is_lines ? pr->v[m + 1] : pr->v[m];
+                    if (!hw_emit_line(x, ck, in, inv_fw2, inv_fh2, pr->v[m], v1,
+                                      cx, cy, sx, sy, nz, sc, 1.0, w_px, colour, (uint16_t)idx, pr->owner)) return;
+                }
+            }
+        }
+        HSEG(curfirst, pv->n / sizeof(hw_vtx) - curfirst, cur);
+        return;
+    }
     trace_cursor cur_poly;
     if (ck->from < ck->to) trace_cursor_init(&cur_poly, in, ck->from);
     for (uint32_t i = ck->from; i < ck->to; i++) {
@@ -2098,7 +2442,8 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
     hw_copy_ctx cc; memset(&cc, 0, sizeof cc);
     {   /* the vertices on the setup pool, in contiguous chunks of the records: the same vertices in the same order as one serial pass, merged here */
         static int serial = -1; if (serial < 0) serial = getenv("F117_HW_BUILD_SERIAL") != NULL;     /* =1: one chunk, the serial order (the check that the chunks merge to the same vertices) */
-        nch = in->nrec >= 4096 && !serial ? HW_CHUNKS : 1;
+        const uint32_t total_items = in->raw_prims && in->nraw_prims ? in->nraw_prims : in->nrec;
+        nch = total_items >= 4096 && !serial ? HW_CHUNKS : 1;
         static int clip_bands = -1;
         if (clip_bands < 0) { const char *e = getenv("F117_HW_CLIP_BANDS"); clip_bands = !(e && atoi(e) == 0); }
         hw_build_ctx bx = { in, s->hw.ch, fw, fh, DS, clip_bands, hw_ground_ties(), hw_poly_tie(), hw_square_lines(), hw_stroke_depth(), g->hw.point_instances, UINT32_MAX };
@@ -2112,7 +2457,13 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
                 bx.far_at++;
             }
         }
-        if (in->nscene > 0 && in->nscene < in->nrec) {
+        if (in->raw_prims && in->nraw_prims) {
+            for (int k = 0; k < nch; k++) {
+                s->hw.ch[k].from = (uint32_t)((uint64_t)in->nraw_prims * k / nch);
+                s->hw.ch[k].to = (uint32_t)((uint64_t)in->nraw_prims * (k + 1) / nch);
+                s->hw.ch[k].line_from = s->hw.ch[k].line_to = 0;
+            }
+        } else if (in->nscene > 0 && in->nscene < in->nrec) {
             const uint32_t nlines = in->nrec - in->nscene;
             for (int k = 0; k < nch; k++) {
                 s->hw.ch[k].from = (uint32_t)((uint64_t)in->nscene * k / nch);
@@ -2127,7 +2478,7 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
             }
         }
         pool_run(hw_build_job, &bx, nch);
-        for (int k = 0; k < nch; k++) if (s->hw.ch[k].fail) return 0;
+        for (int k = 0; k < nch; k++) if (s->hw.ch[k].fail || s->hw.ch[k].late_palette_unsafe) return 0;
         size_t base = 0;
         for (int k = 0; k < nch; k++) {
             const hw_chunk *c = &s->hw.ch[k];
@@ -2144,7 +2495,7 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
             }
             cc.base[0][k] = base; base += c->poly.n / sizeof(hw_vtx);
         }
-        if (bx.far_at == in->nrec && !hw_seg_push(&s->hw.seg, 0, 0, HK_FAR)) return 0;
+        if (!in->raw_prims && bx.far_at == in->nrec && !hw_seg_push(&s->hw.seg, 0, 0, HK_FAR)) return 0;
         size_t start[5]; start[1] = base;
         for (int list = 1; list <= 3; list++) {
             size_t at = start[list];
@@ -2419,6 +2770,7 @@ int gpu_compose_begin(gpu_compose *g, const gpu_compose_in *in)
     GS(g)->begun = 0; GS(g)->hw_used = 0; GS(g)->hw_resolved = 0; GS(g)->hw_exported = 0;
     const Uint64 t_start = SDL_GetTicksNS();
     if (hw_on() && hw_begin(g, in, t_start)) return 1;
+    if (in->raw_prims) return 0;
     lazy_fence_wait(g);      /* the previous compose on this set may still be running on the GPU (F117_GPU_LAZY_FENCE) */
 #ifdef F117_GPU_TIMESTAMPS
     gset *profile_set = GS(g);

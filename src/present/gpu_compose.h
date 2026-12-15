@@ -63,6 +63,10 @@ typedef struct {
     const gpu_far_inst *far_inst;
     uint32_t nfar_inst;
     gpu_far_proj far_proj;
+    const void *raw_prims;          /* optional remaster_prim[] for direct HW vertex build */
+    uint32_t nraw_prims;
+    double raw_cx, raw_cy, raw_sx, raw_sy, raw_line_w;
+    int raw_far_light_perspective;
 } gpu_compose_in;
 
 /* shader_dir holds gpu_bands_fast.dxil, gpu_polys.dxil, gpu_strokes.dxil, gpu_replace.dxil and gpu_present.dxil. NULL when there is no usable GPU device. */

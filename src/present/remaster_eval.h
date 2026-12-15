@@ -1,0 +1,55 @@
+/* remaster_eval.h - pure primitive colour/style/width helpers shared by remaster_live.c and gpu_compose.c. */
+#ifndef F117R_REMASTER_EVAL_H
+#define F117R_REMASTER_EVAL_H
+
+#include "remaster_scene.h"
+#include "remaster_raster.h"
+
+static inline double remaster_far_width(const remaster_prim *p, int k0, int k1, double width, int perspective)
+{
+    if (!p->shrink || !perspective) return width;
+    const double z = ((double)p->v[k0].z + (double)p->v[k1].z) * 0.5;
+    const double reach = (double)((8191ll << 14) >> p->shrink);
+    if (z <= reach) return width;
+    const double w = width * reach / z;
+    return w < 1.0 ? 1.0 : w;
+}
+
+static inline int word_style(unsigned word, unsigned darken, unsigned *idx)
+{
+    const unsigned ah = word >> 8 & 255, al = word & 255;
+    if (ah == 0xFB) return -1;
+    if (ah == 0xFF) {
+        unsigned pixel = al;
+        if (al >= 0xA0) { const unsigned base = al & 0xF0; pixel = al >= darken + base ? al - darken : base; }
+        *idx = pixel;
+        return 0;
+    }
+    if (ah == 0xFE) { *idx = al; return 1; }
+    if (ah == 0xFD) { *idx = al; return 2; }
+    if (ah == 0xFC) { *idx = al; return 3; }
+    *idx = ah;                                       /* a colour pair: the first colour stands for it */
+    return 0;
+}
+
+static inline int word_colour_pal(const uint32_t palette[256], unsigned word, unsigned darken, uint32_t *out)
+{
+    const unsigned ah = word >> 8 & 255, al = word & 255;
+    if (ah == 0xFB) return 0;
+    if (ah == 0xFF) {
+        unsigned pixel = al;
+        if (al >= 0xA0) {
+            const unsigned base = al & 0xF0;
+            pixel = al >= darken + base ? al - darken : base;
+        }
+        *out = palette[pixel];
+        return 1;
+    }
+    if (ah > 0xFB) { *out = palette[al]; return 1; }
+    const uint32_t a = palette[ah], b = palette[al];
+    *out = 0xFF000000u | ((((a >> 16 & 255) + (b >> 16 & 255)) / 2) << 16) | ((((a >> 8 & 255) + (b >> 8 & 255)) / 2) << 8) |
+           (((a & 255) + (b & 255)) / 2);
+    return 1;
+}
+
+#endif
