@@ -44,7 +44,7 @@ typedef struct {
 typedef struct { ctri *t; size_t n, cap; } clist;
 
 typedef struct { void *p; size_t n, cap; } vec;     /* a growing array of bytes */
-#define HW_CHUNKS 12
+#define HW_CHUNKS 16
 typedef struct { vec poly, line, info, point, seg; int fail, pt_x0, pt_y0, pt_x1, pt_y1, has_pt; uint32_t from, to, line_from, line_to; } hw_chunk;   /* one slice of the records' vertices, built on a setup thread (hw_begin) */
 
 /* The CPU setup's lists and arrays for one picture: the classified triangles, the per-chunk lists they are merged from, the decal face list and the words packed for the upload. */
@@ -986,8 +986,8 @@ static void setup_pool_shutdown(void)
 static int setup_threads(void)
 {
     if (g_setup_threads >= 0) return g_setup_threads;
-    int n = SDL_GetNumLogicalCPUCores() / 2; if (n > 12) n = 12; if (n < 1) n = 1;
-    { const char *e = getenv("F117_SETUP_THREADS"); if (e && atoi(e) >= 1 && atoi(e) <= 12) n = atoi(e); }   /* (R101: the pools together oversubscribe 16 cores) */
+    int n = SDL_GetNumLogicalCPUCores() / 2; if (n > 16) n = 16; if (n < 1) n = 1;
+    { const char *e = getenv("F117_SETUP_THREADS"); if (e && atoi(e) >= 1 && atoi(e) <= 16) n = atoi(e); }   /* (R101: the pools together oversubscribe 16 cores) */
     if (getenv("F117_BIN_CHECK")) n = 1;      /* the check modes keep static counters */
     g_setup_threads = n;
     return n;
@@ -1854,14 +1854,27 @@ static void hw_build_job(void *vc, int k)
                 if (run_k) tie_scale = run_k < 64 ? tie_tbl[run_k] : pow(0.9999, (double)run_k);
                 prev_obj = obj;
             }
-            hw_dv c[40]; const int m = hw_clip(r->v, r->n, nz, c); if (m < 3) continue;
             float px_[40], py_[40], pd[40];
             const double d_scale = sc * (double)DS / tie_scale;
-            for (int k = 0; k < m; k++) {
-                const double iz = 1.0 / c[k].z;
-                px_[k] = HNDCX(cx + sx * c[k].x * iz);
-                py_[k] = HNDCY(cy + sy * c[k].y * iz);
-                pd[k] = (float)(d_scale * iz);
+            int all_front = r->n >= 3 && r->n <= 40;
+            for (int k = 0; k < r->n && all_front; k++) if (r->v[k].z < nz) all_front = 0;
+            int m;
+            if (all_front) {
+                m = r->n;
+                for (int k = 0; k < m; k++) {
+                    const double iz = 1.0 / (double)r->v[k].z;
+                    px_[k] = HNDCX(cx + sx * (double)r->v[k].x * iz);
+                    py_[k] = HNDCY(cy + sy * (double)r->v[k].y * iz);
+                    pd[k] = (float)(d_scale * iz);
+                }
+            } else {
+                hw_dv c[40]; m = hw_clip(r->v, r->n, nz, c); if (m < 3) continue;
+                for (int k = 0; k < m; k++) {
+                    const double iz = 1.0 / c[k].z;
+                    px_[k] = HNDCX(cx + sx * c[k].x * iz);
+                    py_[k] = HNDCY(cy + sy * c[k].y * iz);
+                    pd[k] = (float)(d_scale * iz);
+                }
             }
             float min_x = px_[0], max_x = px_[0], min_y = py_[0], max_y = py_[0];
             for (int k = 1; k < m; k++) {

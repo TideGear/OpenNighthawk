@@ -899,7 +899,7 @@ static struct {
 static F117_TLS gpu_trace_rec *g_line_recs;
 static F117_TLS size_t g_line_cap;
 
-#define REC_CHUNKS 12
+#define REC_CHUNKS 16
 typedef struct {
     gpu_trace_rec *poly, *line;
     size_t npoly, poly_cap, nline, line_cap;
