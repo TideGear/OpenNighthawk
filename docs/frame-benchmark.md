@@ -18,7 +18,7 @@ Use a fresh directory, the replay's sound settings and an isolated copy of its i
 
 GPU timestamps need the profiling build and D3D12 bridge. Use the default single render worker path. The experimental alternating GPU sets are outside this report. For silent diagnostics set `SDL_AUDIODRIVER=dummy`, `F117_HIDDEN_WINDOW=1`, `F117_WINDOW=3840x2160` and use windowed settings.
 
-For display tests use the intended refresh mode, vsync and fullscreen. Leave fixed cadence unset. For repeatable amounts of guest work per picture, set `F117_REPLAY_FIXED_HZ=60` or `120`. This advances the guest by a fixed number of clocks per pass after seeking and changes how the host waits. The legacy fixed cadence switch still defaults to 60. With `F117_NO_VSYNC=1` this measures throughput. Sound starvation or surplus in fixed-clock runs may reflect the difference between guest and wall time.
+For display tests use the intended refresh mode, vsync and fullscreen. Leave fixed cadence unset. For repeatable amounts of guest work per picture, set `F117_REPLAY_FIXED_HZ=60` or `120`. This advances the guest by a fixed number of clocks per pass after seeking and changes how the host waits. The legacy fixed cadence switch still defaults to 60. With `F117_NO_VSYNC=1` this measures throughput. Fixed-rate replays also make the main loop wait for the collector thread at each game step, which play does not do. `F117_COLLECT_SYNC=0` removes that wait for timing; pictures then depend on timing, so leave it unset for comparisons. Sound starvation or surplus in fixed-clock runs may reflect the difference between guest and wall time.
 
 ## Report
 
