@@ -2160,6 +2160,17 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
     const hw_seg *S = (const hw_seg *)s->hw.seg.p;
     const int nseg = (int)(s->hw.seg.n / sizeof(hw_seg));
     const Uint64 t_built = SDL_GetTicksNS();
+    lazy_fence_wait(g);      /* overlap hw_build_job CPU work with the previous frame's GPU work on this set */
+#ifdef F117_GPU_TIMESTAMPS
+    if (s->profile && s->profile_pending) {
+        SDL_WaitForGPUIdle(g->dev);
+        f117_timestamp_destroy(s->profile); s->profile = NULL;
+        fprintf(stderr, "[gpu-timestamp] incomplete previous frame; profiling disabled for this set\n");
+    }
+    s->profile_frame = g_timing_frame;
+    s->profile_pending = s->profile != NULL;
+#endif
+    const Uint64 t_fence_done = SDL_GetTicksNS();
     if (!hw_ensure_tex(g, s, tw, h)) return 0;
     const Uint32 vbytes = (Uint32)(nvtx ? nvtx * sizeof(hw_vtx) : sizeof(hw_vtx));
     const Uint32 pbytes = (Uint32)(px * 4), game_bytes = (Uint32)(((size_t)w * h + 7) & ~(size_t)3);
@@ -2386,9 +2397,9 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
     {   /* F117_HW_TIMING (diagnostic): the CPU side of a hardware picture, mean of each 120 */
         static int on = -1; static double sb, sg; static unsigned n; static double nvs;
         if (on < 0) on = getenv("F117_HW_TIMING") ? (atoi(getenv("F117_HW_TIMING")) == 2 ? 2 : 1) : 0;
-        if (on && t_prepass - t_built > 8000000)   /* R101: which call a slow upload spends its time in */
+        if (on && t_prepass - t_fence_done > 8000000)   /* R101: which call a slow upload spends its time in */
             fprintf(stderr, "[hw-slow] ensure %.2f map %.2f copy %.2f acquire %.2f record %.2f (copy pass %.2f raster %.2f, slowest render pass begin %.2f at segment %d of %d; resolve %.2f export %.2f profile %.2f)\n",
-                    (double)(t_ensured - t_built) / 1e6, (double)(t_mapped - t_ensured) / 1e6, (double)(t_copied - t_mapped) / 1e6, (double)(t_acq - t_copied) / 1e6, (double)(t_prepass - t_acq) / 1e6,
+                    (double)(t_ensured - t_fence_done) / 1e6, (double)(t_mapped - t_ensured) / 1e6, (double)(t_copied - t_mapped) / 1e6, (double)(t_acq - t_copied) / 1e6, (double)(t_prepass - t_acq) / 1e6,
                     (double)(t_cpass - t_acq) / 1e6, (double)(t_ras - t_cpass) / 1e6, (double)slow_begin / 1e6, slow_k, nseg, (double)(t_res - t_ras) / 1e6, (double)(t_exp - t_res) / 1e6, (double)(t_prepass - t_exp) / 1e6);
         if (on == 2)   /* =2: every picture (R101: which part of the setup grows) */
             fprintf(stderr, "[hw-pic] build %.2f upload %.2f nvtx %zu nrec %u\n", (double)(t_built - t_start) / 1e6, (double)(t_prepass - t_built) / 1e6, nvtx, in->nrec);
@@ -2405,6 +2416,9 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
 int gpu_compose_begin(gpu_compose *g, const gpu_compose_in *in)
 {
     if (!g || !in) return 0;
+    GS(g)->begun = 0; GS(g)->hw_used = 0; GS(g)->hw_resolved = 0; GS(g)->hw_exported = 0;
+    const Uint64 t_start = SDL_GetTicksNS();
+    if (hw_on() && hw_begin(g, in, t_start)) return 1;
     lazy_fence_wait(g);      /* the previous compose on this set may still be running on the GPU (F117_GPU_LAZY_FENCE) */
 #ifdef F117_GPU_TIMESTAMPS
     gset *profile_set = GS(g);
@@ -2417,9 +2431,6 @@ int gpu_compose_begin(gpu_compose *g, const gpu_compose_in *in)
     profile_set->profile_pending = profile_set->profile != NULL;
 #endif
     faces_wait(SC(g));       /* a previous call on this set that returned early may have left the face list running */
-    GS(g)->begun = 0; GS(g)->hw_used = 0; GS(g)->hw_resolved = 0; GS(g)->hw_exported = 0;
-    const Uint64 t_start = SDL_GetTicksNS();
-    if (hw_on() && hw_begin(g, in, t_start)) return 1;
     if (in->late_palette) return 0;
     const int w = in->w, h = in->h, tw = in->tw;
     const size_t px = (size_t)tw * h;
