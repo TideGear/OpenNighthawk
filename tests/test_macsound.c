@@ -27,19 +27,19 @@ int main(int argc, char **argv)
     char path[1024];
     snprintf(path, sizeof path, "%s/322.wav", dir); write_wav(path, 1000, 11025, 192);   /* music id 36 */
     snprintf(path, sizeof path, "%s/304.wav", dir); write_wav(path, 500, 22050, 64);     /* effect id 4 */
+    snprintf(path, sizeof path, "%s/200.wav", dir); write_wav(path, 1000, 11025, 192);   /* music id 38 */
     macsound *s = macsound_load(dir, 44100);
     CHECK(s);
     CHECK(macsound_resource(36) == 322 && macsound_resource(4) == 304 && macsound_resource(21) == 0);
-    CHECK(macsound_resource(3) == 0 && macsound_resource(29) == 323 && macsound_resource(30) == 325 && macsound_resource(331) == 323);
-    CHECK(macsound_resource(31) == 0 && macsound_resource(2) == 0 && macsound_resource(32) == 307);
-    CHECK(macsound_resource(37) == 321 && macsound_resource(38) == 322 && macsound_resource(39) == 0);
-    CHECK(macsound_resource(332) == 325);                                    /* the player's aircraft hit */
+    CHECK(macsound_resource(3) == 0 && macsound_resource(29) == 323 && macsound_resource(30) == 325 && macsound_resource(31) == 323);
+    CHECK(macsound_resource(2) == 0 && macsound_resource(32) == 307);
+    CHECK(macsound_resource(37) == 321 && macsound_resource(38) == 200 && macsound_resource(39) == 0);
     CHECK(macsound_has(s, 36) && macsound_has(s, 4) && !macsound_has(s, 5) && !macsound_has(s, 37));
     CHECK(!macsound_play(s, 5));
-    /* 322.wav is 1000 samples at 11025 Hz: 4000 frames at 44100; level 192 is +64*256 */
+    /* 200.wav is 1000 samples at 11025 Hz: 4000 frames at 44100; level 192 is +64*256 */
     enum { N = 6000 };
     static int16_t out[N * 2];
-    CHECK(macsound_has(s, 38) && macsound_play(s, 38));                     /* the rescue page: 322 once */
+    CHECK(macsound_has(s, 38) && macsound_play(s, 38));                     /* the rescue page: 200 once */
     macsound_mix(s, out, N);
     CHECK(out[0] == 64 * 256 && out[1] == 64 * 256);
     CHECK(out[3999 * 2] > 16000 && out[4100 * 2] == 0);                     /* ends where the recording does */

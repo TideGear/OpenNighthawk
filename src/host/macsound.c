@@ -105,23 +105,20 @@ void macsound_free(macsound *s)
 int macsound_resource(int id)
 {
     switch (id) {
-    /* The music, by the same moment in both programs (16 Dec 2026, docs/sound-code-proof.md): END's outcome switch shows the cemetery
-     * with 37 and the rescue or TASS page with 38; the Mac's (CODE07:01A7E) shows the same pictures with 321 and 322. The awards are
-     * 36 and 322. The Mac plays 200, its title music, only on its title, credits and climb-in screens, where DOS asks for nothing. */
+    /* The owner's rule (16 Dec 2026, after hearing every clip): the Mac recording of the same sound or tune. Where the Mac plays another
+     * recording at the same moment (docs/sound-code-proof.md), the tune wins: 38 is 200, its title music, though the Mac's rescue and TASS
+     * pages play 322 again; the player's aircraft being hit (4) stays 304, though the Mac's red flash plays 325. */
     case 36: return 322;
     case 37: return 321;
-    case 38: return 322;
+    case 38: return 200;
     case 32: return 307;            /* weapon release refused: VGAME 76A5-76E2 is the Mac's CODE13:05398-053F6, which asks for 307 */
-    /* Found by the Mac program's own calls (31 October 2026, docs/sound-board.md): the weapons page's box choice (29) and placed
-     * weapon (30) are the Mac's 323 and 325 at the same moments; the flight program's bay-door key asks for 31, which main.c passes
-     * here as 331 (START's 31 is the launch animation). The DOS intro music (3, PLAYER after the logo) has no Mac recording: the
-     * owner tried all three long ones (200, 321, 322) and none is that song (1 Nov 2026), so the DOS driver plays it. */
+    /* The weapons page's box choice (29) and placed weapon (30) are the Mac's 323 and 325 at the same moments, the flight program's
+     * bay-door key (31) its 323. START asks for 31 again for its launch animation, 2.4 s of it: 323 there too (the Mac has only its title
+     * music over that movie). The DOS intro music (3) has no Mac recording: the Mac plays 200 over its own opening, another tune. */
     case 3: return 0;
     case 29: return 323;
     case 30: return 325;
-    case 331: return 323;
-    case 332: return 325;           /* the player's aircraft is hit: VGAME 761A asks for 4; the Mac's copy (CODE13:052EC) asks for nothing there but
-                                     * sets the same flag (DOS [991E]), and the red flash that follows it plays 325 (CODE11:03B64, CODE12:0651E) */
+    case 31: return 323;
     default: break;
     }
     return id >= 4 && id <= 20 ? 300 + id : 0;

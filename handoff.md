@@ -57,7 +57,7 @@ sound setup, and take the Original's picture before blaming Remastered: `D:/F117
 - `.\tools\build.cmd` from PowerShell. Set `F117_HIDDEN_WINDOW=1 SDL_AUDIODRIVER=dummy` for silent hidden game and GPU checks. The GPU gate uses SDL's normal video driver. Python is `py`.
 - Write patch scripts to a file to preserve backslashes. Encode output before opening the destination for writing.
 - A worktree needs `tools\build.cmd "-DF117R_GEN_DIR=C:/Users/Tideg/f117-recomp-local/gen"`, or the lockstep tests are not registered.
-- Sound matches by code, every platform: docs/sound-code-proof.md (16 Dec). Owner: judge the sound board.
+- Sound matches by code, every platform: docs/sound-code-proof.md (16 Dec). Board reviewed; 38 is Mac 200 by ear.
 - Do not compare the app with `F117R_NO_MATCHED=1` (translated code skips the sound hooks).
 - A matched routine sharing an entry with a drawing observer records before it declines (`tests/test_observe_order.py`).
 - Worktrees under `D:/f117-wt`, `rescue/*` branches and stashes are kept until the owner agrees to delete them. Never push `rescue/*`:
