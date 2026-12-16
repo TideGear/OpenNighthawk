@@ -864,4 +864,19 @@ stretched to 3840 x 2160: Picture detail step n is 200n lines, and the game's pi
 - 1920 x 1080, 2560 x 1600, 3440 x 1440, 5120 x 1440, 1366 x 768, 1600 x 1024, 1600 x 1200 and 1280 x 1024: the scene is drawn at the window's size (its 4:3 box in the last two).
 - 216 window resizes in one flight: no failure.
 
-Speed at full size is not measured yet.
+**Speed** (16 December, idle PC, hidden window, no vsync, two copies in flight, 120 Hz cadence, `F117_COLLECT_SYNC=0`; one run each, `bench/t4k_stretched` and
+`bench/t4k_display`; hitches are intervals over 10.42 ms in flight):
+
+| Flight | Stretched: pictures a second, hitches, longest ms | Display: the same |
+|---|---|---|
+| Runway | 228.3, 0, 7.43 | 225.5, 0, 7.01 |
+| Late | 195.0, 0, 8.19 | 196.8, 0, 8.17 |
+| Long1 | 200.4, 0, 8.64 | 204.1, 0, 7.71 |
+| Long2 | 166.2, 0, 9.02 | 167.0, 0, 8.92 |
+| Busy | 225.5, 0, 8.49 | 225.1, 0, 8.07 |
+| Airair | 182.5, 0, 9.85 | 181.1, 0, 9.67 |
+| Secret | 241.2, 0, 6.59 | 241.6, 0, 6.65 |
+| Today | 178.4, 1, 10.51 | 180.0, 0, 8.21 |
+
+No game time lost in any run. Outside that count, at the end of Secret, 176 pictures after the 3-D scene is cleared do not use the GPU's scene path: median 9.2 ms stretched,
+13.9 ms in `display` (longest 18.9). A hidden window does not show the cost of delivery: a visible run at 4K is still needed.
