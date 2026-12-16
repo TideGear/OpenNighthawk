@@ -31,16 +31,23 @@ int main(int argc, char **argv)
     CHECK(s);
     CHECK(macsound_resource(36) == 322 && macsound_resource(4) == 304 && macsound_resource(21) == 0);
     CHECK(macsound_resource(3) == 0 && macsound_resource(29) == 323 && macsound_resource(30) == 325 && macsound_resource(331) == 323);
-    CHECK(macsound_resource(31) == 0 && macsound_resource(2) == 0 && macsound_resource(32) == 0);
+    CHECK(macsound_resource(31) == 0 && macsound_resource(2) == 0 && macsound_resource(32) == 307);
+    CHECK(macsound_resource(37) == 321 && macsound_resource(38) == 322 && macsound_resource(39) == 0);
     CHECK(macsound_has(s, 36) && macsound_has(s, 4) && !macsound_has(s, 5) && !macsound_has(s, 37));
     CHECK(!macsound_play(s, 5));
     /* 322.wav is 1000 samples at 11025 Hz: 4000 frames at 44100; level 192 is +64*256 */
     enum { N = 6000 };
     static int16_t out[N * 2];
-    CHECK(macsound_play(s, 36));
+    CHECK(macsound_has(s, 38) && macsound_play(s, 38));                     /* the rescue page: 322 once */
     macsound_mix(s, out, N);
     CHECK(out[0] == 64 * 256 && out[1] == 64 * 256);
     CHECK(out[3999 * 2] > 16000 && out[4100 * 2] == 0);                     /* ends where the recording does */
+    /* the awards (36) repeat 322 until the stop, as the Mac's player does */
+    memset(out, 0, sizeof out);
+    CHECK(macsound_play(s, 36));
+    macsound_mix(s, out, N);
+    CHECK(out[3999 * 2] == 64 * 256 && out[4000 * 2] == 64 * 256 && out[(N - 1) * 2] == 64 * 256);
+    macsound_stop_all(s);
     /* two sounds add */
     memset(out, 0, sizeof out);
     CHECK(macsound_play(s, 36) && macsound_play(s, 4));

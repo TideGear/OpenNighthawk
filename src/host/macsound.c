@@ -9,7 +9,7 @@
 #define VOICES 8
 
 typedef struct { int16_t *pcm; size_t frames; } clip;    /* mono, at the mixer's rate */
-typedef struct { const clip *c; size_t pos; int res; sp_kind kind; } voice;
+typedef struct { const clip *c; size_t pos; int res; sp_kind kind; int loop; } voice;
 #define SPEECH_FIRST 1000                             /* the Mac's nine words are resources 1000 to 1008 */
 
 struct macsound {
@@ -105,9 +105,13 @@ void macsound_free(macsound *s)
 int macsound_resource(int id)
 {
     switch (id) {
+    /* The music, by the same moment in both programs (16 Dec 2026, docs/sound-code-proof.md): END's outcome switch shows the cemetery
+     * with 37 and the rescue or TASS page with 38; the Mac's (CODE07:01A7E) shows the same pictures with 321 and 322. The awards are
+     * 36 and 322. The Mac plays 200, its title music, only on its title, credits and climb-in screens, where DOS asks for nothing. */
     case 36: return 322;
     case 37: return 321;
-    case 38: return 200;
+    case 38: return 322;
+    case 32: return 307;            /* weapon release refused: VGAME 76A5-76E2 is the Mac's CODE13:05398-053F6, which asks for 307 */
     /* Found by the Mac program's own calls (31 October 2026, docs/sound-board.md): the weapons page's box choice (29) and placed
      * weapon (30) are the Mac's 323 and 325 at the same moments; the flight program's bay-door key asks for 31, which main.c passes
      * here as 331 (START's 31 is the launch animation). The DOS intro music (3, PLAYER after the logo) has no Mac recording: the
@@ -189,6 +193,7 @@ int macsound_play_tick(macsound *s, int id, unsigned tick)
     v->pos = 0;
     v->res = r;
     v->kind = id == 3 || (id >= 36 && id <= 39) ? SP_MUSIC : SP_SOUND;
+    v->loop = id == 36;             /* the Mac asks for the awards music with 2 (CODE07:02CBE): its player repeats that until the stop */
     return 1;
 }
 
@@ -209,16 +214,16 @@ void macsound_mix_levels(macsound *s, int16_t *out, size_t frames, const int lev
     for (int i = 0; i < VOICES; i++) {
         voice *v = &s->voice[i];
         if (!v->c) continue;
-        size_t n = v->c->frames - v->pos;
+        size_t n = v->loop ? frames : v->c->frames - v->pos;
         if (n > frames) n = frames;
         for (size_t k = 0; k < n; k++) {
-            const int x = v->c->pcm[v->pos + k] * levels[v->kind] / 100;
+            const int x = v->c->pcm[v->pos] * levels[v->kind] / 100;
             for (int ch = 0; ch < 2; ch++) {
                 int sum = out[2 * k + ch] + x;
                 out[2 * k + ch] = (int16_t)(sum > 32767 ? 32767 : sum < -32768 ? -32768 : sum);
             }
+            if (++v->pos >= v->c->frames && v->loop) v->pos = 0;
         }
-        v->pos += n;
         if (v->pos >= v->c->frames) memset(v, 0, sizeof *v);
     }
 }

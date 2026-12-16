@@ -884,7 +884,12 @@ static int on_exec_hook(void *user, machine_t *m, unsigned index)
     /* A request the host takes answers as the driver does: the driver's entry 1 returns its handler's result in AX, and the one
      * caller that reads it is the busy-poll (id 2: START, END and PLAYER loop `or ax, ax; jne` until the driver says 0), which is
      * never taken here. Every other call site ignores AX (checked over all of them, docs/sound-code-proof.md), so 0 is right. */
-    if (use == SP_MAC) { const int played = macsound_play_tick(g_mac, mid, m->mem[0x46C]); if (played) m->cpu.r[R_AX] = 0; return played; }
+    if (use == SP_MAC) {
+        const int played = macsound_play_tick(g_mac, mid, m->mem[0x46C]);
+        if (played) m->cpu.r[R_AX] = 0;
+        if (log_requests && played) fprintf(stderr, "[sound] id %u: Mac recording %d\n", (unsigned)id, macsound_resource(mid));
+        return played;
+    }
     /* The hybrid rule (owner): sound effects are AdLib's, music is Roland's. Ids 4 to 35 are the effects (flight, the front end's picks
      * and marks, the weapons page); id 0 (stop) reaches both drivers; the busy-poll (2), the music (3, 36 to 39), the release (40) and
      * the speech (41 to 45) stay with the driver that is loaded. */

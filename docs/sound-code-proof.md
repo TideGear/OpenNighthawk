@@ -6,6 +6,41 @@ Claims about the DOS sound drivers and the host's hybrid sound that were checked
 
 The game asks a sound driver by a far call to its entry 1 with the id on the stack. In `ASOUND.117` (AdLib), `RSOUND.117` (Roland) and `ISOUND.117` (PC speaker) entry 1 is the same routine: ignore ids above 2Dh, otherwise `call cs:[bx + table]` into a 46-entry table of handlers. `py tools/sound_id_proof.py --data DIR --md docs/sound-id-table.md` reads the table from each file and lists the handler of each id 0 to 45 (`docs/sound-id-table.md`). Proved: every id has its own handler in all three drivers; the PC speaker's id 39 is a bare return. Not proved: that the three drivers' handlers sound alike.
 
+## Every sound, platform by platform (audit of 16 December 2026)
+
+Each DOS request was paired with the Mac request made at the same moment in the two programs: the same condition, the same state change and the same neighbouring work. DOS addresses are image offsets; Mac addresses are `CODEnn:offset` in the 2.3.2 program. Sound Blaster has no driver of its own: it is a branch in `ASOUND.117` (`09F2`, taken when SETUP's answer makes `[17F2]` 1 or 2) that sends the speech to the card; its music and effects are the AdLib ones. The three DOS drivers share one id numbering, so one request is the same event on all of them.
+
+On the Mac every request goes to `CODE03:361A` with the id and a second value; flight requests pass a gate (`CODE13:1184`) with the rule of the DOS one (VGAME `D3F9`). The id is used directly as the `snd ` resource number, so an id with no resource is silent. A second value of 2 repeats the sound until it is stopped (`CODE03:370A`).
+
+| DOS id | moment | DOS call sites | Mac | Mac call sites |
+|---|---|---|---|---|
+| 3 | intro after the logo | PLAYER | none | the Mac has no such request |
+| 4 to 20 | flight effects | VGAME, through the gate | 304 to 320 (300 + id) | e.g. 10: `2B14` = `CODE12:34FE`; 14: `2992` = `CODE12:32EE`; 17: `203D` = `CODE12:2616`; 18: `A741` = `CODE10:172C`; 19: `C988` = `CODE13:0376`; 20 with 5 (ejection): `CD04` = `CODE13:08D0` |
+| 23 | engine note from the airspeed | VGAME `2805` | none | |
+| 24, 25 | engine on, off | VGAME `D41F` | 311 then loop 500; 312 | `CODE13:11BE`; loop started at `CODE03:39A8` |
+| 26, 33, 34, 35 | front-end waits, typing, refusal, cancel | START, END | none | |
+| 27, 28 | option highlight, map marks | START, END | asked for as 27 and 28, which have no resource: silent | |
+| 29 | weapons page, a box is chosen | START | 323 | `CODE05:10B0` |
+| 30 | weapons page, a weapon is placed | START | 325 | `CODE05:0F76` |
+| 31 in START | launch animation | START `0448` | none (its launch screen only starts and stops music 200) | |
+| 31 in VGAME | bay doors | `C9AE` | 323 | `CODE13:03B2`; same refusal flag (DOS `[3664]` bit 4) |
+| 32 | weapon release refused | `76A5` to `76E2` | 307 | `CODE13:5398` to `53F6` |
+| 36 | awards music | END | 322, repeated | `CODE07:2CBE` |
+| 37 | killed: the cemetery picture | END `0010` | 321 | `CODE07:1A7E` |
+| 38 | rescued, or captured (TASS page) | END `0010` | 322 | `CODE07:1A7E` |
+| 39 | landed | END `0010` | none | the Mac's landed arm asks for nothing |
+| 41 to 45 | radio calls | VGAME `3DEA`, `3DFF`, `40B5`, `4250`, `4377` | the same words, 1000 to 1008 | `CODE05:60FA` and its five callers |
+
+**What this corrected in the host** (`src/host/macsound.c`): 38 played the Mac's 200 (a match by ear) and now plays 322; the awards music now repeats until the game stops it; 32 had no recording and now plays 307. Checked with `tests/test_macsound.c`, and in replayed flights with `F117_SOUND_LOG`, where each request taken names its recording (37 was requested and taken in a replayed debrief; 32, 36 and 38 have been checked only by the unit test). Nobody has listened to the new matches.
+
+**Recordings with no DOS moment.** 200 is the Mac's title music, played on its title, credits and climb-in screens, where DOS asks for nothing. 324 (hangar door) plays once, with a wipe that opens the first picture of a flight (`CODE12:53CE` to `4D96`). The Mac also plays 307 when the countermeasures are empty (`CODE13:6874`), where DOS is silent. The host plays none of these three.
+
+**The engine is the one sound where the two designs differ.** DOS re-tunes the engine note to the airspeed every frame; the Mac plays a spool-up, a fixed loop and a spool-down. The host keeps the DOS engine.
+
+**The same tunes.** The note streams of the DOS drivers' music were compared: AdLib and Roland play the same tune in the same key for 3, 36, 37, 38 and 39 (each id's best match is itself), and the PC speaker the same for 3, 36 and 37. For 38 the PC speaker's score is low; its opening notes and timing are the same. The PC speaker has no 39. Against the Mac, 322 matches 36 (0.64 AdLib, 0.68 Roland) and 321 matches 37 (0.79, 0.83). 322 is therefore the Mac's awards tune used again for 38, not DOS 38's own tune.
+
+**Defect of the original found here:** the PC speaker's engine note ignores the airspeed ([bugs.md](bugs.md) D104).
+
 ## The driver's answer is read only by the busy-poll
 
 Every DOS call site of the sound thunks (60 of them, `tools/sound_dos_calls.py`) was followed to see whether the caller uses AX after the call (`tools/sound_call_returns.py`). Only the three id 2 polls read it (START `30BF`, END `161A`, PLAYER `01D4`: `or ax, ax; jne` until the driver says 0). So a request the host takes itself (a Mac recording, a sound played by the AdLib driver beside Roland) answers AX = 0 and the game cannot tell; the host never takes id 2, which once froze START.

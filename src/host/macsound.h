@@ -17,7 +17,7 @@ macsound *macsound_load(const char *dir, int rate);
 void macsound_free(macsound *s);
 
 /* The resource that stands for DOS sound id `id`, or 0 for none: 300 + id for the effects the Mac port numbers that
- * way; 322, 321 and 200 for the music ids 36, 37 and 38 (matched by ear, docs/sound-board.md). */
+ * way; 322, 321 and 322 for the music ids 36, 37 and 38 (by the two programs' code, docs/sound-code-proof.md). */
 int macsound_resource(int id);
 
 /* The radio calls, ids 41 to 45, from the driver's own code (ISOUND.117, `docs/sound-code-proof.md`): each is a list of sample ranges of

@@ -51,7 +51,7 @@ the matched table.
 | 31 | START launch animation (`0448`); VGAME 8 key (bay doors) |
 | 32 | VGAME `7663`, release the selected store: refused on the ground or at 80h over a flagged target |
 | 33 | START pilot options: a typed character |
-| 34 | START weapons page: the choice is refused (the slot already holds it) |
+| 34 | START weapons page: the choice is refused (the slot holds the Special Equipment container, item 12h, which the sortie needs; `09C4`) |
 | 35 | cancel (START wait-for-press, END) |
 | 36, 37, 38, 39 | END: awards, debrief picture, report picture, landed screen (music) |
 | 40 | VGAME exit: release the sound buffer (a driver command, not a sound) |
@@ -61,18 +61,21 @@ the matched table.
 ## The Macintosh column
 
 The Mac port kept the DOS effect ids and added 300 (DOS `0x04` to `0x14` are Mac resources 304 to 320). All 33 Mac `snd `
-resources are decoded to WAV in a private folder. Matches by caller (the Mac code asks through `jsr $54a`; the disassembly
+resources are decoded to WAV in a private folder. The full table for every platform is in
+[sound-code-proof.md](sound-code-proof.md) (audit of 16 December 2026). Matches by caller (the Mac code asks through `jsr $54a`; the disassembly
 is in the private `mac-extract/dis`, not in the repository):
 
 - **Mac 323 (bay door):** the key command at `CODE13:03B2` refuses on its own flag, flips its bay-door word and asks for
-  323, the shape of VGAME `C9AE` (8 key: refuse if `[3664]` bit 4, flip `[E58A]`, ask for 31). The two guard flags are not
-  proved to be the same thing, nor that the Mac command is the 8 key. The Mac also asks for 323 when one of four items
+  323, the shape of VGAME `C9AE` (8 key: refuse if `[3664]` bit 4, flip `[E58A]`, ask for 31). The guard flags are the same word: the
+  countermeasure code of both programs tests its bit 6 in the same way. The Mac also asks for 323 when one of four items
   (codes 100 to 103) is chosen on its weapons page, where DOS asks for 29.
 - **Mac 325 (impact):** a list click on the Mac weapons page (`CODE05:0F52`), where DOS asks for 30.
-- **Mac 324 (hangar door):** a door-wipe animation (`CODE12:4D96`) asks for it the first time a four-box screen is shown. No
-  code ties it to DOS 31 (the launch animation), and DOS plays nothing on entering its weapons page. Unproven.
+- **Mac 324 (hangar door):** a wipe that opens from the centre (`CODE12:4D96`) asks for it once, on the first picture of a flight. DOS
+  has no such moment, so it stands for no DOS id.
+- **Mac 307 (the DOS effect 7):** also what the Mac asks for when a weapon release is refused, DOS 32.
 - **Mac 500:** the engine loop the player starts for request 311 (spool up) and stops for 312.
-- **Music:** Mac 322, 321 and 200 are DOS 36, 37 and 38 (by ear). The Mac asks for its own ids 27 and 28 with no recording
+- **Music:** Mac 322 is DOS 36 (awards, repeated) and 38 (rescue and TASS pages); Mac 321 is DOS 37 (killed). Mac 200 is its
+  title music and stands for no DOS id (it was matched to 38 by ear until 16 December). The Mac asks for its own ids 27 and 28 with no recording
   among those extracted. DOS 34 (refusal) has no Mac counterpart found.
 - **Speech:** the Mac has the nine words as separate recordings (1000 to 1008). The DOS phrases (ids 41 to 45) are lists of stretches of SPEECH.117 whose edges are those words' edges (docs/sound-code-proof.md), so the host plays the words of each call in order when a Mac recording directory is given.
 
@@ -123,7 +126,7 @@ speech as OPL writes. The same detector gives the subtitle text.
 
 - `src/host/soundpolicy.c`: chooses a source per kind from what is available, with an override.
 - `src/host/macsound.c`: loads `NNN.wav` Mac recordings, resamples, maps game ids to resources (effects 4 to 20 as 300 + id;
-  music 36, 37, 38 as 322, 321, 200), mixes them over the DOS driver's output.
+  music 36, 37, 38 as 322, 321, 322; 32 as 307), mixes them over the DOS driver's output.
 - `machine_hooks.exec` (`src/machine`, one comparison beside the existing `trap_on` check in `pc.c`): when execution reaches
   the game's far call into the sound driver, the host may play the recording and make the call return at once, so the DOS
   driver never sees the request.

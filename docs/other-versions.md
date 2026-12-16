@@ -35,7 +35,7 @@ code 248,520 bytes against 252,860). Addresses below are 2.3.2 unless marked 2.1
   door and impact), the engine loop (500), three pieces of music (title, death and good mission;
   resources 200, 321 and 322) and nine speech words (1000-1008) that the game chains into phrases.
   The port kept the DOS effect ids and added 300: DOS ids `0x04`-`0x14` are resources 304-320, checked
-  against 13 ids of independently known meaning. The music is DOS ids 36 to 38 (resources 322, 321 and 200, by ear).
+  against 13 ids of independently known meaning. By the two programs' code, 322 is DOS music 36 and 38, 321 is 37, and 200 (title) has no DOS id.
   The bay door (323) goes with DOS 31 and 29, the impact (325) with 30; the engine loop (500) is request 311/312. These
   recordings are a column of the [sound board](sound-board.md), which has the evidence, and feed hybrid sound.
 - **Data.** The world data is byte-identical to DOS, so the two differ in presentation and code.

@@ -75,6 +75,7 @@ Status values:
 | D34 | Confirmed | VGAME | Destroyed-object table has no bound; long missions corrupt state | `--fix D34` |
 | D35 | Closed: not reproduced | DOS startup | Historical fast-machine startup failure; cause unconfirmed | - |
 | D36 | Closed: not reproduced | RSOUND.117 / Roland | Historical missing engine sound; not reproduced on available MT-32 ROMs | - |
+| D104 | Confirmed, no fix built | ISOUND.117 | The PC speaker's engine note ignores the airspeed | - |
 | Q7 | Confirmed | VGAME | Zoomed views use the frustum limit instead of object distance for detail and far clipping | `--fix Q7` |
 | Q11 | Retired (1 Nov 2026): not a defect | VGAME | Model range checks keep the low word of 32-bit offsets; the original relies on it for the two jets parked beside the Siconella tower | - (see Closed) |
 | Q12 | Confirmed | VGAME | The cannon's ground test is called with no argument and reads a stale stack word instead of the unit hit | `--fix Q12` |
@@ -644,6 +645,17 @@ Status values:
   gap even if our engines agree.
 - **Detail.** Reimp catalogue:1408-1426. Evidence and commands:
   [Closed historical reports](#closed-historical-reports).
+
+### D104. The PC speaker's engine note ignores the airspeed
+
+- **The original.** VGAME sends request 17h every frame with the airspeed in knots pushed before the id (`0x02802`). The AdLib and
+  Roland handlers (`ASOUND.117` `cs:03D5`, `RSOUND.117` `cs:124C`) read the airspeed from `[BP+8]`. The PC speaker's
+  (`ISOUND.117` `cs:06D4`, image `0x2094`) reads `[BP+6]`, which is the id, so it stores 23 (17h) as the speed every time. Its own
+  limit of 02BCh (700 knots) shows that the speed was meant. All three entries set up the same frame.
+- **Seen.** In a recompiled training flight with the PC speaker, the driver's speed word (`[0250]`) was 23 at
+  clock 2,400,000,000 (0 knots) and at 2,500,000,000 (176 knots).
+- **Effect.** The engine note never changes with speed and does not stop when the aircraft stands still.
+- **Fix.** None built. It would be one byte of `ISOUND.117`: `06` to `08` at code offset `0x06D6`.
 
 ### D36. Later MT-32s play no engine sound (reported)
 
