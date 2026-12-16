@@ -61,7 +61,7 @@ void rerun_list_free(rerun_list *l)
 
 static F117_TLS rerun_list *g_out;
 static F117_TLS int g_done;            /* the frame closed: a phase after the present */
-static int g_end_at_present;
+static F117_TLS int g_end_at_present;   /* per copy: with two copies in flight the other one's must not clear it (a copy at a blocking hold then ran to its limit, 25 ms, and was dropped) */
 static rerun_collector g_collector;
 
 static void append(char kind, uint64_t icount, const int32_t *v, int n)
@@ -133,7 +133,7 @@ static void on_phase(void *u, uint64_t icount) { (void)u; append('P', icount, NU
 /* the same records the presentation's feed asks for (drawfeed.c), without page dumps */
 static const f117_observer g_copy_obs = { .user = NULL, .frame_phase = on_phase, .vertex = on_vertex, .prim = on_prim,
                                           .sources = 1, .hud = 1, .bands = 1 };
-static f117_observer g_copy_audit_obs;
+static F117_TLS f117_observer g_copy_audit_obs;
 
 /* ---- the copy -------------------------------------------------------------- */
 
@@ -1644,7 +1644,7 @@ static int far_scenery_body(machine_t *m)
          * 7B28 to 7DFF, the part angle words from [7D4E]) and outside every model bank they read. Else no overlap. */
         unsigned clear = 0; uint32_t lo = 0xFFFFFFFFu, hi = 0;          /* distinct bytes: the loop clears each once, later picks of it find the bit clear */
         uint16_t distinct[257];
-        static uint32_t stamp[32768], gen;                               /* the byte depends on the model word only: each looked at once a copy */
+        static F117_TLS uint32_t stamp[32768], gen;                               /* the byte depends on the model word only: each looked at once a copy */
         if (++gen == 0) { memset(stamp, 0, sizeof stamp); gen = 1; }
         for (size_t k = 0; k < npick; k++) {
             if (picks[k].own || !picks[k].defers) continue;
@@ -1960,9 +1960,9 @@ static F117_TLS int g_air_k = -1, g_air_done; static int g_air_pct = 100;
 /* R41/R42 groundwork (F117_WIDE_AIR_PROBE=1, diagnostic): the game's own matrix is left alone and, at the return of the aircraft loop's call of 0xB5DC (9BDF),
  * the point's true camera-space x', y', z' and screen position are computed from the unwidened matrix and compared with what the routine stored in [4A10]/[4A18]. */
 static F117_TLS int g_air_ret_k = -1;
-static int16_t g_air_orig[3][3];       /* the matrix words as the game left them, [vector component][axis] (B082 + 6c + 2a) */
+static F117_TLS int16_t g_air_orig[3][3];       /* the matrix words as the game left them, [vector component][axis] (B082 + 6c + 2a) */
 static F117_TLS int16_t g_air_r[3][3], g_air_w[3][3];   /* F117_WIDE_DOTS: this frame's matrix divided by the reach only, and also with the x row widened */
-static int16_t g_air_ow[3][3];                 /* F117_WIDE_DOTS: the game's own matrix with only the x row widened (a model of a caller without the reach) */
+static F117_TLS int16_t g_air_ow[3][3];                 /* F117_WIDE_DOTS: the game's own matrix with only the x row widened (a model of a caller without the reach) */
 /* The offset 0xB5DC turns into the body frame: ([C0D0] - x, (alt - [2DF4]) >> 5, y - [C0DE]) as B792 pairs them with the matrix's rows, in the
  * outside view ([C0A6] bit 7) less the camera's own offset, the 32-bit [BA3C] - [B2B4], [B788] - [2DF4] and [C056] - [B77E], each >> 5 (0x0EF74). */
 static void air_vector(machine_t *m,uint16_t ds, int16_t x, int16_t y, int16_t alt, int16_t v[3])
@@ -1987,7 +1987,7 @@ static void air_camera_offset(machine_t *m, uint16_t ds, int cam[3])
     cam[0] = -v[0]; cam[1] = -v[1]; cam[2] = -v[2];
 }
 static int g_air_dots = -1;              /* F117_WIDE_DOTS (default on, 0 disables): per-call matrix (true placement for dots) and margin dots (R41/R42) */
-static int g_air_last_model;             /* F117_WIDE_DOTS: the last 0xB5DC call goes on to draw a 3D model (widened matrix) */
+static F117_TLS int g_air_last_model;             /* F117_WIDE_DOTS: the last 0xB5DC call goes on to draw a 3D model (widened matrix) */
 static int16_t air_fixmul(int16_t a, int16_t b)      /* VGAME 104E:0000: (a * b) shifted right 14, rounded by the next bit, then the sums are 32-bit in B792 */
 {
     const int32_t q = (int32_t)a * (int32_t)b;
@@ -3771,7 +3771,7 @@ static struct {
     void *pending, *fix_pending, *fix_after, *cpend, *cfix;
     rerun_list *out;
     int done, blocked, proj_k, walk_k, air_k, air_ret_k, probe_label_k, probe_marker_k;
-    int job_running, job_began, job_ok, job_check;
+    int job_running, job_began, job_ok, job_check, end_at_present;
     rerun_list *job_out;
     const machine_t *job_real_machine;
     uint64_t job_start, job_limit, job_a_icount;
@@ -3793,7 +3793,7 @@ static DWORD WINAPI copy_thread_main(LPVOID u)
         g_job.running = g_thr_ctx.job_running; g_job.began = g_thr_ctx.job_began; g_job.ok = g_thr_ctx.job_ok; g_job.check = g_thr_ctx.job_check;
         g_job.out = g_thr_ctx.job_out; g_job.real_machine = g_thr_ctx.job_real_machine;
         g_job.start = g_thr_ctx.job_start; g_job.limit = g_thr_ctx.job_limit; g_job.a_icount = g_thr_ctx.job_a_icount;
-        g_job.marker_next_exec = g_thr_ctx.job_marker_next_exec;
+        g_job.marker_next_exec = g_thr_ctx.job_marker_next_exec; g_end_at_present = g_thr_ctx.end_at_present;
         rerun_step_run(~0ull);
         g_thr_ctx.done = g_done; g_thr_ctx.blocked = g_blocked;
         g_thr_ctx.job_running = g_job.running; g_thr_ctx.job_began = g_job.began; g_thr_ctx.job_ok = g_job.ok;
@@ -3831,7 +3831,7 @@ int rerun_step_scene(uint64_t budget_ns)
                 g_thr_ctx.job_running = g_job.running; g_thr_ctx.job_began = g_job.began; g_thr_ctx.job_ok = g_job.ok; g_thr_ctx.job_check = g_job.check;
                 g_thr_ctx.job_out = g_job.out; g_thr_ctx.job_real_machine = g_job.real_machine;
                 g_thr_ctx.job_start = g_job.start; g_thr_ctx.job_limit = g_job.limit; g_thr_ctx.job_a_icount = g_job.a_icount;
-                g_thr_ctx.job_marker_next_exec = g_job.marker_next_exec;
+                g_thr_ctx.job_marker_next_exec = g_job.marker_next_exec; g_thr_ctx.end_at_present = g_end_at_present;
                 g_thr_started = 1; g_thr_done = 0; ResetEvent(g_thr_fin); SetEvent(g_thr_go);
             }
             if (budget_ns == ~0ull) WaitForSingleObject(g_thr_fin, INFINITE);

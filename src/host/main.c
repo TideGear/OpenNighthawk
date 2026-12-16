@@ -646,6 +646,10 @@ static sidecar_t *g_side;
 static int g_hook_flight;               /* the loaded program is the flight program: its sound 31 is the bay doors, not START's launch animation */
 static int g_vgame_start_hold;          /* R53: hold the last loading screen after VGAME.EXE loads until the first widescreen Remastered picture is ready */
 static uint64_t g_vgame_start_icount;
+/* High refresh: two copy threads take turns over three record lists and scene instances, and each builds its model templates and buffers on its first copy
+ * (14 to 27 ms each, measured). The hold lasts until every pairing has run once, so none of those first copies is a late picture in the flight. */
+#define START_COPIES_WARM 6
+static int g_start_copies;              /* render copies shown to the hold since the flight program loaded */
 /* The flight program's first step is drawn before its state is set up (heading 000, the wrong weapon, the panel's top
  * missing): the original shows it for about 50 ms. The hold lasts until the picture has none of it. */
 static int vgame_start_ready(uint64_t older, uint64_t newer, double t)
@@ -2543,7 +2547,7 @@ static void app_module_load(void *user, machine_t *m, const char *name, const ui
         g_setup_hide = 0;
         g_setup_running = !SDL_strcasecmp(name, "SETUP.EXE");
         g_setup_yn = 0;
-        g_vgame_start_hold = g_hook_flight;
+        g_vgame_start_hold = g_hook_flight; g_start_copies = 0;
         g_vgame_start_icount = m->cpu.icount;
         if (g_mac || g_side || g_subtitles) {                                  /* each program's sound stub: a far jump slot the driver patches */
             static const struct { const char *name; uint16_t seg, ip; } slot[] = {
@@ -5185,6 +5189,7 @@ int main(int argc, char **argv)
                     shown_copy = g_pw.copy_ns;
                     if (got) {
                         flight_copy = g_live.shown_copy;
+                        if (g_vgame_start_hold && flight_copy) g_start_copies++;
                         memcpy(H.frame.vram, g_pw.frame.vram, sizeof H.frame.vram);
                         memcpy(H.frame.dac, g_pw.frame.dac, sizeof H.frame.dac);
                         H.frame.text = g_pw.frame.text;
@@ -5595,7 +5600,8 @@ int main(int argc, char **argv)
             /* Extra scenery belongs to the render copy. The live scene can make
              * a valid wide picture before the first copy is available. */
             const int hold_ready = !want_start_hold || (vgame_start_ready(older, newer, t_shown) &&
-                                                        (flight_copy || draw_distance_units(g_draw_choice) == 0));
+                                                        ((flight_copy && (!g_ca2.on || g_start_copies >= START_COPIES_WARM)) ||
+                                                         draw_distance_units(g_draw_choice) == 0));
             if (wide_ready && hold_ready) {
                 g_vgame_start_hold = 0;
                 show = g_wshow ? g_wshow : g_wtex; w = g_ww; h = g_wh; wide = 1;
