@@ -7,6 +7,7 @@ typedef struct mt32 mt32_t;
 mt32_t *mt32_create(const char *control, const char *pcm, unsigned rate,
                     char *error, size_t error_size);
 void mt32_destroy(mt32_t *s);
+extern void (*mt32_note_to)(const char *text);   /* the MT-32 display messages (from the thread that sends the music); NULL = stdout */
 int mt32_message(mt32_t *s, const uint8_t *msg, size_t len);
 int mt32_byte(mt32_t *s, uint8_t byte);
 void mt32_render(mt32_t *s, int16_t *stereo, unsigned frames);

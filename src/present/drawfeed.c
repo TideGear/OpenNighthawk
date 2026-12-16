@@ -355,12 +355,13 @@ static const uint8_t *draw_recs_ex(drawlive *r, const drawlive_step *skel, const
         else if (skel->prehud_from >= 0 && skel->prehud_from <= from) from = skel->prehud_from;   /* R54: where the snapshot was taken */
         else use_pre = 0;
     }
-    drawlist_copy(&r->scratch, use_pre ? &skel->prehud : &skel->start);
+    drawlist_copy_deferred(&r->scratch, use_pre ? &skel->prehud : &skel->start);
     hires *h = NULL;
     if (r->scale) { memcpy(r->scratch_hr, use_pre ? skel->prehud_hires : skel->start_hires, sizeof *r->scratch_hr); h = r->scratch_hr; }
     if (!use_pre) from = 0;
     for (int i = from; i < nrec; i++) feed(&r->scratch, h, rec[i].kind, rec[i].v, rec[i].n);
     drawlist_page *disp = (drawlist_page *)drawlist_get(&r->scratch, 0xA000);
+    drawlist_defer_end(&r->scratch);
     if (!disp || disp->size < 64000) return NULL;
     if (r->scale) {
         if (r->inter_hi && disp->hi && disp->n == r->scale) {

@@ -168,4 +168,9 @@ void rerun_hud_marker_project(const machine_t *m); /* read-only live B5DC watch 
  * Live and speculative projection contexts remain separate across slices. */
 int rerun_hud_marker_record(const machine_t *m, const int32_t line[7], int32_t out[INTERP_MARKER_WORDS]);
 
+/* A message the drawing code may print in the middle of a flight: to `rerun_note_to` when the host set it (a thread of its own writes it,
+ * so a slow disk does not hold up the picture, R101), else to stderr. */
+extern void (*rerun_note_to)(const char *text);
+void rerun_note(const char *fmt, ...);
+
 #endif

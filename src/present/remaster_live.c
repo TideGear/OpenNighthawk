@@ -2212,7 +2212,7 @@ int remaster_live_native(remaster_live *r, machine_t *m, const void *spec)
     if (t < r->ntmpl) { tb = r->tmpl[t].bytes; tparts = r->tmpl[t].parts; }
     else {
         const int mi = multi_find(r, m, n->bank, n->model, translation);
-        if (mi < 0) { if (timing) no_template++; r->native_missed++; { static int shown; if (shown++ < 6) fprintf(stderr, "[native] no template for bank %04X model %u (%u templates)\n", (unsigned)n->bank, (unsigned)n->model, r->ntmpl); } return 0; }
+        if (mi < 0) { if (timing) no_template++; r->native_missed++; { static int shown; if (shown++ < 6) rerun_note("[native] no template for bank %04X model %u (%u templates)\n", (unsigned)n->bank, (unsigned)n->model, r->ntmpl); } return 0; }
         if (!multi_fresh(r, mi, m->mem + ((uint32_t)ds << 4))) { if (timing) stale++; r->native_missed++; return 0; }
         tb = r->mtmpl[mi].bytes; tparts = r->mtmpl[mi].parts; toff = r->mtmpl[mi].off;
     }
@@ -2227,7 +2227,7 @@ int remaster_live_native(remaster_live *r, machine_t *m, const void *spec)
         if (timing) stale++;
         r->native_missed++;
         static int shown2;
-        if (shown2++ < 6) fprintf(stderr, "[native] template stale for bank %04X model %u: matrix %s, light %s\n", (unsigned)n->bank, (unsigned)n->model, matrix_same ? "same" : "differs", light_same ? "same" : "differs");
+        if (shown2++ < 6) rerun_note("[native] template stale for bank %04X model %u: matrix %s, light %s\n", (unsigned)n->bank, (unsigned)n->model, matrix_same ? "same" : "differs", light_same ? "same" : "differs");
         return 0;
     }
     static int check = -1, range_cull = -1;

@@ -11,6 +11,7 @@ extern unsigned g_decl[6];     /* remaster_live.c: why the native batch declined
 #include "../fixes/fixes.h"
 
 #include <math.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -146,6 +147,18 @@ static F117_TLS machine_t g_before;
 static F117_TLS uint8_t *g_before_mem;
 static F117_TLS int g_blocked;
 
+void (*rerun_note_to)(const char *text);
+void rerun_note(const char *fmt, ...)
+{
+    char text[320];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(text, sizeof text, fmt, ap);
+    va_end(ap);
+    if (rerun_note_to) rerun_note_to(text);
+    else fputs(text, stderr);
+}
+
 /* No DOS operation, including a chained call to its native stub, may touch
  * the host from a speculative draw. BIOS/device operations use the copy. */
 static int copy_int(cpu_t *c, uint8_t vec)
@@ -156,7 +169,7 @@ static int copy_int(cpu_t *c, uint8_t vec)
         const unsigned ah = c->r[R_AX] >> 8;
         if (vec != 0x20 && (ah == 0x0B || ah == 0x2C)) return dos_int_hook(c, vec);
         static int reports;
-        if (reports++ < 4) fprintf(stderr, "[rerun] blocked DOS vector %02X AX %04X at %04X:%04X\n", vec, c->r[R_AX], c->op_cs, c->op_ip);
+        if (reports++ < 4) rerun_note("[rerun] blocked DOS vector %02X AX %04X at %04X:%04X\n", vec, c->r[R_AX], c->op_cs, c->op_ip);
         if (machine_of(c) == &g_copy) g_blocked = 1;
         machine_of(c)->exited = 1;
         c->stop_at = 0;

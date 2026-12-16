@@ -76,22 +76,26 @@ void inputlog_read_fixes(const char *path, char *ids, size_t n)
     fclose(f);
 }
 
-void inputlog_write(FILE *f, const machine_input *in)
+int inputlog_format(char *line, size_t size, const machine_input *in)
 {
+    if (size) line[0] = 0;
     switch (in->type) {
     case INPUT_KEY:
-        fprintf(f, "K %llu %02X\n", (unsigned long long)in->at, in->byte);
-        break;
+        return snprintf(line, size, "K %llu %02X\n", (unsigned long long)in->at, in->byte);
     case INPUT_MOUSE:
-        fprintf(f, "M %llu %d %d %u %d %d\n", (unsigned long long)in->at,
+        return snprintf(line, size, "M %llu %d %d %u %d %d\n", (unsigned long long)in->at,
                 in->x, in->y, in->buttons, in->dx, in->dy);
-        break;
     case INPUT_JOY:
-        fprintf(f, "J %llu %u %u %u %u %u %u\n", (unsigned long long)in->at, in->present,
+        return snprintf(line, size, "J %llu %u %u %u %u %u %u\n", (unsigned long long)in->at, in->present,
                 in->axis[0], in->axis[1], in->axis[2], in->axis[3], in->buttons);
-        break;
-    default: break;
+    default: return 0;
     }
+}
+
+void inputlog_write(FILE *f, const machine_input *in)
+{
+    char line[160];
+    if (inputlog_format(line, sizeof line, in) > 0) fputs(line, f);
 }
 
 void inputlog_read_header(const char *path, uint64_t *ips, uint64_t *time_us)

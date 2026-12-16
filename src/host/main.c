@@ -65,6 +65,7 @@
 #include "keys.h"
 #include "host_clock.h"
 #include "runhealth.h"
+#include "bgwrite.h"
 #include "rashader.h"
 #include "config.h"
 #include "mt32.h"
@@ -1056,6 +1057,7 @@ static void upload_due(SDL_Texture *t, const uint32_t *px, int *w, int *h)
 }
 static const uint8_t *g_fine;         /* the finer picture to show, or NULL */
 static FILE *g_present_log;           /* --present-log */
+#define TIMING_BUF (32u << 20)        /* the timing files stay in memory until the run ends: a write to a busy hard disk (15 to 480 ms seen) would be measured as a hitch of the game (R101) */
 
 /* With --present interp the in-between picture is drawn one host frame ahead
  * on a worker thread (planned for the clock a frame on), while the main thread
@@ -1329,6 +1331,7 @@ static int present_worker_main(void *u)
     /* Diagnostic CPU elapsed times; GPU execution overlaps these stages. */
     const char *timing_path = getenv("F117_WORKER_TIMING");
     FILE *timing = timing_path && *timing_path ? fopen(timing_path, "w") : NULL;
+    if (timing) setvbuf(timing, NULL, _IOFBF, TIMING_BUF);
     unsigned long long timing_frame = 0;
     if (timing_path && *timing_path && !timing)
         fprintf(stderr, "[worker-timing] cannot open %s\n", timing_path);
@@ -1548,6 +1551,9 @@ static void on_speaker(void *u, uint64_t icount)
     }
 }
 
+static bgwrite g_bgw;                  /* the input recording, the health lines and the few mid-flight messages go to disk on a thread of their own */
+static void note_bg(const char *text) { bgwrite_line(&g_bgw, stderr, text); }
+
 /* Replay timing records only arrival times. Never log key or pointer values. */
 static FILE *input_times;
 static Uint64 input_origin;
@@ -1557,8 +1563,8 @@ static void on_input(void *u, const machine_input *in)
     if (input_times) fprintf(input_times, "%llu,%llu\n", SDL_GetTicksNS() - input_origin, H.m.cpu.icount);
     (void)u;
     if (H.record) {
-        inputlog_write(H.record, in);
-        fflush(H.record);          /* a session killed mid-flight keeps its log */
+        char line[160];            /* written and flushed at once, on the writer's thread: a session killed mid-flight keeps its log, and a slow disk does not hold up the picture */
+        if (inputlog_format(line, sizeof line, in) > 0) bgwrite_line(&g_bgw, H.record, line);
     }
 }
 
@@ -2829,6 +2835,7 @@ static LONG WINAPI crash_trace_filter(EXCEPTION_POINTERS *ep)
         fprintf(stderr, "\n");
     }
     fflush(stderr);
+    bgwrite_drain(&g_bgw, 500);                        /* the last inputs before the crash reach the recording */
     return EXCEPTION_CONTINUE_SEARCH;
 }
 
@@ -3397,6 +3404,7 @@ int main(int argc, char **argv)
         else if (!strcmp(a, "--present-log") && v) {
             g_present_log = fopen(v, "w");
             if (!g_present_log) { fprintf(stderr, "cannot write %s\n", v); return 2; }
+            setvbuf(g_present_log, NULL, _IOFBF, TIMING_BUF);
             fprintf(g_present_log, "host_ns icount older newer t replayed cost_ns\n");
             i++;
         }
@@ -4095,6 +4103,7 @@ int main(int argc, char **argv)
     if (player && fixed_hz) g_frame_ips = replay_frame_clocks;
     const char *frame_path = getenv("F117_FRAME_TIMING");
     FILE *frames = frame_path ? fopen(frame_path, "w") : NULL;
+    if (frames) setvbuf(frames, NULL, _IOFBF, TIMING_BUF);
     if (frame_path && (!frames || !g_present_log)) {
         fprintf(stderr, "Frame timing needs --present-log and a writable F117_FRAME_TIMING path\n");
         return 2;
@@ -4125,6 +4134,7 @@ int main(int argc, char **argv)
     int running = 1, paused = 0, menu_paused = 0, diag_frame = 0, ref_open = 0, ref_page = 0, ref_cursor = -1, ref_wait = 0, ref_paused = 0, ref_frame = 0, sk_frame = 0;
     int mouse_buttons = 0;
 
+    if (bgwrite_start(&g_bgw)) { rerun_note_to = note_bg; mt32_note_to = note_bg; }
     while (running) {
         g_iter_ns = SDL_GetTicksNS(); g_iter_cyc = thread_cycles();
         { static int fg_tries; if (fg_tries < 60 && !window_is_foreground(win)) { fg_tries++; window_take_foreground(win); } else fg_tries = 60; }
@@ -5935,7 +5945,7 @@ int main(int argc, char **argv)
             if (discarded_clocks > disc_seen && !seek_target && H.m.ips) runhealth_behind(&g_health, (double)(discarded_clocks - disc_seen) * 1000.0 / (double)H.m.ips);
             disc_seen = discarded_clocks;
             char hl[320];
-            if (runhealth_tick(&g_health, SDL_GetTicksNS(), H.m.cpu.icount, H.m.ips, hl, sizeof hl)) fprintf(stderr, "%s\n", hl);
+            if (runhealth_tick(&g_health, SDL_GetTicksNS(), H.m.cpu.icount, H.m.ips, hl, sizeof hl - 1)) { strcat(hl, "\n"); bgwrite_line(&g_bgw, stderr, hl); }
         }
         if (g_loop_timing) {                                  /* F117_LOOP_TIMING: where the loop's wall time goes, every 2 s */
             const uint64_t now = SDL_GetTicksNS();
@@ -6088,6 +6098,7 @@ int main(int argc, char **argv)
             SDL_WaitThread(g_par[k].thread, NULL);
         }
     }
+    bgwrite_stop(&g_bgw);
     if (H.record) fclose(H.record);
     gpu_compose_finish_profile(g_gpu);
     if (input_times) { fclose(input_times); input_times = NULL; }

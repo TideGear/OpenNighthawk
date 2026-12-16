@@ -16,9 +16,9 @@ Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it
 
 **R101 4K/120** The 13 Dec baseline lacked gpu_hw_far_vs.dxil. The old gate covered the default path. Its opt-in timing cannot establish performance with complete scenery. The display is 4K/60 only. Off/Auto/On is in Video and needs restart. Auto uses Remastered GPU above 65 Hz or VSync off. R106 owner chose B in both Remastered paths. See docs/coastline-reconstruction.md. Matched code and Original remain unchanged.
 
-**On master (post-`v2026.12.14`):** live `Master volume %` (`3c3691fa`, default `50`), 120 Hz work (24-byte exact hardware vertex, line outlines from a table, warm copy slots, copy state per thread, loading screen held until the copies are warm, object list kept while the map is the same, drawing buffers that grow in place). Full gate `release1215f` **`GATE-PASS`**: `805+64` CTests, `5,615,851` lockstep states exact, `12/12` host, `901/900` guard checksums, `3,481` live and `2` shots `0` diff, hash `dd47aec12ff0547b`.
+**On master (post-`v2026.12.14`):** live `Master volume %` (`3c3691fa`, default `50`), 120 Hz work (24-byte exact hardware vertex, line outlines from a table, warm copy slots, copy state per thread, loading screen held until the copies are warm, object list kept while the map is the same, drawing buffers that grow in place, page copies put off until read, logs written on their own thread). Full gate `release1216a` **`GATE-PASS`**: `805+66` CTests, `5,615,851` lockstep states exact, `12/12` host, `901/900` guard checksums, `3,481` live and `2` shots `0` diff, hash `dd47aec12ff0547b`.
 
-**4K/120** ([plan and table](docs/r101-120-plan.md)): hidden sweep `r101-120-sweep1215f` on an idle PC: `155–224 fps`, `0.0 ms` lost on all eight; hitches `0` on seven (airair `0, 0, 1, 0` over four runs), busy `5` in one GPU-bound burst and `0` in four repeats. Not shown on a 120 Hz display (the owner's is 4K/60). High-refresh stays Off by default. **Next:** release, once the owner approves.
+**4K/120** ([plan and table](docs/r101-120-plan.md)): hidden sweep `r101-120-sweep1215h` on an idle PC: `165–241 fps`, `0.0 ms` lost on all eight; hitches `0` on seven, airair `1` (10.70 ms), then `0` in four repeats. Not shown on a 120 Hz display (the owner's is 4K/60). High-refresh stays Off by default. **Next:** release, once the owner approves.
 
 **Hardware-path changes:** the guards pin that path off, so also run `pixcmp.py` (2,553 pictures, 0 differ on 15 Dec). Time with `F117_COLLECT_SYNC=0`. R106 owner approved (`baseline[-farair]-r106` in `tools/renderer_bench/README.md`).
 
@@ -31,7 +31,7 @@ ask before any visible run (screensaver off); no game runs during a gate.
 
 **Baselines.** `dd47aec12ff0547b` is the required hash at 4.8 G (`guards.sh statehash`). Source `private/step6/gate_env.sh`
 (`+ F117_FLAT_UNSCALE=0` against older baselines) before guard checks. Gate: `private/step6/gate.sh NAME` (about 27 min; latest
-`release1215f`, 15 Dec). Run bash scripts with `C:/Program Files/Git/bin/bash.exe` (never WSL).
+`release1216a`, 16 Dec). Run bash scripts with `C:/Program Files/Git/bin/bash.exe` (never WSL).
 
 **Hardware drawing is the default** (owner, 3 Dec); `F117_HW_RASTER=0` turns it off and the guards pin it off (exact compositor).
 Copy ahead is the default (`F117_COPY_AHEAD=0` off). **Renderer evidence** (`docs/renderer-audit.md`): replay each flight with its own

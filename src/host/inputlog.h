@@ -18,6 +18,7 @@
 #include <stdio.h>
 
 void inputlog_header(FILE *f, uint64_t ips, uint64_t time_us);
+int  inputlog_format(char *line, size_t size, const machine_input *in);   /* the line for one input, with its newline; its length, 0 = none */
 void inputlog_write(FILE *f, const machine_input *in);
 /* Read the header's speed and boot time, if the file has them. */
 void inputlog_read_header(const char *path, uint64_t *ips, uint64_t *time_us);

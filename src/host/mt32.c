@@ -4,16 +4,30 @@
 #include <stdlib.h>
 #include <string.h>
 
+void (*mt32_note_to)(const char *text);
+
 #ifdef F117R_HAS_MT32EMU
 #define MT32EMU_API_TYPE 1
 #include <mt32emu/mt32emu.h>
 struct mt32 { mt32emu_context context; midistream input; int failed; };
 
+static mt32emu_report_handler_version MT32EMU_C_CALL report_version(mt32emu_report_handler_i i) { (void)i; return MT32EMU_REPORT_HANDLER_VERSION_0; }
+static void MT32EMU_C_CALL report_lcd(void *instance, const char *message)
+{
+    char text[128];
+    (void)instance;
+    snprintf(text, sizeof text, "WRITE-LCD: %s\n", message);      /* Munt's own words */
+    if (mt32_note_to) mt32_note_to(text); else fputs(text, stdout);
+}
+
 mt32_t *mt32_create(const char *control, const char *pcm, unsigned rate,
                     char *error, size_t error_size)
 {
     mt32_t *s = (mt32_t *)calloc(1, sizeof *s);
-    mt32emu_report_handler_i report = { NULL };
+    static mt32emu_report_handler_i_v0 handler;                    /* the callbacks left out keep Munt's own behaviour */
+    handler.getVersionID = report_version; handler.showLCDMessage = report_lcd;
+    mt32emu_report_handler_i report;
+    report.v0 = &handler;
     int code = MT32EMU_RC_FAILED;
     if (!s) goto failed;
     s->context = mt32emu_create_context(report, NULL);

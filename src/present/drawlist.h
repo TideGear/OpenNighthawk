@@ -91,6 +91,13 @@ void drawlist_free(drawlist *d);
 void drawlist_reset(drawlist *d);
 void drawlist_reset_keep_overlays(drawlist *d);   /* a reset that keeps the kept fine rectangles */
 void drawlist_copy(drawlist *dst, const drawlist *src);
+/* drawlist_copy that leaves the pages' fine pixels (and tags) behind: each row is fetched from src when something first needs it, without the part painted over by then.
+ * Every page looked up (drawlist_get, drawlist_page_of) is whole. src must not change until drawlist_defer_end, which forgets what was never fetched: after it only a page
+ * looked up before it may be read. On the calling thread only. */
+void drawlist_copy_deferred(drawlist *dst, const drawlist *src);
+void drawlist_defer_end(drawlist *d);
+drawlist_page *drawlist_page_unfetched(drawlist *d, uint16_t seg);                /* a page as it stands: the caller writes fine pixels only where it says so with: */
+void drawlist_covered(drawlist *d, const drawlist_page *p, int fy, int l, int r);  /* fine pixels l..r of row fy are about to be written, colour and tag, unread */
 /* drawlist_copy with each page's fine rows (and tags) copied only for coarse rows [y0[k], y1[k]): dst must hold src's pages at the same scale
  * (it was copied from src before), else it copies nothing and returns 0 (step A, drawfeed.c) */
 int drawlist_copy_rows(drawlist *dst, const drawlist *src, const int *y0, const int *y1);

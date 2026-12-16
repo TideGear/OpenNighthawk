@@ -79,12 +79,24 @@ void drawlist_reset_keep_overlays(drawlist *d)
     d->noverlay = n; d->overlay_next = next;
 }
 
+/* drawlist_copy_deferred: what the copy on this thread still owes. Half of the 21 MB copied for every picture at scale 9 was painted over unread (the sky, and the view
+ * on the display page), and at each of the game's steps it came from memory, not cache (15 December 2026). */
+static F117_TLS struct {
+    const drawlist *d;                                /* the copy, NULL when nothing is owed */
+    const uint8_t *hi[DRAWLIST_PAGES], *tag[DRAWLIST_PAGES];
+    int on[DRAWLIST_PAGES], rows[DRAWLIST_PAGES];
+    int32_t *cov[DRAWLIST_PAGES];                     /* per fine row, the one stretch [a, b) already right: fetched or painted */
+} g_defer;
+static F117_TLS int g_defer_next;                     /* the copy being made is a deferred one */
 static void copy_ex(drawlist *dst, const drawlist *src, const int *y0, const int *y1);
 void drawlist_copy(drawlist *dst, const drawlist *src) { copy_ex(dst, src, NULL, NULL); }
+void drawlist_copy_deferred(drawlist *dst, const drawlist *src) { g_defer_next = 1; copy_ex(dst, src, NULL, NULL); g_defer_next = 0; }
 
 /* With y0/y1, the fine planes are copied only for those coarse rows of each page (dst holds src's pages at the same scale: drawlist_copy_rows checks) */
 static void copy_ex(drawlist *dst, const drawlist *src, const int *y0, const int *y1)
 {
+    drawlist_defer_end(dst);
+    if (g_defer.d == src) for (int k = 0; k < src->npages; k++) drawlist_get(src, src->page[k].seg);   /* (not done today) */
     uint8_t *keep[DRAWLIST_PAGES],*tags[DRAWLIST_PAGES];
     int old_n[DRAWLIST_PAGES];
     for (int k = 0; k < DRAWLIST_PAGES; k++) {keep[k] = dst->page[k].hi;tags[k]=dst->page[k].tag;old_n[k]=dst->page[k].n;}
@@ -107,6 +119,7 @@ static void copy_ex(drawlist *dst, const drawlist *src, const int *y0, const int
         else { free(o->tag); o->tag = NULL; }
         memcpy(o->b, s->b, cells); memcpy(o->strokes, s->strokes, cells); memcpy(o->hi, s->hi, fine);
     }
+    if (g_defer_next) { g_defer.d = dst; memset(g_defer.on, 0, sizeof g_defer.on); }
     for (int k = 0; k < DRAWLIST_PAGES; k++) {
         const drawlist_page *s = &src->page[k];
         drawlist_page *p = &dst->page[k];
@@ -123,9 +136,22 @@ static void copy_ex(drawlist *dst, const drawlist *src, const int *y0, const int
             continue;
         }
         p->hi = (keep[k] && old_n[k] == s->n) ? keep[k] : (uint8_t *)realloc(keep[k], bytes);
-        memcpy(p->hi, s->hi, bytes);
-        if (s->tag) { p->tag = (tags[k] && old_n[k] == s->n) ? tags[k] : (uint8_t *)realloc(tags[k], bytes); if (p->tag) memcpy(p->tag, s->tag, bytes); }
+        if (s->tag) p->tag = (tags[k] && old_n[k] == s->n) ? tags[k] : (uint8_t *)realloc(tags[k], bytes);
         else { free(tags[k]); p->tag = NULL; }
+        if (g_defer_next && p->hi && !s->tag == !p->tag) {
+            const int rows = 200 * s->n;
+            if (g_defer.rows[k] < rows) {
+                int32_t *c = (int32_t *)realloc(g_defer.cov[k], (size_t)rows * 2 * sizeof *c);
+                if (c) { g_defer.cov[k] = c; g_defer.rows[k] = rows; }
+            }
+            if (g_defer.rows[k] >= rows) {
+                memset(g_defer.cov[k], 0, (size_t)rows * 2 * sizeof *g_defer.cov[k]);
+                g_defer.hi[k] = s->hi; g_defer.tag[k] = s->tag; g_defer.on[k] = 1;
+                continue;
+            }
+        }
+        memcpy(p->hi, s->hi, bytes);
+        if (p->tag) memcpy(p->tag, s->tag, bytes);
     }
 }
 
@@ -140,11 +166,78 @@ int drawlist_copy_rows(drawlist *dst, const drawlist *src, const int *y0, const 
     return 1;
 }
 
-static drawlist_page *page_of(drawlist *d, uint16_t seg)
+static void fetch_rows(int k, drawlist_page *p, int y0, int y1)       /* coarse rows [y0, y1) */
+{
+    const int W = 320 * p->n, n = p->n;
+    int32_t *c = g_defer.cov[k];
+    for (int y = y0 * n; y < y1 * n;) {
+        if (c[2 * y] >= c[2 * y + 1]) {                /* untouched rows: one stretch */
+            int e = y;
+            for (; e < y1 * n && c[2 * e] >= c[2 * e + 1]; e++) { c[2 * e] = 0; c[2 * e + 1] = W; }
+            memcpy(p->hi + (size_t)y * W, g_defer.hi[k] + (size_t)y * W, (size_t)(e - y) * W);
+            if (p->tag) memcpy(p->tag + (size_t)y * W, g_defer.tag[k] + (size_t)y * W, (size_t)(e - y) * W);
+            y = e;
+            continue;
+        }
+        const size_t at = (size_t)y * W, a = (size_t)c[2 * y], b = (size_t)c[2 * y + 1];
+        if (a) { memcpy(p->hi + at, g_defer.hi[k] + at, a); if (p->tag) memcpy(p->tag + at, g_defer.tag[k] + at, a); }
+        if (b < (size_t)W) { memcpy(p->hi + at + b, g_defer.hi[k] + at + b, W - b); if (p->tag) memcpy(p->tag + at + b, g_defer.tag[k] + at + b, W - b); }
+        c[2 * y] = 0; c[2 * y + 1] = W;
+        y++;
+    }
+}
+
+static int deferred(const drawlist *d, const drawlist_page *p)        /* the page's slot while rows of it may be unfetched, else -1 */
+{
+    if (g_defer.d != d || !p) return -1;
+    const int k = (int)(p - d->page);
+    return g_defer.on[k] ? k : -1;
+}
+static void fetch_page(const drawlist *d, drawlist_page *p)
+{
+    const int k = deferred(d, p);
+    if (k >= 0) { fetch_rows(k, p, 0, 200); g_defer.on[k] = 0; }
+}
+/* the rows a rectangle reads or writes; one that leaves the screen may wrap, so it takes the whole page */
+static void fetch_rect(const drawlist *d, drawlist_page *p, int32_t x, int32_t y, int32_t w, int32_t h)
+{
+    const int k = deferred(d, p);
+    if (k < 0) return;
+    if (x < 0 || y < 0 || w < 0 || h < 0 || w > 320 || h > 200 || x > 320 - w || y > 200 - h) { fetch_page(d, p); return; }
+    fetch_rows(k, p, y, y + h);
+}
+
+void drawlist_covered(drawlist *d, const drawlist_page *page, int fy, int l, int r)
+{
+    const int k = deferred(d, page);
+    if (k < 0) return;
+    drawlist_page *p = &d->page[k];
+    int32_t *c = g_defer.cov[k] + 2 * fy;
+    r++;
+    if (c[0] >= c[1]) { c[0] = l; c[1] = r; return; }
+    const size_t at = (size_t)fy * 320 * p->n;
+    /* apart from what is covered: the gap is fetched, so that one stretch still says it all */
+    if (l > c[1]) { const size_t q = at + c[1], m = (size_t)(l - c[1]); memcpy(p->hi + q, g_defer.hi[k] + q, m); if (p->tag) memcpy(p->tag + q, g_defer.tag[k] + q, m); }
+    if (r < c[0]) { const size_t q = at + r, m = (size_t)(c[0] - r); memcpy(p->hi + q, g_defer.hi[k] + q, m); if (p->tag) memcpy(p->tag + q, g_defer.tag[k] + q, m); }
+    if (l < c[0]) c[0] = l;
+    if (r > c[1]) c[1] = r;
+}
+
+void drawlist_defer_end(drawlist *d) { if (g_defer.d == d) g_defer.d = NULL; }
+
+static drawlist_page *page_unfetched(drawlist *d, uint16_t seg)
 {
     for (int k = 0; k < d->npages; k++)
         if (d->page[k].seg == seg) return &d->page[k];
     return NULL;
+}
+drawlist_page *drawlist_page_unfetched(drawlist *d, uint16_t seg) { return page_unfetched(d, seg); }
+
+static drawlist_page *page_of(drawlist *d, uint16_t seg)
+{
+    drawlist_page *p = page_unfetched(d, seg);
+    if (g_defer.d == d) fetch_page(d, p);
+    return p;
 }
 
 const drawlist_page *drawlist_get(const drawlist *d, uint16_t seg)
@@ -180,6 +273,50 @@ static void wr(drawlist_page *p, uint32_t a, uint8_t v)
     mirror(p, a, v);
 }
 
+/* Bits [a, a + len) of a page's stroke flags cleared. */
+static void clear_bits(uint8_t *f, uint32_t a, uint32_t len)
+{
+    for (; len && (a & 7); a++, len--) f[a >> 3] &= (uint8_t)~(1u << (a & 7));
+    if (len >= 8) { memset(f + (a >> 3), 0, len >> 3); a += len & ~7u; len &= 7; }
+    for (; len; a++, len--) f[a >> 3] &= (uint8_t)~(1u << (a & 7));
+}
+
+/* Bits [sa, sa + len) of one page's stroke flags to [da, da + len) of another's (never the same page: whole bytes are read ahead). */
+static void copy_bits(uint8_t *d, uint32_t da, const uint8_t *s, uint32_t sa, uint32_t len)
+{
+#define BIT1 (d[da >> 3] = (uint8_t)((d[da >> 3] & ~(1u << (da & 7))) | (((s[sa >> 3] >> (sa & 7)) & 1u) << (da & 7))))
+    for (; len && (da & 7); sa++, da++, len--) BIT1;
+    const unsigned sh = sa & 7;
+    for (; len >= 8; sa += 8, da += 8, len -= 8)
+        d[da >> 3] = (uint8_t)(sh ? (s[sa >> 3] >> sh) | (s[(sa >> 3) + 1] << (8 - sh)) : s[sa >> 3]);
+    for (; len; sa++, da++, len--) BIT1;
+#undef BIT1
+}
+
+/* wr() of len bytes from a on (a + len at most 65,536), a row of the screen at a time: the same coarse bytes, stroke flags, fine pixels and tags as byte by byte.
+ * v NULL: one colour. (15 December 2026: at scale 9 a sky of 40,000 cells was 720,000 nine-byte memsets, 1.6 ms of every picture.) */
+static void wr_run(drawlist_page *p, uint32_t a, const uint8_t *v, int colour, uint32_t len)
+{
+    if (v) memmove(p->b + a, v, len); else memset(p->b + a, colour, len);
+    if (!p->hi || p->suppress) return;
+    const int n = p->n;
+    const size_t W = (size_t)320 * n;
+    while (len && a < 64000) {
+        const uint32_t x = a % 320, k = len < 320 - x ? len : 320 - x;
+        clear_bits(p->strokes, a, k);
+        clear_bits(p->hud_strokes, a, k);
+        const size_t at = (size_t)(a / 320) * n * W + (size_t)x * n, bytes = (size_t)k * n;
+        uint8_t *q = p->hi + at;
+        if (v) {
+            for (uint32_t i = 0; i < k; i++) memset(q + (size_t)i * n, v[i], (size_t)n);
+            for (int j = 1; j < n; j++) memcpy(q + j * W, q, bytes);
+            v += k;
+        } else for (int j = 0; j < n; j++) memset(q + j * W, colour, bytes);
+        if (p->tag) for (int j = 0; j < n; j++) memset(p->tag + at + j * W, cur_tag, bytes);
+        a += k; len -= k;
+    }
+}
+
 /* A copy from another held page: the fine rows come across with the coarse
  * ones (HiPage.copy_hi_rect). */
 static void copy_hi_rect(drawlist_page *p, const drawlist_page *src, int32_t sx, int32_t sy, int32_t dx, int32_t dy,
@@ -198,6 +335,11 @@ static void copy_hi_rect(drawlist_page *p, const drawlist_page *src, int32_t sx,
             memmove(p->hi + d_at, src->hi + s_at, (size_t)(x1 - x0) * n);
             if (p->tag && src->tag) memmove(p->tag + d_at, src->tag + s_at, (size_t)(x1 - x0) * n);
         }
+        if (src != p) {
+            const uint32_t sa = (uint32_t)((sy + y) * 320 + x0), da = (uint32_t)((dy + y) * 320 + dx + x0 - sx);
+            copy_bits(p->strokes, da, src->strokes, sa, (uint32_t)(x1 - x0));
+            copy_bits(p->hud_strokes, da, src->hud_strokes, sa, (uint32_t)(x1 - x0));
+        } else
         for (int32_t x = x0; x < x1; x++) {
             const unsigned sa = (unsigned)((sy + y) * 320 + x), da = (unsigned)((dy + y) * 320 + dx + x - sx);
             const int stroke = (src->strokes[sa >> 3] >> (sa & 7)) & 1;
@@ -944,7 +1086,8 @@ void drawlist_record_plain(drawlist *d, char kind, const int32_t *v, int n)
         uint8_t row[65536];
         for (int32_t i = 0; i < len; i++) row[i] = p->b[(at + i) & 0xFFFF];
         paint(d->fill_colour, v[0], v[1], row, len);
-        for (int32_t i = 0; i < len; i++) wr(p, (uint32_t)(at + i) & 0xFFFF, row[i]);
+        if (len > 0 && at >= 0 && at <= 0xFFFF && len <= 0x10000 - at) wr_run(p, (uint32_t)at, row, 0, (uint32_t)len);
+        else for (int32_t i = 0; i < len; i++) wr(p, (uint32_t)(at + i) & 0xFFFF, row[i]);
         break;
     }
     case 'a':                                        /* post-fill evidence; every style has a rule */
@@ -984,11 +1127,15 @@ void drawlist_record_plain(drawlist *d, char kind, const int32_t *v, int n)
         uint16_t seg = d->seg;
         int32_t org = d->origin;
         if (n >= 6 + 2 * nrows) { seg = (uint16_t)v[4 + 2 * nrows]; org = v[5 + 2 * nrows]; }
-        if (!(p = page_of(d, seg)) || d->colour < 0) break;
+        p = page_unfetched(d, seg);                    /* with the page's fine mirror off (the band's geometry is painted) nothing fine is touched */
+        if (p && !p->suppress) fetch_page(d, p);
+        if (!p || d->colour < 0) break;
         const int colour = d->colour;
         for (int32_t r = 0; r < nrows && 5 + 2 * r < n; r++) {
             const int32_t l = v[4 + 2 * r], rt = v[5 + 2 * r], y = ya + r;
             if (rt < l || (rt == l && (rt == 0 || rt == 0x13F)) || y < 0 || y >= 200) continue;
+            const uint32_t at = (uint32_t)(320 * y + org + l) & 0xFFFF, len = (uint32_t)(rt - l) + 1;
+            if (!mode && len <= 0x10000 && at < p->size && len <= p->size - at) { wr_run(p, at, NULL, (uint8_t)colour, len); continue; }
             for (int32_t x = l; x <= rt; x++) {
                 const uint32_t a = (uint32_t)(320 * y + org + x) & 0xFFFF;
                 if (a >= p->size) continue;
@@ -1004,9 +1151,14 @@ void drawlist_record_plain(drawlist *d, char kind, const int32_t *v, int n)
     case 'C': {                                       /* entry 42, the blit */
         if (n < 10) break;
         const int32_t sx = v[1], sy = v[2], dx = v[4], dy = v[5], w = v[6], h = v[7];
-        const drawlist_page *src = page_of(d, (uint16_t)v[8]);
+        drawlist_page *from = page_unfetched(d, (uint16_t)v[8]);
+        const drawlist_page *src = from;
         if (!src) cur_tag = DT_BLIT_UNHELD;
-        if (!(p = page_of(d, (uint16_t)v[9]))) {      /* a page not held: keep the fine rows for the blit back */
+        p = page_unfetched(d, (uint16_t)v[9]);
+        if (from && from == p) fetch_page(d, p);       /* (an overlapping one copies the whole page aside) */
+        fetch_rect(d, from, sx, sy, w, h);
+        fetch_rect(d, p, dx, dy, w, h);
+        if (!p) {      /* a page not held: keep the fine rows for the blit back */
             if (src) overlay_store(d, (uint16_t)v[9], dx, dy, w, h, src, sx, sy);
             break;
         }
@@ -1048,8 +1200,11 @@ void drawlist_record_plain(drawlist *d, char kind, const int32_t *v, int n)
                     if (a < p->size) p->b[a] = buf[y * w + x];
                 }
         } else
-        for (int32_t y = 0; y < h; y++)
+        for (int32_t y = 0; y < h; y++) {
+            const uint32_t at = (uint32_t)(320 * (dy + y) + dx) & 0xFFFF;
+            if (at < p->size && (uint32_t)w <= p->size - at) { wr_run(p, at, buf + y * w, 0, (uint32_t)w); continue; }
             for (int32_t x = 0; x < w; x++) put(p, (uint32_t)(320 * (dy + y) + dx + x), buf[y * w + x]);
+        }
         if (src) copy_hi_rect(p, src, sx, sy, dx, dy, w, h);
         else if (n - 10 == w * h) overlay_apply(d, (uint16_t)v[8], sx, sy, w, h, buf, p, dx, dy);
         free(saved_hi);
@@ -1085,9 +1240,18 @@ void drawlist_record_plain(drawlist *d, char kind, const int32_t *v, int n)
     case 'D': {                                       /* whole-page copies: 44 present, 48 copy, 79 dissolve */
         if (n < 4) break;
         const int32_t count = v[1];
-        if (!(p = page_of(d, (uint16_t)v[3])) || !count) break;
-        const drawlist_page *src = page_of(d, (uint16_t)v[2]);
+        if (!(p = page_unfetched(d, (uint16_t)v[3])) || !count) break;
+        drawlist_page *from = page_unfetched(d, (uint16_t)v[2]);
+        const drawlist_page *src = from;
         const int logged = n >= 5 + count;
+        {   /* whole rows from another page, fine layers alike ("covered" below): the target's are overwritten unread, the source's are read */
+            const int k = deferred(d, p), rows = count / 320;
+            if (k >= 0 && from && from != p && !(logged && d->prefer_logged) && count > 0 && count % 320 == 0 && rows <= 200 && (uint32_t)count <= p->size &&
+                (uint32_t)count <= from->size && from->hi && from->n == p->n && (!p->tag || from->tag)) {
+                fetch_rect(d, from, 0, 0, 320, rows);
+                for (int y = 0; y < rows * p->n; y++) { g_defer.cov[k][2 * y] = 0; g_defer.cov[k][2 * y + 1] = 320 * p->n; }
+            } else { fetch_page(d, p); fetch_page(d, from); }
+        }
         uint32_t len = (uint32_t)count;
         if (len > p->size) len = p->size;
         int same = 0;                                 /* the source is the held page's own bytes */

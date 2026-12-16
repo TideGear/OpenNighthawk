@@ -776,7 +776,7 @@ static void refill_band_polygon(hires *h, drawlist *d, const int32_t *v, int n)
     uint16_t seg = d->seg;
     int32_t org = d->origin;
     if (n >= 6 + 2 * nrows) { seg = (uint16_t)v[4 + 2 * nrows]; org = v[5 + 2 * nrows]; }
-    drawlist_page *page = drawlist_page_of(d, seg);
+    drawlist_page *page = drawlist_page_unfetched(d, seg);                /* only written below, and said so: drawlist_covered */
     if (!page || !page->hi || page->n != sc || org < 0 || org >= 64000 || d->colour < 0) return;
     const int ox = org % 320, oy = org / 320;
     const int ne = h->span_poly.n;
@@ -819,6 +819,7 @@ static void refill_band_polygon(hires *h, drawlist *d, const int32_t *v, int n)
         if (l < 0) l = 0;
         if (r > W - 1) r = W - 1;
         if (r < l) continue;
+        drawlist_covered(d, page, hy, l, r);
         paint_run(page->hi + (size_t)hy * W + l, page->tag ? page->tag + (size_t)hy * W + l : NULL, DT_BAND_STATE, r - l + 1, word, l, hy, sc);
     }
     page->suppress = 1;
