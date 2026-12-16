@@ -4,28 +4,22 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* the row weight in 1/256: 256 at a line's first row, falling to 256 - 0.5*256 at its last */
-static int row_weight(int p, int rows)
+/* the weight of row y of h in 1/256: 256 at the top of one of the 200 lines, falling to 256 - 0.5*256 at its foot. h need not be a multiple of 200. */
+static int row_weight(int y, int h)
 {
-    const double t = ((double)p + 0.5) / rows;            /* 0..1 down the line */
+    const long long n = (2ll * y + 1) * 200 % (2ll * h);
+    const double t = (double)n / (double)(2ll * h);       /* 0..1 down the line, at the row's middle */
     return 256 - (int)(0.5 * 256.0 * t * t + 0.5);
 }
 
 void crt_scanlines(const uint32_t *src, uint32_t *dst, int w, int h)
 {
-    const int rows = h / 200;
-    if (rows < 2 || h != rows * 200) {
+    if (h < 400) {
         if (dst != src) memcpy(dst, src, (size_t)w * (size_t)h * 4);
         return;
     }
-    int weight[64];
-    if (rows > 64) {
-        if (dst != src) memcpy(dst, src, (size_t)w * (size_t)h * 4);
-        return;
-    }
-    for (int p = 0; p < rows; p++) weight[p] = row_weight(p, rows);
     for (int y = 0; y < h; y++) {
-        const int k = weight[y % rows];
+        const int k = row_weight(y, h);
         const uint32_t *s = src + (size_t)y * (size_t)w;
         uint32_t *d = dst + (size_t)y * (size_t)w;
         for (int x = 0; x < w; x++) {

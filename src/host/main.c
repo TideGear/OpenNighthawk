@@ -345,6 +345,7 @@ static unsigned g_marker_hook = ~0u;
  * 4:3 stretch: 1.2 times the window's width over its height, 200n rows tall. */
 static SDL_Renderer *g_ren;            /* the window's renderer, for its output size */
 static int g_aspect_on = 1;            /* the 4:3 shape is kept (not --no-aspect) */
+static const char *g_res_choice = "stretched"; /* 3-D resolution: display (the display's own size) or stretched (200 lines a step of Picture detail, stretched) */
 static const char *g_view_choice = "wide";   /* Remastered view: wide (fills a wide window) or 4:3 (the original's framing, black bars at the sides) */
 static const char *g_marker_size_choice = "100", *g_marker_angle_choice = "40", *g_marker_outline_choice = "0", *g_marker_choice = "triangle"; /* Map marker size and nose angle (R69) */
 static const char *g_marker_outline_colour_choice = "000000";   /* R104: the outline's colour, RRGGBB; black by default (owner 11 Dec) */
@@ -368,7 +369,8 @@ static const char *g_far_light_choice = "perspective"; /* Far light size: origin
 static const char *g_detail_choice = "full"; /* Model detail: full (every model at its finest version, the default) or original (by distance, as the game does) */
 static SDL_Texture *g_wtex;
 static uint32_t *g_wpix;
-static int g_ww, g_wh;
+static int g_ww;                       /* the wide canvas's width, in the game's fine pixels (200 * g_scale of them down) */
+static int g_rw, g_wh;                 /* the finished wide picture's size: the same, or the display's own (own_size_on) */
 static int g_wide_shown;               /* the last presented picture was the wide one: the mouse maps through it */
 static int g_wide_filled;              /* g_wpix holds the picture composed this time */
 /* Piece 3 (F117_GPU_PRESENT=1, docs/gpu-compositor.md): the renderer is an SDL GPU renderer on the compositor's own device and the compositor writes the finished picture into two
@@ -381,13 +383,30 @@ static int g_gpu_tex_fresh;              /* the picture composed this time is in
 static int gpu_tex_mode(void);           /* 0 the readback path, 1 texture only, 2 texture and readback into g_wpix */
 #define WIDE_IS(t) ((t) == g_wtex || (t) == g_gtex[0] || (t) == g_gtex[1])
 
-/* The width, in fine pixels, of the wide picture the window wants, or 0 when it is not wider than 4:3 (then the 4:3 picture is used). */
+static int own_size_on(void);
+/* Where the wide picture goes in the window: all of it, or with own_size_on a 4:3 box in the middle of a window that is not wider than 4:3 (or with --remaster-view 4:3). Whole
+ * pixels, so a picture of the box's own size is drawn one to one. 1 when it is the 4:3 box. */
+static int wide_rect(SDL_Rect *r)
+{
+    int ow = 0, oh = 0;
+    SDL_GetRenderOutputSize(g_ren, &ow, &oh);
+    *r = (SDL_Rect){ 0, 0, ow, oh };
+    if (oh <= 0 || ow <= 0 || !own_size_on()) return 0;
+    if (strcmp(g_view_choice, "4:3") && (double)ow / (double)oh >= 4.0 / 3.0 + 0.04) return 0;
+    if ((long long)ow * 3 >= (long long)oh * 4) r->w = (oh * 4 + 1) / 3; else r->h = (ow * 3 + 2) / 4;
+    r->x = (ow - r->w) / 2; r->y = (oh - r->h) / 2;
+    return 1;
+}
+
+/* The width, in fine pixels, of the wide picture the window wants, or 0 when it is not wider than 4:3 (then the 4:3 picture is used; with own_size_on it is a wide picture
+ * with no margins, 320 * g_scale across). */
 static int wide_width(void)
 {
     if (!g_ren || !g_aspect_on || g_scale < 1) return 0;
+    SDL_Rect box;
+    if (wide_rect(&box)) return 320 * g_scale;
     if (!strcmp(g_view_choice, "4:3")) return 0;                 /* --remaster-view 4:3: the 4:3 Remastered picture, whatever the window's shape */
-    int ow = 0, oh = 0;
-    SDL_GetRenderOutputSize(g_ren, &ow, &oh);
+    const int ow = box.w, oh = box.h;
     if (oh <= 0) return 0;
     const double a = (double)ow / (double)oh;
     if (a < 4.0 / 3.0 + 0.04) return 0;
@@ -395,23 +414,44 @@ static int wide_width(void)
     return wide_w < 320 * g_scale || wide_w > 16384 ? 0 : wide_w;
 }
 
+/* --remaster-resolution display (or F117_FULL_HEIGHT=1): the Remastered scene at the display's own size. The game's pixels are 1.2 times as tall as wide, so step 9 draws 3840 x 1800 and the display stretched it to
+ * 3840 x 2160; here the scene has every pixel of the 2160. With the step Picture detail picks for this window (the largest that fits) the size is the window's, whatever it is
+ * (1080 lines are 4.5 steps); another step keeps its own detail, 240 square pixels down for each, or the canvas as it is when the window has no more lines than that. The hardware compositor only; the checks against the CPU compositor keep the 200. */
+static int own_size_on(void)
+{
+    static int env = -1, can;
+    if (!g_gpu_present || !g_gpu) return 0;
+    if (env < 0) { const char *e = getenv("F117_FULL_HEIGHT"); env = e && atoi(e); can = !getenv("F117_GPU_COMPOSE_CHECK") && !getenv("F117_REMASTER_THREADCHECK"); }
+    return can && (env || !strcmp(g_res_choice, "display"));
+}
+static void own_size(int *w, int *h)
+{
+    if (!own_size_on()) return;
+    SDL_Rect r;
+    wide_rect(&r);
+    if (r.h >= 240 * g_scale && r.h < 240 * (g_scale + 1) && r.w >= *w) { *w = r.w; *h = r.h; }
+    else if (r.h > *h) *h = 240 * g_scale;      /* a window of fewer lines than the canvas already shows every pixel it has */
+}
+
 /* The texture and the pixels for a wide picture wide_w across (made again when the shape changes). */
 static int wide_prepare(int wide_w)
 {
-    if (g_wtex && g_wpix && g_ww == wide_w) return 1;
+    if (g_wtex && g_wpix && g_ww == wide_w) { int rw = wide_w, rh = 200 * g_scale; own_size(&rw, &rh); if (rw == g_rw && rh == g_wh) return 1; }
     const uint64_t wp0 = SDL_GetTicksNS(); const int wp_old = g_ww;
     if (g_wtex) SDL_DestroyTexture(g_wtex);
     free(g_wpix);
     g_wtex = NULL; g_wpix = NULL;
-    g_ww = wide_w; g_wh = 200 * g_scale;
-    g_wtex = SDL_CreateTexture(g_ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, g_ww, g_wh);
-    g_wpix = (uint32_t *)malloc(sizeof *g_wpix * (size_t)g_ww * g_wh);
+    g_ww = wide_w; g_rw = wide_w; g_wh = 200 * g_scale;
+    own_size(&g_rw, &g_wh);
+    if (g_rw != g_ww || g_wh != 200 * g_scale) remaster_live_set_own_size(g_rw, g_wh); else remaster_live_set_own_size(0, 0);
+    g_wtex = SDL_CreateTexture(g_ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, g_rw, g_wh);
+    g_wpix = (uint32_t *)malloc(sizeof *g_wpix * (size_t)g_rw * g_wh);
     for (int k = 0; k < 2; k++) if (g_gtex[k]) { SDL_DestroyTexture(g_gtex[k]); g_gtex[k] = NULL; }
-    if (g_gpu_present && g_gpu && gpu_compose_make_targets(g_gpu, g_ww, g_wh)) {
+    if (g_gpu_present && g_gpu && gpu_compose_make_targets(g_gpu, g_rw, g_wh)) {
         for (int k = 0; k < 2; k++) {
             SDL_PropertiesID pr = SDL_CreateProperties();
             SDL_SetPointerProperty(pr, SDL_PROP_TEXTURE_CREATE_GPU_TEXTURE_POINTER, gpu_compose_target(g_gpu, k));
-            SDL_SetNumberProperty(pr, SDL_PROP_TEXTURE_CREATE_WIDTH_NUMBER, g_ww);
+            SDL_SetNumberProperty(pr, SDL_PROP_TEXTURE_CREATE_WIDTH_NUMBER, g_rw);
             SDL_SetNumberProperty(pr, SDL_PROP_TEXTURE_CREATE_HEIGHT_NUMBER, g_wh);
             SDL_SetNumberProperty(pr, SDL_PROP_TEXTURE_CREATE_FORMAT_NUMBER, SDL_PIXELFORMAT_RGBA32);
             SDL_SetNumberProperty(pr, SDL_PROP_TEXTURE_CREATE_ACCESS_NUMBER, SDL_TEXTUREACCESS_STATIC);
@@ -496,7 +536,7 @@ static int gpu_compose_finish_cb(const uint8_t *src, const uint8_t *tag, const u
     if (ok && (tex || (check && wide_out))) g_gpu_tex_fresh = 1;
     if (ok && check && wide_out) {                                           /* the texture against the readback buffer, every 60th picture */
         static uint32_t *back; static size_t cap; static unsigned n, bad_total;
-        const size_t px = (size_t)g_ww * g_wh;
+        const size_t px = (size_t)g_rw * g_wh;
         if (cap < px) { free(back); back = (uint32_t *)malloc(px * 4); cap = back ? px : 0; }
         if (back && gpu_compose_read_target(g_gpu, back)) {
             size_t bad = 0, shown = 0;
@@ -637,7 +677,7 @@ static int wide_make(SDL_Renderer *ren, int aspect)
         return 1;
     }
     g_gpu_tex_fresh = 0;
-    SDL_UpdateTexture(g_wtex, NULL, g_wpix, g_ww * 4);
+    SDL_UpdateTexture(g_wtex, NULL, g_wpix, g_rw * 4);
     g_wshow = g_wtex;
     return 1;
 }
@@ -2353,9 +2393,9 @@ static void window_to_guest(SDL_Renderer *ren, int aspect, float wx, float wy, i
     SDL_RenderCoordinatesFromWindow(ren, wx, wy, &rx, &ry);
     SDL_FRect r = output_rect(ren, aspect);
     if (g_wide_shown && g_ww > 0 && g_wh > 0) {          /* the wide Remastered view: the game's picture sits in the middle at its own size */
-        int ow = 0, oh = 0;
-        SDL_GetRenderOutputSize(ren, &ow, &oh);
-        const float n = (float)g_wh / 200.0f, tx = ow > 0 ? rx / (float)ow * (float)g_ww : 0.0f, ty = oh > 0 ? ry / (float)oh * 200.0f : 0.0f;
+        SDL_Rect b;
+        wide_rect(&b);
+        const float n = (float)g_scale, tx = b.w > 0 ? (rx - (float)b.x) / (float)b.w * (float)g_ww : 0.0f, ty = b.h > 0 ? (ry - (float)b.y) / (float)b.h * 200.0f : 0.0f;
         float gxf = (tx - (float)(g_ww - 320 * (int)n) / 2.0f) / n;
         *gx = gxf < 0 ? 0 : gxf > 319.0f ? 319 : (int)gxf;
         *gy = ty < 0 ? 0 : ty > 199.0f ? 199 : (int)ty;
@@ -2375,12 +2415,12 @@ static void guest_to_window(SDL_Renderer *ren, int aspect, int gx, int gy, float
 {
     float rx, ry;
     if (g_wide_shown && g_ww > 0 && g_wh > 0) {
-        int ow = 0, oh = 0;
-        SDL_GetRenderOutputSize(ren, &ow, &oh);
-        const float n = (float)g_wh / 200.0f;
+        SDL_Rect b;
+        wide_rect(&b);
+        const float n = (float)g_scale;
         const float tx = (float)(g_ww - 320 * (int)n) / 2.0f + ((float)gx + 0.5f) * n;
-        rx = tx / (float)g_ww * (float)ow;
-        ry = ((float)gy + 0.5f) / 200.0f * (float)oh;
+        rx = (float)b.x + tx / (float)g_ww * (float)b.w;
+        ry = (float)b.y + ((float)gy + 0.5f) / 200.0f * (float)b.h;
     } else {
         const SDL_FRect r = output_rect(ren, aspect);
         rx = r.x + ((float)gx + 0.5f) / 320.0f * r.w;
@@ -3476,6 +3516,10 @@ int main(int argc, char **argv)
             if (strcmp(v, "exact") && strcmp(v, "fast")) { fprintf(stderr, "--pick-order takes exact or fast\n"); return 2; }
             rerun_set_pick_order(!strcmp(v, "fast")); g_pick_choice = v; i++;
         }
+        else if (!strcmp(a, "--remaster-resolution") && v) {           /* Remastered: the 3-D scene at the display's own size, or fewer lines stretched */
+            if (strcmp(v, "display") && strcmp(v, "stretched")) { fprintf(stderr, "--remaster-resolution takes display or stretched\n"); return 2; }
+            g_res_choice = v; i++;
+        }
         else if (!strcmp(a, "--remaster-view") && v) {                 /* Remastered: wide (fills a wide window) or 4:3 (the original's framing) */
             if (strcmp(v, "wide") && strcmp(v, "4:3")) { fprintf(stderr, "--remaster-view takes wide or 4:3\n"); return 2; }
             g_view_choice = v; i++;
@@ -3552,7 +3596,7 @@ int main(int argc, char **argv)
                 "             [--exit-after CLOCKS] [--opl dbopl|nuked] [--speaker realsound|pwm] [--adlib-speech dac|opl]\n"
                 "             [--audio-queue-log FILE]\n"
                 "             [--presentation original|enhanced|remastered] [--fixes original|recommended|custom] [--sound ask|adlib|roland|speaker] [--watch latest|SESSION] [--seek SECONDS]\n"
-                "             [--draw-distance maximum|far|near|original|N] [--dot-distance original|near|far|maximum] [--far-light-size original|perspective] [--map-marker triangle|original] [--map-marker-size N] [--map-marker-angle N] [--map-marker-outline N] [--pick-order exact|fast] [--remaster-view wide|4:3] [--model-detail full|original]\n"
+                "             [--draw-distance maximum|far|near|original|N] [--dot-distance original|near|far|maximum] [--far-light-size original|perspective] [--map-marker triangle|original] [--map-marker-size N] [--map-marker-angle N] [--map-marker-outline N] [--pick-order exact|fast] [--remaster-resolution stretched|display] [--remaster-view wide|4:3] [--model-detail full|original]\n"
                 "             [--crt] [--crt-scanlines 0|25|50|75|100] [--crt-lines 200|240|400|480] [--crt-beam sharp|soft|bloom]\n"
                 "             [--crt-mask] [--crt-mask-type aperture|slot|shadow] [--crt-brightness 100|115|130|145] [--crt-glow] [--crt-curve off|subtle|medium] [--shader PRESET.slangp] [--shader-lines N (default 400, 0 = full picture)] [--shader-pictures all|original] [--shader-params \"name=value;...\"]\n"
                 "             [--colourblind off|protanopia|deuteranopia|tritanopia] [--subtitles]\n"
@@ -4498,6 +4542,7 @@ int main(int argc, char **argv)
                         settings_mark_saved(&g_set, "dot-distance", g_dot_choice);
                         settings_mark_saved(&g_set, "pick-order", g_pick_choice);
                         settings_mark_saved(&g_set, "remaster-view", g_view_choice);
+                        settings_mark_saved(&g_set, "remaster-resolution", g_res_choice);
                         settings_mark_saved(&g_set, "model-detail", g_detail_choice);
                         settings_mark_saved(&g_set, "far-light-size", g_far_light_choice);
                         settings_mark_saved(&g_set, "map-marker-size", g_marker_size_choice);
@@ -4606,6 +4651,7 @@ int main(int argc, char **argv)
                             for (int i = 0; i < n; i++) {
                                 if (!strcmp(d[i].key, "pick-order")) { rerun_set_pick_order(!strcmp(settings_value(&g_set, i), "fast")); g_pick_choice = d[i].choices[g_set.value[i]]; }
                                 if (!strcmp(d[i].key, "remaster-view")) g_view_choice = d[i].choices[g_set.value[i]];
+                                if (!strcmp(d[i].key, "remaster-resolution")) g_res_choice = d[i].choices[g_set.value[i]];
                                 if (!strcmp(d[i].key, "model-detail")) { g_detail_choice = d[i].choices[g_set.value[i]]; remaster_scene_set_full_detail(!strcmp(g_detail_choice, "full")); }
                                 if (!strcmp(d[i].key, "far-light-size")) { g_far_light_choice = d[i].choices[g_set.value[i]]; remaster_live_set_far_light_size(!strcmp(g_far_light_choice, "perspective")); }
                                 if (!strcmp(d[i].key, "map-marker-size")) { g_marker_size_choice = d[i].choices[g_set.value[i]]; hud_overlay_map_marker_size(atoi(settings_value(&g_set, i))); }
@@ -5271,7 +5317,7 @@ int main(int argc, char **argv)
                             /* the same composite again here, from the same inputs (the copy's frame, the frame's palette, the width): every output byte must agree */
                             static uint8_t *kb, *km; static uint32_t *kr, *kw; static size_t kcap, kwcap;
                             static unsigned same, differ;
-                            const size_t size = (size_t)320 * g_scale * 200 * g_scale, wsize = g_wide_filled ? (size_t)g_ww * g_wh : 0;
+                            const size_t size = (size_t)320 * g_scale * 200 * g_scale, wsize = g_wide_filled ? (size_t)g_rw * g_wh : 0;
                             if (kcap < size) { free(kb); free(km); free(kr); kb = (uint8_t *)malloc(size); km = (uint8_t *)malloc(size); kr = (uint32_t *)malloc(size * 4); kcap = kb && km && kr ? size : 0; }
                             if (kwcap < wsize) { free(kw); kw = (uint32_t *)malloc(wsize * 4); kwcap = kw ? wsize : 0; }
                             if (kcap >= size && kwcap >= wsize) {
@@ -5658,7 +5704,7 @@ int main(int argc, char **argv)
                                                          draw_distance_units(g_draw_choice) == 0));
             if (wide_ready && hold_ready) {
                 g_vgame_start_hold = 0;
-                show = g_wshow ? g_wshow : g_wtex; w = g_ww; h = g_wh; wide = 1;
+                show = g_wshow ? g_wshow : g_wtex; w = g_rw; h = g_wh; wide = 1;
             } else if (want_start_hold && g_vgame_start_hold && (!hold_ready || wide_width() > 0)) {
                 w = g_hold_w; h = g_hold_h; show = tex;
             } else {
@@ -5832,7 +5878,7 @@ int main(int argc, char **argv)
         g_wide_shown = wide;
         SDL_FRect dst = output_rect(ren, aspect);
         SDL_FRect dstv = dst;                                   /* the picture; dst stays the 4:3 shape the overlays use */
-        if (wide) { int ow = 0, oh = 0; SDL_GetRenderOutputSize(ren, &ow, &oh); dstv.x = 0; dstv.y = 0; dstv.w = (float)ow; dstv.h = (float)oh; }
+        if (wide) { SDL_Rect b; wide_rect(&b); dstv.x = (float)b.x; dstv.y = (float)b.y; dstv.w = (float)b.w; dstv.h = (float)b.h; }
         if (WIDE_IS(show)) { const int sh = remaster_shake_px(w); if (sh > 0) dstv.x -= (float)sh * dstv.w / (float)w; }   /* F117_REMASTER_SHAKE (opt-in) */
         SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
         SDL_RenderClear(ren);

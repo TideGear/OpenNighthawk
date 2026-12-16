@@ -68,6 +68,39 @@ static remaster_gpu_begin_fn g_gpu_begin_fn;
 static remaster_gpu_finish_fn g_gpu_finish_fn;
 void remaster_live_set_gpu(remaster_gpu_fn run, remaster_gpu_begin_fn begin, remaster_gpu_finish_fn finish)
 { g_gpu_fn = run; g_gpu_begin_fn = begin; g_gpu_finish_fn = finish; }
+static int g_own_w, g_own_h;
+void remaster_live_set_own_size(int w, int h) { g_own_w = w; g_own_h = h; }
+static uint32_t stretch_mix(uint32_t p, uint32_t q, uint32_t t)        /* t of 256 */
+{
+    const uint32_t rb = ((p & 0xFF00FFu) * (256u - t) + (q & 0xFF00FFu) * t + 0x800080u) >> 8 & 0xFF00FFu;
+    const uint32_t g = ((p >> 8 & 0xFFu) * (256u - t) + (q >> 8 & 0xFFu) * t + 0x80u) >> 8;
+    return 0xFF000000u | rb | g << 8;
+}
+static int stretch_at(int at, int from, int to, uint32_t *t)           /* the first of the two source pixels and the weight of the second */
+{
+    double s = (at + 0.5) * from / to - 0.5;
+    if (s < 0) s = 0;
+    if (s > from - 1) s = from - 1;
+    *t = (uint32_t)((s - (int)s) * 256.0 + 0.5);
+    return (int)s;
+}
+void remaster_stretch(uint32_t *px, int w, int h, int rw, int rh)
+{
+    if (w < 1 || h < 1 || rw < w || rh < h || (rw == w && rh == h)) return;
+    uint32_t *src = (uint32_t *)malloc((size_t)w * h * 4);
+    if (!src) return;
+    memcpy(src, px, (size_t)w * h * 4);
+    for (int y = 0; y < rh; y++) {
+        uint32_t ty; const int r0 = stretch_at(y, h, rh, &ty);
+        const uint32_t *a = src + (size_t)r0 * w, *b = r0 + 1 < h ? a + w : a;
+        uint32_t *o = px + (size_t)y * rw;
+        for (int x = 0; x < rw; x++) {
+            uint32_t tx; const int c0 = stretch_at(x, w, rw, &tx), c1 = c0 + 1 < w ? c0 + 1 : c0;
+            o[x] = stretch_mix(stretch_mix(a[c0], a[c1], tx), stretch_mix(b[c0], b[c1], tx), ty);
+        }
+    }
+    free(src);
+}
 static char g_trace_path[1024]; static int g_trace_extra;      /* the replace section is still to be appended */
 static int gpu_trace_hook(int kind, const remaster_target *t, const remaster_v3 *v, int n, const uint32_t *colors, uint32_t color, double width, int op, unsigned value)
 {
@@ -1340,7 +1373,7 @@ rec_done:
     if (nspans) { gin->spans = g_par_spans; gin->nspans = nspans; }
     gin->max_inv_z = g_depth.max_inv_z;
     gin->late_palette = late_palette;
-    gin->w = w; gin->h = h; gin->tw = tw; gin->xoff = xoff;
+    gin->w = w; gin->h = h; gin->tw = tw; gin->xoff = xoff; gin->rw = g_own_w; gin->rh = g_own_h;
     gin->x0 = (int)(r->done_window[0] * n); gin->x1 = (int)((r->done_window[2] + 1) * n);
     gin->y0 = (int)(r->done_window[1] * n); gin->y1 = (int)((r->done_window[3] + 1) * n);
     gin->complete = complete; gin->tagflags = flags;
@@ -1388,7 +1421,7 @@ int remaster_live_gpu_begin_ex(remaster_live *r, const machine_t *m, int n, int 
 {
     if (!g_gpu_begin_fn || !g_gpu_finish_fn || !r || !r->have_done || n < 1) return 0;
     const int w = 320 * n, h = 200 * n;
-    if (!(wide_w > w)) return 0;
+    if (wide_w < w) return 0;
     uint32_t palette[256];
     gpu_compose_in gin;
     static int split = -1; if (split < 0) split = getenv("F117_BEGIN_SPLIT") != NULL;   /* diagnostic: where gpu_begin's time goes (stderr, every 120th, mean) */
@@ -1439,7 +1472,7 @@ int remaster_live_compose(remaster_live *r, const machine_t *m, int n, const uin
     const int w = 320 * n, h = 200 * n;
     /* A wide picture (wide_w > w) is drawn once, on a canvas wide_w across with the game's own picture xoff pixels in: the composite
      * reads its centre, and the margins and the centre together are the wide picture (wide_out). */
-    const int tw = wide_w > w && mask && rgb && wide_out ? wide_w : w, xoff = (tw - w) / 2, wide = tw > w;
+    const int wide = wide_w >= w && mask && rgb && wide_out, tw = wide ? wide_w : w, xoff = (tw - w) / 2;      /* wide_w == w: a wide picture with no margins */
     int complete = scene_is_complete(r);
     line_series(r, m);
     {   /* F117_PRIM_HIST=FROM (diagnostic): the primitives of the first composite from that clock, counted by model and kind (to diff one walk mode against another) */
@@ -1749,6 +1782,7 @@ int remaster_live_compose(remaster_live *r, const machine_t *m, int n, const uin
             fprintf(stderr, "[timing] composite parts (ms, mean of %u): scene %.2f, worker maxima (clear %.2f, bands %.2f, polygons %.2f, lines %.2f), replace loop %.2f\n", s_n,
                     s_scene / s_n, s_worker_max[0] / s_n, s_worker_max[1] / s_n, s_worker_max[2] / s_n, s_worker_max[3] / s_n, s_loop / s_n);
     }
+    if (wide && g_own_w && g_own_h) remaster_stretch(wide_out, tw, h, g_own_w, g_own_h);
     return replaced > 0;
 }
 

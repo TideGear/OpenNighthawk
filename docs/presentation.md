@@ -35,7 +35,7 @@ measurements so far and the guards are in [gpu-compositor.md](gpu-compositor.md)
   lines and dots keep one thickness at any distance. A picture without the jitter or the sort, widescreen and a
   longer draw distance are the Remastered presentation, a new renderer, built in the app and experimental
   ([decisions](#decisions-that-constrain-the-work); status in [gpu-compositor.md](gpu-compositor.md) and [../handoff.md](../handoff.md)).
-- **4K.** `--present-scale 9` gives a 2880 x 1800 picture that, shown 4:3, fills 2,160 lines (the menu shows `9x, 2160p`; the wide view adds the sides, 3840 x 1800 in all). Picture detail `auto` picks it on a 2160-line display;
+- **4K.** `--present-scale 9` gives a 2880 x 1800 picture that, shown 4:3, fills 2,160 lines (the menu shows `9x, 2160p`; the wide view adds the sides, 3840 x 1800 in all, or a 3840 x 2160 scene with `--remaster-resolution display`). Picture detail `auto` picks it on a 2160-line display;
   the preset file `f117a.4k.ini` was removed on 6 November 2026 (setup and the menu cover fullscreen, the presentation and the scale).
 - **One setting.** The app's `--presentation original|enhanced|remastered` (`presentation =` in `f117a.ini`) chooses for you (`remastered` is the row above):
   `original` is `--present scan` (the default); `enhanced` is `--present rerun` with `--present-scale` taken from the

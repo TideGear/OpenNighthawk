@@ -53,6 +53,11 @@ typedef int (*remaster_gpu_fn)(const gpu_compose_in *in, uint32_t *wide_out);
 typedef int (*remaster_gpu_begin_fn)(const gpu_compose_in *in);
 typedef int (*remaster_gpu_finish_fn)(const uint8_t *src, const uint8_t *tag, const uint8_t *dac, uint32_t *wide_out);
 void remaster_live_set_gpu(remaster_gpu_fn run, remaster_gpu_begin_fn begin, remaster_gpu_finish_fn finish);
+/* The size of the finished wide picture when it is not wide_w x 200 * n (0, 0: that): the GPU draws the scene at this size (gpu_compose_in.rw, rh), and a wide picture the CPU
+ * compositor made is stretched to it. wide_out then holds w * h pixels, at least wide_w x 200 * n. */
+void remaster_live_set_own_size(int w, int h);
+/* A w x h picture stretched linearly to rw x rh (neither smaller), in place: the display's own stretch. */
+void remaster_stretch(uint32_t *px, int w, int h, int rw, int rh);
 /* Starts the GPU compositor on the scene before the game's own picture exists, so the two overlap; the next remaster_live_compose of this scene finishes it. 1 when started. */
 int remaster_live_gpu_begin(remaster_live *r, const machine_t *m, int n, int wide_w);
 /* The pipeline's form: the result is returned and r->gpu_begun is left alone (the compose of the previous picture, on another thread, reads it); remaster_live_set_gpu_begun sets it for the compose that follows. */

@@ -9,8 +9,8 @@
 
 #include <stdint.h>
 
-/* The picture src (w x h ARGB, h a multiple of 200) with scanlines into dst (same size; may be src).
- * A picture with a single row per game line is copied unchanged (there is no gap to draw). */
+/* The picture src (w x h ARGB) with scanlines into dst (same size; may be src). h need not be a multiple of 200.
+ * A picture with fewer than two rows per game line is copied unchanged (there is no gap to draw). */
 void crt_scanlines(const uint32_t *src, uint32_t *dst, int w, int h);
 
 /* The phosphor mask: the columns repeat red, green, blue and each keeps its own colour at full strength and the other two at three

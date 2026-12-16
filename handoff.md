@@ -14,7 +14,7 @@ Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it
 
 **R101 4K/60 (prior pass, 12–13 Dec).** Alternating GPU buffers at 60 Hz vsync passed [all eight flights](docs/gpu-compositor.md#alternating-gpu-buffers) visibly (`F117_ROTATE_BUFFERS=0` restores previous). `F117_OVERLAP_COPY=1` stays opt-in after [16 normal/4-core runs](docs/frame-benchmark.md#secret-and-long2-normal-vs-reduced-cpu-decision-13-dec-2026). VSync, Low-latency copy and Screen shake are in Video settings (`1b063eba`).
 
-**R101 4K/120** The 13 Dec baseline lacked gpu_hw_far_vs.dxil. The old gate covered the default path. Its opt-in timing cannot establish performance with complete scenery. The display is 4K/60 only. Off/Auto/On is in Video and needs restart. Auto uses Remastered GPU above 65 Hz or VSync off. R106 owner chose B in both Remastered paths. See docs/coastline-reconstruction.md. Matched code and Original remain unchanged.
+**R101 4K/120** The 13 Dec baseline lacked gpu_hw_far_vs.dxil. The display is 4K/60 only. Off/Auto/On is in Video and needs restart. Auto uses Remastered GPU above 65 Hz or VSync off.
 
 **New in `v2026.12.16`:** live `Master volume %` (`3c3691fa`, default `50`), 120 Hz work (24-byte exact hardware vertex, line outlines from a table, warm copy slots, copy state per thread, loading screen held until the copies are warm, object list kept while the map is the same, drawing buffers that grow in place, page copies put off until read, logs written on their own thread). Full gate `release1216a` **`GATE-PASS`**: `805+66` CTests, `5,615,851` lockstep states exact, `12/12` host, `901/900` guard checksums, `3,481` live and `2` shots `0` diff, hash `dd47aec12ff0547b`.
 
@@ -27,9 +27,11 @@ there (airair's seek ends at 5.4 G, long2's 10.8 G, secret's 8.1 G). Test exes n
 run to run; compare two runs of each build, alternating; fingerprints (`fp.sh`) only from sequential runs; never `start /wait` from Git Bash;
 ask before any visible run (screensaver off); no game runs during a gate.
 
+**R107 true 4K (top priority).** Built, opt-in: `remaster-resolution = display` ([how, checks](docs/gpu-compositor.md#the-displays-own-size-16-december-2026)). Earlier 4K figures are 3840 x 1800. **Next:** timing (warn the owner first), their look, then the default.
+
 **Sound balance (S8):** source sliders, built 16 Dec; needs the owner's ear.
 
-**Reviews.** R93 and R104 approved. R102 dot swap approved, projected strokes corrected, 63/63 routes exact. R103 DAC speech +12.53 dB over engine, GOG SB Pro 2 +11.87. Keep gain. Clips in Desktop/ONShots/20261212-R103-speech. R94 awaits hardware, R95 reporter confirmation, R97 owner check and R98 listening on real hardware.
+**Reviews.** R93 and R104 approved. R102 dot swap approved, projected strokes corrected, 63/63 routes exact. R103 DAC speech +12.53 dB over engine, GOG SB Pro 2 +11.87. Keep gain. R94 awaits hardware, R95 reporter confirmation, R97 owner check and R98 listening on real hardware.
 
 **Baselines.** `dd47aec12ff0547b` is the required hash at 4.8 G (`guards.sh statehash`). Source `private/step6/gate_env.sh`
 (`+ F117_FLAT_UNSCALE=0` against older baselines) before guard checks. Gate: `private/step6/gate.sh NAME` (about 27 min; latest

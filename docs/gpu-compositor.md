@@ -837,3 +837,31 @@ Full-screen 3840×2160, r101-visible-low1 compared with r101-visible-rotate1. Ti
 Zero intervals over 20.833 ms in 54,164, including 47 in Runway's initial pair. Peak plan age including that pair was 46.083 ms. All eight runs had complete GPU correlations, zero audio underruns and zero game time lost. Long2 game p99 rose from 3.43 to 4.84 ms in this comparison.
 
 F117_OVERLAP_COPY=1 opts in when rotating buffers and the copy thread are active. Unset or 0 keeps the earlier planning default. In r101-rotate-profile-pairs1 the same binary ran hidden Long2 in baseline, overlap, overlap, baseline order. All four held 60 Hz with zero misses. Mean game times were 1.204, 1.202, 1.315 and 1.236 ms. Game p99 varied even between controls (3.55 and 5.40 ms). Worker time excluding fence waits at p99 was 6.78, 7.00, 7.13 and 6.54 ms. Keep the additional worker headroom by default. These are elapsed times, not CPU utilization.
+
+## The display's own size (16 December 2026)
+
+`--remaster-resolution display` (Video: 3-D resolution; R107). Until this date every "4K" picture and timing in these documents was a 3840 x 1800 canvas that the display
+stretched to 3840 x 2160: Picture detail step n is 200n lines, and the game's pixels are 1.2 times as tall as wide.
+
+- **How.** The canvas (`tw` x 200n) and all the geometry stay as they were. `gpu_compose_in.rw`, `rh` give the size of the raster targets and of the finished texture, so
+  the same triangles fall on more pixels and no proportion can change. Values a pixel across are scaled (line depth slopes, light centres, the lights' scissor). A light under
+  four pixels is rounded to whole pixels, so it does not change between one and two as it moves. `replace_hw_tex.hlsl` takes the scene at its own pixel and the game's
+  picture (cockpit, HUD, text) through the same linear stretch the display applied before.
+- **Size.** The window's own when the step is the one that fits its height (`240n <= lines < 240(n + 1)`), else `240n` lines. A window with no more lines than the canvas
+  keeps the canvas.
+- **4:3.** Windows no wider than 4:3, and Remastered view 4:3, use the CPU compositor in `stretched`. In `display` they are a wide picture without margins, in a 4:3 box,
+  on the hardware path.
+- **Limits.** Hardware drawing with GPU present only. The compute compositor and the CPU draw the canvas; a CPU picture is then stretched (`remaster_stretch`).
+  `F117_GPU_COMPOSE_CHECK` and `F117_REMASTER_THREADCHECK` turn it off. A window resized between a picture's two halves drops that picture's GPU half.
+
+**Checks** (hidden replays, fixed cadence, eight flights, four pictures each; `D:/F117A-Scratch-Files/fullheight/shots.py`, `cmp.py`):
+
+- `stretched`: 12 wide and 12 4:3 pictures identical to the build before, 0 pixels different.
+- `display` against the old picture stretched, 3840 x 2160: no vertical shift, 0.02 to 0.37% of pixels differ by more than 8 levels, all at edges and small lights.
+- A light at the edge of the object that hides it can appear or go (two on Runway at 2.628 G). The same lights come and go between steps 8, 9, 10 and 12 of the old way:
+  one pixel at the light's centre decides.
+- Lights in motion (Today, 40 pictures): change from picture to picture 5.0% of their brightness against 5.2% before.
+- 1920 x 1080, 2560 x 1600, 3440 x 1440, 5120 x 1440, 1366 x 768, 1600 x 1024, 1600 x 1200 and 1280 x 1024: the scene is drawn at the window's size (its 4:3 box in the last two).
+- 216 window resizes in one flight: no failure.
+
+Speed at full size is not measured yet.

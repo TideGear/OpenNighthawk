@@ -25,8 +25,8 @@ cbuffer params : register(b0, space2)
     int y0;
     int y1;
     uint complete;
-    uint pad0;
-    uint pad1;
+    uint rh;            // the pixels drawn (the targets' size): tw x h, or the display's own (gpu_compose_in.rw, rh)
+    uint rw;
     uint pad2;
 };
 
@@ -59,11 +59,48 @@ float4 resolve_px(int2 q)
 
 uint byte_of(StructuredBuffer<uint> b, uint i) { return (b[i >> 2] >> ((i & 3u) * 8u)) & 255u; }
 
+// The game's own picture at (gx, gy): its colour, or 1 in `scene` where the scene drawn here takes its place.
+float3 game_px(uint gx, uint gy, float4 f, out float scene)
+{
+    const uint i = gy * w + gx;
+    scene = 0.0;
+    if ((int)gy >= y0 && (int)gy < y1 && (int)gx >= x0 && (int)gx < x1) {
+        const uint fl = tagflags[byte_of(tag, i)];
+        if ((fl & 3u) != 0u && (complete != 0u || (fl & 6u) != 0u || f.a > 0.5 || (f.b > 0.9 && f.g < 0.5))) { scene = 1.0; return 0.0; }
+    }
+    const uint oc = byte_of(src, i);
+    const uint cr = byte_of(dac, oc * 3u), cg = byte_of(dac, oc * 3u + 1u), cb = byte_of(dac, oc * 3u + 2u);
+    return float3((float)((cr << 2) | (cr >> 4)), (float)((cg << 2) | (cg >> 4)), (float)((cb << 2) | (cb >> 4)));
+}
+
+// Drawn at another size than the game's picture (the display's own): the scene at its own pixel, the game's picture stretched linearly over it as the display stretched the whole picture.
+float3 own_size_px(uint x, uint y)
+{
+    const float2 at = float2(((float)x + 0.5) * (float)tw / (float)rw - 0.5, ((float)y + 0.5) * (float)h / (float)rh - 0.5);
+    const float2 s = clamp(at, 0.0, float2((float)(tw - 1u), (float)(h - 1u)));
+    const uint2 p0 = (uint2)s, p1 = min(p0 + 1u, uint2(tw - 1u, h - 1u));
+    const float2 t = s - (float2)p0;
+    const float4 f = complete != 0u ? 0.0 : tf.Load(int3(x, y, 0));
+    float3 c = 0.0;
+    float ws = 0.0;
+    [unroll] for (uint k = 0u; k < 4u; k++) {
+        const float wt = ((k & 1u) ? t.x : 1.0 - t.x) * ((k & 2u) ? t.y : 1.0 - t.y);
+        if (wt <= 0.0) continue;
+        const uint cx = (k & 1u) ? p1.x : p0.x, cy = (k & 2u) ? p1.y : p0.y;
+        float scene = 1.0;
+        if (cx >= xoff && cx < xoff + w) { const float3 g = game_px(cx - xoff, cy, f, scene); c += wt * g; }
+        ws += wt * scene;
+    }
+    if (ws > 0.0) c += ws * floor(resolve_px(int2(x, y)).zyx * 255.0 + 0.5);
+    return floor(c + 0.5);
+}
+
 [numthreads(16, 16, 1)]
 void main(uint3 id : SV_DispatchThreadID)
 {
     const uint x = id.x, y = id.y;
-    if (x >= tw || y >= h) return;
+    if (x >= rw || y >= rh) return;
+    if (rh != h || rw != tw) { target[int2(x, y)] = float4(own_size_px(x, y), 255.0) / 255.0; return; }
     if (x < xoff || x >= xoff + w) {
         const float4 c = resolve_px(int2(id.xy));
         target[int2(x, y)] = float4(

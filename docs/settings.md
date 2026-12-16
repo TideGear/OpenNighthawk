@@ -96,6 +96,12 @@ Remastered view (Remastered only, applied at once): Wide (default) fills a wide 
 (HUD, cockpit) staying at its size in the middle. 4:3 keeps the original's framing: the same Remastered redraw, without the original's road and
 coastline jitter, at 4:3 with black bars at the sides of a wide window. In a 4:3 window both settings give the same picture.
 
+3-D resolution (`remaster-resolution`, Remastered with the GPU renderer, applied at once): Stretched (default) draws 200 lines for each step
+of Picture detail and stretches them to the window, because the game's pixels are 1.2 times as tall as wide: 3840 x 1800 on a 4K screen.
+Display draws the 3-D world at the window's own size, whatever its shape: 3840 x 2160, 3440 x 1440, 2560 x 1600, 1920 x 1080. Shapes and
+proportions are the same either way. The cockpit, HUD and text are the game's own picture, redrawn at Picture detail and stretched, in both.
+When Picture detail is set to a step that does not fit the window, Display draws 240 lines for each step.
+
 Terrain dots (Remastered only, applied at once) sets how far the small dark dots that add detail to plain ground are drawn: Original keeps the game's own reach
 (default), Near, Far and Maximum draw them as far as the Draw distance setting reaches. Lit points (lights) always follow Draw distance.
 

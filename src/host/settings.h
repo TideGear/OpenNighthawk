@@ -21,7 +21,7 @@ typedef struct {
 } setting_def;
 
 #define SETTINGS_MAX_FIXES 48
-#define SETTINGS_MAX_DEFS 64         /* the most settings the menu can hold: the per-setting arrays below are this long */
+#define SETTINGS_MAX_DEFS 96         /* the most settings the menu can hold: the per-setting arrays below are this long */
 
 typedef enum { SKEY_UP, SKEY_DOWN, SKEY_LEFT, SKEY_RIGHT, SKEY_ENTER, SKEY_ESC, SKEY_BACKSPACE,
     SKEY_PAGEUP, SKEY_PAGEDOWN, SKEY_HOME, SKEY_END } settings_key;

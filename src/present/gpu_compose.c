@@ -1743,7 +1743,7 @@ static int hw_ensure_tex(gpu_compose *g, gset *s, int w, int h)
 }
 
 /* the same job as gpu_compose_begin's compute path, for F117_HW_RASTER; 1 on success, 0 when the compute path has to be used */
-typedef struct { const gpu_compose_in *in; hw_chunk *ch; double fw, fh; float DS; int clip_bands, ground_ties, poly_tie, square_lines, stroke_depth, point_instances; uint32_t far_at; } hw_build_ctx;
+typedef struct { const gpu_compose_in *in; hw_chunk *ch; double fw, fh; float DS; int clip_bands, ground_ties, poly_tie, square_lines, stroke_depth, point_instances; uint32_t far_at; double kx, ky; } hw_build_ctx;   /* kx, ky: pixels drawn per pixel of the picture (gpu_compose_in.rw, rh) */
 /* a polygon that takes part in the same-object tie: a flat polygon, not a far dot, not ground (with the ground rules on) */
 static int hw_tie_counted(const hw_build_ctx *x, const gpu_trace_rec *r)
 {
@@ -1922,7 +1922,7 @@ static inline int hw_emit_line(hw_build_ctx *x, hw_chunk *ck, const gpu_compose_
     uint32_t own = x->stroke_depth ? 8u | ((r_paint_owner & 0x800u) ? 64u : 0u) | (r_paint_owner & 0xFFFFF000u) : 8u;
     if (in->late_palette && pi == 0x0D) own |= 128u;
     const uint32_t pc = hw_pack_colour(r_color, pi), po = hw_own_index(own, pi);
-    const uint32_t centre = is_point ? ax >= 0 && ay >= 0 && ax < 8191 && ay < 8191 ? (uint32_t)(ax * 8.0 + 0.5) << 16 | (uint32_t)(ay * 8.0 + 0.5) : 0xFFFFFFFFu : 0u;      /* eighths of a pixel; all ones: off the picture */
+    const uint32_t centre = is_point ? ax >= 0 && ay >= 0 && ax * x->kx < 8191 && ay * x->ky < 8191 ? (uint32_t)(ax * x->kx * 8.0 + 0.5) << 16 | (uint32_t)(ay * x->ky * 8.0 + 0.5) : 0xFFFFFFFFu : 0u;      /* eighths of a pixel; all ones: off the picture */
     if (is_point) {
         int x0 = (int)floor(ax - hwid - 2.0), y0 = (int)floor(ay - hwid - 2.0);
         int x1 = (int)ceil(ax + hwid + 2.0), y1 = (int)ceil(ay + hwid + 2.0);
@@ -1937,7 +1937,11 @@ static inline int hw_emit_line(hw_build_ctx *x, hw_chunk *ck, const gpu_compose_
         const size_t offset = lv->n;
         if (!vec_reserve(lv, offset + sizeof(hw_point))) { ck->fail = 1; return 0; }
         hw_point *point = (hw_point *)((char *)lv->p + offset);
-        *point = (hw_point){ HNDCX(ax - hwid), HNDCY(ay - hwid), da, HNDCX(ax + hwid), HNDCY(ay + hwid), pc, po, centre };
+        /* a small light on a stretched canvas: a whole number of pixels each way, so it does not change between one and two as it moves */
+        double hx = hwid, hy = hwid;
+        if (x->kx != 1.0 && 2.0 * hwid * x->kx < 4.0) { const double c = floor(2.0 * hwid * x->kx + 0.5); hx = (c > 1.0 ? c : 1.0) * 0.5 / x->kx; }
+        if (x->ky != 1.0 && 2.0 * hwid * x->ky < 4.0) { const double c = floor(2.0 * hwid * x->ky + 0.5); hy = (c > 1.0 ? c : 1.0) * 0.5 / x->ky; }
+        *point = (hw_point){ HNDCX(ax - hx), HNDCY(ay - hy), da, HNDCX(ax + hx), HNDCY(ay + hy), pc, po, centre };
         return 1;
     }
     const size_t line_from = lv->n;
@@ -1961,7 +1965,7 @@ static inline int hw_emit_line(hw_build_ctx *x, hw_chunk *ck, const gpu_compose_
                 const size_t iv = ck->info.n / sizeof(hw_vtx);
                 if (!vec_reserve(&ck->info, (iv + nv_add) * sizeof(hw_vtx))) { ck->fail = 1; return 0; }
                 hw_vtx *iout = (hw_vtx *)ck->info.p + iv;
-                const uint32_t sx_bits = hw_float_bits((float)slope_x), sy_bits = hw_float_bits((float)slope_y);
+                const uint32_t sx_bits = hw_float_bits((float)(slope_x / x->kx)), sy_bits = hw_float_bits((float)(slope_y / x->ky));      /* per pixel drawn, not per pixel of the picture */
                 for (int q = 0; q < nh; q++) { pk[q].c = sx_bits; pk[q].own = own | HW_OWN_SLOPE; pk[q].tag = sy_bits; }
                 for (int q = 1; q + 1 < nh; q++, iout += 3) { iout[0] = pk[0]; iout[1] = pk[q]; iout[2] = pk[q + 1]; }
             }
@@ -2194,7 +2198,10 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
     if (!hw_init(g)) return 0;
     gset *s = GS(g);
     const int w = in->w, h = in->h, tw = in->tw;
-    const size_t px = (size_t)tw * h;
+    const int rw = in->rw > 0 ? in->rw : tw, rh = in->rh > 0 ? in->rh : h, own_size = rw != tw || rh != h;      /* the pixels drawn */
+    const double kx = (double)rw / tw, ky = (double)rh / h;
+    if (own_size && (!hw_fuse_resolve() || !g->hw.preplace_tex || !g->targets[0] || g->tgt_w != rw || g->tgt_h != rh)) return 0;
+    const size_t px = (size_t)rw * rh;
     s->hw.seg.n = 0;
     vec *vv = &s->hw.v; vv->n = 0;
     double maxiz = in->max_inv_z;
@@ -2225,7 +2232,7 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
         nch = total_items >= 4096 && !serial ? HW_CHUNKS : 1;
         static int clip_bands = -1;
         if (clip_bands < 0) { const char *e = getenv("F117_HW_CLIP_BANDS"); clip_bands = !(e && atoi(e) == 0); }
-        hw_build_ctx bx = { in, s->hw.ch, fw, fh, DS, clip_bands, hw_ground_ties(), hw_poly_tie(), hw_square_lines(), hw_stroke_depth(), g->hw.point_instances, UINT32_MAX };
+        hw_build_ctx bx = { in, s->hw.ch, fw, fh, DS, clip_bands, hw_ground_ties(), hw_poly_tie(), hw_square_lines(), hw_stroke_depth(), g->hw.point_instances, UINT32_MAX, kx, ky };
         /* Split the stream after the background, even when the first
          * object would otherwise merge with the last band. */
         if (in->nfar_inst) {
@@ -2304,7 +2311,7 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
     s->profile_pending = s->profile != NULL;
 #endif
     const Uint64 t_fence_done = SDL_GetTicksNS();
-    if (!hw_ensure_tex(g, s, tw, h)) return 0;
+    if (!hw_ensure_tex(g, s, rw, rh)) return 0;
     const Uint32 vbytes = (Uint32)(nbytes ? nbytes : sizeof(hw_vtx));
     const Uint32 pbytes = (Uint32)(px * 4), game_bytes = (Uint32)(((size_t)w * h + 7) & ~(size_t)3);
     const SDL_GPUBufferUsageFlags RO = SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_READ, RW = SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_READ | SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_WRITE;
@@ -2317,7 +2324,7 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
     }
     static int no_fused_hw = -1;
     if (no_fused_hw < 0) { const char *e = getenv("F117_NO_FUSED_REPLACE"); no_fused_hw = e && atoi(e) != 0; }
-    const int need_export = !in->late_palette && (no_fused_hw || !hw_fuse_resolve() || !g->hw.preplace_tex || !g->targets[0]);
+    const int need_export = !own_size && !in->late_palette && (no_fused_hw || !hw_fuse_resolve() || !g->hw.preplace_tex || !g->targets[0]);
     if (need_export) {
         gbuf *expbufs[] = { &s->colour, &s->invz, &s->strokez };
         for (int k = 0; k < 3; k++) if (!gbuf_ensure(g->dev, expbufs[k], RW, pbytes)) return 0;
@@ -2399,7 +2406,8 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
         if (S[k].kind == HK_POINT) {       /* the line information the lights read: its own pass, with the scene's depth */
             if (rp) { SDL_EndGPURenderPass(rp); rp = NULL; }
             if (info_count || s->hw.edge_dirty) {
-                const SDL_Rect pt_sc = { pt_x0, pt_y0, pt_x1 - pt_x0, pt_y1 - pt_y0 };
+                const int sc_x0 = (int)floor(pt_x0 * kx), sc_x1 = (int)ceil(pt_x1 * kx), sc_y0 = (int)floor(pt_y0 * ky), sc_y1 = (int)ceil(pt_y1 * ky);
+                const SDL_Rect pt_sc = { sc_x0, sc_y0, (sc_x1 < rw ? sc_x1 : rw) - sc_x0, (sc_y1 < rh ? sc_y1 : rh) - sc_y0 };
                 const int use_sc = hw_edge_scissor() && info_count && has_pt && pt_sc.w > 0 && pt_sc.h > 0;
                 for (int e = 0; e < 2; e++) {      /* first the last line at each pixel, with the scene's depth as it is, then the nearest one */
                     SDL_GPUColorTargetInfo ei; memset(&ei, 0, sizeof ei); ei.texture = s->hw.edge[e]; ei.load_op = SDL_GPU_LOADOP_CLEAR; ei.store_op = SDL_GPU_STOREOP_STORE;
@@ -2552,7 +2560,7 @@ int gpu_compose_begin(gpu_compose *g, const gpu_compose_in *in)
     GS(g)->begun = 0; GS(g)->hw_used = 0; GS(g)->hw_resolved = 0; GS(g)->hw_exported = 0;
     const Uint64 t_start = SDL_GetTicksNS();
     if (hw_on() && hw_begin(g, in, t_start)) return 1;
-    if (in->raw_prims) return 0;
+    if (in->raw_prims || (in->rw > 0 && in->rw != in->tw) || (in->rh > 0 && in->rh != in->h)) return 0;
     lazy_fence_wait(g);      /* the previous compose on this set may still be running on the GPU (F117_GPU_LAZY_FENCE) */
 #ifdef F117_GPU_TIMESTAMPS
     gset *profile_set = GS(g);
@@ -2838,7 +2846,10 @@ int gpu_compose_finish(gpu_compose *g, const uint8_t *src, const uint8_t *tag, c
 {
     if (!g || !GS(g)->begun || !src || !tag || !dac) return 0;
     GS(g)->begun = 0;
-    const int w = GS(g)->params.w, h = GS(g)->params.h, tw = GS(g)->params.tw;
+    const int w = GS(g)->params.w, h = GS(g)->params.h, tw = GS(g)->params.tw, rw = GS(g)->params.rw > 0 ? GS(g)->params.rw : tw, rh = GS(g)->params.rh > 0 ? GS(g)->params.rh : h, own_size = rw != tw || rh != h;
+    if (g->targets[0] && GS(g)->hw_used && (g->tgt_w != rw || g->tgt_h != rh)) return 0;      /* the window changed size after the first half */
+    uint32_t *own_out = NULL;
+    if (own_size) { own_out = wide_out; wide_out = NULL; GS(g)->hud_n = 0; }      /* the picture exists only in the target texture: read back from there */
     const Uint32 pbytes = GS(g)->pbytes, game_bytes = GS(g)->game_bytes;
     const int late_palette = GS(g)->params.late_palette;
     const Uint32 off_tag = (game_bytes + 15u) & ~15u, off_dac = 2 * off_tag;
@@ -2892,7 +2903,8 @@ int gpu_compose_finish(gpu_compose *g, const uint8_t *src, const uint8_t *tag, c
         const char *nf = getenv("F117_NO_FUSED_REPLACE"); no_fused = nf && atoi(nf) != 0;
     }
     const int fused_hw = !no_fused && hw_fuse_resolve() && GS(g)->hw_used && !GS(g)->hw_exported && g->hw.preplace_tex &&
-                         g->targets[0] && !wide_out && GS(g)->hud_n == 0 && !split;
+                         g->targets[0] && !wide_out && GS(g)->hud_n == 0 && (!split || own_size);
+    if (own_size && !fused_hw) return 0;
     if (!fused_hw) {
         const SDL_GPUBufferUsageFlags RW = SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_READ | SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_WRITE;
         gbuf *fb[] = { &GS(g)->colour, &GS(g)->invz, &GS(g)->strokez, &GS(g)->outpix };
@@ -2929,13 +2941,13 @@ int gpu_compose_finish(gpu_compose *g, const uint8_t *src, const uint8_t *tag, c
         SDL_GPUStorageTextureReadWriteBinding tb = { g->targets[g->cur_write], 0, 0, false };
         SDL_GPUTexture *rt[5] = { GS(g)->hw.pt[0], GS(g)->hw.pt[1], GS(g)->hw.pt[2], GS(g)->hw.pt[3], GS(g)->hw.tpal };
         SDL_GPUBuffer *ro[4] = { GS(g)->tf.buf, GS(g)->src.buf, GS(g)->tag.buf, GS(g)->dac.buf };
-        const int32_t u[12] = { w, h, tw, GS(g)->params.xoff, GS(g)->params.x0, GS(g)->params.x1, GS(g)->params.y0, GS(g)->params.y1, GS(g)->params.complete, 0, 0, 0 };
+        const int32_t u[12] = { w, h, tw, GS(g)->params.xoff, GS(g)->params.x0, GS(g)->params.x1, GS(g)->params.y0, GS(g)->params.y1, GS(g)->params.complete, rh, rw, 0 };
         SDL_GPUComputePass *c = SDL_BeginGPUComputePass(cb, &tb, 1, NULL, 0);
         SDL_BindGPUComputePipeline(c, g->hw.preplace_tex);
         SDL_BindGPUComputeStorageTextures(c, 0, rt, 5);
         SDL_BindGPUComputeStorageBuffers(c, 0, ro, 4);
         SDL_PushGPUComputeUniformData(cb, 0, u, sizeof u);
-        SDL_DispatchGPUCompute(c, ((Uint32)tw + 15) / 16, ((Uint32)h + 15) / 16, 1);
+        SDL_DispatchGPUCompute(c, ((Uint32)rw + 15) / 16, ((Uint32)rh + 15) / 16, 1);
         SDL_EndGPUComputePass(c);
         profile_mark(g, cb, "replace_end");
         profile_mark(g, cb, "hud_end");
@@ -3054,7 +3066,7 @@ int gpu_compose_finish(gpu_compose *g, const uint8_t *src, const uint8_t *tag, c
         GS(g)->wait_ms = 0.0;
         GS(g)->gpu_ms = GS(g)->copy_ms = 0.0;
         g->last_written = g->cur_write; g->cur_write ^= 1;
-        return 1;
+        return !own_out || gpu_compose_read_target(g, own_out);
     }
     const Uint64 t_wait = SDL_GetTicksNS();
     SDL_WaitForGPUFences(g->dev, true, &fence, 1);
@@ -3073,6 +3085,7 @@ int gpu_compose_finish(gpu_compose *g, const uint8_t *src, const uint8_t *tag, c
         SDL_UnmapGPUTransferBuffer(g->dev, GS(g)->down);
     }
     GS(g)->gpu_ms = (double)(t_gpu - GS(g)->t_begin) / 1e6;       /* from the end of the first half: the raster passes overlap what the caller did meanwhile */
+    if (own_out && !gpu_compose_read_target(g, own_out)) return 0;
     GS(g)->copy_ms = (double)(SDL_GetTicksNS() - t_gpu) / 1e6;
     return 1;
 }

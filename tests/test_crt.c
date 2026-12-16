@@ -34,6 +34,22 @@ int main(void)
         free(a);
         free(b);
     }
+    /* a height that is no multiple of 200 (a 1080-line display): still 200 lines, each dimming downwards */
+    {
+        enum { H = 1080 };
+        uint32_t *t = (uint32_t *)malloc((size_t)W * H * 4);
+        CHECK(t);
+        for (int i = 0; i < W * H; i++) t[i] = 0xFFFFFFFFu;
+        crt_scanlines(t, t, W, H);
+        int lines = 1, ok = 1;
+        for (int y = 0; y < H; y++) {
+            const unsigned g = grey(t[y * W]);
+            ok &= g >= 120u;
+            if (y && g > grey(t[(y - 1) * W])) { lines++; ok &= g >= 240u; }
+        }
+        CHECK(ok && lines == 200);
+        free(t);
+    }
     /* one row per line: nothing to draw, a straight copy */
     uint32_t src[W * 200], dst[W * 200];
     for (int i = 0; i < W * 200; i++) src[i] = 0xFF000000u | (uint32_t)i;
