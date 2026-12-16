@@ -17,6 +17,7 @@ struct macsound {
     clip word[9];                                   /* the nine words of the radio calls */
     clip phrase[VOICES];                            /* a radio call as one recording, per voice */
     voice voice[VOICES];
+    int gain;                                       /* percent, every recording */
 };
 
 static unsigned rd16(const uint8_t *p) { return p[0] | p[1] << 8; }
@@ -78,6 +79,7 @@ macsound *macsound_load(const char *dir, int rate)
 {
     macsound *s = (macsound *)calloc(1, sizeof *s);
     if (!s) return NULL;
+    s->gain = 100;
     int found = 0;
     for (int r = 1; r < MAX_RES; r++) {
         char path[1024];
@@ -201,6 +203,8 @@ void macsound_stop_all(macsound *s)
     if (s) memset(s->voice, 0, sizeof s->voice);
 }
 
+void macsound_set_gain(macsound *s, int percent) { if (s) s->gain = percent < 0 ? 0 : percent > 1000 ? 1000 : percent; }
+
 void macsound_mix(macsound *s, int16_t *out, size_t frames)
 {
     static const int unity[SP_KINDS] = {100,100,100};
@@ -216,7 +220,7 @@ void macsound_mix_levels(macsound *s, int16_t *out, size_t frames, const int lev
         size_t n = v->loop ? frames : v->c->frames - v->pos;
         if (n > frames) n = frames;
         for (size_t k = 0; k < n; k++) {
-            const int x = v->c->pcm[v->pos] * levels[v->kind] / 100;
+            const int x = v->c->pcm[v->pos] * levels[v->kind] / 100 * s->gain / 100;
             for (int ch = 0; ch < 2; ch++) {
                 int sum = out[2 * k + ch] + x;
                 out[2 * k + ch] = (int16_t)(sum > 32767 ? 32767 : sum < -32768 ? -32768 : sum);

@@ -22,7 +22,15 @@ output, speaker speech, AdLib speech and AdLib emulation. AdLib speech (R103) pl
 Music volume, Effects volume and Speech volume change immediately. Each ranges from
 0 (mute) to 100 (original level, the default). Muting leaves playback running.
 Use Save to keep your choices in f117a.ini. The keys are `music-volume`,
-`effects-volume` and `speech-volume`. The same names with a leading `--` work
+`effects-volume` and `speech-volume`.
+
+Mac recordings, Roland, AdLib and PC speaker set the volume of each source in
+the same way, from 0 to 200 (`mac-volume`, `roland-volume`, `adlib-volume`,
+`speaker-volume`). 100, the default, balances them ([measurements](r103-audio.md#balance-between-the-sources)).
+Above 100 loud passages can distort; to make everything louder, raise Master volume.
+A Roland on a Windows MIDI port can only be turned down here.
+
+The same names with a leading `--` work
 on the command line. Roland uses MIDI expression, so the response depends on
 the synthesizer and existing reverb can decay after a change.
 

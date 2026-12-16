@@ -73,6 +73,31 @@ static const char *const C_VOLUME[] = {
     "100", NULL
 };
 
+/* The volume of one source: 100 is the balanced level, up to twice that. */
+static const char *const C_SOURCE_VOLUME[] = {
+    "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
+    "10", "11", "12", "13", "14", "15", "16", "17", "18", "19",
+    "20", "21", "22", "23", "24", "25", "26", "27", "28", "29",
+    "30", "31", "32", "33", "34", "35", "36", "37", "38", "39",
+    "40", "41", "42", "43", "44", "45", "46", "47", "48", "49",
+    "50", "51", "52", "53", "54", "55", "56", "57", "58", "59",
+    "60", "61", "62", "63", "64", "65", "66", "67", "68", "69",
+    "70", "71", "72", "73", "74", "75", "76", "77", "78", "79",
+    "80", "81", "82", "83", "84", "85", "86", "87", "88", "89",
+    "90", "91", "92", "93", "94", "95", "96", "97", "98", "99",
+    "100", "101", "102", "103", "104", "105", "106", "107", "108", "109",
+    "110", "111", "112", "113", "114", "115", "116", "117", "118", "119",
+    "120", "121", "122", "123", "124", "125", "126", "127", "128", "129",
+    "130", "131", "132", "133", "134", "135", "136", "137", "138", "139",
+    "140", "141", "142", "143", "144", "145", "146", "147", "148", "149",
+    "150", "151", "152", "153", "154", "155", "156", "157", "158", "159",
+    "160", "161", "162", "163", "164", "165", "166", "167", "168", "169",
+    "170", "171", "172", "173", "174", "175", "176", "177", "178", "179",
+    "180", "181", "182", "183", "184", "185", "186", "187", "188", "189",
+    "190", "191", "192", "193", "194", "195", "196", "197", "198", "199",
+    "200", NULL
+};
+
 static const setting_def DEFS[] = {
     { "presentation", "Presentation",     C_PRESENTATION, 0, 0 },
     { "fixes",        "Fixes",            C_FIXES,        1, 0 },
@@ -107,6 +132,10 @@ static const setting_def DEFS[] = {
     { "music-volume", "Music volume %", C_VOLUME, 100, 1 },
     { "effects-volume", "Effects volume %", C_VOLUME, 100, 1 },
     { "speech-volume", "Speech volume %", C_VOLUME, 100, 1 },
+    { "mac-volume", "Mac recordings %", C_SOURCE_VOLUME, 100, 1 },
+    { "roland-volume", "Roland %", C_SOURCE_VOLUME, 100, 1 },
+    { "adlib-volume", "AdLib %", C_SOURCE_VOLUME, 100, 1 },
+    { "speaker-volume", "PC speaker %", C_SOURCE_VOLUME, 100, 1 },
     { "no-aspect",    "Ignore 4:3 shape", C_YESNO,        0, 0 },
     { "draw-distance", "Draw distance",   C_DRAW,         0, 1 },     /* Remastered: how far scenery is drawn; applied at once */
     { "dot-distance", "Terrain dots",     C_DOTS,         1, 1 },
@@ -180,6 +209,10 @@ const char *settings_description(const char *key)
         { "music-volume", "Adjust music from 0 (mute) to 100 (original level). Changes take effect immediately." },
         { "effects-volume", "Adjust effects from 0 (mute) to 100 (original level). Changes take effect immediately." },
         { "speech-volume", "Adjust speech from 0 (mute) to 100 (original level). Changes take effect immediately." },
+        { "mac-volume", "Everything the Mac recordings play. 100 is balanced with the other sources; up to 200 is louder. Immediate." },
+        { "roland-volume", "Everything the Roland plays. 100 is balanced with the other sources; above it, loud music can distort. Immediate." },
+        { "adlib-volume", "Everything the AdLib plays. 100 is balanced with the other sources; above it, loud sounds can distort. Immediate." },
+        { "speaker-volume", "Everything the PC speaker plays, with Roland the radio calls. 100 is balanced; up to 200 is louder. Immediate." },
         { "adlib-speech", "DAC plays digitized speech at Sound Blaster loudness. OPL keeps the original AdLib method, which is much quieter." },
         { "opl", "Chooses the AdLib synthesizer. DBOPL is faster; Nuked favors chip emulation accuracy." },
         { "no-aspect", "Stretches the original pixels without correcting their intended 4:3 display shape." },
@@ -194,7 +227,7 @@ const char *settings_description(const char *key)
         { "map-marker-angle", "Remastered only: the angle at the nose of your aircraft's triangle on the cockpit map, in degrees. Smaller is thinner; 40 is closest to the original's marker." },
         { "remaster-view", "Remastered only: Wide fills a wide window with a wider view of the world; 4:3 keeps the original's framing, with black bars at the sides. Both redraw the picture without the original's road and coastline jitter." },
         { "dot-distance", "Remastered only: how far the small dark dots that add detail to plain ground are drawn. Original keeps the game's reach; each step reaches one scale coarser, up to Maximum. Far lights and buildings follow Draw distance." },
-        { "present-scale", "Render resolution as a multiple of the original 320 x 200 picture: 3 draws 960 x 600, 9 draws 2880 x 1800 (shown beside the number). Auto fits the display. Higher values cost more CPU time." },
+        { "present-scale", "How many times finer than the original 320 x 200. Its pixels are 1.2 times as tall as wide, so 9 draws 1800 lines that fill 2160 (the p number shown). Wide view adds the sides. Auto fits the display height." },
         { "present-line-width", "Changes fine-line thickness. Auto scales the width with resolution." },
         { "present-age", "Interpolate gives smooth motion with some delay. Extrapolate predicts ahead and can overshoot sudden changes." },
         { "joystick", "Tells the game a joystick is there. Auto says yes when a controller is connected at startup." },
@@ -244,7 +277,7 @@ static int fix_height(const settings_state *s, int index)
 
 int settings_group(const char *key)
 {
-    static const char *const audio[] = { "sound", "music-source", "sound-source", "roland", "adlib-effects", "speaker", "adlib-speech", "opl", "master-volume", "music-volume", "effects-volume", "speech-volume", NULL };
+    static const char *const audio[] = { "sound", "music-source", "sound-source", "roland", "adlib-effects", "speaker", "adlib-speech", "opl", "master-volume", "music-volume", "effects-volume", "speech-volume", "mac-volume", "roland-volume", "adlib-volume", "speaker-volume", NULL };
     static const char *const video[] = { "presentation", "scale", "fullscreen", "no-aspect", "remaster-view", "present-scale", "present-line-width", "present-age", "vsync", "low-latency", "screen-shake", "high-refresh", NULL };
     static const char *const filters[] = { "crt", "crt-scanlines", "crt-lines", "crt-beam", "crt-mask", "crt-mask-type", "crt-brightness", "crt-glow", "crt-curve", "colourblind", NULL };
     static const char *const world[] = { "draw-distance", "dot-distance", "model-detail", "far-light-size", "pick-order", "map-marker", "map-marker-size", "map-marker-angle", "map-marker-outline", "map-marker-outline-colour", NULL };
@@ -577,9 +610,9 @@ int settings_key_event(settings_state *s, settings_key k)
         if (s->cursor < NDEFS) {
             const int n = count_of(&DEFS[s->cursor]);
             if(s->custom[s->cursor][0]) {s->custom[s->cursor][0]=0;s->value[s->cursor]=k==SKEY_RIGHT ? 0 : n-1;}
-            else if (DEFS[s->cursor].choices == C_VOLUME) {
+            else if (DEFS[s->cursor].choices == C_VOLUME || DEFS[s->cursor].choices == C_SOURCE_VOLUME) {
                 int percent = s->value[s->cursor] + (k == SKEY_RIGHT ? 1 : -1);
-                if (percent < 0 || percent > 100) break;
+                if (percent < 0 || percent >= n) break;
                 s->value[s->cursor] = percent;
             }
             else s->value[s->cursor] = (s->value[s->cursor] + (k == SKEY_RIGHT ? 1 : n - 1)) % n;
@@ -834,12 +867,13 @@ void settings_render(const settings_state *s, uint32_t *px, int w, int h)
             char v[64];
             const char *val = settings_value(s, i);
             if (!strcmp(DEFS[i].key, "present-scale")) {
-                /* Picture detail is a multiplier on the original's 320 x 200: show the picture it makes (the stored value stays the number) */
+                /* Picture detail is a multiplier on the original's 320 x 200. Show the screen lines it fills once its pixels have their 4:3
+                 * shape (240 per step): 320n x 200n left out both that and the wide view's sides, and read as the wrong resolution. */
                 const int is_auto = !strcmp(val, "auto");
                 const int n = is_auto ? s_auto_scale : atoi(val);
                 if (n < 1 || n > 16) snprintf(v, sizeof v, "< %s >", val);
-                else if (is_auto) snprintf(v, sizeof v, "< auto: %dx%d >", 320 * n, 200 * n);
-                else snprintf(v, sizeof v, "< %d: %dx%d >", n, 320 * n, 200 * n);
+                else if (is_auto) snprintf(v, sizeof v, "< auto: %dx, %dp >", n, 240 * n);
+                else snprintf(v, sizeof v, "< %dx, %dp >", n, 240 * n);
             } else snprintf(v, sizeof v, "< %s >", val);
             put_text(px, w, h, x0 + 30, y, DEFS[i].label, color);
             put_text(px, w, h, x0 + 200, y, v, s->custom[i][0] || s->value[i] != DEFS[i].def ? 0xFF60B0FFu : color);

@@ -27,6 +27,8 @@ there (airair's seek ends at 5.4 G, long2's 10.8 G, secret's 8.1 G). Test exes n
 run to run; compare two runs of each build, alternating; fingerprints (`fp.sh`) only from sequential runs; never `start /wait` from Git Bash;
 ask before any visible run (screensaver off); no game runs during a gate.
 
+**Sound balance (S8):** source sliders, built 16 Dec; needs the owner's ear.
+
 **Reviews.** R93 and R104 approved. R102 dot swap approved, projected strokes corrected, 63/63 routes exact. R103 DAC speech +12.53 dB over engine, GOG SB Pro 2 +11.87. Keep gain. Clips in Desktop/ONShots/20261212-R103-speech. R94 awaits hardware, R95 reporter confirmation, R97 owner check and R98 listening on real hardware.
 
 **Baselines.** `dd47aec12ff0547b` is the required hash at 4.8 G (`guards.sh statehash`). Source `private/step6/gate_env.sh`

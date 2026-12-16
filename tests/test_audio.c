@@ -192,6 +192,17 @@ int main(void)
         CHECK(!memcmp(x + 4020, y + 4020, 1980 * sizeof *x));
         audio_destroy(a); audio_destroy(b);
     }
+    {   /* a source's gain scales that source alone */
+        audio_t *a = audio_create(AUDIO_RATE), *b = audio_create(AUDIO_RATE); CHECK(a && b);
+        tone(a, 0); tone(b, 0);
+        audio_set_source_gains(a, 50, 0, 0);
+        audio_advance(a, 2000); audio_advance(b, 2000);
+        CHECK(audio_take(a, x, 2000) == 2000 && audio_take(b, y, 2000) == 2000);
+        int peak = 0;
+        for (int i = 0; i < 4000; ++i) { CHECK(abs(x[i] * 2 - y[i]) <= 2); if (abs(y[i]) > peak) peak = abs(y[i]); }
+        CHECK(peak > 100);
+        audio_destroy(a); audio_destroy(b);
+    }
     /* R103: speech on channel 0 (frequency 0, key-on, one carrier level a
      * sample) plays as DAC samples; music and the off switch are untouched. */
     {

@@ -91,6 +91,13 @@ int main(int argc, char **argv)
         memset(o, 0, sizeof o);
         macsound_mix(sp, o, 100);
         CHECK(o[0] == 0);
+        CHECK(macsound_play(sp, 36));                                                             /* the source's own gain, on top of the levels */
+        macsound_set_gain(sp, 50);
+        macsound_mix(sp, o, 1);
+        CHECK(o[0] == 8192);
+        macsound_set_gain(sp, 100);
+        macsound_stop_all(sp);
+        memset(o, 0, sizeof o);
         int levels[SP_KINDS] = {0, 50, 0};
         CHECK(macsound_play(sp, 36) && macsound_play(sp, 4) && macsound_play_tick(sp, 43, 1));
         macsound_mix_levels(sp, o, 1, levels);

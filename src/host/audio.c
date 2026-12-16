@@ -24,6 +24,7 @@ struct audio {
     uint8_t  spk_port61;                  /* the bits the speaker model last saw */
     float    spk_dc;                      /* a DC blocker's memory */
     int levels[SP_KINDS];
+    int adlib_gain, roland_gain, speaker_gain;   /* percent, by source */
     sp_kind voice[9], speaker_kind;
     uint8_t gain[9];
     int      speech_dac;                  /* R103: play OPL speech as DAC samples */
@@ -80,6 +81,7 @@ audio_t *audio_create_backend(uint64_t ips, audio_opl_backend backend)
     for (int i = 0; i < SP_KINDS; ++i) a->levels[i] = 100;
     for (int i = 0; i < 9; ++i) { a->voice[i] = SP_SOUND; a->gain[i] = 100; }
     a->speaker_kind = SP_SOUND;
+    a->adlib_gain = a->roland_gain = a->speaker_gain = 100;
     a->ips = ips;
     speaker_init(&a->spk, ips, AUDIO_RATE, SPEAKER_REALSOUND);
     if (backend == AUDIO_OPL_DBOPL) {
@@ -99,6 +101,14 @@ void audio_set_levels(audio_t *a, const int levels[SP_KINDS])
     }
     for (int i = 0; i < 9; ++i) a->gain[i] = (uint8_t)a->levels[a->voice[i]];
     a->opl.levels = unity ? NULL : a->gain;
+}
+
+static int source_gain(int g) { return g < 0 ? 0 : g > 1000 ? 1000 : g; }
+
+void audio_set_source_gains(audio_t *a, int adlib, int roland, int speaker)
+{
+    if (!a) return;
+    a->adlib_gain = source_gain(adlib); a->roland_gain = source_gain(roland); a->speaker_gain = source_gain(speaker);
 }
 
 void audio_destroy(audio_t *a)
@@ -127,13 +137,14 @@ static void render_frame(audio_t *a, int16_t roland_left, int16_t roland_right)
      * level decays to silence as the cone does. */
     const float v = SPEAKER_SPAN * speaker_take(&a->spk, a->done);
     a->spk_dc += (v - a->spk_dc) * 0.0005f;
-    const int sp = (int)(v - a->spk_dc) * a->levels[a->speaker_kind] / 100;
+    const int sp = (int)(v - a->spk_dc) * a->levels[a->speaker_kind] / 100 * a->speaker_gain / 100;
     /* GOG DOSBox's AdLib mixer channel uses SetScale(2.0). Apply its
      * gain before mixing the separately driven speaker and clipping. */
-    int l = 2 * opl_mixer_sample(s[0], &a->opl_last[0]) + (int)sp;
-    int r = 2 * opl_mixer_sample(s[1], &a->opl_last[1]) + (int)sp;
+    int l = 2 * opl_mixer_sample(s[0], &a->opl_last[0]);
+    int r = 2 * opl_mixer_sample(s[1], &a->opl_last[1]);
     const int dac = a->dac * a->levels[SP_SPEECH] / 100;
-    l += roland_left + dac; r += roland_right + dac;
+    l = (l + dac) * a->adlib_gain / 100 + sp + roland_left * a->roland_gain / 100;
+    r = (r + dac) * a->adlib_gain / 100 + sp + roland_right * a->roland_gain / 100;
     if (l > 32767) l = 32767;
     if (l < -32768) l = -32768;
     if (r > 32767) r = 32767;

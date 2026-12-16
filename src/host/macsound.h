@@ -40,5 +40,7 @@ void macsound_stop_all(macsound *s);
 #include "soundpolicy.h"
 void macsound_mix_levels(macsound *s, int16_t *out, size_t frames, const int levels[SP_KINDS]);
 void macsound_mix(macsound *s, int16_t *out, size_t frames);
+/* The gain of every recording in percent (100, the start: as recorded), on top of the levels. */
+void macsound_set_gain(macsound *s, int percent);
 
 #endif

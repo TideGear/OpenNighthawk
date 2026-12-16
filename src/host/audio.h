@@ -18,6 +18,9 @@
 #include "soundpolicy.h"
 typedef struct audio audio_t;
 void audio_set_levels(audio_t *a, const int levels[SP_KINDS]);
+/* The gain of each source in percent (100: as the original mixes it), on top of the levels above, which are by kind of sound:
+ * the AdLib chip with its speech DAC, Munt, and the PC speaker. The sum saturates. */
+void audio_set_source_gains(audio_t *a, int adlib, int roland, int speaker);
 void audio_opl_voice(audio_t *a, uint64_t icount, uint8_t reg, uint8_t val, sp_kind kind);
 void audio_speaker_music(audio_t *a, int music);
 

@@ -41,6 +41,24 @@ For AdLib, tag each keyed voice by its sequence and retain that assignment throu
 
 Roland parts follow the sequence selected at note-on. Munt and Windows MIDI receive expression changes on the affected parts, preserving the driver's own expression and running status. A physical receiver must implement CC11. Synth response, noise floor and reverb depend on the device.
 
+## Balance between the sources
+
+Measured 16 December 2026 on the sound board's renders: K-weighted loudness of the loudest 400 ms, each source as it was mixed until then.
+
+| Against the Mac recording | Effects (21) | Music (3) | Radio calls |
+|---|---:|---:|---:|
+| AdLib | -6.7 dB | -5.9 dB | |
+| Roland (Munt) | -15.2 dB | -11.6 dB | |
+| PC speaker (the driver used with Roland) | | | about -15 dB |
+
+Roland music is 5.3 dB below the AdLib's (5 tunes). The AdLib keeps its DOSBox level, so AdLib-only play is unchanged. The recordings play at
+45% (-6.9 dB), Munt at 200% (+6.0 dB), and the PC speaker at 200% when the Roland driver is loaded, where it only speaks (alone: 100%). These are
+what 100 means on the four source sliders (`apply_volumes` in main.c). Lowering the recordings avoids clipping: they peak 3 dB below full scale,
+and the boosted Roland's loudest tune (39) peaks near -4 dB. Music, Effects and Speech volume still apply on top.
+
+Checked on two recorded Roland flights with the Mac sounds on, the same replay in the old and new build: seconds with only AdLib sound changed by
+0 dB, Mac-only by -7, Roland-only by +6. Full-scale samples fell from 100 and 1,604 to none.
+
 ### Replay checks
 
 The two 71,413,952-byte stereo captures of cargo_pilot at default levels matched the pre-change DAC and OPL captures respectively. The SHA-256 prefixes are `981f907962` and `34436a9a5a`. The following values are left-channel RMS in signed PCM16 units. The comparison kept effects at 100 and muted music and speech together. The speaker and Munt checks used the same input with the initial driver selection changed. Munt used control 1.07 and seed 1.
