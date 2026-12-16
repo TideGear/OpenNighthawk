@@ -34,6 +34,9 @@
       "-Data",
       "{input:game}"
     ],
+    "done": [
+      "{install}/f117a.exe"
+    ],
     "label": "Verify your game files and build OpenNighthawk (5–15 minutes)",
     "options": [
       {

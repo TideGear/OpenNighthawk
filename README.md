@@ -196,7 +196,7 @@ a PC with neither installed has not yet been verified.
 The game is translated and compiled on your machine from your own copy.
 Source releases contain no game data, generated C or prebuilt game executable.
 When publishing a release, package the tagged source with
-`py tools/package-source.py --ref TAG --out OUTSIDE_REPO\OpenNighthawk-setup-TAG-windows-x64.zip`.
+`py tools/package-source.py --ref TAG --out OUTSIDE_REPO\OpenNighthawk-setup-TAG-Windows-x64.zip`.
 The packager requires a valid format-1 `recomplauncher.json` at the ZIP root.
 RecompLauncher reruns its `prepare` step for each new release, rebuilding from
 the player's game copy.
