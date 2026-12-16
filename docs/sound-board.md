@@ -70,6 +70,7 @@ is in the private `mac-extract/dis`, not in the repository):
   countermeasure code of both programs tests its bit 6 in the same way. The Mac also asks for 323 when one of four items
   (codes 100 to 103) is chosen on its weapons page, where DOS asks for 29.
 - **Mac 325 (impact):** a list click on the Mac weapons page (`CODE05:0F52`), where DOS asks for 30.
+- **Mac 325 (impact), in flight:** also the player's aircraft being hit (VGAME `761A`, id 4 from `765C`).
 - **Mac 324 (hangar door):** a wipe that opens from the centre (`CODE12:4D96`) asks for it once, on the first picture of a flight. DOS
   has no such moment, so it stands for no DOS id.
 - **Mac 307 (the DOS effect 7):** also what the Mac asks for when a weapon release is refused, DOS 32.
@@ -85,7 +86,7 @@ probably more sound data, not decoded. The owner judged the Amiga sounds not wor
 
 ## The render harness and the page
 
-`f117run --steps N --sound-sweep ID,ID,... [--sound-span CLOCKS] [--sound-repeat CLOCKS] [--sound-out PREFIX]`
+`f117run --steps N --sound-sweep ENTRY,ENTRY,... [--sound-span CLOCKS] [--sound-repeat CLOCKS] [--sound-out PREFIX]`
 (`src/host/headless.c`): with VGAME running at the end of `--steps`, each id is rendered on its own copy of the machine.
 The game's own request stub is made a bare return in the copy so the engine notes stay silent, the driver's entry (the
 stub's jump target; `0505:0B98` for ASOUND) is called with the id as the game pushes it, and the copy runs on for the span
@@ -95,15 +96,17 @@ single request of those is a blip.
 
 `tools/sound_board_render.py` rebases the logs, renders them with `audio_render` (Munt with the owner's MT-32 1.07 ROMs for
 MIDI; ROM folder `C:\Users\Tideg\f117-recomp-local\roms`), trims silence and encodes. `tools/sound_board_page.py` with
-`tools/sound_board_template.html` builds one self-contained HTML page (`--board`, `--board-long` for 20 s renders of the
-music-length ids, `--board-held` for held versions, `--mac`, `--speech`, `--out`). The page is a private artifact
-(https://claude.ai/artifact/1jdGUvk4aD8bsCSxDvJbta, republished by passing the URL to the Artifact tool): a "Needs your
-decision" section on top, everything handled in a collapsed section, a "Plays by default" column that follows the rule
-below, and marks (kind, best source, note) saved through `db`, collection `marks`, one document per row key (`dos-<id>`,
-`speech-<n>`, `mac-<resource>`). The audio is generated and never committed. Recipe: `boot_to_flight` with the SETUP
-answer 2 (AdLib), 3 (Roland) or 1 (speaker) (variants kept outside `tools/routes`, which the gate discovers), `--steps
-2450000000`, ids 0 to 45, span 45000000 (5 s at 9 MIPS). The owner's earlier page was lost to an account change and its
-marks restored from a backup taken at 13:25 on 30 October; marks made after that are not in the new page.
+`tools/sound_board_template.html` builds one self-contained HTML page (`--board`, `--mac`, `--speech`, `--out`; the folder
+layout is in the script's header). A sweep entry is an id, `ID@VALUE` (the second argument of the request: the airspeed for 23),
+or `LABEL=ID@VALUE+ID@VALUE` for several requests in order: `1300=24+23@300` is the engine at 300 knots.
+
+The page is a private artifact (https://claude.ai/artifact/F1L8R5uFN1BPhf4aiuCfFK, slug
+`716bbaac-91fe-450b-ae8c-bafc00cc9fee`). Since 16 December it shows every DOS id that makes a sound, every radio call and all
+33 Mac recordings, grouped by use, each DOS sound beside the Mac recording of the same moment; the recent or disputed matches
+are on top. Marks (match, best source, note) are saved through `db`, collection `marks`, one document per row key (`dos-<id>`,
+`speech-<n>`, `mac-<resource>`, `engine-<knots>`, `bay`, `hit`): keep the keys. The audio is never committed. The rendered
+clips and the script that renders them all (`board.py`) are in `C:/Users/Tideg/f117-recomp-local/sound-board`; the recipe is
+`boot_to_flight` with the SETUP answer 2 (AdLib), 3 (Roland) or 1 (speaker), `--steps 2450000000`, ids 0 to 45, span 45000000.
 
 **Speech.** `SPEECH.117` is the nine Mac words in one file: 26,408 bytes of headerless unsigned 8-bit audio at 8,000 Hz
 (3.30 s): primary, target, hit, good, nice, landing, cleared, for take off, to land, cut at 0.52, 0.88, 1.10, 1.34, 1.59,
@@ -126,7 +129,7 @@ speech as OPL writes. The same detector gives the subtitle text.
 
 - `src/host/soundpolicy.c`: chooses a source per kind from what is available, with an override.
 - `src/host/macsound.c`: loads `NNN.wav` Mac recordings, resamples, maps game ids to resources (effects 4 to 20 as 300 + id;
-  music 36, 37, 38 as 322, 321, 322; 32 as 307), mixes them over the DOS driver's output.
+  music 36, 37, 38 as 322, 321, 322; 32 as 307; the player's hit as 325), mixes them over the DOS driver's output.
 - `machine_hooks.exec` (`src/machine`, one comparison beside the existing `trap_on` check in `pc.c`): when execution reaches
   the game's far call into the sound driver, the host may play the recording and make the call return at once, so the DOS
   driver never sees the request.

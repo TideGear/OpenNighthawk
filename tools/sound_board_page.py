@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 """Build the sound board page (docs/sound-board.md) as one self-contained HTML file.
 
-    sound_board_page.py --board DIR --mac DIR --amiga DIR --speech DIR --out FILE.html
+    sound_board_page.py --board DIR --mac DIR --speech DIR --out FILE.html
 
-DIR for --board holds adlib/, roland/ and speaker/ (each the output of sound_board_render.py, with its
-index.json); --mac and --amiga hold the decoded WAVs; --speech holds the nine cut words. Every clip is
-encoded to mono MP3 with ffmpeg and embedded as base64, so the page needs no other file. The audio never goes
-in the repository: only this script and tools/sound_board_template.html do.
+DIR for --board holds one folder per set of renders, each with adlib/, roland/ and speaker/ (the output of
+sound_board_render.py, with its index.json): std/ (every id once), long/ (music to the end), held/ (asked for again
+every step), eng/ (the engine at set speeds, labels 1000 + knots, rendered with --fix D104) and engorig/ (the same
+without the fix, PC speaker only). --mac holds the decoded Mac WAVs (NNN_name.wav), --speech the nine words cut from
+SPEECH.117. Every clip is encoded to mono MP3 with ffmpeg and embedded as base64, so the page needs no other file. The
+audio never goes in the repository: only this script and tools/sound_board_template.html do.
+
+Which Mac recording stands beside which DOS sound is the result of docs/sound-code-proof.md; change it there first.
 """
 import argparse
 import base64
@@ -23,221 +27,221 @@ import wave
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 MAC_NAMES = {
-    304: "Large explosion", 305: "Small explosion", 306: "Cannon", 307: "Blue warning", 308: "Yellow warning",
-    309: "Red warning", 310: "Tire screech", 311: "Engine spool up", 312: "Engine spool down", 313: "Missile",
-    314: "Stall horn", 315: "Drop chaff", 316: "Drop bomb", 317: "Catapult", 318: "Camera", 319: "Landing gear",
-    320: "Eject",
+    200: "Title music", 304: "Large explosion", 305: "Small explosion", 306: "Cannon", 307: "Blue warning",
+    308: "Yellow warning", 309: "Red warning", 310: "Tire screech", 311: "Engine spool up", 312: "Engine spool down",
+    313: "Missile", 314: "Stall horn", 315: "Drop chaff", 316: "Drop bomb", 317: "Catapult", 318: "Camera",
+    319: "Landing gear", 320: "Eject", 321: "Death music", 322: "Good mission", 323: "Bay door", 324: "Hangar door",
+    325: "Impact", 500: "Jet sound (the engine loop)",
 }
-MAC_OTHER = {
-    200: "Title music", 321: "Death music", 322: "Good mission", 323: "Bay door", 324: "Hangar door",
-    325: "Impact", 500: "Jet sound",
+MAC_USE = {
+    200: "Title, credits and climb-in pictures. DOS asks for nothing there.",
+    304: "Same as DOS 4.", 305: "Same as DOS 5.", 306: "Same as DOS 6.",
+    307: "Same as DOS 7, and a refused weapon release (DOS 32). The Mac also plays it when the countermeasures run out, where DOS is silent.",
+    308: "Same as DOS 8.", 309: "Same as DOS 9.", 310: "Same as DOS 10.",
+    311: "Same as DOS 11. The Mac also starts its engine with it (DOS 24).",
+    312: "Same as DOS 12. The Mac also stops its engine with it (DOS 25).",
+    313: "Same as DOS 13.", 314: "Same as DOS 14.", 315: "Same as DOS 15.", 316: "Same as DOS 16.", 317: "Same as DOS 17.",
+    318: "Same as DOS 18.", 319: "Same as DOS 19.", 320: "Same as DOS 20.",
+    321: "Killed: the cemetery picture (DOS 37).",
+    322: "Awards (DOS 36), and the rescue and captured pictures (DOS 38).",
+    323: "Bay doors in flight (DOS 31) and choosing a bay on the weapons page (DOS 29).",
+    324: "Once, with the wipe that opens the first picture of a flight. DOS asks for nothing there.",
+    325: "Placing a weapon on the weapons page (DOS 30) and your aircraft being hit (DOS 4). The Mac also plays it when its pause window opens and closes and for the Approved stamp, where DOS is silent.",
+    500: "Loops between spool up and spool down at one fixed pitch. The Mac never changes it with speed.",
 }
-AMIGA_NAMES = {
-    "f117_0_beep1": ("Front-end beep 1", "front end"), "f117_1_beep2": ("Front-end beep 2", "front end"),
-    "play2_0_explosion": ("Explosion", "intro player"), "play2_1_firemissile": ("Missile fire", "intro player"),
-    "play2_2_introbeep": ("Intro beep", "intro player"),
-}
-# What each id is, from the calls in the original's programs (a census of every sound call in START, END, PLAYER,
-# MPS_LOGO and the flight gate; docs/sound-board.md). "Mac" says which Mac resource the same event plays.
-MEANING = {
-    2: "palette fade (front-end screens)", 3: "intro music (PLAYER.EXE)",
-    26: "button press / wait for a click", 27: "options screens: the highlight moves to a new item",
-    28: "map marks drawn one by one (briefing map; debrief route)",
-    29: "weapons page: a bay is chosen (Mac 323, bay door)", 30: "weapons page: a weapon is loaded into the bay (Mac 325, impact)",
-    31: "launch animation (Mac 324, hangar door)", 33: "pilot options: a typed character",
-    34: "weapons page: choice refused (bay already holds it)", 35: "cancel / dismiss",
-    36: "awards screen music", 37: "debrief picture music", 38: "report picture music", 39: "pilot-landed screen music",
-    21: "no caller found", 22: "no caller found", 32: "no caller found",
-    40: "driver command (release the sound buffer when a flight ends), not a sound",
-    23: "engine / jet", 24: "engine state, asked for every frame", 25: "engine state, asked for every frame",
-}
-GROUPS = [
-    ("Music", {3, 36, 37, 38, 39}),
-    ("Weapons, warnings and flight effects (Mac ids 304 to 320)", set(range(4, 21))),
-    ("Engine", {23, 24, 25}),
-    ("Menus, briefing, weapons page and launch", {26, 27, 28, 29, 30, 31, 33, 34, 35}),
-    ("Speech phrases", {41, 42, 43, 44, 45}),
+# Rows: (key, title, the moment, DOS clip, Mac recordings). The DOS clip is an id, "@N" (the engine at N knots), or None.
+# A Mac recording is a resource number, or a tuple of word numbers for a radio call.
+DECIDE = [
+    ("dos-38", "Sound 38: rescued or captured picture", "By code, the Mac plays 322 at this moment (its awards tune, used again). You marked 200, the Mac's title music, as the same tune as DOS 38. Both can be right. The game now plays 322; which do you want?", 38, [322, 200]),
+    ("hit", "Sound 4: your aircraft is hit", "New. DOS plays its big explosion. The Mac plays 325 with the red flash that follows the hit. The game now plays 325 for this moment only; other explosions keep 304.", 4, [325, 304]),
+    ("dos-32", "Sound 32: weapon release refused", "For example, on the ground. The Mac plays its blue warning at the same refusal.", 32, [307]),
+    ("dos-36", "Sound 36: awards music", "The Mac repeats it until you leave the page, so the game now does too.", 36, [322]),
 ]
-# the owner's rule: music from the Mac if there is a recording, else Roland, else AdLib; effects AdLib; speech the
-# deeper voice, which the speaker and Roland drivers share (both play the speech through the PC speaker)
-MAC_MUSIC = {36: 322, 37: 321, 38: 200}      # the owner matched these by ear (marks on the Mac rows)
+GROUPS = [
+    ("Music", "", [
+        ("dos-3", "Sound 3: intro music", "After the MicroProse logo. DOS only: the Mac has no such request.", 3, []),
+        ("dos-37", "Sound 37: killed, the cemetery picture", "", 37, [321]),
+        ("dos-39", "Sound 39: landed picture", "DOS only: at this moment the Mac asks for nothing. The PC speaker has no music for it either.", 39, []),
+    ]),
+    ("Flight effects", "The Mac uses the DOS number plus 300 for all of these, at the same moments.", [
+        ("dos-4", "Sound 4: large explosion", "Crashes, hard landings and large hits. Your own aircraft being hit is listed at the top.", 4, [304]),
+        ("dos-5", "Sound 5: small explosion", "Smaller hits, and the moment you eject.", 5, [305]),
+        ("dos-6", "Sound 6: cannon", "", 6, [306]),
+        ("dos-7", "Sound 7: blue warning", "", 7, [307]),
+        ("dos-8", "Sound 8: yellow warning", "", 8, [308]),
+        ("dos-9", "Sound 9: red warning", "A missile is close.", 9, [309]),
+        ("dos-10", "Sound 10: tires touch the runway", "", 10, [310]),
+        ("dos-11", "Sound 11: engine spools up", "Throttle opened.", 11, [311]),
+        ("dos-12", "Sound 12: engine spools down", "Throttle cut.", 12, [312]),
+        ("dos-13", "Sound 13: missile released", "", 13, [313]),
+        ("dos-14", "Sound 14: stall horn", "", 14, [314]),
+        ("dos-15", "Sound 15: countermeasure released", "", 15, [315]),
+        ("dos-16", "Sound 16: bomb released", "", 16, [316]),
+        ("dos-17", "Sound 17: carrier catapult", "", 17, [317]),
+        ("dos-18", "Sound 18: camera", "", 18, [318]),
+        ("dos-19", "Sound 19: landing gear", "", 19, [319]),
+        ("dos-20", "Sound 20: ejection", "", 20, [320]),
+        ("bay", "Sound 31 in flight: bay doors", "", 31, [323]),
+    ]),
+    ("Engine", "DOS changes the engine note with the airspeed. The Mac does not, so the game keeps the DOS engine. "
+               "The PC speaker driver never passed the speed on and whistled at one pitch; that is now fixed. "
+               "In the PC speaker column, the second button is the original, unfixed sound.", [
+        ("engine-0", "Standing still", "Every driver should be silent here.", "@0", []),
+        ("engine-150", "150 knots", "", "@150", [500]),
+        ("engine-300", "300 knots", "", "@300", [500]),
+        ("engine-500", "500 knots", "", "@500", [500]),
+        ("engine-700", "700 knots", "The highest speed the PC speaker driver can follow.", "@700", [500]),
+        ("dos-24", "Sound 24: engine on", "The Mac spools up, then loops. On the old page this clip had no speed in it, which is why it only squealed.", "@300", [311, 500]),
+        ("dos-25", "Sound 25: engine off", "DOS just stops the note.", None, [312]),
+    ]),
+    ("Menus, briefing and weapons page", "", [
+        ("dos-26", "Sound 26: waiting for a click", "DOS only.", 26, []),
+        ("dos-27", "Sound 27: highlight moves to another option", "The Mac asks for this sound but has no recording of it, so it is silent there.", 27, []),
+        ("dos-28", "Sound 28: marks drawn on the map", "Briefing map and debrief route. The Mac asks for this one too, with no recording.", 28, []),
+        ("dos-29", "Sound 29: a bay is chosen", "Weapons page.", 29, [323]),
+        ("dos-30", "Sound 30: a weapon is placed", "Weapons page.", 30, [325]),
+        ("dos-31", "Sound 31 in the menus: launch animation", "DOS only. The Mac plays a silent movie at this point.", 31, []),
+        ("dos-33", "Sound 33: typing a pilot's name", "DOS only.", 33, []),
+        ("dos-34", "Sound 34: choice refused", "Weapons page. The bay holds the Special Equipment your mission needs. DOS only.", 34, []),
+        ("dos-35", "Sound 35: cancel", "DOS only.", 35, []),
+    ]),
+    ("Radio calls", "The Mac calls are its separate words played one after another, as the game does it.", [
+        ("dos-41", "Sound 41: Primary target hit", "", 41, [(0, 1, 2)]),
+        ("dos-42", "Sound 42: Target hit", "", 42, [(1, 2)]),
+        ("dos-43", "Sound 43: Good landing, or Nice landing", "Both programs pick one of the two by chance. The DOS clips hold whichever came up.", 43, [(3, 5), (4, 5)]),
+        ("dos-44", "Sound 44: Cleared for take off", "", 44, [(6, 7)]),
+        ("dos-45", "Sound 45: Cleared to land", "", 45, [(6, 8)]),
+    ]),
+]
 SPEECH = ["primary", "target", "hit", "good", "nice", "landing", "cleared", "for take off", "to land"]
-
-
-def encode(path, tmp):
-    out = os.path.join(tmp, "c.mp3")
-    r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", path, "-ac", "1", "-ar", "22050", "-b:a", "48k", out])
-    if r.returncode:
-        raise SystemExit("ffmpeg failed on " + path)
-    with open(out, "rb") as f:
-        return base64.b64encode(f.read()).decode()
+HELD = {7, 8, 9, 11, 12, 14}               # the game asks for these again while they last
+MUSIC = {3, 36, 37, 38, 39}
+KINDS = ("adlib", "roland", "speaker")
 
 
 def seconds(path):
-    w = wave.open(path)
-    return w.getnframes() / w.getframerate()
+    with wave.open(path) as w:
+        return w.getnframes() / w.getframerate()
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--board", required=True)
     ap.add_argument("--mac", required=True)
-    ap.add_argument("--amiga", help="Amiga samples (no longer shown by default; the owner judged them not worth using)")
     ap.add_argument("--speech", required=True)
-    ap.add_argument("--board-long", help="a second board folder whose clips replace the same ids' (longer renders)")
-    ap.add_argument("--board-held", help="a board folder of renders that ask for the sound again every step (sustained versions)")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     if not shutil.which("ffmpeg"):
         raise SystemExit("ffmpeg is needed to encode the clips")
     tmp = tempfile.mkdtemp()
-    clips, dos, speech, other = {}, [], [], []
+    clips = {}
 
-    # DOS drivers: one clip per (driver, id)
-    drivers = {}
-    where = {}                      # (kind, id) -> the folder its file is in
-    for kind in ("adlib", "roland", "speaker"):
-        drivers[kind] = {}
-        # a longer render of the same id (--board-long) replaces the standard one
-        for root in (a.board, a.board_long):
-            idx = os.path.join(root, kind, "index.json") if root else None
-            if idx and os.path.exists(idx):
-                for e in json.load(open(idx)):
-                    drivers[kind][e["id"]] = e
-                    where[(kind, e["id"])] = root
-    held = {}
-    for kind in ("adlib", "roland", "speaker"):
-        idx = os.path.join(a.board_held, kind, "index.json") if a.board_held else None
-        held[kind] = {e["id"]: e for e in json.load(open(idx))} if idx and os.path.exists(idx) else {}
-    mac_by_id = {}
+    def add(key, path, secs, capped=False):
+        if key not in clips:
+            if not path.endswith(".mp3"):
+                out = os.path.join(tmp, "c.mp3")
+                if subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", path, "-ac", "1", "-ar", "22050", "-b:a", "48k", out]).returncode:
+                    raise SystemExit("ffmpeg failed on " + path)
+                path = out
+            with open(path, "rb") as f:
+                clips[key] = {"b": base64.b64encode(f.read()).decode(), "s": round(secs, 2), "c": capped}
+        return key
+
+    sets = {}                                  # (set, kind) -> {id: entry}
+    for s in ("std", "long", "held", "eng", "engorig"):
+        for kind in KINDS:
+            idx = os.path.join(a.board, s, kind, "index.json")
+            sets[s, kind] = {e["id"]: e for e in json.load(open(idx))} if os.path.exists(idx) else {}
+
+    def render(s, kind, i):
+        e = sets[s, kind].get(i)
+        return e and add("%s-%s-%d" % (s, kind, i), os.path.join(a.board, s, kind, e["file"]), e["seconds"], bool(e.get("capped")))
+
+    mac_file = {}
     for f in glob.glob(os.path.join(a.mac, "*.wav")):
         m = re.match(r"(\d+)_", os.path.basename(f))
         if m:
-            mac_by_id[int(m.group(1))] = f
-    silent = []
-    for i in range(46):
-        row = {"key": "dos-%d" % i, "title": "Sound %d" % i, "sub": "", "clips": {}}
-        for kind, table in drivers.items():
-            e = table.get(i)
-            if not e:
-                continue
-            mp3 = os.path.join(where[(kind, i)], kind, e["file"])
-            key = "%s-%d" % (kind, i)
-            if mp3.endswith(".mp3"):
-                clips[key] = {"b": base64.b64encode(open(mp3, "rb").read()).decode(), "s": e["seconds"], "c": bool(e.get("capped"))}
-            else:
-                clips[key] = {"b": encode(mp3, tmp), "s": e["seconds"], "c": bool(e.get("capped"))}
-            row["clips"][kind] = key
-            # the same sound asked for again every step, as the game does for a held sound: offered only when it
-            # lasts meaningfully longer than the single request
-            h = held.get(kind, {}).get(i)
-            if h and h["seconds"] >= e["seconds"] + 0.4:
-                hpath = os.path.join(a.board_held, kind, h["file"])
-                hkey = "%sH-%d" % (kind, i)
-                clips[hkey] = {"b": base64.b64encode(open(hpath, "rb").read()).decode(), "s": h["seconds"], "c": bool(h.get("capped"))}
-                row["clips"][kind + "H"] = hkey
-        if 300 + i in MAC_NAMES and (300 + i) in mac_by_id:
-            key = "mac-%d" % (300 + i)
-            clips[key] = {"b": encode(mac_by_id[300 + i], tmp), "s": round(seconds(mac_by_id[300 + i]), 2), "c": False}
-            row["clips"]["mac"] = key
-            row["sub"] = "Mac resource %d: %s" % (300 + i, MAC_NAMES[300 + i])
-        if i in MAC_MUSIC and MAC_MUSIC[i] in mac_by_id:
-            mk = "mac-%d" % MAC_MUSIC[i]
-            if mk not in clips:
-                clips[mk] = {"b": encode(mac_by_id[MAC_MUSIC[i]], tmp), "s": round(seconds(mac_by_id[MAC_MUSIC[i]]), 2), "c": False}
-            row["clips"]["mac"] = mk
-            row["sub"] = "Mac resource %d is the same music" % MAC_MUSIC[i]
-        if not any(k in row["clips"] for k in ("adlib", "roland", "speaker")):
-            silent.append(i)
-            continue
-        if i in MEANING:
-            row["sub"] = (row["sub"] + "; " if row["sub"] else "") + MEANING[i]
-        row["group"] = next((g for g, ids in GROUPS if i in ids), "Not identified yet")
-        # the default source, in order of preference (the viewer can override per sound in the game)
-        if i in {3, 36, 37, 38, 39}:
-            prefer = ("mac", "roland", "adlib")             # music
-        elif i in {41, 42, 43, 44, 45}:
-            prefer = ("mac", "speaker")                      # speech: the Mac words stand in for a phrase
-            if "mac" not in row["clips"]:
-                row["clips"].pop("mac", None)
+            mac_file[int(m.group(1))] = f
+    missing = [r for r in list(MAC_NAMES) + list(range(1000, 1009)) if r not in mac_file]
+    unknown = [r for r in mac_file if r not in MAC_NAMES and not 1000 <= r <= 1008]
+    if missing or unknown:
+        raise SystemExit("Mac recordings missing %s, not described %s" % (missing, unknown))
+
+    def mac(res):
+        if isinstance(res, int):
+            return [add("mac-%d" % res, mac_file[res], seconds(mac_file[res])), str(res)]
+        out = os.path.join(tmp, "w.wav")       # a radio call: its words, one after another
+        with wave.open(out, "wb") as w:
+            for k, n in enumerate(res):
+                with wave.open(mac_file[1000 + n]) as r:
+                    if k == 0:
+                        w.setparams(r.getparams())
+                    w.writeframes(r.readframes(r.getnframes()))
+        return [add("macw-" + "-".join(map(str, res)), out, seconds(out)), SPEECH[res[0]]]
+
+    def make(row):
+        key, title, sub, dos, macs = row
+        cells = {}
+        for kind in KINDS:
+            buttons = []
+            if isinstance(dos, str):
+                label = 1000 + int(dos[1:])
+                for s, text in (("eng", ""), ("engorig", "original")):
+                    c = render(s, kind, label)
+                    if c:
+                        buttons.append([c, text])
+            elif dos is not None:
+                c = render("long", kind, dos) or render("std", kind, dos)
+                if c:
+                    buttons.append([c, ""])
+                    h = sets["held", kind].get(dos)   # offered only when it lasts meaningfully longer than one request
+                    if dos in HELD and h and h["seconds"] >= clips[c]["s"] + 0.4:
+                        buttons.append([render("held", kind, dos), "held"])
+            if buttons:
+                cells[kind] = buttons
+        if macs:
+            cells["mac"] = [mac(r) for r in macs]
+            if len(macs) == 1 and not isinstance(macs[0], int):
+                cells["mac"][0][1] = ""
+        if key.startswith("engine") or key == "dos-24":
+            plays = "DOS engine"
+        elif key == "dos-25":
+            plays = "Silence"
+        elif macs:
+            plays = "Mac" + (" %d" % macs[0] if isinstance(macs[0], int) else "")
         else:
-            prefer = ("mac", "adlib", "roland", "speaker")   # sounds (AdLib has nothing for a few ids)
-        row["def"] = "mac" if (prefer[0] == "mac" and (("mac" in row["clips"]) or i in {41, 42, 43, 44, 45})) else             next((k for k in prefer[1:] if k in row["clips"]), "")
-        dos.append(row)
+            plays = next(n for k, n in (("roland", "Roland"), ("adlib", "AdLib"), ("speaker", "PC speaker")) if k in cells and (dos in MUSIC or k != "roland"))
+        return {"key": key, "title": title, "sub": sub, "cells": cells, "plays": plays}
 
-    order = [g for g, _ in GROUPS] + ["Not identified yet"]
-    dos.sort(key=lambda r: (order.index(r["group"]), int(r["key"].split("-")[1])))
+    tables = [{"title": "Needs your decision", "lede": "These changed most recently, or your ears and the code disagree.", "cols": list(KINDS) + ["mac"],
+               "rows": [make(r) for r in DECIDE]}]
+    for title, lede, rows in GROUPS:
+        tables.append({"title": title, "lede": lede, "cols": list(KINDS) + ["mac"], "rows": [make(r) for r in rows]})
 
-    # speech: the DOS file's nine words, and the Mac's nine recordings
+    words = []
     for n, word in enumerate(SPEECH):
-        row = {"key": "speech-%d" % (n + 1), "title": word.capitalize(), "sub": "word %d of 9" % (n + 1), "clips": {}}
         f = glob.glob(os.path.join(a.speech, "%d-*.wav" % (n + 1)))
-        if f:
-            clips["dos-speech-%d" % (n + 1)] = {"b": encode(f[0], tmp), "s": round(seconds(f[0]), 2), "c": False}
-            row["clips"]["dos"] = "dos-speech-%d" % (n + 1)
-        if 1000 + n in mac_by_id:
-            clips["mac-%d" % (1000 + n)] = {"b": encode(mac_by_id[1000 + n], tmp), "s": round(seconds(mac_by_id[1000 + n]), 2), "c": False}
-            row["clips"]["mac"] = "mac-%d" % (1000 + n)
-        row["def"] = "mac" if "mac" in row["clips"] else "speaker"
-        speech.append(row)
+        words.append({"key": "speech-%d" % (n + 1), "title": word.capitalize(), "sub": "", "plays": "Mac %d" % (1000 + n),
+                      "cells": {"dos": [[add("word-%d" % (n + 1), f[0], seconds(f[0])), ""]], "mac": [mac(1000 + n)]}})
+    tables.append({"title": "The nine spoken words", "lede": "The pieces the radio calls are built from: the DOS speech file, and the Mac's nine recordings.",
+                   "cols": ["dos", "mac"], "rows": words})
+    tables.append({"title": "Every other Mac recording, and where it is used",
+                   "lede": "With the nine words above, these are all 33 recordings in the Mac version. Only 200 and 324 have no DOS moment, so the game never plays 324, and plays 200 only if you choose it for Sound 38.",
+                   "cols": ["mac"], "rows": [{"key": "mac-%d" % r, "title": "%d: %s" % (r, MAC_NAMES[r]), "sub": MAC_USE[r], "cells": {"mac": [mac(r)]}, "plays": ""} for r in MAC_NAMES]})
 
-    # Mac sounds with no DOS id, and the Amiga samples
-    for rid, name in MAC_OTHER.items():
-        if rid in mac_by_id:
-            clips["mac-%d" % rid] = {"b": encode(mac_by_id[rid], tmp), "s": round(seconds(mac_by_id[rid]), 2), "c": False}
-            other.append({"key": "mac-%d" % rid, "def": "mac", "title": name, "sub": "Mac resource %d" % rid, "clips": {"mac": "mac-%d" % rid}})
-    for f in (sorted(glob.glob(os.path.join(a.amiga, "*.wav"))) if a.amiga else []):
-        stem = os.path.splitext(os.path.basename(f))[0]
-        if stem.startswith("chipcand_"):
-            name, where = ("Candidate " + stem[-2:].lstrip("0"), "raw 8-bit data from the flight program's chip-memory block, played at 8363 Hz: unverified, may not be a sound")
-        else:
-            name, where = AMIGA_NAMES.get(stem, (stem, "Amiga"))
-        clips["amiga-" + stem] = {"b": encode(f, tmp), "s": round(seconds(f), 2), "c": False}
-        other.append({"key": "amiga-" + stem, "title": name, "sub": "Amiga, " + where, "clips": {"amiga": "amiga-" + stem}})
-
-    # what still needs the owner: each Mac recording beside the DOS sound its code matches, an id with no known
-    # caller, and the one design choice. Everything else is handled and sits in a collapsed section.
-    decide = []
-    # Each row: one moment in the game, the DOS sound played then, and the Mac clip played at the same moment.
-    # How sure I am comes from how closely the Mac and DOS code match at that moment (docs/sound-board.md).
-    MATCHES = [("dos-31", 323, "DOS 31 and Mac 323: pressing 8 in flight (bay doors)",
-                "Same moment: you press 8 and the bay doors open or close. DOS plays sound 31; the Mac plays 323 (bay door). Both skip it while a weapon is on its way. Confidence: high."),
-               ("dos-29", 323, "DOS 29 and Mac 323: weapons page, you click a bay",
-                "Same moment: on the weapons page you click one of the four bays. DOS plays sound 29; the Mac plays 323 (the bay door again). Confidence: medium."),
-               ("dos-30", 325, "DOS 30 and Mac 325: weapons page, you pick a weapon",
-                "Same moment: you choose a weapon to load into the selected bay. DOS plays sound 30; the Mac plays 325 (impact). Confidence: lower.")]
-    for key, mid, title, why in MATCHES:
-        row = next((r for r in dos if r["key"] == key), None)
-        if row and ("mac-%d" % mid) in clips:
-            dos.remove(row)
-            row["clips"]["mac"] = "mac-%d" % mid
-            row["title"] = title
-            row["sub"] = why + " Do they sound alike?"
-            decide.append(row)
-    # the launch animation: DOS plays 31 again, the Mac plays 324 (hangar door), beside DOS 31's drivers
-    d31 = next((r for r in decide if r["key"] == "dos-31"), None)
-    if d31 and "mac-324" in clips:
-        decide.insert(decide.index(d31) + 1, {"key": "mac-324", "title": "DOS 31 and Mac 324: the launch animation", "def": "mac",
-            "sub": "Same moment: the launch animation starts. DOS plays sound 31 again (the same sound as the bay doors); the Mac plays 324 (hangar door). Confidence: medium. Do they sound alike?",
-            "clips": dict(d31["clips"], mac="mac-324")})
-    other[:] = [r for r in other if r["key"] not in ("mac-323", "mac-324", "mac-325")]
-    row = next((r for r in dos if r["key"] == "dos-32"), None)
-    if row:
-        dos.remove(row)
-        row["sub"] = "No caller found anywhere in the game. Does it sound like anything you know?"
-        decide.append(row)
-    decide.append({"key": "decide-split", "title": "Hybrid sound: first version", "clips": {}, "def": "",
-                   "sub": "Ship Mac-first (the loaded DOS driver plays what has no recording), or build the Roland-for-music, AdLib-for-sounds split first? Type your choice in Note."})
-
-    data = {"decide": decide, "clips": clips, "dos": dos, "speech": speech, "other": other, "silent": silent,
-            "note": "The Mac effects line up with DOS ids 4 to 20 by the Mac port's id offset of 300 (docs/sound-board.md). "
-                    "Roland clips use the MT-32 1.07 control ROM; speech under the Roland and speaker drivers plays through the PC speaker."}
+    keys = [r["key"] for t in tables for r in t["rows"]]
+    assert len(keys) == len(set(keys)), "a row key is used twice"
+    shown = {int(k[4:]) for k in keys if k.startswith("dos-")}
+    rest = [i for i in range(46) if i not in shown]
+    if rest != [0, 1, 2, 21, 22, 23, 40]:
+        raise SystemExit("DOS ids without a row: %s" % rest)
+    data = {"tables": tables, "clips": clips}
     template = open(os.path.join(HERE, "sound_board_template.html"), encoding="utf-8").read()
-    html = template.replace("/*__DATA__*/", json.dumps(data, separators=(",", ":")))
+    html = template.replace("/*__DATA__*/", json.dumps(data, separators=(",", ":")).replace("<", "\\u003c"))
     with open(a.out, "w", encoding="utf-8") as f:
         f.write(html)
     shutil.rmtree(tmp, ignore_errors=True)
-    print("%d clips, %d DOS rows, %d speech, %d other; %.1f MB" % (len(clips), len(dos), len(speech), len(other), len(html) / 1e6))
+    print("%d clips, %d rows in %d tables; %.1f MB" % (len(clips), len(keys), len(tables), len(html) / 1e6))
 
 
 if __name__ == "__main__":

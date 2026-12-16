@@ -22,6 +22,7 @@
 #define START_47304 0xC65ECC83823E4907ULL
 #define ASOUND_47304 0x9CD012D9D4A2CF30ULL
 #define RSOUND_47304 0x14F2AE43AE88ED82ULL
+#define ISOUND_47304 0x10F8563448FCD578ULL
 #define END_47304   0xFA7167EE4E377EC1ULL
 #define SETUP_47304 0xEDD5021CF28E7FC4ULL
 
@@ -742,6 +743,23 @@ static int q16_modulate(machine_t *m, uint16_t step, uint16_t field, uint16_t ne
 static int fix_q16_volume(machine_t *m) { return q16_modulate(m, 2, 0x0C, 0x0351); }
 static int fix_q16_pan(machine_t *m) { return q16_modulate(m, 3, 0x0E, 0x03A6); }
 
+/* D104. The PC speaker's engine request (17h, cs:06D4) is called with the id at [BP+6] and the airspeed in knots at [BP+8], as in the
+ * other two drivers, but stores [BP+6]: the engine speed word [0250] is always 23, so the note ignores the airspeed and does not stop
+ * at a standstill. The whole routine (clamp to 700, store, near return), with the right word and the original's instruction count. */
+static int fix_d104_engine_speed(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t speed = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + 8));
+    const int below = (int16_t)speed < 0x02BC;
+    alu_op(c, 7, speed, 0x02BC, 1);
+    c->r[R_AX] = below ? speed : 0x02BC;
+    seg_write16(c, c->seg[S_DS], 0x0250, c->r[R_AX]);
+    c->op_cs = c->seg[S_CS]; c->op_ip = 0x06E2;
+    c->ip = cpu_pop16(c);
+    c->icount += below ? 5 : 6;
+    return 1;
+}
+
 /* Q17. The pitch ladder's label index [2C2Ch] has no bound: it runs from 2
  * (pitch -90) to 20 (+90) in the 23-entry label table at 2C30h, and a steeper
  * attitude reads index -1 (the index word itself, whose FFh becomes a label
@@ -1042,6 +1060,7 @@ static const recomp_override OVERRIDES[] = {
     { "Q15", "ASOUND.117", ASOUND_47304, 0x01B6, 0x0F8B, fix_q15_noise_b, "AdLib noise take-over reads generator B's own count" },
     { "Q16", "RSOUND.117", RSOUND_47304, 0x023E, 0x0348, fix_q16_volume, "MT-32 volume modulator saturates at 0..7Fh" },
     { "Q16", "RSOUND.117", RSOUND_47304, 0x023E, 0x039D, fix_q16_pan, "MT-32 pan modulator saturates at 0..7Fh" },
+    { "D104", "ISOUND.117", ISOUND_47304, 0x019C, 0x06D4, fix_d104_engine_speed, "the PC speaker's engine note is given the airspeed, not the request number" },
     { "Q14", "VGAME.EXE", VGAME_47304, 0x0000, 0x969C, fix_q14_overdue, "overdue objective text goes to the displayed line" },
     { "Q12", "VGAME.EXE", VGAME_47304, 0x0000, 0xA153, fix_q12_call, "cannon ground test is given the unit hit" },
     { "Q12", "VGAME.EXE", VGAME_47304, 0x0000, 0xA154, fix_q12_return, "cannon ground test: drop the argument" },
@@ -1115,6 +1134,7 @@ static const struct { const char *id, *what; } FIXES[] = {
     { "Q17", "pitch-ladder labels past 90 degrees mirror inside the table instead of reading past it" },
     { "Q15", "AdLib noise take-over on generator B tests B's own count, not A's" },
     { "Q16", "MT-32 volume and pan modulation saturate at 0 and 7Fh instead of running into status bytes" },
+    { "D104", "the PC speaker's engine note follows the airspeed and stops at a standstill" },
     { "Q14", "an overdue objective shows \"Time expired\" instead of the stale deadline" },
     { "Q12", "the cannon's ground test is given the unit it hit, not a stale stack word" },
     { "Q7", "zoomed views use object distance instead of the frustum limit for detail and far clipping" },

@@ -33,6 +33,7 @@ int main(int argc, char **argv)
     CHECK(macsound_resource(3) == 0 && macsound_resource(29) == 323 && macsound_resource(30) == 325 && macsound_resource(331) == 323);
     CHECK(macsound_resource(31) == 0 && macsound_resource(2) == 0 && macsound_resource(32) == 307);
     CHECK(macsound_resource(37) == 321 && macsound_resource(38) == 322 && macsound_resource(39) == 0);
+    CHECK(macsound_resource(332) == 325);                                    /* the player's aircraft hit */
     CHECK(macsound_has(s, 36) && macsound_has(s, 4) && !macsound_has(s, 5) && !macsound_has(s, 37));
     CHECK(!macsound_play(s, 5));
     /* 322.wav is 1000 samples at 11025 Hz: 4000 frames at 44100; level 192 is +64*256 */

@@ -120,6 +120,8 @@ int macsound_resource(int id)
     case 29: return 323;
     case 30: return 325;
     case 331: return 323;
+    case 332: return 325;           /* the player's aircraft is hit: VGAME 761A asks for 4; the Mac's copy (CODE13:052EC) asks for nothing there but
+                                     * sets the same flag (DOS [991E]), and the red flash that follows it plays 325 (CODE11:03B64, CODE12:0651E) */
     default: break;
     }
     return id >= 4 && id <= 20 ? 300 + id : 0;

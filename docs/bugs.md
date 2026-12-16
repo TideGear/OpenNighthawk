@@ -75,7 +75,7 @@ Status values:
 | D34 | Confirmed | VGAME | Destroyed-object table has no bound; long missions corrupt state | `--fix D34` |
 | D35 | Closed: not reproduced | DOS startup | Historical fast-machine startup failure; cause unconfirmed | - |
 | D36 | Closed: not reproduced | RSOUND.117 / Roland | Historical missing engine sound; not reproduced on available MT-32 ROMs | - |
-| D104 | Confirmed, no fix built | ISOUND.117 | The PC speaker's engine note ignores the airspeed | - |
+| D104 | Confirmed | ISOUND.117 | The PC speaker's engine note ignores the airspeed | `--fix D104` |
 | Q7 | Confirmed | VGAME | Zoomed views use the frustum limit instead of object distance for detail and far clipping | `--fix Q7` |
 | Q11 | Retired (1 Nov 2026): not a defect | VGAME | Model range checks keep the low word of 32-bit offsets; the original relies on it for the two jets parked beside the Siconella tower | - (see Closed) |
 | Q12 | Confirmed | VGAME | The cannon's ground test is called with no argument and reads a stale stack word instead of the unit hit | `--fix Q12` |
@@ -655,7 +655,11 @@ Status values:
 - **Seen.** In a recompiled training flight with the PC speaker, the driver's speed word (`[0250]`) was 23 at
   clock 2,400,000,000 (0 knots) and at 2,500,000,000 (176 knots).
 - **Effect.** The engine note never changes with speed and does not stop when the aircraft stands still.
-- **Fix.** None built. It would be one byte of `ISOUND.117`: `06` to `08` at code offset `0x06D6`.
+- **Fix.** `--fix D104` (on in normal play) replaces the handler at `cs:06D4`: it stores the airspeed from `[BP+8]`, limited to 700
+  as the driver's own code does. It matters only when the PC speaker driver is loaded.
+- **Checked.** `check_d104` (fix off and on, both engines, whole and single-step): 80 runs, 0 failures. In a flight at five
+  clocks the driver's word is 0, 0, 43, 176 and 289 with the fix, equal to the airspeed sent, against 23 throughout without it.
+  Rendered at a standstill, the original whistles and the fixed driver is silent. Not yet listened to.
 
 ### D36. Later MT-32s play no engine sound (reported)
 

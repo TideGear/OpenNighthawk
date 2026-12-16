@@ -227,10 +227,11 @@ static void on_speaker(void *user, uint64_t icount)
 
 /* Call the sound driver's entry with an id from where the copy stands, as the game's own request does (the
  * argument pushed, a far call, the caller popping it). 1 when the driver returned. */
-static int sweep_request(machine_t *w, unsigned id, uint16_t tseg, uint16_t toff)
+static int sweep_request(machine_t *w, unsigned id, unsigned value, uint16_t tseg, uint16_t toff)
 {
     cpu_t *c = &w->cpu;
     const uint16_t cs = c->seg[S_CS], ip = c->ip;
+    cpu_push16(c, (uint16_t)value);                         /* the second argument (request 23: the airspeed in knots) */
     cpu_push16(c, (uint16_t)id);
     cpu_push16(c, cs);
     cpu_push16(c, ip);
@@ -244,8 +245,23 @@ static int sweep_request(machine_t *w, unsigned id, uint16_t tseg, uint16_t toff
     const int rc = machine_run(w, c->icount + w->ips / 10);
     w->trap_on = 0;
     if (rc != RUN_TRAP) return 0;
-    c->r[R_SP] = (uint16_t)(c->r[R_SP] + 2);
+    c->r[R_SP] = (uint16_t)(c->r[R_SP] + 4);
     return 1;
+}
+
+/* One entry of the sweep list: ID, ID@VALUE, or LABEL=ID@VALUE+ID@VALUE... (several requests made in order, the files and the table
+ * named by LABEL: the engine at 300 knots is 1300=24+23@300). */
+static int sweep_entry(machine_t *w, const char *entry, uint16_t tseg, uint16_t toff)
+{
+    const char *p = strchr(entry, '=');
+    p = p ? p + 1 : entry;
+    for (;;) {
+        char *e;
+        const unsigned id = (unsigned)strtoul(p, &e, 0), value = *e == '@' ? (unsigned)strtoul(e + 1, &e, 0) : 0;
+        if (!sweep_request(w, id, value, tseg, toff)) return 0;
+        if (*e != '+') return 1;
+        p = e + 1;
+    }
 }
 
 /* --sound-sweep IDS (diagnostic, for the sound board, docs/sound-board.md): with VGAME running at a quiet point
@@ -309,7 +325,7 @@ static int sound_sweep(machine_t *real, const char *list, uint64_t span, uint64_
         cpu_t *c = &work.cpu;
         const uint16_t home_cs = c->seg[S_CS];              /* the game's own code: where requests are made from */
         const uint64_t start = c->icount;
-        if (!sweep_request(&work, id, tseg, toff)) { fprintf(stderr, "sound %u: the driver did not return\n", id); failures++; }
+        if (!sweep_entry(&work, tok, tseg, toff)) { fprintf(stderr, "sound %u: the driver did not return\n", id); failures++; }
         const uint64_t called = c->icount;
         const uint64_t end = called + span;
         uint64_t next_request = repeat ? called + repeat : ~0ull;
@@ -323,7 +339,7 @@ static int sound_sweep(machine_t *real, const char *list, uint64_t span, uint64_
                  * interrupts on, never from inside the driver's own tick */
                 for (int tries = 0; tries < 2000 && !(c->seg[S_CS] == home_cs && (c->flags & F_IF)); tries++)
                     if (machine_run(&work, c->icount + 200) != RUN_SLICE) break;
-                sweep_request(&work, id, tseg, toff);
+                sweep_entry(&work, tok, tseg, toff);
                 next_request = c->icount + repeat;
             }
         }

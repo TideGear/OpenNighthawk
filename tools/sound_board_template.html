@@ -1,4 +1,5 @@
 <title>F-117A Sound Board</title>
+<meta name="claude:search" content="A listening page for every sound, piece of music and radio call in the F-117A flight game. Each row has play buttons for the AdLib, Roland, PC speaker and Macintosh versions side by side, and a place to mark whether they match. Also called the sound board or sound comparison page.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo:wght@400;600;800&family=Chivo+Mono:wght@400;500&display=swap">
 <style>
@@ -16,7 +17,6 @@
   --roland: #0a6f80;
   --speaker: #9a6a00;
   --mac: #4a5560;
-  --amiga: #b3303c;
   --dos: #2f6b3a;
   --font: "Chivo", system-ui, sans-serif;
   --mono: "Chivo Mono", ui-monospace, Consolas, monospace;
@@ -25,19 +25,19 @@
   :root:not([data-theme="light"]) {
     --bg: #11171d; --panel: #1a222b; --ink: #e6ebf0; --muted: #98a5b2; --line: #2c3743;
     --accent: #4cc3d4; --accent-ink: #08242a; --playing: #ff9a5c;
-    --adlib: #a995e6; --roland: #4cc3d4; --speaker: #e0b04a; --mac: #aab5c0; --amiga: #ee7a85; --dos: #7fc88c;
+    --adlib: #a995e6; --roland: #4cc3d4; --speaker: #e0b04a; --mac: #aab5c0; --dos: #7fc88c;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #11171d; --panel: #1a222b; --ink: #e6ebf0; --muted: #98a5b2; --line: #2c3743;
   --accent: #4cc3d4; --accent-ink: #08242a; --playing: #ff9a5c;
-  --adlib: #a995e6; --roland: #4cc3d4; --speaker: #e0b04a; --mac: #aab5c0; --amiga: #ee7a85; --dos: #7fc88c;
+  --adlib: #a995e6; --roland: #4cc3d4; --speaker: #e0b04a; --mac: #aab5c0; --dos: #7fc88c;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
 body { background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 1.45; }
-.wrap { max-width: 1180px; margin: 0 auto; padding-block: 20px 56px;
+.wrap { max-width: 1240px; margin: 0 auto; padding-block: 20px 56px;
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 h1 { font-size: 30px; font-weight: 800; letter-spacing: -0.01em; margin: 0 0 4px; text-wrap: balance; }
 h2 { font-size: 18px; font-weight: 600; margin: 34px 0 4px; }
@@ -53,33 +53,37 @@ h2 { font-size: 18px; font-weight: 600; margin: 34px 0 4px; }
 .count { margin-left: auto; font-family: var(--mono); font-size: 12px; color: var(--muted); }
 .scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); margin-top: 8px; }
 table { border-collapse: collapse; width: 100%; min-width: 880px; }
-th { text-align: left; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 600; padding: 9px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-td { padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th { text-align: left; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 600; padding: 9px 7px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 7px 7px; border-bottom: 1px solid var(--line); vertical-align: middle; }
 tr:last-child td { border-bottom: 0; }
 tr.hide { display: none; }
-.name { min-width: 150px; }
+.name { min-width: 200px; max-width: 360px; }
 .name b { font-weight: 600; }
-.name small { display: block; color: var(--muted); font-size: 12px; }
+.name small { display: block; color: var(--muted); font-size: 13px; }
 .id { font-family: var(--mono); font-size: 12px; color: var(--muted); }
-.play { display: inline-flex; align-items: center; gap: 7px; font: inherit; font-family: var(--mono); font-size: 12px; padding: 5px 9px 5px 7px; min-width: 72px;
+.play { display: inline-flex; align-items: center; gap: 7px; font: inherit; font-family: var(--mono); font-size: 12px; padding: 5px 9px 5px 7px; min-width: 68px;
   border: 1px solid var(--line); background: transparent; color: var(--ink); border-radius: 5px; cursor: pointer; }
 .play svg { width: 14px; height: 14px; flex: none; fill: currentColor; }
 .play:hover { border-color: var(--ink); }
 .play[data-src="adlib"] svg { color: var(--adlib); } .play[data-src="roland"] svg { color: var(--roland); }
 .play[data-src="speaker"] svg { color: var(--speaker); } .play[data-src="mac"] svg { color: var(--mac); }
-.play[data-src="amiga"] svg { color: var(--amiga); } .play[data-src="dos"] svg { color: var(--dos); }
+.play[data-src="dos"] svg { color: var(--dos); }
 .play.on { border-color: var(--playing); color: var(--playing); }
 .play.on svg { color: var(--playing); }
 .play .cut { color: var(--muted); }
-.play.held { min-width: 0; margin-left: 4px; border-style: dashed; color: var(--muted); }
-tr.grp td { background: var(--bg); font-weight: 600; font-size: 13px; letter-spacing: 0.02em; padding-top: 12px; }
-td.def { font-size: 12px; color: var(--accent); white-space: nowrap; }
+td.src .play { display: flex; }
+.play + .play { margin-top: 4px; }
+.play.alt { border-style: dashed; }
+td.src { white-space: nowrap; }
+td.def { font-size: 13px; color: var(--accent); }
 .none { color: var(--muted); font-family: var(--mono); font-size: 12px; padding-left: 8px; }
 .all { font: inherit; font-size: 12px; padding: 5px 9px; border: 1px solid var(--accent); background: transparent; color: var(--accent); border-radius: 5px; cursor: pointer; white-space: nowrap; }
 .all:hover { background: var(--accent); color: var(--accent-ink); }
 select, input[type="text"] { font: inherit; font-size: 13px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 5px; padding: 4px 6px; max-width: 100%; }
-input[type="text"] { width: 150px; }
+input[type="text"] { width: 120px; }
 select.set, input.set { border-color: var(--accent); }
+tr.yes .name b::after { content: " \2713"; color: var(--dos); }
+tr.no .name b::after { content: " \2717"; color: var(--playing); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .foot { color: var(--muted); font-size: 13px; margin-top: 26px; max-width: 80ch; }
 .foot code, .lede code { font-family: var(--mono); font-size: 12px; }
@@ -89,41 +93,30 @@ select.set, input.set { border-color: var(--accent); }
 
 <div class="wrap">
   <h1>F-117A Sound Board</h1>
-  <p class="lede">Every sound the game can make, played through each source: the three DOS sound drivers (AdLib, Roland MT-32 through Munt, PC speaker), the Macintosh recordings and the Amiga samples. Press a button to hear it; &ldquo;All&rdquo; plays a row's sources one after another. Mark each sound and pick the source you prefer; marks are saved with this page.</p>
+  <p class="lede">Every sound, piece of music and radio call in the DOS game, beside the Macintosh recording played at the same moment. Listen across a row, then say whether the sounds match. Your marks are saved with this page.</p>
   <div class="legend">
-    <span><i class="dot" style="background:var(--adlib)"></i><b>AdLib</b> the game's ASOUND driver, rendered by DBOPL</span>
-    <span><i class="dot" style="background:var(--roland)"></i><b>Roland</b> RSOUND driver into Munt, MT-32 1.07 ROMs</span>
-    <span><i class="dot" style="background:var(--speaker)"></i><b>PC speaker</b> ISOUND driver</span>
-    <span><i class="dot" style="background:var(--mac)"></i><b>Macintosh</b> the Mac port's own recordings</span>
-    <span><i class="dot" style="background:var(--amiga)"></i><b>Amiga</b> the 8SVX samples</span>
+    <span><b>+</b> still playing when the clip ends</span>
+    <span><b>held</b> asked for again and again, as the game does while a warning lasts</span>
+    <span><b>Number on a Mac button</b> the recording's number</span>
   </div>
 
   <div class="bar" role="toolbar" aria-label="Filter">
     <div class="chips" id="chips"></div>
-    <span class="status" id="status"></span>
+    <span class="status" id="status" role="status"></span>
     <span class="count" id="count"></span>
   </div>
 
-  <h2>DOS sound ids</h2>
-  <p class="lede">The ids the sound driver's table holds (0 to 45), each requested through the same entry the game uses. A <code>+</code> after the length means the sound was still playing when the render stopped (music or a loop), so it carries on past what is shown. Ids with no sound in any driver are listed at the foot.</p>
-  <div class="scroll"><table id="t-dos"></table></div>
+  <div id="tables"></div>
 
-  <h2>Speech</h2>
-  <p class="lede">DOS keeps the nine words in one file, <code>SPEECH.117</code>, and chains them into calls. The clips are that file cut at its quiet gaps; the Macintosh has the same nine words as separate recordings.</p>
-  <div class="scroll"><table id="t-speech"></table></div>
-
-  <h2>Macintosh only</h2>
-  <p class="lede">Sounds with no DOS id in the table above.</p>
-  <div class="scroll"><table id="t-other"></table></div>
-
-  <p class="foot" id="foot"></p>
+  <p class="foot"><b>Numbers without a row.</b> 0 is stop, 2 is used for screen fades, 23 carries the engine's speed, and 40 tells the driver a flight has ended. 1, 21 and 22 are never asked for by any of the game's programs.</p>
+  <p class="foot"><b>Sound Blaster</b> uses the AdLib music and effects; only the radio calls go to the card, from the same speech file as the nine words above. The MicroProse logo has its own separate sound drivers and no Mac counterpart, so it is not on this page.</p>
+  <p class="foot">&ldquo;Game plays&rdquo; assumes Mac recordings are on, with Roland for music and AdLib for effects where there is no Mac recording.</p>
 </div>
 
 <script>
 const DATA = /*__DATA__*/;
-const KINDS = [["", "unmarked"], ["music", "music"], ["effect", "effect"], ["speech", "speech"], ["skip", "not wanted"]];
-const PREFS = [["", "no pick"], ["adlib", "AdLib"], ["roland", "Roland"], ["speaker", "PC speaker"], ["mac", "Macintosh"], ["amiga", "Amiga"], ["dos", "DOS speech"]];
-const SRC_NAME = { adlib: "AdLib", roland: "Roland", speaker: "PC speaker", mac: "Macintosh", amiga: "Amiga", dos: "DOS" };
+const MATCH = [["", "not judged"], ["yes", "match"], ["no", "no match"], ["unsure", "not sure"]];
+const SRC_NAME = { adlib: "AdLib", roland: "Roland", speaker: "PC speaker", mac: "Macintosh", dos: "DOS" };
 const marks = {};
 let db = null, saveNote = "";
 const audio = new Audio();
@@ -162,7 +155,7 @@ audio.addEventListener("ended", () => {
 function playAll(row) {
   stopAll();
   const items = [];
-  row.querySelectorAll("button.play:not(.held)").forEach(b => items.push({ btn: b, key: b.dataset.key, clip: DATA.clips[b.dataset.key] }));
+  row.querySelectorAll("button.play:not(.alt)").forEach(b => items.push({ btn: b, key: b.dataset.key, clip: DATA.clips[b.dataset.key] }));
   const first = items.shift();
   if (!first) return;
   queue = items;
@@ -170,32 +163,23 @@ function playAll(row) {
 }
 
 const ICON = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5v11l9-5.5z"/></svg>';
-function cell(tr, src, rowKey, clipKey) {
+function cell(tr, src, title, buttons) {
   const td = document.createElement("td");
-  const clip = clipKey && DATA.clips[clipKey];
-  if (!clip) { td.innerHTML = '<span class="none">none</span>'; tr.appendChild(td); return; }
-  const b = document.createElement("button");
-  b.className = "play";
-  b.dataset.src = src;
-  b.dataset.key = clipKey;
-  b.setAttribute("aria-label", "Play " + SRC_NAME[src] + " " + rowKey);
-  b.innerHTML = ICON + "<span>" + clip.s.toFixed(1) + "s" + (clip.c ? '<span class="cut">+</span>' : "") + "</span>";
-  b.addEventListener("click", () => play(b, clipKey, clip));
-  td.appendChild(b);
-  // the same sound asked for again every step, as the game does for a held one (stall horn, warnings, engine)
-  const heldKey = tr.__clips && tr.__clips[src + "H"];
-  const held = heldKey && DATA.clips[heldKey];
-  if (held) {
-    const h = document.createElement("button");
-    h.className = "play held";
-    h.dataset.src = src;
-    h.dataset.key = heldKey;
-    h.setAttribute("aria-label", "Play " + SRC_NAME[src] + " " + rowKey + " held");
-    h.title = "Asked for again every step, as the game holds it";
-    h.innerHTML = ICON + "<span>held</span>";
-    h.addEventListener("click", () => play(h, heldKey, held));
-    td.appendChild(h);
-  }
+  td.className = "src";
+  if (!buttons) { td.innerHTML = '<span class="none">none</span>'; tr.appendChild(td); return; }
+  buttons.forEach(([clipKey, label]) => {
+    const clip = DATA.clips[clipKey], b = document.createElement("button"), s = document.createElement("span");
+    const alt = label === "held" || label === "original";
+    b.className = "play" + (alt ? " alt" : "");
+    b.dataset.src = src;
+    b.dataset.key = clipKey;
+    b.setAttribute("aria-label", "Play " + SRC_NAME[src] + " " + title + (label ? ", " + label : ""));
+    b.innerHTML = ICON;
+    s.textContent = (label ? label + " " : "") + clip.s.toFixed(1) + "s" + (clip.c && !alt ? "+" : "");
+    b.appendChild(s);
+    b.addEventListener("click", () => play(b, clipKey, clip));
+    td.appendChild(b);
+  });
   tr.appendChild(td);
 }
 function sel(options, value, label, onchange) {
@@ -206,46 +190,50 @@ function sel(options, value, label, onchange) {
   s.addEventListener("change", () => onchange(s.value));
   return s;
 }
-function buildTable(el, cols, rows) {
+function buildTable(t) {
+  const h = document.createElement("h2"), box = document.createElement("div"), el = document.createElement("table");
+  h.textContent = t.title;
+  box.className = "scroll"; box.appendChild(el);
+  const host = document.getElementById("tables"), sec = document.createElement("section");
+  sec.appendChild(h);
+  if (t.lede) { const p = document.createElement("p"); p.className = "lede"; p.textContent = t.lede; sec.appendChild(p); }
+  sec.appendChild(box); host.appendChild(sec);
+  const plays = t.rows.some(r => r.plays), many = t.cols.length > 1;
   const head = document.createElement("tr");
-  ["Sound", ...cols.map(c => SRC_NAME[c]), "", "Plays by default", "Kind", "Best source", "Note"].forEach(t => { const th = document.createElement("th"); th.textContent = t; head.appendChild(th); });
+  ["Sound", ...t.cols.map(c => SRC_NAME[c]), ...(many ? [""] : []), ...(plays ? ["Game plays"] : []), "Match?", ...(many ? ["Best source"] : []), "Note"]
+    .forEach(x => { const th = document.createElement("th"); th.textContent = x; head.appendChild(th); });
   el.appendChild(head);
-  let group = null;
-  rows.forEach(r => {
-    if (r.group && r.group !== group) {
-      group = r.group;
-      const g = document.createElement("tr"), gd = document.createElement("td");
-      g.className = "grp"; gd.colSpan = cols.length + 6; gd.textContent = group;
-      g.appendChild(gd); el.appendChild(g);
-    }
+  t.rows.forEach(r => {
     const tr = document.createElement("tr");
     tr.dataset.key = r.key;
-    const n = document.createElement("td");
+    const td = () => tr.appendChild(document.createElement("td"));
+    const n = td();
     n.className = "name";
-    n.innerHTML = '<b></b><small></small>';
+    n.innerHTML = "<b></b><small></small>";
     n.firstChild.textContent = r.title;
     n.lastChild.textContent = r.sub || "";
-    tr.appendChild(n);
-    tr.__clips = r.clips;
-    cols.forEach(c => cell(tr, c, r.title, r.clips[c]));
-    const all = document.createElement("td");
-    const ab = document.createElement("button");
-    ab.className = "all"; ab.textContent = "All";
-    ab.setAttribute("aria-label", "Play every source for " + r.title);
-    ab.addEventListener("click", () => playAll(tr));
-    all.appendChild(ab); tr.appendChild(all);
-    const df = document.createElement("td");
-    df.className = "def"; df.textContent = r.def ? SRC_NAME[r.def] : "";
-    tr.appendChild(df);
-    const k = document.createElement("td"), p = document.createElement("td"), t = document.createElement("td");
-    k.appendChild(sel(KINDS, "", "Kind of " + r.title, v => setMark(r.key, { kind: v })));
-    p.appendChild(sel(PREFS.filter(([v]) => !v || cols.includes(v)), "", "Best source for " + r.title, v => setMark(r.key, { pref: v })));
+    t.cols.forEach(c => cell(tr, c, r.title, r.cells[c]));
+    if (many) {
+      const ab = document.createElement("button");
+      ab.className = "all"; ab.textContent = "Play all";
+      ab.setAttribute("aria-label", "Play every source for " + r.title);
+      ab.addEventListener("click", () => playAll(tr));
+      td().appendChild(ab);
+    }
+    if (plays) { const d = td(); d.className = "def"; d.textContent = r.plays; }
+    const ms = sel(MATCH, "", "Do the sources match for " + r.title, v => setMark(r.key, { match: v }));
+    ms.className = "m-match"; ms.id = "match-" + r.key; td().appendChild(ms);
+    if (many) {
+      const ps = sel([["", "no pick"], ...t.cols.map(c => [c, SRC_NAME[c]])], "", "Best source for " + r.title, v => setMark(r.key, { pref: v }));
+      ps.className = "m-pref"; ps.id = "pref-" + r.key; td().appendChild(ps);
+    }
     const inp = document.createElement("input");
     inp.type = "text"; inp.id = "note-" + r.key; inp.setAttribute("aria-label", "Note on " + r.title);
     let timer = null;
-    inp.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => setMark(r.key, { note: inp.value }), 600); });
-    t.appendChild(inp);
-    tr.append(k, p, t);
+    const save = () => { clearTimeout(timer); timer = null; setMark(r.key, { note: inp.value }); };
+    inp.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(save, 600); });
+    inp.addEventListener("blur", () => { if (timer) save(); });
+    td().appendChild(inp);
     el.appendChild(tr);
   });
 }
@@ -254,21 +242,24 @@ function rowEl(key) { return document.querySelector('tr[data-key="' + key + '"]'
 function paintMark(key) {
   const tr = rowEl(key), m = marks[key] || {};
   if (!tr) return;
-  const [kind, pref] = tr.querySelectorAll("select");
-  kind.value = m.kind || ""; kind.classList.toggle("set", !!m.kind);
-  pref.value = m.pref || ""; pref.classList.toggle("set", !!m.pref);
-  const inp = tr.querySelector("input");
+  const ms = tr.querySelector(".m-match"), ps = tr.querySelector(".m-pref"), inp = tr.querySelector("input");
+  ms.value = m.match || ""; ms.classList.toggle("set", !!m.match);
+  if (ps) { ps.value = m.pref || ""; ps.classList.toggle("set", !!m.pref); }
   if (document.activeElement !== inp) inp.value = m.note || "";
   inp.classList.toggle("set", !!m.note);
+  tr.classList.toggle("yes", m.match === "yes");
+  tr.classList.toggle("no", m.match === "no");
 }
 const pending = {};
+let loaded, isLoaded = new Promise(r => { loaded = r; });     // the saved marks are in: only then is a whole mark written back
 async function setMark(key, patch) {
   marks[key] = Object.assign({}, marks[key], patch);
   paintMark(key); applyFilter();
   if (db) {
-    pending[key] = pending[key] || Promise.resolve();
-    pending[key] = pending[key].then(() => db.collection("marks").doc(key).set(Object.assign({}, marks[key], { updated: Date.now() })))
-      .then(() => { saveNote = "Saved"; showStatus(); })
+    pending[key] = (pending[key] || isLoaded).then(() => {
+      marks[key] = Object.assign({}, marks[key], patch, { updated: Date.now() });
+      return db.collection("marks").doc(key).set(marks[key]);
+    }).then(() => { saveNote = "Saved"; showStatus(); })
       .catch(e => { saveNote = "Not saved (" + ((e && e.code) || "error") + ")"; showStatus(); });
   } else {
     try { localStorage.setItem("f117-sound-marks", JSON.stringify(marks)); saveNote = "Saved in this browser only"; } catch (e) { saveNote = "Marks are not being saved"; }
@@ -279,30 +270,28 @@ function showStatus() { document.getElementById("status").textContent = saveNote
 
 let filter = "all";
 function applyFilter() {
-  let shown = 0, marked = 0, total = 0;
+  let shown = 0, judged = 0, total = 0;
   document.querySelectorAll("tr[data-key]").forEach(tr => {
-    const m = marks[tr.dataset.key] || {};
+    const v = (marks[tr.dataset.key] || {}).match || "";
     total++;
-    if (m.kind) marked++;
-    const ok = filter === "all" || (filter === "unmarked" ? !m.kind : m.kind === filter);
+    if (v) judged++;
+    const ok = filter === "all" || (filter === "none" ? !v : v === filter);
     tr.classList.toggle("hide", !ok);
     if (ok) shown++;
   });
-  document.getElementById("count").textContent = marked + " of " + total + " marked, " + shown + " shown";
+  document.querySelectorAll("#tables section").forEach(s => { s.hidden = !s.querySelector("tr[data-key]:not(.hide)"); });
+  document.getElementById("count").textContent = judged + " of " + total + " judged, " + shown + " shown";
   document.querySelectorAll(".chip").forEach(c => c.setAttribute("aria-pressed", c.dataset.f === filter ? "true" : "false"));
 }
 const chips = document.getElementById("chips");
-[["all", "All"], ["unmarked", "Unmarked"], ["music", "Music"], ["effect", "Effects"], ["speech", "Speech"], ["skip", "Not wanted"]].forEach(([f, t]) => {
+[["all", "All"], ["none", "Not judged"], ["yes", "Match"], ["no", "No match"], ["unsure", "Not sure"]].forEach(([f, t]) => {
   const c = document.createElement("button");
   c.className = "chip"; c.dataset.f = f; c.textContent = t;
   c.addEventListener("click", () => { filter = f; applyFilter(); });
   chips.appendChild(c);
 });
 
-buildTable(document.getElementById("t-dos"), ["adlib", "roland", "speaker", "mac"], DATA.dos);
-buildTable(document.getElementById("t-speech"), ["dos", "mac"], DATA.speech);
-buildTable(document.getElementById("t-other"), ["mac"], DATA.other);
-document.getElementById("foot").textContent = "No sound in any DOS driver for ids " + DATA.silent.join(", ") + " (stop or unused entries). " + DATA.note;
+DATA.tables.forEach(buildTable);
 applyFilter();
 
 try { Object.assign(marks, JSON.parse(localStorage.getItem("f117-sound-marks") || "{}")); Object.keys(marks).forEach(paintMark); applyFilter(); } catch (e) { /* storage unavailable */ }
@@ -314,7 +303,7 @@ try { Object.assign(marks, JSON.parse(localStorage.getItem("f117-sound-marks") |
   if (!db) { saveNote = "Marks are kept in this browser only"; showStatus(); return; }
   db.collection("marks").onSnapshot(snap => {
     snap.docs.forEach(d => { if (d.exists) { marks[d.id] = d.data(); paintMark(d.id); } });
-    applyFilter();
+    loaded(); applyFilter();
     saveNote = "Marks are saved with this page"; showStatus();
   }, () => { saveNote = "Could not read saved marks"; showStatus(); });
 })();

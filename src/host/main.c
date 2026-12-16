@@ -873,7 +873,17 @@ static int on_exec_hook(void *user, machine_t *m, unsigned index)
             sub_call(&g_sub, words, n, (unsigned long)SDL_GetTicks());
     }
     if (id == 0 && g_mac) macsound_stop_all(g_mac);              /* stop: the DOS drivers silence everything, so do the recordings (a skipped cutscene's music) */
-    const uint16_t mid = id == 31 && g_hook_flight ? 331 : id;     /* the Mac id of the bay-door sound (see macsound_resource) */
+    /* The Mac id, where one DOS id stands for two Mac moments (see macsound_resource): 331 the bay doors, 332 the player's own aircraft
+     * hit. That one is id 4 from the sound gate (return address D419) when the gate's caller is the damage routine (returns to 765F). */
+    uint16_t mid = id;
+    if (g_hook_flight && id == 31) mid = 331;
+    else if (g_hook_flight && id == 4) {
+        const uint32_t ss = (uint32_t)m->cpu.seg[S_SS] << 4;
+        const uint16_t sp = m->cpu.r[R_SP], bp = (uint16_t)(m->cpu.r[R_BP] + 2);
+        const unsigned from = m->mem[(ss + sp) & 0xFFFFF] | m->mem[(ss + (uint16_t)(sp + 1)) & 0xFFFFF] << 8;
+        const unsigned caller = m->mem[(ss + bp) & 0xFFFFF] | m->mem[(ss + (uint16_t)(bp + 1)) & 0xFFFFF] << 8;
+        if (from == 0xD419 && caller == 0x765F) mid = 332;
+    }
     const int has_mac = g_mac && macsound_has(g_mac, mid);
     if (!has_mac && !g_side) return 0;
     const sp_kind kind = id == 3 || (id >= 36 && id <= 39) ? SP_MUSIC : id >= 41 && id <= 45 ? SP_SPEECH : SP_SOUND;

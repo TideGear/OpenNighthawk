@@ -16,13 +16,14 @@ On the Mac every request goes to `CODE03:361A` with the id and a second value; f
 |---|---|---|---|---|
 | 3 | intro after the logo | PLAYER | none | the Mac has no such request |
 | 4 to 20 | flight effects | VGAME, through the gate | 304 to 320 (300 + id) | e.g. 10: `2B14` = `CODE12:34FE`; 14: `2992` = `CODE12:32EE`; 17: `203D` = `CODE12:2616`; 18: `A741` = `CODE10:172C`; 19: `C988` = `CODE13:0376`; 20 with 5 (ejection): `CD04` = `CODE13:08D0` |
+| 4 from `765C` | the player's aircraft is hit | VGAME `761A`, with the flag `[991E]` | 325 | the same flag is set at `CODE13:52EC`; its red flash plays the sound (`CODE11:3B64`, `CODE12:651E`) |
 | 23 | engine note from the airspeed | VGAME `2805` | none | |
 | 24, 25 | engine on, off | VGAME `D41F` | 311 then loop 500; 312 | `CODE13:11BE`; loop started at `CODE03:39A8` |
 | 26, 33, 34, 35 | front-end waits, typing, refusal, cancel | START, END | none | |
 | 27, 28 | option highlight, map marks | START, END | asked for as 27 and 28, which have no resource: silent | |
 | 29 | weapons page, a box is chosen | START | 323 | `CODE05:10B0` |
 | 30 | weapons page, a weapon is placed | START | 325 | `CODE05:0F76` |
-| 31 in START | launch animation | START `0448` | none (its launch screen only starts and stops music 200) | |
+| 31 in START | launch animation | START `0448` | none: it plays a silent movie here | `CODE05:1EF8` |
 | 31 in VGAME | bay doors | `C9AE` | 323 | `CODE13:03B2`; same refusal flag (DOS `[3664]` bit 4) |
 | 32 | weapon release refused | `76A5` to `76E2` | 307 | `CODE13:5398` to `53F6` |
 | 36 | awards music | END | 322, repeated | `CODE07:2CBE` |
@@ -31,11 +32,23 @@ On the Mac every request goes to `CODE03:361A` with the id and a second value; f
 | 39 | landed | END `0010` | none | the Mac's landed arm asks for nothing |
 | 41 to 45 | radio calls | VGAME `3DEA`, `3DFF`, `40B5`, `4250`, `4377` | the same words, 1000 to 1008 | `CODE05:60FA` and its five callers |
 
-**What this corrected in the host** (`src/host/macsound.c`): 38 played the Mac's 200 (a match by ear) and now plays 322; the awards music now repeats until the game stops it; 32 had no recording and now plays 307. Checked with `tests/test_macsound.c`, and in replayed flights with `F117_SOUND_LOG`, where each request taken names its recording (37 was requested and taken in a replayed debrief; 32, 36 and 38 have been checked only by the unit test). Nobody has listened to the new matches.
+**What this corrected in the host** (`src/host/macsound.c`): 38 played the Mac's 200 (a match by ear) and now plays 322; the awards music now repeats until the game stops it; 32 had no recording and now plays 307; the player's aircraft being hit played 304 and now plays 325. Checked with `tests/test_macsound.c`, and in replayed flights with `F117_SOUND_LOG`, where each request taken names its recording (37 was requested and taken in a replayed debrief; the hit was taken as 325, and the later crash as 304, in a replayed flight; 32, 36 and 38 have been checked only by the unit test). Nobody has listened to the new matches.
 
-**Recordings with no DOS moment.** 200 is the Mac's title music, played on its title, credits and climb-in screens, where DOS asks for nothing. 324 (hangar door) plays once, with a wipe that opens the first picture of a flight (`CODE12:53CE` to `4D96`). The Mac also plays 307 when the countermeasures are empty (`CODE13:6874`), where DOS is silent. The host plays none of these three.
+**Recordings with no DOS moment.** 200 is the Mac's title music, played on its title, credits and climb-in screens, where DOS asks for nothing. 324 (hangar door) plays once, with a wipe that opens the first picture of a flight (`CODE12:53CE` to `4D96`). The Mac also plays 307 when the countermeasures are empty (`CODE13:6874`), where DOS is silent, and 325 when its pause window opens and closes (`CODE02:6FBC`, `70D8`) and for the Approved stamp (`CODE05:3124`). The host plays none of these.
 
-**The engine is the one sound where the two designs differ.** DOS re-tunes the engine note to the airspeed every frame; the Mac plays a spool-up, a fixed loop and a spool-down. The host keeps the DOS engine.
+**The engine is the one sound where the two designs differ.** DOS re-tunes the engine note to the airspeed every frame; the Mac plays a spool-up, a fixed loop and a spool-down. The host keeps the DOS engine. The Mac's player sends only wait and callback commands, with no rate, pitch or volume command anywhere, so its loop (one plain sample) never changes with speed.
+
+**The engine in every mode** (the driver's own speed word against the airspeed VGAME sent, in a flight read at five clocks):
+
+| mode | the engine note |
+|---|---|
+| AdLib, Sound Blaster | follows the airspeed (0 to 293 knots seen) |
+| Roland alone | follows the airspeed (0 to 292 seen) |
+| Roland with AdLib effects (the default with Roland) | the request and its speed go to the AdLib driver; by code, not measured |
+| PC speaker | the original stays at 23; with D104 fixed it follows (0 to 289 seen) |
+| any of these with Mac recordings | unchanged: 23 to 25 have no recording, so the DOS driver plays them |
+
+**Nothing else makes sound (completeness, 16 December).** PC: of all the programs only START, END, PLAYER and VGAME ask for sounds, and only the sound drivers touch the speaker, AdLib or MIDI ports; a whole run (boot, mission, debrief, front end) with the silent driver made no speaker, AdLib or MIDI output. The logo has its own drivers (`.LOG`) and no Mac counterpart. Ids 1, 21 and 22 have handlers and no caller. Mac: all 33 `snd ` resources of the application are accounted for in the table and the paragraph above; its six movies have no sound track; the Sound Manager is called from one segment only.
 
 **The same tunes.** The note streams of the DOS drivers' music were compared: AdLib and Roland play the same tune in the same key for 3, 36, 37, 38 and 39 (each id's best match is itself), and the PC speaker the same for 3, 36 and 37. For 38 the PC speaker's score is low; its opening notes and timing are the same. The PC speaker has no 39. Against the Mac, 322 matches 36 (0.64 AdLib, 0.68 Roland) and 321 matches 37 (0.79, 0.83). 322 is therefore the Mac's awards tune used again for 38, not DOS 38's own tune.
 
