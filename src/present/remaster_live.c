@@ -2775,7 +2775,7 @@ int remaster_live_exec(remaster_live *r, machine_t *m, unsigned k)
                 extern remaster_frame_copy *g_live_ring[8]; extern unsigned long long g_live_ring_steps;
                 remaster_frame_copy *c = g_live_ring[g_live_ring_steps % 8];
                 if (!c) c = g_live_ring[g_live_ring_steps % 8] = remaster_frame_copy_new();
-                if (c->cap < r->frame.n) { remaster_prim *q = (remaster_prim *)realloc(c->prim, r->frame.n * sizeof *q); if (q) { c->prim = q; c->cap = r->frame.n; } }
+                if (c->cap < r->frame.n) { remaster_prim *q = remaster_prim_realloc(c->prim, r->frame.n); if (q) { c->prim = q; c->cap = r->frame.n; } }
                 if (c->cap >= r->frame.n) { memcpy(c->prim, r->frame.prim, r->frame.n * sizeof *c->prim); c->n = r->frame.n; c->origin[0] = r->origin[0]; c->origin[1] = r->origin[1]; g_live_ring_steps++; }
             }
         }
@@ -2899,7 +2899,7 @@ void remaster_live_overlay_rect(remaster_live *r, double x, double y, double w, 
     remaster_frame *f = &r->frame;
     if (f->n == f->cap) {
         const size_t cap = f->cap ? f->cap * 2 : 256;
-        remaster_prim *q = (remaster_prim *)realloc(f->prim, cap * sizeof *q);
+        remaster_prim *q = remaster_prim_realloc(f->prim, cap);
         if (!q) return;
         f->prim = q; f->cap = cap;
     }
@@ -2953,7 +2953,7 @@ void remaster_live_overlay_line(remaster_live *r, double x0, double y0, double x
     remaster_frame *f = &r->frame;
     if (f->n == f->cap) {
         const size_t cap = f->cap ? f->cap * 2 : 256;
-        remaster_prim *q = (remaster_prim *)realloc(f->prim, cap * sizeof *q);
+        remaster_prim *q = remaster_prim_realloc(f->prim, cap);
         if (!q) return;
         f->prim = q; f->cap = cap;
     }
@@ -3013,14 +3013,14 @@ unsigned remaster_live_frames(const remaster_live *r) { return r->frames; }
 /* ---- Piece 2: the blend check (F117_BLEND_CHECK=1, docs/gpu-compositor.md) ---- */
 
 remaster_frame_copy *remaster_frame_copy_new(void) { return (remaster_frame_copy *)calloc(1, sizeof(remaster_frame_copy)); }
-void remaster_frame_copy_free(remaster_frame_copy *c) { if (c) { free(c->prim); free(c); } }
+void remaster_frame_copy_free(remaster_frame_copy *c) { if (c) { remaster_prim_free(c->prim); free(c); } }
 
 int remaster_live_done_clone(const remaster_live *r, remaster_frame_copy *out)
 {
     if (!r || !out || !r->have_done) return 0;
     if (out->cap < r->done.n) {        /* half as much again (F117_EXACT_GROW=1: exactly the count, the first version): late in a long flight the scene grows nearly every step, and an exact growth moved the whole copy each time */
         const size_t cap = s2_grow_cap(r->done.n);
-        remaster_prim *q = (remaster_prim *)realloc(out->prim, cap * sizeof *q);
+        remaster_prim *q = remaster_prim_realloc(out->prim, cap);
         if (!q) return 0;
         out->prim = q; out->cap = cap;
     }
@@ -3700,7 +3700,7 @@ int remaster_live_native_permute(const uint32_t *perm, size_t n)
 {
     static F117_TLS nat_rec *tmp; static F117_TLS size_t cap;
     if (n > g_nrec_cap) return 0;
-    if (n > cap) { nat_rec *q = (nat_rec *)realloc(tmp, n * sizeof *q); if (!q) return 0; tmp = q; cap = n; }
+    if (n > cap) { const size_t nc = n + n / 2; nat_rec *q = (nat_rec *)realloc(tmp, nc * sizeof *q); if (!q) return 0; tmp = q; cap = nc; }
     for (size_t k = 0; k < n; k++) tmp[k] = g_nrec[perm[k]];
     memcpy(g_nrec, tmp, n * sizeof *tmp);
     return 1;
@@ -3852,7 +3852,7 @@ void remaster_live_native_commit(remaster_live *r, machine_t *m, size_t k)
     if (f->n + rc->n > f->cap) {
         size_t cap = f->cap ? f->cap : 256;
         while (cap < f->n + rc->n) cap *= 2;
-        remaster_prim *p = (remaster_prim *)realloc(f->prim, cap * sizeof *p);
+        remaster_prim *p = remaster_prim_realloc(f->prim, cap);
         if (!p) return;
         f->prim = p; f->cap = cap;
     }
@@ -3935,7 +3935,7 @@ void remaster_live_native_commit_range(remaster_live *r, machine_t *m, size_t k0
     if (f->n + total > f->cap) {
         size_t c = f->cap ? f->cap : 256;
         while (c < f->n + total) c *= 2;
-        remaster_prim *p = (remaster_prim *)realloc(f->prim, c * sizeof *p);
+        remaster_prim *p = remaster_prim_realloc(f->prim, c);
         if (!p) return;
         f->prim = p; f->cap = c;
     }
@@ -4274,7 +4274,7 @@ int remaster_live_stage2_blend(remaster_live *r, const remaster_frame_copy *a, c
     g_blend_t[2] = 0;
     if (o->cap < nr->n) {               /* half as much again, not exactly the count: an exact growth moved the whole output (about 18 MB at 70,000 primitives, 3.6-4 ms) in a third to a half of the late flight's pictures after 9 G */
         const size_t cap = s2_grow_cap(nr->n);
-        remaster_prim *q = (remaster_prim *)realloc(o->prim, cap * sizeof *q);
+        remaster_prim *q = remaster_prim_realloc(o->prim, cap);
         if (!q) return 0;
         o->prim = q; o->cap = cap;
         g_blend_t[2] = now_ms() - bt_all;
@@ -4438,7 +4438,7 @@ int remaster_stage2_add_projectiles(remaster_live *r, const remaster_live *pass,
     }
     if (f->n + add > f->cap) {
         const size_t cap = s2_grow_cap(f->n + add);
-        remaster_prim *prim = realloc(f->prim, cap * sizeof *prim);
+        remaster_prim *prim = remaster_prim_realloc(f->prim, cap);
         if (!prim) return 0;
         f->prim = prim;
         f->cap = cap;

@@ -953,8 +953,15 @@ F117_TLS static int g_far_darken = -1;   /* the far pick being placed by the gam
 int rerun_far_darken(void) { return g_far_darken; }
 int rerun_scale_shift(void) { return g_scale_shift ? g_scale_shift : (g_coarse_busy ? 2 : 0); }
 
+/* The bytes the list of world objects is built from (world_build, cell_tile), and no others: a change here rebuilds the list (about 83,000 objects, 2 to 2.7 ms in one copy).
+ * Each block is 200h bytes, as the game loads it (VGAME 0xE946: 32 tiles of 16 cells). Until 15 December 2026 this read 204h: past 9D40's block lies [9F42], an angle
+ * the game changes in flight, so the same list was rebuilt every few pictures. A tile number over 31 would read past its block: then the old length is kept. */
 static uint64_t world_key(const machine_t *m, uint16_t ds)
 {
+    unsigned over = 0;
+    for (unsigned k = 0; k < 256; k++) over |= m->mem[(((uint32_t)ds << 4) + (uint16_t)(0x9F98 + k)) & 0xFFFFF] & 0xE0u;
+    for (unsigned k = 0; k < 0x200; k++) over |= m->mem[(((uint32_t)ds << 4) + (uint16_t)(0x9D40 + k)) & 0xFFFFF] & 0xE0u;
+    const unsigned block_bytes = over ? 0x204 : 0x200;
     uint64_t h = 1469598103934665603ull;
 #define MIX(v) (h = (h ^ (uint64_t)(uint8_t)(v)) * 1099511628211ull)
     for (int i = 0; i < 12; i++) MIX(m->mem[(((uint32_t)ds << 4) + 0x506 + i) & 0xFFFFF]);
@@ -967,7 +974,7 @@ static uint64_t world_key(const machine_t *m, uint16_t ds)
     for (unsigned k = 0; k < 64; k++) MIX(m->mem[(((uint32_t)ds << 4) + (uint16_t)(0xB03C + k)) & 0xFFFFF]);
     for (unsigned k = 0; k < 256; k++) MIX(m->mem[(((uint32_t)ds << 4) + (uint16_t)(0x9F98 + k)) & 0xFFFFF]);
     static const uint16_t blocks[3] = { 0x9934, 0x9B38, 0x9D40 };
-    for (int b = 0; b < 3; b++) for (unsigned k = 0; k < 0x204; k++) MIX(m->mem[(((uint32_t)ds << 4) + (uint16_t)(blocks[b] + k)) & 0xFFFFF]);
+    for (int b = 0; b < 3; b++) for (unsigned k = 0; k < block_bytes; k++) MIX(m->mem[(((uint32_t)ds << 4) + (uint16_t)(blocks[b] + k)) & 0xFFFFF]);
 #undef MIX
     return h;
 }
@@ -1151,10 +1158,11 @@ static int far_sort_exact_on(size_t n)
 static int far_sort_exact(far_pick *p, size_t n, uint32_t *perm)
 {
     static F117_TLS farsort_rec *rec; static F117_TLS far_pick *out; static F117_TLS size_t rcap;
-    if (rcap < n) {
-        farsort_rec *r2 = (farsort_rec *)realloc(rec, n * sizeof *rec); if (r2) rec = r2;
-        far_pick *o2 = (far_pick *)realloc(out, n * sizeof *out); if (o2) out = o2;
-        rcap = rec && out ? n : 0;
+    if (rcap < n) {                                            /* half as much again: grown to the exact count it was moved at nearly every copy of a climbing count */
+        const size_t nc = n + n / 2;
+        farsort_rec *r2 = (farsort_rec *)realloc(rec, nc * sizeof *rec); if (r2) rec = r2;
+        far_pick *o2 = (far_pick *)realloc(out, nc * sizeof *out); if (o2) out = o2;
+        rcap = r2 && o2 ? nc : rcap;
     }
     if (rcap < n) return 0;
     for (size_t i = 0; i < n; i++) { rec[i].key = ((uint64_t)(uint32_t)p[i].level << 32) | p[i].distance_squared; rec[i].idx = (uint32_t)i; }
@@ -1180,11 +1188,11 @@ static int far_permute_batch(const uint32_t *perm, size_t n, rerun_native *spec,
 {
     static F117_TLS rerun_native *ts; static F117_TLS unsigned char *te, *tt; static F117_TLS size_t cap;
     if (n > cap) {
-        rerun_native *a = (rerun_native *)realloc(ts, n * sizeof *a); if (a) ts = a;
-        unsigned char *b = (unsigned char *)realloc(te, n); if (b) te = b;
-        unsigned char *c = (unsigned char *)realloc(tt, n); if (c) tt = c;
+        rerun_native *a = (rerun_native *)realloc(ts, (n + n / 2) * sizeof *a); if (a) ts = a;
+        unsigned char *b = (unsigned char *)realloc(te, n + n / 2); if (b) te = b;
+        unsigned char *c = (unsigned char *)realloc(tt, n + n / 2); if (c) tt = c;
         if (!a || !b || !c) return 0;
-        cap = n;
+        cap = n + n / 2;
     }
     for (size_t k = 0; k < n; k++) { ts[k] = spec[perm[k]]; te[k] = elig[perm[k]]; tt[k] = took[perm[k]]; }
     memcpy(spec, ts, n * sizeof *ts); memcpy(elig, te, n); memcpy(took, tt, n);
@@ -1199,7 +1207,7 @@ static void far_sort_picks(far_pick *p, size_t n)
     if (n < 2) return;
     if (far_sort_exact_on(n) && far_sort_exact(p, n, NULL)) return;
     if (use_qsort || n > 0x7FFFFFFF) { qsort(p, n, sizeof *p, far_pick_cmp); return; }
-    if (cap < n) { far_pick *q = (far_pick *)realloc(tmp, n * sizeof *tmp); if (!q) { qsort(p, n, sizeof *p, far_pick_cmp); return; } tmp = q; cap = n; }
+    if (cap < n) { far_pick *q = (far_pick *)realloc(tmp, (n + n / 2) * sizeof *tmp); if (!q) { qsort(p, n, sizeof *p, far_pick_cmp); return; } tmp = q; cap = n + n / 2; }
     static F117_TLS unsigned count[2048];
     far_pick *from = p, *to = tmp;
     for (int pass = 0; pass < 4; pass++) {
@@ -1438,11 +1446,11 @@ static int far_permute_batch_par(const uint32_t *perm, size_t n, rerun_native *s
     if (!far_prep_par_on(n)) return far_permute_batch(perm, n, spec, elig, took);
     static F117_TLS rerun_native *ts; static F117_TLS unsigned char *te, *tt; static F117_TLS size_t cap;
     if (n > cap) {
-        rerun_native *a = (rerun_native *)realloc(ts, n * sizeof *a); if (a) ts = a;
-        unsigned char *b = (unsigned char *)realloc(te, n); if (b) te = b;
-        unsigned char *c = (unsigned char *)realloc(tt, n); if (c) tt = c;
+        rerun_native *a = (rerun_native *)realloc(ts, (n + n / 2) * sizeof *a); if (a) ts = a;
+        unsigned char *b = (unsigned char *)realloc(te, n + n / 2); if (b) te = b;
+        unsigned char *c = (unsigned char *)realloc(tt, n + n / 2); if (c) tt = c;
         if (!a || !b || !c) return 0;
-        cap = n;
+        cap = n + n / 2;
     }
     far_perm_job j = { perm, n, spec, ts, elig, took, te, tt, g_choose_parts, 0 };
     g_choose_par(far_perm_part, &j, j.parts);

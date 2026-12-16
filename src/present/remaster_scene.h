@@ -63,6 +63,10 @@ typedef struct {
 
 extern F117_TLS unsigned remaster_scene_dropped[3];   /* counters, for diagnostics */
 
+/* The primitive buffer of a remaster_frame or a remaster_frame_copy: made, grown and freed by these two only. Growing keeps the buffer where it is and copies
+ * nothing (remaster_scene.c). count is in primitives; NULL: no memory, the old buffer stays. */
+remaster_prim *remaster_prim_realloc(remaster_prim *p, size_t count);
+void remaster_prim_free(remaster_prim *p);
 void remaster_frame_clear(remaster_frame *f);
 void remaster_frame_free(remaster_frame *f);
 

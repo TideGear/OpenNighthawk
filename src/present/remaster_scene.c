@@ -8,6 +8,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN64
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#endif
 
 #define CACHE_SIZE 1024
 #define CACHED_VERTICES 16
@@ -34,11 +39,45 @@ struct remaster_scene {
     uint32_t serial;                /* the requests added, numbering each object of a frame (remaster_prim.owner) */
 };
 
+/* A busy scene's buffer reaches 35 MB. realloc grew it by moving it: 4 to 7 ms on the thread that happened to need it, in the middle of a flight, for each of the
+ * copies' frames and each helper's (whichever first drew an unusually heavy share, so at a different place every run; measured 15 December 2026). Here each buffer
+ * owns a stretch of address space (64 MB, about 490,000 primitives) and growing commits the next pages of it: nothing moves, and no memory is used
+ * before it is written. A buffer that outgrows its stretch moves to one twice the size. */
+#ifdef _WIN64
+typedef struct { size_t reserved, committed; } prim_block;         /* at the start of the stretch; the primitives begin 64 bytes in */
+enum { PRIM_HEAD = 64 };
+remaster_prim *remaster_prim_realloc(remaster_prim *p, size_t count)
+{
+    const size_t step = 65536;
+    if (count > (SIZE_MAX / 4) / sizeof(remaster_prim)) return NULL;
+    const size_t need = (PRIM_HEAD + count * sizeof(remaster_prim) + step - 1) / step * step;
+    prim_block *b = p ? (prim_block *)((uint8_t *)p - PRIM_HEAD) : NULL;
+    if (b && need <= b->committed) return p;
+    if (b && need <= b->reserved) {
+        if (!VirtualAlloc((uint8_t *)b + b->committed, need - b->committed, MEM_COMMIT, PAGE_READWRITE)) return NULL;
+        b->committed = need;
+        return p;
+    }
+    size_t reserve = (size_t)64 << 20;
+    while (reserve < need) reserve *= 2;
+    prim_block *nb = (prim_block *)VirtualAlloc(NULL, reserve, MEM_RESERVE, PAGE_READWRITE);
+    if (!nb) return NULL;
+    if (!VirtualAlloc(nb, need, MEM_COMMIT, PAGE_READWRITE)) { VirtualFree(nb, 0, MEM_RELEASE); return NULL; }
+    nb->reserved = reserve; nb->committed = need;
+    if (b) { memcpy((uint8_t *)nb + PRIM_HEAD, p, b->committed - PRIM_HEAD); VirtualFree(b, 0, MEM_RELEASE); }
+    return (remaster_prim *)((uint8_t *)nb + PRIM_HEAD);
+}
+void remaster_prim_free(remaster_prim *p) { if (p) VirtualFree((uint8_t *)p - PRIM_HEAD, 0, MEM_RELEASE); }
+#else
+remaster_prim *remaster_prim_realloc(remaster_prim *p, size_t count) { return (remaster_prim *)realloc(p, count * sizeof *p); }
+void remaster_prim_free(remaster_prim *p) { free(p); }
+#endif
+
 void remaster_frame_clear(remaster_frame *f) { f->n = 0; }
 
 void remaster_frame_free(remaster_frame *f)
 {
-    free(f->prim);
+    remaster_prim_free(f->prim);
     memset(f, 0, sizeof *f);
 }
 
@@ -118,7 +157,7 @@ static int grow(remaster_frame *f)
 {
     if (f->n < f->cap) return 1;
     const size_t cap = f->cap ? f->cap * 2 : 256;
-    remaster_prim *p = (remaster_prim *)realloc(f->prim, cap * sizeof *p);
+    remaster_prim *p = remaster_prim_realloc(f->prim, cap);
     if (!p) return 0;
     f->prim = p;
     f->cap = cap;
