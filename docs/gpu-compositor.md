@@ -878,5 +878,8 @@ stretched to 3840 x 2160: Picture detail step n is 200n lines, and the game's pi
 | Secret | 241.2, 0, 6.59 | 241.6, 0, 6.65 |
 | Today | 178.4, 1, 10.51 | 180.0, 0, 8.21 |
 
-No game time lost in any run. Outside that count, at the end of Secret, 176 pictures after the 3-D scene is cleared do not use the GPU's scene path: median 9.2 ms stretched,
-13.9 ms in `display` (longest 18.9). A hidden window does not show the cost of delivery: a visible run at 4K is still needed.
+No game time lost in any run. Outside that count, the last 1.5 s of Secret (176 pictures after the 3-D scene is cleared) are composed on the main thread in one go. That route read
+each finished picture back and uploaded it again: median 9.2 ms stretched, 13.9 ms in `display`. In `display` it is now shown from the texture, as on the worker's route: 5.7 ms
+(`t4k2_display`; 14 pictures there identical). One picture there waits 35 to 170 ms, at clock 8.46615 G: VGAME.EXE has ended, END.EXE is starting, and the render copy
+runs into its startup code (`[rerun] blocked DOS vector`). It is not in flight; stretched had a 41 ms interval at the same place.
+A hidden window does not show the cost of delivery: a visible run at 4K is still needed.

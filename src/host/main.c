@@ -491,10 +491,17 @@ static const uint8_t *remaster_apply_ex(const uint8_t *hi, const uint8_t *dac, i
 /* The GPU compositor (F117_GPU_COMPOSE=1; docs/gpu-compositor.md): compute passes on a device of its own, the wide Remastered picture read back into the same buffer the CPU
  * compositor fills. It declines a frame it cannot handle and the CPU compositor takes it. F117_GPU_COMPOSE_CHECK=1 runs both and compares. */
 static SDL_Mutex *g_gpu_lock;
+static int own_size_on(void);
+static int gpu_compose_finish_cb(const uint8_t *src, const uint8_t *tag, const uint8_t *dac, uint32_t *wide_out);
 static int gpu_compose_cb(const gpu_compose_in *in, uint32_t *wide_out)
 {
     if (!g_gpu) return 0;
     SDL_LockMutex(g_gpu_lock);
+    if (own_size_on()) {                                   /* the picture is made in the window's texture: shown from there, not read back (33 MB at 4K) and uploaded again */
+        const int begun = gpu_compose_begin(g_gpu, in);
+        SDL_UnlockMutex(g_gpu_lock);
+        return begun && gpu_compose_finish_cb(in->src, in->tag, in->dac, wide_out);
+    }
     const int ok = gpu_compose_run(g_gpu, in, wide_out);
     if (ok && getenv("F117_REMASTER_TIMING")) {            /* where the GPU run's milliseconds go, every 120th picture */
         static double sum_s, sum_g, sum_c; static unsigned n;
