@@ -75,6 +75,9 @@ typedef struct {
     double inv_depth_scale;    /* convert native model inverse depth to common world units; 0 means 1 */
     double line_screen[4];     /* centre segment for conservative decal stroke coverage */
     int line_radius;
+    /* The pen's height for each pixel of its width (0: 1, square). Drawn at the display's own size the target has more pixels down than across for each game
+     * pixel (1.2 at 4K): a line or light the original draws one game pixel wide is then that much taller than wide, as on the GPU. */
+    double pen_ky;
 } remaster_target;
 
 static inline int remaster_row_lo(const remaster_target *t) { return t->y_hi > 0 ? t->y_lo : 0; }

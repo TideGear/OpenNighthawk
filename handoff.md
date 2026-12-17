@@ -27,7 +27,7 @@ there (airair's seek ends at 5.4 G, long2's 10.8 G, secret's 8.1 G). Test exes n
 run to run; compare two runs of each build, alternating; fingerprints (`fp.sh`) only from sequential runs; never `start /wait` from Git Bash;
 ask before any visible run (screensaver off); no game runs during a gate.
 
-**R107 true 4K (top priority).** Built, opt-in: `remaster-resolution = display` ([how, checks](docs/gpu-compositor.md#the-displays-own-size-16-december-2026)). Earlier 4K = 3840 x 1800. Full screen it holds 60 on all eight flights. **Next:** their look, then the default, then a gate.
+**R107 true 4K (top priority).** Always on since 16 Dec (owner: no option; [how, checks](docs/gpu-compositor.md#the-displays-own-size-16-december-2026)). Earlier 4K = 3840 x 1800. Full screen 60 on all eight flights.
 
 **Sound balance (S8):** source sliders, built 16 Dec; needs the owner's ear.
 

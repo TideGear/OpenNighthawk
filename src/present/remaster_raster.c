@@ -519,25 +519,28 @@ long remaster_line(remaster_target *t, remaster_v3 a, remaster_v3 b, double widt
     /* A line lies on the surface it marks (a hangar's door markings, a runway's edge), at the same depth as the polygon under
      * it: a small bias toward the eye keeps it on top, as the original's draw order does, instead of z-fighting with it. */
     const double bias = t->line_bias > 0.0 ? t->line_bias : 1.5;     /* near the horizon one pixel of height is a big step in depth: the ground just below a line is "nearer" than the line */
-    const sv sa = { t->cx + t->sx * ax / az, t->cy + t->sy * ay / az, bias * inverse_depth(t, az) };
-    const sv sb = { t->cx + t->sx * bx / bz, t->cy + t->sy * by / bz, bias * inverse_depth(t, bz) };
+    const double ky = t->pen_ky > 0.0 ? t->pen_ky : 1.0;        /* the pen is drawn in a space squeezed by ky down, so it is square there, then stretched back */
+    const sv ra = { t->cx + t->sx * ax / az, t->cy + t->sy * ay / az, bias * inverse_depth(t, az) };
+    const sv rb = { t->cx + t->sx * bx / bz, t->cy + t->sy * by / bz, bias * inverse_depth(t, bz) };
+    const sv sa = { ra.x, ra.y / ky, ra.iz }, sb = { rb.x, rb.y / ky, rb.iz };
     /* The square caps and cross-stroke width extend less than one full
      * width beyond the endpoints on either axis. Reject an off-band
      * stroke before setting up its two triangles. */
-    if ((sa.y + width_px < remaster_row_lo(t) && sb.y + width_px < remaster_row_lo(t)) ||
-        (sa.y - width_px > remaster_row_hi(t) && sb.y - width_px > remaster_row_hi(t)) ||
-        (sa.x + width_px < 0.0 && sb.x + width_px < 0.0) ||
-        (sa.x - width_px > t->w && sb.x - width_px > t->w)) return 0;
-    t->point_self_hidden = t->line_point && t->line_decal && point_behind_own_surface(t, sa.x, sa.y, (float)sa.iz);
+    if ((ra.y + width_px * ky < remaster_row_lo(t) && rb.y + width_px * ky < remaster_row_lo(t)) ||
+        (ra.y - width_px * ky > remaster_row_hi(t) && rb.y - width_px * ky > remaster_row_hi(t)) ||
+        (ra.x + width_px < 0.0 && rb.x + width_px < 0.0) ||
+        (ra.x - width_px > t->w && rb.x - width_px > t->w)) return 0;
+    t->point_self_hidden = t->line_point && t->line_decal && point_behind_own_surface(t, ra.x, ra.y, (float)ra.iz);
     if (t->point_self_hidden) return 0;
-    t->line_screen[0] = sa.x; t->line_screen[1] = sa.y;
-    t->line_screen[2] = sb.x; t->line_screen[3] = sb.y;
-    t->line_radius = (int)ceil(width_px / 2.0);
+    t->line_screen[0] = ra.x; t->line_screen[1] = ra.y;
+    t->line_screen[2] = rb.x; t->line_screen[3] = rb.y;
+    t->line_radius = (int)ceil(width_px * (ky > 1.0 ? ky : 1.0) / 2.0);
     if (t->line_radius > 4) t->line_radius = 4;
     double dx = sb.x - sa.x, dy = sb.y - sa.y;
     const double len = sqrt(dx * dx + dy * dy);
     const double dz = len > 1e-9 ? (sb.iz - sa.iz) / (len * len) : 0.0;
-    t->line_depth_dx = dz * dx; t->line_depth_dy = dz * dy;
+    const double ddy = dz * dy;                              /* per squeezed pixel down */
+    t->line_depth_dx = dz * dx; t->line_depth_dy = ddy / ky;
     if (len < 1e-9) { dx = 1.0; dy = 0.0; } else { dx /= len; dy /= len; }
     const double h = width_px / 2.0;
     const double px = -dy * h, py = dx * h;                  /* half the width, across the line */
@@ -546,15 +549,15 @@ long remaster_line(remaster_target *t, remaster_v3 a, remaster_v3 b, double widt
      * Continue the inverse-depth plane through the caps so the segment's
      * original vertices retain their depths and attached points still tie. */
     const double ex = dx * h, ey = dy * h;
-    const double cap_z = t->line_depth_dx * ex + t->line_depth_dy * ey;
-    const sv q0 = { sa.x + px - ex, sa.y + py - ey, sa.iz - cap_z }, q1 = { sa.x - px - ex, sa.y - py - ey, sa.iz - cap_z };
-    const sv q2 = { sb.x - px + ex, sb.y - py + ey, sb.iz + cap_z }, q3 = { sb.x + px + ex, sb.y + py + ey, sb.iz + cap_z };
+    const double cap_z = t->line_depth_dx * ex + ddy * ey;
+    const sv q0 = { sa.x + px - ex, (sa.y + py - ey) * ky, sa.iz - cap_z }, q1 = { sa.x - px - ex, (sa.y - py - ey) * ky, sa.iz - cap_z };
+    const sv q2 = { sb.x - px + ex, (sb.y - py + ey) * ky, sb.iz + cap_z }, q3 = { sb.x + px + ex, (sb.y + py + ey) * ky, sb.iz + cap_z };
     if (square_pen_enabled()) {
         square_pen_point hull[16]; sv v[16];
         const int count = square_pen_hull(sa.x, sa.y, sb.x, sb.y, h, hull);
         for (int k=0;k<count;k++) {
-            v[k].x=hull[k].x; v[k].y=hull[k].y;
-            v[k].iz=sa.iz+t->line_depth_dx*(v[k].x-sa.x)+t->line_depth_dy*(v[k].y-sa.y);
+            v[k].x=hull[k].x; v[k].y=hull[k].y * ky;
+            v[k].iz=sa.iz+t->line_depth_dx*(v[k].x-sa.x)+ddy*(hull[k].y-sa.y);
         }
         long pixels=0;
         for (int k=1;k<count-1;k++) pixels+=fill_triangle(t,v[0],v[k],v[k+1],color);

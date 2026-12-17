@@ -17,6 +17,8 @@ export F117_HW_RASTER=${F117_HW_RASTER:-0}
 # The copy ahead is the default since 10 December 2026 (R101): it shows each picture one pass later, so the checksums at a clock are the previous picture's.
 # The guards turn it off; SHIFT=1 with F117_COPY_AHEAD=1 compares its checksums with the baseline one picture later (every picture after the first).
 export F117_COPY_AHEAD=${F117_COPY_AHEAD:-0}
+# The picture at the display's own size is the default since 16 December 2026 (R107), also without the GPU; the baselines are the canvas's, stretched.
+export F117_OWN_SIZE=${F117_OWN_SIZE:-0}
 C="F117_REPLAY_FIXED_CADENCE=1 F117_PRESENT_HASH_FROM=3900000000 F117_REMASTER_THREADS=8"
 hashes() {   # TAG DEST [env...]
   local tag=$1 dest=$2; shift 2

@@ -214,8 +214,11 @@ def check_motion(files, spec):
     hashes, frames = set(), []
     for file in files:
         with Image.open(file) as image:
-            require(image.size == (1280, 600), "unexpected renderer resolution")
+            # the display's own size (default since 16 Dec 2026) is the same view as the 1280x600 canvas shown at 16:9: brought back to it
+            require(image.size == (1280, 600) or abs(image.size[0] / image.size[1] - 16 / 9) < 0.01, "unexpected renderer resolution")
             im = image.convert("RGB")
+            if im.size != (1280, 600):
+                im = im.resize((1280, 600), Image.NEAREST)   # nearest: the checks look for exact colours
             hashes.add(hashlib.sha256(im.crop((0, 90, 1280, 260)).tobytes()).hexdigest())
             frames.append(im)
     require(len(hashes) >= 3, "moving sequence is frozen")

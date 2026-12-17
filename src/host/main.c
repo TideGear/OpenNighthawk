@@ -377,7 +377,6 @@ static unsigned g_marker_hook = ~0u;
  * 4:3 stretch: 1.2 times the window's width over its height, 200n rows tall. */
 static SDL_Renderer *g_ren;            /* the window's renderer, for its output size */
 static int g_aspect_on = 1;            /* the 4:3 shape is kept (not --no-aspect) */
-static const char *g_res_choice = "stretched"; /* 3-D resolution: display (the display's own size) or stretched (200 lines a step of Picture detail, stretched) */
 static const char *g_view_choice = "wide";   /* Remastered view: wide (fills a wide window) or 4:3 (the original's framing, black bars at the sides) */
 static const char *g_marker_size_choice = "100", *g_marker_angle_choice = "40", *g_marker_outline_choice = "0", *g_marker_choice = "triangle"; /* Map marker size and nose angle (R69) */
 static const char *g_marker_outline_colour_choice = "000000";   /* R104: the outline's colour, RRGGBB; black by default (owner 11 Dec) */
@@ -446,15 +445,19 @@ static int wide_width(void)
     return wide_w < 320 * g_scale || wide_w > 16384 ? 0 : wide_w;
 }
 
-/* --remaster-resolution display (or F117_FULL_HEIGHT=1): the Remastered scene at the display's own size. The game's pixels are 1.2 times as tall as wide, so step 9 draws 3840 x 1800 and the display stretched it to
+/* The Remastered scene at the display's own size (R107; until 16 December 2026 an option, `remaster-resolution`, stretched by default). The game's pixels are 1.2 times as tall as wide, so step 9 draws 3840 x 1800 and the display stretched it to
  * 3840 x 2160; here the scene has every pixel of the 2160. With the step Picture detail picks for this window (the largest that fits) the size is the window's, whatever it is
- * (1080 lines are 4.5 steps); another step keeps its own detail, 240 square pixels down for each, or the canvas as it is when the window has no more lines than that. The hardware compositor only; the checks against the CPU compositor keep the 200. */
+ * (1080 lines are 4.5 steps); another step keeps its own detail, 240 square pixels down for each, or the canvas as it is when the window has no more lines than that. The GPU
+ * compositor and, without it, the CPU's (remaster_live_compose); the checks of one against the other keep the 200. */
 static int own_size_on(void)
 {
-    static int env = -1, can;
-    if (!g_gpu_present || !g_gpu) return 0;
-    if (env < 0) { const char *e = getenv("F117_FULL_HEIGHT"); env = e && atoi(e); can = !getenv("F117_GPU_COMPOSE_CHECK") && !getenv("F117_REMASTER_THREADCHECK"); }
-    return can && (env || !strcmp(g_res_choice, "display"));
+    static int can = -1;
+    if (!g_ren) return 0;
+    if (can < 0) {
+        const char *e = getenv("F117_OWN_SIZE");                  /* F117_OWN_SIZE=0: the canvas, stretched (the guards' baselines are the canvas's) */
+        can = !getenv("F117_GPU_COMPOSE_CHECK") && !getenv("F117_REMASTER_THREADCHECK") && !(e && atoi(e) == 0);
+    }
+    return can;
 }
 static void own_size(int *w, int *h)
 {
@@ -3561,10 +3564,7 @@ int main(int argc, char **argv)
             if (strcmp(v, "exact") && strcmp(v, "fast")) { fprintf(stderr, "--pick-order takes exact or fast\n"); return 2; }
             rerun_set_pick_order(!strcmp(v, "fast")); g_pick_choice = v; i++;
         }
-        else if (!strcmp(a, "--remaster-resolution") && v) {           /* Remastered: the 3-D scene at the display's own size, or fewer lines stretched */
-            if (strcmp(v, "display") && strcmp(v, "stretched")) { fprintf(stderr, "--remaster-resolution takes display or stretched\n"); return 2; }
-            g_res_choice = v; i++;
-        }
+        else if (!strcmp(a, "--remaster-resolution") && v) i++;       /* retired 16 Dec 2026 (the scene is always at the display's own size): settings files that still have it keep working */
         else if (!strcmp(a, "--remaster-view") && v) {                 /* Remastered: wide (fills a wide window) or 4:3 (the original's framing) */
             if (strcmp(v, "wide") && strcmp(v, "4:3")) { fprintf(stderr, "--remaster-view takes wide or 4:3\n"); return 2; }
             g_view_choice = v; i++;
@@ -3641,7 +3641,7 @@ int main(int argc, char **argv)
                 "             [--exit-after CLOCKS] [--opl dbopl|nuked] [--speaker realsound|pwm] [--adlib-speech dac|opl]\n"
                 "             [--audio-queue-log FILE]\n"
                 "             [--presentation original|enhanced|remastered] [--fixes original|recommended|custom] [--sound ask|adlib|roland|speaker] [--watch latest|SESSION] [--seek SECONDS]\n"
-                "             [--draw-distance maximum|far|near|original|N] [--dot-distance original|near|far|maximum] [--far-light-size original|perspective] [--map-marker triangle|original] [--map-marker-size N] [--map-marker-angle N] [--map-marker-outline N] [--pick-order exact|fast] [--remaster-resolution stretched|display] [--remaster-view wide|4:3] [--model-detail full|original]\n"
+                "             [--draw-distance maximum|far|near|original|N] [--dot-distance original|near|far|maximum] [--far-light-size original|perspective] [--map-marker triangle|original] [--map-marker-size N] [--map-marker-angle N] [--map-marker-outline N] [--pick-order exact|fast] [--remaster-view wide|4:3] [--model-detail full|original]\n"
                 "             [--crt] [--crt-scanlines 0|25|50|75|100] [--crt-lines 200|240|400|480] [--crt-beam sharp|soft|bloom]\n"
                 "             [--crt-mask] [--crt-mask-type aperture|slot|shadow] [--crt-brightness 100|115|130|145] [--crt-glow] [--crt-curve off|subtle|medium] [--shader PRESET.slangp] [--shader-lines N (default 400, 0 = full picture)] [--shader-pictures all|original] [--shader-params \"name=value;...\"]\n"
                 "             [--colourblind off|protanopia|deuteranopia|tritanopia] [--subtitles]\n"
@@ -4595,7 +4595,6 @@ int main(int argc, char **argv)
                         settings_mark_saved(&g_set, "dot-distance", g_dot_choice);
                         settings_mark_saved(&g_set, "pick-order", g_pick_choice);
                         settings_mark_saved(&g_set, "remaster-view", g_view_choice);
-                        settings_mark_saved(&g_set, "remaster-resolution", g_res_choice);
                         settings_mark_saved(&g_set, "model-detail", g_detail_choice);
                         settings_mark_saved(&g_set, "far-light-size", g_far_light_choice);
                         settings_mark_saved(&g_set, "map-marker-size", g_marker_size_choice);
@@ -4704,7 +4703,6 @@ int main(int argc, char **argv)
                             for (int i = 0; i < n; i++) {
                                 if (!strcmp(d[i].key, "pick-order")) { rerun_set_pick_order(!strcmp(settings_value(&g_set, i), "fast")); g_pick_choice = d[i].choices[g_set.value[i]]; }
                                 if (!strcmp(d[i].key, "remaster-view")) g_view_choice = d[i].choices[g_set.value[i]];
-                                if (!strcmp(d[i].key, "remaster-resolution")) g_res_choice = d[i].choices[g_set.value[i]];
                                 if (!strcmp(d[i].key, "model-detail")) { g_detail_choice = d[i].choices[g_set.value[i]]; remaster_scene_set_full_detail(!strcmp(g_detail_choice, "full")); }
                                 if (!strcmp(d[i].key, "far-light-size")) { g_far_light_choice = d[i].choices[g_set.value[i]]; remaster_live_set_far_light_size(!strcmp(g_far_light_choice, "perspective")); }
                                 if (!strcmp(d[i].key, "map-marker-size")) { g_marker_size_choice = d[i].choices[g_set.value[i]]; hud_overlay_map_marker_size(atoi(settings_value(&g_set, i))); }

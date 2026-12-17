@@ -726,6 +726,7 @@ typedef struct {
     int have_band, wide, parts, stage;
     const int *origin, *window;
     double n, xoff;
+    double ny;                  /* the target's pixels per game pixel down, when not n (the display's own size: remaster_live_set_own_size); 0: n */
     /* A worker owns its counters; only the caller combines them after all
      * stage barriers. Never update shared floating-point accumulators here. */
     double (*timing)[4];
@@ -748,12 +749,12 @@ static void scene_rows_part(void *arg, int part)
                                  * and the sky and ground bands, which set no owner, would otherwise be recorded under the previous tile's last owner */
             t.y_lo = row;
             t.y_hi = row + j->row_tile < t.h ? row + j->row_tile : t.h;
-            draw_scene_ex(j->m, &t, j->fr, j->band, j->have_band, j->origin, j->window, j->n, j->n, j->xoff, j->wide, j->stage,
+            draw_scene_ex(j->m, &t, j->fr, j->band, j->have_band, j->origin, j->window, j->n, j->ny > 0 ? j->ny : j->n, j->xoff, j->wide, j->stage,
                           j->timing ? j->timing[part] : NULL, j->late_palette_safe);
         }
     } else {
         if (j->parts > 1) { t.y_lo = t.h * part / j->parts; t.y_hi = t.h * (part + 1) / j->parts; }
-        draw_scene_ex(j->m, &t, j->fr, j->band, j->have_band, j->origin, j->window, j->n, j->n, j->xoff, j->wide, j->stage,
+        draw_scene_ex(j->m, &t, j->fr, j->band, j->have_band, j->origin, j->window, j->n, j->ny > 0 ? j->ny : j->n, j->xoff, j->wide, j->stage,
                       j->timing ? j->timing[part] : NULL, j->late_palette_safe);
     }
     remaster_faces_use(previous_faces);
@@ -872,6 +873,87 @@ static void replace_part(void *arg, int part)
     }
     j->replaced[part] = replaced;
     memcpy(j->kept[part], kept_hist, sizeof kept_hist);
+}
+
+/* The wide picture at the display's own size (rw x rh, the scene drawn at that size into t) without the GPU: as replace_hw_tex.hlsl's own_size_px. Each pixel of the
+ * picture is the game's own picture stretched linearly over the scene, as the display stretched the whole picture; where one of the four game pixels it is made from is the
+ * scene's (the replace step's test, read at this pixel of the scene) the scene's own pixel takes that share. The scene's colour is the replace step's: a bright whole line where
+ * the original drew a line of its colour nearby (in the middle) or anywhere (the margins). */
+typedef struct {
+    const uint8_t *src, *tag, *dac;
+    uint32_t *out;
+    const remaster_target *t;
+    int w, h, tw, xoff, rw, rh, x0, x1, y0, y1, parts, complete;
+} own_job;
+
+static uint32_t own_scene_colour(const own_job *j, long ti, int gx, int gy)
+{
+    const remaster_target *t = j->t;
+    const uint32_t col = t->color[ti], ls = t->line_strong[ti];
+    const int bright = (int)(ls >> 16 & 255) + (int)(ls >> 8 & 255) + (int)(ls & 255) > 200;
+    if (!bright || ls == col || line_behind_surface(t, ti)) return col;
+    if (gx < 0 || gx >= j->w) return ls;                     /* the margins: no original picture to ask */
+    for (int dy = -12; dy <= 12; dy++)
+        for (int dx = -12; dx <= 12; dx++) {
+            const int yy = gy + dy, xx = gx + dx;
+            if (yy < 0 || yy >= j->h || xx < 0 || xx >= j->w) continue;
+            const long ni = (long)yy * j->w + xx;
+            if (j->tag[ni] != DT_OUTLINE_FINE && j->tag[ni] != DT_OUTLINE_COARSE) continue;
+            const unsigned oc = j->src[ni];
+            const int dr = (int)(j->dac[oc * 3] << 2) - (int)(ls >> 16 & 255), dg = (int)(j->dac[oc * 3 + 1] << 2) - (int)(ls >> 8 & 255),
+                      db = (int)(j->dac[oc * 3 + 2] << 2) - (int)(ls & 255);
+            if (abs(dr) + abs(dg) + abs(db) < 96) return ls;
+        }
+    return col;
+}
+
+static void own_part(void *arg, int part)
+{
+    const own_job *j = (const own_job *)arg;
+    const remaster_target *t = j->t;
+    const int rlo = j->rh * part / j->parts, rhi = j->rh * (part + 1) / j->parts;
+    for (int y = rlo; y < rhi; y++) {
+        double sy = ((double)y + 0.5) * j->h / j->rh - 0.5;
+        if (sy < 0) sy = 0;
+        if (sy > j->h - 1) sy = j->h - 1;
+        const int py0 = (int)sy, py1 = py0 + 1 < j->h ? py0 + 1 : py0;
+        const double fy = sy - py0;
+        uint32_t *row = j->out + (long)y * j->rw;
+        for (int x = 0; x < j->rw; x++) {
+            double sx = ((double)x + 0.5) * j->tw / j->rw - 0.5;
+            if (sx < 0) sx = 0;
+            if (sx > j->tw - 1) sx = j->tw - 1;
+            const int px0 = (int)sx, px1 = px0 + 1 < j->tw ? px0 + 1 : px0;
+            const double fx = sx - px0;
+            const long ti = (long)y * j->rw + x;
+            double c[3] = { 0, 0, 0 }, ws = 0;
+            for (int k = 0; k < 4; k++) {
+                const double wt = ((k & 1) ? fx : 1.0 - fx) * ((k & 2) ? fy : 1.0 - fy);
+                if (wt <= 0.0) continue;
+                const int cx = (k & 1) ? px1 : px0, cy = (k & 2) ? py1 : py0, gx = cx - j->xoff;
+                int scene = 1;
+                if (gx >= 0 && gx < j->w) {
+                    const long i = (long)cy * j->w + gx;
+                    const uint8_t tg = j->tag[i];
+                    const int outline = tg == DT_OUTLINE_FINE || tg == DT_OUTLINE_COARSE;
+                    scene = gx >= j->x0 && gx < j->x1 && cy >= j->y0 && cy < j->y1 && (is_scene_tag(tg) || outline) &&
+                            (j->complete || outline || t->inv_z[ti] > 0.0f || (t->stroke_z && t->stroke_z[ti] > 0.0f) || is_span_tag(tg));
+                    if (!scene) {
+                        const unsigned oc = j->src[i];
+                        const unsigned cr = j->dac[oc * 3], cg = j->dac[oc * 3 + 1], cb = j->dac[oc * 3 + 2];
+                        c[0] += wt * (cr << 2 | cr >> 4); c[1] += wt * (cg << 2 | cg >> 4); c[2] += wt * (cb << 2 | cb >> 4);
+                    }
+                }
+                if (scene) ws += wt;
+            }
+            if (ws > 0.0) {
+                const int gx = (int)(sx + 0.5) - j->xoff, gy = (int)(sy + 0.5);
+                const uint32_t sc = own_scene_colour(j, ti, gx, gy);
+                c[0] += ws * (sc >> 16 & 255); c[1] += ws * (sc >> 8 & 255); c[2] += ws * (sc & 255);
+            }
+            row[x] = 0xFF000000u | (uint32_t)(c[0] + 0.5) << 16 | (uint32_t)(c[1] + 0.5) << 8 | (uint32_t)(c[2] + 0.5);
+        }
+    }
 }
 
 /* Whether the scene owns its background as well as its surfaces (a complete reconstruction: the sky and ground bands can be rebuilt from the recorded state). */
@@ -1515,6 +1597,7 @@ int remaster_live_compose(remaster_live *r, const machine_t *m, int n, const uin
         }
     }
     remaster_target t;
+    memset(&t, 0, sizeof t);
     t.w = tw; t.h = h;
     const int timed = getenv("F117_REMASTER_TIMING") != NULL;
     double worker_timing[REMASTER_PARTS][4] = { 0 };
@@ -1552,11 +1635,17 @@ int remaster_live_compose(remaster_live *r, const machine_t *m, int n, const uin
             }
         } else { free(gpu_check); gpu_check = NULL; }
     }
+    /* Without the GPU (or when it declines) the scene is drawn at the display's own size too (R107, the owner: true resolution, not a stretch), the
+     * game's picture stretched over it (own_part); the checks against the GPU keep the canvas (gpu_check: the host turns the own size off). */
+    const int own = wide && !gpu_check && g_own_w >= tw && g_own_h >= h && (g_own_w != tw || g_own_h != h);
+    const int dw = own ? g_own_w : tw, dh = own ? g_own_h : h;          /* the pixels the scene is drawn in */
+    t.w = dw; t.h = dh;
+    if (own) t.pen_ky = ((double)dh / h) / ((double)dw / tw);
     /* The CPU raster buffers (~315 MB at 4K) are only needed when the GPU fast
      * path declines or compares; allocate and wire them lazily here so GPU-only
      * runs never page-fault them. */
     static struct { void *p; size_t cap; } pool[10];
-    const size_t need[10] = { (size_t)tw * h * 4, (size_t)tw * h * 4, (size_t)tw * h * 2, (size_t)tw * h * 4, (size_t)tw * h * 4, (size_t)tw * h * 4, (size_t)tw * h * 4, (size_t)tw * h * 4, (size_t)tw * h * 4, (size_t)tw * h * 4 };
+    const size_t need[10] = { (size_t)dw * dh * 4, (size_t)dw * dh * 4, (size_t)dw * dh * 2, (size_t)dw * dh * 4, (size_t)dw * dh * 4, (size_t)dw * dh * 4, (size_t)dw * dh * 4, (size_t)dw * dh * 4, (size_t)dw * dh * 4, (size_t)dw * dh * 4 };
     for (int k = 0; k < 10; k++)
         if (pool[k].cap < need[k]) {
             void *q = realloc(pool[k].p, need[k]);
@@ -1578,13 +1667,14 @@ int remaster_live_compose(remaster_live *r, const machine_t *m, int n, const uin
     t.y_lo = t.y_hi = 0;
     {
         scene_job sj = { m, t, &r->done, r->done_band, r->done_have_band, wide, parts, 0, r->done_origin, r->done_window, (double)n, (double)xoff };
+        if (own) { sj.n = (double)n * dw / tw; sj.ny = (double)n * dh / h; sj.xoff = (double)xoff * dw / tw; }
         static F117_TLS decal_face_cache part_faces[REMASTER_PARTS];
         if (decal_faces_enabled()) sj.faces = part_faces;
         sj.timing = timed ? worker_timing : NULL;
         sj.row_tile = parts >= 8 && h >= 1200 ? 64 : 0;
         static int trace_done; const char *trace_spec = trace_done ? NULL : getenv("F117_GPU_DUMP");
         int tracing = 0;
-        if (trace_spec && parts == 1 && r->done.n > 50) {
+        if (trace_spec && !own && parts == 1 && r->done.n > 50) {
             const char *comma = strchr(trace_spec, ',');                 /* FILE,FROM[,MIN]: from that clock, with at least MIN primitives (a render-copy frame with far scenery) */
             const char *comma2 = comma ? strchr(comma + 1, ',') : NULL;
             const size_t min_prims = comma2 ? (size_t)strtoull(comma2 + 1, NULL, 0) : 0;
@@ -1616,6 +1706,11 @@ int remaster_live_compose(remaster_live *r, const machine_t *m, int n, const uin
     if (mask) memset(mask, 0, (size_t)w * h);
     const int x0 = (int)(r->done_window[0] * n), x1 = (int)((r->done_window[2] + 1) * n);
     const int y0 = (int)(r->done_window[1] * n), y1 = (int)((r->done_window[3] + 1) * n);
+    if (own) {                                   /* the picture at the display's own size: the game's picture is not changed (as on the GPU) */
+        own_job oj = { src, tag, dac, wide_out, &t, w, h, tw, xoff, dw, dh, x0, x1, y0, y1, parts, complete };
+        run_parts(own_part, &oj, parts);
+        return 1;
+    }
     long replaced = 0;
     long kept_hist[64] = { 0 };
     {

@@ -840,7 +840,7 @@ F117_OVERLAP_COPY=1 opts in when rotating buffers and the copy thread are active
 
 ## The display's own size (16 December 2026)
 
-`--remaster-resolution display` (Video: 3-D resolution; R107). Until this date every "4K" picture and timing in these documents was a 3840 x 1800 canvas that the display
+Always on with the GPU renderer since the evening of 16 December (the owner: "I don't think we need an option"); before that the option `--remaster-resolution display` (Video: 3-D resolution; R107), stretched by default. Below, "stretched" is the old picture. Until this date every "4K" picture and timing in these documents was a 3840 x 1800 canvas that the display
 stretched to 3840 x 2160: Picture detail step n is 200n lines, and the game's pixels are 1.2 times as tall as wide.
 
 - **How.** The canvas (`tw` x 200n) and all the geometry stay as they were. `gpu_compose_in.rw`, `rh` give the size of the raster targets and of the finished texture, so
@@ -851,7 +851,15 @@ stretched to 3840 x 2160: Picture detail step n is 200n lines, and the game's pi
   keeps the canvas.
 - **4:3.** Windows no wider than 4:3, and Remastered view 4:3, use the CPU compositor in `stretched`. In `display` they are a wide picture without margins, in a 4:3 box,
   on the hardware path.
-- **Limits.** Hardware drawing with GPU present only. The compute compositor and the CPU draw the canvas; a CPU picture is then stretched (`remaster_stretch`).
+- **Limits.** Hardware drawing with GPU present only. The compute compositor draws the canvas; its picture is then stretched (`remaster_stretch`).
+- **Without the GPU** (16 December, evening; the owner: "I rather have it be true resolution than the weird stretch"). The CPU compositor draws the scene at the same size
+  (`draw_scene_ex` with separate scales across and down) and `own_part` puts the game's picture over it as `own_size_px` does. Lines and lights keep the game pixel's
+  shape, 1.2 times as tall as wide (`remaster_target.pen_ky`). Against the GPU's pictures (Runway, Long2, 3840 x 2160, eight pictures): 0.004 to 0.02% of pixels differ by
+  more than 8 levels (0.07 to 0.14% with square lines and lights). The checks of one compositor against the other keep the canvas, and so do the guards:
+  their baselines are the canvas's, so `guards.sh` sets `F117_OWN_SIZE=0` (the canvas, stretched; a checker switch only), as it pins hardware drawing and the
+  copy ahead off. Host acceptance's moving scenes take the default and scale the 16:9 picture back to the 1280 x 600 view they check (nearest pixel: they look for exact colours). The first gate of this build
+  (`r107own1216`) failed only there: every guard picture and four scenes came out at the window's size. With the switch and the scaling,
+  those stages passed again on the same build (`r107own1216b`: 15 of 15 guard sets identical; `r107own1216c`: host acceptance 12 of 12).
   `F117_GPU_COMPOSE_CHECK` and `F117_REMASTER_THREADCHECK` turn it off. A window resized between a picture's two halves drops that picture's GPU half.
 
 **Checks** (hidden replays, fixed cadence, eight flights, four pictures each; `D:/F117A-Scratch-Files/fullheight/shots.py`, `cmp.py`):
