@@ -10,13 +10,13 @@ Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it
 **Phase 2 is complete.** P1 and P2v4 are 100.00% (`docs/p2v4-failures.tsv`). A fixture-only matched byte needs a reason in
 `docs/reference-reviewed.tsv`. After any change to matched code, refresh the census before trusting `--title`.
 
-**Released** `v2026.12.16` (`65174e19`, `release1216a` GATE-PASS). Earlier, in `v2026.12.14`: R97, R98, R100, R101 4K/60 alternating GPU buffers + post-seek warm-up (`2bacb9a3`), R102 (`263dd7d`, 63/63 routes exact), [R103 audio](docs/r103-audio.md) (`7c53a7ca` speech + `bb625033` live levels), R104, R105 (`SEA` on in Recommended, `QUIZ` opt-in), and R106 coastlines.
+**Released** `v2026.12.17` (`c01869e1`; gate `macsnd1216` GATE-PASS, `verify_flights` as reviewed, ZIP set up through `prepare.cmd` with and without inputs). Earlier releases: `git log -p -- handoff.md`.
 
 **R101 4K/60 (prior pass, 12–13 Dec).** Alternating GPU buffers at 60 Hz vsync passed [all eight flights](docs/gpu-compositor.md#alternating-gpu-buffers) visibly (`F117_ROTATE_BUFFERS=0` restores previous). `F117_OVERLAP_COPY=1` stays opt-in after [16 normal/4-core runs](docs/frame-benchmark.md#secret-and-long2-normal-vs-reduced-cpu-decision-13-dec-2026). VSync, Low-latency copy and Screen shake are in Video settings (`1b063eba`).
 
 **R101 4K/120** The 13 Dec baseline lacked gpu_hw_far_vs.dxil. The display is 4K/60 only. Off/Auto/On is in Video and needs restart. Auto uses Remastered GPU above 65 Hz or VSync off.
 
-**New in `v2026.12.16`:** live `Master volume %` (`3c3691fa`, default `50`), 120 Hz work (24-byte exact hardware vertex, line outlines from a table, warm copy slots, copy state per thread, loading screen held until the copies are warm, object list kept while the map is the same, drawing buffers that grow in place, page copies put off until read, logs written on their own thread). Full gate `release1216a` **`GATE-PASS`**: `805+66` CTests, `5,615,851` lockstep states exact, `12/12` host, `901/900` guard checksums, `3,481` live and `2` shots `0` diff, hash `dd47aec12ff0547b`.
+**New in `v2026.12.17`:** R107 true resolution always, sound audit + source sliders, D104, Mac-only sounds and Mac engine (both off), the library (`library.cmd`) and RecompLauncher Mac/MT-32 add-ons with `keeps_copy`.
 
 **4K/120** ([plan and table](docs/r101-120-plan.md)): hidden sweep `r101-120-sweep1215h` on an idle PC: `165–241 fps`, `0.0 ms` lost on all eight; hitches `0` on seven, airair `1` (10.70 ms), then `0` in four repeats. Not shown on a 120 Hz display (the owner's is 4K/60). High-refresh stays Off by default. **Next:** a run on a 120 Hz display.
 
