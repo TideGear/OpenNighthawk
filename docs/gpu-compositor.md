@@ -882,4 +882,23 @@ No game time lost in any run. Outside that count, the last 1.5 s of Secret (176 
 each finished picture back and uploaded it again: median 9.2 ms stretched, 13.9 ms in `display`. In `display` it is now shown from the texture, as on the worker's route: 5.7 ms
 (`t4k2_display`; 14 pictures there identical). One picture there waits 35 to 170 ms, at clock 8.46615 G: VGAME.EXE has ended, END.EXE is starting, and the render copy
 runs into its startup code (`[rerun] blocked DOS vector`). It is not in flight; stretched had a 41 ms interval at the same place.
-A hidden window does not show the cost of delivery: a visible run at 4K is still needed.
+A hidden window does not show the cost of delivery, so:
+
+**Full screen at 3840 x 2160, 60 Hz, vsync** (16 December, 18:40 to 19:00, idle PC, game in front, `remaster-resolution = display`, the other settings as a player has them;
+`D:/F117A-Scratch-Files/r101-120-1215d/vis.py`, `bench/vis_display`; one run each, not interrupted; late is over 20.83 ms):
+
+| Flight | Pictures a second | Pictures timed | Late | p99, longest ms |
+|---|---|---|---|---|
+| Runway | 59.99 | 3,392 | 3 (all in the opening pictures) | 16.86, 33.14 |
+| Late | 60.00 | 4,299 | 1 | 16.78, 23.96 |
+| Long1 | 60.00 | 8,999 | 0 | 16.79, 16.96 |
+| Long2 | 60.03 | 4,802 | 2 | 16.75, 34.11 |
+| Busy | 60.00 | 8,999 | 0 | 16.80, 16.91 |
+| Airair | 60.01 | 13,334 | 0 | 16.79, 18.44 |
+| Secret | 60.00 | 2,336 | 0 | 16.81, 16.88 |
+| Today | 60.00 | 7,999 | 0 | 16.77, 17.18 |
+
+No game time lost, no sound gaps. Late's one is 0.1 s after the replay's seek. Long2's two (34.11 ms at 11.0596 G, 26.14 ms at 11.0666 G) are 4.3 and 4.4 s after its seek; in
+the first the game's own step took 28 ms, the worker 16.5 ms as usual. Not explained, and not compared with a stretched run that evening (the 12 December stretched run had two on Long2 at other clocks).
+The `[health] at exit` line's "pictures late" counts nearly every picture in these runs and in those of 12 December: it counts a picture that is not ready on a loop pass, not one
+shown late.
