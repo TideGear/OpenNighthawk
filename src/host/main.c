@@ -282,12 +282,14 @@ static drawlive g_live;
 static uint64_t g_presented;          /* VGA frames shown from the replay */
 static int g_scale, g_age, g_line_width; /* optional presentation settings */
 static int g_fit_scale;               /* --presentation enhanced: --present-scale from the display's height */
-/* Hybrid sound, the Mac's own moments (owner 16 Dec 2026). --mac-only-sounds (on): the Mac's recordings where DOS is silent, the hangar
- * door as a flight opens (324), countermeasures empty (307), the pause opening and closing (325); --mac-engine (off): the Mac's engine,
+/* Hybrid sound, the Mac's own moments (owner 16 Dec 2026; off by default since that evening: "I'm increasingly thinking we shouldn't play
+ * the mac only sounds at all, or at least have them off by default"). --mac-only-sounds (off): the Mac's recordings where DOS is silent,
+ * the hangar door as a flight opens (324), countermeasures empty (307), the pause opening and closing (325), the Transfer Request's
+ * approval (325, the Mac's APPROVED stamp; DOS signs there); --mac-engine (off): the Mac's engine,
  * 311 then the loop 500, and 312, in place of the DOS engine (ids 24 and 25; the DOS note from the airspeed, 23, is not played). Both
  * only when effects come from the Mac recordings. The watched VGAME entries (docs/sound-code-proof.md): */
-static int g_mac_only = 1, g_mac_engine;
-static unsigned g_hk_door = ~0u, g_hk_empty = ~0u, g_hk_pause = ~0u, g_hk_engine = ~0u;
+static int g_mac_only, g_mac_engine;
+static unsigned g_hk_door = ~0u, g_hk_empty = ~0u, g_hk_pause = ~0u, g_hk_engine = ~0u, g_hk_stamp = ~0u;
 static int g_pause_open, g_door_done;
 static int g_sub_normal, g_sub_top, g_shot_note_on = 1;   /* --subtitle-size normal, --subtitle-position top, --screenshot-note no */
 static refresh_mode g_refresh_opt;
@@ -915,12 +917,16 @@ static int mac_effects(void)         /* the effects come from the Mac recordings
 static int on_exec_hook(void *user, machine_t *m, unsigned index)
 {
     (void)user;
-    if (index == g_hk_door || index == g_hk_empty || index == g_hk_pause || index == g_hk_engine) {   /* only watched: the original runs on */
+    if (index == g_hk_door || index == g_hk_empty || index == g_hk_pause || index == g_hk_engine || index == g_hk_stamp) {   /* only watched: the original runs on */
         if (!g_mac_only || !mac_effects()) { g_pause_open = 0; if (index == g_hk_door) g_door_done = 1; return 0; }
         const char *what = NULL;
         if (index == g_hk_door) {                                                    /* 1BCE, the flight's frame loop: its first picture follows */
             if (!g_door_done) { macsound_play_resource(g_mac, 324, 0, 0); what = "hangar door (324)"; }   /* 1BCE is also the loop's top: once a flight */
             g_door_done = 1;
+        }
+        else if (index == g_hk_stamp) {                                              /* START 28CE, a cel animation starts: from 5E19 it is the */
+            const uint32_t at = ((uint32_t)m->cpu.seg[S_SS] << 4) + m->cpu.r[R_SP];  /* Transfer Request's stamp (event 11h of 5BF0), the Mac's APPROVED */
+            if ((m->mem[at & 0xFFFFF] | m->mem[(at + 1) & 0xFFFFF] << 8) == 0x5E1C) { macsound_play_resource(g_mac, 325, 0, 0); what = "transfer approved (325)"; }
         }
         else if (index == g_hk_pause) { macsound_play_resource(g_mac, 325, 0, 0); g_pause_open = 1; what = "pause opens (325)"; }   /* 3A4E, Alt+P */
         else if (index == g_hk_engine) {                                             /* D41F: the pause's last call is the engine's restart */
@@ -2705,6 +2711,7 @@ static void app_module_load(void *user, machine_t *m, const char *name, const ui
     }
     if (kind != MODLOAD_OVERLAY) {
         m->exec_hook_n = 0;
+        g_hk_door = g_hk_empty = g_hk_pause = g_hk_engine = g_hk_stamp = ~0u;   /* a new program: every watch is placed again */
         g_speed_hook = ~0u;
         g_rlive_base = ~0u;
         g_marker_hook = ~0u;
@@ -2726,6 +2733,12 @@ static void app_module_load(void *user, machine_t *m, const char *name, const ui
                     m->exec_hook[0].ip = slot[k].ip;
                     m->exec_hook_n = 1;
                 }
+        }
+        g_hk_stamp = ~0u;
+        if (g_mac && !SDL_strcasecmp(name, "START.EXE") && m->exec_hook_n < EXEC_HOOKS_LIVE_MAX) {   /* the Mac-only moment of the front end */
+            g_hk_stamp = m->exec_hook_n++;
+            m->exec_hook[g_hk_stamp].cs = load_seg;
+            m->exec_hook[g_hk_stamp].ip = 0x28CE;
         }
         if (!SDL_strcasecmp(name, "VGAME.EXE")) {
             if (g_remaster && !g_rlive) {

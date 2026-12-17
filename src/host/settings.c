@@ -133,7 +133,7 @@ static const setting_def DEFS[] = {
     { "effects-volume", "Effects volume %", C_VOLUME, 100, 1 },
     { "speech-volume", "Speech volume %", C_VOLUME, 100, 1 },
     { "mac-volume", "Mac recordings %", C_SOURCE_VOLUME, 100, 1 },
-    { "mac-only-sounds", "Mac-only sounds", C_YESNO,      1, 1 },     /* owner 16 Dec 2026: the Mac's recordings where DOS is silent; on unless the file says no */
+    { "mac-only-sounds", "Mac-only sounds", C_YESNO,      0, 1 },     /* owner 16 Dec 2026: the Mac's recordings where DOS is silent; off by default (that evening) */
     { "mac-engine",   "Mac engine",       C_YESNO,        0, 1 },     /* owner 16 Dec 2026: the Mac's engine in place of the DOS one; off by default */
     { "roland-volume", "Roland %", C_SOURCE_VOLUME, 100, 1 },
     { "adlib-volume", "AdLib %", C_SOURCE_VOLUME, 100, 1 },
@@ -204,8 +204,8 @@ const char *settings_description(const char *key)
         { "sound", "Chooses the original DOS sound driver. Ask shows the original SETUP questions at startup." },
         { "music-source", "Default prefers the Mac recordings when the setup wizard imported them. Mac uses those recordings; DOS uses the selected DOS driver." },
         { "sound-source", "Selects the source of effects and speech. Mac recordings need the Mac sounds imported by the setup wizard from your own Mac copy." },
-        { "mac-only-sounds", "Plays the Mac recordings at moments where DOS is silent: the hangar door as a flight opens, countermeasures empty, and the pause opening and closing. Only when effects come from the Mac." },
-        { "mac-engine", "Plays the Mac's recorded engine (start, running, stop) instead of the DOS engine. Its pitch does not follow the throttle as the DOS engine does. Only when effects come from the Mac." },
+        { "mac-only-sounds", "Adds Mac sounds where DOS is silent: the hangar door as a flight opens, countermeasures empty, the pause opening and closing, and the transfer's approval stamp. Only when effects come from the Mac." },
+        { "mac-engine", "Plays the Mac's recorded engine (start, running, stop) instead of the DOS engine. Its pitch does not follow the airspeed as the DOS engine does. Only when effects come from the Mac." },
         { "roland", "Munt plays MT-32 music using your ROMs. Windows sends MIDI to a device. Off disables Roland output." },
         { "adlib-effects", "Plays AdLib effects beside Roland music, using a separate copy of the original AdLib driver." },
         { "sim-hz", "Chooses simulation updates per second. This changes the game's update cadence, not the monitor refresh rate." },

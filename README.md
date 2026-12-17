@@ -287,13 +287,13 @@ set (and, for Munt, `mt32-roms`).
 | `--adlib-effects`, `--no-adlib-effects` | with Roland music, whether the AdLib effects driver plays the effects beside it |
 | `--mac-sounds DIR` | use the Macintosh recordings (`NNN.wav`) in DIR where the Mac version has one |
 | `--music-source`, `--sound-source default\|mac\|dos` | which version's music or effects play: the best available (default), the Macintosh recordings, or the DOS drivers |
+| `--mac-only-sounds yes\|no` | with effects from the Mac recordings, the Mac's sounds where DOS is silent: the hangar door as a flight opens, countermeasures empty, the pause opening and closing, the transfer's approval (default `no`) |
+| `--mac-engine yes\|no` | with effects from the Mac recordings, the Mac's recorded engine (start, running loop, stop) in place of the DOS engine, whose pitch follows the airspeed (default `no`) |
 | `--mt32-seed N` | a fixed random seed for Munt, so the same input renders the same audio (needs `--mt32-control` and `--mt32-pcm`) |
 
 **Picture**
 
 | Option | Meaning |
-| `--mac-only-sounds yes\|no` | with effects from the Mac recordings, the Mac's sounds where DOS is silent: the hangar door as a flight opens, countermeasures empty, the pause opening and closing (default `yes`) |
-| `--mac-engine yes\|no` | with effects from the Mac recordings, the Mac's recorded engine (start, running loop, stop) in place of the DOS engine, whose pitch follows the throttle (default `no`) |
 |---|---|
 | `--scale N`, `--fullscreen`, `--no-aspect` | window size; fullscreen; square pixels instead of 4:3 |
 | `--presentation original\|enhanced\|remastered` | the picture as a single choice: `original` is the exact 320x200 picture, sharp, at 4:3 (the default); `enhanced` draws in-between frames at the display's refresh rate, as fine as the display's height allows at 4:3 (`--present rerun` with a matching `--present-scale`). A later `--present` option refines it. `remastered` redraws the 3-D view natively with a wide view, far scenery and smooth motion between the game's steps ([Presentation](#presentation)); it needs the Remastered renderer. |
