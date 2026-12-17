@@ -133,6 +133,8 @@ static const setting_def DEFS[] = {
     { "effects-volume", "Effects volume %", C_VOLUME, 100, 1 },
     { "speech-volume", "Speech volume %", C_VOLUME, 100, 1 },
     { "mac-volume", "Mac recordings %", C_SOURCE_VOLUME, 100, 1 },
+    { "mac-only-sounds", "Mac-only sounds", C_YESNO,      1, 1 },     /* owner 16 Dec 2026: the Mac's recordings where DOS is silent; on unless the file says no */
+    { "mac-engine",   "Mac engine",       C_YESNO,        0, 1 },     /* owner 16 Dec 2026: the Mac's engine in place of the DOS one; off by default */
     { "roland-volume", "Roland %", C_SOURCE_VOLUME, 100, 1 },
     { "adlib-volume", "AdLib %", C_SOURCE_VOLUME, 100, 1 },
     { "speaker-volume", "PC speaker %", C_SOURCE_VOLUME, 100, 1 },
@@ -200,8 +202,10 @@ const char *settings_description(const char *key)
         { "subtitle-position", "Puts subtitles at the bottom or the top of the picture. Messages such as screenshot notes use the other edge." },
         { "screenshot-note", "Shows a short message on screen when a screenshot is saved. Off keeps the picture clear." },
         { "sound", "Chooses the original DOS sound driver. Ask shows the original SETUP questions at startup." },
-        { "music-source", "Default prefers your Mac recordings when available. Mac uses those recordings; DOS uses the selected DOS driver." },
-        { "sound-source", "Selects the source of effects and speech. Mac recordings require your own recording folder." },
+        { "music-source", "Default prefers the Mac recordings when the setup wizard imported them. Mac uses those recordings; DOS uses the selected DOS driver." },
+        { "sound-source", "Selects the source of effects and speech. Mac recordings need the Mac sounds imported by the setup wizard from your own Mac copy." },
+        { "mac-only-sounds", "Plays the Mac recordings at moments where DOS is silent: the hangar door as a flight opens, countermeasures empty, and the pause opening and closing. Only when effects come from the Mac." },
+        { "mac-engine", "Plays the Mac's recorded engine (start, running, stop) instead of the DOS engine. Its pitch does not follow the throttle as the DOS engine does. Only when effects come from the Mac." },
         { "roland", "Munt plays MT-32 music using your ROMs. Windows sends MIDI to a device. Off disables Roland output." },
         { "adlib-effects", "Plays AdLib effects beside Roland music, using a separate copy of the original AdLib driver." },
         { "sim-hz", "Chooses simulation updates per second. This changes the game's update cadence, not the monitor refresh rate." },
@@ -240,7 +244,7 @@ const char *settings_description(const char *key)
         { "engine", "Recomp runs the game faster. Interp is a slower alternative for diagnosing compatibility problems." },
         { "data", "Folder containing your original DOS game files. Clear to use the normal game-folder search." },
         { "mt32-roms", "Folder containing your MT-32 ROM files for Munt's Roland music output." },
-        { "mac-sounds", "Folder containing recordings extracted from your own Macintosh copy of the game." },
+        { "mac-sounds", "Folder of Mac recordings: the setup wizard imports them from your own Macintosh copy of the game." },
         { "save", "Folder for your pilots, settings history and recorded flights. Clear to use the default under your user profile." },
         { "screenshots", "Folder where Tab saves pictures, as PNG files named OpenNighthawk and the date and time. Clear for the Pictures folder, in OpenNighthawk." },
     };
@@ -277,7 +281,7 @@ static int fix_height(const settings_state *s, int index)
 
 int settings_group(const char *key)
 {
-    static const char *const audio[] = { "sound", "music-source", "sound-source", "roland", "adlib-effects", "speaker", "adlib-speech", "opl", "master-volume", "music-volume", "effects-volume", "speech-volume", "mac-volume", "roland-volume", "adlib-volume", "speaker-volume", NULL };
+    static const char *const audio[] = { "sound", "music-source", "sound-source", "mac-only-sounds", "mac-engine", "roland", "adlib-effects", "speaker", "adlib-speech", "opl", "master-volume", "music-volume", "effects-volume", "speech-volume", "mac-volume", "roland-volume", "adlib-volume", "speaker-volume", NULL };
     static const char *const video[] = { "presentation", "scale", "fullscreen", "no-aspect", "remaster-view", "present-scale", "present-line-width", "present-age", "vsync", "low-latency", "screen-shake", "high-refresh", NULL };
     static const char *const filters[] = { "crt", "crt-scanlines", "crt-lines", "crt-beam", "crt-mask", "crt-mask-type", "crt-brightness", "crt-glow", "crt-curve", "colourblind", NULL };
     static const char *const world[] = { "draw-distance", "dot-distance", "model-detail", "far-light-size", "pick-order", "map-marker", "map-marker-size", "map-marker-angle", "map-marker-outline", "map-marker-outline-colour", NULL };

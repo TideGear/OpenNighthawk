@@ -207,10 +207,10 @@ struct machine {
     uint8_t  trap_on;
     /* Host execution hooks (hooks.exec), none by default: the first exec_hook_n CS:IP pairs are watched. Checked beside
      * trap_on in the run loops, and only when exec_hook_n is not zero. */
-/* The live machine keeps its existing eight host hooks. The speculative
+/* The live machine keeps up to twelve host hooks. The speculative
  * presentation copy needs two additional addresses for independent render
  * overrides (aircraft and scenery) without consuming live slots. */
-#define EXEC_HOOKS_LIVE_MAX 8
+#define EXEC_HOOKS_LIVE_MAX 12   /* 8 until 16 Dec 2026: the hybrid sound's four Mac-only moments (main.c) */
 #define EXEC_HOOKS_MAX (EXEC_HOOKS_LIVE_MAX + 3)
     uint8_t  exec_hook_n;
     struct { uint16_t cs, ip; } exec_hook[EXEC_HOOKS_MAX];

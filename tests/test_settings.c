@@ -463,7 +463,7 @@ int main(void)
             CHECK(s.value[s.cursor] == 200);
             s.cursor = at;
         }
-        CHECK(count == 17);                     /* sixteen audio rows and Back */
+        CHECK(count == 19);                     /* eighteen audio rows (Mac-only sounds and Mac engine since 16 Dec 2026) and Back */
         for (int i = 0; i < count - 1; ++i) CHECK(settings_group(defs[menu[i]].key) == SETTINGS_AUDIO);
         settings_key_event(&s, SKEY_ESC);
         settings_reset_defaults(&s);

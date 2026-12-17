@@ -282,6 +282,13 @@ static drawlive g_live;
 static uint64_t g_presented;          /* VGA frames shown from the replay */
 static int g_scale, g_age, g_line_width; /* optional presentation settings */
 static int g_fit_scale;               /* --presentation enhanced: --present-scale from the display's height */
+/* Hybrid sound, the Mac's own moments (owner 16 Dec 2026). --mac-only-sounds (on): the Mac's recordings where DOS is silent, the hangar
+ * door as a flight opens (324), countermeasures empty (307), the pause opening and closing (325); --mac-engine (off): the Mac's engine,
+ * 311 then the loop 500, and 312, in place of the DOS engine (ids 24 and 25; the DOS note from the airspeed, 23, is not played). Both
+ * only when effects come from the Mac recordings. The watched VGAME entries (docs/sound-code-proof.md): */
+static int g_mac_only = 1, g_mac_engine;
+static unsigned g_hk_door = ~0u, g_hk_empty = ~0u, g_hk_pause = ~0u, g_hk_engine = ~0u;
+static int g_pause_open, g_door_done;
 static int g_sub_normal, g_sub_top, g_shot_note_on = 1;   /* --subtitle-size normal, --subtitle-position top, --screenshot-note no */
 static refresh_mode g_refresh_opt;
 static int g_vsync_opt = 1, g_low_latency_opt = 0, g_screen_shake = 1;   /* --vsync, --low-latency, --screen-shake */
@@ -901,9 +908,34 @@ static void copy_far_air_dot(void *user, double x, double y, double size, int de
     if (COLL()) remaster_live_far_air_dot(COLL(), x, y, size, depth, unit, colour_word);
 }
 
+static int mac_effects(void)         /* the effects come from the Mac recordings (the policy, as for any effect) */
+{
+    return g_mac && sp_choose(SP_SOUND, SP_BIT(SP_MAC) | SP_BIT(SP_ROLAND) | SP_BIT(SP_ADLIB) | SP_BIT(SP_SPEAKER), g_source[SP_SOUND]) == SP_MAC;
+}
 static int on_exec_hook(void *user, machine_t *m, unsigned index)
 {
     (void)user;
+    if (index == g_hk_door || index == g_hk_empty || index == g_hk_pause || index == g_hk_engine) {   /* only watched: the original runs on */
+        if (!g_mac_only || !mac_effects()) { g_pause_open = 0; if (index == g_hk_door) g_door_done = 1; return 0; }
+        const char *what = NULL;
+        if (index == g_hk_door) {                                                    /* 1BCE, the flight's frame loop: its first picture follows */
+            if (!g_door_done) { macsound_play_resource(g_mac, 324, 0, 0); what = "hangar door (324)"; }   /* 1BCE is also the loop's top: once a flight */
+            g_door_done = 1;
+        }
+        else if (index == g_hk_pause) { macsound_play_resource(g_mac, 325, 0, 0); g_pause_open = 1; what = "pause opens (325)"; }   /* 3A4E, Alt+P */
+        else if (index == g_hk_engine) {                                             /* D41F: the pause's last call is the engine's restart */
+            if (g_pause_open) { macsound_play_resource(g_mac, 325, 0, 0); what = "pause closes (325)"; }
+            g_pause_open = 0;
+        } else {                                                                     /* 462E, release_hold(index): nothing left to release */
+            const uint32_t ss = (uint32_t)m->cpu.seg[S_SS] << 4;
+            const uint16_t sp = (uint16_t)(m->cpu.r[R_SP] + 2);
+            const uint16_t kind = (uint16_t)(m->mem[(ss + sp) & 0xFFFFF] | m->mem[(ss + (uint16_t)(sp + 1)) & 0xFFFFF] << 8);
+            const uint32_t at = ((uint32_t)m->cpu.seg[S_DS] << 4) + (uint16_t)(0x3668 + 2 * kind);
+            if ((int16_t)(m->mem[at & 0xFFFFF] | m->mem[(at + 1) & 0xFFFFF] << 8) <= 0) { macsound_play_resource(g_mac, 307, 0, 0); what = "countermeasures empty (307)"; }
+        }
+        if (what && getenv("F117_SOUND_LOG")) fprintf(stderr, "[sound] Mac-only moment: %s at clock %llu\n", what, (unsigned long long)m->cpu.icount);
+        return 0;
+    }
     if (g_marker_hook != ~0u && index == g_rlive_base + 2)
         rerun_hud_marker_view(m); /* 1450: preserve the scene camera before models/MFDs replace it */
     if (index == g_marker_hook && index < m->exec_hook_n && m->exec_hook[index].ip == 0xB5DC) {
@@ -925,7 +957,7 @@ static int on_exec_hook(void *user, machine_t *m, unsigned index)
             g_stub_passed = -1;
             if (!from_stub && sp_choose(SP_SOUND, (g_mac && macsound_has(g_mac, id) ? SP_BIT(SP_MAC) : 0) | SP_BIT(SP_ROLAND) | SP_BIT(SP_ADLIB) | SP_BIT(SP_SPEAKER), g_source[SP_SOUND]) == SP_ADLIB) side_request(m, id);
         }
-        if (g_side && id == 23) {
+        if (g_side && id == 23 && !(g_mac_engine && mac_effects())) {
             if (getenv("F117_SOUND_LOG")) {
                 const uint16_t arg = (uint16_t)(sp + 2);
                 const uint16_t speed = (uint16_t)(m->mem[(ss + arg) & 0xFFFFF] | m->mem[(ss + (uint16_t)(arg + 1)) & 0xFFFFF] << 8);
@@ -961,6 +993,16 @@ static int on_exec_hook(void *user, machine_t *m, unsigned index)
             sub_call(&g_sub, words, n, (unsigned long)SDL_GetTicks());
     }
     if (id == 0 && g_mac) macsound_stop_all(g_mac);              /* stop: the DOS drivers silence everything, so do the recordings (a skipped cutscene's music) */
+    if ((id == 24 || id == 25) && g_mac_engine && mac_effects() && macsound_has_resource(g_mac, 311) && macsound_has_resource(g_mac, 500) &&
+        macsound_has_resource(g_mac, 312)) {                                      /* the Mac's engine: the DOS driver never starts its own */
+        /* DOS asks for 24 again after effects that cut its engine note (a flare, for one); the Mac's engine plays on its own voice */
+        const int running = macsound_resource_playing(g_mac, 500);
+        if (id == 24) { if (!running) macsound_play_resource(g_mac, 311, 0, 500); }
+        else { macsound_stop_resource(g_mac, 500); macsound_play_resource(g_mac, 312, 0, 0); }
+        if (log_requests) fprintf(stderr, "[sound] id %u: Mac engine %s\n", (unsigned)id, id == 25 ? "312" : running ? "already running" : "311 then 500");
+        m->cpu.r[R_AX] = 0;
+        return 1;
+    }
     const int has_mac = g_mac && macsound_has(g_mac, id);
     if (!has_mac && !g_side) return 0;
     const sp_kind kind = id == 3 || (id >= 36 && id <= 39) ? SP_MUSIC : id >= 41 && id <= 45 ? SP_SPEECH : SP_SOUND;
@@ -2712,6 +2754,16 @@ static void app_module_load(void *user, machine_t *m, const char *name, const ui
                     for (int k = 0; k < 3; k++) if (g_rlive_copies[k]) remaster_live_set_deferred(g_rlive_copies[k], 1);
             }
             if (g_rlive_copy) rerun_set_collector(&coll);
+            g_hk_door = g_hk_empty = g_hk_pause = g_hk_engine = ~0u; g_pause_open = 0; g_door_done = 0;
+            if (g_mac) {                                    /* the Mac-only moments (g_mac_only, read at each one): watched, never taken */
+                static const uint16_t ip[4] = { 0x1BCE, 0x462E, 0x3A4E, 0xD41F };
+                unsigned *const slot[4] = { &g_hk_door, &g_hk_empty, &g_hk_pause, &g_hk_engine };
+                for (int k = 0; k < 4 && m->exec_hook_n < EXEC_HOOKS_LIVE_MAX; k++) {
+                    *slot[k] = m->exec_hook_n++;
+                    m->exec_hook[*slot[k]].cs = load_seg;
+                    m->exec_hook[*slot[k]].ip = ip[k];
+                }
+            }
         }
     }
     if (kind != MODLOAD_OVERLAY && g_setup_sound && !SDL_strcasecmp(name, "SETUP.EXE")) {
@@ -3361,6 +3413,12 @@ int main(int argc, char **argv)
             else { fprintf(stderr, "--subtitle-position takes bottom or top\n"); return 2; }
             i++;
         }
+        else if ((!strcmp(a, "--mac-only-sounds") || !strcmp(a, "--mac-engine")) && v) {
+            const int on = !strcmp(v, "yes") ? 1 : !strcmp(v, "no") ? 0 : -1;
+            if (on < 0) { fprintf(stderr, "%s takes yes or no\n", a); return 2; }
+            if (a[6] == 'o') g_mac_only = on; else g_mac_engine = on;
+            i++;
+        }
         else if (!strcmp(a, "--screenshot-note") && v) {
             if (!strcmp(v, "yes")) g_shot_note_on = 1;
             else if (!strcmp(v, "no")) g_shot_note_on = 0;
@@ -3638,6 +3696,7 @@ int main(int argc, char **argv)
                 "             [--sim-hz 8|15] (D1REAL cadence; default 15 at 60000000 ips; replay restores recorded choice)\n"
                 "             [--master-volume 0..100] [--music-volume 0..100] [--effects-volume 0..100] [--speech-volume 0..100]\n"
                 "             [--mac-volume 0..200] [--roland-volume 0..200] [--adlib-volume 0..200] [--speaker-volume 0..200]\n"
+                "             [--mac-only-sounds yes|no] [--mac-engine yes|no]\n"
                 "             [--exit-after CLOCKS] [--opl dbopl|nuked] [--speaker realsound|pwm] [--adlib-speech dac|opl]\n"
                 "             [--audio-queue-log FILE]\n"
                 "             [--presentation original|enhanced|remastered] [--fixes original|recommended|custom] [--sound ask|adlib|roland|speaker] [--watch latest|SESSION] [--seek SECONDS]\n"
@@ -4571,6 +4630,10 @@ int main(int argc, char **argv)
                         settings_mark_saved(&g_set, "subtitle-position", g_sub_top ? "top" : "bottom");
                         settings_set_live(&g_set, "subtitle-position", g_sub_top);
                         settings_mark_saved(&g_set, "screenshot-note", g_shot_note_on ? "yes" : "no");
+                        settings_mark_saved(&g_set, "mac-only-sounds", g_mac_only ? "yes" : "no");
+                        settings_set_live(&g_set, "mac-only-sounds", g_mac_only);
+                        settings_mark_saved(&g_set, "mac-engine", g_mac_engine ? "yes" : "no");
+                        settings_set_live(&g_set, "mac-engine", g_mac_engine);
                         settings_set_live(&g_set, "screenshot-note", g_shot_note_on);
                         settings_mark_saved(&g_set, "high-refresh", g_refresh_opt == REFRESH_ON ? "on" : g_refresh_opt == REFRESH_AUTO ? "auto" : "off");
                         settings_mark_saved(&g_set, "vsync", g_vsync_opt ? "yes" : "no");
@@ -4733,6 +4796,11 @@ int main(int argc, char **argv)
                                 if (!strcmp(d[i].key, "subtitle-size")) g_sub_normal = !strcmp(settings_value(&g_set, i), "normal");
                                 if (!strcmp(d[i].key, "subtitle-position")) g_sub_top = !strcmp(settings_value(&g_set, i), "top");
                                 if (!strcmp(d[i].key, "screenshot-note")) g_shot_note_on = !strcmp(settings_value(&g_set, i), "yes");
+                                if (!strcmp(d[i].key, "mac-only-sounds")) g_mac_only = !strcmp(settings_value(&g_set, i), "yes");
+                                if (!strcmp(d[i].key, "mac-engine")) {
+                                    g_mac_engine = !strcmp(settings_value(&g_set, i), "yes");
+                                    if (!g_mac_engine && g_mac) macsound_stop_resource(g_mac, 500);   /* the DOS engine comes back at its next start (24) */
+                                }
                                 if (!strcmp(d[i].key, "low-latency")) {
                                     g_low_latency_opt = !strcmp(settings_value(&g_set, i), "yes");
                                     const char *ov = getenv("F117_OVERLAP_COPY");

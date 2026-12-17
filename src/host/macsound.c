@@ -9,7 +9,7 @@
 #define VOICES 8
 
 typedef struct { int16_t *pcm; size_t frames; } clip;    /* mono, at the mixer's rate */
-typedef struct { const clip *c; size_t pos; int res; sp_kind kind; int loop; } voice;
+typedef struct { const clip *c; size_t pos; int res; sp_kind kind; int loop; int then; } voice;   /* then: a recording that follows, repeated (the engine's 311, then 500) */
 #define SPEECH_FIRST 1000                             /* the Mac's nine words are resources 1000 to 1008 */
 
 struct macsound {
@@ -182,7 +182,7 @@ int macsound_play_tick(macsound *s, int id, unsigned tick)
         free(s->phrase[slot].pcm);                      /* this voice's last call is over or being replaced */
         s->phrase[slot].pcm = pcm; s->phrase[slot].frames = total;
         s->voice[slot].kind = SP_SPEECH;
-        s->voice[slot].c = &s->phrase[slot]; s->voice[slot].pos = 0; s->voice[slot].res = SPEECH_FIRST + id;
+        s->voice[slot].c = &s->phrase[slot]; s->voice[slot].pos = 0; s->voice[slot].res = SPEECH_FIRST + id; s->voice[slot].loop = 0; s->voice[slot].then = 0;
         return 1;
     }
     const int r = macsound_resource(id);
@@ -195,7 +195,40 @@ int macsound_play_tick(macsound *s, int id, unsigned tick)
     v->res = r;
     v->kind = id == 3 || (id >= 36 && id <= 39) ? SP_MUSIC : SP_SOUND;
     v->loop = id == 36;             /* the Mac asks for the awards music with 2 (CODE07:02CBE): its player repeats that until the stop */
+    v->then = 0;
     return 1;
+}
+
+int macsound_has_resource(const macsound *s, int res)
+{
+    return s && res > 0 && res < MAX_RES && s->clip[res].pcm;
+}
+
+int macsound_play_resource(macsound *s, int res, int loop, int then)
+{
+    if (!macsound_has_resource(s, res)) return 0;
+    if (then && !macsound_has_resource(s, then)) then = 0;
+    voice *v = NULL;
+    for (int i = 0; i < VOICES && !v; i++) if (s->voice[i].c && s->voice[i].res == res) v = &s->voice[i];   /* restart */
+    for (int i = 0; i < VOICES && !v; i++) if (!s->voice[i].c) v = &s->voice[i];
+    if (!v) v = &s->voice[0];
+    v->c = &s->clip[res]; v->pos = 0; v->res = res; v->kind = SP_SOUND; v->loop = loop; v->then = then;
+    return 1;
+}
+
+int macsound_resource_playing(const macsound *s, int res)
+{
+    if (!s) return 0;
+    for (int i = 0; i < VOICES; i++)
+        if (s->voice[i].c && (s->voice[i].res == res || s->voice[i].then == res)) return 1;
+    return 0;
+}
+
+void macsound_stop_resource(macsound *s, int res)
+{
+    if (!s) return;
+    for (int i = 0; i < VOICES; i++)
+        if (s->voice[i].c && (s->voice[i].res == res || s->voice[i].then == res)) memset(&s->voice[i], 0, sizeof s->voice[i]);
 }
 
 void macsound_stop_all(macsound *s)
@@ -217,9 +250,12 @@ void macsound_mix_levels(macsound *s, int16_t *out, size_t frames, const int lev
     for (int i = 0; i < VOICES; i++) {
         voice *v = &s->voice[i];
         if (!v->c) continue;
-        size_t n = v->loop ? frames : v->c->frames - v->pos;
+        size_t n = v->loop || v->then ? frames : v->c->frames - v->pos;
         if (n > frames) n = frames;
         for (size_t k = 0; k < n; k++) {
+            if (v->pos >= v->c->frames && v->then) {   /* the first recording is over: the one that follows, repeated */
+                v->c = &s->clip[v->then]; v->res = v->then; v->then = 0; v->loop = 1; v->pos = 0;
+            }
             const int x = v->c->pcm[v->pos] * levels[v->kind] / 100 * s->gain / 100;
             for (int ch = 0; ch < 2; ch++) {
                 int sum = out[2 * k + ch] + x;
@@ -227,6 +263,6 @@ void macsound_mix_levels(macsound *s, int16_t *out, size_t frames, const int lev
             }
             if (++v->pos >= v->c->frames && v->loop) v->pos = 0;
         }
-        if (v->pos >= v->c->frames) memset(v, 0, sizeof *v);
+        if (v->pos >= v->c->frames && !v->then) memset(v, 0, sizeof *v);
     }
 }

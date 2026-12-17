@@ -35,6 +35,13 @@ int macsound_has(const macsound *s, int id);
 int macsound_play(macsound *s, int id);
 int macsound_play_tick(macsound *s, int id, unsigned tick);
 void macsound_stop_all(macsound *s);
+/* The Mac's own recordings by resource number, for moments with no DOS sound id (the engine, the hangar door; main.c):
+ * is `res` loaded; play it (loop: repeated until stopped; then: a recording that follows it, repeated); stop it (or the one
+ * that would follow it). */
+int macsound_has_resource(const macsound *s, int res);
+int macsound_play_resource(macsound *s, int res, int loop, int then);
+void macsound_stop_resource(macsound *s, int res);
+int macsound_resource_playing(const macsound *s, int res);   /* playing, or to follow the one playing */
 
 /* Add up to `frames` stereo frames of what is playing into out (which already holds the other sources). */
 #include "soundpolicy.h"

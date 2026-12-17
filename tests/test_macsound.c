@@ -112,6 +112,28 @@ int main(int argc, char **argv)
         CHECK(o[258] == 4096 && o[260] == 6144);
         macsound_free(sp);
     }
+    {   /* the Mac's engine (main.c, --mac-engine): 311 once, then 500 repeated until it is stopped; 312 is not loaded here */
+        snprintf(path, sizeof path, "%s/311.wav", dir); write_wav(path, 100, 11025, 192);   /* 400 frames of +64*256 */
+        snprintf(path, sizeof path, "%s/500.wav", dir); write_wav(path, 50, 11025, 64);     /* 200 frames of -64*256 */
+        macsound *e = macsound_load(dir, 44100);
+        CHECK(e && macsound_has_resource(e, 311) && macsound_has_resource(e, 500) && !macsound_has_resource(e, 312));
+        CHECK(!macsound_play_resource(e, 312, 0, 0));
+        static int16_t o[2000 * 2];
+        CHECK(macsound_play_resource(e, 311, 0, 500));
+        macsound_mix(e, o, 400);                                                /* exactly the first recording: the loop must follow */
+        macsound_mix(e, o + 800, 1600);
+        CHECK(o[0] == 64 * 256 && o[399 * 2] == 64 * 256 && o[400 * 2] == -64 * 256 && o[1999 * 2] == -64 * 256);
+        macsound_stop_resource(e, 500);                                         /* the stop (25): silence */
+        memset(o, 0, sizeof o);
+        macsound_mix(e, o, 10);
+        CHECK(o[0] == 0);
+        CHECK(macsound_play_resource(e, 311, 0, 500) && macsound_resource_playing(e, 500) && macsound_resource_playing(e, 311));
+        macsound_stop_resource(e, 500);                                         /* stopped while still starting: the loop never comes */
+        CHECK(!macsound_resource_playing(e, 500) && !macsound_resource_playing(e, 311));
+        macsound_mix(e, o, 1000);
+        CHECK(o[0] == 0 && o[999 * 2] == 0);
+        macsound_free(e);
+    }
     puts("mac sound passes");
     return 0;
 }
