@@ -911,6 +911,10 @@ warm-up (`gpu_compose_warmup_pass`) now also runs the full-size last step over t
 Runway, hidden, 60 Hz with vsync: 3 to 5 late pictures in every run before, 0 in five runs of five after; no game time lost. 110 opening pictures and 32 later ones identical to the
 build before. `F117_HOLD_WARMUP_LOAD=N` fixes the number (0: the old behaviour).
 
-**The others: open.** In the full-screen run a step that takes 3 to 7 ms took 18 to 35 ms about 13 times on six flights: the render copy mostly, the game's own step sometimes. The card was not
-slow. Three of them showed as late pictures (Late 1, Long2 2); the rest were absorbed. The same three flights hidden (Late, Long1, Long2) had none. `F117_STALL_DIAG=MS` writes each
-step over MS milliseconds with its thread's own CPU time, page faults and file operations; a full-screen run with it is the next step.
+**The others: not repeated.** In the first full-screen run a step that takes 3 to 7 ms took 18 to 35 ms about 13 times on six flights: the render copy mostly, the game's own step
+sometimes. The card was not slow. Three of them showed as late pictures (Late 1, Long2 2); the rest were absorbed. `F117_STALL_DIAG=MS` writes each step over MS milliseconds with its
+thread's own CPU time, page faults and file operations. Run again full screen the same evening (20:30 to 20:50, this build, `bench/v3_base` and `v3_prio`), with the diagnostic and a
+recorder of the other programs' CPU time: Runway, Late, Long1, Long2 and Airair at normal priority, then the last four with `F117_PROCESS_PRIORITY=3` (above-normal priority, no power
+throttling): **0 late pictures in all nine runs** (34,829 pictures timed at normal priority, longest 16.97 ms; 31,433 at the higher one, longest 17.01 ms), no game time lost. The only
+steps over 15 ms were each flight's first render copy, which builds its templates (20 to 26 ms, page faults 7,500 to 21,000), as expected. The earlier stalls' cause is not known;
+the priority change is not needed and stays a test switch.
