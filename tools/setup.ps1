@@ -3,7 +3,10 @@
 # everything else this prints goes only to the log. It can also be run directly with -AcceptLicences.
 [CmdletBinding()]
 param([string]$Data,[string]$Work,[string]$ArchiveFolder,[ValidateSet('Zig','VisualStudio')][string]$Compiler='Zig',[string]$ShortcutPath,
-      [string]$InstallDir,[switch]$NoDesktopShortcut,[switch]$StartMenu,[string]$MacSource,[switch]$NoSystemEntries,[switch]$AcceptLicences,[switch]$LauncherInstall)
+      [string]$InstallDir,[switch]$NoDesktopShortcut,[switch]$StartMenu,[string]$MacSource,[switch]$NoSystemEntries,[switch]$AcceptLicences,[switch]$LauncherInstall,
+      [string]$Library,[string]$Mt32Roms)
+# -Library (the wizard passes InstallDir\library): the game is copied there, checked, and built and played from the copy; the Mac sounds and
+# the MT-32 ROMs (-Mt32Roms) go there too (setup-library.ps1). Without it the game is built and played from the install, as before.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'     # Windows PowerShell's download progress bar slows Invoke-WebRequest many times over
 . (Join-Path $PSScriptRoot 'setup-paths.ps1')
@@ -15,10 +18,13 @@ $ProgressPreference = 'SilentlyContinue'     # Windows PowerShell's download pro
 . (Join-Path $PSScriptRoot 'setup-build-tools.ps1')
 . (Join-Path $PSScriptRoot 'setup-licences.ps1')
 . (Join-Path $PSScriptRoot 'setup-mac.ps1')
+. (Join-Path $PSScriptRoot 'setup-library.ps1')
 if (-not $Work) { $Work = Join-Path $env:LOCALAPPDATA 'OpenNighthawk/setup-work' }
 $Work = Assert-F117OutputPath -Path $Work -GameDirectory $Data
 if ($ShortcutPath) { $ShortcutPath = Assert-F117OutputPath -Path $ShortcutPath -GameDirectory $Data }
 if ($InstallDir) { $InstallDir = Assert-F117OutputPath -Path $InstallDir -GameDirectory $Data -LauncherInstall:$LauncherInstall }
+$global:F117LauncherInstall = [bool]$LauncherInstall
+if ($Library) { $Library = Assert-F117OutputPath -Path $Library -GameDirectory $Data -LauncherInstall:$LauncherInstall }
 
 Confirm-F117Licences -Compiler $Compiler -Accept:$AcceptLicences
 $workHandle = Open-F117SetupWork -Path $Work -GameDirectory $Data
@@ -41,6 +47,21 @@ if ($Data -and $accepted) {
 if (-not $accepted -and $Data) { throw "The folder given with -Data does not hold a verified F-117A installation: $Data" }
 if (-not $accepted) { throw 'No verified F-117A installation found. Supply -Data with your GOG or Steam game folder.' }
 Write-Host "## Game files verified: $accepted"
+if ($Library) {
+    # From here on only the library's copy is read: the build translates it and the shortcut plays it.
+    $libraryDos = (Get-F117LibraryParts $Library).Dos
+    if ([IO.Path]::GetFullPath($accepted).TrimEnd('\') -ieq [IO.Path]::GetFullPath($libraryDos).TrimEnd('\')) {
+        Write-Host "## The game files are already in the library: $accepted"   # a rerun (RecompLauncher keeps_copy): verified above, not copied again
+    } else {
+        $n = Import-F117GameToLibrary -Game $accepted -Library $Library -Python $python
+        $accepted = $libraryDos
+        Write-Host "## Game files copied to the library and checked: $n files in $accepted"
+    }
+    if ($Mt32Roms) {
+        try { $r = Import-F117Mt32ToLibrary -Source $Mt32Roms -Library $Library; Write-Host "## MT-32 ROMs copied to the library: $r files" }
+        catch { Write-Host "## MT-32 ROMs not copied: $($_.Exception.Message)" }
+    }
+}
 Write-Host '## Downloading build tools: CMake, Ninja, shader compiler (75 MB)'
 $tools = Initialize-F117BuildTools -Destination (Join-Path $Work 'tools') -ArchiveFolder $ArchiveFolder
 Write-Host '## Downloading SDL and Munt source code (18 MB)'
@@ -76,12 +97,22 @@ if ($InstallDir) {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'uninstall.ps1') -Destination (Join-Path $InstallDir 'uninstall.ps1') -Force
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'uninstall.cmd') -Destination (Join-Path $InstallDir 'uninstall.cmd') -Force
     }
+    if ($Library) {
+        # library.cmd, to add or refresh a part of the library later (tools/library.ps1), with the scripts it needs in setup\tools (one folder
+        # down, so that setup-paths.ps1's source-folder guard sees setup\, not the install folder that holds the library).
+        $kit = Join-Path $InstallDir 'setup\tools'
+        New-Item -ItemType Directory -Force -Path $kit | Out-Null
+        foreach ($f in 'library.ps1','setup-library.ps1','setup-paths.ps1','setup-python.ps1','setup-mac.ps1','mac_sounds.py','verify_install.py') {
+            Copy-Item -LiteralPath (Join-Path $PSScriptRoot $f) -Destination (Join-Path $kit $f) -Force
+        }
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'library.cmd') -Destination (Join-Path $InstallDir 'library.cmd') -Force
+    }
 }
 
 if ($MacSource) {
     # Not fatal: without the Mac recordings the game plays its AdLib sound, which is the default anyway.
     Write-Host '## Importing the Mac sounds and music'
-    $macOut = Join-Path (Split-Path $exe) 'mac-sounds'
+    $macOut = if ($Library) { (Get-F117LibraryParts $Library).Mac } else { Join-Path (Split-Path $exe) 'mac-sounds' }
     try {
         $count = Import-F117MacSounds -Source $MacSource -Python $python -Work $Work -Out $macOut -ArchiveFolder $ArchiveFolder
         Write-Host "## Mac sounds imported: $count recordings"

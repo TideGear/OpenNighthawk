@@ -15,6 +15,25 @@
       "check": {
         "file": "VGAME.EXE"
       }
+    },
+    {
+      "id": "mac",
+      "label": "Optional: your Macintosh copy of F-117A (its StuffIt archive, or a folder holding it or an unpacked copy), for the Mac version's recorded sounds, music and speech.",
+      "role": "other",
+      "optional": true,
+      "formats": [
+        { "type": "file", "extensions": ["sit", "sitx", "sea", "hqx", "bin", "cpt", "zip"] },
+        { "type": "folder" }
+      ]
+    },
+    {
+      "id": "mt32",
+      "label": "Optional: a folder holding your Roland MT-32 ROM files (a control ROM and a PCM ROM), for the music as an MT-32 played it.",
+      "role": "other",
+      "optional": true,
+      "formats": [
+        { "type": "folder" }
+      ]
     }
   ],
   "start": {
@@ -23,7 +42,7 @@
     ],
     "args": [
       "--data",
-      "{input:game}"
+      "{install}/library/dos"
     ]
   },
   "prepare": {
@@ -31,13 +50,16 @@
       "prepare.cmd"
     ],
     "args": [
-      "-Data",
-      "{input:game}"
+      "-Data:{input:game}",
+      "-MacSource:{input:mac}",
+      "-Mt32Roms:{input:mt32}"
     ],
     "done": [
-      "{install}/f117a.exe"
+      "{install}/f117a.exe",
+      "{install}/library/dos/VGAME.EXE"
     ],
-    "label": "Verify your game files and build OpenNighthawk (5–15 minutes)",
+    "keeps_copy": true,
+    "label": "Verify and copy your game files into the library, and build OpenNighthawk (5–15 minutes)",
     "options": [
       {
         "id": "build_tools",
@@ -159,6 +181,11 @@
     "{install}/f117a.ini"
   ],
   "folders": {
+    "game": [
+      {
+        "path": "{install}/library/dos"
+      }
+    ],
     "saves": [
       {
         "path": "{config}/OpenNighthawk/save"

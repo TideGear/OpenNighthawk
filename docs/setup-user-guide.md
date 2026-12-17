@@ -10,16 +10,16 @@ free space while it builds, and about 5 to 15 minutes.
 1. **Licences.** The tools it downloads and their licences, including Microsoft's terms
    for the shader compiler; type yes to continue (any case; no stops setup).
 2. **Install folder.** Default `%LOCALAPPDATA%\Programs\OpenNighthawk` (press Enter to
-   accept). Only the game itself, about 35 MB, goes there.
+   accept). The game itself, about 35 MB, goes there, and its **library** (below).
 3. **Shortcuts.** A desktop shortcut and a Start menu entry, each optional.
    **Portable install** (default no): keep pilots, recorded flights, screenshots and logs in the install
    folder instead of your user profile, so the folder can be moved or copied with them (`portable.txt`).
 4. **Sound (optional).** AdLib music, effects and speech are the default and need
    nothing. If you have the two Roland MT-32 ROM files, give their folder (setup checks
-   them by hash) for MT-32 music. If you have the Macintosh version of F-117A, give its
+   them by hash and copies them into the library) for MT-32 music. If you have the Macintosh version of F-117A, give its
    StuffIt archive (`.sit`), a folder holding it, or an unpacked copy (disk images are not read):
-   setup imports its 33 recorded sounds, music and speech words into the install
-   folder's `mac-sounds`, and the game then uses them first (Mac, then Roland, then
+   setup imports its 33 recorded sounds, music and speech words into the library's
+   `mac-sounds`, and the game then uses them first (Mac, then Roland, then
    AdLib). Unpacking an archive uses The Unarchiver's `unar`, downloaded and checked
    like the other tools. A failed import does not stop setup; the game uses AdLib.
 5. **Settings (optional).** Take the defaults, or choose the visuals (Original, Enhanced or
@@ -29,6 +29,29 @@ free space while it builds, and about 5 to 15 minutes.
    Far or Maximum: how far away buildings, lights and scenery are drawn; farther looks
    better and costs frame rate). Everything can be changed later in the game with the `
    key.
+
+## The library
+
+Setup copies everything OpenNighthawk takes from your own files into one folder, `library` in the
+install folder, and the game reads only these copies; your GOG or Steam installation is not read again.
+
+- `library\dos`: the DOS game's own files (130 files, about 3 MB; GOG's DOSBox, installer and launcher
+  files are left out), checked against the verified version as the installation was. Setup builds
+  OpenNighthawk from this copy too.
+- `library\mac-sounds`: the Mac version's recordings, when you gave your Mac copy.
+- `library\mt32-roms`: the MT-32 ROM files, when you gave them.
+
+At the end setup lists what the library holds and what a missing part costs: without the DOS game
+nothing starts; without the Mac sounds the DOS sound plays and the Mac-only sounds are not heard;
+without the ROMs there is no Roland music unless a real MT-32 is connected. To add or replace a part
+later, run `library.cmd` in the install folder: alone it shows the list; `library.cmd -MacSource PATH`
+imports the Mac sounds, `library.cmd -Mt32Roms FOLDER` copies the ROMs (and turns on Roland music
+through Munt), `library.cmd -Game FOLDER` copies the game again. It updates `f117a.ini` to match
+(paths relative to the install folder in a portable install). An update by setup moves an earlier
+install's `mac-sounds` folder into the library and copies the ROMs its settings named. Uninstalling
+removes the library with the install folder; your own copies are untouched.
+
+## The build
 
 It then shows one line per stage and a live progress line while compiling. When it
 finishes it removes its build files (the downloaded tools and the compiler's
@@ -67,7 +90,7 @@ antivirus quarantines something, setup stops with a message rather than continui
 rather than using another installation it finds), `-InstallDir FOLDER`,
 `-NoDesktopShortcut`, `-StartMenu`, `-KeepBuildFiles`, `-Portable` (writes `portable.txt`: the install folder keeps
 its pilots, flights, screenshots and logs; see the README), `-Mt32Roms FOLDER`,
-`-MacSource PATH`, `-Presentation original|enhanced|remastered`, `-RemasterView wide|4:3`,
+`-MacSource PATH` (both copied into the library), `-Presentation original|enhanced|remastered`, `-RemasterView wide|4:3`,
 `-DrawDistance original|near|far|maximum`, `-Work FOLDER` (the temporary build workspace, default
 `%LOCALAPPDATA%\OpenNighthawk\setup-work`). Scripted runs keep existing settings and
 merge these choices in. `uninstall.ps1 -Yes [-RemoveSaves]` uninstalls without asking.

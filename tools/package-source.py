@@ -22,7 +22,7 @@ GAME_NAMES = {
 REQUIRED_SOURCE_FILES = {
     'README.md', 'LICENSE', 'CMakeLists.txt', 'setup.cmd', 'tools/verify_install.py', 'recompiler/recomp.py',
     'prepare.cmd', 'tools/setup.ps1', 'tools/setup-wizard.ps1', 'tools/setup-mac.ps1', 'tools/mac_sounds.py',
-    'tools/uninstall.ps1', 'tools/uninstall.cmd',
+    'tools/uninstall.ps1', 'tools/uninstall.cmd', 'tools/setup-library.ps1', 'tools/library.ps1', 'tools/library.cmd',
 }
 
 
@@ -40,7 +40,7 @@ def check_archive(path):
             if (lower in GAME_NAMES or lower.startswith('gen_') and lower.endswith('.c')
                     or lower in {'recomp_gen.c', 'recomp_gen.h'} and 'src/recomp' not in str(p)
                     or p.suffix.lower() in {'.exe', '.dll', '.obj', '.lib', '.rom', '.ppm', '.dxil'}
-                    or any(part.lower() in {'private', 'generated', 'build', 'sessions', 'save-start'} for part in p.parts)):
+                    or any(part.lower() in {'private', 'generated', 'build', 'sessions', 'save-start', 'library'} for part in p.parts)):
                 raise ValueError(f'Forbidden game/build artifact: {name}')
         missing = REQUIRED_SOURCE_FILES - set(names)
         if missing:

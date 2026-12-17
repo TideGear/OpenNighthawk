@@ -5,7 +5,12 @@ function Assert-F117OutputPath {
     param([Parameter(Mandatory=$true)][string]$Path,[string]$GameDirectory,[switch]$LauncherInstall)
     $absolute = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path).TrimEnd('\','/')
     $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..')).TrimEnd('\')
-    $allowPackageRoot = $LauncherInstall -and $absolute -ieq $repo -and -not (Test-Path -LiteralPath (Join-Path $repo '.git'))
+    # RecompLauncher's install is its extracted source package (no .git): the package root, and its library folder (setup-library.ps1),
+    # which every step of a launcher install writes to ($global:F117LauncherInstall, set by setup.ps1).
+    $launcher = $LauncherInstall -or $global:F117LauncherInstall
+    $lib = Join-Path $repo 'library'
+    $allowPackageRoot = $launcher -and -not (Test-Path -LiteralPath (Join-Path $repo '.git')) -and
+        ($absolute -ieq $repo -or $absolute -ieq $lib -or $absolute.StartsWith($lib + '\', [StringComparison]::OrdinalIgnoreCase))
     $source = if (-not $allowPackageRoot) { $repo }
     foreach ($protected in @($source,$GameDirectory)) {
         if (-not $protected) { continue }

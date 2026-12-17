@@ -65,3 +65,6 @@ __pycache__/
 
 # Third-party installers and reference material the user drops in (DOSBox-X, ...).
 /references/
+
+# setup-library.ps1: a launcher install keeps copies of the player's game files here; never committed
+/library/

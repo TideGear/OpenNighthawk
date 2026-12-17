@@ -12,6 +12,7 @@ param([string]$Data,[string]$Work,[string]$ArchiveFolder,[ValidateSet('Zig','Vis
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'setup-paths.ps1')
 . (Join-Path $PSScriptRoot 'setup-licences.ps1')
+. (Join-Path $PSScriptRoot 'setup-library.ps1')
 
 # Console QuickEdit: a click in the window starts a text selection, which pauses a running program's output until Enter or Esc (a white box and a
 # frozen setup). Switched off for this window while the wizard runs, and put back as it was at the end. Not applicable when output is redirected.
@@ -133,10 +134,13 @@ $exitCode = 1
 $portableAsked = $false
 try {
     $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..')).TrimEnd('\')
+    $global:F117LauncherInstall = [bool]$LauncherProgress      # setup-paths.ps1: a launcher install writes its library inside its package
     if ($LauncherProgress) {
         if (-not $AcceptLicences) { throw 'Accept the build-tool licences in Easy Setup before continuing.' }
-        if (-not $Data) { throw 'Select the folder holding VGAME.EXE in Easy Setup.' }
         if (-not $InstallDir) { $InstallDir = $repo }
+        # keeps_copy (recomplauncher.json): a rerun for a new release without the player's copy builds from the library's copy of it.
+        if (-not $Data -and (Test-Path -LiteralPath (Join-Path $InstallDir 'library\dos\VGAME.EXE'))) { $Data = Join-Path $InstallDir 'library\dos' }
+        if (-not $Data) { throw 'Select the folder holding VGAME.EXE in Easy Setup.' }
         if (-not $Work) { $Work = Join-Path $env:LOCALAPPDATA 'OpenNighthawk\launcher-work' }
     }
     Say 'OpenNighthawk Setup Wizard' 'Cyan'
@@ -241,11 +245,17 @@ try {
         $keep = [bool]((Test-Path -LiteralPath $ini) -or $oldIni)
         if ($Mt32Roms) {
             $problem = Test-Mt32Folder $Mt32Roms
-            if ($problem) { throw "-Mt32Roms: $problem." }
-            $settings['sound'] = 'roland'; $settings['roland'] = 'munt'; $settings['mt32-roms'] = Normalize-Path $Mt32Roms
+            if ($problem) {
+                if ($LauncherProgress) { [Console]::Out.WriteLine("wrong-input mt32 Not usable as MT-32 ROMs: $problem.") }   # Easy Setup reopens that row
+                throw "-Mt32Roms: $problem."
+            }
+            $settings['sound'] = 'roland'; $settings['roland'] = 'munt'; $Mt32Roms = Normalize-Path $Mt32Roms   # copied to the library by the build
         }
         if ($MacSource) {
-            if (-not (Test-Path -LiteralPath $MacSource)) { throw "-MacSource: not found: $MacSource" }
+            if (-not (Test-Path -LiteralPath $MacSource)) {
+                if ($LauncherProgress) { [Console]::Out.WriteLine("wrong-input mac Not found: $MacSource") }
+                throw "-MacSource: not found: $MacSource"
+            }
             $MacSource = Normalize-Path $MacSource
         }
         if ($Presentation) { $settings['presentation'] = $Presentation }
@@ -274,8 +284,8 @@ try {
                 $folder = Normalize-Path $folder
                 $problem = if ($folder) { Test-Mt32Folder $folder } else { 'that is not a valid folder path' }
                 if (-not $problem) {
-                    $settings['sound'] = 'roland'; $settings['roland'] = 'munt'; $settings['mt32-roms'] = $folder
-                    Say '  MT-32 ROMs recognised.' 'Cyan'
+                    $settings['sound'] = 'roland'; $settings['roland'] = 'munt'; $Mt32Roms = $folder
+                    Say '  MT-32 ROMs recognised; setup copies them to its library.' 'Cyan'
                     break
                 }
                 Write-F117Text "  Not usable: $problem." 'Magenta'
@@ -328,6 +338,13 @@ try {
     if ($NoSystemEntries) { $argsList += '-NoSystemEntries' }
     if ($LauncherProgress) { $argsList += '-LauncherInstall' }
     if ($MacSource) { $argsList += @('-MacSource',(& $quote $MacSource)) }
+    # The library (setup-library.ps1): the game's files, the Mac sounds and the MT-32 ROMs, copied once into the install folder; the game reads
+    # only these copies. Not for RecompLauncher's install, which is its own source package.
+    $library = Join-Path $InstallDir 'library'     # RecompLauncher's too: its start line plays {install}/library/dos
+    if ($library) {
+        $argsList += @('-Library',(& $quote $library))
+        if ($Mt32Roms) { $argsList += @('-Mt32Roms',(& $quote $Mt32Roms)) }
+    }
 
     # A finished workspace from an earlier run is removed first, so a rerun (an update) builds fresh. Only a folder setup made is touched.
     $marker = Join-Path $Work '.f117-setup-work'
@@ -433,10 +450,26 @@ try {
         throw "The build failed (exit code $exitCode)."
     }
 
-    # The Mac recordings, if they were imported, are used by default (the game's own order: Mac, then Roland, then AdLib).
-    $macDir = Join-Path $InstallDir 'mac-sounds'
-    if ($MacSource -and (Test-Path -LiteralPath $macDir) -and @(Get-ChildItem -LiteralPath $macDir -Filter '*.wav').Count) {
-        $settings['mac-sounds'] = if ($Portable) { 'mac-sounds' } else { $macDir }   # relative to f117a.ini when the folder may move
+    if ($library) {
+        # An earlier install's sound files join the library: the Mac sounds it imported into the install folder, and the MT-32 ROM folder its
+        # settings named (read where it is until now).
+        $parts = Get-F117LibraryParts $library
+        $oldMac = Join-Path $InstallDir 'mac-sounds'
+        if (-not (Test-Path -LiteralPath $parts.Mac) -and (Test-Path -LiteralPath $oldMac) -and @(Get-ChildItem -LiteralPath $oldMac -Filter '*.wav').Count) {
+            Move-Item -LiteralPath $oldMac -Destination $parts.Mac
+            Say 'The Mac sounds of the earlier install were moved into the library.'
+        }
+        $iniNow = @(); if (Test-Path -LiteralPath $ini) { $iniNow = @([IO.File]::ReadAllLines($ini)) } elseif ($oldIni) { $iniNow = @($oldIni) }
+        $romLine = @($iniNow | Where-Object { $_ -match '^\s*mt32-roms\s*=\s*(.+)$' } | Select-Object -Last 1)
+        if ($keep -and $romLine -and -not $Mt32Roms -and -not (Test-Path -LiteralPath $parts.Mt32)) {
+            $was = ($romLine[0] -replace '^\s*mt32-roms\s*=\s*', '').Trim()
+            if (-not [IO.Path]::IsPathRooted($was)) { $was = Join-Path $InstallDir $was }
+            try { $null = Import-F117Mt32ToLibrary -Source $was -Library $library; Say 'The MT-32 ROMs named in your settings were copied into the library.' }
+            catch { Log "MT-32 ROMs in $was not copied: $($_.Exception.Message)" }
+        }
+        # The settings point at the library (relative to f117a.ini in a portable install, which may be moved).
+        $libSettings = Get-F117LibrarySettings -Library $library -InstallDir $InstallDir -Relative:($Portable -or $LauncherProgress)   # a launcher package may move too
+        foreach ($k in $libSettings.Keys) { $settings[$k] = $libSettings[$k] }
     }
 
     # Settings: kept (this install's f117a.ini, or the earlier build's) when the user said so, with the sound choices merged in;
@@ -485,6 +518,12 @@ try {
         Log 'Build workspace removed.'
     }
 
+    if ($library) {
+        Write-F117Heading 'Library'
+        Say "Your game files and sound files are copied into $library; the game reads only these copies."
+        foreach ($r in Get-F117LibraryReport $library) { Say ('  {0}: {1}' -f $r.Part, $r.Text) $(if ($r.Present) { 'White' } else { 'Gray' }) }
+        Say 'To add or replace a part later, run library.cmd in the install folder (for example library.cmd -MacSource <your Mac copy>).' 'Gray'
+    }
     Write-Host ''
     Emit-Progress 1.0 'Done'
     Say ("OpenNighthawk is installed in {0} ({1:mm\:ss})." -f $InstallDir, $started.Elapsed) 'Cyan'
