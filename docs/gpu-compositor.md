@@ -902,3 +902,15 @@ No game time lost, no sound gaps. Late's one is 0.1 s after the replay's seek. L
 the first the game's own step took 28 ms, the worker 16.5 ms as usual. Not explained, and not compared with a stretched run that evening (the 12 December stretched run had two on Long2 at other clocks).
 The `[health] at exit` line's "pictures late" counts nearly every picture in these runs and in those of 12 December: it counts a picture that is not ready on a loop pass, not one
 shown late.
+
+### The late pictures of that run (16 December, evening)
+
+**The opening of a mission: fixed.** The menus and the loading screen leave the graphics card in its lowest power state (RTX 3060: 210 MHz graphics, 405 MHz memory; about 1,800 and
+7,501 under load, read through NVML). It sped up only after about a quarter of a second of real work, so the first three to five pictures of a mission took 20 to 46 ms. The loading screen's
+warm-up (`gpu_compose_warmup_pass`) now also runs the full-size last step over the empty targets, 32 to 96 times a batch, one batch at a time, for the 0.8 s the loading screen is up.
+Runway, hidden, 60 Hz with vsync: 3 to 5 late pictures in every run before, 0 in five runs of five after; no game time lost. 110 opening pictures and 32 later ones identical to the
+build before. `F117_HOLD_WARMUP_LOAD=N` fixes the number (0: the old behaviour).
+
+**The others: open.** In the full-screen run a step that takes 3 to 7 ms took 18 to 35 ms about 13 times on six flights: the render copy mostly, the game's own step sometimes. The card was not
+slow. Three of them showed as late pictures (Late 1, Long2 2); the rest were absorbed. The same three flights hidden (Late, Long1, Long2) had none. `F117_STALL_DIAG=MS` writes each
+step over MS milliseconds with its thread's own CPU time, page faults and file operations; a full-screen run with it is the next step.

@@ -84,6 +84,7 @@
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <psapi.h>
 #include <intrin.h>
 #include <mmsystem.h>
 #include <objbase.h>
@@ -168,6 +169,37 @@ static void work_meter_init(void)
 #else
     g_cyc_per_ms = 1.0;           /* no thread cycle counter here: the CPU column reads 0 */
 #endif
+}
+/* F117_STALL_DIAG=MS: each step of the game, of the render copy or of one of the copy's helpers that took longer than MS milliseconds, with the thread's own CPU time in it
+ * and the process's page faults and file operations meanwhile. Wall time far over the CPU time: the thread waited or was not given a core. */
+typedef struct { uint64_t ns, cyc; unsigned long faults; unsigned long long io; } stall_mark;
+static double g_stall_ms;                 /* 0: off */
+static void stall_counts(stall_mark *m)
+{
+#ifdef _WIN32
+    PROCESS_MEMORY_COUNTERS pm; IO_COUNTERS io;
+    memset(&pm, 0, sizeof pm); memset(&io, 0, sizeof io);
+    K32GetProcessMemoryInfo(GetCurrentProcess(), &pm, sizeof pm); GetProcessIoCounters(GetCurrentProcess(), &io);
+    m->faults = pm.PageFaultCount; m->io = io.WriteOperationCount + io.ReadOperationCount + io.OtherOperationCount;
+#else
+    m->faults = 0; m->io = 0;
+#endif
+}
+static stall_mark stall_begin(void)
+{
+    stall_mark m; memset(&m, 0, sizeof m);
+    if (g_stall_ms > 0) { stall_counts(&m); m.cyc = thread_cycles(); m.ns = SDL_GetTicksNS(); }
+    return m;
+}
+static void stall_end(const stall_mark *m, const char *what)
+{
+    if (!m->ns) return;
+    const double wall = (double)(SDL_GetTicksNS() - m->ns) / 1e6;
+    if (wall < g_stall_ms) return;
+    const double cpu = (double)(thread_cycles() - m->cyc) / g_cyc_per_ms;
+    stall_mark e; stall_counts(&e);
+    rerun_note("[stall] at %.1f ms: %s took %.1f ms, its thread's CPU time %.1f ms; page faults %lu, file operations %llu\n",
+               (double)m->ns / 1e6, what, wall, cpu, e.faults - m->faults, e.io - m->io);
 }
 static void work_meter_frame_cyc(double wall_ms, double wait_ms, uint64_t cyc)
 {
@@ -1229,7 +1261,9 @@ static int copy_ahead_main(void *u)
         if (g_ca.quit) break;
         const uint64_t t0 = SDL_GetTicksNS();
         remaster_live_ignore_palette_override(1);   /* the worker may be composing with its frame's palette override (as the early copy) */
+        const stall_mark sm = stall_begin();
         drawlive_prepare_rerun(&g_live, &g_ca.plan);
+        stall_end(&sm, "render copy");
         remaster_live_ignore_palette_override(0);
         g_ca.ms = (double)(SDL_GetTicksNS() - t0) / 1e6;
         SDL_SignalSemaphore(g_ca.done);
@@ -1501,7 +1535,9 @@ static int copy_ahead2_main(void *u)
         const uint64_t t0 = SDL_GetTicksNS();
         g_coll = g_rlive_copies[s->buf];
         remaster_live_ignore_palette_override(1);
+        const stall_mark sm = stall_begin();
         drawlive_prepare_rerun_to(&g_live, &s->plan, &g_ca2.rlist[s->buf]);
+        stall_end(&sm, s->id ? "render copy 1" : "render copy 0");
         remaster_live_ignore_palette_override(0);
         g_coll = NULL;
         s->ms = (double)(SDL_GetTicksNS() - t0) / 1e6;
@@ -1517,7 +1553,9 @@ static int par_helper_main(void *u)
     for (;;) {
         SDL_WaitSemaphore(p->go);
         if (p->quit) break;
+        const stall_mark sm = stall_begin();
         p->fn(p->arg, p->part);
+        stall_end(&sm, "helper");
         SDL_SignalSemaphore(p->done);
     }
     return 0;
@@ -4223,6 +4261,14 @@ int main(int argc, char **argv)
     int running = 1, paused = 0, menu_paused = 0, diag_frame = 0, ref_open = 0, ref_page = 0, ref_cursor = -1, ref_wait = 0, ref_paused = 0, ref_frame = 0, sk_frame = 0;
     int mouse_buttons = 0;
 
+#ifdef _WIN32
+    {   /* F117_PROCESS_PRIORITY (trial, the stalls of R107's full-screen run): 1 above-normal priority, 2 no power throttling, 3 both */
+        const char *e = getenv("F117_PROCESS_PRIORITY"); const int v = e ? atoi(e) : 0;
+        if (v & 1) SetPriorityClass(GetCurrentProcess(), ABOVE_NORMAL_PRIORITY_CLASS);
+        if (v & 2) { PROCESS_POWER_THROTTLING_STATE t = { PROCESS_POWER_THROTTLING_CURRENT_VERSION, PROCESS_POWER_THROTTLING_EXECUTION_SPEED, 0 }; SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, &t, sizeof t); }
+    }
+#endif
+    { const char *e = getenv("F117_STALL_DIAG"); if (e && atof(e) > 0) { work_meter_init(); g_stall_ms = atof(e); } }
     if (bgwrite_start(&g_bgw)) { rerun_note_to = note_bg; mt32_note_to = note_bg; }
     while (running) {
         g_iter_ns = SDL_GetTicksNS(); g_iter_cyc = thread_cycles();
@@ -4896,6 +4942,7 @@ int main(int argc, char **argv)
                 if (exit_after && target > exit_after) target = exit_after;
             }
             const uint64_t lt_run0 = SDL_GetTicksNS();
+            const stall_mark stall_game = stall_begin();
             static int run_cap_ms = -1;
             if (run_cap_ms < 0) { const char *e = getenv("F117_RUN_SLICE_CAP_MS"); run_cap_ms = e ? atoi(e) : 8; }
             unsigned run_slices = 0;
@@ -4957,6 +5004,7 @@ int main(int argc, char **argv)
                     break;
             }
             g_iter_run_ns = SDL_GetTicksNS() - lt_run0;
+            if (!seek_target) stall_end(&stall_game, "the game's step");
             g_lt_run += g_iter_run_ns;
             if (frames) game_ns += g_iter_run_ns;
             if (g_loop_timing) g_sf_t[0] = SDL_GetTicksNS();

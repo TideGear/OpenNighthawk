@@ -110,7 +110,8 @@ struct gpu_compose {
     int tgt_w, tgt_h;
     SDL_GPUTransferBuffer *tgt_down;
     SDL_GPUFence *warmup_fence;
-    int warmup_done;
+    int warmup_done, warmup_load;        /* the loading screen's GPU work: passes in the next batch */
+    Uint64 warmup_at;                    /* when the last batch was handed over */
     int first_submitted;
     gset set[GSETS];
     Uint32 pix_cap;
@@ -3161,7 +3162,11 @@ void gpu_compose_warmup_pass(gpu_compose *g)
         if (!SDL_QueryGPUFence(g->dev, g->warmup_fence)) return;
         SDL_ReleaseGPUFence(g->dev, g->warmup_fence);
         g->warmup_fence = NULL;
+        const Uint64 took = SDL_GetTicksNS() - g->warmup_at;
+        if (took > 250000000ull) g->warmup_load = 0;                                     /* a new loading screen */
+        else if (took < 60000000ull) g->warmup_load = g->warmup_load >= 64 ? 96 : g->warmup_load + 32;
     }
+    if (g->warmup_load < 32) g->warmup_load = 32;
     SDL_GPUCommandBuffer *cb = SDL_AcquireGPUCommandBuffer(g->dev);
     if (!cb) return;
     if (!g->warmup_done) {
@@ -3264,7 +3269,31 @@ void gpu_compose_warmup_pass(gpu_compose *g)
             SDL_EndGPURenderPass(rp);
         }
         if (!hw_fuse_resolve() || !g->hw.preplace_tex || !g->targets[0]) hw_resolve(g, s, cb);
+        /* The menus and the loading screen leave the card in its lowest power state (RTX 3060: 210 MHz of 1,800), and it speeds up only after about a quarter of a second
+         * of real work: without this the first four pictures of a mission took 20 to 45 ms each. So the last, full-size step of a picture runs a few times over the empty
+         * targets, for as long as the loading screen is up: 32 times at first (about 35 ms at the lowest speed), then up to 96 (about 35 ms at full speed), so that the card stays
+         * busy and the loading screen is not held up for long. Nothing shows the result. F117_HOLD_WARMUP_LOAD=N: always N times (0: none). */
+        static int fixed = -2;
+        if (fixed == -2) { const char *e = getenv("F117_HOLD_WARMUP_LOAD"); fixed = e ? atoi(e) : -1; }
+        const int load = fixed >= 0 ? fixed : g->warmup_load;
+        if (load > 0 && g->hw.preplace_tex && g->targets[0] && s->tf.buf && s->src.buf && s->tag.buf && s->dac.buf) {
+            SDL_GPUStorageTextureReadWriteBinding tb = { g->targets[0], 0, 0, false };
+            SDL_GPUTexture *rt[5] = { s->hw.pt[0], s->hw.pt[1], s->hw.pt[2], s->hw.pt[3], s->hw.tpal };
+            SDL_GPUBuffer *ro[4] = { s->tf.buf, s->src.buf, s->tag.buf, s->dac.buf };
+            const int32_t u[12] = { 1, g->tgt_h, g->tgt_w, 0, 0, 0, 0, 0, 0, g->tgt_h, g->tgt_w, 0 };
+            for (int k = 0; k < load; k++) {
+                SDL_GPUComputePass *c = SDL_BeginGPUComputePass(cb, &tb, 1, NULL, 0);
+                if (!c) break;
+                SDL_BindGPUComputePipeline(c, g->hw.preplace_tex);
+                SDL_BindGPUComputeStorageTextures(c, 0, rt, 5);
+                SDL_BindGPUComputeStorageBuffers(c, 0, ro, 4);
+                SDL_PushGPUComputeUniformData(cb, 0, u, sizeof u);
+                SDL_DispatchGPUCompute(c, ((Uint32)g->tgt_w + 15) / 16, ((Uint32)g->tgt_h + 15) / 16, 1);
+                SDL_EndGPUComputePass(c);
+            }
+        }
     }
+    g->warmup_at = SDL_GetTicksNS();
     g->warmup_fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cb);
 }
 
