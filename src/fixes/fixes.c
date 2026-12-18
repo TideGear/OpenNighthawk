@@ -895,35 +895,41 @@ static int fix_q21_bracket_width(machine_t *m)
  * exactly on a listed spot, is moved; moved, it is off the spot. */
 /* Conservative horizontal clearances subtract a 61-unit radius around the
  * parked jet from the distance to the nearest building's bounding box.
- * Three or four cells east clears the tower bases. Shelters also need a move south
- * to clear the row of buildings and the taxiway. */
-static const struct { uint16_t x, y; int16_t dx, dy; } D105_SPOTS[] = {
+ * Three or four cells east clears the tower bases and the long building.
+ * Shelters (Kuwait, Middle East, Persian Gulf): every listed spot lies on a
+ * shelter's open end, two cells west of its centre line, so a jet there has a
+ * wing through the side wall at most of the headings the game rolls. Those
+ * jets move two cells east onto the centre line and face out of the shelter
+ * (heading 0, one of the headings the game itself rolls): front half out,
+ * back half inside, no part in a wall, at least 42 scene units of room each
+ * side at the ground (90 in Kuwait). heading -1 keeps the game's roll. */
+static const struct { uint16_t x, y; int16_t dx, dy; int32_t heading; } D105_SPOTS[] = {
     /* Central Europe, at least 51 scene units clear */
-    { 0x0F4A, 0x12E0, 3, 0 },
-    { 0x0F4A, 0x22E0, 3, 0 },
-    { 0x0D4A, 0x52E0, 3, 0 },
-    { 0x0D4A, 0x5AE0, 3, 0 },
-    { 0x0D4A, 0x72E0, 3, 0 },
-    /* Kuwait, at least 51 scene units clear */
-    { 0x0D4A, 0x7560, 4, -6 },
-    { 0x254A, 0x7560, 4, -6 },
-    { 0x654A, 0x7160, 4, -6 },
-    { 0x774A, 0x4F60, 4, -6 },
+    { 0x0F4A, 0x12E0, 3, 0, -1 },
+    { 0x0F4A, 0x22E0, 3, 0, -1 },
+    { 0x0D4A, 0x52E0, 3, 0, -1 },
+    { 0x0D4A, 0x5AE0, 3, 0, -1 },
+    { 0x0D4A, 0x72E0, 3, 0, -1 },
+    /* Kuwait shelters */
+    { 0x0D4A, 0x7560, 2, 0, 0 },
+    { 0x254A, 0x7560, 2, 0, 0 },
+    { 0x654A, 0x7160, 2, 0, 0 },
+    { 0x774A, 0x4F60, 2, 0, 0 },
     /* Libya, at least 83 scene units clear */
-    { 0x784A, 0x1E60, 4, 0 },
-    { 0x204A, 0x1060, 4, 0 },
-    /* Middle East, at least 131 scene units clear */
-    { 0x2F4A, 0x6760, 4, -6 },
-    { 0x3D4A, 0x7560, 4, -6 },
-    { 0x754A, 0x7560, 4, -6 },
-    /* Persian Gulf, at least 131 scene units clear */
-    { 0x0CCA, 0x42E0, 4, -6 },
-    { 0x24CA, 0x62E0, 4, -6 },
-    { 0x2B4A, 0x5E60, 4, -6 },
-    { 0x0B4A, 0x2E60, 4, -6 },
-    { 0x68CA, 0x5CE0, 4, -6 },
-    { 0x574A, 0x7460, 4, -6 },
-    { 0x7CCA, 0x7AE0, 4, -6 },
+    { 0x784A, 0x1E60, 4, 0, -1 },
+    { 0x204A, 0x1060, 4, 0, -1 },
+    /* Middle East shelters */
+    { 0x2F4A, 0x6760, 2, 0, 0 },
+    { 0x3D4A, 0x7560, 2, 0, 0 },
+    { 0x754A, 0x7560, 2, 0, 0 },
+    /* Persian Gulf shelters */
+    { 0x0CCA, 0x42E0, 2, 0, 0 },
+    { 0x24CA, 0x62E0, 2, 0, 0 },
+    { 0x2B4A, 0x5E60, 2, 0, 0 },
+    { 0x0B4A, 0x2E60, 2, 0, 0 },
+    { 0x68CA, 0x5CE0, 2, 0, 0 },
+    { 0x574A, 0x7460, 2, 0, 0 },
+    { 0x7CCA, 0x7AE0, 2, 0, 0 },
 };
 static int fix_d105_spots(machine_t *m)
 {
@@ -958,6 +964,7 @@ static int fix_d105_spots(machine_t *m)
             seg_write16(c, ds, (uint16_t)(at + 0x0A), (uint16_t)(fx >> 16));
             seg_write16(c, ds, (uint16_t)(at + 0x0C), (uint16_t)fy);
             seg_write16(c, ds, (uint16_t)(at + 0x0E), (uint16_t)(fy >> 16));
+            if (!try_on && D105_SPOTS[s].heading >= 0) seg_write16(c, ds, (uint16_t)(at + 0x10), (uint16_t)D105_SPOTS[s].heading);
             break;
         }
     }

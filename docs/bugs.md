@@ -683,14 +683,19 @@ Status values:
   | Theatre | Positions | Map offset (x, y) | Minimum building gap in scene units |
   |---|---:|---:|---:|
   | Central Europe | 5 | +3, 0 | 51 |
-  | Kuwait | 4 | +4, −6 | 51 |
+  | Kuwait (shelters) | 4 | +2, 0, nose out | 90 each side |
   | Libya | 2 | +4, 0 | 83 |
-  | Middle East | 3 | +4, −6 | 131 |
-  | Persian Gulf | 7 | +4, −6 | 131 |
+  | Middle East (shelters) | 3 | +2, 0, nose out | 42 each side |
+  | Persian Gulf (shelters) | 7 | +2, 0, nose out | 42 each side |
+
+  The 14 shelter positions (18 Dec) lie on a shelter's open end, two cells west of its centre line, so most of the headings the game
+  rolls put a wing through a side wall. D105 moves those jets two cells east onto the centre line and gives them heading 0, one of the
+  game's own headings: nose out, front half outside, back half inside, no part in a wall (`private/a105/shelter.c` finds no cut).
+  The first version moved them 4 east and 6 south, out of the shelter.
 
 - **Scope.** At world-update entry, D105 checks for a parked unit at zero altitude on a listed cell and changes
-  its two map coordinates and their fine equivalents. The list does not change routes, objectives, scoring rules,
-  AI or the heading roll. A shot at the old coordinates can miss the relocated aircraft. The flight tests cover
+  its two map coordinates and their fine equivalents. The list does not change routes, objectives, scoring rules
+  or AI; the shelter positions also set the heading (0), elsewhere the game's roll stays. A shot at the old coordinates can miss the relocated aircraft. The flight tests cover
   the recorded inputs only. Compare the complete save directories and exit clocks with `--fix none` and
   `--fix D105`. Use `F117_D105_LOG=1` to see which positions a route visits. `F117_D105_TRY=X:Y:DX:DY`
   replaces the list for a single-position trial. `F117_D105_HEADING=H` overrides the heading for diagnostics.

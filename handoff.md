@@ -16,16 +16,15 @@ cream 70% against 75%, in a flight whose fix header has no D105; rerun alone it 
 Static audit `private/audit105.c` (dumps `D:/F117A-Scratch-Files/static/dumps/*.bin`, DS 37BC). Staging camera `private/a105/cam.c`
 (render copy only; `stage.py`, `pickframes.py`, `export.py`).
 
-**Next (owner approved, 18 Dec 01:42): centre the shelter jets.** Every shelter spot (KU 4, ME 3, PG 7) lies on the
-shelter's open end, 64 units west of its centre line; random headings put a wing through the wall. `private/a105/fixes_shelter_centred.c`
-is `src/fixes/fixes.c` with those 14 spots at +2,0 and heading 0 (nose out, front half outside; a `heading` column, -1 keeps the roll).
-`private/a105/shelter.c` (`shelter.exe DUMP`; `m ID SCALE` dumps a model) finds 0 cuts, at least 42 units side room (90 in Kuwait).
-Built at 02:00 (build/ holds it; rebuild after copying it in again): nine routes off/on, `D:/F117A-Scratch-Files/d105cmp3`, all saves
-identical, exit clocks equal but Kuwait's limit stop 9 instructions apart; mid-flight dumps differ in parked units, player and traffic
-positions (timing: the jet drawn nose-out costs different time per frame, as a slightly faster PC). Not gated. Still to do: pictures
-(`cam11`: `AFTER_DX=2 AFTER_DY=0 AFTER_H=0`; Kuwait is at night; CE framing yaw 16384 dist 300 high 300 pitch 56500;
-sheets `D:/F117A-Scratch-Files/tmp/mv/sheet.py TAG FRAMES OUT [crop]`),
-gate, `presentation_check.py --mode rerun`, docs, commit.
+**Shelter jets centred (18 Dec, owner approved 01:42):** D105's 14 shelter spots (KU 4, ME 3, PG 7) move 2 cells east onto the
+shelter's centre line with heading 0 (nose out); `private/a105/shelter.c` finds no cut. Pictures: `ONShots/20261218-131806-shelter-jets-centred-before-after`
+(14; front view `stage.py NAME TAG 32768 700 150 64500` with `FRAME=9600000 F117_COPY_AHEAD=0 AFTER_DX=2 AFTER_DY=0 AFTER_H=0 TGT_DX=32`;
+`ONLY=X` stages one spot: late spots fall back to the cockpit view). Staging frames shorter than a game step (2.4M) skip pictures.
+Nine routes off/on (`D:/F117A-Scratch-Files/shcmp`): saves identical, exits equal but Kuwait 9 instructions apart.
+Gate `shelter` passed; verify_flights all as reviewed.
+
+**Next (owner 18 Dec, R115):** period machine speeds 386DX-40 and 486SX-25, and the switch offer when D1 and D1REAL are off; then the
+issue #6 takeoff-speech static (compare our DAC speech with a Sound Blaster capture).
 
 **D106 (18 Dec): the second shadow above parked jets is fixed** (R114, `docs/bugs.md#d106`). VGAME 983E draws flat model 4 at
 ground height under every aircraft (call BB0D from 9CA5) but draws a parked jet 16 lower, so the sheet slices it above the wings;
