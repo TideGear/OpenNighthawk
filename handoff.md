@@ -36,7 +36,7 @@ Gate `d106`: all passed but host `hangar-lights-and-flags` (71%, also in d105b):
 by nearest pixel); `tools/host_acceptance.py` now measures in the shot's own pixels, rerun 12/12 (`private/step6/d106-host3.txt`).
 
 **Owner waiting on:**
-1. **Explosions:** fine dither or true blend? Ask again.
+1. **Explosions: true blend** (owner 18 Dec): a transparent fade between the 16 frames in both renderers; layering check from matched code; time the 8 test flights at 4K before default; search flight code for other stepped effects.
 2. **Scenery overlaps** (unexamined): CA `13E`/`14D` x231, PG `13F`/`128` x96, KO `103`/`163` x17 (`sc_*.txt` by the dumps).
 3. **Do ships or ground vehicles move?** Unknown; check matched code.
 4. Bay-door blend (R113) unseen.
