@@ -857,7 +857,7 @@ stretched to 3840 x 2160: Picture detail step n is 200n lines, and the game's pi
   shape, 1.2 times as tall as wide (`remaster_target.pen_ky`). Against the GPU's pictures (Runway, Long2, 3840 x 2160, eight pictures): 0.004 to 0.02% of pixels differ by
   more than 8 levels (0.07 to 0.14% with square lines and lights). The checks of one compositor against the other keep the canvas, and so do the guards:
   their baselines are the canvas's, so `guards.sh` sets `F117_OWN_SIZE=0` (the canvas, stretched; a checker switch only), as it pins hardware drawing and the
-  copy ahead off. Host acceptance's moving scenes take the default and scale the 16:9 picture back to the 1280 x 600 view they check (nearest pixel: they look for exact colours). The first gate of this build
+  copy ahead off. Host acceptance's moving scenes take the default; their regions, given on the 1280 x 600 view, are scaled to the 16:9 picture and measured in its own pixels (18 Dec: scaling the picture down to 600 rows by nearest pixel dropped one row in six, cut 3 x 3 lights to 6 pixels and pushed `hangar-lights-and-flags` from about 93% to 70% of frames, under its 75%; measured in the picture's own pixels the same captures give 91 to 95%). The first gate of this build
   (`r107own1216`) failed only there: every guard picture and four scenes came out at the window's size. With the switch and the scaling,
   those stages passed again on the same build (`r107own1216b`: 15 of 15 guard sets identical; `r107own1216c`: host acceptance 12 of 12).
   `F117_GPU_COMPOSE_CHECK` and `F117_REMASTER_THREADCHECK` turn it off. A window resized between a picture's two halves drops that picture's GPU half.

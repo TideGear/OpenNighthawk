@@ -13,9 +13,8 @@ Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it
 
 **D105 now covers 21 parking spots in five theatres** (18 Dec, gate `d105b`: everything passed except host `hangar-lights-and-flags`,
 cream 70% against 75%, in a flight whose fix header has no D105; rerun alone it passed 12/12, `private/step6/d105b/host2.txt`). `docs/bugs.md#d105`, R111/R112.
-Static audit `private/audit105.c` (dumps `D:/F117A-Scratch-Files/static/dumps/*.bin`, DS 37BC): 21 of 116 land spots clip. Pictures: `ONShots/20261218-011637-d105-parked-jets-before-after` (42 pairs; staging camera
-`private/a105/cam.c`, render copy only; `stage.py`, `pickframes.py`, `export.py`; camera values lost).
-Proof: nine routes off/on: identical saves and exit clocks; Central Europe runs about 0.1% faster (cheaper draw).
+Static audit `private/audit105.c` (dumps `D:/F117A-Scratch-Files/static/dumps/*.bin`, DS 37BC). Staging camera `private/a105/cam.c`
+(render copy only; `stage.py`, `pickframes.py`, `export.py`).
 
 **Next (owner approved, 18 Dec 01:42): centre the shelter jets.** Every shelter spot (KU 4, ME 3, PG 7) lies on the
 shelter's open end, 64 units west of its centre line; random headings put a wing through the wall. `private/a105/fixes_shelter_centred.c`
@@ -28,18 +27,20 @@ positions (timing: the jet drawn nose-out costs different time per frame, as a s
 sheets `D:/F117A-Scratch-Files/tmp/mv/sheet.py TAG FRAMES OUT [crop]`),
 gate, `presentation_check.py --mode rerun`, docs, commit.
 
+**D106 (18 Dec): the second shadow above parked jets is fixed** (R114, `docs/bugs.md#d106`). VGAME 983E draws flat model 4 at
+ground height under every aircraft (call BB0D from 9CA5) but draws a parked jet 16 lower, so the sheet slices it above the wings;
+edge-on from the cockpit. D106 is an override at the BB0D entry (only for return 9CA8, model 4) that returns when the drawn jet
+is below the sheet. A first hook at 9C68, mid-routine, missed the render copies: hook routine entries. Pictures:
+`ONShots/20261218-034000-d106-parked-jet-shadow-before-after` (`private/a105/stage.py`, env `ALT`, `EXTRA`, output on D:
+`a105-stage`). Nine routes off/on (`D:/F117A-Scratch-Files/d106cmp2`): saves identical; four theatres differ by drawing time.
+Gate `d106`: all passed but host `hangar-lights-and-flags` (71%, also in d105b): a measuring fault from 8bc79c06 (16:9 shots squashed
+by nearest pixel); `tools/host_acceptance.py` now measures in the shot's own pixels, rerun 12/12 (`private/step6/d106-host3.txt`).
+
 **Owner waiting on:**
-1. **Parked-jet shadow (owner: "a shadow above the plane"; asked A leave / B no generic shadow on the ground; owner asked for proof).**
-   Code: aircraft below 999 at detail 0 get flat generic model 4 (page 0, class 03) at height 0 (9CA5); jet model 3 (class 83, painted
-   later) has five flat faces at y -16 and sits at C170-16. Same-moment proof at cockpit height (`ONShots/20261218-021600-...`): Libya
-   `session-20261217-160831`, `F117_POKE` moves parked unit 8 ahead (VGAME at 196C there, DS 37AE, `D:/F117A-Scratch-Files/tmp/shp`):
-   they match, nothing above the jet. Unproven: the high view where the owner sees it (poking 2DF4/2DF0 is undone
-   by the game). Next: a recorded landing approach over parked jets, Original vs Remastered frame by frame; if only Remastered shows
-   it, fix the renderer.
-2. **Explosions:** fine dither or true blend? Ask again.
-3. **Scenery overlaps** (unexamined): CA `13E`/`14D` x231, PG `13F`/`128` x96, KO `103`/`163` x17 (`sc_*.txt` by the dumps).
-4. **Do ships or ground vehicles move?** Unknown; check matched code.
-5. Bay-door blend (R113) unseen.
+1. **Explosions:** fine dither or true blend? Ask again.
+2. **Scenery overlaps** (unexamined): CA `13E`/`14D` x231, PG `13F`/`128` x96, KO `103`/`163` x17 (`sc_*.txt` by the dumps).
+3. **Do ships or ground vehicles move?** Unknown; check matched code.
+4. Bay-door blend (R113) unseen.
 
 **Open reviews:** S8, R94, R95, R97, R98. Hardware-path changes also need `pixcmp.py`.
 

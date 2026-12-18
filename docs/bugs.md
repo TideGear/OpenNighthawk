@@ -9,7 +9,7 @@ recompiled code is the original's machine code translated instruction for
 instruction, so it does what the original did, defects included. That is
 what 1:1 parity means. Fixes are switchable patches layered on top (see
 [How a fix attaches](#how-a-fix-attaches)). The app's normal play enables all
-34 fixes (35 registered including the `QUIZ` option, Q11 retired), including the D1REAL timing and D1PROX
+37 fixes (38 registered including the `QUIZ` option, Q11 retired), including the D1REAL timing and D1PROX
 balance choices (owner's decision, 17 October 2026). In the app,
 `--fixes original` turns them all off and `--fixes recommended` restores the
 set; `--fix none` clears it and a following `--fix ID` selects a subset;
@@ -77,6 +77,7 @@ Status values:
 | D36 | Closed: not reproduced | RSOUND.117 / Roland | Historical missing engine sound; not reproduced on available MT-32 ROMs | - |
 | D104 | Confirmed | ISOUND.117 | The PC speaker's engine note ignores the airspeed | `--fix D104` |
 | D105 | Confirmed | VGAME | Jets parked at a runway end can stand inside a building (five theatres) | `--fix D105` |
+| D106 | Confirmed | VGAME | A parked aircraft seen from above has a second shadow cutting through it | `--fix D106` |
 | Q7 | Confirmed | VGAME | Zoomed views use the frustum limit instead of object distance for detail and far clipping | `--fix Q7` |
 | Q11 | Retired (1 Nov 2026): not a defect | VGAME | Model range checks keep the low word of 32-bit offsets; the original relies on it for the two jets parked beside the Siconella tower | - (see Closed) |
 | Q12 | Confirmed | VGAME | The cannon's ground test is called with no argument and reads a stale stack word instead of the unit hit | `--fix Q12` |
@@ -701,6 +702,36 @@ Status values:
   draw, frames come about 0.1% sooner (frame 3721 against 3717 at the same moment), as on a marginally faster
   PC, and the mission ends the same. Before/after pictures of all 21 spots, at the mission heading and at the
   heading that cut deepest, were taken with a render-copy staging camera and reviewed one by one.
+
+### D106. A parked aircraft seen from above has a second shadow cutting through it
+
+- **The original.** The aircraft loop (VGAME `0x9C07` to `0x9CA5`) gives every aircraft below altitude 999, at
+  detail 0, a flat shadow, model 4 (page 0, three level faces, 176 wide, 256 long), at the ground's height:
+  0, or 128 over a carrier's field (`[bp-1Ch]`). It then draws the aircraft's own model 16 lower than its
+  altitude (`0x9CD4`, unless a second view is in use, `[C0A6]` bit 7). The model carries its own flat outline
+  16 below its base. An aircraft standing on the ground (altitude 0, or 128 on a deck) is therefore drawn
+  with its base 16 under the shadow's plane, which cuts through it just above the wings. Seen from above,
+  the shadow shows as a second, larger outline over the jet; seen from the ground the plane is edge-on and
+  nothing shows. The original already leaves model 4 out while `[2DF4]` is 128 (`0x9C68`).
+- **Observed (owner, 18 Dec).** "A shadow hovering above the plane as well as the shadow below." Probed in a
+  Remastered picture of a Middle East parked jet from above: the lighter outline is model 4. Drawing the jet
+  16 higher (the staging camera's altitude input) made it disappear.
+- **The fix.** The hook is the model drawing routine's entry (`0xBB0D`). Only the call from the shadow site
+  (return address `0x9CA8`, model 4) is examined: when the aircraft is drawn below the shadow's plane, the
+  call returns at once and the caller drops its arguments as after a drawing. The model's built-in outline
+  stays, so a parked jet keeps the shadow under it. Flying aircraft, and every view where the aircraft is
+  drawn at its altitude, are unchanged. Only drawing changes: no state, position or timer is written.
+  A hook inside the aircraft loop (`0x9C68`) was tried first: the render copies seldom reached it, so
+  most Remastered pictures kept the outline. A routine's entry is a call target every engine dispatches
+  through. `F117_D106_LOG=1` prints each test.
+- **Checked (18 Dec).** Nine theatres' recorded routes, `--fix none` against `--fix D106`: byte-identical save
+  directories (five files each) in all nine. Libya, Kuwait, North Cape, Korea and Central America never draw
+  a grounded aircraft's shadow on their routes: identical state hashes and exit clocks. Persian Gulf
+  (155 shadows left out), Central Europe (123), Middle East (337) and Vietnam (353) skip them while the
+  player sits on the runway; drawing less makes frames slightly cheaper, so the state hash differs and
+  the game's own exit comes 9, 65 and 101 instructions apart in three of them (of 4 to 6 billion).
+  Before/after pictures: Middle East and Persian Gulf parked jets from above with the render-copy staging
+  camera, the outline over the jet gone with D106 on and the shadow under it kept.
 
 ### D36. Later MT-32s play no engine sound (reported)
 

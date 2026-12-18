@@ -185,14 +185,17 @@ def component_areas(im, predicate):
 
 
 def feature_ok(im, feature):
-    roi = feature["roi"]
+    # regions are given on the 1280x600 canvas; a 16:9 shot is measured in its own pixels, the region scaled to it
+    # (18 Dec 2026: squashing a 1280x720 shot to 600 rows by nearest dropped one row in six and cut 3x3 lights to 6 pixels)
+    sx, sy = im.width / 1280, im.height / 600
+    roi = [round(feature["roi"][0] * sx), round(feature["roi"][1] * sy), round(feature["roi"][2] * sx), round(feature["roi"][3] * sy)]
     require(0 <= roi[0] < roi[2] <= im.width and 0 <= roi[1] < roi[3] <= im.height, "feature region is outside the picture")
     im = im.crop(roi).convert("RGB")
     kind = feature["kind"]
     if kind in ("cream_component", "flag_component"):
         predicate = (lambda p: p == (255, 255, 170)) if kind == "cream_component" else (
             lambda p: p[0] > p[1] + 8 and p[0] > p[2] + 8 and p[0] < 100 and p[1] < 40 and p[2] < 40)
-        return max(component_areas(im, predicate), default=0) >= feature["minimum_area"]
+        return max(component_areas(im, predicate), default=0) >= feature["minimum_area"]   # areas unscaled: lights are drawn a fixed size in pixels
     pixels = list(im.getdata())
     if kind == "no_yellow":
         return not any(r >= 100 and g >= 80 and b < 50 for r, g, b in pixels)
@@ -217,10 +220,9 @@ def check_motion(files, spec):
             # the display's own size (default since 16 Dec 2026) is the same view as the 1280x600 canvas shown at 16:9: brought back to it
             require(image.size == (1280, 600) or abs(image.size[0] / image.size[1] - 16 / 9) < 0.01, "unexpected renderer resolution")
             im = image.convert("RGB")
-            if im.size != (1280, 600):
-                im = im.resize((1280, 600), Image.NEAREST)   # nearest: the checks look for exact colours
-            hashes.add(hashlib.sha256(im.crop((0, 90, 1280, 260)).tobytes()).hexdigest())
-            frames.append(im)
+            canvas = im if im.size == (1280, 600) else im.resize((1280, 600), Image.NEAREST)
+            hashes.add(hashlib.sha256(canvas.crop((0, 90, 1280, 260)).tobytes()).hexdigest())
+            frames.append(im)   # features are measured in the shot's own pixels (feature_ok)
     require(len(hashes) >= 3, "moving sequence is frozen")
     results = []
     for feature in spec["features"]:

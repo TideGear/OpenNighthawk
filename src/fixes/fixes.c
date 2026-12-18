@@ -964,6 +964,41 @@ static int fix_d105_spots(machine_t *m)
     return 0;
 }
 
+/* D106. The aircraft loop (VGAME 0x9C07-0x9CA5) gives every aircraft below
+ * 999 a flat shadow, model 4, drawn at the ground's height ([bp-1Ch]: 0, or
+ * 128 over a carrier's field), and then draws the aircraft model itself 16
+ * lower than its altitude (0x9CD4, unless a second view is in use, [C0A6]
+ * bit 7). An aircraft on the ground (altitude 0, or 128 on a deck) is drawn
+ * with its base 16 under the shadow, so the shadow's plane cuts through it
+ * just above the wings and, seen from above, shows as a second outline over
+ * the jet (owner, 18 Dec 2026). The model carries its own flat outline
+ * underneath, the shadow that looks right. The original already leaves model
+ * 4 out while the eye is at 128 (0x9C68). The fix leaves it out too while the
+ * aircraft is drawn below the shadow's plane. The hook is the model drawing
+ * routine's entry (0xBB0D), a call target every engine and the render copies
+ * dispatch through: it acts only on the call from the shadow site (return
+ * address 0x9CA8, model 4), reads the unit from the loop's frame ([bp-22h];
+ * BB0D has not yet pushed BP) and the shadow's height from the call's
+ * arguments, and returns to the caller, which drops the arguments as after
+ * the drawing. Only drawing changes. */
+static int fix_d106_ground_shadow(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t ss = c->seg[S_SS], ds = c->seg[S_DS], sp = c->r[R_SP];
+    if (seg_read16(c, ss, sp) != 0x9CA8 || seg_read16(c, ss, (uint16_t)(sp + 2)) != 4) return 0;
+    const uint16_t unit = seg_read16(c, ss, (uint16_t)(c->r[R_BP] - 0x22));
+    const int16_t shadow = (int16_t)seg_read16(c, ss, (uint16_t)(sp + 0x0C));
+    int drawn = (int16_t)seg_read16(c, ds, (uint16_t)(0xC170 + 0x24 * unit));
+    if (!(mem_read8(c, phys(ds, 0xC0A6)) & 0x80)) drawn -= 16;
+    { static int dbg = -1; if (dbg < 0) dbg = getenv("F117_D106_LOG") != NULL;   /* F117_D106_LOG=1 (diagnostic): each test, its heights and the eye */
+      if (dbg) fprintf(stderr, "[d106] clock %llu unit %u alt %d shadow %d c0a6 %02X eye %d drawn %d\n", (unsigned long long)c->icount, unit, (int16_t)seg_read16(c, ds, (uint16_t)(0xC170 + 0x24 * unit)), shadow, mem_read8(c, phys(ds, 0xC0A6)), (int16_t)seg_read16(c, ds, 0x2DF4), drawn); }
+    if (drawn >= shadow) return 0;
+    c->op_cs = c->seg[S_CS]; c->op_ip = c->ip;
+    c->ip = cpu_pop16(c);
+    c->icount++;
+    return 1;
+}
+
 /* Q22. START's armoury shortage (0x00E23) draws random entries r of the
  * 16-byte table at 01C4h until rnd(5) of them are marked; refusing entry r
  * is meant to need its substitute weapon (the table's byte) still available.
@@ -1135,6 +1170,7 @@ static const recomp_override OVERRIDES[] = {
     { "Q4", "VGAME.EXE", VGAME_47304, 0x1058, 0x0D67, fix_q4_high, "joystick scaling survives a zero high span" },
     { "Q22", "START.EXE", START_47304, 0x0000, 0x0E71, fix_q22_self_check, "armoury shortage does not count an entry twice" },
     { "D105", "VGAME.EXE", VGAME_47304, 0x0000, 0x3ADA, fix_d105_spots, "a jet parked on a spot inside a building is moved clear" },
+    { "D106", "VGAME.EXE", VGAME_47304, 0x0000, 0xBB0D, fix_d106_ground_shadow, "an aircraft on the ground gets no shadow cutting through it" },
     { "Q21", "VGAME.EXE", VGAME_47304, 0x0000, 0xAE9F, fix_q21_bracket_width, "steering bracket keeps its width when banked 45 degrees or more" },
     { "Q13a", "VGAME.EXE", VGAME_47304, 0x0000, 0x5594, fix_q13a_sensorless, "a sensorless unit reports itself far away" },
     { "Q20", "START.EXE", START_47304, 0x0000, 0x11D1, fix_q20_popup, "briefing popup is left to the hover hook" },
@@ -1221,6 +1257,7 @@ static const struct { const char *id, *what; } FIXES[] = {
     { "Q15", "AdLib noise take-over on generator B tests B's own count, not A's" },
     { "Q16", "MT-32 volume and pan modulation saturate at 0 and 7Fh instead of running into status bytes" },
     { "D105", "a jet parked at a runway end stands clear of the buildings instead of nose-first inside the Siconella tower's base" },
+    { "D106", "a parked or taxiing aircraft seen from the air has only the shadow under it, not a second one cutting through it above the wings" },
     { "D104", "the PC speaker's engine note follows the airspeed and stops at a standstill" },
     { "Q14", "an overdue objective shows \"Time expired\" instead of the stale deadline" },
     { "Q12", "the cannon's ground test is given the unit it hit, not a stale stack word" },
