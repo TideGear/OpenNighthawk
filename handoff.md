@@ -29,20 +29,21 @@ sheets `D:/F117A-Scratch-Files/tmp/mv/sheet.py TAG FRAMES OUT [crop]`),
 gate, `presentation_check.py --mode rerun`, docs, commit.
 
 **Owner waiting on:**
-1. **Parked-jet shadow: asked the owner A (leave, original) or B (optional fix: no generic shadow under aircraft on the ground).**
-   Two shadows by the original's design: aircraft below 999 at detail 0 get flat generic model 4 (page 0, class 03, 88 wide) at height 0
-   (9CA5); jet model 3 (class 83, painted later) has five flat faces of its own at y -16 and is placed at C170-16. Two outlines at two
-   heights read as a shadow above and one below; Remastered treats model 4 as ground (`remaster_scene.c` ~654). Owner 02:07: "absolutely
-   looks like a shadow above the plane".
+1. **Parked-jet shadow (owner: "a shadow above the plane"; asked A leave / B no generic shadow on the ground; owner asked for proof).**
+   Code: aircraft below 999 at detail 0 get flat generic model 4 (page 0, class 03) at height 0 (9CA5); jet model 3 (class 83, painted
+   later) has five flat faces at y -16 and sits at C170-16. Same-moment proof at cockpit height (`ONShots/20261218-021600-...`): Libya
+   `session-20261217-160831`, `F117_POKE` moves parked unit 8 ahead (VGAME at 196C there, DS 37AE, `D:/F117A-Scratch-Files/tmp/shp`):
+   they match, nothing above the jet. Unproven: the high view where the owner sees it (poking 2DF4/2DF0 is undone
+   by the game). Next: a recorded landing approach over parked jets, Original vs Remastered frame by frame; if only Remastered shows
+   it, fix the renderer.
 2. **Explosions:** fine dither or true blend? Ask again.
-3. **Scenery-on-scenery overlaps** (not examined, no jet involved): Central America `13E`/`14D` 231 times, Persian Gulf `13F`/`128` 96,
-   Korea `103`/`163` 17, one or two elsewhere (`sc_*.txt` beside the dumps). Pictures before deciding.
+3. **Scenery overlaps** (unexamined): CA `13E`/`14D` x231, PG `13F`/`128` x96, KO `103`/`163` x17 (`sc_*.txt` by the dumps).
 4. **Do ships or ground vehicles move?** Unknown; check matched code.
 5. Bay-door blend (R113) unseen.
 
 **Open reviews:** S8, R94, R95, R97, R98. Hardware-path changes also need `pixcmp.py`.
 
-**Measuring traps:** pictures before "replay seek done" are inline copies; test exes need every `*.dxil` beside them; never `start /wait` from Git Bash; ask before any visible run; no game runs during a gate.
+**Measuring traps:** pictures before "replay seek done" are inline copies; test exes need every `*.dxil`; never `start /wait` from Git Bash; ask before any visible run; no game runs during a gate.
 
 **Baselines.** `dd47aec12ff0547b` is the required hash at 4.8 G (`guards.sh statehash`). Gate: `private/step6/gate.sh NAME` (26 min;
 latest `d105b`). Adding a fix override changes generated code: regenerate (`D:/F117A-Scratch-Files/r108/regen.py`) before building.
@@ -52,7 +53,7 @@ Run bash scripts with `C:/Program Files/Git/bin/bash.exe` (never WSL). Temp file
 Copy ahead is the default (`F117_COPY_AHEAD=0` off). **Renderer evidence** (`docs/renderer-audit.md`): replay each flight with its own
 sound setup, and take the Original's picture before blaming Remastered: `D:/F117A-Scratch-Files/partb1203/o2.sh FLIGHT CLOCK original|enhanced|remastered TAG`.
 
-**Staging a view:** merge key records into a copy of `input.log` (Shift+F2: `K <clock> 2A`, `3C`, `BC`, `AA`), or `F117_POKE=CLOCK:43B86:8400` (long2 chase view).
+**Staging a view:** key records in a copy of `input.log` (Shift+F2: `K <clock> 2A`...), or `F117_POKE=CLOCK:ADDR:HEX,ADDR:HEX`.
 
 **The eight test flights** (`private/partb/flicker/scan.sh` has clocks; `proftime8.py` has seeks and ends):
 
