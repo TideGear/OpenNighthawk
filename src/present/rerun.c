@@ -315,13 +315,35 @@ static void nudge_projectile(uint8_t *dst, uint16_t ds, uint16_t at,
     nudge_att(dst, ds, a, ads, b, bds, (uint16_t)(at + 8), (uint16_t)(at + 10), (uint16_t)(at + 12), t);
 }
 
+/* R108 (owner, 17 Dec: the scenery moved in jumps while taxiing): the eye's part of a unit the nudge rounded away. At taxi speed the eye moves one or two
+ * scene units a step, so a copy's eye, written in whole units, held for several pictures and then jumped (the tower's edge 2.7 pixels at 4K a unit). The walk's
+ * placements read the eye as written; the renderer shifts each model by what was rounded away (remaster_ring_camera_offset_frac) as it already does for a
+ * coarser ring's rounding. Per copy: x ([BA3C]), the walk's north (0x00100000 - [C056]) and height ([2DF4]), exact less written; zero for a copy not moved. */
+static F117_TLS double g_eye_frac[3];
+void rerun_eye_frac(double frac[3]) { frac[0] = g_eye_frac[0]; frac[1] = g_eye_frac[1]; frac[2] = g_eye_frac[2]; }
+static double frac_of(int32_t d, double t) { return d * t - lerp_i(d, t); }
+
 static void nudge(uint8_t *dst, uint16_t ds, const uint8_t *amem, const uint8_t *bmem, uint16_t bds, double t)
 {
     for (int i = 0; i < RERUN_PROJECTILE_COUNT; i++) g_proj_exact[i].valid = 0;
-    nudge32(dst, ds, amem, bmem, bds, 0xBA3C, t);
-    nudge32(dst, ds, amem, bmem, bds, 0xC056, t);
+    {   static int on = -1; if (on < 0) { const char *e = getenv("F117_EYE_FRAC"); on = !(e && atoi(e) == 0); }   /* F117_EYE_FRAC=0: whole units, as before */
+        if (on) {
+            g_eye_frac[0] = frac_of((int32_t)(rd32(bmem, bds, 0xBA3C) - rd32(amem, ds, 0xBA3C)), t);
+            g_eye_frac[1] = -frac_of((int32_t)(rd32(bmem, bds, 0xC056) - rd32(amem, ds, 0xC056)), t);
+            g_eye_frac[2] = frac_of(sdiff(rd16(amem, ds, 0x2DF4), rd16(bmem, bds, 0x2DF4)), t);
+        } }
+    {   const uint32_t ex = nudge32(dst, ds, amem, bmem, bds, 0xBA3C, t), ey = nudge32(dst, ds, amem, bmem, bds, 0xC056, t);
+        static int nlog = -1; if (nlog < 0) nlog = getenv("F117_NUDGE_LOG") != NULL;   /* diagnostic: the copy's eye per picture */
+        if (nlog) fprintf(stderr, "[nudge] t %.3f eye a %08X b %08X -> %08X | %08X %08X -> %08X frame a %u b %u\n", t, rd32(amem, ds, 0xBA3C), rd32(bmem, bds, 0xBA3C), ex,
+                          rd32(amem, ds, 0xC056), rd32(bmem, bds, 0xC056), ey, rd16(amem, ds, 0x3D8E), rd16(bmem, bds, 0x3D8E)); }
     static const uint16_t own[] = { 0x2DEE, 0x2DF0, 0x2DF2, 0x2DF4, 0x2DF6 };
     for (int k = 0; k < 5; k++) nudge16(dst, ds, amem, bmem, bds, own[k], t);
+    /* R108 (owner, 17 Dec: the radar on the tower still turns at the old rate): the scene's two animation angles, words 15 and 16 of the object settings
+     * table at C05A that turning parts pick (model 73's dish: word 16, [C07A], 1800h a step at [4ED0] = 6), advanced once a step after the deferred draw
+     * (matched.c vgame_scene_finish_walk, D87C: [C07A] += [4ED0] << 10, [C078] += that + [4ED0] << 7), so each step's snapshot holds the angles its picture
+     * was drawn with. Moved along the signed difference (a step's advance is well under half a turn). F117_NUDGE_ANIM=0 leaves them stepping. */
+    static int anim = -1; if (anim < 0) { const char *e = getenv("F117_NUDGE_ANIM"); anim = !(e && atoi(e) == 0); }
+    if (anim) { nudge16(dst, ds, amem, bmem, bds, 0xC078, t); nudge16(dst, ds, amem, bmem, bds, 0xC07A, t); }
     const uint16_t n = rd16(amem, ds, 0xDEFC);
     if (n == rd16(bmem, bds, 0xDEFC))
         for (uint16_t i = 0; i < n && i < 64; i++) {
@@ -496,6 +518,7 @@ int rerun_draw_projectiles(const rerun_snap *a, const rerun_snap *b, double t,
     /* the pass draws a model; the sound driver's timer interrupt took about 90% of its 221,000 instructions (sampled 26 Nov: segments 291E and 087B), and nothing it does is drawn */
     copy.pic_imr = 0xFF;
     copy.irq0_next = ~0ull;
+    g_eye_frac[0] = g_eye_frac[1] = g_eye_frac[2] = 0;
     if (b && b->valid && t > 0)
         nudge(mem, ds, a->mem, b->mem, b->m.cpu.seg[S_DS], t > 1 ? 1 : t);
     for (unsigned slot = 0; slot < RERUN_PROJECTILE_COUNT; slot++) {
@@ -944,7 +967,12 @@ static int air_would_cull(machine_t *m)               /* E3BF's tests with the s
                         (int16_t)g_lift_save[0], (int16_t)g_lift_save[1 + (rd16(m->mem, ds, 0x49AA) & 7)], (int16_t)rd16(m->mem, ds, 0x49A8),
                         (unsigned)rd16(m->mem, ds, 0x4992) << 16 | rd16(m->mem, ds, 0x4990), (unsigned)rd16(m->mem, ds, 0x498A) << 16 | rd16(m->mem, ds, 0x4988), (unsigned)rd16(m->mem, ds, 0x498E) << 16 | rd16(m->mem, ds, 0x498C)); }
     if (di > (int16_t)g_lift_save[0]) return 1;
-    if (di < (int16_t)g_lift_save[1 + (rd16(m->mem, ds, 0x49AA) & 7)]) return 1;
+    /* The near test (the z high word below the class's [48F6 + 2 * [49AA]], the centre that far behind the eye) is not counted (R108, owner 17 Dec: the
+     * parked jet by the tower vanished in the 4:3 area and the margin while the Original showed it). The Remastered reach hands BB0D a different scale
+     * exponent than the game's own depth would (the copy's -572 against the class's -526 at 10.579 G of session-20261217-160831), so a near jet the
+     * game draws failed it here; a model beside the eye is drawn and clipped by Remastered (R46). F117_AIR_NEAR_CULL=1 counts it again (as before). */
+    static int near_cull = -1; if (near_cull < 0) { const char *e = getenv("F117_AIR_NEAR_CULL"); near_cull = e && atoi(e) != 0; }
+    if (near_cull && di < (int16_t)g_lift_save[1 + (rd16(m->mem, ds, 0x49AA) & 7)]) return 1;
     return (int16_t)rd16(m->mem, ds, 0x49A8) > (int16_t)g_lift_save[0];
 }
 static void air_unlift(machine_t *m)
@@ -1418,7 +1446,7 @@ static int far_scenery(machine_t *m)
 }
 /* The batch's inputs built, and after the batch put in the sorted order, on the copy's pool (11 Dec, R101 step 4): the same bytes as the loops on one
  * thread (each place written once, from inputs no part writes), about 0.27 ms off the copy thread at airair's peak. F117_FAR_PREP_PAR=0: one thread. */
-typedef struct { const far_pick *picks; size_t n; uint16_t ds; const uint8_t *mem; const uint32_t *eye; rerun_native *spec; unsigned char *elig; int parts; } far_prep_job;
+typedef struct { const far_pick *picks; size_t n; uint16_t ds; const uint8_t *mem; const uint32_t *eye; const double *frac; rerun_native *spec; unsigned char *elig; int parts; } far_prep_job;
 static void far_prep_part(void *vj, int part)
 {
     const far_prep_job *j = (const far_prep_job *)vj;
@@ -1435,7 +1463,7 @@ static void far_prep_part(void *vj, int part)
         spec->pos[1] = (int16_t)(uint16_t)(pk->z - pk->oz);
         spec->pos[2] = (int16_t)(uint16_t)(0 - (uint16_t)(pk->y - pk->oy));
         spec->darken = pk->darken; spec->darken_game = pk->darken_game; spec->level = pk->level; spec->shrink = 2 * (pk->level - f->ring);
-        spec->eye[0] = j->eye[0]; spec->eye[1] = j->eye[1]; spec->eye[2] = j->eye[2];
+        spec->eye[0] = j->eye[0]; spec->eye[1] = j->eye[1]; spec->eye[2] = j->eye[2]; memcpy(spec->eye_frac, j->frac, sizeof spec->eye_frac);
         spec->world[0] = f->x; spec->world[1] = f->y; spec->world[2] = f->z;
     }
 }
@@ -1761,7 +1789,7 @@ static int far_scenery_body(machine_t *m)
                 if (!bspec || !belig || !btook) { free(bspec); free(belig); free(btook); bspec = NULL; belig = btook = NULL; bcap = 0; }
             }
             if (bcap && far_prep_par_on(npick)) {
-                far_prep_job pj = { picks, npick, ds, m->mem, eye_long, bspec, belig, g_choose_parts };
+                far_prep_job pj = { picks, npick, ds, m->mem, eye_long, g_eye_frac, bspec, belig, g_choose_parts };
                 g_choose_par(far_prep_part, &pj, pj.parts);
             }
             if (bcap) {
@@ -1777,7 +1805,7 @@ static int far_scenery_body(machine_t *m)
                     spec->pos[1] = (int16_t)(uint16_t)(pk->z - pk->oz);
                     spec->pos[2] = (int16_t)(uint16_t)(0 - (uint16_t)(pk->y - pk->oy));
                     spec->darken = pk->darken; spec->darken_game = pk->darken_game; spec->level = pk->level; spec->shrink = 2 * (pk->level - f->ring);
-                    spec->eye[0] = eye_long[0]; spec->eye[1] = eye_long[1]; spec->eye[2] = eye_long[2];
+                    spec->eye[0] = eye_long[0]; spec->eye[1] = eye_long[1]; spec->eye[2] = eye_long[2]; memcpy(spec->eye_frac, g_eye_frac, sizeof spec->eye_frac);
                     spec->world[0] = f->x; spec->world[1] = f->y; spec->world[2] = f->z;
                 }
                 far_yield();
@@ -1851,7 +1879,7 @@ static int far_scenery_body(machine_t *m)
             spec.pos[1] = (int16_t)(uint16_t)(pk->z - pk->oz);
             spec.pos[2] = (int16_t)(uint16_t)(0 - (uint16_t)(pk->y - pk->oy));
             spec.darken = pk->darken; spec.darken_game = pk->darken_game; spec.level = pk->level; spec.shrink = 2 * (pk->level - f->ring);
-            spec.eye[0] = eye_long[0]; spec.eye[1] = eye_long[1]; spec.eye[2] = eye_long[2];
+            spec.eye[0] = eye_long[0]; spec.eye[1] = eye_long[1]; spec.eye[2] = eye_long[2]; memcpy(spec.eye_frac, g_eye_frac, sizeof spec.eye_frac);
             spec.world[0] = f->x; spec.world[1] = f->y; spec.world[2] = f->z;
             remaster_prim_source = 1;
             const int took = g_collector.native(g_collector.user, m, &spec);
@@ -3464,6 +3492,7 @@ int rerun_begin(const rerun_snap *a, const rerun_snap *b, double t, rerun_list *
     }
     const uint16_t ds = s->cpu.seg[S_DS];
     for (int i = 0; i < RERUN_PROJECTILE_COUNT; i++) g_proj_exact[i].valid = 0;   /* only a reposed copy has exact positions */
+    g_eye_frac[0] = g_eye_frac[1] = g_eye_frac[2] = 0;
     if (b && b->valid && t > 0) nudge(g_copy_mem, ds, a->mem, b->mem, b->m.cpu.seg[S_DS], t > 1 ? 1 : t);
     {   /* F117_TURN_VIEW=N (diagnostic, the turned-view reference, docs/wide-margin-audit.md): the copy's pilot turned by N units of the game's angle
          * (65536 = 360 degrees) before the frame is drawn. The forward view's heading is [2DEE] (matched.c, compose_forward: [E478] = [2DEE], the view

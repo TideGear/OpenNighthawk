@@ -166,6 +166,7 @@ static const struct { uint16_t seg, ip; } WATCH[5] = {
 
 typedef struct {
     uint32_t eye[3];
+    double eye_frac[3];
     uint8_t matrix[18];
     int32_t value[3];
     int valid;
@@ -2462,12 +2463,13 @@ int remaster_live_native(remaster_live *r, machine_t *m, const void *spec)
     if (added >= 0 && target->n > first) {
         ring_correction local = {0};
         ring_correction *cached = n->level >= 1 && n->level <= 4 ? &r->native_correction[n->level - 1] : &local;
-        if (!cached->valid || memcmp(cached->eye, n->eye, sizeof cached->eye) ||
+        if (!cached->valid || memcmp(cached->eye, n->eye, sizeof cached->eye) || memcmp(cached->eye_frac, n->eye_frac, sizeof cached->eye_frac) ||
             memcmp(cached->matrix, dsp, sizeof cached->matrix)) {
             double offset[3];
-            remaster_ring_camera_offset(n->eye, (unsigned)n->level, offset);
+            remaster_ring_camera_offset_frac(n->eye, n->eye_frac, (unsigned)n->level, offset);
             model_camera_correction(m, offset, cached->value);
             memcpy(cached->eye, n->eye, sizeof cached->eye);
+            memcpy(cached->eye_frac, n->eye_frac, sizeof cached->eye_frac);
             memcpy(cached->matrix, dsp, sizeof cached->matrix);
             cached->valid = 1;
         }
@@ -2834,7 +2836,18 @@ int remaster_live_exec(remaster_live *r, machine_t *m, unsigned k)
                     const uint16_t at = (uint16_t)(bp + 8 + 4 * axis);
                     view[axis] = peek16(m, ss, at) | (uint32_t)peek16(m, ss, (uint16_t)(at + 2)) << 16;
                 }
-                remaster_ring_camera_offset(view, ring, r->units[u].camera_offset);
+                double frac[3]; rerun_eye_frac(frac);
+                remaster_ring_camera_offset_frac(view, frac, ring, r->units[u].camera_offset);
+            } else if (caller == 0xBC59) {
+                /* R108: a model BB0D places (aircraft, flare, weapons) is placed against the copy's eye in whole units as well; its units are the ring's
+                 * with BB0D's own shift (inv_depth 2^shift: 64 / 2^shift scene units a unit, as a ring's 4^(ring-1) with inv_depth 4^(4-ring)).
+                 * F117_EYE_FRAC_BB0D=-1 flips its sense (test), 0 leaves it out. */
+                static int bb = 2; if (bb == 2) { const char *e = getenv("F117_EYE_FRAC_BB0D"); bb = e ? atoi(e) : 1; }
+                double frac[3]; rerun_eye_frac(frac);
+                const double k = bb * ldexp(1.0, shift - 6);
+                r->units[u].camera_offset[0] = -frac[0] * k;
+                r->units[u].camera_offset[1] = -frac[2] * k;
+                r->units[u].camera_offset[2] = frac[1] * k;
             }
             /* Read-only diagnostic for terrain-ring camera quantization. */
             static const char *placement_from; static int placement_all = -1;       /* read once: this runs for every placement */
@@ -2992,7 +3005,7 @@ static void air_model_or_dot(remaster_live *r, machine_t *m, size_t first, int d
         }
     }
     {   static int alog = -1; if (alog < 0) alog = getenv("F117_AIR_SWAP_LOG") != NULL;
-        if (alog) fprintf(stderr, "[air-swap] clock %llu id %d faces depth %d extent %.2f x %.2f biggest face %.3f at %.1f,%.1f prims %zu would cull %d\n", (unsigned long long)m->cpu.icount, id, depth, x1 - x0, y1 - y0, big, (x0 + x1) / 2, (y0 + y1) / 2, r->frame.n - first, rerun_air_hold_would_cull(id, m)); }
+        if (alog) fprintf(stderr, "[air-swap] clock %llu id %d unit %d faces depth %d extent %.2f x %.2f biggest face %.3f at %.1f,%.1f prims %zu would cull %d\n", (unsigned long long)m->cpu.icount, id, unit, depth, x1 - x0, y1 - y0, big, (x0 + x1) / 2, (y0 + y1) / 2, r->frame.n - first, rerun_air_hold_would_cull(id, m)); }
     if (x1 >= x0 && rerun_air_hold_would_cull(id, m)) {           /* drawn only through the lift: its centre for the dot's glide, and not shown */
         rerun_air_hold_centre(id, (x0 + x1) / 2, (y0 + y1) / 2);
         r->frame.n = first;
@@ -3798,11 +3811,12 @@ static void nat_part(void *vj, int part)
         if (rc->took == 3 || w->frame.n > first) {
             ring_correction local = {0};
             ring_correction *cached = n->level >= 1 && n->level <= 4 ? &w->corr[n->level - 1] : &local;
-            if (!cached->valid || memcmp(cached->eye, n->eye, sizeof cached->eye) || memcmp(cached->matrix, dsp, sizeof cached->matrix)) {
+            if (!cached->valid || memcmp(cached->eye, n->eye, sizeof cached->eye) || memcmp(cached->eye_frac, n->eye_frac, sizeof cached->eye_frac) || memcmp(cached->matrix, dsp, sizeof cached->matrix)) {
                 double offset[3];
-                remaster_ring_camera_offset(n->eye, (unsigned)n->level, offset);
+                remaster_ring_camera_offset_frac(n->eye, n->eye_frac, (unsigned)n->level, offset);
                 model_camera_correction((machine_t *)m, offset, cached->value);
                 memcpy(cached->eye, n->eye, sizeof cached->eye);
+                memcpy(cached->eye_frac, n->eye_frac, sizeof cached->eye_frac);
                 memcpy(cached->matrix, dsp, sizeof cached->matrix);
                 cached->valid = 1;
             }

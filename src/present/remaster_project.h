@@ -35,5 +35,6 @@ int remaster_project(int32_t v, int32_t z, double *offset);
  * applying this translation restores one common world camera for all rings,
  * retaining the finest ring's two-world-unit minimum eye height. */
 int remaster_ring_camera_offset(const uint32_t view[3], unsigned ring, double offset[3]);
+int remaster_ring_camera_offset_frac(const uint32_t view[3], const double frac[3], unsigned ring, double offset[3]);
 
 #endif

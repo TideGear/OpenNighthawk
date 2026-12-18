@@ -649,6 +649,14 @@ unmodified drawing code.
   half a turn at every step while the model barely moves. Each angle moved by its own shortest difference would twist the
   model half a turn about the vertical between two steps, so the later attitude is taken in whichever spelling is
   nearer the earlier one (`nudge_att`).
+- Also nudged (R108, 17 December 2026): the scene's two animation angles `C078` and `C07A` (words 15 and 16 of the object
+  settings table at `C05A`, advanced once a step by `vgame_scene_finish_walk`, D87C; the tower's radar dish turns with word
+  16), so turning parts turn every picture (`F117_NUDGE_ANIM=0` leaves them stepping). The eye is written in whole scene
+  units, and at taxi speed it moves only one or two a step, so the Remastered renderer shifts every model by the part of a
+  unit the nudge rounded away (`rerun_eye_frac`; walk placements through the ring correction, BB0D's models with
+  `64 / 2^shift` scene units a unit). Without it the scenery held for four pictures and then jumped about 4 pixels at 4K
+  (`F117_EYE_FRAC=0` turns it off). Discrete in the game itself and left so: the landing gear's four stages (`C09E`) and
+  the weapon bay's three (`9908`), blinking lights, the blast's frames, a smoke puff's size by age.
 - The copy runs under its own observer until the frame closes (the phase after its present), with a watchdog of a
   quarter emulated second or 4 million instructions, whichever is more. Its records, from its first phase on, are
   replayed on a's start pages and refined at the chosen scale like any logic frame; the HUD and bands come from the

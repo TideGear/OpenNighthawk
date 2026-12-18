@@ -98,6 +98,7 @@ typedef struct {
     uint8_t  darken_game;   /* the darken the game's own placement sets (by the drawn level's depth, before R47): objects of several parts, which the game always placed, keep it */
     int      level, shrink;
     uint32_t eye[3];
+    double   eye_frac[3];   /* R108: the eye's part of a unit the copy's nudge rounded away (rerun_eye_frac) */
     int32_t  world[3];   /* the object's own world position (far_inst x, y, z), for the exact-placement check (F117_FAR_EXACT_LOG, R62) */
 } rerun_native;
 
@@ -145,6 +146,7 @@ void rerun_flush_overlays(const machine_t *m);   /* m: the machine whose frame i
 void rerun_prof_mark(int label);
 /* The scale difference, in bits (2 per ring), between the unit the object being placed is drawn in and its own ring's: the renderer shrinks its model by that much. */
 int rerun_scale_shift(void);
+void rerun_eye_frac(double frac[3]);   /* R108: this copy's eye, exact less written: x, the walk's north, height (zero when not moved) */
 int rerun_air_swap(void);       /* F117_AIR_SWAP: an aircraft the loop draws as a model is a dot until its model is big enough to see (R102); 0 off */
 int rerun_air_hold_take(int *id, int *unit);  /* the aircraft model just chosen by the loop: its depth (z', the units of the game's [DEBE] << 3); *id its held dot (0 none), *unit its unit. Clears them */
 void rerun_air_hold_cancel(int id);   /* the model is big enough: its held dot is not drawn */

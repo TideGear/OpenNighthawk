@@ -35,6 +35,12 @@ int remaster_project(int32_t v, int32_t z, double *offset)
 
 int remaster_ring_camera_offset(const uint32_t view[3], unsigned ring, double offset[3])
 {
+    return remaster_ring_camera_offset_frac(view, NULL, ring, offset);
+}
+
+/* As above, with the eye's part of a unit a picture between two steps rounded away (R108): the exact eye is view + frac. */
+int remaster_ring_camera_offset_frac(const uint32_t view[3], const double frac[3], unsigned ring, double offset[3])
+{
     if (!offset) return 0;
     offset[0] = offset[1] = offset[2] = 0.0;
     if (!view || ring < 1 || ring > 4) return 0;
@@ -46,7 +52,8 @@ int remaster_ring_camera_offset(const uint32_t view[3], unsigned ring, double of
         rounded[axis] = ((uint64_t)view[axis] + scale / 2) / scale;
         /* Preserve the original finest ring's two-world-unit eye floor,
          * shared by every ring rather than multiplied by ring scale. */
-        exact[axis] = (double)(axis == 2 && view[axis] < 2 ? 2 : view[axis]) / scale;
+        const double e = (double)view[axis] + (frac ? frac[axis] : 0.0);
+        exact[axis] = (axis == 2 && e < 2.0 ? 2.0 : e) / scale;
     }
     if (rounded[2] < 2.0) rounded[2] = 2.0;
     offset[0] = rounded[0] - exact[0];
