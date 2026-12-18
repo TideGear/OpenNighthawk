@@ -2621,6 +2621,96 @@ int remaster_live_native(remaster_live *r, machine_t *m, const void *spec)
     return 1;
 }
 
+/* F117_CLIP_AUDIT=N (diagnostic, owner 17 Dec: "audit for anything else clipping into other things"): every Nth completed frame, each pair of objects
+ * whose polygons cut into each other: an edge of one object's polygon passes through the inside of another object's polygon, its ends clear of that
+ * polygon's plane. Ground objects (every polygon level: runways, aprons) are left out, since what stands on them touches them by design. Each pair of
+ * models is printed the first few times with the clock, the hits and a point (camera space, the game's units), then counted; F117_CLIP_AUDIT_FROM=CLOCK. */
+typedef struct { double p[REMASTER_PRIM_VERTICES][3]; int n; double lo[3], hi[3]; } clip_poly;
+static int clip_seg_tri(const double *a, const double *b, const double *p0, const double *p1, const double *p2, double *hit)
+{
+    const double e1[3] = { p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2] }, e2[3] = { p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2] };
+    const double d[3] = { b[0] - a[0], b[1] - a[1], b[2] - a[2] };
+    const double h[3] = { d[1] * e2[2] - d[2] * e2[1], d[2] * e2[0] - d[0] * e2[2], d[0] * e2[1] - d[1] * e2[0] };
+    const double det = e1[0] * h[0] + e1[1] * h[1] + e1[2] * h[2];
+    const double n[3] = { e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0] };
+    const double nl = sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]), dl = sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+    if (nl <= 0.0 || dl <= 0.0 || fabs(det) < 1e-3 * nl * dl) return 0;      /* parallel to the face, or nearly: a resting contact, not a cut */
+    const double s[3] = { a[0] - p0[0], a[1] - p0[1], a[2] - p0[2] };
+    const double u = (s[0] * h[0] + s[1] * h[1] + s[2] * h[2]) / det;
+    if (u <= 0.02 || u >= 0.98) return 0;
+    const double q[3] = { s[1] * e1[2] - s[2] * e1[1], s[2] * e1[0] - s[0] * e1[2], s[0] * e1[1] - s[1] * e1[0] };
+    const double v = (d[0] * q[0] + d[1] * q[1] + d[2] * q[2]) / det;
+    if (v <= 0.02 || u + v >= 0.98) return 0;
+    const double t = (e2[0] * q[0] + e2[1] * q[1] + e2[2] * q[2]) / det;
+    if (t <= 0.02 || t >= 0.98) return 0;                                     /* an end on (or next to) the face: touching, not cutting */
+    for (int k = 0; k < 3; k++) hit[k] = a[k] + t * d[k];
+    return 1;
+}
+static int clip_poly_cut(const clip_poly *A, const clip_poly *B, double *hit)
+{
+    for (int i = 0; i < A->n; i++) {
+        const double *a = A->p[i], *b = A->p[(i + 1) % A->n];
+        for (int j = 1; j + 1 < B->n; j++)
+            if (clip_seg_tri(a, b, B->p[0], B->p[j], B->p[j + 1], hit)) return 1;
+    }
+    return 0;
+}
+static void clip_audit(const remaster_frame *f, unsigned long long clock)
+{
+    static int every = -2; static unsigned long long from; static unsigned frames;
+    if (every == -2) { const char *e = getenv("F117_CLIP_AUDIT"); every = e ? atoi(e) : -1; const char *c = getenv("F117_CLIP_AUDIT_FROM"); from = c ? strtoull(c, NULL, 0) : 0; }
+    if (every < 1 || clock < from || frames++ % (unsigned)every) return;
+    enum { MAXP = 8192, MAXO = 512 };
+    static F117_TLS clip_poly *poly; static F117_TLS uint32_t *pobj; static F117_TLS uint16_t *pmodel;
+    if (!poly) { poly = malloc(MAXP * sizeof *poly); pobj = malloc(MAXP * sizeof *pobj); pmodel = malloc(MAXP * sizeof *pmodel); if (!poly || !pobj || !pmodel) return; }
+    struct { uint32_t id; uint16_t model; int first, count; double lo[3], hi[3]; } obj[MAXO];
+    int np = 0, no = 0;
+    for (size_t i = 0; i < f->n && np < MAXP; i++) {
+        const remaster_prim *p = &f->prim[i];
+        if (p->kind != SCENE_POLYGON || p->n < 3 || p->flat || (p->owner >> 12) >= 0xFFFFFu) continue;
+        clip_poly *c = &poly[np];
+        const double s = p->inv_depth_scale > 0.0 ? 1.0 / p->inv_depth_scale : 1.0;
+        c->n = p->n;
+        for (int k = 0; k < 3; k++) { c->lo[k] = 1e300; c->hi[k] = -1e300; }
+        for (int v = 0; v < p->n; v++) {
+            const double xyz[3] = { p->v[v].x * s, p->v[v].y * s, p->v[v].z * s };
+            for (int k = 0; k < 3; k++) { c->p[v][k] = xyz[k]; if (xyz[k] < c->lo[k]) c->lo[k] = xyz[k]; if (xyz[k] > c->hi[k]) c->hi[k] = xyz[k]; }
+        }
+        pobj[np] = p->owner >> 12; pmodel[np] = p->model;
+        np++;
+    }
+    /* polygons of one object are consecutive in the frame */
+    for (int i = 0; i < np && no < MAXO; i++) {
+        if (no == 0 || obj[no - 1].id != pobj[i]) { obj[no].id = pobj[i]; obj[no].model = pmodel[i]; obj[no].first = i; obj[no].count = 0; for (int k = 0; k < 3; k++) { obj[no].lo[k] = 1e300; obj[no].hi[k] = -1e300; } no++; }
+        obj[no - 1].count++;
+        for (int k = 0; k < 3; k++) { if (poly[i].lo[k] < obj[no - 1].lo[k]) obj[no - 1].lo[k] = poly[i].lo[k]; if (poly[i].hi[k] > obj[no - 1].hi[k]) obj[no - 1].hi[k] = poly[i].hi[k]; }
+    }
+    static unsigned shown[1024][4]; static unsigned long long counted;
+    for (int a = 0; a < no; a++)
+        for (int b = a + 1; b < no; b++) {
+            int apart = 0;
+            for (int k = 0; k < 3; k++) if (obj[a].hi[k] <= obj[b].lo[k] || obj[b].hi[k] <= obj[a].lo[k]) apart = 1;
+            if (apart || obj[a].id == obj[b].id) continue;
+            int hits = 0; double hit[3] = { 0, 0, 0 }, h[3];
+            for (int i = obj[a].first; i < obj[a].first + obj[a].count; i++)
+                for (int j = obj[b].first; j < obj[b].first + obj[b].count; j++) {
+                    int apart2 = 0;
+                    for (int k = 0; k < 3; k++) if (poly[i].hi[k] < poly[j].lo[k] || poly[j].hi[k] < poly[i].lo[k]) apart2 = 1;
+                    if (apart2) continue;
+                    if (clip_poly_cut(&poly[i], &poly[j], h) || clip_poly_cut(&poly[j], &poly[i], h)) { if (!hits) memcpy(hit, h, sizeof hit); hits++; }
+                }
+            if (!hits) continue;
+            counted++;
+            const unsigned ma = obj[a].model & 1023, mb = obj[b].model & 1023, lo = ma < mb ? ma : mb, hi = ma < mb ? mb : ma;
+            unsigned *sh = shown[(lo * 31 + hi) & 1023];
+            if (sh[0] != (lo << 16 | hi) + 1) { sh[0] = (lo << 16 | hi) + 1; sh[1] = 0; }
+            if (sh[1]++ < 4)
+                fprintf(stderr, "[clip] clock %llu models %u (%04X) and %u (%04X): %d polygon pairs cut, at %.0f %.0f %.0f, distance %.0f\n", clock, ma, obj[a].model, mb, obj[b].model, hits,
+                        hit[0], hit[1], hit[2], sqrt(hit[0] * hit[0] + hit[1] * hit[1] + hit[2] * hit[2]));
+        }
+    if (frames % 2000 == 1) fprintf(stderr, "[clip] %u frames audited, %llu cutting pairs\n", (frames + (unsigned)every - 1) / (unsigned)every, counted);
+}
+
 int remaster_live_exec(remaster_live *r, machine_t *m, unsigned k)
 {
     if (k == 0 && !rerun_extra_active()) {   /* the view matrix and attitude of this frame, for Stage 2 reprojection */
@@ -2883,6 +2973,7 @@ int remaster_live_exec(remaster_live *r, machine_t *m, unsigned k)
         if (r->hud_at < 0) r->hud_at = (long)r->frame.n;
     } else if (k == 2) {                                    /* the per-frame draw routine: the last frame is complete */
         rerun_prof_mark(1);
+        clip_audit(&r->frame, m->cpu.icount);
         r->nunits = 0; r->nair = 0; r->air_frame++;
         {   static int diag = -1;
             if (diag < 0) diag = getenv("F117_HUD_ORDER") != NULL;

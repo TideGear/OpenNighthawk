@@ -142,6 +142,7 @@ static cache_entry *lookup(remaster_scene *s, const uint8_t *bank_page, uint64_t
     return e->failed ? NULL : e;
 }
 
+typedef struct morph_tab morph_tab;
 typedef struct {
     const scene_mesh *mesh;
     const scene_geometry *geometry;
@@ -151,6 +152,9 @@ typedef struct {
     int added;
     int ok;
     uint32_t serial;
+    const morph_tab *morph;         /* the gear's and bay doors' in-between shapes, or NULL */
+    const int16_t *matrix;          /* the base part's matrix (for a panel's closed pose) */
+    double frac[2];                 /* how far into the shown stage: [0] the gear (setting 6), [1] the bay doors (setting 8); -1 none */
 } emit_ctx;
 
 static int grow(remaster_frame *f)
@@ -170,9 +174,11 @@ static void prim_capped(void)                /* a vertex left out by REMASTER_PR
     if (!said) { said = 1; fprintf(stderr, "[remaster] a face has more than %d vertices; the rest were left out (REMASTER_PRIM_VERTICES, remaster_scene.h)\n", REMASTER_PRIM_VERTICES); }
 }
 
+static F117_TLS unsigned g_emit_ids[REMASTER_PRIM_VERTICES];   /* the vertex each of the primitive being built came from */
 static void put_vertex(remaster_prim *p, const scene_geometry *g, unsigned id)
 {
     if (p->n >= REMASTER_PRIM_VERTICES) { prim_capped(); return; }
+    g_emit_ids[p->n] = id;
     p->v[p->n].x = g->camera[id][0];
     p->v[p->n].y = g->camera[id][1];
     p->v[p->n].z = g->camera[id][2];
@@ -218,6 +224,156 @@ static unsigned order_by_angle(const scene_mesh *mesh, const scene_geometry *g, 
 }
 
 F117_TLS int remaster_prim_source;     /* per thread: the copy thread places objects while the live frame adds its own */
+
+/* (Owner, 17 Dec: the gear and the bay doors should move smoothly.) The player's jet (STFLT.3DX) shows its gear and bay doors in stages the game
+ * steps a frame at a time: the gear [C09E] 0 to 3 (setting 6 = [C09E] - 1, VGAME DD31; faces guarded 1 half down, 2 down), the bay [9908] 0 to 2
+ * (setting 8, DE10; 1 half open, 2 open). The copy hands the stage as a continuous number (remaster_scene_set_morph); a stage in between is drawn as
+ * the next stage's polygons with each vertex part of the way from where it was. The gear is drawn whole and squashed toward the body's underside (the
+ * model's y = 0, the hinges): a vertex at depth y sits at depth y * s, s running from the stage before's depth over this stage's (0 for the first
+ * stage) to 1, so the legs shorten joined (matching polygons piece by piece pulled the strut and the leg apart). The bay doors: from the matching polygon of the stage before (the same number of
+ * vertices, the nearest by centre, aligned vertex to vertex by the least total distance), or, for the first stage and for a panel with no match (a
+ * gear door), from the body's underside straight above it (the model's y = 0, where the hinges are). F117_GEAR_SMOOTH=0: the game's stages. */
+enum { MORPH_MAX = 64 };
+struct morph_tab {
+    const scene_mesh *mesh;
+    int n;
+    double gear_ratio;              /* the half-down gear's depth below the hinges over the full-down gear's */
+    struct { uint16_t offset; uint8_t setting, expected, count, matched; uint8_t to[REMASTER_PRIM_VERTICES], from[REMASTER_PRIM_VERTICES]; } e[MORPH_MAX];
+};
+static unsigned chain_ids(const scene_mesh *m, const uint8_t *items, unsigned count, uint8_t *ids)
+{
+    if (!count) return 0;
+    unsigned n = 0, used = 1u, taken = 1, cur;
+    const scene_edge *e0 = &m->edge[items[0]];
+    ids[n++] = e0->a; ids[n++] = e0->b; cur = e0->b;
+    for (int progress = 1; progress && taken < count;) {
+        progress = 0;
+        for (unsigned k = 1; k < count; k++) {
+            if (used >> k & 1u) continue;
+            const scene_edge *e = &m->edge[items[k]];
+            if (e->a == cur) { if (n < REMASTER_PRIM_VERTICES) ids[n++] = e->b; cur = e->b; }
+            else if (e->b == cur) { if (n < REMASTER_PRIM_VERTICES) ids[n++] = e->a; cur = e->a; }
+            else continue;
+            used |= 1u << k; taken++; progress = 1;
+        }
+    }
+    if (taken < count) return 0;
+    if (n > 2 && ids[n - 1] == ids[0]) n--;
+    return n;
+}
+static double morph_d2(const scene_mesh *m, unsigned a, unsigned b)
+{
+    double d = 0.0;
+    for (int k = 0; k < 3; k++) { const double t = (double)m->vertex[a].xyz[k] - m->vertex[b].xyz[k]; d += t * t; }
+    return d;
+}
+static void morph_centre(const scene_mesh *m, const uint8_t *ids, unsigned n, double c[3])
+{
+    c[0] = c[1] = c[2] = 0.0;
+    for (unsigned i = 0; i < n; i++) for (int k = 0; k < 3; k++) c[k] += m->vertex[ids[i]].xyz[k] / (double)n;
+}
+static const morph_tab *morph_table(const scene_mesh *m)
+{
+    static F117_TLS morph_tab tab[8]; static F117_TLS unsigned next;
+    for (unsigned i = 0; i < 8; i++) if (tab[i].mesh == m) return tab[i].n ? &tab[i] : NULL;
+    morph_tab *t = &tab[next++ % 8];
+    memset(t, 0, sizeof *t);
+    t->mesh = m;
+    if (m->nparts > 1) return NULL;
+    /* every polygon command guarded by setting 6 or 8, in face order (the materials' own encoding: a guard, then the command it guards) */
+    for (unsigned f = 0; f < m->nfaces && t->n < MORPH_MAX; f++) {
+        unsigned at = m->face[f], guard_s = 255; int guard_e = 0;
+        for (int steps = 0; steps < 256 && at + 1 < SCENE_SEGMENT; steps++) {
+            const unsigned start = at;
+            const uint8_t op = m->bank[at++];
+            if (op == 255) break;
+            if (op & 128) { guard_s = op & 127u; guard_e = (int8_t)m->bank[at++]; continue; }
+            const unsigned count = op & 31u;
+            if (!count || at + count + 1 >= SCENE_SEGMENT) break;
+            const int polygon = !(op & 32) && !(op & 64);
+            const uint8_t *items = &m->bank[polygon ? at : at + 1];
+            if (polygon && (guard_s == 6 || guard_s == 8) && (guard_e == 1 || guard_e == 2) && t->n < MORPH_MAX) {
+                uint8_t ids[REMASTER_PRIM_VERTICES];
+                const unsigned n = chain_ids(m, items, count, ids);
+                if (n >= 3) {
+                    t->e[t->n].offset = (uint16_t)start; t->e[t->n].setting = (uint8_t)guard_s; t->e[t->n].expected = (uint8_t)guard_e;
+                    t->e[t->n].count = (uint8_t)n; memcpy(t->e[t->n].to, ids, n); t->n++;
+                }
+            }
+            at += count + 1;
+            guard_s = 255;
+        }
+    }
+    {   double deep[3] = { 0.0, 0.0, 0.0 };
+        for (int i = 0; i < t->n; i++) if (t->e[i].setting == 6)
+            for (unsigned k = 0; k < t->e[i].count; k++) { const double y = fabs((double)m->vertex[t->e[i].to[k]].xyz[1]); if (y > deep[t->e[i].expected]) deep[t->e[i].expected] = y; }
+        t->gear_ratio = deep[2] > 0.0 && deep[1] <= deep[2] ? deep[1] / deep[2] : 0.0;
+    }
+    /* a stage-2 polygon's match in stage 1: same setting, same vertex count, nearest centre, each stage-1 polygon used once */
+    uint8_t taken[MORPH_MAX] = { 0 };
+    for (int i = 0; i < t->n; i++) {
+        if (t->e[i].expected != 2) continue;
+        double ci[3]; morph_centre(m, t->e[i].to, t->e[i].count, ci);
+        int best = -1; double bd = 1e300;
+        for (int j = 0; j < t->n; j++) {
+            if (taken[j] || t->e[j].expected != 1 || t->e[j].setting != t->e[i].setting || t->e[j].count != t->e[i].count) continue;
+            double cj[3]; morph_centre(m, t->e[j].to, t->e[j].count, cj);
+            const double d = (ci[0] - cj[0]) * (ci[0] - cj[0]) + (ci[1] - cj[1]) * (ci[1] - cj[1]) + (ci[2] - cj[2]) * (ci[2] - cj[2]);
+            if (d < bd) { bd = d; best = j; }
+        }
+        if (best < 0) continue;
+        taken[best] = 1;
+        const unsigned n = t->e[i].count;
+        double bestsum = 1e300; int bs = 0, bdir = 1;
+        for (int dir = -1; dir <= 1; dir += 2)
+            for (unsigned sft = 0; sft < n; sft++) {
+                double sum = 0.0;
+                for (unsigned k = 0; k < n; k++) sum += sqrt(morph_d2(m, t->e[i].to[k], t->e[best].to[(sft + n + (unsigned)dir * k) % n]));
+                if (sum < bestsum) { bestsum = sum; bs = (int)sft; bdir = dir; }
+            }
+        for (unsigned k = 0; k < n; k++) t->e[i].from[k] = t->e[best].to[((unsigned)bs + n + (unsigned)bdir * k) % n];
+        t->e[i].matched = 1;
+    }
+    return t->n ? t : NULL;
+}
+/* the built polygon p (from command c) part of the way from its stage before */
+static void morph_apply(const emit_ctx *x, const scene_material *c, remaster_prim *p)
+{
+    const morph_tab *t = x->morph;
+    for (int i = 0; i < t->n; i++) {
+        if (t->e[i].offset != c->offset) continue;
+        const double f = x->frac[t->e[i].setting == 6 ? 0 : 1];
+        if (f < 0.0 || f >= 1.0 || p->n != t->e[i].count) return;
+        if (t->e[i].setting == 6) {                           /* the gear: every vertex slid toward the underside, so the legs stay joined */
+            const double r = t->e[i].expected == 2 ? t->gear_ratio : 0.0, keep = 1.0 - (r + (1.0 - r) * f);
+            for (unsigned k = 0; k < (unsigned)p->n; k++) {
+                const double y = x->mesh->vertex[g_emit_ids[k]].xyz[1];
+                p->v[k].x = (int32_t)llround(p->v[k].x - keep * y * x->matrix[3]);
+                p->v[k].y = (int32_t)llround(p->v[k].y - keep * y * x->matrix[4]);
+                p->v[k].z = (int32_t)llround(p->v[k].z - keep * y * x->matrix[5]);
+            }
+            return;
+        }
+        for (unsigned k = 0; k < (unsigned)p->n; k++) {
+            const unsigned id = g_emit_ids[k];
+            int32_t from[3];
+            unsigned src = 0; int found = 0;
+            if (t->e[i].matched) for (unsigned q = 0; q < t->e[i].count; q++) if (t->e[i].to[q] == id) { src = t->e[i].from[q]; found = 1; break; }
+            if (found && x->geometry->present[src]) for (int a = 0; a < 3; a++) from[a] = x->geometry->camera[src][a];
+            else {                                            /* straight above it on the underside: less its y through the matrix */
+                const int32_t y = x->mesh->vertex[id].xyz[1];
+                for (int a = 0; a < 3; a++) from[a] = (int32_t)((uint32_t)x->geometry->camera[id][a] - (uint32_t)(y * x->matrix[3 + a]));
+            }
+            const int32_t to[3] = { p->v[k].x, p->v[k].y, p->v[k].z };
+            p->v[k].x = (int32_t)llround(from[0] + f * ((double)to[0] - from[0]));
+            p->v[k].y = (int32_t)llround(from[1] + f * ((double)to[1] - from[1]));
+            p->v[k].z = (int32_t)llround(from[2] + f * ((double)to[2] - from[2]));
+        }
+        return;
+    }
+}
+static F117_TLS double g_morph_value[2] = { -1.0, -1.0 };
+void remaster_scene_set_morph(double gear, double bay) { g_morph_value[0] = gear; g_morph_value[1] = bay; }
 
 static void init_primitive(remaster_prim *p, const emit_ctx *x, const scene_material *c)
 {
@@ -305,6 +461,7 @@ static int emit(void *user, const scene_material *c)
             p->n--;                                           /* a closed chain repeats its first vertex */
     }
     if (c->kind == SCENE_POLYGON && p->n < 3) return 1;       /* a face needs three vertices: two are no polygon */
+    if (x->morph && c->kind == SCENE_POLYGON) morph_apply(x, c, p);
     x->f->n++;
     x->added++;
     return 1;
@@ -439,7 +596,22 @@ int remaster_scene_add_at(remaster_scene *s, const uint8_t *dsp, const uint8_t *
     }
     if (!scene_mesh_eval_offsets(mesh, &s->pose, &s->geometry, offsets)) return -1;
     const size_t frame_start = f->n;
-    emit_ctx ctx = { mesh, &s->geometry, f, model, dsp[0x48C4], 0, 1, s->serial };
+    emit_ctx ctx = { mesh, &s->geometry, f, model, dsp[0x48C4], 0, 1, s->serial, NULL, NULL, { -1.0, -1.0 } };
+    {   static int on = -1; if (on < 0) { const char *e = getenv("F117_GEAR_SMOOTH"); on = !(e && atoi(e) == 0); }
+        if (on && (g_morph_value[0] >= 0.0 || g_morph_value[1] >= 0.0) && (ctx.morph = morph_table(mesh)) != NULL) {
+            /* the stage the in-between value falls in is shown; a whole value is the game's own stage */
+            static const int setting[2] = { 6, 8 };
+            for (int w = 0; w < 2; w++) {
+                const double v = g_morph_value[w];
+                if (v <= 0.0 || v >= 2.0 || v == floor(v)) continue;
+                const int stage = v < 1.0 ? 1 : 2;
+                s->pose.setting[setting[w]] = (int16_t)stage;
+                ctx.frac[w] = v - (stage - 1);
+            }
+            ctx.matrix = s->pose.part[0].matrix;
+            if (ctx.frac[0] < 0.0 && ctx.frac[1] < 0.0) ctx.morph = NULL;
+        }
+    }
     if (!scene_mesh_materials(mesh, &s->pose, &s->geometry, emit, &ctx)) {
         f->n = frame_start;
         return -1;

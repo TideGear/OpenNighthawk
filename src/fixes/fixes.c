@@ -15,6 +15,7 @@
 #include "x86_sem.h"
 #include "weapon_sweep.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 /* The files the GOG and Steam releases ship (byte-identical): MicroProse's final 473.04 update. */
@@ -879,6 +880,63 @@ static int fix_q21_bracket_width(machine_t *m)
     return 1;
 }
 
+/* D105. The parked jets the game puts beside a field's runway end (VGAME
+ * 0x03F3B, in the per-frame world update: the field's position plus 0Ah map
+ * units east and ((field + slot) & 3) * 10h north, on the ground, marked busy so
+ * the approach traffic never takes them) land wherever that offset falls. At
+ * Siconella the nearer of the two stands nose-first inside the control
+ * tower's base (owner, 17 Dec 2026). The fix moves a jet parked on such a spot
+ * back along its fuselage, in the game's own state (map cell +2/+4 and fine
+ * position +8 to +0Eh of the unit, as the parking code derives it: cell << 5),
+ * so its drawing, its shadow and anything flown into it move together. The
+ * hook is the world update's entry (0x03ADA), every frame: parking runs later
+ * in that routine, so a jet re-parked when the nearest field changes is moved
+ * on the next frame. Only a unit on the ground, marked parked (+18h bit 1),
+ * exactly on a listed spot, is moved; moved, it is off the spot. */
+static const struct { uint16_t x, y; int16_t dx, dy; } D105_SPOTS[] = {
+    { 0x784A, 0x1E60, 0, 3 },      /* Libya, Siconella: the jet by the tower, 96 scene units back */
+    { 0x68CA, 0x5CE0, 0, -4 },     /* Persian Gulf: its tail stood out of the shelter's back wall */
+    { 0x0D4A, 0x5AE0, 0, -4 },     /* Central Europe: its wing inside the long building */
+};
+static int fix_d105_spots(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t ds = c->seg[S_DS];
+    const uint16_t n = seg_read16(c, ds, 0xDEFC);
+    /* tuning only: F117_D105_TRY=X:Y:DX:DY (hex cells, decimal shift) replaces the table; F117_D105_HEADING=H sets every parked jet's heading */
+    static int tinit; static int try_on, heading_on; static unsigned tx, ty; static int tdx, tdy; static unsigned th;
+    if (!tinit) {
+        tinit = 1;
+        const char *e = getenv("F117_D105_TRY"); if (e && sscanf(e, "%x:%x:%d:%d", &tx, &ty, &tdx, &tdy) == 4) try_on = 1;
+        const char *h = getenv("F117_D105_HEADING"); if (h && sscanf(h, "%x", &th) == 1) heading_on = 1;
+    }
+    for (uint16_t u = 0; u < n && u < 64; u++) {
+        const uint16_t at = (uint16_t)(0xC16A + 0x24 * u);
+        if (!(seg_read16(c, ds, (uint16_t)(at + 0x18)) & 2) || seg_read16(c, ds, (uint16_t)(at + 6))) continue;
+        const uint16_t x = seg_read16(c, ds, (uint16_t)(at + 2)), y = seg_read16(c, ds, (uint16_t)(at + 4));
+        {   static int dlog = -1; static uint16_t seen[64][2];      /* F117_D105_LOG=1 (diagnostic): each parked unit's cell as it changes */
+            if (dlog < 0) dlog = getenv("F117_D105_LOG") != NULL;
+            if (dlog && (seen[u][0] != x || seen[u][1] != y)) { seen[u][0] = x; seen[u][1] = y; fprintf(stderr, "[d105] clock %llu unit %u parked at %04X %04X heading %04X model %u\n", (unsigned long long)c->icount, u, x, y, seg_read16(c, ds, (uint16_t)(at + 0x10)), seg_read16(c, ds, (uint16_t)(at + 0x16))); }
+        }
+        if (heading_on) seg_write16(c, ds, (uint16_t)(at + 0x10), (uint16_t)th);
+        for (unsigned s = 0; s < (try_on ? 1u : sizeof D105_SPOTS / sizeof D105_SPOTS[0]); s++) {
+            const unsigned sx = try_on ? tx : D105_SPOTS[s].x, sy = try_on ? ty : D105_SPOTS[s].y;
+            const int dx = try_on ? tdx : D105_SPOTS[s].dx, dy = try_on ? tdy : D105_SPOTS[s].dy;
+            if (x != sx || y != sy) continue;
+            const uint16_t nx = (uint16_t)(x + dx), ny = (uint16_t)(y + dy);
+            const uint32_t fx = (uint32_t)nx << 5, fy = (uint32_t)ny << 5;
+            seg_write16(c, ds, (uint16_t)(at + 2), nx);
+            seg_write16(c, ds, (uint16_t)(at + 4), ny);
+            seg_write16(c, ds, (uint16_t)(at + 8), (uint16_t)fx);
+            seg_write16(c, ds, (uint16_t)(at + 0x0A), (uint16_t)(fx >> 16));
+            seg_write16(c, ds, (uint16_t)(at + 0x0C), (uint16_t)fy);
+            seg_write16(c, ds, (uint16_t)(at + 0x0E), (uint16_t)(fy >> 16));
+            break;
+        }
+    }
+    return 0;
+}
+
 /* Q22. START's armoury shortage (0x00E23) draws random entries r of the
  * 16-byte table at 01C4h until rnd(5) of them are marked; refusing entry r
  * is meant to need its substitute weapon (the table's byte) still available.
@@ -1049,6 +1107,7 @@ static const recomp_override OVERRIDES[] = {
     { "Q4", "VGAME.EXE", VGAME_47304, 0x1058, 0x0D3C, fix_q4_low, "joystick scaling survives a zero low span" },
     { "Q4", "VGAME.EXE", VGAME_47304, 0x1058, 0x0D67, fix_q4_high, "joystick scaling survives a zero high span" },
     { "Q22", "START.EXE", START_47304, 0x0000, 0x0E71, fix_q22_self_check, "armoury shortage does not count an entry twice" },
+    { "D105", "VGAME.EXE", VGAME_47304, 0x0000, 0x3ADA, fix_d105_spots, "a jet parked on a spot inside a building is moved clear" },
     { "Q21", "VGAME.EXE", VGAME_47304, 0x0000, 0xAE9F, fix_q21_bracket_width, "steering bracket keeps its width when banked 45 degrees or more" },
     { "Q13a", "VGAME.EXE", VGAME_47304, 0x0000, 0x5594, fix_q13a_sensorless, "a sensorless unit reports itself far away" },
     { "Q20", "START.EXE", START_47304, 0x0000, 0x11D1, fix_q20_popup, "briefing popup is left to the hover hook" },
@@ -1134,6 +1193,7 @@ static const struct { const char *id, *what; } FIXES[] = {
     { "Q17", "pitch-ladder labels past 90 degrees mirror inside the table instead of reading past it" },
     { "Q15", "AdLib noise take-over on generator B tests B's own count, not A's" },
     { "Q16", "MT-32 volume and pan modulation saturate at 0 and 7Fh instead of running into status bytes" },
+    { "D105", "a jet parked at a runway end stands clear of the buildings instead of nose-first inside the Siconella tower's base" },
     { "D104", "the PC speaker's engine note follows the airspeed and stops at a standstill" },
     { "Q14", "an overdue objective shows \"Time expired\" instead of the stale deadline" },
     { "Q12", "the cannon's ground test is given the unit it hit, not a stale stack word" },

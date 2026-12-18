@@ -76,6 +76,7 @@ Status values:
 | D35 | Closed: not reproduced | DOS startup | Historical fast-machine startup failure; cause unconfirmed | - |
 | D36 | Closed: not reproduced | RSOUND.117 / Roland | Historical missing engine sound; not reproduced on available MT-32 ROMs | - |
 | D104 | Confirmed | ISOUND.117 | The PC speaker's engine note ignores the airspeed | `--fix D104` |
+| D105 | Confirmed | VGAME | Jets parked at a runway end can stand inside a building (Libya, Persian Gulf, Central Europe) | `--fix D105` |
 | Q7 | Confirmed | VGAME | Zoomed views use the frustum limit instead of object distance for detail and far clipping | `--fix Q7` |
 | Q11 | Retired (1 Nov 2026): not a defect | VGAME | Model range checks keep the low word of 32-bit offsets; the original relies on it for the two jets parked beside the Siconella tower | - (see Closed) |
 | Q12 | Confirmed | VGAME | The cannon's ground test is called with no argument and reads a stale stack word instead of the unit hit | `--fix Q12` |
@@ -660,6 +661,25 @@ Status values:
 - **Checked.** `check_d104` (fix off and on, both engines, whole and single-step): 80 runs, 0 failures. In a flight at five
   clocks the driver's word is 0, 0, 43, 176 and 289 with the fix, equal to the airspeed sent, against 23 throughout without it.
   Rendered at a standstill, the original whistles and the fixed driver is silent. Not yet listened to.
+
+### D105. Jets parked at a runway end can stand inside a building
+
+- **The original.** The per-frame world update (VGAME `0x03ADA`) parks two jets near the nearest field (`0x03F3B`): map cell = the
+  field's position (`[B2D0]`, `[B2D2]`) plus 0Ah east and `((field + slot) & 3) << 4` north, height 0, marked busy (`+18h` bit 1) so
+  approach traffic never takes them, fine position = cell << 5, heading a random 0 to 90 degrees each mission. Nothing checks what
+  stands on that spot.
+- **Seen.** A clipping audit of the Remastered scene (`F117_CLIP_AUDIT`, triangle-against-triangle cuts between objects' polygons) over
+  nine theatres' recorded routes found three: Libya's Siconella jet nose-first in the tower's base (owner, 17 Dec 2026, R111), a
+  Persian Gulf jet's tail through the back of a shelter, and a Central Europe jet's wing in a long building. The other pairs it
+  reported are distant terrain overlapping itself (Central America) and one frame of an aircraft passing a ship 140 million units away
+  (Korea); North Cape, Kuwait, Vietnam and Middle East had none.
+- **Fix.** `--fix D105` (on in normal play) hooks the world update's entry and moves a parked jet standing on one of three listed
+  cells, in the game's own state (map cell and fine position), so its drawing, shadow and collisions move together: Libya `784A:1E60`
+  3 cells north, Persian Gulf `68CA:5CE0` and Central Europe `0D4A:5AE0` 4 cells south.
+- **Checked.** The audit at headings 0000, C000, D000, E000 and F000 (forced with `F117_D105_HEADING`, which covers the random range):
+  every moved jet cuts nothing, where unmoved the Persian Gulf and Central Europe jets cut at four of the five and Libya's at its
+  mission heading. Central America's parked jets cut nothing at any of them. Tuning switches: `F117_D105_TRY=X:Y:DX:DY`,
+  `F117_D105_HEADING=H`, `F117_D105_LOG=1`.
 
 ### D36. Later MT-32s play no engine sound (reported)
 

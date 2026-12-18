@@ -1,6 +1,7 @@
 /* rerun.c - see rerun.h. */
 #include "rerun.h"
 #include "remaster_live.h"
+#include "remaster_scene.h"
 #include "drawlist.h"
 #include "map_marks.h"
 #include "tls.h"
@@ -322,10 +323,30 @@ static void nudge_projectile(uint8_t *dst, uint16_t ds, uint16_t at,
 static F117_TLS double g_eye_frac[3];
 void rerun_eye_frac(double frac[3]) { frac[0] = g_eye_frac[0]; frac[1] = g_eye_frac[1]; frac[2] = g_eye_frac[2]; }
 static double frac_of(int32_t d, double t) { return d * t - lerp_i(d, t); }
+/* The copy's place between its two steps (0 for a copy not moved), for what grows in stages rather than moving: a smoke puff's size. */
+static F117_TLS double g_nudge_t;
+/* (Owner, 17 Dec: puff size should grow smoothly.) A puff's age goes up by one every eighth frame (frame_trail, VGAME 48B8: when [3D8E] & 7 is 0, before the
+ * frame count goes up), and its size is 1/2, 5/8, 3/4, 7/8 and then all of 256 / |[DEBE]| for ages 0 to 4. The age as a continuous number: the frames since the
+ * last ageing ((counter - 1) & 7 after the step) and the copy's part of the next, in eighths, so the size grows through each stage instead of jumping at its
+ * start; the game's own size at each ageing frame. F117_PUFF_GROW=0: the game's stages. */
+static double puff_age(const machine_t *m, uint16_t ds, int age)
+{
+    static int on = -1; if (on < 0) { const char *e = getenv("F117_PUFF_GROW"); on = !(e && atoi(e) == 0); }
+    if (age < 0) return 0.0;
+    if (!on || age >= 4) return age > 4 ? 4.0 : (double)age;
+    const double a = age + (((rd16(m->mem, ds, 0x3D8E) - 1u) & 7u) + g_nudge_t) / 8.0;
+    return a > 4.0 ? 4.0 : a;
+}
+static double puff_scale(double age) { return 0.5 + 0.125 * age; }   /* 1/2 at age 0 to all of it at 4, an eighth an age: the game's table f[] */
 
 static void nudge(uint8_t *dst, uint16_t ds, const uint8_t *amem, const uint8_t *bmem, uint16_t bds, double t)
 {
     for (int i = 0; i < RERUN_PROJECTILE_COUNT; i++) g_proj_exact[i].valid = 0;
+    g_nudge_t = t;
+    {   /* the gear's and bay doors' stages between the two steps (remaster_scene.c, morph_apply); -1 where they do not change */
+        const int ga = (int16_t)rd16(amem, ds, 0xC09E), gb = (int16_t)rd16(bmem, bds, 0xC09E), ba = (int16_t)rd16(amem, ds, 0x9908), bb = (int16_t)rd16(bmem, bds, 0x9908);
+        remaster_scene_set_morph(ga != gb ? (ga - 1) + t * (gb - ga) : -1.0, ba != bb ? ba + t * (bb - ba) : -1.0);
+    }
     {   static int on = -1; if (on < 0) { const char *e = getenv("F117_EYE_FRAC"); on = !(e && atoi(e) == 0); }   /* F117_EYE_FRAC=0: whole units, as before */
         if (on) {
             g_eye_frac[0] = frac_of((int32_t)(rd32(bmem, bds, 0xBA3C) - rd32(amem, ds, 0xBA3C)), t);
@@ -518,7 +539,7 @@ int rerun_draw_projectiles(const rerun_snap *a, const rerun_snap *b, double t,
     /* the pass draws a model; the sound driver's timer interrupt took about 90% of its 221,000 instructions (sampled 26 Nov: segments 291E and 087B), and nothing it does is drawn */
     copy.pic_imr = 0xFF;
     copy.irq0_next = ~0ull;
-    g_eye_frac[0] = g_eye_frac[1] = g_eye_frac[2] = 0;
+    g_eye_frac[0] = g_eye_frac[1] = g_eye_frac[2] = 0; g_nudge_t = 0; remaster_scene_set_morph(-1.0, -1.0);
     if (b && b->valid && t > 0)
         nudge(mem, ds, a->mem, b->mem, b->m.cpu.seg[S_DS], t > 1 ? 1 : t);
     for (unsigned slot = 0; slot < RERUN_PROJECTILE_COUNT; slot++) {
@@ -2157,8 +2178,7 @@ static void wide_puff_far(machine_t *m, uint16_t ds, int64_t z, int64_t x, int64
 {
     if (!g_collector.overlay_rect || z >= 0 || kind >= 8) return;
     const double depth = -(double)(z >> 3);                         /* |[DEBE]| >= 256 here */
-    static const double f[5] = { 0.5, 0.625, 0.75, 0.875, 1.0 };
-    const double size = 256.0 / depth * f[age < 0 ? 0 : age > 4 ? 4 : age];
+    const double size = 256.0 / depth * puff_scale(puff_age(m, ds, age));
     const int64_t px = (x * 256) / z + 0xA0;
     const int16_t q = (int16_t)((y * 256) / z);
     int py = q - (int16_t)(q >> 2);
@@ -2699,8 +2719,7 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
             if (ret == 0x9A04 && debe > -256.0) {
                 const uint16_t si = m->cpu.r[R_SI];
                 const int age = (int16_t)rd16(m->mem, ds, (uint16_t)(si + 0x3A0E));
-                static const double f[5] = { 0.5, 0.625, 0.75, 0.875, 1.0 };
-                const double size = 256.0 / -debe * f[age < 0 ? 0 : age > 4 ? 4 : age], t = size * 0.75;
+                const double size = 256.0 / -debe * puff_scale(puff_age(m, ds, age)), t = size * 0.75;
                 wide_sprite_fine(m, ds, fx - 0.5 - size / 2.0, fy - 0.5 - t / 2.0, size, t, (unsigned)((age & 14) >> 1) & 7u, 0x9208, 8, -(int)(-g_fine_z / 2.0 > 2147483647.0 ? 2147483647.0 : -g_fine_z / 2.0));
                 point_behind_eye(m, ds, ss, sp);
                 return;
@@ -3492,7 +3511,7 @@ int rerun_begin(const rerun_snap *a, const rerun_snap *b, double t, rerun_list *
     }
     const uint16_t ds = s->cpu.seg[S_DS];
     for (int i = 0; i < RERUN_PROJECTILE_COUNT; i++) g_proj_exact[i].valid = 0;   /* only a reposed copy has exact positions */
-    g_eye_frac[0] = g_eye_frac[1] = g_eye_frac[2] = 0;
+    g_eye_frac[0] = g_eye_frac[1] = g_eye_frac[2] = 0; g_nudge_t = 0; remaster_scene_set_morph(-1.0, -1.0);
     if (b && b->valid && t > 0) nudge(g_copy_mem, ds, a->mem, b->mem, b->m.cpu.seg[S_DS], t > 1 ? 1 : t);
     {   /* F117_TURN_VIEW=N (diagnostic, the turned-view reference, docs/wide-margin-audit.md): the copy's pilot turned by N units of the game's angle
          * (65536 = 360 degrees) before the frame is drawn. The forward view's heading is [2DEE] (matched.c, compose_forward: [E478] = [2DEE], the view
@@ -3501,6 +3520,18 @@ int rerun_begin(const rerun_snap *a, const rerun_snap *b, double t, rerun_list *
         static int turn = -99999;
         if (turn == -99999) { const char *e = getenv("F117_TURN_VIEW"); turn = e ? atoi(e) : 0; }
         if (turn) wr16(g_copy_mem, ds, 0x2DEE, (uint16_t)(rd16(g_copy_mem, ds, 0x2DEE) + (unsigned)turn));
+        /* F117_EYE_SHIFT=DX,DN,DH[,PITCH] (diagnostic, the clipping audit's look from elsewhere): the copy's eye moved DX scene units east ([BA3C]),
+         * DN north ([C056] down), DH up ([2DF4]), and pitched by PITCH ([2DF0]); thrown away with the copy */
+        static int shift_init; static int sh[4];
+        if (!shift_init) { shift_init = 1; const char *e = getenv("F117_EYE_SHIFT"); if (e) sscanf(e, "%d,%d,%d,%d", &sh[0], &sh[1], &sh[2], &sh[3]); }
+        if (sh[0] || sh[1] || sh[2] || sh[3]) {
+            const uint32_t x = (uint32_t)(rd16(g_copy_mem, ds, 0xBA3C) | (uint32_t)rd16(g_copy_mem, ds, 0xBA3E) << 16) + (uint32_t)sh[0];
+            const uint32_t y = (uint32_t)(rd16(g_copy_mem, ds, 0xC056) | (uint32_t)rd16(g_copy_mem, ds, 0xC058) << 16) - (uint32_t)sh[1];
+            wr16(g_copy_mem, ds, 0xBA3C, (uint16_t)x); wr16(g_copy_mem, ds, 0xBA3E, (uint16_t)(x >> 16));
+            wr16(g_copy_mem, ds, 0xC056, (uint16_t)y); wr16(g_copy_mem, ds, 0xC058, (uint16_t)(y >> 16));
+            wr16(g_copy_mem, ds, 0x2DF4, (uint16_t)(rd16(g_copy_mem, ds, 0x2DF4) + (unsigned)sh[2]));
+            wr16(g_copy_mem, ds, 0x2DF0, (uint16_t)(rd16(g_copy_mem, ds, 0x2DF0) + (unsigned)sh[3]));
+        }
     }
     {
         static int env = -2;
