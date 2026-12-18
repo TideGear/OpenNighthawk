@@ -3,41 +3,44 @@
 ## Current state, 18 December 2026 (read first)
 
 **Limit this file to 10,000 characters** (`py tools/progress.py --title` warns). This section is the only current one: replace it, do not
-stack another above it. Older text stays in git: `git log -p -- handoff.md docs/archive`.
+stack another above it.
 
 Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it. **Phase 2 is complete** (P1, P2v4 100.00%;
 `docs/p2v4-failures.tsv`); a fixture-only matched byte needs a reason in `docs/reference-reviewed.tsv`.
 
 **Released** `v2026.12.17` (`c01869e1`). 4K/60 held on all eight flights on 17 Dec (`private/release60_1217.py`, 59.94-60.03 fps, p90 about 17.2 ms).
-4K/120: hidden sweep fine, never seen on a 120 Hz display; High-refresh stays Off ([plan](docs/r101-120-plan.md)).
+4K/120 never seen on a 120 Hz display; High-refresh Off ([plan](docs/r101-120-plan.md)).
 
 **D105 now covers 21 parking spots in five theatres** (18 Dec, gate `d105b`: everything passed except host `hangar-lights-and-flags`,
 cream 70% against 75%, in a flight whose fix header has no D105; rerun alone it passed 12/12, `private/step6/d105b/host2.txt`). `docs/bugs.md#d105`, R111/R112.
 Static audit `private/audit105.c` (dumps `D:/F117A-Scratch-Files/static/dumps/*.bin`, DS 37BC): 21 of 116 land spots clip. Pictures: `ONShots/20261218-011637-d105-parked-jets-before-after` (42 pairs; staging camera
 `private/a105/cam.c`, render copy only; `stage.py`, `pickframes.py`, `export.py`; camera values lost).
-Proof: nine routes `--fix none` against `D105` give identical saves and exit clocks; mid-flight dumps differ only in parked units and draw
-scratch, but Central Europe runs about 0.1% faster (cheaper draw).
+Proof: nine routes off/on: identical saves and exit clocks; Central Europe runs about 0.1% faster (cheaper draw).
 
 **Next (owner approved, 18 Dec 01:42): centre the shelter jets.** Every shelter spot (KU 4, ME 3, PG 7) lies on the
 shelter's open end, 64 units west of its centre line; random headings put a wing through the wall. `private/a105/fixes_shelter_centred.c`
 is `src/fixes/fixes.c` with those 14 spots at +2,0 and heading 0 (nose out, front half outside; a `heading` column, -1 keeps the roll).
-`private/a105/shelter.c` (`shelter.exe DUMP`; `m ID SCALE` dumps a model) finds 0 cuts and at least 42 units side room (90 in Kuwait).
-Not built or gated. Copy it in, build, rebuild `cam11` (`cam.cmd`; `AFTER_DX=2 AFTER_DY=0 AFTER_H=0`), retake the 14 pairs, rerun the
-nine-route comparison, gate, then `presentation_check.py --mode rerun` (`--baseline-runs D:/F117A-Scratch-Files/r101-default-routes1212/runs`).
+`private/a105/shelter.c` (`shelter.exe DUMP`; `m ID SCALE` dumps a model) finds 0 cuts, at least 42 units side room (90 in Kuwait).
+Built at 02:00 (build/ holds it; rebuild after copying it in again): nine routes off/on, `D:/F117A-Scratch-Files/d105cmp3`, all saves
+identical, exit clocks equal but Kuwait's limit stop 9 instructions apart; mid-flight dumps differ in parked units, player and traffic
+positions (timing: the jet drawn nose-out costs different time per frame, as a slightly faster PC). Not gated. Still to do: pictures
+(`cam11`: `AFTER_DX=2 AFTER_DY=0 AFTER_H=0`; Kuwait is at night; CE framing yaw 16384 dist 300 high 300 pitch 56500;
+sheets `D:/F117A-Scratch-Files/tmp/mv/sheet.py TAG FRAMES OUT [crop]`),
+gate, `presentation_check.py --mode rerun`, docs, commit.
 
 **Owner waiting on:**
-1. **Parked-jet shadow** (owner, 18 Dec): dark nose spikes above and below the jet's nose, "a shadow hovering above". Matched code (~34950-34985): the aircraft loop draws shadow model 4 (a flat generic jet outline, 88 by 128) at height 0 (128 on a
-   ground tile) from 9CA5, then the jet at height C170-16 from 9B0E; Remastered takes both at `remaster_live.c` k==4 (~2862). Stage one
-   view with `presentation = original` (`D:/F117A-Scratch-Files/tmp/mv/original.ini`) and with Remastered, compare, then fix whichever
-   is wrong (Remastered: the jet must cover its shadow as in the Original) with pictures from several angles.
+1. **Parked-jet shadow: asked the owner A (leave, original) or B (optional fix: no generic shadow under aircraft on the ground).**
+   Two shadows by the original's design: aircraft below 999 at detail 0 get flat generic model 4 (page 0, class 03, 88 wide) at height 0
+   (9CA5); jet model 3 (class 83, painted later) has five flat faces of its own at y -16 and is placed at C170-16. Two outlines at two
+   heights read as a shadow above and one below; Remastered treats model 4 as ground (`remaster_scene.c` ~654). Owner 02:07: "absolutely
+   looks like a shadow above the plane".
 2. **Explosions:** fine dither or true blend? Ask again.
 3. **Scenery-on-scenery overlaps** (not examined, no jet involved): Central America `13E`/`14D` 231 times, Persian Gulf `13F`/`128` 96,
    Korea `103`/`163` 17, one or two elsewhere (`sc_*.txt` beside the dumps). Pictures before deciding.
-4. **Do ships or ground vehicles move?** Not yet known; check matched code (Kuwait's mid-flight unit table has 11 slots).
-5. Bay-door blend (R113) unseen in a picture.
+4. **Do ships or ground vehicles move?** Unknown; check matched code.
+5. Bay-door blend (R113) unseen.
 
-**Open reviews:** S8 source sliders (owner's ear), R94 hardware, R95 reporter, R97 owner check, R98 listening. Hardware-path changes
-also need `pixcmp.py` (guards pin that path off).
+**Open reviews:** S8, R94, R95, R97, R98. Hardware-path changes also need `pixcmp.py`.
 
 **Measuring traps:** pictures before "replay seek done" are inline copies; test exes need every `*.dxil` beside them; never `start /wait` from Git Bash; ask before any visible run; no game runs during a gate.
 
