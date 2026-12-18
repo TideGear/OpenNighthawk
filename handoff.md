@@ -1,6 +1,6 @@
 # Handoff
 
-## Current state, 17 December 2026 (read first)
+## Current state, 18 December 2026 (read first)
 
 **Limit this file to 10,000 characters** (`py tools/progress.py --title` warns). This section is the only current one: replace it, do not
 stack another above it. Older text stays in git: `git log -p -- handoff.md docs/archive`.
@@ -11,39 +11,38 @@ Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it
 **Released** `v2026.12.17` (`c01869e1`). 4K/60 held on all eight flights on 17 Dec (`private/release60_1217.py`, 59.94-60.03 fps, p90 about 17.2 ms).
 4K/120: hidden sweep fine, never seen on a 120 Hz display; High-refresh stays Off ([plan](docs/r101-120-plan.md)).
 
-**First:** `presentation_check.py --mode rerun` was still running at commit (owner's call); read `D:/F117A-Scratch-Files/r108/pc_r111.txt`
-(all exact expected but puff and gear routes; explain any others).
+**D105 now covers 21 parking spots in five theatres** (18 Dec, gate `d105b`: everything passed except host `hangar-lights-and-flags`,
+cream 70% against 75%, in a flight whose fix header has no D105; rerun alone it passed 12/12, `private/step6/d105b/host2.txt`). `docs/bugs.md#d105`, R111/R112.
+Static audit `private/audit105.c` (dumps `D:/F117A-Scratch-Files/static/dumps/*.bin`, DS 37BC): 21 of 116 land spots clip. Pictures: `ONShots/20261218-011637-d105-parked-jets-before-after` (42 pairs; staging camera
+`private/a105/cam.c`, render copy only; `stage.py`, `pickframes.py`, `export.py`; camera values lost).
+Proof: nine routes `--fix none` against `D105` give identical saves and exit clocks; mid-flight dumps differ only in parked units and draw
+scratch, but Central Europe runs about 0.1% faster (cheaper draw).
 
-**Committed 17 Dec night (gate `r111` GATE-PASS):** R113 smoothing (puffs grow every picture, `F117_PUFF_GROW=0`; gear legs shorten
-toward the underside, `F117_GEAR_SMOOTH=0`; bay doors blend panel to panel, not yet seen in a picture; blinking lights stay stepped,
-owner's rule). D105 (on by default): three parked jets moved off buildings (Libya tower base, Persian Gulf shelter, Central Europe
-long building); `docs/bugs.md#d105`. With D105 off and on, three routes' saved rosters are byte-identical and end on the same clock.
-Diagnostics: `F117_CLIP_AUDIT=N` (polygon cuts between objects), `F117_EYE_SHIFT=DX,DN,DH[,PITCH]`, `F117_D105_TRY/HEADING/LOG`.
+**Next (owner approved, 18 Dec 01:42): centre the shelter jets.** Every shelter spot (KU 4, ME 3, PG 7) lies on the
+shelter's open end, 64 units west of its centre line; random headings put a wing through the wall. `private/a105/fixes_shelter_centred.c`
+is `src/fixes/fixes.c` with those 14 spots at +2,0 and heading 0 (nose out, front half outside; a `heading` column, -1 keeps the roll).
+`private/a105/shelter.c` (`shelter.exe DUMP`; `m ID SCALE` dumps a model) finds 0 cuts and at least 42 units side room (90 in Kuwait).
+Not built or gated. Copy it in, build, rebuild `cam11` (`cam.cmd`; `AFTER_DX=2 AFTER_DY=0 AFTER_H=0`), retake the 14 pairs, rerun the
+nine-route comparison, gate, then `presentation_check.py --mode rerun` (`--baseline-runs D:/F117A-Scratch-Files/r101-default-routes1212/runs`).
 
-**Owner waiting on (17 Dec, in order):**
-1. **Explosions:** fine dither or true blend? Not asked again since; ask.
-2. **D105 proof:** clear before/after pictures from proper angles of every moved jet (mission heading and worst heading), the gap to
-   the building (the owner: nose right against the wall looks weird), no jet on a runway/taxiway. Parked jets are real air units
-   (lockable, hittable, on the F3 map, kills count); they never fly (bit 0 clear; patrols skip the last four slots) and nothing
-   collides with aircraft. Tell the owner this was corrected from "inert".
-3. **Static clipping audit** (owner: "You can't read the code and map files?"): the flight audit saw one field per theatre. Started:
-   `D:/F117A-Scratch-Files/static/dumps/*.bin` (1 MB memory dumps of all nine theatres just after 3D starts; VGAME DS is `37BC`).
-   Plan, all read from matched code: tile map `0871` (L4 `B03C` 8 wide, +2; L3 `9F98` 16 wide; L2/L1/L0 4x4 blocks of the parent tile
-   at `9D40`/`9B38`/`9934`); entries `[E330+2(32L+t)]`, count `[061E+...]`, seven bytes x,y,z,type; world = (cell*4096+2048+e) * 4^(L-1);
-   model word `[0510+2(type&7F)]` (page<<8|model), bank `[B78A+2*page]`, class `[[0A60+2*page]+model]` bit 7 = flat. Parked jets:
-   fields with `B2D6&0201` and `B2D7&5`, spot x+0Ah, y+((field+slot)&3)<<4 (slots 3,4), heading 0..-4000h, model `[300E+2(type*16)]`
-   (type 0Ah/0Bh). Axes: model x east, y up, z = -north. Write a C tool on `scene_mesh.c`; it must first reproduce the known cuts
-   (PG `68CA:5CE0` clean at 0000, cut at F000-C000) before it is trusted; then add every new spot to D105 with pictures.
-4. Then gate, commit, push, ONTests, report.
+**Owner waiting on:**
+1. **Parked-jet shadow** (owner, 18 Dec): dark nose spikes above and below the jet's nose, "a shadow hovering above". Matched code (~34950-34985): the aircraft loop draws shadow model 4 (a flat generic jet outline, 88 by 128) at height 0 (128 on a
+   ground tile) from 9CA5, then the jet at height C170-16 from 9B0E; Remastered takes both at `remaster_live.c` k==4 (~2862). Stage one
+   view with `presentation = original` (`D:/F117A-Scratch-Files/tmp/mv/original.ini`) and with Remastered, compare, then fix whichever
+   is wrong (Remastered: the jet must cover its shadow as in the Original) with pictures from several angles.
+2. **Explosions:** fine dither or true blend? Ask again.
+3. **Scenery-on-scenery overlaps** (not examined, no jet involved): Central America `13E`/`14D` 231 times, Persian Gulf `13F`/`128` 96,
+   Korea `103`/`163` 17, one or two elsewhere (`sc_*.txt` beside the dumps). Pictures before deciding.
+4. **Do ships or ground vehicles move?** Not yet known; check matched code (Kuwait's mid-flight unit table has 11 slots).
+5. Bay-door blend (R113) unseen in a picture.
 
 **Open reviews:** S8 source sliders (owner's ear), R94 hardware, R95 reporter, R97 owner check, R98 listening. Hardware-path changes
 also need `pixcmp.py` (guards pin that path off).
 
-**Measuring traps:** pictures before "replay seek done" are inline copies; test exes need every `*.dxil` beside them; a run's first 2 s
-differ run to run; never `start /wait` from Git Bash; ask before any visible run; no game runs during a gate.
+**Measuring traps:** pictures before "replay seek done" are inline copies; test exes need every `*.dxil` beside them; never `start /wait` from Git Bash; ask before any visible run; no game runs during a gate.
 
 **Baselines.** `dd47aec12ff0547b` is the required hash at 4.8 G (`guards.sh statehash`). Gate: `private/step6/gate.sh NAME` (26 min;
-latest `r111`). Adding a fix override changes generated code: regenerate (`D:/F117A-Scratch-Files/r108/regen.py`) before building.
+latest `d105b`). Adding a fix override changes generated code: regenerate (`D:/F117A-Scratch-Files/r108/regen.py`) before building.
 Run bash scripts with `C:/Program Files/Git/bin/bash.exe` (never WSL). Temp files: `D:/F117A-Scratch-Files/tmp` (owner).
 
 **Hardware drawing is the default** (owner, 3 Dec); `F117_HW_RASTER=0` turns it off and the guards pin it off (exact compositor).

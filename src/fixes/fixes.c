@@ -886,17 +886,44 @@ static int fix_q21_bracket_width(machine_t *m)
  * the approach traffic never takes them) land wherever that offset falls. At
  * Siconella the nearer of the two stands nose-first inside the control
  * tower's base (owner, 17 Dec 2026). The fix moves a jet parked on such a spot
- * back along its fuselage, in the game's own state (map cell +2/+4 and fine
+ * clear of the building, in the game's own state (map cell +2/+4 and fine
  * position +8 to +0Eh of the unit, as the parking code derives it: cell << 5),
- * so its drawing, its shadow and anything flown into it move together. The
+ * so its drawing, shadow and target position move together. The
  * hook is the world update's entry (0x03ADA), every frame: parking runs later
  * in that routine, so a jet re-parked when the nearest field changes is moved
  * on the next frame. Only a unit on the ground, marked parked (+18h bit 1),
  * exactly on a listed spot, is moved; moved, it is off the spot. */
+/* Conservative horizontal clearances subtract a 61-unit radius around the
+ * parked jet from the distance to the nearest building's bounding box.
+ * Three or four cells east clears the tower bases. Shelters also need a move south
+ * to clear the row of buildings and the taxiway. */
 static const struct { uint16_t x, y; int16_t dx, dy; } D105_SPOTS[] = {
-    { 0x784A, 0x1E60, 0, 3 },      /* Libya, Siconella: the jet by the tower, 96 scene units back */
-    { 0x68CA, 0x5CE0, 0, -4 },     /* Persian Gulf: its tail stood out of the shelter's back wall */
-    { 0x0D4A, 0x5AE0, 0, -4 },     /* Central Europe: its wing inside the long building */
+    /* Central Europe, at least 51 scene units clear */
+    { 0x0F4A, 0x12E0, 3, 0 },
+    { 0x0F4A, 0x22E0, 3, 0 },
+    { 0x0D4A, 0x52E0, 3, 0 },
+    { 0x0D4A, 0x5AE0, 3, 0 },
+    { 0x0D4A, 0x72E0, 3, 0 },
+    /* Kuwait, at least 51 scene units clear */
+    { 0x0D4A, 0x7560, 4, -6 },
+    { 0x254A, 0x7560, 4, -6 },
+    { 0x654A, 0x7160, 4, -6 },
+    { 0x774A, 0x4F60, 4, -6 },
+    /* Libya, at least 83 scene units clear */
+    { 0x784A, 0x1E60, 4, 0 },
+    { 0x204A, 0x1060, 4, 0 },
+    /* Middle East, at least 131 scene units clear */
+    { 0x2F4A, 0x6760, 4, -6 },
+    { 0x3D4A, 0x7560, 4, -6 },
+    { 0x754A, 0x7560, 4, -6 },
+    /* Persian Gulf, at least 131 scene units clear */
+    { 0x0CCA, 0x42E0, 4, -6 },
+    { 0x24CA, 0x62E0, 4, -6 },
+    { 0x2B4A, 0x5E60, 4, -6 },
+    { 0x0B4A, 0x2E60, 4, -6 },
+    { 0x68CA, 0x5CE0, 4, -6 },
+    { 0x574A, 0x7460, 4, -6 },
+    { 0x7CCA, 0x7AE0, 4, -6 },
 };
 static int fix_d105_spots(machine_t *m)
 {

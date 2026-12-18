@@ -76,7 +76,7 @@ Status values:
 | D35 | Closed: not reproduced | DOS startup | Historical fast-machine startup failure; cause unconfirmed | - |
 | D36 | Closed: not reproduced | RSOUND.117 / Roland | Historical missing engine sound; not reproduced on available MT-32 ROMs | - |
 | D104 | Confirmed | ISOUND.117 | The PC speaker's engine note ignores the airspeed | `--fix D104` |
-| D105 | Confirmed | VGAME | Jets parked at a runway end can stand inside a building (Libya, Persian Gulf, Central Europe) | `--fix D105` |
+| D105 | Confirmed | VGAME | Jets parked at a runway end can stand inside a building (five theatres) | `--fix D105` |
 | Q7 | Confirmed | VGAME | Zoomed views use the frustum limit instead of object distance for detail and far clipping | `--fix Q7` |
 | Q11 | Retired (1 Nov 2026): not a defect | VGAME | Model range checks keep the low word of 32-bit offsets; the original relies on it for the two jets parked beside the Siconella tower | - (see Closed) |
 | Q12 | Confirmed | VGAME | The cannon's ground test is called with no argument and reads a stale stack word instead of the unit hit | `--fix Q12` |
@@ -668,18 +668,39 @@ Status values:
   field's position (`[B2D0]`, `[B2D2]`) plus 0Ah east and `((field + slot) & 3) << 4` north, height 0, marked busy (`+18h` bit 1) so
   approach traffic never takes them, fine position = cell << 5, heading a random 0 to 90 degrees each mission. Nothing checks what
   stands on that spot.
-- **Seen.** A clipping audit of the Remastered scene (`F117_CLIP_AUDIT`, triangle-against-triangle cuts between objects' polygons) over
-  nine theatres' recorded routes found three: Libya's Siconella jet nose-first in the tower's base (owner, 17 Dec 2026, R111), a
-  Persian Gulf jet's tail through the back of a shelter, and a Central Europe jet's wing in a long building. The other pairs it
-  reported are distant terrain overlapping itself (Central America) and one frame of an aircraft passing a ship 140 million units away
-  (Korea); North Cape, Kuwait, Vietnam and Middle East had none.
-- **Fix.** `--fix D105` (on in normal play) hooks the world update's entry and moves a parked jet standing on one of three listed
-  cells, in the game's own state (map cell and fine position), so its drawing, shadow and collisions move together: Libya `784A:1E60`
-  3 cells north, Persian Gulf `68CA:5CE0` and Central Europe `0D4A:5AE0` 4 cells south.
-- **Checked.** The audit at headings 0000, C000, D000, E000 and F000 (forced with `F117_D105_HEADING`, which covers the random range):
-  every moved jet cuts nothing, where unmoved the Persian Gulf and Central Europe jets cut at four of the five and Libya's at its
-  mission heading. Central America's parked jets cut nothing at any of them. Tuning switches: `F117_D105_TRY=X:Y:DX:DY`,
-  `F117_D105_HEADING=H`, `F117_D105_LOG=1`.
+- **Observed.** The Siconella tower base in Libya, a Persian Gulf shelter and a long building in Central Europe
+  were visible in flight replays. A static scan of nine theatre snapshots found the same three layouts at 21 of 116
+  land parking positions. Aircraft on carriers use a different placement rule. Parked jets are targetable air units.
+  They can be locked, hit and counted as kills. They never take off.
+- **Geometry.** Decode the closest detail level with `scene_mesh_decode`. At full detail the parked model is half
+  the scale of a level-one building. Compare polygon edges against triangles in both directions. The live view
+  omits hidden faces. At Gulf position `68CA:5CE0`, looking down the runway at heading 0000 shows no cut,
+  although the full mesh crosses the hidden wall. F000, E000, D000 and C000 show cuts. Use all faces for clearance.
+  For each moved unit, subtract 61 scene units (a conservative radius enclosing the jet at every heading)
+  from the horizontal distance to the nearest building box. These lower bounds allow for the wings and tail.
+
+  | Theatre | Positions | Map offset (x, y) | Minimum building gap in scene units |
+  |---|---:|---:|---:|
+  | Central Europe | 5 | +3, 0 | 51 |
+  | Kuwait | 4 | +4, −6 | 51 |
+  | Libya | 2 | +4, 0 | 83 |
+  | Middle East | 3 | +4, −6 | 131 |
+  | Persian Gulf | 7 | +4, −6 | 131 |
+
+- **Scope.** At world-update entry, D105 checks for a parked unit at zero altitude on a listed cell and changes
+  its two map coordinates and their fine equivalents. The list does not change routes, objectives, scoring rules,
+  AI or the heading roll. A shot at the old coordinates can miss the relocated aircraft. The flight tests cover
+  the recorded inputs only. Compare the complete save directories and exit clocks with `--fix none` and
+  `--fix D105`. Use `F117_D105_LOG=1` to see which positions a route visits. `F117_D105_TRY=X:Y:DX:DY`
+  replaces the list for a single-position trial. `F117_D105_HEADING=H` overrides the heading for diagnostics.
+- **Checked (18 Dec).** All nine theatres' recorded routes, `--fix none` against `--fix D105`: same exit clock and
+  byte-identical save directories in every theatre. State hashes are identical where no listed spot is visited
+  (Middle East, North Cape, Vietnam, Korea, Central America on their routes). Mid-flight memory dumps in Libya,
+  Persian Gulf, Central Europe and Kuwait differ only in the two parked unit records and in drawing scratch
+  (DS 4B80-4C7F, 65AA-6840, C985-C9CE, D81C-D840), apart from Central Europe: there the moved jet is cheaper to
+  draw, frames come about 0.1% sooner (frame 3721 against 3717 at the same moment), as on a marginally faster
+  PC, and the mission ends the same. Before/after pictures of all 21 spots, at the mission heading and at the
+  heading that cut deepest, were taken with a render-copy staging camera and reviewed one by one.
 
 ### D36. Later MT-32s play no engine sound (reported)
 
