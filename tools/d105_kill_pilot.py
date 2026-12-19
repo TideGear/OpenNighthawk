@@ -7,7 +7,9 @@ to the jet). D105 moves the listed ones a few cells. No missile can acquire a pa
 needs non-zero endurance. The cannon can: a tracer hit (9FCC) calls airunit_kill (72D8), which masks a zero-endurance
 unit's flags to 01C1h, so the kill shows as flags bit 1 clearing. This takes off from the Central Europe air-to-air
 route, flies the waypoints, strafes the nearer parked jet at 200 above ground, and records the kill, the event list and
-the state hash. Run it twice (--fix D105 and without) and compare: same kill, same event list.
+the state hash. Run it twice (--fix D105 and without) and compare: same kill, same event list. With --land it then flies
+home with the landing pilot's controls, lands, plays the debriefing with the career tests' END inputs and reads the
+mission score from the saved roster, so the two runs can also show the same score.
 Observations never write RAM. Example:
     py tools/d105_kill_pilot.py --data INSTALL_COPY --out OUT_DIR --fix D105
 """
@@ -20,7 +22,8 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from airair_pilot import airair_state, air_weapon_station, selected_air  # noqa: E402
-from landing_pilot import signed, clamp  # noqa: E402
+from landing_pilot import signed, clamp, observe, control  # noqa: E402
+from career_check import career  # noqa: E402
 from machine_api import Machine, RouteInputs  # noqa: E402
 from run_route import route_args  # noqa: E402
 
@@ -65,16 +68,27 @@ def main():
     parser.add_argument("--pass-close", type=int, default=120, help="go round once this close (map units)")
     parser.add_argument("--cruise", type=int, default=3000, help="altitude above ground out and back")
     parser.add_argument("--time-us", type=int, default=700_000_000_000_000)
+    parser.add_argument("--land", action="store_true", help="after the kill, land at home and play the debriefing")
+    parser.add_argument("--land-at", choices=("departure", "home"), default="departure",
+                        help="field to land at: the take-off field (beside the kill) or the mission's home")
+    parser.add_argument("--land-cruise", type=int, default=3000, help="altitude held on the way home (landing pilot's cruise)")
     args = parser.parse_args()
     BANK[0] = args.bank
     GAIN[0] = args.gain
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=False)
     inputs = RouteInputs(route_args(args.front_route))
+    # The career tests' debriefing inputs (routes/career_promotion.args), then Enter every two seconds until START.
+    debrief = RouteInputs([a for pair in zip(["--type"] * 9 + ["--click"], [
+        "END.EXE+150000000:\\r", "END.EXE+300000000:\\r", "END.EXE+520000000:\\r", "END.EXE+640000000:\\r",
+        "END.EXE+780000000:\\r", "END.EXE+920000000:\\r", "END.EXE+1100000000:\\r", "END.EXE+1300000000:\\r",
+        "END.EXE+1500000000:\\r", "END.EXE+400000000:271,64"]) for a in pair])
+    save = tempfile.mkdtemp(prefix="save-", dir=out)
+    approach, west_done, end_seen, last_events = False, False, None, None
     rows, tick, last, flight_start = [], 0, "", None
     takeoff_done, outbound_goal, target_index, last_fire, station = False, None, None, -10**30, None
     phase, report = "takeoff", {}
-    with Machine(args.data, tempfile.mkdtemp(prefix="save-", dir=out), log=out / "run.log", time_us=args.time_us,
+    with Machine(args.data, save, log=out / "run.log", time_us=args.time_us,
                  ips=9_000_000, sim_hz=8, fixes=tuple(args.fix)) as machine:
         machine.record(out / "input.log")
         while True:
@@ -84,6 +98,21 @@ def main():
                 print(machine.clock, last, flush=True)
                 if last == "VGAME.EXE":
                     flight_start = machine.start
+                elif last == "END.EXE":
+                    end_seen = machine.clock
+                elif last == "START.EXE" and end_seen is not None:
+                    machine.screen(out / "start.ppm")
+                    break
+            if end_seen is not None:
+                debrief.poll(machine)
+                if machine.program == "END.EXE":
+                    since = machine.clock - end_seen
+                    if since % (machine.ips // 2) < 90_000:   # every debriefing screen, half-second apart
+                        machine.screen(out / f"end-{since // (machine.ips // 2):03d}.ppm")
+                    if since > 1_700_000_000 and since % (2 * machine.ips) < 90_000:
+                        machine.type(machine.clock + 1, r"\r")
+                    if since > 120 * machine.ips:
+                        break
             step = 90_000
             if last == "VGAME.EXE" and flight_start is not None:
                 elapsed = machine.clock - flight_start
@@ -159,8 +188,34 @@ def main():
                         elif phase == "after":
                             fly(machine, s, tick, outbound_goal or (s["x"], s["y"]), args.altitude + 1000, at)
                             if machine.clock - report["killed_clock"] > 10 * machine.ips:
-                                break
-                        if s["throttle"] < 95 and tick % 10 == 0:
+                                if not args.land:
+                                    break
+                                phase = "land"
+                        elif phase == "land":   # the landing pilot's approach: 4,000 south of the runway, then in
+                            ls = observe(machine)
+                            if args.land_at == "departure":   # the take-off field beside the kill, not the mission's home
+                                dep = (machine.psp + 0x10 + 0x1E42 << 4) + 0xB2CE + ls["departure"] * 16
+                                ls = {**ls, "home": ls["departure"], "home_x": machine.read16(dep + 2),
+                                      "home_y": machine.read16(dep + 4), "surface": 128 if machine.read8(dep + 9) & 2 else 0}
+                                ls["range"] = math.hypot(signed(ls["home_x"] - ls["x"]), signed(ls["home_y"] - ls["y"]))
+                            if math.hypot(signed(ls["home_x"] - ls["x"]), signed(ls["home_y"] + 4000 - ls["y"])) < 150:
+                                approach = True
+                            if not west_done:   # a right turn from the kill to the approach point crosses the hill east of the
+                                west = ((ls["home_x"] - 2500) & 0xFFFF, (ls["home_y"] + 2000) & 0xFFFF)   # field: go round west
+                                west_done = fly(machine, s, tick, west, args.land_cruise, at)[1] < 600
+                            # as airair_pilot does: until the final approach the field counts as at least 2,500 away, or the
+                            # landing pilot's approach throttle slows the jet to a stall while it is still circling nearby
+                            if west_done: control(machine, ls if approach else {**ls, "range": max(ls["range"], 2500)}, tick, approach,
+                                    cruise=args.land_cruise)
+                            ds_ = (machine.psp + 0x10 + 0x1E42) << 4
+                            last_events = [(machine.read8(ds_ + 0xBA5A + i * 6), machine.read8(ds_ + 0xBA5B + i * 6))
+                                           for i in range(min(machine.read16(ds_ + 0x951A), 255))]
+                            if tick % 25 == 0:
+                                print({k: round(ls[k]) for k in ("range", "altitude", "agl", "speed", "throttle", "fuel", "ejection",
+                                                                 "flags", "home", "nearest", "exit", "x", "y", "home_x", "home_y",
+                                                                 "heading", "roll", "pitch")}, approach, flush=True)
+                                machine.screen(out / f"land-{tick:05d}.ppm")
+                        if phase != "land" and s["throttle"] < 95 and tick % 10 == 0:
                             machine.type(at + machine.ips * 30 // 100, "+", hold_ms=20)
                     if tick % 5 == 0:
                         rows.append(dict(clock=machine.clock, phase=phase, x=s["x"], y=s["y"], agl=s["agl"],
@@ -170,14 +225,21 @@ def main():
                     step = machine.ips // 5
                     if elapsed > args.seconds * machine.ips:
                         break
-            elif flight_start is not None:
-                break
+            elif flight_start is not None and end_seen is None and machine.program != "VGAME.EXE":
+                if not args.land:
+                    break
             if machine.run_until(machine.clock + step) != Machine.SLICE:
                 break
         s = airair_state(machine) if machine.program == "VGAME.EXE" else None
         ds = (machine.psp + 0x10 + 0x1E42) << 4
         events = [(machine.read8(ds + 0xBA5A + i * 6), machine.read8(ds + 0xBA5B + i * 6))
                   for i in range(min(machine.read16(ds + 0x951A), 255))] if s else []
+        if events == [] and last_events is not None:
+            events = last_events
+        roster = Path(save) / "Roster.Fil"
+        if args.land:
+            report["landed_events"] = last_events
+            report["career"] = career(roster.read_bytes()) if roster.exists() else None
         report.update(fixes=args.fix, clock=machine.clock, hash=f"{machine.hash:016x}", program=machine.program,
                       target_end=next((u for u in s["air_units"] if u["index"] == target_index), None) if s else None,
                       parked_end=parked(s) if s else None, events=events)
@@ -186,7 +248,7 @@ def main():
     with (out / "flight.jsonl").open("w") as stream:
         for row in rows:
             stream.write(json.dumps(row, separators=(",", ":")) + "\n")
-    print(json.dumps({k: report.get(k) for k in ("fixes", "target_start", "killed_clock", "killed_at", "killed_at_home", "events", "hash")}), flush=True)
+    print(json.dumps({k: report.get(k) for k in ("fixes", "target_start", "killed_clock", "killed_at", "killed_at_home", "events", "career", "program", "hash")}), flush=True)
     return 0 if report.get("killed_clock") else 1
 
 

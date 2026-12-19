@@ -714,7 +714,13 @@ Status values:
   jets follow the nearest field; 3,000 cells south or north the next field takes them) and strafes the moved jet (unit 10) with
   the cannon. With `--fix D105` it dies at its moved spot (x 3405) at 5.060 G, without the fix at 3402 at 5.047 G; both
   pictures show "F-1B DESTROYED BY GUNFIRE" and the mission's event lists are identical (two kill events `[3, 10]`), so the
-  scoring record is unchanged. The pilot does not land, so the debriefing score itself was not reached.
+  scoring record is unchanged. With `--land` the pilot then goes round west of the take-off field (a right turn crosses a hill to
+  the east), lands there with the landing pilot's controls and plays the debriefing; the mission's own home (Neuberg) lies
+  behind ridges above 8,000. Both runs land safely; the debriefing reads "landed safely but failed to accomplish either assigned
+  objective", rating 0, "Friendly forces are outraged by the attack and destruction of their aircraft" (the parked jets are
+  friendly), time 07:33:52, score 0, and every saved file (`Roster.Fil` and the mission files) is byte-identical with the fix on
+  and off. The debriefing pictures that differ show the flights' small differences (ten more cannon rounds fired with the fix,
+  the map's pan caught at another moment), not the text.
 
 ### D106. A parked aircraft seen from above has a second shadow cutting through it
 
