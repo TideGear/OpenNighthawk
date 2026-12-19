@@ -184,10 +184,10 @@ def component_areas(im, predicate):
     return areas
 
 
-def feature_ok(im, feature):
-    # regions are given on the 1280x600 canvas; a 16:9 shot is measured in its own pixels, the region scaled to it
-    # (18 Dec 2026: squashing a 1280x720 shot to 600 rows by nearest dropped one row in six and cut 3x3 lights to 6 pixels)
-    sx, sy = im.width / 1280, im.height / 600
+def feature_ok(im, feature, scale=(1, 1)):
+    # regions are given on the 1280x600 canvas; a 16:9 shot is measured in its own pixels, the region scaled to it by
+    # the caller (18 Dec 2026: squashing a 1280x720 shot to 600 rows by nearest dropped one row in six and cut 3x3 lights to 6 pixels)
+    sx, sy = scale
     roi = [round(feature["roi"][0] * sx), round(feature["roi"][1] * sy), round(feature["roi"][2] * sx), round(feature["roi"][3] * sy)]
     require(0 <= roi[0] < roi[2] <= im.width and 0 <= roi[1] < roi[3] <= im.height, "feature region is outside the picture")
     im = im.crop(roi).convert("RGB")
@@ -227,7 +227,7 @@ def check_motion(files, spec):
     results = []
     for feature in spec["features"]:
         selected = frames[:1] if feature.get("first_only") else frames
-        fraction = sum(feature_ok(im, feature) for im in selected) / len(selected)
+        fraction = sum(feature_ok(im, feature, (im.width / 1280, im.height / 600)) for im in selected) / len(selected)
         require(fraction >= feature["fraction"], f"{feature['kind']} failed: {fraction:.1%} frames, need {feature['fraction']:.1%}")
         results.append(dict(kind=feature["kind"], fraction=fraction, frames_checked=len(selected), roi=feature["roi"]))
     return {"frames": len(frames), "distinct_scene_frames": len(hashes), "clock_span": clocks[-1] - clocks[0], "features": results}

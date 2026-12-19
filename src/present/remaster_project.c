@@ -1,4 +1,5 @@
 /* remaster_project.c - the original's projection (see remaster_project.h). */
+#include <stddef.h>
 #include "remaster_project.h"
 
 int remaster_range(int32_t z)
