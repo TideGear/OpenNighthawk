@@ -621,7 +621,10 @@ pictured; any place in that theatre draws. A presented replay is paced to
 the guest clock (6 minutes to 3.2 G), so add `--seek SECONDS` (flat out to
 100 M before the shot): 47 s, and the same picture byte for byte (19 Dec).
 Run several in parallel. Scripts: `D:/F117A-Scratch-Files/tmp/outview/run4.sh`
-and `ovjob.sh` (private). For staged effects add
+and `ovjob.sh` (private). Limit (19 Dec): an eye more than about 300,000-450,000
+units east or west of the flying jet gives the live picture again (north and
+south 600,000 worked); in a training mission, Alt+K moves the jet to map
+column 15 first (add the presses to a copy of the input log). For staged effects add
 `F117_STAGE_PUFFS`, `F117_STAGE_BLAST` or `F117_STAGE_BAY`.
 
 **After a presentation-code change**, all headless:
