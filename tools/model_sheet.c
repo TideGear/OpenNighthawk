@@ -52,7 +52,7 @@ int main(int argc, char **argv)
     memset(bank, 0, sizeof bank);
     fread(bank, 1, sizeof bank, f);
     fclose(f);
-    const unsigned models = (bank[0] | bank[1] << 8) / 2;
+    const unsigned models = bank[0] | bank[1] << 8;   /* the bank's first word is the model count (scene_mesh_decode); halving it drew only half a bank (fixed 18 Dec) */
     const unsigned cols = 7, rows = (models + cols - 1) / cols;
     const int W = (int)cols * TILE_W, H = (int)rows * TILE_H;
     uint8_t *sheet = (uint8_t *)calloc((size_t)W * H, 3);
