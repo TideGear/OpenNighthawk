@@ -32,7 +32,9 @@ VIn unpack_vtx(PackedIn v)
     }
     return i;
 }
-VOut vs(PackedIn v) { return emit(unpack_vtx(v)); }
+// A stipple (own & 3 == 2) passes the depth test within the CPU logic fill's tie, iz >= 0.9999 d (remaster_raster.c): a true-blend cell (R113) is drawn over its own
+// solid cell at the same place, and the two reach here by different conversions, so an exact compare dropped the faded cell wherever both pictures had a pixel (18 Dec).
+VOut vs(PackedIn v) { VIn i = unpack_vtx(v); if ((i.own & 3u) == 2u) i.d /= 0.9999; return emit(i); }
 struct PointIn {
     float2 lo : TEXCOORD0;
     float d : TEXCOORD1;
@@ -109,7 +111,7 @@ POut paint(VOut i)
         const float noise = ((float)bayer[(q.y & 3) * 4 + (q.x & 3)] + 0.5) / 16.0 - 0.5;
         v = clamp(floor(v + noise + 0.5), 0.0, 255.0);
     }
-    o.col = float4(v.z / 255.0, v.y / 255.0, v.x / 255.0, kind == 2 ? 0.5 : (i.own & 128u) ? 0.75 : 1.0);
+    o.col = float4(v.z / 255.0, v.y / 255.0, v.x / 255.0, kind == 2 ? (((i.own >> 16) & 255u) != 0u ? (float)((i.own >> 16) & 255u) / 255.0 : 0.5) : (i.own & 128u) ? 0.75 : 1.0);
     const uint x = i.idx & 255u;
     o.a = float4((float)(x & 1u), (float)((x >> 1) & 1u), (float)((x >> 2) & 1u), (float)((x >> 3) & 1u));
     o.b = float4((float)((x >> 4) & 1u), (float)((x >> 5) & 1u), (float)((x >> 6) & 1u), (float)((x >> 7) & 1u));

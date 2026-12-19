@@ -44,6 +44,7 @@ typedef struct {
     uint8_t source;                         /* 0 the game's own drawing, 1 the native walk, 2 placed through the game, 3 placed through the game and deferred (rerun.c) */
     uint8_t terrain;                        /* placed by the terrain walk, so its world geometry is stationary */
     uint8_t projectile;                     /* the game's projectile slot plus one, or zero */
+    uint8_t alpha;                          /* a stipple fill's opacity in 255ths (R113 true blend); 0: the original's half, exactly as before */
 } remaster_prim;
 
 /* R106. FE6F cuts water into the land ramp. Extending that cut beyond

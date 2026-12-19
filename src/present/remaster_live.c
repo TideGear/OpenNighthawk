@@ -586,7 +586,7 @@ static void draw_scene_ex(const machine_t *m, remaster_target *t, const remaster
         }
         const double line_w = ux > 1.0 ? ux : 1.0;                    /* one of the original's pixels, at least one of ours */
         if (p->kind == SCENE_POLYGON && p->n >= 3 && style >= 1) {     /* AND, OR, stipple: combine with what is under it */
-            remaster_polygon_logic(t, p->v, p->n, style == 1 ? REMASTER_AND : style == 2 ? REMASTER_OR : REMASTER_STIPPLE, idx);
+            remaster_polygon_logic(t, p->v, p->n, style == 1 ? REMASTER_AND : style == 2 ? REMASTER_OR : REMASTER_STIPPLE, idx | (unsigned)p->alpha << 8);
             continue;
         }
         if (t->line_strong && (p->kind == SCENE_LINES || p->kind == SCENE_DOTS)) continue;      /* drawn after the polygons, below */
@@ -1081,7 +1081,12 @@ static void rec_par_job(int k)
             if (style >= 1) {
                 r->kind = REMASTER_T_LOGIC;
                 r->op = style == 1 ? REMASTER_AND : style == 2 ? REMASTER_OR : REMASTER_STIPPLE;
-                r->value = idx;
+                r->value = idx | (unsigned)pr->alpha << 8;   /* a stipple's R113 opacity rides in bits 8..15 */
+                if (style == 3) {                             /* a stipple's polygon serial in bits 16..31, so the polys shaders blend each pixel once (remaster_raster.c) */
+                    static F117_TLS unsigned serial;
+                    serial = serial % 65535u + 1u;
+                    r->value |= serial << 16;
+                }
                 r->color = 0; r->paint_owner = 0; r->paint_index = 0;
             } else {
                 r->kind = REMASTER_T_POLYGON;
@@ -3166,6 +3171,10 @@ void remaster_live_overlay_rect(remaster_live *r, double x, double y, double w, 
     p->owner = (layer == 99 || layer < 0) ? 0xFFFFF7FEu : 0xFFFFF7FFu;   /* layer 99 (far dots) and true-depth overlays (puffs, wreck dot: deferred, called in 983E like the dots): painted over what is already in the frame, then a later (deferred) object covers them by its own depth */     /* 7FEh: the far dot's mark, drawn over what is there (remaster_raster.c, polys.hlsl); otherwise serial FFFFFh, face 7FFh: no object's, and bit 11 CLEAR: with it set the rasteriser takes the polygon for ground, which never hides another object's lines, so every distant light showed through a margin puff */
     p->colour_word = (uint16_t)colour_word;
     p->colour_index = (uint8_t)(colour_word & 255);
+    if (colour_word >> 16 & 255) {              /* R113 true blend: bits 16..23 an opacity, the colour index laid over what is there (a stipple fill at that opacity) */
+        p->colour_word = (uint16_t)(0xFC00u | (colour_word & 255));
+        p->alpha = (uint8_t)(colour_word >> 16 & 255);
+    }
     if (inv > 0.0) p->inv_depth_scale = inv;
 }
 

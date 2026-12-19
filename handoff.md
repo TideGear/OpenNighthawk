@@ -8,7 +8,7 @@ stack another above it.
 Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it. **Phase 2 is complete** (P1, P2v4 100.00%;
 `docs/p2v4-failures.tsv`); a fixture-only matched byte needs a reason in `docs/reference-reviewed.tsv`.
 
-**Released** `v2026.12.17` (`c01869e1`). 4K/60 held on all eight flights on 17 Dec (`private/release60_1217.py`, 59.94-60.03 fps, p90 about 17.2 ms).
+**Released** `v2026.12.17` (`c01869e1`). 4K/60 held on all eight flights on 18 Dec with R113 (`private/release60_1218.py`, 59.96-60.02 fps, p90 16.71-16.74 ms).
 4K/120 never seen on a 120 Hz display; High-refresh Off ([plan](docs/r101-120-plan.md)).
 
 **D105 now covers 21 parking spots in five theatres** (18 Dec, gate `d105b`: everything passed except host `hangar-lights-and-flags`,
@@ -36,12 +36,12 @@ Gate `d106`: all passed but host `hangar-lights-and-flags` (71%, also in d105b):
 by nearest pixel); `tools/host_acceptance.py` now measures in the shot's own pixels, rerun 12/12 (`private/step6/d106-host3.txt`).
 
 **Owner waiting on:**
-1. **Explosions: true blend** (owner 18 Dec): a transparent fade between the 16 frames in both renderers; layering check from matched code; time the 8 test flights at 4K before default; search flight code for other stepped effects.
+1. **R113 true blend DONE** (18 Dec, `F117_SPRITE_BLEND`, on): blast and puff pictures cross-fade in every view, both renderers; one projection helper for every precise effect, `F117_FINE_CHECK` within 1.3-2.5 px (forward cockpit a steady 1.5-2 px in x, R102); clips in ONShots 18 Dec.
 2. **Scenery overlaps** (unexamined): CA `13E`/`14D` x231, PG `13F`/`128` x96, KO `103`/`163` x17 (`sc_*.txt` by the dumps).
 3. **Do ships or ground vehicles move?** Unknown; check matched code.
 4. Bay-door blend (R113) unseen.
 
-**Open reviews:** S8, R94, R95, R97, R98. Hardware-path changes also need `pixcmp.py`.
+**Open reviews:** S8, R94, R95, R97, R98, R113. Hardware changes need `pixcmp.py`.
 
 **Measuring traps:** pictures before "replay seek done" are inline copies; test exes need every `*.dxil`; never `start /wait` from Git Bash; ask before any visible run; no game runs during a gate.
 

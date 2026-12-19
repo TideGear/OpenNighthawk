@@ -380,6 +380,16 @@ static void init_primitive(remaster_prim *p, const emit_ctx *x, const scene_mate
     p->source = (uint8_t)remaster_prim_source;
     p->terrain = 0;
     p->projectile = 0;
+    p->alpha = 0;                                  /* a model's stipple is the original's half (R113 opacities come only from overlays) */
+    if ((c->colour_word >> 8) == 0xFC) {           /* F117_STIPPLE_LOG=1 (diagnostic): each model and face drawing a stipple fill, once */
+        static int slog = -1; static uint8_t seen[65536 / 8];
+        if (slog < 0) slog = getenv("F117_STIPPLE_LOG") != NULL;
+        const unsigned key = ((unsigned)x->model * 64u + (c->face & 63u)) & 0xFFFFu;
+        if (slog && !(seen[key >> 3] & (1u << (key & 7)))) {
+            seen[key >> 3] |= (uint8_t)(1u << (key & 7));
+            fprintf(stderr, "[stipple] model %u face %u colour word %04X index %u\n", (unsigned)x->model, (unsigned)c->face, (unsigned)c->colour_word, (unsigned)c->colour_index);
+        }
+    }
     p->kind = c->kind;
     p->n = 0;
     p->colour_index = c->colour_index;

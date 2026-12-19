@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include "scene_mesh.h"
 
 #include <limits.h>
@@ -205,6 +206,19 @@ int scene_pose_read(scene_pose *p, const scene_mesh *m, const uint8_t *ds, size_
     for (unsigned k = 0; k < 128; k++) p->setting[k] = s16(peek(ds, settings + 2 * k));
     for (unsigned k = 0; k < 256; k++) p->palette[k] = peek(ds, palette + 2 * k);
 #endif
+    {   /* F117_STIPPLE_LOG=1 (diagnostic, R113 census): each colour table's stipple (FCxx) entries, once per table address */
+        static int slog = -1; static unsigned seen[8], nseen;
+        if (slog < 0) slog = getenv("F117_STIPPLE_LOG") != NULL;
+        if (slog) {
+            int known = 0; for (unsigned k = 0; k < nseen; k++) known |= seen[k] == palette;
+            if (!known && nseen < 8) {
+                seen[nseen++] = palette; unsigned n = 0;
+                fprintf(stderr, "[stipple-table] DS:%04X", palette);
+                for (unsigned k = 0; k < 256; k++) if ((p->palette[k] >> 8) == 0xFC) { fprintf(stderr, " %u=%04X", k, (unsigned)p->palette[k]); n++; }
+                fprintf(stderr, " (%u stipple entries)\n", n);
+            }
+        }
+    }
     for (unsigned k = 0; k < m->nvertices; k++) if (m->vertex[k].shared) {
         const unsigned id = m->vertex[k].shared_index; p->shared_present[id] = 1;
         for (int j = 0; j < 3; j++) p->shared_camera[id][j] = dword(ds, 0x4EE6 + 16 * id + 4 * j);

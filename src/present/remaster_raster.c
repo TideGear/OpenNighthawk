@@ -396,14 +396,30 @@ static long fill_triangle_shaded(remaster_target *t, sv a, sv b, sv c, const dou
     return written;
 }
 
-static long fill_triangle_logic(remaster_target *t, sv a, sv b, sv c, int op, unsigned value)
+/* A stipple fill blends what is under it, so a pixel must be blended once even when two triangles of the polygon cover it (a shared edge or the fan's
+ * first vertex, which both coverage rules count as inside): each pixel is taken by the first triangle of the polygon that covers it (R113, 18 Dec 2026; the
+ * GPU compositor's polys shaders do the same by the polygon's serial in the value's bits 16..31). AND, OR and solid fills give the same pixel twice over. The
+ * original's checkerboard paints a pixel or not, so a pixel mixed twice (three quarters colour) was Remastered's own fault; owner 18 Dec: fix it for every stipple. */
+typedef struct { int n; itri it[32]; sv v[32][3]; } stip_prev;
+static int prev_covers(const stip_prev *pv, int exact, int x, int y)
+{
+    for (int k = 0; pv && k < pv->n; k++) {
+        if (exact) { if (itri_covers(&pv->it[k], x, y)) return 1; continue; }
+        const sv a = pv->v[k][0], b = pv->v[k][1], c = pv->v[k][2];
+        const double den = (b.y - c.y) * (a.x - c.x) + (c.x - b.x) * (a.y - c.y), px = x + 0.5, py = y + 0.5;
+        const double l1 = ((b.y - c.y) * (px - c.x) + (c.x - b.x) * (py - c.y)) / den, l2 = ((c.y - a.y) * (px - c.x) + (a.x - c.x) * (py - c.y)) / den;
+        if (l1 >= 0 && l2 >= 0 && 1.0 - l1 - l2 >= 0) return 1;
+    }
+    return 0;
+}
+static long fill_triangle_logic_p(remaster_target *t, sv a, sv b, sv c, int op, unsigned value, stip_prev *pv)
 {
     if (exact_cov() && ex_outside(a.x, a.y, b.x, b.y, c.x, c.y)) {
         const ex_vtx in[3] = { { a.x, a.y, { a.iz, 0, 0, 0 } }, { b.x, b.y, { b.iz, 0, 0, 0 } }, { c.x, c.y, { c.iz, 0, 0, 0 } } };
         ex_vtx o[16]; const int m = ex_guard_clip(in, 3, o); long w = 0;
         for (int k = 1; k + 1 < m; k++) {
             const sv p = { o[0].x, o[0].y, o[0].a[0] }, q = { o[k].x, o[k].y, o[k].a[0] }, r = { o[k + 1].x, o[k + 1].y, o[k + 1].a[0] };
-            w += fill_triangle_logic(t, p, q, r, op, value);
+            w += fill_triangle_logic_p(t, p, q, r, op, value, pv);
         }
         return w;
     }
@@ -442,8 +458,11 @@ static long fill_triangle_logic(remaster_target *t, sv a, sv b, sv c, int op, un
             const long i = (long)y * t->w + x;
             if (iz < t->inv_z[i] * 0.9999f) continue;          /* something clearly nearer covers it */
             if (op == REMASTER_STIPPLE) {
-                const uint32_t o = t->color[i], p = t->palette ? t->palette[value & 255] : o;
-                t->color[i] = 0xFF000000u | ((((o >> 16 & 255) + (p >> 16 & 255)) / 2) << 16) | ((((o >> 8 & 255) + (p >> 8 & 255)) / 2) << 8) | (((o & 255) + (p & 255)) / 2);
+                if (prev_covers(pv, exact, x, y)) continue;            /* an earlier triangle of this polygon took the pixel */
+                const uint32_t o = t->color[i], p = t->palette ? t->palette[value & 255] : o, a = value >> 8 & 255;   /* a: R113 opacity, 0 the half */
+                if (!a) t->color[i] = 0xFF000000u | ((((o >> 16 & 255) + (p >> 16 & 255)) / 2) << 16) | ((((o >> 8 & 255) + (p >> 8 & 255)) / 2) << 8) | (((o & 255) + (p & 255)) / 2);
+                else t->color[i] = 0xFF000000u | (((o >> 16 & 255) * (255 - a) + (p >> 16 & 255) * a + 127) / 255) << 16 |
+                                   (((o >> 8 & 255) * (255 - a) + (p >> 8 & 255) * a + 127) / 255) << 8 | (((o & 255) * (255 - a) + (p & 255) * a + 127) / 255);
                 if (t->index) t->index[i] = REMASTER_NO_INDEX;
                 if (t->inv_z[i] <= 0.0f) t->inv_z[i] = 1e-15f;     /* drawn: a hair of depth, so a composite sees something here (the bands sit at none) */
                 written++;
@@ -463,6 +482,11 @@ static long fill_triangle_logic(remaster_target *t, sv a, sv b, sv c, int op, un
             }
         }
     }
+    if (pv && pv->n < 32) {                    /* this triangle's pixels are taken for the polygon's later triangles */
+        if (exact) pv->it[pv->n] = it;
+        pv->v[pv->n][0] = a; pv->v[pv->n][1] = b; pv->v[pv->n][2] = c;
+        pv->n++;
+    }
     return written;
 }
 
@@ -480,7 +504,8 @@ long remaster_polygon_logic(remaster_target *t, const remaster_v3 *v, int n, int
         s[i].iz = inverse_depth(t, c[i].z);
     }
     long written = 0;
-    for (int i = 1; i + 1 < m; i++) written += fill_triangle_logic(t, s[0], s[i], s[i + 1], op, value);
+    stip_prev pv; pv.n = 0;
+    for (int i = 1; i + 1 < m; i++) written += fill_triangle_logic_p(t, s[0], s[i], s[i + 1], op, value, op == REMASTER_STIPPLE ? &pv : NULL);
     return written;
 }
 

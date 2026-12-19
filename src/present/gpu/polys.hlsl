@@ -33,6 +33,7 @@ void main(uint3 gid : SV_GroupID, uint3 id : SV_DispatchThreadID)
     uint col = colour[at], idx = index_[at], own = owner[at];
     float d = asfloat(invz[at]);
     const uint s = tileoff[tile], e = tileoff[tile + 1];
+    uint stip_last = 0u;
     for (uint j = s; j < e; j++) {
         const uint ti = ents[3 * j];
         const uint b = ti * 12;
@@ -40,6 +41,9 @@ void main(uint3 gid : SV_GroupID, uint3 id : SV_DispatchThreadID)
         const float l2 = asfloat(ents[3 * j + 2]) + asfloat(tri[b + 2]) * dx + asfloat(tri[b + 3]) * dy;
         const float l3 = 1.0 - l1 - l2;
         if (l1 < 0.0 || l2 < 0.0 || l3 < 0.0) continue;
+        {   const uint sv_ = tri[b + 10] == 3u ? tri[b + 7] >> 16 : 0u;   // an R113 stipple's polygon serial: the first of its triangles to cover the pixel takes it (remaster_raster.c)
+            if (sv_ != 0u) { if (sv_ == stip_last) continue; stip_last = sv_; }
+        }
         const float iz = asfloat(tri[b + 4]) + l1 * asfloat(tri[b + 5]) + l2 * asfloat(tri[b + 6]);
         const uint kind = tri[b + 10];
         if (kind == 0) {
@@ -57,8 +61,10 @@ void main(uint3 gid : SV_GroupID, uint3 id : SV_DispatchThreadID)
             if (iz < d * 0.9999) continue;
             const uint value = tri[b + 7];
             if (kind == 3) {
-                const uint p = pal[value & 255u];
-                col = 0xFF000000u | ((((col >> 16 & 255u) + (p >> 16 & 255u)) / 2u) << 16) | ((((col >> 8 & 255u) + (p >> 8 & 255u)) / 2u) << 8) | (((col & 255u) + (p & 255u)) / 2u);
+                const uint p = pal[value & 255u], a = value >> 8 & 255u;   // a: R113 opacity, 0 the half (as remaster_raster.c)
+                if (a == 0u) col = 0xFF000000u | ((((col >> 16 & 255u) + (p >> 16 & 255u)) / 2u) << 16) | ((((col >> 8 & 255u) + (p >> 8 & 255u)) / 2u) << 8) | (((col & 255u) + (p & 255u)) / 2u);
+                else col = 0xFF000000u | (((col >> 16 & 255u) * (255u - a) + (p >> 16 & 255u) * a + 127u) / 255u) << 16 |
+                           (((col >> 8 & 255u) * (255u - a) + (p >> 8 & 255u) * a + 127u) / 255u) << 8 | (((col & 255u) * (255u - a) + (p & 255u) * a + 127u) / 255u);
                 idx = 0xFFFFu;
                 if (d <= 0.0) d = 1e-15;
             } else if (idx != 0xFFFFu) {

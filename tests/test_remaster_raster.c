@@ -191,7 +191,20 @@ int main(void)
         CHECK(t.color[24 * 64 + 32 + 10] == pal[0x7C] && t.index[24 * 64 + 32 + 10] == 0x7C);        /* outside the square */
         CHECK(t.inv_z[24 * 64 + 32] == z0);                      /* depth is left alone */
         CHECK(remaster_polygon_logic(&t, r2, 4, REMASTER_OR, 0x01) > 0 && t.index[24 * 64 + 32] == ((0x7C & 0x6F) | 0x01));
-        CHECK(remaster_polygon_logic(&t, r2, 4, REMASTER_STIPPLE, 0x10) > 0 && t.index[24 * 64 + 32] == REMASTER_NO_INDEX);
+        {   const uint32_t o = t.color[24 * 64 + 34], p = pal[0x10], oc = t.color[24 * 64 + 32];  /* opacity 0 (the value's bits 8..15): the original's half */
+            CHECK(remaster_polygon_logic(&t, r2, 4, REMASTER_STIPPLE, 0x10) > 0 && t.index[24 * 64 + 32] == REMASTER_NO_INDEX);
+            CHECK(t.color[24 * 64 + 32] == (0xFF000000u | (((oc >> 16 & 255) + (p >> 16 & 255)) / 2) << 16 | (((oc >> 8 & 255) + (p >> 8 & 255)) / 2) << 8 | ((oc & 255) + (p & 255)) / 2));   /* once on the diagonal too */
+            CHECK(t.color[24 * 64 + 34] == (0xFF000000u | (((o >> 16 & 255) + (p >> 16 & 255)) / 2) << 16 | (((o >> 8 & 255) + (p >> 8 & 255)) / 2) << 8 | ((o & 255) + (p & 255)) / 2));
+        }
+        {   /* R113: an opacity a/255 mixes (o (255 - a) + p a + 127) / 255 per channel, once even on the fan's diagonal (this pixel); 255 is the colour itself */
+            const uint32_t o = t.color[24 * 64 + 32], p = pal[0x40];
+            const unsigned a = 64;
+            CHECK(remaster_polygon_logic(&t, r2, 4, REMASTER_STIPPLE, 0x40 | a << 8) > 0);
+            CHECK(t.color[24 * 64 + 32] == (0xFF000000u | ((o >> 16 & 255) * (255 - a) + (p >> 16 & 255) * a + 127) / 255 << 16 |
+                                            ((o >> 8 & 255) * (255 - a) + (p >> 8 & 255) * a + 127) / 255 << 8 | ((o & 255) * (255 - a) + (p & 255) * a + 127) / 255));
+            CHECK(remaster_polygon_logic(&t, r2, 4, REMASTER_STIPPLE, 0x40 | 255u << 8) > 0 && t.color[24 * 64 + 32] == p);
+            CHECK(t.inv_z[24 * 64 + 32] == z0);                  /* depth still left alone */
+        }
         remaster_v3 far_q[4];
         quad(far_q, 0x08000000, 30, 0);                          /* behind the first square: an AND there does nothing */
         const uint32_t before = t.color[24 * 64 + 32 + 20];

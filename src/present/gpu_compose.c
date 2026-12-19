@@ -1488,7 +1488,9 @@ static SDL_GPUColorTargetDescription hw_target(SDL_GPUTextureFormat f, int b)
         s->color_blend_op = s->alpha_blend_op = b == HB_MIN ? SDL_GPU_BLENDOP_MIN : b == HB_ADD ? SDL_GPU_BLENDOP_ADD : SDL_GPU_BLENDOP_MAX;
     } else if (b == HB_STIP) {
         s->enable_blend = true; s->src_color_blendfactor = SDL_GPU_BLENDFACTOR_SRC_ALPHA; s->dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA; s->color_blend_op = SDL_GPU_BLENDOP_ADD;
-        s->src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE; s->dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ZERO; s->alpha_blend_op = SDL_GPU_BLENDOP_ADD;
+        /* the alpha stays the pixel's own: the resolve reads alpha 0.7..0.8 as the deferred flash's mark (hw.hlsl rps), and a stipple's alpha is its
+         * opacity, so a true-blend cell (R113) of opacity 179..204 came out as palette colour 0Dh (18 Dec; the original's half never fell in that band) */
+        s->src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ZERO; s->dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE; s->alpha_blend_op = SDL_GPU_BLENDOP_ADD;
     }
     return t;
 }
@@ -1827,6 +1829,33 @@ static inline int hw_emit_poly(hw_build_ctx *x, hw_chunk *ck, const gpu_compose_
         if (*run_k) tie_scale = *run_k < 64 ? tie_tbl[*run_k] : pow(0.9999, (double)*run_k);
         *prev_obj = obj;
     }
+    /* A stipple takes the tie scale of the run it falls in: it is laid over what that run's last face drew (an R113 true-blend cell over its own solid cell,
+     * all of one sprite's cells one owner), which the exact compositor compares by the depth stored, iz >= 0.9999 d; unscaled, it lay behind a run's later
+     * faces (up to 1 / 0.9999^k nearer) and failed, so the hardware path showed the stepped picture (18 Dec). At a chunk's start the run is found as a face finds it. */
+    else if (x->poly_tie && r_kind == REMASTER_T_LOGIC && r_op == REMASTER_STIPPLE) {
+        if (*prev_obj == 0xFFFFFFFFu) {
+            uint32_t obj = 0xFFFFFFFFu; int n = -1;
+            for (uint32_t j = rec_idx; j-- > 0; ) {
+                uint32_t qo; int qc;
+                if (is_raw) {
+                    const remaster_prim *q = &((const remaster_prim *)in->raw_prims)[j];
+                    unsigned tmp_idx = 0;
+                    qc = q->kind == SCENE_POLYGON && q->n >= 3 && !remaster_extended_water_cut(q) && word_style(q->colour_word, q->darken, &tmp_idx) == 0 &&
+                         q->owner != 0xFFFFF7FEu && !(x->ground_ties && (q->owner & 0x800u));
+                    qo = q->owner >> 12;
+                } else {
+                    const gpu_trace_rec *q = trace_record_at(in, j);
+                    qc = hw_tie_counted(x, q); qo = q->paint_owner >> 12;
+                }
+                if (!qc) continue;
+                if (obj == 0xFFFFFFFFu) obj = qo;
+                else if (qo != obj) break;
+                n++;
+            }
+            if (obj != 0xFFFFFFFFu) { *prev_obj = obj; *run_k = n; }
+        }
+        if (*prev_obj != 0xFFFFFFFFu && *run_k) tie_scale = *run_k < 64 ? tie_tbl[*run_k] : pow(0.9999, (double)*run_k);
+    }
     float px_[40], py_[40], pd[40];
     const double d_scale = sc * (double)DS / tie_scale;
     int all_front = r_n >= 3 && r_n <= 40;
@@ -1862,7 +1891,7 @@ static inline int hw_emit_poly(hw_build_ctx *x, hw_chunk *ck, const gpu_compose_
     if (x->ground_ties && r_kind == REMASTER_T_POLYGON && sk == HK_POLY && (r_paint_owner >> 12) != 0) sk = HK_OBJ;
     if (r_kind == REMASTER_T_LOGIC) {
         idx = r_value & 255u;
-        if (r_op == REMASTER_STIPPLE) { sk = HK_STIP; own = 2; col0 = in->palette[r_value & 255]; }
+        if (r_op == REMASTER_STIPPLE) { sk = HK_STIP; own = 2 | (r_value >> 8 & 255u) << 16; col0 = in->palette[r_value & 255]; }   /* bits 16..23: R113 opacity (hw.hlsl) */
         else if (r_op == REMASTER_OR) { sk = HK_OR; own = 1 | (r_value == 0x80 ? 4u : 0u); }
         else { sk = HK_AND; own = 1; }
     }
@@ -2107,7 +2136,7 @@ static void hw_build_job(void *vc, int k)
                 if (style >= 1) {
                     const uint8_t op = (uint8_t)(style == 1 ? REMASTER_AND : style == 2 ? REMASTER_OR : REMASTER_STIPPLE);
                     if (!hw_emit_poly(x, ck, in, &cur, &curfirst, &prev_obj, &run_k, tie_tbl, inv_fw2, inv_fh2,
-                                      REMASTER_T_LOGIC, op, idx, 0, 0, 0,
+                                      REMASTER_T_LOGIC, op, idx | (unsigned)pr->alpha << 8, 0, 0, 0,
                                       pr->v, pr->n, NULL, cx, cy, sx, sy, nz, sc, i, 1)) return;
                 } else {
                     if (!hw_emit_poly(x, ck, in, &cur, &curfirst, &prev_obj, &run_k, tie_tbl, inv_fw2, inv_fh2,
