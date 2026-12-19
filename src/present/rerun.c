@@ -3679,6 +3679,32 @@ int rerun_begin(const rerun_snap *a, const rerun_snap *b, double t, rerun_list *
             wr16(g_copy_mem, ds, 0x2DF4, (uint16_t)(rd16(g_copy_mem, ds, 0x2DF4) + (unsigned)sh[2]));
             wr16(g_copy_mem, ds, 0x2DF0, (uint16_t)(rd16(g_copy_mem, ds, 0x2DF0) + (unsigned)sh[3]));
         }
+        /* F117_EYE_AT=EAST,NORTH,HEIGHT[,HEADING,PITCH,ROLL[,VIEW]] (diagnostic, pictures from anywhere; owner 18 Dec): the copy's eye put at a map position
+         * in scene units - EAST is [BA3C] and NORTH is [C056] (32 bits each; the static audits' x and y; north grows with [C056]), and the map cells
+         * [C0D0] = EAST >> 5 and [C0DE] = (100000h - NORTH) >> 5 follow - at HEIGHT ([2DF4]), turned to HEADING, PITCH and ROLL in degrees ([2DEE], [2DF0], [2DF2]; 0 north, 90 east), and drawn
+         * in VIEW ([C0A6], hex: 44 looks ahead with the cockpit off, 0 the cockpit). Only the copy changes, and it is thrown away: the game runs on as
+         * recorded. F117_EYE_AT_FROM=CLOCK starts it at that clock. */
+        static int at_init, at_n; static double at_v[7];
+        static unsigned long long at_from;
+        if (!at_init) {
+            at_init = 1; const char *e = getenv("F117_EYE_AT");
+            if (e) {
+                char vbuf[16] = ""; at_n = sscanf(e, "%lf,%lf,%lf,%lf,%lf,%lf,%15s", &at_v[0], &at_v[1], &at_v[2], &at_v[3], &at_v[4], &at_v[5], vbuf);
+                if (at_n >= 7) at_v[6] = (double)strtoul(vbuf, NULL, 16);
+            }
+            const char *f = getenv("F117_EYE_AT_FROM"); at_from = f ? strtoull(f, NULL, 0) : 0;
+        }
+        if (at_n >= 3 && s->cpu.icount >= at_from) {
+            const uint32_t east = (uint32_t)(int64_t)at_v[0], c056 = (uint32_t)(int64_t)at_v[1];
+            wr16(g_copy_mem, ds, 0xBA3C, (uint16_t)east); wr16(g_copy_mem, ds, 0xBA3E, (uint16_t)(east >> 16));
+            wr16(g_copy_mem, ds, 0xC056, (uint16_t)c056); wr16(g_copy_mem, ds, 0xC058, (uint16_t)(c056 >> 16));
+            wr16(g_copy_mem, ds, 0xC0D0, (uint16_t)(east >> 5)); wr16(g_copy_mem, ds, 0xC0DE, (uint16_t)((0x100000u - c056) >> 5));
+            wr16(g_copy_mem, ds, 0x2DF4, (uint16_t)(int16_t)at_v[2]);
+            static const uint16_t ang[3] = { 0x2DEE, 0x2DF0, 0x2DF2 };
+            for (int k = 0; k < 3 && at_n >= 4 + k; k++) wr16(g_copy_mem, ds, ang[k], (uint16_t)(int32_t)lround(at_v[3 + k] * 65536.0 / 360.0));
+            if (at_n >= 7) wr16(g_copy_mem, ds, 0xC0A6, (uint16_t)at_v[6]);
+            g_eye_frac[0] = g_eye_frac[1] = g_eye_frac[2] = 0;
+        }
     }
     {
         static int env = -2;

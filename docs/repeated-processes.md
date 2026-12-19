@@ -600,6 +600,21 @@ workers remain experiments to benchmark first.
 
 ## Presentation checks
 
+**Pictures from any position and angle** (owner, 18 Dec): replay any recorded
+flight hidden and muted in Enhanced (the game's own drawing) or Remastered with
+`F117_EYE_AT=EAST,NORTH,HEIGHT,HEADING,PITCH,ROLL,VIEW`. EAST and NORTH are
+`[BA3C]` and `[C056]` in scene units (the static audits' x and y; north grows
+with `[C056]`), HEIGHT is `[2DF4]`, angles are degrees (heading 0 north, 90
+east; pitch negative looks down), VIEW is `[C0A6]` in hex (44: ahead with the
+cockpit off). Only the throw-away drawing copy moves, so the flight replays as
+recorded. Take shots with `F117_PRESENT_SHOTS`, `_FROM` and `_COUNT=1`, and
+`F117_SKIP_COMPOSE_BEFORE` at least 50 M instructions before the shot: with
+10 M the first picture was still black. The flight must be in the theatre
+pictured; any place in that theatre draws. A shot costs about one replay to
+its clock (about 3 minutes for 10.5 G); run several in parallel. Script:
+`D:/F117A-Scratch-Files/tmp/outview/run2.sh` (private). For staged effects add
+`F117_STAGE_PUFFS`, `F117_STAGE_BLAST` or `F117_STAGE_BAY`.
+
 **After a presentation-code change**, all headless:
 - `ctest --test-dir build -E func_lockstep -j 8`: the gate's unit-test set.
 - `tools/presentation_check.py --data DIR --baseline-runs DIR/runs --out DIR
