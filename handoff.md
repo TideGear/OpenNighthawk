@@ -23,8 +23,8 @@ shelter's centre line with heading 0 (nose out); `private/a105/shelter.c` finds 
 Nine routes off/on (`D:/F117A-Scratch-Files/shcmp`): saves identical, exits equal but Kuwait 9 instructions apart.
 Gate `shelter` passed; verify_flights all as reviewed.
 
-**19 Dec:** R117, D105 kill test done. 86Box hang = hidden "No ROMs found" dialog: `D:/86box/app/roms`
-empty since 9 Nov, `roms.zip` truncated; owner to OK a new roms download. Then R115 busy scene, R118 SB speech.
+**19 Dec:** R117, D105 kill test done. 86Box fixed (ROM folder was empty: junction). Busy flight: era clocks
+11%/17% slower than 86Box (speed-sweep.md); owner to choose the scene to match. Next: R118 SB speech.
 
 **D106 (18 Dec): the second shadow above parked jets is fixed** (R114, `docs/bugs.md#d106`). VGAME 983E draws flat model 4 at
 ground height under every aircraft (call BB0D from 9CA5) but draws a parked jet 16 lower, so the sheet slices it above the wings;

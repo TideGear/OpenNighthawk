@@ -910,6 +910,28 @@ between 5.25 M (7.01 fps, S 5) and 5.35 M. The 386 cycle profile (`--timing 386`
 against these 86Box figures with cached memory (25 MHz 5.55 fps, 33 MHz 6.91, 40 MHz 7.72;
 `F117R_TIMING=386dx25` and `386dx40` use 86Box's bus divider for the VGA), and with the board's
 uncached memory it is too slow at 25 MHz (4.36 fps) and the sweep's front end does not reach VGAME at
-33 and 40. Only the parked jet is compared: busier scenes, where VGA writes weigh more, are still to
-check against 86Box. Some clocks (3.85, 5.3 M) did not reach VGAME in the sweep: its scaled
+33 and 40. Only the parked jet was compared at first; the busier scene below follows. Some clocks (3.85, 5.3 M) did not reach VGAME in the sweep: its scaled
 front-end inputs, not the game.
+
+### A busier scene (19 December 2026)
+
+The closed-loop supply drop (`cargo_pilot`: take-off, a low flight over the Persian Gulf, the drop) flown on
+86Box (`tools/b86_cargo_pilot.py`, MS-DOS 5.00 profile, processor changed only) and on this model
+(`tools/cargo_pilot.py` at the era clock, the front recording's clocks scaled by clock / 9 M and the take-off
+keys at the same emulated seconds). START seeds the mission from the BIOS tick, which a slower front end
+reaches later: the boot time was moved back 824 ms (3.8 M) and 275 ms (6.5 M), found by trying whole
+ticks, so every flight draws the 9 M mission (objective 3, target 24 at 10496, 3840; 86Box stages the
+same seed). Fixes off. Frames a second = mission-clock steps x S, from the 200 ms samples after 5 s.
+
+| Era PC | 86Box fps / S / clock ratio | Clock | This model fps / S / clock ratio | fps |
+|---|---|---|---|---|
+| 386DX-25 | 4.31 / 3 / 1.224 | 3.8 M | 3.84 / 3 / 1.229 | -11% |
+| 486DX-33 | 7.93 / 6 / 1.217 | 6.5 M | 6.56 / 5 / 1.245 | -17% |
+
+Below 600 above ground only: 386DX-25 4.13 against 3.76 (-9%), 486DX-33 7.88 against 6.52 (-17%). The mission
+clock ratios agree within 2.3%: S follows the frame rate. In flight the model is slower than 86Box, more
+so on the 486, while on the parked jet it matches within 1%: one rate for every instruction cannot fit both.
+If frames scale with the clock, the clock that splits the error is about 4.0 M (about 6% each way) for the
+386DX-25 and 7.1 M (about 9.5% each way) for the 486DX-33. Not retuned: which scene to match is the
+owner's choice. Evidence: `D:/F117A-Scratch-Files/era86-1219` (flights, `analyse.py`, the seed search
+`probe/`).
