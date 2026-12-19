@@ -239,6 +239,11 @@ def main():
     parser.add_argument("--replay", help="observe a recorded adaptive input log")
     parser.add_argument("--floor", type=int, default=8000,
                         help="lowest pursuit altitude, clear of the theatre's terrain")
+    parser.add_argument("--fix", action="append", default=[], help="fixes to run with (not with --replay), e.g. D105")
+    parser.add_argument("--strafe-parked", action="store_true",
+                        help="first destroy the nearer parked jet with the cannon (d105_kill_pilot.Strafer), then fly the mission")
+    parser.add_argument("--debrief", action="store_true",
+                        help="after the flight, play END with the career tests' inputs and read the score from Roster.Fil")
     parser.add_argument("--nudge", type=int, default=10,
                         help="close-return centreline offset, in map units east of home")
     args = parser.parse_args()
@@ -248,7 +253,19 @@ def main():
     time_us, ips, sim_hz, fixes = args.time_us, 9_000_000, 8, ()
     if args.replay:
         time_us, replay, ips, sim_hz, fixes = read_replay(args.replay)
+    else:
+        fixes = tuple(args.fix)
     inputs = None if replay is not None else RouteInputs(route_args(args.front_route))
+    strafer = debrief = None
+    if args.strafe_parked or args.debrief:
+        import d105_kill_pilot as d105   # imported here: it imports this module
+        if args.strafe_parked:
+            d105.BANK[0], d105.GAIN[0] = 11000, 5.0   # d105_kill_pilot's own defaults for the pass
+            strafer = d105.Strafer("-1500,-500;-2700,300;-2300,1300", 200, 3000, 120, out=out)
+        if args.debrief:
+            debrief = d105.debrief_inputs()
+    end_seen, parent, start_seen = None, None, None
+    save = tempfile.mkdtemp(prefix="save-", dir=out)
     rows, tick, last, flight_start = [], 0, "", None
     last_b_request = -10**30
     last_fire = -10**30
@@ -259,7 +276,7 @@ def main():
     turning_home = False
     flight_block = None
     replay_pos = 0
-    with Machine(args.data, tempfile.mkdtemp(prefix="save-", dir=out),
+    with Machine(args.data, save,
                  log=out / "run.log", engine=args.engine, time_us=time_us, ips=ips, sim_hz=sim_hz, fixes=fixes) as machine:
         if replay is None:
             machine.record(out / "input.log")
@@ -277,12 +294,23 @@ def main():
                     replay_pos += 1
 
             if machine.program != last:
+                if last == "VGAME.EXE" and flight_block and parent is None:   # read before END reuses the memory
+                    parent = dict(mission_result=machine.read16(flight_block + 0x28),
+                                  pilot_status=machine.read16(flight_block + 0x26))
                 last = machine.program
                 print(machine.clock, last, flush=True)
                 if last == "VGAME.EXE":
                     flight_start = machine.start
                     flight_block = None
                     takeoff_initialized = False
+                elif last == "END.EXE" and debrief is not None:
+                    end_seen = machine.clock
+                elif last == "START.EXE" and end_seen is not None:
+                    start_seen = machine.clock
+            if start_seen is not None and machine.clock - start_seen > 20 * machine.ips:   # START saves the sortie first
+                break
+            if end_seen is not None and start_seen is None and not d105.debrief_step(machine, debrief, end_seen, out):
+                break
 
             step = 90_000
             if last == "VGAME.EXE" and flight_start is not None:
@@ -361,6 +389,12 @@ def main():
                             landing_control(machine, landing_state, tick, approach,
                                             cruise=8000, aim=args.landing_aim,
                                             approach_speed=200)
+                    elif (replay is None and elapsed > 500_000_000 and strafer is not None
+                          and strafer.phase != "done" and (jet := strafer.observe(state)) is not None):
+                        ds = (machine.psp + 0x10 + 0x1E42) << 4
+                        strafer.attack(machine, state, tick, jet, machine.read16(ds + 0x3D92), machine.clock + 1)
+                        if state["throttle"] < 95 and tick % 10 == 0:
+                            machine.type(machine.clock + 1 + machine.ips * 30 // 100, "+", hold_ms=20)
                     elif replay is None and elapsed > 500_000_000:
                         last_b_request, last_fire = steer_to_special(
                             machine, state, tick, target_station, last_b_request, last_fire,
@@ -386,7 +420,7 @@ def main():
                     step = machine.ips // 5
                     if elapsed > args.seconds * machine.ips:
                         break
-            elif flight_start is not None:
+            elif flight_start is not None and debrief is None:
                 break
 
             if machine.run_until(machine.clock + step) != Machine.SLICE:
@@ -395,13 +429,20 @@ def main():
         machine.screen(out / "final.ppm")
         failures = objective_errors(rows)
         if flight_block:
-            report_block = dict(mission_result=machine.read16(flight_block + 0x28),
-                                pilot_status=machine.read16(flight_block + 0x26))
+            report_block = parent or dict(mission_result=machine.read16(flight_block + 0x28),
+                                          pilot_status=machine.read16(flight_block + 0x26))
             failures.extend(landing_errors(rows, report_block,
                                            (out / "run.log").read_text()))
         else:
             report_block = {}
-        report = dict(clock=machine.clock, hash=f"{machine.hash:016x}",
+        extra = {}
+        if strafer is not None:
+            extra["strafe"] = {k: strafer.report.get(k) for k in ("target_start", "killed_clock", "killed_at", "killed_at_home")}
+        if debrief is not None:
+            from career_check import career
+            roster = Path(save) / "Roster.Fil"
+            extra["career"] = career(roster.read_bytes()) if roster.exists() else None
+        report = dict(clock=machine.clock, hash=f"{machine.hash:016x}", **extra,
                       program=machine.program, errors=failures,
                       observation=rows[-1] if rows else None, **report_block)
         (out / "result.json").write_text(json.dumps(report, indent=2) + "\n")

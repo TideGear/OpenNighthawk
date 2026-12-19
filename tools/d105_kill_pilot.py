@@ -52,6 +52,106 @@ def fly(machine, state, tick, goal, altitude, at):
     return heading_error, math.hypot(dx, dy)
 
 
+def debrief_inputs():
+    """The career tests' debriefing inputs (routes/career_promotion.args); debrief_step adds Enter every two seconds."""
+    return RouteInputs([a for pair in zip(["--type"] * 9 + ["--click"], [
+        "END.EXE+150000000:\\r", "END.EXE+300000000:\\r", "END.EXE+520000000:\\r", "END.EXE+640000000:\\r",
+        "END.EXE+780000000:\\r", "END.EXE+920000000:\\r", "END.EXE+1100000000:\\r", "END.EXE+1300000000:\\r",
+        "END.EXE+1500000000:\\r", "END.EXE+400000000:271,64"]) for a in pair])
+
+
+def debrief_step(machine, inputs, end_seen, out):
+    """One slice of END: queue its inputs, picture every screen half a second apart, Enter every two seconds after the
+    scripted ones. False once END has run two minutes (give up)."""
+    inputs.poll(machine)
+    if machine.program == "END.EXE":
+        since = machine.clock - end_seen
+        if since % (machine.ips // 2) < 90_000:   # every debriefing screen, half-second apart
+            machine.screen(out / f"end-{since // (machine.ips // 2):03d}.ppm")
+        if since > 1_700_000_000 and since % (2 * machine.ips) < 90_000:
+            machine.type(machine.clock + 1, r"\r")
+        if since > 120 * machine.ips:
+            return False
+    return True
+
+
+class Strafer:
+    """The attack on the nearer parked jet, shared with airair_pilot.py --strafe-parked: out round the jet by waypoints,
+    then a pass at it, gun (or missile) on the way in, round again if overflown or badly lined up. Call observe every
+    sample once airborne, attack while it returns True. phase: out, attack, then done after the kill; report gets
+    target_start, cannon/fired, killed_clock, killed_at, killed_at_home."""
+
+    def __init__(self, waypoints, altitude, cruise, pass_close, weapon="cannon", out=None, report=None):
+        self.waypoints, self.altitude, self.cruise, self.pass_close = waypoints, altitude, cruise, pass_close
+        self.weapon, self.out = weapon, out
+        self.report = {} if report is None else report
+        self.phase, self.goal, self.legs, self.index, self.station, self.last_fire = "takeoff", None, [], None, None, -10**30
+
+    def observe(self, s):
+        """Pick the nearest parked jet the first time any is seen; return its current record (None before)."""
+        jets = parked(s)
+        if self.station is None:
+            self.station = air_weapon_station(s)
+            print("stations", s["stations"], "parked", jets, flush=True)
+        if self.index is None and jets:
+            near = min(jets, key=lambda u: math.hypot(signed(u["x"] - s["x"]), signed(u["y"] - s["y"])))
+            self.index = near["index"]
+            self.report["target_start"] = near
+        return next((u for u in s["air_units"] if u["index"] == self.index), None)
+
+    def attack(self, machine, s, tick, target, air_lock, at):
+        """One sample of the attack; True while it goes on, False once the jet is killed."""
+        report = self.report
+        if self.goal is None:   # out round the home field by waypoints, then back to the jet
+            home = report["target_start"]
+            legs = [tuple(int(v) for v in leg.split(",")) for leg in self.waypoints.split(";")]
+            self.legs = [((home["x"] + dx) & 0xFFFF, (home["y"] + dy) & 0xFFFF) for dx, dy in legs]
+            self.goal = self.legs.pop(0)
+        if self.phase == "takeoff":
+            self.phase = "out"
+        if self.phase == "out":
+            _, dist = fly(machine, s, tick, self.goal, self.cruise, at)
+            if dist < 800:
+                if self.legs:
+                    self.goal = self.legs.pop(0)
+                else:
+                    self.phase = "attack"
+        elif self.phase == "attack":
+            station = self.station
+            err, dist = fly(machine, s, tick, (target["x"], target["y"]), self.altitude, at)
+            if self.weapon == "cannon":   # parked jets have endurance 0: no missile acquires them (VGAME 68C0)
+                if dist < 1200 and abs(err) < 0x300:
+                    machine.type(at, r"\b", hold_ms=150)
+                    report.setdefault("cannon", []).append(dict(clock=machine.clock, range=int(dist), err=err))
+            elif tick % 10 == 5:   # the original's air mode, cockpit view, the AAM station, the bay open
+                command = (r"\2" if s["mode"] != 1 else r"\1" if s["view"] != 0 else
+                           r"\s" if station is not None and s["station"] != station else
+                           "8" if not s["bay_switch"] else None)
+                if command:
+                    machine.type(at + machine.ips * 17 // 100, command, hold_ms=20)
+            ready = (station is not None and s["station"] == station and s["bay_switch"]
+                     and s["stations"][station]["stores"] > 0 and abs(s["roll"]) < 0x3000)
+            if (self.weapon == "missile" and ready and air_lock == self.index and dist <= 3000 and tick % 5 == 0
+                    and machine.clock - self.last_fire > machine.ips * 2):
+                machine.type(at + machine.ips * 17 // 100, r"\r", hold_ms=20)
+                self.last_fire = machine.clock
+                report.setdefault("fired", []).append(dict(clock=machine.clock, range=dist, seeker=s["seeker_target"]))
+            # a kill: airunit_kill (VGAME 72D8) masks a zero-endurance unit's flags to 01C1h, so bit 1 goes
+            if (target["flags"] & 0x20 or not target["flags"] & 2) and "killed_clock" not in report:
+                self.phase = "done"
+                report["killed_clock"] = machine.clock
+                report["killed_at"] = target
+                report["killed_at_home"] = (target["x"], target["y"]) == (report["target_start"]["x"],
+                                                                          report["target_start"]["y"])
+                if self.out is not None:
+                    machine.screen(self.out / "kill.ppm")
+                return False
+            elif dist < self.pass_close or (dist < 1000 and abs(err) > 0x800):   # overflown or badly lined up: go round
+                self.goal = None
+                self.phase = "takeoff"
+        return True
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", required=True)
@@ -78,16 +178,12 @@ def main():
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=False)
     inputs = RouteInputs(route_args(args.front_route))
-    # The career tests' debriefing inputs (routes/career_promotion.args), then Enter every two seconds until START.
-    debrief = RouteInputs([a for pair in zip(["--type"] * 9 + ["--click"], [
-        "END.EXE+150000000:\\r", "END.EXE+300000000:\\r", "END.EXE+520000000:\\r", "END.EXE+640000000:\\r",
-        "END.EXE+780000000:\\r", "END.EXE+920000000:\\r", "END.EXE+1100000000:\\r", "END.EXE+1300000000:\\r",
-        "END.EXE+1500000000:\\r", "END.EXE+400000000:271,64"]) for a in pair])
+    debrief = debrief_inputs()
     save = tempfile.mkdtemp(prefix="save-", dir=out)
-    approach, west_done, end_seen, last_events = False, False, None, None
+    approach, west_done, end_seen, start_seen, last_events = False, False, None, None, None
     rows, tick, last, flight_start = [], 0, "", None
-    takeoff_done, outbound_goal, target_index, last_fire, station = False, None, None, -10**30, None
-    phase, report = "takeoff", {}
+    takeoff_done, phase, report, target_index = False, "strafe", {}, None
+    strafer = Strafer(args.waypoints, args.altitude, args.cruise, args.pass_close, args.weapon, out, report)
     with Machine(args.data, save, log=out / "run.log", time_us=args.time_us,
                  ips=9_000_000, sim_hz=8, fixes=tuple(args.fix)) as machine:
         machine.record(out / "input.log")
@@ -101,18 +197,12 @@ def main():
                 elif last == "END.EXE":
                     end_seen = machine.clock
                 elif last == "START.EXE" and end_seen is not None:
-                    machine.screen(out / "start.ppm")
-                    break
-            if end_seen is not None:
-                debrief.poll(machine)
-                if machine.program == "END.EXE":
-                    since = machine.clock - end_seen
-                    if since % (machine.ips // 2) < 90_000:   # every debriefing screen, half-second apart
-                        machine.screen(out / f"end-{since // (machine.ips // 2):03d}.ppm")
-                    if since > 1_700_000_000 and since % (2 * machine.ips) < 90_000:
-                        machine.type(machine.clock + 1, r"\r")
-                    if since > 120 * machine.ips:
-                        break
+                    start_seen = machine.clock
+            if start_seen is not None and machine.clock - start_seen > 20 * machine.ips:   # START saves the sortie first
+                machine.screen(out / "start.ppm")
+                break
+            if end_seen is not None and start_seen is None and not debrief_step(machine, debrief, end_seen, out):
+                break
             step = 90_000
             if last == "VGAME.EXE" and flight_start is not None:
                 elapsed = machine.clock - flight_start
@@ -128,65 +218,17 @@ def main():
                     takeoff_done = True
                 if elapsed > 190_000_000:
                     s = airair_state(machine)
-                    jets = parked(s)
-                    if station is None:
-                        station = air_weapon_station(s)
-                        print("stations", s["stations"], "parked", jets, flush=True)
-                    if target_index is None and jets:
-                        near = min(jets, key=lambda u: math.hypot(signed(u["x"] - s["x"]), signed(u["y"] - s["y"])))
-                        target_index = near["index"]
-                        report["target_start"] = near
-                    target = next((u for u in s["air_units"] if u["index"] == target_index), None)
+                    target = strafer.observe(s)
+                    target_index = strafer.index
                     ds = (machine.psp + 0x10 + 0x1E42) << 4
                     air_lock = machine.read16(ds + 0x3D92)   # AIR_TARGET: the game's own air lock, -1 none
                     at = machine.clock + 1
                     if elapsed > 500_000_000 and target is not None:
-                        if outbound_goal is None:   # out round the home field by waypoints, then back to the jet
-                            home = report["target_start"]
-                            legs = [tuple(int(v) for v in leg.split(",")) for leg in args.waypoints.split(";")]
-                            legs = [((home["x"] + dx) & 0xFFFF, (home["y"] + dy) & 0xFFFF) for dx, dy in legs]
-                            outbound_goal = legs.pop(0)
-                        if phase == "takeoff":
-                            phase = "out"
-                        if phase == "out":
-                            _, dist = fly(machine, s, tick, outbound_goal, args.cruise, at)
-                            if dist < 800:
-                                if legs:
-                                    outbound_goal = legs.pop(0)
-                                else:
-                                    phase = "attack"
-                        elif phase == "attack":
-                            err, dist = fly(machine, s, tick, (target["x"], target["y"]), args.altitude, at)
-                            if args.weapon == "cannon":   # parked jets have endurance 0: no missile acquires them (VGAME 68C0)
-                                if dist < 1200 and abs(err) < 0x300:
-                                    machine.type(at, r"\b", hold_ms=150)
-                                    report.setdefault("cannon", []).append(dict(clock=machine.clock, range=int(dist), err=err))
-                            elif tick % 10 == 5:   # the original's air mode, cockpit view, the AAM station, the bay open
-                                command = (r"\2" if s["mode"] != 1 else r"\1" if s["view"] != 0 else
-                                           r"\s" if station is not None and s["station"] != station else
-                                           "8" if not s["bay_switch"] else None)
-                                if command:
-                                    machine.type(at + machine.ips * 17 // 100, command, hold_ms=20)
-                            ready = (station is not None and s["station"] == station and s["bay_switch"]
-                                     and s["stations"][station]["stores"] > 0 and abs(s["roll"]) < 0x3000)
-                            if (args.weapon == "missile" and ready and air_lock == target_index and dist <= 3000 and tick % 5 == 0
-                                    and machine.clock - last_fire > machine.ips * 2):
-                                machine.type(at + machine.ips * 17 // 100, r"\r", hold_ms=20)
-                                last_fire = machine.clock
-                                report.setdefault("fired", []).append(dict(clock=machine.clock, range=dist, seeker=s["seeker_target"]))
-                            # a kill: airunit_kill (VGAME 72D8) masks a zero-endurance unit's flags to 01C1h, so bit 1 goes
-                            if (target["flags"] & 0x20 or not target["flags"] & 2) and "killed_clock" not in report:
+                        if phase == "strafe":
+                            if not strafer.attack(machine, s, tick, target, air_lock, at):
                                 phase = "after"
-                                report["killed_clock"] = machine.clock
-                                report["killed_at"] = target
-                                report["killed_at_home"] = (target["x"], target["y"]) == (report["target_start"]["x"],
-                                                                                          report["target_start"]["y"])
-                                machine.screen(out / "kill.ppm")
-                            elif dist < args.pass_close or (dist < 1000 and abs(err) > 0x800):   # overflown or badly lined up: go round
-                                outbound_goal = None
-                                phase = "takeoff"
                         elif phase == "after":
-                            fly(machine, s, tick, outbound_goal or (s["x"], s["y"]), args.altitude + 1000, at)
+                            fly(machine, s, tick, strafer.goal or (s["x"], s["y"]), args.altitude + 1000, at)
                             if machine.clock - report["killed_clock"] > 10 * machine.ips:
                                 if not args.land:
                                     break
@@ -218,7 +260,7 @@ def main():
                         if phase != "land" and s["throttle"] < 95 and tick % 10 == 0:
                             machine.type(at + machine.ips * 30 // 100, "+", hold_ms=20)
                     if tick % 5 == 0:
-                        rows.append(dict(clock=machine.clock, phase=phase, x=s["x"], y=s["y"], agl=s["agl"],
+                        rows.append(dict(clock=machine.clock, phase=strafer.phase if phase == "strafe" else phase, x=s["x"], y=s["y"], agl=s["agl"],
                                          heading=s["heading"], target=target, seeker=s["seeker_target"],
                                          launch_events=s["launch_events"], air_lock=air_lock))
                     tick += 1

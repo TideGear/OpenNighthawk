@@ -721,6 +721,15 @@ Status values:
   friendly), time 07:33:52, score 0, and every saved file (`Roster.Fil` and the mission files) is byte-identical with the fix on
   and off. The debriefing pictures that differ show the flights' small differences (ten more cannon rounds fired with the fix,
   the map's pan caught at another moment), not the text.
+- **Scored mission (19 Dec).** `tools/airair_pilot.py --strafe-parked --debrief` (the kill pilot's `Strafer`, then the
+  `airair_type6` mission: Central Europe air-to-air, floor 11000, no nudge) destroys the parked jet, shoots down the special
+  aircraft, lands at Neuberg and lets START save the sortie. Fix off (landing aim 50): "landed safely after accomplishing the
+  primary objective", rating 89. Fix on (aim 20; aims 50, 100 and 150 crashed on landing): the same words and rating 66, with a
+  Purple Heart "for being wounded in combat". Both event logs hold the parked-jet kill `[3, 10]` twice and the primary kill
+  `[131, 15]`; they differ only in `(7, 4)` and `(5, 18)` against `(5, 20)`, the enemies' actions in two different flights.
+  The flights cannot be made identical: replaying the fix-off keys with the fix on misses the jet, as frames come about 0.1%
+  sooner (above). The scorer (END `3021`, matched `end_debrief_log_score`) weighs each record's kind and unit by class tables
+  and a factor from the pilot record (field 3Ah), and reads no position, so the moved jet's kill counts the same.
 
 ### D106. A parked aircraft seen from above has a second shadow cutting through it
 
