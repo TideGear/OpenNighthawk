@@ -23,8 +23,8 @@ shelter's centre line with heading 0 (nose out); `private/a105/shelter.c` finds 
 Nine routes off/on (`D:/F117A-Scratch-Files/shcmp`): saves identical, exits equal but Kuwait 9 instructions apart.
 Gate `shelter` passed; verify_flights all as reviewed.
 
-**19 Dec:** R117, D105 kill test (lands, saves same) done. 86Box fixed (ROM folder was empty: junction). Era
-clocks retuned to a low flight: 4.15/5.4/5.8/6.55/7.85 M. D105 scored: kill logged the same, scorer reads no position.
+**19 Dec:** R117, D105 kill test done. 86Box fixed (ROM folder was empty: junction). Era
+clocks retuned to a low flight: 4.15/5.4/5.8/6.55/7.85 M. D105 scored: kill logged the same; no position in the score.
 
 **D106 (18 Dec): the second shadow above parked jets is fixed** (R114, `docs/bugs.md#d106`). VGAME 983E draws flat model 4 at
 ground height under every aircraft (call BB0D from 9CA5) but draws a parked jet 16 lower, so the sheet slices it above the wings;
