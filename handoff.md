@@ -23,8 +23,8 @@ shelter's centre line with heading 0 (nose out); `private/a105/shelter.c` finds 
 Nine routes off/on (`D:/F117A-Scratch-Files/shcmp`): saves identical, exits equal but Kuwait 9 instructions apart.
 Gate `shelter` passed; verify_flights all as reviewed.
 
-**Next (owner 18 Dec, R115):** period machine speeds 386DX-40 and 486SX-25, and the switch offer when D1 and D1REAL are off; then the
-issue #6 takeoff-speech static (compare our DAC speech with a Sound Blaster capture).
+**R115 (18 Dec):** "PC of the era" built (docs/settings.md, speed-sweep.md); still to check a busier scene against 86Box.
+Next: issue #6 takeoff-speech static (compare our DAC speech with a Sound Blaster capture).
 
 **D106 (18 Dec): the second shadow above parked jets is fixed** (R114, `docs/bugs.md#d106`). VGAME 983E draws flat model 4 at
 ground height under every aircraft (call BB0D from 9CA5) but draws a parked jet 16 lower, so the sheet slices it above the wings;

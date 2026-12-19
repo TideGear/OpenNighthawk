@@ -18,7 +18,7 @@ DEFAULTS = dict(presentation="original", fixes="recommended", scale="3", fullscr
 DEFAULTS.update({"crt-mask":"no", "crt-glow":"no", "music-source":"default", "sound-source":"default",
     "adlib-effects":"yes", "sim-hz":"15", "no-aspect":"no", "present-scale":"auto",
     "present-line-width":"auto", "present-age":"interp", "draw-distance":"original", "dot-distance":"near", "pick-order":"exact", "remaster-view":"wide", "model-detail":"full", "far-light-size":"perspective", "map-marker-size":"100", "map-marker-angle":"40", "pad-deadzone":"0", "pad-fire1":"0",
-    "pad-fire2":"1", "pad-invert-x":"no", "pad-invert-y":"no"})
+    "pad-fire2":"1", "pad-invert-x":"no", "pad-invert-y":"no", "era-pc":"486DX-33"})
 
 
 def require(ok, message):
@@ -82,8 +82,8 @@ def run(app, data, session, out, timeout=45):
     base="presentation = original\nsound = ask\nroland = off\n"
     changed=base+f"data = {data}\nmt32-roms = kept-rom-folder\nips = 9000000\ncrt = yes\nfixes = custom\nfix = D4\nremap = Q:W\npad-keys = 2:G\npad-invert-x = yes\n"
     # Root rows, top to bottom (src/host/settings.c settings_menu_rows).
-    ROW=dict(display=0,filters=1,world=2,text=3,audio=4,controls=5,advanced=6,save=7,close=8,fixes=9,choose_fixes=10,
-             folders=11,watch_last=12,watch=13,reset=14,quit=15)
+    ROW=dict(display=0,filters=1,world=2,text=3,audio=4,controls=5,advanced=6,save=7,close=8,fixes=9,era_pc=10,choose_fixes=11,
+             folders=12,watch_last=13,watch=14,reset=15,quit=16)
     down=lambda row:["Down"]*ROW[row]
     cases=[
         ("audio",base,["Open"]+down("audio")+["Return","Escape","Escape"],"audio",None,[]),

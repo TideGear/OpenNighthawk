@@ -342,6 +342,9 @@ int  machine_run(machine_t *m, uint64_t until);
 
 /* The clock under F117R_TIMING=386 (src/cpu/timing386.h): CPU cycles of a 33.333 MHz 386DX. */
 #define MACHINE_386_IPS 33333333ull
+/* The clocks under F117R_TIMING=386dx25 and 386dx40: CPU cycles of a 25 or 40 MHz 386DX (86Box cpu_table.c). */
+#define MACHINE_386DX25_IPS 25000000ull
+#define MACHINE_386DX40_IPS 40000000ull
 
 /* Microseconds of emulated time at icount. */
 uint64_t machine_now_us(const machine_t *m);

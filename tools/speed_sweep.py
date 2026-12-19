@@ -55,12 +55,14 @@ FRONT_LIMIT = 12_000_000_000    # front-end clocks (at 9 MIPS) allowed to reach 
 
 
 def speed_ips(speed):
-    return IPS_386 if speed == "386" else int(round(float(speed) * 1_000_000))
+    return IPS_386 if speed == "386" else 40_000_000 if speed == "386dx40" else 25_000_000 if speed == "386dx25" else int(round(float(speed) * 1_000_000))
 
 
 def front_scale(speed):
     """Front-end inputs keep the emulated seconds they have at 9 MIPS (keeping the clocks instead
     was tried below 9 MIPS: one speed in three never reached VGAME, and the missions still differed)."""
+    if speed in ("386dx25", "386dx40"):   # the 386 cycle model: its front end costs the cycles it does at 33 MHz (the timer waits are a small part)
+        return IPS_386 / GOG_IPS
     return speed_ips(speed) / GOG_IPS
 
 
@@ -82,8 +84,8 @@ def fly(data, route, speed, fixes=(), seconds=166, engine="recomp", samples_path
     """One flight; returns its figures. Opens the machine in this process (one per process).
     `first9` is the first frame's clock offset from VGAME's start in this route's 9 MIPS run (None
     in that run itself)."""
-    if speed == "386":
-        os.environ["F117R_TIMING"] = "386"
+    if speed in ("386", "386dx25", "386dx40"):
+        os.environ["F117R_TIMING"] = speed
     else:
         os.environ.pop("F117R_TIMING", None)
     from machine_api import Machine, RouteInputs
@@ -255,7 +257,7 @@ def table(rows):
           f"{'clk/s':>7}{'fps/S':>7}{'tick/s':>7}{'vs9':>6} {'L/B/D/M':>11} dmg  mission")
     ref = {(r["route"], r.get("offset_ms", 0)): r for r in rows if r.get("speed") == "9" and not r.get("fixes") and "fps" in r}
     for r in sorted(rows, key=lambda r: (r["route"], tuple(r.get("fixes", ())),
-                                        1 if r["speed"] == "386" else speed_ips(r["speed"]))):
+                                        1 if r["speed"] in ("386", "386dx25", "386dx40") else speed_ips(r["speed"]))):
         if "fps" not in r:
             print(f"{r['route']:<32}{r['speed']:>6} ERROR {r.get('error')}")
             continue

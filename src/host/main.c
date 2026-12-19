@@ -2594,6 +2594,48 @@ static int find_mt32_roms(const char *dir, const char **ctrl, const char **pcm, 
  * folder, never in it: the game sees only its own files. Crossing between the original game (every fix
  * off) and a fixed set warns once, since a saved state one setting produces may be one the other never
  * could; other changes of the set pass silently. */
+/* R115 (owner, 18 Dec 2026): with no fix holding the pace (D1REAL off), the game runs at the pace of a PC of its era, not a
+ * modern machine's. Each era PC is a clock of this machine's DOSBox-style model tuned to 86Box's processor on the parked jet:
+ * the same S and frames a second (docs/speed-sweep.md, "Era PC clocks"). Modern, or an Advanced override (a timing model or
+ * a clock other than the default), leaves the machine as it was. A replay brings its own clock. */
+static const char *g_era_pc;                 /* --era-pc / era-pc in f117a.ini; NULL: never chosen */
+static uint64_t era_clock(const char *v)
+{
+    static const struct { const char *name; uint64_t ips; } ERA[] = {
+        { "386DX-25", 3800000ull }, { "386DX-33", 4500000ull }, { "386DX-40", 5350000ull },
+        { "486SX-25", 5750000ull }, { "486DX-33", 6500000ull } };
+    for (size_t i = 0; v && i < sizeof ERA / sizeof ERA[0]; i++) if (!strcmp(v, ERA[i].name)) return ERA[i].ips;
+    return 0;
+}
+static int pace_held_by_fixes(void)
+{
+    char cur[1024];
+    fixes_enabled(cur, sizeof cur);
+    for (const char *p = cur; (p = strstr(p, "D1REAL")) != NULL; p += 6)
+        if ((p == cur || p[-1] == ' ' || p[-1] == ',') && (p[6] == 0 || p[6] == ' ' || p[6] == ',')) return 1;
+    return 0;
+}
+/* A player who chose no era PC yet (an f117a.ini from before 18 Dec), without a fix holding the pace: asked once, the answer
+ * saved. Never asked in a test run (hidden window, an autotest) or without a settings file. */
+static void era_offer(SDL_Window *win, const char *settings_path)
+{
+    if (g_era_pc || !settings_path[0] || getenv("F117_HIDDEN_WINDOW") || getenv("F117_SETTINGS_AUTOTEST") || getenv("F117_SHOT_AUTOTEST")) return;
+    static const SDL_MessageBoxButtonData buttons[] = {
+        { SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 1, "Use a 486DX-33" },
+        { SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "Keep modern speed" },
+    };
+    const SDL_MessageBoxData box = { SDL_MESSAGEBOX_INFORMATION, win, "F-117A",
+        "You are playing without the real-time fixes, so the game's pace depends on the PC it runs on.\n\n"
+        "On a modern PC it runs faster than on any PC of 1991, which changes the game (enemy missiles hit less often). "
+        "Play at the pace of a 486DX-33, the best PC of its day?\n\n"
+        "You can change this at any time: press ` and choose PC of the era.",
+        2, buttons, NULL };
+    int pressed = 0;
+    const int use = SDL_ShowMessageBox(&box, &pressed) && pressed == 1;
+    g_era_pc = use ? "486DX-33" : "Modern";
+    joy_save(settings_path, "era-pc", g_era_pc);
+}
+
 static void save_fixset_check(const char *save, SDL_Window *win)
 {
     char path[760], cur[512], prev[512] = { 0 };
@@ -2607,7 +2649,7 @@ static void save_fixset_check(const char *save, SDL_Window *win)
         prev[n] = 0;
         prev[strcspn(prev, "\r\n")] = 0;
         fclose(f);
-        if (!prev[0] != !cur[0]) {
+        if (!prev[0] != !cur[0] && !getenv("F117_HIDDEN_WINDOW")) {   /* a hidden test run shows no dialog: one reached the owner's screen (18 Dec) */
             char text[400];
             snprintf(text, sizeof text,
                      "These saves were last played %s, and this session plays %s.\n\n"
@@ -3559,6 +3601,10 @@ int main(int argc, char **argv)
             }
             sim_hz = (unsigned)atoi(v); i++;
         }
+        else if (!strcmp(a, "--era-pc") && v) {
+            if (!era_clock(v) && strcmp(v, "Modern")) { fprintf(stderr, "--era-pc takes 386DX-25, 386DX-33, 386DX-40, 486SX-25, 486DX-33 or Modern\n"); return 2; }
+            g_era_pc = v; i++;
+        }
         else if (!strcmp(a, "--timing") && v) {
             /* dosbox (the default): this machine's instruction model, run by the app at 60 million
              * instructions a second (--ips); GOG DOSBox ran 9 million (--ips 9000000), at which a
@@ -4037,6 +4083,15 @@ int main(int argc, char **argv)
     if (replay && getenv("F117_SHOT_AUTOTEST")) g_shot_legacy = 1;
     if (!time_us) time_us = machine_local_time_us();
     if (!replay) save_fixset_check(save, win);      /* a replay brings its recorded set */
+    if (!replay && !pace_held_by_fixes()) {         /* R115: the era PC's pace, unless overridden */
+        const char *t = getenv("F117R_TIMING");
+        const int overridden = ips != MACHINE_APP_IPS || (t && *t);
+        if (!overridden) era_offer(win, settings_path);
+        if (!overridden && era_clock(g_era_pc)) {
+            ips = era_clock(g_era_pc);
+            fprintf(stderr, "[era-pc] %s: %llu instructions a second\n", g_era_pc, (unsigned long long)ips);
+        }
+    }
     if (!machine_boot(&H.m, H.mem, data, save, "F117.COM", ips, time_us, &hooks)) {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "F-117A", H.m.fault, win);
         return 1;
@@ -4598,6 +4653,7 @@ int main(int argc, char **argv)
                         }
                         settings_mark_saved(&g_set, "presentation", g_remaster ? "remastered" : g_replay == 2 ? "enhanced" : "original");
                         settings_mark_saved(&g_set,"fixes",fix_choice);
+                        if (g_era_pc) settings_mark_saved(&g_set, "era-pc", g_era_pc);
                         if (g_replay == 2 || g_remaster) {
                             snprintf(b, sizeof b, "%d", g_scale);
                             settings_mark_saved(&g_set, "present-scale", g_scale > 0 && !g_fit_scale ? b : "auto");   /* auto running at 9 is still auto */

@@ -535,6 +535,29 @@ int main(void)
             if (settings_text_lines(settings_description(settings_text_key(t)), 46) > 5) { printf("help of folder %s is too long\n", settings_text_key(t)); bad++; }
         CHECK(bad == 0);
     }
+    {   /* R115: PC of the era is on the main page, 486DX-33 by default, greyed out (Left/Right do nothing) while the fixes hold the pace */
+        const int era = find("era-pc");
+        CHECK(era >= 0 && settings_group("era-pc") == SETTINGS_MAIN);
+        settings_load(&s, "");
+        CHECK(!strcmp(settings_value(&s, era), "486DX-33"));
+        settings_load(&s, "fixes = recommended\n");
+        s.open = 1; s.page = SETTINGS_MAIN; s.cursor = era;
+        settings_key_event(&s, SKEY_RIGHT);
+        CHECK(!strcmp(settings_value(&s, era), "486DX-33"));          /* locked: real time */
+        settings_load(&s, "fixes = original\n");
+        s.open = 1; s.page = SETTINGS_MAIN; s.cursor = era;
+        settings_key_event(&s, SKEY_RIGHT);
+        CHECK(!strcmp(settings_value(&s, era), "Modern"));             /* free: the next choice */
+        settings_load(&s, "fixes = custom\n");
+        s.pick_count = 1; strcpy(s.pick_id[0], "D1REAL"); s.pick_on[0] = 1;
+        s.open = 1; s.page = SETTINGS_MAIN; s.cursor = era;
+        settings_key_event(&s, SKEY_LEFT);
+        CHECK(!strcmp(settings_value(&s, era), "486DX-33"));          /* custom with D1REAL: locked */
+        s.pick_on[0] = 0;
+        settings_key_event(&s, SKEY_LEFT);
+        CHECK(!strcmp(settings_value(&s, era), "486SX-25"));          /* custom without it: free */
+        s.pick_count = 0;
+    }
     puts("settings menu passes");
     return 0;
 }

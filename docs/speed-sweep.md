@@ -889,3 +889,27 @@ unfixed 40 MIPS flights showed no fault.
 branch in real play. The audit's other candidate, `0x2BFE` inside
 `game_input` (a terrain-distance value truncated after a signed IMUL), was
 never pursued and remains an open, unweighted lead.
+
+## Era PC clocks (18 December 2026)
+
+For the era PC speeds (owner issue R115): a clock of the DOSBox-style model for each 86Box processor
+of the [same-scene comparison](#same-scene-cpu-comparison), chosen to give 86Box's S and frames a
+second on the parked jet (`boot_to_flight`, fixes off, 300 seconds, `tools/speed_sweep.py`; results in
+`D:/F117A-Scratch-Files/period-sweep`).
+
+| Era PC | 86Box fps / S / clock ratio | Clock | This model fps / S / clock ratio |
+|---|---|---|---|
+| 386DX-25 | 5.23 / 4 / 1.306 | 3.8 M | 5.24 / 4 / 1.310 |
+| 386DX-33 | 6.37 / 5 / 1.272 | 4.5 M | 6.31 / 5 / 1.264 |
+| 386DX-40 | 7.01 / 6 / 1.167 | 5.35 M | 7.26 / 6 / 1.210 |
+| 486DX-25 (as a 486SX-25) | 7.78 / 6 / 1.300 | 5.75 M | 7.77 / 6 / 1.295 |
+| 486DX-33 | 8.76 / 7 / 1.256 | 6.5 M | 8.76 / 7 / 1.254 |
+
+No clock gives both 86Box's S 6 and its 7.0 frames a second for the 386DX-40: S moves from 5 to 6
+between 5.25 M (7.01 fps, S 5) and 5.35 M. The 386 cycle profile (`--timing 386`) runs 6 to 10% fast
+against these 86Box figures with cached memory (25 MHz 5.55 fps, 33 MHz 6.91, 40 MHz 7.72;
+`F117R_TIMING=386dx25` and `386dx40` use 86Box's bus divider for the VGA), and with the board's
+uncached memory it is too slow at 25 MHz (4.36 fps) and the sweep's front end does not reach VGAME at
+33 and 40. Only the parked jet is compared: busier scenes, where VGA writes weigh more, are still to
+check against 86Box. Some clocks (3.85, 5.3 M) did not reach VGAME in the sweep: its scaled
+front-end inputs, not the game.

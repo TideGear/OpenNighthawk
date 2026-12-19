@@ -10,6 +10,9 @@
 
 static const char *const C_PRESENTATION[] = { "original", "enhanced", "remastered", NULL };
 static const char *const C_FIXES[] = { "original", "recommended", "custom", NULL };
+/* R115 (owner, 18 Dec 2026): the PC of the era sets the pace while no fix holds it (D1REAL off): a clock of this machine tuned to 86Box's
+ * processor on the parked jet (docs/speed-sweep.md, "Era PC clocks"); Modern leaves the Advanced machine clock in charge. */
+static const char *const C_ERA[] = { "386DX-25", "386DX-33", "386DX-40", "486SX-25", "486DX-33", "Modern", NULL };
 static const char *const C_SCALE[] = { "1", "2", "3", "4", "5", "6", NULL };
 static const char *const C_REFRESH[] = { "off", "auto", "on", NULL };
 static const char *const C_YESNO[] = { "no", "yes", NULL };
@@ -101,6 +104,7 @@ static const char *const C_SOURCE_VOLUME[] = {
 static const setting_def DEFS[] = {
     { "presentation", "Presentation",     C_PRESENTATION, 0, 0 },
     { "fixes",        "Fixes",            C_FIXES,        1, 0 },
+    { "era-pc",       "PC of the era",    C_ERA,          4, 0 },     /* R115: 486DX-33 unless chosen */
     { "scale",        "Window size",      C_SCALE,        2, 0 },
     { "fullscreen",   "Fullscreen",       C_YESNO,        0, 1 },
     { "speaker",      "Speaker speech",   C_SPEAKER,      0, 0 },
@@ -185,8 +189,9 @@ const char *settings_description(const char *key)
         { "low-latency", "Starts the next render copy earlier for shorter plan age, using more CPU headroom." },
         { "screen-shake", "Jolts the Remastered picture on aircraft damage, matching the original hardware shake." },
         { "speaker", "RealSound reconstructs digitized speech. PWM reproduces the original speaker pulses." },
-        { "timing", "Selects the emulated CPU timing model. Changing this can affect game behavior and compatibility." },
-        { "ips", "Sets the emulated instruction budget per second. Higher values use more CPU and can affect behavior." },
+        { "era-pc", "Without fixes the game's pace depends on the PC it runs on. Pick a PC of 1991: the 486DX-33 was the best of its day. Modern runs far faster than any PC of the time and changes combat." },
+        { "timing", "Override: the CPU timing model. Anything but dosbox replaces PC of the era and can make the game run too fast or misbehave." },
+        { "ips", "Override: instructions a second. A clock other than 60000000 replaces PC of the era; any clock can make the game run too fast or misbehave." },
         { "crt", "Adds CRT scanlines to the displayed picture. Applied live on the GPU without frame delay." },
         { "crt-scanlines", "Sets scanline gap depth (0 to 100%). Applied live on the GPU." },
         { "crt-lines", "Sets virtual CRT scanline count: 200 matches DOS pixels; 240/400/480 give finer lines for Remastered mode." },
@@ -208,7 +213,7 @@ const char *settings_description(const char *key)
         { "mac-engine", "Plays the Mac's recorded engine (start, running, stop) instead of the DOS engine. Its pitch does not follow the airspeed as the DOS engine does. Only when effects come from the Mac." },
         { "roland", "Munt plays MT-32 music using your ROMs. Windows sends MIDI to a device. Off disables Roland output." },
         { "adlib-effects", "Plays AdLib effects beside Roland music, using a separate copy of the original AdLib driver." },
-        { "sim-hz", "Chooses simulation updates per second. This changes the game's update cadence, not the monitor refresh rate." },
+        { "sim-hz", "Override: simulation updates per second with real-time fixes on. Changes the game's update cadence, not the monitor refresh rate." },
         { "master-volume", "Adjust overall game volume from 0 (mute) to 100 (original DOSBox level). Changes take effect immediately." },
         { "music-volume", "Adjust music from 0 (mute) to 100 (original level). Changes take effect immediately." },
         { "effects-volume", "Adjust effects from 0 (mute) to 100 (original level). Changes take effect immediately." },
@@ -241,7 +246,7 @@ const char *settings_description(const char *key)
         { "pad-fire2", "Chooses the controller button used for the game's second trigger, normally the selected weapon." },
         { "pad-invert-x", "Reverses the controller stick's left and right directions." },
         { "pad-invert-y", "Reverses the controller stick's forward and backward directions." },
-        { "engine", "Recomp runs the game faster. Interp is a slower alternative for diagnosing compatibility problems." },
+        { "engine", "Override: recomp runs the game faster. Interp is a slower alternative for diagnosing compatibility problems." },
         { "data", "Folder containing your original DOS game files. Clear to use the normal game-folder search." },
         { "mt32-roms", "Folder containing your MT-32 ROM files for Munt's Roland music output." },
         { "mac-sounds", "Folder of Mac recordings: the setup wizard imports them from your own Macintosh copy of the game." },
@@ -312,6 +317,16 @@ static int row_hidden(const settings_state *s, int i)
     if (!strcmp(k, "crt-mask-type")) return value_is(s, "crt-mask", "no");
     return 0;
 }
+
+/* R115: PC of the era is greyed out while the fixes hold the pace (D1REAL on: Recommended, or Custom with D1REAL picked). */
+static int era_locked(const settings_state *s)
+{
+    if (value_is(s, "fixes", "recommended")) return 1;
+    if (!value_is(s, "fixes", "custom")) return 0;
+    for (int i = 0; i < s->pick_count; ++i) if (!strcmp(s->pick_id[i], "D1REAL")) return s->pick_on[i];
+    return 0;
+}
+static const char ERA_LOCKED_HELP[] = "Not used now: the fixes keep the game at real time on any PC. It applies with Fixes set to Original, or Custom without D1REAL.";
 
 int settings_menu_rows(const settings_state *s, int *rows, int capacity)
 {
@@ -611,6 +626,7 @@ int settings_key_event(settings_state *s, settings_key k)
     case SKEY_UP: at = (at + count - 1) % count; s->cursor = rows[at]; break;
     case SKEY_DOWN: at = (at + 1) % count; s->cursor = rows[at]; break;
     case SKEY_LEFT: case SKEY_RIGHT:
+        if (s->cursor < NDEFS && !strcmp(DEFS[s->cursor].key, "era-pc") && era_locked(s)) break;   /* greyed: the help says why */
         if (s->cursor < NDEFS) {
             const int n = count_of(&DEFS[s->cursor]);
             if(s->custom[s->cursor][0]) {s->custom[s->cursor][0]=0;s->value[s->cursor]=k==SKEY_RIGHT ? 0 : n-1;}
@@ -861,11 +877,12 @@ void settings_render(const settings_state *s, uint32_t *px, int w, int h)
         put_text(px, w, h, x0 + 16, y0 + ph - 22, "Enter: toggle   Esc: back (restart needed)", 0xFF909090u);
         return;
     }
-    put_text(px, w, h, x0 + 16, y0 + 10, s->page == SETTINGS_VIDEO ? "DISPLAY" : s->page == SETTINGS_FILTERS ? "PICTURE FILTERS" : s->page == SETTINGS_WORLD ? "WORLD DETAIL" : s->page == SETTINGS_TEXT ? "TEXT AND MESSAGES" : s->page == SETTINGS_AUDIO ? "AUDIO SETTINGS" : s->page == SETTINGS_ADVANCED ? "ADVANCED SETTINGS" : s->page == SETTINGS_CONTROLS ? "CONTROLS" : "SETTINGS", 0xFFFFFFFFu);
+    put_text(px, w, h, x0 + 16, y0 + 10, s->page == SETTINGS_VIDEO ? "DISPLAY" : s->page == SETTINGS_FILTERS ? "PICTURE FILTERS" : s->page == SETTINGS_WORLD ? "WORLD DETAIL" : s->page == SETTINGS_TEXT ? "TEXT AND MESSAGES" : s->page == SETTINGS_AUDIO ? "AUDIO SETTINGS" : s->page == SETTINGS_ADVANCED ? "ADVANCED: OVERRIDES, MAY BREAK THINGS" : s->page == SETTINGS_CONTROLS ? "CONTROLS" : "SETTINGS", 0xFFFFFFFFu);
     for (int row = s->top; row < s->top + shown && row < total; row++) {
         const int i = rows[row];
         const int y = y0 + 34 + (row - s->top) * 20, on = i == s->cursor;
-        const uint32_t color = on ? 0xFFFFE060u : 0xFFD0D0D0u;
+        const int grey = i < NDEFS && !strcmp(DEFS[i].key, "era-pc") && era_locked(s);
+        const uint32_t color = grey ? (on ? 0xFFA09060u : 0xFF707070u) : on ? 0xFFFFE060u : 0xFFD0D0D0u;
         if (on) put_text(px, w, h, x0 + 12, y, ">", color);
         if (i < NDEFS) {
             char v[64];
@@ -880,7 +897,7 @@ void settings_render(const settings_state *s, uint32_t *px, int w, int h)
                 else snprintf(v, sizeof v, "< %dx, %dp >", n, 240 * n);
             } else snprintf(v, sizeof v, "< %s >", val);
             put_text(px, w, h, x0 + 30, y, DEFS[i].label, color);
-            put_text(px, w, h, x0 + 200, y, v, s->custom[i][0] || s->value[i] != DEFS[i].def ? 0xFF60B0FFu : color);
+            put_text(px, w, h, x0 + 200, y, v, !grey && (s->custom[i][0] || s->value[i] != DEFS[i].def) ? 0xFF60B0FFu : color);
             if (!DEFS[i].live && changed(s,i)) put_text(px, w, h, x0 + 370, y, "*", 0xFF60E060u);
         } else put_text(px, w, h, x0 + 30, y, i == NDEFS ? "Save" : i == NDEFS + 1 ? "Watch last flight" :
                   i == NDEFS + 4 ? "Choose fixes..." : i == NDEFS + 5 ? "Watch a flight..." : i == NDEFS + 6 ? "Folders..." : i == NDEFS + 10 ? "Advanced..." : i == NDEFS + 11 ? "Audio..." :
@@ -897,7 +914,7 @@ void settings_render(const settings_state *s, uint32_t *px, int w, int h)
     }
     if (s->top > 0) put_text(px, w, h, x0 + pw - 40, y0 + 10, "^", 0xFF909090u);
     if (s->top + shown < total) put_text(px, w, h, x0 + pw - 24, y0 + 10, "v", 0xFF909090u);
-    put_wrapped(px, w, h, x0 + 16, y0 + ph - 40 - HELP_LINES * 16, s->cursor < NDEFS ? settings_description(DEFS[s->cursor].key) : action_help(s->cursor - NDEFS), 46, HELP_LINES, 0xFFB0B0B0u);
+    put_wrapped(px, w, h, x0 + 16, y0 + ph - 40 - HELP_LINES * 16, s->cursor < NDEFS ? (!strcmp(DEFS[s->cursor].key, "era-pc") && era_locked(s) ? ERA_LOCKED_HELP : settings_description(DEFS[s->cursor].key)) : action_help(s->cursor - NDEFS), 46, HELP_LINES, 0xFFB0B0B0u);
     const int fy = y0 + ph - 38;
     if (s->bind_target) {
         static const char *const ask[SETTINGS_BINDS] = { "Move the stick right", "Pull the stick back", "Push the throttle forward",

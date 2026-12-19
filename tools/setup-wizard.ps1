@@ -2,13 +2,13 @@
 # shows only its stage lines ('## ...') and a live progress line, writes everything to a log, installs the settings, and removes the build
 # workspace. A Windows PowerShell 5.1 pipeline inside one process would turn any tool's warning on standard error into a fatal error, so the
 # build runs in a child whose combined output is read line by line.
-# Scripted use: -AcceptLicences asks nothing and takes the defaults (or -InstallDir, -NoDesktopShortcut, -StartMenu, -KeepBuildFiles, -Portable).
+# Scripted use: -AcceptLicences asks nothing and takes the defaults (or -InstallDir, -NoDesktopShortcut, -StartMenu, -KeepBuildFiles, -Portable, -PlayStyle original).
 # -LauncherProgress (used by RecompLauncher through prepare.cmd) also prints lines like 'progress 0.40 Compiling the game' on standard output as the stages pass.
 [CmdletBinding()]
 param([string]$Data,[string]$Work,[string]$ArchiveFolder,[ValidateSet('Zig','VisualStudio')][string]$Compiler='Zig',
       [string]$InstallDir,[switch]$NoDesktopShortcut,[switch]$StartMenu,[switch]$KeepBuildFiles,[switch]$NoSystemEntries,[switch]$Portable,[string]$MacSource,[string]$Mt32Roms,
       [ValidateSet('original','enhanced','remastered')][string]$Presentation,[ValidateSet('wide','4:3')][string]$RemasterView,
-      [ValidateSet('original','near','far','maximum')][string]$DrawDistance,[switch]$AcceptLicences,[switch]$LauncherProgress)
+      [ValidateSet('original','near','far','maximum')][string]$DrawDistance,[ValidateSet('recommended','original')][string]$PlayStyle,[switch]$AcceptLicences,[switch]$LauncherProgress)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'setup-paths.ps1')
 . (Join-Path $PSScriptRoot 'setup-licences.ps1')
@@ -261,6 +261,8 @@ try {
         if ($Presentation) { $settings['presentation'] = $Presentation }
         if ($RemasterView) { $settings['remaster-view'] = $RemasterView }
         if ($DrawDistance) { $settings['draw-distance'] = $DrawDistance }
+        if ($PlayStyle -eq 'original') { $settings['fixes'] = 'original' }
+        if (-not $keep) { $settings['era-pc'] = '486DX-33' }   # a new install has chosen: no one-time offer in the game
     }
     if ($interactive) {
         # An existing install's settings come first: keeping them also keeps the sound setup they hold, so it is not asked for again.
@@ -302,6 +304,14 @@ try {
         }
         }
         if (-not $keep) {
+            # How to play (owner, 18 Dec 2026): the one question every new install answers. The PC of the era is saved either way, so the
+            # game's one-time offer (for settings from before it existed) never appears; 486DX-33 is the pace without the real-time fixes.
+            Write-F117Heading 'How do you want to play?'
+            $f = Ask-Pick 'How do you want to play?' @('Recommended - smooth, steady play with the original''s bugs fixed',
+                'Original - the 1991 game as it was, bugs and all, at the pace of the best PC of its day') 0
+            if ($f -eq 1) { $settings['fixes'] = 'original' }
+            $settings['era-pc'] = '486DX-33'
+            Write-F117Text 'This only sets the starting point. Press the ` key (left of 1) at any time in the game to open the settings: switch between these, pick which fixes to use, choose the PC the game runs on, and set the picture and sound the way you like.'
             Write-F117Heading 'Settings'
             Write-F117Text 'Choose your settings now, or take the defaults. Either way you can change everything later in the game: press the ` key (left of 1) for the settings menu.'
             if (Ask-YesNo 'Choose settings now?' $false) {
@@ -320,8 +330,6 @@ try {
                     if ($dd -gt 0) { $settings['draw-distance'] = @('original','near','far','maximum')[$dd] }
                 }
                 if (Ask-YesNo 'Start in full screen?' $false) { $settings['fullscreen'] = 'yes' }
-                $f = Ask-Pick 'Fixes: OpenNighthawk can repair bugs in the original game (crashes, mistakes in missions and scoring).' @('Recommended fixes on (the default)','Original behaviour, bugs included') 0
-                if ($f -eq 1) { $settings['fixes'] = 'original' }
             }
         }
     }

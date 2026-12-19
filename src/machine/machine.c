@@ -35,11 +35,16 @@ int machine_boot(machine_t *m, uint8_t *mem, const char *data_dir,
     m->cpu.io_write = pc_io_write;
     {
         /* F117R_TIMING=386: the 386DX/33 profile (src/cpu/timing386.h). The caller runs the clock at
-         * MACHINE_386_IPS; F117R_T386_MEM sets the memory wait states (2 cached, 6 not). */
+         * MACHINE_386_IPS; F117R_T386_MEM sets the memory wait states (2 cached, 6 not).
+         * F117R_TIMING=386dx25 and 386dx40: 86Box's 386DX-25 and 386DX-40 (cpu_table.c), the same core
+         * at MACHINE_386DX25_IPS or MACHINE_386DX40_IPS, cached memory still 2 cycles, the ISA bus at the
+         * clock / 3 or / 5 (/ 4 at 33 MHz), so a VGA byte costs 8 times that: 24, 40 (32 at 33 MHz)
+         * (tools/ref86box/timing386.md, "The VGA"). */
         const char *e = getenv("F117R_TIMING");
-        if (e && !strcmp(e, "386")) {
+        const unsigned vga = !e ? 0u : !strcmp(e, "386") ? 32u : !strcmp(e, "386dx25") ? 24u : !strcmp(e, "386dx40") ? 40u : 0u;
+        if (vga) {
             const char *w = getenv("F117R_T386_MEM");
-            t386_enable(&m->cpu, w && *w ? atoi(w) : T386_MEM_CACHED, 0xA0000u, 0x20000u, 32u);
+            t386_enable(&m->cpu, w && *w ? atoi(w) : T386_MEM_CACHED, 0xA0000u, 0x20000u, vga);
         }
     }
 
