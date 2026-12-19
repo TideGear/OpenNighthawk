@@ -344,7 +344,15 @@ static void nudge(uint8_t *dst, uint16_t ds, const uint8_t *amem, const uint8_t 
     for (int i = 0; i < RERUN_PROJECTILE_COUNT; i++) g_proj_exact[i].valid = 0;
     g_nudge_t = t;
     {   /* the gear's and bay doors' stages between the two steps (remaster_scene.c, morph_apply); -1 where they do not change */
-        const int ga = (int16_t)rd16(amem, ds, 0xC09E), gb = (int16_t)rd16(bmem, bds, 0xC09E), ba = (int16_t)rd16(amem, ds, 0x9908), bb = (int16_t)rd16(bmem, bds, 0x9908);
+        const int ga = (int16_t)rd16(amem, ds, 0xC09E), gb = (int16_t)rd16(bmem, bds, 0xC09E);
+        int ba = (int16_t)rd16(amem, ds, 0x9908), bb = (int16_t)rd16(bmem, bds, 0x9908);
+        static int stage_bay = -1; if (stage_bay < 0) stage_bay = getenv("F117_STAGE_BAY") != NULL;
+        if (stage_bay) {   /* F117_STAGE_BAY=1 (the R113 bay-door pictures): the doors cycle by the frame counter (DS:3D8E) over 16 steps - closed, one step half
+                            * open, open, one step half, closed - stepping a frame at a time as the game's own animation does (matched.c D348..D374) */
+            static const int8_t cyc[16] = { 0, 0, 0, 0, 0, 0, 1, 2, 2, 2, 2, 2, 2, 2, 1, 0 };
+            ba = cyc[rd16(amem, ds, 0x3D8E) & 15]; bb = cyc[rd16(bmem, bds, 0x3D8E) & 15];
+            wr16(dst, ds, 0x9908, (uint16_t)bb);
+        }
         remaster_scene_set_morph(ga != gb ? (ga - 1) + t * (gb - ga) : -1.0, ba != bb ? ba + t * (bb - ba) : -1.0);
     }
     {   static int on = -1; if (on < 0) { const char *e = getenv("F117_EYE_FRAC"); on = !(e && atoi(e) == 0); }   /* F117_EYE_FRAC=0: whole units, as before */

@@ -38,8 +38,8 @@ by nearest pixel); `tools/host_acceptance.py` now measures in the shot's own pix
 **Owner waiting on:**
 1. **R113 true blend DONE** (18 Dec, `F117_SPRITE_BLEND`, on): blast and puff pictures cross-fade in every view, both renderers; one projection helper for every precise effect, `F117_FINE_CHECK` within 1.3-2.5 px (forward cockpit a steady 1.5-2 px in x, R102); clips in ONShots 18 Dec.
 2. **Scenery overlaps** (unexamined): CA `13E`/`14D` x231, PG `13F`/`128` x96, KO `103`/`163` x17 (`sc_*.txt` by the dumps).
-3. **Do ships or ground vehicles move?** Unknown; check matched code.
-4. Bay-door blend (R113) unseen.
+3. **Ships and vehicles never move** (R116, 18 Dec).
+4. Bay-door blend (R113) pictured 18 Dec; owner review.
 
 **Open reviews:** S8, R94, R95, R97, R98, R113. Hardware changes need `pixcmp.py`.
 
