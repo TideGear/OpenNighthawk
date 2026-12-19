@@ -2635,15 +2635,16 @@ static int find_mt32_roms(const char *dir, const char **ctrl, const char **pcm, 
  * off) and a fixed set warns once, since a saved state one setting produces may be one the other never
  * could; other changes of the set pass silently. */
 /* R115 (owner, 18 Dec 2026): with no fix holding the pace (D1REAL off), the game runs at the pace of a PC of its era, not a
- * modern machine's. Each era PC is a clock of this machine's DOSBox-style model tuned to 86Box's processor on the parked jet:
- * the same S and frames a second (docs/speed-sweep.md, "Era PC clocks"). Modern, or an Advanced override (a timing model or
+ * modern machine's. Each era PC is a clock of this machine's DOSBox-style model tuned to 86Box's processor in a low flight
+ * (owner, 19 Dec: match the flight, where the game is played): the same frames a second within 1.3% (docs/speed-sweep.md,
+ * "A busier scene"); on the parked jet these run 10 to 21% faster than 86Box. Modern, or an Advanced override (a timing model or
  * a clock other than the default), leaves the machine as it was. A replay brings its own clock. */
 static const char *g_era_pc;                 /* --era-pc / era-pc in f117a.ini; NULL: never chosen */
 static uint64_t era_clock(const char *v)
 {
     static const struct { const char *name; uint64_t ips; } ERA[] = {
-        { "386DX-25", 3800000ull }, { "386DX-33", 4500000ull }, { "386DX-40", 5350000ull },
-        { "486SX-25", 5750000ull }, { "486DX-33", 6500000ull } };
+        { "386DX-25", 4150000ull }, { "386DX-33", 5400000ull }, { "386DX-40", 5800000ull },
+        { "486SX-25", 6550000ull }, { "486DX-33", 7850000ull } };
     for (size_t i = 0; v && i < sizeof ERA / sizeof ERA[0]; i++) if (!strcmp(v, ERA[i].name)) return ERA[i].ips;
     return 0;
 }

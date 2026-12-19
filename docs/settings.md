@@ -38,7 +38,8 @@ PC of the era (main page, R115, 18 Dec 2026) sets the game's pace while no fix h
 Custom without D1REAL. The original paces its world by how fast the PC draws, so a modern machine plays it faster
 than any PC of 1991 and changes combat. The choices are 386DX-25 (a typical 1991 buyer's), 386DX-33, 386DX-40,
 486SX-25, 486DX-33 (the default, the best of its day) and Modern (the Advanced clock, 60 million). Each is a clock
-of this machine tuned to 86Box's processor on the same scene ([speed-sweep.md](speed-sweep.md#era-pc-clocks-18-december-2026)).
+of this machine tuned to 86Box's processor in the same low flight (4.15, 5.4, 5.8, 6.55 and 7.85 million;
+[speed-sweep.md](speed-sweep.md#a-busier-scene-19-december-2026)).
 With Recommended, or Custom with D1REAL, the row is greyed out and its help says why: the fixes keep real time on
 any PC. A settings file from before 18 Dec without the key gets a one-time offer at launch (486DX-33 or keep modern
 speed), saved either way; a hidden test run never asks. The setup wizard asks only "How do you want to play?"

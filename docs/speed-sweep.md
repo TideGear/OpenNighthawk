@@ -892,7 +892,8 @@ never pursued and remains an open, unweighted lead.
 
 ## Era PC clocks (18 December 2026)
 
-For the era PC speeds (owner issue R115): a clock of the DOSBox-style model for each 86Box processor
+Superseded 19 December: the clocks now match 86Box in a low flight ([below](#a-busier-scene-19-december-2026)).
+For the era PC speeds (owner issue R115), first: a clock of the DOSBox-style model for each 86Box processor
 of the [same-scene comparison](#same-scene-cpu-comparison), chosen to give 86Box's S and frames a
 second on the parked jet (`boot_to_flight`, fixes off, 300 seconds, `tools/speed_sweep.py`; results in
 `D:/F117A-Scratch-Files/period-sweep`).
@@ -931,7 +932,22 @@ same seed). Fixes off. Frames a second = mission-clock steps x S, from the 200 m
 Below 600 above ground only: 386DX-25 4.13 against 3.76 (-9%), 486DX-33 7.88 against 6.52 (-17%). The mission
 clock ratios agree within 2.3%: S follows the frame rate. In flight the model is slower than 86Box, more
 so on the 486, while on the parked jet it matches within 1%: one rate for every instruction cannot fit both.
-If frames scale with the clock, the clock that splits the error is about 4.0 M (about 6% each way) for the
-386DX-25 and 7.1 M (about 9.5% each way) for the 486DX-33. Not retuned: which scene to match is the
-owner's choice. Evidence: `D:/F117A-Scratch-Files/era86-1219` (flights, `analyse.py`, the seed search
-`probe/`).
+
+**Retuned to the flight (owner, 19 December: match the flight, where the game is played).** All five 86Box
+processors flown in this scene, and this model at clocks found by interpolation and checked by flying each (the
+boot shift found again for each clock, 3 to 13 ticks). The flights are closed-loop, so a clock's figure carries about
+1% of noise (7.8 M gave 8.01, 7.85 M 7.98).
+
+| Era PC | 86Box fps / S | Clock | This model fps / S | fps | Parked jet: 86Box / this model |
+|---|---|---|---|---|---|
+| 386DX-25 | 4.31 / 3 | 4.15 M | 4.25 / 3 | -1.3% | 5.23 / 5.73 (+9.5%) |
+| 386DX-33 | 5.49 / 5 | 5.4 M | 5.52 / 4 | +0.5% | 6.37 / 7.30 (+14.6%) |
+| 386DX-40 | 5.99 / 5 | 5.8 M | 5.95 / 5 | -0.7% | 7.01 / 7.77 (+10.8%) |
+| 486DX-25 (as a 486SX-25) | 6.65 / 5 | 6.55 M | 6.65 / 5 | 0.0% | 7.78 / 8.76 (+12.6%) |
+| 486DX-33 | 7.93 / 6 | 7.85 M | 7.98 / 6 | +0.6% | 8.76 / 10.56 (+20.6%) |
+
+The 86Box 386DX-33 flight left VGAME after its 338 s of samples, with the pilot's check "expected one impact"
+failing; the rate is taken from the flight before that. At 5.3 M the scaled front end never reaches VGAME at any boot shift
+(as in the parked-jet sweep), so that clock is untested. Parked-jet figures: `tools/speed_sweep.py`,
+`boot_to_flight`, 300 s, fixes off. Evidence: `D:/F117A-Scratch-Files/era86-1219` (flights, `analyse.py`,
+`era_run.py` for one clock: scaled front, seed search, flight; `parked/`).
