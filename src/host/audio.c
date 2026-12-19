@@ -27,10 +27,15 @@ struct audio {
     int adlib_gain, roland_gain, speaker_gain;   /* percent, by source */
     sp_kind voice[9], speaker_kind;
     uint8_t gain[9];
-    int      speech_dac;                  /* R103: play OPL speech as DAC samples */
+    int      speech_dac;                  /* R103: play OPL speech as DAC samples; 1 the driver's own samples (R118), 2 the samples its levels stand for */
+    int      speech_src;                  /* R118: the sample byte behind the next speech level write, plus one (0: none) */
     int      speech_on;                   /* channel 0 keyed on at frequency 0 */
     uint8_t  ch0_a0;                      /* channel 0's last frequency low byte */
     int      dac;                         /* the held DAC sample, -32768..32767 */
+    int      speech_pitch;                /* D107: DAC speech queued and played at SPEECH_PITCH_RATE */
+    int16_t  speech_q[1 << 16];           /* D107's queue of speech samples, oldest at speech_qh */
+    uint32_t speech_qh, speech_qn;
+    double   speech_qpos;                 /* how far through the oldest sample the output is */
 };
 
 /* ASOUND.117's speech level table (file offset 1D78h): carrier total level
@@ -61,7 +66,28 @@ static int speech_sample(uint8_t tl)
     return 0;
 }
 
-void audio_set_speech_dac(audio_t *a, int on) { if (a) a->speech_dac = on != 0; }
+void audio_set_speech_dac(audio_t *a, int mode) { if (a) a->speech_dac = mode < 0 ? 0 : mode > 2 ? 2 : mode; }
+void audio_speech_source(audio_t *a, uint8_t sample) { if (a) a->speech_src = sample + 1; }
+void audio_set_speech_pitch(audio_t *a, int on) { if (a) a->speech_pitch = on != 0; }
+
+/* D107: ISOUND (the PC speaker, and Roland's speech) plays SPEECH.117 at 7,552 samples a second, ASOUND at 7,955
+ * (docs/sound-code-proof.md). The driver's writes keep their own time - the game is untouched - and the mix plays the
+ * samples from a queue at the speaker's rate, so a word ends about 5 per cent later. */
+#define SPEECH_PITCH_RATE 7552.0
+#define SPEECH_QN (1u << 16)
+static void speech_push(audio_t *a, int v)
+{
+    if (a->speech_qn == SPEECH_QN) { a->speech_qh = (a->speech_qh + 1) % SPEECH_QN; a->speech_qn--; }
+    a->speech_q[(a->speech_qh + a->speech_qn++) % SPEECH_QN] = (int16_t)(v < -32768 ? -32768 : v > 32767 ? 32767 : v);
+}
+static int speech_take(audio_t *a)
+{
+    if (!a->speech_qn) { a->speech_qpos = 0; return a->dac; }
+    const int v = a->speech_q[a->speech_qh];
+    a->speech_qpos += SPEECH_PITCH_RATE / AUDIO_RATE;
+    if (a->speech_qpos >= 1.0) { a->speech_qpos -= 1.0; a->speech_qh = (a->speech_qh + 1) % SPEECH_QN; a->speech_qn--; }
+    return v;
+}
 
 static uint64_t muldiv(uint64_t a, uint64_t b, uint64_t d)
 {
@@ -142,7 +168,7 @@ static void render_frame(audio_t *a, int16_t roland_left, int16_t roland_right)
      * gain before mixing the separately driven speaker and clipping. */
     int l = 2 * opl_mixer_sample(s[0], &a->opl_last[0]);
     int r = 2 * opl_mixer_sample(s[1], &a->opl_last[1]);
-    const int dac = a->dac * a->levels[SP_SPEECH] / 100;
+    const int dac = speech_take(a) * a->levels[SP_SPEECH] / 100;
     l = (l + dac) * a->adlib_gain / 100 + sp + roland_left * a->roland_gain / 100;
     r = (r + dac) * a->adlib_gain / 100 + sp + roland_right * a->roland_gain / 100;
     if (l > 32767) l = 32767;
@@ -196,6 +222,7 @@ void audio_opl_voice(audio_t *a, uint64_t icount, uint8_t reg, uint8_t val, sp_k
         a->gain[ch] = (uint8_t)a->levels[kind];
     }
     if (reg == 0xA0) a->ch0_a0 = val;
+    const int speech_src = a->speech_src; a->speech_src = 0;
     if (a->speech_dac) {
         if (reg == 0xB0) {
             /* ASOUND keys channel 0 on at frequency 0 for speech (B0h = 20h
@@ -204,7 +231,13 @@ void audio_opl_voice(audio_t *a, uint64_t icount, uint8_t reg, uint8_t val, sp_k
             a->speech_on = val == 0x20 && a->ch0_a0 == 0;
             a->dac = 0;
         } else if (reg == 0x43 && a->speech_on) {
-            a->dac = speech_sample(val);
+            /* R118 (issue #6's static): ASOUND keeps only a sample's top six bits and turns them into a level through SPEECH_TL, so the quiet
+             * recording landed on four or five levels around the middle. Mode 1 plays the byte the driver read (its loop at file offset 289Ch
+             * writes the level with DS:SI still on the byte; audio_speech_source passes it) when the table gives that byte this very level;
+             * mode 2, or any other byte, keeps the level's sample. Only the mix changes: the writes and the game are untouched. */
+            const int src = speech_src - 1;
+            const int v = a->speech_dac == 1 && src >= 0 && SPEECH_TL[src >> 2] == (val & 0x3F) ? (src - 128) * 256 : speech_sample(val);
+            if (a->speech_pitch) { speech_push(a, v); a->dac = 0; } else a->dac = v;
             val |= 0x3F;                          /* the carrier stays silent */
         }
     }

@@ -605,14 +605,23 @@ flight hidden and muted in Enhanced (the game's own drawing) or Remastered with
 `F117_EYE_AT=EAST,NORTH,HEIGHT,HEADING,PITCH,ROLL,VIEW`. EAST and NORTH are
 `[BA3C]` and `[C056]` in scene units (the static audits' x and y; north grows
 with `[C056]`), HEIGHT is `[2DF4]`, angles are degrees (heading 0 north, 90
-east; pitch negative looks down), VIEW is `[C0A6]` in hex (44: ahead with the
-cockpit off). Only the throw-away drawing copy moves, so the flight replays as
-recorded. Take shots with `F117_PRESENT_SHOTS`, `_FROM` and `_COUNT=1`, and
+east; pitch negative looks down), VIEW is `[C0A6]` in hex. Only the cockpit
+view (VIEW 0 or left out) gives the moved eye's picture: in any other view,
+cockpit off (44h) included, the picture stays the live eye's although the copy
+is moved (traced to the scene's entry, 19 Dec), and the run prints
+`[eye-at] WARNING`; read the log before trusting a shot. To centre something,
+aim at it (heading and pitch from the eye to it): the aimed point lands on the
+gunsight cross, in the window above the panel. Only the throw-away drawing
+copy moves, so the flight replays as recorded; the copy takes the eye again at
+each frame composition, since a copy that starts before the flight step had
+its heading and height recomputed. Take shots with `F117_PRESENT_SHOTS`, `_FROM` and `_COUNT=1`, and
 `F117_SKIP_COMPOSE_BEFORE` at least 50 M instructions before the shot: with
 10 M the first picture was still black. The flight must be in the theatre
-pictured; any place in that theatre draws. A shot costs about one replay to
-its clock (about 3 minutes for 10.5 G); run several in parallel. Script:
-`D:/F117A-Scratch-Files/tmp/outview/run2.sh` (private). For staged effects add
+pictured; any place in that theatre draws. A presented replay is paced to
+the guest clock (6 minutes to 3.2 G), so add `--seek SECONDS` (flat out to
+100 M before the shot): 47 s, and the same picture byte for byte (19 Dec).
+Run several in parallel. Scripts: `D:/F117A-Scratch-Files/tmp/outview/run4.sh`
+and `ovjob.sh` (private). For staged effects add
 `F117_STAGE_PUFFS`, `F117_STAGE_BLAST` or `F117_STAGE_BAY`.
 
 **After a presentation-code change**, all headless:

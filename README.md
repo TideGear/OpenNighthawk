@@ -286,7 +286,7 @@ set (and, for Munt, `mt32-roms`).
 | `--mt32-control FILE --mt32-pcm FILE` | name the two ROM files instead of a folder |
 | `--opl dbopl\|nuked` | GOG DOSBox's OPL2 synthesizer (default), or Nuked OPL3 in OPL2 mode; both output at 44,100 Hz |
 | `--speaker realsound\|pwm` | smoothed digitised speaker speech (default), or the original PWM carrier |
-| `--adlib-speech dac\|opl` | the AdLib driver's speech at Sound Blaster DAC loudness (default), or the original quiet OPL method |
+| `--adlib-speech dac\|dac-levels\|opl` | the AdLib driver's speech at Sound Blaster DAC loudness from the recorded samples (default), from the driver's coarse levels as before (`dac-levels`), or by the original quiet OPL method |
 | `--mac-volume N`, `--roland-volume N`, `--adlib-volume N`, `--speaker-volume N` | the volume of each sound source, 0-200; 100 (default) balances them |
 | `--sound ask\|adlib\|roland\|speaker` | the sound driver SETUP is answered with; `ask` (default) shows SETUP's own questions |
 | `--adlib-effects`, `--no-adlib-effects` | with Roland music, whether the AdLib effects driver plays the effects beside it |

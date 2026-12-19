@@ -396,8 +396,15 @@ int machine_opl_schedule(machine_t *m, uint64_t at, uint8_t reg, uint8_t val, ui
         m->opl_sched = p;
         m->opl_sched_cap = cap;
     }
-    m->opl_sched[m->opl_sched_n++] = (struct machine_opl_event){ at, shadow, reg, val };
+    m->opl_sched[m->opl_sched_n++] = (struct machine_opl_event){ at, shadow, reg, val, 0 };
     if (m->opl_sched_n == m->opl_sched_i + 1) wake(m);
+    return 1;
+}
+
+int machine_opl_schedule_src(machine_t *m, uint64_t at, uint8_t reg, uint8_t val, uint8_t sample)
+{
+    if (!machine_opl_schedule(m, at, reg, val, 0)) return 0;
+    m->opl_sched[m->opl_sched_n - 1].src = (uint16_t)(sample + 1);
     return 1;
 }
 
@@ -413,7 +420,9 @@ static void opl_sched_issue(machine_t *m, uint64_t now)
         const uint8_t val = e->shadow ? m->mem[e->shadow] : e->val;
         const uint64_t keep = m->cpu.icount;
         m->cpu.icount = e->at;                 /* the hook stamps its own time */
+        m->opl_src = e->src;
         opl_write_reg(m, e->reg, val);
+        m->opl_src = 0;
         m->cpu.icount = keep;
     }
 }

@@ -492,9 +492,10 @@ static int fix_d2_speech(machine_t *m)
         const uint16_t start = seg_read16(c, cs, (uint16_t)(bx + 2));
         const uint16_t seg = (uint16_t)(seg_read16(c, cs, (uint16_t)(bx + 4)) + base);
         for (uint16_t si = start; si != end; si++) {
-            const uint8_t level = mem_read8(c, phys(cs, (uint16_t)(0x18 + (mem_read8(c, phys(seg, si)) >> 2))));
+            const uint8_t sample = mem_read8(c, phys(seg, si));
+            const uint8_t level = mem_read8(c, phys(cs, (uint16_t)(0x18 + (sample >> 2))));
             n++;
-            ok &= machine_opl_schedule(m, at + n * 150u * ips / pit, 0x43, level, 0);
+            ok &= machine_opl_schedule_src(m, at + n * 150u * ips / pit, 0x43, level, sample);   /* the byte rides along for the host's mix (R118) */
         }
     }
     at += (n + 1) * 150u * ips / pit;
@@ -1285,6 +1286,7 @@ static const struct { const char *id, *what; } FIXES[] = {
     { "D3", "keypad digits answer SETUP's sound question with NumLock off, instead of quitting to DOS" },
     { "D6", "no terrain sector hides the player completely: a detection cover of 0 reads as the lowest nonzero cover" },
     { "SEA", "close the green seam in Vietnam's open water" },
+    { "D107", "AdLib speech plays at the PC speaker driver's pitch (7,552 samples a second) instead of 5 per cent higher; only the sound's playback changes" },
     { "QUIZ", "OPTION (off unless named): START's aircraft-identification quiz, the copy protection GOG's build skips" },
 };
 #define NFIXES (sizeof FIXES / sizeof FIXES[0])
@@ -1318,6 +1320,8 @@ static int fix_on(const char *id)
     for (unsigned i = 0; i < NFIXES; i++) if (!strcmp(FIXES[i].id, id)) return g_on[i];
     return 0;
 }
+
+int fixes_is_on(const char *id) { return fix_on(id); }
 
 int fixes_enable(const char *id, int on)
 {

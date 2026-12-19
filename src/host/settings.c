@@ -23,7 +23,7 @@ static const char *const C_SOURCE[] = { "default", "mac", "dos", NULL };      /*
 static const char *const C_ROLAND[] = { "munt", "windows", "off", NULL };
 static const char *const C_HZ[] = { "8", "15", NULL };
 static const char *const C_OPL[] = { "dbopl", "nuked", NULL };
-static const char *const C_SPEECH[] = { "dac", "opl", NULL };
+static const char *const C_SPEECH[] = { "dac", "dac-levels", "opl", NULL };
 static const char *const C_WIDTH[] = { "auto", "1", "2", "3", "4", NULL };
 static const char *const C_AGE[] = { "interp", "extrapolate", NULL };
 static const char *const C_DEAD[] = { "0", "5", "10", "15", "20", "25", "30", NULL };
@@ -222,7 +222,7 @@ const char *settings_description(const char *key)
         { "roland-volume", "Everything the Roland plays. 100 is balanced with the other sources; above it, loud music can distort. Immediate." },
         { "adlib-volume", "Everything the AdLib plays. 100 is balanced with the other sources; above it, loud sounds can distort. Immediate." },
         { "speaker-volume", "Everything the PC speaker plays, with Roland the radio calls. 100 is balanced; up to 200 is louder. Immediate." },
-        { "adlib-speech", "DAC plays digitized speech at Sound Blaster loudness. OPL keeps the original AdLib method, which is much quieter." },
+        { "adlib-speech", "DAC plays the digitized speech cleanly at Sound Blaster loudness. DAC-LEVELS plays it as loud with the AdLib driver's coarse levels, which hiss. OPL keeps the original AdLib method, which is much quieter." },
         { "opl", "Chooses the AdLib synthesizer. DBOPL is faster; Nuked favors chip emulation accuracy." },
         { "no-aspect", "Stretches the original pixels without correcting their intended 4:3 display shape." },
         { "draw-distance", "Remastered only: how far scenery is drawn. Each step draws far objects one scale coarser, four times farther, so buildings stop popping in: Near (default, almost free), Far, Maximum (whole map). Original keeps the game's reach." },

@@ -48,7 +48,9 @@ int      audio_set_speaker_model(audio_t *a, int model);
  * quieter than the Sound Blaster DAC it uses when one is present. On (the
  * default), those levels are decoded back to the 8-bit samples and played as
  * a DAC would; the carrier is held silent. Off plays them on the OPL. */
-void     audio_set_speech_dac(audio_t *a, int on);
+void     audio_set_speech_dac(audio_t *a, int mode);   /* 0 opl, 1 dac (the driver's own samples), 2 dac-levels */
+void     audio_speech_source(audio_t *a, uint8_t sample);   /* R118: the sample byte behind the next OPL write */
+void     audio_set_speech_pitch(audio_t *a, int on);         /* D107: DAC speech played at 7,552 samples a second */
 /* Enable before rendering starts. Returns zero with a diagnostic on failure. */
 int      audio_enable_mt32(audio_t *a, const char *control, const char *pcm,
                            char *error, size_t error_size);

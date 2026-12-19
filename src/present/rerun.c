@@ -133,7 +133,8 @@ static void on_prim_audit(void *u, uint64_t icount, char kind, const int32_t *v,
 static void on_phase(void *u, uint64_t icount) { (void)u; append('P', icount, NULL, 0); }
 
 /* the same records the presentation's feed asks for (drawfeed.c), without page dumps */
-static const f117_observer g_copy_obs = { .user = NULL, .frame_phase = on_phase, .vertex = on_vertex, .prim = on_prim,
+static void on_copy_compose(void *u, machine_t *m);
+static const f117_observer g_copy_obs = { .user = NULL, .frame_phase = on_phase, .compose = on_copy_compose, .vertex = on_vertex, .prim = on_prim,
                                           .sources = 1, .hud = 1, .bands = 1 };
 static F117_TLS f117_observer g_copy_audit_obs;
 
@@ -3628,6 +3629,43 @@ static int marker_copy_exec(void *user, machine_t *m, unsigned k)
     return g_job.marker_next_exec ? g_job.marker_next_exec(user, m, k) : 0;
 }
 
+/* F117_EYE_AT=EAST,NORTH,HEIGHT[,HEADING,PITCH,ROLL[,VIEW]] (diagnostic, pictures from anywhere; owner 18 Dec): the copy's eye put at a map position
+ * in scene units - EAST is [BA3C] and NORTH is [C056] (32 bits each; the static audits' x and y; north grows with [C056]), and the map cells
+ * [C0D0] = EAST >> 5 and [C0DE] = (100000h - NORTH) >> 5 follow - at HEIGHT ([2DF4]), turned to HEADING, PITCH and ROLL in degrees ([2DEE], [2DF0], [2DF2]; 0 north, 90 east), and drawn
+ * in VIEW ([C0A6] and the last view [2E7A], hex; only 0, the cockpit, gives the moved eye's picture: see the warning below). Only the copy changes, and
+ * it is thrown away: the game runs on as recorded. F117_EYE_AT_FROM=CLOCK starts it at that clock. Applied when the copy starts and again at each frame composition the copy
+ * enters (19 Dec): a copy that starts before the game's flight step had its heading and height recomputed by it, so the cockpit-off pictures showed the live attitude. */
+static int eye_at_apply(uint8_t *mem, uint16_t ds, uint64_t icount)
+{
+    static int at_init, at_n; static double at_v[7];
+    static unsigned long long at_from;
+    if (!at_init) {
+        at_init = 1; const char *e = getenv("F117_EYE_AT");
+        if (e) {
+            char vbuf[16] = ""; at_n = sscanf(e, "%lf,%lf,%lf,%lf,%lf,%lf,%15s", &at_v[0], &at_v[1], &at_v[2], &at_v[3], &at_v[4], &at_v[5], vbuf);
+            if (at_n >= 7) at_v[6] = (double)strtoul(vbuf, NULL, 16);
+        }
+        const char *f = getenv("F117_EYE_AT_FROM"); at_from = f ? strtoull(f, NULL, 0) : 0;
+    }
+    if (at_n < 3 || icount < at_from) return 0;
+    const uint32_t east = (uint32_t)(int64_t)at_v[0], c056 = (uint32_t)(int64_t)at_v[1];
+    wr16(mem, ds, 0xBA3C, (uint16_t)east); wr16(mem, ds, 0xBA3E, (uint16_t)(east >> 16));
+    wr16(mem, ds, 0xC056, (uint16_t)c056); wr16(mem, ds, 0xC058, (uint16_t)(c056 >> 16));
+    wr16(mem, ds, 0xC0D0, (uint16_t)(east >> 5)); wr16(mem, ds, 0xC0DE, (uint16_t)((0x100000u - c056) >> 5));
+    wr16(mem, ds, 0x2DF4, (uint16_t)(int16_t)at_v[2]);
+    static const uint16_t ang[3] = { 0x2DEE, 0x2DF0, 0x2DF2 };
+    for (int k = 0; k < 3 && at_n >= 4 + k; k++) wr16(mem, ds, ang[k], (uint16_t)(int32_t)lround(at_v[3 + k] * 65536.0 / 360.0));
+    if (at_n >= 7) { wr16(mem, ds, 0xC0A6, (uint16_t)at_v[6]); wr16(mem, ds, 0x2E7A, (uint16_t)at_v[6]); }
+    {   /* Known limit (19 Dec): in any view but the cockpit's ([C0A6] not 0, cockpit off 44h included) the shown picture stays the live eye's although
+         * the copy's eye is moved (traced to the scene's entry); say so rather than hand over a picture that is not the moved eye's. */
+        static int warned; const uint16_t view = rd16(mem, ds, 0xC0A6);
+        if (view && !warned) { warned = 1; fprintf(stderr, "[eye-at] WARNING: view %02X is not the cockpit's: pictures in it show the live eye, not F117_EYE_AT's (only the cockpit view moves)\n", view); }
+    }
+    g_eye_frac[0] = g_eye_frac[1] = g_eye_frac[2] = 0;
+    return 1;
+}
+static void on_copy_compose(void *u, machine_t *m) { (void)u; eye_at_apply(m->mem, m->cpu.seg[S_DS], m->cpu.icount); }
+
 int rerun_begin(const rerun_snap *a, const rerun_snap *b, double t, rerun_list *out, int check)
 {
     if (g_job.running) return 0;
@@ -3679,32 +3717,7 @@ int rerun_begin(const rerun_snap *a, const rerun_snap *b, double t, rerun_list *
             wr16(g_copy_mem, ds, 0x2DF4, (uint16_t)(rd16(g_copy_mem, ds, 0x2DF4) + (unsigned)sh[2]));
             wr16(g_copy_mem, ds, 0x2DF0, (uint16_t)(rd16(g_copy_mem, ds, 0x2DF0) + (unsigned)sh[3]));
         }
-        /* F117_EYE_AT=EAST,NORTH,HEIGHT[,HEADING,PITCH,ROLL[,VIEW]] (diagnostic, pictures from anywhere; owner 18 Dec): the copy's eye put at a map position
-         * in scene units - EAST is [BA3C] and NORTH is [C056] (32 bits each; the static audits' x and y; north grows with [C056]), and the map cells
-         * [C0D0] = EAST >> 5 and [C0DE] = (100000h - NORTH) >> 5 follow - at HEIGHT ([2DF4]), turned to HEADING, PITCH and ROLL in degrees ([2DEE], [2DF0], [2DF2]; 0 north, 90 east), and drawn
-         * in VIEW ([C0A6], hex: 44 looks ahead with the cockpit off, 0 the cockpit). Only the copy changes, and it is thrown away: the game runs on as
-         * recorded. F117_EYE_AT_FROM=CLOCK starts it at that clock. */
-        static int at_init, at_n; static double at_v[7];
-        static unsigned long long at_from;
-        if (!at_init) {
-            at_init = 1; const char *e = getenv("F117_EYE_AT");
-            if (e) {
-                char vbuf[16] = ""; at_n = sscanf(e, "%lf,%lf,%lf,%lf,%lf,%lf,%15s", &at_v[0], &at_v[1], &at_v[2], &at_v[3], &at_v[4], &at_v[5], vbuf);
-                if (at_n >= 7) at_v[6] = (double)strtoul(vbuf, NULL, 16);
-            }
-            const char *f = getenv("F117_EYE_AT_FROM"); at_from = f ? strtoull(f, NULL, 0) : 0;
-        }
-        if (at_n >= 3 && s->cpu.icount >= at_from) {
-            const uint32_t east = (uint32_t)(int64_t)at_v[0], c056 = (uint32_t)(int64_t)at_v[1];
-            wr16(g_copy_mem, ds, 0xBA3C, (uint16_t)east); wr16(g_copy_mem, ds, 0xBA3E, (uint16_t)(east >> 16));
-            wr16(g_copy_mem, ds, 0xC056, (uint16_t)c056); wr16(g_copy_mem, ds, 0xC058, (uint16_t)(c056 >> 16));
-            wr16(g_copy_mem, ds, 0xC0D0, (uint16_t)(east >> 5)); wr16(g_copy_mem, ds, 0xC0DE, (uint16_t)((0x100000u - c056) >> 5));
-            wr16(g_copy_mem, ds, 0x2DF4, (uint16_t)(int16_t)at_v[2]);
-            static const uint16_t ang[3] = { 0x2DEE, 0x2DF0, 0x2DF2 };
-            for (int k = 0; k < 3 && at_n >= 4 + k; k++) wr16(g_copy_mem, ds, ang[k], (uint16_t)(int32_t)lround(at_v[3 + k] * 65536.0 / 360.0));
-            if (at_n >= 7) wr16(g_copy_mem, ds, 0xC0A6, (uint16_t)at_v[6]);
-            g_eye_frac[0] = g_eye_frac[1] = g_eye_frac[2] = 0;
-        }
+        eye_at_apply(g_copy_mem, ds, s->cpu.icount);
     }
     {
         static int env = -2;

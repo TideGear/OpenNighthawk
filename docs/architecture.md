@@ -910,9 +910,14 @@ ASOUND.117 has a Sound Blaster arm (command 6 at 09F2 when [17F2] is set);
 our machine has no Sound Blaster, so the speech takes the OPL arm: channel 0
 keyed on at frequency 0, one carrier total level per sample from the table at
 file offset 1D78h, about 14-18 dB below the DAC. `adlib-speech = dac` (the
-default, R103, `src/host/audio.c`) decodes each level back to its sample,
-plays it as the DAC would ((byte-128)*256) and holds the carrier silent;
-`opl` keeps the original.
+default, R103, `src/host/audio.c`) plays the sample byte each level was made
+from, as the DAC would ((byte-128)*256), and holds the carrier silent (R118:
+the host reads the byte at DS:SI at the driver's OUT, CS:0D4Ch, or takes it
+from D2's scheduled write, `machine_opl_schedule_src`; a byte the table does
+not map to the level written falls back to the level's sample);
+`dac-levels` decodes each level back to its sample, the R103 behaviour, which
+keeps the table's coarse steps; `opl` keeps the original. Fix D107 queues the
+DAC samples and plays them at the speaker driver's 7,552 a second.
 `tools/speaker_parity.py` holds the port-level stream and the intro's speaker
 audio to DOSBox-X ([roadmap.md](roadmap.md)).
 

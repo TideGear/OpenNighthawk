@@ -70,3 +70,7 @@ The two 71,413,952-byte stereo captures of cargo_pilot at default levels matched
 | Munt | 1210.3 / 1210.3 | 418.7 / 3.5 |
 
 AdLib's muted intro was a constant −4. Its call window at 375.8–376.6 seconds fell from 4531.7 to zero and the engine stayed at 2251.3 over 387–391 seconds. At 50% music, Munt measured 80.7 during the intro. Hardware MIDI was not auditioned.
+
+## R118, 19 December 2026: clean samples and the speaker's pitch
+
+GitHub issue #6 heard static on "cleared for take off". The cause is the original driver, not the DAC mode: ASOUND keeps only each sample's top six bits and maps them through its 64-entry level table (file offset 1D78h), and the recording is quiet (mean swing 10 of 128), so the words land on four or five levels around the middle; the error is a fifth of the signal (signal to error 5.5, against 14 for a plain 6-bit cut). The OPL method shows the same steps about 23 times smaller; the DAC mode played them full-scale. `dac` now plays the sample byte the driver read (170 distinct levels in the call against 28); `dac-levels` keeps the R103 sound. Fix D107 plays the DAC speech at the PC speaker driver's 7,552 samples a second instead of 7,955. The game is untouched: the AdLib replay ends in the same machine hash with each mode and with D107 on and off. Listening page with the methods side by side: https://claude.ai/artifact/38Ksdf52C8LU7No4WmSzbg (private to the owner); clips in Desktop/ONShots/issue6-speech.

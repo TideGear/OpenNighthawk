@@ -9,7 +9,7 @@ recompiled code is the original's machine code translated instruction for
 instruction, so it does what the original did, defects included. That is
 what 1:1 parity means. Fixes are switchable patches layered on top (see
 [How a fix attaches](#how-a-fix-attaches)). The app's normal play enables all
-37 fixes (38 registered including the `QUIZ` option, Q11 retired), including the D1REAL timing and D1PROX
+38 fixes (39 registered including the `QUIZ` option, Q11 retired), including the D1REAL timing and D1PROX
 balance choices (owner's decision, 17 October 2026). In the app,
 `--fixes original` turns them all off and `--fixes recommended` restores the
 set; `--fix none` clears it and a following `--fix ID` selects a subset;
@@ -78,6 +78,7 @@ Status values:
 | D104 | Confirmed | ISOUND.117 | The PC speaker's engine note ignores the airspeed | `--fix D104` |
 | D105 | Confirmed | VGAME | Jets parked at a runway end can stand inside a building (five theatres) | `--fix D105` |
 | D106 | Confirmed | VGAME | A parked aircraft seen from above has a second shadow cutting through it | `--fix D106` |
+| D107 | Confirmed | ASOUND.117 | AdLib speech plays about 5 per cent higher than the PC speaker's | `--fix D107` |
 | Q7 | Confirmed | VGAME | Zoomed views use the frustum limit instead of object distance for detail and far clipping | `--fix Q7` |
 | Q11 | Retired (1 Nov 2026): not a defect | VGAME | Model range checks keep the low word of 32-bit offsets; the original relies on it for the two jets parked beside the Siconella tower | - (see Closed) |
 | Q12 | Confirmed | VGAME | The cannon's ground test is called with no argument and reads a stale stack word instead of the unit hit | `--fix Q12` |
@@ -737,6 +738,21 @@ Status values:
   the game's own exit comes 9, 65 and 101 instructions apart in three of them (of 4 to 6 billion).
   Before/after pictures: Middle East and Persian Gulf parked jets from above with the render-copy staging
   camera, the outline over the jet gone with D106 on and the shadow under it kept.
+
+### D107. AdLib speech plays about 5 per cent higher than the PC speaker's
+
+- **What.** ASOUND.117 sends SPEECH.117 one sample every 150 PIT counts (7,955 a second); ISOUND.117,
+  which also speaks for the Roland driver, plays it at 7,552 a second. The same words are about 5 per
+  cent higher and quicker on an AdLib (`docs/sound-code-proof.md`, "Speech rates"; heard by the owner
+  on the sound board).
+- **Fix (host only, 19 Dec).** With `adlib-speech` `dac` or `dac-levels`, the mix queues each speech
+  sample as the driver writes it and plays the queue at 7,552 a second (`src/host/audio.c`,
+  `speech_push` / `speech_take`); `opl` is unchanged. The driver's writes and timing are untouched,
+  so a word ends about 5 per cent later than its writes (0.856 s against 0.812 s for "cleared for take
+  off").
+- **Checked (19 Dec).** The AdLib replay of session 124753 ends in the same machine hash
+  (5e2a62da84cf04b2 at 2.5 G) with D107 on and off and with each speech mode (`dac`, `dac-levels`,
+  `opl`); the speech lasts 5.4 per cent longer with D107 (7,955 / 7,552 = 1.053).
 
 ### D36. Later MT-32s play no engine sound (reported)
 

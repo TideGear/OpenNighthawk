@@ -257,7 +257,8 @@ struct machine {
      * While any remain, the guest's writes to channel 0 are dropped: that
      * channel is the speech voice. shadow, when non-zero, is the linear
      * address of a byte whose value at the time of issue is written. */
-    struct machine_opl_event { uint64_t at; uint32_t shadow; uint8_t reg, val; } *opl_sched;
+    struct machine_opl_event { uint64_t at; uint32_t shadow; uint8_t reg, val; uint16_t src; } *opl_sched;
+    uint16_t opl_src;                     /* while a scheduled write is issued: its source sample plus one (R118), else 0 */
     uint32_t opl_sched_n, opl_sched_i, opl_sched_cap;
     uint64_t opl_sched_dropped;
 
@@ -405,6 +406,8 @@ void pc_release_irq0(machine_t *m);
 void pc_advance_boot(machine_t *m, uint64_t clocks);   /* start the clock this far in (--boot-ms) */
 /* Queue a fix's OPL write (times must not decrease); see opl_sched. */
 int  machine_opl_schedule(machine_t *m, uint64_t at, uint8_t reg, uint8_t val, uint32_t shadow);
+/* The same with the sample byte the value was made from (R118: D2's speech levels), seen by the hook as opl_src. */
+int  machine_opl_schedule_src(machine_t *m, uint64_t at, uint8_t reg, uint8_t val, uint8_t sample);
 /* The icount of the last queued write, or 0 when none is pending. */
 uint64_t machine_opl_scheduled_until(const machine_t *m);
 int  dos_boot(machine_t *m, const char *program);

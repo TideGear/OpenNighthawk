@@ -1670,6 +1670,14 @@ static void on_opl(void *u, uint64_t icount, uint8_t reg, uint8_t val)
             unsigned tune = sound_word(0x190a + (reg - 0xb0) * 0x1e + 14);
             if ((tune >= 0x766 && tune <= 0xe24) || (tune >= 0xfe0 && tune <= 0x154c)) kind = SP_MUSIC;
         }
+        /* R118: the sample byte a speech level was made from - carried by D2's scheduled writes, or, in ASOUND's own loop (its OUT at
+         * CS:0D4Ch, file offset 28ACh), still under DS:SI. D107 plays the speech at the speaker driver's pitch. */
+        if (g_driver == 'A' && reg == 0x43) {
+            if (H.m.opl_src) audio_speech_source(H.audio, (uint8_t)(H.m.opl_src - 1));
+            else if (H.m.cpu.ip == 0x0D4C || H.m.cpu.ip == 0x0D4D)
+                audio_speech_source(H.audio, H.m.mem[(((unsigned)H.m.cpu.seg[S_DS] << 4) + H.m.cpu.r[R_SI]) & 0xfffff]);
+            audio_set_speech_pitch(H.audio, fixes_is_on("D107"));
+        }
         audio_opl_voice(H.audio, icount, reg, val, kind);
     }
     if (g_loop_timing) { g_lt_hook[0] += SDL_GetPerformanceCounter() - t0; g_lt_calls[0]++; }
@@ -3580,8 +3588,9 @@ int main(int argc, char **argv)
         }
         else if (!strcmp(a, "--adlib-speech") && v) {
             if (!strcmp(v, "dac")) speech_dac = 1;
+            else if (!strcmp(v, "dac-levels")) speech_dac = 2;
             else if (!strcmp(v, "opl")) speech_dac = 0;
-            else { fprintf(stderr, "--adlib-speech takes dac or opl\n"); return 2; }
+            else { fprintf(stderr, "--adlib-speech takes dac, dac-levels or opl\n"); return 2; }
             i++;
         }
         else if (!strcmp(a, "--speaker") && v) {
@@ -3756,7 +3765,7 @@ int main(int argc, char **argv)
                 "             [--master-volume 0..100] [--music-volume 0..100] [--effects-volume 0..100] [--speech-volume 0..100]\n"
                 "             [--mac-volume 0..200] [--roland-volume 0..200] [--adlib-volume 0..200] [--speaker-volume 0..200]\n"
                 "             [--mac-only-sounds yes|no] [--mac-engine yes|no]\n"
-                "             [--exit-after CLOCKS] [--opl dbopl|nuked] [--speaker realsound|pwm] [--adlib-speech dac|opl]\n"
+                "             [--exit-after CLOCKS] [--opl dbopl|nuked] [--speaker realsound|pwm] [--adlib-speech dac|dac-levels|opl]\n"
                 "             [--audio-queue-log FILE]\n"
                 "             [--presentation original|enhanced|remastered] [--fixes original|recommended|custom] [--sound ask|adlib|roland|speaker] [--watch latest|SESSION] [--seek SECONDS]\n"
                 "             [--draw-distance maximum|far|near|original|N] [--dot-distance original|near|far|maximum] [--far-light-size original|perspective] [--map-marker triangle|original] [--map-marker-size N] [--map-marker-angle N] [--map-marker-outline N] [--pick-order exact|fast] [--remaster-view wide|4:3] [--model-detail full|original]\n"
@@ -4661,7 +4670,7 @@ int main(int argc, char **argv)
                         if (g_setup_sound) settings_mark_saved(&g_set, "sound", g_setup_sound == '1' ? "speaker" : g_setup_sound == '2' ? "adlib" : "roland");
                         g_set.preserve_sound=g_setup_sound!=0;
                         settings_mark_saved(&g_set,"speaker",speaker_model ? "pwm" : "realsound");
-                        settings_mark_saved(&g_set,"adlib-speech",speech_dac ? "dac" : "opl");
+                        settings_mark_saved(&g_set,"adlib-speech",speech_dac == 2 ? "dac-levels" : speech_dac ? "dac" : "opl");
                         settings_mark_saved(&g_set,"opl",opl_backend==AUDIO_OPL_NUKED ? "nuked" : "dbopl");
                         settings_mark_saved(&g_set,"music-source",g_source[SP_MUSIC]==SP_NONE ? "default" : g_source[SP_MUSIC]==SP_MAC ? "mac" : "dos");
                         settings_mark_saved(&g_set,"sound-source",g_source[SP_SOUND]==SP_NONE ? "default" : g_source[SP_SOUND]==SP_MAC ? "mac" : "dos");
