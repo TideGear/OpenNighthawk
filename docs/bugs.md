@@ -672,8 +672,10 @@ Status values:
   stands on that spot.
 - **Observed.** The Siconella tower base in Libya, a Persian Gulf shelter and a long building in Central Europe
   were visible in flight replays. A static scan of nine theatre snapshots found the same three layouts at 21 of 116
-  land parking positions. Aircraft on carriers use a different placement rule. Parked jets are targetable air units.
-  They can be locked, hit and counted as kills. They never take off.
+  land parking positions. Aircraft on carriers use a different placement rule. Parked jets are air units with zero
+  endurance. No missile acquires them (the class-7 sweep at `0x68C0` needs non-zero endurance), but cannon tracers hit them
+  (`0x9FCC`) and the kill counts: `airunit_kill` (`0x72D8`) masks a zero-endurance unit's flags to 01C1h, so the busy bit clears,
+  and the jets are placed again, busy, at the next field visit. They never take off.
 - **Geometry.** Decode the closest detail level with `scene_mesh_decode`. At full detail the parked model is half
   the scale of a level-one building. Compare polygon edges against triangles in both directions. The live view
   omits hidden faces. At Gulf position `68CA:5CE0`, looking down the runway at heading 0000 shows no cut,
@@ -708,6 +710,11 @@ Status values:
   draw, frames come about 0.1% sooner (frame 3721 against 3717 at the same moment), as on a marginally faster
   PC, and the mission ends the same. Before/after pictures of all 21 spots, at the mission heading and at the
   heading that cut deepest, were taken with a render-copy staging camera and reviewed one by one.
+- **Kill test (19 Dec).** `tools/d105_kill_pilot.py` takes off from `central_europe_airair`, stays near the home field (the
+  jets follow the nearest field; 3,000 cells south or north the next field takes them) and strafes the moved jet (unit 10) with
+  the cannon. With `--fix D105` it dies at its moved spot (x 3405) at 5.060 G, without the fix at 3402 at 5.047 G; both
+  pictures show "F-1B DESTROYED BY GUNFIRE" and the mission's event lists are identical (two kill events `[3, 10]`), so the
+  scoring record is unchanged. The pilot does not land, so the debriefing score itself was not reached.
 
 ### D106. A parked aircraft seen from above has a second shadow cutting through it
 
