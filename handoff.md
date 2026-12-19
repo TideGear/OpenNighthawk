@@ -24,7 +24,7 @@ Nine routes off/on (`D:/F117A-Scratch-Files/shcmp`): saves identical, exits equa
 Gate `shelter` passed; verify_flights all as reviewed.
 
 **19 Dec:** R117, D105 kill test done. 86Box hang = hidden "No ROMs found" dialog: `D:/86box/app/roms`
-empty since 9 Nov, `roms.zip` truncated; owner to OK a fresh roms download. Then R115 busy scene, R118 SB speech.
+empty since 9 Nov, `roms.zip` truncated; owner to OK a new roms download. Then R115 busy scene, R118 SB speech.
 
 **D106 (18 Dec): the second shadow above parked jets is fixed** (R114, `docs/bugs.md#d106`). VGAME 983E draws flat model 4 at
 ground height under every aircraft (call BB0D from 9CA5) but draws a parked jet 16 lower, so the sheet slices it above the wings;
