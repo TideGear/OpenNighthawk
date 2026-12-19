@@ -21,10 +21,6 @@ static const keyref_row PAGE0[] = {
     { "Increase", "=", "=" },
     { "Decrease", "-", "-" },
     { "No power", "Shift -" },
-    { NULL, "WEAPONS" },
-    { "Select weapon", "space bar", "Space" },
-    { "Fire weapon", "Return / Enter, joy button 2", "Return" },
-    { "Fire cannon", "Backspace, joy button 1", "Backspace" },
 };
 static const keyref_row PAGE1[] = {
     { NULL, "DEFENSES" },
@@ -42,6 +38,10 @@ static const keyref_row PAGE1[] = {
     { "Eject", "Shift F10" },
 };
 static const keyref_row PAGE2[] = {
+    { NULL, "WEAPONS" },
+    { "Select weapon", "space bar", "Space" },
+    { "Fire weapon", "Return / Enter, joy button 2", "Return" },
+    { "Fire cannon", "Backspace, joy button 1", "Backspace" },
     { NULL, "DISPLAYS" },
     { "HUD modes", "F2", "F2" },
     { "HUD de-clutter", "V", "V" },
@@ -51,6 +51,8 @@ static const keyref_row PAGE2[] = {
     { "FLIR on/off", "F6", "F6" },
     { "ILS on/off", "F9", "F9" },
     { "Mission orders", "F10", "F10" },
+};
+static const keyref_row PAGE3[] = {
     { NULL, "TRACKING CAMERA (RIGHT MFD)" },
     { "Cam ahead", "/", "/" },
     { "Cam rear", ">" },
@@ -58,18 +60,21 @@ static const keyref_row PAGE2[] = {
     { "Cam right", "M   (see note)", "M" },
     { "Designate new target", "N", "N" },
     { "Select target", "B", "B" },
-};
-static const keyref_row PAGE3[] = {
     { NULL, "INS WAYPOINTS" },
     { "Select waypoint", "F7", "F7" },
     { "Change waypoint", "F8", "F8" },
     { "Reset waypoint", "Shift F8" },
     { "Last / next waypoint", "PgUp* / PgDn*" },
     { "Move waypoint", "arrows or keypad 8 2 4 6*" },
+};
+static const keyref_row PAGE_VIEWS[] = {
     { NULL, "FROM THE COCKPIT" },
     { "Cockpit view", "F1", "F1" },
-    { "View ahead / rear", "Shift /  and  Shift >" },
-    { "View left / right", "Shift <  and  Shift M" },
+    { "Compact cockpit", "C", "C" },
+    { "View ahead", "Shift /", "Shift+/" },
+    { "View rear", "Shift >", "Shift+." },
+    { "View left", "Shift <", "Shift+," },
+    { "View right", "Shift M", "Shift+M" },
     { NULL, "OUT OF THE PLANE" },
     { "Slot / chase view", "Shift F1 / Shift F2" },
     { "Side / missile view", "Shift F3 / Shift F4" },
@@ -96,8 +101,9 @@ static const keyref_row PAGE4[] = {
 static const char *const NOTES[KEYREF_PAGES] = {
     "Joystick, mouse, arrow keys or the numeric keypad all steer.",
     "",
-    "Note: the manual's appendix lists Cam left and right the other way round from its text; the text's order is shown.",
-    "* shift if not using a joystick.",
+    "",
+    "Cam left and right: the manual's appendix has them the other way round; its text's order is shown. * shift without a joystick.",
+    "A gamepad's right stick looks while held (Settings, Controls: Look) and R3 is the compact cockpit.",
     "The settings menu and the pause work while you fly; the last four keys only while a saved flight is watched (--watch).",
 };
 
@@ -108,10 +114,10 @@ const char *keyref_note(int page) { return page >= 0 && page < KEYREF_PAGES ? NO
 
 const keyref_row *keyref_rows(int page, int *count)
 {
-    static const keyref_row *const pages[KEYREF_PAGES] = { PAGE0, PAGE1, PAGE2, PAGE3, PAGE4 };
+    static const keyref_row *const pages[KEYREF_PAGES] = { PAGE0, PAGE1, PAGE2, PAGE3, PAGE_VIEWS, PAGE4 };
     static const int sizes[KEYREF_PAGES] = { (int)(sizeof PAGE0 / sizeof PAGE0[0]), (int)(sizeof PAGE1 / sizeof PAGE1[0]),
                                              (int)(sizeof PAGE2 / sizeof PAGE2[0]), (int)(sizeof PAGE3 / sizeof PAGE3[0]),
-                                             (int)(sizeof PAGE4 / sizeof PAGE4[0]) };
+                                             (int)(sizeof PAGE_VIEWS / sizeof PAGE_VIEWS[0]), (int)(sizeof PAGE4 / sizeof PAGE4[0]) };
     if (page < 0 || page >= KEYREF_PAGES) page = 0;
     if (count) *count = sizes[page];
     return pages[page];

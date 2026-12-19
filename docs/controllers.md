@@ -22,6 +22,21 @@ devices.
 
 With a plain gamepad you need none of step 3: the left stick and the pad's fire buttons work as before.
 
+## Looking around
+
+On a gamepad the right stick looks: push it ahead, back, left or right for the game's views ahead (Shift /), rear
+(Shift >), left (Shift <) and right (Shift M). Pressing the right stick (R3) gives the compact cockpit (C). These are
+ordinary bindings: change or remove them on the Keys tab (Ctrl+Alt+K, page 5), or bind other controls as well.
+
+**Look** (Settings, Controls) says how a control on a look behaves:
+
+- *hold* (the default): the look lasts while the control is held. Letting go goes back to the cockpit (F1), but only
+  if the game still shows the view that control chose: a view picked since with a key is left alone.
+- *latch*: the look stays until another view is picked, as the keys do.
+
+The keyboard keys are unchanged. Each look is a key press the game receives as if typed, so recordings and replays
+play back the same, and the game's logic is untouched.
+
 ## From the couch (a gamepad only)
 
 - **SETUP's questions** (Sound driver *Ask*): A answers yes and B no at "Do you have a joystick?"; then the D-pad
@@ -52,8 +67,10 @@ stick as well, so you can still fly from the keyboard.
 
 **Clear joystick bindings** removes everything above. Gamepad settings and controller keys stay.
 
-On the **Keys** tab (Ctrl+Alt+K), while a row waits for a key you can also press any joystick control. It is bound
-to that row's key. Backspace on the row removes its joystick bindings too.
+On the **Keys** tab (Ctrl+Alt+K), while a row waits for a key you can also press any joystick or gamepad control. It
+is bound to that row's key, beside any already bound: press Enter again and another control to give a row several
+controls. The row lists them all. The four look rows take controls only (their keys need Shift). Backspace on the
+row removes its controller bindings too.
 
 ## In f117a.ini
 
@@ -68,7 +85,8 @@ joy-throttle = Saitek X52 Flight Control System/-a2
 joy-fire1 = Saitek X52 Flight Control System/b0
 joy-fire2 = Saitek X52 Flight Control System/b1
 joy-switches = Saitek X52 Flight Control System/b5:gear | Saitek X52 Flight Control System/b6:flaps | Saitek Pro Flight Rudder Pedals/a1+:brakes
-joy-keys = Saitek X52 Flight Control System/h0u:F1 | Saitek X52 Flight Control System/h0d:F2
+joy-keys = Saitek X52 Flight Control System/h0u:F1 | Saitek X52 Flight Control System/h0d:F2 | ga2-:Shift+, | g8:C
+look = hold                  ; hold or latch: how a control on a look behaves
 ```
 
 A control is written `[DEVICE[#N]/]CONTROL`. `DEVICE` is the name the device reports; `#2` is the second
@@ -78,9 +96,17 @@ connected device with the same name. Without a device, the first connected devic
 - `aN+`, `aN-`: axis N past half way in that direction, as a button.
 - `bN`: button N.
 - `hNu`, `hNd`, `hNl`, `hNr`: hat N up, down, left or right.
+- `gN`, `gaN+`, `gaN-`: on a gamepad, button N, or axis N past half way, in SDL's gamepad numbering, the same on every
+  gamepad (`g8` R3; `ga2` the right stick across, + right; `ga3` the right stick down, + down). Without a device they
+  mean the first gamepad connected.
 
-Each of these can also be given on the command line: `--joystick`, `--key-stick`, `--joy-stick-x`, `--joy-stick-y`,
-`--joy-throttle`, `--joy-fire1`, `--joy-fire2`, `--joy-keys` and `--joy-switches`.
+A key is its SDL name (`F1`, `Space`, `G`); `Shift+` before it holds Shift with it (`Shift+M`). Without a `joy-keys`
+line the defaults are `ga3-:Shift+/ | ga3+:Shift+. | ga2-:Shift+, | ga2+:Shift+M | g8:C`. A `joy-keys` list saved before
+these defaults existed gets them added once, for controls it does not already bind; after that (`joy-keys-version = 2`,
+written with the list) the list is kept exactly as saved.
+
+Each of these can also be given on the command line: `--joystick`, `--key-stick`, `--look`, `--joy-stick-x`,
+`--joy-stick-y`, `--joy-throttle`, `--joy-fire1`, `--joy-fire2`, `--joy-keys` and `--joy-switches`.
 
 The older gamepad settings still apply to a gamepad: `pad-deadzone`, `pad-invert-x`, `pad-invert-y`, `pad-fire1`,
 `pad-fire2` and `pad-keys`. The dead zone and inversion apply to whichever axes drive the stick.

@@ -16,6 +16,7 @@ static const char *const C_ERA[] = { "386DX-25", "386DX-33", "386DX-40", "486SX-
 static const char *const C_SCALE[] = { "1", "2", "3", "4", "5", "6", NULL };
 static const char *const C_REFRESH[] = { "off", "auto", "on", NULL };
 static const char *const C_YESNO[] = { "no", "yes", NULL };
+static const char *const C_LOOK[] = { "hold", "latch", NULL };
 static const char *const C_SPEAKER[] = { "realsound", "pwm", NULL };
 static const char *const C_TIMING[] = { "dosbox", "386", NULL };
 static const char *const C_SOUND[] = { "ask", "adlib", "roland", "speaker", NULL };
@@ -159,6 +160,7 @@ static const setting_def DEFS[] = {
     { "present-age",  "Picture delay",    C_AGE,          0, 0 },
     { "joystick",     "Joystick",         C_JOYSTICK,     0, 0 },     /* the answer to SETUP's joystick question */
     { "key-stick",    "Arrow keys fly",   C_YESNO,        1, 0 },     /* with the joystick on, the arrow keys also move the stick */
+    { "look",         "Look",             C_LOOK,         0, 0 },     /* a control on a look (the right stick): hold, F1 on release; or latch, like the keys (R117) */
     { "pad-deadzone", "Stick dead zone %", C_DEAD,        0, 0 },
     { "pad-fire1",    "Fire 1 button",    C_BUTTON,       0, 0 },     /* the cannon (the game port's first button) */
     { "pad-fire2",    "Fire 2 button",    C_BUTTON,       1, 0 },     /* the weapon */
@@ -241,6 +243,7 @@ const char *settings_description(const char *key)
         { "present-age", "Interpolate gives smooth motion with some delay. Extrapolate predicts ahead and can overshoot sudden changes." },
         { "joystick", "Tells the game a joystick is there. Auto says yes when a controller is connected at startup." },
         { "key-stick", "With a joystick on, the game ignores the arrow keys. Yes lets them move the stick as well." },
+        { "look", "HOLD looks ahead, back, left or right while a control (the right stick) is held, then back to the cockpit. LATCH stays, like the keys." },
         { "pad-deadzone", "Ignores small stick movements near the center to prevent unwanted drift." },
         { "pad-fire1", "Chooses the controller button used for the game's first trigger, normally the cannon." },
         { "pad-fire2", "Chooses the controller button used for the game's second trigger, normally the selected weapon." },
@@ -296,7 +299,7 @@ int settings_group(const char *key)
     for (int i = 0; world[i]; ++i) if (!strcmp(key, world[i])) return SETTINGS_WORLD;
     for (int i = 0; text[i]; ++i) if (!strcmp(key, text[i])) return SETTINGS_TEXT;
     static const char *const advanced[] = { "timing", "ips", "sim-hz", "engine", NULL };
-    static const char *const controls[] = { "joystick", "key-stick", "pad-deadzone", "pad-fire1", "pad-fire2", "pad-invert-x", "pad-invert-y", NULL };
+    static const char *const controls[] = { "joystick", "key-stick", "look", "pad-deadzone", "pad-fire1", "pad-fire2", "pad-invert-x", "pad-invert-y", NULL };
     for (int i = 0; controls[i]; ++i) if (!strcmp(key, controls[i])) return SETTINGS_CONTROLS;
     for (int i = 0; audio[i]; ++i) if (!strcmp(key, audio[i])) return SETTINGS_AUDIO;
     for (int i = 0; advanced[i]; ++i) if (!strcmp(key, advanced[i])) return SETTINGS_ADVANCED;
@@ -702,7 +705,7 @@ char *settings_apply(const settings_state *s, const char *ini_text)
     memcpy(text, ini_text ? ini_text : "", strlen(ini_text ? ini_text : "") + 1);
     if (s->reset_all) {
         const char *keys[] = { "fix", "remap", "pad-keys", "joy-stick-x", "joy-stick-y", "joy-throttle", "joy-fire1", "joy-fire2",
-                               "joy-keys", "joy-switches", NULL };
+                               "joy-keys", "joy-keys-version", "joy-switches", NULL };
         for (int i = 0; keys[i]; ++i) {
             char *next = config_set(text, keys[i], NULL);
             free(text); if (!next) return NULL; text = next;

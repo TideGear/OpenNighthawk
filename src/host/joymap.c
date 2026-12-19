@@ -13,6 +13,15 @@ void joymap_defaults(joymap_config *c)
     memset(c, 0, sizeof *c);
     c->joystick = 2;
     c->key_stick = 1;
+    joymap_set_option(c, "joy-keys", JM_PAD_DEFAULTS);
+    c->keys_given = 0;
+}
+
+int jm_look_view(const char *key)
+{
+    static const struct { const char *key; int view; } LOOKS[] = { { "Shift+/", 0x44 }, { "Shift+.", 0x41 }, { "Shift+,", 0x43 }, { "Shift+M", 0x42 } };
+    for (unsigned i = 0; i < sizeof LOOKS / sizeof LOOKS[0]; i++) if (!strcmp(key, LOOKS[i].key)) return LOOKS[i].view;
+    return 0;
 }
 
 static void copy_trim(char *out, size_t size, const char *from, size_t len)
@@ -44,6 +53,18 @@ int jm_source_parse(const char *text, jm_source *s)
         if (!s->device[0]) return 0;
     } else control = buf;
     while (*control == ' ' || *control == '\t') control++;
+    if (*control == 'g' || *control == 'G') {                         /* a gamepad's button or half axis, SDL's numbering */
+        control++;
+        const int axis = *control == 'a' || *control == 'A';
+        if (axis) control++;
+        char *end;
+        const long n = strtol(control, &end, 10);
+        if (end == control || n < 0 || n > 31) return 0;
+        s->index = (int)n;
+        if (!axis && !*end) { s->kind = JM_PAD_BUTTON; return 1; }
+        if (axis && (*end == '+' || *end == '-') && !end[1]) { s->kind = JM_PAD_HALF; s->sign = *end == '+' ? 1 : -1; return 1; }
+        return 0;
+    }
     int reverse = 0;
     if (*control == '-') { reverse = 1; control++; }
     const char kind = *control++;
@@ -80,6 +101,8 @@ void jm_source_format(const jm_source *s, char *buf, size_t size)
     case JM_BUTTON: snprintf(control, sizeof control, "b%d", s->index); break;
     case JM_HAT: snprintf(control, sizeof control, "h%d%c", s->index,
                           s->sign == JM_HAT_UP ? 'u' : s->sign == JM_HAT_DOWN ? 'd' : s->sign == JM_HAT_LEFT ? 'l' : 'r'); break;
+    case JM_PAD_BUTTON: snprintf(control, sizeof control, "g%d", s->index); break;
+    case JM_PAD_HALF: snprintf(control, sizeof control, "ga%d%c", s->index, s->sign < 0 ? '-' : '+'); break;
     default: if (size) buf[0] = 0; return;
     }
     if (!s->device[0]) snprintf(buf, size, "%s", control);
@@ -90,7 +113,7 @@ void jm_source_format(const jm_source *s, char *buf, size_t size)
 int jm_source_equal(const jm_source *a, const jm_source *b)
 {
     if (a->kind != b->kind || a->index != b->index || strcmp(a->device, b->device) || a->ordinal != b->ordinal) return 0;
-    return a->kind == JM_AXIS || a->kind == JM_BUTTON || a->sign == b->sign;   /* a reversed axis is the same control */
+    return a->kind == JM_AXIS || a->kind == JM_BUTTON || a->kind == JM_PAD_BUTTON || a->sign == b->sign;   /* a reversed axis is the same control */
 }
 
 void jm_source_describe(const jm_source *s, char *buf, size_t size)
@@ -105,6 +128,21 @@ void jm_source_describe(const jm_source *s, char *buf, size_t size)
     case JM_BUTTON: snprintf(buf, size, "%s button %d", dev, s->index); break;
     case JM_HAT: snprintf(buf, size, "%s hat %d %s", dev, s->index,
                           s->sign == JM_HAT_UP ? "up" : s->sign == JM_HAT_DOWN ? "down" : s->sign == JM_HAT_LEFT ? "left" : "right"); break;
+    case JM_PAD_BUTTON: {
+        static const char *const NAMES[] = { "A", "B", "X", "Y", "Back", "Guide", "Start", "L3", "R3", "LB", "RB",
+                                             "D-pad up", "D-pad down", "D-pad left", "D-pad right", "Misc" };
+        if (s->index < (int)(sizeof NAMES / sizeof NAMES[0])) snprintf(buf, size, "%s%s%s", s->device[0] ? dev : "", s->device[0] ? " " : "", NAMES[s->index]);
+        else snprintf(buf, size, "%s gamepad button %d", dev, s->index);
+        break;
+    }
+    case JM_PAD_HALF: {
+        static const char *const AXES[][2] = { { "left stick left", "left stick right" }, { "left stick up", "left stick down" },
+                                               { "right stick left", "right stick right" }, { "right stick up", "right stick down" },
+                                               { "LT", "LT" }, { "RT", "RT" } };
+        if (s->index < 6) snprintf(buf, size, "%s%s%s", s->device[0] ? dev : "", s->device[0] ? " " : "", AXES[s->index][s->sign > 0]);
+        else snprintf(buf, size, "%s gamepad axis %d %s", dev, s->index, s->sign < 0 ? "-" : "+");
+        break;
+    }
     default: snprintf(buf, size, "none");
     }
 }
@@ -216,6 +254,12 @@ int joymap_set_option(joymap_config *c, const char *key, const char *value)
         else return 0;
         return 1;
     }
+    if (!strcmp(key, "look")) {
+        if (!strcmp(value, "hold")) c->look_latch = 0;
+        else if (!strcmp(value, "latch")) c->look_latch = 1;
+        else return 0;
+        return 1;
+    }
     static const struct { const char *key; size_t at; int axis; } SOURCES[] = {
         { "joy-stick-x", offsetof(joymap_config, stick_x), 1 }, { "joy-stick-y", offsetof(joymap_config, stick_y), 1 },
         { "joy-throttle", offsetof(joymap_config, throttle), 1 },
@@ -230,14 +274,15 @@ int joymap_set_option(joymap_config *c, const char *key, const char *value)
         *dst = t;
         return 1;
     }
-    if (!strcmp(key, "joy-keys")) { c->nkeys = 0; return value[0] ? each_entry(value, take_key, c) > 0 : 1; }
+    if (!strcmp(key, "joy-keys")) { c->nkeys = 0; c->keys_given = value[0] != 0; return each_entry(value[0] ? value : JM_PAD_DEFAULTS, take_key, c) > 0; }   /* empty: the defaults */
+    if (!strcmp(key, "joy-keys-version")) { char *end; const long v = strtol(value, &end, 10); if (end == value || *end || v < 0) return 0; c->keys_version = (int)v; return 1; }
     if (!strcmp(key, "joy-switches")) { c->nswitches = 0; return value[0] ? each_entry(value, take_switch, c) > 0 : 1; }
     return 0;
 }
 
 int joymap_load(joymap_config *c, const char *ini_text)
 {
-    static const char *const KEYS[] = { "joystick", "key-stick", "joy-stick-x", "joy-stick-y", "joy-throttle",
+    static const char *const KEYS[] = { "joystick", "key-stick", "look", "joy-stick-x", "joy-stick-y", "joy-throttle",
                                         "joy-fire1", "joy-fire2", "joy-keys", "joy-switches" };
     joymap_defaults(c);
     if (!ini_text) return 0;
@@ -249,7 +294,24 @@ int joymap_load(joymap_config *c, const char *ini_text)
         if (joymap_set_option(c, KEYS[i], v)) n++;
         else *c = before;                                                  /* malformed: the default stays */
     }
+    if (config_get(ini_text, "joy-keys-version", v, sizeof v)) joymap_set_option(c, "joy-keys-version", v);
+    joymap_finish(c);
     return n;
+}
+
+void joymap_finish(joymap_config *c)
+{
+    const int own = c->keys_version >= atoi(JM_KEYS_VERSION);
+    if (own && !c->keys_given) c->nkeys = 0;                               /* the player removed every binding */
+    else if (!own && c->keys_given) {                                      /* a list from before the gamepad defaults: add them */
+        joymap_config d; memset(&d, 0, sizeof d);
+        each_entry(JM_PAD_DEFAULTS, take_key, &d);
+        for (int j = 0; j < d.nkeys; j++) {
+            int k = 0;
+            while (k < c->nkeys && !jm_source_equal(&c->keys[k].src, &d.keys[j].src)) k++;
+            if (k == c->nkeys) joymap_set_key(c, &d.keys[j].src, d.keys[j].key);
+        }
+    }
 }
 
 int jm_axis(const jm_source *s, int raw)
@@ -262,9 +324,9 @@ int jm_axis(const jm_source *s, int raw)
 int jm_pressed(const jm_source *s, int raw, int was_pressed)
 {
     switch (s->kind) {
-    case JM_BUTTON: return raw != 0;
+    case JM_BUTTON: case JM_PAD_BUTTON: return raw != 0;
     case JM_HAT: return (raw & s->sign) != 0;
-    case JM_HALF: {
+    case JM_HALF: case JM_PAD_HALF: {
         const int v = s->sign < 0 ? -raw : raw;
         return was_pressed ? v > 8192 : v > 16384;
     }

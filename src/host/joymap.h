@@ -9,14 +9,17 @@
  *
  * A control is written [DEVICE/]CONTROL. DEVICE is the name SDL reports, with #N for the Nth connected device of that
  * name (#1 may be left out); without it the first connected device is meant. CONTROL is aN (an axis; -aN reversed),
- * aN+ or aN- (an axis past half way in that direction, as a button), bN (a button) or hNu, hNd, hNl, hNr (a hat). */
+ * aN+ or aN- (an axis past half way in that direction, as a button), bN (a button) or hNu, hNd, hNl, hNr (a hat).
+ * On a gamepad, gN is a button and gaN+ / gaN- an axis past half way, in SDL's gamepad numbering, the same on every
+ * gamepad: g8 is the right stick pressed (R3), ga2 the right stick across (+ right), ga3 the right stick down (+ down).
+ * Without a device they mean the first connected gamepad. */
 #ifndef F117R_JOYMAP_H
 #define F117R_JOYMAP_H
 
 #include <stddef.h>
 #include <stdint.h>
 
-enum { JM_NONE, JM_AXIS, JM_HALF, JM_BUTTON, JM_HAT };
+enum { JM_NONE, JM_AXIS, JM_HALF, JM_BUTTON, JM_HAT, JM_PAD_BUTTON, JM_PAD_HALF };
 enum { JM_HAT_UP = 1, JM_HAT_RIGHT = 2, JM_HAT_DOWN = 4, JM_HAT_LEFT = 8 };   /* SDL_HAT_* values */
 
 #define JM_DEVICE_NAME 64
@@ -36,6 +39,8 @@ enum { JM_GEAR, JM_FLAPS, JM_BRAKES, JM_SWITCH_KINDS };   /* a switch's "on" is 
 typedef struct {
     int joystick;                  /* answer SETUP's joystick question: 0 no, 1 yes, 2 auto (yes when a controller is connected) */
     int key_stick;                 /* with the joystick on, the arrow and keypad keys also move the port's stick */
+    int look_latch;                /* look: 0 hold (a control's look lasts while it is held, F1 on release), 1 latch (like the keys) */
+    int keys_version, keys_given;  /* joy-keys-version as read, and whether a joy-keys list was (joymap_finish) */
     jm_source stick_x, stick_y;    /* JM_NONE: the first controller's left stick, as before */
     jm_source throttle;            /* an axis: forward (+) is full power */
     jm_source fire1, fire2;        /* JM_NONE: pad-fire1 and pad-fire2 on the first controller */
@@ -46,12 +51,22 @@ typedef struct {
 } joymap_config;
 
 void joymap_defaults(joymap_config *c);
-/* The INI keys joystick, key-stick, joy-stick-x, joy-stick-y, joy-throttle, joy-fire1, joy-fire2, joy-keys and
- * joy-switches; anything missing or malformed keeps its default. Returns the number of keys read. */
+/* The INI keys joystick, key-stick, look, joy-stick-x, joy-stick-y, joy-throttle, joy-fire1, joy-fire2, joy-keys and
+ * joy-switches; anything missing or malformed keeps its default. Returns the number of keys read. The default joy-keys
+ * are the gamepad's right stick on the four looks and R3 on the compact cockpit (JM_PAD_DEFAULTS); a joy-keys list
+ * saved before they existed (no joy-keys-version 2) gets them added. */
 int joymap_load(joymap_config *c, const char *ini_text);
 /* One of those keys (or the command-line option of the same name without its dashes); 0 when the value is not valid. An
  * empty value puts the default back. joy-keys and joy-switches replace the whole list. */
 int joymap_set_option(joymap_config *c, const char *key, const char *value);
+/* After every option is read: a joy-keys list from before the gamepad defaults (no joy-keys-version 2) gets them added;
+ * with version 2 and no list, the player removed every binding. joymap_load calls it. */
+void joymap_finish(joymap_config *c);
+
+#define JM_PAD_DEFAULTS "ga3-:Shift+/ | ga3+:Shift+. | ga2-:Shift+, | ga2+:Shift+M | g8:C"
+#define JM_KEYS_VERSION "2"            /* written with joy-keys: the list is the player's own, defaults included */
+/* The game's looks (Shift / . , M): the view each sets ([C0A6]: 44h ahead, 41h rear, 43h left, 42h right), else 0. */
+int jm_look_view(const char *key);
 
 /* "[DEVICE/]CONTROL" to a source; 0 when malformed. */
 int jm_source_parse(const char *text, jm_source *s);

@@ -53,8 +53,39 @@ int main(void)
 
     /* the settings */
     joymap_config c;
-    CHECK(joymap_load(&c, NULL) == 0 && c.joystick == 2 && c.key_stick == 1 && c.stick_x.kind == JM_NONE && !c.nkeys);
+    CHECK(joymap_load(&c, NULL) == 0 && c.joystick == 2 && c.key_stick == 1 && c.stick_x.kind == JM_NONE && c.look_latch == 0);
+    {   /* the default bindings (R117): the gamepad's right stick on the four looks, R3 on the compact cockpit */
+        char keys[1024];
+        joymap_format_keys(&c, keys, sizeof keys);
+        CHECK(c.nkeys == 5 && !strcmp(keys, "ga3-:Shift+/ | ga3+:Shift+. | ga2-:Shift+, | ga2+:Shift+M | g8:C"));
+        CHECK(jm_look_view("Shift+/") == 0x44 && jm_look_view("Shift+.") == 0x41 && jm_look_view("Shift+,") == 0x43 && jm_look_view("Shift+M") == 0x42 && !jm_look_view("C"));
+        joymap_config d;
+        joymap_load(&d, "joy-keys = X52/b5:G\n");                       /* a list saved before the defaults: they are added */
+        CHECK(d.nkeys == 6 && !strcmp(d.keys[0].key, "G") && !strcmp(d.keys[5].key, "C"));
+        joymap_load(&d, "joy-keys = X52/b5:G | g8:F1\n");               /* a control the player bound keeps its key */
+        CHECK(d.nkeys == 6 && !strcmp(d.keys[1].key, "F1"));
+        joymap_load(&d, "joy-keys = X52/b5:G\njoy-keys-version = 2\n");  /* the player's own list: as it is */
+        CHECK(d.nkeys == 1);
+        joymap_load(&d, "joy-keys-version = 2\n");                       /* every binding removed */
+        CHECK(d.nkeys == 0);
+        joymap_load(&d, "look = latch\n");
+        CHECK(d.look_latch == 1 && d.nkeys == 5);
+        CHECK(joymap_load(&d, "look = sometimes\n") == 0 && d.look_latch == 0);
+    }
+    {   /* gamepad controls in SDL's gamepad numbering */
+        char txt[96], dsc[96];
+        CHECK(jm_source_parse("ga2-", &s) && s.kind == JM_PAD_HALF && s.index == 2 && s.sign == -1);
+        jm_source_format(&s, txt, sizeof txt); jm_source_describe(&s, dsc, sizeof dsc);
+        CHECK(!strcmp(txt, "ga2-") && !strcmp(dsc, "right stick left"));
+        CHECK(jm_source_parse("g8", &s) && s.kind == JM_PAD_BUTTON && s.index == 8);
+        jm_source_format(&s, txt, sizeof txt); jm_source_describe(&s, dsc, sizeof dsc);
+        CHECK(!strcmp(txt, "g8") && !strcmp(dsc, "R3"));
+        CHECK(!jm_pressed(&s, 0, 0) && jm_pressed(&s, 1, 0));
+        CHECK(jm_source_parse("ga3+", &s) && !jm_pressed(&s, 16000, 0) && jm_pressed(&s, 17000, 0) && jm_pressed(&s, 9000, 1));
+        CHECK(!jm_source_parse("ga2", &s) && !jm_source_parse("g", &s) && !jm_source_parse("g40", &s));
+    }
     const char *ini =
+        "joy-keys-version = 2\n"
         "joystick = yes\n"
         "key-stick = no\n"
         "joy-stick-x = X52/a0\n"
@@ -79,7 +110,7 @@ int main(void)
         CHECK(!strcmp(sw, "X52 Throttle/b20:gear | Pedals/a0+:brakes"));
         joymap_config d;
         char again[2048];
-        snprintf(again, sizeof again, "joy-keys = %s\njoy-switches = %s\n", keys, sw);
+        snprintf(again, sizeof again, "joy-keys-version = 2\njoy-keys = %s\njoy-switches = %s\n", keys, sw);
         joymap_load(&d, again);
         CHECK(d.nkeys == 3 && d.nswitches == 2 && jm_source_equal(&d.keys[2].src, &c.keys[2].src));
     }

@@ -49,7 +49,9 @@ steps per second and the CPU engine. These can affect game behavior. A timing mo
 other than 60 million, replaces PC of the era.
 
 Controls holds Joystick (SETUP's joystick answer: auto says yes when a controller
-is connected), Arrow keys fly, the gamepad's dead zone, fire buttons and
+is connected), Arrow keys fly, Look (hold: a control on a look, such as the
+gamepad's right stick, looks while held, then back to the cockpit; latch: the
+view stays, as with the keys), the gamepad's dead zone, fire buttons and
 inversion, and the press-to-bind rows: stick left/right and forward/back, the
 throttle lever, Fire 1 and 2, the gear, flaps and brake switches, Control as a
 key, and Clear joystick bindings. A row waits for you to move or press the

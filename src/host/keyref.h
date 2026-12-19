@@ -1,6 +1,6 @@
 /* keyref.h - the on-screen key reference (docs/roadmap.md, Phase 3 "Modern controls").
  *
- * Five pages drawn over the game: four from the manual's Key Controls Summary (the printed appendix, pages 173-174 of
+ * Six pages drawn over the game: five from the manual's Key Controls Summary (the printed appendix, pages 173-174 of
  * the Instruction Manual) and one with this program's own keys. The host pauses the machine while it is open, as for the settings menu. The table is
  * data, so a test can check that every line fits the panel. */
 #ifndef F117R_KEYREF_H
@@ -8,13 +8,13 @@
 
 #include <stdint.h>
 
-typedef struct { const char *what, *keys, *def; } keyref_row;     /* what == NULL: a section heading in keys; def: the SDL name of the game key, or NULL when the row cannot be remapped */
+typedef struct { const char *what, *keys, *def; } keyref_row;     /* what == NULL: a section heading in keys; def: the SDL name of the game key ("Shift+" and a name: the key with Shift, which controls can be given but keys cannot be remapped to), or NULL when the row cannot be remapped */
 
-#define KEYREF_PAGES 5
+#define KEYREF_PAGES 6
 #define KEYREF_WHAT_CHARS 22
 #define KEYREF_KEYS_CHARS 33
 
-/* The rows of a page (0 to 4), and how many. */
+/* The rows of a page (0 to 5), and how many. */
 const keyref_row *keyref_rows(int page, int *count);
 
 /* The default game key's SDL name for a row, NULL when the row is a heading or cannot be remapped. */
