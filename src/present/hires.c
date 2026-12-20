@@ -1,6 +1,7 @@
 /* hires.c - see hires.h. The functions follow tools/hires_subpixel.py's. */
 #include "hires.h"
 #include "diagtag.h"
+#include "../matched/observe.h"   /* OBSERVE_SPAN_VIEW_ART */
 #include "nearclip.h"
 
 #include "tls.h"
@@ -753,7 +754,7 @@ static void refill_span_polygon(hires *h, drawlist *d, const int32_t *v, int n)
         if (l < 0) l = 0;
         if (r > W - 1) r = W - 1;
         if (r < l) continue;
-        paint_run(page->hi + (size_t)hy * W + l, page->tag ? page->tag + (size_t)hy * W + l : NULL, DT_SPANPOLY_FINE, r - l + 1, word, l, hy, sc);
+        paint_run(page->hi + (size_t)hy * W + l, page->tag ? page->tag + (size_t)hy * W + l : NULL, h->span_poly.art ? DT_VIEW_ART : DT_SPANPOLY_FINE, r - l + 1, word, l, hy, sc);
     }
     page->suppress = 1;
     h->suppressed = (int)(page - d->page);
@@ -992,6 +993,7 @@ void hires_record(hires *h, drawlist *d, char kind, const int32_t *v, int n)
         if (n >= 8 && v[1] >= 3 && v[1] <= 32 && 2 + 2 * v[1] <= n) {
             h->span_poly.have = 1;
             h->span_poly.colour = v[0] & 0xFF;
+            h->span_poly.art = (v[0] & OBSERVE_SPAN_VIEW_ART) != 0;
             h->span_poly.n = v[1];
             const int residual = 2 + 2 * v[1];
             const int have_residual = n == residual + 2 * v[1];
@@ -1011,7 +1013,7 @@ void hires_record(hires *h, drawlist *d, char kind, const int32_t *v, int n)
         }
         break;
     case 'Q':
-        d->diag_q = h->span_poly.have ? DT_SPAN_REJECT : DT_SPAN_NOT_POLY;
+        d->diag_q = h->span_poly.have ? (h->span_poly.art ? DT_VIEW_ART : DT_SPAN_REJECT) : DT_SPAN_NOT_POLY;
         if (h->span_poly.have && n >= 4 && d->colour == h->span_poly.colour) {
             if (h->span_poly.state) refill_band_polygon(h, d, v, n);
             else refill_span_polygon(h, d, v, n);

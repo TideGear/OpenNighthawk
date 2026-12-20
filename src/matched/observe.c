@@ -349,7 +349,10 @@ static int hook_poly_fill(machine_t *m)
  * the far-call frame holds the vertex count at SP+6, the DS list's offset at SP+8 and the colour
  * byte at SP+0Ah; the list is x, y word pairs in DS, in screen coordinates before the
  * rasteriser's clip. Logged ('U'): the colour, the count and each corner. Its span fills follow
- * as 'Q'. */
+ * as 'Q'. The colour word's bit 8 (OBSERVE_SPAN_VIEW_ART) marks the one fill that is view artwork,
+ * not scene: the jet's nose the frame composer paints over the finished scene in the forward view
+ * without the cockpit ([C0A6] = 44h, VGAME 38A2: colour 5, the four corners at DS:2E6A; the far
+ * call returns to 38B2). Remastered keeps that fill where it replaces the scene's (R120). */
 static int hook_span_polygon(machine_t *m)
 {
     flush(m);
@@ -363,6 +366,7 @@ static int hook_span_polygon(machine_t *m)
     int32_t v[2 + 2 * 32];
     int n = 0;
     v[n++] = peek8(c, ss, (uint16_t)(sp + 10));
+    if (peek16(c, ss, sp) == 0x38B2 && list == 0x2E6A && peek16(c, ds, 0xC0A6) == 0x44) v[0] |= OBSERVE_SPAN_VIEW_ART;
     v[n++] = (int32_t)count;
     for (unsigned i = 0; i < count; i++) {
         v[n++] = (int16_t)peek16(c, ds, (uint16_t)(list + 4 * i));

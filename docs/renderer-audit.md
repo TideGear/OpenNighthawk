@@ -53,7 +53,7 @@ Status: **read** (the game's rule is written down), **checked** (a run compared 
 | Smoke puffs, blast, flare, wreck | `983E`, `9EFA`; wide-margin-audit | overlays | checked on staged runs (28 Nov) |
 | Gun tracers, weapon box, HUD markers | `9EFA`; R59-R61 | precise overlays | checked in R59–R61, A2 and A12 |
 | Kind 25h+ marker sprites | `DC46`, `1B2E` | unknown | open |
-| Other views (`C0A6`: side, rear, tracked, outside) | `2F9D` | wide extension with an outside camera | sampled chase, side and zoom in A1, A2 and A9 |
+| Other views (`C0A6`: side, rear, tracked, outside) | `2F9D`; the view's own drawing after the scene at `386B` (41h side art, 44h the nose through fill_polygon, outside readouts) | wide extension with an outside camera; the 44h nose kept as view art (R120) | sampled chase, side and zoom in A1, A2 and A9; all keyed views and the cockpit displays swept against Original and Enhanced on 20 Dec (R119, R120) |
 | Theatres, night, weather | per-theatre data, Alt+N, palette and sky in `4E5F` and `1450` | full-width sky with a smooth gradient | compared eight further theatres and a day/night transition; precipitation untested |
 | Draw distance at every value | game's reach at Original | settings | open |
 | Other Remastered settings and combinations | - | settings | open |

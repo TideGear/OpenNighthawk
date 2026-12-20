@@ -443,7 +443,7 @@ static const uint8_t g_diag_rgb[DT_COUNT][3] = {
     [DT_HUD_COARSE] = { 160, 160, 0 }, [DT_OUTLINE_COARSE] = { 160, 130, 0 }, [DT_TICKS_COARSE] = { 130, 130, 0 },
     [DT_TEXT] = { 255, 255, 255 }, [DT_SPRITE] = { 0, 200, 255 }, [DT_SPRITE_RLE] = { 150, 230, 255 },
     [DT_BLIT_UNHELD] = { 70, 70, 255 }, [DT_BLIT_COARSE] = { 150, 150, 150 }, [DT_PAGECOPY] = { 100, 100, 100 },
-    [DT_X_DELTA] = { 120, 80, 40 }, [DT_OTHER] = { 255, 0, 200 },
+    [DT_X_DELTA] = { 120, 80, 40 }, [DT_OTHER] = { 255, 0, 200 }, [DT_VIEW_ART] = { 0, 120, 255 },
 };
 
 /* Holes in the fine picture of a window (original pixels, x1 and y1 exclusive), counted in fine pixels.

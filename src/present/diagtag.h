@@ -48,6 +48,8 @@ enum {
     DT_PAGECOPY,        /* whole-page copy through logged bytes */
     DT_X_DELTA,         /* byte changes of an entry no rule decodes */
     DT_OTHER,
+    DT_VIEW_ART,        /* a span-rasteriser fill painted over the finished scene as view artwork (the jet's nose, observe.h OBSERVE_SPAN_VIEW_ART):
+                         * not scene, so Remastered keeps it (R120) */
     DT_COUNT
 };
 

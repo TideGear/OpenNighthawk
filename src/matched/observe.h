@@ -33,8 +33,9 @@
  *       count and each row's bounds, after the near-clip join (an 'E' between
  *       'F' and 'R') and the border runs
  *   'U' a polygon handed to the span rasteriser (0FB2:01E6, fill_polygon): the
- *       colour byte, the corner count and each corner's x and y (screen words
- *       before the rasteriser's clip); the span fills it makes follow as 'Q'
+ *       colour byte (bit 8 added: OBSERVE_SPAN_VIEW_ART), the corner count and each
+ *       corner's x and y (screen words before the rasteriser's clip); the span
+ *       fills it makes follow as 'Q'
  *   'L' an edge of an outline polygon drawn as a line (1377:0055): slot,
  *       x0, y0, x1, y1, the colour word, the page segment, rows 0 and 1 of
  *       the row table, and the line handler's offset in 1377 */
@@ -105,6 +106,9 @@ void observe_game_draw(machine_t *m);   /* VGAME 1450: the frame phase and the p
 void observe_poly_edge(machine_t *m);
 void observe_poly_fill(machine_t *m);
 void observe_span_polygon(machine_t *m);   /* fill_polygon's entry: the corners handed to the span rasteriser ('U') */
+/* In a 'U' record's colour word: the fill is view artwork painted over the finished scene (the jet's nose in the forward view
+ * without the cockpit, VGAME 38A2), not part of the scene. */
+#define OBSERVE_SPAN_VIEW_ART 0x100
 void observe_outline_begin(machine_t *m);
 void observe_outline_edge(machine_t *m);
 void observe_fill_rows(machine_t *m);
