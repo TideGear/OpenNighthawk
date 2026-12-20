@@ -8,7 +8,7 @@ stack another above it.
 Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it. **Phase 2 is complete** (P1, P2v4 100.00%;
 `docs/p2v4-failures.tsv`); a fixture-only matched byte needs a reason in `docs/reference-reviewed.tsv`.
 
-**Released** `v2026.12.17` (`c01869e1`). 4K/60 with 0 hitches on all eight flights on 19 Dec (`D:/F117A-Scratch-Files/hitch1219/hitch5.py`, max power).
+**Released** `v2026.12.20` (`a2beb721`). 4K/60 with 0 hitches on all eight flights, two passes in a row on 20 Dec (`hitch1219/hitch6.py`, max power; a busier first pass had a few, as did the 19 Dec build).
 4K/120 never seen on a 120 Hz display; High-refresh Off ([plan](docs/r101-120-plan.md)).
 
 **D105 now covers 21 parking spots in five theatres** (18 Dec, gate `d105b`: everything passed except host `hangar-lights-and-flags`,
@@ -34,7 +34,7 @@ Gate `d106`: all passed but host `hangar-lights-and-flags` (71%, also in d105b):
 by nearest pixel); `tools/host_acceptance.py` now measures in the shot's own pixels, rerun 12/12 (`private/step6/d106-host3.txt`).
 
 **Owner waiting on:**
-1. **R113 true blend DONE** (18 Dec, `F117_SPRITE_BLEND`, on): blast and puff pictures cross-fade in every view, both renderers; one projection helper for every precise effect, `F117_FINE_CHECK` within 1.3-2.5 px (forward cockpit a steady 1.5-2 px in x, R102); clips in ONShots 18 Dec.
+1. **R113 true blend DONE** (18 Dec, `F117_SPRITE_BLEND`, on): blast and puff pictures cross-fade in every view; `F117_FINE_CHECK` within 1.3-2.5 px (R102).
 2. **Overlaps:** all 17 kinds pictured 19 Dec; the PG bridge/pad (`13F`/`128` x96) fixed by D108 (`private/bridge/bridge.c` audits every bridge); the rest are hills and town blocks, kept.
 3. **Ships and vehicles never move** (R116, 18 Dec).
 4. **R113 dusk fade** (20 Dec, `src/present/palette_fade.c`, `F117_DUSK_FADE`, the gate pins it off; composites pin one fade): leads each step (lands on the step); owner "looks good". Bay doors and puffs approved 19 Dec.
