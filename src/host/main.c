@@ -52,6 +52,7 @@
 #include "sidecar.h"
 #include "soundpolicy.h"
 #include "remaster_live.h"
+#include "palette_fade.h"
 #include "tls.h"
 #include "remaster_scene.h"
 #include "gpu_compose.h"
@@ -1636,9 +1637,7 @@ static void convert_fine(const uint8_t *dac, const uint8_t *src, uint32_t *dst, 
 {
     uint32_t pal[256];
     for (int k = 0; k < 256; k++) {
-        const uint8_t *c = &dac[3 * k];
-        pal[k] = 0xFF000000u | (uint32_t)((c[0] << 2) | (c[0] >> 4)) << 16 |
-                 (uint32_t)((c[1] << 2) | (c[1] >> 4)) << 8 | (uint32_t)((c[2] << 2) | (c[2] >> 4));
+        pal[k] = palette_fade_colour(dac, (unsigned)k);   /* the dusk fade's colour while the entry fades, else v << 2 | v >> 4 */
     }
     const size_t band = n / (PAL_HELPERS + 1);
     for (int h = 0; h < PAL_HELPERS; h++) {
@@ -5383,6 +5382,8 @@ int main(int argc, char **argv)
         memcpy(g_bt_pass0, g_bt, sizeof g_bt);
         if (!H.have_frame) present_capture(&H.m, &H.frame);
         hud_overlay_note_palette(H.frame.dac);      /* R104: the map outline's nearest colour */
+        /* R113 dusk fade: the live palette, before anything this pass composes with it; Enhanced and Remastered, in flight */
+        palette_fade_update(H.m.dac, g_replay == 2 && g_vgame_ds && !H.frame.text, g_vgame_ds ? (unsigned)(vgame_peek8(0x9912) | vgame_peek8(0x9913) << 8) : 0u);
         int got = 0;
         double t_shown = 0;
         uint64_t older = 0, newer = 0;

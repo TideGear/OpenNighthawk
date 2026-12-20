@@ -3,7 +3,7 @@
 // in float rather than double (17 Nov: hardware raster with a pixel tolerance; the CPU path stays the checker).
 struct Stroke { float ax, ay, bx, by, half; int cl, ct, cr, cb; uint col; int x0, y0, bw, bh, pad0, pad1; };
 StructuredBuffer<Stroke> st : register(t0, space0);
-StructuredBuffer<uint> dac : register(t1, space0);        // 768 six-bit palette bytes, packed four to a word
+StructuredBuffer<uint> dac : register(t1, space0);        // 768 eight-bit palette bytes (the host expands the six-bit DAC, with the dusk fade), packed four to a word
 StructuredBuffer<uint> tag : register(t2, space0);        // the CPU picture's origin tags (diagtag.h), packed four to a word
 RWStructuredBuffer<uint> outpix : register(u0, space1);   // the wide picture (tw * h)
 
@@ -45,5 +45,5 @@ void main(uint3 id : SV_DispatchThreadID)
     if (t < 128u && ((cw >> (t & 31u)) & 1u) != 0u) return;
     const uint oc = s.col & 255u;
     const uint cr = byte_of(dac, oc * 3u), cg = byte_of(dac, oc * 3u + 1u), cb = byte_of(dac, oc * 3u + 2u);
-    outpix[(uint)y * tw + (uint)x + xoff] = 0xFF000000u | ((cr << 2 | cr >> 4) << 16) | ((cg << 2 | cg >> 4) << 8) | (cb << 2 | cb >> 4);
+    outpix[(uint)y * tw + (uint)x + xoff] = 0xFF000000u | (cr << 16) | (cg << 8) | cb;
 }

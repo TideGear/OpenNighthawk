@@ -1,6 +1,6 @@
 # Handoff
 
-## Current state, 18 December 2026 (read first)
+## Current state, 20 December 2026 (read first)
 
 **Limit this file to 10,000 characters** (`py tools/progress.py --title` warns). This section is the only current one: replace it, do not
 stack another above it.
@@ -17,9 +17,7 @@ Static audit `private/audit105.c` (dumps `D:/F117A-Scratch-Files/static/dumps/*.
 (render copy only; `stage.py`, `pickframes.py`, `export.py`).
 
 **Shelter jets centred (18 Dec, owner approved 01:42):** D105's 14 shelter spots (KU 4, ME 3, PG 7) move 2 cells east onto the
-shelter's centre line with heading 0 (nose out); `private/a105/shelter.c` finds no cut. Pictures: `ONShots/20261218-131806-shelter-jets-centred-before-after`
-(14; front view `stage.py NAME TAG 32768 700 150 64500` with `FRAME=9600000 F117_COPY_AHEAD=0 AFTER_DX=2 AFTER_DY=0 AFTER_H=0 TGT_DX=32`;
-`ONLY=X` stages one spot: late spots fall back to the cockpit view). Staging frames shorter than a game step (2.4M) skip pictures.
+shelter's centre line with heading 0 (nose out); `private/a105/shelter.c` finds no cut. Pictures: `ONShots/20261218-131806-shelter-jets-centred-before-after` (14; `private/a105/stage.py`, `ONLY=X` one spot).
 Nine routes off/on (`D:/F117A-Scratch-Files/shcmp`): saves identical, exits equal but Kuwait 9 instructions apart.
 Gate `shelter` passed; verify_flights all as reviewed.
 
@@ -37,19 +35,19 @@ by nearest pixel); `tools/host_acceptance.py` now measures in the shot's own pix
 
 **Owner waiting on:**
 1. **R113 true blend DONE** (18 Dec, `F117_SPRITE_BLEND`, on): blast and puff pictures cross-fade in every view, both renderers; one projection helper for every precise effect, `F117_FINE_CHECK` within 1.3-2.5 px (forward cockpit a steady 1.5-2 px in x, R102); clips in ONShots 18 Dec.
-2. **Scenery overlaps** (unexamined): CA `13E`/`14D` x231, PG `13F`/`128` x96, KO `103`/`163` x17 (`sc_*.txt` by the dumps).
+2. **Overlaps:** all 17 kinds pictured 19 Dec; the PG bridge/pad (`13F`/`128` x96) fixed by D108 (`private/bridge/bridge.c` audits every bridge); the rest are hills and town blocks, kept.
 3. **Ships and vehicles never move** (R116, 18 Dec).
-4. Bay-door blend (R113) pictured 18 Dec; owner review.
+4. **R113 dusk fade** (20 Dec, `src/present/palette_fade.c`, `F117_DUSK_FADE`, the gate pins it off; composites pin one fade): owner "looks good", wants a steadier-camera clip. Bay doors and puffs approved 19 Dec.
 
 **Open reviews:** S8, R94, R95, R97, R98, R113. Hardware changes need `pixcmp.py`.
 
 **Measuring traps:** pictures before "replay seek done" are inline copies; test exes need every `*.dxil`; never `start /wait` from Git Bash; ask before any visible run; no game runs during a gate.
 
 **Baselines.** `dd47aec12ff0547b` is the required hash at 4.8 G (`guards.sh statehash`). Gate: `private/step6/gate.sh NAME` (26 min;
-latest `d105b`). Adding a fix override changes generated code: regenerate (`D:/F117A-Scratch-Files/r108/regen.py`) before building.
+latest `dusk2`). Adding a fix override changes generated code: regenerate (`D:/F117A-Scratch-Files/r108/regen.py`) before building.
 Run bash scripts with `C:/Program Files/Git/bin/bash.exe` (never WSL). Temp files: `D:/F117A-Scratch-Files/tmp` (owner).
 
-**Hardware drawing is the default** (owner, 3 Dec); `F117_HW_RASTER=0` turns it off and the guards pin it off (exact compositor).
+**Hardware drawing is the default**; `F117_HW_RASTER=0` turns it off and the guards pin it off (exact compositor).
 60 Hz: no copy ahead, one frame in flight; hitches = GPU power mode. **Renderer evidence** (`docs/renderer-audit.md`): replay each flight with its own
 sound setup, and take the Original's picture before blaming Remastered: `D:/F117A-Scratch-Files/partb1203/o2.sh FLIGHT CLOCK original|enhanced|remastered TAG`.
 
@@ -87,7 +85,7 @@ Scoring decisions with dates are in [docs/progress.md](docs/progress.md); this i
   Keep all original graphics; no vector replacements.
 - **Phase 3 features are off or inert unless asked for:** `--crt`, `--subtitles`, `--sound`, `--remap`, `pad-*`, `--watch` and the
   settings menu (Ctrl+Alt+S) change nothing in the game's logic.
-- **Normal play:** 15 Hz / 60 MIPS, all 35 normal-play fixes on. `--fix QUIZ` adds the opt-in. Parity uses `--fix none`.
+- **Normal play:** 15 Hz / 60 MIPS, all 39 normal-play fixes on. `--fix QUIZ` adds the opt-in. Parity uses `--fix none`.
 - **Keep checks intact.** Parallelise independent work. Batch 30–50 routines per gate and keep proof agents out during gates.
 - **No screen takeover, no sound:** emulators run headless, silent and hidden; ask before anything visible.
 - **Fixes to accepted bodies are re-proved and gated before they are committed as accepted.**

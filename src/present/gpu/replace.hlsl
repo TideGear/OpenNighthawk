@@ -7,7 +7,7 @@
 StructuredBuffer<uint> tagflags : register(t0, space0);   // 256: bit 0 scene tag, bit 1 outline tag, bit 2 span tag
 StructuredBuffer<uint> src : register(t1, space0);        // the game's picture, palette indices, packed four to a word
 StructuredBuffer<uint> tag : register(t2, space0);        // origin tags, packed four to a word
-StructuredBuffer<uint> dac : register(t3, space0);        // 768 six-bit palette bytes, packed four to a word
+StructuredBuffer<uint> dac : register(t3, space0);        // 768 eight-bit palette bytes (the host expands the six-bit DAC, with the dusk fade), packed four to a word
 RWStructuredBuffer<uint> colour : register(u0, space1);   // the composite's colour (tw * h)
 RWStructuredBuffer<uint> invz : register(u1, space1);     // its depth
 RWStructuredBuffer<uint> strokez : register(u2, space1);  // its stroke depth (nonzero where a stroke was drawn)
@@ -50,5 +50,5 @@ void main(uint3 id : SV_DispatchThreadID)
     if (replace) { outpix[ti] = c; return; }
     const uint oc = byte_of(src, i);
     const uint cr = byte_of(dac, oc * 3u), cg = byte_of(dac, oc * 3u + 1u), cb = byte_of(dac, oc * 3u + 2u);
-    outpix[ti] = 0xFF000000u | ((cr << 2 | cr >> 4) << 16) | ((cg << 2 | cg >> 4) << 8) | (cb << 2 | cb >> 4);
+    outpix[ti] = 0xFF000000u | (cr << 16) | (cg << 8) | cb;
 }

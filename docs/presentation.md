@@ -658,6 +658,13 @@ unmodified drawing code.
   (`F117_EYE_FRAC=0` turns it off). Discrete in the game itself: the landing gear's four stages (`C09E`), the weapon bay's
   three (`9908`), the blast's frames and a smoke puff's size by age, all smoothed in Remastered since R113 (17-18 Dec: gear
   and doors move every picture, puffs grow, blast and puff pictures true-blend); the blinking lights stay stepped (owner).
+- The time of day (R113, 20 December 2026): in flight the game steps one band of its palette one unit toward the day or
+  night table every 16 s (VGAME 4E5F; bands 10h-4Fh every 128 s, the others every 64 s), changing about a quarter of
+  the picture at once. Enhanced and Remastered show such a step (one band, each byte by one unit) as a fade from the old
+  colour to the new over the band's interval, a step behind the game and always between two colours it shows; flashes,
+  the blinking entry 0Dh, mission start and menus stay as drawn, and every index match keeps the six-bit palette
+  (`src/present/palette_fade.c`; the GPU's palette buffer now holds eight-bit bytes). `F117_DUSK_FADE=0` turns it off;
+  the gate pins it off.
 - The copy runs under its own observer until the frame closes (the phase after its present), with a watchdog of a
   quarter emulated second or 4 million instructions, whichever is more. Its records, from its first phase on, are
   replayed on a's start pages and refined at the chosen scale like any logic frame; the HUD and bands come from the

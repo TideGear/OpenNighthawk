@@ -3,6 +3,7 @@
  * double at each tile's first pixel; the passes are the shaders in src/present/gpu. */
 #include "hw_vertex.h"
 #include "gpu_compose.h"
+#include "palette_fade.h"
 #include "drawlist.h"
 #include "diagtag.h"
 #include "tls.h"
@@ -2918,7 +2919,7 @@ int gpu_compose_finish(gpu_compose *g, const uint8_t *src, const uint8_t *tag, c
             memcpy(m, src, np); memset(m + np, 0, off_tag - np);
             memcpy(m + off_tag, tag, np); memset(m + off_tag + np, 0, off_dac - off_tag - np);
         }
-        memcpy(m + off_dac, dac, 768);
+        palette_fade_expand8(dac, m + off_dac);      /* eight bits a channel: the dusk fade's colours, else v << 2 | v >> 4 (the shaders read them as they are) */
         if (late_palette) {
             const uint8_t *flash = dac + 3 * 0x0D;
             memset(m + off_pal, 0, 256);

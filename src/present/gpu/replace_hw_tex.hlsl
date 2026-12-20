@@ -11,7 +11,7 @@ Texture2D<float4> tpal : register(t4, space0);
 StructuredBuffer<uint> tagflags : register(t5, space0);
 StructuredBuffer<uint> src : register(t6, space0);
 StructuredBuffer<uint> tag : register(t7, space0);
-StructuredBuffer<uint> dac : register(t8, space0);
+StructuredBuffer<uint> dac : register(t8, space0);       // 768 eight-bit palette bytes (the host expands the six-bit DAC, with the dusk fade)
 RWTexture2D<float4> target : register(u0, space1);
 
 cbuffer params : register(b0, space2)
@@ -70,7 +70,7 @@ float3 game_px(uint gx, uint gy, float4 f, out float scene)
     }
     const uint oc = byte_of(src, i);
     const uint cr = byte_of(dac, oc * 3u), cg = byte_of(dac, oc * 3u + 1u), cb = byte_of(dac, oc * 3u + 2u);
-    return float3((float)((cr << 2) | (cr >> 4)), (float)((cg << 2) | (cg >> 4)), (float)((cb << 2) | (cb >> 4)));
+    return float3((float)cr, (float)cg, (float)cb);   /* eight-bit bytes: the host expands the DAC (with the dusk fade) */
 }
 
 // Drawn at another size than the game's picture (the display's own): the scene at its own pixel, the game's picture stretched linearly over it as the display stretched the whole picture.
@@ -137,8 +137,8 @@ void main(uint3 id : SV_DispatchThreadID)
     const uint oc = byte_of(src, i);
     const uint cr = byte_of(dac, oc * 3u), cg = byte_of(dac, oc * 3u + 1u), cb = byte_of(dac, oc * 3u + 2u);
     target[int2(x, y)] = float4(
-        (float)((cr << 2) | (cr >> 4)),
-        (float)((cg << 2) | (cg >> 4)),
-        (float)((cb << 2) | (cb >> 4)),
+        (float)cr,
+        (float)cg,
+        (float)cb,
         255.0) / 255.0;
 }

@@ -1,5 +1,6 @@
 /* remaster_live.c - Remastered's view of a running game through the machine's execution hooks (see remaster_live.h). */
 #include "remaster_live.h"
+#include "palette_fade.h"
 #include "rerun.h"
 
 #include "remaster_raster.h"
@@ -425,9 +426,9 @@ static double far_width(const remaster_prim *p, int k0, int k1, double width)
 
 /* the game's palette entry as 0xAARRGGBB; the DAC holds six bits a channel */
 static const uint8_t *g_palette_override;                /* the composite on the present worker reads the frame's own palette, never the live machine's (which runs meanwhile); a plain variable, not thread-local: the composite's row helpers read it too */
-void remaster_live_set_palette(const uint8_t *dac) { g_palette_override = dac; }
+void remaster_live_set_palette(const uint8_t *dac) { g_palette_override = dac; palette_fade_pin(dac != NULL); }   /* and the dusk fade, for the whole composite */
 static F117_TLS const uint8_t *g_palette_thread;         /* the pipeline's setup thread reads its own picture's palette while the compose thread reads the previous one's */
-void remaster_live_set_palette_thread(const uint8_t *dac) { g_palette_thread = dac; }
+void remaster_live_set_palette_thread(const uint8_t *dac) { g_palette_thread = dac; palette_fade_pin_thread(dac != NULL); }
 /* The thread that runs a copy (the main thread) never uses the override: it belongs to the composite on the worker, which may be running at the same time
  * (the copy overlaps the previous picture's composite), and a copy's colours come from its own machine's palette, as when nothing overlapped. */
 static F117_TLS int g_override_ignored;
@@ -435,9 +436,7 @@ void remaster_live_ignore_palette_override(int on) { g_override_ignored = on; }
 static uint32_t dac_colour(const machine_t *m, unsigned index)
 {
     const uint8_t *ov = g_override_ignored ? NULL : g_palette_thread ? g_palette_thread : g_palette_override;
-    const uint8_t *d = ov ? &ov[(index & 255) * 3] : &m->dac[(index & 255) * 3];
-    const unsigned r = d[0] << 2 | d[0] >> 4, g = d[1] << 2 | d[1] >> 4, b = d[2] << 2 | d[2] >> 4;
-    return 0xFF000000u | (uint32_t)r << 16 | (uint32_t)g << 8 | (uint32_t)b;
+    return palette_fade_colour(ov ? ov : m->dac, index);    /* the dusk fade's colour while the entry fades, else v << 2 | v >> 4 */
 }
 
 
@@ -867,8 +866,7 @@ static void replace_part(void *arg, int part)
                 const long i = (long)y * w + x;
                 if (mask[i]) { row[xoff + x] = rgb[i]; continue; }
                 const unsigned c = src[i];
-                const unsigned cr = dac[c * 3], cg = dac[c * 3 + 1], cb = dac[c * 3 + 2];
-                row[xoff + x] = 0xFF000000u | (cr << 2 | cr >> 4) << 16 | (cg << 2 | cg >> 4) << 8 | (cb << 2 | cb >> 4);
+                row[xoff + x] = palette_fade_colour(dac, c);
             }
         }
     }
@@ -941,8 +939,8 @@ static void own_part(void *arg, int part)
                             (j->complete || outline || t->inv_z[ti] > 0.0f || (t->stroke_z && t->stroke_z[ti] > 0.0f) || is_span_tag(tg));
                     if (!scene) {
                         const unsigned oc = j->src[i];
-                        const unsigned cr = j->dac[oc * 3], cg = j->dac[oc * 3 + 1], cb = j->dac[oc * 3 + 2];
-                        c[0] += wt * (cr << 2 | cr >> 4); c[1] += wt * (cg << 2 | cg >> 4); c[2] += wt * (cb << 2 | cb >> 4);
+                        const uint32_t oc32 = palette_fade_colour(j->dac, oc);
+                        c[0] += wt * (oc32 >> 16 & 255); c[1] += wt * (oc32 >> 8 & 255); c[2] += wt * (oc32 & 255);
                     }
                 }
                 if (scene) ws += wt;
