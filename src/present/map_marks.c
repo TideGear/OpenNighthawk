@@ -73,10 +73,22 @@ static int source(const machine_t *m, int32_t *q)
     return 0;
 }
 
+/* The left display shows the tactical radar ([DF06] set, VGAME 81E8, F3), not the moving map: the game then draws no route
+ * (0x09216), no plotted marks (0x08625) and no player's arrow, though it copies the same window to the display. Its marks
+ * are not the map's, so nothing is kept or shown for them (the warning arcs it still draws stay the game's own lines). */
+static int tactical(const machine_t *m)
+{
+    return m && rd16(m, m->cpu.seg[S_DS], 0xDF06) != 0;
+}
+
 /* one of the game's two copies of the map window: page 2 to the work copy, the work copy to the display */
 int map_marks_prim(map_marks *g, const machine_t *m, char kind, const int32_t *v, int n, int32_t out[8])
 {
     if (kind == 'K' && n >= 1) g->pen = v[0] & 0xFF;
+    if (kind == 'C' && (map_copy(v, n, 2, 1) || map_copy(v, n, 1, 0)) && tactical(m)) {
+        g->work = 0; g->w[MW_COUNT] = 0; g->w[MW_COLOUR] = 0; g->arcs[MW_COUNT] = 0;
+        return 0;
+    }
     if (kind == 'C') {
         if (map_copy(v, n, 2, 1)) { g->work = v[9]; g->w[MW_COUNT] = 0; g->w[MW_COLOUR] = 0; }
         if (map_copy(v, n, 1, 0) && m && g->work == v[8]) {
@@ -117,7 +129,7 @@ int map_marks_prim(map_marks *g, const machine_t *m, char kind, const int32_t *v
 
 int map_marks_copy_prim(const machine_t *m, char kind, const int32_t *v, int n, int32_t out[8])
 {
-    if (kind == 'C') return map_copy(v, n, 1, 0) ? 2 : 0;
+    if (kind == 'C') return map_copy(v, n, 1, 0) && !tactical(m) ? 2 : 0;
     int32_t q[MM_N];
     if (kind != 'N' || n != 7 || !m || !source(m, q)) return 0;
     memcpy(out, v, 7 * sizeof *v);
