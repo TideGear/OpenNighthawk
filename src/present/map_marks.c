@@ -74,8 +74,9 @@ static int source(const machine_t *m, int32_t *q)
 }
 
 /* The left display shows the tactical radar ([DF06] set, VGAME 81E8, F3), not the moving map: the game then draws no route
- * (0x09216), no plotted marks (0x08625) and no player's arrow, though it copies the same window to the display. Its marks
- * are not the map's, so nothing is kept or shown for them (the warning arcs it still draws stay the game's own lines). */
+ * (0x09216), no plotted marks (0x08625), no warning arc or its marker (0x0518F skips 0x08719) and no player's arrow, though
+ * it copies the same window to the display. Nothing is kept or shown for the map then: the last map picture's marks
+ * would otherwise come back frozen over the radar (R119). */
 static int tactical(const machine_t *m)
 {
     return m && rd16(m, m->cpu.seg[S_DS], 0xDF06) != 0;
