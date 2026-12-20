@@ -445,8 +445,13 @@ itself:
 - `--presentation remastered` rebuilds the 3-D view with this project's own renderer from a render copy of the machine: a wide view in a widescreen window, depth-correct drawing, and
   far scenery out to the whole map (the *Draw distance*, *Terrain dots* and *Far object order* settings), drawn at the display's refresh rate. It is experimental. Remastered composes and presents the picture on the GPU
   (Windows with a Direct3D 12 GPU; the CPU compositor is used automatically without one, and `F117_GPU_COMPOSE=0` / `F117_GPU_PRESENT=0` turn the GPU path off): at 4K on the author's
-  machine it holds 60 pictures a second on all eight test flights. The next picture's render copy runs one picture ahead on its own thread (one frame of
-  added latency; `F117_COPY_AHEAD=0` turns it off). See [docs/gpu-compositor.md](docs/gpu-compositor.md).
+  machine it holds 60 pictures a second on all eight test flights, with one frame in flight (`F117_SDL_TWO_FRAMES=1` allows two) and about 33 ms from
+  present to display. With High-refresh the next picture's render copy runs one picture ahead on its own thread (`F117_COPY_AHEAD=1` or `=0` forces it).
+  See [docs/gpu-compositor.md](docs/gpu-compositor.md).
+  **For perfectly smooth play on an NVIDIA card,** set Power management mode to *Prefer maximum performance* for `f117a.exe` (NVIDIA App: Graphics,
+  Program Settings; or NVIDIA Control Panel: Manage 3D settings). On *Normal* the card lowers its memory clock every few seconds while the game uses
+  under half of it, and now and then a switch holds a finished picture back one refresh (one or two 33 ms hitches in a three-minute flight on the
+  author's RTX 3060; none with the setting, eight flights).
   In widescreen with extended draw distance, the mission loading picture stays up until the distant scenery is ready.
   The cockpit map moves its warning outlines smoothly between game steps and keeps the game's separate warning strokes.
 

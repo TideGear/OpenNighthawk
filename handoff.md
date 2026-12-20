@@ -8,7 +8,7 @@ stack another above it.
 Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it. **Phase 2 is complete** (P1, P2v4 100.00%;
 `docs/p2v4-failures.tsv`); a fixture-only matched byte needs a reason in `docs/reference-reviewed.tsv`.
 
-**Released** `v2026.12.17` (`c01869e1`). 4K/60 held on all eight flights on 18 Dec with R113 (`private/release60_1218.py`, 59.96-60.02 fps, p90 16.71-16.74 ms).
+**Released** `v2026.12.17` (`c01869e1`). 4K/60 with 0 hitches on all eight flights on 19 Dec (`D:/F117A-Scratch-Files/hitch1219/hitch5.py`, max power).
 4K/120 never seen on a 120 Hz display; High-refresh Off ([plan](docs/r101-120-plan.md)).
 
 **D105 now covers 21 parking spots in five theatres** (18 Dec, gate `d105b`: everything passed except host `hangar-lights-and-flags`,
@@ -50,7 +50,7 @@ latest `d105b`). Adding a fix override changes generated code: regenerate (`D:/F
 Run bash scripts with `C:/Program Files/Git/bin/bash.exe` (never WSL). Temp files: `D:/F117A-Scratch-Files/tmp` (owner).
 
 **Hardware drawing is the default** (owner, 3 Dec); `F117_HW_RASTER=0` turns it off and the guards pin it off (exact compositor).
-Copy ahead off at 60 Hz, on with High-refresh (19 Dec). **Renderer evidence** (`docs/renderer-audit.md`): replay each flight with its own
+60 Hz: no copy ahead, one frame in flight; hitches = GPU power mode. **Renderer evidence** (`docs/renderer-audit.md`): replay each flight with its own
 sound setup, and take the Original's picture before blaming Remastered: `D:/F117A-Scratch-Files/partb1203/o2.sh FLIGHT CLOCK original|enhanced|remastered TAG`.
 
 **Staging a view:** key records in a copy of `input.log` (Shift+F2: `K <clock> 2A`...), or `F117_POKE=CLOCK:ADDR:HEX,ADDR:HEX`.

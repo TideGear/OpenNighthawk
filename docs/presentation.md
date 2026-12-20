@@ -655,8 +655,9 @@ unmodified drawing code.
   units, and at taxi speed it moves only one or two a step, so the Remastered renderer shifts every model by the part of a
   unit the nudge rounded away (`rerun_eye_frac`; walk placements through the ring correction, BB0D's models with
   `64 / 2^shift` scene units a unit). Without it the scenery held for four pictures and then jumped about 4 pixels at 4K
-  (`F117_EYE_FRAC=0` turns it off). Discrete in the game itself and left so: the landing gear's four stages (`C09E`) and
-  the weapon bay's three (`9908`), blinking lights, the blast's frames, a smoke puff's size by age.
+  (`F117_EYE_FRAC=0` turns it off). Discrete in the game itself: the landing gear's four stages (`C09E`), the weapon bay's
+  three (`9908`), the blast's frames and a smoke puff's size by age, all smoothed in Remastered since R113 (17-18 Dec: gear
+  and doors move every picture, puffs grow, blast and puff pictures true-blend); the blinking lights stay stepped (owner).
 - The copy runs under its own observer until the frame closes (the phase after its present), with a watchdog of a
   quarter emulated second or 4 million instructions, whichever is more. Its records, from its first phase on, are
   replayed on a's start pages and refined at the chosen scale like any logic frame; the HUD and bands come from the

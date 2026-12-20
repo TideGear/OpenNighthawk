@@ -1,8 +1,11 @@
 # Extensions to the pinned fetched SDL's Direct3D 12 backend:
 #  - the RetroArch shader bridge (tools/sdl-shader-bridge.inc), always, so librashader can be handed SDL's device,
 #    command lists and textures; the game finds its exports at run time and turns shaders off without them;
-#  - optional D3D12 timestamp profiling (tools/sdl-profile-bridge.inc), F117_GPU_TIMESTAMPS.
+#  - optional D3D12 timestamp profiling (tools/sdl-profile-bridge.inc), F117_GPU_TIMESTAMPS;
+#  - one frame in flight that holds (tools/sdl-one-frame.inc, F117_SDL_ONE_FRAME, on): SDL's renderer asks for one, the
+#    backend's fences follow the swapchain's buffers (at least two), so two frames could queue (R101 latency, 19 Dec 2026).
 option(F117_GPU_TIMESTAMPS "Build optional D3D12 timestamp profiling support" OFF)
+option(F117_SDL_ONE_FRAME "Make SDL's one frame in flight hold in its D3D12 backend (tools/sdl-one-frame.inc)" ON)
 set(f117_sdl_bridges "")
 if(WIN32 AND TARGET SDL3-shared)
   set(bridge_backend "${sdl3_SOURCE_DIR}/src/gpu/d3d12/SDL_gpu_d3d12.c")
@@ -38,6 +41,30 @@ if(NOT f117_sdl_bridges STREQUAL "")
     message(FATAL_ERROR "Unexpected SDL D3D12 source; refusing the backend extensions")
   endif()
   string(REPLACE "${marker}" "${f117_sdl_bridges}${marker}" backend_text "${backend_text}")
+  if(F117_SDL_ONE_FRAME AND bridge_hash STREQUAL "78c4c8642f89ac7a38add84f3ddafdc4cc41453af2478e93772310b28566d2a3")
+    string(REPLACE "\r\n" "\n" backend_text "${backend_text}")
+    file(READ "${CMAKE_SOURCE_DIR}/tools/sdl-one-frame.inc" one_frame_text)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/tools/sdl-one-frame.inc")
+    string(REPLACE "\r\n" "\n" one_frame_text "${one_frame_text}")
+    set(of_def [=[static bool D3D12_WaitForSwapchain(
+]=])
+    set(of_wait [=[        SET_STRING_ERROR_AND_RETURN("Cannot wait for a swapchain from an unclaimed window!", false);
+    }
+]=])
+    set(of_acquire [=[    if (windowData->inFlightFences[windowData->frameCounter] != NULL) {
+        if (block) {
+            // In VSYNC mode, block until the least recent presented frame is done
+]=])
+    foreach(of_at IN ITEMS of_def of_wait of_acquire)
+      string(FIND "${backend_text}" "${${of_at}}" of_pos)
+      if(of_pos LESS 0)
+        message(FATAL_ERROR "SDL D3D12 source: ${of_at} not found for the one-frame patch")
+      endif()
+    endforeach()
+    string(REPLACE "${of_def}" "${one_frame_text}${of_def}" backend_text "${backend_text}")
+    string(REPLACE "${of_wait}" "${of_wait}\n    if (!D3D12_INTERNAL_WaitNewestFrame(renderer, windowData)) {\n        return false;\n    }\n" backend_text "${backend_text}")
+    string(REPLACE "${of_acquire}" "    if (block && !D3D12_INTERNAL_WaitNewestFrame(renderer, windowData)) {\n        return false;\n    }\n\n${of_acquire}" backend_text "${backend_text}")
+  endif()
   set(generated_backend "${CMAKE_BINARY_DIR}/gpu-profile/SDL_gpu_d3d12.c")
   file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/gpu-profile")
   set(previous_backend "")
