@@ -37,7 +37,7 @@ by nearest pixel); `tools/host_acceptance.py` now measures in the shot's own pix
 1. **R113 true blend DONE** (18 Dec, `F117_SPRITE_BLEND`, on): blast and puff pictures cross-fade in every view, both renderers; one projection helper for every precise effect, `F117_FINE_CHECK` within 1.3-2.5 px (forward cockpit a steady 1.5-2 px in x, R102); clips in ONShots 18 Dec.
 2. **Overlaps:** all 17 kinds pictured 19 Dec; the PG bridge/pad (`13F`/`128` x96) fixed by D108 (`private/bridge/bridge.c` audits every bridge); the rest are hills and town blocks, kept.
 3. **Ships and vehicles never move** (R116, 18 Dec).
-4. **R113 dusk fade** (20 Dec, `src/present/palette_fade.c`, `F117_DUSK_FADE`, the gate pins it off; composites pin one fade): owner "looks good", wants a steadier-camera clip. Bay doors and puffs approved 19 Dec.
+4. **R113 dusk fade** (20 Dec, `src/present/palette_fade.c`, `F117_DUSK_FADE`, the gate pins it off; composites pin one fade): leads each step (lands on the step); owner "looks good". Bay doors and puffs approved 19 Dec.
 
 **Open reviews:** S8, R94, R95, R97, R98, R113. Hardware changes need `pixcmp.py`.
 

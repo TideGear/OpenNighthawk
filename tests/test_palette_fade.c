@@ -1,5 +1,5 @@
-/* test_palette_fade.c - the dusk fade (R113): which palette changes fade, how fast, and that every other colour is
- * the usual expansion. */
+/* test_palette_fade.c - the dusk fade (R113): each band's colours lead to the game's next step, arriving as it steps;
+ * everything else is the usual expansion. */
 #include "palette_fade.h"
 #include <stdio.h>
 #include <string.h>
@@ -8,63 +8,79 @@
 
 static unsigned red(uint32_t c) { return c >> 16 & 255; }
 static uint8_t ex(uint8_t v) { return (uint8_t)(v << 2 | v >> 4); }
+static uint8_t dac[768], work[768], target[768];
+
+static void update(unsigned seconds, int cycling, int cockpit)
+{
+    palette_fade_in in = { dac, work, target, seconds, 1, cycling, cockpit };
+    palette_fade_update(&in);
+}
 
 int main(void)
 {
-    static uint8_t a[768], b[768];
     palette_fade_enable(1);
-    for (int i = 0; i < 768; i++) a[i] = (uint8_t)(i % 60);
-    a[0x70 * 3] = 20;
-    palette_fade_update(a, 1, 1000);
-    CHECK(palette_fade_colour(a, 0x70) == (0xFF000000u | (uint32_t)ex(20) << 16 | (uint32_t)ex(a[0x70 * 3 + 1]) << 8 | ex(a[0x70 * 3 + 2])));
+    for (int i = 0; i < 768; i++) dac[i] = work[i] = target[i] = (uint8_t)(i % 50 + 5);
+    target[0x70 * 3] = 0;               /* band 60h-9Fh: entry 70h steps down toward 0 */
+    target[0x20 * 3] = 63;              /* band 10h-4Fh: entry 20h steps up */
+    target[0x98 * 3] = 0;               /* a cockpit-cut entry */
+    const uint8_t r70 = work[0x70 * 3], r20 = work[0x20 * 3];
 
-    /* a time-of-day step: band 60h-9Fh, each changed byte by one unit; entry 0Dh blinks in the same pass */
-    memcpy(b, a, 768);
-    for (int k = 0x60; k <= 0x7F; k++) b[k * 3] = (uint8_t)(a[k * 3] + 1);
-    b[0x0D * 3] = 63;
-    palette_fade_update(b, 1, 1000);
-    CHECK(red(palette_fade_colour(b, 0x70)) == ex(20));              /* starts at the old colour */
-    CHECK(red(palette_fade_colour(a, 0x70)) == ex(20));              /* a picture still holding the old palette: its own colour */
-    CHECK(red(palette_fade_colour(b, 0x0D)) == ex(63));              /* the blinking entry is shown as drawn */
-    palette_fade_update(b, 1, 1032);                                  /* half the band's 64 s */
-    CHECK(red(palette_fade_colour(b, 0x70)) == (unsigned)((ex(20) + ex(21) + 1) / 2));
-    palette_fade_update(b, 1, 1063);
-    CHECK(red(palette_fade_colour(b, 0x70)) >= ex(21) - 1u && red(palette_fade_colour(b, 0x70)) <= ex(21));
-    palette_fade_update(b, 1, 1064);                                  /* over: the game's colour */
-    CHECK(red(palette_fade_colour(b, 0x70)) == ex(21));
+    /* band 1 steps at seconds 16 modulo 64: just after one (second 81) the colour is the screen's own */
+    update(81, 1, 1);
+    CHECK(red(palette_fade_colour(dac, 0x70)) == ex(r70));
+    update(112, 1, 1);                  /* half way to the step at 144 */
+    CHECK(red(palette_fade_colour(dac, 0x70)) == (unsigned)((ex(r70) + ex((uint8_t)(r70 - 1)) + 1) / 2));
+    update(144, 1, 1);                  /* the step's second, before the game has stepped: the next colour */
+    CHECK(red(palette_fade_colour(dac, 0x70)) == ex((uint8_t)(r70 - 1)));
+    work[0x70 * 3]--;                   /* the game steps in that second, the screen not yet sent it: still the arrived colour */
+    update(144, 1, 1);
+    CHECK(red(palette_fade_colour(dac, 0x70)) == ex((uint8_t)(r70 - 1)));
+    dac[0x70 * 3]--;                    /* and then sent */
+    update(144, 1, 1);
+    CHECK(red(palette_fade_colour(dac, 0x70)) == ex((uint8_t)(r70 - 1)));     /* the same colour: nothing jumps */
+    {   /* a picture drawn from the render copy, still holding the value before the step: the arrived colour too */
+        uint8_t behind[768]; memcpy(behind, dac, 768); behind[0x70 * 3] = r70;
+        CHECK(red(palette_fade_colour(behind, 0x70)) == ex((uint8_t)(r70 - 1)));
+        update(145, 1, 1);
+        CHECK(red(palette_fade_colour(behind, 0x70)) == ex((uint8_t)(r70 - 1)));
+        update(147, 1, 1);              /* seconds later the old value is just another palette's */
+        CHECK(red(palette_fade_colour(behind, 0x70)) == ex(r70));
+    }
+    update(145, 1, 1);
+    CHECK(red(palette_fade_colour(dac, 0x70)) <= ex((uint8_t)(r70 - 1)) && red(palette_fade_colour(dac, 0x70)) >= ex((uint8_t)(r70 - 2)));
 
-    /* band 10h-4Fh steps every 128 s */
-    memcpy(a, b, 768);
-    a[0x20 * 3] = (uint8_t)(b[0x20 * 3] + 1);
-    palette_fade_update(a, 1, 2000);
-    palette_fade_update(a, 1, 2064);
-    CHECK(red(palette_fade_colour(a, 0x20)) == (unsigned)((ex(b[0x20 * 3]) + ex(a[0x20 * 3]) + 1) / 2));
+    /* band 0 steps at 64 modulo 128 */
+    update(128, 1, 1);
+    CHECK(red(palette_fade_colour(dac, 0x20)) == (unsigned)((ex(r20) + ex((uint8_t)(r20 + 1)) + 1) / 2));
 
-    /* two bands at once, or a jump of two units: shown as drawn */
-    memcpy(b, a, 768);
-    b[0x70 * 3]++; b[0xA5 * 3]++;
-    palette_fade_update(b, 1, 3000);
-    CHECK(red(palette_fade_colour(b, 0x70)) == ex(b[0x70 * 3]));
-    CHECK(red(palette_fade_colour(b, 0x20)) == ex(b[0x20 * 3]));      /* its fade (from 2000, 128 s) is over */
-    memcpy(a, b, 768);
-    a[0xB0 * 3] = (uint8_t)(b[0xB0 * 3] + 2);
-    palette_fade_update(a, 1, 3001);
-    CHECK(red(palette_fade_colour(a, 0xB0)) == ex(a[0xB0 * 3]));
+    /* the cockpit cuts 98h-9Fh: no lead there while it is shown */
+    CHECK(red(palette_fade_colour(dac, 0x98)) == ex(dac[0x98 * 3]));
+    update(170, 1, 0);
+    CHECK(red(palette_fade_colour(dac, 0x98)) != ex(dac[0x98 * 3]));
 
-    /* out of flight, or turned off: nothing fades */
-    memcpy(b, a, 768);
-    b[0xB0 * 3]++;
-    palette_fade_update(b, 1, 4000);
-    palette_fade_update(b, 0, 4001);
-    CHECK(red(palette_fade_colour(b, 0xB0)) == ex(b[0xB0 * 3]));
+    /* a palette holding another value (a flash, an older picture) gets its own colour */
+    uint8_t other[768]; memcpy(other, dac, 768); other[0x70 * 3] = 30;
+    CHECK(red(palette_fade_colour(other, 0x70)) == ex(30));
+    /* the screen not showing the working palette there: as drawn */
+    dac[0xA5 * 3] = (uint8_t)(work[0xA5 * 3] + 3); target[0xA5 * 3] = 0;
+    update(171, 1, 0);
+    CHECK(red(palette_fade_colour(dac, 0xA5)) == ex(dac[0xA5 * 3]));
+    /* entries outside the bands (0Dh) never fade */
+    target[0x0D * 3] = 0;
+    update(172, 1, 0);
+    CHECK(red(palette_fade_colour(dac, 0x0D)) == ex(dac[0x0D * 3]));
+
+    /* not cycling ([43DC]), out of flight, or turned off: nothing fades */
+    update(173, 0, 0);
+    CHECK(red(palette_fade_colour(dac, 0x70)) == ex(dac[0x70 * 3]));
+    palette_fade_in out = { dac, work, target, 174, 0, 1, 0 };
+    palette_fade_update(&out);
+    CHECK(red(palette_fade_colour(dac, 0x70)) == ex(dac[0x70 * 3]));
     palette_fade_enable(0);
-    palette_fade_update(a, 1, 5000);
-    palette_fade_update(b, 1, 5000);
-    CHECK(red(palette_fade_colour(b, 0xB0)) == ex(b[0xB0 * 3]));
-
-    uint8_t out[768];
-    palette_fade_expand8(b, out);
-    for (int i = 0; i < 768; i++) CHECK(out[i] == ex(b[i]));
+    update(175, 1, 0);
+    uint8_t out8[768];
+    palette_fade_expand8(dac, out8);
+    for (int i = 0; i < 768; i++) CHECK(out8[i] == ex(dac[i]));
     puts("palette fade ok");
     return 0;
 }

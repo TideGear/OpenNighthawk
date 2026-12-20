@@ -7,7 +7,7 @@ The current state of the work is the top of [../handoff.md](../handoff.md) (the 
 
 The Remastered renderer ([remastered-design.md](remastered-design.md), [scenery-distance.md](scenery-distance.md), [coastline-reconstruction.md](coastline-reconstruction.md)), the settings menu and
 Keys tab ([settings.md](settings.md), checked by [host-acceptance.md](host-acceptance.md)), hybrid sound ([sound-board.md](sound-board.md)), controllers and key remapping, radio subtitles, the CRT filter, flight replays
-(`--watch`), the colour-blind aid, and the 34 normal-play fixes ([bugs.md](bugs.md)). The owner's reports are tracked one by one in [owner-issues.md](owner-issues.md): read it before changing anything visible.
+(`--watch`), the colour-blind aid, and the 39 normal-play fixes ([bugs.md](bugs.md)). The owner's reports are tracked one by one in [owner-issues.md](owner-issues.md): read it before changing anything visible.
 Built by setup instead of a separate library (owner, 8 Dec 2026): the game is verified and read in place, the Mac sounds are imported to WAV, the ROMs are checked by hash; copying the game and ROMs into a portable install is optional and not built until wanted.
 Also built (8 Dec 2026): controller-only startup and exit, `portable.txt` portable mode and rotating runtime logs ([controllers.md](controllers.md), README).
 What is planned and not built: a real controller or HOTAS on hardware, a choice of camera while watching a replay (the game's own views work; a replay shows the ones you used), the Macintosh version's cockpit and other graphics read from the player's own Mac copy (owner, 10 Nov 2026; [roadmap.md](roadmap.md), "Planned: Macintosh-version graphics"), and realistic lighting after the PixelWings

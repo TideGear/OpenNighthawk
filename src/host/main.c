@@ -5383,7 +5383,20 @@ int main(int argc, char **argv)
         if (!H.have_frame) present_capture(&H.m, &H.frame);
         hud_overlay_note_palette(H.frame.dac);      /* R104: the map outline's nearest colour */
         /* R113 dusk fade: the live palette, before anything this pass composes with it; Enhanced and Remastered, in flight */
-        palette_fade_update(H.m.dac, g_replay == 2 && g_vgame_ds && !H.frame.text, g_vgame_ds ? (unsigned)(vgame_peek8(0x9912) | vgame_peek8(0x9913) << 8) : 0u);
+        {   palette_fade_in fi = { H.m.dac, NULL, NULL, 0, g_replay == 2 && g_vgame_ds && !H.frame.text, 0, 0 };
+            if (fi.in_flight) {
+                const uint32_t ds = (uint32_t)g_vgame_ds << 4;
+                const uint8_t *mem = H.m.mem;
+                const unsigned w = (unsigned)(vgame_peek8(0x368A) | vgame_peek8(0x368B) << 8);
+                fi.work = mem + ds + 0x104A;                                /* the working palette, stepped by VGAME 4E5F */
+                fi.target = mem + ds + (w ? 0x1C4A : 0x164A);               /* its target ([368A] picks the second) */
+                fi.seconds = (unsigned)(vgame_peek8(0x9912) | vgame_peek8(0x9913) << 8);
+                fi.cycling = !(vgame_peek8(0x43DC) | vgame_peek8(0x43DD));
+                fi.cockpit = (vgame_peek8(0x368C) | vgame_peek8(0x368D)) != 0;
+                if (ds + 0x1C4A + 768 > 0x100000u) fi.in_flight = 0;
+            }
+            palette_fade_update(&fi);
+        }
         int got = 0;
         double t_shown = 0;
         uint64_t older = 0, newer = 0;
