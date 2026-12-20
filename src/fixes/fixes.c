@@ -1241,6 +1241,12 @@ static const data_fix DATA[] = {
     { "SEA", "VN.3DX", 50745, 6063, 0xf8, 0xf7 },
     { "SEA", "VN.3DX", 50745, 6068, 0x00, 0xf8 },
     { "SEA", "VN.3DX", 50745, 6069, 0xf8, 0xf7 },
+    /* D108. A Persian Gulf map tile puts a river bridge (model 13F) at
+     * (0, 1024) and a walled pad (model 128) at (256, 1536); the bridge's
+     * north ramp runs 32 units into the pad's 64-high corner building, in
+     * all 96 places the tile is used. The pad's x becomes 320 (64 east),
+     * leaving a 32-unit gap. Record at 755: flag, x, z, y, model. */
+    { "D108", "PG.3DT", 3100, 756, 0x00, 0x40 },
     { "D4", "LB.WLD", 2159, 0x53A, 0x00, 0x01 },
     { "D4", "ME.WLD", 2146, 0x597, 0x00, 0x01 },
     { "D4", "NC.WLD", 2383, 0x607, 0x00, 0x01 },
@@ -1286,6 +1292,7 @@ static const struct { const char *id, *what; } FIXES[] = {
     { "D3", "keypad digits answer SETUP's sound question with NumLock off, instead of quitting to DOS" },
     { "D6", "no terrain sector hides the player completely: a detection cover of 0 reads as the lowest nonzero cover" },
     { "SEA", "close the green seam in Vietnam's open water" },
+    { "D108", "a Persian Gulf bridge's north ramp ends beside the pad at its end instead of inside the pad's corner building (96 places)" },
     { "D107", "AdLib speech plays at the PC speaker driver's pitch (7,552 samples a second) instead of 5 per cent higher; only the sound's playback changes" },
     { "QUIZ", "OPTION (off unless named): START's aircraft-identification quiz, the copy protection GOG's build skips" },
 };

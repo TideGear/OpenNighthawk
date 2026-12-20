@@ -352,7 +352,7 @@ static void nudge(uint8_t *dst, uint16_t ds, const uint8_t *amem, const uint8_t 
                             * open, open, one step half, closed - stepping a frame at a time as the game's own animation does (matched.c D348..D374) */
             static const int8_t cyc[16] = { 0, 0, 0, 0, 0, 0, 1, 2, 2, 2, 2, 2, 2, 2, 1, 0 };
             ba = cyc[rd16(amem, ds, 0x3D8E) & 15]; bb = cyc[rd16(bmem, bds, 0x3D8E) & 15];
-            wr16(dst, ds, 0x9908, (uint16_t)bb);
+            wr16(dst, ds, 0x9908, (uint16_t)ba);   /* the copy is step a's: its own stage (b's made the stepped pictures a step early) */
         }
         remaster_scene_set_morph(ga != gb ? (ga - 1) + t * (gb - ga) : -1.0, ba != bb ? ba + t * (bb - ba) : -1.0);
     }
@@ -3269,7 +3269,7 @@ static void stage_puffs(machine_t *m)
     /* F117_STAGE_PUFFS_CYCLE=1 (the R113 video): four puffs across the middle whose ages run on as the game's do, one step every 8 frames (DS:3D8E), 4 apart */
     const int *px = pcycle ? px_c : px_m;
     int age[4];
-    for (int i = 0; i < 4; i++) age[i] = pcycle ? (int)(((unsigned)rd16(m->mem, ds, 0x3D8E) >> 3) + 4u * (unsigned)i) & 15 : i;
+    for (int i = 0; i < 4; i++) age[i] = pcycle ? (int)((((unsigned)rd16(m->mem, ds, 0x3D8E) - 1u) >> 3) + 4u * (unsigned)i) & 15 : i;   /* the game ages a puff when the count is a multiple of 8 before it goes up (frame_trail): after the step, (count - 1) >> 3 */
     /* F117_STAGE_DEPTH=Z and F117_STAGE_ROW=Y (the layering pictures): the staged puffs and blast at depth Z (default 64) and screen row Y (default 40 for the puffs,
      * 60 for the blast), to put them behind or in front of a model */
     static double sdepth = -1.0; static int srow = -2;
