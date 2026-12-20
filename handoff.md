@@ -8,7 +8,7 @@ stack another above it.
 Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it. **Phase 2 is complete** (P1, P2v4 100.00%;
 `docs/p2v4-failures.tsv`); a fixture-only matched byte needs a reason in `docs/reference-reviewed.tsv`.
 
-**Released** `v2026.12.20` (`a2beb721`). 4K/60 with 0 hitches on all eight flights, two passes in a row on 20 Dec (`hitch1219/hitch6.py`, max power; a busier first pass had a few, as did the 19 Dec build).
+**Released** `v2026.12.20-2` (`1e903a6c`): R119 TAC ghost (issue #6), R120 nose. `v2026.12.20` (`a2beb721`): 0 hitches at 4K/60 on all eight flights, twice (`hitch1219/hitch6.py`, max power).
 4K/120 never seen on a 120 Hz display; High-refresh Off ([plan](docs/r101-120-plan.md)).
 
 **D105 now covers 21 parking spots in five theatres** (18 Dec, gate `d105b`: everything passed except host `hangar-lights-and-flags`,
