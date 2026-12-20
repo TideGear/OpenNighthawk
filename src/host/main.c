@@ -1272,7 +1272,7 @@ static void pw_release_ex(int block)
 /* Stage A of the pipeline (on its own thread): the GPU compositor's setup for the scene committed for this picture, the same call the legacy worker makes first. */
 static void pw_release(void) { pw_release_ex(0); }
 
-/* The copy ahead (R101, owner 10 Dec: one frame of latency for headroom; on by default, F117_COPY_AHEAD=0 off): the render copy of the next picture runs on its own thread. At the end of a pass that
+/* The copy ahead (R101; since 19 Dec off at 60 Hz, where it added one frame of latency and 4K holds 60 on all eight flights without it, and on with High-refresh; F117_COPY_AHEAD=1/0 forces it): the render copy of the next picture runs on its own thread. At the end of a pass that
  * handed a picture to the worker, the main thread publishes and plans the next picture as the early copy would at the start of the next pass, and this thread runs
  * its copy while the main thread presents and runs the game's next step; the next pass takes the finished copy where the early copy ran. For a given clock the
  * plan and so the copy are the same as without it; the picture is drawn one pass later. The copy works on snapshot machines and writes only its record list and
@@ -4262,7 +4262,7 @@ int main(int argc, char **argv)
             if (g_pwx.go && g_pwx.done) g_pwx.thread = SDL_CreateThread(present_worker_main, "present-draw", NULL);
             if (g_pwx.thread && g_pwx.rotate_buffers)
                 fprintf(stderr, "[gpu-compose] alternating GPU scratch buffers\n");
-            if (g_pwx.thread && !g_pipe && g_remaster && !(getenv("F117_COPY_AHEAD") && atoi(getenv("F117_COPY_AHEAD")) == 0)) {   /* on by default (owner, 10 Dec); F117_COPY_AHEAD=0 turns it off */
+            if (g_pwx.thread && !g_pipe && g_remaster && (getenv("F117_COPY_AHEAD") ? atoi(getenv("F117_COPY_AHEAD")) != 0 : high_refresh)) {   /* 19 Dec: off at 60 Hz (no added frame), on with High-refresh (its two copies in flight build on it); F117_COPY_AHEAD=1/0 forces it */
                 const char *ca2_env = getenv("F117_COPY_AHEAD2");
                 if (ca2_env ? atoi(ca2_env) != 0 : high_refresh) {
                     int ok2 = 1;
