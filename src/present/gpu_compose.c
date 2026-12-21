@@ -86,6 +86,7 @@ typedef struct {
     SDL_GPUTransferBuffer *up2;             /* the game's picture, tags and palette, uploaded by the second half */
     grows rows_next, rows_last;   /* step A (gpu_compose_set_rows) */
     uint64_t rows_part, rows_whole;
+    int canvas_picture;                     /* the next finish's picture covers the canvas (gpu_compose_set_canvas_picture) */
     const void *hud_s; int hud_n;           /* GPU step A: the strokes for the next finish (gpu_compose_set_strokes) */
     SDL_GPUBuffer *hud_buf; SDL_GPUTransferBuffer *hud_up; Uint32 hud_cap;
     Uint32 up2_cap;
@@ -2873,10 +2874,27 @@ void gpu_compose_set_rows(gpu_compose *g, uint64_t key, int w, int y0, int y1)
     GS(g)->rows_next.key = key; GS(g)->rows_next.w = w; GS(g)->rows_next.y0 = y0; GS(g)->rows_next.y1 = y1;
 }
 
+void gpu_compose_set_canvas_picture(gpu_compose *g)
+{
+    if (g) GS(g)->canvas_picture = 1;
+}
+
 int gpu_compose_finish(gpu_compose *g, const uint8_t *src, const uint8_t *tag, const uint8_t *dac, uint32_t *wide_out)
 {
-    if (!g || !GS(g)->begun || !src || !tag || !dac) return 0;
+    if (!g) return 0;
+    const int canvas_picture = GS(g)->canvas_picture;
+    GS(g)->canvas_picture = 0;
+    if (!GS(g)->begun || !src || !tag || !dac) return 0;
     GS(g)->begun = 0;
+    if (canvas_picture) {
+        gpu_compose_in *p = &GS(g)->params;
+        p->w = p->tw; p->xoff = 0; p->x0 = 0; p->x1 = p->tw; p->y0 = 0; p->y1 = p->h;
+        GS(g)->npix_game = (size_t)p->tw * p->h;
+        GS(g)->game_bytes = (Uint32)((GS(g)->npix_game + 7) & ~(size_t)3);
+        if (!gbuf_ensure(g->dev, &GS(g)->src, SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_READ, GS(g)->game_bytes) ||
+            !gbuf_ensure(g->dev, &GS(g)->tag, SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_READ, GS(g)->game_bytes)) return 0;
+        GS(g)->hud_n = 0;
+    }
     const int w = GS(g)->params.w, h = GS(g)->params.h, tw = GS(g)->params.tw, rw = GS(g)->params.rw > 0 ? GS(g)->params.rw : tw, rh = GS(g)->params.rh > 0 ? GS(g)->params.rh : h, own_size = rw != tw || rh != h;
     if (g->targets[0] && GS(g)->hw_used && (g->tgt_w != rw || g->tgt_h != rh)) return 0;      /* the window changed size after the first half */
     uint32_t *own_out = NULL;

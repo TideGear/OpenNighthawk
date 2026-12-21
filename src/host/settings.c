@@ -154,6 +154,7 @@ static const setting_def DEFS[] = {
     { "map-marker-outline", "Map marker outline", C_MARK_OUTLINE, 0, 1 },     /* Remastered (R104): the triangle's dark outline in game pixels; applied at once */
     { "map-marker-outline-colour", "Map outline colour", C_MARK_OUTLINE_RGB, 0, 1 },     /* Remastered (R104): RRGGBB, any hex from the file or command line; black by default; applied at once */
     { "remaster-view", "Remastered view", C_VIEW,         0, 1 },     /* Remastered: wide (fills a wide window) or 4:3 (the original's framing); applied at once */
+    { "extended-cockpit", "Extended cockpit", C_YESNO,     1, 1 },     /* Remastered: the side views' artwork continued to a wide window's edges (cockpit_ext.h); on by default; applied at once */
     { "pick-order", "Far object order", C_PICKORD,    0, 1 },     /* Remastered: exact (the game's own order) or fast (cheaper by about 0.65 ms a frame); applied at once */     /* Remastered: how far the small dark ground dots are drawn; applied at once */
     { "present-scale", "Picture detail",  C_PSCALE,       0, 0 },     /* fine pixels per original pixel; auto fits the display */
     { "present-line-width", "Line width",  C_WIDTH,        0, 0 },
@@ -237,6 +238,7 @@ const char *settings_description(const char *key)
         { "map-marker-outline-colour", "Remastered only: the outline's colour as RRGGBB hex, black (000000) by default. Any hex works in the settings file; the nearest of the game's colours is drawn." },
         { "map-marker-angle", "Remastered only: the angle at the nose of your aircraft's triangle on the cockpit map, in degrees. Smaller is thinner; 40 is closest to the original's marker." },
         { "remaster-view", "Remastered only: Wide fills a wide window with a wider view of the world; 4:3 keeps the original's framing, with black bars at the sides. Both redraw the picture without the original's road and coastline jitter." },
+        { "extended-cockpit", "Remastered only: in a wide window the cockpit's left, right and rear views reach the edges of the picture. No keeps their original 4:3 artwork in the middle." },
         { "dot-distance", "Remastered only: how far the small dark dots that add detail to plain ground are drawn. Original keeps the game's reach; each step reaches one scale coarser, up to Maximum. Far lights and buildings follow Draw distance." },
         { "present-scale", "How many times finer than the original 320 x 200. Its pixels are 1.2 times as tall as wide, so 9 draws 1800 lines that fill 2160 (the p number shown). Wide view adds the sides. Auto fits the display height." },
         { "present-line-width", "Changes fine-line thickness. Auto scales the width with resolution." },
@@ -290,7 +292,7 @@ static int fix_height(const settings_state *s, int index)
 int settings_group(const char *key)
 {
     static const char *const audio[] = { "sound", "music-source", "sound-source", "mac-only-sounds", "mac-engine", "roland", "adlib-effects", "speaker", "adlib-speech", "opl", "master-volume", "music-volume", "effects-volume", "speech-volume", "mac-volume", "roland-volume", "adlib-volume", "speaker-volume", NULL };
-    static const char *const video[] = { "presentation", "scale", "fullscreen", "no-aspect", "remaster-view", "present-scale", "present-line-width", "present-age", "vsync", "low-latency", "screen-shake", "high-refresh", NULL };
+    static const char *const video[] = { "presentation", "scale", "fullscreen", "no-aspect", "remaster-view", "extended-cockpit", "present-scale", "present-line-width", "present-age", "vsync", "low-latency", "screen-shake", "high-refresh", NULL };
     static const char *const filters[] = { "crt", "crt-scanlines", "crt-lines", "crt-beam", "crt-mask", "crt-mask-type", "crt-brightness", "crt-glow", "crt-curve", "colourblind", NULL };
     static const char *const world[] = { "draw-distance", "dot-distance", "model-detail", "far-light-size", "pick-order", "map-marker", "map-marker-size", "map-marker-angle", "map-marker-outline", "map-marker-outline-colour", NULL };
     static const char *const text[] = { "subtitles", "subtitle-size", "subtitle-position", "screenshot-note", NULL };

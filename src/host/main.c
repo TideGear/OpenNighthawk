@@ -52,6 +52,7 @@
 #include "sidecar.h"
 #include "soundpolicy.h"
 #include "remaster_live.h"
+#include "cockpit_ext.h"
 #include "palette_fade.h"
 #include "tls.h"
 #include "remaster_scene.h"
@@ -584,6 +585,8 @@ static int gpu_compose_finish_cb(const uint8_t *src, const uint8_t *tag, const u
     if (src == g_live.shown_hi && tag == g_live.shown_tag) gpu_compose_set_rows(g_gpu, g_live.shown_key, 320 * g_scale, g_live.shown_y0, g_live.shown_y1);   /* step A: the rows the HUD changed */
     else gpu_compose_set_rows(g_gpu, 0, 0, 0, 0);
     gpu_compose_set_strokes(g_gpu, src == g_live.shown_hi && g_live.shown_strokes ? g_live.sink.s : NULL, src == g_live.shown_hi ? g_live.shown_strokes : 0);   /* GPU step A: the HUD strokes */
+    cockpit_ext_pic ext;
+    if (cockpit_ext_is(src, &ext)) { gpu_compose_set_canvas_picture(g_gpu); gpu_compose_set_rows(g_gpu, ext.key, ext.w, ext.y0, ext.y1); }                 /* a cockpit side view extended to the canvas */
     const int ok = gpu_compose_finish(g_gpu, src, tag, dac, tex && !both ? NULL : wide_out);
     if (ok && (tex || (check && wide_out))) g_gpu_tex_fresh = 1;
     if (ok && check && wide_out) {                                           /* the texture against the readback buffer, every 60th picture */
@@ -610,6 +613,18 @@ static int gpu_compose_finish_cb(const uint8_t *src, const uint8_t *tag, const u
     }
     SDL_UnlockMutex(g_gpu_lock);
     return ok;
+}
+/* The cockpit's side views in a wide window (Remastered, --extended-cockpit, on by default): their artwork from the install and the patches, read once, when Remastered first
+ * needs it. F117_EXTENDED_COCKPIT=0 or 1 overrides the setting (tests). */
+static int g_ext_cockpit = 1;
+static const char *g_ext_data;
+static void ext_cockpit_apply(void)
+{
+    static int loaded;
+    const char *e = getenv("F117_EXTENDED_COCKPIT");
+    const int on = e && *e ? *e != '0' : g_ext_cockpit;
+    if (on && !loaded && g_remaster && g_ext_data) { loaded = 1; cockpit_ext_load(g_ext_data); }
+    cockpit_ext_enable(on);
 }
 /* The GPU compositor and GPU presentation (F117_GPU_COMPOSE, F117_GPU_PRESENT) are on by default in Remastered with a real display (6 November
  * 2026, the owner: at 3840 x 2160 the CPU compositor fell to 7 to 30 pictures a second and slowed the game; the GPU held 50 to 60). Off when
@@ -2825,6 +2840,7 @@ static void app_module_load(void *user, machine_t *m, const char *name, const ui
         if (!SDL_strcasecmp(name, "VGAME.EXE")) {
             if (g_remaster && !g_rlive) {
                 g_rlive = remaster_live_new(960, 720);
+                ext_cockpit_apply();
                 if (!g_gpu) gpu_compose_start();
                 if (g_scale >= 1) { const int ww = wide_width(); if (ww) wide_prepare(ww); }
             }
@@ -3727,6 +3743,10 @@ int main(int argc, char **argv)
             if (strcmp(v, "wide") && strcmp(v, "4:3")) { fprintf(stderr, "--remaster-view takes wide or 4:3\n"); return 2; }
             g_view_choice = v; i++;
         }
+        else if (!strcmp(a, "--extended-cockpit") && v) {              /* Remastered: the side views' artwork continued to a wide window's edges */
+            if (strcmp(v, "yes") && strcmp(v, "no")) { fprintf(stderr, "--extended-cockpit takes yes or no\n"); return 2; }
+            g_ext_cockpit = !strcmp(v, "yes"); i++;
+        }
         else if (!strcmp(a, "--model-detail") && v) {                  /* Remastered: full (every model at its finest version) or original (by distance) */
             if (strcmp(v, "full") && strcmp(v, "original")) { fprintf(stderr, "--model-detail takes full or original\n"); return 2; }
             g_detail_choice = v; remaster_scene_set_full_detail(!strcmp(v, "full")); i++;
@@ -3800,7 +3820,7 @@ int main(int argc, char **argv)
                 "             [--exit-after CLOCKS] [--opl dbopl|nuked] [--speaker realsound|pwm] [--adlib-speech dac|dac-levels|opl]\n"
                 "             [--audio-queue-log FILE]\n"
                 "             [--presentation original|enhanced|remastered] [--fixes original|recommended|custom] [--sound ask|adlib|roland|speaker] [--watch latest|SESSION] [--seek SECONDS]\n"
-                "             [--draw-distance maximum|far|near|original|N] [--dot-distance original|near|far|maximum] [--far-light-size original|perspective] [--map-marker triangle|original] [--map-marker-size N] [--map-marker-angle N] [--map-marker-outline N] [--pick-order exact|fast] [--remaster-view wide|4:3] [--model-detail full|original]\n"
+                "             [--draw-distance maximum|far|near|original|N] [--dot-distance original|near|far|maximum] [--far-light-size original|perspective] [--map-marker triangle|original] [--map-marker-size N] [--map-marker-angle N] [--map-marker-outline N] [--pick-order exact|fast] [--remaster-view wide|4:3] [--extended-cockpit yes|no] [--model-detail full|original]\n"
                 "             [--crt] [--crt-scanlines 0|25|50|75|100] [--crt-lines 200|240|400|480] [--crt-beam sharp|soft|bloom]\n"
                 "             [--crt-mask] [--crt-mask-type aperture|slot|shadow] [--crt-brightness 100|115|130|145] [--crt-glow] [--crt-curve off|subtle|medium] [--shader PRESET.slangp] [--shader-lines N (default 400, 0 = full picture)] [--shader-pictures all|original] [--shader-params \"name=value;...\"]\n"
                 "             [--colourblind off|protanopia|deuteranopia|tritanopia] [--subtitles]\n"
@@ -4230,7 +4250,9 @@ int main(int argc, char **argv)
               audio_queue_log);
     if (audio_queue_log && mt32_seed_set)
         fprintf(audio_queue_log, "# mt32_seed=%u\n", mt32_seed);
+    g_ext_data = data;
     if (g_remaster) {
+        ext_cockpit_apply();
         gpu_compose_start();
         remaster_live_warmup();
         if (g_scale >= 1) { const int ww = wide_width(); if (ww) wide_prepare(ww); }
@@ -4772,6 +4794,8 @@ int main(int argc, char **argv)
                         settings_mark_saved(&g_set, "dot-distance", g_dot_choice);
                         settings_mark_saved(&g_set, "pick-order", g_pick_choice);
                         settings_mark_saved(&g_set, "remaster-view", g_view_choice);
+                        settings_mark_saved(&g_set, "extended-cockpit", g_ext_cockpit ? "yes" : "no");
+                        settings_set_live(&g_set, "extended-cockpit", g_ext_cockpit);
                         settings_mark_saved(&g_set, "model-detail", g_detail_choice);
                         settings_mark_saved(&g_set, "far-light-size", g_far_light_choice);
                         settings_mark_saved(&g_set, "map-marker-size", g_marker_size_choice);
@@ -4882,6 +4906,7 @@ int main(int argc, char **argv)
                             for (int i = 0; i < n; i++) {
                                 if (!strcmp(d[i].key, "pick-order")) { rerun_set_pick_order(!strcmp(settings_value(&g_set, i), "fast")); g_pick_choice = d[i].choices[g_set.value[i]]; }
                                 if (!strcmp(d[i].key, "remaster-view")) g_view_choice = d[i].choices[g_set.value[i]];
+                                if (!strcmp(d[i].key, "extended-cockpit")) { g_ext_cockpit = !strcmp(settings_value(&g_set, i), "yes"); ext_cockpit_apply(); }
                                 if (!strcmp(d[i].key, "model-detail")) { g_detail_choice = d[i].choices[g_set.value[i]]; remaster_scene_set_full_detail(!strcmp(g_detail_choice, "full")); }
                                 if (!strcmp(d[i].key, "far-light-size")) { g_far_light_choice = d[i].choices[g_set.value[i]]; remaster_live_set_far_light_size(!strcmp(g_far_light_choice, "perspective")); }
                                 if (!strcmp(d[i].key, "map-marker-size")) { g_marker_size_choice = d[i].choices[g_set.value[i]]; hud_overlay_map_marker_size(atoi(settings_value(&g_set, i))); }

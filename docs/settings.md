@@ -109,6 +109,8 @@ Model detail (Remastered only, applied at once): Full (default) draws every buil
 Remastered view (Remastered only, applied at once): Wide (default) fills a wide window with a wider view of the world, the game's own picture
 (HUD, cockpit) staying at its size in the middle. 4:3 keeps the original's framing: the same Remastered redraw, without the original's road and
 coastline jitter, at 4:3 with black bars at the sides of a wide window. In a 4:3 window both settings give the same picture.
+Extended cockpit (yes by default) continues the cockpit's left, right and rear views to the edges of a wide window; no keeps
+their 4:3 artwork in the middle.
 
 Remastered draws the 3-D world at the window's own size, whatever its shape: 3840 x 2160, 3440 x 1440, 2560 x 1600, 1920 x 1080 (R107), with
 the GPU renderer or without it. The cockpit, HUD and text are the game's own picture, redrawn at Picture detail and stretched, because the game's

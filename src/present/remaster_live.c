@@ -10,6 +10,7 @@
 #include "scene_mesh.h"
 #include "band_state.h"
 #include "diagtag.h"
+#include "cockpit_ext.h"
 #include "remaster_project.h"
 #include "tls.h"
 
@@ -882,7 +883,7 @@ typedef struct {
     const uint8_t *src, *tag, *dac;
     uint32_t *out;
     const remaster_target *t;
-    int w, h, tw, xoff, rw, rh, x0, x1, y0, y1, parts, complete;
+    int w, h, tw, xoff, rw, rh, x0, x1, y0, y1, parts, complete, extended;      /* extended: the picture covers the canvas, and its tags do not say where the original drew a line */
 } own_job;
 
 static uint32_t own_scene_colour(const own_job *j, long ti, int gx, int gy)
@@ -891,7 +892,7 @@ static uint32_t own_scene_colour(const own_job *j, long ti, int gx, int gy)
     const uint32_t col = t->color[ti], ls = t->line_strong[ti];
     const int bright = (int)(ls >> 16 & 255) + (int)(ls >> 8 & 255) + (int)(ls & 255) > 200;
     if (!bright || ls == col || line_behind_surface(t, ti)) return col;
-    if (gx < 0 || gx >= j->w) return ls;                     /* the margins: no original picture to ask */
+    if (j->extended || gx < 0 || gx >= j->w) return ls;      /* the margins: no original picture to ask */
     for (int dy = -12; dy <= 12; dy++)
         for (int dx = -12; dx <= 12; dx++) {
             const int yy = gy + dy, xx = gx + dx;
@@ -1607,6 +1608,14 @@ int remaster_live_compose(remaster_live *r, const machine_t *m, int n, const uin
     double worker_timing[REMASTER_PARTS][4] = { 0 };
     const double tm0 = timed ? now_ms() : 0.0;
     const int parts = g_par ? g_par_parts : 1;
+    /* A side view of the cockpit in a window wider than 4:3: its picture extended to the whole canvas (cockpit_ext.h). From here on that is the game's picture, with
+     * no margins; only the scene keeps its own origin on the canvas (xoff). Not with the two diagnostics that record or repeat the narrow picture's replace step. */
+    cockpit_ext_pic ext;
+    static int ext_off = -1;
+    if (ext_off < 0) ext_off = getenv("F117_REMASTER_THREADCHECK") != NULL || getenv("F117_GPU_DUMP") != NULL;
+    const int extended = wide && tw > w && !ext_off && cockpit_ext_apply(n, src, tag, tw, &ext);
+    const uint8_t *psrc = extended ? ext.src : src, *ptag = extended ? ext.tag : tag;
+    const int pw = extended ? tw : w, pxoff = extended ? 0 : xoff;
     uint32_t *gpu_check = NULL;                  /* F117_GPU_COMPOSE_CHECK: the GPU's wide picture, kept to compare with the CPU's */
     if (g_gpu_fn && wide) {                      /* the GPU compositor (gpu_compose.h): the scene's raster calls, recorded and not drawn here */
         static int check = -1;
@@ -1618,12 +1627,16 @@ int remaster_live_compose(remaster_live *r, const machine_t *m, int n, const uin
         if (target) {
             if (r->gpu_begun) {                  /* started before the game's picture was made: finish it with that picture */
                 r->gpu_begun = 0;
-                gpu_ok = g_gpu_finish_fn && g_gpu_finish_fn(src, tag, dac, target);
+                gpu_ok = g_gpu_finish_fn && g_gpu_finish_fn(psrc, ptag, dac, target);
             }
             if (!gpu_ok) {                       /* not begun (or its finish declined): record, draw and finish in one go */
                 uint32_t palette[256];
                 gpu_compose_in gin;
-                if (gpu_prepare(r, m, n, w, h, tw, xoff, complete, 0, &gin, palette)) { gin.src = src; gin.tag = tag; gin.dac = dac; gpu_ok = g_gpu_fn(&gin, target); }
+                if (gpu_prepare(r, m, n, w, h, tw, xoff, complete, 0, &gin, palette)) {
+                    gin.src = psrc; gin.tag = ptag; gin.dac = dac;
+                    if (extended) { gin.w = tw; gin.xoff = 0; gin.x0 = 0; gin.x1 = tw; gin.y0 = 0; gin.y1 = h; }
+                    gpu_ok = g_gpu_fn(&gin, target);
+                }
             }
         }
         if (timed) {
@@ -1708,10 +1721,10 @@ int remaster_live_compose(remaster_live *r, const machine_t *m, int n, const uin
     const double tm1 = timed ? now_ms() : 0.0;
     memcpy(dst, src, (size_t)w * h);
     if (mask) memset(mask, 0, (size_t)w * h);
-    const int x0 = (int)(r->done_window[0] * n), x1 = (int)((r->done_window[2] + 1) * n);
-    const int y0 = (int)(r->done_window[1] * n), y1 = (int)((r->done_window[3] + 1) * n);
+    const int x0 = extended ? 0 : (int)(r->done_window[0] * n), x1 = extended ? tw : (int)((r->done_window[2] + 1) * n);
+    const int y0 = extended ? 0 : (int)(r->done_window[1] * n), y1 = extended ? h : (int)((r->done_window[3] + 1) * n);
     if (own) {                                   /* the picture at the display's own size: the game's picture is not changed (as on the GPU) */
-        own_job oj = { src, tag, dac, wide_out, &t, w, h, tw, xoff, dw, dh, x0, x1, y0, y1, parts, complete };
+        own_job oj = { psrc, ptag, dac, wide_out, &t, pw, h, tw, pxoff, dw, dh, x0, x1, y0, y1, parts, complete, extended };
         run_parts(own_part, &oj, parts);
         return 1;
     }
@@ -1723,6 +1736,18 @@ int remaster_live_compose(remaster_live *r, const machine_t *m, int n, const uin
         rj.src = src; rj.tag = tag; rj.dac = dac; rj.dst = dst; rj.mask = mask; rj.rgb = rgb; rj.wide_out = wide_out; rj.t = &t;
         rj.w = w; rj.h = h; rj.tw = tw; rj.xoff = xoff; rj.wide = wide; rj.x0 = x0; rj.x1 = x1; rj.y0 = y0; rj.y1 = y1; rj.parts = parts;
         rj.complete = complete;
+        if (extended) {                          /* the narrow outputs stay the game's own picture, as with the GPU: the wide one is what is shown */
+            static struct { uint8_t *dst, *mask; uint32_t *rgb; size_t cap; } eb;
+            const size_t need_ext = (size_t)tw * h;
+            if (eb.cap < need_ext) {
+                free(eb.dst); free(eb.mask); free(eb.rgb);
+                eb.dst = (uint8_t *)malloc(need_ext); eb.mask = (uint8_t *)malloc(need_ext); eb.rgb = (uint32_t *)malloc(need_ext * 4);
+                eb.cap = eb.dst && eb.mask && eb.rgb ? need_ext : 0;
+                if (!eb.cap) { free(gpu_check); return 0; }
+            }
+            memset(eb.mask, 0, need_ext);
+            rj.src = psrc; rj.tag = ptag; rj.dst = eb.dst; rj.mask = eb.mask; rj.rgb = eb.rgb; rj.w = tw; rj.xoff = 0;
+        }
         run_parts(replace_part, &rj, parts);
         for (int k = 0; k < parts; k++) {
             replaced += rj.replaced[k];

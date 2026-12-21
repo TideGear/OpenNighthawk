@@ -1,6 +1,6 @@
 # Handoff
 
-## Current state, 20 December 2026 (read first)
+## Current state, 21 December 2026 (read first)
 
 **Limit this file to 10,000 characters** (`py tools/progress.py --title` warns). This section is the only current one: replace it, do not
 stack another above it.
@@ -8,17 +8,18 @@ stack another above it.
 Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it. **Phase 2 is complete** (P1, P2v4 100.00%;
 `docs/p2v4-failures.tsv`); a fixture-only matched byte needs a reason in `docs/reference-reviewed.tsv`.
 
+**R121 extended cockpit (21 Dec, unreleased):** side views reach a wide window's edges, option `extended-cockpit`, default on; `docs/presentation.md`; pictures `ONShots/20261221-002727-*`.
+
 **Released** `v2026.12.20-2` (`1e903a6c`): R119 TAC ghost (issue #6), R120 nose. `v2026.12.20` (`a2beb721`): 0 hitches at 4K/60 on all eight flights, twice (`hitch1219/hitch6.py`, max power).
 4K/120 never seen on a 120 Hz display; High-refresh Off ([plan](docs/r101-120-plan.md)).
 
 **D105 now covers 21 parking spots in five theatres** (18 Dec, gate `d105b`: everything passed except host `hangar-lights-and-flags`,
 cream 70% against 75%, in a flight whose fix header has no D105; rerun alone it passed 12/12, `private/step6/d105b/host2.txt`). `docs/bugs.md#d105`, R111/R112.
-Static audit `private/audit105.c` (dumps `D:/F117A-Scratch-Files/static/dumps/*.bin`, DS 37BC). Staging camera `private/a105/cam.c`
-(render copy only; `stage.py`, `pickframes.py`, `export.py`).
+Static audit `private/audit105.c` (DS 37BC). Staging camera `private/a105/cam.c` (render copy only).
 
 **Shelter jets centred (18 Dec, owner approved 01:42):** D105's 14 shelter spots (KU 4, ME 3, PG 7) move 2 cells east onto the
 shelter's centre line with heading 0 (nose out); `private/a105/shelter.c` finds no cut. Pictures: `ONShots/20261218-131806-shelter-jets-centred-before-after` (14; `private/a105/stage.py`, `ONLY=X` one spot).
-Nine routes off/on (`D:/F117A-Scratch-Files/shcmp`): saves identical, exits equal but Kuwait 9 instructions apart.
+Nine routes off/on (`D:/F117A-Scratch-Files/shcmp`): saves identical.
 Gate `shelter` passed; verify_flights all as reviewed.
 
 **19 Dec:** R117, D105 kill test done. 86Box fixed (ROM folder was empty: junction). Era
@@ -44,7 +45,7 @@ by nearest pixel); `tools/host_acceptance.py` now measures in the shot's own pix
 **Measuring traps:** pictures before "replay seek done" are inline copies; test exes need every `*.dxil`; never `start /wait` from Git Bash; ask before any visible run; no game runs during a gate.
 
 **Baselines.** `dd47aec12ff0547b` is the required hash at 4.8 G (`guards.sh statehash`). Gate: `private/step6/gate.sh NAME` (26 min;
-latest `dusk2`). Adding a fix override changes generated code: regenerate (`D:/F117A-Scratch-Files/r108/regen.py`) before building.
+latest `extcockpit2`). Adding a fix override changes generated code: regenerate (`D:/F117A-Scratch-Files/r108/regen.py`) before building.
 Run bash scripts with `C:/Program Files/Git/bin/bash.exe` (never WSL). Temp files: `D:/F117A-Scratch-Files/tmp` (owner).
 
 **Hardware drawing is the default**; `F117_HW_RASTER=0` turns it off and the guards pin it off (exact compositor).

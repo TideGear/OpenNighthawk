@@ -132,6 +132,24 @@
       }
     },
     {
+      "id": "cockpit",
+      "label": "Extended cockpit",
+      "help": "In a wide window, continue the cockpit's left, right and rear views to the edges of the picture.",
+      "choices": [
+        { "label": "On", "set": { "extended-cockpit": "yes" } },
+        { "label": "Off", "set": { "extended-cockpit": "no" } }
+      ],
+      "defaults": {
+        "extended-cockpit": "yes",
+        "presentation": "original",
+        "remaster-view": "wide"
+      },
+      "when": {
+        "presentation": "remastered",
+        "remaster-view": "wide"
+      }
+    },
+    {
       "id": "distance",
       "label": "Draw distance",
       "help": "Draw scenery farther away in Remastered mode, at a higher rendering cost.",

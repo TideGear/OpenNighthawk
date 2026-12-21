@@ -1023,6 +1023,19 @@ int hud_panel_classify(const hud_panel *p, char kind, const int32_t *v, int n, h
     return HPI_NONE;
 }
 
+/* Does an extended record's step draw the panel pass's items: the cockpit ([368C]) and the view ahead ([C0A6] 0), as hud_panel_exact asks? */
+static int panel_word(const int32_t *v, int off)
+{
+    int at = HUD_PANEL_N + 4;
+    for (int k = 0; k < v[HUD_PANEL_N + 3]; k++) {
+        const int from = v[at] & 0xFFFF, len = v[at + 1];
+        if (off >= from && off + 1 < from + len) return (v[at + 2 + off - from] & 0xFF) | (v[at + 3 + off - from] & 0xFF) << 8;
+        at += 2 + len;
+    }
+    return 0;
+}
+static int panel_shown(const int32_t *v) { return panel_word(v, 0x368C) != 0 && panel_word(v, 0xC0A6) == 0; }
+
 int hud_panel_blend(const int32_t *s, int ns, const int32_t *o, int no, double w, int hold, int32_t *out, int cap)
 {
     const int bs = hud_panel_base_len(s, ns), bo = hud_panel_base_len(o, no);
@@ -1044,6 +1057,7 @@ int hud_panel_blend(const int32_t *s, int ns, const int32_t *o, int no, double w
         return HUD_PANEL_REC_FINE;
     }
     if (!same && !hold) return 0;
+    if (panel_shown(s) != panel_shown(o)) return 0;         /* the view changed between the steps: the held forward view's texts do not belong on a side view (R121) */
     const int need = bs + 1 + HUD_PANEL_NFINE + (hold == 1 ? 2 + bo : 0);
     if (cap < need) return 0;
     if (fabs(w) < 1e-6 && hold != 1) { memcpy(out, s, (size_t)bs * sizeof *out); return bs; }

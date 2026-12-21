@@ -95,6 +95,9 @@ int gpu_compose_finish(gpu_compose *g, const uint8_t *src, const uint8_t *tag, c
 /* GPU step A: the next gpu_compose_finish on this thread's set draws these HUD strokes (drawlist_gpu_stroke, 64 bytes each) over the picture after the replace step */
 void gpu_compose_set_strokes(gpu_compose *g, const void *strokes, int n);
 void gpu_compose_set_rows(gpu_compose *g, uint64_t key, int w, int y0, int y1);
+/* The next gpu_compose_finish on this thread's set gets a picture (src, tag) as wide as the canvas instead of the one begin was told of (the extended cockpit,
+ * cockpit_ext.h): it covers the canvas and its window is all of it. No HUD strokes are drawn over it. */
+void gpu_compose_set_canvas_picture(gpu_compose *g);
 
 /* Piece 3 (no readback): two w x h RGBA textures (double-buffered: finish writes one while the caller draws the other) that the compositor writes the finished picture into itself
  * (a compute pass after the replace step). The caller wraps them as textures of its own renderer (SDL_PROP_TEXTURE_CREATE_GPU_TEXTURE_POINTER, SDL_PIXELFORMAT_RGBA32) and draws the one

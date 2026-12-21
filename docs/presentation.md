@@ -30,7 +30,7 @@ measurements so far and the guards are in [gpu-compositor.md](gpu-compositor.md)
   second, or about 67 ms at the default fifteen), plus one display frame for the threaded drawing,
   plus about a third of a step for `rerun`'s smoothed clock.
 - **What never changes.** Original text, sprites and cockpit artwork keep their pixels (each becomes an N x N block);
-  nothing is replaced with new graphics. The finer modes keep the original renderer's quirks: road and coastline
+  nothing is replaced with new graphics. (Remastered in a wide window adds columns beside the three cockpit side views: [extended cockpit](#extended-cockpit-the-side-views-in-a-wide-window).) The finer modes keep the original renderer's quirks: road and coastline
   edges jitter as they do in the original, objects can overlap in the original's whole-object drawing order, and
   lines and dots keep one thickness at any distance. A picture without the jitter or the sort, widescreen and a
   longer draw distance are the Remastered presentation, a new renderer, built in the app and experimental
@@ -990,6 +990,26 @@ ordering trees, vertices, edges and material commands and derives the detail sel
 requests that reach geometry agree with original-byte execution, as do 2,330 camera vertices, 488 plane tests and all
 205 reachable detail variants in controlled fixtures. Material commands are decoded but not rendered; pose
 preparation is not independent. Evidence: `D:/f117-gate/present-v2/scene`.
+
+## Extended cockpit: the side views in a wide window
+
+Remastered only (Original and Enhanced are 4:3). `--extended-cockpit yes|no` (`extended-cockpit` in the menu and `f117a.ini`;
+default yes; applied at once). The views to the left, right and rear are drawn over `256LEFT.PIC`, `256RIGHT.PIC` and
+`256REAR.PIC`, 320 columns each, so in a wide window the cockpit ended at the 4:3 picture's sides. The owner drew the columns
+beyond: 194 on one side of the left and right views, 126 on each side of the rear one.
+
+- **Placement.** Full height; the left view against the canvas's left edge, the right view against its right edge, the rear view
+  in the middle; what does not fit is cut off. The added lines have all left the bottom of the picture at the art's outer edge, so a
+  window wider than the art needs nothing more. The view ahead (`256PIT.PIC`) is unchanged.
+- **Data.** `src/present/cockpit_patch.h` holds the added columns only (run lengths, 5 KB; `tools/make_cockpit_patch.py` makes it
+  from the edited pictures, `tools/extract_pic.py` extracts the originals). The game's own part is decoded from the player's
+  install and checked against a hash; a missing or different file leaves that view as it was, with a line in the log.
+- **How.** `cockpit_ext.c` recognises the view from the finished picture (its cells against the art, not `[C0A6]`, which is several
+  pictures ahead) and gives the replace step a picture and tags as wide as the canvas. No shader changed.
+- **What moves.** The ALTITUDE readout of the left console (VGAME 8181, the rectangle 196,185 30 x 5) is the only instrument the
+  game draws on a side view's art, and moves with it. Pieces of the front panel redrawn as the view changes back are left out.
+  Anything else the game draws stays in the middle, over the scene.
+- `F117_EXTENDED_COCKPIT=0|1` overrides the setting; `F117_COCKPIT_EXT_LOG=1` lists the placement and what else was drawn.
 
 ## Verification
 
