@@ -92,6 +92,7 @@ Status values:
 | D118 | Confirmed (staged) | VGAME | Gunfire is tested for hits only while the tracer is in the current view, so looking away prevents hits | none yet |
 | D119 | Confirmed | VGAME | Home/End (keypad 7/1) move the mission clock a minute per press while the navigation display is up | none yet |
 | D120 | Confirmed | VGAME | The autopilot's bearing and waypoint freeze outside the forward view, and the small HUD never advances the waypoint | none yet |
+| D121 | Confirmed | VGAME | A flare, chaff or decoy is used up with nothing released when its slots are busy or the dispenser is damaged | none yet |
 | Q7 | Confirmed | VGAME | Zoomed views use the frustum limit instead of object distance for detail and far clipping | `--fix Q7` |
 | Q11 | Retired (1 Nov 2026): not a defect | VGAME | Model range checks keep the low word of 32-bit offsets; the original relies on it for the two jets parked beside the Siconella tower | - (see Closed) |
 | Q12 | Confirmed | VGAME | The cannon's ground test is called with no argument and reads a stale stack word instead of the unit hit | `--fix Q12` |
@@ -951,7 +952,17 @@ negative after about 32 to 36 minutes and stays so for another 36.
   and circled the first waypoint.
 - **Doubt.** The manual says only that the autopilot flies toward the next waypoint. It does not promise automatic stepping.
 
-D110 to D120 come from the [detection audit](detection-audit.md), which also lists suspected bugs, cleared leads and what is
+### D121. Countermeasures can be used up with nothing released
+
+- **What happens.** `462E` takes one from the stock (`[3668 + 2k]`) before `4657` looks for a free marker slot. A decoy can use slot 0
+  only, flares and chaff share slots 1 to 3. With no slot free, or for a decoy with damage bit 40h set, no marker starts, but the
+  gauge drops and the release sound plays. Only the "released" message is missing.
+- **Evidence.** Key presses in one flight. Decoy pressed three times: the first starts, the next two fall from 2 to 0 with nothing released. Flare: the
+  first three start, the fourth and fifth are lost. Decoy damaged: all three are lost.
+- **Extent.** On Regular a decoy runs about 56 seconds. D110's frozen timers make busy slots more common.
+- **Doubt.** Losing a round to a damaged dispenser may be intended. The manual does not mention a one-decoy limit.
+
+D110 to D121 come from the [detection audit](detection-audit.md), which also lists suspected bugs, cleared leads and what is
 still unchecked. No fix is built or approved for any of them.
 
 ### D36. Later MT-32s play no engine sound (reported)

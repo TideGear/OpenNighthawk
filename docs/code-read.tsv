@@ -1092,7 +1092,7 @@ START.EXE	0000:0B49	start_arms_hover_change	128	94		unread
 START.EXE	0000:141D	start_draw_briefing_page	127	88		unread	
 VGAME.EXE	0000:0235	vgame_flight_session	141	88		unread	
 START.EXE	0000:8DD8	start_timer_calibrate	148	91		unread	
-VGAME.EXE	0000:4973	vgame_mission_cockpit_setup	134	83	2026-12-22	read, second look due	detection pass; see detection-audit.md
+VGAME.EXE	0000:4973	vgame_mission_cockpit_setup	134	83	2026-12-22	read	clean
 START.EXE	0000:38AC	start_wait_table_event	145	99		unread	
 END.EXE	0000:1901	end_show_picture	145	86		unread	
 END.EXE	0000:4CBC	end_timer_calibrate	148	91		unread	
@@ -1101,7 +1101,7 @@ PLAYER.EXE	026B:0272	player_timer_calibrate	148	91		unread
 VGAME.EXE	0000:ED10	vgame_interrupt_call	148	75		unread	
 END.EXE	0000:0A98	end_draw_event_caption	102	328		unread	
 PLAYER.EXE	0000:0D0C	player_load_palette	164	77		unread	
-VGAME.EXE	0000:4657	vgame_release_place	225	121		unread	
+VGAME.EXE	0000:4657	vgame_release_place	225	121	2026-12-22	read	candidate
 END.EXE	0000:2A01	end_promotion_announce	249	96		unread	
 END.EXE	0000:34EA	end_debrief_score_step	407	1		unread	
 END.EXE	0000:5987	end_format_integer	251	169		unread	
@@ -1131,7 +1131,7 @@ START.EXE	0000:A31A	start_write_file_handle	177	201		unread
 PLAYER.EXE	0000:0738	player_frame_tick	176	111		unread	
 MPS_LOGO.EXE	0146:0BCC	logo_fill_stream_buffer	149	111		unread	
 START.EXE	0000:038C	start_launch_prompt	188	131		unread	
-VGAME.EXE	0000:450A	vgame_keys_and_signature	187	92		unread	
+VGAME.EXE	0000:450A	vgame_keys_and_signature	187	92	2026-12-22	read	known D113
 MPS_LOGO.EXE	00DA:0352	logo_load_overlay	230	140		unread	
 MPS_LOGO.EXE	0045:0116	mps_logo_fread_far	230	147		unread	
 MPS_LOGO.EXE	0146:0D72	mps_logo_openfile	229	147		unread	
@@ -1192,7 +1192,7 @@ START.EXE	0000:623E	start_roster_event_loop	445	231		unread
 VGAME.EXE	0000:17B4	vgame_attitude_indicator_draw	448	144		unread	
 VGAME.EXE	0000:0D14	vgame_nearest_object_lookup	553	218		unread	
 START.EXE	0000:6861	start_draw_pilot_row	539	222		unread	
-VGAME.EXE	0000:528D	vgame_ground_site_engage	757	274		unread	
+VGAME.EXE	0000:528D	vgame_ground_site_engage	757	274	2026-12-22	read	clean
 VGAME.EXE	0000:63F2	vgame_traffic_lock_and_fire	774	278		unread	
 START.EXE	0000:0FA3	start_brief_key_loop	568	263		unread	
 VGAME.EXE	0000:04E6	vgame_scene_walk	810	213		unread	
@@ -1234,7 +1234,7 @@ START.EXE	0000:4239	start_mission_generate	3035	1622	2026-12-22	read, second loo
 VGAME.EXE	0000:2F9D	vgame_frame_compose	2595	780	2026-12-22	read, second look due	detection pass; see detection-audit.md
 VGAME.EXE	0000:683E	vgame_projectiles	2565	584		unread	
 VGAME.EXE	0000:5852	vgame_air_traffic	2976	669		unread	
-VGAME.EXE	0000:5046	vgame_ground_defences	583	178		unread	
+VGAME.EXE	0000:5046	vgame_ground_defences	583	178	2026-12-22	read	known D116
 VGAME.EXE	0000:3ADA	vgame_frame_update	2608	610	2026-12-22	read, second look due	detection pass; see detection-audit.md
 VGAME.EXE	0000:1EB0	vgame_flight_input	3543	666	2026-12-22	read, second look due	detection pass; see detection-audit.md
 VGAME.EXE	0000:BCEF	vgame_camera_image	1863	331	2026-12-22	read, second look due	detection pass; see detection-audit.md
@@ -1270,7 +1270,7 @@ DSWAP.EXE	0000:0523	dswap_install_control_break	35	1		unread
 END.EXE	0000:4557	end_install_control_break	35	1		unread	
 START.EXE	0000:85B8	start_install_control_break		1		unread	
 VGAME.EXE	0000:1B73	vgame_install_control_break	35	1		unread	
-VGAME.EXE	0000:4958	vgame_free_fall	27	21		unread	
+VGAME.EXE	0000:4958	vgame_free_fall	27	21	2026-12-22	read	clean
 VGAME.EXE	0000:D50A	vgame_waypoint_from_target	35	24		unread	
 VGAME.EXE	0000:E289	vgame_transpose_matrix	45	17		unread	
 VGAME.EXE	0000:C863	vgame_sign16	29	22		unread	
@@ -1285,7 +1285,7 @@ VGAME.EXE	104E:008A	vgame_sine	31	1		unread
 VGAME.EXE	0FB2:04BC	vgame_outcode	33	21		unread	
 VGAME.EXE	0000:EE1A	vgame_set_mission_clock	17	1		unread	
 VGAME.EXE	0000:D9E7	vgame_set_scene_origin	23	18		unread	
-VGAME.EXE	0000:4E4B	vgame_deadline_from_clock	20	14		unread	
+VGAME.EXE	0000:4E4B	vgame_deadline_from_clock	20	14	2026-12-22	read	clean
 VGAME.EXE	0000:1BA7	vgame_read_vector	12	13		unread	
 VGAME.EXE	0000:EDC2	vgame_strupr	30	39		unread	
 VGAME.EXE	0000:EB82	vgame_strlen	27	27		unread	
@@ -1301,8 +1301,8 @@ VGAME.EXE	120A:027D	vgame_hook_int0	33	16		unread
 VGAME.EXE	120A:029E	vgame_unhook_int0	20	15		unread	
 VGAME.EXE	0000:F79D	vgame_mask_test	17	1		unread	
 VGAME.EXE	1058:0C9F	vgame_axis_spread	19	1		unread	
-VGAME.EXE	0000:4ABA	vgame_eventlog_add	73	33		unread	
-VGAME.EXE	0000:49F9	vgame_alt_chain_reset	73	46		unread	
+VGAME.EXE	0000:4ABA	vgame_eventlog_add	73	33	2026-12-22	read	clean
+VGAME.EXE	0000:49F9	vgame_alt_chain_reset	73	46	2026-12-22	read	clean
 VGAME.EXE	0000:C436	vgame_scene_word	38	26		unread	
 VGAME.EXE	0000:C845	vgame_key_sign_extend	30	24		unread	
 VGAME.EXE	0000:B9F6	vgame_destroyed_type	53	27		unread	
@@ -1332,7 +1332,7 @@ END.EXE	0000:452C	end_distance	43	27		unread
 END.EXE	0000:539C	vgame_lmul	50	1		unread	
 VGAME.EXE	130D:0217	vgame_mclip_publish	90	27		unread	
 VGAME.EXE	0000:EE9C	vgame_ldiv	154	1		unread	
-VGAME.EXE	0000:48B8	vgame_frame_trail	160	87		unread	
+VGAME.EXE	0000:48B8	vgame_frame_trail	160	87	2026-12-22	read	clean
 START.EXE	0000:96AE	vgame_abs16	13	14		unread	
 END.EXE	0000:52BC	vgame_abs16	13	14		unread	
 START.EXE	0000:97C0	vgame_shl32	11	31		unread	
@@ -1404,7 +1404,7 @@ VGAME.EXE	120A:098C	vgame_model_near_clip	166	56		unread
 VGAME.EXE	120A:0815	vgame_model_xform_vertex	237	99		unread	
 VGAME.EXE	120A:0902	vgame_model_project	111	62		unread	
 VGAME.EXE	0000:F968	heap_search	123	117		unread	
-VGAME.EXE	0000:4738	vgame_effect_timers	63	48		unread	
+VGAME.EXE	0000:4738	vgame_effect_timers	63	48	2026-12-22	read	known D110
 VGAME.EXE	0000:2E7F	vgame_ratio15	90	51		unread	
 VGAME.EXE	0000:86CA	vgame_map_to_screen	79	58		unread	
 VGAME.EXE	0000:1360	vgame_map_cell_bounds	89	53		unread	
@@ -1449,7 +1449,7 @@ END.EXE	0000:15EF	end_three_args_b	24	1		unread
 SETUP.EXE	0000:0503	setup_call_if_flag	15	1		unread	
 END.EXE	0000:2023	end_call_if_flag	15	1		unread	
 END.EXE	0000:52DC	end_rand	38	23		unread	
-VGAME.EXE	0000:462E	vgame_release_count	41	27		unread	
+VGAME.EXE	0000:462E	vgame_release_count	41	27	2026-12-22	read	clean
 START.EXE	0000:9A72	start_release_buffer	42	1		unread	
 END.EXE	0000:206A	end_continue_prompt	40	30		unread	
 PLAYER.EXE	0000:05D0	player_two_calls	37	24		unread	
@@ -1539,29 +1539,29 @@ VGAME.EXE	0000:D4F5	vgame_normal_time_rate	21	15		unread
 VGAME.EXE	0000:B905	vgame_target_range	24	20		unread	
 VGAME.EXE	0000:EE2C	vgame_rnd	38	24		unread	
 VGAME.EXE	0000:D41F	vgame_engine_sound	34	26		unread	
-VGAME.EXE	0000:5021	vgame_set_element	36	25		unread	
+VGAME.EXE	0000:5021	vgame_set_element	36	25	2026-12-22	read	clean
 VGAME.EXE	0000:EF80	vgame_shl32_at	28	1		unread	
-VGAME.EXE	0000:56A9	vgame_tracked_warning	18	18		unread	
+VGAME.EXE	0000:56A9	vgame_tracked_warning	18	18	2026-12-22	read	clean
 VGAME.EXE	0000:D557	vgame_far_pair	18	19		unread	
 VGAME.EXE	0000:B91D	vgame_unit_range	22	20		unread	
 VGAME.EXE	0000:C818	vgame_vsin	25	24		unread	
 VGAME.EXE	0000:8A4F	vgame_cockpit_message	24	22		unread	
-VGAME.EXE	0000:4D45	vgame_mission_save	24	21		unread	
+VGAME.EXE	0000:4D45	vgame_mission_save	24	21	2026-12-22	read	clean
 VGAME.EXE	0000:EF9C	vgame_sar32_at	28	24		unread	
-VGAME.EXE	0000:45C5	vgame_seed_gauges	27	25		unread	
+VGAME.EXE	0000:45C5	vgame_seed_gauges	27	25	2026-12-22	read	clean
 VGAME.EXE	0000:8880	vgame_map_marker	27	24		unread	
 VGAME.EXE	0000:2E5E	vgame_matrix_from_angles	33	18		unread	
 VGAME.EXE	0000:89F7	vgame_panel_number	33	26		unread	
 VGAME.EXE	0000:87FD	vgame_map_line	34	21		unread	
 VGAME.EXE	0000:E3AC	vgame_cull	19	21		unread	
-VGAME.EXE	0000:3A3B	vgame_panel_mode_4	19	17		unread	
+VGAME.EXE	0000:3A3B	vgame_panel_mode_4	19	17	2026-12-22	read	clean
 VGAME.EXE	0000:0986	vgame_mode_setup	26	21		unread	
 VGAME.EXE	0000:0CF3	vgame_copy_from_dot	32	48		unread	
 VGAME.EXE	0000:E9F4	vgame_open_stream	38	1		unread	
 VGAME.EXE	0000:D52E	vgame_far_triple	41	32		unread	
 VGAME.EXE	0000:F1B6	vgame_release_buffer	42	39		unread	
 VGAME.EXE	0000:C89C	vgame_gauge_value	45	31		unread	
-VGAME.EXE	0000:3A0D	vgame_panel_mode_3	46	30		unread	
+VGAME.EXE	0000:3A0D	vgame_panel_mode_3	46	30	2026-12-22	read	clean
 VGAME.EXE	0000:8435	vgame_cockpit_layout	45	11		unread	
 VGAME.EXE	0000:895E	vgame_panel_text	49	1		unread	
 VGAME.EXE	114A:0280	vgame_panel_display_fill	78	29		unread	
@@ -1574,7 +1574,7 @@ VGAME.EXE	114A:03FD	vgame_panel_blit	100	38		unread
 VGAME.EXE	1058:09D8	vgame_hud_colours_init	84	22		unread	
 VGAME.EXE	1058:0A2C	vgame_hud_layout_apply	564	42		unread	
 VGAME.EXE	0000:C45C	vgame_camimage_darken	94	41		unread	
-VGAME.EXE	0000:3A4E	vgame_pause	47	33		unread	
+VGAME.EXE	0000:3A4E	vgame_pause	47	33	2026-12-22	read	clean
 VGAME.EXE	0000:8A18	vgame_panel_number_right	55	31		unread	
 VGAME.EXE	0000:881F	vgame_panel_hud_line	75	24		unread	
 VGAME.EXE	0000:898F	vgame_panel_text2	49	1		unread	
@@ -1619,9 +1619,9 @@ VGAME.EXE	130D:0271	vgame_mclip_point	108	88		unread
 VGAME.EXE	130D:04FB	vgame_mc32_bisect_both	122	51		unread	
 VGAME.EXE	1377:07E8	vgame_mpoly_run	94	60		unread	
 VGAME.EXE	1377:072B	vgame_mpoly_edge	187	108		unread	
-VGAME.EXE	0000:4A42	vgame_flight_end	120	59		unread	
-VGAME.EXE	0000:56BB	vgame_ai_alert_area	124	53		unread	
-VGAME.EXE	0000:4F2B	vgame_approach_cue	173	68	2026-12-22	read, second look due	detection pass; see detection-audit.md
+VGAME.EXE	0000:4A42	vgame_flight_end	120	59	2026-12-22	read	clean
+VGAME.EXE	0000:56BB	vgame_ai_alert_area	124	53	2026-12-22	read	clean
+VGAME.EXE	0000:4F2B	vgame_approach_cue	173	68	2026-12-22	read	clean
 VGAME.EXE	0000:D441	vgame_frame_rates	100	47		unread	
 VGAME.EXE	0000:D4A5	vgame_detail_table	80	36		unread	
 VGAME.EXE	0000:7243	vgame_seeker	149	87		unread	
@@ -1629,12 +1629,12 @@ VGAME.EXE	0000:0FBD	vgame_scene_override	74	39		unread
 VGAME.EXE	130D:0577	vgame_mc32_bisect_one	110	58		unread	
 VGAME.EXE	0000:0810	vgame_scale_by_level	97	48		unread	
 VGAME.EXE	0000:0F3D	vgame_scene_set_override	128	68		unread	
-VGAME.EXE	0000:4E0B	vgame_mission_field	64	32		unread	
-VGAME.EXE	0000:4D5D	vgame_mission_transfer	174	32	2026-12-22	read, second look due	detection pass; see detection-audit.md
-VGAME.EXE	0000:4BEC	vgame_mission_load	135	61	2026-12-22	read, second look due	detection pass; see detection-audit.md
+VGAME.EXE	0000:4E0B	vgame_mission_field	64	32	2026-12-22	read	clean
+VGAME.EXE	0000:4D5D	vgame_mission_transfer	174	32	2026-12-22	read	clean
+VGAME.EXE	0000:4BEC	vgame_mission_load	135	61	2026-12-22	read	clean
 VGAME.EXE	0000:8ED6	vgame_navgrid_project	155	70		unread	
 VGAME.EXE	120A:0008	vgame_model_matrix	198	67		unread	
-VGAME.EXE	0000:5582	vgame_detect_evaluate	295	142		unread	
+VGAME.EXE	0000:5582	vgame_detect_evaluate	295	142	2026-12-22	read	known D114/D115
 VGAME.EXE	0000:B850	vgame_scene_hit_lookup	181	97		unread	
 VGAME.EXE	0000:B991	vgame_camimage_target_model	101	54	2026-12-22	read, second look due	detection pass; see detection-audit.md
 VGAME.EXE	114A:0461	vgame_camimage_scale	83	39		unread	
@@ -1794,11 +1794,11 @@ END.EXE	0000:11B7	st4_end_box_open	136	65		unread
 END.EXE	0000:39D0	st4_end_closing_remark	369	144		unread	
 START.EXE	0000:196A	st4_start_map_marks	332	172		unread	
 END.EXE	0000:0DA3	st4_end_score_panel	223	122		unread	
-VGAME.EXE	0000:39C0	vgame_cockpit_number	77	41		unread	
-VGAME.EXE	0000:45E0	vgame_countermeasure_gauge	78	40		unread	
-VGAME.EXE	0000:4B03	vgame_cockpit_target_name	140	78	2026-12-22	read, second look due	detection pass; see detection-audit.md
-VGAME.EXE	0000:4B8F	vgame_objective_place	93	54		unread	
-VGAME.EXE	0000:4FD8	vgame_frame_lamp_timers	73	26	2026-12-22	read, second look due	detection pass; see detection-audit.md
+VGAME.EXE	0000:39C0	vgame_cockpit_number	77	41	2026-12-22	read	clean
+VGAME.EXE	0000:45E0	vgame_countermeasure_gauge	78	40	2026-12-22	read	clean
+VGAME.EXE	0000:4B03	vgame_cockpit_target_name	140	78	2026-12-22	read	clean
+VGAME.EXE	0000:4B8F	vgame_objective_place	93	54	2026-12-22	read	clean
+VGAME.EXE	0000:4FD8	vgame_frame_lamp_timers	73	26	2026-12-22	read	clean
 VGAME.EXE	0000:761A	vgame_aircraft_damage	73	45		unread	
 VGAME.EXE	0000:83E9	vgame_keys_display_refresh	76	48		unread	
 VGAME.EXE	0000:890E	vgame_display_line	80	36		unread	
@@ -1812,7 +1812,7 @@ VGAME.EXE	0000:8719	vgame_map_overlay_arc	168	92		unread
 VGAME.EXE	0000:971A	vgame_panel_ils	291	136	2026-12-22	read, second look due	detection pass; see detection-audit.md
 VGAME.EXE	0000:B171	vgame_weapon_lock_marker	269	115		unread	
 VGAME.EXE	0000:D6DD	vgame_cockpit_canopy	328	107		unread	
-VGAME.EXE	0000:4777	vgame_frame_projectiles	321	137	2026-12-22	read, second look due	detection pass; see detection-audit.md
+VGAME.EXE	0000:4777	vgame_frame_projectiles	321	137	2026-12-22	read	known D111
 VGAME.EXE	0000:B4F5	vgame_panel_marker_label	130	69		unread	
 VGAME.EXE	0000:D9A2	vgame_compose_camera	69	39		unread	
 VGAME.EXE	0000:889B	vgame_cockpit_lamp	115	55		unread	
@@ -1828,7 +1828,7 @@ VGAME.EXE	11ED:0078	vgame_lzw_table_reset	54	29		unread
 VGAME.EXE	0000:78FD	vgame_scene_obstacle_probe	49	37		unread	
 VGAME.EXE	1039:011A	vgame_scene_detail_level	54	40		unread	
 VGAME.EXE	120A:04C9	vgame_model_vertex_camera	44	25		unread	
-VGAME.EXE	0000:4E5F	vgame_frame_palette_cycle	204	112		unread	
+VGAME.EXE	0000:4E5F	vgame_frame_palette_cycle	204	112	2026-12-22	read	clean
 VGAME.EXE	0000:C5B2	vgame_camimage_near_effects	200	102		unread	
 VGAME.EXE	0000:C4BA	vgame_camimage_aircraft_glint	248	124		unread	
 VGAME.EXE	120A:043C	vgame_model_vertex_world	141	45		unread	
@@ -1862,7 +1862,7 @@ VGAME.EXE	0000:F122	vgame_filbuf	148	112		unread
 VGAME.EXE	0000:F1E0	vgame_openfile	227	132		unread	
 VGAME.EXE	0000:0C38	vgame_load_terrain	165	57		unread	
 VGAME.EXE	0000:E946	vgame_fclose	173	99		unread	
-VGAME.EXE	0000:4C73	vgame_objective_kinds	210	100	2026-12-22	read, second look due	detection pass; see detection-audit.md
+VGAME.EXE	0000:4C73	vgame_objective_kinds	210	100	2026-12-22	read	clean
 VGAME.EXE	114A:033C	vgame_panel_balance_bar	113	57		unread	
 VGAME.EXE	120A:0317	vgame_model_parts_setup	291	125		unread	
 VGAME.EXE	120A:06B5	vgame_model_vertices	350	125		unread	
@@ -1904,7 +1904,7 @@ VGAME.EXE	11ED:0030	vgame_pic_decoder_init	72	67		unread
 VGAME.EXE	11ED:0006	vgame_pic_decode_row	42	24		unread	
 VGAME.EXE	0000:D667	vgame_cockpit_gauge_text	118	55		unread	
 VGAME.EXE	0000:81E8	vgame_mfd_left_select	117	72		unread	
-VGAME.EXE	0000:3A7D	vgame_cockpit_redraw	92	53		unread	
+VGAME.EXE	0000:3A7D	vgame_cockpit_redraw	92	53	2026-12-22	read	clean
 VGAME.EXE	0000:B27E	vgame_seeker_lamp_cross	188	66		unread	
 VGAME.EXE	0000:B33A	vgame_seeker_lamp_bracket	251	87		unread	
 VGAME.EXE	1452:07B7	vgame_read_dac	36	39		unread	
@@ -2104,7 +2104,7 @@ SETUP.EXE	0000:179E	setup_srand		14		unread
 SETUP.EXE	0000:194E	setup_ldiv_assign		25		unread	
 SETUP.EXE	0237:0127	setup_copy_14_words_to_df4		25		unread	
 VGAME.EXE	0000:1BB3	vgame_int_set_2624_ff		4		unread	
-VGAME.EXE	0000:5737	vgame_ai_engage_target		130	2026-12-22	read, second look due	detection pass; see detection-audit.md
+VGAME.EXE	0000:5737	vgame_ai_engage_target		130	2026-12-22	read	known (detection-audit: SA-14 never fire)
 VGAME.EXE	0FB2:02B4	vgame_span_fill_solid		4		unread	
 VGAME.EXE	104E:0016	vgame_104e_fixmul		14		unread	
 VGAME.EXE	104E:0025	vgame_104e_div256_clamped		46		unread	
