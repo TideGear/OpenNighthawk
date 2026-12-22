@@ -54,8 +54,46 @@ static void fixture(int shared, int ordered)
     put(ds, 0x7C72, (uint16_t)-2, 2); put(ds, 0x7CA2, 16384, 2);
 }
 
+static int check_ground_height(void)
+{
+    /* R122: use one horizontal triangle for both placements. The walker still
+     * holds the level-1 eye height while native picks supply their own origin. */
+    fixture(0, 0);
+    put(ds, 0x49B0, 20024, 2);
+    for (unsigned i = 0; i < 3; i++) put(ds, 0x7B28 + 8 * i, 32767, 2);
+    put(bank, 0x100, 32769, 2);
+    unsigned at = 0x200;
+    w(&at, 65535); w(&at, 1); w(&at, 3); w(&at, 0);
+    for (int i = 0; i < 3; i++) {
+        w(&at, i == 1 ? 32 : 0); w(&at, 0); w(&at, i == 2 ? 32 : 0);
+    }
+    w(&at, 3);
+    for (unsigned i = 0; i < 3; i++) { b(&at, i); b(&at, (i + 1) % 3); }
+    b(&at, 3); b(&at, 0); b(&at, 1); b(&at, 2); b(&at, 2); b(&at, 255);
+
+    remaster_scene *s = remaster_scene_new();
+    remaster_frame f = { 0 };
+    CHECK(s);
+    static const struct { int16_t eye, offset; int ground; } cases[] = {
+        { 20024, -20024, 1 }, { 5006, -5006, 1 }, { 1252, -1252, 1 }, { 313, -313, 1 },
+        { 313, -185, 0 }, { 2, 126, 0 }, { 1252, -228, 0 }, { 1252, -1251, 0 }
+    };
+    for (unsigned i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+        const int16_t pos[3] = { 0, cases[i].offset, 12 };
+        remaster_frame_clear(&f);
+        CHECK(remaster_scene_add_at(s, ds, bank, 0, pos, cases[i].eye, &f) == 1);
+        CHECK(f.n == 1 && f.prim[0].kind == SCENE_POLYGON);
+        CHECK(f.prim[0].flat == cases[i].ground);
+        CHECK(!!(f.prim[0].owner & 0x800u) == cases[i].ground);
+    }
+    remaster_frame_free(&f);
+    remaster_scene_free(s);
+    return 0;
+}
+
 int main(void)
 {
+    CHECK(check_ground_height() == 0);
     /* R106 leaves the game's masks intact, including coarse sea.
      * Extra native and deferred copies must use the same rule. */
     remaster_prim coast = {0};
