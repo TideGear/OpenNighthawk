@@ -64,23 +64,25 @@ Already logged and fixed before this audit: Q13a (no sensor, stale range and bea
 | Tu-95 has no radar although the manual lists one | Data mismatch in every version |
 | Airbases store an aircraft type in the radar-awareness word | No stock airbase has a radar type |
 | A second MiG-23 entry with no sensor | Never placed: `3ADA` always writes type 10 |
-| IL-76 carrying AA-10 missiles (Central Europe, North Cape) | Data oddity. No launch shown |
+| IL-76 carrying AA-10 missiles (Central Europe, North Cape) | Data oddity, but the code would fire them: see below |
 
 ## Leads settled later
 
 - Fuel does not burn at zero throttle, even with a leak: D142.
 - No camera for a missile in slot 8: D155.
 - Wreck marker (`C18F`) on an air target: cleared, the picture does not change.
-- "Secondary Target" caption (`AA22`): D145. "Drop supplies now": D146.
+- "Secondary Target" caption (`AA22`): D145, which cannot happen in play. "Drop supplies now": D146.
 - The landing message repeats every 16 frames while stopped. It is logged only once (`7594`), so only the message repeats.
 - START's target choice (`4C50`) can pick a SAM site or an empty entry. It only sets where an AI aircraft first flies, so it does no harm.
   The special target of mission types 6 and 7 (`49B3`-`4A0B`) would be stale only if no site qualified. Read, not run.
+- D111's zeroed pointers can remove mountains and draw sea as land. See D111.
+- An IL-76 can fire. A flying fighter given the IL-76's sensor and AA-10 missile launched after 15.2 seconds at 800 cells, against
+  15.3 for an ordinary fighter, with exposure and awareness staged high. An IL-76 itself was not made to fire. The earlier "no
+  launch" result had no working control and is withdrawn.
 
 ## Not checked
 
-- What D111's zeroed pointers look like close to the affected objects.
-- Whether the IL-76 can fire. The two staged positions tried gave no launch.
-- The Mac versions beyond the addresses compared.
+- The Mac versions beyond the addresses compared. This affects judging intent, not whether a fault is real.
 - How often any staged fault happens to real players.
 
 The rest of the game's code is covered in [gameplay-audit.md](gameplay-audit.md). Reading every routine does not prove that no other bug

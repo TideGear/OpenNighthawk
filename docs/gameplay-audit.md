@@ -7,6 +7,11 @@ The earlier detection work is in [detection-audit.md](detection-audit.md).
 **Coverage: complete on 22 December.** All 2,600 entries of the matched table are marked read in [code-read.tsv](code-read.tsv). Reading was
 shared among several readers. Every candidate was traced again in `matched.c`, then tested where a test was possible.
 
+**Double check, also 22 December.** The owner asked for the gaps to be checked again. About 80 routines marked clean were read again from
+the original instructions: VGAME damage, hits, objectives, aircraft behaviour, landing aids and displays; START mission set-up, targets,
+arming and roster; and all of END's remaining logic. That gave D157 and D158, and testing the untested leads gave D159 and D160. D145
+turned out to be unreachable. Clean drawing, library and helper routines were not read a second time.
+
 **Order:** VGAME, END, START, the small programs, then the sound drivers.
 
 ## Cleared leads
@@ -21,8 +26,12 @@ shared among several readers. Every candidate was traced again in `matched.c`, t
 | The debriefing's clock, replay and handover code (END `0010`-`206A`) | Read, nothing new. A full event log still ends properly |
 | SETUP, MPS_LOGO, DSWAP, MGRAPHIC: other faults found by reading | In routines nothing calls, or without visible effect |
 | A missile might destroy a second aircraft beside its kill (`6F87`-`6FC5`) | No. The second aircraft survived at gaps of 1, 6, 12 and 30 cells |
-| A designated building held in record 0 might jump to the next thing hit (`B850`) | Not for bombs: four different unlisted buildings hit, record 0 did not move. The gun is under "Not tested" |
+| A designated building held in record 0 might jump to the next thing hit (`B850`) | Not for bombs: four different unlisted buildings hit, record 0 did not move. The gun does move it (D159) |
 | The title music might leave MT-32 notes stuck | Not in the recorded MIDI. The landing music does (D153) |
+| ISOUND warning cut short after a tune (`019C:04DF`) | No. The tunes and the warnings that could collide belong to different programs, and the driver is reset between programs |
+| Service ribbons might be given in the wrong order | No. All four tiers are right |
+| The home-risk sum might overflow | No. It cannot reach the limit |
+| START and END timer handlers might differ from VGAME's | No. Compared instruction by instruction, identical apart from addresses |
 | Wreck marker on an air target (`C18F`) | No. The picture was the same with the ground target dead or alive (2 flights) |
 
 ## Real in the code, too small to matter
@@ -42,13 +51,11 @@ shared among several readers. Every candidate was traced again in `matched.c`, t
 
 | Lead | Reason |
 |---|---|
-| Record 0 jumping after a gun hit (`A135`) | The staged gun runs recorded no ground hit, so they show nothing either way |
-| Error exits that leave the timer or Ctrl+Break hooked (END `41CA`, `3F62`, START `8230`, SETUP, DSWAP `0754`, PLAYER `1476`, MPS_LOGO `0006:0072`) | Needs a program that has already failed, such as a missing file |
-| MPS_LOGO waiting for ever when AdLib is not found, and with `LABSLOGO` missing | Needs broken hardware or files |
+| Error exits other than the two in D160 (END `41CA`, `3F62`, SETUP, DSWAP `0754`, PLAYER `1476`) | Each needs its own failure. Ctrl+Break showed no fault in the cases run |
+| MPS_LOGO waiting for ever when AdLib is not found | The test machine always has an AdLib |
 | PLAYER: buffer wrap (`03FE`, `0738`), read errors ignored (`0B84`), a position read between its two halves (`0244`) | Needs a disk slower than the film, or an interrupt on one exact instruction |
 | PLAYER leaving half an arrow key for the next program (`0696`) | Read only. The effect would be one stray character |
 | F117.COM's error digit | Needs a DOS error while starting a program |
-| ISOUND warning cut short after a tune (`019C:04DF`) | Not traced whether the game ever plays a warning after such a tune has ended |
 | ASOUND.LOG delays cut to 8 bits on fast machines (`00FE`) | The effect depends on a real AdLib card's timing |
 | Sound Blaster speech one byte too long at a 64K boundary (`1BF0`) | At most one click, and only if the buffer crosses a boundary |
 | RSOUND engine update race and engine volume from the caller (`124C`, `1098`, `1280`) | Needs an interrupt between two exact instructions. The volume lead was only read |
@@ -57,6 +64,14 @@ shared among several readers. Every candidate was traced again in `matched.c`, t
 ## Code outside `matched.c`
 
 - The keyboard handler (`1132:006C`) and timer handler (`1C9B`) of VGAME were read. The first gave D136.
-- The START and END timer handlers (`8D0B`, `4BEF`) were judged to be copies of VGAME's and not read separately.
-- Most of the other 2,121 entries in the reference table are pieces of routines already read, C start-up code, or drawing for other
-  video modes that this release does not reach.
+- The START and END timer handlers (`8D0B`, `4BEF`) match VGAME's.
+- The other 2,121 entries in the reference table were sorted by script. About 41.6 KB lies inside bodies already read. About 16.7 KB has
+  no address in `matched.c`, of which 9.3 KB is not C library.
+- The game-logic pieces of that 9.3 KB in VGAME, START and END were read, with nothing new. The rest is mostly drawing for other video
+  modes and one-line jumps. The leftovers in the small programs and drivers were not each read.
+
+## Game data
+
+- Weapon ranges and types agree with the manual wherever its scan is legible. The effectiveness table could only be compared in part.
+- All nine world files were parsed: no position out of range, no duplicate site, and every aircraft type exists.
+- Two sites (Central Europe 20, North Cape 18) use radar 21, a long-range warning radar that `528D` deliberately keeps from launching.

@@ -82,7 +82,7 @@ Status values:
 | D108 | Confirmed | PG.3DT | A Persian Gulf bridge's north ramp runs into the corner building of the pad at its end (96 places) | `--fix D108` |
 | D109 | Probable | ME.3DT | Ten copies of a desert patch float above the clouds | `--fix D109` |
 | D110 | Confirmed | VGAME | Expired flares and chaff still draw missiles; one running marker freezes the timers of the others | none yet |
-| D111 | Confirmed | VGAME | After frame 32,768 aircraft other than slot 0 stop scanning, and the gun code zeroes 15 map pointers | none yet |
+| D111 | Confirmed | VGAME | After frame 32,768 aircraft other than slot 0 stop scanning, and the gun code zeroes 15 map pointers, so mountains and sea can be drawn wrongly | none yet |
 | D112 | Confirmed | VGAME | The tail-only rule is applied to second-generation infrared missiles instead of the first generation | none yet |
 | D113 | Confirmed | VGAME | The Lockheed gear-down signature penalty vanishes when any unrelated switch is on | none yet |
 | D114 | Confirmed | VGAME | An exact half-turn has no absolute value, so a target exactly behind passes angle checks | none yet |
@@ -116,7 +116,7 @@ Status values:
 | D142 | Confirmed (staged) | VGAME | Closing the throttle stops a fuel leak | none yet |
 | D143 | Confirmed (staged) | VGAME | The fuel bar on the waypoint display is full when the jet is nearly out of fuel at low speed | none yet |
 | D144 | Confirmed (staged) | VGAME | The free-fall bomb bracket jumps to full width when the bank passes 45 degrees | none yet |
-| D145 | Confirmed (staged) | VGAME | The target camera can caption a ground site "Secondary Target" when the secondary target is an aircraft | none yet |
+| D145 | Latent: cannot happen in play | VGAME | The target camera could caption a ground site "Secondary Target" when the secondary target is an aircraft | none yet |
 | D146 | Confirmed (staged) | VGAME | "Drop supplies now" looks only at the first weapon station and not at what it holds | none yet |
 | D147 | Confirmed (staged) | VGAME, END | A flight long enough to fill the event log can end with a negative score that earns the Medal of Honor | none yet |
 | D148 | Confirmed (staged) | END | A Purple Heart is never announced when the flight also earns a medal for points | none yet |
@@ -125,9 +125,13 @@ Status values:
 | D151 | Confirmed (staged) | START | The last target box on the briefing map ignores clicks | none yet |
 | D152 | Confirmed | RSOUND | One MT-32 sound sends pitch-bend bytes above the MIDI limit | none yet |
 | D153 | Confirmed | RSOUND | The MT-32 music after a landing leaves notes sounding | none yet |
-| D154 | Confirmed (code) | ASOUND | AdLib crash and explosion sounds never vary | none yet |
+| D154 | Confirmed | ASOUND | AdLib crash and explosion sounds never vary | none yet |
 | D155 | Confirmed (staged) | VGAME | The fourth Maverick in flight gets no missile camera | none yet |
-| D156 | Confirmed (code) | START | The aircraft identification quiz can leave out the right answer | none yet |
+| D156 | Confirmed | START | The aircraft identification quiz can leave out the right answer | none yet |
+| D157 | Confirmed (staged) | END | A Purple Heart is not announced when the same flight brings a promotion | none yet |
+| D158 | Confirmed (staged) | VGAME | The waypoint display shows times past 24:00 after midnight | none yet |
+| D159 | Confirmed (staged) | VGAME | A cannon hit moves the marker of a designated unlisted building to whatever the shell hit | none yet |
+| D160 | Confirmed (staged) | MPS_LOGO, START | A program that stops because a file is missing leaves the timer interrupt pointing into itself | none yet |
 | Q7 | Confirmed | VGAME | Zoomed views use the frustum limit instead of object distance for detail and far clipping | `--fix Q7` |
 | Q11 | Retired (1 Nov 2026): not a defect | VGAME | Model range checks keep the low word of 32-bit offsets; the original relies on it for the two jets parked beside the Siconella tower | - (see Closed) |
 | Q12 | Confirmed | VGAME | The cannon's ground test is called with no argument and reads a stale stack word instead of the unit hit | `--fix Q12` |
@@ -897,8 +901,9 @@ negative after about 32 to 36 minutes and stays so for another 36.
 - **Map pointers zeroed.** `47D6`-`47E0` picks a tracer slot by the remainder, and `48A5` clears that slot on odd frames even
   when the gun is idle. A negative slot lies before the table, so 15 object-list pointers of map levels 2 to 4 become 0. Seen
   in four replays within about 360-740 frames of the jump, never in the +0 and +16,384 controls. MicroProse aircraft only.
-  **Visible effect so far: small.** With the same flight and frame, clearing the pointers changed 22 pixels of distant dots in
-  one flight and none in another. Views close to the affected objects are untested.
+  **Visible effect: large near some places.** One flight, one instant, pointers intact and then cleared, with no difference
+  between repeats: in `cargo` distant mountains vanished and sea was drawn as land, up to 10,125 of the 30,400 pixels of the
+  outside view. In `strike` the most was about 350. An earlier note here called the effect small, from distant views only.
 - **Other uses.** Fuel (`2519`) divides unsigned, ground scheduling (`50D8`) uses bits the sign does not change, and
   `435D` tests only for zero. The radio-beacon label (`B012`) also takes a signed remainder, so its margin turns negative
   (code only, cosmetic). Both Macs share the scan fault; Mac 2.1.0 also has the tracer divide.
@@ -1087,17 +1092,17 @@ negative after about 32 to 36 minutes and stays so for another 36.
 ### D137. The world screen saves the old choices
 
 - **What happens.** The choices go to the pilot's live record. The save on leaving the screen (`5DF8`-`5E01`, `7272`) writes the roster table, which has not been updated from it. They reach the file at the next START after a flight, or through the roster and options screens. Quitting first loses them.
-- **Evidence.** Recorded `korea_release_eject`: live record 8, 1, 1 on leaving START, table and `ROSTER.FIL` still 0, 2, 3. The loss on quitting is read from the code (`7676`), not run.
+- **Evidence.** Recorded `korea_release_eject`: live record 8, 1, 1 on leaving START, table and `ROSTER.FIL` still 0, 2, 3. The loss was then run: 8, 2, 3 chosen, quit after leaving the world screen, file still 0, 2, 3.
 
 ### D138. A joystick that stops answering kills START
 
 - **What happens.** A read that times out gives FFFFh. START (`84B1`-`84E4`) and END (`441D`-`4450`) compare it as signed, take it as below centre and overflow a division. VGAME compares unsigned and reads full deflection.
-- **Evidence.** Calibrated joystick unplugged 3 seconds into START: START ended at once and the launcher went straight to VGAME. Left plugged in: START ran on. END's copy was read, not run.
+- **Evidence.** Calibrated joystick unplugged 3 seconds into START: START ended at once and the launcher went straight to VGAME. Left plugged in: START ran on. END's menu gave the same result.
 
 ### D139. START and END crash on monochrome VGA
 
 - **What happens.** With bit 1 of 0040:0089 set, the palette routine takes a grey path that returns without restoring BP (START `8424`, END `4390`), so it returns to a wrong address. The VGAME and PLAYER copies are right.
-- **Evidence.** Bit set when START loaded: invalid instruction in START. Bit clear: normal. A VGA BIOS sets it for a monochrome monitor. END's copy was read, not run.
+- **Evidence.** Bit set when START loaded: invalid instruction in START. Bit clear: normal. A VGA BIOS sets it for a monochrome monitor. END crashed the same way (`197A:7749`).
 
 ### D140. Unauthorised ground targets go unreported
 
@@ -1122,12 +1127,13 @@ negative after about 32 to 36 minutes and stays so for another 36.
 ### D144. The bomb bracket is wrong in a steep bank
 
 - **What happens.** Above 45 degrees the impact point is not worked out (`AD7D`-`AD86`), but the bracket width (`AEA5`-`AED5`) still uses it and reads leftover stack values.
-- **Evidence.** Same place, speed and pitch: 44 degrees gave a narrow bracket, 51 degrees the full width. Two and three approaches agreed.
+- **Evidence.** Same place, speed and pitch: 44 degrees gave a narrow bracket, 51 degrees the full width. Two and three approaches agreed. The bank was set in memory, not flown.
 
 ### D145. "Secondary Target" can name the wrong thing
 
 - **What happens.** The caption compares the site number with the objective's target number. The primary arm first checks that the objective is not an aircraft (`AA00`). The secondary arm (`AA22`) does not, so an aircraft and a site with the same number match.
 - **Evidence.** Objective set to aircraft 1 with site 1 on camera: captioned as secondary, not captioned as primary. With a ground objective both captions were right.
+- **Cannot happen in play (22 Dec double check).** START rejects a secondary objective of kinds 5 to 8 and swaps the two so that an aircraft is always the primary (`484B`-`4858`). Every aircraft kind in its table (`11DE`) is 5 to 8. The test above forced a state START never makes. No fix needed.
 
 ### D146. The supply message checks the wrong thing
 
@@ -1172,7 +1178,7 @@ negative after about 32 to 36 minutes and stays so for another 36.
 ### D154. AdLib explosions always sound the same
 
 - **What happens.** `01B6:0876` and `085F` choose a variation from BX, which always holds the caller's value, so the same entry is used each time. The Roland versions use a random number.
-- **Evidence.** Read from the code, not measured by ear or recording.
+- **Evidence.** The dispatcher (`0B98`-`0BAD`) sets BX to twice the sound number just before the call, for sounds 4 and 5, so the same entry is certain. Not recorded.
 
 ### D155. The fourth missile has no camera view
 
@@ -1182,9 +1188,29 @@ negative after about 32 to 36 minutes and stays so for another 36.
 ### D156. The quiz can leave out the right answer
 
 - **What happens.** The list drops two of 20 names. If those two are neighbours, only one is skipped (`057E`) and the list ends before the last name. If that name is the answer, it cannot be picked.
-- **Evidence.** Read from the code: about 1 quiz in 200. The quiz is off in this release and appears only with `--fix QUIZ`.
+- **Evidence.** The list code was run for every case: the answer was missing in 36 of 6,840 (0.53%, about 1 quiz in 190). The quiz is off in this release and appears only with `--fix QUIZ`.
 
-D110 to D156 come from the [detection audit](detection-audit.md) and the [gameplay audit](gameplay-audit.md). The first also lists suspected bugs, cleared leads and what is
+### D157. A promotion hides the Purple Heart
+
+- **What happens.** After a promotion, the end of `2A01` clears the award to show (`643A`) if it is the Purple Heart. The debriefing calls it (`22DA`) before announcing awards (`2703`). The medal is still recorded for the pilot. A points medal hides it too (D148).
+- **Evidence.** Wounds staged with a promotion: only the promotion page. The same wounds without one: the Purple Heart page appeared.
+
+### D158. The waypoint clock runs past midnight
+
+- **What happens.** `92CD`-`9319` adds the flight time to the start time and never wraps at 24 hours.
+- **Evidence.** Night flight with the clock set to 6.5 hours: TIME read 24:47 and arrival times ran to 26:03. The same flight at 4 hours and a day flight were right. Night flights start between about 18:00 and 20:08, so the time needs roughly 4 to 6 hours of mission time. Arrival times get there sooner.
+
+### D159. A gun hit moves the designated target
+
+- **What happens.** A designated building that is not a listed site is held in record 0. A shell's ground hit (`A135`) calls `B850`, which writes the building it hit into the same record.
+- **Evidence.** Three of three staged runs: record 0 moved to the building the shell hit. Four bomb hits on other buildings did not move it.
+
+### D160. A missing file leaves the timer hooked
+
+- **What happens.** The error exit does not put INT 8 back, so the timer calls memory that the next program may overwrite.
+- **Evidence.** `LABSLOGO.SS` removed: after MPS_LOGO ended, INT 8 still pointed into it while F117.COM and START ran. `KO.WLD` removed: INT 8 still pointed into START while VGAME ran. An intact copy, and copies without `PALETTES.PAL`, `MEDALS.PIC` or `TASS.PIC`, were normal. Only a damaged installation can meet it.
+
+D110 to D160 come from the [detection audit](detection-audit.md) and the [gameplay audit](gameplay-audit.md). The first also lists suspected bugs, cleared leads and what is
 still unchecked. No fix is built or approved for any of them.
 
 ### D36. Later MT-32s play no engine sound (reported)

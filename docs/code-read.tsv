@@ -1102,7 +1102,7 @@ VGAME.EXE	0000:ED10	vgame_interrupt_call	148	75	2026-12-22	read	clean
 END.EXE	0000:0A98	end_draw_event_caption	102	328	2026-12-22	read	clean
 PLAYER.EXE	0000:0D0C	player_load_palette	164	77	2026-12-22	read	clean
 VGAME.EXE	0000:4657	vgame_release_place	225	121	2026-12-22	read	candidate
-END.EXE	0000:2A01	end_promotion_announce	249	96	2026-12-22	read	clean
+END.EXE	0000:2A01	end_promotion_announce	249	96	2026-12-22	read	candidate
 END.EXE	0000:34EA	end_debrief_score_step	407	1	2026-12-22	read	clean
 END.EXE	0000:5987	end_format_integer	251	169	2026-12-22	read	clean
 END.EXE	0000:372F	end_landing_fade_rates	338	156	2026-12-22	read	clean
@@ -1640,7 +1640,7 @@ VGAME.EXE	0000:B991	vgame_camimage_target_model	101	54	2026-12-22	read	clean
 VGAME.EXE	114A:0461	vgame_camimage_scale	83	39	2026-12-22	read	clean
 VGAME.EXE	0000:0871	vgame_scene_cell_index	276	100	2026-12-22	read	clean
 VGAME.EXE	0000:93B2	vgame_clock_field	55	39	2026-12-22	read	clean
-VGAME.EXE	0000:92CD	vgame_nav_time	104	1	2026-12-22	read	clean
+VGAME.EXE	0000:92CD	vgame_nav_time	104	1	2026-12-22	read	candidate
 VGAME.EXE	0000:9335	vgame_panel_deadline	125	1	2026-12-22	read	clean
 START.EXE	0000:5413	start_dist	83	49	2026-12-22	read	clean
 START.EXE	0000:7C05	start_level_scale	81	43	2026-12-22	read	clean
