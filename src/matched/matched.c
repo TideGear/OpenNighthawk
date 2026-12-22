@@ -31663,8 +31663,8 @@ static int p2fv_calibrate_frame(machine_t *m)
 
 /* VGAME 1039:0000, palette_build, far: the palette for the view. Unless
  * [0D47] is 2, six 48-byte colour bands are copied into place (1F4A..203A
- * to 179A..1E2A); then the 768-byte base palette for the time of day
- * ([43DC]) and the cockpit's presence ([368A]) - 1C4A, 194A or 164A - goes
+ * to 179A..1E2A); then the 768-byte base palette selected by the Alt-N override
+ * ([43DC]) and day/night selection ([368A]) - 1C4A, 194A or 164A - goes
  * to 104A and to the DAC (14C2:0000, 256 colours from 0), and with the
  * cockpit shown ([368C]) its own colours (1039:009D). ES = DS; SI and DI
  * kept. Each copy checks the room before its REP. */
