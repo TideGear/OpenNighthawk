@@ -20,6 +20,8 @@ above parked jets, gate `d106`), D108 (PG bridge pad), R117. Static audit `priva
 - R122 pushed f2a70f92. Ground requires level polygons and position[1] == -eye_height. Walker DS:49B0,
   far pick oz (20,024 / 5,006 / 1,252 / 313 measured). Gate r122dec22 PASS. Rerun 63/63 exact against
   fresh interpreter runs (tmp/r122base22/runs; November baselines stale, rechecked tmp/r122rerun22 logs).
+  Regression 4bae5c02 checks flat and owner bit 800h at all four scales, including cloud and patch offsets.
+  presentation_remaster_scene and presentation_remaster_raster passed. ONTests executable and DXIL verified.
   ME above, inside, below vs Enhanced 1x, Sigonella unchanged. ONShots/20261221-181237-R122-*-before-after.png.
   Keep R122 open for owner. Use side-by-side pictures. Clouds LB 13h, PG/ME 15h, two scenery plates at
   8192/10240, palette fade, no gameplay effect. R121 follow-up 30a83a85: fixed both rear rail highlights
