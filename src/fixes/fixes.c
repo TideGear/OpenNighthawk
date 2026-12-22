@@ -581,12 +581,10 @@ static int fix_d8_clamp(machine_t *m)
     return 1;
 }
 
-/* D6, "stealth mountains". VGAME's detection (0x5582) multiplies range, bias and the cover of the
- * player's own 2,048-unit sector, cover = [0xB1A0 + (x >> 11) + ((y >> 11) << 4)] & 0x0C. Twenty sectors
- * of the shipped worlds (12 in CE, 7 in NC, 1 in CU) have cover 0, so nothing can ever detect the player in
- * them, from any bearing: flat ground, no base or carrier among them. Not proven a defect (docs/bugs.md D6);
- * with the fix a cover of 0 reads as the lowest nonzero value, 4, so those sectors are no better than any
- * other. The two instructions at 0x55EB (the load and the AND) are replaced. */
+/* D6. VGAME 5582 multiplies by the player's sector exposure:
+ * [B1A0 + (x >> 11) + ((y >> 11) << 4)] & 0x0C. Seventeen of the twenty
+ * zero sectors contain mountain placements. Intent is uncertain (docs/bugs.md).
+ * Substitute 4 for zero at the load and AND at 55EB. */
 static F117_TLS int d6_logged;
 static int fix_d6_cover(machine_t *m)
 {
@@ -595,7 +593,7 @@ static int fix_d6_cover(machine_t *m)
     if (seg_read16(c, c->seg[S_DS], off) & 0x0C) return 0;       /* any other sector: the original's load and AND */
     if (!d6_logged) {
         d6_logged = 1;
-        dos_log(m, "[fix D6] cover 0 read as 4 @%llu (sector byte at DS:%04X)\n", (unsigned long long)c->icount, off);
+        dos_log(m, "[fix D6] exposure 0 read as 4 @%llu (sector byte at DS:%04X)\n", (unsigned long long)c->icount, off);
     }
     c->op_cs = c->seg[S_CS];
     c->op_ip = c->ip;
@@ -1218,7 +1216,7 @@ static const recomp_override OVERRIDES[] = {
     { "D12", "END.EXE", END_47304, 0x0000, 0x0443, fix_d12_best, "END's best-rating compare, signed" },
     { "D12", "END.EXE", END_47304, 0x0000, 0x0450, fix_d12_total, "END's rating total, sign-extended" },
     { "D8", "VGAME.EXE", VGAME_47304, 0x0000, 0x6C0F, fix_d8_clamp, "the laser-guided bomb's pitch clamp, skipped" },
-    { "D6", "VGAME.EXE", VGAME_47304, 0x0000, 0x55EB, fix_d6_cover, "detection: a sector cover of 0 reads as 4" },
+    { "D6", "VGAME.EXE", VGAME_47304, 0x0000, 0x55EB, fix_d6_cover, "detection: a sector exposure of 0 reads as 4" },
     { "D3", "SETUP.EXE", SETUP_47304, 0x0000, 0x042D, fix_d3_keypad, "the sound question: a keypad digit, not a quit" },
 };
 
@@ -1293,7 +1291,7 @@ static const struct { const char *id, *what; } FIXES[] = {
     { "D34", "the destroyed-object table keeps records past 30 without overwriting" },
     { "D8", "the laser-guided bomb's guidance can flatten its dive: the 11.25-degree pitch clamp is skipped" },
     { "D3", "keypad digits answer SETUP's sound question with NumLock off, instead of quitting to DOS" },
-    { "D6", "no terrain sector hides the player completely: a detection cover of 0 reads as the lowest nonzero cover" },
+    { "D6", "raise zero terrain exposure to 4 in twenty sectors" },
     { "SEA", "close the green seam in Vietnam's open water" },
     { "D108", "a Persian Gulf bridge's north ramp ends beside the pad at its end instead of inside the pad's corner building (96 places)" },
     { "D109", "OPTION (off unless named): lower ten floating Middle East desert patches to the ground" },

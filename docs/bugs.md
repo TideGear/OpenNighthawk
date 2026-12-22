@@ -9,7 +9,7 @@ recompiled code is the original's machine code translated instruction for
 instruction, so it does what the original did, defects included. That is
 what 1:1 parity means. Fixes are switchable patches layered on top (see
 [How a fix attaches](#how-a-fix-attaches)). The app's normal play enables all
-39 fixes (40 registered including the `QUIZ` option, Q11 retired), including the D1REAL timing and D1PROX
+39 fixes (41 registered including the `QUIZ` and `D109` options, Q11 retired), including the D1REAL timing and D1PROX
 balance choices (owner's decision, 17 October 2026). In the app,
 `--fixes original` turns them all off and `--fixes recommended` restores the
 set; `--fix none` clears it and a following `--fix ID` selects a subset;
@@ -66,7 +66,7 @@ Status values:
 | D3 | Confirmed | SETUP | A keypad digit with NumLock off quits to DOS from the sound screen | `--fix D3` |
 | D4 | Confirmed | START + .WLD | Secret-airstrip missions disabled in Libya, North Cape, Middle East | `--fix D4` |
 | D5 | Confirmed | VGAME | Supply drops never award credit (despite the 473.04 note) | `--fix D5` |
-| D6 | Confirmed | world data + VGAME | "Stealth mountains": 20 terrain sectors where nothing can detect you | `--fix D6` |
+| D6 | Intent uncertain | world data + VGAME | Twenty sectors give zero sensor strength | `--fix D6` |
 | D7 | Explained | VGAME (via D8) | Strike training seems not to complete: the bomb only hits from an 80-150 unit release | `--fix D8` |
 | D8 | Confirmed | VGAME | Laser-guided bomb pitch clamped at -11.25 degrees | `--fix D8` |
 | D10 | Closed: Mac only | Macintosh | Mountain-collision stack corruption; no DOS equivalent established | - |
@@ -457,34 +457,51 @@ Status values:
 
 ### D6. "Stealth mountains"
 
-- **What happens.** Detection quality is cover x bias x range term, where
-  cover = `[0xB1A0 + sector] & 0x0C`. Twenty sectors have cover 0 (12 in
-  CE.WLD, 7 in NC.WLD, 1 in CU.WLD), so no sensor can ever detect the player
-  there. Whether these are what players called "stealth mountains", and what
-  473.04 changed about them, is not established.
-- **Evidence leaning towards a defect** (Reimp, 3 October 2026): the cover
-  lookup reads the *player's* position (the same `[0xC0D0]`/`[0xC0DE]` the
-  function uses for range), so the effect is the same against every sensor
-  from every bearing, unlike terrain masking, which is directional; every
-  object placed in the 20 cells has `z = 0` and 5 cells have none, so they
-  are flat, not mountains; none overlaps a friendly base or carrier; 15 of
-  the 20 share their ground pattern with unmasked cells; the manual and the
-  three theatres' briefings name no radar gap. The mechanism is measured,
-  the cause is not proven.
-- **Where.** VGAME `0x5582` (detection), `0x55B8`, `0x55CB`/`0x55E8` (the
-  player's sector), `0x55EB`, `0x5654`.
-- **In this recompilation.** Reproduced exactly: it is the game's own
-  arithmetic on the shipped world data.
-- **Fix available: `--fix D6`** (in the normal-play set, although the cells
-  are not proven a defect). An override at `0x55EB`
-  replaces the load and the AND: a sector whose cover bits are 0 reads as 4,
-  the lowest nonzero cover; every other sector runs the original's two
-  instructions. `tools/d6_check.py` finds Central Europe's 12 cover-0
-  sectors in the table VGAME holds, makes the player's own sector one, and
-  requires the fixed run to log `[fix D6] cover 0 read as 4` and the plain
-  run to log nothing.
-- **Detail.** Reimp catalogue:679-752, at Reimp commit `9e0716dc` (the
-  3 October addendum is later than `cfb8cec9`).
+**Effect.** DOS 2.0 (473.04) VGAME `5582` uses the player's sector, indexed by
+`(x >> 11) + 16 * (y >> 11)`. At `55EB` it loads the byte at DS:B1A0 plus that
+index and masks it with 0Ch. The resulting **exposure** (0, 4, 8 or 12) multiplies
+the range and sensor terms. Zero makes this routine return zero from every bearing
+and at every altitude. Bits 0–1 are a separate shading field. No terrain sight line
+is traced here. The grid is static even when the aircraft climbs above a ridge.
+
+**What the maps show.** Height zero in a placement is the base of the model.
+The earlier claim that the twenty sectors were flat ignored both model geometry and
+the level-4 layout. Seventeen have mountain placements. Coordinates below are
+zero-based .WLD (column, row) from the northwest. Tile numbers are decimal.
+
+| Theatre | Zero-exposure sectors | Tallest scenery by placement origin |
+|---|---|---|
+| Central Europe | (3,11), (4,11), (5,11), (5,12), (11,12), (12,12), (14,12), (15,12), (6,13), (14,13) | Local tiles 3/4 have a 200-unit windmill (141h). Level 4 adds mountain meshes reaching 9,216 or 12,288. |
+| Central Europe | (9,10), (8,10) | Tile 0 has a level-4 mountain (159h, 9,216). Tile 6 has headquarters (11Dh, 768). |
+| North Cape | (2,4), (4,4), (1,5), (0,6), (0,7), (10,7) | Five tile 14 mountains (103h, 1,536 locally) and one tile 18 mountain (104h, 1,024 locally). All six have level-4 mountains reaching 6,144. |
+| North Cape | (14,7) | Tile 0, no raised scenery found. |
+| Central America | (4,5) | Tile 2, headquarters (11Dh, 256), no level-4 mountain. |
+
+Run `python tools/d6_terrain.py --data DIR --out sectors.csv` for all 2,304 cells.
+START `54BB` reads the 256 bytes before the name table (including its empty first
+name in the table). Scene north increases as the world row decreases. The audit
+expands the 4-by-4 child layouts and assigns level-4 objects by origin, excluding
+the airborne slabs and D109 patch. It measures highest-detail vertex heights plus
+part and placement offsets at each scale, without animation or shared vertices.
+A mesh can cross cell boundaries. Heights describe the art, not collision or visibility.
+The wide mountain counts by exposure are 17/20, 146/210, 61/1,371 and 2/703
+respectively. Equal heights do not imply equal exposure.
+
+**Independent checks.** Mac 2.1.0 contains byte-identical .WLD files for all nine
+theatres. CODE13 `03A44–03AB0` shifts both coordinates by 11, indexes the same
+16-wide grid, masks by 0Ch at `03A74` and multiplies at `03AA8` without a floor.
+The [other versions](other-versions.md) also retain the mechanism. The manual
+(printed pp. 74, 77–78) describes stronger radar over water and flat terrain, weaker
+returns over hills and woods, and a large reduction in mountains. It recommends
+valleys and gaps between radar sweeps. Neither this advice nor the briefing strings
+examined identifies permanent safe sectors. The pattern supports intentional
+terrain masking. Whether complete suppression in every zero cell was intended
+remains uncertain.
+
+**Switch.** `--fix D6` is currently on in normal play. It replaces zero by 4,
+the weakest nonzero exposure. All other values retain the original instructions.
+`tools/d6_check.py` stages a zero at the player's sector in Central Europe and
+checks that the override fires only when enabled.
 
 ### D7. Strike training does not complete (reported)
 
