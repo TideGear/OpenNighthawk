@@ -10,7 +10,8 @@ Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it
 
 **R121 extended cockpit (21 Dec):** side views reach a wide window's edges, option `extended-cockpit`, default on; `docs/presentation.md`; pictures `ONShots/20261221-002727-*`.
 
-**Released** `v2026.12.21` (`ecfca605`): R121. `v2026.12.20-2`: R119, R120. `v2026.12.20` (`a2beb721`): 0 hitches at 4K/60 on all eight flights, twice (`hitch1219/hitch6.py`, max power).
+**Released** `v2026.12.22` (`f90c7afa`): R122, rear highlights, D109 default, D6 retired. RecompLauncher schema, fresh prepare with all inputs, update from library, ME replay frame and downloaded assets verified (tmp/release1222).
+`v2026.12.21` (`ecfca605`): R121. `v2026.12.20-2`: R119, R120. `v2026.12.20` (`a2beb721`): 0 hitches at 4K/60 on all eight flights, twice (`hitch1219/hitch6.py`, max power).
 4K/120 never seen on a 120 Hz display; High-refresh Off ([plan](docs/r101-120-plan.md)).
 
 **Done 18-19 Dec (details in `docs/bugs.md`):** D105 (21 parking spots, 14 shelter jets centred, gates `d105b`, `shelter`), D106 (second shadow
