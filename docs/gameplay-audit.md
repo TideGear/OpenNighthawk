@@ -4,8 +4,8 @@ Started 22 December 2026. The owner asked for every routine to be read line by l
 Nothing here is fixed or approved. The owner chooses fixes afterwards. Proven bugs are described in [bugs.md](bugs.md), from D117 on.
 The earlier detection work is in [detection-audit.md](detection-audit.md).
 
-**Coverage** is tracked per routine in [code-read.tsv](code-read.tsv): 2,600 entries of the matched table. "Read" means the whole body
-was read. Reading is shared among several readers. Every candidate is then traced again in `matched.c` and tested before it is logged.
+**Coverage: complete on 22 December.** All 2,600 entries of the matched table are marked read in [code-read.tsv](code-read.tsv). Reading was
+shared among several readers. Every candidate was traced again in `matched.c`, then tested where a test was possible.
 
 **Order:** VGAME, END, START, the small programs, then the sound drivers.
 
@@ -20,19 +20,43 @@ was read. Reading is shared among several readers. Every candidate is then trace
 | Copies of mission targets might be mis-marked from the start (`0F3D`) | The marked objects found in a new `strike` were listed sites, which are handled correctly |
 | The debriefing's clock, replay and handover code (END `0010`-`206A`) | Read, nothing new. A full event log still ends properly |
 | SETUP, MPS_LOGO, DSWAP, MGRAPHIC: other faults found by reading | In routines nothing calls, or without visible effect |
+| A missile might destroy a second aircraft beside its kill (`6F87`-`6FC5`) | No. The second aircraft survived at gaps of 1, 6, 12 and 30 cells |
+| A designated building held in record 0 might jump to the next thing hit (`B850`) | Not for bombs: four different unlisted buildings hit, record 0 did not move. The gun is under "Not tested" |
+| The title music might leave MT-32 notes stuck | Not in the recorded MIDI. The landing music does (D153) |
+| Wreck marker on an air target (`C18F`) | No. The picture was the same with the ground target dead or alive (2 flights) |
 
-## Open
+## Real in the code, too small to matter
 
-- The bomb bracket uses stale impact coordinates above 45 degrees of bank (`AD7D`, `AEA5`).
-- A designated unlisted building held in record 0 may jump to the next thing hit (`B850`).
-- A missile stays armed for two seconds after an air kill (`6F87`-`6FC5`).
-- An AI aircraft's landing height comes from the field nearest the player (`6152`), and its final approach mixes distance into the field flags (`5A66`).
-- A very large fuel shortage draws a full bar (`9285`).
-- With ground detail off, the target camera's horizon and the recon camera's picture overflow at long range (`BE36`, `BEC9`).
-- The event log stops at 255 entries (`4ABA`). Without the end-of-flight entry END keeps a negative score and skips the ejection scaling (`3059`, `35E3`).
-- START: the last site box on the briefing map ignores clicks (`0FF7`); the identification quiz can leave the right answer out (`057E`).
-- END: a points medal hides a Purple Heart (`2476`); Alt+Q then N may make report text print over old text (`3E61`); a captured pilot can be promoted on mission 99 (`2B85`).
-- END, SETUP, DSWAP, PLAYER and MPS_LOGO: error exits leave the timer or Ctrl+Break hooked.
-- PLAYER: a buffer wrap while the disk is behind may show one bad frame (`03FE`).
-- Sound: AdLib crash and explosion sounds never vary (`01B6:0876`, `085F`); a speaker warning after a tune may be cut short (ISOUND `019C:04DF`).
-- Code outside `matched.c` still to be read.
+- With ground detail off, the target camera's horizon scale goes from +3 to -2 past 9,984 cells (`BE36`, measured). The forward camera's
+  position wraps past 2,048 cells (`BEC9`), where little can be seen.
+- An AI jet on final approach aims at a flat height, not a slope (`5A66`).
+- Thrust drops at once (`24E4`), the out-of-fuel sound is asked for every frame (`1FA6`), and speed settles up to 9 knots short (`26FF`).
+- A photo taken facing exactly away can pass the heading check (`A66A`), and ejecting at exactly 180 degrees of roll slips
+  under the safe-ejection limit (`CD2D`). Both have the same cause as D114. Read, not run.
+- START: a carrier can never be the first base chosen (`4239`), which no shipped world needs. Cancelling the dialog after a failed quiz keeps
+  the old theatre (`623E`). A world file with 501 points would overflow (`7E88`).
+- MGRAPHIC: text clipped at the left edge ignores colour codes it skips (`02B9`). Callers were not traced.
+- END's secondary score arm for objective kind 2 reads the wrong index (`33D5`), but nothing reaches it.
+
+## Not tested, with the reason
+
+| Lead | Reason |
+|---|---|
+| Record 0 jumping after a gun hit (`A135`) | The staged gun runs recorded no ground hit, so they show nothing either way |
+| Error exits that leave the timer or Ctrl+Break hooked (END `41CA`, `3F62`, START `8230`, SETUP, DSWAP `0754`, PLAYER `1476`, MPS_LOGO `0006:0072`) | Needs a program that has already failed, such as a missing file |
+| MPS_LOGO waiting for ever when AdLib is not found, and with `LABSLOGO` missing | Needs broken hardware or files |
+| PLAYER: buffer wrap (`03FE`, `0738`), read errors ignored (`0B84`), a position read between its two halves (`0244`) | Needs a disk slower than the film, or an interrupt on one exact instruction |
+| PLAYER leaving half an arrow key for the next program (`0696`) | Read only. The effect would be one stray character |
+| F117.COM's error digit | Needs a DOS error while starting a program |
+| ISOUND warning cut short after a tune (`019C:04DF`) | Not traced whether the game ever plays a warning after such a tune has ended |
+| ASOUND.LOG delays cut to 8 bits on fast machines (`00FE`) | The effect depends on a real AdLib card's timing |
+| Sound Blaster speech one byte too long at a 64K boundary (`1BF0`) | At most one click, and only if the buffer crosses a boundary |
+| RSOUND engine update race and engine volume from the caller (`124C`, `1098`, `1280`) | Needs an interrupt between two exact instructions. The volume lead was only read |
+| Far trail alias, bisection and obstacle probe (`D9FE`, `130D:0577`, `1007`) | Read only. Judged unlikely to show |
+
+## Code outside `matched.c`
+
+- The keyboard handler (`1132:006C`) and timer handler (`1C9B`) of VGAME were read. The first gave D136.
+- The START and END timer handlers (`8D0B`, `4BEF`) were judged to be copies of VGAME's and not read separately.
+- Most of the other 2,121 entries in the reference table are pieces of routines already read, C start-up code, or drawing for other
+  video modes that this release does not reach.

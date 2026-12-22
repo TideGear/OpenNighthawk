@@ -9,28 +9,28 @@ ISOUND.117	019C:0AC7	sfx_start_remaining		50	2026-12-22	read	clean
 ISOUND.117	019C:09AA	sfx_alt_shutdown_call		24	2026-12-22	read	clean
 ISOUND.117	019C:09B4	sfx_alt_shutdown_call		24	2026-12-22	read	clean
 ISOUND.117	019C:09B5	sfx_alt_shutdown_call		24	2026-12-22	read	clean
-RSOUND.117	023E:07D0	sfx_alt_shutdown_call		24		unread	
-RSOUND.117	023E:07DA	sfx_alt_shutdown_call		24		unread	
-RSOUND.117	023E:07DB	sfx_alt_shutdown_call		24		unread	
+RSOUND.117	023E:07D0	sfx_alt_shutdown_call		24	2026-12-22	read	clean
+RSOUND.117	023E:07DA	sfx_alt_shutdown_call		24	2026-12-22	read	clean
+RSOUND.117	023E:07DB	sfx_alt_shutdown_call		24	2026-12-22	read	clean
 ISOUND.117	019C:0ADF	sfx_start_remaining		50	2026-12-22	read	clean
-RSOUND.117	023E:0905	sfx_start_remaining		50		unread	
+RSOUND.117	023E:0905	sfx_start_remaining		50	2026-12-22	read	clean
 ISOUND.117	019C:0ADB	sfx_start_remaining		50	2026-12-22	read	clean
 ISOUND.117	019C:0AE4	sfx_start_remaining		50	2026-12-22	read	clean
 ISOUND.117	019C:0AE5	sfx_start_remaining		50	2026-12-22	read	clean
-RSOUND.117	023E:08A7	sfx_start_remaining		50		unread	
-RSOUND.117	023E:08AA	sfx_start_remaining		50		unread	
-RSOUND.117	023E:08B3	sfx_start_remaining		50		unread	
-RSOUND.117	023E:08EA	sfx_start_remaining		50		unread	
-RSOUND.117	023E:08ED	sfx_start_remaining		50		unread	
-RSOUND.117	023E:0901	sfx_start_remaining		50		unread	
-RSOUND.117	023E:090A	sfx_start_remaining		50		unread	
-RSOUND.117	023E:090B	sfx_start_remaining		50		unread	
+RSOUND.117	023E:08A7	sfx_start_remaining		50	2026-12-22	read	clean
+RSOUND.117	023E:08AA	sfx_start_remaining		50	2026-12-22	read	clean
+RSOUND.117	023E:08B3	sfx_start_remaining		50	2026-12-22	read	clean
+RSOUND.117	023E:08EA	sfx_start_remaining		50	2026-12-22	read	clean
+RSOUND.117	023E:08ED	sfx_start_remaining		50	2026-12-22	read	clean
+RSOUND.117	023E:0901	sfx_start_remaining		50	2026-12-22	read	clean
+RSOUND.117	023E:090A	sfx_start_remaining		50	2026-12-22	read	clean
+RSOUND.117	023E:090B	sfx_start_remaining		50	2026-12-22	read	clean
 ISOUND.117	019C:0BAA	sfx_shutdown_tail		21	2026-12-22	read	clean
 ISOUND.117	019C:0BAF	sfx_shutdown_tail		21	2026-12-22	read	clean
 ISOUND.117	019C:0BB4	sfx_shutdown_tail		21	2026-12-22	read	clean
-RSOUND.117	023E:09D0	sfx_shutdown_tail		21		unread	
-RSOUND.117	023E:09D5	sfx_shutdown_tail		21		unread	
-RSOUND.117	023E:09DA	sfx_shutdown_tail		21		unread	
+RSOUND.117	023E:09D0	sfx_shutdown_tail		21	2026-12-22	read	clean
+RSOUND.117	023E:09D5	sfx_shutdown_tail		21	2026-12-22	read	clean
+RSOUND.117	023E:09DA	sfx_shutdown_tail		21	2026-12-22	read	clean
 ASOUND.117	01B6:1A87	asound_117_pointer_helper		24	2026-12-22	read	clean
 ASOUND.117	01B6:1A97	asound_117_pointer_helper		24	2026-12-22	read	clean
 ISOUND.LOG	0000:035F	isound_select_record		27	2026-12-22	read	clean
@@ -97,26 +97,26 @@ ISOUND.117	019C:093A	sfx_alt_timer_step		20	2026-12-22	read	clean
 ISOUND.117	019C:0978	sfx_alt_timer_tail		16	2026-12-22	read	clean
 ISOUND.117	019C:097C	sfx_alt_timer_tail		16	2026-12-22	read	clean
 ISOUND.117	019C:0BC4	sfx_save_int8_vector		1	2026-12-22	read	clean
-RSOUND.117	023E:09A4	sfx_shutdown_ports		20		unread	
-RSOUND.117	023E:09AD	sfx_shutdown_ports		20		unread	
-RSOUND.117	023E:09B5	sfx_shutdown_ports		20		unread	
-RSOUND.117	023E:09BD	sfx_shutdown_ports		20		unread	
-RSOUND.117	023E:09C6	sfx_shutdown_ports		20		unread	
-RSOUND.117	023E:08B4	sfx_alt_start_record		26		unread	
-RSOUND.117	023E:07DC	sfx_alt_record_stopped		9		unread	
-RSOUND.117	023E:0796	sfx_alt_timer_record		28		unread	
-RSOUND.117	023E:07A8	sfx_alt_timer_record		28		unread	
-RSOUND.117	023E:076C	sfx_alt_timer_sample		29		unread	
-RSOUND.117	023E:0791	sfx_alt_timer_sample		29		unread	
-RSOUND.117	023E:0758	sfx_alt_timer_step		20		unread	
-RSOUND.117	023E:0760	sfx_alt_timer_step		20		unread	
-RSOUND.117	023E:079E	sfx_alt_timer_tail		16		unread	
-RSOUND.117	023E:07A2	sfx_alt_timer_tail		16		unread	
-RSOUND.117	023E:09EA	sfx_save_int8_vector		1		unread	
+RSOUND.117	023E:09A4	sfx_shutdown_ports		20	2026-12-22	read	clean
+RSOUND.117	023E:09AD	sfx_shutdown_ports		20	2026-12-22	read	clean
+RSOUND.117	023E:09B5	sfx_shutdown_ports		20	2026-12-22	read	clean
+RSOUND.117	023E:09BD	sfx_shutdown_ports		20	2026-12-22	read	clean
+RSOUND.117	023E:09C6	sfx_shutdown_ports		20	2026-12-22	read	clean
+RSOUND.117	023E:08B4	sfx_alt_start_record		26	2026-12-22	read	clean
+RSOUND.117	023E:07DC	sfx_alt_record_stopped		9	2026-12-22	read	clean
+RSOUND.117	023E:0796	sfx_alt_timer_record		28	2026-12-22	read	clean
+RSOUND.117	023E:07A8	sfx_alt_timer_record		28	2026-12-22	read	clean
+RSOUND.117	023E:076C	sfx_alt_timer_sample		29	2026-12-22	read	clean
+RSOUND.117	023E:0791	sfx_alt_timer_sample		29	2026-12-22	read	clean
+RSOUND.117	023E:0758	sfx_alt_timer_step		20	2026-12-22	read	clean
+RSOUND.117	023E:0760	sfx_alt_timer_step		20	2026-12-22	read	clean
+RSOUND.117	023E:079E	sfx_alt_timer_tail		16	2026-12-22	read	clean
+RSOUND.117	023E:07A2	sfx_alt_timer_tail		16	2026-12-22	read	clean
+RSOUND.117	023E:09EA	sfx_save_int8_vector		1	2026-12-22	read	clean
 ISOUND.117	019C:0BF3	sfx_restore_int8_vector		1	2026-12-22	read	clean
-RSOUND.117	023E:0A19	sfx_restore_int8_vector		1		unread	
+RSOUND.117	023E:0A19	sfx_restore_int8_vector		1	2026-12-22	read	clean
 ISOUND.117	019C:0A6E	sfx_rate_tail		17	2026-12-22	read	clean
-RSOUND.117	023E:0894	sfx_rate_tail		17		unread	
+RSOUND.117	023E:0894	sfx_rate_tail		17	2026-12-22	read	clean
 ISOUND.117	019C:0635	isound_117_lea_bx_jump		43	2026-12-22	read	clean
 ISOUND.117	019C:063C	isound_117_lea_bx_jump		43	2026-12-22	read	clean
 ISOUND.117	019C:0643	isound_117_lea_bx_jump		43	2026-12-22	read	clean
@@ -185,12 +185,12 @@ ISOUND.LOG	0000:060C	isound_log_enable_interrupts_after_install		10	2026-12-22	r
 MPS_LOGO.EXE	0146:111D	mps_logo_format_dispatch		130	2026-12-22	read	clean
 MPS_LOGO.EXE	0146:103B	mps_logo_format_literal_char		21	2026-12-22	read	clean
 MPS_LOGO.EXE	0146:1046	mps_logo_format_conversion_init		18	2026-12-22	read	clean
-RSOUND.LOG	0000:04D4	rsound_log_all_channels		31		unread	
-RSOUND.LOG	0000:0518	rsound_log_all_channels		31		unread	
-RSOUND.LOG	0000:04BD	rsound_log_channel_message		24		unread	
-RSOUND.LOG	0000:050B	rsound_log_channel_message		24		unread	
-RSOUND.LOG	0000:03A2	rsound_log_mpu_reset_wait_ack		64		unread	
-RSOUND.117	023E:0D07	rsound_117_mpu_reset_wait_ack		63		unread	
+RSOUND.LOG	0000:04D4	rsound_log_all_channels		31	2026-12-22	read	clean
+RSOUND.LOG	0000:0518	rsound_log_all_channels		31	2026-12-22	read	clean
+RSOUND.LOG	0000:04BD	rsound_log_channel_message		24	2026-12-22	read	clean
+RSOUND.LOG	0000:050B	rsound_log_channel_message		24	2026-12-22	read	clean
+RSOUND.LOG	0000:03A2	rsound_log_mpu_reset_wait_ack		64	2026-12-22	read	clean
+RSOUND.117	023E:0D07	rsound_117_mpu_reset_wait_ack		63	2026-12-22	read	clean
 ASOUND.117	01B6:0A17	asound_117_pit_counter2_sync_start		40	2026-12-22	read	clean
 ASOUND.117	01B6:005E	asound_117_detect_sound_card		183	2026-12-22	read	clean
 SETUP.EXE	024C:0A72	setup_patched_far_jump_thunk	0	12	2026-12-22	read	clean
@@ -280,17 +280,17 @@ DSWAP.EXE	0225:0A3A	dswap_patched_far_jump_thunk	0	12	2026-12-22	read	clean
 DSWAP.EXE	0225:0A53	dswap_patched_far_jump_thunk	0	12	2026-12-22	read	clean
 DSWAP.EXE	0225:0A9E	dswap_patched_far_jump_thunk	0	12	2026-12-22	read	clean
 ASOUND.117	01B6:036B	asound_117_opl_write_register		115	2026-12-22	read	clean
-RSOUND.LOG	0000:012D	rsound_log_calibrate_message_delay		53		unread	
+RSOUND.LOG	0000:012D	rsound_log_calibrate_message_delay		53	2026-12-22	read	clean
 ASOUND.117	01B6:03FB	asound_117_write_levels_50_53		36	2026-12-22	read	clean
-RSOUND.117	023E:0AFE	rsound_117_measure_delay_passes		54		unread	
+RSOUND.117	023E:0AFE	rsound_117_measure_delay_passes		54	2026-12-22	read	clean
 ASOUND.117	01B6:030B	asound_117_opl_key_on_frequency_030b		27	2026-12-22	read	clean
 ISOUND.117	019C:0200	isound_117_effect_duration_step		217	2026-12-22	read	clean
 ASOUND.117	01B6:0BB5	asound_117_shutdown_far_entry		35	2026-12-22	read	clean
 ISOUND.LOG	0000:0082	isound_log_set_dos_time_from_bios_clock		42	2026-12-22	read	clean
-RSOUND.LOG	0000:00FD	rsound_log_read_pit_interval		56		unread	
-RSOUND.LOG	0000:048E	rsound_log_init_four_voice_records		33		unread	
-RSOUND.117	023E:0ACE	rsound_117_sample_pit_interval		44		unread	
-RSOUND.117	023E:0BAD	rsound_117_tick_on_private_stack		69		unread	
+RSOUND.LOG	0000:00FD	rsound_log_read_pit_interval		56	2026-12-22	read	clean
+RSOUND.LOG	0000:048E	rsound_log_init_four_voice_records		33	2026-12-22	read	clean
+RSOUND.117	023E:0ACE	rsound_117_sample_pit_interval		44	2026-12-22	read	clean
+RSOUND.117	023E:0BAD	rsound_117_tick_on_private_stack		69	2026-12-22	read	clean
 PLAYER.EXE	0000:0540	player_set_video_mode	32	30	2026-12-22	read	clean
 ASOUND.117	01B6:0B98	asound_117_dispatch_sequencer_command		33	2026-12-22	read	clean
 MPS_LOGO.EXE	00DA:0307	mps_logo_sound_overlay_entry_100_jump	0	12	2026-12-22	read	clean
@@ -309,8 +309,8 @@ PLAYER.EXE	026B:0211	player_retrace_resync_enter	50	37	2026-12-22	read	clean
 ISOUND.LOG	0000:0468	isound_log_start_speaker_note		31	2026-12-22	read	clean
 ISOUND.LOG	0000:0675	isound_log_start_note_at_ac		11	2026-12-22	read	clean
 VGAME.EXE	0000:D569	vgame_close_picture_handle	14	22	2026-12-22	read	clean
-RSOUND.LOG	0000:08BE	rsound_log_channel_tick		972		unread	
-RSOUND.117	023E:0F98	rsound_117_start_voices_one_to_four_then_nine		31		unread	
+RSOUND.LOG	0000:08BE	rsound_log_channel_tick		972	2026-12-22	read	clean
+RSOUND.117	023E:0F98	rsound_117_start_voices_one_to_four_then_nine		31	2026-12-22	read	clean
 START.EXE	0000:8F94	start_divide_error_handler		40	2026-12-22	read	candidate
 MPS_LOGO.EXE	0146:067C	mps_logo_strstr	96	101	2026-12-22	read	clean
 MPS_LOGO.EXE	0146:0822	mps_logo_huge_memcpy	94	84	2026-12-22	read	clean
@@ -323,7 +323,7 @@ ISOUND.117	019C:07CF	isound_117_volume_scaler_far_entry		27	2026-12-22	read	clea
 ISOUND.117	019C:0023	isound_117_store_volume_table_args		27	2026-12-22	read	clean
 ASOUND.117	01B6:1BAF	asound_117_chip_detect_sequence		38	2026-12-22	read	clean
 ASOUND.117	01B6:1BCC	asound_117_chip_command_write		29	2026-12-22	read	clean
-RSOUND.117	023E:1225	rsound_117_dispatch_command		37		unread	
+RSOUND.117	023E:1225	rsound_117_dispatch_command		37	2026-12-22	read	clean
 ASOUND.117	01B6:08E1	asound_117_command_08e1_data_0f78		15	2026-12-22	read	clean
 ASOUND.117	01B6:08CC	asound_117_command_08cc_data_0f70		15	2026-12-22	read	clean
 ASOUND.117	01B6:08BE	asound_117_command_08be_data_0f5a		15	2026-12-22	read	clean
@@ -349,30 +349,30 @@ ASOUND.117	01B6:0C08	asound_117_noise_voice_status_far_entry		25	2026-12-22	read
 ASOUND.117	01B6:0BD4	asound_117_set_dos_time_from_bios_clock		42	2026-12-22	read	clean
 ISOUND.117	019C:0045	isound_117_set_dos_time_from_bios_clock		47	2026-12-22	read	clean
 ISOUND.117	019C:09E9	isound_117_set_dos_time_from_bios_clock		47	2026-12-22	read	clean
-RSOUND.117	023E:080F	isound_117_set_dos_time_from_bios_clock		47		unread	
-RSOUND.117	023E:12D5	isound_117_set_dos_time_from_bios_clock		47		unread	
+RSOUND.117	023E:080F	isound_117_set_dos_time_from_bios_clock		47	2026-12-22	read	clean
+RSOUND.117	023E:12D5	isound_117_set_dos_time_from_bios_clock		47	2026-12-22	read	clean
 ISOUND.117	019C:0079	isound_117_shutdown_entry		26	2026-12-22	read	clean
-RSOUND.LOG	0000:03FA	rsound_log_send_byte_far_entry		26		unread	
-RSOUND.117	023E:0C2D	rsound_117_init_channels_once		28		unread	
-RSOUND.117	023E:112F	rsound_117_all_notes_off_and_reset_channels		45		unread	
-RSOUND.117	023E:0E70	rsound_117_send_channel_volume_100		48		unread	
-RSOUND.117	023E:0C72	rsound_117_add_to_checksum		15		unread	
-RSOUND.LOG	0000:0306	rsound_log_add_to_checksum		15		unread	
-RSOUND.117	023E:0CF5	rsound_117_send_message_list		28		unread	
-RSOUND.LOG	0000:0390	rsound_log_send_message_list		28		unread	
+RSOUND.LOG	0000:03FA	rsound_log_send_byte_far_entry		26	2026-12-22	read	clean
+RSOUND.117	023E:0C2D	rsound_117_init_channels_once		28	2026-12-22	read	clean
+RSOUND.117	023E:112F	rsound_117_all_notes_off_and_reset_channels		45	2026-12-22	read	clean
+RSOUND.117	023E:0E70	rsound_117_send_channel_volume_100		48	2026-12-22	read	clean
+RSOUND.117	023E:0C72	rsound_117_add_to_checksum		15	2026-12-22	read	clean
+RSOUND.LOG	0000:0306	rsound_log_add_to_checksum		15	2026-12-22	read	clean
+RSOUND.117	023E:0CF5	rsound_117_send_message_list		28	2026-12-22	read	clean
+RSOUND.LOG	0000:0390	rsound_log_send_message_list		28	2026-12-22	read	clean
 ASOUND.117	01B6:0C1C	asound_117_noise_step_far_entry		24	2026-12-22	read	clean
-RSOUND.117	023E:0CAE	rsound_117_send_message_with_checksum		65		unread	
+RSOUND.117	023E:0CAE	rsound_117_send_message_with_checksum		65	2026-12-22	read	clean
 ASOUND.LOG	0000:116E	asound_log_run_voice_records_116e		43	2026-12-22	read	clean
-RSOUND.117	023E:0E4C	rsound_117_send_pitch_bend_center		48		unread	
+RSOUND.117	023E:0E4C	rsound_117_send_pitch_bend_center		48	2026-12-22	read	clean
 ASOUND.117	01B6:0562	asound_117_opl_noise_step_0562		42	2026-12-22	read	clean
-RSOUND.LOG	0000:0349	rsound_log_send_message_with_checksum		65		unread	
+RSOUND.LOG	0000:0349	rsound_log_send_message_with_checksum		65	2026-12-22	read	clean
 ISOUND.LOG	0000:00A2	isound_log_shutdown_entry		27	2026-12-22	read	clean
 ASOUND.117	01B6:1882	asound_117_run_voice_records_1882		43	2026-12-22	read	clean
 ASOUND.117	01B6:0694	asound_117_reset_voice_records_with_data_offsets_0694		24	2026-12-22	read	clean
-RSOUND.117	023E:050A	rsound_117_step_eight_voices		55		unread	
+RSOUND.117	023E:050A	rsound_117_step_eight_voices		55	2026-12-22	read	clean
 ASOUND.LOG	0000:0140	asound_log_detect_adlib_and_init		85	2026-12-22	read	clean
 ASOUND.117	01B6:0720	asound_117_reset_voice_records_with_data_offsets		30	2026-12-22	read	clean
-RSOUND.117	023E:0002	rsound_117_voice_step		1182		unread	
+RSOUND.117	023E:0002	rsound_117_voice_step		1182	2026-12-22	read	candidate
 ASOUND.117	01B6:0E8A	asound_117_switch_voice_slot		117	2026-12-22	read	known Q15
 ASOUND.117	01B6:123E	asound_117_load_instrument_pair		68	2026-12-22	read	clean
 ASOUND.117	01B6:1048	asound_117_emit_operator_registers		113	2026-12-22	read	clean
@@ -381,8 +381,8 @@ ISOUND.117	019C:0443	isound_117_decode_word_effect_record		92	2026-12-22	read	ca
 ISOUND.117	019C:062E	isound_117_select_effect_record_025d		164	2026-12-22	read	clean
 ASOUND.LOG	0000:02F6	asound_log_opl_register_write_args		44	2026-12-22	read	clean
 ASOUND.LOG	0000:0300	asound_log_opl_register_write		37	2026-12-22	read	clean
-RSOUND.LOG	0000:0310	rsound_log_mpu_write_data_wait_ready		65		unread	
-RSOUND.LOG	0000:02D4	rsound_log_mpu_send_command_wait_ack		60		unread	
+RSOUND.LOG	0000:0310	rsound_log_mpu_write_data_wait_ready		65	2026-12-22	read	clean
+RSOUND.LOG	0000:02D4	rsound_log_mpu_send_command_wait_ack		60	2026-12-22	read	clean
 START.EXE	0000:966C	start_option_mask_arm		7	2026-12-22	read	clean
 START.EXE	0000:9671	start_option_mask_arm		7	2026-12-22	read	clean
 START.EXE	0000:9676	start_option_mask_arm		7	2026-12-22	read	clean
@@ -423,13 +423,13 @@ MGRAPHIC.EXE	019C:1244	mgraphic_random_screen_copy		33	2026-12-22	read	clean
 MGRAPHIC.EXE	019C:124D	mgraphic_random_screen_copy		33	2026-12-22	read	clean
 MGRAPHIC.EXE	019C:0288	mgraphic_draw_far_wrapper		22	2026-12-22	read	clean
 MGRAPHIC.EXE	019C:029D	mgraphic_draw_far_wrapper		22	2026-12-22	read	clean
-RSOUND.117	023E:10E4	rsound_random_pattern		26		unread	
-RSOUND.117	023E:10E9	rsound_random_pattern		26		unread	
-RSOUND.117	023E:10F4	rsound_random_pattern		26		unread	
-RSOUND.117	023E:0D5A	rsound_far_send_byte		17		unread	
-RSOUND.117	023E:0D69	rsound_far_send_byte		17		unread	
-RSOUND.117	023E:0C7C	rsound_117_mpu_write_data_wait_ready		61		unread	
-RSOUND.117	023E:0C43	rsound_117_mpu_send_command_wait_ack		57		unread	
+RSOUND.117	023E:10E4	rsound_random_pattern		26	2026-12-22	read	clean
+RSOUND.117	023E:10E9	rsound_random_pattern		26	2026-12-22	read	clean
+RSOUND.117	023E:10F4	rsound_random_pattern		26	2026-12-22	read	clean
+RSOUND.117	023E:0D5A	rsound_far_send_byte		17	2026-12-22	read	clean
+RSOUND.117	023E:0D69	rsound_far_send_byte		17	2026-12-22	read	clean
+RSOUND.117	023E:0C7C	rsound_117_mpu_write_data_wait_ready		61	2026-12-22	read	clean
+RSOUND.117	023E:0C43	rsound_117_mpu_send_command_wait_ack		57	2026-12-22	read	clean
 ASOUND.LOG	0000:042C	asound_log_install_timer_enable		11	2026-12-22	read	clean
 ASOUND.LOG	0000:0423	asound_log_install_timer_reload		12	2026-12-22	read	clean
 ASOUND.LOG	0000:00FA	asound_log_finish_pit_delta		11	2026-12-22	read	clean
@@ -450,13 +450,13 @@ ASOUND.117	01B6:1929	asound_117_dsp_write_when_ready		44	2026-12-22	read	clean
 ISOUND.117	019C:05B7	isound_117_arm_effect_flag_ff		20	2026-12-22	read	clean
 ISOUND.117	019C:0065	isound_117_bcd_byte_to_binary		16	2026-12-22	read	clean
 ISOUND.117	019C:0A09	isound_117_bcd_byte_to_binary		16	2026-12-22	read	clean
-RSOUND.117	023E:082F	isound_117_bcd_byte_to_binary		16		unread	
-RSOUND.117	023E:12F5	isound_117_bcd_byte_to_binary		16		unread	
-RSOUND.LOG	0000:028D	rsound_log_install_timer_return		8		unread	
-RSOUND.LOG	0000:0289	rsound_log_install_timer_restore_and_enable		15		unread	
-RSOUND.LOG	0000:027C	rsound_log_install_timer_reload		18		unread	
-RSOUND.LOG	0000:0251	rsound_log_install_int8_timer_prefix		35		unread	
-RSOUND.LOG	0000:00AE	rsound_log_uninstall_timers		69		unread	
+RSOUND.117	023E:082F	isound_117_bcd_byte_to_binary		16	2026-12-22	read	clean
+RSOUND.117	023E:12F5	isound_117_bcd_byte_to_binary		16	2026-12-22	read	clean
+RSOUND.LOG	0000:028D	rsound_log_install_timer_return		8	2026-12-22	read	clean
+RSOUND.LOG	0000:0289	rsound_log_install_timer_restore_and_enable		15	2026-12-22	read	clean
+RSOUND.LOG	0000:027C	rsound_log_install_timer_reload		18	2026-12-22	read	clean
+RSOUND.LOG	0000:0251	rsound_log_install_int8_timer_prefix		35	2026-12-22	read	clean
+RSOUND.LOG	0000:00AE	rsound_log_uninstall_timers		69	2026-12-22	read	clean
 ASOUND.117	01B6:08C2	asound_117_cmd_08c2_reset_19a0		10	2026-12-22	read	clean
 ASOUND.117	01B6:08D0	asound_117_cmd_08d0_reset_190a		10	2026-12-22	read	clean
 ASOUND.117	01B6:088B	asound_117_cmd_088b_reset_1982		10	2026-12-22	read	clean
@@ -469,89 +469,89 @@ ISOUND.LOG	0000:0663	isound_log_reload_timer_zero		15	2026-12-22	read	clean
 ISOUND.LOG	0000:0635	isound_log_restore_timer_vector		32	2026-12-22	read	clean
 ISOUND.LOG	0000:060D	isound_log_return_after_install_sti		8	2026-12-22	read	clean
 ISOUND.LOG	0000:0603	isound_log_reload_timer_speaker_rate		15	2026-12-22	read	clean
-RSOUND.LOG	0000:07A6	rsound_log_send_volume_message		1		unread	
-RSOUND.LOG	0000:0804	rsound_log_send_pitch_bend_message		1		unread	
-RSOUND.LOG	0000:0860	rsound_log_send_pan_message		57		unread	
-RSOUND.LOG	0000:0754	rsound_log_send_program_change_message		51		unread	
-RSOUND.LOG	0000:06F4	rsound_log_send_note_on_message		58		unread	
-RSOUND.LOG	0000:063C	rsound_log_release_channel_notes		103		unread	
-RSOUND.117	023E:1309	rsound_117_take_pending_request		24		unread	
-RSOUND.117	023E:11F9	rsound_117_start_mpu_driver		47		unread	
-RSOUND.117	023E:1119	rsound_117_start_voice_1_random_note		21		unread	
-RSOUND.117	023E:10CF	rsound_117_start_voice_5_with_default_time		11		unread	
-RSOUND.117	023E:0A6B	rsound_117_hook_interrupt_0a_once		34		unread	
-RSOUND.117	023E:0EB3	rsound_117_start_voice_5_prefix		12		unread	
-RSOUND.117	023E:0E95	rsound_117_start_voice_9_prefix		12		unread	
-RSOUND.117	023E:0577	rsound_117_speech_stub_to_90c		16		unread	
-RSOUND.117	023E:0580	rsound_117_speech_stub_to_90c		16		unread	
-RSOUND.117	023E:05A1	rsound_117_speech_stub_to_90c		16		unread	
-RSOUND.117	023E:05AA	rsound_117_speech_stub_to_90c		16		unread	
-RSOUND.117	023E:0589	rsound_117_speech_select_by_cs_bit0		12		unread	
-RSOUND.117	023E:04B9	rsound_117_send_pitch_bend		36		unread	
-RSOUND.117	023E:060F	rsound_117_volume_table_scale		63		unread	
-RSOUND.117	023E:05F5	rsound_117_volume_scaler_far_entry		27		unread	
-RSOUND.117	023E:1322	rsound_117_store_volume_table_args		27		unread	
-RSOUND.117	023E:1321	mgraphic_bare_retf		8		unread	
-RSOUND.117	023E:0EA9	rsound_117_voice_start_entries		47		unread	
-RSOUND.117	023E:10D6	rsound_117_voice_start_entries		47		unread	
-RSOUND.117	023E:10DD	rsound_117_voice_start_entries		47		unread	
-RSOUND.117	023E:110B	rsound_117_voice_start_entries		47		unread	
-RSOUND.117	023E:1112	rsound_117_voice_start_entries		47		unread	
-RSOUND.117	023E:1033	rsound_117_voice_start_entries		47		unread	
-RSOUND.117	023E:104A	rsound_117_voice_start_entries		47		unread	
-RSOUND.117	023E:10F5	rsound_117_voice_start_entries		47		unread	
-RSOUND.117	023E:0A9F	rsound_117_restore_int0a_vector		26		unread	
-RSOUND.117	023E:0F54	rsound_117_voice_scripts		96		unread	
-RSOUND.117	023E:0F5B	rsound_117_voice_scripts		96		unread	
-RSOUND.117	023E:0FBB	rsound_117_voice_scripts		96		unread	
-RSOUND.117	023E:0FD7	rsound_117_voice_scripts		96		unread	
-RSOUND.117	023E:0FEC	rsound_117_voice_scripts		96		unread	
-RSOUND.117	023E:100F	rsound_117_voice_scripts		96		unread	
-RSOUND.117	023E:1059	rsound_117_voice_scripts		96		unread	
-RSOUND.117	023E:1060	rsound_117_voice_scripts		96		unread	
-RSOUND.117	023E:1067	rsound_117_voice_scripts		96		unread	
-RSOUND.117	023E:1075	rsound_117_voice_scripts		96		unread	
-RSOUND.117	023E:107C	rsound_117_voice_scripts		96		unread	
-RSOUND.117	023E:1083	rsound_117_voice_scripts		96		unread	
-RSOUND.117	023E:108A	rsound_117_voice_scripts		96		unread	
-RSOUND.117	023E:1091	rsound_117_voice_scripts		96		unread	
-RSOUND.117	023E:10AC	rsound_117_voice_scripts		96		unread	
-RSOUND.117	023E:10B3	rsound_117_voice_scripts		96		unread	
-RSOUND.117	023E:10BA	rsound_117_voice_scripts		96		unread	
-RSOUND.117	023E:10C1	rsound_117_voice_scripts		96		unread	
-RSOUND.117	023E:10C8	rsound_117_voice_scripts		96		unread	
-RSOUND.117	023E:0F2C	rsound_117_voice_compare_entries		33		unread	
-RSOUND.117	023E:0F40	rsound_117_voice_compare_entries		33		unread	
-RSOUND.117	023E:0F62	rsound_117_voice_compare_entries		33		unread	
+RSOUND.LOG	0000:07A6	rsound_log_send_volume_message		1	2026-12-22	read	clean
+RSOUND.LOG	0000:0804	rsound_log_send_pitch_bend_message		1	2026-12-22	read	clean
+RSOUND.LOG	0000:0860	rsound_log_send_pan_message		57	2026-12-22	read	clean
+RSOUND.LOG	0000:0754	rsound_log_send_program_change_message		51	2026-12-22	read	clean
+RSOUND.LOG	0000:06F4	rsound_log_send_note_on_message		58	2026-12-22	read	clean
+RSOUND.LOG	0000:063C	rsound_log_release_channel_notes		103	2026-12-22	read	clean
+RSOUND.117	023E:1309	rsound_117_take_pending_request		24	2026-12-22	read	clean
+RSOUND.117	023E:11F9	rsound_117_start_mpu_driver		47	2026-12-22	read	clean
+RSOUND.117	023E:1119	rsound_117_start_voice_1_random_note		21	2026-12-22	read	clean
+RSOUND.117	023E:10CF	rsound_117_start_voice_5_with_default_time		11	2026-12-22	read	clean
+RSOUND.117	023E:0A6B	rsound_117_hook_interrupt_0a_once		34	2026-12-22	read	clean
+RSOUND.117	023E:0EB3	rsound_117_start_voice_5_prefix		12	2026-12-22	read	clean
+RSOUND.117	023E:0E95	rsound_117_start_voice_9_prefix		12	2026-12-22	read	clean
+RSOUND.117	023E:0577	rsound_117_speech_stub_to_90c		16	2026-12-22	read	clean
+RSOUND.117	023E:0580	rsound_117_speech_stub_to_90c		16	2026-12-22	read	clean
+RSOUND.117	023E:05A1	rsound_117_speech_stub_to_90c		16	2026-12-22	read	clean
+RSOUND.117	023E:05AA	rsound_117_speech_stub_to_90c		16	2026-12-22	read	clean
+RSOUND.117	023E:0589	rsound_117_speech_select_by_cs_bit0		12	2026-12-22	read	clean
+RSOUND.117	023E:04B9	rsound_117_send_pitch_bend		36	2026-12-22	read	candidate
+RSOUND.117	023E:060F	rsound_117_volume_table_scale		63	2026-12-22	read	clean
+RSOUND.117	023E:05F5	rsound_117_volume_scaler_far_entry		27	2026-12-22	read	clean
+RSOUND.117	023E:1322	rsound_117_store_volume_table_args		27	2026-12-22	read	clean
+RSOUND.117	023E:1321	mgraphic_bare_retf		8	2026-12-22	read	clean
+RSOUND.117	023E:0EA9	rsound_117_voice_start_entries		47	2026-12-22	read	clean
+RSOUND.117	023E:10D6	rsound_117_voice_start_entries		47	2026-12-22	read	clean
+RSOUND.117	023E:10DD	rsound_117_voice_start_entries		47	2026-12-22	read	clean
+RSOUND.117	023E:110B	rsound_117_voice_start_entries		47	2026-12-22	read	clean
+RSOUND.117	023E:1112	rsound_117_voice_start_entries		47	2026-12-22	read	clean
+RSOUND.117	023E:1033	rsound_117_voice_start_entries		47	2026-12-22	read	clean
+RSOUND.117	023E:104A	rsound_117_voice_start_entries		47	2026-12-22	read	clean
+RSOUND.117	023E:10F5	rsound_117_voice_start_entries		47	2026-12-22	read	clean
+RSOUND.117	023E:0A9F	rsound_117_restore_int0a_vector		26	2026-12-22	read	clean
+RSOUND.117	023E:0F54	rsound_117_voice_scripts		96	2026-12-22	read	clean
+RSOUND.117	023E:0F5B	rsound_117_voice_scripts		96	2026-12-22	read	clean
+RSOUND.117	023E:0FBB	rsound_117_voice_scripts		96	2026-12-22	read	clean
+RSOUND.117	023E:0FD7	rsound_117_voice_scripts		96	2026-12-22	read	clean
+RSOUND.117	023E:0FEC	rsound_117_voice_scripts		96	2026-12-22	read	clean
+RSOUND.117	023E:100F	rsound_117_voice_scripts		96	2026-12-22	read	clean
+RSOUND.117	023E:1059	rsound_117_voice_scripts		96	2026-12-22	read	clean
+RSOUND.117	023E:1060	rsound_117_voice_scripts		96	2026-12-22	read	clean
+RSOUND.117	023E:1067	rsound_117_voice_scripts		96	2026-12-22	read	clean
+RSOUND.117	023E:1075	rsound_117_voice_scripts		96	2026-12-22	read	clean
+RSOUND.117	023E:107C	rsound_117_voice_scripts		96	2026-12-22	read	clean
+RSOUND.117	023E:1083	rsound_117_voice_scripts		96	2026-12-22	read	clean
+RSOUND.117	023E:108A	rsound_117_voice_scripts		96	2026-12-22	read	clean
+RSOUND.117	023E:1091	rsound_117_voice_scripts		96	2026-12-22	read	clean
+RSOUND.117	023E:10AC	rsound_117_voice_scripts		96	2026-12-22	read	clean
+RSOUND.117	023E:10B3	rsound_117_voice_scripts		96	2026-12-22	read	clean
+RSOUND.117	023E:10BA	rsound_117_voice_scripts		96	2026-12-22	read	clean
+RSOUND.117	023E:10C1	rsound_117_voice_scripts		96	2026-12-22	read	clean
+RSOUND.117	023E:10C8	rsound_117_voice_scripts		96	2026-12-22	read	clean
+RSOUND.117	023E:0F2C	rsound_117_voice_compare_entries		33	2026-12-22	read	clean
+RSOUND.117	023E:0F40	rsound_117_voice_compare_entries		33	2026-12-22	read	clean
+RSOUND.117	023E:0F62	rsound_117_voice_compare_entries		33	2026-12-22	read	clean
 ISOUND.117	019C:0A1D	sfx_timer_init		37	2026-12-22	read	clean
 ISOUND.117	019C:0A29	sfx_timer_init_tail		35	2026-12-22	read	clean
 ISOUND.117	019C:0A32	sfx_timer_init_tail		35	2026-12-22	read	clean
 ISOUND.117	019C:0A3A	sfx_timer_init_tail		35	2026-12-22	read	clean
 ISOUND.117	019C:0A48	sfx_timer_init_tail		35	2026-12-22	read	clean
 ISOUND.117	019C:0A4B	sfx_rate_set		32	2026-12-22	read	clean
-RSOUND.117	023E:0843	sfx_timer_init		37		unread	
-RSOUND.117	023E:084F	sfx_timer_init_tail		35		unread	
-RSOUND.117	023E:0858	sfx_timer_init_tail		35		unread	
-RSOUND.117	023E:0860	sfx_timer_init_tail		35		unread	
-RSOUND.117	023E:086E	sfx_timer_init_tail		35		unread	
-RSOUND.117	023E:0871	sfx_rate_set		32		unread	
+RSOUND.117	023E:0843	sfx_timer_init		37	2026-12-22	read	clean
+RSOUND.117	023E:084F	sfx_timer_init_tail		35	2026-12-22	read	clean
+RSOUND.117	023E:0858	sfx_timer_init_tail		35	2026-12-22	read	clean
+RSOUND.117	023E:0860	sfx_timer_init_tail		35	2026-12-22	read	clean
+RSOUND.117	023E:086E	sfx_timer_init_tail		35	2026-12-22	read	clean
+RSOUND.117	023E:0871	sfx_rate_set		32	2026-12-22	read	clean
 ISOUND.117	019C:0AE6	sfx_start_entry		129	2026-12-22	read	clean
 ISOUND.117	019C:0B5C	sfx_start_entry		129	2026-12-22	read	clean
 ISOUND.117	019C:0B71	sfx_start_entry		129	2026-12-22	read	clean
-RSOUND.117	023E:090C	sfx_start_entry		129		unread	
-RSOUND.117	023E:0982	sfx_start_entry		129		unread	
-RSOUND.117	023E:0997	sfx_start_entry		129		unread	
+RSOUND.117	023E:090C	sfx_start_entry		129	2026-12-22	read	clean
+RSOUND.117	023E:0982	sfx_start_entry		129	2026-12-22	read	clean
+RSOUND.117	023E:0997	sfx_start_entry		129	2026-12-22	read	clean
 ISOUND.117	019C:0B42	sfx_start_entry		129	2026-12-22	read	clean
-RSOUND.117	023E:0968	sfx_start_entry		129		unread	
-RSOUND.117	023E:124C	rsound_117_send_pitch_volume		63		unread	
-RSOUND.117	023E:12A8	rsound_117_set_flag_152e		10		unread	
-RSOUND.117	023E:12AE	rsound_117_set_flag_152e		10		unread	
-RSOUND.117	023E:12B4	rsound_117_shutdown_far_entry		24		unread	
-RSOUND.117	023E:1098	rsound_117_start_if_unset		20		unread	
-RSOUND.117	023E:0D6C	rsound_117_channel_restore		66		unread	
-RSOUND.117	023E:0D9F	rsound_117_channel_restore		66		unread	
-RSOUND.117	023E:0DB0	rsound_117_channel_restore		66		unread	
-RSOUND.117	023E:0DC1	rsound_117_channel_restore		66		unread	
+RSOUND.117	023E:0968	sfx_start_entry		129	2026-12-22	read	clean
+RSOUND.117	023E:124C	rsound_117_send_pitch_volume		63	2026-12-22	read	candidate
+RSOUND.117	023E:12A8	rsound_117_set_flag_152e		10	2026-12-22	read	clean
+RSOUND.117	023E:12AE	rsound_117_set_flag_152e		10	2026-12-22	read	clean
+RSOUND.117	023E:12B4	rsound_117_shutdown_far_entry		24	2026-12-22	read	clean
+RSOUND.117	023E:1098	rsound_117_start_if_unset		20	2026-12-22	read	candidate
+RSOUND.117	023E:0D6C	rsound_117_channel_restore		66	2026-12-22	read	clean
+RSOUND.117	023E:0D9F	rsound_117_channel_restore		66	2026-12-22	read	clean
+RSOUND.117	023E:0DB0	rsound_117_channel_restore		66	2026-12-22	read	clean
+RSOUND.117	023E:0DC1	rsound_117_channel_restore		66	2026-12-22	read	clean
 ISOUND.117	019C:08BC	sfx_isr_group		114	2026-12-22	read	clean
 ISOUND.117	019C:09BF	sfx_keyboard_isr		29	2026-12-22	read	clean
 ISOUND.117	019C:092D	sfx_isr_finished_record		7	2026-12-22	read	clean
@@ -561,17 +561,17 @@ ISOUND.117	019C:08E1	sfx_isr_group		114	2026-12-22	read	clean
 ISOUND.117	019C:08E7	sfx_isr_group		114	2026-12-22	read	clean
 ISOUND.117	019C:08FE	sfx_isr_group		114	2026-12-22	read	clean
 ISOUND.117	019C:0901	sfx_isr_group		114	2026-12-22	read	clean
-RSOUND.117	023E:06E2	sfx_isr_group		114		unread	
-RSOUND.117	023E:07E5	sfx_keyboard_isr		29		unread	
-RSOUND.117	023E:0753	sfx_isr_finished_record		7		unread	
-RSOUND.117	023E:0809	sfx_keyboard_isr		29		unread	
-RSOUND.117	023E:0702	sfx_isr_group		114		unread	
-RSOUND.117	023E:0707	sfx_isr_group		114		unread	
-RSOUND.117	023E:070D	sfx_isr_group		114		unread	
-RSOUND.117	023E:0724	sfx_isr_group		114		unread	
-RSOUND.117	023E:0727	sfx_isr_group		114		unread	
-RSOUND.117	023E:04E1	rsound_117_send_channel_pan		35		unread	
-RSOUND.117	023E:0490	rsound_117_send_channel_volume		35		unread	
+RSOUND.117	023E:06E2	sfx_isr_group		114	2026-12-22	read	clean
+RSOUND.117	023E:07E5	sfx_keyboard_isr		29	2026-12-22	read	clean
+RSOUND.117	023E:0753	sfx_isr_finished_record		7	2026-12-22	read	clean
+RSOUND.117	023E:0809	sfx_keyboard_isr		29	2026-12-22	read	clean
+RSOUND.117	023E:0702	sfx_isr_group		114	2026-12-22	read	clean
+RSOUND.117	023E:0707	sfx_isr_group		114	2026-12-22	read	clean
+RSOUND.117	023E:070D	sfx_isr_group		114	2026-12-22	read	clean
+RSOUND.117	023E:0724	sfx_isr_group		114	2026-12-22	read	clean
+RSOUND.117	023E:0727	sfx_isr_group		114	2026-12-22	read	clean
+RSOUND.117	023E:04E1	rsound_117_send_channel_pan		35	2026-12-22	read	known Q16
+RSOUND.117	023E:0490	rsound_117_send_channel_volume		35	2026-12-22	read	known Q16
 ISOUND.LOG	0000:066C	isound_log_return_after_restore_sti		8	2026-12-22	read	clean
 ISOUND.LOG	0000:0161	isound_log_reset_state_and_speaker_off		28	2026-12-22	read	clean
 ISOUND.LOG	0000:006E	isound_log_bcd_byte_to_binary		16	2026-12-22	read	clean
@@ -583,23 +583,23 @@ ASOUND.117	01B6:0647	asound_117_command_reset_record_190a_data_0eb4		11	2026-12-
 ASOUND.117	01B6:0634	asound_117_command_reset_record_19a0_data_0e9c		11	2026-12-22	read	clean
 ASOUND.117	01B6:0424	asound_117_command_clear_flag_17f6_and_rate		10	2026-12-22	read	clean
 ASOUND.117	01B6:041E	asound_117_command_set_flag_17f6_on		9	2026-12-22	read	clean
-RSOUND.LOG	0000:00AD	rsound_log_timer_install_return		8		unread	
-RSOUND.LOG	0000:005B	rsound_log_install_timers		45		unread	
+RSOUND.LOG	0000:00AD	rsound_log_timer_install_return		8	2026-12-22	read	clean
+RSOUND.LOG	0000:005B	rsound_log_install_timers		45	2026-12-22	read	clean
 ISOUND.LOG	0000:060E	isound_log_save_timer_vector		30	2026-12-22	read	clean
 ASOUND.LOG	0000:005A	asound_log_install_timer		37	2026-12-22	read	clean
 ISOUND.117	019C:00B5	isound_117_tick_and_take_pending		25	2026-12-22	read	clean
 ISOUND.117	019C:008E	isound_117_driver_function_dispatch		36	2026-12-22	read	clean
 ISOUND.LOG	0000:0051	isound_log_start_song_entry		27	2026-12-22	read	clean
-RSOUND.LOG	0000:0611	rsound_log_close_driver		31		unread	
-RSOUND.LOG	0000:05CC	rsound_log_open_driver		45		unread	
-RSOUND.LOG	0000:05F6	rsound_log_driver_function_dispatch		32		unread	
-RSOUND.117	023E:03D6	rsound_117_flush_pending_notes		64		unread	
-RSOUND.117	023E:046D	rsound_117_send_program_change		33		unread	
-RSOUND.117	023E:0444	rsound_117_send_note_on		37		unread	
-RSOUND.117	023E:0ED1	rsound_117_start_voice_2_prefix		12		unread	
-RSOUND.117	023E:0EC7	rsound_117_start_voice_3_prefix		12		unread	
-RSOUND.117	023E:0EBD	rsound_117_start_voice_4_prefix		12		unread	
-RSOUND.117	023E:0EDB	rsound_117_start_voice_one		47		unread	
+RSOUND.LOG	0000:0611	rsound_log_close_driver		31	2026-12-22	read	clean
+RSOUND.LOG	0000:05CC	rsound_log_open_driver		45	2026-12-22	read	clean
+RSOUND.LOG	0000:05F6	rsound_log_driver_function_dispatch		32	2026-12-22	read	clean
+RSOUND.117	023E:03D6	rsound_117_flush_pending_notes		64	2026-12-22	read	clean
+RSOUND.117	023E:046D	rsound_117_send_program_change		33	2026-12-22	read	clean
+RSOUND.117	023E:0444	rsound_117_send_note_on		37	2026-12-22	read	clean
+RSOUND.117	023E:0ED1	rsound_117_start_voice_2_prefix		12	2026-12-22	read	clean
+RSOUND.117	023E:0EC7	rsound_117_start_voice_3_prefix		12	2026-12-22	read	clean
+RSOUND.117	023E:0EBD	rsound_117_start_voice_4_prefix		12	2026-12-22	read	clean
+RSOUND.117	023E:0EDB	rsound_117_start_voice_one		47	2026-12-22	read	clean
 ASOUND.117	01B6:05C0	asound_117_reset_record_19a0		11	2026-12-22	read	clean
 ASOUND.117	01B6:05C7	asound_117_reset_record_1982		11	2026-12-22	read	clean
 ASOUND.117	01B6:05CE	asound_117_reset_record_1964		11	2026-12-22	read	clean
@@ -635,8 +635,8 @@ ASOUND.LOG	0000:0640	asound_log_write_operator_level_scaled		62	2026-12-22	read	
 ASOUND.LOG	0000:09B6	asound_log_write_rhythm_depth		61	2026-12-22	read	clean
 ASOUND.LOG	0000:0BB8	asound_log_write_waveform_select		33	2026-12-22	read	clean
 ASOUND.LOG	0000:07DC	asound_log_write_key_off		33	2026-12-22	read	clean
-RSOUND.117	023E:0D3B	rsound_117_mpu_irq		1		unread	
-RSOUND.LOG	0000:03D9	rsound_log_mpu_irq		1		unread	
+RSOUND.117	023E:0D3B	rsound_117_mpu_irq		1	2026-12-22	read	clean
+RSOUND.LOG	0000:03D9	rsound_log_mpu_irq		1	2026-12-22	read	clean
 ASOUND.117	01B6:1B9A	asound_117_sb_stop		18	2026-12-22	read	clean
 ASOUND.117	01B6:1BE3	asound_117_sb_next_block_head		17	2026-12-22	read	clean
 ASOUND.117	01B6:1BF0	asound_117_sb_next_block		56	2026-12-22	read	candidate
@@ -667,7 +667,7 @@ ASOUND.117	01B6:1B8C	asound_117_sb_block_irq		77	2026-12-22	read	clean
 ASOUND.117	01B6:1B90	asound_117_sb_block_irq		77	2026-12-22	read	clean
 ASOUND.117	01B6:19D3	asound_117_wait_190d		20	2026-12-22	read	clean
 ISOUND.117	019C:0B57	isound_117_wait_cl		10	2026-12-22	read	clean
-RSOUND.117	023E:097D	rsound_117_wait_cl		10		unread	
+RSOUND.117	023E:097D	rsound_117_wait_cl		10	2026-12-22	read	clean
 ISOUND.117	019C:0849	sfx_calibration_parts		64	2026-12-22	read	clean
 ISOUND.117	019C:085C	sfx_calibration_average		37	2026-12-22	read	clean
 ISOUND.117	019C:084D	sfx_calibration_parts		64	2026-12-22	read	clean
@@ -676,16 +676,16 @@ ISOUND.117	019C:0890	sfx_calibration_parts		64	2026-12-22	read	clean
 ISOUND.117	019C:0896	sfx_calibration_parts		64	2026-12-22	read	clean
 ISOUND.117	019C:08AB	sfx_calibration_parts		64	2026-12-22	read	clean
 ISOUND.117	019C:08B8	sfx_calibration_parts		64	2026-12-22	read	clean
-RSOUND.117	023E:066F	sfx_calibration_parts		64		unread	
-RSOUND.117	023E:0682	sfx_calibration_average		37		unread	
-RSOUND.117	023E:0673	sfx_calibration_parts		64		unread	
-RSOUND.117	023E:067C	sfx_calibration_parts		64		unread	
-RSOUND.117	023E:06B6	sfx_calibration_parts		64		unread	
-RSOUND.117	023E:06BC	sfx_calibration_parts		64		unread	
-RSOUND.117	023E:06D1	sfx_calibration_parts		64		unread	
-RSOUND.117	023E:06DE	sfx_calibration_parts		64		unread	
+RSOUND.117	023E:066F	sfx_calibration_parts		64	2026-12-22	read	clean
+RSOUND.117	023E:0682	sfx_calibration_average		37	2026-12-22	read	clean
+RSOUND.117	023E:0673	sfx_calibration_parts		64	2026-12-22	read	clean
+RSOUND.117	023E:067C	sfx_calibration_parts		64	2026-12-22	read	clean
+RSOUND.117	023E:06B6	sfx_calibration_parts		64	2026-12-22	read	clean
+RSOUND.117	023E:06BC	sfx_calibration_parts		64	2026-12-22	read	clean
+RSOUND.117	023E:06D1	sfx_calibration_parts		64	2026-12-22	read	clean
+RSOUND.117	023E:06DE	sfx_calibration_parts		64	2026-12-22	read	clean
 ISOUND.117	019C:0844	sfx_timer_word_near		10	2026-12-22	read	clean
-RSOUND.117	023E:066A	sfx_timer_word_near		10		unread	
+RSOUND.117	023E:066A	sfx_timer_word_near		10	2026-12-22	read	clean
 ASOUND.LOG	0000:0633	sfx_bare_retf		8	2026-12-22	read	clean
 ASOUND.LOG	0000:0634	sfx_bare_retf		8	2026-12-22	read	clean
 ASOUND.LOG	0000:0639	sfx_bare_retf		8	2026-12-22	read	clean
@@ -695,16 +695,16 @@ ASOUND.LOG	0000:063C	sfx_bare_retf		8	2026-12-22	read	clean
 ASOUND.LOG	0000:0635	asound_log_get_cs_word_0050		1	2026-12-22	read	clean
 ASOUND.LOG	0000:1070	asound_log_jmp_109e		1	2026-12-22	read	clean
 ASOUND.LOG	0000:107C	asound_log_jmp_109e		1	2026-12-22	read	clean
-RSOUND.LOG	0000:062F	sfx_bare_retf		8		unread	
-RSOUND.LOG	0000:0630	sfx_bare_retf		8		unread	
-RSOUND.LOG	0000:0635	sfx_bare_retf		8		unread	
-RSOUND.LOG	0000:0636	sfx_bare_retf		8		unread	
-RSOUND.LOG	0000:0637	sfx_bare_retf		8		unread	
-RSOUND.LOG	0000:0638	sfx_bare_retf		8		unread	
-RSOUND.LOG	0000:0631	rsound_log_get_cs_word_0059		1		unread	
-RSOUND.LOG	0000:0DA0	rsound_log_jmp_0dd4		1		unread	
-RSOUND.LOG	0000:0DAC	rsound_log_jmp_0dd4		1		unread	
-RSOUND.LOG	0000:03F6	rsound_mpu_irq_tail		10		unread	
+RSOUND.LOG	0000:062F	sfx_bare_retf		8	2026-12-22	read	clean
+RSOUND.LOG	0000:0630	sfx_bare_retf		8	2026-12-22	read	clean
+RSOUND.LOG	0000:0635	sfx_bare_retf		8	2026-12-22	read	clean
+RSOUND.LOG	0000:0636	sfx_bare_retf		8	2026-12-22	read	clean
+RSOUND.LOG	0000:0637	sfx_bare_retf		8	2026-12-22	read	clean
+RSOUND.LOG	0000:0638	sfx_bare_retf		8	2026-12-22	read	clean
+RSOUND.LOG	0000:0631	rsound_log_get_cs_word_0059		1	2026-12-22	read	clean
+RSOUND.LOG	0000:0DA0	rsound_log_jmp_0dd4		1	2026-12-22	read	clean
+RSOUND.LOG	0000:0DAC	rsound_log_jmp_0dd4		1	2026-12-22	read	clean
+RSOUND.LOG	0000:03F6	rsound_mpu_irq_tail		10	2026-12-22	read	clean
 ISOUND.LOG	0000:00D5	isound_log_get_cs_word_0251		1	2026-12-22	read	clean
 ISOUND.LOG	0000:00DA	isound_log_pop_bx_ax_ret		10	2026-12-22	read	clean
 ISOUND.117	019C:00AD	isound_117_get_header_word_far		1	2026-12-22	read	clean
@@ -712,12 +712,12 @@ ISOUND.117	019C:06BA	isound_117_lea_bx_jump		43	2026-12-22	read	clean
 ISOUND.117	019C:07E0	sfx_speaker_off		14	2026-12-22	read	clean
 ISOUND.117	019C:0A6D	sfx_nop_entry		8	2026-12-22	read	clean
 ISOUND.117	019C:0C22	isound_117_keyboard_buffer_empty		14	2026-12-22	read	clean
-RSOUND.117	023E:0606	sfx_speaker_off		14		unread	
-RSOUND.117	023E:0893	sfx_nop_entry		8		unread	
-RSOUND.117	023E:0C19	rsound_117_clear_flags_1520_1522		15		unread	
-RSOUND.117	023E:0D56	rsound_mpu_irq_tail		10		unread	
-RSOUND.117	023E:0E9E	rsound_117_nop_dx7_bx235c_jump		10		unread	
-RSOUND.117	023E:1246	rsound_117_ax_from_152a_jump		9		unread	
+RSOUND.117	023E:0606	sfx_speaker_off		14	2026-12-22	read	clean
+RSOUND.117	023E:0893	sfx_nop_entry		8	2026-12-22	read	clean
+RSOUND.117	023E:0C19	rsound_117_clear_flags_1520_1522		15	2026-12-22	read	clean
+RSOUND.117	023E:0D56	rsound_mpu_irq_tail		10	2026-12-22	read	clean
+RSOUND.117	023E:0E9E	rsound_117_nop_dx7_bx235c_jump		10	2026-12-22	read	clean
+RSOUND.117	023E:1246	rsound_117_ax_from_152a_jump		9	2026-12-22	read	clean
 MGRAPHIC.EXE	019C:0495	mgraphic_cs_word_to_ax		13	2026-12-22	read	clean
 MGRAPHIC.EXE	019C:049A	mgraphic_cs_word_to_ax		13	2026-12-22	read	clean
 MGRAPHIC.EXE	019C:049F	mgraphic_cs_word_to_ax		13	2026-12-22	read	clean
@@ -731,18 +731,18 @@ ISOUND.117	019C:0008	isound_117_start_song_entry		25	2026-12-22	read	clean
 ASOUND.117	01B6:05A5	asound_117_arm_effect_flags		21	2026-12-22	read	clean
 ISOUND.117	019C:0626	isound_117_pair_union		10	2026-12-22	read	clean
 ISOUND.117	019C:05A4	isound_arm_effect_timer_flag		22	2026-12-22	read	clean
-RSOUND.117	023E:0E2A	rsound_117_voice_flags_union		17		unread	
+RSOUND.117	023E:0E2A	rsound_117_voice_flags_union		17	2026-12-22	read	clean
 ASOUND.117	01B6:0839	asound_117_voice_flags_union		16	2026-12-22	read	clean
 ISOUND.117	019C:0102	isound_117_speaker_noise_vibrato_tick		63	2026-12-22	read	clean
 ISOUND.LOG	0000:010B	isound_log_speaker_noise_vibrato_tick		57	2026-12-22	read	clean
-RSOUND.LOG	0000:0580	rsound_log_reset_and_program_nine_voices		43		unread	
-RSOUND.LOG	0000:02BE	rsound_log_init_once		28		unread	
-RSOUND.LOG	0000:0FA2	rsound_log_update_six_voice_records		33		unread	
-RSOUND.LOG	0000:020A	rsound_log_random_step		16		unread	
-RSOUND.117	023E:0B9C	rsound_117_random_step		16		unread	
-RSOUND.117	023E:0B42	rsound_117_reset_sequencer_records		20		unread	
-RSOUND.LOG	0000:040C	rsound_log_init_voice_record		32		unread	
-RSOUND.LOG	0000:0171	rsound_log_reset_sequencer_state		34		unread	
+RSOUND.LOG	0000:0580	rsound_log_reset_and_program_nine_voices		43	2026-12-22	read	clean
+RSOUND.LOG	0000:02BE	rsound_log_init_once		28	2026-12-22	read	clean
+RSOUND.LOG	0000:0FA2	rsound_log_update_six_voice_records		33	2026-12-22	read	clean
+RSOUND.LOG	0000:020A	rsound_log_random_step		16	2026-12-22	read	clean
+RSOUND.117	023E:0B9C	rsound_117_random_step		16	2026-12-22	read	clean
+RSOUND.117	023E:0B42	rsound_117_reset_sequencer_records		20	2026-12-22	read	clean
+RSOUND.LOG	0000:040C	rsound_log_init_voice_record		32	2026-12-22	read	clean
+RSOUND.LOG	0000:0171	rsound_log_reset_sequencer_state		34	2026-12-22	read	clean
 ISOUND.117	019C:0140	isound_start_song_state		19	2026-12-22	read	clean
 ISOUND.117	019C:0163	isound_reset_sequencer_and_speaker_off		33	2026-12-22	read	clean
 ASOUND.117	01B6:03C4	asound_117_noise_step		14	2026-12-22	read	clean
@@ -753,7 +753,7 @@ ASOUND.LOG	0000:058F	asound_log_reset_voice_records		27	2026-12-22	read	clean
 ASOUND.LOG	0000:0515	asound_log_voice_record_start		30	2026-12-22	read	clean
 ISOUND.LOG	0000:0253	isound_speaker_tick		470	2026-12-22	read	clean
 ASOUND.LOG	0000:0344	asound_log_timer_tick_service		149	2026-12-22	read	clean
-RSOUND.LOG	0000:021B	rsound_log_private_stack_tick		42		unread	
+RSOUND.LOG	0000:021B	rsound_log_private_stack_tick		42	2026-12-22	read	clean
 PLAYER.EXE	0000:0BDC	player_picture_end_flag	6	11	2026-12-22	read	clean
 DSWAP.EXE	0000:0AAA	dswap_picture_noop	1	9	2026-12-22	read	clean
 MISC.EXE	0007:0005	misc_read_key		18	2026-12-22	read	clean
@@ -2151,7 +2151,7 @@ ISOUND.117	019C:070B	isound_117_word_effect_0443		13	2026-12-22	read	clean
 ISOUND.117	019C:0720	isound_117_word_effect_0443		13	2026-12-22	read	clean
 ISOUND.117	019C:072E	isound_117_word_effect_0443		13	2026-12-22	read	clean
 ASOUND.LOG	0000:0559	asound_log_set_record_cadence_0559		5	2026-12-22	read	clean
-RSOUND.LOG	0000:0458	rsound_log_set_record_volume_0458		5		unread	
+RSOUND.LOG	0000:0458	rsound_log_set_record_volume_0458		5	2026-12-22	read	clean
 ASOUND.LOG	0000:0754	asound_log_set_voice_frequency_0754		67	2026-12-22	read	clean
 ASOUND.LOG	0000:04AE	asound_log_install_timer_prefix_04ae		29	2026-12-22	read	clean
 ASOUND.LOG	0000:04D9	asound_log_install_timer_reload_04d9		18	2026-12-22	read	clean
@@ -2164,14 +2164,14 @@ ISOUND.LOG	0000:0581	isound_log_timer_isr_fast		45	2026-12-22	read	clean
 ISOUND.LOG	0000:059C	st4_pop_ax_iret		9	2026-12-22	read	clean
 ISOUND.LOG	0000:05DA	st4_sti_only		9	2026-12-22	read	clean
 ISOUND.LOG	0000:066B	st4_sti_only		9	2026-12-22	read	clean
-RSOUND.117	023E:0AFA	st4_sub_bx_dx_pop_cx_ret		10		unread	
-RSOUND.117	023E:0D3A	st4_near_ret_only		8		unread	
-RSOUND.LOG	0000:00DF	rsound_log_uninstall_pit_lo		13		unread	
-RSOUND.LOG	0000:00E5	rsound_log_uninstall_pit_hi		13		unread	
-RSOUND.LOG	0000:00EB	rsound_log_uninstall_finish_sti		17		unread	
-RSOUND.LOG	0000:00FC	st4_near_ret_only		8		unread	
-RSOUND.LOG	0000:0129	st4_sub_bx_dx_pop_cx_ret		10		unread	
-RSOUND.LOG	0000:03D8	st4_near_ret_only		8		unread	
+RSOUND.117	023E:0AFA	st4_sub_bx_dx_pop_cx_ret		10	2026-12-22	read	clean
+RSOUND.117	023E:0D3A	st4_near_ret_only		8	2026-12-22	read	clean
+RSOUND.LOG	0000:00DF	rsound_log_uninstall_pit_lo		13	2026-12-22	read	clean
+RSOUND.LOG	0000:00E5	rsound_log_uninstall_pit_hi		13	2026-12-22	read	clean
+RSOUND.LOG	0000:00EB	rsound_log_uninstall_finish_sti		17	2026-12-22	read	clean
+RSOUND.LOG	0000:00FC	st4_near_ret_only		8	2026-12-22	read	clean
+RSOUND.LOG	0000:0129	st4_sub_bx_dx_pop_cx_ret		10	2026-12-22	read	clean
+RSOUND.LOG	0000:03D8	st4_near_ret_only		8	2026-12-22	read	clean
 DSWAP.EXE	0000:078E	st4_int21_only		13	2026-12-22	read	clean
 END.EXE	0000:4393	end_dac_wait_prefix	51	1	2026-12-22	read	clean
 END.EXE	0000:4399	end_dac_wait_loop		1	2026-12-22	read	clean

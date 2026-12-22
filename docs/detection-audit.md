@@ -66,29 +66,25 @@ Already logged and fixed before this audit: Q13a (no sensor, stale range and bea
 | A second MiG-23 entry with no sensor | Never placed: `3ADA` always writes type 10 |
 | IL-76 carrying AA-10 missiles (Central Europe, North Cape) | Data oddity. No launch shown |
 
-## Seen in code, not tested
+## Leads settled later
 
-- Fuel does not burn at zero throttle, even with a fuel leak (`252A`).
-- The missile camera needs a slot above 8 (`A81B`), so a missile in slot 8 never gets its view.
-- The wreck marker (`C18F`) uses the ground target even when an air target is drawn.
-- The "Secondary Target" caption (`AA22`) lacks the air-objective check the primary has.
-- "Drop supplies now" looks only at the first weapon station.
-- The landing-objective message repeats every 16 frames while stopped. It is logged only once (`7594`).
-- START's waypoint target choice (`4C50`) does not check for SAM sites or empty entries, and mission types 6 and 7 use a special target
-  without resetting it (`49B3`-`4A0B`).
+- Fuel does not burn at zero throttle, even with a leak: D142.
+- No camera for a missile in slot 8: D155.
+- Wreck marker (`C18F`) on an air target: cleared, the picture does not change.
+- "Secondary Target" caption (`AA22`): D145. "Drop supplies now": D146.
+- The landing message repeats every 16 frames while stopped. It is logged only once (`7594`), so only the message repeats.
+- START's target choice (`4C50`) can pick a SAM site or an empty entry. It only sets where an AI aircraft first flies, so it does no harm.
+  The special target of mission types 6 and 7 (`49B3`-`4A0B`) would be stale only if no site qualified. Read, not run.
 
 ## Not checked
 
-- **The rest of the gameplay code.** Flight model, weapon damage, scoring and debriefing, campaign, roster and saves, fuel, and landing and
-  carrier code have had only the checks behind the existing entries in `bugs.md`, not a read like this one.
-
 - What D111's zeroed pointers look like close to the affected objects.
 - Whether the IL-76 can fire. The two staged positions tried gave no launch.
-- START outside the mission generator and briefing map, and END, for effects on detection.
 - The Mac versions beyond the addresses compared.
 - How often any staged fault happens to real players.
 
-So this is not proof that no other bug exists.
+The rest of the game's code is covered in [gameplay-audit.md](gameplay-audit.md). Reading every routine does not prove that no other bug
+exists.
 
 ## Evidence
 

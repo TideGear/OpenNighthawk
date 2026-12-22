@@ -112,6 +112,22 @@ Status values:
 | D138 | Confirmed (staged) | START, END | A joystick that stops answering ends START or END with a divide error | none yet |
 | D139 | Confirmed (staged) | START, END | START and END crash at the first palette change when the VGA BIOS has grey-scale summing on | none yet |
 | D140 | Confirmed (staged) | END | In a cold war, destroying an unauthorised ground target costs points but the debriefing never mentions it | none yet |
+| D141 | Confirmed | VGAME | Computer-flown jets on the ground can stand 128 feet above the runway | none yet |
+| D142 | Confirmed (staged) | VGAME | Closing the throttle stops a fuel leak | none yet |
+| D143 | Confirmed (staged) | VGAME | The fuel bar on the waypoint display is full when the jet is nearly out of fuel at low speed | none yet |
+| D144 | Confirmed (staged) | VGAME | The free-fall bomb bracket jumps to full width when the bank passes 45 degrees | none yet |
+| D145 | Confirmed (staged) | VGAME | The target camera can caption a ground site "Secondary Target" when the secondary target is an aircraft | none yet |
+| D146 | Confirmed (staged) | VGAME | "Drop supplies now" looks only at the first weapon station and not at what it holds | none yet |
+| D147 | Confirmed (staged) | VGAME, END | A flight long enough to fill the event log can end with a negative score that earns the Medal of Honor | none yet |
+| D148 | Confirmed (staged) | END | A Purple Heart is never announced when the flight also earns a medal for points | none yet |
+| D149 | Confirmed (staged) | END | A pilot of the top regular rank who is captured on mission 99 is still promoted | none yet |
+| D150 | Confirmed | END | Pressing Alt+Q and answering N in the debriefing makes later text print over old text | none yet |
+| D151 | Confirmed (staged) | START | The last target box on the briefing map ignores clicks | none yet |
+| D152 | Confirmed | RSOUND | One MT-32 sound sends pitch-bend bytes above the MIDI limit | none yet |
+| D153 | Confirmed | RSOUND | The MT-32 music after a landing leaves notes sounding | none yet |
+| D154 | Confirmed (code) | ASOUND | AdLib crash and explosion sounds never vary | none yet |
+| D155 | Confirmed (staged) | VGAME | The fourth Maverick in flight gets no missile camera | none yet |
+| D156 | Confirmed (code) | START | The aircraft identification quiz can leave out the right answer | none yet |
 | Q7 | Confirmed | VGAME | Zoomed views use the frustum limit instead of object distance for detail and far clipping | `--fix Q7` |
 | Q11 | Retired (1 Nov 2026): not a defect | VGAME | Model range checks keep the low word of 32-bit offsets; the original relies on it for the two jets parked beside the Siconella tower | - (see Closed) |
 | Q12 | Confirmed | VGAME | The cannon's ground test is called with no argument and reads a stale stack word instead of the unit hit | `--fix Q12` |
@@ -1088,7 +1104,87 @@ negative after about 32 to 36 minutes and stays so for another 36.
 - **What happens.** `3237`-`3253` adds the penalty (-5) and then counts the target only if the penalty is zero, which it never is. The matching code for air kills and other ground hits counts it.
 - **Evidence.** One such entry placed in the event log: at war level 0 neither counter moves (`6D88`, `6984`). At level 1 `6984` becomes 1.
 
-D110 to D140 come from the [detection audit](detection-audit.md) and the [gameplay audit](gameplay-audit.md). The first also lists suspected bugs, cleared leads and what is
+### D141. Parked jets can stand at the wrong height
+
+- **What happens.** `6152` takes the height from the field nearest the player, not the jet's own field. With a carrier nearest, jets on land fields get the deck height.
+- **Evidence.** Recorded `strike`: aircraft 3 and 9 stood on land fields at height 140 instead of 12. None in `airair_type5`, `airair_type6` or `cargo`.
+
+### D142. Closing the throttle stops a fuel leak
+
+- **What happens.** The whole fuel burn (`252A`), leak included, is skipped at zero throttle.
+- **Evidence.** Leak set to 40. Throttle 10 used 546 fuel in 26 seconds. Throttle 0 used none in 28 seconds.
+
+### D143. The fuel bar is full when fuel is nearly gone
+
+- **What happens.** The bar takes the estimated burn of each leg from the fuel left. The limiter (`9285`, `C67A`) treats a shortage beyond 16,384 as a wrapped position and returns the maximum.
+- **Evidence.** Fuel set to 200. At 400 knots the bar was nearly empty. At 130 and 150 knots it was full, in the reserve colour.
+
+### D144. The bomb bracket is wrong in a steep bank
+
+- **What happens.** Above 45 degrees the impact point is not worked out (`AD7D`-`AD86`), but the bracket width (`AEA5`-`AED5`) still uses it and reads leftover stack values.
+- **Evidence.** Same place, speed and pitch: 44 degrees gave a narrow bracket, 51 degrees the full width. Two and three approaches agreed.
+
+### D145. "Secondary Target" can name the wrong thing
+
+- **What happens.** The caption compares the site number with the objective's target number. The primary arm first checks that the objective is not an aircraft (`AA00`). The secondary arm (`AA22`) does not, so an aircraft and a site with the same number match.
+- **Evidence.** Objective set to aircraft 1 with site 1 on camera: captioned as secondary, not captioned as primary. With a ground objective both captions were right.
+
+### D146. The supply message checks the wrong thing
+
+- **What happens.** `B083` tests only the count on station 0.
+- **Evidence.** Beside a supply beacon: one Maverick on station 0 brought up the message. Station 0 empty and a store on station 1 did not.
+
+### D147. A full event log can award the Medal of Honor
+
+- **What happens.** The log stops at 255 entries (`4ABA`), so the end-of-flight entry can be lost. END (`3059`) then keeps a negative score, and the award code (`2476`) reads it as unsigned. Extends D12.
+- **Evidence.** Three -8 entries without the end entry: rating -24, Medal of Honor given, best rating stored as 65512. With the end entry: rating 0, nothing given. Filling the log takes about 2.3 hours of position entries. That was calculated, not flown.
+
+### D148. A points medal hides the Purple Heart
+
+- **What happens.** One field (`643A`) holds the award to show. `2476` sets it for the Purple Heart and then overwrites it with the points medal.
+- **Evidence.** Wounds plus a good rating: the pilot's Purple Heart was recorded, but the award shown was the points medal (5 or 2).
+
+### D149. Capture does not stop a promotion on mission 99
+
+- **What happens.** The capture test in `2AFA` is skipped at rank 5 with exactly 99 missions. This may be deliberate, as there is no later mission to wait for.
+- **Evidence.** Rank 5, captured: promoted at 99 missions, not at 98. Rank 3 with 50 missions: promoted when free, delayed when captured.
+
+### D150. Alt+Q then N garbles the debriefing
+
+- **What happens.** The quit question (`3E61`, called at `2197`) does not restore the page state the report uses to clear its text.
+- **Evidence.** Pictures after Alt+Q, N show the next report text over the old. The same steps without Alt+Q are clean.
+
+### D151. The last box on the briefing map cannot be clicked
+
+- **What happens.** The search loop (`0FF7`-`0FFF`) stops one entry early.
+- **Evidence.** With a ring placed on sites 34 and 35, site 34 answered and 35, the last, did not. With the limit raised by one, 35 answered. In all 8 recorded briefings the last site has no ring, so players may never meet it.
+
+### D152. An MT-32 sound sends invalid pitch bends
+
+- **What happens.** Sound 11 (`023E:04B9`, `0371`) adds to the bend without limiting it. Same kind as Q16, whose fix does not cover it.
+- **Evidence.** The recorded MIDI for sound 11 holds data bytes up to 8Bh. The limit is 7Fh.
+
+### D153. The MT-32 landing music leaves notes stuck
+
+- **What happens.** The tune has six-note chords, but the queue that ends notes holds four (`023E:0002`).
+- **Evidence.** Recorded MIDI for tune 39: three notes held 24 to 30 seconds. Tune 37 has none. The title music was suspected too, but its recording shows none.
+
+### D154. AdLib explosions always sound the same
+
+- **What happens.** `01B6:0876` and `085F` choose a variation from BX, which always holds the caller's value, so the same entry is used each time. The Roland versions use a random number.
+- **Evidence.** Read from the code, not measured by ear or recording.
+
+### D155. The fourth missile has no camera view
+
+- **What happens.** The camera needs a missile slot above 8 (`A81B`). The player's missiles use slots 11 down to 8, so the last one fails the test.
+- **Evidence.** One Maverick in flight, moved between slots: slots 11 and 9 showed its view, slot 8 the ordinary target camera. It needs four of the player's weapons in flight.
+
+### D156. The quiz can leave out the right answer
+
+- **What happens.** The list drops two of 20 names. If those two are neighbours, only one is skipped (`057E`) and the list ends before the last name. If that name is the answer, it cannot be picked.
+- **Evidence.** Read from the code: about 1 quiz in 200. The quiz is off in this release and appears only with `--fix QUIZ`.
+
+D110 to D156 come from the [detection audit](detection-audit.md) and the [gameplay audit](gameplay-audit.md). The first also lists suspected bugs, cleared leads and what is
 still unchecked. No fix is built or approved for any of them.
 
 ### D36. Later MT-32s play no engine sound (reported)
