@@ -93,6 +93,14 @@ Status values:
 | D119 | Confirmed | VGAME | Home/End (keypad 7/1) move the mission clock a minute per press while the navigation display is up | none yet |
 | D120 | Confirmed | VGAME | The autopilot's bearing and waypoint freeze outside the forward view, and the small HUD never advances the waypoint | none yet |
 | D121 | Confirmed | VGAME | A flare, chaff or decoy is used up with nothing released when its slots are busy or the dispenser is damaged | none yet |
+| D122 | Confirmed | VGAME | A flare or chaff point behind an incoming missile kills it, even one spent long before | none yet |
+| D123 | Confirmed | VGAME | A fifth weapon fired while four are in flight is used up and logged but never launched | none yet |
+| D124 | Confirmed (staged) | VGAME | Cannon rounds hitting the ground are judged at the last explosion while it is still running | none yet |
+| D125 | Confirmed | VGAME | Mountains and other solid models cannot be hit in outside views | none yet |
+| D126 | Confirmed | VGAME | Retracting the brakes at full throttle above a carrier cuts the speed to 50 knots, at any height | none yet |
+| D127 | Confirmed | VGAME | The stall's nose drop is applied per frame, so stalls are harsher on faster machines | none yet |
+| D128 | Confirmed (staged) | VGAME | On a carrier approach below 128 feet the ILS glide-slope bar says too high | none yet |
+| D129 | Confirmed | VGAME | The wait after parking is divided by the frame rate, so the flight ends at once on faster machines | none yet |
 | Q7 | Confirmed | VGAME | Zoomed views use the frustum limit instead of object distance for detail and far clipping | `--fix Q7` |
 | Q11 | Retired (1 Nov 2026): not a defect | VGAME | Model range checks keep the low word of 32-bit offsets; the original relies on it for the two jets parked beside the Siconella tower | - (see Closed) |
 | Q12 | Confirmed | VGAME | The cannon's ground test is called with no argument and reads a stale stack word instead of the unit hit | `--fix Q12` |
@@ -893,6 +901,7 @@ negative after about 32 to 36 minutes and stays so for another 36.
   (`647E`), launch cone (`65DB`) and missile seeker (`7286`) then treat a target exactly behind as in front.
 - **Evidence.** Original code, target due north at 20 km: headings 7FFF / 8000 / 8001 gave returns 0 / 75 / 0, and only the
   middle one launched. In 16,894 recorded checks the exact value came up once. One unit is 0.0055 degrees, so it is rare.
+- **Ejection too.** `CD04` adds the roll to the speed to decide survival. At 493 knots, rolls of 7FFF and 8001 kill the pilot and exactly 8000 does not.
 
 ### D115. A long-range radar return can overflow
 
@@ -962,7 +971,58 @@ negative after about 32 to 36 minutes and stays so for another 36.
 - **Extent.** On Regular a decoy runs about 56 seconds. D110's frozen timers make busy slots more common.
 - **Doubt.** Losing a round to a damaged dispenser may be intended. The manual does not mention a one-decoy limit.
 
-D110 to D121 come from the [detection audit](detection-audit.md), which also lists suspected bugs, cleared leads and what is
+### D122. Countermeasures behind a missile kill it
+
+- **What happens.** For every flare or chaff record of a matching kind, `7139`-`71C5` runs the seeker test `7243` on the marker's position. That routine's
+  lost-target rule (`7291`-`72A8`) sets the missile's life to 0 when the point is more than 135 degrees off its nose. The marker need not be running (D110).
+- **Evidence.** Three recorded flights with spent flare and chaff records kept 1,000 cells behind each missile: 13 of 13 missiles died one frame after launch. With
+  no records, 0 of 10 died within four frames.
+- **Effect.** Flares or chaff used early can disarm later missiles launched past them. The staging kept the records behind every missile, so how often it happens in
+  normal play is not measured. Fixing D110 would remove the spent ones. A live marker already passed may be meant to defeat a missile.
+
+### D123. A fifth weapon in flight is wasted
+
+- **What happens.** `7663` takes the store (`76F6`) and logs the release (`7721`) before looking for a free slot among 8 to 11. With none free it leaves without a launch,
+  message or sound.
+- **Evidence.** One key press with three slots busy: count 5 to 4 and a weapon launched. With four busy: count 5 to 4, log entry added, nothing launched.
+
+### D124. Cannon rounds are judged at the last explosion
+
+- **What happens.** A round reaching the ground records its position only if no explosion is running (`A101`-`A123`), then `A135` looks up the target at the recorded position.
+  An explosion runs for 16 frames after a kill or a missile hit.
+- **Evidence.** 26 sites the cannon can hurt. Rounds on the site: 13 destroyed. Rounds landing about 45 cells away with an old explosion on the site: 13 destroyed.
+  The same rounds with no explosion: 0.
+- **Effect.** After a missile hits but does not destroy a target, strafing anywhere on screen can finish it. After a kill, rounds on the next target are lost for 16 frames (code reading).
+
+### D125. Mountains cannot be hit in outside views
+
+- **What happens.** Contact is found while drawing, when the eye is inside a solid model, and sets `[9F96]`. `42E5` ignores it when the view word has bit 80h,
+  which every outside view has.
+- **Evidence.** Six mountain points in four theatre flights. Chase and slot views: contact flagged, no crash, 6 of 6. Rear cockpit view at the same points: crash, 6 of 6.
+- **Doubt.** In those views the eye is the camera, not the jet, so ignoring the contact was probably deliberate. Nothing checks the jet itself instead.
+
+### D126. The carrier catapult works in mid-air
+
+- **What happens.** Retracting the brakes with the throttle at 100% sets the speed to 50 knots (`2025`-`2033`) if the jet is over a carrier's deck area (`[C0CE]`). Neither test looks at height.
+- **Evidence.** At 3,000 feet over a carrier: 487 knots, then 57 after the brakes are retracted. 200 cells to the side: 485, then 486.
+
+### D127. Stalls depend on the frame rate
+
+- **What happens.** Below stall speed `293C`-`2986` lowers the nose by the speed shortfall each frame. The other rates in the routine are divided by the frame rate S.
+- **Evidence.** Speed held at 60 knots: about 14 degrees a second at S 5 and 41 at S 14.
+
+### D128. The carrier glide slope reverses below 128 feet
+
+- **What happens.** `97E3`-`9814` subtracts the 128-foot deck height, then shifts the result as unsigned (`9811`), so a small negative height becomes a large positive one.
+- **Evidence.** 200h cells from a carrier the bar is on row 41 at 129 feet and row 72, its lowest, at 127. The bar then tells a pilot who is too low to descend.
+
+### D129. The wait after parking disappears on faster machines
+
+- **What happens.** A parked jet counts up every 16th frame and the flight ends above 16 / S (`425C`). The wait should grow with S. From S 9 the count needed is 1, so the
+  flight ends with the first message.
+- **Evidence.** Recorded `landing`, S 11: the count reaches 2 at frame 15,024 and the flight ends at 15,025.
+
+D110 to D129 come from the [detection audit](detection-audit.md), which also lists suspected bugs, cleared leads and what is
 still unchecked. No fix is built or approved for any of them.
 
 ### D36. Later MT-32s play no engine sound (reported)

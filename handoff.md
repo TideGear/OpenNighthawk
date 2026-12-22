@@ -35,7 +35,7 @@ above parked jets, gate `d106`), D108 (PG bridge pad), R117. Static audit `priva
   tools/d6_terrain.py, ONShots/20261221-1922-D6.html and CSV. No sight lines (VGAME 5582).
 - Lighting remains planned (night-sky roadmap 7e205fe4, notes d4a00f0a).
 
-**Detection audit (22 Dec, R123):** `docs/detection-audit.md`; D110-D121 proven, unfixed; read complete. Next: owner picks
+**Detection audit (22 Dec, R123):** `docs/detection-audit.md`; D110-D129 proven, unfixed; read complete. Next: owner picks
 fixes, SA-14, whole-gameplay audit. First: D110-D113, D117+D118, D119. Log: `private/detection1222/`.
 **Whole-code read in progress:** ledger `docs/code-read.tsv`, `docs/gameplay-audit.md`, readers in tmp/coderead1222.
 
