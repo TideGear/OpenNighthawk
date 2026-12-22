@@ -9,7 +9,7 @@ recompiled code is the original's machine code translated instruction for
 instruction, so it does what the original did, defects included. That is
 what 1:1 parity means. Fixes are switchable patches layered on top (see
 [How a fix attaches](#how-a-fix-attaches)). The app's normal play enables all
-38 fixes (40 registered including the `QUIZ` and `D109` options, Q11 and D6 retired), including the D1REAL timing and D1PROX
+39 fixes (40 registered including the `QUIZ` option, Q11 and D6 retired), including the D1REAL timing and D1PROX
 balance choices (owner's decision, 17 October 2026). In the app,
 `--fixes original` turns them all off and `--fixes recommended` restores the
 set; `--fix none` clears it and a following `--fix ID` selects a subset;
@@ -80,7 +80,7 @@ Status values:
 | D106 | Confirmed | VGAME | A parked aircraft seen from above has a second shadow cutting through it | `--fix D106` |
 | D107 | Confirmed | ASOUND.117 | AdLib speech plays about 5 per cent higher than the PC speaker's | `--fix D107` |
 | D108 | Confirmed | PG.3DT | A Persian Gulf bridge's north ramp runs into the corner building of the pad at its end (96 places) | `--fix D108` |
-| D109 | Probable, opt-in | ME.3DT | Ten copies of a desert patch float above the clouds | `--fix D109` |
+| D109 | Probable | ME.3DT | Ten copies of a desert patch float above the clouds | `--fix D109` |
 | Q7 | Confirmed | VGAME | Zoomed views use the frustum limit instead of object distance for detail and far clipping | `--fix Q7` |
 | Q11 | Retired (1 Nov 2026): not a defect | VGAME | Model range checks keep the low word of 32-bit offsets; the original relies on it for the two jets parked beside the Siconella tower | - (see Closed) |
 | Q12 | Confirmed | VGAME | The cannon's ground test is called with no argument and reads a stale stack word instead of the unit hit | `--fix Q12` |
@@ -824,7 +824,7 @@ Mac 2.1.0 carries the same placement file. The author's intent is unconfirmed.
 
 `--fix D109` clears the high byte of that height (offset 2401, 04h to 00h)
 when reading the 3,164-byte ME.3DT. The installed file stays untouched.
-This option is off by default and must be named even with `--fix all`.
+Normal play and `--fix all` include D109. `--fix none` preserves the original height.
 
 ### D36. Later MT-32s play no engine sound (reported)
 

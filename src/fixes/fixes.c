@@ -1268,7 +1268,7 @@ static const struct { const char *id, *what; } FIXES[] = {
     { "D3", "keypad digits answer SETUP's sound question with NumLock off, instead of quitting to DOS" },
     { "SEA", "close the green seam in Vietnam's open water" },
     { "D108", "a Persian Gulf bridge's north ramp ends beside the pad at its end instead of inside the pad's corner building (96 places)" },
-    { "D109", "OPTION (off unless named): lower ten floating Middle East desert patches to the ground" },
+    { "D109", "lower ten floating Middle East desert patches to the ground" },
     { "D107", "AdLib speech plays at the PC speaker driver's pitch (7,552 samples a second) instead of 5 per cent higher; only the sound's playback changes" },
     { "QUIZ", "OPTION (off unless named): START's aircraft-identification quiz, the copy protection GOG's build skips" },
 };
@@ -1277,7 +1277,7 @@ static const struct { const char *id, *what; } FIXES[] = {
 static int g_on[NFIXES];
 
 /* Explicit options stay off under all and are cleared by none. */
-static int is_option(const char *id) { return !strcmp(id, "QUIZ") || !strcmp(id, "D109"); }
+static int is_option(const char *id) { return !strcmp(id, "QUIZ"); }
 
 int fixes_default_enabled(const char *id)
 {
