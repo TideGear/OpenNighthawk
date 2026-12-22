@@ -1490,7 +1490,7 @@ static void far_prep_part(void *vj, int part)
         spec->bank = rd16(j->mem, j->ds, (uint16_t)(0xB78A + 2 * bank_idx));
         spec->model = (uint16_t)(pk->model & 0x7F);
         spec->pos[0] = (int16_t)(uint16_t)(pk->x - pk->ox);
-        spec->pos[1] = (int16_t)(uint16_t)(pk->z - pk->oz);
+        spec->pos[1] = (int16_t)(uint16_t)(pk->z - pk->oz); spec->eye_height = pk->oz;
         spec->pos[2] = (int16_t)(uint16_t)(0 - (uint16_t)(pk->y - pk->oy));
         spec->darken = pk->darken; spec->darken_game = pk->darken_game; spec->level = pk->level; spec->shrink = 2 * (pk->level - f->ring);
         spec->eye[0] = j->eye[0]; spec->eye[1] = j->eye[1]; spec->eye[2] = j->eye[2]; memcpy(spec->eye_frac, j->frac, sizeof spec->eye_frac);
@@ -1832,7 +1832,7 @@ static int far_scenery_body(machine_t *m)
                     spec->bank = rd16(m->mem, ds, (uint16_t)(0xB78A + 2 * bank_idx));
                     spec->model = (uint16_t)(pk->model & 0x7F);
                     spec->pos[0] = (int16_t)(uint16_t)(pk->x - pk->ox);
-                    spec->pos[1] = (int16_t)(uint16_t)(pk->z - pk->oz);
+                    spec->pos[1] = (int16_t)(uint16_t)(pk->z - pk->oz); spec->eye_height = pk->oz;
                     spec->pos[2] = (int16_t)(uint16_t)(0 - (uint16_t)(pk->y - pk->oy));
                     spec->darken = pk->darken; spec->darken_game = pk->darken_game; spec->level = pk->level; spec->shrink = 2 * (pk->level - f->ring);
                     spec->eye[0] = eye_long[0]; spec->eye[1] = eye_long[1]; spec->eye[2] = eye_long[2]; memcpy(spec->eye_frac, g_eye_frac, sizeof spec->eye_frac);
@@ -1906,7 +1906,7 @@ static int far_scenery_body(machine_t *m)
             spec.bank = rd16(m->mem, ds, (uint16_t)(0xB78A + 2 * bank_idx));
             spec.model = (uint16_t)(pk->model & 0x7F);
             spec.pos[0] = (int16_t)(uint16_t)(pk->x - pk->ox);
-            spec.pos[1] = (int16_t)(uint16_t)(pk->z - pk->oz);
+            spec.pos[1] = (int16_t)(uint16_t)(pk->z - pk->oz); spec.eye_height = pk->oz;
             spec.pos[2] = (int16_t)(uint16_t)(0 - (uint16_t)(pk->y - pk->oy));
             spec.darken = pk->darken; spec.darken_game = pk->darken_game; spec.level = pk->level; spec.shrink = 2 * (pk->level - f->ring);
             spec.eye[0] = eye_long[0]; spec.eye[1] = eye_long[1]; spec.eye[2] = eye_long[2]; memcpy(spec.eye_frac, g_eye_frac, sizeof spec.eye_frac);

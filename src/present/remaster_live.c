@@ -2459,7 +2459,7 @@ int remaster_live_native(remaster_live *r, machine_t *m, const void *spec)
     memcpy(dropped, remaster_scene_dropped, sizeof dropped);
     const double tm1 = timing ? now_ms() : 0.0;
     remaster_scene_lod_shift((unsigned)n->shrink);                         /* the level of detail by the real distance, not the coarser unit's */
-    const int added = remaster_scene_add(r->scene, m->mem, 0x100000, ds, n->bank, n->model, n->pos, target);
+    const int added = remaster_scene_add(r->scene, m->mem, 0x100000, ds, n->bank, n->model, n->pos, n->eye_height, target);
     if (added < 0 || memcmp(dropped, remaster_scene_dropped, sizeof dropped)) r->frame_complete = 0;
     const double tm2 = timing ? now_ms() : 0.0;
     {   /* F117_FAR_DOTS_OFF (diagnostic): no point primitives from objects drawn at a coarser level than their own ring */
@@ -2845,7 +2845,8 @@ int remaster_live_exec(remaster_live *r, machine_t *m, unsigned k)
             uint8_t *d48 = &m->mem[(((uint32_t)m->cpu.seg[S_DS] << 4) + 0x48C4) & 0xFFFFF];
             const uint8_t keep48 = *d48;
             if (far_darken >= 0) *d48 = (uint8_t)far_darken;
-            const int n = remaster_scene_add(r->scene, m->mem, 0x100000, m->cpu.seg[S_DS], r->bank, r->model, r->position, &r->frame);
+            const int n = remaster_scene_add(r->scene, m->mem, 0x100000, m->cpu.seg[S_DS], r->bank, r->model, r->position,
+                                             (int16_t)peek16(m, m->cpu.seg[S_DS], 0x49B0), &r->frame);
             *d48 = keep48;
             {   static int plog = -1; if (plog < 0) plog = getenv("F117_PROJ_SWAP_LOG") != NULL;   /* R102 item 2 (diagnostic): faces each projectile model gave, 0 = the game drew nothing */
                 if (plog && r->pending_projectile) fprintf(stderr, "[proj-faces] clock %llu slot %u faces %zu\n", (unsigned long long)m->cpu.icount, r->pending_projectile - 1u, r->frame.n - first); }
@@ -3895,7 +3896,7 @@ static void nat_part(void *vj, int part)
         unsigned dropped[3];
         memcpy(dropped, remaster_scene_dropped, sizeof dropped);
         remaster_scene_lod_shift((unsigned)n->shrink);
-        const int added = remaster_scene_add_at(w->scene, w->ds, m->mem + ((size_t)n->bank << 4), n->model, n->pos, &w->frame);
+        const int added = remaster_scene_add_at(w->scene, w->ds, m->mem + ((size_t)n->bank << 4), n->model, n->pos, n->eye_height, &w->frame);
         if (added < 0) {                                  /* refused: the serial path counts it and lets the game place it */
             rc->took = 0; w->frame.n = first; g_decl[5]++;
             memcpy(dsp, saved, TEMPLATE_LEN); w->ds[0x48C4] = keep48c4;
@@ -4036,7 +4037,7 @@ static int native_batch_impl(remaster_live *r, machine_t *m, const void *vspec, 
             remaster_frame_clear(&w0->frame);
             remaster_scene_lod_shift(0);
             const int16_t zpos[3] = { 0, 0, 0 };
-            const int added = remaster_scene_add_at(w0->scene, w0->ds, m->mem + ((size_t)r->tmpl[t].bank << 4), r->tmpl[t].model, zpos, &w0->frame);
+            const int added = remaster_scene_add_at(w0->scene, w0->ds, m->mem + ((size_t)r->tmpl[t].bank << 4), r->tmpl[t].model, zpos, 0, &w0->frame);
             memcpy(dsp0, saved0, TEMPLATE_LEN); w0->ds[0x48C4] = keep48c4;
             if (added < 0 || w0->frame.n == 0) continue;
             /* Level decals require the ground pass and its separate tie rules. */

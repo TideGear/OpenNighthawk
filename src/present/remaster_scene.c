@@ -502,11 +502,11 @@ static int full_detail(void)
     return g_full_detail;
 }
 int remaster_scene_add(remaster_scene *s, const uint8_t *mem, size_t mem_size, uint16_t ds, uint16_t bank_segment,
-                       uint16_t model, const int16_t position[3], remaster_frame *f)
+                       uint16_t model, const int16_t position[3], int16_t eye_height, remaster_frame *f)
 {
     const size_t ds_at = (size_t)ds << 4, bank_at = (size_t)bank_segment << 4;
     if (ds_at + SCENE_SEGMENT > mem_size || bank_at + SCENE_SEGMENT > mem_size) return -1;
-    return remaster_scene_add_at(s, mem + ds_at, mem + bank_at, model, position, f);
+    return remaster_scene_add_at(s, mem + ds_at, mem + bank_at, model, position, eye_height, f);
 }
 
 uint32_t remaster_scene_next_serial(remaster_scene *s) { s->serial = (s->serial + 1) & 0xFFFFF; return s->serial; }
@@ -578,7 +578,7 @@ static void complete_parts(const scene_mesh *mesh, scene_pose *p, const uint8_t 
     for (unsigned k = (unsigned)set; k < p->nparts; k++) build_part(mesh, p, k);
 }
 
-int remaster_scene_add_at(remaster_scene *s, const uint8_t *dsp, const uint8_t *bank, uint16_t model, const int16_t position[3], remaster_frame *f)
+int remaster_scene_add_at(remaster_scene *s, const uint8_t *dsp, const uint8_t *bank, uint16_t model, const int16_t position[3], int16_t eye_height, remaster_frame *f)
 {
     int16_t camera[9];
     for (int k = 0; k < 9; k++) camera[k] = (int16_t)(dsp[0x7B28 + 2 * k] | dsp[0x7B28 + 2 * k + 1] << 8);
@@ -655,7 +655,9 @@ int remaster_scene_add_at(remaster_scene *s, const uint8_t *dsp, const uint8_t *
             if (c < min_cos) min_cos = c;
             if (nl > 0.0 && c > level_cos) all_level++;
         }
-        const uint8_t ground = polygons > 0 && all_level == polygons;
+        /* R122: level plates can be airborne. Use the same origin as the placement
+         * (walker DS:49B0 or the far pick's oz), before camera and ring corrections. */
+        const uint8_t ground = polygons > 0 && all_level == polygons && position[1] == -eye_height;
         if (flat_log && polygons > 0 && min_cos > 0.85) {   /* F117_FLAT_LOG=1: each near-level object's least level polygon (diagnostic, R48) */
             static F117_TLS unsigned logged;
             if (logged++ < 200000u) fprintf(stderr, "[flat] model %u polygons %d min_cos %.5f ground %d shrink %u\n", (unsigned)model, polygons, min_cos, (int)ground, (unsigned)(f->n > frame_start ? f->prim[frame_start].shrink : 0));

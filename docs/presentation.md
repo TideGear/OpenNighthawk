@@ -560,6 +560,21 @@ which interpolation between real frames cannot hide. Evidence: `D:/f117-gate/pre
 fine strokes take their colour from the state and the tape's text block, and the original's art may differ. Nothing
 here has been judged on a physical display.
 
+## Remastered ground and cloud depth (R122)
+
+The runway, apron, sea and desert tiles must let objects standing on them win a depth tie.
+The rasteriser gives objects priority over pixels with owner bit 800h. Only a placement at
+height zero whose polygons all pass the R48 level test receives that bit and the matching
+`flat` flag. The two horizontal cloud plates in Libya, the Persian Gulf and the Middle East
+therefore participate in ordinary depth testing. Their faces are at 8,192 and 10,240.
+
+Compare `position[1]` with minus the eye height used to place that instance. The walker
+uses DS:49B0. Native far placements carry the pick's `oz` into both serial and worker
+draws. In one Middle East view the walker held 20,024 while level 3 used 1,252 and
+level 4 used 313. Using the walker value for all three would disqualify real ground.
+The local mesh template uses zero for both heights so level decals still take the
+per-instance path.
+
 ## The state-driven sky and ground bands
 
 At high detail and N > 1 the background follows the HUD's approach: read the pass's state, predict its integer calls

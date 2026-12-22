@@ -91,7 +91,7 @@ int main(void)
     /* the glue gives the same: the fixture's three material commands (a polygon, lines, dots). The fixture's "polygon"
      * is one edge, two vertices: a face needs three (the edge set's vertices, in any order), so it gives no primitive;
      * the lines command gives one segment per edge. */
-    const int n = remaster_scene_add(s, mem, sizeof mem, 0x4000, 0x2000, 0, position, &f);
+    const int n = remaster_scene_add(s, mem, sizeof mem, 0x4000, 0x2000, 0, position, 0, &f);
     CHECK(n == 2 && f.n == 2);
     CHECK(f.prim[0].kind == SCENE_LINES && f.prim[1].kind == SCENE_DOTS);
     CHECK(f.prim[0].mesh_item != f.prim[1].mesh_item);
@@ -103,14 +103,14 @@ int main(void)
     CHECK(f.prim[0].model == 0 && f.prim[0].colour_word == pose.palette[f.prim[0].colour_index]);
     /* asking again is served from the cache and gives the same */
     remaster_frame_clear(&f);
-    CHECK(remaster_scene_add(s, mem, sizeof mem, 0x4000, 0x2000, 0, position, &f) == 2 && f.n == 2);
+    CHECK(remaster_scene_add(s, mem, sizeof mem, 0x4000, 0x2000, 0, position, 0, &f) == 2 && f.n == 2);
     /* a frame collects several requests */
-    CHECK(remaster_scene_add(s, mem, sizeof mem, 0x4000, 0x2000, 0, position, &f) == 2 && f.n == 4);
+    CHECK(remaster_scene_add(s, mem, sizeof mem, 0x4000, 0x2000, 0, position, 0, &f) == 2 && f.n == 4);
     CHECK(f.prim[0].mesh_item == line_item && f.prim[2].mesh_item == line_item);
     CHECK(f.prim[1].mesh_item == dot_item && f.prim[3].mesh_item == dot_item);
     /* what cannot be read is refused, not guessed at */
-    CHECK(remaster_scene_add(s, mem, sizeof mem, 0xF800, 0x2000, 0, position, &f) == -1);       /* a data segment past the memory */
-    CHECK(remaster_scene_add(s, mem, sizeof mem, 0x4000, 0x2000, 9, position, &f) == -1);       /* a model the bank does not have */
+    CHECK(remaster_scene_add(s, mem, sizeof mem, 0xF800, 0x2000, 0, position, 0, &f) == -1);       /* a data segment past the memory */
+    CHECK(remaster_scene_add(s, mem, sizeof mem, 0x4000, 0x2000, 9, position, 0, &f) == -1);       /* a model the bank does not have */
     CHECK(f.n == 4);
     /* A malformed runtime-only conditional path must not turn emitted commands into success. */
     remaster_scene_free(s);
@@ -120,7 +120,7 @@ int main(void)
     bank[0x50B] = 0x81;                                   /* linear validation treats this as a nested conditional */
     bank[0x50D] = 1; bank[0x50E] = 0; bank[0x50F] = 255; bank[0x510] = 255;
     memcpy(mem + 0x20000, bank, sizeof bank);
-    const int malformed_result = remaster_scene_add(s, mem, sizeof mem, 0x4000, 0x2000, 0, position, &f);
+    const int malformed_result = remaster_scene_add(s, mem, sizeof mem, 0x4000, 0x2000, 0, position, 0, &f);
     CHECK(malformed_result == -1);
     CHECK(f.n == 4);                                        /* preserve the already collected requests */
     scene_mesh_free(m);

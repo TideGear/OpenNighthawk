@@ -94,6 +94,7 @@ int rerun_draw_projectiles(const rerun_snap *a, const rerun_snap *b, double t,
 typedef struct {
     uint16_t bank, model;
     int16_t  pos[3];
+    int16_t  eye_height;   /* origin subtracted from z, rounded and clamped in the drawn level */
     uint8_t  darken;
     uint8_t  darken_game;   /* the darken the game's own placement sets (by the drawn level's depth, before R47): objects of several parts, which the game always placed, keep it */
     int      level, shrink;
