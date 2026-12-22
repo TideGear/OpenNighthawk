@@ -87,6 +87,34 @@ code 248,520 bytes against 252,860). Addresses below are 2.3.2 unless marked 2.1
 - **Aside.** Its fonts are named `CivBabylon`, `CivZulu` and so on, reused from MicroProse's
   Macintosh *Civilization*.
 
+### Flight lighting on the Mac
+
+The Mac flight code updates colours in stages, as DOS does. In the local 68k
+disassembly, `CODE13` at 7468h uses the low six bits of the clock at FFFFCC7Eh.
+At phases 10h, 20h and 30h it updates palette entries 60h–97h, A0h–CFh and
+D0h–FFh respectively. The last range includes the E4h and E8h cloud colours.
+DOS also updates 10h–4Fh at phase zero when bit 6 is clear. The Mac routine
+skips phase zero. The selector at FFFFB8E2h chooses the source table. FFFFE72Ch suppresses
+automatic updates when set. The control at 0C10h cycles through all four
+combinations of those two flags. In DOS, Alt-N sets the override at 43DCh
+and toggles the selection at 368Ah. Cockpit visibility is separate at 368Ch.
+
+## DOS lighting modifications
+
+- **PixelWings Cockpit Panel & Palette Mod 1.1.** Comparing the unpacked
+  473.04 VGAME image with the supplied mod shows the same three base palette
+  choices. Aligning the tables by their 16-colour prefixes, 210, 329 and 511
+  of the 768 component bytes differ at 164Ah, 194Ah and 1C4Ah respectively.
+  The mod therefore includes lighting changes inside VGAME itself. Its readme
+  describes dim panel lighting and darker nights in Europe and North Cape,
+  with residual light in desert theatres. These are the author's observations.
+- **F117-2Enhanced.** In the inspected source, `enhanced/hr_night.c` gates
+  `--true-night` on the night mission flag at 3658h and the main 3-D view.
+  It skips the map. The compositor scales live palette colours using sky
+  elevation or scene distance, preserving identified lights. The pass leaves
+  game memory alone. This is a night mission effect, independent of the
+  staged DOS palette transitions.
+
 ## Amiga (3.01, 18 October 1993)
 
 - **Files.** Three 880 KB floppies. Disks 1 and 2 are cracked releases (their boot blocks and
