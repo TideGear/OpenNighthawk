@@ -101,6 +101,17 @@ Status values:
 | D127 | Confirmed | VGAME | The stall's nose drop is applied per frame, so stalls are harsher on faster machines | none yet |
 | D128 | Confirmed (staged) | VGAME | On a carrier approach below 128 feet the ILS glide-slope bar says too high | none yet |
 | D129 | Confirmed | VGAME | The wait after parking is divided by the frame rate, so the flight ends at once on faster machines | none yet |
+| D130 | Confirmed | VGAME | The autopilot dives and settles about 4,100 feet too low once the jet is more than 2,048 feet under its set height | none yet |
+| D131 | Confirmed | VGAME | Computer-flown aircraft can pick an empty entry past the end of the site table and head for the map corner | none yet |
+| D132 | Confirmed | VGAME | The fuel projection on the navigation display leaves out part of the burn, so it is too hopeful below full throttle | none yet |
+| D133 | Confirmed | VGAME | A laser-guided bomb keeps its lock when the target is beside or behind the jet | none yet |
+| D134 | Confirmed (staged) | VGAME | After a building is destroyed, copies of it elsewhere on the map are mis-tallied when destroyed, and the count goes into an aircraft record | none yet |
+| D135 | Confirmed | MPS_LOGO | The game hangs in the MicroProse logo if it is started seconds before about half past any hour | none yet |
+| D136 | Confirmed | VGAME | Releasing a keypad arrow while Shift is down leaves the stick held over | none yet |
+| D137 | Confirmed | START | The world screen saves the roster without the theatre, tension and mission type just chosen | none yet |
+| D138 | Confirmed (staged) | START, END | A joystick that stops answering ends START or END with a divide error | none yet |
+| D139 | Confirmed (staged) | START, END | START and END crash at the first palette change when the VGA BIOS has grey-scale summing on | none yet |
+| D140 | Confirmed (staged) | END | In a cold war, destroying an unauthorised ground target costs points but the debriefing never mentions it | none yet |
 | Q7 | Confirmed | VGAME | Zoomed views use the frustum limit instead of object distance for detail and far clipping | `--fix Q7` |
 | Q11 | Retired (1 Nov 2026): not a defect | VGAME | Model range checks keep the low word of 32-bit offsets; the original relies on it for the two jets parked beside the Siconella tower | - (see Closed) |
 | Q12 | Confirmed | VGAME | The cannon's ground test is called with no argument and reads a stale stack word instead of the unit hit | `--fix Q12` |
@@ -1022,7 +1033,62 @@ negative after about 32 to 36 minutes and stays so for another 36.
   flight ends with the first message.
 - **Evidence.** Recorded `landing`, S 11: the count reaches 2 at frame 15,024 and the flight ends at 15,025.
 
-D110 to D129 come from the [detection audit](detection-audit.md), which also lists suspected bugs, cleared leads and what is
+### D130. The autopilot settles 4,096 feet too low
+
+- **What happens.** `2285`-`229D` takes the set height minus the jet's height, times 16, in 16 bits. Above 2,048 feet the sign flips and the autopilot pitches down. It levels off 4,096 feet lower, where the sum wraps to zero.
+- **Evidence.** Set at 10,096 feet, throttle closed until the jet had sunk, then full power. After losing 1,539 feet it climbed back to 10,076. After losing 2,452 feet it dived and held 5,983, with the autopilot still on.
+
+### D131. Aircraft can head for a site that does not exist
+
+- **What happens.** The patrol pick (`5969`-`5975`) adds 1 to a random number that already runs to the last entry, so it can read one entry too many. That entry is all zero: the corner of the map.
+- **Evidence.** Recorded `airair_type5` and `airair_type6`: one aircraft each took the entry past the end (39 of 39, 75 of 75). `strike` and `cargo`: none in the time watched.
+
+### D132. The fuel projection is too hopeful
+
+- **What happens.** The burn (`2519`-`2551`) is throttle squared / 1000, plus 2, every two seconds. The projection (`90BD`-`90E9`) leaves out the 2 and hides it with a factor that is right only near full throttle.
+- **Evidence.** Fuel burned in 50 seconds against the projection's own formula: throttle 100, 300 and 300; throttle 50, 96 and 60; throttle 30, 52 and 0. The burn was measured, the projection worked out from the code.
+
+### D133. Laser-guided bombs stay locked on targets behind the jet
+
+- **What happens.** The lock test (`A3CE`-`A3F1`) reads the depth of the last projected point. The projection (`B5DC`) leaves the old value when the target is out of view, so a target that was ahead still counts as ahead.
+- **Evidence.** Bomb selected, target flown over: locked at every bearing, 180 degrees included. Released 72 cells before the target, the bomb hit. Released 70, 131 and 169 cells past it with LOCK lit, it missed each time. The Maverick control never locked.
+
+### D134. Destroyed buildings mark their copies
+
+- **What happens.** Map tiles share one object list. Destroying an object sets bit 7 of its type in that list (`0FB1`). Drawing ignores the bit where no override exists, but the hit code does not: `74CC` counts type + 80h, which for types from 4 up lies inside the aircraft table at `C16A`, and logs the wrong type.
+- **Evidence.** `strike`: two copies of type 27h, 26,000 cells apart. The second one hit alone: logged as 27h, counter `C10D` up by 1. Hit after the first: read as A7h before being touched, logged as A7h, `C18D` (aircraft record 0) up by 1 and `C10D` unchanged. Bombs were moved onto the buildings. From the code only: the satellite map (`13F1`) also stops drawing the copies.
+
+### D135. The logo hangs at half past the hour
+
+- **What happens.** The logo's timer (`0045:0062`) keeps only the low 16 bits of the BIOS clock, as a signed number. When they pass 7FFFh the wait loop (`0006:026B`) can never end, and it does not read the keyboard. That happens once an hour, near half past.
+- **Evidence.** Recorded start with the clock shifted so the change fell 1.1, 2.5, 3.8 and 5.2 seconds in: still in the logo at 60 seconds, 4 of 4. Unshifted: the logo ended at 7.5 seconds.
+
+### D136. Shift can leave the keyboard stick stuck
+
+- **What happens.** The keyboard handler (`1132:006C`, not in `matched.c`) skips keypad keys while Shift is down, releases included. The stick stays where it was and the other arrows do nothing until the same key is tapped again.
+- **Evidence.** Keypad 2 held, Shift pressed, 2 released, Shift released: the jet kept looping with no key down, and the left arrow did nothing. Tapping 2 stopped it. With Shift released first, the pitch stayed put.
+
+### D137. The world screen saves the old choices
+
+- **What happens.** The choices go to the pilot's live record. The save on leaving the screen (`5DF8`-`5E01`, `7272`) writes the roster table, which has not been updated from it. They reach the file at the next START after a flight, or through the roster and options screens. Quitting first loses them.
+- **Evidence.** Recorded `korea_release_eject`: live record 8, 1, 1 on leaving START, table and `ROSTER.FIL` still 0, 2, 3. The loss on quitting is read from the code (`7676`), not run.
+
+### D138. A joystick that stops answering kills START
+
+- **What happens.** A read that times out gives FFFFh. START (`84B1`-`84E4`) and END (`441D`-`4450`) compare it as signed, take it as below centre and overflow a division. VGAME compares unsigned and reads full deflection.
+- **Evidence.** Calibrated joystick unplugged 3 seconds into START: START ended at once and the launcher went straight to VGAME. Left plugged in: START ran on. END's copy was read, not run.
+
+### D139. START and END crash on monochrome VGA
+
+- **What happens.** With bit 1 of 0040:0089 set, the palette routine takes a grey path that returns without restoring BP (START `8424`, END `4390`), so it returns to a wrong address. The VGAME and PLAYER copies are right.
+- **Evidence.** Bit set when START loaded: invalid instruction in START. Bit clear: normal. A VGA BIOS sets it for a monochrome monitor. END's copy was read, not run.
+
+### D140. Unauthorised ground targets go unreported
+
+- **What happens.** `3237`-`3253` adds the penalty (-5) and then counts the target only if the penalty is zero, which it never is. The matching code for air kills and other ground hits counts it.
+- **Evidence.** One such entry placed in the event log: at war level 0 neither counter moves (`6D88`, `6984`). At level 1 `6984` becomes 1.
+
+D110 to D140 come from the [detection audit](detection-audit.md) and the [gameplay audit](gameplay-audit.md). The first also lists suspected bugs, cleared leads and what is
 still unchecked. No fix is built or approved for any of them.
 
 ### D36. Later MT-32s play no engine sound (reported)
