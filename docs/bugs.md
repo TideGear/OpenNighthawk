@@ -81,6 +81,13 @@ Status values:
 | D107 | Confirmed | ASOUND.117 | AdLib speech plays about 5 per cent higher than the PC speaker's | `--fix D107` |
 | D108 | Confirmed | PG.3DT | A Persian Gulf bridge's north ramp runs into the corner building of the pad at its end (96 places) | `--fix D108` |
 | D109 | Probable | ME.3DT | Ten copies of a desert patch float above the clouds | `--fix D109` |
+| D110 | Confirmed | VGAME | Expired flares and chaff still draw missiles; one running marker freezes the timers of the others | none yet |
+| D111 | Confirmed | VGAME | After frame 32,768 aircraft other than slot 0 stop scanning, and the gun code zeroes 15 map pointers | none yet |
+| D112 | Confirmed | VGAME | The tail-only rule is applied to second-generation infrared missiles instead of the first generation | none yet |
+| D113 | Confirmed | VGAME | The Lockheed gear-down signature penalty vanishes when any unrelated switch is on | none yet |
+| D114 | Confirmed | VGAME | An exact half-turn has no absolute value, so a target exactly behind passes angle checks | none yet |
+| D115 | Confirmed (staged) | VGAME | A long-range radar return can overflow from strongly negative to strongly positive | none yet |
+| D116 | Confirmed (staged) | VGAME | The shared ground-scan cooldown wraps after about 68 quiet minutes and blocks ground scans | none yet |
 | Q7 | Confirmed | VGAME | Zoomed views use the frustum limit instead of object distance for detail and far clipping | `--fix Q7` |
 | Q11 | Retired (1 Nov 2026): not a defect | VGAME | Model range checks keep the low word of 32-bit offsets; the original relies on it for the two jets parked beside the Siconella tower | - (see Closed) |
 | Q12 | Confirmed | VGAME | The cannon's ground test is called with no argument and reads a stale stack word instead of the unit hit | `--fix Q12` |
@@ -825,6 +832,78 @@ Mac 2.1.0 carries the same placement file. The author's intent is unconfirmed.
 `--fix D109` clears the high byte of that height (offset 2401, 04h to 00h)
 when reading the 3,164-byte ME.3DT. The installed file stays untouched.
 Normal play and `--fix all` include D109. `--fix none` preserves the original height.
+
+### D110. Expired flares and chaff keep working
+
+- **What happens.** Markers are 12-byte records at `39D8`: kind at +6 (1 flare, 2 chaff, 3 decoy), timer at +8. The missile
+  loop at `7139`-`71C5` tests the kind only, and `4738` never clears it, so an expired flare or chaff keeps diverting missiles
+  until its record is reused. The map (`8E87`) does test the timer, so the player no longer sees it.
+- **Second fault, same routine.** `4738` counts down only the first running record each frame. A running decoy freezes the
+  flare and chaff timers, and several markers run one after another.
+- **Evidence.** In a full staged Persian Gulf mission a missile launched at least 221 frames after the chaff expired still flew straight
+  (heading 16378); with the kind cleared after expiry it turned to 17499, the same as with no chaff. The original `4738` run
+  for 60 frames leaves chaff at 45 while a decoy runs. The manual (pp. 80-83) says missiles resume seeking. Both Macs clear
+  the kind on expiry.
+- **Effect of a fix.** Countermeasures become weaker than DOS players are used to.
+
+### D111. Two faults once the frame counter passes 32,767
+
+The frame counter `[3D8E]` starts at 0-4,088 and is divided as a signed number in two places. At 15 updates a second it turns
+negative after about 32 to 36 minutes and stays so for another 36.
+
+- **Aircraft stop scanning.** `6275`-`629D` picks the aircraft due for a radar check by the remainder. A negative remainder
+  matches only slot 0. Over 32,768-65,535 the original code gave slots 1-11 no checks at all. In two replays with the counter
+  advanced, air checks fell from 60-76 per 1,000 frames to 6-7, all by slot 0; the +16,384 control was normal.
+- **Map pointers zeroed.** `47D6`-`47E0` picks a tracer slot by the remainder, and `48A5` clears that slot on odd frames even
+  when the gun is idle. A negative slot lies before the table, so 15 object-list pointers of map levels 2 to 4 become 0. Seen
+  in four replays within about 360-740 frames of the jump, never in the +0 and +16,384 controls. MicroProse aircraft only.
+  **Visible effect so far: small.** With the same flight and frame, clearing the pointers changed 22 pixels of distant dots in
+  one flight and none in another. Views close to the affected objects are untested.
+- **Other uses are safe.** Fuel (`2519`) divides unsigned, ground scheduling (`50D8`) uses bits the sign does not change, and
+  `435D` tests only for zero. Both Macs share the scan fault; Mac 2.1.0 also has the tracer divide.
+- **Fix candidate.** Divide unsigned in both places.
+
+### D112. Infrared missile generations are swapped
+
+- **What happens.** Seeker kind -1 is the first generation (AA-2, SA-N-5, infrared AA-6, AA-7, AA-9) and 0 the second (AA-8,
+  AIM-9W, SA-13, SA-14, infrared AA-10). The jammer rule at `7123` treats them that way. The seeker's tail test at `72B0`
+  runs for kind 0 only, so the older missiles home from any angle and the newer ones only from behind.
+- **Evidence.** The original `7243` over 130 angles: kind -1 sees the player from all 130, kind 0 from 34. The manual says
+  first-generation missiles need the tail and second-generation ones do not. Both Macs have the same test.
+- **Effect of a fix.** Difficulty moves both ways: older missiles become avoidable by turning, newer ones dangerous head-on.
+
+### D113. The Lockheed gear penalty depends on unrelated switches
+
+- **What happens.** `4566` adds 20 to the signature when the whole word `[9B34]` is zero. Only bit 0 is the gear. With the gear
+  down, flaps, brakes, jammers, F9 (landing display), an open bay or training mode remove the penalty.
+- **Evidence.** All 65,536 words run through the original code: 32,767 lose the 20 wrongly. Isolated original code with only F9
+  changed: signature plus return 112 against 92 (identified or not), and 113 against 93 (missile launched or not). In seven
+  Lockheed replays 147 checks ran without the penalty and none crossed the threshold because of it. The gear key and lamp use
+  bit 0 only. Both Macs test the whole word.
+
+### D114. An exact half-turn passes angle checks
+
+- **What happens.** The absolute-value routine `EE0C` leaves -32,768 negative. The return strength (`561A`), aircraft scan cone
+  (`647E`), launch cone (`65DB`) and missile seeker (`7286`) then treat a target exactly behind as in front.
+- **Evidence.** Original code, target due north at 20 km: headings 7FFF / 8000 / 8001 gave returns 0 / 75 / 0, and only the
+  middle one launched. In 16,894 recorded checks the exact value came up once. One unit is 0.0055 degrees, so it is rare.
+
+### D115. A long-range radar return can overflow
+
+- **What happens.** `5582` keeps the low 16 bits of a signed product before shifting it. For an F-5 or MiG-21 radar (40 km) on
+  Elite against a broadside target, 494 km returns -2043 and 495 km returns +2047, an instant lock.
+- **Evidence.** Isolated original code, and one full mission with staged positions that raised the alarm. None in 18 recorded
+  flights. Only sensors 19 and 22 can overflow this product at ordinary angles, both on Elite with exposure 12.
+
+### D116. The ground-scan cooldown wraps
+
+- **What happens.** `5286` decrements the shared cooldown `[3D98]` without a floor. After 32,770 updates with no radar return
+  it wraps to a large positive value and `5138` blocks ground scans until it runs down or a return resets it.
+- **Evidence.** Stock instructions run for 65,540 iterations, and one staged mission. The longest quiet gap in 18 recorded
+  flights was 456 frames, so this is very unlikely in play.
+
+D110 to D116 come from the [detection audit](detection-audit.md), which also lists suspected bugs, cleared leads and what is
+still unchecked. No fix is built or approved for any of them.
 
 ### D36. Later MT-32s play no engine sound (reported)
 

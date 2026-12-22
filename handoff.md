@@ -23,7 +23,7 @@ above parked jets, gate `d106`), D108 (PG bridge pad), R117. Static audit `priva
   fresh interpreter runs (tmp/r122base22/runs; November baselines stale, rechecked tmp/r122rerun22 logs).
   Regression 4bae5c02 checks flat and owner bit 800h at all four scales, including cloud and patch offsets.
   presentation_remaster_scene and presentation_remaster_raster passed. ONTests executable and DXIL verified.
-  ME above, inside, below vs Enhanced 1x, Sigonella unchanged. ONShots/20261221-181237-R122-*-before-after.png.
+  ONShots/20261221-181237-R122-*-before-after.png.
   Keep R122 open for owner. Use side-by-side pictures. Clouds LB 13h, PG/ME 15h, two scenery plates at
   8192/10240, palette fade, no gameplay effect. R121 follow-up 30a83a85: fixed both rear rail highlights
   programmatically in cockpit-extract/256REAR_Extended.png and regenerated patch. 252 pixels 70 -> 68.
@@ -33,8 +33,10 @@ above parked jets, gate `d106`), D108 (PG bridge pad), R117. Static audit `priva
   17/20 zero-exposure sectors have mountains INCLUDING level 4 (CE 11/12, NC 6/7, CU 0/1).
   DOS 473.04 and Mac 2.1.0 identical worlds and same mask. Manual pp. 74, 77-78. docs/bugs.md,
   tools/d6_terrain.py, ONShots/20261221-1922-D6.html and CSV. No sight lines (VGAME 5582).
-- Owner approved and pushed palette comment 1f4e250d, Mac/PixelWings/Enhanced notes d4a00f0a,
-  night-sky roadmap 7e205fe4 including cloud occlusion. Lighting remains planned.
+- Lighting remains planned (night-sky roadmap 7e205fe4, notes d4a00f0a).
+
+**Detection audit (22 Dec, R123):** `docs/detection-audit.md`; D110-D116 proven, unfixed, so P3 reads 91.87%. Next: the owner
+picks fixes and decides on SA-14 ambushes. Suggested first: D110, D111, D112, D113. Scripts and log: `private/detection1222/`.
 
 **Owner waiting on:**
 1. **R113 true blend DONE** (`F117_SPRITE_BLEND`, on).
