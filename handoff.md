@@ -26,14 +26,14 @@ above parked jets, gate `d106`), D108 (PG bridge pad), R117. Static audit `priva
   Keep R122 open for owner. Use side-by-side pictures. Clouds LB 13h, PG/ME 15h, two scenery plates at
   8192/10240, palette fade, no gameplay effect. R121 follow-up 30a83a85: fixed both rear rail highlights
   programmatically in cockpit-extract/256REAR_Extended.png and regenerated patch. 252 pixels 70 -> 68.
-- D109 e578c6c opt-in, awaiting owner yes before default. ME tile 19 patch 125h at z1024, 10 sites.
-  ONTests has R122 + rear + D109 opt-in. ONShots/20261221-1914-D109-before-after.png and 1915 ten sites.
-- D6 dc1e6f04 investigated, still ON. Recommend off by default, switchable. Await owner decision.
+- D109 bbbf7f33 default per owner. ME tile 19 patch 125h z1024 -> 0, ten separate sites.
+  ONTests updated. ONShots/20261221-1915-D109-ten-sites.png fixed eye, 200319-D109-ground-follow.png lowered.
+- D6 retired per owner 9d1e0356. Legacy D6 ignored, 400 checkpoints equal. Investigation dc1e6f04.
   17/20 zero-exposure sectors have mountains INCLUDING level 4 (CE 11/12, NC 6/7, CU 0/1).
   DOS 473.04 and Mac 2.1.0 identical worlds and same mask. Manual pp. 74, 77-78. docs/bugs.md,
   tools/d6_terrain.py, ONShots/20261221-1922-D6.html and CSV. No sight lines (VGAME 5582).
-- Offered: correct vgame_palette_build comment (43DC/368A), Mac/PixelWings/Enhanced time-of-day notes,
-  night-sky roadmap accounting for clouds. Pending owner response.
+- Owner approved and pushed palette comment 1f4e250d, Mac/PixelWings/Enhanced notes d4a00f0a,
+  night-sky roadmap 7e205fe4 including cloud occlusion. Lighting remains planned.
 
 **Owner waiting on:**
 1. **R113 true blend DONE** (`F117_SPRITE_BLEND`, on).
