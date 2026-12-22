@@ -88,6 +88,10 @@ Status values:
 | D114 | Confirmed | VGAME | An exact half-turn has no absolute value, so a target exactly behind passes angle checks | none yet |
 | D115 | Confirmed (staged) | VGAME | A long-range radar return can overflow from strongly negative to strongly positive | none yet |
 | D116 | Confirmed (staged) | VGAME | The shared ground-scan cooldown wraps after about 68 quiet minutes and blocks ground scans | none yet |
+| D117 | Confirmed | VGAME | Enemy cannon shots are erased one frame after they are fired, so enemy guns almost never reach the player | none yet |
+| D118 | Confirmed (staged) | VGAME | Gunfire is tested for hits only while the tracer is in the current view, so looking away prevents hits | none yet |
+| D119 | Confirmed | VGAME | Home/End (keypad 7/1) move the mission clock a minute per press while the navigation display is up | none yet |
+| D120 | Confirmed | VGAME | The autopilot's bearing and waypoint freeze outside the forward view, and the small HUD never advances the waypoint | none yet |
 | Q7 | Confirmed | VGAME | Zoomed views use the frustum limit instead of object distance for detail and far clipping | `--fix Q7` |
 | Q11 | Retired (1 Nov 2026): not a defect | VGAME | Model range checks keep the low word of 32-bit offsets; the original relies on it for the two jets parked beside the Siconella tower | - (see Closed) |
 | Q12 | Confirmed | VGAME | The cannon's ground test is called with no argument and reads a stale stack word instead of the unit hit | `--fix Q12` |
@@ -859,8 +863,9 @@ negative after about 32 to 36 minutes and stays so for another 36.
   in four replays within about 360-740 frames of the jump, never in the +0 and +16,384 controls. MicroProse aircraft only.
   **Visible effect so far: small.** With the same flight and frame, clearing the pointers changed 22 pixels of distant dots in
   one flight and none in another. Views close to the affected objects are untested.
-- **Other uses are safe.** Fuel (`2519`) divides unsigned, ground scheduling (`50D8`) uses bits the sign does not change, and
-  `435D` tests only for zero. Both Macs share the scan fault; Mac 2.1.0 also has the tracer divide.
+- **Other uses.** Fuel (`2519`) divides unsigned, ground scheduling (`50D8`) uses bits the sign does not change, and
+  `435D` tests only for zero. The radio-beacon label (`B012`) also takes a signed remainder, so its margin turns negative
+  (code only, cosmetic). Both Macs share the scan fault; Mac 2.1.0 also has the tracer divide.
 - **Fix candidate.** Divide unsigned in both places.
 
 ### D112. Infrared missile generations are swapped
@@ -902,7 +907,51 @@ negative after about 32 to 36 minutes and stays so for another 36.
 - **Evidence.** Stock instructions run for 65,540 iterations, and one staged mission. The longest quiet gap in 18 recorded
   flights was 456 frames, so this is very unlikely in play.
 
-D110 to D116 come from the [detection audit](detection-audit.md), which also lists suspected bugs, cleared leads and what is
+### D117. Enemy cannon shots last one frame
+
+- **What happens.** A fighter within 200h cells fires only when `frame & 3` is 0 (`5B4E`), into slot `(frame >> 2) & 3` of four
+  tracer slots after the player's (`E47A + 12 * [B198]` on). `5876` clears that same slot at the start of every frame, not
+  only the first of the four, so the shot is gone on the next frame.
+- **Evidence.** All 222 enemy shots in ten recorded flights (two of them share 18 shots) were gone by the next frame's clear. With a fighter held
+  60, 160 and 320 cells behind a level player, 0 of 145 shots came within the 32-cell hit distance. With only the repeated clear
+  undone, 19 of 20, 35 of 40 and 7 of 39 did.
+- **Why it is a slip.** The shot is given a velocity and is moved each frame with the player's, both pointless for one frame.
+  The wreck-smoke clear just above (`585F`) is limited to the first frame of its pair. The manual (p. 144) gives enemy cannon an
+  effective range of 3 km. Mac 2.3.2 has the same clear (`CODE13:01780`-`017B4`).
+- **Effect of a fix.** Enemy fighters become dangerous at gun range, so the game gets harder. Fix D118 with it, or shots from
+  behind still would not count in the forward view.
+
+### D118. Gunfire counts only when it is on screen
+
+- **What happens.** The tracer routine `9EFA` skips a tracer (`A1F2`-`A240`) unless both its ends project into the current view.
+  The hit tests on the player (`A062`-`A0C8`), on aircraft and on the ground come after that skip.
+- **Evidence.** An enemy tracer placed 4 cells from the jet for 23 frames. Forward view: 23 hits if ahead, 0 if behind, left or
+  right. Rear view: 23 only if behind. Side view: 23 only on the side in view. Chase view: 23 from every side. Each hit did damage.
+- **Extent.** Staged only. D117 hides it in normal play. The player's own shots use the same skip (code reading, not run).
+
+### D119. Home and End move the mission clock
+
+- **What happens.** While the navigation display is up (`[E008]` = 14h), `D2D4` takes 60 from the mission clock `[9912]` for Home
+  or keypad 7, and `D2CC` adds 60 for End or keypad 1. The waypoint arrow keys beside them are refused under keyboard control. These two are
+  not, and keypad 7 and 1 are also the diagonal steering keys. The manual's key diagram (p. 53) gives them no function, so
+  they may be a leftover test control.
+- **Evidence.** One press moved the clock 74 to 14 and back. Keypad 1 held for a second at ten key repeats added about
+  600 seconds in each of four flights, while the jet banked. With the weapons display up nothing jumped.
+- **Consequence.** Landing, supply-drop and target objectives compare this clock with a deadline (`41F0`, `6E8B`, `4392`). Same
+  recorded flight, `secret_airstrip`: the landing earns its credit at 516 s, and with the clock written 1,080 s later (18 presses)
+  it earns none. By the same test Home should win back a missed deadline. That and the supply and target cases are from code only.
+
+### D120. The autopilot depends on the view
+
+- **What happens.** The bearing the autopilot steers to (`[C0A4]`) and the step to the next waypoint within 200h cells (`7F97`-`7FDD`) are
+  computed by the HUD drawing routine `79BE`. In any other view it does not run. With the small HUD (`C` key) the bearing
+  is updated but the waypoint never steps on.
+- **Evidence.** One flight, autopilot on, two staged waypoints, 80 seconds. Forward view: reached the first and turned to the second. Left
+  view and chase view: flew straight on, bearing frozen at 226.0 degrees, 2,100 cells past the first waypoint. Small HUD: turned back
+  and circled the first waypoint.
+- **Doubt.** The manual says only that the autopilot flies toward the next waypoint. It does not promise automatic stepping.
+
+D110 to D120 come from the [detection audit](detection-audit.md), which also lists suspected bugs, cleared leads and what is
 still unchecked. No fix is built or approved for any of them.
 
 ### D36. Later MT-32s play no engine sound (reported)

@@ -35,8 +35,8 @@ above parked jets, gate `d106`), D108 (PG bridge pad), R117. Static audit `priva
   tools/d6_terrain.py, ONShots/20261221-1922-D6.html and CSV. No sight lines (VGAME 5582).
 - Lighting remains planned (night-sky roadmap 7e205fe4, notes d4a00f0a).
 
-**Detection audit (22 Dec, R123):** `docs/detection-audit.md`; D110-D116 proven, unfixed, so P3 reads 91.87%. Next: the owner
-picks fixes and decides on SA-14 ambushes. Suggested first: D110, D111, D112, D113. Scripts and log: `private/detection1222/`.
+**Detection audit (22 Dec, R123):** `docs/detection-audit.md`; D110-D120 proven, unfixed; read complete. Next: owner picks
+fixes, SA-14, whole-gameplay audit. First: D110-D113, D117+D118, D119. Log: `private/detection1222/`.
 
 **Owner waiting on:**
 1. **R113 true blend DONE** (`F117_SPRITE_BLEND`, on).

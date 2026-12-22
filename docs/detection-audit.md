@@ -8,9 +8,9 @@ gauge.
 tested by running the original DOS bytes in isolation, and by hidden replays of recorded flights, some with staged positions.
 Staged runs show what can happen, not how often. The Amiga port is not used as evidence of intent (owner).
 
-**Honest limit.** The detection core was read in `matched.c`. The later pass over the display, key and mission-generator
-routines was read mainly in Ghidra and disassembly. Its findings were then checked against `matched.c`, along with the
-description of each routine there, but those bodies were not read a second time line by line.
+**Coverage.** All 47 routines of the display, key, frame-update and mission-generator pass, and the detection core, have now
+been read line by line in `matched.c`. The second reading confirmed the detection findings. It also turned up four gameplay
+bugs outside detection, listed below.
 
 ## Proven bugs
 
@@ -23,6 +23,15 @@ description of each routine there, but those bodies were not read a second time 
 | [D114](bugs.md#d114-an-exact-half-turn-passes-angle-checks) | Exact half-turn | Enemy |
 | [D115](bugs.md#d115-a-long-range-radar-return-can-overflow) | Long-range overflow | Enemy |
 | [D116](bugs.md#d116-the-ground-scan-cooldown-wraps) | Scan cooldown wraps | Player |
+
+Found in the same read, outside detection:
+
+| ID | Bug | Favours |
+|---|---|---|
+| [D117](bugs.md#d117-enemy-cannon-shots-last-one-frame) | Enemy cannon shots last one frame | Player |
+| [D118](bugs.md#d118-gunfire-counts-only-when-it-is-on-screen) | Gunfire counts only when it is on screen | Both |
+| [D119](bugs.md#d119-home-and-end-move-the-mission-clock) | Home and End move the mission clock | Both |
+| [D120](bugs.md#d120-the-autopilot-depends-on-the-view) | Autopilot bearing and waypoint depend on the view | Neither |
 
 Already logged and fixed before this audit: Q13a (no sensor, stale range and bearing), Q19 (Enemy Troops overlay), D1SLOT
 (abandoned missiles).
@@ -57,7 +66,21 @@ Already logged and fixed before this audit: Q13a (no sensor, stale range and bea
 | A second MiG-23 entry with no sensor | Never placed: `3ADA` always writes type 10 |
 | IL-76 carrying AA-10 missiles (Central Europe, North Cape) | Data oddity. No launch shown |
 
+## Seen in code, not tested
+
+- Fuel does not burn at zero throttle, even with a fuel leak (`252A`).
+- The missile camera needs a slot above 8 (`A81B`), so a missile in slot 8 never gets its view.
+- The wreck marker (`C18F`) uses the ground target even when an air target is drawn.
+- The "Secondary Target" caption (`AA22`) lacks the air-objective check the primary has.
+- "Drop supplies now" looks only at the first weapon station.
+- The landing-objective message repeats every 16 frames while stopped. Whether it is also logged repeatedly is unchecked.
+- START's waypoint target choice (`4C50`) does not check for SAM sites or empty entries, and mission types 6 and 7 use a special target
+  without resetting it (`49B3`-`4A0B`).
+
 ## Not checked
+
+- **The rest of the gameplay code.** Flight model, weapon damage, scoring and debriefing, campaign, roster and saves, fuel, and landing and
+  carrier code have had only the checks behind the existing entries in `bugs.md`, not a read like this one.
 
 - What D111's zeroed pointers look like close to the affected objects.
 - Whether the IL-76 can fire. The two staged positions tried gave no launch.
@@ -72,7 +95,8 @@ So this is not proof that no other bug exists.
 Build: `VGAME.EXE` and `START.EXE` 473.04, repository at `33e14ab7`. The scripts, notes and results are in
 `private/detection1222/` on the owner's PC (they contain game data and are not committed). `detection-notes.md` there is the
 full log. Run from the repository root with `SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy`. The replay scripts also need
-`angles.dll` beside them.
+`angles.dll` beside them. The D117 to D120 scripts are in its `gameplay/` folder, use `gp.py`, and write to
+`D:/F117A-Scratch-Files/tmp/gameplay1222`.
 
 | Finding | Script |
 |---|---|
@@ -83,6 +107,10 @@ full log. Run from the repository root with `SDL_VIDEODRIVER=dummy SDL_AUDIODRIV
 | D113 | `gear-sweep.py`, `gear-id.py`, `lock-count.py` |
 | D114, D115 | `overflow.py`, `seeker-angle.py` |
 | D116 | `rollover-dos.py`, `timer-roll.py`, `quiet-gaps.py` |
+| D117 | `shots.py ROUTE SECONDS`, `astern.py DISTANCE 0\|1 VIEW` |
+| D118 | `guns3.py VIEW SIDE` |
+| D119 | `clockkeys.py`, `hold.py ROUTE recomp`, `late.py ROUTE 60 0\|1080` |
+| D120 | `auto.py front\|hud\|chase\|left` |
 | Destroyed launchers | `launcher-dos.py`, `launcher-loss.py`, `air-loss.py` |
 | SA-14 | `sa14.py` |
 | Aircraft awareness | `carry-run.py` |
