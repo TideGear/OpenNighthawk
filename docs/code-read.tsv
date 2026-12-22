@@ -1,0 +1,2603 @@
+# Line-by-line bug read of every entry in the matched routine table (owner, 22 Dec 2026). "read" means the whole body was read.
+# lines = length of the body in src/matched/matched.c (1 = made by a macro). bytes = census size where the census has the address.
+program	address	name	bytes	lines	read	verdict	notes
+ISOUND.117	019C:0A81	sfx_start_remaining		50		unread	
+ISOUND.117	019C:0A84	sfx_start_remaining		50		unread	
+ISOUND.117	019C:0A8D	sfx_start_remaining		50		unread	
+ISOUND.117	019C:0AC4	sfx_start_remaining		50		unread	
+ISOUND.117	019C:0AC7	sfx_start_remaining		50		unread	
+ISOUND.117	019C:09AA	sfx_alt_shutdown_call		24		unread	
+ISOUND.117	019C:09B4	sfx_alt_shutdown_call		24		unread	
+ISOUND.117	019C:09B5	sfx_alt_shutdown_call		24		unread	
+RSOUND.117	023E:07D0	sfx_alt_shutdown_call		24		unread	
+RSOUND.117	023E:07DA	sfx_alt_shutdown_call		24		unread	
+RSOUND.117	023E:07DB	sfx_alt_shutdown_call		24		unread	
+ISOUND.117	019C:0ADF	sfx_start_remaining		50		unread	
+RSOUND.117	023E:0905	sfx_start_remaining		50		unread	
+ISOUND.117	019C:0ADB	sfx_start_remaining		50		unread	
+ISOUND.117	019C:0AE4	sfx_start_remaining		50		unread	
+ISOUND.117	019C:0AE5	sfx_start_remaining		50		unread	
+RSOUND.117	023E:08A7	sfx_start_remaining		50		unread	
+RSOUND.117	023E:08AA	sfx_start_remaining		50		unread	
+RSOUND.117	023E:08B3	sfx_start_remaining		50		unread	
+RSOUND.117	023E:08EA	sfx_start_remaining		50		unread	
+RSOUND.117	023E:08ED	sfx_start_remaining		50		unread	
+RSOUND.117	023E:0901	sfx_start_remaining		50		unread	
+RSOUND.117	023E:090A	sfx_start_remaining		50		unread	
+RSOUND.117	023E:090B	sfx_start_remaining		50		unread	
+ISOUND.117	019C:0BAA	sfx_shutdown_tail		21		unread	
+ISOUND.117	019C:0BAF	sfx_shutdown_tail		21		unread	
+ISOUND.117	019C:0BB4	sfx_shutdown_tail		21		unread	
+RSOUND.117	023E:09D0	sfx_shutdown_tail		21		unread	
+RSOUND.117	023E:09D5	sfx_shutdown_tail		21		unread	
+RSOUND.117	023E:09DA	sfx_shutdown_tail		21		unread	
+ASOUND.117	01B6:1A87	asound_117_pointer_helper		24		unread	
+ASOUND.117	01B6:1A97	asound_117_pointer_helper		24		unread	
+ISOUND.LOG	0000:035F	isound_select_record		27		unread	
+ISOUND.LOG	0000:037E	isound_select_record		27		unread	
+ISOUND.LOG	0000:0385	isound_select_record		27		unread	
+ISOUND.117	019C:03BC	isound_select_record		27		unread	
+ISOUND.117	019C:03DB	isound_select_record		27		unread	
+ISOUND.117	019C:03E2	isound_select_record		27		unread	
+ASOUND.LOG	0000:0493	asound_log_timer_exit		21		unread	
+ASOUND.LOG	0000:049D	asound_log_timer_exit		21		unread	
+ASOUND.LOG	0000:04A9	asound_log_timer_exit		21		unread	
+ASOUND.LOG	0000:0460	asound_log_timer_calls_and_restore		18		unread	
+ASOUND.LOG	0000:0479	asound_log_timer_calls_and_restore		18		unread	
+ASOUND.LOG	0000:0489	asound_log_timer_calls_and_restore		18		unread	
+ASOUND.LOG	0000:0498	asound_log_timer_calls_and_restore		18		unread	
+ASOUND.LOG	0000:04A4	asound_log_timer_calls_and_restore		18		unread	
+ASOUND.LOG	0000:047C	asound_log_timer_countdown		20		unread	
+ASOUND.LOG	0000:0483	asound_log_timer_countdown		20		unread	
+ASOUND.LOG	0000:048C	asound_log_timer_countdown		20		unread	
+ASOUND.LOG	0000:049E	asound_log_timer_countdown		20		unread	
+ASOUND.LOG	0000:044B	asound_log_timer_noise_channels		27		unread	
+ASOUND.LOG	0000:0452	asound_log_timer_noise_channels		27		unread	
+ASOUND.LOG	0000:0463	asound_log_timer_noise_channels		27		unread	
+ASOUND.LOG	0000:046A	asound_log_timer_noise_channels		27		unread	
+ASOUND.LOG	0000:042F	asound_log_timer_noise_head		18		unread	
+ASOUND.LOG	0000:0430	asound_log_timer_noise_head		18		unread	
+ASOUND.LOG	0000:00C1	asound_log_wait_floppy		18		unread	
+ASOUND.LOG	0000:00D0	asound_log_wait_floppy		18		unread	
+ASOUND.LOG	0000:02E2	asound_log_level_nop		6		unread	
+ASOUND.LOG	0000:023B	asound_log_reset_opl		17		unread	
+ASOUND.LOG	0000:02B5	asound_log_wait_channels		11		unread	
+ASOUND.LOG	0000:02D5	asound_log_channel_level		13		unread	
+ASOUND.LOG	0000:02E3	asound_log_channel_level		13		unread	
+ASOUND.LOG	0000:0249	asound_log_init_records		19		unread	
+ASOUND.LOG	0000:00B4	asound_log_reload_status_and_sti		14		unread	
+ASOUND.LOG	0000:00AC	asound_log_pit0_reload_prefix		16		unread	
+ASOUND.117	01B6:0AC4	asound_117_pit0_reload_prefix		16		unread	
+SETUP.EXE	0000:0DAE	setup_write_handle_far5		28		unread	
+SETUP.EXE	0000:0D98	setup_read_handle_far		27		unread	
+SETUP.EXE	0000:0D77	setup_close_handle		28		unread	
+SETUP.EXE	0000:0D65	setup_create_path_attr		31		unread	
+SETUP.EXE	0000:0D53	setup_open_path_mode		31		unread	
+SETUP.EXE	0000:0D1B	setup_create_write_close		53		unread	
+SETUP.EXE	0000:0CE5	setup_open_read_close_far		53		unread	
+ASOUND.117	01B6:0ACD	asound_117_pit0_wait_and_opl_setup		47		unread	
+ASOUND.LOG	0000:008A	asound_log_uninstall_timer_prefix		35		unread	
+ASOUND.117	01B6:0B01	asound_117_program_counter2_sequence		204		unread	
+ASOUND.117	01B6:0A5B	asound_117_adlib_pit_setup_prefix		64		unread	
+ASOUND.117	01B6:0A48	asound_117_sound_effect_restore_tail		39		unread	
+SETUP.EXE	0000:0CB2	setup_open_create_close_request		39		unread	
+ISOUND.117	019C:0B7E	sfx_shutdown_ports		20		unread	
+ISOUND.117	019C:0B87	sfx_shutdown_ports		20		unread	
+ISOUND.117	019C:0B8F	sfx_shutdown_ports		20		unread	
+ISOUND.117	019C:0B97	sfx_shutdown_ports		20		unread	
+ISOUND.117	019C:0BA0	sfx_shutdown_ports		20		unread	
+ISOUND.117	019C:0A8E	sfx_alt_start_record		26		unread	
+ISOUND.117	019C:09B6	sfx_alt_record_stopped		9		unread	
+ISOUND.117	019C:0970	sfx_alt_timer_record		28		unread	
+ISOUND.117	019C:0982	sfx_alt_timer_record		28		unread	
+ISOUND.117	019C:0946	sfx_alt_timer_sample		29		unread	
+ISOUND.117	019C:096B	sfx_alt_timer_sample		29		unread	
+ISOUND.117	019C:0932	sfx_alt_timer_step		20		unread	
+ISOUND.117	019C:093A	sfx_alt_timer_step		20		unread	
+ISOUND.117	019C:0978	sfx_alt_timer_tail		16		unread	
+ISOUND.117	019C:097C	sfx_alt_timer_tail		16		unread	
+ISOUND.117	019C:0BC4	sfx_save_int8_vector		1		unread	
+RSOUND.117	023E:09A4	sfx_shutdown_ports		20		unread	
+RSOUND.117	023E:09AD	sfx_shutdown_ports		20		unread	
+RSOUND.117	023E:09B5	sfx_shutdown_ports		20		unread	
+RSOUND.117	023E:09BD	sfx_shutdown_ports		20		unread	
+RSOUND.117	023E:09C6	sfx_shutdown_ports		20		unread	
+RSOUND.117	023E:08B4	sfx_alt_start_record		26		unread	
+RSOUND.117	023E:07DC	sfx_alt_record_stopped		9		unread	
+RSOUND.117	023E:0796	sfx_alt_timer_record		28		unread	
+RSOUND.117	023E:07A8	sfx_alt_timer_record		28		unread	
+RSOUND.117	023E:076C	sfx_alt_timer_sample		29		unread	
+RSOUND.117	023E:0791	sfx_alt_timer_sample		29		unread	
+RSOUND.117	023E:0758	sfx_alt_timer_step		20		unread	
+RSOUND.117	023E:0760	sfx_alt_timer_step		20		unread	
+RSOUND.117	023E:079E	sfx_alt_timer_tail		16		unread	
+RSOUND.117	023E:07A2	sfx_alt_timer_tail		16		unread	
+RSOUND.117	023E:09EA	sfx_save_int8_vector		1		unread	
+ISOUND.117	019C:0BF3	sfx_restore_int8_vector		1		unread	
+RSOUND.117	023E:0A19	sfx_restore_int8_vector		1		unread	
+ISOUND.117	019C:0A6E	sfx_rate_tail		17		unread	
+RSOUND.117	023E:0894	sfx_rate_tail		17		unread	
+ISOUND.117	019C:0635	isound_117_lea_bx_jump		43		unread	
+ISOUND.117	019C:063C	isound_117_lea_bx_jump		43		unread	
+ISOUND.117	019C:0643	isound_117_lea_bx_jump		43		unread	
+ISOUND.117	019C:064A	isound_117_lea_bx_jump		43		unread	
+ISOUND.117	019C:0651	isound_117_lea_bx_jump		43		unread	
+ISOUND.117	019C:0658	isound_117_lea_bx_jump		43		unread	
+ISOUND.117	019C:065F	isound_117_lea_bx_jump		43		unread	
+ISOUND.117	019C:0666	isound_117_lea_bx_jump		43		unread	
+ISOUND.117	019C:066D	isound_117_lea_bx_jump		43		unread	
+ISOUND.117	019C:0674	isound_117_lea_bx_jump		43		unread	
+ISOUND.117	019C:067B	isound_117_lea_bx_jump		43		unread	
+ISOUND.117	019C:0682	isound_117_lea_bx_jump		43		unread	
+ISOUND.117	019C:0689	isound_117_lea_bx_jump		43		unread	
+ISOUND.117	019C:0690	isound_117_lea_bx_jump		43		unread	
+ISOUND.117	019C:0697	isound_117_lea_bx_jump		43		unread	
+ISOUND.117	019C:069E	isound_117_lea_bx_jump		43		unread	
+ISOUND.117	019C:06A5	isound_117_lea_bx_jump		43		unread	
+ISOUND.117	019C:06AC	isound_117_lea_bx_jump		43		unread	
+ISOUND.117	019C:06B3	isound_117_lea_bx_jump		43		unread	
+ISOUND.117	019C:06C1	isound_117_lea_bx_jump		43		unread	
+ISOUND.117	019C:06F6	isound_117_lea_bx_jump		43		unread	
+ISOUND.117	019C:06FD	isound_117_lea_bx_jump		43		unread	
+ISOUND.117	019C:0704	isound_117_lea_bx_jump		43		unread	
+ISOUND.117	019C:0712	isound_117_lea_bx_jump		43		unread	
+ISOUND.117	019C:0719	isound_117_lea_bx_jump		43		unread	
+ISOUND.117	019C:0727	isound_117_lea_bx_jump		43		unread	
+ISOUND.117	019C:06C8	isound_117_set_flag_byte_and_return		12		unread	
+ISOUND.117	019C:06CE	isound_117_set_flag_byte_and_return		12		unread	
+ISOUND.117	019C:06E3	isound_117_set_flag_byte_and_return		12		unread	
+ISOUND.117	019C:06E9	isound_117_set_flag_byte_and_return		12		unread	
+ISOUND.117	019C:06D4	isound_117_clamp_stacked_word_to_2bc		18		unread	
+ISOUND.117	019C:0757	isound_117_speech_stub_to_ae6		23		unread	
+ISOUND.117	019C:0760	isound_117_speech_stub_to_ae6		23		unread	
+ISOUND.117	019C:0769	isound_117_speech_stub_to_ae6		23		unread	
+ISOUND.117	019C:0772	isound_117_speech_stub_to_ae6		23		unread	
+ISOUND.117	019C:077B	isound_117_speech_stub_to_ae6		23		unread	
+ISOUND.117	019C:0784	isound_117_speech_stub_to_ae6		23		unread	
+ISOUND.117	019C:0735	isound_117_speech_select_by_cs_bit0		10		unread	
+ISOUND.117	019C:07E9	isound_117_volume_table_scale		63		unread	
+ISOUND.117	019C:026C	isound_117_speaker_sequencer_tick		400		unread	
+ISOUND.LOG	0000:0545	isound_log_timer_interrupt_handler		69		unread	
+SETUP.EXE	0000:10B3	setup_retrace_tick_prefix		63		unread	
+SETUP.EXE	0000:0979	setup_format_signed_number		112		unread	
+SETUP.EXE	0000:0851	setup_format_long_number		167		unread	
+SETUP.EXE	0000:0811	setup_string_width		47		unread	
+SETUP.EXE	0000:070A	setup_wrap_text_near_070A		163		unread	
+SETUP.EXE	0000:05CE	setup_wrap_far_text		184		unread	
+SETUP.EXE	0000:05A3	setup_format_and_print		37		unread	
+SETUP.EXE	0000:0582	setup_store_position_and_draw		32		unread	
+SETUP.EXE	0000:0562	setup_store_position_and_print		31		unread	
+SETUP.EXE	0000:1942	setup_shift_right_long		20		unread	
+SETUP.EXE	0000:18A2	setup_signed_remainder		113		unread	
+SETUP.EXE	0000:1870	setup_ulong_multiply		38		unread	
+SETUP.EXE	0000:17D6	setup_signed_divide		118		unread	
+SETUP.EXE	0000:17B0	setup_random_next		33		unread	
+VGAME.EXE	1452:04D9	vgame_matrix_attitude_angles		75		unread	
+VGAME.EXE	1452:0160	vgame_far_odd_table		41		unread	
+VGAME.EXE	1452:011C	vgame_far_cosine_scale		52		unread	
+VGAME.EXE	1452:00DB	vgame_far_sine_scale		51		unread	
+VGAME.EXE	1452:0063	vgame_far_atan2		88		unread	
+PLAYER.EXE	026B:0306	player_return_after_timer_calibrate		8		unread	
+END.EXE	0000:4CBB	end_return_after_timer_reload_sti		8		unread	
+START.EXE	0000:8DD7	start_return_after_timer_reload_sti		8		unread	
+ISOUND.LOG	0000:05D1	isound_log_reload_timer_slow_rate		15		unread	
+ISOUND.LOG	0000:060C	isound_log_enable_interrupts_after_install		10		unread	
+MPS_LOGO.EXE	0146:111D	mps_logo_format_dispatch		130		unread	
+MPS_LOGO.EXE	0146:103B	mps_logo_format_literal_char		21		unread	
+MPS_LOGO.EXE	0146:1046	mps_logo_format_conversion_init		18		unread	
+RSOUND.LOG	0000:04D4	rsound_log_all_channels		31		unread	
+RSOUND.LOG	0000:0518	rsound_log_all_channels		31		unread	
+RSOUND.LOG	0000:04BD	rsound_log_channel_message		24		unread	
+RSOUND.LOG	0000:050B	rsound_log_channel_message		24		unread	
+RSOUND.LOG	0000:03A2	rsound_log_mpu_reset_wait_ack		64		unread	
+RSOUND.117	023E:0D07	rsound_117_mpu_reset_wait_ack		63		unread	
+ASOUND.117	01B6:0A17	asound_117_pit_counter2_sync_start		40		unread	
+ASOUND.117	01B6:005E	asound_117_detect_sound_card		183		unread	
+SETUP.EXE	024C:0A72	setup_patched_far_jump_thunk	0	12		unread	
+SETUP.EXE	024C:0A77	setup_patched_far_jump_thunk	0	12		unread	
+SETUP.EXE	024C:0AC2	setup_patched_far_jump_thunk		12		unread	
+SETUP.EXE	024C:0991	setup_patched_far_jump_thunk		12		unread	
+PLAYER.EXE	02A3:13B9	player_patched_far_jump_thunk	0	12		unread	
+PLAYER.EXE	02A3:13C3	player_patched_far_jump_thunk	0	12		unread	
+PLAYER.EXE	02A3:13C8	player_patched_far_jump_thunk	0	12		unread	
+START.EXE	0A95:69B8	start_patched_far_jump_thunk	0	12		unread	
+START.EXE	0A95:69D1	start_patched_far_jump_thunk	0	12		unread	
+START.EXE	0A95:69F9	start_patched_far_jump_thunk	0	12		unread	
+START.EXE	0A95:69FE	start_patched_far_jump_thunk	0	12		unread	
+START.EXE	0A95:6A03	start_patched_far_jump_thunk	0	12		unread	
+START.EXE	0A95:6A08	start_patched_far_jump_thunk	0	12		unread	
+START.EXE	0A95:6A26	start_patched_far_jump_thunk	0	12		unread	
+START.EXE	0A95:6A58	start_patched_far_jump_thunk	0	12		unread	
+START.EXE	0A95:6A80	start_patched_far_jump_thunk	0	12		unread	
+START.EXE	0A95:6A8A	start_patched_far_jump_thunk	0	12		unread	
+START.EXE	0A95:6AA3	start_patched_far_jump_thunk	0	12		unread	
+START.EXE	0A95:6AB7	start_patched_far_jump_thunk	0	12		unread	
+START.EXE	0A95:6ACB	start_patched_far_jump_thunk	0	12		unread	
+START.EXE	0A95:6ADA	start_patched_far_jump_thunk	0	12		unread	
+START.EXE	0A95:6ADF	start_patched_far_jump_thunk	0	12		unread	
+START.EXE	0A95:6AE4	start_patched_far_jump_thunk	0	12		unread	
+START.EXE	0A95:6B11	start_patched_far_jump_thunk	0	12		unread	
+START.EXE	0A95:6B16	start_patched_far_jump_thunk	0	12		unread	
+START.EXE	0A95:6B2F	start_patched_far_jump_thunk	0	12		unread	
+START.EXE	0A95:6B34	start_patched_far_jump_thunk	0	12		unread	
+START.EXE	0A95:6B39	start_patched_far_jump_thunk	0	12		unread	
+START.EXE	0A95:6B3E	start_patched_far_jump_thunk	0	12		unread	
+START.EXE	0A95:6B7A	start_patched_far_jump_thunk	0	12		unread	
+START.EXE	0A95:6B7F	start_patched_far_jump_thunk	0	12		unread	
+START.EXE	0A95:6B8E	start_patched_far_jump_thunk	0	12		unread	
+START.EXE	0A95:6BB1	start_patched_far_jump_thunk	0	12		unread	
+START.EXE	0A95:6BBB	start_patched_far_jump_thunk	0	12		unread	
+START.EXE	0A95:6BC0	start_patched_far_jump_thunk	0	12		unread	
+START.EXE	0000:9D5C	start_format_plain_char_out	11	12		unread	
+VGAME.EXE	0000:0010	vgame_program_main	224	132		unread	
+PLAYER.EXE	0000:1F4D	player_format_exit		14		unread	
+SETUP.EXE	0237:0094	setup_joystick_read_finish		18		unread	
+START.EXE	0000:9FD6	start_format_signed_decimal_setup	63	12		unread	
+ASOUND.117	01B6:0A33	asound_117_sound_effect_restore		31		unread	
+ASOUND.117	01B6:18C8	asound_117_driver_command_dispatch		41		unread	
+ASOUND.117	01B6:035C	asound_117_opl_write_register_stack_args		18		unread	
+MPS_LOGO.EXE	00DA:0315	mps_logo_sound_overlay_entry_0315_jump	0	12		unread	
+MPS_LOGO.EXE	00DA:030E	mps_logo_sound_overlay_entry_030E_jump	0	12		unread	
+END.EXE	05FA:23FA	end_patched_far_jump_thunk	0	12		unread	
+END.EXE	05FA:2413	end_patched_far_jump_thunk	0	12		unread	
+END.EXE	05FA:243B	end_patched_far_jump_thunk	0	12		unread	
+END.EXE	05FA:2440	end_patched_far_jump_thunk	0	12		unread	
+END.EXE	05FA:2445	end_patched_far_jump_thunk	0	12		unread	
+END.EXE	05FA:244A	end_patched_far_jump_thunk	0	12		unread	
+END.EXE	05FA:2468	end_patched_far_jump_thunk	0	12		unread	
+END.EXE	05FA:249A	end_patched_far_jump_thunk	0	12		unread	
+END.EXE	05FA:24C2	end_patched_far_jump_thunk	0	12		unread	
+END.EXE	05FA:24CC	end_patched_far_jump_thunk	0	12		unread	
+END.EXE	05FA:24E5	end_patched_far_jump_thunk	0	12		unread	
+END.EXE	05FA:24F9	end_patched_far_jump_thunk	0	12		unread	
+END.EXE	05FA:2503	end_patched_far_jump_thunk	0	12		unread	
+END.EXE	05FA:250D	end_patched_far_jump_thunk	0	12		unread	
+END.EXE	05FA:2512	end_patched_far_jump_thunk	0	12		unread	
+END.EXE	05FA:251C	end_patched_far_jump_thunk	0	12		unread	
+END.EXE	05FA:2521	end_patched_far_jump_thunk	0	12		unread	
+END.EXE	05FA:2553	end_patched_far_jump_thunk	0	12		unread	
+END.EXE	05FA:2558	end_patched_far_jump_thunk	0	12		unread	
+END.EXE	05FA:2571	end_patched_far_jump_thunk	0	12		unread	
+END.EXE	05FA:2576	end_patched_far_jump_thunk	0	12		unread	
+END.EXE	05FA:257B	end_patched_far_jump_thunk	0	12		unread	
+END.EXE	05FA:2580	end_patched_far_jump_thunk	0	12		unread	
+END.EXE	05FA:25BC	end_patched_far_jump_thunk	0	12		unread	
+END.EXE	05FA:25C1	end_patched_far_jump_thunk	0	12		unread	
+END.EXE	05FA:25D0	end_patched_far_jump_thunk	0	12		unread	
+END.EXE	05FA:25F3	end_patched_far_jump_thunk	0	12		unread	
+END.EXE	05FA:25FD	end_patched_far_jump_thunk	0	12		unread	
+END.EXE	05FA:2602	end_patched_far_jump_thunk	0	12		unread	
+DSWAP.EXE	0225:08DC	dswap_patched_far_jump_thunk	0	12		unread	
+DSWAP.EXE	0225:0922	dswap_patched_far_jump_thunk	0	12		unread	
+DSWAP.EXE	0225:09AE	dswap_patched_far_jump_thunk	0	12		unread	
+DSWAP.EXE	0225:09DB	dswap_patched_far_jump_thunk	0	12		unread	
+DSWAP.EXE	0225:09E5	dswap_patched_far_jump_thunk	0	12		unread	
+DSWAP.EXE	0225:09F4	dswap_patched_far_jump_thunk	0	12		unread	
+DSWAP.EXE	0225:09FE	dswap_patched_far_jump_thunk	0	12		unread	
+DSWAP.EXE	0225:0A03	dswap_patched_far_jump_thunk	0	12		unread	
+DSWAP.EXE	0225:0A35	dswap_patched_far_jump_thunk	0	12		unread	
+DSWAP.EXE	0225:0A3A	dswap_patched_far_jump_thunk	0	12		unread	
+DSWAP.EXE	0225:0A53	dswap_patched_far_jump_thunk	0	12		unread	
+DSWAP.EXE	0225:0A9E	dswap_patched_far_jump_thunk	0	12		unread	
+ASOUND.117	01B6:036B	asound_117_opl_write_register		115		unread	
+RSOUND.LOG	0000:012D	rsound_log_calibrate_message_delay		53		unread	
+ASOUND.117	01B6:03FB	asound_117_write_levels_50_53		36		unread	
+RSOUND.117	023E:0AFE	rsound_117_measure_delay_passes		54		unread	
+ASOUND.117	01B6:030B	asound_117_opl_key_on_frequency_030b		27		unread	
+ISOUND.117	019C:0200	isound_117_effect_duration_step		217		unread	
+ASOUND.117	01B6:0BB5	asound_117_shutdown_far_entry		35		unread	
+ISOUND.LOG	0000:0082	isound_log_set_dos_time_from_bios_clock		42		unread	
+RSOUND.LOG	0000:00FD	rsound_log_read_pit_interval		56		unread	
+RSOUND.LOG	0000:048E	rsound_log_init_four_voice_records		33		unread	
+RSOUND.117	023E:0ACE	rsound_117_sample_pit_interval		44		unread	
+RSOUND.117	023E:0BAD	rsound_117_tick_on_private_stack		69		unread	
+PLAYER.EXE	0000:0540	player_set_video_mode	32	30		unread	
+ASOUND.117	01B6:0B98	asound_117_dispatch_sequencer_command		33		unread	
+MPS_LOGO.EXE	00DA:0307	mps_logo_sound_overlay_entry_100_jump	0	12		unread	
+PLAYER.EXE	0000:1255	player_exit_entry	8	11		unread	
+ASOUND.117	01B6:025A	asound_117_opl_voice_setup_prefix		55		unread	
+PLAYER.EXE	026B:01A3	player_clock_isr_enter	110	25		unread	
+END.EXE	0000:36BC	end_debrief_message_switch	14	17		unread	
+START.EXE	0000:2846	start_objective_kind_jump		12		unread	
+PLAYER.EXE	0000:222A	player_malloc_jump	3	9		unread	
+SETUP.EXE	0000:1C46	setup_malloc_jump	3	9		unread	
+DSWAP.EXE	0000:2060	dswap_malloc_jump	3	9		unread	
+DSWAP.EXE	0000:0FF8	dswap_string_to_long_jump	3	9		unread	
+VGAME.EXE	120A:0971	vgame_perspective_divide_fault	27	30		unread	
+ASOUND.117	01B6:0430	asound_117_adlib_tick		161		unread	
+PLAYER.EXE	026B:0211	player_retrace_resync_enter	50	37		unread	
+ISOUND.LOG	0000:0468	isound_log_start_speaker_note		31		unread	
+ISOUND.LOG	0000:0675	isound_log_start_note_at_ac		11		unread	
+VGAME.EXE	0000:D569	vgame_close_picture_handle	14	22		unread	
+RSOUND.LOG	0000:08BE	rsound_log_channel_tick		972		unread	
+RSOUND.117	023E:0F98	rsound_117_start_voices_one_to_four_then_nine		31		unread	
+START.EXE	0000:8F94	start_divide_error_handler		40		unread	
+MPS_LOGO.EXE	0146:067C	mps_logo_strstr	96	101		unread	
+MPS_LOGO.EXE	0146:0822	mps_logo_huge_memcpy	94	84		unread	
+ASOUND.117	01B6:1360	asound_117_voice_script_step_1360		467		unread	
+ASOUND.LOG	0000:0D1A	asound_log_channel_tick		623		unread	
+ASOUND.LOG	0000:0804	asound_log_start_channel_note		256		unread	
+ISOUND.LOG	0000:00B8	isound_log_dispatch_command		34		unread	
+END.EXE	0000:57B0	end_format_dispatch	92	87		unread	
+ISOUND.117	019C:07CF	isound_117_volume_scaler_far_entry		27		unread	
+ISOUND.117	019C:0023	isound_117_store_volume_table_args		27		unread	
+ASOUND.117	01B6:1BAF	asound_117_chip_detect_sequence		38		unread	
+ASOUND.117	01B6:1BCC	asound_117_chip_command_write		29		unread	
+RSOUND.117	023E:1225	rsound_117_dispatch_command		37		unread	
+ASOUND.117	01B6:08E1	asound_117_command_08e1_data_0f78		15		unread	
+ASOUND.117	01B6:08CC	asound_117_command_08cc_data_0f70		15		unread	
+ASOUND.117	01B6:08BE	asound_117_command_08be_data_0f5a		15		unread	
+ASOUND.117	01B6:0704	asound_117_reset_voice_records_four_with_data_offsets_0704		20		unread	
+ASOUND.117	01B6:06E8	asound_117_reset_voice_records_four_with_data_offsets_06e8		20		unread	
+ASOUND.117	01B6:06BE	asound_117_reset_voice_records_with_data_offsets_06be		24		unread	
+ASOUND.117	01B6:068D	asound_117_command_068d_data_0eec		15		unread	
+ASOUND.117	01B6:0669	asound_117_command_0669_data_0eca		15		unread	
+ASOUND.117	01B6:0662	asound_117_command_0662_data_0ed2		15		unread	
+ASOUND.117	01B6:0640	asound_117_command_0640_data_0ea4		15		unread	
+ASOUND.117	01B6:0903	asound_117_reset_voice_records_two_with_data_offsets_0903		16		unread	
+ASOUND.117	01B6:085F	asound_117_command_085f_data_by_bx_bits_2_3		18		unread	
+ASOUND.117	01B6:089C	asound_117_command_089c_data_0f3c_unless_playing_1964		24		unread	
+ASOUND.117	01B6:08E8	asound_117_set_rate_one_if_zero_then_data_0fa2_08e8		20		unread	
+ASOUND.117	01B6:0876	asound_117_command_0876_data_by_bx_bits_3_4		19		unread	
+ASOUND.117	01B6:0670	asound_117_start_song_0eda_random_variant		20		unread	
+ASOUND.117	01B6:064D	asound_117_start_song_0ec0_random_variant		20		unread	
+ASOUND.117	01B6:0210	asound_117_silence_opl_chip		71		unread	
+ASOUND.117	01B6:018F	asound_117_reset_voice_records		29		unread	
+ASOUND.117	01B6:197B	asound_117_sound_blaster_dsp_reset		61		unread	
+ASOUND.117	01B6:0B76	asound_117_set_voice_mode_far_entry		32		unread	
+ASOUND.117	01B6:0C08	asound_117_noise_voice_status_far_entry		25		unread	
+ASOUND.117	01B6:0BD4	asound_117_set_dos_time_from_bios_clock		42		unread	
+ISOUND.117	019C:0045	isound_117_set_dos_time_from_bios_clock		47		unread	
+ISOUND.117	019C:09E9	isound_117_set_dos_time_from_bios_clock		47		unread	
+RSOUND.117	023E:080F	isound_117_set_dos_time_from_bios_clock		47		unread	
+RSOUND.117	023E:12D5	isound_117_set_dos_time_from_bios_clock		47		unread	
+ISOUND.117	019C:0079	isound_117_shutdown_entry		26		unread	
+RSOUND.LOG	0000:03FA	rsound_log_send_byte_far_entry		26		unread	
+RSOUND.117	023E:0C2D	rsound_117_init_channels_once		28		unread	
+RSOUND.117	023E:112F	rsound_117_all_notes_off_and_reset_channels		45		unread	
+RSOUND.117	023E:0E70	rsound_117_send_channel_volume_100		48		unread	
+RSOUND.117	023E:0C72	rsound_117_add_to_checksum		15		unread	
+RSOUND.LOG	0000:0306	rsound_log_add_to_checksum		15		unread	
+RSOUND.117	023E:0CF5	rsound_117_send_message_list		28		unread	
+RSOUND.LOG	0000:0390	rsound_log_send_message_list		28		unread	
+ASOUND.117	01B6:0C1C	asound_117_noise_step_far_entry		24		unread	
+RSOUND.117	023E:0CAE	rsound_117_send_message_with_checksum		65		unread	
+ASOUND.LOG	0000:116E	asound_log_run_voice_records_116e		43		unread	
+RSOUND.117	023E:0E4C	rsound_117_send_pitch_bend_center		48		unread	
+ASOUND.117	01B6:0562	asound_117_opl_noise_step_0562		42		unread	
+RSOUND.LOG	0000:0349	rsound_log_send_message_with_checksum		65		unread	
+ISOUND.LOG	0000:00A2	isound_log_shutdown_entry		27		unread	
+ASOUND.117	01B6:1882	asound_117_run_voice_records_1882		43		unread	
+ASOUND.117	01B6:0694	asound_117_reset_voice_records_with_data_offsets_0694		24		unread	
+RSOUND.117	023E:050A	rsound_117_step_eight_voices		55		unread	
+ASOUND.LOG	0000:0140	asound_log_detect_adlib_and_init		85		unread	
+ASOUND.117	01B6:0720	asound_117_reset_voice_records_with_data_offsets		30		unread	
+RSOUND.117	023E:0002	rsound_117_voice_step		1182		unread	
+ASOUND.117	01B6:0E8A	asound_117_switch_voice_slot		117		unread	
+ASOUND.117	01B6:123E	asound_117_load_instrument_pair		68		unread	
+ASOUND.117	01B6:1048	asound_117_emit_operator_registers		113		unread	
+ASOUND.LOG	0000:0BFC	asound_log_load_instrument_operators		110		unread	
+ISOUND.117	019C:0443	isound_117_decode_word_effect_record		92		unread	
+ISOUND.117	019C:062E	isound_117_select_effect_record_025d		164		unread	
+ASOUND.LOG	0000:02F6	asound_log_opl_register_write_args		44		unread	
+ASOUND.LOG	0000:0300	asound_log_opl_register_write		37		unread	
+RSOUND.LOG	0000:0310	rsound_log_mpu_write_data_wait_ready		65		unread	
+RSOUND.LOG	0000:02D4	rsound_log_mpu_send_command_wait_ack		60		unread	
+START.EXE	0000:966C	start_option_mask_arm		7		unread	
+START.EXE	0000:9671	start_option_mask_arm		7		unread	
+START.EXE	0000:9676	start_option_mask_arm		7		unread	
+START.EXE	0000:967B	start_option_mask_arm		7		unread	
+START.EXE	0000:9680	start_option_mask_arm		7		unread	
+START.EXE	0000:9685	start_option_mask_arm		7		unread	
+START.EXE	0000:968A	start_option_mask_arm		7		unread	
+START.EXE	0000:968F	start_option_mask_arm		7		unread	
+PLAYER.EXE	0000:15B1	player_fragment		14		unread	
+PLAYER.EXE	0000:1B9B	player_fragment		14		unread	
+END.EXE	0000:18AE	end_push_fragment		6		unread	
+END.EXE	0000:4F92	end_prologue_fragment		11		unread	
+DSWAP.EXE	0225:09E0	dswap_patched_far_jump_thunk		12		unread	
+DSWAP.EXE	0225:09EA	dswap_patched_far_jump_thunk		12		unread	
+DSWAP.EXE	0225:09EF	dswap_patched_far_jump_thunk		12		unread	
+DSWAP.EXE	0225:0AA3	dswap_patched_far_jump_thunk	0	12		unread	
+END.EXE	05FA:24FE	end_patched_far_jump_thunk	0	12		unread	
+END.EXE	05FA:2508	end_patched_far_jump_thunk	0	12		unread	
+END.EXE	05FA:25CB	end_patched_far_jump_thunk	0	12		unread	
+START.EXE	0A95:6ABC	start_patched_far_jump_thunk		12		unread	
+START.EXE	0A95:6AC1	start_patched_far_jump_thunk		12		unread	
+START.EXE	0A95:6AC6	start_patched_far_jump_thunk		12		unread	
+START.EXE	0A95:6AD0	start_patched_far_jump_thunk		12		unread	
+START.EXE	0A95:6B89	start_patched_far_jump_thunk	0	12		unread	
+END.EXE	0000:548A	end_dos_result_fragment		29		unread	
+END.EXE	0000:5490	end_dos_result_fragment		29		unread	
+END.EXE	0000:5493	end_dos_result_fragment		29		unread	
+END.EXE	0000:5497	end_dos_result_fragment		29		unread	
+END.EXE	0000:549C	end_dos_result_fragment		29		unread	
+END.EXE	0000:54A0	end_dos_result_fragment		29		unread	
+END.EXE	0000:0276	end_prologue_fragment		11		unread	
+END.EXE	0000:14CF	end_prologue_fragment		11		unread	
+END.EXE	0000:4182	end_prologue_fragment		11		unread	
+END.EXE	0000:2539	end_transition_record		10		unread	
+MGRAPHIC.EXE	019C:1223	mgraphic_random_screen_copy		33		unread	
+MGRAPHIC.EXE	019C:1236	mgraphic_random_screen_copy		33		unread	
+MGRAPHIC.EXE	019C:1244	mgraphic_random_screen_copy		33		unread	
+MGRAPHIC.EXE	019C:124D	mgraphic_random_screen_copy		33		unread	
+MGRAPHIC.EXE	019C:0288	mgraphic_draw_far_wrapper		22		unread	
+MGRAPHIC.EXE	019C:029D	mgraphic_draw_far_wrapper		22		unread	
+RSOUND.117	023E:10E4	rsound_random_pattern		26		unread	
+RSOUND.117	023E:10E9	rsound_random_pattern		26		unread	
+RSOUND.117	023E:10F4	rsound_random_pattern		26		unread	
+RSOUND.117	023E:0D5A	rsound_far_send_byte		17		unread	
+RSOUND.117	023E:0D69	rsound_far_send_byte		17		unread	
+RSOUND.117	023E:0C7C	rsound_117_mpu_write_data_wait_ready		61		unread	
+RSOUND.117	023E:0C43	rsound_117_mpu_send_command_wait_ack		57		unread	
+ASOUND.LOG	0000:042C	asound_log_install_timer_enable		11		unread	
+ASOUND.LOG	0000:0423	asound_log_install_timer_reload		12		unread	
+ASOUND.LOG	0000:00FA	asound_log_finish_pit_delta		11		unread	
+ASOUND.LOG	0000:00DA	asound_log_sample_pit_delta		33		unread	
+ASOUND.117	01B6:0B75	asound_117_speaker_timer_return		9		unread	
+ASOUND.117	01B6:0B74	asound_117_speaker_timer_enable		10		unread	
+ASOUND.117	01B6:08FC	asound_117_command_08fc_data_0fb4		11		unread	
+ASOUND.117	01B6:08DA	asound_117_command_08da_data_0f8a		11		unread	
+ASOUND.117	01B6:08D3	asound_117_command_08d3_data_0f80		11		unread	
+ASOUND.117	01B6:08B7	asound_117_command_08b7_data_0f52		11		unread	
+ASOUND.117	01B6:0895	asound_117_command_0895_data_0f94		11		unread	
+ASOUND.117	01B6:088E	asound_117_command_088e_data_0f34		11		unread	
+ASOUND.117	01B6:0887	asound_117_command_0887_data_0f28		11		unread	
+ASOUND.117	01B6:0B57	asound_117_speaker_timer_start_install		41		unread	
+ASOUND.117	01B6:033A	asound_117_adlib_write_register_slow		45		unread	
+ASOUND.117	01B6:193E	asound_117_dsp_read_when_ready		47		unread	
+ASOUND.117	01B6:1929	asound_117_dsp_write_when_ready		44		unread	
+ISOUND.117	019C:05B7	isound_117_arm_effect_flag_ff		20		unread	
+ISOUND.117	019C:0065	isound_117_bcd_byte_to_binary		16		unread	
+ISOUND.117	019C:0A09	isound_117_bcd_byte_to_binary		16		unread	
+RSOUND.117	023E:082F	isound_117_bcd_byte_to_binary		16		unread	
+RSOUND.117	023E:12F5	isound_117_bcd_byte_to_binary		16		unread	
+RSOUND.LOG	0000:028D	rsound_log_install_timer_return		8		unread	
+RSOUND.LOG	0000:0289	rsound_log_install_timer_restore_and_enable		15		unread	
+RSOUND.LOG	0000:027C	rsound_log_install_timer_reload		18		unread	
+RSOUND.LOG	0000:0251	rsound_log_install_int8_timer_prefix		35		unread	
+RSOUND.LOG	0000:00AE	rsound_log_uninstall_timers		69		unread	
+ASOUND.117	01B6:08C2	asound_117_cmd_08c2_reset_19a0		10		unread	
+ASOUND.117	01B6:08D0	asound_117_cmd_08d0_reset_190a		10		unread	
+ASOUND.117	01B6:088B	asound_117_cmd_088b_reset_1982		10		unread	
+ASOUND.117	01B6:08BB	asound_117_cmd_08bb_reset_1964		10		unread	
+ASOUND.117	01B6:08AD	asound_117_cmd_08ad_reset_1964		10		unread	
+ASOUND.117	01B6:090E	asound_117_cmd_090e_reset_1946		10		unread	
+ASOUND.117	01B6:0892	asound_117_cmd_0892_reset_190a		10		unread	
+ASOUND.117	01B6:0899	asound_117_cmd_0899_reset_19a0		10		unread	
+ISOUND.LOG	0000:0663	isound_log_reload_timer_zero		15		unread	
+ISOUND.LOG	0000:0635	isound_log_restore_timer_vector		32		unread	
+ISOUND.LOG	0000:060D	isound_log_return_after_install_sti		8		unread	
+ISOUND.LOG	0000:0603	isound_log_reload_timer_speaker_rate		15		unread	
+RSOUND.LOG	0000:07A6	rsound_log_send_volume_message		1		unread	
+RSOUND.LOG	0000:0804	rsound_log_send_pitch_bend_message		1		unread	
+RSOUND.LOG	0000:0860	rsound_log_send_pan_message		57		unread	
+RSOUND.LOG	0000:0754	rsound_log_send_program_change_message		51		unread	
+RSOUND.LOG	0000:06F4	rsound_log_send_note_on_message		58		unread	
+RSOUND.LOG	0000:063C	rsound_log_release_channel_notes		103		unread	
+RSOUND.117	023E:1309	rsound_117_take_pending_request		24		unread	
+RSOUND.117	023E:11F9	rsound_117_start_mpu_driver		47		unread	
+RSOUND.117	023E:1119	rsound_117_start_voice_1_random_note		21		unread	
+RSOUND.117	023E:10CF	rsound_117_start_voice_5_with_default_time		11		unread	
+RSOUND.117	023E:0A6B	rsound_117_hook_interrupt_0a_once		34		unread	
+RSOUND.117	023E:0EB3	rsound_117_start_voice_5_prefix		12		unread	
+RSOUND.117	023E:0E95	rsound_117_start_voice_9_prefix		12		unread	
+RSOUND.117	023E:0577	rsound_117_speech_stub_to_90c		16		unread	
+RSOUND.117	023E:0580	rsound_117_speech_stub_to_90c		16		unread	
+RSOUND.117	023E:05A1	rsound_117_speech_stub_to_90c		16		unread	
+RSOUND.117	023E:05AA	rsound_117_speech_stub_to_90c		16		unread	
+RSOUND.117	023E:0589	rsound_117_speech_select_by_cs_bit0		12		unread	
+RSOUND.117	023E:04B9	rsound_117_send_pitch_bend		36		unread	
+RSOUND.117	023E:060F	rsound_117_volume_table_scale		63		unread	
+RSOUND.117	023E:05F5	rsound_117_volume_scaler_far_entry		27		unread	
+RSOUND.117	023E:1322	rsound_117_store_volume_table_args		27		unread	
+RSOUND.117	023E:1321	mgraphic_bare_retf		8		unread	
+RSOUND.117	023E:0EA9	rsound_117_voice_start_entries		47		unread	
+RSOUND.117	023E:10D6	rsound_117_voice_start_entries		47		unread	
+RSOUND.117	023E:10DD	rsound_117_voice_start_entries		47		unread	
+RSOUND.117	023E:110B	rsound_117_voice_start_entries		47		unread	
+RSOUND.117	023E:1112	rsound_117_voice_start_entries		47		unread	
+RSOUND.117	023E:1033	rsound_117_voice_start_entries		47		unread	
+RSOUND.117	023E:104A	rsound_117_voice_start_entries		47		unread	
+RSOUND.117	023E:10F5	rsound_117_voice_start_entries		47		unread	
+RSOUND.117	023E:0A9F	rsound_117_restore_int0a_vector		26		unread	
+RSOUND.117	023E:0F54	rsound_117_voice_scripts		96		unread	
+RSOUND.117	023E:0F5B	rsound_117_voice_scripts		96		unread	
+RSOUND.117	023E:0FBB	rsound_117_voice_scripts		96		unread	
+RSOUND.117	023E:0FD7	rsound_117_voice_scripts		96		unread	
+RSOUND.117	023E:0FEC	rsound_117_voice_scripts		96		unread	
+RSOUND.117	023E:100F	rsound_117_voice_scripts		96		unread	
+RSOUND.117	023E:1059	rsound_117_voice_scripts		96		unread	
+RSOUND.117	023E:1060	rsound_117_voice_scripts		96		unread	
+RSOUND.117	023E:1067	rsound_117_voice_scripts		96		unread	
+RSOUND.117	023E:1075	rsound_117_voice_scripts		96		unread	
+RSOUND.117	023E:107C	rsound_117_voice_scripts		96		unread	
+RSOUND.117	023E:1083	rsound_117_voice_scripts		96		unread	
+RSOUND.117	023E:108A	rsound_117_voice_scripts		96		unread	
+RSOUND.117	023E:1091	rsound_117_voice_scripts		96		unread	
+RSOUND.117	023E:10AC	rsound_117_voice_scripts		96		unread	
+RSOUND.117	023E:10B3	rsound_117_voice_scripts		96		unread	
+RSOUND.117	023E:10BA	rsound_117_voice_scripts		96		unread	
+RSOUND.117	023E:10C1	rsound_117_voice_scripts		96		unread	
+RSOUND.117	023E:10C8	rsound_117_voice_scripts		96		unread	
+RSOUND.117	023E:0F2C	rsound_117_voice_compare_entries		33		unread	
+RSOUND.117	023E:0F40	rsound_117_voice_compare_entries		33		unread	
+RSOUND.117	023E:0F62	rsound_117_voice_compare_entries		33		unread	
+ISOUND.117	019C:0A1D	sfx_timer_init		37		unread	
+ISOUND.117	019C:0A29	sfx_timer_init_tail		35		unread	
+ISOUND.117	019C:0A32	sfx_timer_init_tail		35		unread	
+ISOUND.117	019C:0A3A	sfx_timer_init_tail		35		unread	
+ISOUND.117	019C:0A48	sfx_timer_init_tail		35		unread	
+ISOUND.117	019C:0A4B	sfx_rate_set		32		unread	
+RSOUND.117	023E:0843	sfx_timer_init		37		unread	
+RSOUND.117	023E:084F	sfx_timer_init_tail		35		unread	
+RSOUND.117	023E:0858	sfx_timer_init_tail		35		unread	
+RSOUND.117	023E:0860	sfx_timer_init_tail		35		unread	
+RSOUND.117	023E:086E	sfx_timer_init_tail		35		unread	
+RSOUND.117	023E:0871	sfx_rate_set		32		unread	
+ISOUND.117	019C:0AE6	sfx_start_entry		129		unread	
+ISOUND.117	019C:0B5C	sfx_start_entry		129		unread	
+ISOUND.117	019C:0B71	sfx_start_entry		129		unread	
+RSOUND.117	023E:090C	sfx_start_entry		129		unread	
+RSOUND.117	023E:0982	sfx_start_entry		129		unread	
+RSOUND.117	023E:0997	sfx_start_entry		129		unread	
+ISOUND.117	019C:0B42	sfx_start_entry		129		unread	
+RSOUND.117	023E:0968	sfx_start_entry		129		unread	
+RSOUND.117	023E:124C	rsound_117_send_pitch_volume		63		unread	
+RSOUND.117	023E:12A8	rsound_117_set_flag_152e		10		unread	
+RSOUND.117	023E:12AE	rsound_117_set_flag_152e		10		unread	
+RSOUND.117	023E:12B4	rsound_117_shutdown_far_entry		24		unread	
+RSOUND.117	023E:1098	rsound_117_start_if_unset		20		unread	
+RSOUND.117	023E:0D6C	rsound_117_channel_restore		66		unread	
+RSOUND.117	023E:0D9F	rsound_117_channel_restore		66		unread	
+RSOUND.117	023E:0DB0	rsound_117_channel_restore		66		unread	
+RSOUND.117	023E:0DC1	rsound_117_channel_restore		66		unread	
+ISOUND.117	019C:08BC	sfx_isr_group		114		unread	
+ISOUND.117	019C:09BF	sfx_keyboard_isr		29		unread	
+ISOUND.117	019C:092D	sfx_isr_finished_record		7		unread	
+ISOUND.117	019C:09E3	sfx_keyboard_isr		29		unread	
+ISOUND.117	019C:08DC	sfx_isr_group		114		unread	
+ISOUND.117	019C:08E1	sfx_isr_group		114		unread	
+ISOUND.117	019C:08E7	sfx_isr_group		114		unread	
+ISOUND.117	019C:08FE	sfx_isr_group		114		unread	
+ISOUND.117	019C:0901	sfx_isr_group		114		unread	
+RSOUND.117	023E:06E2	sfx_isr_group		114		unread	
+RSOUND.117	023E:07E5	sfx_keyboard_isr		29		unread	
+RSOUND.117	023E:0753	sfx_isr_finished_record		7		unread	
+RSOUND.117	023E:0809	sfx_keyboard_isr		29		unread	
+RSOUND.117	023E:0702	sfx_isr_group		114		unread	
+RSOUND.117	023E:0707	sfx_isr_group		114		unread	
+RSOUND.117	023E:070D	sfx_isr_group		114		unread	
+RSOUND.117	023E:0724	sfx_isr_group		114		unread	
+RSOUND.117	023E:0727	sfx_isr_group		114		unread	
+RSOUND.117	023E:04E1	rsound_117_send_channel_pan		35		unread	
+RSOUND.117	023E:0490	rsound_117_send_channel_volume		35		unread	
+ISOUND.LOG	0000:066C	isound_log_return_after_restore_sti		8		unread	
+ISOUND.LOG	0000:0161	isound_log_reset_state_and_speaker_off		28		unread	
+ISOUND.LOG	0000:006E	isound_log_bcd_byte_to_binary		16		unread	
+ASOUND.117	01B6:0BF4	asound_117_bcd_to_binary_al		18		unread	
+ASOUND.117	01B6:08B0	asound_117_command_reset_record_1964_data_0f4a		11		unread	
+ASOUND.117	01B6:075D	asound_117_store_cx_in_record_field_1a		9		unread	
+ASOUND.117	01B6:0686	asound_117_command_reset_record_1946_data_0ee4		11		unread	
+ASOUND.117	01B6:0647	asound_117_command_reset_record_190a_data_0eb4		11		unread	
+ASOUND.117	01B6:0634	asound_117_command_reset_record_19a0_data_0e9c		11		unread	
+ASOUND.117	01B6:0424	asound_117_command_clear_flag_17f6_and_rate		10		unread	
+ASOUND.117	01B6:041E	asound_117_command_set_flag_17f6_on		9		unread	
+RSOUND.LOG	0000:00AD	rsound_log_timer_install_return		8		unread	
+RSOUND.LOG	0000:005B	rsound_log_install_timers		45		unread	
+ISOUND.LOG	0000:060E	isound_log_save_timer_vector		30		unread	
+ASOUND.LOG	0000:005A	asound_log_install_timer		37		unread	
+ISOUND.117	019C:00B5	isound_117_tick_and_take_pending		25		unread	
+ISOUND.117	019C:008E	isound_117_driver_function_dispatch		36		unread	
+ISOUND.LOG	0000:0051	isound_log_start_song_entry		27		unread	
+RSOUND.LOG	0000:0611	rsound_log_close_driver		31		unread	
+RSOUND.LOG	0000:05CC	rsound_log_open_driver		45		unread	
+RSOUND.LOG	0000:05F6	rsound_log_driver_function_dispatch		32		unread	
+RSOUND.117	023E:03D6	rsound_117_flush_pending_notes		64		unread	
+RSOUND.117	023E:046D	rsound_117_send_program_change		33		unread	
+RSOUND.117	023E:0444	rsound_117_send_note_on		37		unread	
+RSOUND.117	023E:0ED1	rsound_117_start_voice_2_prefix		12		unread	
+RSOUND.117	023E:0EC7	rsound_117_start_voice_3_prefix		12		unread	
+RSOUND.117	023E:0EBD	rsound_117_start_voice_4_prefix		12		unread	
+RSOUND.117	023E:0EDB	rsound_117_start_voice_one		47		unread	
+ASOUND.117	01B6:05C0	asound_117_reset_record_19a0		11		unread	
+ASOUND.117	01B6:05C7	asound_117_reset_record_1982		11		unread	
+ASOUND.117	01B6:05CE	asound_117_reset_record_1964		11		unread	
+ASOUND.117	01B6:05D5	asound_117_reset_record_1946		11		unread	
+ASOUND.117	01B6:05DC	asound_117_reset_record_1928		11		unread	
+ASOUND.117	01B6:05E3	asound_117_reset_record_190a		11		unread	
+ASOUND.117	01B6:05E7	asound_117_reset_voice_record		29		unread	
+ASOUND.117	01B6:195D	asound_117_dsp_write		19		unread	
+ASOUND.117	01B6:1968	asound_117_dsp_read		22		unread	
+ASOUND.117	01B6:1A48	asound_117_dma_setup		24		unread	
+ASOUND.117	01B6:1A73	asound_117_segment_to_linear		18		unread	
+ASOUND.117	01B6:1AA5	asound_117_irq_hook		49		unread	
+ASOUND.117	01B6:1AEA	asound_117_irq_hook		49		unread	
+ASOUND.117	01B6:1AF6	asound_117_irq_unhook		42		unread	
+ASOUND.117	01B6:1B0D	asound_117_irq_unhook		42		unread	
+ASOUND.117	01B6:1C3B	asound_117_dma_read_program		32		unread	
+ASOUND.117	01B6:19B3	asound_117_dma_test		47		unread	
+ASOUND.117	01B6:19DC	asound_117_dma_test		47		unread	
+ASOUND.117	01B6:19E7	asound_117_dsp_probe		44		unread	
+ASOUND.117	01B6:0B90	asound_117_store_command_word_17e2		10		unread	
+ASOUND.117	01B6:03D5	asound_117_load_rate_argument		11		unread	
+ASOUND.117	01B6:03D8	asound_117_set_clamped_rate		28		unread	
+ASOUND.117	01B6:0C2E	asound_117_write_voice_level		133		unread	
+ASOUND.117	01B6:0D1C	asound_117_write_voice_pitch_from_note		98		unread	
+ASOUND.117	01B6:0DCE	asound_117_write_voice_pitch		81		unread	
+ASOUND.117	01B6:0E5E	asound_117_write_voice_key_register		34		unread	
+ASOUND.LOG	0000:05F7	asound_log_driver_function_dispatch		37		unread	
+ASOUND.LOG	0000:0618	asound_log_close_driver		29		unread	
+ASOUND.LOG	0000:05DA	asound_log_open_driver		32		unread	
+ASOUND.LOG	0000:0BE2	asound_log_write_voice_operator_registers		20		unread	
+ASOUND.LOG	0000:06AA	asound_log_write_operator_pitch		93		unread	
+ASOUND.LOG	0000:0640	asound_log_write_operator_level_scaled		62		unread	
+ASOUND.LOG	0000:09B6	asound_log_write_rhythm_depth		61		unread	
+ASOUND.LOG	0000:0BB8	asound_log_write_waveform_select		33		unread	
+ASOUND.LOG	0000:07DC	asound_log_write_key_off		33		unread	
+RSOUND.117	023E:0D3B	rsound_117_mpu_irq		1		unread	
+RSOUND.LOG	0000:03D9	rsound_log_mpu_irq		1		unread	
+ASOUND.117	01B6:1B9A	asound_117_sb_stop		18		unread	
+ASOUND.117	01B6:1BE3	asound_117_sb_next_block_head		17		unread	
+ASOUND.117	01B6:1BF0	asound_117_sb_next_block		56		unread	
+ASOUND.117	01B6:1C66	asound_117_sb_start_pair		21		unread	
+ASOUND.117	01B6:1C81	asound_117_sb_halt		18		unread	
+ASOUND.117	01B6:1C94	asound_117_sb_pause		16		unread	
+ASOUND.117	01B6:1CA4	asound_117_sb_resume		22		unread	
+ASOUND.117	01B6:1CBF	asound_117_sb_halt_and_chip_off		16		unread	
+ASOUND.117	01B6:0183	asound_117_fill_four_bytes		9		unread	
+ASOUND.117	01B6:05B9	asound_117_lea_bx_19be_jump		9		unread	
+ASOUND.117	01B6:0C29	asound_117_get_header_word_far		9		unread	
+ASOUND.117	01B6:1721	asound_117_nop_jump_1754		8		unread	
+ASOUND.117	01B6:1AF5	asound_117_ret_after_popf		15		unread	
+ASOUND.117	01B6:1B37	asound_117_ret_after_popf		15		unread	
+ASOUND.117	01B6:1B38	asound_117_ret_after_popf		15		unread	
+ASOUND.117	01B6:1A18	asound_117_dsp_command_write		75		unread	
+ASOUND.117	01B6:1A2C	asound_117_dsp_command_write		75		unread	
+ASOUND.117	01B6:1A2D	asound_117_dsp_command_write		75		unread	
+ASOUND.117	01B6:1A3D	asound_117_dsp_command_write		75		unread	
+ASOUND.117	01B6:1A45	asound_117_dsp_command_write		75		unread	
+ASOUND.117	01B6:1A47	asound_117_dsp_command_write		75		unread	
+ASOUND.117	01B6:1B39	asound_117_sb_irq_acknowledge		26		unread	
+ASOUND.117	01B6:1B4E	asound_117_sb_irq_acknowledge		26		unread	
+ASOUND.117	01B6:1B51	asound_117_sb_block_irq		77		unread	
+ASOUND.117	01B6:1B5C	asound_117_sb_block_irq		77		unread	
+ASOUND.117	01B6:1B84	asound_117_sb_block_irq		77		unread	
+ASOUND.117	01B6:1B8C	asound_117_sb_block_irq		77		unread	
+ASOUND.117	01B6:1B90	asound_117_sb_block_irq		77		unread	
+ASOUND.117	01B6:19D3	asound_117_wait_190d		20		unread	
+ISOUND.117	019C:0B57	isound_117_wait_cl		10		unread	
+RSOUND.117	023E:097D	rsound_117_wait_cl		10		unread	
+ISOUND.117	019C:0849	sfx_calibration_parts		64		unread	
+ISOUND.117	019C:085C	sfx_calibration_average		37		unread	
+ISOUND.117	019C:084D	sfx_calibration_parts		64		unread	
+ISOUND.117	019C:0856	sfx_calibration_parts		64		unread	
+ISOUND.117	019C:0890	sfx_calibration_parts		64		unread	
+ISOUND.117	019C:0896	sfx_calibration_parts		64		unread	
+ISOUND.117	019C:08AB	sfx_calibration_parts		64		unread	
+ISOUND.117	019C:08B8	sfx_calibration_parts		64		unread	
+RSOUND.117	023E:066F	sfx_calibration_parts		64		unread	
+RSOUND.117	023E:0682	sfx_calibration_average		37		unread	
+RSOUND.117	023E:0673	sfx_calibration_parts		64		unread	
+RSOUND.117	023E:067C	sfx_calibration_parts		64		unread	
+RSOUND.117	023E:06B6	sfx_calibration_parts		64		unread	
+RSOUND.117	023E:06BC	sfx_calibration_parts		64		unread	
+RSOUND.117	023E:06D1	sfx_calibration_parts		64		unread	
+RSOUND.117	023E:06DE	sfx_calibration_parts		64		unread	
+ISOUND.117	019C:0844	sfx_timer_word_near		10		unread	
+RSOUND.117	023E:066A	sfx_timer_word_near		10		unread	
+ASOUND.LOG	0000:0633	sfx_bare_retf		8		unread	
+ASOUND.LOG	0000:0634	sfx_bare_retf		8		unread	
+ASOUND.LOG	0000:0639	sfx_bare_retf		8		unread	
+ASOUND.LOG	0000:063A	sfx_bare_retf		8		unread	
+ASOUND.LOG	0000:063B	sfx_bare_retf		8		unread	
+ASOUND.LOG	0000:063C	sfx_bare_retf		8		unread	
+ASOUND.LOG	0000:0635	asound_log_get_cs_word_0050		1		unread	
+ASOUND.LOG	0000:1070	asound_log_jmp_109e		1		unread	
+ASOUND.LOG	0000:107C	asound_log_jmp_109e		1		unread	
+RSOUND.LOG	0000:062F	sfx_bare_retf		8		unread	
+RSOUND.LOG	0000:0630	sfx_bare_retf		8		unread	
+RSOUND.LOG	0000:0635	sfx_bare_retf		8		unread	
+RSOUND.LOG	0000:0636	sfx_bare_retf		8		unread	
+RSOUND.LOG	0000:0637	sfx_bare_retf		8		unread	
+RSOUND.LOG	0000:0638	sfx_bare_retf		8		unread	
+RSOUND.LOG	0000:0631	rsound_log_get_cs_word_0059		1		unread	
+RSOUND.LOG	0000:0DA0	rsound_log_jmp_0dd4		1		unread	
+RSOUND.LOG	0000:0DAC	rsound_log_jmp_0dd4		1		unread	
+RSOUND.LOG	0000:03F6	rsound_mpu_irq_tail		10		unread	
+ISOUND.LOG	0000:00D5	isound_log_get_cs_word_0251		1		unread	
+ISOUND.LOG	0000:00DA	isound_log_pop_bx_ax_ret		10		unread	
+ISOUND.117	019C:00AD	isound_117_get_header_word_far		1		unread	
+ISOUND.117	019C:06BA	isound_117_lea_bx_jump		43		unread	
+ISOUND.117	019C:07E0	sfx_speaker_off		14		unread	
+ISOUND.117	019C:0A6D	sfx_nop_entry		8		unread	
+ISOUND.117	019C:0C22	isound_117_keyboard_buffer_empty		14		unread	
+RSOUND.117	023E:0606	sfx_speaker_off		14		unread	
+RSOUND.117	023E:0893	sfx_nop_entry		8		unread	
+RSOUND.117	023E:0C19	rsound_117_clear_flags_1520_1522		15		unread	
+RSOUND.117	023E:0D56	rsound_mpu_irq_tail		10		unread	
+RSOUND.117	023E:0E9E	rsound_117_nop_dx7_bx235c_jump		10		unread	
+RSOUND.117	023E:1246	rsound_117_ax_from_152a_jump		9		unread	
+MGRAPHIC.EXE	019C:0495	mgraphic_cs_word_to_ax		13		unread	
+MGRAPHIC.EXE	019C:049A	mgraphic_cs_word_to_ax		13		unread	
+MGRAPHIC.EXE	019C:049F	mgraphic_cs_word_to_ax		13		unread	
+ASOUND.LOG	0000:0321	asound_log_write_voice_frequency_pair		26		unread	
+ASOUND.LOG	0000:0A00	asound_log_write_depth_flag		31		unread	
+ASOUND.LOG	0000:0AEC	asound_log_write_sustain_release		44		unread	
+ASOUND.LOG	0000:0AAA	asound_log_write_attack_decay		44		unread	
+ASOUND.LOG	0000:0A62	asound_log_write_feedback_connection		52		unread	
+ASOUND.LOG	0000:019A	asound_log_chip_init		82		unread	
+ISOUND.117	019C:0008	isound_117_start_song_entry		25		unread	
+ASOUND.117	01B6:05A5	asound_117_arm_effect_flags		21		unread	
+ISOUND.117	019C:0626	isound_117_pair_union		10		unread	
+ISOUND.117	019C:05A4	isound_arm_effect_timer_flag		22		unread	
+RSOUND.117	023E:0E2A	rsound_117_voice_flags_union		17		unread	
+ASOUND.117	01B6:0839	asound_117_voice_flags_union		16		unread	
+ISOUND.117	019C:0102	isound_117_speaker_noise_vibrato_tick		63		unread	
+ISOUND.LOG	0000:010B	isound_log_speaker_noise_vibrato_tick		57		unread	
+RSOUND.LOG	0000:0580	rsound_log_reset_and_program_nine_voices		43		unread	
+RSOUND.LOG	0000:02BE	rsound_log_init_once		28		unread	
+RSOUND.LOG	0000:0FA2	rsound_log_update_six_voice_records		33		unread	
+RSOUND.LOG	0000:020A	rsound_log_random_step		16		unread	
+RSOUND.117	023E:0B9C	rsound_117_random_step		16		unread	
+RSOUND.117	023E:0B42	rsound_117_reset_sequencer_records		20		unread	
+RSOUND.LOG	0000:040C	rsound_log_init_voice_record		32		unread	
+RSOUND.LOG	0000:0171	rsound_log_reset_sequencer_state		34		unread	
+ISOUND.117	019C:0140	isound_start_song_state		19		unread	
+ISOUND.117	019C:0163	isound_reset_sequencer_and_speaker_off		33		unread	
+ASOUND.117	01B6:03C4	asound_117_noise_step		14		unread	
+ASOUND.LOG	0000:0333	asound_log_noise_step		14		unread	
+ASOUND.LOG	0000:0B30	asound_log_write_operator_flags		88		unread	
+ASOUND.LOG	0000:0A1C	asound_log_write_operator_level		44		unread	
+ASOUND.LOG	0000:058F	asound_log_reset_voice_records		27		unread	
+ASOUND.LOG	0000:0515	asound_log_voice_record_start		30		unread	
+ISOUND.LOG	0000:0253	isound_speaker_tick		470		unread	
+ASOUND.LOG	0000:0344	asound_log_timer_tick_service		149		unread	
+RSOUND.LOG	0000:021B	rsound_log_private_stack_tick		42		unread	
+PLAYER.EXE	0000:0BDC	player_picture_end_flag	6	11		unread	
+DSWAP.EXE	0000:0AAA	dswap_picture_noop	1	9		unread	
+MISC.EXE	0007:0005	misc_read_key		18		unread	
+START.EXE	0000:2A7E	start_cel_steps_remaining		11		unread	
+DSWAP.EXE	0000:1D14	dswap_flush_all_count		16		unread	
+MPS_LOGO.EXE	0146:13EF	mps_logo_format_next_word		12		unread	
+END.EXE	0000:45A6	end_bios_tick_low	7	19		unread	
+START.EXE	0000:9CA4	start_flush_all_count		16		unread	
+START.EXE	0000:8607	start_bios_tick_low	7	19		unread	
+SETUP.EXE	0000:0A8C	setup_advance_calibration_counters		13		unread	
+START.EXE	0000:85A7	start_position_mouse_pointer	16	20		unread	
+DSWAP.EXE	0000:10D0	dswap_current_drive_one_based	8	18		unread	
+PLAYER.EXE	0000:0BCD	player_close_picture_handle	15	20		unread	
+PLAYER.EXE	0000:14B8	player_get_interrupt_vector	18	19		unread	
+MPS_LOGO.EXE	0006:03E4	mps_logo_set_video_mode	26	20		unread	
+PLAYER.EXE	0000:14CA	player_set_interrupt_vector	21	20		unread	
+START.EXE	0000:40CF	start_free_page_or_exit	33	26		unread	
+MPS_LOGO.EXE	0146:08A8	mps_logo_check_null_region	36	29		unread	
+MPS_LOGO.EXE	0146:1403	mps_logo_format_next_pointer		24		unread	
+PLAYER.EXE	0000:0520	player_get_video_mode	31	31		unread	
+SETUP.EXE	0000:1D69	setup_malloc		1		unread	
+DSWAP.EXE	0000:2097	dswap_malloc		45		unread	
+START.EXE	0000:5FFA	start_draw_panel_rectangles		56		unread	
+START.EXE	0000:6045	start_draw_message_panel		83		unread	
+START.EXE	0000:5A8A	start_theatre_page_open		156		unread	
+START.EXE	0000:5E6F	start_selection_change		144		unread	
+MGRAPHIC.EXE	019C:046F	mgraphic_bare_retf		8		unread	
+MGRAPHIC.EXE	019C:0470	mgraphic_bare_retf		8		unread	
+MGRAPHIC.EXE	019C:0471	mgraphic_bare_retf		8		unread	
+MGRAPHIC.EXE	019C:056D	mgraphic_bare_retf		8		unread	
+MGRAPHIC.EXE	019C:07C2	mgraphic_bare_retf		8		unread	
+MGRAPHIC.EXE	019C:12D4	mgraphic_bare_retf		8		unread	
+MGRAPHIC.EXE	019C:12DE	mgraphic_bare_retf		8		unread	
+MGRAPHIC.EXE	019C:0480	mgraphic_cs_word_to_ax		13		unread	
+MGRAPHIC.EXE	019C:0486	mgraphic_cs_word_to_ax		13		unread	
+MGRAPHIC.EXE	019C:048B	mgraphic_cs_word_to_ax		13		unread	
+MGRAPHIC.EXE	019C:0490	mgraphic_cs_word_to_ax		13		unread	
+MGRAPHIC.EXE	019C:07E8	mgraphic_cs_word_to_ax		13		unread	
+MGRAPHIC.EXE	019C:07E0	mgraphic_cs_word_to_ax		13		unread	
+MGRAPHIC.EXE	019C:07ED	mgraphic_set_library_word_00cc		15		unread	
+MGRAPHIC.EXE	019C:056E	mgraphic_pixel_plot_head		13		unread	
+MGRAPHIC.EXE	019C:1122	mgraphic_clear_page_entry		23		unread	
+MGRAPHIC.EXE	019C:11DE	mgraphic_page_copy_head		14		unread	
+MGRAPHIC.EXE	019C:12C2	mgraphic_set_page_segment_swapped		13		unread	
+MGRAPHIC.EXE	019C:01B3	mgraphic_far_thunk		27		unread	
+MGRAPHIC.EXE	019C:01C7	mgraphic_far_thunk		27		unread	
+MGRAPHIC.EXE	019C:01DB	mgraphic_far_thunk		27		unread	
+MGRAPHIC.EXE	019C:01EF	mgraphic_far_thunk		27		unread	
+MGRAPHIC.EXE	019C:0314	mgraphic_text_front_right_clipped_font_string		21		unread	
+MGRAPHIC.EXE	019C:02B0	mgraphic_text_front_left_clipped_font_string		21		unread	
+MGRAPHIC.EXE	019C:02A1	mgraphic_text_front_clipped_string		21		unread	
+MGRAPHIC.EXE	019C:0376	mgraphic_text_front_clipped_font_string		21		unread	
+MGRAPHIC.EXE	019C:031D	mgraphic_text_clip_right		66		unread	
+MGRAPHIC.EXE	019C:03C9	mgraphic_text_front_font_string		18		unread	
+MGRAPHIC.EXE	019C:03E8	mgraphic_text_begin_font_string		80		unread	
+MGRAPHIC.EXE	019C:03D1	mgraphic_text_return_tail_restore_byte		22		unread	
+MGRAPHIC.EXE	019C:037F	mgraphic_text_window_clip_bytes		55		unread	
+MGRAPHIC.EXE	019C:02B9	mgraphic_text_clip_left		80		unread	
+MGRAPHIC.EXE	019C:0F3B	mgraphic_fill_spans_mode_zero		11		unread	
+MGRAPHIC.EXE	019C:061A	mgraphic_draw_font_string		131		unread	
+MGRAPHIC.EXE	019C:0BC0	mgraphic_clip_sprite_bounds		72		unread	
+MGRAPHIC.EXE	019C:0A6A	mgraphic_bitmap_encode_row		72		unread	
+MGRAPHIC.EXE	019C:0A4D	mgraphic_bitmap_buffer_close		23		unread	
+MGRAPHIC.EXE	019C:0A02	mgraphic_bitmap_buffer_open		40		unread	
+MGRAPHIC.EXE	019C:0599	mgraphic_draw_line		91		unread	
+MGRAPHIC.EXE	019C:0C95	mgraphic_draw_scaled_sprite		242		unread	
+MGRAPHIC.EXE	019C:0B70	mgraphic_draw_clipped_sprite		56		unread	
+MGRAPHIC.EXE	019C:0F3D	mgraphic_fill_spans		268		unread	
+MGRAPHIC.EXE	019C:09D4	mgraphic_arena_release		36		unread	
+MGRAPHIC.EXE	019C:125C	mgraphic_palette_flash_and_screen_jolt		71		unread	
+MGRAPHIC.EXE	019C:1188	mgraphic_replace_colour_in_rect		64		unread	
+MGRAPHIC.EXE	019C:0B0C	mgraphic_compile_bitmap_rows		65		unread	
+MGRAPHIC.EXE	019C:071A	mgraphic_draw_dashed_rows		88		unread	
+MGRAPHIC.EXE	019C:1118	mgraphic_clear_es_segment		20		unread	
+MGRAPHIC.EXE	019C:09A8	mgraphic_arena_take_largest_block		36		unread	
+MGRAPHIC.EXE	019C:0826	mgraphic_ret_constant_3		11		unread	
+MGRAPHIC.EXE	019C:057A	mgraphic_plot_pen_pixel_tail		17		unread	
+MGRAPHIC.EXE	019C:04FE	mgraphic_alloc_or_page_segment		66		unread	
+MGRAPHIC.EXE	019C:04E4	mgraphic_screen_on		36		unread	
+MGRAPHIC.EXE	019C:04CA	mgraphic_screen_off		36		unread	
+MGRAPHIC.EXE	019C:04B6	mgraphic_enter_mode_13h		57		unread	
+MGRAPHIC.EXE	019C:04A4	mgraphic_largest_free_block		23		unread	
+MGRAPHIC.EXE	019C:0E41	mgraphic_clip_rect		113		unread	
+MGRAPHIC.EXE	019C:0E30	mgraphic_clip_blit_entry		25		unread	
+MGRAPHIC.EXE	019C:12DF	mgraphic_ret_12DF		10		unread	
+MGRAPHIC.EXE	019C:12DD	mgraphic_ret_12DD		10		unread	
+MGRAPHIC.EXE	019C:12D5	mgraphic_select_overlay_seg		12		unread	
+MGRAPHIC.EXE	019C:07A3	mgraphic_copy_text_var_194		12		unread	
+MGRAPHIC.EXE	019C:07AC	mgraphic_select_page		18		unread	
+MGRAPHIC.EXE	019C:1131	mgraphic_page_copy_rect		58		unread	
+MGRAPHIC.EXE	019C:0ED5	mgraphic_blit_transparent_entry		24		unread	
+MGRAPHIC.EXE	019C:0EE6	mgraphic_blit_transparent		62		unread	
+MGRAPHIC.EXE	019C:12E0	mgraphic_copy_row_from_stack		19		unread	
+MGRAPHIC.EXE	019C:1251	mgraphic_set_shake_count		13		unread	
+MGRAPHIC.EXE	019C:0814	mgraphic_row_column_offset		15		unread	
+MGRAPHIC.EXE	019C:0791	mgraphic_set_page_segment		15		unread	
+MGRAPHIC.EXE	019C:07D5	mgraphic_set_row_offset		13		unread	
+MGRAPHIC.EXE	019C:07FE	mgraphic_set_data_word_00CE		17		unread	
+MGRAPHIC.EXE	019C:055B	mgraphic_set_pen_colour		17		unread	
+MGRAPHIC.EXE	019C:11F1	mgraphic_show_back_page		37		unread	
+MGRAPHIC.EXE	019C:0C5D	mgraphic_sprite_clip_reset		25		unread	
+MGRAPHIC.EXE	019C:0581	mgraphic_pen_pixel_address		16		unread	
+MGRAPHIC.EXE	019C:12BA	mgraphic_table_word		12		unread	
+MGRAPHIC.EXE	019C:080F	mgraphic_get_flag_byte		11		unread	
+MGRAPHIC.EXE	019C:07E4	mgraphic_get_constant_segment		11		unread	
+MGRAPHIC.EXE	019C:07CD	mgraphic_clear_row_offset		11		unread	
+MGRAPHIC.EXE	019C:07C3	mgraphic_set_surface_segment		11		unread	
+MGRAPHIC.EXE	019C:07C8	mgraphic_get_surface_segment		11		unread	
+MGRAPHIC.EXE	019C:019A	mgraphic_text_frame_thunk_03C9		29		unread	
+MGRAPHIC.EXE	019C:022F	mgraphic_text_thunk_03C9		20		unread	
+MGRAPHIC.EXE	019C:0224	mgraphic_text_thunk_0376		20		unread	
+MGRAPHIC.EXE	019C:0219	mgraphic_text_thunk_0314		20		unread	
+MGRAPHIC.EXE	019C:020E	mgraphic_text_thunk_02B0		20		unread	
+MGRAPHIC.EXE	019C:0203	mgraphic_text_thunk_02A1		20		unread	
+F117.COM	0000:03CB	f117_load_overlay		135		unread	
+MISC.EXE	0007:0029	misc_joystick_button_pressed		22		unread	
+MGRAPHIC.EXE	019C:023A	mgraphic_font_char_width		53		unread	
+MISC.EXE	0007:0018	misc_clear_shift_state		17		unread	
+MISC.EXE	0007:000A	misc_key_waiting		30		unread	
+MISC.EXE	0007:0000	misc_dos_read_char_echo		13		unread	
+PLAYER.EXE	0000:0010	player_main	47	64		unread	
+PLAYER.EXE	026B:0244	player_timer_program_count	44	29		unread	
+PLAYER.EXE	0000:223A	player_raise	110	111		unread	
+PLAYER.EXE	0000:15BA	player_startup_check_failed	38	35		unread	
+PLAYER.EXE	0000:1839	player_write_message	85	50		unread	
+PLAYER.EXE	0000:1476	player_assert_fail	41	38		unread	
+PLAYER.EXE	0000:18C4	player_fprintf	54	46		unread	
+PLAYER.EXE	0000:1A7E	player_format_scan	86	65		unread	
+END.EXE	0000:03D9	end_debrief_and_tally	149	119		unread	
+END.EXE	0000:3B9A	end_load_report_picture	37	44		unread	
+MPS_LOGO.EXE	0146:01D3	mps_logo_exit	7	85		unread	
+MPS_LOGO.EXE	0006:000C	mps_logo_fatal_error	55	45		unread	
+MPS_LOGO.EXE	0006:0044	mps_logo_clear_text_screen	45	61		unread	
+DSWAP.EXE	0000:0BCF	dswap_pic_lzw	175	1		unread	
+DSWAP.EXE	0000:0AD5	dswap_pic_start	75	1		unread	
+DSWAP.EXE	0000:03A7	dswap_show_picture_file	44	37		unread	
+DSWAP.EXE	0000:023E	dswap_show_swap_disk_screen	204	109		unread	
+END.EXE	0000:41CA	end_fatal_error_screen		45		unread	
+VGAME.EXE	0000:0CDD	vgame_message_and_key	22	24		unread	
+MPS_LOGO.EXE	0146:1364	mps_logo_format_field		102		unread	
+DSWAP.EXE	0000:0754	dswap_fatal_text_exit		35		unread	
+START.EXE	0000:0786	start_quiz_hover_highlight		69		unread	
+START.EXE	0000:0703	start_quiz_ask_and_judge	43	64		unread	
+START.EXE	0000:057E	start_quiz_draw_screen		170		unread	
+PLAYER.EXE	0000:1BB6	player_format_dispatch		127		unread	
+VGAME.EXE	1058:0012	vgame_far_hud_layout_apply	4	16		unread	
+VGAME.EXE	1058:000A	vgame_far_hud_pass	4	16		unread	
+VGAME.EXE	1058:000E	vgame_far_hud_colours_init	4	16		unread	
+VGAME.EXE	104E:0082	vgame_far_sine_entry	4	16		unread	
+DSWAP.EXE	0000:0848	dswap_load_color_registers	18	19		unread	
+DSWAP.EXE	0000:0599	dswap_dos_open_or_report	87	68		unread	
+END.EXE	0000:3692	end_debrief_message_arm_0e90	7	11		unread	
+END.EXE	0000:5948	end_format_decimal_arm	63	12		unread	
+PLAYER.EXE	0000:22AF	player_raise_exit_code_three	12	24		unread	
+PLAYER.EXE	0000:1FD0	player_stack_check	28	26		unread	
+MPS_LOGO.EXE	0146:15FA	mps_logo_write_file_handle	180	205		unread	
+MPS_LOGO.EXE	0146:0FE4	mps_logo_format_scan	87	67		unread	
+MPS_LOGO.EXE	0146:1A64	mps_logo_malloc_jump	5	10		unread	
+MPS_LOGO.EXE	0045:0102	mps_logo_dos_block_freed	20	26		unread	
+MPS_LOGO.EXE	0146:17B0	mps_logo_alloc_or_abort	37	42		unread	
+MPS_LOGO.EXE	0045:003A	mps_logo_string_position	39	41		unread	
+VGAME.EXE	0000:1BC2	vgame_run_flight	12	24		unread	
+VGAME.EXE	0000:02C3	vgame_empty_hook_02c3	1	8		unread	
+VGAME.EXE	0000:02C2	vgame_empty_hook_02c2	1	8		unread	
+VGAME.EXE	11D8:0155	vgame_empty_hook_11d8_0155	1	8		unread	
+START.EXE	0000:885E	start_empty_hook_885e	1	8		unread	
+START.EXE	0000:057C	start_empty_hook_057c	1	8		unread	
+START.EXE	0000:057B	start_empty_hook_057b	1	8		unread	
+SETUP.EXE	0000:1509	setup_print_dollar_string	12	18		unread	
+PLAYER.EXE	0000:1F54	player_abort	122	33		unread	
+PLAYER.EXE	0000:1D8D	player_format_integer		169		unread	
+PLAYER.EXE	0000:1C12	player_format_string_field		144		unread	
+END.EXE	0000:451B	end_set_mouse_cursor	16	17		unread	
+END.EXE	0000:42BE	end_load_color_registers	18	19		unread	
+END.EXE	0000:2BCB	end_free_block_or_quit	33	43		unread	
+END.EXE	0000:47FE	end_empty_routine_47fe	1	8		unread	
+END.EXE	0000:22EA	end_empty_routine_22ea	1	8		unread	
+END.EXE	0000:00C8	end_empty_routine_00c8	1	8		unread	
+END.EXE	0000:00C7	end_empty_routine_00c7	1	8		unread	
+DSWAP.EXE	0000:10F4	dswap_bios_disk_call	44	40		unread	
+DSWAP.EXE	0000:08F4	dswap_pic_rows_to_page	114	47		unread	
+DSWAP.EXE	0000:06EA	dswap_read_picture_block_or_report	30	38		unread	
+DSWAP.EXE	0000:0668	dswap_dos_read	43	1		unread	
+DSWAP.EXE	0000:0647	dswap_dos_close	33	1		unread	
+PLAYER.EXE	0000:01F6	player_finish	77	64		unread	
+MPS_LOGO.EXE	0000:0030	mps_logo_fread_bytes_far	59	70		unread	
+END.EXE	0000:36D6	end_death_message_box_draw	52	37		unread	
+END.EXE	0000:2430	end_ribbon_draw_from_full_row	70	48		unread	
+END.EXE	0000:4160	end_read_block_or_report	32	38		unread	
+START.EXE	0000:289A	start_load_file	51	41		unread	
+SETUP.EXE	0000:0FC0	setup_timer_hook_install	62	42		unread	
+PLAYER.EXE	026B:0336	player_clock_hook_step	49	54		unread	
+PLAYER.EXE	026B:000A	player_timer_install	67	51		unread	
+PLAYER.EXE	0000:23B1	player_malloc		45		unread	
+PLAYER.EXE	0000:0583	player_hook_break_vectors	77	57		unread	
+MPS_LOGO.EXE	0146:1B8B	mps_logo_malloc	40	45		unread	
+MPS_LOGO.EXE	0045:00BC	mps_logo_far_alloc	68	51		unread	
+MPS_LOGO.EXE	0006:038E	mps_logo_read_palette	86	78		unread	
+MPS_LOGO.EXE	0006:033A	mps_logo_write_palette	84	79		unread	
+START.EXE	0000:A768	start_malloc	3	43		unread	
+START.EXE	0000:A458	start_long_to_text		86		unread	
+START.EXE	0000:8CA8	start_install_clock_hook	62	44		unread	
+START.EXE	0000:40A4	start_alloc_buffer	43	41		unread	
+START.EXE	0000:2864	start_load_file_far	54	42		unread	
+START.EXE	0000:27F7	start_objective_fighter_patrol	87	64		unread	
+START.EXE	0000:27E3	start_objective_tu95_intercept	20	38		unread	
+START.EXE	0000:27CA	start_objective_coaler_unknown_destination	25	34		unread	
+START.EXE	0000:279A	start_objective_coaler_route	48	43		unread	
+START.EXE	0000:277D	start_objective_secret_airstrip	29	42		unread	
+START.EXE	0000:2760	start_objective_beacon_drop	29	42		unread	
+START.EXE	0000:0311	start_hangar_scene	40	71		unread	
+END.EXE	0000:4F8A	end_exit	7	1		unread	
+END.EXE	0000:400F	end_dos_open_or_report	87	68		unread	
+END.EXE	0000:370A	end_show_debrief_picture	37	42		unread	
+END.EXE	0000:2BA0	end_allocate_or_quit	43	45		unread	
+END.EXE	0000:0FDA	end_read_file_to_near_buffer	51	45		unread	
+END.EXE	0000:0FA4	end_read_file_to_far_buffer	54	46		unread	
+VGAME.EXE	0000:1BCE	vgame_frame_loop	63	52		unread	
+VGAME.EXE	11B8:0153	vgame_picture_read_block_far	95	35		unread	
+VGAME.EXE	11B8:00C4	vgame_picture_close_far	40	45		unread	
+VGAME.EXE	0FB2:04FE	vgame_background_span_fill	27	31		unread	
+VGAME.EXE	0000:02C4	vgame_register_display_pages	60	49		unread	
+SETUP.EXE	0000:0A4B	setup_wait_ticks	28	33		unread	
+SETUP.EXE	0000:053B	setup_shut_down	38	42		unread	
+SETUP.EXE	0000:0512	setup_set_cursor	41	37		unread	
+DSWAP.EXE	0000:1BD0	dswap_string_to_long		79		unread	
+VGAME.EXE	0000:CE01	vgame_key_reset_waypoints		40		unread	
+VGAME.EXE	0000:CB77	vgame_key_toggle_height_hold	2162	23		unread	
+VGAME.EXE	0000:CA0A	vgame_key_detail_level		52		unread	
+VGAME.EXE	0000:CE5D	vgame_key_show_display_18		11		unread	
+VGAME.EXE	0000:CE55	vgame_key_toggle_ils		9	2026-12-22	read, second look due	detection pass; see detection-audit.md
+VGAME.EXE	0000:CDF3	vgame_key_navigation_first_set		11		unread	
+VGAME.EXE	0000:CDE9	vgame_key_navigation_second_set		12		unread	
+VGAME.EXE	0000:CDDB	vgame_key_toggle_lamp_25		13		unread	
+VGAME.EXE	0000:CDD6	vgame_key_show_display_15		11		unread	
+VGAME.EXE	0000:CDCB	vgame_key_toggle_hud_colour		11		unread	
+VGAME.EXE	0000:CDB8	vgame_key_select_left_display		19		unread	
+VGAME.EXE	0000:CCFB	vgame_key_view_8b		9		unread	
+VGAME.EXE	0000:CCF2	vgame_key_view_88		9		unread	
+VGAME.EXE	0000:CCE9	vgame_key_view_89		9		unread	
+VGAME.EXE	0000:CCE0	vgame_key_view_87		9		unread	
+VGAME.EXE	0000:CCD7	vgame_key_view_85		9		unread	
+VGAME.EXE	0000:CCCE	vgame_key_view_84		9		unread	
+VGAME.EXE	0000:CC93	vgame_key_camera_level_up		44		unread	
+VGAME.EXE	0000:CC4C	vgame_key_camera_level_down		43		unread	
+VGAME.EXE	0000:CC25	vgame_key_select_camera_view		23	2026-12-22	read, second look due	detection pass; see detection-audit.md
+VGAME.EXE	0000:CC20	vgame_key_camera_angle_rear		9		unread	
+VGAME.EXE	0000:CC19	vgame_key_camera_angle_right		9		unread	
+VGAME.EXE	0000:CC12	vgame_key_camera_angle_forward		9		unread	
+VGAME.EXE	0000:CC0B	vgame_key_camera_angle_left		9		unread	
+VGAME.EXE	0000:CC02	vgame_key_view_42		9		unread	
+VGAME.EXE	0000:CBF9	vgame_key_view_43		9		unread	
+VGAME.EXE	0000:CBF0	vgame_key_view_41		9		unread	
+VGAME.EXE	0000:CBE7	vgame_key_view_44		9		unread	
+VGAME.EXE	0000:CBDE	vgame_key_view_front		9		unread	
+VGAME.EXE	0000:CBD5	vgame_key_press_release_button		9		unread	
+VGAME.EXE	0000:CBBE	vgame_key_press_cannon_button		16		unread	
+VGAME.EXE	0000:CBA8	vgame_key_step_hud_declutter		15		unread	
+VGAME.EXE	0000:CB95	vgame_key_mark_displays		11		unread	
+VGAME.EXE	0000:CB42	vgame_key_next_weapon		47	2026-12-22	read, second look due	detection pass; see detection-audit.md
+VGAME.EXE	0000:CB27	vgame_key_training_switch		29	2026-12-22	read, second look due	detection pass; see detection-audit.md
+VGAME.EXE	0000:CAEA	vgame_key_sound_level		44		unread	
+VGAME.EXE	0000:CAE4	vgame_key_normal_time		10		unread	
+VGAME.EXE	0000:CAC7	vgame_key_faster_time		27		unread	
+VGAME.EXE	0000:CA8E	vgame_key_frame_rate_text		37		unread	
+VGAME.EXE	0000:CA50	vgame_key_sensitivity		44		unread	
+VGAME.EXE	0000:C9DE	vgame_key_cockpit_height		32		unread	
+VGAME.EXE	0000:C9D6	vgame_key_external_readouts		10		unread	
+VGAME.EXE	0000:C9CE	vgame_key_option_w		10		unread	
+VGAME.EXE	0000:C9C6	vgame_key_display_option_h		10		unread	
+VGAME.EXE	0000:C9BE	vgame_key_scene_detail_switch		10		unread	
+VGAME.EXE	0000:C993	vgame_key_flaps		22	2026-12-22	read, second look due	detection pass; see detection-audit.md
+VGAME.EXE	0000:C977	vgame_key_gear	55	24		unread	
+VGAME.EXE	0000:C973	vgame_key_release_decoy	4	10		unread	
+VGAME.EXE	0000:C96F	vgame_key_release_chaff	4	10		unread	
+VGAME.EXE	0000:C968	vgame_key_release_flare	7	13		unread	
+VGAME.EXE	0000:C961	vgame_key_ir_jammer_switch	7	10	2026-12-22	read, second look due	detection pass; see detection-audit.md
+VGAME.EXE	0000:C944	vgame_key_ecm_switch	29	27	2026-12-22	read, second look due	detection pass; see detection-audit.md
+VGAME.EXE	0000:C93F	vgame_key_unzoom_view		10		unread	
+VGAME.EXE	0000:C93A	vgame_key_zoom_view		10		unread	
+VGAME.EXE	0000:C8E6	vgame_key_toggle_display_flag		19	2026-12-22	read, second look due	detection pass; see detection-audit.md
+VGAME.EXE	0000:C8CA	vgame_key_dispatcher_entry	122	28		unread	
+START.EXE	0000:7611	start_quit_confirmation	175	111		unread	
+START.EXE	0000:9520	start_call_interrupt	126	89		unread	
+END.EXE	0000:3E61	end_quit_confirm_panel	227	125		unread	
+END.EXE	0000:519E	end_interrupt_call	127	67		unread	
+END.EXE	0000:3BBF	end_capture_page	53	51		unread	
+END.EXE	0000:0977	end_icon_frame_switch		98		unread	
+VGAME.EXE	0000:CD04	vgame_key_eject		66		unread	
+START.EXE	0000:11DB	start_map_hover_light	170	200		unread	
+START.EXE	0000:1C2F	start_site_popup_text	784	390		unread	
+VGAME.EXE	0000:93E9	vgame_armament_panel_refresh	196	170		unread	
+VGAME.EXE	0000:8F71	vgame_navigation_display	677	261	2026-12-22	read, second look due	detection pass; see detection-audit.md
+VGAME.EXE	0000:9EFA	vgame_display_pass	0	3229	2026-12-22	read, second look due	detection pass; see detection-audit.md
+VGAME.EXE	0000:CD7E	vgame_key_cycle_panel_state		32		unread	
+VGAME.EXE	0000:CE65	vgame_key_arm_select		65		unread	
+VGAME.EXE	0FB2:0012	vgame_sky_horizon_line	467	247		unread	
+VGAME.EXE	114A:02FF	vgame_driver_two_calls_far	61	24		unread	
+VGAME.EXE	0000:1A98	vgame_driver_call_scaled_args	81	60		unread	
+START.EXE	0000:31AD	start_wait_ticks_with_callback	77	44		unread	
+END.EXE	0000:1708	end_wait_ticks_with_callback	77	44		unread	
+START.EXE	0000:35FC	start_load_picture_for_page	69	38		unread	
+START.EXE	0000:0F4E	start_briefing_page_setup	85	52		unread	
+START.EXE	0000:9E3E	start_format_dispatch	92	87		unread	
+VGAME.EXE	0000:D826	vgame_set_view_and_sky	86	53		unread	
+END.EXE	0000:26A9	end_report_page_text	90	50		unread	
+VGAME.EXE	11B8:0008	vgame_picture_open_far	94	54		unread	
+END.EXE	0000:3021	end_debrief_log_score	56	161		unread	
+END.EXE	0000:22EB	end_collect_award_ribbons	74	80		unread	
+END.EXE	0000:2200	end_awards_page_callback	101	36		unread	
+START.EXE	0000:58DF	start_onc_grid_reference	16	73		unread	
+VGAME.EXE	11D8:000A	vgame_pic_rows_to_page_far	118	33		unread	
+START.EXE	0000:3EA5	start_wait_confirm_cancel	142	55		unread	
+END.EXE	0000:1BAA	end_wait_report_widget	145	61		unread	
+END.EXE	0000:2265	end_run_awards_pages	133	42		unread	
+SETUP.EXE	0000:111A	setup_timer_calibrate	148	91		unread	
+END.EXE	0000:3BF4	end_prepare_debrief	173	69		unread	
+END.EXE	0000:0010	end_debrief_main	145	50		unread	
+START.EXE	0000:0010	start_frontend_main	125	44		unread	
+END.EXE	0000:2703	end_announce_awards	490	122		unread	
+START.EXE	0000:6AB3	start_edit_pilot_name	596	158		unread	
+START.EXE	0000:9094	start_exit	103	1		unread	
+VGAME.EXE	0FB2:0246	vgame_fill_box	110	66		unread	
+END.EXE	0000:4648	end_pic_rows_to_page	114	47		unread	
+PLAYER.EXE	0000:019A	player_play_out_and_finish	92	77		unread	
+START.EXE	0000:8782	start_picture_load	116	52		unread	
+END.EXE	0000:3F44	end_leave_program	95	74		unread	
+PLAYER.EXE	0000:07EA	player_show_picture	136	130		unread	
+PLAYER.EXE	0000:13CE	player_interrupt_call	126	67		unread	
+VGAME.EXE	0000:EC12	vgame_interrupt_call_regs	126	67		unread	
+START.EXE	0000:7312	start_frontend_startup	117	72		unread	
+START.EXE	0000:76D1	start_leave_front_end	114	85		unread	
+END.EXE	0000:4722	end_unpack_picture	116	65		unread	
+END.EXE	0000:3CD0	end_graphics_pages_setup	127	73		unread	
+START.EXE	0000:0B49	start_arms_hover_change	128	94		unread	
+START.EXE	0000:141D	start_draw_briefing_page	127	88		unread	
+VGAME.EXE	0000:0235	vgame_flight_session	141	88		unread	
+START.EXE	0000:8DD8	start_timer_calibrate	148	91		unread	
+VGAME.EXE	0000:4973	vgame_mission_cockpit_setup	134	83	2026-12-22	read, second look due	detection pass; see detection-audit.md
+START.EXE	0000:38AC	start_wait_table_event	145	99		unread	
+END.EXE	0000:1901	end_show_picture	145	86		unread	
+END.EXE	0000:4CBC	end_timer_calibrate	148	91		unread	
+START.EXE	0000:20D6	start_orders_folder	1057	308		unread	
+PLAYER.EXE	026B:0272	player_timer_calibrate	148	91		unread	
+VGAME.EXE	0000:ED10	vgame_interrupt_call	148	75		unread	
+END.EXE	0000:0A98	end_draw_event_caption	102	328		unread	
+PLAYER.EXE	0000:0D0C	player_load_palette	164	77		unread	
+VGAME.EXE	0000:4657	vgame_release_place	225	121		unread	
+END.EXE	0000:2A01	end_promotion_announce	249	96		unread	
+END.EXE	0000:34EA	end_debrief_score_step	407	1		unread	
+END.EXE	0000:5987	end_format_integer	251	169		unread	
+END.EXE	0000:372F	end_landing_fade_rates	338	156		unread	
+START.EXE	0000:644A	start_roster_hover_detail	155	96		unread	
+VGAME.EXE	0000:D9FE	vgame_compose_defer_model	318	108		unread	
+END.EXE	0000:099D	end_icon_place_draw	251	137		unread	
+END.EXE	0000:3887	end_landed_screen	264	81		unread	
+END.EXE	0000:5825	end_format_string_length	291	44		unread	
+START.EXE	0000:9EB3	start_format_string_field	291	129		unread	
+VGAME.EXE	0000:C9AE	vgame_key_bay_doors_and_tail	457	317	2026-12-22	read, second look due	detection pass; see detection-audit.md
+START.EXE	0000:A015	start_format_integer	251	169		unread	
+VGAME.EXE	0000:7663	vgame_release_store	666	171		unread	
+START.EXE	0000:2696	start_objective_strike_line	202	82		unread	
+VGAME.EXE	0000:825D	vgame_display_select	229	91		unread	
+START.EXE	0000:5BF0	start_world_options	639	185	2026-12-22	read, second look due	detection pass; see detection-audit.md
+VGAME.EXE	0000:01C1	vgame_hud_bitmap_recolour	116	45		unread	
+VGAME.EXE	0000:00F0	vgame_flight_start	201	114		unread	
+PLAYER.EXE	0000:0696	player_poll_controls	160	74		unread	
+START.EXE	0000:020F	start_frontend_menu	171	77		unread	
+START.EXE	0000:7272	start_roster_save	160	94		unread	
+START.EXE	0000:3CEA	start_modal_ask	184	108		unread	
+MPS_LOGO.EXE	0146:010E	mps_logo_cinit	197	166		unread	
+END.EXE	0000:4EBC	end_cinit	208	15		unread	
+START.EXE	0000:8FC6	start_cinit	206	15		unread	
+START.EXE	0000:A31A	start_write_file_handle	177	201		unread	
+PLAYER.EXE	0000:0738	player_frame_tick	176	111		unread	
+MPS_LOGO.EXE	0146:0BCC	logo_fill_stream_buffer	149	111		unread	
+START.EXE	0000:038C	start_launch_prompt	188	131		unread	
+VGAME.EXE	0000:450A	vgame_keys_and_signature	187	92		unread	
+MPS_LOGO.EXE	00DA:0352	logo_load_overlay	230	140		unread	
+MPS_LOGO.EXE	0045:0116	mps_logo_fread_far	230	147		unread	
+MPS_LOGO.EXE	0146:0D72	mps_logo_openfile	229	147		unread	
+DSWAP.EXE	0000:1520	dswap_openfile	227	151		unread	
+MPS_LOGO.EXE	0146:03B6	logo_read_stream_items	227	181		unread	
+VGAME.EXE	0000:0300	vgame_armament_background	206	97		unread	
+MPS_LOGO.EXE	006D:05BE	mps_logo_draw_sprite_frame	186	112		unread	
+START.EXE	0000:615C	start_draw_roster_board	226	113		unread	
+START.EXE	0000:6D07	start_roster_settle_and_save	177	118		unread	
+START.EXE	0000:73CE	start_graphics_pages_setup	227	120		unread	
+VGAME.EXE	114A:0070	vgame_line_in_box_window	223	85		unread	
+MPS_LOGO.EXE	0146:02BA	mps_logo_fclose	185	109		unread	
+MPS_LOGO.EXE	0146:1510	logo_read_file_handle	233	185		unread	
+START.EXE	0000:A230	start_read_file_handle	233	185		unread	
+VGAME.EXE	0000:D578	vgame_set_cockpit_element	239	47		unread	
+VGAME.EXE	0000:D8AF	vgame_configure_viewport	243	60		unread	
+END.EXE	0000:3D4F	end_prepare_graphics_regions	246	40		unread	
+END.EXE	0000:04D2	end_draw_mission_route	248	76		unread	
+SETUP.EXE	0000:0A9F	setup_load_overlay	249	122		unread	
+PLAYER.EXE	0000:03FE	player_make_room_for_block	287	107		unread	
+PLAYER.EXE	0000:0BE2	player_unpack_lz91_block	297	124		unread	
+END.EXE	0000:1607	end_fade_palette	257	181		unread	
+END.EXE	0000:02A4	end_debrief_open	309	148		unread	
+VGAME.EXE	0000:03CE	vgame_scene_dispatch	249	89		unread	
+VGAME.EXE	0000:8462	vgame_map_redraw	275	102	2026-12-22	read, second look due	detection pass; see detection-audit.md
+VGAME.EXE	120A:0CE9	vgame_model_fill_stream	291	225		unread	
+VGAME.EXE	0000:0B05	vgame_load_tile_objects	307	114		unread	
+START.EXE	0000:30A0	start_fade_palette	269	176		unread	
+START.EXE	0000:1308	start_decode_mission_orders	277	145		unread	
+START.EXE	0000:3F33	start_wait_key_or_button	300	188		unread	
+START.EXE	0000:0448	start_launch_animation	307	156		unread	
+VGAME.EXE	0FB2:0330	vgame_clip_raster_line	392	168		unread	
+VGAME.EXE	0000:E586	vgame_load_file_buffer	311	85		unread	
+PLAYER.EXE	0000:005C	player_prepare_playback	318	81		unread	
+DSWAP.EXE	0000:0010	dswap_load_from_drives	521	134		unread	
+DSWAP.EXE	0000:117E	dswap_crt_setargv	398	357		unread	
+DSWAP.EXE	0000:1D66	dswap_open_file	419	294		unread	
+MPS_LOGO.EXE	0146:08CC	mps_logo_crt_setargv	402	359		unread	
+MPS_LOGO.EXE	0006:0072	mps_logo_play_intro	707	212		unread	
+MPS_LOGO.EXE	0146:1894	mps_logo_open_file	419	280		unread	
+SETUP.EXE	0000:19B6	setup_crt_setargv	398	357		unread	
+VGAME.EXE	130D:033F	vgame_model_edge_clip	443	245		unread	
+PLAYER.EXE	0000:1602	player_crt_setargv	398	357		unread	
+VGAME.EXE	0000:F458	vgame_read_file_handle	328	185		unread	
+START.EXE	0000:40F0	start_mission_take_out_sites	329	188	2026-12-22	read, second look due	detection pass; see detection-audit.md
+END.EXE	0000:2092	end_wait_answer	366	238		unread	
+END.EXE	0000:0714	end_replay_step	364	200		unread	
+START.EXE	0000:74B1	start_world_page_objects	352	135		unread	
+START.EXE	0000:64E5	start_draw_pilot_record_sheet	374	453		unread	
+VGAME.EXE	0000:BB0D	vgame_draw_model_in_view	338	152		unread	
+START.EXE	0000:008D	start_draw_pilot_card	386	161		unread	
+VGAME.EXE	0000:F5F2	vgame_open_file_handle	419	294		unread	
+START.EXE	0000:A59A	start_sopen_file	419	280		unread	
+START.EXE	0000:0963	start_arms_screen_loop	414	222		unread	
+VGAME.EXE	0000:09A0	vgame_load_table_pair	357	179		unread	
+PLAYER.EXE	0000:0244	player_stream_picture_file	442	260		unread	
+START.EXE	0000:623E	start_roster_event_loop	445	231		unread	
+VGAME.EXE	0000:17B4	vgame_attitude_indicator_draw	448	144		unread	
+VGAME.EXE	0000:0D14	vgame_nearest_object_lookup	553	218		unread	
+START.EXE	0000:6861	start_draw_pilot_row	539	222		unread	
+VGAME.EXE	0000:528D	vgame_ground_site_engage	757	274		unread	
+VGAME.EXE	0000:63F2	vgame_traffic_lock_and_fire	774	278		unread	
+START.EXE	0000:0FA3	start_brief_key_loop	568	263		unread	
+VGAME.EXE	0000:04E6	vgame_scene_walk	810	213		unread	
+VGAME.EXE	0000:DC46	vgame_compose_walk	867	210	2026-12-22	read, second look due	detection pass; see detection-audit.md
+VGAME.EXE	0000:1450	vgame_horizon_bands	868	201		unread	
+START.EXE	0000:7904	start_choose_world_record	769	177	2026-12-22	read, second look due	detection pass; see detection-audit.md
+START.EXE	0000:39F7	start_menu_input	755	270		unread	
+END.EXE	0000:1CF5	end_menu_input	752	272		unread	
+PLAYER.EXE	0000:0B84	player_picture_refill	30	25		unread	
+PLAYER.EXE	0000:0BA2	player_picture_open	43	25		unread	
+START.EXE	0000:8CE6	start_timer_restore	33	1		unread	
+END.EXE	0000:4BCA	end_timer_restore	33	1		unread	
+SETUP.EXE	0000:0FFE	setup_timer_restore	33	1		unread	
+PLAYER.EXE	0000:0F47	player_mouse_buttons	36	1		unread	
+END.EXE	0000:44B9	end_mouse_poll	46	1		unread	
+START.EXE	0000:8545	start_mouse_poll	46	1		unread	
+END.EXE	0000:44E7	end_mouse_setup	52	1		unread	
+START.EXE	0000:8573	start_mouse_setup	52	1		unread	
+SETUP.EXE	0237:0004	setup_mouse_present	40	36		unread	
+SETUP.EXE	0000:0C84	setup_find_match	45	41		unread	
+PLAYER.EXE	026B:004D	player_timer_restore	38	49		unread	
+MPS_LOGO.EXE	00DA:0491	logo_record_table_fill	51	39		unread	
+END.EXE	0000:45AD	end_object_table_fill	18	55		unread	
+SETUP.EXE	0000:14BE	setup_text_out	75	62		unread	
+PLAYER.EXE	0000:05F6	player_linear_copy	108	51		unread	
+SETUP.EXE	0000:1387	setup_interrupt_call	95	46		unread	
+SETUP.EXE	0000:0BFB	setup_free_block	52	42		unread	
+MPS_LOGO.EXE	00DA:04C4	logo_free_block	22	24		unread	
+MPS_LOGO.EXE	00DA:043D	logo_load_file	84	61		unread	
+START.EXE	0000:A8C2	start_heap_resize	80	69		unread	
+START.EXE	0000:149C	start_flight_plan_display	926	247		unread	
+START.EXE	0000:6DB8	start_pilot_options_dialog	1013	286		unread	
+END.EXE	0000:2BEC	end_debrief_narrative	1077	383		unread	
+VGAME.EXE	0FAE:0002	vgame_bind_segment_entries	61	40		unread	
+MPS_LOGO.EXE	006D:0002	logo_sprite_recolour	127	99		unread	
+MPS_LOGO.EXE	006D:0112	logo_sprite_set_load	1164	478		unread	
+SETUP.EXE	0000:0010	setup_questions	1267	615		unread	
+START.EXE	0000:4239	start_mission_generate	3035	1622	2026-12-22	read, second look due	detection pass; see detection-audit.md
+VGAME.EXE	0000:2F9D	vgame_frame_compose	2595	780	2026-12-22	read, second look due	detection pass; see detection-audit.md
+VGAME.EXE	0000:683E	vgame_projectiles	2565	584		unread	
+VGAME.EXE	0000:5852	vgame_air_traffic	2976	669		unread	
+VGAME.EXE	0000:5046	vgame_ground_defences	583	178		unread	
+VGAME.EXE	0000:3ADA	vgame_frame_update	2608	610	2026-12-22	read, second look due	detection pass; see detection-audit.md
+VGAME.EXE	0000:1EB0	vgame_flight_input	3543	666	2026-12-22	read, second look due	detection pass; see detection-audit.md
+VGAME.EXE	0000:BCEF	vgame_camera_image	1863	331	2026-12-22	read, second look due	detection pass; see detection-audit.md
+VGAME.EXE	0000:983E	vgame_moving_objects	1724	347	2026-12-22	read, second look due	detection pass; see detection-audit.md
+VGAME.EXE	1058:0016	vgame_hud_pass	2488	477		unread	
+VGAME.EXE	0000:79BE	vgame_panel_frame	2090	476	2026-12-22	read, second look due	detection pass; see detection-audit.md
+VGAME.EXE	0000:8A90	vgame_navigation_grid	1094	279	2026-12-22	read, second look due	detection pass; see detection-audit.md
+START.EXE	0000:07EE	start_armament_screen	67	137		unread	
+VGAME.EXE	0000:9515	vgame_objectives_panel	91	193	2026-12-22	read, second look due	detection pass; see detection-audit.md
+VGAME.EXE	0000:1E79	vgame_timer_tick	53	48		unread	
+VGAME.EXE	0FB2:05A4	vgame_span_edge_boundary		16		unread	
+VGAME.EXE	0FB2:05B3	vgame_span_edge_emit		119		unread	
+VGAME.EXE	0FB2:06A6	vgame_span_edge_clipped	419	234		unread	
+VGAME.EXE	0FB2:01E6	vgame_polygon_fill	96	69		unread	
+VGAME.EXE	0FB2:084E	vgame_span_divide_fault	33	1		unread	
+VGAME.EXE	0FB2:04DD	vgame_clip_divide_fault	33	1		unread	
+MPS_LOGO.EXE	006D:0678	mps_logo_sprite_run	99	22		unread	
+VGAME.EXE	0000:11A8	vgame_map_draw_frame	86	34		unread	
+VGAME.EXE	0000:1974	vgame_camera_sky_bands	137	1		unread	
+VGAME.EXE	0000:19FD	vgame_camera_ground_bands	155	1		unread	
+VGAME.EXE	0000:B0C2	vgame_panel_projected_diamond	122	42		unread	
+START.EXE	0000:3641	start_load_screen	82	41		unread	
+VGAME.EXE	0000:1B96	vgame_restore_control_break	17	1		unread	
+START.EXE	0000:85DB	start_restore_control_break	17	1		unread	
+END.EXE	0000:457A	end_restore_control_break	17	1		unread	
+DSWAP.EXE	0000:0546	dswap_restore_control_break	17	1		unread	
+SETUP.EXE	0000:0C58	setup_restore_control_break	17	1		unread	
+DSWAP.EXE	0000:0494	dswap_alloc_checked	43	36		unread	
+DSWAP.EXE	0000:04E0	dswap_dos_alloc	38	1		unread	
+DSWAP.EXE	0000:0506	dswap_dos_free	29	1		unread	
+SETUP.EXE	0000:0C35	setup_install_control_break	35	1		unread	
+DSWAP.EXE	0000:0523	dswap_install_control_break	35	1		unread	
+END.EXE	0000:4557	end_install_control_break	35	1		unread	
+START.EXE	0000:85B8	start_install_control_break		1		unread	
+VGAME.EXE	0000:1B73	vgame_install_control_break	35	1		unread	
+VGAME.EXE	0000:4958	vgame_free_fall	27	21		unread	
+VGAME.EXE	0000:D50A	vgame_waypoint_from_target	35	24		unread	
+VGAME.EXE	0000:E289	vgame_transpose_matrix	45	17		unread	
+VGAME.EXE	0000:C863	vgame_sign16	29	22		unread	
+VGAME.EXE	0000:C699	vgame_clamp	26	23		unread	
+VGAME.EXE	0000:BA2B	vgame_class5_takes_lock	43	26		unread	
+VGAME.EXE	0000:EE0C	vgame_abs16	13	14		unread	
+VGAME.EXE	0000:EF68	vgame_shl32	11	31		unread	
+VGAME.EXE	0000:EF74	vgame_sar32	11	30		unread	
+VGAME.EXE	0000:F018	vgame_shr32	11	29		unread	
+VGAME.EXE	0000:C67A	vgame_clamp3	31	25		unread	
+VGAME.EXE	104E:008A	vgame_sine	31	1		unread	
+VGAME.EXE	0FB2:04BC	vgame_outcode	33	21		unread	
+VGAME.EXE	0000:EE1A	vgame_set_mission_clock	17	1		unread	
+VGAME.EXE	0000:D9E7	vgame_set_scene_origin	23	18		unread	
+VGAME.EXE	0000:4E4B	vgame_deadline_from_clock	20	14		unread	
+VGAME.EXE	0000:1BA7	vgame_read_vector	12	13		unread	
+VGAME.EXE	0000:EDC2	vgame_strupr	30	39		unread	
+VGAME.EXE	0000:EB82	vgame_strlen	27	27		unread	
+VGAME.EXE	0000:EB50	vgame_strcpy	50	1		unread	
+VGAME.EXE	0000:EDE0	vgame_memcpy	44	1		unread	
+VGAME.EXE	0000:EDA4	vgame_farcopy	30	26		unread	
+VGAME.EXE	0000:85F1	vgame_map_screen_x	23	17		unread	
+VGAME.EXE	0000:8608	vgame_map_screen_y	29	19		unread	
+VGAME.EXE	0000:886A	vgame_pen	22	18		unread	
+VGAME.EXE	0000:8A67	vgame_weapon_effectiveness	40	23	2026-12-22	read, second look due	detection pass; see detection-audit.md
+VGAME.EXE	0000:EF36	vgame_lmul	50	1		unread	
+VGAME.EXE	120A:027D	vgame_hook_int0	33	16		unread	
+VGAME.EXE	120A:029E	vgame_unhook_int0	20	15		unread	
+VGAME.EXE	0000:F79D	vgame_mask_test	17	1		unread	
+VGAME.EXE	1058:0C9F	vgame_axis_spread	19	1		unread	
+VGAME.EXE	0000:4ABA	vgame_eventlog_add	73	33		unread	
+VGAME.EXE	0000:49F9	vgame_alt_chain_reset	73	46		unread	
+VGAME.EXE	0000:C436	vgame_scene_word	38	26		unread	
+VGAME.EXE	0000:C845	vgame_key_sign_extend	30	24		unread	
+VGAME.EXE	0000:B9F6	vgame_destroyed_type	53	27		unread	
+VGAME.EXE	130D:00B6	vgame_poly_side_a	27	1		unread	
+VGAME.EXE	130D:00D1	vgame_poly_side_b	27	1		unread	
+VGAME.EXE	1377:0116	vgame_row_offsets	28	21		unread	
+VGAME.EXE	0FB2:051F	vgame_spans_reset	54	38		unread	
+VGAME.EXE	130D:064A	vgame_mc32_on_edge	39	25		unread	
+VGAME.EXE	130D:0671	vgame_mc32_outcode	59	35		unread	
+VGAME.EXE	1377:0132	vgame_row_banks2	35	1		unread	
+VGAME.EXE	1377:0155	vgame_row_banks4	43	1		unread	
+VGAME.EXE	1377:01E0	vgame_fill_begin	36	25		unread	
+VGAME.EXE	1452:02AC	vgame_camera_row	56	34		unread	
+VGAME.EXE	120A:0654	vgame_planes_clear	32	27		unread	
+VGAME.EXE	0000:BA56	vgame_recon_air_ground	76	37		unread	
+VGAME.EXE	0000:F0F4	vgame_key_translate	45	1		unread	
+VGAME.EXE	120A:0674	vgame_plane_shade	65	34		unread	
+VGAME.EXE	130D:00EC	vgame_poly_collect	42	19		unread	
+START.EXE	0000:393D	start_menu_hit	76	1		unread	
+START.EXE	0000:59D8	start_clamp	38	28		unread	
+START.EXE	0000:88D4	start_lzw_reset	54	1		unread	
+START.EXE	0000:28CE	start_cel_start	51	30		unread	
+END.EXE	0000:1C3B	end_widget_hit	76	1		unread	
+END.EXE	0000:100D	end_ribbons_draw	44	37		unread	
+END.EXE	0000:185C	end_queue_dac	49	1		unread	
+END.EXE	0000:452C	end_distance	43	27		unread	
+END.EXE	0000:539C	vgame_lmul	50	1		unread	
+VGAME.EXE	130D:0217	vgame_mclip_publish	90	27		unread	
+VGAME.EXE	0000:EE9C	vgame_ldiv	154	1		unread	
+VGAME.EXE	0000:48B8	vgame_frame_trail	160	87		unread	
+START.EXE	0000:96AE	vgame_abs16	13	14		unread	
+END.EXE	0000:52BC	vgame_abs16	13	14		unread	
+START.EXE	0000:97C0	vgame_shl32	11	31		unread	
+START.EXE	0000:97CC	vgame_sar32	11	30		unread	
+END.EXE	0000:53CE	vgame_sar32	11	30		unread	
+START.EXE	0000:97F4	vgame_shr32	11	29		unread	
+START.EXE	0000:85EC	vgame_read_vector		13		unread	
+END.EXE	0000:458B	vgame_read_vector	12	13		unread	
+START.EXE	0000:94DE	vgame_strlen	27	27		unread	
+END.EXE	0000:5182	vgame_strlen	27	27		unread	
+START.EXE	0000:94AC	vgame_strcpy	50	1		unread	
+END.EXE	0000:5150	vgame_strcpy	51	1		unread	
+START.EXE	0000:9612	vgame_memcpy	44	1		unread	
+END.EXE	0000:5290	vgame_memcpy	44	1		unread	
+START.EXE	0000:95F4	vgame_farcopy	30	26		unread	
+END.EXE	0000:5272	vgame_farcopy	30	26		unread	
+START.EXE	0000:978E	vgame_lmul	50	1		unread	
+START.EXE	0000:8BEA	end_distance	43	27		unread	
+START.EXE	0000:96F4	vgame_ldiv	154	1		unread	
+END.EXE	0000:5302	vgame_ldiv	154	1		unread	
+START.EXE	0000:A745	start_mask_test	17	1		unread	
+START.EXE	0000:96BC	start_set_word_pair	17	1		unread	
+START.EXE	0000:39B3	start_order_desc	34	1		unread	
+START.EXE	0000:39D5	start_order_asc	34	1		unread	
+START.EXE	0000:851A	start_load_record	22	1		unread	
+START.EXE	0000:8530	start_pick_byte	21	1		unread	
+START.EXE	0000:8B3E	start_zero_bytes	23	22		unread	
+START.EXE	0000:8B6C	start_copy_bytes	26	24		unread	
+START.EXE	0000:8C15	start_fixmul	22	19		unread	
+START.EXE	0000:A110	start_next_word	8	12		unread	
+START.EXE	0000:A118	start_next_dword	12	16		unread	
+END.EXE	0000:1CB1	start_order_desc	34	1		unread	
+END.EXE	0000:1CD3	start_order_asc	34	1		unread	
+END.EXE	0000:448E	end_load_record	22	1		unread	
+END.EXE	0000:44A4	end_pick_byte	21	1		unread	
+END.EXE	0000:4874	end_lzw_reset	54	1		unread	
+END.EXE	0000:4ADE	start_zero_bytes	23	22		unread	
+END.EXE	0000:4B0C	start_copy_bytes	26	24		unread	
+END.EXE	0000:52CA	end_set_word_pair	17	1		unread	
+END.EXE	0000:0ECD	end_scale_146	19	1		unread	
+END.EXE	0000:0EE0	end_scale_195	19	1		unread	
+END.EXE	0000:00A1	end_terrain_class	38	24		unread	
+END.EXE	0000:4137	end_refill	41	26		unread	
+END.EXE	0000:4A40	end_spans_reset	49	1		unread	
+DSWAP.EXE	0000:0557	vgame_read_vector	12	13		unread	
+SETUP.EXE	0000:0C69	vgame_read_vector	12	13		unread	
+END.EXE	0000:5A82	start_next_word	8	12		unread	
+END.EXE	0000:5A8A	start_next_dword	12	16		unread	
+PLAYER.EXE	0000:1E88	start_next_word	8	12		unread	
+PLAYER.EXE	0000:1E90	start_next_dword	12	16		unread	
+START.EXE	0000:3517	start_queue_dac	49	1		unread	
+START.EXE	0000:3E20	start_widget_init	62	1		unread	
+END.EXE	0000:1FE5	end_widget_init	62	1		unread	
+START.EXE	0000:8AA0	start_spans_reset	49	1		unread	
+START.EXE	0000:8C88	start_sine	31	1		unread	
+START.EXE	0000:98D0	start_key_translate	45	1		unread	
+START.EXE	0000:963E	start_fill	45	41		unread	
+VGAME.EXE	0000:F06C	vgame_string_lookup	43	1		unread	
+START.EXE	0000:9848	start_string_lookup	43	1		unread	
+VGAME.EXE	0000:FAC1	chain_last	32	47		unread	
+START.EXE	0000:A913	chain_last	32	47		unread	
+END.EXE	0000:5F63	chain_last	32	47		unread	
+PLAYER.EXE	0000:24B7	chain_last	32	47		unread	
+MPS_LOGO.EXE	0146:1C91	chain_last	32	47		unread	
+DSWAP.EXE	0000:219D	chain_last	32	47		unread	
+VGAME.EXE	120A:0A33	vgame_model_edge_pass	264	49		unread	
+VGAME.EXE	120A:0B3B	vgame_model_prepare_edge	315	57		unread	
+VGAME.EXE	120A:098C	vgame_model_near_clip	166	56		unread	
+VGAME.EXE	120A:0815	vgame_model_xform_vertex	237	99		unread	
+VGAME.EXE	120A:0902	vgame_model_project	111	62		unread	
+VGAME.EXE	0000:F968	heap_search	123	117		unread	
+VGAME.EXE	0000:4738	vgame_effect_timers	63	48		unread	
+VGAME.EXE	0000:2E7F	vgame_ratio15	90	51		unread	
+VGAME.EXE	0000:86CA	vgame_map_to_screen	79	58		unread	
+VGAME.EXE	0000:1360	vgame_map_cell_bounds	89	53		unread	
+VGAME.EXE	0000:E924	crt_call_near_table	15	1		unread	
+START.EXE	0000:9142	crt_call_near_table	15	1		unread	
+END.EXE	0000:5038	crt_call_near_table	15	1		unread	
+PLAYER.EXE	0000:12FC	crt_call_near_table	15	1		unread	
+DSWAP.EXE	0000:0EE4	crt_call_near_table	15	1		unread	
+SETUP.EXE	0000:177C	crt_call_near_table	15	1		unread	
+VGAME.EXE	0000:E933	crt_call_far_table	19	1		unread	
+START.EXE	0000:9151	crt_call_far_table	19	1		unread	
+END.EXE	0000:5047	crt_call_far_table	19	1		unread	
+PLAYER.EXE	0000:130B	crt_call_far_table	19	1		unread	
+MPS_LOGO.EXE	0146:0283	crt_call_far_table	19	1		unread	
+DSWAP.EXE	0000:0EF3	crt_call_far_table	19	1		unread	
+SETUP.EXE	0000:178B	crt_call_far_table	19	1		unread	
+VGAME.EXE	0000:F0EE	crt_ah0_call	6	13		unread	
+START.EXE	0000:98CA	crt_ah0_call	6	13		unread	
+END.EXE	0000:54A4	crt_ah0_call	6	13		unread	
+PLAYER.EXE	0000:1890	crt_ah0_call	6	13		unread	
+DSWAP.EXE	0000:140C	crt_ah0_call	6	13		unread	
+VGAME.EXE	0000:EA1C	crt_call_with_zero	19	21		unread	
+START.EXE	0000:923A	crt_call_with_zero	19	21		unread	
+DSWAP.EXE	0000:0F2E	crt_call_with_zero	19	21		unread	
+VGAME.EXE	0000:F04A	crt_null_check	34	36		unread	
+START.EXE	0000:9826	crt_null_check	34	36		unread	
+END.EXE	0000:5400	crt_null_check	34	36		unread	
+START.EXE	0000:A7BA	heap_search	123	117		unread	
+PLAYER.EXE	0000:263E	heap_search	123	117		unread	
+PLAYER.EXE	0000:0F32	player_pick_byte	21	16		unread	
+PLAYER.EXE	0000:1FE8	player_alloc_or_die	35			unread	
+DSWAP.EXE	0000:1C3C	dswap_alloc_or_die	35			unread	
+SETUP.EXE	0000:1C22	setup_alloc_or_die	35			unread	
+END.EXE	0000:5422	end_find_message	43			unread	
+PLAYER.EXE	0000:180E	player_find_message	43			unread	
+SETUP.EXE	0000:1BC2	setup_find_message	43			unread	
+END.EXE	0000:5C1A	end_flush_all_one	8	1		unread	
+PLAYER.EXE	0000:1A1C	player_flush_all_one	8	1		unread	
+VGAME.EXE	0000:F338	vgame_flush_all_one	8	1		unread	
+END.EXE	0000:15D7	end_three_args_a	24	1		unread	
+END.EXE	0000:15EF	end_three_args_b	24	1		unread	
+SETUP.EXE	0000:0503	setup_call_if_flag	15	1		unread	
+END.EXE	0000:2023	end_call_if_flag	15	1		unread	
+END.EXE	0000:52DC	end_rand	38	23		unread	
+VGAME.EXE	0000:462E	vgame_release_count	41	27		unread	
+START.EXE	0000:9A72	start_release_buffer	42	1		unread	
+END.EXE	0000:206A	end_continue_prompt	40	30		unread	
+PLAYER.EXE	0000:05D0	player_two_calls	37	24		unread	
+START.EXE	0000:959E	start_sprintf	85			unread	
+END.EXE	0000:521C	end_sprintf	85			unread	
+DSWAP.EXE	0000:107A	dswap_sprintf	85			unread	
+END.EXE	0000:54AA	end_class_lookup	45			unread	
+PLAYER.EXE	0000:1896	player_class_lookup	45			unread	
+DSWAP.EXE	0000:1412	dswap_class_lookup	45			unread	
+VGAME.EXE	0000:F38A	vgame_free_stream	51			unread	
+START.EXE	0000:A1DC	start_free_stream	51			unread	
+START.EXE	0000:860E	start_copy_table	83			unread	
+PLAYER.EXE	0000:0F6C	player_copy_table	83			unread	
+DSWAP.EXE	0000:085A	dswap_copy_table	83			unread	
+SETUP.EXE	0000:0BA2	setup_copy_table	83			unread	
+PLAYER.EXE	0000:19AA	player_fflush	113	1		unread	
+END.EXE	0000:5BA8	end_fflush	113	1		unread	
+DSWAP.EXE	0000:1CA2	dswap_fflush	113	1		unread	
+START.EXE	0000:9B82	start_stbuf	113			unread	
+END.EXE	0000:55B8	end_stbuf	113			unread	
+PLAYER.EXE	0000:18FA	player_stbuf	113			unread	
+DSWAP.EXE	0000:1606	dswap_stbuf	113			unread	
+START.EXE	0000:9430	start_printf	60	1		unread	
+END.EXE	0000:505A	end_printf	60	1		unread	
+PLAYER.EXE	0000:131E	player_printf	60	1		unread	
+DSWAP.EXE	0000:0F42	dswap_printf	60	1		unread	
+DSWAP.EXE	0000:115C	dswap_startup_check	34	1		unread	
+PLAYER.EXE	0000:15E0	player_startup_check	34	1		unread	
+SETUP.EXE	0000:1994	setup_startup_check	34	1		unread	
+END.EXE	0000:42D0	end_es_call	20	1		unread	
+START.EXE	0000:8364	start_es_call	20	1		unread	
+END.EXE	0000:11A2	end_repeat_call	21	1		unread	
+START.EXE	0000:2B06	start_repeat_call	21	1		unread	
+END.EXE	0000:0242	end_write_block	49	1		unread	
+START.EXE	0000:588D	start_write_block	49	1		unread	
+VGAME.EXE	0000:F5B0	vgame_getbuf	65	1		unread	
+START.EXE	0000:A4DE	start_getbuf	65	1		unread	
+END.EXE	0000:5B66	end_getbuf	65	1		unread	
+PLAYER.EXE	0000:22C2	player_getbuf	65	1		unread	
+DSWAP.EXE	0000:1C60	dswap_getbuf	65	1		unread	
+DSWAP.EXE	0000:1D1C	dswap_flush_all	72	1		unread	
+END.EXE	0000:5C22	end_flush_all	72	1		unread	
+PLAYER.EXE	0000:1A24	player_flush_all	72	1		unread	
+START.EXE	0000:9CAC	start_flush_all	72	1		unread	
+VGAME.EXE	0000:F340	vgame_flush_all	72	1		unread	
+DSWAP.EXE	0000:1677	dswap_free_buffer	62	1		unread	
+END.EXE	0000:5629	end_free_buffer	62	1		unread	
+PLAYER.EXE	0000:196B	player_free_buffer	62	1		unread	
+START.EXE	0000:9BF3	start_free_buffer	62	1		unread	
+START.EXE	0000:829A	start_line	184	1		unread	
+END.EXE	0000:4206	end_line	184	1		unread	
+DSWAP.EXE	0000:0790	dswap_line	184	1		unread	
+SETUP.EXE	0000:1244	setup_strcpy_near	27	32		unread	
+SETUP.EXE	0000:125F	setup_strcpy_far	23	32		unread	
+END.EXE	0000:4B72	end_strcpy_from_far	26	33		unread	
+PLAYER.EXE	0000:0664	player_linear_word	50	29		unread	
+PLAYER.EXE	0000:257B	player_find_in_table	39	1		unread	
+MPS_LOGO.EXE	0146:1E2E	heap_search	123	117		unread	
+DSWAP.EXE	0000:21BE	heap_search	123	117		unread	
+SETUP.EXE	0000:1D92	heap_search	123	117		unread	
+START.EXE	0000:826C	start_palette_bank	46	36		unread	
+VGAME.EXE	0000:EB10	strcat_ds	63	1		unread	
+END.EXE	0000:5110	strcat_ds	63	1		unread	
+VGAME.EXE	0000:EFB8	vgame_uldiv	95	74		unread	
+VGAME.EXE	0000:E530	vgame_palette_step	86	66		unread	
+START.EXE	0000:946C	strcat_ds	63	1		unread	
+START.EXE	0000:7387	start_shared_pointers	71	25		unread	
+END.EXE	0000:3CA1	end_shared_pointers	47	23		unread	
+START.EXE	0000:02BA	start_home_risk	87	44		unread	
+VGAME.EXE	1058:0D09	vgame_axis_normalise	110	72		unread	
+VGAME.EXE	120A:02B2	vgame_model_in_range	101	47		unread	
+VGAME.EXE	104E:0076	vgame_far_sin	12	1		unread	
+VGAME.EXE	104E:0066	vgame_far_cos	16	1		unread	
+VGAME.EXE	0000:C831	vgame_vcos	20	21		unread	
+VGAME.EXE	0000:2F4A	vgame_rnd_scaled	17	19		unread	
+VGAME.EXE	0000:C88C	vgame_rnd_times	16	19		unread	
+VGAME.EXE	0000:C880	vgame_clock_from	12	16		unread	
+VGAME.EXE	0000:C6B3	vgame_dist	79	64		unread	
+VGAME.EXE	0000:2F5B	vgame_isqrt	66	52		unread	
+VGAME.EXE	0000:1AE9	vgame_draw_sprite	69	1		unread	
+VGAME.EXE	0000:1B2E	vgame_draw_sprite_block	69	1		unread	
+VGAME.EXE	0000:B792	vgame_camera_body_axis	84	46		unread	
+VGAME.EXE	0000:B7E6	vgame_camera_relative_depth	106	57		unread	
+VGAME.EXE	1452:021B	vgame_camera_matrix_multiply	109	40		unread	
+VGAME.EXE	1452:0330	vgame_camera_vec3_by_matrix32	123	38		unread	
+VGAME.EXE	0000:D4F5	vgame_normal_time_rate	21	15		unread	
+VGAME.EXE	0000:B905	vgame_target_range	24	20		unread	
+VGAME.EXE	0000:EE2C	vgame_rnd	38	24		unread	
+VGAME.EXE	0000:D41F	vgame_engine_sound	34	26		unread	
+VGAME.EXE	0000:5021	vgame_set_element	36	25		unread	
+VGAME.EXE	0000:EF80	vgame_shl32_at	28	1		unread	
+VGAME.EXE	0000:56A9	vgame_tracked_warning	18	18		unread	
+VGAME.EXE	0000:D557	vgame_far_pair	18	19		unread	
+VGAME.EXE	0000:B91D	vgame_unit_range	22	20		unread	
+VGAME.EXE	0000:C818	vgame_vsin	25	24		unread	
+VGAME.EXE	0000:8A4F	vgame_cockpit_message	24	22		unread	
+VGAME.EXE	0000:4D45	vgame_mission_save	24	21		unread	
+VGAME.EXE	0000:EF9C	vgame_sar32_at	28	24		unread	
+VGAME.EXE	0000:45C5	vgame_seed_gauges	27	25		unread	
+VGAME.EXE	0000:8880	vgame_map_marker	27	24		unread	
+VGAME.EXE	0000:2E5E	vgame_matrix_from_angles	33	18		unread	
+VGAME.EXE	0000:89F7	vgame_panel_number	33	26		unread	
+VGAME.EXE	0000:87FD	vgame_map_line	34	21		unread	
+VGAME.EXE	0000:E3AC	vgame_cull	19	21		unread	
+VGAME.EXE	0000:3A3B	vgame_panel_mode_4	19	17		unread	
+VGAME.EXE	0000:0986	vgame_mode_setup	26	21		unread	
+VGAME.EXE	0000:0CF3	vgame_copy_from_dot	32	48		unread	
+VGAME.EXE	0000:E9F4	vgame_open_stream	38	1		unread	
+VGAME.EXE	0000:D52E	vgame_far_triple	41	32		unread	
+VGAME.EXE	0000:F1B6	vgame_release_buffer	42	39		unread	
+VGAME.EXE	0000:C89C	vgame_gauge_value	45	31		unread	
+VGAME.EXE	0000:3A0D	vgame_panel_mode_3	46	30		unread	
+VGAME.EXE	0000:8435	vgame_cockpit_layout	45	11		unread	
+VGAME.EXE	0000:895E	vgame_panel_text	49	1		unread	
+VGAME.EXE	114A:0280	vgame_panel_display_fill	78	29		unread	
+VGAME.EXE	0000:796E	vgame_panel_init	80	32		unread	
+VGAME.EXE	114A:01DB	vgame_panel_box	165	68		unread	
+VGAME.EXE	114A:014F	vgame_panel_readout_outline	140	36		unread	
+VGAME.EXE	114A:0006	vgame_raster_line_block	106	51		unread	
+VGAME.EXE	114A:03AD	vgame_panel_symbol	80	36		unread	
+VGAME.EXE	114A:03FD	vgame_panel_blit	100	38		unread	
+VGAME.EXE	1058:09D8	vgame_hud_colours_init	84	22		unread	
+VGAME.EXE	1058:0A2C	vgame_hud_layout_apply	564	42		unread	
+VGAME.EXE	0000:C45C	vgame_camimage_darken	94	41		unread	
+VGAME.EXE	0000:3A4E	vgame_pause	47	33		unread	
+VGAME.EXE	0000:8A18	vgame_panel_number_right	55	31		unread	
+VGAME.EXE	0000:881F	vgame_panel_hud_line	75	24		unread	
+VGAME.EXE	0000:898F	vgame_panel_text2	49	1		unread	
+VGAME.EXE	0000:89C0	vgame_text_record	55	34		unread	
+VGAME.EXE	0000:2C87	vgame_attitude_step	50	29		unread	
+VGAME.EXE	0000:94AD	vgame_panel_bar_a	52	1		unread	
+VGAME.EXE	0000:94E1	vgame_panel_bar_b	52	1		unread	
+VGAME.EXE	0000:13B9	vgame_map_project	56	50		unread	
+VGAME.EXE	0000:B933	vgame_point_range	57	40		unread	
+VGAME.EXE	0000:87C1	vgame_map_line_projected	60	38		unread	
+VGAME.EXE	0000:8575	vgame_map_zoom_in	62	1		unread	
+VGAME.EXE	0000:85B3	vgame_map_zoom_out	62	1		unread	
+VGAME.EXE	104E:0000	vgame_far_fixmul	22	20		unread	
+START.EXE	0000:96CE	start_rand	38	24		unread	
+START.EXE	0000:76C0	start_rnd	17	23		unread	
+START.EXE	0000:8C7C	start_sine_arg	12	13		unread	
+START.EXE	0000:3301	start_vsin	23	24		unread	
+START.EXE	0000:3318	start_vcos	22	21		unread	
+START.EXE	0000:532A	start_dist_t	44	29		unread	
+START.EXE	0000:58BE	start_onc_target	33	24		unread	
+START.EXE	0000:97D8	start_shl32_at	28	1		unread	
+VGAME.EXE	1452:0006	vgame_vg_sine_direct	45	1		unread	
+VGAME.EXE	1452:0033	vgame_vg_cosine_direct	48	1		unread	
+START.EXE	0000:3070	start_fade_a	24	1		unread	
+START.EXE	0000:3088	start_fade_b	24	1		unread	
+START.EXE	0000:3E5E	start_flag_call	15	16		unread	
+START.EXE	0000:3E84	start_set_pointer	33	1		unread	
+VGAME.EXE	1452:0316	vgame_camera_matrix_copy	26	24		unread	
+VGAME.EXE	1452:02E4	vgame_camera_matrix_transpose	50	24		unread	
+VGAME.EXE	0000:E3BF	vgame_camera_transform	367	29		unread	
+VGAME.EXE	114A:04B4	vgame_mat3_mul	563	90		unread	
+VGAME.EXE	0000:DFA9	vgame_matrix_build	378	105		unread	
+VGAME.EXE	0000:E123	vgame_orientation_build	358	106		unread	
+VGAME.EXE	0000:C702	vgame_bearing	278	118		unread	
+VGAME.EXE	0000:2ED9	vgame_asin	113	68		unread	
+VGAME.EXE	0000:2CB9	vgame_angles_from_matrix	421	64		unread	
+VGAME.EXE	0000:B5DC	vgame_camera_effect_point	438	190		unread	
+VGAME.EXE	120A:0F97	vgame_vertex_cache	166	74		unread	
+VGAME.EXE	130D:02DD	vgame_mclip_outcode	97	26		unread	
+VGAME.EXE	130D:05E5	vgame_mc32_publish	97	30		unread	
+VGAME.EXE	130D:0271	vgame_mclip_point	108	88		unread	
+VGAME.EXE	130D:04FB	vgame_mc32_bisect_both	122	51		unread	
+VGAME.EXE	1377:07E8	vgame_mpoly_run	94	60		unread	
+VGAME.EXE	1377:072B	vgame_mpoly_edge	187	108		unread	
+VGAME.EXE	0000:4A42	vgame_flight_end	120	59		unread	
+VGAME.EXE	0000:56BB	vgame_ai_alert_area	124	53		unread	
+VGAME.EXE	0000:4F2B	vgame_approach_cue	173	68	2026-12-22	read, second look due	detection pass; see detection-audit.md
+VGAME.EXE	0000:D441	vgame_frame_rates	100	47		unread	
+VGAME.EXE	0000:D4A5	vgame_detail_table	80	36		unread	
+VGAME.EXE	0000:7243	vgame_seeker	149	87		unread	
+VGAME.EXE	0000:0FBD	vgame_scene_override	74	39		unread	
+VGAME.EXE	130D:0577	vgame_mc32_bisect_one	110	58		unread	
+VGAME.EXE	0000:0810	vgame_scale_by_level	97	48		unread	
+VGAME.EXE	0000:0F3D	vgame_scene_set_override	128	68		unread	
+VGAME.EXE	0000:4E0B	vgame_mission_field	64	32		unread	
+VGAME.EXE	0000:4D5D	vgame_mission_transfer	174	32	2026-12-22	read, second look due	detection pass; see detection-audit.md
+VGAME.EXE	0000:4BEC	vgame_mission_load	135	61	2026-12-22	read, second look due	detection pass; see detection-audit.md
+VGAME.EXE	0000:8ED6	vgame_navgrid_project	155	70		unread	
+VGAME.EXE	120A:0008	vgame_model_matrix	198	67		unread	
+VGAME.EXE	0000:5582	vgame_detect_evaluate	295	142		unread	
+VGAME.EXE	0000:B850	vgame_scene_hit_lookup	181	97		unread	
+VGAME.EXE	0000:B991	vgame_camimage_target_model	101	54	2026-12-22	read, second look due	detection pass; see detection-audit.md
+VGAME.EXE	114A:0461	vgame_camimage_scale	83	39		unread	
+VGAME.EXE	0000:0871	vgame_scene_cell_index	276	100		unread	
+VGAME.EXE	0000:93B2	vgame_clock_field	55	39		unread	
+VGAME.EXE	0000:92CD	vgame_nav_time	104	1		unread	
+VGAME.EXE	0000:9335	vgame_panel_deadline	125	1		unread	
+START.EXE	0000:5413	start_dist	83	49		unread	
+START.EXE	0000:7C05	start_level_scale	81	43		unread	
+START.EXE	0000:6A7C	start_surname	55	36		unread	
+START.EXE	0000:71AD	start_form_hover	61	72		unread	
+START.EXE	0000:3DA2	start_modal_hover	84	82		unread	
+START.EXE	0000:0E23	start_weapon_shortage	115	68		unread	
+START.EXE	0000:59FE	start_time_string	140	80		unread	
+START.EXE	0000:512E	start_target_near	186	33	2026-12-22	read, second look due	detection pass; see detection-audit.md
+START.EXE	0000:51E8	start_target_for_type	154	14	2026-12-22	read, second look due	detection pass; see detection-audit.md
+START.EXE	0000:5282	start_pick_weapon	168	86	2026-12-22	read, second look due	detection pass; see detection-audit.md
+START.EXE	0000:5356	start_slot_fill	189	80	2026-12-22	read, second look due	detection pass; see detection-audit.md
+START.EXE	0000:5743	start_angle	281	132		unread	
+START.EXE	0000:7C56	start_terrain_tile	283	95		unread	
+START.EXE	0000:84B1	start_axis_normalise	102	1		unread	
+START.EXE	0000:819D	start_lzw_refill	101	26		unread	
+START.EXE	0000:A76C	start_heap_free	76	1		unread	
+START.EXE	0000:25D9	start_date_string	120	60		unread	
+START.EXE	0000:1F3F	start_site_boxes	407	1		unread	
+START.EXE	0000:2E50	start_range_ring	252	126		unread	
+START.EXE	0000:183A	start_site_rings	304	127		unread	
+START.EXE	0000:7744	start_obj_near	448	183		unread	
+END.EXE	0000:05CA	end_site_boxes	330	1		unread	
+END.EXE	0000:441D	end_axis_normalise	87	1		unread	
+END.EXE	0000:0EF3	end_time_string	177	91		unread	
+END.EXE	0000:2AFA	end_promote	166	114		unread	
+END.EXE	0000:2476	end_awards	563	138		unread	
+START.EXE	0000:5625	start_write_handover	285	1	2026-12-22	read, second look due	detection pass; see detection-audit.md
+START.EXE	0000:2F4C	start_route_leg	292	130		unread	
+START.EXE	0000:A1A4	start_format_digits	55	1		unread	
+START.EXE	0000:A141	start_format_putc	41	1		unread	
+END.EXE	0000:0113	end_load_handover	303	1		unread	
+END.EXE	0000:00C9	end_handover_text	74	39		unread	
+START.EXE	0000:3567	start_draw_text	33	1		unread	
+START.EXE	0000:373C	start_text_width	58	1		unread	
+START.EXE	0000:2A84	start_draw_text_centred	48	1		unread	
+START.EXE	0000:3693	start_draw_sprite	49	1		unread	
+START.EXE	0000:3989	start_restore_backdrop	42	25		unread	
+START.EXE	0000:2AB4	start_dismiss_modal	82	43		unread	
+START.EXE	0000:3588	start_publish_text	116	47		unread	
+START.EXE	0000:36C4	start_draw_text_shadowed	120	1		unread	
+START.EXE	0000:60DC	start_draw_theatre_name	128	55		unread	
+START.EXE	0000:2DF2	start_draw_ok_button	94	44		unread	
+START.EXE	0000:0D65	start_draw_station_weapon	190	95		unread	
+START.EXE	0000:2CB4	start_draw_box_frame	318	1		unread	
+START.EXE	0000:8A32	start_fill_rect	110	1		unread	
+START.EXE	0000:0E96	start_draw_load_caption	184	79		unread	
+END.EXE	0000:188D	end_draw_text	33	1		unread	
+END.EXE	0000:1A3B	end_text_width	58	1		unread	
+END.EXE	0000:10FA	end_draw_text_centred	48	1		unread	
+END.EXE	0000:1992	end_draw_sprite	49	1		unread	
+END.EXE	0000:19C3	end_draw_text_shadowed	120	1		unread	
+END.EXE	0000:112A	end_panel_text_line	120	1		unread	
+END.EXE	0000:1332	end_draw_box_frame	68	1		unread	
+END.EXE	0000:49D2	end_fill_rect	110	1		unread	
+START.EXE	0000:24F7	start_draw_target_block	226	97		unread	
+START.EXE	0000:3776	start_draw_wrapped	309	1		unread	
+END.EXE	0000:1A75	end_draw_wrapped	309	1		unread	
+START.EXE	0000:8378	start_set_dac	173	1		unread	
+END.EXE	0000:42E4	end_set_dac	173	1		unread	
+START.EXE	0000:2B1B	start_draw_popup	409	123		unread	
+START.EXE	0000:332E	start_open_modal	489	231		unread	
+START.EXE	0000:1AB6	start_draw_troops	129	75	2026-12-22	read, second look due	detection pass; see detection-audit.md
+START.EXE	0000:1B37	start_draw_map_caption	248	89		unread	
+START.EXE	0000:31FA	start_draw_route_label	263	1		unread	
+START.EXE	0000:2901	start_cel_step	381	176		unread	
+START.EXE	0000:0BD4	start_draw_stores_panel	401	200		unread	
+END.EXE	0000:5AB3	end_format_putc	41	1		unread	
+END.EXE	0000:2049	end_set_pointer	33	1		unread	
+END.EXE	0000:1755	end_draw_route_label	263	1		unread	
+START.EXE	0000:9C32	start_fflush	113	1		unread	
+START.EXE	0000:A124	start_format_string_arg	29	1		unread	
+END.EXE	0000:5A96	end_format_string_arg	29	1		unread	
+START.EXE	0000:A188	start_format_pad	28	1		unread	
+END.EXE	0000:5AFA	end_format_pad	28	1		unread	
+START.EXE	0000:A16A	start_format_put_string	30	1		unread	
+END.EXE	0000:5ADC	end_format_put_string	30	1		unread	
+START.EXE	0000:8EAD	start_retrace_timer	47	1		unread	
+END.EXE	0000:4DA3	end_retrace_timer	47	1		unread	
+START.EXE	0000:8469	start_joystick_read	71	1		unread	
+END.EXE	0000:43D5	end_joystick_read	71	1		unread	
+START.EXE	0000:9992	start_flsbuf	224	1		unread	
+END.EXE	0000:54D8	end_flsbuf	224	1		unread	
+START.EXE	0000:885F	start_pic_row	42	1		unread	
+END.EXE	0000:47FF	end_pic_row	42	1		unread	
+START.EXE	0000:8DA4	start_timer_reload	52	1		unread	
+END.EXE	0000:4C88	end_timer_reload	52	1		unread	
+END.EXE	0000:046E	end_widget_hover	62	62		unread	
+END.EXE	0000:3B41	end_draw_lost_text	89	43		unread	
+END.EXE	0000:28ED	end_draw_rank_badges	276	136		unread	
+START.EXE	0000:54BB	start_world_read	362	57	2026-12-22	read, second look due	detection pass; see detection-audit.md
+START.EXE	0000:7D71	start_terrain_tables	279	61		unread	
+END.EXE	0000:0E82	end_icon_restore	75	45		unread	
+START.EXE	0000:98FE	start_filbuf	148	110		unread	
+START.EXE	0000:9164	start_fclose	173	99		unread	
+START.EXE	0000:924E	start_fread	224	164		unread	
+START.EXE	0000:932E	start_fwrite	257	190		unread	
+START.EXE	0000:5466	start_theatre_load	85	42	2026-12-22	read, second look due	detection pass; see detection-audit.md
+START.EXE	0000:7E88	start_theatre_lists	385	165	2026-12-22	read, second look due	detection pass; see detection-audit.md
+START.EXE	0000:8889	start_pic_start	75	1		unread	
+END.EXE	0000:4829	end_pic_start	75	1		unread	
+START.EXE	0000:9212	start_open_stream	38	1		unread	
+END.EXE	0000:5B16	end_format_digits	55	1		unread	
+START.EXE	0000:9A9C	start_openfile	227	134		unread	
+START.EXE	0000:7218	start_roster_read	90	58		unread	
+START.EXE	0000:A836	start_heap_grow	140	1		unread	
+END.EXE	0000:5E86	end_heap_grow	140	1		unread	
+START.EXE	0000:890A	st4_start_pic_rle	118	1		unread	
+START.EXE	0000:8983	st4_start_pic_lzw	175	1		unread	
+END.EXE	0000:5DC0	st4_end_heap_free		69		unread	
+START.EXE	0000:2651	st4_start_objective_open	69	35		unread	
+END.EXE	0000:23D6	st4_end_ribbon_layout	90	51		unread	
+START.EXE	0000:0B01	st4_start_weapon_hover	72	46		unread	
+START.EXE	0000:63FB	st4_start_roster_hover	79	45		unread	
+START.EXE	0000:9D06	st4_start_format_scan	86	1		unread	
+END.EXE	0000:5678	st4_end_format_scan	87	1		unread	
+START.EXE	0000:9D67	st4_start_format_conversion_init	20	1		unread	
+END.EXE	0000:56D9	st4_end_format_conversion_init	20	1		unread	
+END.EXE	0000:3682	st4_end_debrief_switch_open	16	1		unread	
+END.EXE	0000:0880	st4_end_icon_place_open	20	14		unread	
+START.EXE	0000:94FA	st4_start_itoa	27	19		unread	
+START.EXE	0000:9516	st4_start_ltoa	10	12		unread	
+START.EXE	0000:9694	st4_start_isprint	17	13		unread	
+END.EXE	0000:3E45	st4_end_random_below	28	26		unread	
+START.EXE	0000:8E6D	st4_start_rate_step	62	1		unread	
+END.EXE	0000:4D51	st4_end_rate_step	35	1		unread	
+START.EXE	0000:A210	st4_start_close	32	24		unread	
+START.EXE	0000:A4B8	st4_start_unlink	13	13		unread	
+START.EXE	0000:A520	st4_start_lseek	122	1		unread	
+END.EXE	0000:5096	st4_end_lseek	122	1		unread	
+START.EXE	0000:800A	st4_start_dos_alloc	38	1		unread	
+END.EXE	0000:3FA4	st4_end_dos_alloc	38	1		unread	
+START.EXE	0000:8030	st4_start_dos_free	29	1		unread	
+END.EXE	0000:3FCA	st4_end_dos_free	29	1		unread	
+START.EXE	0000:8123	st4_start_dos_close	33	1		unread	
+END.EXE	0000:40BD	st4_end_dos_close	33	1		unread	
+START.EXE	0000:8144	st4_start_dos_read	43	1		unread	
+END.EXE	0000:40DE	st4_end_dos_read	43	1		unread	
+START.EXE	0000:816F	st4_start_dos_read_far	46	1		unread	
+END.EXE	0000:4109	st4_end_dos_read_far	46	1		unread	
+START.EXE	0000:8075	st4_start_dos_open	87	51		unread	
+START.EXE	0000:804E	st4_start_find_fcb	39	32		unread	
+START.EXE	0000:9873	st4_start_message	74	1		unread	
+END.EXE	0000:544D	st4_end_message	66	1		unread	
+START.EXE	0000:9800	st4_start_rterror	38	1		unread	
+END.EXE	0000:53DA	st4_end_rterror	38	1		unread	
+START.EXE	0000:9115	st4_start_restore_vectors	45	1		unread	
+END.EXE	0000:500B	st4_end_restore_vectors	45	1		unread	
+START.EXE	0000:405F	st4_start_wait_sound	68	48		unread	
+END.EXE	0000:11B7	st4_end_box_open	136	65		unread	
+END.EXE	0000:39D0	st4_end_closing_remark	369	144		unread	
+START.EXE	0000:196A	st4_start_map_marks	332	172		unread	
+END.EXE	0000:0DA3	st4_end_score_panel	223	122		unread	
+VGAME.EXE	0000:39C0	vgame_cockpit_number	77	41		unread	
+VGAME.EXE	0000:45E0	vgame_countermeasure_gauge	78	40		unread	
+VGAME.EXE	0000:4B03	vgame_cockpit_target_name	140	78	2026-12-22	read, second look due	detection pass; see detection-audit.md
+VGAME.EXE	0000:4B8F	vgame_objective_place	93	54		unread	
+VGAME.EXE	0000:4FD8	vgame_frame_lamp_timers	73	26	2026-12-22	read, second look due	detection pass; see detection-audit.md
+VGAME.EXE	0000:761A	vgame_aircraft_damage	73	45		unread	
+VGAME.EXE	0000:83E9	vgame_keys_display_refresh	76	48		unread	
+VGAME.EXE	0000:890E	vgame_display_line	80	36		unread	
+VGAME.EXE	0000:927F	vgame_nav_bar	78	50		unread	
+VGAME.EXE	0000:B577	vgame_recon_range_text	101	54		unread	
+VGAME.EXE	0000:792E	vgame_ground_impact_eligible	63	39		unread	
+VGAME.EXE	0000:7594	vgame_frame_objective_mark	134	69		unread	
+VGAME.EXE	0000:8625	vgame_map_plot	165	92		unread	
+VGAME.EXE	0000:9216	vgame_map_overlay_route	105	66		unread	
+VGAME.EXE	0000:8719	vgame_map_overlay_arc	168	92		unread	
+VGAME.EXE	0000:971A	vgame_panel_ils	291	136	2026-12-22	read, second look due	detection pass; see detection-audit.md
+VGAME.EXE	0000:B171	vgame_weapon_lock_marker	269	115		unread	
+VGAME.EXE	0000:D6DD	vgame_cockpit_canopy	328	107		unread	
+VGAME.EXE	0000:4777	vgame_frame_projectiles	321	137	2026-12-22	read, second look due	detection pass; see detection-audit.md
+VGAME.EXE	0000:B4F5	vgame_panel_marker_label	130	69		unread	
+VGAME.EXE	0000:D9A2	vgame_compose_camera	69	39		unread	
+VGAME.EXE	0000:889B	vgame_cockpit_lamp	115	55		unread	
+VGAME.EXE	0000:BC5F	vgame_camimage_place_near_effect	144	65		unread	
+VGAME.EXE	1039:009D	vgame_palette_206a	26	1		unread	
+VGAME.EXE	1039:00B7	vgame_palette_1212	26	1		unread	
+VGAME.EXE	1039:00D1	vgame_palette_d4a_read	23	1		unread	
+VGAME.EXE	1039:00E8	vgame_palette_d4a	25	1		unread	
+VGAME.EXE	1039:0101	vgame_palette_134a	25	1		unread	
+VGAME.EXE	1452:0288	vgame_matrix_rows3	36	27		unread	
+VGAME.EXE	1058:0D8C	vgame_copy_settings	22	22		unread	
+VGAME.EXE	11ED:0078	vgame_lzw_table_reset	54	29		unread	
+VGAME.EXE	0000:78FD	vgame_scene_obstacle_probe	49	37		unread	
+VGAME.EXE	1039:011A	vgame_scene_detail_level	54	40		unread	
+VGAME.EXE	120A:04C9	vgame_model_vertex_camera	44	25		unread	
+VGAME.EXE	0000:4E5F	vgame_frame_palette_cycle	204	112		unread	
+VGAME.EXE	0000:C5B2	vgame_camimage_near_effects	200	102		unread	
+VGAME.EXE	0000:C4BA	vgame_camimage_aircraft_glint	248	124		unread	
+VGAME.EXE	120A:043C	vgame_model_vertex_world	141	45		unread	
+VGAME.EXE	0000:E2B6	vgame_compose_emit_object	245	101		unread	
+VGAME.EXE	0000:DB3C	vgame_scene_defer_object	266	117		unread	
+VGAME.EXE	130D:0191	vgame_poly_edge_right	22	1		unread	
+VGAME.EXE	130D:01A7	vgame_poly_edge_left	22	1		unread	
+VGAME.EXE	0000:8342	vgame_view_caption	167	61		unread	
+VGAME.EXE	0000:B13C	vgame_camera_view_caption	53	38		unread	
+VGAME.EXE	0FB2:0324	vgame_clip_raster_line_far	12	1		unread	
+VGAME.EXE	0FB2:069A	vgame_boxed_line_far	12	1		unread	
+VGAME.EXE	1058:0C91	vgame_stick_centre	14	16		unread	
+VGAME.EXE	1058:0CB2	vgame_stick_read	15	15		unread	
+VGAME.EXE	120A:04F5	vgame_model_part_light	106	22		unread	
+VGAME.EXE	120A:0CA8	vgame_model_face	65	26		unread	
+VGAME.EXE	120A:0C76	vgame_model_faces	50	54		unread	
+VGAME.EXE	130D:004A	vgame_model_edge_spans	106	59		unread	
+VGAME.EXE	130D:0116	vgame_model_poly_finish	123	82		unread	
+VGAME.EXE	1377:00F3	vgame_row_offsets_planar	35	35		unread	
+VGAME.EXE	1377:046F	vgame_model_line	94	97		unread	
+VGAME.EXE	1377:0A89	vgame_model_fill_or	19	1		unread	
+VGAME.EXE	120A:00CF	vgame_model_draw	228	1		unread	
+VGAME.EXE	120A:01B4	vgame_model_probe	200	1		unread	
+VGAME.EXE	1452:03AB	vgame_rotation_from_angles	302	57		unread	
+VGAME.EXE	0000:13F1	vgame_map_object	94	52		unread	
+VGAME.EXE	0000:EC90	vgame_filelength	128	79		unread	
+VGAME.EXE	0000:F91A	vgame_malloc	76	42		unread	
+VGAME.EXE	0000:F8EC	vgame_free	3	32		unread	
+VGAME.EXE	0000:F2C6	vgame_flush	113	76		unread	
+VGAME.EXE	0000:F122	vgame_filbuf	148	112		unread	
+VGAME.EXE	0000:F1E0	vgame_openfile	227	132		unread	
+VGAME.EXE	0000:0C38	vgame_load_terrain	165	57		unread	
+VGAME.EXE	0000:E946	vgame_fclose	173	99		unread	
+VGAME.EXE	0000:4C73	vgame_objective_kinds	210	100	2026-12-22	read, second look due	detection pass; see detection-audit.md
+VGAME.EXE	114A:033C	vgame_panel_balance_bar	113	57		unread	
+VGAME.EXE	120A:0317	vgame_model_parts_setup	291	125		unread	
+VGAME.EXE	120A:06B5	vgame_model_vertices	350	125		unread	
+VGAME.EXE	120A:0561	vgame_model_planes	242	163		unread	
+VGAME.EXE	0000:EA30	vgame_fread	224	167		unread	
+VGAME.EXE	0000:11FE	vgame_map_walk	354	150		unread	
+VGAME.EXE	1377:089C	vgame_fill_none	7	1		unread	
+VGAME.EXE	1377:0968	vgame_fill_none_jmp	3	1		unread	
+VGAME.EXE	1377:096B	vgame_fill_clear	11	1		unread	
+VGAME.EXE	1377:0976	vgame_fill_clear_from	33	1		unread	
+VGAME.EXE	1377:0997	vgame_fill_clear_ret	114	8		unread	
+VGAME.EXE	1377:099F	vgame_fill_stipple		1		unread	
+VGAME.EXE	1377:0A09	vgame_fill_and	19	1		unread	
+VGAME.EXE	1377:0A1C	vgame_fill_and_from	109	1		unread	
+VGAME.EXE	1377:0A9C	vgame_fill_or_from	109	1		unread	
+VGAME.EXE	1377:0B09	vgame_fill_select	17	1		unread	
+VGAME.EXE	1377:0B1B	vgame_fill_select_and	8	1		unread	
+VGAME.EXE	1377:0B23	vgame_fill_select_or	8	1		unread	
+VGAME.EXE	1377:0B2B	vgame_fill_select_stipple	8	1		unread	
+VGAME.EXE	1377:0B33	vgame_fill_select_clear	8	1		unread	
+VGAME.EXE	1377:0B3B	vgame_fill_solid	20	1		unread	
+VGAME.EXE	1377:0B4F	vgame_fill_solid_from	118	1		unread	
+VGAME.EXE	1377:0886	vgame_fill_planar	21	1		unread	
+VGAME.EXE	1377:08A3	vgame_fill_planar_row	167	1		unread	
+VGAME.EXE	1377:0874	vgame_fill_planar_skip	17	1		unread	
+VGAME.EXE	1377:094A	vgame_fill_planar_single	30	1		unread	
+VGAME.EXE	1377:01BD	vgame_fill_colour	35	25		unread	
+VGAME.EXE	1377:0356	vgame_planar_pixel	37	19		unread	
+VGAME.EXE	1377:000C	vgame_raster_mode	55	30		unread	
+VGAME.EXE	0FB2:0519	vgame_box_state_far	6	12		unread	
+VGAME.EXE	0FB2:0555	vgame_span_column	324	44		unread	
+VGAME.EXE	1058:0D7A	vgame_settings_out	18	1		unread	
+VGAME.EXE	1058:0DA2	vgame_keyboard_hook	80	33		unread	
+VGAME.EXE	1058:0DF2	vgame_keyboard_unhook	26	19		unread	
+VGAME.EXE	0000:1D54	vgame_timer_program	52	5		unread	
+VGAME.EXE	0000:04C7	vgame_timing_wait	30	23		unread	
+VGAME.EXE	0000:B96C	vgame_release_angle	37	28		unread	
+VGAME.EXE	11ED:0030	vgame_pic_decoder_init	72	67		unread	
+VGAME.EXE	11ED:0006	vgame_pic_decode_row	42	24		unread	
+VGAME.EXE	0000:D667	vgame_cockpit_gauge_text	118	55		unread	
+VGAME.EXE	0000:81E8	vgame_mfd_left_select	117	72		unread	
+VGAME.EXE	0000:3A7D	vgame_cockpit_redraw	92	53		unread	
+VGAME.EXE	0000:B27E	vgame_seeker_lamp_cross	188	66		unread	
+VGAME.EXE	0000:B33A	vgame_seeker_lamp_bracket	251	87		unread	
+VGAME.EXE	1452:07B7	vgame_read_dac	36	39		unread	
+VGAME.EXE	0000:1E1D	vgame_retrace_timer	84	52		unread	
+VGAME.EXE	0000:1D88	vgame_timer_calibrate	148	30		unread	
+VGAME.EXE	0000:1DA8	p2fv_calibrate_frame		19		unread	
+VGAME.EXE	0000:1C0E	vgame_isrclock_init	137	33		unread	
+VGAME.EXE	0000:BAA2	vgame_init_models	107	78		unread	
+VGAME.EXE	0000:1E72	vgame_frame_mission_start	7	14		unread	
+VGAME.EXE	114A:02CE	vgame_panel_navigation	49	30		unread	
+VGAME.EXE	1039:0000	vgame_palette_build	157	54		unread	
+VGAME.EXE	120A:0E5B	vgame_model_depth_order	142	82		unread	
+VGAME.EXE	1058:0CC1	vgame_joystick_port	71	41		unread	
+VGAME.EXE	1058:0CF9	p2fv_joystick_port_finish		13		unread	
+VGAME.EXE	1058:0C94	p2fv_stick_centre_tail		15		unread	
+VGAME.EXE	1058:0CB5	p2fv_stick_read_tail		14		unread	
+VGAME.EXE	1377:037B	vgame_planar_line	69	137		unread	
+VGAME.EXE	0000:B435	vgame_panel_seeker_lamp	192	94	2026-12-22	read, second look due	detection pass; see detection-audit.md
+VGAME.EXE	0000:1D01	vgame_timer_resync	83	32		unread	
+VGAME.EXE	0000:1D2E	p2fv_resync_colour_pass		1		unread	
+VGAME.EXE	0000:1D42	p2fv_resync_mono_pass		1		unread	
+DSWAP.EXE	0000:0B20	dswap_lzw_reset	54	1		unread	
+PLAYER.EXE	0000:1F1C	player_format_digits	55	1		unread	
+MPS_LOGO.EXE	0146:14BC	mps_logo_free_stream	51	1		unread	
+MPS_LOGO.EXE	0146:0B66	mps_logo_class_lookup	45			unread	
+DSWAP.EXE	0000:0F06	dswap_open_stream	38	1		unread	
+MPS_LOGO.EXE	0146:1A3F	mps_logo_mask_test	17	1		unread	
+DSWAP.EXE	0000:1F11	dswap_mask_test	17	1		unread	
+SETUP.EXE	0000:23AA	setup_axis_spread	19	1		unread	
+DSWAP.EXE	0000:1B9C	dswap_free_stream	135	1		unread	
+DSWAP.EXE	0000:138A	dswap_string_lookup	44	1		unread	
+MPS_LOGO.EXE	0146:0F80	mps_logo_flush_all_one	8	1		unread	
+MPS_LOGO.EXE	0146:1D66	mps_logo_find_in_table	39	1		unread	
+MPS_LOGO.EXE	0146:0756	mps_logo_ldiv	154	1		unread	
+SETUP.EXE	0000:2414	setup_axis_normalise	110	1		unread	
+MPS_LOGO.EXE	0146:05DE	mps_logo_strcat	63	1		unread	
+MPS_LOGO.EXE	0146:061E	mps_logo_strcpy	50	1		unread	
+PLAYER.EXE	0000:1006	player_unpack	143	158		unread	
+PLAYER.EXE	0000:1790	player_setenvp	125			unread	
+DSWAP.EXE	0000:130C	dswap_setenvp	125			unread	
+SETUP.EXE	0000:1B44	setup_setenvp	125			unread	
+MPS_LOGO.EXE	0146:0A5E	mps_logo_setenvp	125			unread	
+SETUP.EXE	0000:1D27	chain_last	72	47		unread	
+MPS_LOGO.EXE	0146:07F0	mps_logo_lmul	50	1		unread	
+MPS_LOGO.EXE	0146:1776	mps_logo_memcpy	44	1		unread	
+PLAYER.EXE	0000:2390	player_heap_free	73	1		unread	
+DSWAP.EXE	0000:2076	dswap_heap_free		1		unread	
+SETUP.EXE	0000:1D48	setup_heap_free		1		unread	
+MPS_LOGO.EXE	0146:1B6A	mps_logo_heap_free	33	1		unread	
+MPS_LOGO.EXE	0146:1A6A	mps_logo_heap_free_jmp	88	1		unread	
+PLAYER.EXE	0000:1EB9	player_format_putc	18	1		unread	
+MPS_LOGO.EXE	0146:1420	mps_logo_format_putc	42	1		unread	
+MPS_LOGO.EXE	0146:1A50	mps_logo_stack_avail	20	1		unread	
+MPS_LOGO.EXE	0146:17D6	mps_logo_getbuf	67	1		unread	
+MPS_LOGO.EXE	0146:0F88	mps_logo_flush_all	74	1		unread	
+MPS_LOGO.EXE	0146:0F0C	mps_logo_fflush	115			unread	
+MPS_LOGO.EXE	0146:0E5A	mps_logo_stbuf	115			unread	
+MPS_LOGO.EXE	0146:05A0	mps_logo_printf	62			unread	
+MPS_LOGO.EXE	0146:0ECD	mps_logo_free_buffer	63	1		unread	
+MPS_LOGO.EXE	0146:0D46	mps_logo_release_buffer	44	1		unread	
+MPS_LOGO.EXE	0146:0374	mps_logo_open_stream	42	1		unread	
+MPS_LOGO.EXE	0146:03A0	mps_logo_call_with_zero	21	21		unread	
+MPS_LOGO.EXE	0146:0ADC	mps_logo_string_lookup	43	1		unread	
+DSWAP.EXE	0000:0B56	dswap_pic_rle	118	1		unread	
+PLAYER.EXE	0000:1EE2	player_format_write	30	1		unread	
+PLAYER.EXE	0000:1F00	player_format_pad	28	1		unread	
+MPS_LOGO.EXE	0146:144A	mps_logo_format_write	30	1		unread	
+MPS_LOGO.EXE	0146:1468	mps_logo_format_pad	34	1		unread	
+PLAYER.EXE	0000:1E9C	player_format_next_ptr	29	1		unread	
+PLAYER.EXE	0000:29B7	sm3_retrace_timer	47	54		unread	
+SETUP.EXE	0000:11AF	sm3_retrace_timer	47	54		unread	
+PLAYER.EXE	0000:0DB0	player_screen_off	26	1		unread	
+PLAYER.EXE	0000:0DCA	player_screen_on	26	1		unread	
+PLAYER.EXE	0000:0DE4	player_dac_in_retrace	40	45		unread	
+PLAYER.EXE	0000:0F1A	player_joystick_button	25	21		unread	
+SETUP.EXE	0237:005C	setup_joystick_read	71	49		unread	
+SETUP.EXE	0237:0115	setup_settings_out	18	1		unread	
+PLAYER.EXE	0000:0E65	player_fade_step	125	59		unread	
+PLAYER.EXE	0000:0EE3	player_fade_frame	53	53		unread	
+PLAYER.EXE	0000:0E0C	player_fade_start	89	53		unread	
+PLAYER.EXE	0000:144C	player_strchr	42	44		unread	
+MPS_LOGO.EXE	0146:0650	mps_logo_strcmp	43	43		unread	
+MPS_LOGO.EXE	0045:000E	mps_logo_normalise	44	28		unread	
+MPS_LOGO.EXE	0045:0062	mps_logo_bios_ticks	43	22		unread	
+MPS_LOGO.EXE	0045:008E	mps_logo_strcpy_far	46	34		unread	
+MPS_LOGO.EXE	006D:05A2	mps_logo_close_handle	27	25		unread	
+VGAME.EXE	0000:EE8E	vgame_dos_freemem	13	1		unread	
+VGAME.EXE	0000:F5A2	vgame_dos_unlink	13	1		unread	
+PLAYER.EXE	0000:14E0	player_dos_freemem	13	1		unread	
+MPS_LOGO.EXE	0146:0748	mps_logo_dos_freemem	13	1		unread	
+MPS_LOGO.EXE	0146:17A2	mps_logo_dos_unlink	13	1		unread	
+VGAME.EXE	0000:EE52	vgame_dos_allocmem	24	1		unread	
+PLAYER.EXE	0000:14A0	player_dos_allocmem	24	1		unread	
+MPS_LOGO.EXE	0146:070C	mps_logo_dos_allocmem	24	1		unread	
+VGAME.EXE	0000:FA70	vgame_heap_resize	80	1		unread	
+PLAYER.EXE	0000:2466	player_heap_resize	80	1		unread	
+MPS_LOGO.EXE	0146:1C40	mps_logo_heap_resize	80	1		unread	
+DSWAP.EXE	0000:214C	dswap_heap_resize	80	1		unread	
+SETUP.EXE	0000:1CD6	setup_heap_resize	80	1		unread	
+VGAME.EXE	0000:F9E4	vgame_heap_grow	140	1		unread	
+PLAYER.EXE	0000:23DA	player_heap_grow	140	1		unread	
+MPS_LOGO.EXE	0146:1BB4	mps_logo_heap_grow	140	1		unread	
+DSWAP.EXE	0000:20C0	dswap_heap_grow	140	1		unread	
+SETUP.EXE	0000:1C4A	setup_heap_grow	140	1		unread	
+VGAME.EXE	0000:F3DE	vgame_lseek	122	1		unread	
+PLAYER.EXE	0000:2304	player_lseek	122	1		unread	
+MPS_LOGO.EXE	0146:181A	mps_logo_lseek	122	1		unread	
+DSWAP.EXE	0000:0F7E	dswap_lseek	122	1		unread	
+VGAME.EXE	0000:F3BE	vgame_close	32	1		unread	
+MPS_LOGO.EXE	0146:14F0	mps_logo_close	32	1		unread	
+VGAME.EXE	0000:E8F7	vgame_restore_vectors	45	1		unread	
+PLAYER.EXE	0000:12CF	player_restore_vectors	45	1		unread	
+MPS_LOGO.EXE	0146:0256	mps_logo_restore_vectors	45	1		unread	
+DSWAP.EXE	0000:0EB7	dswap_restore_vectors	45	1		unread	
+SETUP.EXE	0000:174F	setup_restore_vectors	45	1		unread	
+VGAME.EXE	0000:EBC4	vgame_kbhit	33	1		unread	
+PLAYER.EXE	0000:1380	player_kbhit	33	1		unread	
+VGAME.EXE	0000:EBEA	vgame_getch	40	1		unread	
+PLAYER.EXE	0000:13A6	player_getch	40	1		unread	
+VGAME.EXE	0000:EE6A	vgame_bioskey	36	1		unread	
+MPS_LOGO.EXE	0146:0724	mps_logo_bioskey	36	1		unread	
+VGAME.EXE	0000:EB9E	vgame_itoa	27	1		unread	
+VGAME.EXE	0000:EBBA	vgame_ltoa	10	1		unread	
+PLAYER.EXE	0000:135A	player_itoa	27	1		unread	
+PLAYER.EXE	0000:1376	player_ltoa	10	1		unread	
+MPS_LOGO.EXE	0146:173A	mps_logo_itoa	27	1		unread	
+VGAME.EXE	0000:F908	vgame_stack_avail	18	1		unread	
+PLAYER.EXE	0000:237E	player_stack_avail	18	1		unread	
+DSWAP.EXE	0000:2064	dswap_stack_avail	58	1		unread	
+VGAME.EXE	0000:F85F	vgame_write_flush	140	1		unread	
+PLAYER.EXE	0000:219D	player_write_flush	140	1		unread	
+MPS_LOGO.EXE	0146:16AE	mps_logo_write_flush	140	1		unread	
+DSWAP.EXE	0000:1FD3	dswap_write_flush	140	1		unread	
+VGAME.EXE	0000:F7AE	vgame_write	177	1		unread	
+PLAYER.EXE	0000:20EC	player_write	177	1		unread	
+DSWAP.EXE	0000:1F22	dswap_write	177	1		unread	
+DSWAP.EXE	0000:0AAB	dswap_pic_row	42	1		unread	
+SETUP.EXE	0237:002C	setup_stick_centre	14	1		unread	
+SETUP.EXE	0237:004D	setup_stick_read	15	1		unread	
+VGAME.EXE	0000:E876	vgame_exit	103	1		unread	
+PLAYER.EXE	0000:124E	player_exit	7	1		unread	
+PLAYER.EXE	0000:125D	player_cexit	10	1		unread	
+PLAYER.EXE	0000:1267	player_c_exit	104	1		unread	
+DSWAP.EXE	0000:0E36	dswap_exit	103	1		unread	
+DSWAP.EXE	0000:0E45	p2fv_dswap_cexit		1		unread	
+DSWAP.EXE	0000:0E4F	p2fv_dswap_c_exit		1		unread	
+SETUP.EXE	0000:16CE	setup_exit	103	1		unread	
+VGAME.EXE	0000:FE40	vgame_far_to_fe50	4	10		unread	
+VGAME.EXE	0000:E7A8	vgame_cinit	206	1		unread	
+PLAYER.EXE	0000:1180	player_cinit	206	1		unread	
+DSWAP.EXE	0000:0D68	dswap_cinit	206	1		unread	
+SETUP.EXE	0000:1600	setup_cinit	206	1		unread	
+VGAME.EXE	11ED:00AE	vgame_pic_rle	118	1		unread	
+VGAME.EXE	11ED:0127	vgame_pic_lzw	176	1		unread	
+END.EXE	0000:48AA	end_pic_rle	118	1		unread	
+END.EXE	0000:4923	end_pic_lzw	175	1		unread	
+VGAME.EXE	0000:1007	vgame_scene_cell_obstacle	417	186		unread	
+VGAME.EXE	0000:D3F9	vgame_sound_request	38	34		unread	
+VGAME.EXE	0000:D87C	vgame_scene_finish_walk	51	26		unread	
+VGAME.EXE	0000:66F8	vgame_ai_activate	325	133		unread	
+VGAME.EXE	0000:72D8	vgame_ai_destroy	240	106		unread	
+VGAME.EXE	0000:73C8	vgame_target_damage	460	233		unread	
+START.EXE	0000:8D71	start_timer_resync	50	5		unread	
+END.EXE	0000:4C55	end_timer_resync	50	5		unread	
+PLAYER.EXE	026B:0073	player_timer_rate	24	17		unread	
+PLAYER.EXE	026B:008B	player_timer_rate_one	18	12		unread	
+VGAME.EXE	0FB2:0000	vgame_sky_low_detail_far	18	20		unread	
+SETUP.EXE	0000:1276	setup_strcpy_far_src		36		unread	
+SETUP.EXE	0000:1291	setup_strlen		28		unread	
+SETUP.EXE	0000:12AD	setup_strcat		53		unread	
+SETUP.EXE	0000:12F8	setup_memset		21		unread	
+SETUP.EXE	0000:130C	setup_memset_far		24		unread	
+SETUP.EXE	0000:1322	setup_memcpy_loop		38		unread	
+SETUP.EXE	0000:1340	setup_memcpy_far_src		30		unread	
+END.EXE	0000:4AF5	end_zero_words		1		unread	
+END.EXE	0000:4B26	end_copy_words		1		unread	
+END.EXE	0000:4B40	end_zero_bytes		1		unread	
+END.EXE	0000:4B5A	end_fill_words		1		unread	
+START.EXE	0000:8B55	start_zero_words		1		unread	
+START.EXE	0000:8B86	start_copy_words		1		unread	
+START.EXE	0000:8BA0	start_zero_bytes2		1		unread	
+START.EXE	0000:8BBA	start_fill_words		1		unread	
+START.EXE	0000:8BD2	start_memcpy_far_words		28		unread	
+VGAME.EXE	1452:0190	vgame_hypot2d		55		unread	
+VGAME.EXE	1452:01E2	vgame_hypot3d		43		unread	
+VGAME.EXE	1452:0544	vgame_q15_mul_cwd		17		unread	
+VGAME.EXE	1452:0556	vgame_muldiv_safe		50		unread	
+VGAME.EXE	1452:0591	vgame_div32_clamped		43		unread	
+VGAME.EXE	1452:05C8	vgame_imul16		13		unread	
+VGAME.EXE	1452:05D3	vgame_rotation_from_angles_alt		79		unread	
+SETUP.EXE	0000:0C75	setup_int_set_ac8_ff		4		unread	
+SETUP.EXE	0000:101F	setup_timer_rate		19		unread	
+SETUP.EXE	0000:1037	setup_timer_rate_one		12		unread	
+SETUP.EXE	0000:135C	setup_memcmp_words_byte_step		43		unread	
+SETUP.EXE	0000:13EC	setup_itoa		143		unread	
+SETUP.EXE	0000:179E	setup_srand		14		unread	
+SETUP.EXE	0000:194E	setup_ldiv_assign		25		unread	
+SETUP.EXE	0237:0127	setup_copy_14_words_to_df4		25		unread	
+VGAME.EXE	0000:1BB3	vgame_int_set_2624_ff		4		unread	
+VGAME.EXE	0000:5737	vgame_ai_engage_target		130	2026-12-22	read, second look due	detection pass; see detection-audit.md
+VGAME.EXE	0FB2:02B4	vgame_span_fill_solid		4		unread	
+VGAME.EXE	104E:0016	vgame_104e_fixmul		14		unread	
+VGAME.EXE	104E:0025	vgame_104e_div256_clamped		46		unread	
+VGAME.EXE	104E:0057	vgame_104e_muldiv		19		unread	
+VGAME.EXE	1058:0C60	vgame_hex4_xlat_2957		27		unread	
+VGAME.EXE	11D8:007F	vgame_11d8_pic_blit_a		1		unread	
+VGAME.EXE	11D8:00EA	vgame_11d8_pic_blit_b		1		unread	
+DSWAP.EXE	0000:1440	dswap_flsbuf	224	1		unread	
+PLAYER.EXE	0000:200C	player_flsbuf	84	1		unread	
+END.EXE	0000:4A71	end_span_fill_solid		4		unread	
+START.EXE	0000:8AD1	start_span_fill_solid		4		unread	
+DSWAP.EXE	0000:13B5	dswap_nmsg_write	66	1		unread	
+SETUP.EXE	0000:1BED	setup_nmsg_write	53	1		unread	
+VGAME.EXE	0000:F097	vgame_nmsg_write	87	1		unread	
+END.EXE	0000:10C1	end_create_write_close_far		38		unread	
+END.EXE	0000:5C6C	end_write	177	1		unread	
+END.EXE	0000:5D1D	end_write_flush	140	1		unread	
+END.EXE	0000:5DE1	end_nmalloc		1		unread	
+END.EXE	0000:5E0A	heap_search	41	117		unread	
+MPS_LOGO.EXE	0146:0C62	mps_logo_flsbuf	227	1		unread	
+ASOUND.117	01B6:017A	asound_117_detect_sound_card_ok		17		unread	
+ASOUND.117	01B6:096D	asound_117_speech_1f40_stub		14		unread	
+ASOUND.117	01B6:097F	asound_117_speech_097f_stub		12		unread	
+ASOUND.117	01B6:0998	asound_117_speech_1f40_stub		14		unread	
+ASOUND.117	01B6:09A1	asound_117_speech_1f40_stub		14		unread	
+NSOUND.117	0006:000E	nsound_117_return_zero_0000e		9		unread	
+ASOUND.117	01B6:02E6	asound_117_shadow_merge_then_write		21		unread	
+ASOUND.117	01B6:02F6	asound_117_shadow_merge_then_write		21		unread	
+ASOUND.117	01B6:033E	asound_117_adlib_write_register_slow_dx_entry		12		unread	
+ASOUND.117	01B6:0320	asound_117_adlib_read_register_status		41		unread	
+ASOUND.117	01B6:063A	asound_117_command_data_to_record_thunk		10		unread	
+ASOUND.117	01B6:08C5	asound_117_command_data_to_record_thunk		10		unread	
+ASOUND.117	01B6:0976	asound_117_speech_1f40_stub		14		unread	
+ASOUND.117	01B6:0761	asound_117_store_cx_in_seven_records		11		unread	
+ASOUND.117	01B6:0782	asound_117_save_noise_state_and_write_levels		32		unread	
+ASOUND.117	01B6:07C7	asound_117_restore_noise_state_and_write_levels		39		unread	
+ASOUND.117	01B6:09F2	asound_117_cmd_09f2		42		unread	
+ASOUND.117	01B6:0B00	st4_near_ret_only		8		unread	
+ASOUND.LOG	0000:00C0	st4_near_ret_only		8		unread	
+ASOUND.LOG	0000:00FE	asound_log_pit_calibrate		46		unread	
+ASOUND.LOG	0000:05D1	asound_log_cmd_05d1		8		unread	
+ISOUND.117	019C:06EF	isound_117_word_effect_0443		13		unread	
+ISOUND.117	019C:070B	isound_117_word_effect_0443		13		unread	
+ISOUND.117	019C:0720	isound_117_word_effect_0443		13		unread	
+ISOUND.117	019C:072E	isound_117_word_effect_0443		13		unread	
+ASOUND.LOG	0000:0559	asound_log_set_record_cadence_0559		5		unread	
+RSOUND.LOG	0000:0458	rsound_log_set_record_volume_0458		5		unread	
+ASOUND.LOG	0000:0754	asound_log_set_voice_frequency_0754		67		unread	
+ASOUND.LOG	0000:04AE	asound_log_install_timer_prefix_04ae		29		unread	
+ASOUND.LOG	0000:04D9	asound_log_install_timer_reload_04d9		18		unread	
+ASOUND.LOG	0000:04E2	asound_log_install_timer_restore_and_enable_04e2		12		unread	
+ASOUND.LOG	0000:04E4	st4_near_ret_only		8		unread	
+ISOUND.LOG	0000:0141	isound_log_reset_sequence_0141		14		unread	
+ISOUND.LOG	0000:0138	isound_log_driver_init_138		14		unread	
+ISOUND.LOG	0000:0573	st4_pop_ax_iret		9		unread	
+ISOUND.LOG	0000:0581	isound_log_timer_isr_fast		45		unread	
+ISOUND.LOG	0000:059C	st4_pop_ax_iret		9		unread	
+ISOUND.LOG	0000:05DA	st4_sti_only		9		unread	
+ISOUND.LOG	0000:066B	st4_sti_only		9		unread	
+RSOUND.117	023E:0AFA	st4_sub_bx_dx_pop_cx_ret		10		unread	
+RSOUND.117	023E:0D3A	st4_near_ret_only		8		unread	
+RSOUND.LOG	0000:00DF	rsound_log_uninstall_pit_lo		13		unread	
+RSOUND.LOG	0000:00E5	rsound_log_uninstall_pit_hi		13		unread	
+RSOUND.LOG	0000:00EB	rsound_log_uninstall_finish_sti		17		unread	
+RSOUND.LOG	0000:00FC	st4_near_ret_only		8		unread	
+RSOUND.LOG	0000:0129	st4_sub_bx_dx_pop_cx_ret		10		unread	
+RSOUND.LOG	0000:03D8	st4_near_ret_only		8		unread	
+DSWAP.EXE	0000:078E	st4_int21_only		13		unread	
+END.EXE	0000:4393	end_dac_wait_prefix	51	1		unread	
+END.EXE	0000:4399	end_dac_wait_loop		1		unread	
+END.EXE	0000:43A0	end_dac_upload_loop		1		unread	
+END.EXE	0000:4D50	st4_near_ret_only		8		unread	
+END.EXE	0000:4DD1	st4_near_ret_only		8		unread	
+END.EXE	0000:5005	st4_int21_only		13		unread	
+END.EXE	0000:580C	end_call_or_di_jne	25	1		unread	
+END.EXE	0000:5B4E	st4_pop_cx_fallthrough	23	9		unread	
+MPS_LOGO.EXE	0006:0387	st4_pop_es_di_si_bp_retf		13		unread	
+MPS_LOGO.EXE	0006:03DD	st4_pop_es_di_si_bp_retf		13		unread	
+MPS_LOGO.EXE	00DA:043B	st4_int21_only		13		unread	
+MPS_LOGO.EXE	0146:0250	st4_int21_only		13		unread	
+PLAYER.EXE	0000:0E06	player_set_13d2_pop_si_ret		10		unread	
+PLAYER.EXE	0000:114E	player_init_114e		12		unread	
+PLAYER.EXE	0000:1AD4	player_fmt_lit_arm		17		unread	
+PLAYER.EXE	0000:1ADF	player_fmt_neg_arm		15		unread	
+PLAYER.EXE	026B:01B7	player_timer_isr_body		75		unread	
+PLAYER.EXE	026B:01F4	player_timer_isr_iret		21		unread	
+PLAYER.EXE	026B:0231	player_retrace_poll_tail		1		unread	
+PLAYER.EXE	026B:0271	st4_near_ret_only		8		unread	
+PLAYER.EXE	026B:0335	st4_near_ret_only		8		unread	
+SETUP.EXE	0000:10D3	setup_retrace_poll_tail		1		unread	
+SETUP.EXE	0000:10E6	setup_timer_cmp_branch		10		unread	
+SETUP.EXE	0000:10F8	setup_pit_ctrl_wake		13		unread	
+SETUP.EXE	0000:10FC	setup_pit_reload_wake		17		unread	
+SETUP.EXE	0000:1108	setup_timer_count_sti		19		unread	
+SETUP.EXE	0000:1119	st4_near_ret_only		8		unread	
+SETUP.EXE	0000:11AE	st4_near_ret_only		8		unread	
+SETUP.EXE	0000:11DD	st4_near_ret_only		8		unread	
+START.EXE	0000:8427	start_dac_wait_prefix	51	1		unread	
+START.EXE	0000:842D	start_dac_wait_loop		1		unread	
+START.EXE	0000:8434	start_dac_upload_loop		1		unread	
+START.EXE	0000:8E6C	st4_near_ret_only		8		unread	
+START.EXE	0000:8EDB	st4_near_ret_only		8		unread	
+START.EXE	0000:910F	st4_int21_only		13		unread	
+START.EXE	0000:9D62	start_call_a188_jmp		12		unread	
+START.EXE	0000:9E9A	start_call_or_di_jne	25	1		unread	
+START.EXE	0000:A4C6	st4_pop_cx_fallthrough	23	9		unread	
+VGAME.EXE	0000:01B9	vgame_lcall_1039_jmp	8	16		unread	
+VGAME.EXE	0000:1D87	st4_near_ret_only		8		unread	
+VGAME.EXE	0000:1E71	st4_near_ret_only		8		unread	
+VGAME.EXE	0000:7590	st4_pop_si_di_leave_ret		12		unread	
+VGAME.EXE	1132:0050	st4_pop_ds_retf		9		unread	
+VGAME.EXE	1132:006A	st4_pop_ds_retf		9		unread	
+VGAME.EXE	120A:0981	vgame_idiv_cx_iret		25		unread	
+VGAME.EXE	1377:004C	vgame_1377_dispatch_thunk	9	26		unread	
+VGAME.EXE	1377:0055	vgame_1377_dispatch_thunk	9	26		unread	
+VGAME.EXE	1377:005E	vgame_1377_dispatch_thunk	58	26		unread	
+VGAME.EXE	14C2:00D8	st4_pop_di_bp_retf		10		unread	
+VGAME.EXE	0000:E8F3	vgame_exit_return		7		unread	
+VGAME.EXE	1E42:021E	vgame_observed_far_jump_thunk		6		unread	
+VGAME.EXE	1E42:0228	vgame_observed_far_jump_thunk		6		unread	
+VGAME.EXE	1E42:022D	vgame_observed_far_jump_thunk		6		unread	
+VGAME.EXE	1E42:02EB	dswap_patched_far_jump_thunk	0	12		unread	
+VGAME.EXE	1E42:02DC	dswap_patched_far_jump_thunk	0	12		unread	
+VGAME.EXE	1E42:02E1	dswap_patched_far_jump_thunk	0	12		unread	
+VGAME.EXE	1E42:0313	dswap_patched_far_jump_thunk	0	12		unread	
+VGAME.EXE	1E42:031D	dswap_patched_far_jump_thunk	0	12		unread	
+VGAME.EXE	1E42:0322	dswap_patched_far_jump_thunk	0	12		unread	
+F117.COM	0000:04E3	st4_int21_only		13		unread	
+END.EXE	0000:0273	st4_push_bp_mov_bp_sp_fallthrough		10		unread	
+END.EXE	0000:1039	st4_push_bp_fallthrough		9		unread	
+END.EXE	0000:1061	st4_push_bp_fallthrough		9		unread	
+END.EXE	0000:1089	st4_push_bp_mov_bp_sp_fallthrough		10		unread	
+END.EXE	0000:14CE	st4_push_bp_fallthrough		9		unread	
+END.EXE	0000:4181	st4_push_bp_fallthrough		9		unread	
+END.EXE	0000:4F91	st4_push_bp_fallthrough		9		unread	
+END.EXE	0000:5DAE	st4_pop_cx_fallthrough	18	9		unread	
+END.EXE	0000:5E31	st4_nop_fallthrough	85	8		unread	
+END.EXE	0000:441C	st4_near_ret_only		8		unread	
+END.EXE	0000:5E08	st4_near_ret_only		8		unread	
+END.EXE	0000:5F62	st4_near_ret_only		8		unread	
+END.EXE	0000:5009	st4_pop_bp_ret		9		unread	
+END.EXE	0000:5DAA	st4_jmp_rel16_only	3	15		unread	
+END.EXE	0000:5EC8	st4_jmp_rel16_only		15		unread	
+END.EXE	0000:29D7	st4_jmp_rel16_only		15		unread	
+END.EXE	0000:53FA	end_r6002_stub		9		unread	
+END.EXE	0000:54C0	end_dosmaperror_share		9		unread	
+END.EXE	0000:5B5F	end_arm_05b5f		10		unread	
+END.EXE	0000:5F6C	end_last_block_wrap		9		unread	
+END.EXE	0000:4C80	end_timer_resync_timeout		9		unread	
+END.EXE	0000:4597	end_ctrl_break_isr	15	19		unread	
+END.EXE	0000:2B8C	end_promote_rank5_gate_field36_is_99		9		unread	
+END.EXE	0000:3699	end_debrief_msg_mov_bp2_jmp	7	10		unread	
+END.EXE	0000:36A0	end_debrief_msg_mov_bp2_jmp	7	10		unread	
+END.EXE	0000:36A7	end_debrief_msg_mov_bp2_jmp	7	10		unread	
+END.EXE	0000:36AE	end_debrief_msg_mov_bp2_jmp	7	10		unread	
+END.EXE	0000:36B5	end_debrief_msg_mov_bp2_jmp	7	10		unread	
+END.EXE	0000:24D1	end_awards_ribbon_set		12		unread	
+END.EXE	0000:251C	end_awards_ribbon_set		12		unread	
+END.EXE	0000:25AF	end_award6_score_over_1200_arm		13		unread	
+END.EXE	0000:40CD	end_dos_fail_41e5		10		unread	
+END.EXE	0000:40F8	end_dos_fail_41e5		10		unread	
+END.EXE	0000:4126	end_dos_fail_41e5		10		unread	
+END.EXE	0000:41B9	end_dos_fail_41e5		10		unread	
+END.EXE	0000:5D3E	end_write_flush_lahf_add_sp		11		unread	
+END.EXE	0000:5813	end_arm_05813		20		unread	
+END.EXE	0000:5534	end_flsbuf_device_test		9		unread	
+END.EXE	0000:5EA9	end_heap_grow_fallback_05ea9		11		unread	
+END.EXE	0000:5EE7	end_heap_grow_retry_05ee7		16		unread	
+END.EXE	0000:40AF	end_dos_create_ok_040af		15		unread	
+END.EXE	0000:41C2	end_dos_write_ok_041c2		14		unread	
+END.EXE	0000:4404	end_joystick_timeout_arm		14		unread	
+END.EXE	0000:440D	end_joystick_store_result_0440d		17		unread	
+END.EXE	0000:1C87	end_push_7214_721d_01c87		16		unread	
+END.EXE	0000:202A	end_call_3f44_0202a		18		unread	
+END.EXE	0000:2032	end_fn_02032		34		unread	
+END.EXE	0000:398F	end_draw_item_by_field20_0398f	65	43		unread	
+END.EXE	0000:3A14	end_closing_remark_03a14		22		unread	
+END.EXE	0000:3A44	end_closing_remark_03a44		9		unread	
+END.EXE	0000:3A52	end_closing_remark_03a52		18		unread	
+END.EXE	0000:3A78	end_closing_remark_03a78		13		unread	
+END.EXE	0000:3A8E	end_closing_remark_03a8e		15		unread	
+END.EXE	0000:3ACC	end_closing_remark_03acc		9		unread	
+END.EXE	0000:4066	end_dos_create_04066		49		unread	
+END.EXE	0000:4199	end_dos_write_04199		25		unread	
+END.EXE	0000:43C6	end_joystick_read_both	15	28		unread	
+END.EXE	0000:460E	end_free_block_0460e		10		unread	
+END.EXE	0000:461E	end_free_block_0461e		13		unread	
+END.EXE	0000:4626	end_free_block_04626		13		unread	
+END.EXE	0000:4630	end_free_block_04630		24		unread	
+END.EXE	0000:4640	p2ff_end_dos_exit_04640		10		unread	
+END.EXE	0000:4E8A	end_int0_handler_04e8a	51	18		unread	
+END.EXE	0000:4EAA	end_int0_call_533c_04eaa		16		unread	
+END.EXE	0000:4F93	end_fn_04f93	6	12		unread	
+END.EXE	0000:4FA3	end_fn_04fa3		12		unread	
+END.EXE	0000:55DB	end_stbuf_std_055db		51		unread	
+END.EXE	0000:56ED	end_printf_flag_width_056ed		109		unread	
+END.EXE	0000:5721	end_printf_flag_width_056ed		109		unread	
+END.EXE	0000:574D	end_printf_flag_width_056ed		109		unread	
+END.EXE	0000:5755	end_printf_flag_width_056ed		109		unread	
+END.EXE	0000:577E	end_printf_flag_width_056ed		109		unread	
+END.EXE	0000:5F12	end_heap_dos_resize_05f12	80	80		unread	
+START.EXE	0000:0446	start_pop_di_ret_00446		9		unread	
+START.EXE	0000:0EE7	start_add_bp18_00ee7		9		unread	
+START.EXE	0000:3548	start_fn_03548		33		unread	
+START.EXE	0000:3E65	start_call_76d1_03e65		18		unread	
+START.EXE	0000:3E6D	start_fn_03e6d		34		unread	
+START.EXE	0000:407E	start_result_switch_0407e		44		unread	
+START.EXE	0000:4099	start_result_switch_0407e		44		unread	
+START.EXE	0000:585C	start_fn_0585c		32		unread	
+START.EXE	0000:7E04	start_terrain_bad_magic_07e04		17		unread	
+START.EXE	0000:7F47	start_jmp_7ea1_07f47		8		unread	
+START.EXE	0000:809D	start_dos_open_errors_0809d		27		unread	
+START.EXE	0000:80CC	start_dos_create_080cc		68		unread	
+START.EXE	0000:81C6	start_read_block_512_081c6		29		unread	
+START.EXE	0000:81E7	start_set_pic_handle_081e7		28		unread	
+START.EXE	0000:81FF	start_dos_write_far_081ff		30		unread	
+START.EXE	0000:8228	start_epilogue_08228		14		unread	
+START.EXE	0000:8254	start_fatal_print_cl_08254		14		unread	
+START.EXE	0000:8352	start_vga_set_pal_08352		17		unread	
+START.EXE	0000:8425	start_pop_si_ret_08425		9		unread	
+START.EXE	0000:845A	start_joystick_read_both_0845a	15	28		unread	
+START.EXE	0000:8498	start_joystick_timeout_08498		13		unread	
+START.EXE	0000:84A1	start_joystick_store_084a1		17		unread	
+START.EXE	0000:84B0	start_ret_084b0		8		unread	
+START.EXE	0000:85F8	start_ctrl_break_085f8		4		unread	
+START.EXE	0000:8667	start_free_block_08667		16		unread	
+START.EXE	0000:867F	start_free_block_0867f		21		unread	
+START.EXE	0000:8691	start_free_block_08691		24		unread	
+START.EXE	0000:86A1	start_dos_exit_086a1		10		unread	
+START.EXE	0000:86A8	start_scanline_pass		117		unread	
+START.EXE	0000:871A	start_scanline_pass		117		unread	
+START.EXE	0000:87F6	start_scanline_pass		117		unread	
+START.EXE	0000:8C2B	start_fixmul_q15_08c2b		15		unread	
+START.EXE	0000:8C3A	start_fixdiv_sat_08c3a		55		unread	
+START.EXE	0000:8C6C	start_cos_lookup_08c6c		19		unread	
+START.EXE	0000:8D9C	start_timer_resync_08d9c		9		unread	
+START.EXE	0000:9113	start_pop_bp_ret_09113		9		unread	
+START.EXE	0000:93EC	start_fwrite_arms_093ec		16		unread	
+START.EXE	0000:940E	start_fwrite_arms_093ec		16		unread	
+START.EXE	0000:9820	start_rterror_code2_09820		9		unread	
+START.EXE	0000:98E6	start_dosmaperr_share_098e6		9		unread	
+START.EXE	0000:99EE	start_flsbuf_device_099ee		9		unread	
+START.EXE	0000:9BA5	start_stbuf_std_09ba5		51		unread	
+START.EXE	0000:9D7B	start_printf_spec_09d7b		109		unread	
+START.EXE	0000:9DAF	start_printf_spec_09d7b		109		unread	
+START.EXE	0000:9DDB	start_printf_spec_09d7b		109		unread	
+START.EXE	0000:9DE3	start_printf_spec_09d7b		109		unread	
+START.EXE	0000:9E0C	start_printf_spec_09d7b		109		unread	
+START.EXE	0000:9EA1	start_arm_09ea1		17		unread	
+START.EXE	0000:A4D7	start_arm_0a4d7		10		unread	
+START.EXE	0000:A897	start_heap_retry_0a897		9		unread	
+START.EXE	0000:A8FA	start_dos_4a_0a8fa		10		unread	
+PLAYER.EXE	0000:0560	player_isr_00560		26		unread	
+PLAYER.EXE	0000:057B	player_isr_tail_0057b	8	15		unread	
+PLAYER.EXE	0000:0908	player_textbuf_reset_00908		9		unread	
+PLAYER.EXE	0000:0910	player_textbuf_putc_00910		16		unread	
+PLAYER.EXE	0000:092A	player_textbuf_puts_0092a		32		unread	
+PLAYER.EXE	0000:0954	player_textbuf_pad_00954		42		unread	
+PLAYER.EXE	0000:0984	player_textbuf_put_num_00984		49		unread	
+PLAYER.EXE	0000:09B8	player_textbuf_put_num_00984		49		unread	
+PLAYER.EXE	0000:09EE	player_textbuf_put_dec_009ee		59		unread	
+PLAYER.EXE	0000:0A20	player_format_status_00a20		108		unread	
+PLAYER.EXE	0000:0D5F	player_pal_gray_00d5f		72		unread	
+PLAYER.EXE	0000:0DAA	p2ff_player_pal_gray_tail_00daa		13		unread	
+PLAYER.EXE	0000:0F0C	player_fade_loop_00f0c		17		unread	
+PLAYER.EXE	0000:0FC5	player_free_block_00fc5		16		unread	
+PLAYER.EXE	0000:0FDD	player_free_block_00fdd		13		unread	
+PLAYER.EXE	0000:0FE5	player_free_block_00fe5		13		unread	
+PLAYER.EXE	0000:0FEF	player_free_block_00fef		14		unread	
+PLAYER.EXE	0000:0FFF	player_dos_exit_00fff		10		unread	
+PLAYER.EXE	0000:116E	player_call_ind_0116e		16		unread	
+PLAYER.EXE	0000:11C0	player_arm_011c0		10		unread	
+PLAYER.EXE	0000:1200	player_hex_decode_01200		37		unread	
+PLAYER.EXE	0000:128E	player_call_ds_ind		16		unread	
+PLAYER.EXE	0000:12B7	player_arm_012b7		9		unread	
+PLAYER.EXE	0000:14EE	player_ldiv_head_014ee		38		unread	
+PLAYER.EXE	0000:1588	player_lmul_head_01588		34		unread	
+PLAYER.EXE	0000:15DA	player_fail_msg_015da		9		unread	
+PLAYER.EXE	0000:18AC	player_dosmaperr_018ac		9		unread	
+PLAYER.EXE	0000:1AF3	player_printf_spec_01af3		100		unread	
+PLAYER.EXE	0000:1B27	player_printf_spec_01af3		100		unread	
+PLAYER.EXE	0000:1B53	player_printf_spec_01af3		100		unread	
+PLAYER.EXE	0000:1B5B	player_printf_spec_01af3		100		unread	
+PLAYER.EXE	0000:1B84	player_printf_spec_01af3		100		unread	
+PLAYER.EXE	0000:1F8E	player_ltoa_neg_01f8e		13		unread	
+PLAYER.EXE	0000:2006	player_alloc_fail_02006		9		unread	
+PLAYER.EXE	0000:210A	player_call_ds_ind		16		unread	
+PLAYER.EXE	0000:2197	player_arm_02197		14		unread	
+PLAYER.EXE	0000:21BE	player_write_flush_021be		44		unread	
+PLAYER.EXE	0000:220A	player_arm_0220a		9		unread	
+PLAYER.EXE	0000:2212	player_arm_02212		26		unread	
+PLAYER.EXE	0000:224B	player_raise_sigint_0224b		13		unread	
+PLAYER.EXE	0000:241C	player_heap_retry_0241c		19		unread	
+PLAYER.EXE	0000:243B	player_heap_retry_0241c		19		unread	
+PLAYER.EXE	0000:24C0	player_heap_si_024c0		9		unread	
+PLAYER.EXE	0000:24DE	player_signal_set_024de		127		unread	
+PLAYER.EXE	0000:25A2	player_int23_handler_025a2		1		unread	
+PLAYER.EXE	0000:25C7	player_signal_stub_025c7		36		unread	
+PLAYER.EXE	0000:25F1	player_signal_stub_025f1		44		unread	
+PLAYER.EXE	0000:261D	player_signal_retf_0261d		8		unread	
+PLAYER.EXE	0000:261E	player_signal_ljmp_0261e		9		unread	
+PLAYER.EXE	0000:2623	player_signal_dispatch_02623		37		unread	
+PLAYER.EXE	0000:28EC	player_timer_resync_028ec		9		unread	
+SETUP.EXE	0000:0A67	setup_fn_00a67		22		unread	
+SETUP.EXE	0000:0A70	setup_random_range_00a70		38		unread	
+SETUP.EXE	0000:0C1E	setup_arm_00c1e		10		unread	
+SETUP.EXE	0000:0B9D	p2fs_setup_dos_exit_00b9d		10		unread	
+SETUP.EXE	01E1:0000	setup_bootstrap_pass		44		unread	
+SETUP.EXE	01E1:0012	setup_bootstrap_pass		44		unread	
+SETUP.EXE	01E1:003F	setup_media_wrapper_003f		17		unread	
+SETUP.EXE	01E1:0050	p2fs_media_verify_0050		119		unread	
+SETUP.EXE	01E1:0141	p2fs_media_check_disk_0141		81		unread	
+SETUP.EXE	01E1:01C2	p2fs_media_sector_check_01c2		98		unread	
+SETUP.EXE	01E1:022C	p2fs_media_sector_code1_022c		9		unread	
+SETUP.EXE	01E1:024C	p2fs_media_ask_drive_024c		13		unread	
+SETUP.EXE	01E1:0256	p2fs_media_ask_swap_0256		12		unread	
+SETUP.EXE	01E1:025D	p2fs_media_prompt_025d		69		unread	
+SETUP.EXE	01E1:02BB	p2fs_media_print_records_02bb		41		unread	
+SETUP.EXE	01E1:02DA	p2fs_media_crtc_reset_02da		32		unread	
+SETUP.EXE	0000:0D85	setup_fn_00d85		21		unread	
+SETUP.EXE	0000:0DC7	setup_dos_open_create		71		unread	
+SETUP.EXE	0000:0E1E	setup_dos_open_create		71		unread	
+SETUP.EXE	0000:0E75	setup_dos_close_00e75		34		unread	
+SETUP.EXE	0000:0E97	setup_dos_read_near_00e97		38		unread	
+SETUP.EXE	0000:0EC2	setup_dos_read_write_far		44		unread	
+SETUP.EXE	0000:0EF0	setup_copy_sector_00ef0		35		unread	
+SETUP.EXE	0000:0F19	setup_read_sector_00f19		23		unread	
+SETUP.EXE	0000:0F38	setup_pop_ds_ret_00f38		9		unread	
+SETUP.EXE	0000:0F3A	setup_arm_00f3a		28		unread	
+SETUP.EXE	0000:0F52	setup_dos_read_write_far		44		unread	
+SETUP.EXE	0000:0F7B	setup_epilogue_00f7b		14		unread	
+SETUP.EXE	0000:0F83	setup_fatal_error_00f83		51		unread	
+SETUP.EXE	0000:10DE	setup_arm_010de		9		unread	
+SETUP.EXE	0000:10F0	setup_arm_010f0		10		unread	
+SETUP.EXE	0000:11DE	setup_rtc_ticks_011de		13		unread	
+SETUP.EXE	0000:11E6	setup_out_port_011e6		17		unread	
+SETUP.EXE	0000:11F4	setup_strupr_011f4		39		unread	
+SETUP.EXE	0000:1214	setup_strcmp_01214		59		unread	
+SETUP.EXE	0000:12D5	setup_strchr_012d5		39		unread	
+SETUP.EXE	0000:1429	setup_num_to_dec_01429		47		unread	
+SETUP.EXE	0000:1454	setup_num_to_hex4_01454		35		unread	
+SETUP.EXE	0000:149C	setup_bin16_to_str_0149c		35		unread	
+SETUP.EXE	0000:1640	setup_arm_01640		10		unread	
+SETUP.EXE	0000:1680	setup_hex_decode_01680		37		unread	
+SETUP.EXE	0000:170E	setup_call_ec6_0170e		13		unread	
+SETUP.EXE	0000:172B	setup_exit_null_0172b		25		unread	
+SETUP.EXE	0000:1735	setup_exit_null_0172b		25		unread	
+SETUP.EXE	0000:174B	setup_epilogue_0174b		11		unread	
+SETUP.EXE	0000:1E3B	setup_exit_restore_01e3b		18		unread	
+SETUP.EXE	0000:196E	setup_ff_msgbanner_0196e	38	39		unread	
+SETUP.EXE	0000:198E	setup_exit_code2_0198e		9		unread	
+SETUP.EXE	0000:1C40	setup_exit_code2_0198e		9		unread	
+SETUP.EXE	0000:1CAB	setup_heap_retry_01cab		9		unread	
+MPS_LOGO.EXE	0000:0000	mps_logo_0000_0000		27		unread	
+MPS_LOGO.EXE	006D:0000	mps_logo_006d_0000		8		unread	
+MPS_LOGO.EXE	006D:0084	mps_logo_006d_0084	140	1		unread	
+MPS_LOGO.EXE	006D:00DE	mps_logo_006d_00de		1		unread	
+MPS_LOGO.EXE	00DA:000E	mps_logo_00da_000e		40		unread	
+MPS_LOGO.EXE	00DA:0088	mps_logo_overlay_stub_call		9		unread	
+MPS_LOGO.EXE	00DA:00B9	mps_logo_overlay_stub_call		9		unread	
+MPS_LOGO.EXE	00DA:0129	mps_logo_overlay_stub_call		9		unread	
+MPS_LOGO.EXE	00DA:04DA	mps_logo_00da_04da		52		unread	
+MPS_LOGO.EXE	00DA:0523	mps_logo_00da_0523		20		unread	
+MPS_LOGO.EXE	00DA:0533	mps_logo_00da_0533		17		unread	
+MPS_LOGO.EXE	00DA:054A	mps_logo_00da_054a		26		unread	
+MPS_LOGO.EXE	00DA:0570	mps_logo_00da_0570		12		unread	
+MPS_LOGO.EXE	00DA:0577	mps_logo_00da_0577		27		unread	
+MPS_LOGO.EXE	00DA:05A7	mps_logo_00da_05a7		19		unread	
+MPS_LOGO.EXE	00DA:05C1	mps_logo_00da_05c1		28		unread	
+MPS_LOGO.EXE	00DA:0668	mps_logo_00da_0668		15		unread	
+MPS_LOGO.EXE	0146:01DA	mps_logo_0146_01da	106	11		unread	
+MPS_LOGO.EXE	0146:0254	mps_logo_0146_0254		9		unread	
+MPS_LOGO.EXE	0146:02A9	mps_logo_0146_02a9		22		unread	
+MPS_LOGO.EXE	0146:06DC	mps_logo_0146_06dc	47	33		unread	
+MPS_LOGO.EXE	0146:0745	mps_logo_0146_0745		9		unread	
+MPS_LOGO.EXE	0146:0880	mps_logo_0146_0880	40	30		unread	
+MPS_LOGO.EXE	0146:08A2	mps_logo_0146_08a2		9		unread	
+MPS_LOGO.EXE	0146:0B07	mps_logo_0146_0b07	88	54		unread	
+MPS_LOGO.EXE	0146:0B60	mps_logo_0146_0b60		12		unread	
+MPS_LOGO.EXE	0146:0B7C	mps_logo_0146_0b7c		9		unread	
+MPS_LOGO.EXE	0146:0B94	mps_logo_0146_0b94	56	41		unread	
+MPS_LOGO.EXE	0146:105A	mps_logo_0146_105a		34		unread	
+MPS_LOGO.EXE	0146:108E	mps_logo_0146_108e		34		unread	
+MPS_LOGO.EXE	0146:10BA	mps_logo_0146_10ba		9		unread	
+MPS_LOGO.EXE	0146:10C2	mps_logo_0146_10c2		32		unread	
+MPS_LOGO.EXE	0146:10EB	mps_logo_0146_10eb		44		unread	
+MPS_LOGO.EXE	0146:11A7	mps_logo_0146_11a7		22		unread	
+MPS_LOGO.EXE	0146:11BA	mps_logo_0146_11ba		61		unread	
+MPS_LOGO.EXE	0146:121D	mps_logo_0146_121d		121		unread	
+MPS_LOGO.EXE	0146:1220	mps_logo_0146_121d		121		unread	
+MPS_LOGO.EXE	0146:12B5	mps_logo_0146_12b5		105		unread	
+MPS_LOGO.EXE	0146:12B9	mps_logo_0146_12b5		105		unread	
+MPS_LOGO.EXE	0146:12BF	mps_logo_0146_12b5		105		unread	
+MPS_LOGO.EXE	0146:12C5	mps_logo_0146_12b5		105		unread	
+MPS_LOGO.EXE	0146:12E6	mps_logo_0146_12b5		105		unread	
+MPS_LOGO.EXE	0146:134E	mps_logo_0146_134e	20	26		unread	
+MPS_LOGO.EXE	0146:13F7	mps_logo_0146_13f7		16		unread	
+MPS_LOGO.EXE	0146:1484	mps_logo_0146_1484		1		unread	
+MPS_LOGO.EXE	0146:148B	mps_logo_0146_148b		1		unread	
+MPS_LOGO.EXE	0146:16CF	mps_logo_0146_16cf		12		unread	
+MPS_LOGO.EXE	0146:1756	mps_logo_0146_1756	31	27		unread	
+MPS_LOGO.EXE	0146:1A70	mps_logo_0146_1a70		97		unread	
+MPS_LOGO.EXE	0146:1ADC	mps_logo_0146_1adc	115	115		unread	
+MPS_LOGO.EXE	0146:1B4F	mps_logo_0146_1b4f		12		unread	
+MPS_LOGO.EXE	0146:1B57	mps_logo_0146_1b57	13	17		unread	
+MPS_LOGO.EXE	0146:1BF6	mps_logo_0146_1bf6		8		unread	
+MPS_LOGO.EXE	0146:1C15	mps_logo_0146_1c15		15		unread	
+MPS_LOGO.EXE	0146:1C9A	mps_logo_0146_1c9a		9		unread	
+MPS_LOGO.EXE	0146:1CB8	mps_logo_0146_1cb8		123		unread	
+MPS_LOGO.EXE	0146:1D8D	mps_logo_int23_handler_01d8d		1		unread	
+MPS_LOGO.EXE	0146:1DB6	mps_logo_0146_1db6		35		unread	
+MPS_LOGO.EXE	0146:1DE0	mps_logo_0146_1de0		40		unread	
+MPS_LOGO.EXE	0146:1E0C	mps_logo_0146_1e0c		8		unread	
+MPS_LOGO.EXE	0146:1E0D	mps_logo_0146_1e0d		11		unread	
+MPS_LOGO.EXE	0146:1E12	mps_logo_0146_1e12		32		unread	
+DSWAP.EXE	0000:0219	dswap_0000_0219	37	32		unread	
+DSWAP.EXE	0000:030A	dswap_0000_030a		25		unread	
+DSWAP.EXE	0000:031F	dswap_0000_031f		23		unread	
+DSWAP.EXE	0000:033E	dswap_0000_033e		38		unread	
+DSWAP.EXE	0000:0374	dswap_0000_0374		37		unread	
+DSWAP.EXE	0000:03D3	dswap_0000_03d3		1		unread	
+DSWAP.EXE	0000:03FB	dswap_0000_03fb		1		unread	
+DSWAP.EXE	0000:0423	dswap_0000_0423		42		unread	
+DSWAP.EXE	0000:045B	dswap_0000_045b		38		unread	
+DSWAP.EXE	0000:04BF	dswap_0000_04bf	33	34		unread	
+DSWAP.EXE	0000:0563	dswap_0000_0563		18		unread	
+DSWAP.EXE	0000:0572	dswap_0000_0572		39		unread	
+DSWAP.EXE	0000:05F0	dswap_0000_05f0		62		unread	
+DSWAP.EXE	0000:0693	dswap_0000_0693		39		unread	
+DSWAP.EXE	0000:06C1	dswap_0000_06c1		37		unread	
+DSWAP.EXE	0000:070B	dswap_0000_070b		25		unread	
+DSWAP.EXE	0000:0723	dswap_0000_0723		40		unread	
+DSWAP.EXE	0000:08B3	dswap_0000_08b3		1		unread	
+DSWAP.EXE	0000:08C6	dswap_0000_08c6	22	1		unread	
+DSWAP.EXE	0000:0966	dswap_0000_0966		1		unread	
+DSWAP.EXE	0000:09CE	dswap_0000_09ce		1		unread	
+DSWAP.EXE	0000:0A42	dswap_0000_0a42		1		unread	
+DSWAP.EXE	0000:0D46	dswap_0000_0d46		31		unread	
+DSWAP.EXE	0000:0FFC	dswap_0000_0ffc		77		unread	
+DSWAP.EXE	0000:10D8	dswap_0000_10d8		29		unread	
+DSWAP.EXE	0000:1120	dswap_0000_1120	22	21		unread	
+DSWAP.EXE	0000:1136	dswap_0000_1136	38	29		unread	
+DSWAP.EXE	0000:1156	dswap_0000_1156		9		unread	
+DSWAP.EXE	0000:16C6	dswap_0000_16c6	92	320		unread	
+DSWAP.EXE	0000:1C24	dswap_0000_1c24	23	24		unread	
+DSWAP.EXE	0000:1C5A	dswap_0000_1c5a		9		unread	
+VGAME.EXE	0000:EBE8	vgame_0000_ebe8		8		unread	
+VGAME.EXE	0000:F024	vgame_0000_f024	38	30		unread	
+VGAME.EXE	11B8:0066	vgame_11b8_0066		101		unread	
+VGAME.EXE	11B8:00EC	vgame_11b8_00ec		28		unread	
+VGAME.EXE	11B8:011E	vgame_11b8_011e		30		unread	
+VGAME.EXE	11B8:0174	vgame_11b8_0174		14		unread	
+VGAME.EXE	11B8:0195	vgame_11b8_0195		30		unread	
+VGAME.EXE	120A:0DAB	vgame_120a_0dab		65		unread	
+VGAME.EXE	120A:0EEE	vgame_120a_0eee		106		unread	
+VGAME.EXE	130D:000E	vgame_130d_000e		19		unread	
+VGAME.EXE	130D:01BD	vgame_130d_01bd		25		unread	
+VGAME.EXE	130D:0205	vgame_130d_0205		22		unread	
+VGAME.EXE	1377:0043	vgame_1377_dispatch_thunk		26		unread	
+VGAME.EXE	1377:00A0	vgame_1377_00a0		37		unread	
+VGAME.EXE	1377:0180	vgame_1377_0180		21		unread	
+VGAME.EXE	1377:01A7	vgame_1377_01a7		16		unread	
+VGAME.EXE	1377:0204	vgame_1377_0204		21		unread	
+VGAME.EXE	1377:0229	vgame_1377_0229		18		unread	
+VGAME.EXE	1377:0246	vgame_1377_0246		54		unread	
+VGAME.EXE	1377:0287	vgame_1377_0287		46		unread	
+VGAME.EXE	1377:02C4	vgame_1377_02c4		55		unread	
+VGAME.EXE	1377:0311	vgame_1377_0311		56		unread	
+VGAME.EXE	1377:0517	vgame_1377_0517		103		unread	
+VGAME.EXE	1377:0846	vgame_1377_0846		18		unread	
+VGAME.EXE	1377:0BC5	vgame_1377_0bc5		127		unread	
+VGAME.EXE	1377:0CB3	vgame_1377_0cb3		144		unread	
+START.EXE	0000:8CEA	st3_timer_restore_out40		22		unread	
+END.EXE	0000:4BCE	st3_timer_restore_out40		22		unread	
+SETUP.EXE	0000:1002	st3_timer_restore_out40		22		unread	
+VGAME.EXE	0000:1C50	st3_timer_restore_out40		22		unread	
+PLAYER.EXE	026B:005C	st3_timer_restore_out40		22		unread	
+START.EXE	0000:8CF4	start_timer_restore_tail		1		unread	
+END.EXE	0000:4BD8	end_timer_restore_tail		1		unread	
+SETUP.EXE	0000:100C	setup_timer_restore_tail		1		unread	
+VGAME.EXE	0000:1C5A	vgame_timer_restore_tail		1		unread	
+PLAYER.EXE	026B:0066	player_timer_restore_tail		1		unread	
+START.EXE	0000:8DBA	st3_timer_reload_out40		23		unread	
+END.EXE	0000:4C9E	st3_timer_reload_out40		23		unread	
+VGAME.EXE	0000:1D6A	st3_timer_reload_out40		23		unread	
+START.EXE	0000:8DC6	start_timer_reload_tail		1		unread	
+END.EXE	0000:4CAA	end_timer_reload_tail		1		unread	
+VGAME.EXE	0000:1D76	vgame_timer_reload_tail		1		unread	
+END.EXE	0000:4204	sm4_dos_exit_4c_tail		11		unread	
+VGAME.EXE	0000:E8F1	sm4_dos_exit_4c_tail		11		unread	
+VGAME.EXE	11B8:0207	sm4_dos_exit_4c_tail		11		unread	
+MPS_LOGO.EXE	0146:1AED	mps_logo_0146_1aed		22		unread	
+START.EXE	0000:9D65	start_0000_9d65		8		unread	
+PLAYER.EXE	0000:1883	player_dosret_01883		25		unread	
+PLAYER.EXE	0000:22BB	player_ret_zero_022bb	6	11		unread	
+VGAME.EXE	130D:031B	vgame_130d_031b		10		unread	

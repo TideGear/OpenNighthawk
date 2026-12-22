@@ -73,7 +73,7 @@ Already logged and fixed before this audit: Q13a (no sensor, stale range and bea
 - The wreck marker (`C18F`) uses the ground target even when an air target is drawn.
 - The "Secondary Target" caption (`AA22`) lacks the air-objective check the primary has.
 - "Drop supplies now" looks only at the first weapon station.
-- The landing-objective message repeats every 16 frames while stopped. Whether it is also logged repeatedly is unchecked.
+- The landing-objective message repeats every 16 frames while stopped. It is logged only once (`7594`).
 - START's waypoint target choice (`4C50`) does not check for SAM sites or empty entries, and mission types 6 and 7 use a special target
   without resetting it (`49B3`-`4A0B`).
 

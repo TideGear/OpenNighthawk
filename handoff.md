@@ -37,6 +37,7 @@ above parked jets, gate `d106`), D108 (PG bridge pad), R117. Static audit `priva
 
 **Detection audit (22 Dec, R123):** `docs/detection-audit.md`; D110-D120 proven, unfixed; read complete. Next: owner picks
 fixes, SA-14, whole-gameplay audit. First: D110-D113, D117+D118, D119. Log: `private/detection1222/`.
+**Whole-code read in progress:** ledger `docs/code-read.tsv`, `docs/gameplay-audit.md`, readers in tmp/coderead1222.
 
 **Owner waiting on:**
 1. **R113 true blend DONE** (`F117_SPRITE_BLEND`, on).
