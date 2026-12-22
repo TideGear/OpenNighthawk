@@ -13,39 +13,38 @@ Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it
 **Released** `v2026.12.21` (`ecfca605`): R121. `v2026.12.20-2`: R119, R120. `v2026.12.20` (`a2beb721`): 0 hitches at 4K/60 on all eight flights, twice (`hitch1219/hitch6.py`, max power).
 4K/120 never seen on a 120 Hz display; High-refresh Off ([plan](docs/r101-120-plan.md)).
 
-**D105 now covers 21 parking spots in five theatres** (18 Dec, gate `d105b`: everything passed except host `hangar-lights-and-flags`,
-cream 70% against 75%, in a flight whose fix header has no D105; rerun alone it passed 12/12, `private/step6/d105b/host2.txt`). `docs/bugs.md#d105`, R111/R112.
-Static audit `private/audit105.c` (DS 37BC). Staging camera `private/a105/cam.c` (render copy only).
+**Done 18-19 Dec (details in `docs/bugs.md`):** D105 (21 parking spots, 14 shelter jets centred, gates `d105b`, `shelter`), D106 (second shadow
+above parked jets, gate `d106`), D108 (PG bridge pad), R117. Static audit `private/audit105.c` (DS 37BC); staging `private/a105/stage.py`.
 
-**Shelter jets centred (18 Dec, owner approved 01:42):** D105's 14 shelter spots (KU 4, ME 3, PG 7) move 2 cells east onto the
-shelter's centre line with heading 0 (nose out); `private/a105/shelter.c` finds no cut. Pictures: `ONShots/20261218-131806-shelter-jets-centred-before-after` (14; `private/a105/stage.py`, `ONLY=X` one spot).
-Nine routes off/on (`D:/F117A-Scratch-Files/shcmp`): saves identical.
-Gate `shelter` passed; verify_flights all as reviewed.
-
-**19 Dec:** R117, D105 kill test done. 86Box fixed (ROM folder was empty: junction). Era
-clocks retuned to a low flight: 4.15/5.4/5.8/6.55/7.85 M. D105 scored: kill logged the same; no position in the score.
-
-**D106 (18 Dec): the second shadow above parked jets is fixed** (R114, `docs/bugs.md#d106`). VGAME 983E draws flat model 4 at
-ground height under every aircraft (call BB0D from 9CA5) but draws a parked jet 16 lower, so the sheet slices it above the wings;
-edge-on from the cockpit. D106 is an override at the BB0D entry (only for return 9CA8, model 4) that returns when the drawn jet
-is below the sheet. A first hook at 9C68, mid-routine, missed the render copies: hook routine entries. Pictures:
-`ONShots/20261218-034000-d106-parked-jet-shadow-before-after` (`private/a105/stage.py`, env `ALT`, `EXTRA`, output on D:
-`a105-stage`). Nine routes off/on (`D:/F117A-Scratch-Files/d106cmp2`): saves identical; four theatres differ by drawing time.
-Gate `d106`: all passed but host `hangar-lights-and-flags` (71%, also in d105b): a measuring fault from 8bc79c06 (16:9 shots squashed
-by nearest pixel); `tools/host_acceptance.py` now measures in the shot's own pixels, rerun 12/12 (`private/step6/d106-host3.txt`).
+**21 Dec evening: clouds, D6 (open, read first).**
+- **Clouds exist** (data, not code): model 13h in `LB.3DX`, 15h in `PG.3DX`/`ME.3DX`, two level pentagon plates 3072x2560 x64, 32 apart, underside
+  8,192 up, colours E4h/E8h (palette fade only). Level-4 lists: LB 1, PG 2, ME 4. No gameplay effect (type flags 87h, no collision bit).
+- **ME floating patch:** ground patch 125h, `ME.3DT` level 3 tile type 19 entry x0 y1024 **z1024** (z0 in every other use): 10 copies at 16,384,
+  one-sided, seen only from above. Almost certainly a typo; offer a switchable fix (owner asked whether it belongs on the ground: yes).
+- **R122 (CAUSE FOUND, owner said "Fix it"):** Remastered shows ground objects through a cloud seen from above; the original's own renderer
+  (Enhanced 1x) draws a solid cloud. Cause: `remaster_scene.c` marks any model whose polygons are all level as ground (owner bit 800h), and
+  every non-ground object paints over ground pixels. Fix: also require the object to sit on the ground. Each object's `position[1]` is its
+  height offset from the eye in its level's units (ground objects = minus the eye height; the cloud +126 with the eye at 2). The eye height's units
+  differ by path: game walker `[49B0]` in level units; far picks (`rerun.c:1366`, `pk.oz = ez`) gave 20024 against -1252 (÷16). Settle that, then
+  test above/below/inside the cloud with `D:/F117A-Scratch-Files/tmp/me1221/one2.sh` (`PRES`, `SCALE`, `EXTRA`; 5.9G is in flight).
+- **D6 is doubtful; owner leans to dropping it unless proven a bug.** The cover byte (bits 2-3) is exposure: strength x 0/4/8/12. Measured on all
+  nine theatres (scratchpad `cov9.py`, cover table = 256 bytes before the first place name in `.WLD`): 4 = mountain cells (tallest ~1,536), 12 =
+  flat. NC: 5 of 7 cover-0 cells are mountains beside cover-4 cells (looks intended); CE's 12 have ordinary 200-tall scenery; CU 1 unclear.
+  `bugs.md` D6's "flat, not mountains" (placement z = 0) is wrong. Bits 2-3 are read only at VGAME 55EB; bits 0-1 (shadow colour, BA56,
+  END) are another field. Still to do: compare 2.0 and Mac `.WLD`/detection, manual text, then the owner decides.
+- **Sight lines:** none (VGAME 5582); terrain blocks only by collision (VGAME 1007).
 
 **Owner waiting on:**
-1. **R113 true blend DONE** (18 Dec, `F117_SPRITE_BLEND`, on): blast and puff pictures cross-fade in every view; `F117_FINE_CHECK` within 1.3-2.5 px (R102).
-2. **Overlaps:** all 17 kinds pictured 19 Dec; the PG bridge/pad (`13F`/`128` x96) fixed by D108 (`private/bridge/bridge.c` audits every bridge); the rest are hills and town blocks, kept.
+1. **R113 true blend DONE** (`F117_SPRITE_BLEND`, on).
+2. **Overlaps:** 17 kinds pictured 19 Dec; D108 fixed the bridge pad; the rest kept.
 3. **Ships and vehicles never move** (R116, 18 Dec).
-4. **R113 dusk fade** (20 Dec, `src/present/palette_fade.c`, `F117_DUSK_FADE`, the gate pins it off; composites pin one fade): leads each step (lands on the step); owner "looks good". Bay doors and puffs approved 19 Dec.
+4. **R113 dusk fade** (`palette_fade.c`, `F117_DUSK_FADE`; gate pins it off): owner "looks good".
 
-**Open reviews:** S8, R94, R95, R97, R98, R113. Hardware changes need `pixcmp.py`.
+**Open reviews:** S8, R94, R95, R97, R98, R113. HW changes need `pixcmp.py`.
 
-**Measuring traps:** pictures before "replay seek done" are inline copies; test exes need every `*.dxil`; never `start /wait` from Git Bash; ask before any visible run; no game runs during a gate.
+**Measuring traps:** shots before "replay seek done" are inline copies; test exes need every `*.dxil`; no `start /wait`; ask before visible runs; no runs during a gate.
 
-**Baselines.** `dd47aec12ff0547b` is the required hash at 4.8 G (`guards.sh statehash`). Gate: `private/step6/gate.sh NAME` (26 min;
-latest `extcockpit2`). Adding a fix override changes generated code: regenerate (`D:/F117A-Scratch-Files/r108/regen.py`) before building.
+**Baselines.** `dd47aec12ff0547b` is the required hash at 4.8 G (`guards.sh statehash`). Gate: `private/step6/gate.sh NAME` (26 min). Adding a fix override changes generated code: regenerate (`D:/F117A-Scratch-Files/r108/regen.py`) before building.
 Run bash scripts with `C:/Program Files/Git/bin/bash.exe` (never WSL). Temp files: `D:/F117A-Scratch-Files/tmp` (owner).
 
 **Hardware drawing is the default**; `F117_HW_RASTER=0` turns it off and the guards pin it off (exact compositor).
