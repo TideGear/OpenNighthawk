@@ -1,6 +1,6 @@
 # Handoff
 
-## Current state, 21 December 2026 (read first)
+## Current state, 22 December 2026 UTC (read first)
 
 **Limit this file to 10,000 characters** (`py tools/progress.py --title` warns). This section is the only current one: replace it, do not
 stack another above it.
@@ -16,23 +16,22 @@ Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it
 **Done 18-19 Dec (details in `docs/bugs.md`):** D105 (21 parking spots, 14 shelter jets centred, gates `d105b`, `shelter`), D106 (second shadow
 above parked jets, gate `d106`), D108 (PG bridge pad), R117. Static audit `private/audit105.c` (DS 37BC); staging `private/a105/stage.py`.
 
-**21 Dec evening: clouds, D6 (open, read first).**
-- **Clouds exist** (data, not code): model 13h in `LB.3DX`, 15h in `PG.3DX`/`ME.3DX`, two level pentagon plates 3072x2560 x64, 32 apart, underside
-  8,192 up, colours E4h/E8h (palette fade only). Level-4 lists: LB 1, PG 2, ME 4. No gameplay effect (type flags 87h, no collision bit).
-- **ME floating patch:** ground patch 125h, `ME.3DT` level 3 tile type 19 entry x0 y1024 **z1024** (z0 in every other use): 10 copies at 16,384,
-  one-sided, seen only from above. Almost certainly a typo; offer a switchable fix (owner asked whether it belongs on the ground: yes).
-- **R122 (CAUSE FOUND, owner said "Fix it"):** Remastered shows ground objects through a cloud seen from above; the original's own renderer
-  (Enhanced 1x) draws a solid cloud. Cause: `remaster_scene.c` marks any model whose polygons are all level as ground (owner bit 800h), and
-  every non-ground object paints over ground pixels. Fix: also require the object to sit on the ground. Each object's `position[1]` is its
-  height offset from the eye in its level's units (ground objects = minus the eye height; the cloud +126 with the eye at 2). The eye height's units
-  differ by path: game walker `[49B0]` in level units; far picks (`rerun.c:1366`, `pk.oz = ez`) gave 20024 against -1252 (÷16). Settle that, then
-  test above/below/inside the cloud with `D:/F117A-Scratch-Files/tmp/me1221/one2.sh` (`PRES`, `SCALE`, `EXTRA`; 5.9G is in flight).
-- **D6 is doubtful; owner leans to dropping it unless proven a bug.** The cover byte (bits 2-3) is exposure: strength x 0/4/8/12. Measured on all
-  nine theatres (scratchpad `cov9.py`, cover table = 256 bytes before the first place name in `.WLD`): 4 = mountain cells (tallest ~1,536), 12 =
-  flat. NC: 5 of 7 cover-0 cells are mountains beside cover-4 cells (looks intended); CE's 12 have ordinary 200-tall scenery; CU 1 unclear.
-  `bugs.md` D6's "flat, not mountains" (placement z = 0) is wrong. Bits 2-3 are read only at VGAME 55EB; bits 0-1 (shadow colour, BA56,
-  END) are another field. Still to do: compare 2.0 and Mac `.WLD`/detection, manual text, then the owner decides.
-- **Sight lines:** none (VGAME 5582); terrain blocks only by collision (VGAME 1007).
+**21 Dec evening / 22 Dec UTC: clouds, D6.**
+- R122 pushed f2a70f92. Ground requires level polygons and position[1] == -eye_height. Walker DS:49B0,
+  far pick oz (20,024 / 5,006 / 1,252 / 313 measured). Gate r122dec22 PASS. Rerun 63/63 exact against
+  fresh interpreter runs (tmp/r122base22/runs; November baselines stale, rechecked tmp/r122rerun22 logs).
+  ME above, inside, below vs Enhanced 1x, Sigonella unchanged. ONShots/20261221-181237-R122-*-before-after.png.
+  Keep R122 open for owner. Use side-by-side pictures. Clouds LB 13h, PG/ME 15h, two scenery plates at
+  8192/10240, palette fade, no gameplay effect. R121 follow-up 30a83a85: fixed both rear rail highlights
+  programmatically in cockpit-extract/256REAR_Extended.png and regenerated patch. 252 pixels 70 -> 68.
+- D109 e578c6c opt-in, awaiting owner yes before default. ME tile 19 patch 125h at z1024, 10 sites.
+  ONTests has R122 + rear + D109 opt-in. ONShots/20261221-1914-D109-before-after.png and 1915 ten sites.
+- D6 dc1e6f04 investigated, still ON. Recommend off by default, switchable. Await owner decision.
+  17/20 zero-exposure sectors have mountains INCLUDING level 4 (CE 11/12, NC 6/7, CU 0/1).
+  DOS 473.04 and Mac 2.1.0 identical worlds and same mask. Manual pp. 74, 77-78. docs/bugs.md,
+  tools/d6_terrain.py, ONShots/20261221-1922-D6.html and CSV. No sight lines (VGAME 5582).
+- Offered: correct vgame_palette_build comment (43DC/368A), Mac/PixelWings/Enhanced time-of-day notes,
+  night-sky roadmap accounting for clouds. Pending owner response.
 
 **Owner waiting on:**
 1. **R113 true blend DONE** (`F117_SPRITE_BLEND`, on).
