@@ -711,8 +711,8 @@ Each is fixed; the named regressions keep the failing seed or case.
   matched body with a fix site after its entry now declines while that fix is
   on (a `fix_inside` guard; 23 bodies in `src/matched/matched.c`, among them
   `3ADA` with D1 and D1REAL, flight input with D1REAL,
-  `vgame_scene_set_override` with D34 and `vgame_detect_evaluate` with D6). No
-  route triggers D34 or D6 yet.
+  `vgame_scene_set_override` with D34 and, before D6 was retired,
+  `vgame_detect_evaluate` with D6).
 - **Shared hooks.** `1450`'s address is also the presentation observer's
   frame-phase hook; it calls `observe_game_draw` itself and is on the
   `deliberate` duplicate list in `tests/test_overrides.c`.
@@ -751,15 +751,15 @@ Each is fixed; the named regressions keep the failing seed or case.
 ## Phase 3 - fixes and enhancements (switchable)
 
 - [x] **Code overrides** attach fixes: hand-written C registered for a module
-      address, pinned to the shipped file by hash. Normal play enables all
-      34; core/headless and ordinary parity keep them off. `--fix none`
+      address, pinned to the shipped file by hash. Normal play enables the recommended
+      set of 38; core/headless and ordinary parity keep them off. `--fix none`
       restores the original and `--fix ID` adds selected fixes. Inert when off. Details:
       [architecture.md](architecture.md#the-run-time).
-- [x] **Fixes for the original's bugs**: 34 normal-play switches (Q11 is retired), individually
+- [x] **Fixes for the original's bugs**: 38 normal-play switches (Q11 and [D6](bugs.md#d6-stealth-mountains) retired), individually
       selectable; recordings retain the selected set. Each linked entry gives
       the implementation and its focused evidence. D10, D35 and D36 remain
-      closed ([closed historical reports](bugs.md#closed-historical-reports)); `QUIZ` is a separate
-      opt-in option.
+      closed ([closed historical reports](bugs.md#closed-historical-reports)); `QUIZ` and `D109` are
+      opt-in options.
 
 | Fix | Verified behaviour |
 |---|---|
@@ -773,7 +773,6 @@ Each is fixed; the named regressions keep the failing seed or case.
 | [D3](bugs.md#d3-keypad-keys-on-the-sound-driver-screen-quit-to-dos) | Keypad sound-board selection |
 | [D4](bugs.md#d4-secret-airstrip-missions-are-disabled-outside-the-gulf) | Secret airstrips outside the Gulf |
 | [D5](bugs.md#d5-supply-drops-never-award-credit) | Supply-drop credit |
-| [D6](bugs.md#d6-stealth-mountains) | Zero detection cover (owner choice) |
 | [D8](bugs.md#d8-laser-guided-bomb-pitch-clamp) | Laser-guided bomb pitch clamp; includes D7 |
 | [D11](bugs.md#d11-fragile-saves) | Atomic save replacement |
 | [D12](bugs.md#d12-ends-hidden-rating-tally-mixes-signed-and-unsigned) | Signed rating tally |

@@ -9,7 +9,7 @@ recompiled code is the original's machine code translated instruction for
 instruction, so it does what the original did, defects included. That is
 what 1:1 parity means. Fixes are switchable patches layered on top (see
 [How a fix attaches](#how-a-fix-attaches)). The app's normal play enables all
-39 fixes (41 registered including the `QUIZ` and `D109` options, Q11 retired), including the D1REAL timing and D1PROX
+38 fixes (40 registered including the `QUIZ` and `D109` options, Q11 and D6 retired), including the D1REAL timing and D1PROX
 balance choices (owner's decision, 17 October 2026). In the app,
 `--fixes original` turns them all off and `--fixes recommended` restores the
 set; `--fix none` clears it and a following `--fix ID` selects a subset;
@@ -66,7 +66,7 @@ Status values:
 | D3 | Confirmed | SETUP | A keypad digit with NumLock off quits to DOS from the sound screen | `--fix D3` |
 | D4 | Confirmed | START + .WLD | Secret-airstrip missions disabled in Libya, North Cape, Middle East | `--fix D4` |
 | D5 | Confirmed | VGAME | Supply drops never award credit (despite the 473.04 note) | `--fix D5` |
-| D6 | Intent uncertain | world data + VGAME | Twenty sectors give zero sensor strength | `--fix D6` |
+| D6 | Retired | world data + VGAME | Twenty sectors give zero sensor strength | Original exposure retained |
 | D7 | Explained | VGAME (via D8) | Strike training seems not to complete: the bomb only hits from an 80-150 unit release | `--fix D8` |
 | D8 | Confirmed | VGAME | Laser-guided bomb pitch clamped at -11.25 degrees | `--fix D8` |
 | D10 | Closed: Mac only | Macintosh | Mountain-collision stack corruption; no DOS equivalent established | - |
@@ -498,10 +498,13 @@ examined identifies permanent safe sectors. The pattern supports intentional
 terrain masking. Whether complete suppression in every zero cell was intended
 remains uncertain.
 
-**Switch.** `--fix D6` is currently on in normal play. It replaces zero by 4,
-the weakest nonzero exposure. All other values retain the original instructions.
-`tools/d6_check.py` stages a zero at the player's sector in Central Europe and
-checks that the override fires only when enabled.
+**Retired by owner decision (22 December 2026).** D6 raised zero exposure to 4.
+The terrain evidence does not justify applying that change to all twenty sectors.
+The game now uses the original exposure in every mode. D6 no longer appears in
+the settings or fix list. Old command lines, configs and replay headers can still
+name D6. It has no effect, so recordings that depended on the adjustment could
+diverge. `tools/d6_check.py` stages zero exposure in Central Europe and compares
+400 machine checkpoints with and without the retired identifier.
 
 ### D7. Strike training does not complete (reported)
 
@@ -1421,7 +1424,7 @@ D4 is a data patch (the secret-airstrip missions), D2 the sampled-speech wait in
 D1ACCEL the missile and launcher timing of the frame-rate family, Q7 and Q17 the zoomed-view range and the pitch ladder, Q12b the map
 marker. With the two takeoffs (D101, D4 and Q16) nine of the 31 repairs change anything we can run. **The other 22 change no route or
 flight we have**: Q23 D18 Q13b Q4 Q22 Q21 Q13a Q20 Q19 Q18 Q15 Q14 Q12 D1 D1TTL D11 D5 D12 D34 D8 D3 D6. By the rule above they are Suspected, not Confirmed: each has its staged check and no flight in which it matters, so they
-stay on (the owner's policy, confirmed on 1 Nov 2026 at 22:45 when asked whether to make them opt-in: keep them on) until a flight shows what they do or they are retired as Q11 was. The next step is a flight that reaches each
+stay on (the owner's policy, confirmed on 1 Nov 2026 at 22:45 when asked whether to make them opt-in: keep them on) until a flight shows what they do or they are retired as Q11 was. D6 was subsequently retired. The next step is a flight that reaches each
 one, found by what it repairs (the cannon, the destroyed-object table, END's tally, the debrief), held against GOG's DOSBox
 (`tools/dosbox_flight.py`).
 

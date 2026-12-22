@@ -581,30 +581,6 @@ static int fix_d8_clamp(machine_t *m)
     return 1;
 }
 
-/* D6. VGAME 5582 multiplies by the player's sector exposure:
- * [B1A0 + (x >> 11) + ((y >> 11) << 4)] & 0x0C. Seventeen of the twenty
- * zero sectors contain mountain placements. Intent is uncertain (docs/bugs.md).
- * Substitute 4 for zero at the load and AND at 55EB. */
-static F117_TLS int d6_logged;
-static int fix_d6_cover(machine_t *m)
-{
-    cpu_t *c = &m->cpu;
-    const uint16_t off = (uint16_t)(c->r[R_BX] + c->r[R_SI] + 0xB1A0);
-    if (seg_read16(c, c->seg[S_DS], off) & 0x0C) return 0;       /* any other sector: the original's load and AND */
-    if (!d6_logged) {
-        d6_logged = 1;
-        dos_log(m, "[fix D6] exposure 0 read as 4 @%llu (sector byte at DS:%04X)\n", (unsigned long long)c->icount, off);
-    }
-    c->op_cs = c->seg[S_CS];
-    c->op_ip = c->ip;
-    c->r[R_AX] = 4;
-    /* The flags an AND leaves for the result 4: CF, OF, PF, ZF, SF clear (the IMUL that follows overwrites them). */
-    c->flags &= (uint16_t)~(0x0001u | 0x0004u | 0x0040u | 0x0080u | 0x0800u);
-    c->ip = 0x55F2;
-    c->icount += 2;                  /* the load and the AND */
-    return 1;
-}
-
 /* D3. SETUP's sound question reads a key through MISC.EXE's DOS read (INT 21h
  * AH=01h, which leaves AH 1) and quits to DOS when the word is 100h
  * (0x042D-0x0437): the 0 an extended key reads as first. With NumLock off a
@@ -1216,7 +1192,6 @@ static const recomp_override OVERRIDES[] = {
     { "D12", "END.EXE", END_47304, 0x0000, 0x0443, fix_d12_best, "END's best-rating compare, signed" },
     { "D12", "END.EXE", END_47304, 0x0000, 0x0450, fix_d12_total, "END's rating total, sign-extended" },
     { "D8", "VGAME.EXE", VGAME_47304, 0x0000, 0x6C0F, fix_d8_clamp, "the laser-guided bomb's pitch clamp, skipped" },
-    { "D6", "VGAME.EXE", VGAME_47304, 0x0000, 0x55EB, fix_d6_cover, "detection: a sector exposure of 0 reads as 4" },
     { "D3", "SETUP.EXE", SETUP_47304, 0x0000, 0x042D, fix_d3_keypad, "the sound question: a keypad digit, not a quit" },
 };
 
@@ -1291,7 +1266,6 @@ static const struct { const char *id, *what; } FIXES[] = {
     { "D34", "the destroyed-object table keeps records past 30 without overwriting" },
     { "D8", "the laser-guided bomb's guidance can flatten its dive: the 11.25-degree pitch clamp is skipped" },
     { "D3", "keypad digits answer SETUP's sound question with NumLock off, instead of quitting to DOS" },
-    { "D6", "raise zero terrain exposure to 4 in twenty sectors" },
     { "SEA", "close the green seam in Vietnam's open water" },
     { "D108", "a Persian Gulf bridge's north ramp ends beside the pad at its end instead of inside the pad's corner building (96 places)" },
     { "D109", "OPTION (off unless named): lower ten floating Middle East desert patches to the ground" },
@@ -1313,8 +1287,9 @@ int fixes_default_enabled(const char *id)
 
 /* Fixes that were retired: a session log recorded while they existed still names them, and --fix accepts them, both with no effect.
  * Q11 (full-width model range) culled the two aircraft parked beside the Siconella tower, which the original draws through the
- * 16-bit wrap it removed (docs/bugs.md, "Closed"; docs/owner-issues.md R7). */
-static int is_retired(const char *id) { return !strcmp(id, "Q11"); }
+ * 16-bit wrap it removed (docs/bugs.md, "Closed"; docs/owner-issues.md R7).
+ * D6 raised zero exposure to 4 even in mountain sectors (docs/bugs.md D6). */
+static int is_retired(const char *id) { return !strcmp(id, "Q11") || !strcmp(id, "D6"); }
 
 void fixes_register(void)
 {
@@ -1410,7 +1385,7 @@ void fixes_file_data(void *user, machine_t *m, const char *name, long size, long
 typedef struct {
     uint64_t next;
     int pace_logged, best_logged, ext_n, ext_logged;
-    int clamp_logged, cover_logged, keypad_logged;
+    int clamp_logged, keypad_logged;
     uint8_t ext[D34_EXTRA][5];
 } fixes_pending;
 
@@ -1422,7 +1397,7 @@ void fixes_pending_save(void *dst)
     memset(p, 0, sizeof *p);
     p->next = d1_next; p->pace_logged = d1_logged; p->best_logged = d12_logged;
     p->ext_n = d34_n; p->ext_logged = d34_found_logged;
-    p->clamp_logged = d8_logged; p->cover_logged = d6_logged; p->keypad_logged = d3_logged;
+    p->clamp_logged = d8_logged; p->keypad_logged = d3_logged;
     memcpy(p->ext, d34_ext, sizeof p->ext);
 }
 
@@ -1431,6 +1406,6 @@ void fixes_pending_restore(const void *src)
     const fixes_pending *p = (const fixes_pending *)src;
     d1_next = p->next; d1_logged = p->pace_logged; d12_logged = p->best_logged;
     d34_n = p->ext_n; d34_found_logged = p->ext_logged;
-    d8_logged = p->clamp_logged; d6_logged = p->cover_logged; d3_logged = p->keypad_logged;
+    d8_logged = p->clamp_logged; d3_logged = p->keypad_logged;
     memcpy(d34_ext, p->ext, sizeof d34_ext);
 }

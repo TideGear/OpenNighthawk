@@ -13,7 +13,7 @@ import sys
 import tempfile
 import unittest
 
-REPAIRS = {"D1", "D1TTL", "D1SLOT", "D1ACCEL", "D2", "D3", "D4", "D5", "D6", "D8", "D11", "D12", "D34", "Q7", "Q12", "Q14", "Q15", "Q16", "Q17", "Q18", "Q19", "Q20", "Q13a", "Q21", "Q22", "Q4", "Q13b", "D18", "Q23", "D101", "D104", "D105", "D106", "D107", "D108", "Q12b", "SEA"}
+REPAIRS = {"D1", "D1TTL", "D1SLOT", "D1ACCEL", "D2", "D3", "D4", "D5", "D8", "D11", "D12", "D34", "Q7", "Q12", "Q14", "Q15", "Q16", "Q17", "Q18", "Q19", "Q20", "Q13a", "Q21", "Q22", "Q4", "Q13b", "D18", "Q23", "D101", "D104", "D105", "D106", "D107", "D108", "Q12b", "SEA"}
 OPTIONS = {"D1REAL", "D1PROX"}
 EXPLICIT = {"QUIZ", "D109"}
 APP = RUNNER = None
@@ -61,6 +61,8 @@ class DefaultsTests(unittest.TestCase):
             config.write_text("ips = 20000000\nsim-hz = 8\n")
             legacy = root / "legacy.input"
             legacy.write_text("# f117r-input ips=9000000 time_us=1000000\n")
+            retired = root / "retired.input"
+            retired.write_text(legacy.read_text() + "# f117r-fixes D6 D5\n")
             modern = root / "modern.input"
             modern.write_text("# f117r-input ips=40000000 time_us=1000000\n"
                               "# f117r-sim-hz 15\n")
@@ -69,6 +71,7 @@ class DefaultsTests(unittest.TestCase):
                 (["--no-config", "--sim-hz", "8", "--ips", "20000000"], 20_000_000, 8),
                 (["--config", str(config)], 20_000_000, 8),
                 (["--config", str(config), "--sim-hz", "15", "--ips", "60000000"], 60_000_000, 15),
+                (["--no-config", "--replay", str(retired)], 9_000_000, 8),
                 (["--no-config", "--replay", str(legacy)], 9_000_000, 8),
                 (["--no-config", "--sim-hz", "8", "--ips", "20000000",
                   "--replay", str(modern)], 40_000_000, 15),
@@ -83,6 +86,9 @@ class DefaultsTests(unittest.TestCase):
                         env=dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy"))
                     self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                     headers = record.read_text()
+                    if str(retired) in options:
+                        self.assertIn("# f117r-fixes D5\n", headers)
+                        self.assertNotIn("D6", headers)
                     self.assertIn("# f117r-input ips=%d " % ips, headers)
                     self.assertEqual("# f117r-sim-hz 15\n" in headers, cadence == 15)
 
@@ -103,6 +109,14 @@ class DefaultsTests(unittest.TestCase):
         self.assertEqual(enabled(APP, ["--fix", "none", "--fix", "QUIZ"], app=True), {"QUIZ"})
         self.assertEqual(enabled(RUNNER, ["--fix", "QUIZ"]), {"QUIZ"})
         self.assertEqual(enabled(APP, ["--fix", "QUIZ", "--fix", "all"], app=True), REPAIRS | OPTIONS | {"QUIZ"})
+
+    def test_retired_d6_is_inert_in_old_commands_and_configs(self):
+        self.assertEqual(enabled(APP, ["--fix", "none", "--fix", "D6"], app=True), set())
+        self.assertEqual(enabled(RUNNER, ["--fix", "D6", "--fix", "D5"]), {"D5"})
+        with tempfile.TemporaryDirectory() as folder:
+            config = Path(folder) / "old.ini"
+            config.write_text("fixes = custom\nfix = D6\nfix = D5\n")
+            self.assertEqual(enabled(APP, ["--config", str(config)]), {"D5"})
 
     def test_retired_q11_is_not_listed_but_still_accepted(self):
         self.assertNotIn("Q11", enabled(APP, [], app=True))                      # not a fix any more (the listing check rejects an extra row)
