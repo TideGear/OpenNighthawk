@@ -1247,6 +1247,9 @@ static const data_fix DATA[] = {
      * all 96 places the tile is used. The pad's x becomes 320 (64 east),
      * leaving a 32-unit gap. Record at 755: flag, x, z, y, model. */
     { "D108", "PG.3DT", 3100, 756, 0x00, 0x40 },
+    /* D109. Level 3 tile 19 places patch 125h at (0,1024,1024).
+     * Clear only the high byte of z in the loaded data. */
+    { "D109", "ME.3DT", 3164, 2401, 0x04, 0x00 },
     { "D4", "LB.WLD", 2159, 0x53A, 0x00, 0x01 },
     { "D4", "ME.WLD", 2146, 0x597, 0x00, 0x01 },
     { "D4", "NC.WLD", 2383, 0x607, 0x00, 0x01 },
@@ -1293,6 +1296,7 @@ static const struct { const char *id, *what; } FIXES[] = {
     { "D6", "no terrain sector hides the player completely: a detection cover of 0 reads as the lowest nonzero cover" },
     { "SEA", "close the green seam in Vietnam's open water" },
     { "D108", "a Persian Gulf bridge's north ramp ends beside the pad at its end instead of inside the pad's corner building (96 places)" },
+    { "D109", "OPTION (off unless named): lower ten floating Middle East desert patches to the ground" },
     { "D107", "AdLib speech plays at the PC speaker driver's pitch (7,552 samples a second) instead of 5 per cent higher; only the sound's playback changes" },
     { "QUIZ", "OPTION (off unless named): START's aircraft-identification quiz, the copy protection GOG's build skips" },
 };
@@ -1301,7 +1305,7 @@ static const struct { const char *id, *what; } FIXES[] = {
 static int g_on[NFIXES];
 
 /* Explicit options stay off under all and are cleared by none. */
-static int is_option(const char *id) { return !strcmp(id, "QUIZ"); }
+static int is_option(const char *id) { return !strcmp(id, "QUIZ") || !strcmp(id, "D109"); }
 
 int fixes_default_enabled(const char *id)
 {

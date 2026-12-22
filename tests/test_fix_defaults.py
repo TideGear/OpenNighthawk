@@ -15,7 +15,7 @@ import unittest
 
 REPAIRS = {"D1", "D1TTL", "D1SLOT", "D1ACCEL", "D2", "D3", "D4", "D5", "D6", "D8", "D11", "D12", "D34", "Q7", "Q12", "Q14", "Q15", "Q16", "Q17", "Q18", "Q19", "Q20", "Q13a", "Q21", "Q22", "Q4", "Q13b", "D18", "Q23", "D101", "D104", "D105", "D106", "D107", "D108", "Q12b", "SEA"}
 OPTIONS = {"D1REAL", "D1PROX"}
-EXPLICIT = {"QUIZ"}
+EXPLICIT = {"QUIZ", "D109"}
 APP = RUNNER = None
 
 
@@ -91,6 +91,11 @@ class DefaultsTests(unittest.TestCase):
 
     def test_optional_timing_and_balance_changes_can_be_enabled(self):
         self.assertEqual(enabled(APP, ["--fix", "all"], app=True), REPAIRS | OPTIONS)
+
+    def test_middle_east_ground_patch_is_opt_in(self):
+        self.assertEqual(enabled(APP, ["--fix", "D109"], app=True), REPAIRS | OPTIONS | {"D109"})
+        self.assertEqual(enabled(RUNNER, ["--fix", "D109"]), {"D109"})
+        self.assertEqual(enabled(APP, ["--fix", "D109", "--fix", "none"], app=True), set())
 
     def test_the_quiz_option_is_off_unless_named(self):
         self.assertNotIn("QUIZ", enabled(APP, [], app=True))                    # normal play

@@ -80,6 +80,7 @@ Status values:
 | D106 | Confirmed | VGAME | A parked aircraft seen from above has a second shadow cutting through it | `--fix D106` |
 | D107 | Confirmed | ASOUND.117 | AdLib speech plays about 5 per cent higher than the PC speaker's | `--fix D107` |
 | D108 | Confirmed | PG.3DT | A Persian Gulf bridge's north ramp runs into the corner building of the pad at its end (96 places) | `--fix D108` |
+| D109 | Probable, opt-in | ME.3DT | Ten copies of a desert patch float above the clouds | `--fix D109` |
 | Q7 | Confirmed | VGAME | Zoomed views use the frustum limit instead of object distance for detail and far clipping | `--fix Q7` |
 | Q11 | Retired (1 Nov 2026): not a defect | VGAME | Model range checks keep the low word of 32-bit offsets; the original relies on it for the two jets parked beside the Siconella tower | - (see Closed) |
 | Q12 | Confirmed | VGAME | The cannon's ground test is called with no argument and reads a stale stack word instead of the unit hit | `--fix Q12` |
@@ -793,6 +794,17 @@ Status values:
 - **Checked (19 Dec).** The Persian Gulf route (`f117run`, to 3.3 G) with D108 off and on: saves byte-identical, the
   same registers at the end, and the 1 MB memory differing only in that byte (41DCDh). Before/after pictures from above
   and from the side: `Desktop/ONShots/20261219-234600-d108-bridge-pad-*-before-after.png`.
+
+### D109. A Middle East desert patch floats above the clouds
+
+Level 3 tile 19 puts the one-sided patch 125h at (0, 1024, 1024). The last coordinate
+places it 16,384 units above ground at ten distinct sites. All twelve other entries
+for this model put it at zero height. The duplicate coordinate suggests a typo.
+Mac 2.1.0 carries the same placement file. The author's intent is unconfirmed.
+
+`--fix D109` clears the high byte of that height (offset 2401, 04h to 00h)
+when reading the 3,164-byte ME.3DT. The installed file stays untouched.
+This option is off by default and must be named even with `--fix all`.
 
 ### D36. Later MT-32s play no engine sound (reported)
 
