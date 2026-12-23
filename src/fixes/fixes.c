@@ -1147,7 +1147,399 @@ static int fix_q12b_drop(machine_t *m)
     return 1;
 }
 
+/* ---- Wave 1 of the fix plan (docs/fix-plan.md): combat and detection. Every
+ * hook replaces one faulty instruction or corrects one value and leaves the
+ * rest to the original. Evidence for each: docs/bugs.md under its ID. */
+#define AIRCRAFT(slot, field) ((uint16_t)((field) + 36 * (slot)))   /* 36-byte records; field as an address of slot 0 */
+#define MISSILE(slot, field)  ((uint16_t)((field) + 28 * (slot)))   /* 28-byte records, 0-7 incoming, 8-11 the player's */
+#define DECOY(k, field)       ((uint16_t)((field) + 12 * (k)))      /* 12-byte records: 0 the decoy, 1-3 flares and chaff */
+static uint16_t bp_read16(cpu_t *c, int off) { return seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + off)); }
+static int go_on_at(cpu_t *c, uint16_t ip)
+{
+    c->op_cs = c->seg[S_CS]; c->op_ip = c->ip;
+    c->ip = ip;
+    c->icount++;
+    return 1;
+}
+
+/* D110. A flare or chaff whose timer runs out keeps its kind (+6), and the
+ * missile loop looks only at the kind. 0x475B follows the countdown: clear
+ * the kind with the timer. The decoy (kind 3) is not touched: the routine
+ * still needs it for the lamp, and no missile looks at it.
+ * D110T. The routine leaves after the first running timer, so one item holds
+ * up the others. 0x4775 is its exit: go on with the next record instead. */
+static int fix_d110_expired(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t kind = ds_read16(c, (uint16_t)(c->r[R_BX] + 0x39DE));
+    if (!ds_read16(c, (uint16_t)(c->r[R_BX] + 0x39E0)) && (kind == 1 || kind == 2))
+        ds_write16(c, (uint16_t)(c->r[R_BX] + 0x39DE), 0);
+    return 0;
+}
+static int fix_d110t_next(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    return bp_read16(c, -2) < 4 ? go_on_at(c, 0x4743) : 0;
+}
+
+/* D111. The frame counter [3D8E] is unsigned; three divisions take it as
+ * signed and go wrong past 32,767: the aircraft scan schedule (0x627F), the
+ * tracer slot (0x47D9) and the radio beacon's label (0xB011). */
+static int fix_d111_scan(machine_t *m) { m->cpu.r[R_DX] = 0; return go_on_at(&m->cpu, 0x6280); }
+static int fix_d111_tracer(machine_t *m) { m->cpu.r[R_AX] >>= 1; return go_on_at(&m->cpu, 0x47DB); }
+static int fix_d111_beacon(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (ds_read16(c, 0x368E) < 2) return 0;          /* the signed quotient would not fit */
+    c->r[R_DX] = 0;
+    return go_on_at(c, 0xB012);
+}
+
+/* D112. The seeker's tail test (0x72B0) runs for kind 0, second-generation
+ * heat-seekers; the manual and the jammer code (0x7123) give the limit to the
+ * first generation, kind -1. The AIM-9W and SA-9 are first generation too:
+ * D175 corrects their kind. */
+static int fix_d112_tail(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    return go_on_at(c, bp_read16(c, 0x0C) == 0xFFFF ? 0x72B6 : 0x72CC);
+}
+
+/* D113. The Lockheed gear penalty is given only while the whole switch word
+ * [9B34] is 0. Bit 0 is the gear, clear when it is down. */
+static int fix_d113_gear(machine_t *m)
+{
+    return go_on_at(&m->cpu, ds_read16(&m->cpu, 0x9B34) & 1 ? 0x45AB : 0x4573);
+}
+
+/* D114. EE0C cannot make 8000h, exactly half a turn, positive, so tests for
+ * "nearly straight ahead" accept a target exactly behind. Placed where nine
+ * such tests take EE0C's answer; the shared routine stays as it is. */
+static int fix_d114_half_turn(machine_t *m)
+{
+    if (m->cpu.r[R_AX] == 0x8000) m->cpu.r[R_AX] = 0x7FFF;
+    return 0;
+}
+
+/* D115. 0x5656 shifts the low word of a 32-bit product. Shift the product. */
+static int fix_d115_product(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const int32_t product = (int32_t)((uint32_t)c->r[R_DX] << 16 | c->r[R_AX]);
+    int32_t strength = product >> 4;
+    if (strength > 32767) strength = 32767;
+    if (strength < -32768) strength = -32768;
+    c->r[R_AX] = (uint16_t)strength;
+    return go_on_at(c, 0x5659);
+}
+
+/* D116. The pause between ground scans counts down without a floor and wraps
+ * after 32,770 frames. Stop at -1: 0 still blocks scans and has a meaning of its own. */
+static int fix_d116_floor(machine_t *m)
+{
+    return (int16_t)ds_read16(&m->cpu, 0x3D98) < 0 ? go_on_at(&m->cpu, 0x528A) : 0;
+}
+
+/* D121. A flare, chaff or decoy is taken from the stock before a free record
+ * is looked for. With none free, leave before the count: no round, no sound.
+ * A decoy lost to a damaged dispenser (damage bit 40h) stays lost. */
+static int fix_d121_free_first(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if ((int16_t)c->r[R_AX] <= 0) return 0;
+    if (bp_read16(c, 4) == 3) {
+        if (!ds_read16(c, 0x39E0) || (ds_read16(c, 0x3664) & 0x40)) return 0;
+    } else {
+        for (int k = 1; k < 4; k++) if (!ds_read16(c, DECOY(k, 0x39E0))) return 0;
+    }
+    return go_on_at(c, 0x4655);
+}
+
+/* D122. The missile loop asks the seeker (0x7243) about every flare and chaff,
+ * and the seeker's lost-target rule (0x72A5) deletes the missile when the
+ * thing asked about is far behind it. Let the rule count only for a flare or
+ * chaff the missile has been following. One bit per missile and record,
+ * cleared when either is used anew; it travels with fixes_pending. */
+static F117_TLS uint8_t d122_followed[8];
+static int fix_d122_follow(machine_t *m)         /* 0x71B4: the seeker saw record [bp-22h] */
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t slot = bp_read16(c, -0x1E);
+    if (slot < 8) d122_followed[slot] |= (uint8_t)(1u << (bp_read16(c, -0x22) & 3));
+    return 0;
+}
+static int fix_d122_lost(machine_t *m)           /* 0x72A5: missile life = 0 */
+{
+    cpu_t *c = &m->cpu;
+    if (bp_read16(c, 2) != 0x71AA) return 0;     /* asked about the player, not a flare or chaff */
+    const uint16_t loop = bp_read16(c, 0), slot = bp_read16(c, 4);
+    const uint16_t k = seg_read16(c, c->seg[S_SS], (uint16_t)(loop - 0x22));
+    return slot < 8 && !(d122_followed[slot] >> (k & 3) & 1) ? go_on_at(c, 0x72AB) : 0;
+}
+static int d122_launched(machine_t *m, uint16_t record)
+{
+    if (record < 8 * 28) d122_followed[record / 28] = 0;
+    return 0;
+}
+static int fix_d122_launch_di(machine_t *m) { return d122_launched(m, m->cpu.r[R_DI]); }
+static int fix_d122_launch_si(machine_t *m) { return d122_launched(m, m->cpu.r[R_SI]); }
+static int fix_d122_release(machine_t *m)        /* 0x46AF: record [bp-4] is given a new flare or chaff */
+{
+    const uint16_t k = bp_read16(&m->cpu, -4);
+    for (int i = 0; i < 8; i++) d122_followed[i] &= (uint8_t)~(1u << (k & 3));
+    return 0;
+}
+
+/* D123. A weapon leaves the bay before a free slot among the player's four is
+ * looked for. With none free, leave before the count. The external tank
+ * (-2) goes through here without needing a slot. */
+static int fix_d123_free_first(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if ((int16_t)bp_read16(c, -2) == -2) return 0;
+    for (int i = 8; i < 12; i++) if (!ds_read16(c, MISSILE(i, 0x3C48))) return 0;
+    return go_on_at(c, 0x78FA);
+}
+
+/* D131. The patrol pick runs one past the last site. Treat the empty entry as
+ * the routine treats an unsuitable site: pick again. */
+static int fix_d131_past_end(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    return c->r[R_BX] == ds_read16(c, 0xC0E0) ? go_on_at(c, 0x5960) : 0;
+}
+
+/* D163. The two Rockeyes (weapons 7 and 11) have each other's row in the
+ * effectiveness table, in VGAME and in START's copy. Read the other's. */
+static uint16_t d163_row(uint16_t row) { return row == 7 * 16 ? 11 * 16 : row == 11 * 16 ? 7 * 16 : row; }
+static int d163_read(machine_t *m, uint16_t row, uint16_t column, uint16_t table, uint16_t next)
+{
+    cpu_t *c = &m->cpu;
+    if (d163_row(row) == row) return 0;
+    const uint8_t rating = mem_read8(c, phys(c->seg[S_DS], (uint16_t)(table + d163_row(row) + column)));
+    c->r[R_AX] = (uint16_t)((c->r[R_AX] & 0xFF00) | rating);
+    return go_on_at(c, next);
+}
+static int fix_d163_vgame(machine_t *m) { return d163_read(m, m->cpu.r[R_BX], m->cpu.r[R_SI], 0x3898, 0x8A8B); }
+static int fix_d163_start_a(machine_t *m) { return d163_read(m, m->cpu.r[R_SI], m->cpu.r[R_BX], 0x1D86, 0x52B6); }
+static int fix_d163_start_b(machine_t *m) { return d163_read(m, m->cpu.r[R_SI], m->cpu.r[R_BX], 0x1D86, 0x52EE); }
+
+/* D169. Friendly ground sites never scan the player (0x5172), friendly
+ * aircraft do and raise the enemy's alarm. The game gives four types to
+ * friendly traffic and to nothing else (0x3E85-0x3FC2): F-18 (8, 10), F-15
+ * (21), A-10 (28). Neutral traffic is C-5 or A-6. A slot may have been neutral
+ * a moment ago, so what it knew of the player goes too. */
+static int fix_d169_friendly(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t slot = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_SP] + 2));
+    const uint16_t type = ds_read16(c, AIRCRAFT(slot, 0xC180));
+    if (type != 8 && type != 10 && type != 21 && type != 28) return 0;
+    ds_write16(c, AIRCRAFT(slot, 0xC18C), 0);
+    ds_write16(c, AIRCRAFT(slot, 0xC182), (uint16_t)(ds_read16(c, AIRCRAFT(slot, 0xC182)) & ~8));
+    const uint16_t back = seg_read16(c, c->seg[S_SS], c->r[R_SP]);
+    c->r[R_SP] = (uint16_t)(c->r[R_SP] + 2);
+    return go_on_at(c, back);
+}
+
+/* D170. Detection is signal + EMV > 100, and nothing asks for a signal, so an
+ * EMV above 100 is seen by aircraft without a radar at any distance, by every
+ * radar over ground of strength 0, and past a radar's range. The manual (p. 49)
+ * needs the two bars to overlap: without a signal there is no detection. One
+ * exception: an aircraft without a radar can see the player by eye, within
+ * the game's own distance for that (0x6559-0x6565: 8 km, 4 at night). It has no
+ * range yet, because 0x5582 leaves early, so it is worked out here. */
+static uint16_t d170_distance(uint16_t x1, uint16_t y1, uint16_t x2, uint16_t y2)   /* as C6B3 / 64: the longer side plus half the shorter, in km */
+{
+    const int x = x1 > x2 ? x1 - x2 : x2 - x1, y = y1 > y2 ? y1 - y2 : y2 - y1;
+    return (uint16_t)((x > y ? x + y / 2 : y + x / 2) >> 6);
+}
+static int fix_d170_air(machine_t *m)            /* 0x6504, slot [bp+4] */
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t radar = bp_read16(c, -0x14), slot = bp_read16(c, 4);
+    if ((int16_t)bp_read16(c, -0x1C) > 0) return 0;
+    if (radar == 0 || radar == 0xFFFF) {
+        const uint16_t km = d170_distance(ds_read16(c, 0xC0D0), ds_read16(c, 0xC0DE),
+                                          ds_read16(c, AIRCRAFT(slot, 0xC16C)), ds_read16(c, AIRCRAFT(slot, 0xC16E)));
+        seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x10), km);
+        if (km < 8 >> (ds_read16(c, 0x368A) & 15)) return 0;
+    }
+    return go_on_at(c, 0x66CD);
+}
+static int fix_d170_ground(machine_t *m)         /* 0x53D1 */
+{
+    return (int16_t)bp_read16(&m->cpu, -0x2A) > 0 ? 0 : go_on_at(&m->cpu, 0x5566);
+}
+static int fix_d170_clock(machine_t *m)          /* 0x5678: AX = the signal; being seen ends accelerated time */
+{
+    return (int16_t)m->cpu.r[R_AX] > 0 ? 0 : go_on_at(&m->cpu, 0x5684);
+}
+
+/* D172. START tries 21 random bases for a fighter and then keeps the last,
+ * even a missile site. 0x4D13 follows the tries: if the pick fails the
+ * loop's own test (0x4CF7-0x4D06), take the next entry that passes it. */
+static int d172_base(cpu_t *c, uint16_t i)
+{
+    const uint16_t at = (uint16_t)(i << 4);
+    return (ds_read16(c, (uint16_t)(at - 0x341A)) & 0x0801) == 1 && !ds_read16(c, (uint16_t)(at - 0x3416));
+}
+static int fix_d172_next_base(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t picked = bp_read16(c, -0x0C), count = ds_read16(c, 0xE084);
+    if (count <= 3 || picked < 3 || picked >= count || d172_base(c, picked)) return 0;
+    for (uint16_t i = picked;;) {
+        if (++i >= count) i = 3;
+        if (i == picked) return 0;                   /* no proper base left: keep the pick, as now */
+        if (d172_base(c, i)) { seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x0C), i); return 0; }
+    }
+}
+
+/* D117. An enemy round goes into slot (frame >> 2) & 3 on the first of four
+ * frames (0x5B4E), but 0x5876 empties that slot on all four, so it lives for
+ * one frame. Empty it on the first only, before a new round goes in. */
+static int fix_d117_keep_round(machine_t *m)
+{
+    return ds_read16(&m->cpu, 0x3D8E) & 3 ? go_on_at(&m->cpu, 0x588C) : 0;
+}
+
+/* D118. A round with either end off the screen skips its hit tests with its
+ * drawing (0xA239-0xA244). Skip the drawing only: 0x9F9C starts the tests. */
+static int fix_d118_unseen_round(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    return ds_read16(c, 0x4A10) == 0xFFFF || bp_read16(c, -0x38) == 0xFFFF ? go_on_at(c, 0x9F9C) : 0;
+}
+
+/* D168. Beyond 8 km a missile whose launcher no longer tracks the player flies
+ * straight (0x71C8-0x7204). Missiles that guide themselves skip that: all
+ * heat-seekers (kind 0 and -1) and the radar AA-10 (type 21), which has its
+ * own radar (manual pp. 81, 140, 147). Its kind, 3, is also the SA-10's. */
+static int fix_d168_own_guidance(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t type = bp_read16(c, -0x12);
+    return type == 21 || (int16_t)ds_read16(c, (uint16_t)(0x33A0 + 18 * type)) <= 0 ? go_on_at(c, 0x7209) : 0;
+}
+
+/* D174. The same test trusts the launcher's tracking mark, which outlives the
+ * launcher. A destroyed site (flag 80h) or aircraft (20h) guides nothing. The
+ * game's exception for launchers 1 and 2 stays. */
+static int fix_d174_dead_launcher(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const int16_t launcher = (int16_t)ds_read16(c, MISSILE(bp_read16(c, -0x1E), 0x3C50));
+    const int dead = launcher > 0 ? launcher > 2 && ds_read16(c, (uint16_t)(0xB2D6 + 16 * launcher)) & 0x80
+                                  : ds_read16(c, AIRCRAFT(-launcher, 0xC182)) & 0x20;
+    if (!dead) return 0;
+    seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 6), 0);
+    return go_on_at(c, 0x7209);
+}
+
+/* D169N. A neutral ground site that detects the player does not raise the
+ * enemy's alarm (0x541A); a neutral aircraft does (0x654F). Neutral traffic is
+ * A-6 (24) or C-5 (27), chosen at 0x3ED1-0x3EEC, and nothing else is. */
+static int fix_d169n_neutral(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t type = ds_read16(c, AIRCRAFT(bp_read16(c, 4), 0xC180));
+    return type == 24 || type == 27 ? go_on_at(c, 0x6552) : 0;
+}
+
+/* D175 to D177. Numbers in the program's own tables that differ from the
+ * manual. They are corrected in memory as the program starts, so every reader
+ * sees the same number; a word that is not the shipped one is left alone. */
+typedef struct { uint16_t at, shipped, right; } table_word;
+static int set_table_words(machine_t *m, const table_word *w, int n)
+{
+    for (int i = 0; i < n; i++)
+        if (ds_read16(&m->cpu, w[i].at) == w[i].shipped) ds_write16(&m->cpu, w[i].at, w[i].right);
+    return 0;
+}
+#define SET_TABLE_WORDS(m, w) set_table_words((m), (w), (int)(sizeof (w) / sizeof (w)[0]))
+#define V_MISSILE(type, field) (0x3394 + 18 * (type) + (field))    /* +8 range, +0Ch seeker kind, +0Eh turning */
+#define V_RADAR(type, field)   (0x2EBA + 14 * (type) + (field))    /* +0 range, +4 flags: 1 Doppler, 2 all round */
+#define V_PLANE_RADAR(type)    (0x300C + 32 * (type))
+#define S_RADAR(type, field)   (0x15CE + 14 * (type) + (field))    /* START's copy, for the briefing's map */
+static int fix_d175_first_generation(machine_t *m)
+{
+    static const table_word w[] = { { V_MISSILE(32, 0x0C), 0, 0xFFFF }, { V_MISSILE(39, 0x0C), 0, 0xFFFF } };
+    return SET_TABLE_WORDS(m, w);
+}
+static int fix_d176_sa2_turn(machine_t *m)
+{
+    static const table_word w[] = { { V_MISSILE(1, 0x0E), 4, 1 } };
+    return SET_TABLE_WORDS(m, w);
+}
+/* D177. The SA-12: START's copy, which draws the briefing's map, already has
+ * the manual's numbers (range 150, radar 290 km and quality 6); VGAME's has
+ * 125, 250 and 5. SA-N-4 and SA-N-7 have each other's kind of radar in both. */
+static int fix_d177_vgame(machine_t *m)
+{
+    static const table_word w[] = { { V_MISSILE(6, 8), 125, 150 }, { V_RADAR(6, 0), 250, 290 }, { V_RADAR(6, 2), 5, 6 },
+                                    { V_RADAR(8, 4), 1, 0 }, { V_RADAR(11, 4), 0, 1 } };
+    return SET_TABLE_WORDS(m, w);
+}
+static int fix_d177_start(machine_t *m)
+{
+    static const table_word w[] = { { S_RADAR(8, 4), 1, 0 }, { S_RADAR(11, 4), 0, 1 } };
+    return SET_TABLE_WORDS(m, w);
+}
+/* D177R. The Tu-95 (15) gets the SA-11's radar, 200 km pulse; the F-14 the
+ * game puts in for the MiG-29 target in the Persian Gulf (12) gets the other
+ * F-14s', 80 km Doppler. Neither has flag 2, so both see only to the front. */
+static int fix_d177r_radars(machine_t *m)
+{
+    static const table_word w[] = { { V_PLANE_RADAR(15), 0, 5 }, { V_PLANE_RADAR(12), 0xFFFF, 19 } };
+    return SET_TABLE_WORDS(m, w);
+}
+
 static const recomp_override OVERRIDES[] = {
+    { "D110", "VGAME.EXE", VGAME_47304, 0x0000, 0x475B, fix_d110_expired, "an expired flare or chaff loses its kind" },
+    { "D110T", "VGAME.EXE", VGAME_47304, 0x0000, 0x4775, fix_d110t_next, "every countermeasure timer runs" },
+    { "D111", "VGAME.EXE", VGAME_47304, 0x0000, 0x627F, fix_d111_scan, "aircraft scan schedule: unsigned frame counter" },
+    { "D111", "VGAME.EXE", VGAME_47304, 0x0000, 0x47D9, fix_d111_tracer, "tracer slot: unsigned frame counter" },
+    { "D111", "VGAME.EXE", VGAME_47304, 0x0000, 0xB011, fix_d111_beacon, "beacon label: unsigned frame counter" },
+    { "D112", "VGAME.EXE", VGAME_47304, 0x0000, 0x72B0, fix_d112_tail, "the tail test is the first generation's" },
+    { "D113", "VGAME.EXE", VGAME_47304, 0x0000, 0x4566, fix_d113_gear, "the gear penalty tests the gear switch alone" },
+    { "D114", "VGAME.EXE", VGAME_47304, 0x0000, 0x561A, fix_d114_half_turn, "half a turn is not ahead: radar aspect" },
+    { "D114", "VGAME.EXE", VGAME_47304, 0x0000, 0x647E, fix_d114_half_turn, "half a turn is not ahead: aircraft radar cone" },
+    { "D114", "VGAME.EXE", VGAME_47304, 0x0000, 0x65DB, fix_d114_half_turn, "half a turn is not ahead: air launch cone" },
+    { "D114", "VGAME.EXE", VGAME_47304, 0x0000, 0x7285, fix_d114_half_turn, "half a turn is not ahead: missile seeker cone" },
+    { "D114", "VGAME.EXE", VGAME_47304, 0x0000, 0x72C6, fix_d114_half_turn, "half a turn is not ahead: missile tail test" },
+    { "D114", "VGAME.EXE", VGAME_47304, 0x0000, 0x766F, fix_d114_half_turn, "half a turn is not ahead: release roll limit" },
+    { "D114", "VGAME.EXE", VGAME_47304, 0x0000, 0xA679, fix_d114_half_turn, "half a turn is not ahead: photo heading" },
+    { "D114", "VGAME.EXE", VGAME_47304, 0x0000, 0xCD33, fix_d114_half_turn, "half a turn is not ahead: ejection roll" },
+    { "D115", "VGAME.EXE", VGAME_47304, 0x0000, 0x5656, fix_d115_product, "radar return: the whole product is scaled" },
+    { "D116", "VGAME.EXE", VGAME_47304, 0x0000, 0x5286, fix_d116_floor, "the ground-scan pause stops at -1" },
+    { "D121", "VGAME.EXE", VGAME_47304, 0x0000, 0x4640, fix_d121_free_first, "no countermeasure is spent without a free record" },
+    { "D122", "VGAME.EXE", VGAME_47304, 0x0000, 0x71B4, fix_d122_follow, "remember the flare or chaff a missile follows" },
+    { "D122", "VGAME.EXE", VGAME_47304, 0x0000, 0x72A5, fix_d122_lost, "only a flare or chaff it followed can lose a missile" },
+    { "D122", "VGAME.EXE", VGAME_47304, 0x0000, 0x551B, fix_d122_launch_di, "a ground launch follows nothing yet" },
+    { "D122", "VGAME.EXE", VGAME_47304, 0x0000, 0x6661, fix_d122_launch_di, "an air launch follows nothing yet" },
+    { "D122", "VGAME.EXE", VGAME_47304, 0x0000, 0x581E, fix_d122_launch_si, "an infantry launch follows nothing yet" },
+    { "D122", "VGAME.EXE", VGAME_47304, 0x0000, 0x46AF, fix_d122_release, "a new flare or chaff has no followers" },
+    { "D123", "VGAME.EXE", VGAME_47304, 0x0000, 0x76F4, fix_d123_free_first, "no weapon is spent without a free slot" },
+    { "D131", "VGAME.EXE", VGAME_47304, 0x0000, 0x5974, fix_d131_past_end, "a patrol never heads for the empty entry" },
+    { "D117", "VGAME.EXE", VGAME_47304, 0x0000, 0x5876, fix_d117_keep_round, "an enemy round's slot is emptied once, not four times" },
+    { "D118", "VGAME.EXE", VGAME_47304, 0x0000, 0xA239, fix_d118_unseen_round, "a round off the screen is still tested for hits" },
+    { "D163", "VGAME.EXE", VGAME_47304, 0x0000, 0x8A87, fix_d163_vgame, "the Rockeyes' ratings, each its own" },
+    { "D163", "START.EXE", START_47304, 0x0000, 0x52B2, fix_d163_start_a, "the Rockeyes' ratings in the default load" },
+    { "D163", "START.EXE", START_47304, 0x0000, 0x52EA, fix_d163_start_b, "the Rockeyes' ratings in the default load" },
+    { "D168", "VGAME.EXE", VGAME_47304, 0x0000, 0x71C8, fix_d168_own_guidance, "self-guided missiles do not need their launcher" },
+    { "D169N", "VGAME.EXE", VGAME_47304, 0x0000, 0x654F, fix_d169n_neutral, "neutral aircraft do not raise the enemy's alarm" },
+    { "D169", "VGAME.EXE", VGAME_47304, 0x0000, 0x63F2, fix_d169_friendly, "friendly aircraft do not scan the player" },
+    { "D170", "VGAME.EXE", VGAME_47304, 0x0000, 0x6504, fix_d170_air, "no signal, no detection: aircraft" },
+    { "D170", "VGAME.EXE", VGAME_47304, 0x0000, 0x53D1, fix_d170_ground, "no signal, no detection: ground sites" },
+    { "D170", "VGAME.EXE", VGAME_47304, 0x0000, 0x5678, fix_d170_clock, "no signal, no detection: accelerated time" },
+    { "D172", "START.EXE", START_47304, 0x0000, 0x4D13, fix_d172_next_base, "a fighter gets a base it can use" },
+    { "D174", "VGAME.EXE", VGAME_47304, 0x0000, 0x71CF, fix_d174_dead_launcher, "a destroyed launcher guides nothing" },
+    { "D175", "VGAME.EXE", VGAME_47304, 0x0000, 0x0019, fix_d175_first_generation, "AIM-9W and SA-9: first-generation seekers" },
+    { "D176", "VGAME.EXE", VGAME_47304, 0x0000, 0x001E, fix_d176_sa2_turn, "SA-2: very poor turning" },
+    { "D177", "VGAME.EXE", VGAME_47304, 0x0000, 0x0021, fix_d177_vgame, "the SA-12's ranges and radar, and the SA-N-4's and SA-N-7's radars" },
+    { "D177", "START.EXE", START_47304, 0x0000, 0x0010, fix_d177_start, "the SA-N-4's and SA-N-7's radars in the briefing" },
+    { "D177R", "VGAME.EXE", VGAME_47304, 0x0000, 0x0024, fix_d177r_radars, "radars for the Tu-95 and the F-14 target" },
     { "Q12b", "VGAME.EXE", VGAME_47304, 0x0000, 0x7071, fix_q12b_size, "projectile map marker has explicit 2x2 size" },
     { "Q12b", "VGAME.EXE", VGAME_47304, 0x0000, 0x7072, fix_q12b_colour, "projectile marker colour continuation" },
     { "Q12b", "VGAME.EXE", VGAME_47304, 0x0000, 0x707E, fix_q12b_drop, "projectile marker drops all four arguments" },
@@ -1241,6 +1633,31 @@ static const data_fix DATA[] = {
 };
 
 static const struct { const char *id, *what; } FIXES[] = {
+    { "D110", "an expired flare or chaff no longer goes on fooling missiles" },
+    { "D110T", "flares, chaff and the decoy all count down, instead of one at a time" },
+    { "D111", "enemy aircraft go on scanning, and the map keeps its mountains, after the frame counter passes 32767 (about 36 minutes)" },
+    { "D112", "first-generation heat-seekers need to see your tail and later ones do not, instead of the other way round" },
+    { "D113", "lowered gear makes the Lockheed aircraft easier to detect whatever the other switches say" },
+    { "D114", "a target, photo or roll exactly half a turn away no longer counts as straight ahead" },
+    { "D115", "a radar about 495 km away can no longer get a huge return from an overflow" },
+    { "D116", "ground radars go on scanning after a very long calm" },
+    { "D121", "a flare, chaff or decoy is kept when there is no free slot to release it into" },
+    { "D122", "a missile is no longer destroyed by a flare or chaff behind it that it never followed" },
+    { "D123", "a fifth weapon is kept in the bay while four are in flight, instead of being lost" },
+    { "D131", "enemy aircraft no longer patrol towards the empty corner of the map" },
+    { "D117", "enemy cannon rounds fly on to you instead of vanishing one frame after they are fired" },
+    { "D118", "cannon rounds hit whether or not they are on the screen" },
+    { "D163", "the Rockeye and Rockeye II have their own ratings instead of each other's" },
+    { "D168", "heat-seekers and the radar AA-10 go on homing when their launcher loses you, because they guide themselves" },
+    { "D169", "friendly aircraft no longer detect you and raise the enemy's alarm" },
+    { "D169N", "neutral aircraft that see you no longer raise the enemy's alarm" },
+    { "D170", "nothing detects you without a radar signal, except an aircraft close enough to see you" },
+    { "D172", "every enemy fighter is given a base it can take off from" },
+    { "D174", "a radar-guided missile more than 8 km away loses you when its launcher is destroyed" },
+    { "D175", "the enemy AIM-9W and the SA-9 are first-generation heat-seekers, as in the manual" },
+    { "D176", "the SA-2 turns very poorly, as in the manual, instead of as well as the Rapier" },
+    { "D177", "the SA-12 has the ranges and radar of the manual and the briefing, and the SA-N-4 and SA-N-7 have their own kinds of radar" },
+    { "D177R", "the Tu-95 and the Persian Gulf's F-14 target have a radar that looks forward" },
     { "Q12b", "projectile map markers are always 2x2 instead of reading their size from saved SI" },
     { "D101", "the Transfer page erases only a remembered tick, never an unwritten stack slot" },
     { "Q23", "the roster fix-up masks every record's realism word, not record 0's ten times" },
@@ -1397,6 +1814,7 @@ typedef struct {
     int pace_logged, best_logged, ext_n, ext_logged;
     int clamp_logged, keypad_logged;
     uint8_t ext[D34_EXTRA][5];
+    uint8_t followed[8];
 } fixes_pending;
 
 size_t fixes_pending_size(void) { return sizeof(fixes_pending); }
@@ -1409,6 +1827,7 @@ void fixes_pending_save(void *dst)
     p->ext_n = d34_n; p->ext_logged = d34_found_logged;
     p->clamp_logged = d8_logged; p->keypad_logged = d3_logged;
     memcpy(p->ext, d34_ext, sizeof p->ext);
+    memcpy(p->followed, d122_followed, sizeof p->followed);
 }
 
 void fixes_pending_restore(const void *src)
@@ -1418,4 +1837,5 @@ void fixes_pending_restore(const void *src)
     d34_n = p->ext_n; d34_found_logged = p->ext_logged;
     d8_logged = p->clamp_logged; d3_logged = p->keypad_logged;
     memcpy(d34_ext, p->ext, sizeof d34_ext);
+    memcpy(d122_followed, p->followed, sizeof d122_followed);
 }

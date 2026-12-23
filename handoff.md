@@ -1,6 +1,6 @@
 # Handoff
 
-## Current state, 22 December 2026 UTC (read first)
+## Current state, 23 December 2026 (read first)
 
 **Limit this file to 10,000 characters** (`py tools/progress.py --title` warns). This section is the only current one: replace it, do not
 stack another above it.
@@ -17,26 +17,21 @@ Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it
 **Done 18-19 Dec (details in `docs/bugs.md`):** D105 (21 parking spots, 14 shelter jets centred, gates `d105b`, `shelter`), D106 (second shadow
 above parked jets, gate `d106`), D108 (PG bridge pad), R117. Static audit `private/audit105.c` (DS 37BC); staging `private/a105/stage.py`.
 
-**21 Dec evening / 22 Dec UTC: clouds, D6.**
-- R122 pushed f2a70f92. Ground requires level polygons and position[1] == -eye_height. Walker DS:49B0,
-  far pick oz (20,024 / 5,006 / 1,252 / 313 measured). Gate r122dec22 PASS. Rerun 63/63 exact against
-  fresh interpreter runs (tmp/r122base22/runs; November baselines stale, rechecked tmp/r122rerun22 logs).
-  Regression 4bae5c02 checks flat and owner bit 800h at all four scales, including cloud and patch offsets.
-  presentation_remaster_scene and presentation_remaster_raster passed. ONTests executable and DXIL verified.
-  ONShots/20261221-181237-R122-*-before-after.png.
-  Keep R122 open for owner. Use side-by-side pictures. Clouds LB 13h, PG/ME 15h, two scenery plates at
-  8192/10240, palette fade, no gameplay effect. R121 follow-up 30a83a85: fixed both rear rail highlights
-  programmatically in cockpit-extract/256REAR_Extended.png and regenerated patch. 252 pixels 70 -> 68.
-- D109 bbbf7f33 default per owner. ME tile 19 patch 125h z1024 -> 0, ten separate sites.
-  ONTests updated. ONShots/20261221-1915-D109-ten-sites.png fixed eye, 200319-D109-ground-follow.png lowered.
-- D6 retired per owner 9d1e0356. Legacy D6 ignored, 400 checkpoints equal. Investigation dc1e6f04.
-  17/20 zero-exposure sectors have mountains INCLUDING level 4 (CE 11/12, NC 6/7, CU 0/1).
-  DOS 473.04 and Mac 2.1.0 identical worlds and same mask. Manual pp. 74, 77-78. docs/bugs.md,
-  tools/d6_terrain.py, ONShots/20261221-1922-D6.html and CSV. No sight lines (VGAME 5582).
-- Lighting remains planned (night-sky roadmap 7e205fe4, notes d4a00f0a).
+**21-22 Dec, released, details in `docs/owner-issues.md` and `docs/bugs.md`:** R122 clouds (f2a70f92; open for the owner, pictures
+`ONShots/20261221-181237-R122-*`), R121 rear rail highlights (30a83a85), D109 default (bbbf7f33), D6 retired (9d1e0356, `tools/d6_terrain.py`).
+Fresh interpreter baselines for the rerun: `tmp/r122base22/runs` (November's are stale). Lighting remains planned (night-sky roadmap 7e205fe4, notes d4a00f0a).
 
-**Detection audit (22 Dec, R123):** `docs/detection-audit.md`; D110-D177 logged (D145 void). Q21 rebuilt 23 Dec, rest unfixed. [Plan](docs/fix-plan.md)
-**approved** but questions 10, 11 (neutral), 13, 15-18; wave 1 next. Faults date from 473.01 (all 4 compared). Log: `private/detection1222/`.
+**NEXT TASK, R123 bug fixes ([plan](docs/fix-plan.md), approved).** Q21 done and gated. **Wave 1 is committed but NOT gated:** 25 switches
+(D110-D118, D110T, D121-D123, D131, D163, D168-D170, D169N, D172, D174-D177, D177R), on by default. `tests/check_wave1.c` passes
+(run `D:/F117A-Scratch-Files/tmp/w1.sh`, ~50 s, one process per group). Do, in order:
+1. Full gate `gate.sh wave1`. Then replay recorded flights, with countermeasures and without, fixes on.
+2. Measure: with D117+D118 enemy cannon rounds reach the ground, and `A0F3`-`A1D3` ignores whose round it is. Do they destroy sites, credited to the player? Tell the owner if so.
+3. ONTests build; the owner flies wave 1 (it changes difficulty most).
+4. Wave 2 (with questions 3, 4, 5, 14, 15), wave 3 (with 6), SA-14 last; one full gate each. D162 also corrects the wrong Q11 comment in `fixes.c`.
+Traps: one hook per address. A fix inside a matched routine needs `fix_inside` there (`tests/test_fix_guards.py`), and a staged test must start at the routine's entry.
+`QUIZ` lacked that guard too; run route `quiz_right` in the app.
+New IDs go in `tests/test_fix_defaults.py`; next free number D178. Left alone: questions 7, 12, D171, weapon ratings against the p. 139 chart, Mainstay range.
+Records: `docs/bugs.md`, `docs/detection-audit.md`, `private/detection1222/detection-notes.md`.
 **Whole-code read done:** 2,600/2,600 in `docs/code-read.tsv`; verdicts in `docs/gameplay-audit.md`.
 
 **Owner waiting on:**
@@ -90,7 +85,7 @@ Scoring decisions with dates are in [docs/progress.md](docs/progress.md); this i
   Keep all original graphics; no vector replacements.
 - **Phase 3 features are off or inert unless asked for:** `--crt`, `--subtitles`, `--sound`, `--remap`, `pad-*`, `--watch` and the
   settings menu (Ctrl+Alt+S) change nothing in the game's logic.
-- **Normal play:** 15 Hz / 60 MIPS, all 39 normal-play fixes on. `--fix QUIZ` adds the opt-in. Parity uses `--fix none`.
+- **Normal play:** 15 Hz / 60 MIPS, all 64 normal-play fixes on. `--fix QUIZ` adds the opt-in. Parity uses `--fix none`.
 - **Keep checks intact.** Parallelise independent work. Batch 30–50 routines per gate and keep proof agents out during gates.
 - **No screen takeover, no sound:** emulators run headless, silent and hidden; ask before anything visible.
 - **Fixes to accepted bodies are re-proved and gated before they are committed as accepted.**

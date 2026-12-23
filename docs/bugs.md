@@ -9,7 +9,7 @@ recompiled code is the original's machine code translated instruction for
 instruction, so it does what the original did, defects included. That is
 what 1:1 parity means. Fixes are switchable patches layered on top (see
 [How a fix attaches](#how-a-fix-attaches)). The app's normal play enables all
-39 fixes (40 registered including the `QUIZ` option, Q11 and D6 retired), including the D1REAL timing and D1PROX
+64 fixes (65 registered including the `QUIZ` option, Q11 and D6 retired), including the D1REAL timing and D1PROX
 balance choices (owner's decision, 17 October 2026). In the app,
 `--fixes original` turns them all off and `--fixes recommended` restores the
 set; `--fix none` clears it and a following `--fix ID` selects a subset;
@@ -81,20 +81,20 @@ Status values:
 | D107 | Confirmed | ASOUND.117 | AdLib speech plays about 5 per cent higher than the PC speaker's | `--fix D107` |
 | D108 | Confirmed | PG.3DT | A Persian Gulf bridge's north ramp runs into the corner building of the pad at its end (96 places) | `--fix D108` |
 | D109 | Probable | ME.3DT | Ten copies of a desert patch float above the clouds | `--fix D109` |
-| D110 | Confirmed | VGAME | Expired flares and chaff still draw missiles; one running marker freezes the timers of the others | none yet |
-| D111 | Confirmed | VGAME | After frame 32,768 aircraft other than slot 0 stop scanning, and the gun code zeroes 15 map pointers, so mountains and sea can be drawn wrongly | none yet |
-| D112 | Confirmed | VGAME | The tail-only rule is applied to second-generation infrared missiles instead of the first generation | none yet |
-| D113 | Confirmed | VGAME | The Lockheed gear-down signature penalty vanishes when any unrelated switch is on | none yet |
-| D114 | Confirmed | VGAME | An exact half-turn has no absolute value, so a target exactly behind passes angle checks | none yet |
-| D115 | Confirmed (staged) | VGAME | A long-range radar return can overflow from strongly negative to strongly positive | none yet |
-| D116 | Confirmed (staged) | VGAME | The shared ground-scan cooldown wraps after about 68 quiet minutes and blocks ground scans | none yet |
-| D117 | Confirmed | VGAME | Enemy cannon shots are erased one frame after they are fired, so enemy guns almost never reach the player | none yet |
-| D118 | Confirmed (staged) | VGAME | Gunfire is tested for hits only while the tracer is in the current view, so looking away prevents hits | none yet |
+| D110 | Confirmed | VGAME | Expired flares and chaff still draw missiles; one running marker freezes the timers of the others | `--fix D110`, `--fix D110T` (the timers) |
+| D111 | Confirmed | VGAME | After frame 32,768 aircraft other than slot 0 stop scanning, and the gun code zeroes 15 map pointers, so mountains and sea can be drawn wrongly | `--fix D111` |
+| D112 | Confirmed | VGAME | The tail-only rule is applied to second-generation infrared missiles instead of the first generation | `--fix D112` |
+| D113 | Confirmed | VGAME | The Lockheed gear-down signature penalty vanishes when any unrelated switch is on | `--fix D113` |
+| D114 | Confirmed | VGAME | An exact half-turn has no absolute value, so a target exactly behind passes angle checks | `--fix D114` |
+| D115 | Confirmed (staged) | VGAME | A long-range radar return can overflow from strongly negative to strongly positive | `--fix D115` |
+| D116 | Confirmed (staged) | VGAME | The shared ground-scan cooldown wraps after about 68 quiet minutes and blocks ground scans | `--fix D116` |
+| D117 | Confirmed | VGAME | Enemy cannon shots are erased one frame after they are fired, so enemy guns almost never reach the player | `--fix D117` |
+| D118 | Confirmed (staged) | VGAME | Gunfire is tested for hits only while the tracer is in the current view, so looking away prevents hits | `--fix D118` |
 | D119 | Confirmed | VGAME | Home/End (keypad 7/1) move the mission clock a minute per press while the navigation display is up | none yet |
 | D120 | Confirmed | VGAME | The autopilot's bearing and waypoint freeze outside the forward view, and the small HUD never advances the waypoint | none yet |
-| D121 | Confirmed | VGAME | A flare, chaff or decoy is used up with nothing released when its slots are busy or the dispenser is damaged | none yet |
-| D122 | Confirmed | VGAME | A flare or chaff point behind an incoming missile kills it, even one spent long before | none yet |
-| D123 | Confirmed | VGAME | A fifth weapon fired while four are in flight is used up and logged but never launched | none yet |
+| D121 | Confirmed | VGAME | A flare, chaff or decoy is used up with nothing released when its slots are busy or the dispenser is damaged | `--fix D121` |
+| D122 | Confirmed | VGAME | A flare or chaff point behind an incoming missile kills it, even one spent long before | `--fix D122` |
+| D123 | Confirmed | VGAME | A fifth weapon fired while four are in flight is used up and logged but never launched | `--fix D123` |
 | D124 | Confirmed (staged) | VGAME | Cannon rounds hitting the ground are judged at the last explosion while it is still running | none yet |
 | D125 | Confirmed | VGAME | Mountains and other solid models cannot be hit in outside views | none yet |
 | D126 | Confirmed | VGAME | Retracting the brakes at full throttle above a carrier cuts the speed to 50 knots, at any height | none yet |
@@ -102,7 +102,7 @@ Status values:
 | D128 | Confirmed (staged) | VGAME | On a carrier approach below 128 feet the ILS glide-slope bar says too high | none yet |
 | D129 | Confirmed | VGAME | The wait after parking is divided by the frame rate, so the flight ends at once on faster machines | none yet |
 | D130 | Confirmed | VGAME | The autopilot dives and settles about 4,100 feet too low once the jet is more than 2,048 feet under its set height | none yet |
-| D131 | Confirmed | VGAME | Computer-flown aircraft can pick an empty entry past the end of the site table and head for the map corner | none yet |
+| D131 | Confirmed | VGAME | Computer-flown aircraft can pick an empty entry past the end of the site table and head for the map corner | `--fix D131` |
 | D132 | Confirmed | VGAME | The fuel projection on the navigation display leaves out part of the burn, so it is too hopeful below full throttle | none yet |
 | D133 | Confirmed | VGAME | A laser-guided bomb keeps its lock when the target is beside or behind the jet | none yet |
 | D134 | Confirmed (staged) | VGAME | After a building is destroyed, copies of it elsewhere on the map are mis-tallied when destroyed, and the count goes into an aircraft record | none yet |
@@ -134,21 +134,21 @@ Status values:
 | D160 | Confirmed (staged) | MPS_LOGO, START | A program that stops because a file is missing leaves the timer interrupt pointing into itself | none yet |
 | D161 | Confirmed (staged) | MPS_LOGO | The logo hangs for ever if the chosen sound card is not found | none yet |
 | D162 | Confirmed (staged) | VGAME | A shot-down pilot's parachute vanishes past about 2 km and reappears near every 8 km as if very close | none yet |
-| D163 | Confirmed effect; which side is wrong is open | VGAME data | The two Rockeye bombs have each other's effectiveness ratings, so the plain one is stronger than the laser-guided one | none yet |
+| D163 | Confirmed; the manual is right (owner, 22 Dec) | VGAME data | The two Rockeye bombs have each other's effectiveness ratings, so the plain one is stronger than the laser-guided one | `--fix D163` |
 | D164 | Confirmed | END | Quitting from the debriefing leaves the Ctrl+Break interrupt pointing into memory END has given back | none yet |
 | D165 | Confirmed | START, END | The briefing or debriefing hangs if a fade starts in the last fifth of a second before midnight | none yet |
 | D166 | Confirmed | sound drivers | Speech playing across midnight leaves the DOS date, and the PC's own clock, a day behind | none yet |
 | D167 | Confirmed | VGAME | The mountain check for other aircraft and for missiles has blind spots; in Libya it sees no mountain at all | none yet |
-| D168 | Confirmed (staged) | VGAME | A missile that guides itself (heat-seekers, radar AA-10) stops homing beyond 8 km when its launcher loses you | none yet |
-| D169 | Confirmed | VGAME | Friendly aircraft that see you raise the enemy's alarm (neutral ones too: open question) | none yet |
-| D170 | Confirmed | VGAME | With your visibility above 100 you are detected without any radar signal: by aircraft without a radar, by every radar over zero-strength map squares, and past a radar's listed range | none yet |
-| D171 | Confirmed | VGAME | An aircraft takes off with the awareness left from its last flight | none yet |
-| D172 | Confirmed (simulated) | START | After 21 tries the mission generator keeps an unsuitable base, and that fighter never takes off | none yet |
-| D173 | Confirmed (staged) | VGAME | Flying low into a carrier lifts the jet onto its deck | none yet, open question |
-| D174 | Confirmed (staged) | VGAME | A destroyed launcher goes on guiding its radar missile | none yet, open question |
-| D175 | Data differs from the manual | VGAME, START | AIM-9W and SA-9 are second-generation heat-seekers in the data, first in the manual | none yet, open question |
-| D176 | Data differs from the manual | VGAME | The SA-2 turns as well as the Rapier; the manual rates it "very poor" | none yet, open question |
-| D177 | Data differs from the manual | VGAME | SA-12 range, SA-N-4 and SA-N-7 radar types, the Tu-95's and IL-76's radars and the cannon's ratings | none yet, open question |
+| D168 | Confirmed (staged) | VGAME | A missile that guides itself (heat-seekers, radar AA-10) stops homing beyond 8 km when its launcher loses you | `--fix D168` |
+| D169 | Confirmed | VGAME | Friendly and neutral aircraft that see you raise the enemy's alarm | `--fix D169`, `--fix D169N` (neutral) |
+| D170 | Confirmed | VGAME | With your visibility above 100 you are detected without any radar signal: by aircraft without a radar, by every radar over zero-strength map squares, and past a radar's listed range | `--fix D170` |
+| D171 | Closed: not a defect (owner, 23 Dec) | VGAME | An aircraft takes off with the awareness left from its last flight | - |
+| D172 | Confirmed (simulated) | START | After 21 tries the mission generator keeps an unsuitable base, and that fighter never takes off | `--fix D172` |
+| D173 | Confirmed (staged) | VGAME | Flying low into a carrier lifts the jet onto its deck | none yet, approved for wave 2 |
+| D174 | Confirmed (staged) | VGAME | A destroyed launcher goes on guiding its radar missile | `--fix D174` |
+| D175 | Data differs from the manual | VGAME, START | AIM-9W and SA-9 are second-generation heat-seekers in the data, first in the manual | `--fix D175` |
+| D176 | Data differs from the manual | VGAME | The SA-2 turns as well as the Rapier; the manual rates it "very poor" | `--fix D176` |
+| D177 | Data differs from the manual | VGAME | The SA-12's ranges and radar quality, the SA-N-4's and SA-N-7's kinds of radar, and two aircraft without the radar the manual gives them | `--fix D177`, `--fix D177R` (the aircraft) |
 | Q7 | Confirmed | VGAME | Zoomed views use the frustum limit instead of object distance for detail and far clipping | `--fix Q7` |
 | Q11 | Retired (1 Nov 2026); replaced by D162 | VGAME | Model range checks keep the low word of 32-bit offsets. Our fix was built on a wrong constant and hid every other aircraft and missile; only the parachute (D162) shows the fault | - (see Closed) |
 | Q12 | Confirmed | VGAME | The cannon's ground test is called with no argument and reads a stale stack word instead of the unit hit | `--fix Q12` |
@@ -1277,7 +1277,7 @@ negative after about 32 to 36 minutes and stays so for another 36.
 
 - **What happens.** The effectiveness table (`3898`, 16 bytes a weapon) gives weapon 7, "Mk 20 Rockeye", the ratings the manual (p. 139) lists for "Rockeye II": 5 against depots, missiles and oil, 4 against ships. Weapon 11, "Rockeye II", has the plain Rockeye's 4 and 3. The rating sets how far off a bomb may land and still destroy the target (`6DC0`-`6DD0`), so the plain bomb reaches 25% further.
 - **Evidence.** Both dropped beside lone type 27h objects in `strike`, original code. Difficulty 0: weapon 7 destroyed at 156 cells and missed at 166 (rule: 160); weapon 11 destroyed at 124 and missed at 136 (rule: 128). At 150 cells, two targets each: weapon 7 destroyed both, weapon 11 missed both. Difficulty 1: weapon 7 100 yes, 112 no; weapon 11 82 yes, 92 no.
-- **Doubt.** The Mac versions have the same rows. Either the table or the manual could be the one in error. A guided bomb should land closer, so the plain bomb's extra reach probably matters more.
+- **Doubt.** The Mac versions have the same rows. The owner was convinced by the manual's three texts (22 Dec): fix.
 - **A second copy.** START holds the same table (DS `1D86`, file offset CA56h for weapon 7) and picks default weapons with it (`5282`).
 - **Other sources (22 Dec).** The F-19 manual of 1988 and the F-117A manual's own weapon pages (pp. 150-151) also call ships a poor target for the plain Rockeye only. So three texts agree against the table. The table is the same in every DOS release, 473.01 to 473.04, and so is START's copy.
 
@@ -1338,6 +1338,7 @@ negative after about 32 to 36 minutes and stays so for another 36.
 
 - **What happens.** `66F8` starts an aircraft's flight without clearing its awareness `[C18C]`.
 - **Evidence.** 2 of 54 recorded take-offs began with an old value, both friendly aircraft.
+- **Disposition.** Closed: left as it is (owner, 23 Dec). A crew does not forget the player by landing. In the air the value fades in about two minutes, on the ground it stays.
 
 ### D172. A fighter can be given a base it cannot use
 
@@ -1359,19 +1360,61 @@ negative after about 32 to 36 minutes and stays so for another 36.
 
 Every enemy missile and aircraft radar was compared with the manual's pages (pp. 140-172) on 23 December 2026. All four DOS releases have the same data. Everything not listed here agrees, apart from three turning ratings that are one step off (SA-N-5, AA-7, AA-10).
 
-| | Item | Data | Manual |
-|---|---|---|---|
-| D175 | AIM-9W, SA-9 | second-generation heat-seekers (kind 0) | first generation (pp. 140, 141) |
-| D176 | SA-2 turning | 4, as the Rapier | "Very poor" (pp. 141, 157); the Rapier is "very good" |
-| D177 | SA-12 range / radar range | 125 / 250 km | 150 / 290 km |
-| D177 | SA-N-4 and SA-N-7 radars | Doppler, pulse | pulse, Doppler |
-| D177 | Tu-95 radar | none | very good long-range pulse radars (p. 172) |
-| D177 | F-14 as mission target in the Persian Gulf (type 12, chosen at START `4AA2`) | none; the MiG-29 it replaces has 80 km | excellent range, high quality Doppler (p. 165) |
-| D177 | IL-76 radar range | 200 km | "300+ mile" in the theatre pages (pp. 105, 134); its data page (p. 172) gives no figure |
-| D177 | Cannon ratings | 1 to 2 lower against most targets | chart, p. 139 |
+| | Item | Data | Manual | Decision (owner, 23 Dec) |
+|---|---|---|---|---|
+| D175 | AIM-9W, SA-9 | second-generation heat-seekers (kind 0) | first generation (pp. 140, 141) | fix |
+| D176 | SA-2 turning | 4, as the Rapier | "Very poor" (pp. 141, 157); the Rapier is "very good" | fix: 1 |
+| D177 | SA-12 range / radar range / radar quality | 125 km / 250 km / 5 | 150 km / 290 km / "good", as the Hawk, which has 6 (pp. 141, 158) | fix |
+| D177 | SA-N-4 and SA-N-7 radars | Doppler, pulse | pulse, Doppler (p. 141) | fix |
+| D177R | Tu-95 radar | none | very good long-range pulse radars (p. 172) | fix: the SA-11's radar, 200 km, pulse |
+| D177R | F-14 as mission target in the Persian Gulf (type 12, chosen at START `4AA2`) | none; the MiG-29 it replaces has 80 km | excellent range, high quality Doppler (p. 165) | fix: the other F-14s' radar, 80 km |
+| - | IL-76 radar range | 200 km | "300+ mile" in the theatre pages (pp. 105, 134); its data page (p. 172) gives no figure | leave |
+
+**The SA-12 is certain.** START has its own copy of the missile, radar, aircraft and effectiveness tables, for the briefing. Copy and original agree in every entry but one: START's SA-12 has 150 km, 290 km and quality 6. So the briefing showed one missile and the flight had another, in 473.01 as in 473.04. Script: `private/detection1222/twocopies.py`.
+
+**The weapon chart (p. 139)** was compared again, by script (`private/detection1222/chart139.py`). An earlier version of this page said that only the Rockeyes (D163) and the cannon differ, and that the cannon is lower throughout. Both were wrong:
+
+| Weapon | Game | Chart |
+|---|---|---|
+| Cannon | planes, missiles, oil 3; towers and buildings, depots, platforms 2; ships 1; hangars 2; nuclear sites and bunkers 1; radars 2 | 4; 4; 3; useless; useless; 2 |
+| CBU-72 fuel-air bomb | depots 6, oil 6, missiles 2, radars 2 | useless against all four |
+| HARM, Harpoon, Penguin | radars 8, ships 8, ships 6 | 6, 6, 4: no difference, because from 4 up a missile always destroys what it hits (`6FF2`-`700A`) |
+| Durandal | runways 8 | 7: it may land a seventh further off |
+
+They are left as they are: they differ both ways, so nothing points to a slip.
+
+**The new radars look forward only.** An aircraft radar sees 69 degrees to each side of the nose (`6452`-`6484`) unless its flag 2 is set, as only the IL-76's is. `check_wave1` flies each aircraft one step with the game's own movement code and puts the jet all round it: seen within the cone about the direction of flight, never outside it. Neither aircraft carries a missile, like the mission's target aircraft in all nine theatres, so they can only raise the alarm.
 
 D110 to D177 come from the [detection audit](detection-audit.md) and the [gameplay audit](gameplay-audit.md). The first also lists suspected bugs, cleared leads and what is
-still unchecked. The second compares every one with the [Mac code](gameplay-audit.md#mac-232-comparison). Built so far: Q21 (D144). The rest is in the [fix plan](fix-plan.md).
+still unchecked. The second compares every one with the [Mac code](gameplay-audit.md#mac-232-comparison). Built so far: Q21 (D144) and wave 1, below. The rest is in the [fix plan](fix-plan.md).
+
+### How wave 1 is fixed
+
+Each row is one switch. Every hook replaces one faulty instruction or corrects one value; the staged checks (`tests/check_wave1.c`, one group per process) run the original code in both engines with the fix off, which must show the fault, and on.
+
+| Fix | Where | What changes | Check |
+|---|---|---|---|
+| D110, D110T | `475B`; `4775` | A flare or chaff loses its kind with its timer; every timer runs | countermeasures |
+| D111 | `627F`, `47D9`, `B011` | The frame counter is divided unsigned | seekers |
+| D112 | `72B0` | The tail test applies to kind -1 only | seekers |
+| D113 | `4566` | Only the gear bit is tested | switches |
+| D114 | `561A` `647E` `65DB` `7285` `72C6` `766F` `A679` `CD33` | An angle of 8000h counts as 7FFFh | seekers, switches, detection |
+| D115 | `5656` | The whole 32-bit product is scaled, then limited to 16 bits | detection |
+| D116 | `5286` | The pause stops at -1 | detection |
+| D117 | `5876` | An enemy round's slot is emptied on the first of its four frames only | cannon |
+| D118 | `A239` | A round off the screen skips its drawing, not its hit tests | cannon |
+| D121 | `4640` | Nothing is spent without a free record | countermeasures |
+| D122 | `71B4` `72A5` `551B` `6661` `581E` `46AF` | Only a flare or chaff the missile followed can lose it; what it followed is kept outside the game's memory and saved with it | countermeasures |
+| D123 | `76F4` | Nothing is spent without a free slot | switches |
+| D131 | `5974` | The entry past the end of the site table is drawn again | detection |
+| D163 | `8A87`; START `52B2`, `52EA` | Rows 7 and 11 are exchanged as they are read | switches |
+| D168 | `71C8` | Heat-seekers and type 21 skip the launcher test | launchers |
+| D169 | `63F2` | Friendly types (8, 10, 21, 28) do not scan | detection |
+| D169N | `654F` | Neutral types (24, 27) skip the alarm | neutrals |
+| D170 | `6504`, `53D1`, `5678` | No detection without a signal, but for aircraft without a radar within visual range | detection |
+| D172 | START `4D13` | After the last try, the next proper base is taken | bases |
+| D174 | `71CF` | A launcher marked destroyed counts as not tracking | launchers |
+| D175, D176, D177, D177R | `0019`, `001E`, `0021`, `0024`; START `0010` | The words are corrected in memory as the program starts, if they are the shipped ones | numbers, aim |
 
 ### D36. Later MT-32s play no engine sound (reported)
 
@@ -2009,5 +2052,11 @@ of a copy of the log's header line.
    its own, so nothing else is interpreted because of it. A matched routine
    with an enabled fix's site inside it declines (`fix_inside` in
    `src/matched/matched.c`), so the translated original runs around the fix.
+   Without that line the matched body runs straight past the fix in the app
+   while any test that starts at the fix passes. `tests/test_fix_guards.py`
+   finds such fixes. On 23 December it found D122's release half and D175,
+   D176, D177 and D177R among the new ones, and `QUIZ` (START `001D`) among
+   the old; all are guarded now. How `QUIZ` behaved in the app before was
+   not tested.
 
 With a fix off, its override declines and the original code runs.

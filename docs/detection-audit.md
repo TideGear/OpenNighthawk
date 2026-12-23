@@ -1,7 +1,7 @@
 # Detection audit
 
-22 December 2026. The owner asked for every possible bug in the detection code to be proven or disproven. None of these is fixed
-yet; what is approved is in the [fix plan](fix-plan.md). Addresses are VGAME unless marked START. "Signature" is the number on the EMV
+22 December 2026. The owner asked for every possible bug in the detection code to be proven or disproven. D110 to D116 are
+fixed by [wave 1](bugs.md#how-wave-1-is-fixed) of the [fix plan](fix-plan.md). Addresses are VGAME unless marked START. "Signature" is the number on the EMV
 gauge.
 
 **How it was checked.** Routines were read in `src/matched/matched.c`, in Ghidra decompiles and in disassembly. Behaviour was
@@ -38,7 +38,7 @@ Already logged and fixed before this audit: Q13a (no sensor, stale range and bea
 
 ## First filed as "probably bugs"
 
-The owner approved D169 (friendly aircraft), D170, D171, D172 and SA-14 on 22-23 December. D174 is still open.
+The owner approved D169, D170, D172, D174 and SA-14 on 22-23 December, and left D171 as it is.
 
 | Behaviour | Evidence | Doubt |
 |---|---|---|
@@ -61,10 +61,21 @@ The owner approved D169 (friendly aircraft), D170, D171, D172 and SA-14 on 22-23
 | Aircraft outside their scan cone resetting the ground cooldown | Same in every version |
 | Accelerated time ending early | Plausibly deliberate |
 | A second alert only on Green and Regular when a site dies (`7586`) | Same in every version, intent unknown |
-| Tu-95 has no radar although the manual lists one | Data mismatch in every version |
+| Tu-95 has no radar although the manual lists one | Data mismatch in every version. Given one on 23 Dec (D177R) |
 | Airbases store an aircraft type in the radar-awareness word | No stock airbase has a radar type |
 | A second MiG-23 entry with no sensor | Never placed: `3ADA` always writes type 10 |
 | IL-76 carrying AA-10 missiles (Central Europe, North Cape) | Data oddity, but the code would fire them: see below |
+
+## What gives you away (23 December)
+
+Every write of the alarm was read, for the owner's questions about shooting down a target unseen.
+
+- **Full alarm (`56BB`).** Called when a ground site (`542F`) or an aircraft (`654F`) has found you, when a ground site is destroyed on Green or Regular (`758D`), and by the unused infantry missiles (`584B`).
+- **Search point (`701F`).** A missile of yours that hits a ground target sends enemies to look at the place, whether or not the target dies. An air-to-air hit jumps past it (`6FC6`).
+- **Shooting down an aircraft raises nothing**, by missile (`6FBF`) or cannon (`A028`).
+- **A target notices a missile only within 6 km** (`6919`-`691E`). It then rolls (`5E2C`), and tells nobody.
+- **An aircraft scans every 16 seconds** (`6275`-`629D`). Each success adds 16 x (opponents + tension + 2) to its awareness, half with the radar jammer on, and each failure takes 32. Above 192 it raises the alarm: on Regular 32 to 64 seconds after the first success, on Elite 16 to 32.
+- **The two new radars (D177R)**, calculated on Regular over ordinary ground at EMV 40 (`private/detection1222/tgt.py`): Tu-95 0 km nose-on, 68 km side-on; F-14 target 44 km nose-on, 12 km side-on; neither sees behind it.
 
 ## Leads settled later
 

@@ -55,7 +55,7 @@ already has, D156's skip and part of D110, are the best evidence that MicroProse
 
 ## Overlap with our existing fixes
 
-All 39 fixes on by default were compared with D110 to D166 (not yet D167 to D177). No fix sits on the same instruction as a recommended new one.
+All 39 fixes that were on by default on 22 December were compared with D110 to D166 (not yet D167 to D177, which share no instruction with them either). No fix sits on the same instruction as a recommended new one.
 
 | Existing fix | New bug | Relation |
 |---|---|---|
@@ -154,7 +154,8 @@ every hit is counted. In the second half, flares and chaff were dropped automati
 
 - Missile and radar data were compared with the manual page by page on 23 Dec. The differences are [D175 to D177](bugs.md#d175-to-d177-weapon-data-that-differs-from-the-manual).
   An earlier line here said that ranges and types all agree; that was wrong for the SA-12, the AIM-9W and the SA-9. The effectiveness chart (p. 139) was
-  read in full from the page picture. The table follows it closely, apart from D163, and the cannon rates 1 to 2 lower than printed against most targets. The
+  read in full from the page picture, and again by script on 23 Dec: besides D163, the cannon, the fuel-air bomb and, without effect or nearly so, four others differ
+  ([table](bugs.md#d175-to-d177-weapon-data-that-differs-from-the-manual)). START's own copy of the tables differs from VGAME's only in the SA-12, where START has the manual's numbers (D177). The
   supply crate shares the cannon's row, but `6D31` skips the damage code for it, so D5 cannot make a crate destroy anything.
 - All nine world files were parsed: no position out of range, no duplicate site, and every aircraft type exists.
 - Two sites (Central Europe 20, North Cape 18) use radar 21, a long-range warning radar that `528D` deliberately keeps from launching.
