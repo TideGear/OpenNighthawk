@@ -21,6 +21,40 @@ holds: **2.1.0** (the program in the `F117a Stealth Fighter 2.1` folder of the 2
 version resource says "Version 2.1.0, 1994") and **2.3.2** (inside `F117A Version 2.32 Update.image`,
 code 248,520 bytes against 252,860). Addresses below are 2.3.2 unless marked 2.1.0.
 
+## DOS releases (473.01 to 473.04)
+
+Checked 22 December 2026, to see whether a late patch could explain where the code and the manual disagree.
+
+| Version | Date | What is known |
+|---|---|---|
+| 473.01 | 1991, month not known | First release, according to [DOS Days](https://dosdays.co.uk/topics/Games/game_f117.php). Not available to us |
+| 473.02 | 1991, month not known | Second release, same source. Changes not recorded. Not available to us |
+| 473.03 | Files 10-25 October 1991; on MicroProse's bulletin board 6 November 1991 | Speech, palettes, lock-ups, opening graphics, "some bugs in the 3D portion" (its `READ.ME`) |
+| 473.04 | File 5 June 1992; on the board 29 June 1992 | Only `VGAME.EXE`. "Corrects the stealth mountains, no-credit for cargo drops, and all other reported problems" |
+
+The dates and notes come from the patches in `references/PC DOS Patches` and from `mpslong.txt` in the
+[archived MicroProse FTP site](https://archive.org/details/ftp.microprose.com). A press release there announced the game for spring 1991.
+Most data files are dated June to August 1991, and DOS Days lists an older set of files with sound drivers of 23 and 26 August 1991 and a smaller
+START (45,780 bytes against 47,100), END (24,155 against 24,203) and VGAME (95,577 against 95,634). Which version that set is was not recorded.
+
+**473.03 compared with 473.04** (update unpacked, both VGAMEs unpacked, code aligned instruction by instruction; scripts in
+`private/detection1222/versions/`):
+
+- END, SETUP, the three sound drivers, speech and the world files in the update are byte-identical to ours. START differs only in the three bytes that GOG and Steam
+  use to switch off the aircraft quiz.
+- **No gameplay rule or table changed in VGAME.** All initialised data is the same apart from moved addresses, a new flag and the text of the HEADING / AIRSPEED / ALTITUDE
+  readout. The code differences are that readout, camera and map drawing, helpers moved to another segment, and comparisons the compiler wrote the other way round.
+- **Every bug from D110 to D166 that was looked up is already in 473.03**, at the matching address. So 473.04 did not cause any of them.
+- *Stealth mountains:* the ground-contact flag `[C6B2]` is now saved before the display pass and put back after it (`04B1`-`04BD`), so drawing effects can no longer
+  change it. That is our reading of the note.
+- *Cargo drops:* the credit code did not change. The routine only gained a local variable that nothing uses, so the fix was not finished. That agrees with
+  [D5](bugs.md#d5-supply-drops-never-award-credit).
+
+**Not known:** what changed between 473.01 or 473.02 and 473.03. A 473.02 disk image would show it.
+
+**The F-19 manual (1988)** is the parent of ours. It says the same about first- and second-generation infrared missiles, shoulder-launched missiles over troops and beam
+riding, so those passages are inherited text. The number table on our p. 139 is not: F-19 used letter grades.
+
 ## Macintosh (2.1.0 and 2.3.2, 1994)
 
 D110 to D166 against the 2.3.2 code: [gameplay-audit.md](gameplay-audit.md#mac-232-comparison).

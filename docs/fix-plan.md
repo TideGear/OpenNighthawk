@@ -24,6 +24,9 @@ D145 is left out: it cannot happen in play.
 **The second check** confirmed every bug. It changed how 23 of the fixes are to be made, moved D117 and D118 to the owner decisions (question 13),
 and changed the advice in questions 1 and 4. Scripts: `private/detection1222/recheck/`.
 
+**Could a patch explain them?** Not the last one. The November 1991 version (473.03) has the same faults and the same tables as ours (473.04). The first two versions have not
+been seen. Details: [other-versions.md](other-versions.md#dos-releases-47301-to-47304).
+
 **Changes difficulty:** D110, D112 and question 13 (on Elite) most; D111, D121, D123, D124, D131 and questions 1, 2, 3, 8 and 10 somewhat.
 
 ## Rules for every fix
@@ -456,7 +459,7 @@ The original intent, or the effect on the game, is less clear here. Approval is 
 - **Issue.** A mountain is detected when the camera is inside it, and outside views ignore that. So in those views you can fly through mountains.
 - **Why.** If it counted, a chase camera clipping a hill would crash a jet that was flying safely.
 - **How.** If wanted: a new test on the jet's own position.
-- **Doubt.** Large. Ignoring mountains there looks deliberate, although the Mac counts them in every view.
+- **Doubt.** Large. Ignoring mountains there looks deliberate: MicroProse worked on the same ground-contact flag in its last patch and left this as it was. The Mac counts them in every view.
 - **Effect.** If fixed: mountains would stop you in every view. It would be a new feature with a risk of false crashes.
 - **Where.** VGAME `42E5`.
 
@@ -483,7 +486,7 @@ The original intent, or the effect on the game, is less clear here. Approval is 
 - **Issue.** The plain Rockeye has the ratings the manual gives the laser-guided Rockeye II, and the other way round. In tests it destroyed targets 25% further from where it landed.
 - **Why.** Each row is exactly the other's in the manual, and the rest of the bomb and missile table follows the manual closely.
 - **How.** Exchange the two rows of numbers. The briefing program has its own copy, used to choose your default weapons, so both are changed.
-- **Doubt.** Some. The manual could be the one that is wrong, and the Mac has the same table.
+- **Doubt.** Little. The Mac and the November 1991 version have the same table, so it is an old mistake and not a later change. The manual's weapon pages and the F-19 manual of 1988 agree with the manual's table.
 - **Effect.** The plain Rockeye gets weaker, the guided one stronger.
 - **Where.** VGAME data `3898 + 16 x 7` and `+ 16 x 11`; START data `1D86 + 16 x 7` and `+ 16 x 11`.
 
