@@ -27,15 +27,28 @@ Checked 22 December 2026, to see whether a late patch could explain where the co
 
 | Version | Date | What is known |
 |---|---|---|
-| 473.01 | 1991, month not known | First release, according to [DOS Days](https://dosdays.co.uk/topics/Games/game_f117.php). Not available to us |
-| 473.02 | 1991, month not known | Second release, same source. Changes not recorded. Not available to us |
+| 473.01 | Newest data files 26 August 1991 | First release, according to [DOS Days](https://dosdays.co.uk/topics/Games/game_f117.php). Located, not compared |
+| 473.02 | Probably October 1991 | Second release, same source. Changes not recorded. Located, not compared |
 | 473.03 | Files 10-25 October 1991; on MicroProse's bulletin board 6 November 1991 | Speech, palettes, lock-ups, opening graphics, "some bugs in the 3D portion" (its `READ.ME`) |
 | 473.04 | File 5 June 1992; on the board 29 June 1992 | Only `VGAME.EXE`. "Corrects the stealth mountains, no-credit for cargo drops, and all other reported problems" |
 
 The dates and notes come from the patches in `references/PC DOS Patches` and from `mpslong.txt` in the
 [archived MicroProse FTP site](https://archive.org/details/ftp.microprose.com). A press release there announced the game for spring 1991.
-Most data files are dated June to August 1991, and DOS Days lists an older set of files with sound drivers of 23 and 26 August 1991 and a smaller
-START (45,780 bytes against 47,100), END (24,155 against 24,203) and VGAME (95,577 against 95,634). Which version that set is was not recorded.
+Most data files are dated June to August 1991.
+
+**The first two versions, located 22 December 2026** in the [Total DOS Collection](https://archive.org/details/total-dos-collection-f_202401) on the Internet Archive. Only the
+file lists were read; nothing was downloaded, because these are complete copies of a game that is still sold.
+
+| File | 473.01 | 473.02 | 473.03 | 473.04 |
+|---|---|---|---|---|
+| VGAME.EXE | 95,577 | 95,690 | 95,634 | 95,979 |
+| START.EXE | 45,780 | 47,387 | 47,100 | 47,100 |
+| END.EXE | 24,155 | 24,155 | 24,203 | 24,203 |
+| KU.WLD, LB.WLD | 2,542, 2,171 | 2,558, 2,159 | 2,558, 2,159 | 2,558, 2,159 |
+
+- The older set that DOS Days lists has the 473.01 sizes, so it dates that version: newest data and sound files 26 August 1991. Its programs carry a later copy date (7 February 1992).
+- 473.02 already has the KU.WLD and LB.WLD sizes of the files dated 10 October 1991, so it is probably from October.
+- **EGA edition, v1473.01:** a separate 16-colour program with files of September and October 1991, also on the Internet Archive. It is not the first release.
 
 **473.03 compared with 473.04** (update unpacked, both VGAMEs unpacked, code aligned instruction by instruction; scripts in
 `private/detection1222/versions/`):
@@ -50,7 +63,7 @@ START (45,780 bytes against 47,100), END (24,155 against 24,203) and VGAME (95,5
 - *Cargo drops:* the credit code did not change. The routine only gained a local variable that nothing uses, so the fix was not finished. That agrees with
   [D5](bugs.md#d5-supply-drops-never-award-credit).
 
-**Not known:** what changed between 473.01 or 473.02 and 473.03. A 473.02 disk image would show it.
+**Not known:** what changed in the code and tables between 473.01, 473.02 and 473.03. VGAME, START and END of those versions would show it.
 
 **The F-19 manual (1988)** is the parent of ours. It says the same about first- and second-generation infrared missiles, shoulder-launched missiles over troops and beam
 riding, so those passages are inherited text. The number table on our p. 139 is not: F-19 used letter grades.

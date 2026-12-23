@@ -24,8 +24,8 @@ D145 is left out: it cannot happen in play.
 **The second check** confirmed every bug. It changed how 23 of the fixes are to be made, moved D117 and D118 to the owner decisions (question 13),
 and changed the advice in questions 1 and 4. Scripts: `private/detection1222/recheck/`.
 
-**Could a patch explain them?** Not the last one. The November 1991 version (473.03) has the same faults and the same tables as ours (473.04). The first two versions have not
-been seen. Details: [other-versions.md](other-versions.md#dos-releases-47301-to-47304).
+**Could a patch explain them?** Not the last one. The November 1991 version (473.03) has the same faults and the same tables as ours (473.04). The first two versions have been
+found but not compared. Details: [other-versions.md](other-versions.md#dos-releases-47301-to-47304).
 
 **Changes difficulty:** D110, D112 and question 13 (on Elite) most; D111, D121, D123, D124, D131 and questions 1, 2, 3, 8 and 10 somewhat.
 
