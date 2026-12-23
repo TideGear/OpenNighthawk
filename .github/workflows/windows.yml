@@ -173,7 +173,7 @@ jobs:
     # install on observe.c because clang 16 and later make an implicit function declaration an error. Build the application the
     # same way here, without the game's translated code (no game files are needed), so that class of error stops a commit.
     runs-on: windows-2022
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -183,11 +183,17 @@ jobs:
           python-version: '3.12'
       - name: Install Ninja
         run: python -m pip install ninja
+      # ziglang.org took 22 to 25 minutes for this file on 23 Dec 2026 (usually 20 seconds) and the job ran out of time twice
+      - name: Keep the Zig download between runs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/zig.zip
+          key: zig-x86_64-windows-0.14.1-554f5378
       - name: Download the Zig compiler setup uses (pinned by checksum)
         shell: pwsh
         run: |
           $zip = Join-Path $env:RUNNER_TEMP 'zig.zip'
-          Invoke-WebRequest -UseBasicParsing -Uri 'https://ziglang.org/download/0.14.1/zig-x86_64-windows-0.14.1.zip' -OutFile $zip
+          if (-not (Test-Path -LiteralPath $zip)) { Invoke-WebRequest -UseBasicParsing -Uri 'https://ziglang.org/download/0.14.1/zig-x86_64-windows-0.14.1.zip' -OutFile $zip }
           if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne '554f5378228923ffd558eac35e21af020c73789d87afeabf4bfd16f2e6feed2c') { throw 'Zig download checksum mismatch' }
           Expand-Archive -LiteralPath $zip -DestinationPath $env:RUNNER_TEMP
           "ZIG=$env:RUNNER_TEMP\zig-x86_64-windows-0.14.1\zig.exe" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
