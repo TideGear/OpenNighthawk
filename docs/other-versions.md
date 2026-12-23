@@ -23,6 +23,8 @@ code 248,520 bytes against 252,860). Addresses below are 2.3.2 unless marked 2.1
 
 ## Macintosh (2.1.0 and 2.3.2, 1994)
 
+D110 to D166 against the 2.3.2 code: [gameplay-audit.md](gameplay-audit.md#mac-232-comparison).
+
 - **Files.** The owner's archives in `references/Mac Version`. `unar` (The Unarchiver's
   command-line build, run from a user folder without installing) extracts the 2.3.2 archive to a
   private folder outside the repository (`%USERPROFILE%\f117-recomp-local\mac-extract`).

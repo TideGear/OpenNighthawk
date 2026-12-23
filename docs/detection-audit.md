@@ -83,8 +83,8 @@ Already logged and fixed before this audit: Q13a (no sensor, stale range and bea
 
 ## Not checked
 
-- The Mac versions beyond the addresses compared. This affects judging intent, not whether a fault is real.
-- How often any staged fault happens to real players.
+- How often the staged faults happen in long flights. The recorded flights are mostly short ([counts](gameplay-audit.md#how-often)).
+- The Mac versions were read, not run ([comparison](gameplay-audit.md#mac-232-comparison)).
 
 The rest of the game's code is covered in [gameplay-audit.md](gameplay-audit.md). Reading every routine does not prove that no other bug
 exists.

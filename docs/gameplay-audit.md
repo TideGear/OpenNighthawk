@@ -14,18 +14,48 @@ turned out to be unreachable. The remaining clean routines were
 then read again too, C library excepted: VGAME 304, START 130 (mission generator included), END 79, PLAYER 54, MPS_LOGO 37, DSWAP 36,
 SETUP 29, every sound driver and F117.COM. That gave D161 and D162.
 
-**Mac 2.3.2 comparison.** The Mac code has the same fault for D119 (`CODE13:00E94`), D122 (`CODE13:04DD8`), D123 (`CODE13:0548A`), D126
-(`CODE12:0260E`), D130 (`CODE12:028DC`) and D142 (`CODE12:02C7A`). So the faults came over with the design; it does not make them
-intended. For D119, which Mac key reaches it was not checked. D131 (`CODE13:019E0`), D133
-(`CODE10:01214`) and D162 (`CODE11:01880`) are the same there too.
-
-**How often.** The 28 recorded flights are scripted, so they cannot show how often players meet the staged bugs.
-
 **Order:** VGAME, END, START, the small programs, then the sound drivers.
+
+## How often
+
+The owner's own recorded sessions were replayed with fixes set as recorded and a passive monitor counting each fault: 91 with flight, 56
+airborne, mostly short tests. About 22 scripted flights were counted the same way. The monitor does not change a run (equal hashes).
+
+| Fault | Seen |
+|---|---|
+| D131 aircraft sent to a site that does not exist | 53 of the 91 owner flights, and most scripted ones. The most common |
+| D117 enemy cannon shots erased after one frame | Every enemy shot: 23 of 23 in 1 owner flight, 205 of 205 in 10 scripted |
+| D118 tracers judged only on screen | Enemy: 1 owner flight. The player's own: 4 owner flights |
+| D112 infrared generations swapped | 2 of the 5 owner flights with missiles, 5 scripted |
+| D127 stall frames | 38 owner flights |
+| D133 laser bomb locked beside or behind | 3 scripted flights that used laser bombs |
+| D141 wrong parked height | 5 scripted flights |
+| D114 exact half-turn at a missile's seeker | 4 checks, scripted |
+| D113, D128 | 1 scripted flight each |
+| D110, D111, D116, D119, D121 to D126, D130, D134, D142 to D144, D146, D147, D155, D158, D159 | Never |
+
+The nevers have reasons. No countermeasure was released (D110, D121, D122), and no flight was long enough for D111, D116, D147 or D158.
+D126's condition came up once, on the carrier's deck, where the catapult is meant to work. These flights cannot say how often players meet the rest.
+
+## Mac 2.3.2 comparison
+
+Every bug from D110 on, by reading the Mac code (addresses are `CODEnn:offset`). Nothing here was run on a Mac. A shared fault came over with the design. That does not make it intended.
+
+| Mac | Bugs |
+|---|---|
+| Same fault, address in the bug's entry or an audit | D111, D112, D113, D115, D117, D144, D162, D163 |
+| Same fault, flight | D114 (`04:00290`), D116 (`13:03526`, `13:03314`), D118 (`10:00BE6`), D119 (`13:00E94`; which key reaches it was not checked), D120 (`11:0466E`, `046DE`; the caller's view test was not checked), D121 (`13:068BA`), D122 (`13:04DD8`), D123 (`13:0548A`), D124 (`10:00EA2`), D126 (`12:0260E`), D127 (`12:0328A`), D128 (`12:01C88`-`01C94`), D129 (`13:0631A`), D130 (`12:028DC`), D131 (`13:019E0`), D132 (`12:00F8E`), D133 (`10:01214`), D141 (`13:026D8`), D142 (`12:02C7A`), D143 (`12:01178`), D146 (`10:02910`), D155 (`10:018A2`), D158 (`12:01226`), D159 (`10:034C2`) |
+| Same fault, screens | D137 (`05:02E48` saves, `05:05288` copies only later), D140 (`07:049C2`), D147 (`07:04730`), D148 (`07:035FE`), D149 (`07:0348E`), D157 (`07:03414`) |
+| Partly | D110: expired decoys are cleared (`13:06A62`), but the clearing stops at the first active one (`13:06A5C`). D134: same counting (`13:0510C`); how the lists are shared was not traced |
+| Different | D125: the contact counts in every view (`12:0478E`, `13:063B4`), so an outside camera inside a mountain would crash the jet. D151: the click search covers every box (`08:02332`). D156: neighbouring names are skipped correctly (`05:0021A`-`00224`) |
+| Does not apply | D135, D138, D139, D152 to D154, D160, D161, D164 to D166 (PC hardware, DOS or its sound drivers). D136: keys are read directly (`12:02482`), so none can stick. D150: the Mac has its own dialogs. D145 cannot happen in DOS either |
+
+D111 can come much sooner on the Mac: its frame counter starts anywhere from 0 to 32,760 (`13:06D88`), against 0 to 4,088 in DOS. Fixes the Mac
+already has, D156's skip and part of D110, are the best evidence that MicroProse saw those two as faults.
 
 ## Overlap with our existing fixes
 
-All 39 fixes on by default were compared with D110 to D164. No fix sits on the same instruction as a recommended new one.
+All 39 fixes on by default were compared with D110 to D166. No fix sits on the same instruction as a recommended new one.
 
 | Existing fix | New bug | Relation |
 |---|---|---|
@@ -41,7 +71,24 @@ All 39 fixes on by default were compared with D110 to D164. No fix sits on the s
 | Q4 | D138 | Same kind of fault: Q4 covers VGAME only |
 | Q14 | D119 | "Time expired" can appear early if the clock was moved |
 
-D1PROX, D1TTL and D1ACCEL make enemy missiles more dangerous, and so would fixing D110, D112 or D117. Test those together for difficulty.
+### The missile fixes together
+
+Trial patches only, nothing shipped. Seven recorded flights, up to 950 s each, with D1SLOT, D1PROX and D1TTL on and a pilot who cannot die, so
+every hit is counted. In the second half, flares and chaff were dropped automatically when a missile came within 10 km.
+
+| Trial fix | No countermeasures: launches, hits | With countermeasures: launches, hits |
+|---|---|---|
+| None | 90, 51 | 112, 2 |
+| D110 | 90, 51 | 115, 8 |
+| D112 | 95, 53 | 121, 2 |
+| D117 and D118 | 96, 51 | 112, 2 |
+| D122 | 90, 51 | 86, 14 |
+| All five | 90, 50 | 123, 19, one of them by cannon |
+
+- Without countermeasures the fixes change almost nothing.
+- With them, the game today is almost safe: 2 hits in 112 launches. With all five fixed it is 19 in 123. Countermeasures still stop most missiles.
+- D110 and D122 do nearly all of it. They belong together, because either one alone leaves the other fault protecting the player.
+- The flights hold few cannon attacks, so this says little about D117 and D118. The recorded pilot does not react, so real players would be hit less.
 
 ## Cleared leads
 
@@ -70,8 +117,6 @@ D1PROX, D1TTL and D1ACCEL make enemy missiles more dangerous, and so would fixin
   position wraps past 2,048 cells (`BEC9`), where little can be seen.
 - An AI jet on final approach aims at a flat height, not a slope (`5A66`).
 - Thrust drops at once (`24E4`), the out-of-fuel sound is asked for every frame (`1FA6`), and speed settles up to 9 knots short (`26FF`).
-- A photo taken facing exactly away can pass the heading check (`A66A`), and ejecting at exactly 180 degrees of roll slips
-  under the safe-ejection limit (`CD2D`). Both have the same cause as D114. Read, not run.
 - START: a carrier can never be the first base chosen (`4239`), which no shipped world needs. Cancelling the dialog after a failed quiz keeps
   the old theatre (`623E`). A world file with 501 points would overflow (`7E88`).
 - MGRAPHIC: text clipped at the left edge ignores colour codes it skips (`02B9`). Callers were not traced.
@@ -80,8 +125,6 @@ D1PROX, D1TTL and D1ACCEL make enemy missiles more dangerous, and so would fixin
 - RSOUND engine volume taken from the caller (`1098`, `1280`): one frame at most. Read, not run.
 - Far trail alias, bisection and obstacle probe (`D9FE`, `130D:0577`, `1007`): one pixel at most. Read, not run.
 - PLAYER position read between its two halves (`0244`): about 1 film in 2,500, one bad frame. Worked out, not run.
-- END's fade waits on the BIOS clock (`1708`): never ends if it starts in the last 0.2 s before midnight. Read, not run.
-- Sound drivers set the DOS clock from the PC's clock after speech: could leave the date a day behind if that happens exactly at midnight. Read, not run.
 
 ## Not tested, with the reason
 

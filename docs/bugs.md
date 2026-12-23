@@ -134,8 +134,10 @@ Status values:
 | D160 | Confirmed (staged) | MPS_LOGO, START | A program that stops because a file is missing leaves the timer interrupt pointing into itself | none yet |
 | D161 | Confirmed (staged) | MPS_LOGO | The logo hangs for ever if the chosen sound card is not found | none yet |
 | D162 | Confirmed (staged) | VGAME | A shot-down pilot's parachute vanishes past about 2 km and reappears near every 8 km as if very close | none yet |
-| D163 | Probable | VGAME data | The two Rockeye bombs have each other's effectiveness ratings, so the plain one is stronger than the laser-guided one | none yet |
+| D163 | Confirmed effect; which side is wrong is open | VGAME data | The two Rockeye bombs have each other's effectiveness ratings, so the plain one is stronger than the laser-guided one | none yet |
 | D164 | Confirmed | END | Quitting from the debriefing leaves the Ctrl+Break interrupt pointing into memory END has given back | none yet |
+| D165 | Confirmed | END | The debriefing hangs if its fade starts in the last fifth of a second before midnight | none yet |
+| D166 | Confirmed | sound drivers | Speech playing across midnight leaves the DOS date, and the PC's own clock, a day behind | none yet |
 | Q7 | Confirmed | VGAME | Zoomed views use the frustum limit instead of object distance for detail and far clipping | `--fix Q7` |
 | Q11 | Retired (1 Nov 2026): not a defect | VGAME | Model range checks keep the low word of 32-bit offsets; the original relies on it for the two jets parked beside the Siconella tower | - (see Closed) |
 | Q12 | Confirmed | VGAME | The cannon's ground test is called with no argument and reads a stale stack word instead of the unit hit | `--fix Q12` |
@@ -938,7 +940,8 @@ negative after about 32 to 36 minutes and stays so for another 36.
   (`647E`), launch cone (`65DB`) and missile seeker (`7286`) then treat a target exactly behind as in front.
 - **Evidence.** Original code, target due north at 20 km: headings 7FFF / 8000 / 8001 gave returns 0 / 75 / 0, and only the
   middle one launched. In 16,894 recorded checks the exact value came up once. One unit is 0.0055 degrees, so it is rare.
-- **Ejection too.** `CD04` adds the roll to the speed to decide survival. At 493 knots, rolls of 7FFF and 8001 kill the pilot and exactly 8000 does not.
+- **Ejection too.** `CD04` adds the roll to the speed to decide survival. At 493 knots, rolls of 7F00, 7FFF and 8001 kill the pilot and exactly 8000 does not.
+- **Photos too.** The camera's heading check (`A66A`) uses the same routine. On a recon target, headings off by 0 and 1000h counted, 2000h, 7FFF and 8001 did not, and exactly 8000, facing directly away, did.
 
 ### D115. A long-range radar return can overflow
 
@@ -1239,7 +1242,8 @@ negative after about 32 to 36 minutes and stays so for another 36.
 ### D163. The two Rockeye bombs are swapped
 
 - **What happens.** The effectiveness table (`3898`, 16 bytes a weapon) gives weapon 7, "Mk 20 Rockeye", the ratings the manual (p. 139) lists for "Rockeye II": 5 against depots, missiles and oil, 4 against ships. Weapon 11, "Rockeye II", has the plain Rockeye's 4 and 3. The rating sets how far off a bomb may land and still destroy the target (`6DC0`-`6DD0`), so the plain bomb reaches 25% further.
-- **Doubt.** The Mac versions have the same rows. Either the table or the manual could be the one in error. Read, not flown.
+- **Evidence.** Both dropped beside lone type 27h objects in `strike`, original code. Difficulty 0: weapon 7 destroyed at 156 cells and missed at 166 (rule: 160); weapon 11 destroyed at 124 and missed at 136 (rule: 128). At 150 cells, two targets each: weapon 7 destroyed both, weapon 11 missed both. Difficulty 1: weapon 7 100 yes, 112 no; weapon 11 82 yes, 92 no.
+- **Doubt.** The Mac versions have the same rows. Either the table or the manual could be the one in error. A guided bomb should land closer, so the plain bomb's extra reach probably matters more.
 
 ### D164. Ctrl+Break is left pointing into END
 
@@ -1247,8 +1251,21 @@ negative after about 32 to 36 minutes and stays so for another 36.
 - **Evidence.** Recorded `ejection_tass` and `korea_release_eject`, nothing removed: back in DOS, INT 1Bh still pointed to END's handler (`197A:4597`). After quitting from START it was right.
 - **Effect.** Pressing Ctrl+Break at the DOS prompt afterwards would run whatever is in that memory. Not run. It cannot happen in our app, which closes with the game.
 
-D110 to D164 come from the [detection audit](detection-audit.md) and the [gameplay audit](gameplay-audit.md). The first also lists suspected bugs, cleared leads and what is
-still unchecked. No fix is built or approved for any of them.
+### D165. The debriefing hangs at midnight
+
+- **What happens.** `1708` adds 4 to the BIOS tick count and waits until the count reaches the result. The count goes back to 0 at midnight (1800B0h), so a wait that starts at 1800ACh or later never ends.
+- **Evidence.** Recorded `ejection_tass` with only its starting time moved. Fade started at 1800AC: still in END five minutes after the recording's end. At 18009E and at 16, just after midnight: finished normally. The window is 4 ticks, 0.22 s, once a day.
+- **Mac.** Not affected. Its waits use a counter that runs from switching on.
+
+### D166. Speech across midnight loses a day
+
+- **What happens.** The sound driver blocks the timer while it speaks (ASOUND `26CB`-`26D2`), then sets the DOS time from the PC's clock (`2734`). If midnight passes during the speech, DOS never learns of it, and setting the time writes the old date back. RSOUND and ISOUND have the same code.
+- **Evidence.** The driver's own bytes run on MS-DOS 5.00 in 86Box from 23:59:57 on 10 May. Timer blocked: afterwards 10 May, 00:00:01, and the PC's own clock also said the 10th. Timer running: 11 May. Timer blocked but the time not set: the PC's clock said the 11th.
+- **Effect.** The computer's date stays a day behind until someone corrects it. Nothing in the game changes. It cannot happen in our app, which does not set the PC's clock.
+- **Mac.** Does not apply. This is the DOS sound driver.
+
+D110 to D166 come from the [detection audit](detection-audit.md) and the [gameplay audit](gameplay-audit.md). The first also lists suspected bugs, cleared leads and what is
+still unchecked. The second compares every one with the [Mac code](gameplay-audit.md#mac-232-comparison). No fix is built or approved for any of them.
 
 ### D36. Later MT-32s play no engine sound (reported)
 
