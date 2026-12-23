@@ -1084,6 +1084,7 @@ negative after about 32 to 36 minutes and stays so for another 36.
 
 - **What happens.** The lock test (`A3CE`-`A3F1`) reads the depth of the last projected point. The projection (`B5DC`) leaves the old value when the target is out of view, so a target that was ahead still counts as ahead.
 - **Evidence.** Bomb selected, target flown over: locked at every bearing, 180 degrees included. Released 72 cells before the target, the bomb hit. Released 70, 131 and 169 cells past it with LOCK lit, it missed each time. The Maverick control never locked.
+- **Where a lock would be true.** The bomb homes on the designated target, LOCK or not, while it is within 1000h (22.5 degrees) of its nose (`7286`). Original code, target 160 to 640 cells away, heights 4,000 to 20,000 feet, 250 to 550 knots, `strike` and `cargo`: released at 20 and 21 degrees all bombs arrived, at 22 all but one, at 23 to 180 none. LOCK was often lit in those misses. From 80 cells some releases missed at smaller angles, and from 40 cells all did.
 
 ### D134. Destroyed buildings mark their copies
 

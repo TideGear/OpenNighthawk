@@ -14,7 +14,7 @@ Every entry says what goes wrong, why to fix it or not, how, and what could be w
 
 D145 is left out: it cannot happen in play.
 
-**Changes difficulty:** D110, D112, D117, D118 and D122 most; D111, D121, D123, D124, D131, D133 and question 10 somewhat.
+**Changes difficulty:** D110, D112, D117, D118 and D122 most; D111, D121, D123, D124, D131 and question 10 somewhat.
 
 ## Rules for every fix
 
@@ -202,9 +202,9 @@ D145 is left out: it cannot happen in play.
 
 - **Issue.** The "is it ahead?" test reads an old value when the target is out of view. Fly past a target and LOCK stays lit, but bombs released then miss.
 - **Why.** The display promises a hit that cannot happen. The Maverick refuses such a lock.
-- **How.** Use the target's real bearing, which the routine has just worked out.
-- **Doubt and effect.** No real doubt. You lose only locks that did not work. How far to the side still counts as ahead is taken from where bombs still hit in tests.
-- **Where.** VGAME `A3CE`-`A3F1`, bearing `[952E]`.
+- **How.** Light LOCK only when the target is within 22.5 degrees of the nose, using the bearing the routine has just worked out. That is the limit the bomb's own steering uses.
+- **Doubt and effect.** No real doubt. Measured on 22 December: bombs released 22 degrees off reach the target and 23 degrees off do not, left or right, at 250 to 550 knots, 4,000 to 20,000 feet and 2.5 to 10 km. Only the LOCK sign changes. The bomb steers by itself with or without it. LOCK can still light when you are too close to hit; that is not part of this fault.
+- **Where.** VGAME `A3CE`-`A3F1`, bearing `[952E]`; steering limit 1000h at `7286`. Difficulty effect: none.
 
 ### D141. Parked jets can stand at the wrong height
 
