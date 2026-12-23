@@ -136,7 +136,7 @@ Status values:
 | D162 | Confirmed (staged) | VGAME | A shot-down pilot's parachute vanishes past about 2 km and reappears near every 8 km as if very close | none yet |
 | D163 | Confirmed effect; which side is wrong is open | VGAME data | The two Rockeye bombs have each other's effectiveness ratings, so the plain one is stronger than the laser-guided one | none yet |
 | D164 | Confirmed | END | Quitting from the debriefing leaves the Ctrl+Break interrupt pointing into memory END has given back | none yet |
-| D165 | Confirmed | END | The debriefing hangs if its fade starts in the last fifth of a second before midnight | none yet |
+| D165 | Confirmed | START, END | The briefing or debriefing hangs if a fade starts in the last fifth of a second before midnight | none yet |
 | D166 | Confirmed | sound drivers | Speech playing across midnight leaves the DOS date, and the PC's own clock, a day behind | none yet |
 | Q7 | Confirmed | VGAME | Zoomed views use the frustum limit instead of object distance for detail and far clipping | `--fix Q7` |
 | Q11 | Retired (1 Nov 2026): not a defect | VGAME | Model range checks keep the low word of 32-bit offsets; the original relies on it for the two jets parked beside the Siconella tower | - (see Closed) |
@@ -942,6 +942,8 @@ negative after about 32 to 36 minutes and stays so for another 36.
   middle one launched. In 16,894 recorded checks the exact value came up once. One unit is 0.0055 degrees, so it is rare.
 - **Ejection too.** `CD04` adds the roll to the speed to decide survival. At 493 knots, rolls of 7F00, 7FFF and 8001 kill the pilot and exactly 8000 does not.
 - **Photos too.** The camera's heading check (`A66A`) uses the same routine. On a recon target, headings off by 0 and 1000h counted, 2000h, 7FFF and 8001 did not, and exactly 8000, facing directly away, did.
+- **Two more tests, found in the second check (code reading).** The seeker's tail test (`72C7`) takes an exact head-on for a tail view, and the weapon release (`7670`), refused above 67.5 degrees of roll, is allowed at exactly 180. `5B6A` has a harmless one.
+- **For the fix.** The developers handled this value themselves at `3068`, `C050` and `C56B`. About 100 places call or inline `EE0C`, drawing code among them (`BC06`, `C6BA`, `DAA9`), so correct the tests and not the routine.
 
 ### D115. A long-range radar return can overflow
 
@@ -956,6 +958,7 @@ negative after about 32 to 36 minutes and stays so for another 36.
   it wraps to a large positive value and `5138` blocks ground scans until it runs down or a return resets it.
 - **Evidence.** Stock instructions run for 65,540 iterations, and one staged mission. The longest quiet gap in 18 recorded
   flights was 456 frames, so this is very unlikely in play.
+- **For the fix.** The floor is -1, not 0: at 0 `5138` still blocks scans, and `504B` and `50A6` give 0 a meaning of its own.
 
 ### D117. Enemy cannon shots last one frame
 
@@ -978,6 +981,9 @@ negative after about 32 to 36 minutes and stays so for another 36.
 - **Evidence.** An enemy tracer placed 4 cells from the jet for 23 frames. Forward view: 23 hits if ahead, 0 if behind, left or
   right. Rear view: 23 only if behind. Side view: 23 only on the side in view. Chase view: 23 from every side. Each hit did damage.
 - **Extent.** Staged only. D117 hides it in normal play. The player's own shots use the same skip (code reading, not run).
+- **With both faults undone (22 Dec, trial patch).** One fighter placed 100, 200 and 400 cells behind, left and ahead, nine passes of 20 s, jet not evading. Shots and hits by opponent level: Green 92 and 2, Regular 66 and 2, Veteran 65 and 3, Elite 62 and 44. A second flight: 87 and 2, 64 and 2, 62 and 3, 62 and 43. One head-on pass on Elite hit 23 to 25 times in about six seconds. At about 8 updates a second: Regular 1 hit, Elite 39 of 49. With D118 alone undone: Regular 2, Elite 3 to 4.
+- **Why Elite differs.** The damage distance is 32 / (4 - level) cells: 8, 10, 16 and 32. A hit breaks up to level + 1 systems and adds a fuel leak. "Hit by gunfire" appears for any shot within 32 cells, with or without damage.
+- **For the fix.** Resume at `9F9C`, not `9FA1`: it clears the "player hit" flag `[bp-1Eh]`.
 
 ### D119. Home and End move the mission clock
 
@@ -1020,6 +1026,7 @@ negative after about 32 to 36 minutes and stays so for another 36.
 - **Effect.** Flares or chaff used early can disarm later missiles launched past them. The staging kept the records behind every missile, so how often it happens in
   normal play is not measured. Fixing D110 would remove the spent ones. A live marker already passed may be meant to defeat a missile.
 - **With our D1SLOT fix on.** D1SLOT frees the launcher as soon as the missile dies, so it fires again at once. Same staging in `strike`: 49 missiles launched and 46 died within four frames; with D1SLOT off, 6 and 6; with it on and no markers, 14 and none.
+- **A gentler fix, measured (22 Dec, trial patch).** Delete the missile only if it had been following that flare or chaff. Seven recorded flights with D110 undone and countermeasures dropped: 115 launches, 6 hits, against 8 with D110 alone and 16 with D110 and the whole rule removed.
 
 ### D123. A fifth weapon in flight is wasted
 
@@ -1057,6 +1064,7 @@ negative after about 32 to 36 minutes and stays so for another 36.
 
 - **What happens.** `97E3`-`9814` subtracts the 128-foot deck height, then shifts the result as unsigned (`9811`), so a small negative height becomes a large positive one.
 - **Evidence.** 200h cells from a carrier the bar is on row 41 at 129 feet and row 72, its lowest, at 127. The bar then tells a pilot who is too low to descend.
+- **For the fix.** Land runways share the shift at `9811`, where a height above 32,768 feet is valid as unsigned. Keep the sign on the carrier path only (`97FA`-`97FE`).
 
 ### D129. The wait after parking disappears on faster machines
 
@@ -1064,11 +1072,13 @@ negative after about 32 to 36 minutes and stays so for another 36.
   flight ends with the first message.
 - **Evidence.** Recorded `landing`, S 11: the count reaches 2 at frame 15,024 and the flight ends at 15,025.
 - **In our normal play.** D1REAL holds S at 15, so the wait is always missing.
+- **Frames counted (22 Dec, staged).** From the message to the end: 1 frame at S 15, 17 frames at S 8 and 33 at S 5, which is 2 seconds at 8 updates a second and 6.6 at 5.
 
 ### D130. The autopilot settles 4,096 feet too low
 
 - **What happens.** `2285`-`229D` takes the set height minus the jet's height, times 16, in 16 bits. Above 2,048 feet the sign flips and the autopilot pitches down. It levels off 4,096 feet lower, where the sum wraps to zero.
 - **Evidence.** Set at 10,096 feet, throttle closed until the jet had sunk, then full power. After losing 1,539 feet it climbed back to 10,076. After losing 2,452 feet it dived and held 5,983, with the autopilot still on.
+- **Both ways.** Far above the set height the same overflow makes it climb and settle 4,096 feet too high (code reading). The climb rate `[98F6]`, up to 7,680, is subtracted afterwards and can overflow as well, so a fix must work out the whole sum in 32 bits.
 
 ### D131. Aircraft can head for a site that does not exist
 
@@ -1079,18 +1089,21 @@ negative after about 32 to 36 minutes and stays so for another 36.
 
 - **What happens.** The burn (`2519`-`2551`) is throttle squared / 1000, plus 2, every two seconds. The projection (`90BD`-`90E9`) leaves out the 2 and hides it with a factor that is right only near full throttle.
 - **Evidence.** Fuel burned in 50 seconds against the projection's own formula: throttle 100, 300 and 300; throttle 50, 96 and 60; throttle 30, 52 and 0. The burn was measured, the projection worked out from the code.
+- **Map step.** One step of the estimate is 8 seconds, so the true burn is 4 x (throttle squared / 1000 + 2 + leak).
 
 ### D133. Laser-guided bombs stay locked on targets behind the jet
 
 - **What happens.** The lock test (`A3CE`-`A3F1`) reads the depth of the last projected point. The projection (`B5DC`) leaves the old value when the target is out of view, so a target that was ahead still counts as ahead.
 - **Evidence.** Bomb selected, target flown over: locked at every bearing, 180 degrees included. Released 72 cells before the target, the bomb hit. Released 70, 131 and 169 cells past it with LOCK lit, it missed each time. The Maverick control never locked.
 - **Where a lock would be true.** The bomb homes on the designated target, LOCK or not, while it is within 1000h (22.5 degrees) of its nose (`7286`). Original code, target 160 to 640 cells away, heights 4,000 to 20,000 feet, 250 to 550 knots, `strike` and `cargo`: released at 20 and 21 degrees all bombs arrived, at 22 all but one, at 23 to 180 none. LOCK was often lit in those misses. From 80 cells some releases missed at smaller angles, and from 40 cells all did.
+- **The range test too.** `A3B2` reads the same old depth. From 20,000 feet, a target 40 degrees off the nose was locked at 630 and 700 cells, where one straight ahead or 15 degrees off was refused.
 
 ### D134. Destroyed buildings mark their copies
 
 - **What happens.** Map tiles share one object list. Destroying an object sets bit 7 of its type in that list (`0FB1`). Drawing ignores the bit where no override exists, but the hit code does not: `74CC` counts type + 80h, which for types from 4 up lies inside the aircraft table at `C16A`, and logs the wrong type.
 - **Evidence.** `strike`: two copies of type 27h, 26,000 cells apart. The second one hit alone: logged as 27h, counter `C10D` up by 1. Hit after the first: read as A7h before being touched, logged as A7h, `C18D` (aircraft record 0) up by 1 and `C10D` unchanged. Bombs were moved onto the buildings. From the code only: the satellite map (`13F1`) also stops drawing the copies.
 - **With D34.** D34 replaces the table routines beside this one (`0F97`, `0FBD`) and returns to `0FB1`, so it neither cures nor worsens this. A fix must also cover the records D34 keeps outside the table.
+- **For the fix.** `792E` needs the mark, or it would refuse copies altogether. The wreck choice (`74E5`-`7527`) reads the same marked type.
 
 ### D135. The logo hangs at half past the hour
 
@@ -1136,6 +1149,7 @@ negative after about 32 to 36 minutes and stays so for another 36.
 
 - **What happens.** The bar takes the estimated burn of each leg from the fuel left. The limiter (`9285`, `C67A`) treats a shortage beyond 16,384 as a wrapped position and returns the maximum.
 - **Evidence.** Fuel set to 200. At 400 knots the bar was nearly empty. At 130 and 150 knots it was full, in the reserve colour.
+- **With a full tank too (22 Dec).** The running total (`91ED`) wraps at 16 bits. `strike`, fuel 10,000, full throttle: at 83 and 105 knots the bar was full in the reserve colour, at 203 knots it ran out on the first leg.
 
 ### D144. The bomb bracket is wrong in a steep bank
 
@@ -1199,6 +1213,7 @@ negative after about 32 to 36 minutes and stays so for another 36.
 
 - **What happens.** The camera needs a missile slot above 8 (`A81B`). The player's missiles use slots 11 down to 8, so the last one fails the test.
 - **Evidence.** One Maverick in flight, moved between slots: slots 11 and 9 showed its view, slot 8 the ordinary target camera. It needs four of the player's weapons in flight.
+- **Second test.** `B449` has the same limit and must change with it.
 
 ### D156. The quiz can leave out the right answer
 
@@ -1214,6 +1229,7 @@ negative after about 32 to 36 minutes and stays so for another 36.
 
 - **What happens.** `92CD`-`9319` adds the flight time to the start time and never wraps at 24 hours.
 - **Evidence.** Night flight with the clock set to 6.5 hours: TIME read 24:47 and arrival times ran to 26:03. The same flight at 4 hours and a day flight were right. Night flights start between about 18:00 and 20:08, so the time needs roughly 4 to 6 hours of mission time. Arrival times get there sooner.
+- **Two routines.** `92CD`-`9319` writes the arrival times and `9335`-`9381` the current time.
 
 ### D159. A gun hit moves the designated target
 
@@ -1245,6 +1261,7 @@ negative after about 32 to 36 minutes and stays so for another 36.
 - **What happens.** The effectiveness table (`3898`, 16 bytes a weapon) gives weapon 7, "Mk 20 Rockeye", the ratings the manual (p. 139) lists for "Rockeye II": 5 against depots, missiles and oil, 4 against ships. Weapon 11, "Rockeye II", has the plain Rockeye's 4 and 3. The rating sets how far off a bomb may land and still destroy the target (`6DC0`-`6DD0`), so the plain bomb reaches 25% further.
 - **Evidence.** Both dropped beside lone type 27h objects in `strike`, original code. Difficulty 0: weapon 7 destroyed at 156 cells and missed at 166 (rule: 160); weapon 11 destroyed at 124 and missed at 136 (rule: 128). At 150 cells, two targets each: weapon 7 destroyed both, weapon 11 missed both. Difficulty 1: weapon 7 100 yes, 112 no; weapon 11 82 yes, 92 no.
 - **Doubt.** The Mac versions have the same rows. Either the table or the manual could be the one in error. A guided bomb should land closer, so the plain bomb's extra reach probably matters more.
+- **A second copy.** START holds the same table (DS `1D86`, file offset CA56h for weapon 7) and picks default weapons with it (`5282`).
 
 ### D164. Ctrl+Break is left pointing into END
 
@@ -1252,11 +1269,12 @@ negative after about 32 to 36 minutes and stays so for another 36.
 - **Evidence.** Recorded `ejection_tass` and `korea_release_eject`, nothing removed: back in DOS, INT 1Bh still pointed to END's handler (`197A:4597`). After quitting from START it was right.
 - **Effect.** Pressing Ctrl+Break at the DOS prompt afterwards would run whatever is in that memory. Not run. It cannot happen in our app, which closes with the game.
 
-### D165. The debriefing hangs at midnight
+### D165. The briefing and debriefing hang at midnight
 
 - **What happens.** `1708` adds 4 to the BIOS tick count and waits until the count reaches the result. The count goes back to 0 at midnight (1800B0h), so a wait that starts at 1800ACh or later never ends.
 - **Evidence.** Recorded `ejection_tass` with only its starting time moved. Fade started at 1800AC: still in END five minutes after the recording's end. At 18009E and at 16, just after midnight: finished normally. The window is 4 ticks, 0.22 s, once a day.
 - **Mac.** Not affected. Its waits use a counter that runs from switching on.
+- **START has the same wait** (`31AD`, called from `3190`), found and run on 22 Dec. `strike` and `cargo` with the clock set as the first fade began: at 1800AC and 1800AF still in START after 422 s, at 1800AB, 18009E and unshifted the flight began.
 
 ### D166. Speech across midnight loses a day
 

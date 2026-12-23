@@ -84,12 +84,14 @@ every hit is counted. In the second half, flares and chaff were dropped automati
 | D117 and D118 | 96, 51 | 112, 2 |
 | D122 | 90, 51 | 86, 14 |
 | D110 and D122 | not run | 114, 16 |
+| D110 and the gentler D122 (only a flare or chaff the missile followed) | not run | 115, 6 |
 | All five | 90, 50 | 123, 19, one of them by cannon |
 
 - Without countermeasures the fixes change almost nothing.
 - With them, the game today is almost safe: 2 hits in 112 launches. With all five fixed it is 19 in 123. Countermeasures still stop most missiles.
 - D110 and D122 do nearly all of it. They belong together, because either one alone leaves the other fault protecting the player.
-- The flights hold few cannon attacks, so this says little about D117 and D118. The recorded pilot does not react, so real players would be hit less.
+- The flights hold few cannon attacks, so this says little about D117 and D118. Staged attacks do: Green, Regular and Veteran fighters hit 2 or 3 times in 62 to 92 shots, Elite 44 times in 62 ([D118](bugs.md#d118-gunfire-counts-only-when-it-is-on-screen)).
+- The recorded pilot does not react, so real players would be hit less.
 
 ## Cleared leads
 
