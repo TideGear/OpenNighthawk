@@ -3,7 +3,14 @@
 Written 22 December 2026 for the owner, and checked again against the original code the same day. **Nothing here is built yet.** Test evidence is in [bugs.md](bugs.md); counts, trials and the Mac comparison
 are in [gameplay-audit.md](gameplay-audit.md).
 
-Every entry says what goes wrong, why to fix it or not, how, and what could be wrong with that advice. "Where" is for whoever builds it.
+Every entry has the same six lines:
+
+- **Issue:** what goes wrong.
+- **Why:** why to fix it, or not.
+- **How:** what would be changed.
+- **Doubt:** how it might not be a bug, or how the fix might be the wrong one.
+- **Effect:** what you will notice in the game afterwards.
+- **Where:** the code addresses, for whoever builds it.
 
 | Part | Entries | Recommendation |
 |---|---|---|
@@ -36,7 +43,8 @@ and changed the advice in questions 1 and 4. Scripts: `private/detection1222/rec
 - **Issue.** Above 45 degrees of bank the game skips the calculation the bracket's width needs. Our shipped fix holds the last value, but another display uses the same memory in between, so it holds the wrong number: 80 pixels where 20 is right. With no fix it is 120.
 - **Why.** Our own fix is wrong and already in the released game. That is why it goes first.
 - **How.** Let the game run its own impact calculation at any bank, and skip only the drawing that is meant to be hidden when banked. The held value goes away.
-- **Doubt and effect.** No version shows the intended width in a steep bank. The impact calculation uses height, pitch and heading but not bank, so the width is right at any bank. It replaces the owner's choice of 25 October to keep the previous width.
+- **Doubt.** Small. No version shows the intended width in a steep bank. But the impact calculation uses height, pitch and heading and never bank, so the width is right at any bank.
+- **Effect.** The bracket has the correct width in steep turns. This replaces the owner's choice of 25 October to keep the previous width.
 - **Where.** VGAME `AD81`-`ADD8`, drawing skipped from there to `AE43`, `AE9F`.
 
 ### D111. Enemy radar scanning breaks down after 36 minutes
@@ -44,7 +52,8 @@ and changed the advice in questions 1 and 4. Scripts: `private/detection1222/rec
 - **Issue.** The frame counter is read as a signed number. Past 32,767 it looks negative, and 11 of the 12 aircraft slots stop scanning for you. The same fault wipes map data: whole mountains vanished and sea was drawn as land. In normal play it starts after about 36 minutes, or 18 in accelerated time, and lasts as long again.
 - **Why.** Long missions become much easier and can look broken. The fuel code reads the same counter correctly.
 - **How.** Read the counter as unsigned in both places, and in the radio-beacon label, which has a harmless version of the fault. The other places that read it are safe.
-- **Doubt and effect.** No real doubt. Enemy aircraft stay alert in long missions.
+- **Doubt.** None.
+- **Effect.** Enemy aircraft stay alert in long missions, and the map no longer loses mountains or land.
 - **Where.** VGAME `627F`, `47D9`-`47DC`, `B012`.
 
 ### D110. Expired flares and chaff keep working
@@ -52,7 +61,8 @@ and changed the advice in questions 1 and 4. Scripts: `private/detection1222/rec
 - **Issue.** When a flare or chaff burns out, its timer stops but its record stays. Missiles look only at the record, so it goes on fooling them until the slot is reused. The map hides it, so you cannot see why.
 - **Why.** The map treats it as gone, the manual says missiles resume seeking, and the Mac clears it.
 - **How.** Clear the record when its timer reaches zero.
-- **Doubt and effect.** Countermeasures get weaker than DOS players are used to. With this and separate timers (question 2), hits went from 2 to 8 in about 115 launches. Without countermeasures nothing changes. The decoy is not affected, because missiles never look at it.
+- **Doubt.** None.
+- **Effect.** Countermeasures get weaker than DOS players are used to. With this and separate timers (question 2), hits went from 2 to 8 in about 115 launches. Without countermeasures nothing changes, and the decoy is not affected, because missiles never look at it.
 - **Where.** VGAME `4738`-`4775`. Built with questions 1 and 2.
 
 ### D112. Infrared missile generations are swapped
@@ -60,7 +70,8 @@ and changed the advice in questions 1 and 4. Scripts: `private/detection1222/rec
 - **Issue.** First-generation heat-seekers (AA-2, SA-N-5) should need to see your tail. Second-generation ones (such as AA-8, SA-9, SA-13, AIM-9W and the heat-seeking AA-10) should work from any side. The seeker has them the wrong way round.
 - **Why.** The manual states the rule, and the game's own jammer code treats the two generations correctly.
 - **How.** Test for the other generation. One comparison changes.
-- **Doubt and effect.** Difficulty moves both ways: older missiles can be avoided by turning, newer ones become dangerous head-on. In trials the total barely moved (51 hits to 53). The Mac has the same fault.
+- **Doubt.** Little. The Mac has the same fault, but the manual and the game's own jammer code both contradict it.
+- **Effect.** Difficulty moves both ways: older missiles can be avoided by turning, newer ones become dangerous head-on. In trials the total barely moved (51 hits to 53).
 - **Where.** VGAME `72B0`.
 
 ### D113. The gear penalty depends on unrelated switches
@@ -68,7 +79,8 @@ and changed the advice in questions 1 and 4. Scripts: `private/detection1222/rec
 - **Issue.** In the Lockheed aircraft, lowered gear should make you easier to detect. The game checks a whole word of switches, so flaps, brakes, jammers, an open bay or the landing display cancel the penalty.
 - **Why.** The gear key and gear lamp check only the gear switch.
 - **How.** Check only the gear switch.
-- **Doubt and effect.** No real doubt. You are slightly easier to detect with the gear down. No recorded flight would have ended differently.
+- **Doubt.** None.
+- **Effect.** You are slightly easier to detect with the gear down. No recorded flight would have ended differently.
 - **Where.** VGAME `4566`.
 
 ### D114. A target exactly behind counts as ahead
@@ -76,7 +88,8 @@ and changed the advice in questions 1 and 4. Scripts: `private/detection1222/rec
 - **Issue.** One angle, exactly 180 degrees, cannot be made positive in the game's arithmetic and passes tests for "nearly straight ahead". Radar, launches and missile seekers accept it, a photo taken facing directly away counts, and you survive ejecting exactly upside down. The second check found two more: a missile exactly head-on counts as seeing your tail, and weapons, refused beyond 67 degrees of roll, can be released at exactly 180.
 - **Why.** Directly behind is not ahead. The developers handled this very value themselves in three other places.
 - **How.** Correct it in each test that asks a direction question. The shared absolute-value routine stays as it is: about 100 places use it, drawing among them.
-- **Doubt and effect.** No doubt. Very rare, one step in 65,536.
+- **Doubt.** None.
+- **Effect.** Almost never noticed: it takes one exact angle in 65,536.
 - **Where.** VGAME `561A`, `647E`, `65DB`, `7286`, `72C7`, `7670`, `CD04`, `A66A`. `5B6A` has a harmless one. Handled by the developers at `3068`, `C050`, `C56B`. Not `EE0C`.
 
 ### D115. A very distant radar can lock you instantly
@@ -84,7 +97,8 @@ and changed the advice in questions 1 and 4. Scripts: `private/detection1222/rec
 - **Issue.** A multiplication overflows. On Elite, an F-5 or MiG-21 about 495 km away can get a huge return instead of none.
 - **Why.** A radar with a 40 km range cannot see 495 km.
 - **How.** Keep the full result of the multiplication before scaling it.
-- **Doubt and effect.** No doubt. Never seen in 18 recorded flights.
+- **Doubt.** None.
+- **Effect.** A far-off radar can no longer lock you at once on Elite. Rare: never seen in 18 recorded flights.
 - **Where.** VGAME `5582`.
 
 ### D116. Ground radars can go quiet after a long calm
@@ -92,7 +106,8 @@ and changed the advice in questions 1 and 4. Scripts: `private/detection1222/rec
 - **Issue.** A countdown between ground scans has no floor. After about 36 minutes without any radar return it wraps to a large number and blocks ground scans.
 - **Why.** It is a countdown and should stop once it has run out.
 - **How.** Stop it one step below zero. Zero itself still blocks scans and has its own meaning, so the floor must not be zero.
-- **Doubt and effect.** No doubt. Very unlikely: the longest calm in 18 recorded flights was 456 updates, and it takes 32,770.
+- **Doubt.** None.
+- **Effect.** Practically nothing. The longest calm in 18 recorded flights was 456 updates, and the fault takes 32,770.
 - **Where.** VGAME `5286`, tested at `5138`; zero is used at `504B` and `50A6`.
 
 ### D121. Countermeasures are used up with nothing released
@@ -100,7 +115,8 @@ and changed the advice in questions 1 and 4. Scripts: `private/detection1222/rec
 - **Issue.** Flares and chaff share three slots, and the decoy has one. Press again while they are busy and you lose a round and hear the sound, but nothing is released.
 - **Why.** You should not pay for something that did not happen.
 - **How.** Look for a free slot first. If there is none, keep the round and stay silent.
-- **Doubt and effect.** A round lost to a *damaged* dispenser may be deliberate, so that stays. You keep more rounds, which softens D110 and question 1 a little.
+- **Doubt.** None about a full set of slots. A round lost to a *damaged* dispenser may be deliberate, so that stays.
+- **Effect.** You keep more rounds, which softens D110 and question 1 a little.
 - **Where.** VGAME `4640`, `4657`-`4697`.
 
 ### D123. A fifth weapon in flight is wasted
@@ -108,7 +124,8 @@ and changed the advice in questions 1 and 4. Scripts: `private/detection1222/rec
 - **Issue.** Only four of your weapons can fly at once. Release a fifth and it is taken from the bay and logged, but never launched, with no message.
 - **Why.** The same reason as D121.
 - **How.** Look for a free slot before taking the weapon. If there is none, nothing happens. The extra fuel tank goes through the same code but is not launched, so it must not need a free slot.
-- **Doubt and effect.** No real doubt. Rare. A log without the phantom release also keeps the debriefing right.
+- **Doubt.** None.
+- **Effect.** You no longer lose a weapon by releasing a fifth too soon, and the debriefing no longer lists a release that never happened. Rare.
 - **Where.** VGAME `76ED`-`7735`.
 
 ### D131. Aircraft fly to a place that does not exist
@@ -116,7 +133,8 @@ and changed the advice in questions 1 and 4. Scripts: `private/detection1222/rec
 - **Issue.** When an aircraft picks somewhere to patrol, the choice can land one past the end of the list. That entry is empty, so it heads for the corner of the map. The most common bug of all: 53 of the owner's 91 flights.
 - **Why.** An empty entry is not a destination.
 - **How.** If the pick is the empty entry, treat it as the game already treats an unsuitable site: try again. All other choices stay exactly as they are.
-- **Doubt and effect.** No doubt. A few more enemy aircraft stay where you might meet them.
+- **Doubt.** None.
+- **Effect.** A few more enemy aircraft stay where you might meet them.
 - **Where.** VGAME `5969`-`5974`, the game's own "try again" at `5960`; empty entry = `[C0E0]`.
 
 ## Wave 2: flight, navigation and displays
@@ -126,15 +144,17 @@ and changed the advice in questions 1 and 4. Scripts: `private/detection1222/rec
 - **Issue.** With the navigation display up, Home takes 60 seconds off the mission clock and End adds 60. Keypad 7 and 1 do the same, and they are also steering keys. Holding keypad 1 for a second added about 10 minutes.
 - **Why.** The clock decides whether landings and drops are on time. In a test, 18 presses lost the credit for a landing.
 - **How.** Ignore those keys there. Steering is unaffected.
-- **Doubt and effect.** They look like a leftover test control, because the manual gives them no function. That cannot be proven. The fix also removes a way to win back a missed deadline.
+- **Doubt.** Some. The keys look like a leftover test control, because the manual gives them no function, but that cannot be proven.
+- **Effect.** The clock no longer jumps while you steer. You also lose a way to win back a missed deadline.
 - **Where.** VGAME `D2CC`, `D2D4`.
 
 ### D120. The autopilot works only in the forward view
 
 - **Issue.** The bearing to the next waypoint, and the step to the one after, are worked out while drawing the main HUD. Look sideways or outside and the jet flies on past the waypoint. With the small HUD it circles the first waypoint for ever.
 - **Why.** The same autopilot should fly the same way whatever you look at.
-- **How.** The routine that works out the bearing runs in every view but leaves early when the main HUD is not drawn. Do the same calculation there, before it leaves. The small HUD goes through the same routine and needs it too.
-- **Doubt and effect.** The manual does not promise that waypoints step on by themselves. The forward view already does it, so this makes the others match. The game's damage test for the navigation system stays.
+- **How.** The routine that works out the bearing runs in every view but leaves early when the main HUD is not drawn. Do the same calculation there, before it leaves. The small HUD goes through the same routine and needs it too. The game's damage test for the navigation system stays.
+- **Doubt.** Small. The manual does not promise that waypoints step on by themselves, but the forward view already does it.
+- **Effect.** The autopilot follows the waypoints in every view and with the small HUD.
 - **Where.** VGAME `79BE` (called at `1BD1`), calculation `7F75`-`7FEC`, small HUD `8079`, `[C0A4]`, `[2EAE]`.
 
 ### D124. Cannon rounds are judged at the last explosion
@@ -142,7 +162,8 @@ and changed the advice in questions 1 and 4. Scripts: `private/detection1222/rec
 - **Issue.** While an explosion is on screen, your rounds are judged at its position, not where they landed. Strafing anywhere can finish a target you had only damaged, and rounds on the next target are lost for about a second.
 - **Why.** A round should count where it lands.
 - **How.** Judge each round at its own position. If it destroys something, the explosion moves there, as now. If not, the explosion on screen keeps its place.
-- **Doubt and effect.** No doubt. Strafing gets more honest in both directions.
+- **Doubt.** None.
+- **Effect.** Strafing gets more honest in both directions: no more lucky kills, and no more lost rounds.
 - **Where.** VGAME `A101`-`A13A`, finish at `A1D9`. Shares code with D159 and Q12.
 
 ### D159. A gun hit moves your designated target
@@ -150,15 +171,17 @@ and changed the advice in questions 1 and 4. Scripts: `private/detection1222/rec
 - **Issue.** If you have designated a building that is not on the target list, a cannon round hitting another building silently changes the designation.
 - **Why.** Bombs do not do this, and you did not ask for it.
 - **How.** Put your designation back after the round has been judged, unless your own designated building was the one hit.
-- **Doubt and effect.** No real doubt. Rare.
+- **Doubt.** None.
+- **Effect.** Your designated target stays designated. Rare.
 - **Where.** VGAME `A135`, `B850`, `A1D9`; record 0 at `B2D0`-`B2DC` and `[3D96]`.
 
 ### D126. The carrier catapult works in mid-air
 
 - **Issue.** Over a carrier's deck area at any height, retracting the brakes at full throttle sets your speed to 50 knots. At 3,000 feet a jet doing 487 knots dropped to 57.
 - **Why.** It is a catapult, so you must be on it.
-- **How.** Also require the jet to be on the deck.
-- **Doubt and effect.** No doubt. A normal carrier launch is tested as the control.
+- **How.** Also require the jet to be on the deck. A normal launch is tested as the control.
+- **Doubt.** None.
+- **Effect.** No more sudden loss of speed when you fly over a carrier. Carrier launches stay as they are.
 - **Where.** VGAME `2025`-`2033`.
 
 ### D128. The carrier glide slope reverses below 128 feet
@@ -166,7 +189,8 @@ and changed the advice in questions 1 and 4. Scripts: `private/detection1222/rec
 - **Issue.** Below deck height the landing bar jumps to the bottom, telling a pilot who is already too low to descend.
 - **Why.** It is a sign error, and dangerous advice.
 - **How.** Keep the sign, but only on the carrier path. Land runways share the next step, and there a height above 32,768 feet is valid without a sign.
-- **Doubt and effect.** No doubt. The Mac has the same fault.
+- **Doubt.** None. The Mac has the same fault.
+- **Effect.** Below deck height the landing bar tells you to climb.
 - **Where.** VGAME `97FA`-`97FE`, then `9811`.
 
 ### D130. The autopilot can settle 4,096 feet too low
@@ -174,7 +198,8 @@ and changed the advice in questions 1 and 4. Scripts: `private/detection1222/rec
 - **Issue.** If the jet sinks more than 2,048 feet below its set height, the sum overflows. The autopilot dives and levels off 4,096 feet low. The same happens the other way round when it is far above.
 - **Why.** It should climb back to the height you set, and near the ground this could kill you.
 - **How.** Work the whole sum out with room to spare, climb rate included, and then apply the game's own limits. Limiting only the height difference is not enough, because the climb rate can still make it overflow.
-- **Doubt and effect.** No doubt.
+- **Doubt.** None.
+- **Effect.** The autopilot climbs back to the height you set.
 - **Where.** VGAME `2285`-`229D`, climb rate `[98F6]`, limits EC00h to 0C00h.
 
 ### D132. The fuel projection is too hopeful
@@ -182,7 +207,8 @@ and changed the advice in questions 1 and 4. Scripts: `private/detection1222/rec
 - **Issue.** The map's fuel estimate leaves out part of the burn. At 50% throttle it predicts 60 where 96 is used, and at 30% it predicts none.
 - **Why.** You plan your return with it.
 - **How.** Use the real burn formula in the estimate: throttle squared / 1000, plus 2, plus any leak, four times per 8-second map step. At zero throttle only the leak counts, as in D142.
-- **Doubt and effect.** No real doubt. The estimate becomes less generous at low throttle. Real fuel use does not change.
+- **Doubt.** None.
+- **Effect.** The estimate becomes less generous at low throttle. Real fuel use does not change.
 - **Where.** VGAME `90BD`-`90E9`, burn at `2519`-`2551`. The product needs 32 bits. Shares a display with D143.
 
 ### D133. Laser-guided bombs lock on targets behind you
@@ -190,31 +216,35 @@ and changed the advice in questions 1 and 4. Scripts: `private/detection1222/rec
 - **Issue.** The "is it ahead?" test reads an old value when the target is out of view. Fly past a target and LOCK stays lit, but bombs released then miss.
 - **Why.** The display promises a hit that cannot happen. The Maverick refuses such a lock.
 - **How.** Light LOCK only when the target is within 22.5 degrees of the nose, using the bearing the routine has just worked out. That is the limit the bomb's own steering uses. The range test just before it reads the same old value, so it gets the real distance.
-- **Doubt and effect.** No real doubt. Measured on 22 December: bombs released 22 degrees off reach the target and 23 degrees off do not, left or right, at 250 to 550 knots, 4,000 to 20,000 feet and 2.5 to 10 km. The range fault: from 20,000 feet a target 40 degrees to the side was locked at 11 km, where one straight ahead was refused. Only the LOCK sign changes. The bomb steers by itself with or without it. LOCK can still light when you are too close to hit; that is not part of this fault.
-- **Where.** VGAME `A3B2`-`A3F1`, bearing `[952E]`, distance `[952A]`, old value `[DEBE]`; steering limit 1000h at `7286`. Difficulty effect: none.
+- **Doubt.** None about the fault. The limit was measured on 22 December: bombs released 22 degrees off reach the target and 23 degrees off do not, left or right, at 250 to 550 knots, 4,000 to 20,000 feet and 2.5 to 10 km. The range fault was seen too: from 20,000 feet a target 40 degrees to the side was locked at 11 km, where one straight ahead was refused.
+- **Effect.** Only the LOCK sign changes. The bomb steers by itself with or without it. LOCK can still light when you are too close to hit; that is not part of this fault.
+- **Where.** VGAME `A3B2`-`A3F1`, bearing `[952E]`, distance `[952A]`, old value `[DEBE]`; steering limit 1000h at `7286`.
 
 ### D141. Parked jets can stand at the wrong height
 
 - **Issue.** Parked jets take their ground height from the field nearest *you*, not their own. With a carrier nearest, jets on land float at deck height.
 - **Why.** They are parked on their own field.
-- **How.** Look up the jet's own field.
-- **Doubt and effect.** No doubt. Checked beside the parked-jet fixes D105 and D106.
+- **How.** Look up the jet's own field. Checked beside the parked-jet fixes D105 and D106.
+- **Doubt.** None.
+- **Effect.** Parked jets always stand on their own ground.
 - **Where.** VGAME `6152`. The jet's own field is in its record (word at `C16A`+36 x number), checked in two flights.
 
 ### D142. Closing the throttle stops a fuel leak
 
 - **Issue.** With the throttle at zero the whole fuel step is skipped, leak included. A holed tank stops leaking.
 - **Why.** The leak does not depend on the engine.
-- **How.** At zero throttle, still take off the leak.
-- **Doubt and effect.** No real doubt. It removes a trick for saving fuel in a damaged jet. D132 must agree with it.
+- **How.** At zero throttle, still take off the leak. D132 must agree with it.
+- **Doubt.** None.
+- **Effect.** A holed tank keeps leaking with the throttle closed. That removes a trick for saving fuel in a damaged jet.
 - **Where.** VGAME `252A`-`2551`.
 
 ### D143. The fuel bar reads full when fuel is nearly gone
 
 - **Issue.** On the map's fuel bar, a very large shortage is mistaken for a wrapped number and drawn as full. It also happens with a full tank: on a long route at 83 and 105 knots the bar showed that no fuel would be used, and at 203 knots it correctly ran out.
 - **Why.** It is wrong at the moment it matters most.
-- **How.** Stop the running total at empty while the legs are being added up. The bar then never sees a shortage.
-- **Doubt and effect.** No doubt. The shared limiter is not touched, because other code relies on it.
+- **How.** Stop the running total at empty while the legs are being added up. The bar then never sees a shortage. The shared limiter is not touched, because other code relies on it.
+- **Doubt.** None.
+- **Effect.** The bar shows empty when the fuel will not last.
 - **Where.** VGAME `91ED`; limiter `C67A`, called at `928B`.
 
 ### D146. The supply message checks only one station
@@ -222,7 +252,8 @@ and changed the advice in questions 1 and 4. Scripts: `private/detection1222/rec
 - **Issue.** "Drop supplies now" looks only at whether the first weapon station holds something. A Maverick there brings up the message, and supplies on another station do not.
 - **Why.** The message should mean that you have supplies to drop.
 - **How.** Look for the supply load on every station, by its type and not just by a count.
-- **Doubt and effect.** No real doubt. Message only.
+- **Doubt.** None.
+- **Effect.** The message appears only when you have supplies to drop. Nothing else changes.
 - **Where.** VGAME `B083`. Supplies are store type 18.
 
 ### D155. The fourth missile has no camera view
@@ -230,7 +261,8 @@ and changed the advice in questions 1 and 4. Scripts: `private/detection1222/rec
 - **Issue.** Your weapons use four slots, but the camera accepts only three of them. Two tests are wrong, not one.
 - **Why.** It is an off-by-one error.
 - **How.** Accept the fourth slot in both.
-- **Doubt and effect.** No doubt. It needs four of your weapons in the air.
+- **Doubt.** None.
+- **Effect.** The fourth missile gets its camera picture. You need four of your weapons in the air to notice.
 - **Where.** VGAME `A81B`-`A820`, `B449`.
 
 ### D158. The waypoint clock runs past midnight
@@ -238,15 +270,17 @@ and changed the advice in questions 1 and 4. Scripts: `private/detection1222/rec
 - **Issue.** On long night flights the waypoint display shows times such as 24:47 and 26:03.
 - **Why.** Clocks go back to 00:00.
 - **How.** Wrap the displayed time at 24 hours in both routines: the current time and the arrival times.
-- **Doubt and effect.** No doubt. Display only.
+- **Doubt.** None.
+- **Effect.** Times after midnight read 00:47 instead of 24:47. Display only.
 - **Where.** VGAME `92CD`-`9319` (arrival), `9335`-`9381` (current time).
 
 ### D162. A parachute can appear in the wrong place
 
 - **Issue.** When you shoot down an aircraft, its parachute is drawn by a distance test that wraps every 8 km. A far-away one can appear large in front of you.
 - **Why.** Something 8 km away is not close by.
-- **How.** Use the full distance for this one object.
-- **Doubt and effect.** The same shortcut serves other models, and two parked jets depend on it. That is why Q11 was retired. So only the parachute's own call changes. Near ones look as before.
+- **How.** Use the full distance for this one object. Only the parachute's own call changes: other models use the same shortcut, and two parked jets depend on it, which is why Q11 was retired.
+- **Doubt.** None.
+- **Effect.** A distant parachute no longer looks close. Near ones look as before.
 - **Where.** VGAME `9E43`, `BB0D`.
 
 ## Wave 3: scoring, screens, start-up and sound
@@ -255,16 +289,18 @@ and changed the advice in questions 1 and 4. Scripts: `private/detection1222/rec
 
 - **Issue.** Map tiles share one list of buildings. Destroy one and its copies elsewhere are marked too. Hitting a copy later is logged as the wrong type and changes a number in an aircraft's record.
 - **Why.** A copy elsewhere is still an ordinary building, and a hit should not touch an aircraft.
-- **How.** Ignore the "destroyed" mark when counting and logging a hit. Keep it where the game asks whether the building is already destroyed.
-- **Doubt and effect.** No doubt about the count. The satellite map may also stop drawing the copies, and the choice of wreck uses the same marked type. Both are known from the code only, so they are tested first and handled separately.
+- **How.** Ignore the "destroyed" mark when counting and logging a hit. Keep it where the game asks whether the building is already destroyed. The two related effects are tested first and handled separately.
+- **Doubt.** None about the count. Two related effects are known from the code only: the satellite map may stop drawing the copies, and the choice of wreck uses the same marked type.
+- **Effect.** Hits on a copy are logged correctly and no longer touch an aircraft's record.
 - **Where.** VGAME `74D0`, `74D6`, `B8E7`; not `792E`. Wreck choice `74E5`-`7527`, map `13F1`. Must cover D34's extra records.
 
 ### D137. The world screen saves your old choices
 
 - **Issue.** Choose a theatre, tension and mission type, quit before flying, and your choices are lost. The game saves the pilot list before updating it.
 - **Why.** The save there has no other purpose.
-- **How.** Copy the new choices into the list just before that save.
-- **Doubt and effect.** No real doubt. It writes the roster file, so the saved file is compared byte by byte: only the three choices may change.
+- **How.** Copy the new choices into the list just before that save. This writes the roster file, so the saved file is compared byte by byte: only the three choices may change.
+- **Doubt.** None.
+- **Effect.** Your theatre, tension and mission type are remembered after you quit.
 - **Where.** START `5DFE`, `7272`.
 
 ### D140. Some unauthorised targets are not counted
@@ -272,7 +308,8 @@ and changed the advice in questions 1 and 4. Scripts: `private/detection1222/rec
 - **Issue.** Hit certain ground targets you were not cleared for and you lose the points, but the debriefing's count of unauthorised kills does not go up.
 - **Why.** The code for other ground targets counts them.
 - **How.** Count the target when there is a penalty, not when there is none.
-- **Doubt and effect.** No real doubt. Your score is the same. Only the reported count changes.
+- **Doubt.** None.
+- **Effect.** The debriefing reports every unauthorised target. Your score stays the same.
 - **Where.** END `324A`, counter `[6D88]`; matching code `3495`-`349F`.
 
 ### D147. A very long flight can wrongly earn the Medal of Honor
@@ -280,7 +317,8 @@ and changed the advice in questions 1 and 4. Scripts: `private/detection1222/rec
 - **Issue.** The event log holds 255 entries. If it fills, the end-of-flight entry is lost, a negative score is never reset to 0, and the award code reads it as enormous.
 - **Why.** A bad flight should not earn the highest medal.
 - **How.** Count a negative rating as 0 at the one place where the final rating is worked out. The medal, the best rating and the career total then all get 0.
-- **Doubt and effect.** No doubt. It takes over two hours in one flight. D12 already fixes the best-rating half.
+- **Doubt.** None.
+- **Effect.** A bad flight of more than two hours no longer earns the medal. D12 already fixes the best-rating half.
 - **Where.** END `0429` (the final call to `3021`). Not inside `3021`, which also works out partial scores.
 
 ### D150. Alt+Q then N garbles the debriefing
@@ -288,7 +326,8 @@ and changed the advice in questions 1 and 4. Scripts: `private/detection1222/rec
 - **Issue.** If you answer No to the quit question, the next report text is printed over the old.
 - **Why.** The screen should be as you left it.
 - **How.** Restore the page state after No.
-- **Doubt and effect.** No doubt.
+- **Doubt.** None.
+- **Effect.** The report stays readable after you answer No.
 - **Where.** END `2197`, `3E61`.
 
 ### D151. The last box on the briefing map ignores clicks
@@ -296,7 +335,8 @@ and changed the advice in questions 1 and 4. Scripts: `private/detection1222/rec
 - **Issue.** The click search stops one box early.
 - **Why.** It is an off-by-one error. The Mac checks every box.
 - **How.** Include the last box.
-- **Doubt and effect.** No doubt. You may never meet it: the last site had no box in all 8 recorded briefings.
+- **Doubt.** None.
+- **Effect.** The last box can be clicked. You may never notice: the last site had no box in all 8 recorded briefings.
 - **Where.** START `0FF7`-`0FFF`.
 
 ### D156. The quiz can leave out the right answer
@@ -304,7 +344,8 @@ and changed the advice in questions 1 and 4. Scripts: `private/detection1222/rec
 - **Issue.** The aircraft quiz hides two of 20 names. If they are neighbours, a counting slip can drop the last name, and about 1 quiz in 190 cannot be answered.
 - **Why.** A quiz must be answerable. The Mac handles this case correctly.
 - **How.** Check again after skipping a name, as the Mac does.
-- **Doubt and effect.** No doubt. It matters only with the QUIZ option on.
+- **Doubt.** None.
+- **Effect.** Every quiz can be answered. It matters only with the QUIZ option on.
 - **Where.** START `057E`.
 
 ### D135. The logo hangs near half past the hour
@@ -312,7 +353,8 @@ and changed the advice in questions 1 and 4. Scripts: `private/detection1222/rec
 - **Issue.** The opening logo uses half of the PC's clock value. Once an hour, near half past, that half changes sign and the logo never ends. The keyboard does nothing.
 - **Why.** A hang at start-up is never intended.
 - **How.** Compare elapsed time in a way that wrapping cannot upset. Reading the full clock instead would only move the hang to midnight.
-- **Doubt and effect.** No doubt. The normal logo length must not change.
+- **Doubt.** None.
+- **Effect.** The game starts at any time of day. The logo lasts as long as before.
 - **Where.** MPS_LOGO `0006:026B`, `0045:0062`.
 
 ### D165. The briefing and debriefing hang just before midnight
@@ -320,15 +362,17 @@ and changed the advice in questions 1 and 4. Scripts: `private/detection1222/rec
 - **Issue.** A short wait during a fade never ends if it starts in the last fifth of a second before midnight. The second check found the same wait in the program that shows the menus and briefing. It hung there in both flights tested.
 - **Why.** The same kind of fault as D135.
 - **How.** The same cure: measure elapsed time, allowing for midnight.
-- **Doubt and effect.** No doubt. Very rare.
+- **Doubt.** None.
+- **Effect.** No hang around midnight. Very rare.
 - **Where.** START `31AD`, END `1708`.
 
 ### D136. Shift can leave the keyboard stick stuck
 
 - **Issue.** Let go of a steering key while Shift is down and the game never notices. The jet keeps turning until you tap that key again.
 - **Why.** The key is up, so the stick should centre.
-- **How.** Act on key releases even while Shift is down. Presses with Shift stay ignored, as now.
-- **Doubt and effect.** No doubt. The handler reads every key, so all Shift combinations are tested.
+- **How.** Act on key releases even while Shift is down. Presses with Shift stay ignored, as now. The handler reads every key, so all Shift combinations are tested.
+- **Doubt.** None.
+- **Effect.** The jet stops turning when you let go of the key, with or without Shift.
 - **Where.** VGAME `1132:006C`.
 
 ### D138. Unplugging the joystick ends the menus
@@ -336,31 +380,35 @@ and changed the advice in questions 1 and 4. Scripts: `private/detection1222/rec
 - **Issue.** If the joystick stops answering, START and END divide by a bad number and crash. The game then goes straight into the flight.
 - **Why.** A missing joystick should not end the program.
 - **How.** Treat no answer as centred.
-- **Doubt and effect.** In flight the game reads the same failure as full deflection. That is a separate matter and is not changed.
+- **Doubt.** None.
+- **Effect.** The menus keep working when a joystick is unplugged. In flight the game reads the same failure as full deflection; that is a separate matter and is not changed.
 - **Where.** START `84B1`-`84E4`, END `441D`-`4450`. Same kind as Q4.
 
 ### D152. An MT-32 sound sends bad data
 
 - **Issue.** One sound bends its pitch without a limit and sends values the MT-32 can take for commands.
 - **Why.** MIDI data must stay between 0 and 7Fh.
-- **How.** Limit the value, as Q16 does for volume.
-- **Doubt and effect.** No doubt. Roland only. The recorded output is compared, and nothing else may change.
+- **How.** Limit the value, as Q16 does for volume. The recorded output is compared, and nothing else may change.
+- **Doubt.** None.
+- **Effect.** That one sound plays cleanly. Roland only.
 - **Where.** RSOUND `023E:036E`-`0374`, values from `04B9`. Same three instructions as Q16, which already covers the other two places.
 
 ### D153. The MT-32 landing music leaves notes hanging
 
 - **Issue.** The tune plays six-note chords, but the driver remembers only four notes to end. Some hang for up to 30 seconds.
 - **Why.** Every note should end.
-- **How.** Remember all six.
-- **Doubt and effect.** No doubt about the fault. The two extra notes must be stored outside the driver, so this is one of the few fixes that adds state. Roland only.
+- **How.** Remember all six. The two extra notes must be stored outside the driver, so this is one of the few fixes that adds state.
+- **Doubt.** None.
+- **Effect.** No more hanging notes after a landing. Roland only.
 - **Where.** RSOUND `023E:0002`.
 
 ### D154. AdLib explosions always sound the same
 
 - **Issue.** The driver has several explosion variations but always picks the same one, because its random choice reads a fixed value.
 - **Why.** The variations are there, and the same driver picks at random for two related sounds.
-- **How.** Use the driver's own random routine, as those two sounds do.
-- **Doubt and effect.** This one is heard, so the owner gets a recording before it becomes the default. The other sounds must not change.
+- **How.** Use the driver's own random routine, as those two sounds do. This one is heard, so the owner gets a recording before it becomes the default.
+- **Doubt.** None.
+- **Effect.** AdLib explosions vary. The other sounds stay the same.
 - **Where.** ASOUND `01B6:0876`, `085F`; random routine `03C4`, used at `064D` and `0670`.
 
 ## Owner decisions
@@ -371,8 +419,9 @@ The original intent, or the effect on the game, is less clear here. Approval is 
 
 - **Issue.** One routine asks "can this missile see its target?" for you and for your flares and chaff. If the thing checked is far behind the missile, the missile is deleted. That suits you as the target, but a flare or chaff behind the missile triggers it too, even one dropped before the launch.
 - **Why.** A missile should not be destroyed by something it never followed. It looks like a side effect of sharing the routine.
-- **How.** Delete the missile only if it had really been following that flare or chaff. A missile that flies past the flare it was chasing is still lost, as now. A fuller fix would never delete it, so it would look for you again.
-- **Doubt and effect.** The doubt: losing a missile that flies past your flare may be deliberate. The gentle fix keeps that and removes only the clear fault. It changes difficulty far less. Hits per 115 launches with countermeasures: 2 today, 8 with D110, 6 with D110 and the gentle fix, 16 with D110 and the full fix. 6 and 8 are too close to tell apart. Without countermeasures nothing changes. It has to remember which flare or chaff each missile followed, so it adds a little state.
+- **How.** Delete the missile only if it had really been following that flare or chaff. A missile that flies past the flare it was chasing is still lost, as now. A fuller fix would never delete it, so it would look for you again. The gentle fix has to remember which flare or chaff each missile followed, so it adds a little state.
+- **Doubt.** Some. Losing a missile that flies past your flare may be deliberate. The gentle fix keeps that and removes only the clear fault.
+- **Effect.** Missiles get a little more dangerous. Hits per 115 launches with countermeasures: 2 today, 8 with D110, 6 with D110 and the gentle fix, 16 with D110 and the full fix. 6 and 8 are too close to tell apart. Without countermeasures nothing changes.
 - **Where.** VGAME `7291`-`72A8`, called from `71A7`. The memory is cleared at each launch and each time a flare or chaff slot is reused.
 
 ### 2 (D110, second half). Only one countermeasure counts down at a time. Recommendation: fix
@@ -380,7 +429,8 @@ The original intent, or the effect on the game, is less clear here. Approval is 
 - **Issue.** The countdown stops at the first active item, so flares and chaff wait their turn. A running decoy freezes them for up to 56 seconds.
 - **Why.** Each item has its own timer, which is pointless if only one runs.
 - **How.** Let the loop go on through all four.
-- **Doubt and effect.** The doubt: the Mac programmers edited this routine and kept it. Its effect is included in the figures for D110.
+- **Doubt.** Some. The Mac programmers edited this routine and kept it.
+- **Effect.** Flares and chaff run out sooner when several are active. This is included in the figures for D110.
 - **Where.** VGAME `4757`-`4775`.
 
 ### 3 (D127). Stalls depend on the frame rate. Recommendation: fix
@@ -388,7 +438,8 @@ The original intent, or the effect on the game, is less clear here. Approval is 
 - **Issue.** Below stall speed the nose drops a fixed amount per update: 14 degrees a second at 5 updates, 26 at 9, 44 at our 15.
 - **Why.** The other rates are scaled for the frame rate. This one was missed.
 - **How.** Scale it to match 8 updates a second, about 23 degrees.
-- **Doubt and effect.** The reference speed is a choice, because the code gives none. Stalls get gentler than today.
+- **Doubt.** None about the missed scaling. The reference speed is a choice, because the code gives none.
+- **Effect.** Stalls get gentler than today, about half as fast.
 - **Where.** VGAME `2977`-`2980`.
 
 ### 4 (D129). The wait after parking is missing. Recommendation: fix, 2 seconds
@@ -396,23 +447,26 @@ The original intent, or the effect on the game, is less clear here. Approval is 
 - **Issue.** After "Safe Landing" the flight should go on for a moment, the same on any PC. The formula works the wrong way round, so on fast machines that moment is gone. In normal play the message and the end come one frame apart, within about a second of stopping.
 - **Why.** You never get to read the message or see that you have parked.
 - **How.** End the flight 2 seconds after the message.
-- **Doubt and effect.** The code does not show the intended time. Two seconds is what the original's formula gives at 8 updates a second, the same reference speed as question 3. At 5 updates it was about 6 seconds. An earlier version of this plan said 6 seconds for 8 updates, which was wrong.
+- **Doubt.** None that the wait is missing. Its length is a choice, because the code does not show the intended time. Two seconds is what the original's formula gives at 8 updates a second, the same reference speed as question 3; at 5 updates it gives about 6 seconds. An earlier version of this plan said 6 seconds for 8 updates, which was wrong.
+- **Effect.** The flight ends 2 seconds later, so you can read the message.
 - **Where.** VGAME `4240`-`4268`.
 
 ### 5 (D125). Mountains do not count in outside views. Recommendation: leave
 
 - **Issue.** A mountain is detected when the camera is inside it, and outside views ignore that. So in those views you can fly through mountains.
-- **Why.** If it counted, a chase camera clipping a hill would crash a jet that was flying safely. Ignoring it looks deliberate.
+- **Why.** If it counted, a chase camera clipping a hill would crash a jet that was flying safely.
 - **How.** If wanted: a new test on the jet's own position.
-- **Doubt and effect.** That would be a new feature with a risk of false crashes. The Mac counts it in every view.
+- **Doubt.** Large. Ignoring mountains there looks deliberate, although the Mac counts them in every view.
+- **Effect.** If fixed: mountains would stop you in every view. It would be a new feature with a risk of false crashes.
 - **Where.** VGAME `42E5`.
 
 ### 6 (D148, D157). The Purple Heart page can be skipped. Recommendation: fix
 
 - **Issue.** The game remembers one award to show. A points medal overwrites the Purple Heart, and a promotion clears it. The pilot's record is right.
 - **Why.** You earned it and are never told.
-- **How.** Remember that it was earned, and show its existing page before the other award.
-- **Doubt and effect.** The doubt: the promotion case clears it on purpose, perhaps to keep the debriefing short. This adds a page to the sequence, so every mix of awards is tested.
+- **How.** Remember that it was earned, and show its existing page before the other award. Every mix of awards is tested.
+- **Doubt.** Some. The promotion case clears it on purpose, perhaps to keep the debriefing short.
+- **Effect.** You see the Purple Heart page whenever you earned it, so some debriefings get one page longer.
 - **Where.** END `2476`, `2A01`, `22DA`-`22DD`, `[643A]`.
 
 ### 7 (D149). A captured pilot is promoted on mission 99. Recommendation: leave
@@ -420,7 +474,8 @@ The original intent, or the effect on the game, is less clear here. Approval is 
 - **Issue.** Capture normally delays a promotion, but not at one rank with exactly 99 missions.
 - **Why.** Someone wrote that exact case, probably because there is no later mission to wait for.
 - **How.** If wanted: remove the exception.
-- **Doubt and effect.** That pilot could then never get the promotion.
+- **Doubt.** Large. The exception was written on purpose.
+- **Effect.** If fixed: that pilot could never get the promotion.
 - **Where.** END `2B85`-`2B91`.
 
 ### 8 (D163). The Rockeyes' ratings are swapped. Recommendation: fix
@@ -428,15 +483,17 @@ The original intent, or the effect on the game, is less clear here. Approval is 
 - **Issue.** The plain Rockeye has the ratings the manual gives the laser-guided Rockeye II, and the other way round. In tests it destroyed targets 25% further from where it landed.
 - **Why.** Each row is exactly the other's in the manual, and the rest of the bomb and missile table follows the manual closely.
 - **How.** Exchange the two rows of numbers. The briefing program has its own copy, used to choose your default weapons, so both are changed.
-- **Doubt and effect.** The doubt: the manual could be the one that is wrong, and the Mac has the same table. The plain Rockeye gets weaker, the guided one stronger.
+- **Doubt.** Some. The manual could be the one that is wrong, and the Mac has the same table.
+- **Effect.** The plain Rockeye gets weaker, the guided one stronger.
 - **Where.** VGAME data `3898 + 16 x 7` and `+ 16 x 11`; START data `1D86 + 16 x 7` and `+ 16 x 11`.
 
 ### 9 (SA-14). Infantry missiles never fire. Recommendation: an option, off by default
 
 - **Issue.** A finished routine launches shoulder-fired missiles over enemy troops, but nothing calls it. The manual describes these ambushes and the briefing map marks the areas.
-- **Why.** The missile code has a special exception for the launcher number this routine uses, so the feature was finished. It may still have been cut on purpose, so it should not be forced on anyone.
+- **Why.** The missile code has a special exception for the launcher number this routine uses, so the feature was finished. As an option it is forced on nobody.
 - **How.** Call the original routine once per game second. It already limits itself to one try every 16 seconds, in marked areas.
-- **Doubt and effect.** It adds a threat no DOS player has met. It is a restored feature, not a repair, so it is built last.
+- **Doubt.** Large. It may have been cut on purpose. It is a restored feature, not a repair, so it is built last.
+- **Effect.** With the option on, enemy troops can fire at you, a threat no DOS player has met. With it off, nothing changes.
 - **Where.** VGAME `5737`; launcher number set at `5828`, exception at `71D3`.
 
 ### 10. Missiles keep guidance after their launcher is destroyed. Recommendation: fix
@@ -444,7 +501,8 @@ The original intent, or the effect on the game, is less clear here. Approval is 
 - **Issue.** A distant missile checks whether its launcher still tracks you and flies straight if not. Destroying the launcher never clears its tracking mark, so the missile keeps following you.
 - **Why.** The check exists for this purpose, and the manual (p. 79) says guidance needs continued tracking.
 - **How.** Clear the mark when a site or aircraft is destroyed.
-- **Doubt and effect.** The doubt: every version does it. This helps the player, because destroying the launcher becomes a real defence. Within about 8 km missiles still home on their own. The check does not leave out heat-seekers, so beyond 8 km they are affected too.
+- **Doubt.** Some. Every version does it.
+- **Effect.** It helps you: destroying the launcher becomes a real defence. Within about 8 km missiles still home on their own. The check does not leave out heat-seekers, so beyond 8 km they are affected too.
 - **Where.** VGAME `71E1`, `71FD`; destruction at `73C8` and `72D8`. It gets its own D number when built.
 
 ### 11. Friendly and neutral aircraft raise the enemy alarm. Recommendation: leave
@@ -452,7 +510,8 @@ The original intent, or the effect on the game, is less clear here. Approval is 
 - **Issue.** A friendly or neutral aircraft that spots you can trigger the enemy alarm. Neutral ground sites are left out of this, aircraft are not.
 - **Why.** The manual (p. 95) warns you not to be seen by neutrals, so part of it is by design.
 - **How.** If wanted: skip the alarm for friendly aircraft only.
-- **Doubt and effect.** Friendly aircraft raising it does look wrong, but that cannot be proven.
+- **Doubt.** Large. Friendly aircraft raising the alarm does look wrong, but that cannot be proven.
+- **Effect.** If fixed: friendly aircraft could no longer give you away. Neutral ones still could.
 - **Where.** VGAME `654F`, compare `5414`.
 
 ### 12 (D139, D160, D161, D164, D166). Faults that cannot matter in this app. Recommendation: leave
@@ -460,7 +519,8 @@ The original intent, or the effect on the game, is less clear here. Approval is 
 - **Issue.** D139: START and END crash on a monochrome VGA monitor. D160: a missing game file leaves the timer connected. D161: the logo hangs if the chosen sound card is absent. D164: Ctrl+Break points at old memory after quitting to DOS. D166: speech across midnight sets the PC's date back a day.
 - **Why.** The app provides the display and sound card, closes with the game and never sets your clock. Only a damaged installation could meet D160.
 - **How.** If wanted: each is a small clean-up.
-- **Doubt and effect.** You would see no difference, and every added fix carries some risk.
+- **Doubt.** None that they are faults.
+- **Effect.** If fixed: you would see no difference, and every added fix carries some risk.
 - **Where.** START `8424`, END `4390`; MPS_LOGO `0006:0072`; END `3F62`; sound drivers `2734`.
 
 ### 13 (D117, D118). Enemy cannon fire never hits. Recommendation: fix both, but read the Elite figures first
@@ -468,7 +528,8 @@ The original intent, or the effect on the game, is less clear here. Approval is 
 - **Issue.** Two faults hide each other. D117: enemy fighters fire tracers, but each is erased on the next frame, before it can reach you. All 23 enemy shots in the owner's flights and all 205 in scripted ones were lost. D118: hits are tested after the code that skips anything off screen, so a shot from behind cannot hurt you in the forward view, and your own shots miss if you look away.
 - **Why.** Both faults are clear. The shot is given a speed and moved every frame, which is pointless for a single frame, and the code just above clears wreck smoke correctly. The manual gives enemy cannon a 3 km range. How close a shot must pass to do damage was deliberately set per opponent level.
 - **How.** D117: clear a shot's slot only on the first of its four frames, as the smoke code does. D118: off screen, skip the drawing but still run the hit tests. They ship together, because D117 alone leaves you safe from behind, where fighters attack.
-- **Doubt and effect.** The doubt is only how hard it gets, because nobody has met this, on DOS or the Mac. Measured with one fighter placed 1.5, 3 and 6 km behind, to the left and ahead, nine passes of 20 seconds, against a jet that does not evade:
+- **Doubt.** None about the faults. The doubt is how hard the game should get, because nobody has met this, on DOS or the Mac.
+- **Effect.** Elite fighters become very dangerous at gun range, the others only a little. Measured with one fighter placed 1.5, 3 and 6 km behind, to the left and ahead, nine passes of 20 seconds, against a jet that does not evade:
 
   | Opponents | Shots | Hits |
   |---|---|---|
