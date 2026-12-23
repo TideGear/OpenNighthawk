@@ -115,7 +115,7 @@ Status values:
 | D141 | Confirmed | VGAME | Computer-flown jets on the ground can stand 128 feet above the runway | none yet |
 | D142 | Confirmed (staged) | VGAME | Closing the throttle stops a fuel leak | none yet |
 | D143 | Confirmed (staged) | VGAME | The fuel bar on the waypoint display is full when the jet is nearly out of fuel at low speed | none yet |
-| D144 | Confirmed (staged) | VGAME | The free-fall bomb bracket jumps to full width when the bank passes 45 degrees | none yet |
+| D144 | Closed: same fault as Q21 | VGAME | The free-fall bomb bracket jumps to full width when the bank passes 45 degrees | see Q21, whose fix is faulty |
 | D145 | Latent: cannot happen in play | VGAME | The target camera could caption a ground site "Secondary Target" when the secondary target is an aircraft | none yet |
 | D146 | Confirmed (staged) | VGAME | "Drop supplies now" looks only at the first weapon station and not at what it holds | none yet |
 | D147 | Confirmed (staged) | VGAME, END | A flight long enough to fill the event log can end with a negative score that earns the Medal of Honor | none yet |
@@ -134,6 +134,8 @@ Status values:
 | D160 | Confirmed (staged) | MPS_LOGO, START | A program that stops because a file is missing leaves the timer interrupt pointing into itself | none yet |
 | D161 | Confirmed (staged) | MPS_LOGO | The logo hangs for ever if the chosen sound card is not found | none yet |
 | D162 | Confirmed (staged) | VGAME | A shot-down pilot's parachute vanishes past about 2 km and reappears near every 8 km as if very close | none yet |
+| D163 | Probable | VGAME data | The two Rockeye bombs have each other's effectiveness ratings, so the plain one is stronger than the laser-guided one | none yet |
+| D164 | Confirmed | END | Quitting from the debriefing leaves the Ctrl+Break interrupt pointing into memory END has given back | none yet |
 | Q7 | Confirmed | VGAME | Zoomed views use the frustum limit instead of object distance for detail and far clipping | `--fix Q7` |
 | Q11 | Retired (1 Nov 2026): not a defect | VGAME | Model range checks keep the low word of 32-bit offsets; the original relies on it for the two jets parked beside the Siconella tower | - (see Closed) |
 | Q12 | Confirmed | VGAME | The cannon's ground test is called with no argument and reads a stale stack word instead of the unit hit | `--fix Q12` |
@@ -147,7 +149,7 @@ Status values:
 | Q20 | Confirmed | START | A briefing-map click can leave its popup stuck on the map | `--fix Q20` |
 | D101 | Confirmed | START | Transfer tick erase reads an unwritten stack slot; staged slot 11 changes visible pixels | `--fix D101` |
 | Q13a | Confirmed | VGAME | A unit with no sensor leaves the detection routine's range and bearing unwritten | `--fix Q13a` |
-| Q21 | Confirmed | VGAME | The steering bracket's half-width is computed from stale stack when banked 45 degrees or more with weapon 1Eh | `--fix Q21` |
+| Q21 | Confirmed | VGAME | The steering bracket's half-width is computed from stale stack when banked 45 degrees or more with weapon 1Eh | `--fix Q21`, **faulty: keeps the wrong value** |
 | Q22 | Confirmed | START | The armoury shortage does not check the refused entry's own flag, so a repeated draw counts without refusing anything new | `--fix Q22` |
 | Q4 | Confirmed | VGAME | Hardening: joystick axis scaling divides by a calibrated span with no zero test | `--fix Q4` |
 | Q13b | Confirmed | START | Hardening: the written orders test the departure base's record before naming the landing base | `--fix Q13b` |
@@ -910,6 +912,7 @@ negative after about 32 to 36 minutes and stays so for another 36.
   `435D` tests only for zero. The radio-beacon label (`B012`) also takes a signed remainder, so its margin turns negative
   (code only, cosmetic). Both Macs share the scan fault; Mac 2.1.0 also has the tracer divide.
 - **Fix candidate.** Divide unsigned in both places.
+- **In our normal play.** D1REAL runs 15 updates a second, or 30 in accelerated time, so the fault comes after about 36 minutes, or 18.
 
 ### D112. Infrared missile generations are swapped
 
@@ -1013,6 +1016,7 @@ negative after about 32 to 36 minutes and stays so for another 36.
   no records, 0 of 10 died within four frames.
 - **Effect.** Flares or chaff used early can disarm later missiles launched past them. The staging kept the records behind every missile, so how often it happens in
   normal play is not measured. Fixing D110 would remove the spent ones. A live marker already passed may be meant to defeat a missile.
+- **With our D1SLOT fix on.** D1SLOT frees the launcher as soon as the missile dies, so it fires again at once. Same staging in `strike`: 49 missiles launched and 46 died within four frames; with D1SLOT off, 6 and 6; with it on and no markers, 14 and none.
 
 ### D123. A fifth weapon in flight is wasted
 
@@ -1044,6 +1048,7 @@ negative after about 32 to 36 minutes and stays so for another 36.
 
 - **What happens.** Below stall speed `293C`-`2986` lowers the nose by the speed shortfall each frame. The other rates in the routine are divided by the frame rate S.
 - **Evidence.** Speed held at 60 knots: about 14 degrees a second at S 5 and 41 at S 14.
+- **In our normal play.** D1REAL holds S at 15, the harshest case: about 44 degrees a second, against 26 at S 9.
 
 ### D128. The carrier glide slope reverses below 128 feet
 
@@ -1055,6 +1060,7 @@ negative after about 32 to 36 minutes and stays so for another 36.
 - **What happens.** A parked jet counts up every 16th frame and the flight ends above 16 / S (`425C`). The wait should grow with S. From S 9 the count needed is 1, so the
   flight ends with the first message.
 - **Evidence.** Recorded `landing`, S 11: the count reaches 2 at frame 15,024 and the flight ends at 15,025.
+- **In our normal play.** D1REAL holds S at 15, so the wait is always missing.
 
 ### D130. The autopilot settles 4,096 feet too low
 
@@ -1080,6 +1086,7 @@ negative after about 32 to 36 minutes and stays so for another 36.
 
 - **What happens.** Map tiles share one object list. Destroying an object sets bit 7 of its type in that list (`0FB1`). Drawing ignores the bit where no override exists, but the hit code does not: `74CC` counts type + 80h, which for types from 4 up lies inside the aircraft table at `C16A`, and logs the wrong type.
 - **Evidence.** `strike`: two copies of type 27h, 26,000 cells apart. The second one hit alone: logged as 27h, counter `C10D` up by 1. Hit after the first: read as A7h before being touched, logged as A7h, `C18D` (aircraft record 0) up by 1 and `C10D` unchanged. Bombs were moved onto the buildings. From the code only: the satellite map (`13F1`) also stops drawing the copies.
+- **With D34.** D34 replaces the table routines beside this one (`0F97`, `0FBD`) and returns to `0FB1`, so it neither cures nor worsens this. A fix must also cover the records D34 keeps outside the table.
 
 ### D135. The logo hangs at half past the hour
 
@@ -1130,6 +1137,7 @@ negative after about 32 to 36 minutes and stays so for another 36.
 
 - **What happens.** Above 45 degrees the impact point is not worked out (`AD7D`-`AD86`), but the bracket width (`AEA5`-`AED5`) still uses it and reads leftover stack values.
 - **Evidence.** Same place, speed and pitch: 44 degrees gave a narrow bracket, 51 degrees the full width. Two and three approaches agreed. The bank was set in memory, not flown.
+- **Disposition.** Closed: the same fault as [Q21](#q21-the-steering-brackets-width-comes-from-stale-stack), found again by reading on 22 Dec 2026. The remaining work is the correction to Q21.
 
 ### D145. "Secondary Target" can name the wrong thing
 
@@ -1146,6 +1154,7 @@ negative after about 32 to 36 minutes and stays so for another 36.
 
 - **What happens.** The log stops at 255 entries (`4ABA`), so the end-of-flight entry can be lost. END (`3059`) then keeps a negative score, and the award code (`2476`) reads it as unsigned. Extends D12.
 - **Evidence.** Three -8 entries without the end entry: rating -24, Medal of Honor given, best rating stored as 65512. With the end entry: rating 0, nothing given. Filling the log takes about 2.3 hours of position entries. That was calculated, not flown.
+- **D12 covers half.** With `--fix D12` the best rating stays 405 instead of becoming 65512. The Medal of Honor is still given.
 
 ### D148. A points medal hides the Purple Heart
 
@@ -1211,6 +1220,7 @@ negative after about 32 to 36 minutes and stays so for another 36.
 
 - **What happens.** The error exit does not put INT 8 back, so the timer calls memory that the next program may overwrite.
 - **Evidence.** `LABSLOGO.SS` removed: after MPS_LOGO ended, INT 8 still pointed into it while F117.COM and START ran. `KO.WLD` removed: INT 8 still pointed into START while VGAME ran. An intact copy, and copies without `PALETTES.PAL`, `MEDALS.PIC` or `TASS.PIC`, were normal. Only a damaged installation can meet it.
+- **END too (22 Dec, second pass).** `ADV.PIC` and `MEDALS.PIC` removed: END stopped and INT 8 still pointed into it when the game returned to DOS. DSWAP without `SWAP.PIC` and `END.EXE`, and SETUP without `MISC.EXE` or `ASOUND.117`, left the timer right.
 
 ### D161. The logo hangs when the sound card is missing
 
@@ -1223,8 +1233,21 @@ negative after about 32 to 36 minutes and stays so for another 36.
 - **Evidence.** Parachute moved in `strike` and `cargo`, compared with the same picture without it. Right from 0.2 to 1.6 km. Gone from about 2.2 km (about 1 km while it is still rising). Back near 8, 16 and 24 km: at 516 map cells (8 km) it changed 472 pixels, over the gunsight.
 - **Not the supply drop.** The dropped crate (class 26h) uses the same model, number 11, but it is a separate object in the weapon slots, drawn much larger and only within 256 map cells (4 km), so it does not wrap. This object's position is set only by `72D8`, which runs only when an aircraft is shot down (`6FC2`, `A028`). It shoots upward, then sinks at a steady rate. That it stands for the pilot ejecting is inferred from this; no text in the game says so.
 - **In normal play.** The four recorded air kills were 15 to 31 km away, where the parachute was missing. One passed through the 24 km band and still showed nothing, because it was about 3,700 feet below the jet. A false one needs a kill near the jet's own height.
+- **Limit on a fix.** This is the low-word range test that Q11 "repaired" for every model. Q11 was retired because two parked jets depend on it. So a fix may only touch this one call (`9E43`).
+- **Mac.** Same test (`CODE11:01880`) and same call (`CODE10:0087C`).
 
-D110 to D162 come from the [detection audit](detection-audit.md) and the [gameplay audit](gameplay-audit.md). The first also lists suspected bugs, cleared leads and what is
+### D163. The two Rockeye bombs are swapped
+
+- **What happens.** The effectiveness table (`3898`, 16 bytes a weapon) gives weapon 7, "Mk 20 Rockeye", the ratings the manual (p. 139) lists for "Rockeye II": 5 against depots, missiles and oil, 4 against ships. Weapon 11, "Rockeye II", has the plain Rockeye's 4 and 3. The rating sets how far off a bomb may land and still destroy the target (`6DC0`-`6DD0`), so the plain bomb reaches 25% further.
+- **Doubt.** The Mac versions have the same rows. Either the table or the manual could be the one in error. Read, not flown.
+
+### D164. Ctrl+Break is left pointing into END
+
+- **What happens.** END takes over INT 1Bh (`4557`). Its exit (`3F62`-`3F69`) puts it back only if the flag `[2608]` is set, and that flag is set only when Ctrl+Break has been pressed.
+- **Evidence.** Recorded `ejection_tass` and `korea_release_eject`, nothing removed: back in DOS, INT 1Bh still pointed to END's handler (`197A:4597`). After quitting from START it was right.
+- **Effect.** Pressing Ctrl+Break at the DOS prompt afterwards would run whatever is in that memory. Not run. It cannot happen in our app, which closes with the game.
+
+D110 to D164 come from the [detection audit](detection-audit.md) and the [gameplay audit](gameplay-audit.md). The first also lists suspected bugs, cleared leads and what is
 still unchecked. No fix is built or approved for any of them.
 
 ### D36. Later MT-32s play no engine sound (reported)
@@ -1555,6 +1578,10 @@ behaviour chosen in each entry.
   skips exactly when the weapon is 1Eh and the roll test fails, declines with
   nothing changed otherwise, and the skipped run ends at `0x0AEDE` with `[DEBE]`
   untouched and the same state in both engines (110 staged runs, 0 failures).
+- **The fix does not do what was chosen (22 Dec 2026).** `[DEBE]` is shared. Just before the bracket, `0x0AE8F` projects the target
+  and `B5DC` writes the target's depth into the same word. So "without storing" keeps that depth, not the previous width.
+  Staged `strike`, same place and speed: 20 pixels wide at 44 degrees; at 51 degrees 120 without the fix and 80 with it. The check above
+  tested only that the word was left alone. A correct fix must save the width itself.
 
 #### Q22. The armoury shortage counts a repeated draw
 

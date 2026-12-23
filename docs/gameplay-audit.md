@@ -16,11 +16,32 @@ SETUP 29, every sound driver and F117.COM. That gave D161 and D162.
 
 **Mac 2.3.2 comparison.** The Mac code has the same fault for D119 (`CODE13:00E94`), D122 (`CODE13:04DD8`), D123 (`CODE13:0548A`), D126
 (`CODE12:0260E`), D130 (`CODE12:028DC`) and D142 (`CODE12:02C7A`). So the faults came over with the design; it does not make them
-intended. For D119, which Mac key reaches it was not checked. D131, D133 and D162 were not compared.
+intended. For D119, which Mac key reaches it was not checked. D131 (`CODE13:019E0`), D133
+(`CODE10:01214`) and D162 (`CODE11:01880`) are the same there too.
 
 **How often.** The 28 recorded flights are scripted, so they cannot show how often players meet the staged bugs.
 
 **Order:** VGAME, END, START, the small programs, then the sound drivers.
+
+## Overlap with our existing fixes
+
+All 39 fixes on by default were compared with D110 to D164. No fix sits on the same instruction as a recommended new one.
+
+| Existing fix | New bug | Relation |
+|---|---|---|
+| Q21 | D144 | Same fault. Q21's own fix is wrong and needs correcting |
+| Q11 (retired) | D162 | Same cause. Only a narrow fix is safe |
+| D1SLOT | D122, D110 | Makes D122 worse: launchers refire at once after each cancelled missile |
+| D1REAL | D111, D127, D129 | S is always 15: D111 comes after 36 minutes, stalls are at their harshest, and the wait after parking is always missing |
+| D12 | D147 | Fixes the best score, not the medal |
+| Q16 | D152 | Same kind of fault in the same driver; Q16 does not cover it |
+| D34 | D134 | Neighbouring code. A D134 fix must cover D34's extra records |
+| Q12 | D124, D159 | Same cannon routine. Q12 does not change D124 (13 destroyed either way) |
+| D5 | D119, D146 | D119 can make a drop miss its deadline; the message fault is separate |
+| Q4 | D138 | Same kind of fault: Q4 covers VGAME only |
+| Q14 | D119 | "Time expired" can appear early if the clock was moved |
+
+D1PROX, D1TTL and D1ACCEL make enemy missiles more dangerous, and so would fixing D110, D112 or D117. Test those together for difficulty.
 
 ## Cleared leads
 
@@ -66,7 +87,7 @@ intended. For D119, which Mac key reaches it was not checked. D131, D133 and D16
 
 | Lead | Reason |
 |---|---|
-| Error exits other than the two in D160 (END `41CA`, `3F62`, SETUP, DSWAP `0754`, PLAYER `1476`) | Each needs its own failure. Ctrl+Break showed no fault in the cases run |
+| Error exits with a full or failing disk | Missing files were tried in END, DSWAP and SETUP (D160). A full or failing disk cannot be staged here |
 | PLAYER ignoring disk read errors (`0B84`) | Needs a failing disk |
 | PLAYER leaving half an arrow key for the next program (`0696`) | Read only. The effect would be one stray character |
 | F117.COM's error digit | Needs a DOS error while starting a program |
@@ -85,6 +106,8 @@ intended. For D119, which Mac key reaches it was not checked. D131, D133 and D16
 
 ## Game data
 
-- Weapon ranges and types agree with the manual wherever its scan is legible. The effectiveness table could only be compared in part.
+- Weapon ranges and types agree with the manual wherever its scan is legible. The effectiveness chart (p. 139) was
+  read in full from the page picture. The table follows it closely, apart from D163, and the cannon rates 1 to 2 lower than printed against most targets. The
+  supply crate shares the cannon's row, but `6D31` skips the damage code for it, so D5 cannot make a crate destroy anything.
 - All nine world files were parsed: no position out of range, no duplicate site, and every aircraft type exists.
 - Two sites (Central Europe 20, North Cape 18) use radar 21, a long-range warning radar that `528D` deliberately keeps from launching.
