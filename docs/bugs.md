@@ -138,6 +138,8 @@ Status values:
 | D164 | Confirmed | END | Quitting from the debriefing leaves the Ctrl+Break interrupt pointing into memory END has given back | none yet |
 | D165 | Confirmed | START, END | The briefing or debriefing hangs if a fade starts in the last fifth of a second before midnight | none yet |
 | D166 | Confirmed | sound drivers | Speech playing across midnight leaves the DOS date, and the PC's own clock, a day behind | none yet |
+| D167 | Confirmed | VGAME | The mountain check for other aircraft and for missiles has blind spots; in Libya it sees no mountain at all | none yet |
+| D168 | Confirmed (staged) | VGAME | A heat-seeking missile more than 8 km away stops homing when its launcher loses you | none yet |
 | Q7 | Confirmed | VGAME | Zoomed views use the frustum limit instead of object distance for detail and far clipping | `--fix Q7` |
 | Q11 | Retired (1 Nov 2026); replaced by D162 | VGAME | Model range checks keep the low word of 32-bit offsets. Our fix was built on a wrong constant and hid every other aircraft and missile; only the parachute (D162) shows the fault | - (see Closed) |
 | Q12 | Confirmed | VGAME | The cannon's ground test is called with no argument and reads a stale stack word instead of the unit hit | `--fix Q12` |
@@ -984,6 +986,7 @@ negative after about 32 to 36 minutes and stays so for another 36.
 - **Extent.** Staged only. D117 hides it in normal play. The player's own shots use the same skip (code reading, not run).
 - **With both faults undone (22 Dec, trial patch).** One fighter placed 100, 200 and 400 cells behind, left and ahead, nine passes of 20 s, jet not evading. Shots and hits by opponent level: Green 92 and 2, Regular 66 and 2, Veteran 65 and 3, Elite 62 and 44. A second flight: 87 and 2, 64 and 2, 62 and 3, 62 and 43. One head-on pass on Elite hit 23 to 25 times in about six seconds. At about 8 updates a second: Regular 1 hit, Elite 39 of 49. With D118 alone undone: Regular 2, Elite 3 to 4.
 - **Why Elite differs.** The damage distance is 32 / (4 - level) cells: 8, 10, 16 and 32. A hit breaks up to level + 1 systems and adds a fuel leak. "Hit by gunfire" appears for any shot within 32 cells, with or without damage.
+- **What counts as a hit.** One that does damage (`761A`). A shot scores once at most: `A0C8`-`A0ED` empties its slot as soon as it comes within 32 cells, 500 m, damage or not. So below Elite most shots are used up at 250 to 500 m without harm, and on Elite every shot that comes that close does damage. Of Elite's 44 hits, 2 passed inside the Veteran distance.
 - **For the fix.** Resume at `9F9C`, not `9FA1`: it clears the "player hit" flag `[bp-1Eh]`.
 
 ### D119. Home and End move the mission clock
@@ -1049,8 +1052,8 @@ negative after about 32 to 36 minutes and stays so for another 36.
   which every outside view has.
 - **Evidence.** Six mountain points in four theatre flights. Chase and slot views: contact flagged, no crash, 6 of 6. Rear cockpit view at the same points: crash, 6 of 6.
 - **Doubt.** In those views the eye is the camera, not the jet, so ignoring the camera's result was probably deliberate. Nothing checks the jet itself instead, and the owner does not believe that flying through mountains was intended (22 Dec).
-- **The game has the right test already.** `78FD` checks a map position and altitude against the nearest solid model (`1007`). Other aircraft use it to climb (`5E55`) and missiles to explode (`6CC6`); the player's jet never does.
-- **It agrees with the cockpit (22 Dec).** The jet was placed at 61,845 points in eight flights, half of them in or beside a mountain, in the front view. Both saw one 17,669 times and neither 43,948 times. Only the drawing saw one 210 times (mostly buildings the test skips, or edges), only the test 18 times. Script: `private/detection1222/recheck/mon4.c`.
+- **The other aircraft's check is not good enough.** `78FD` checks a position, but it has the blind spots of D167. Reusing it was the plan for part of 22 Dec and was dropped.
+- **The cockpit's own check, run again, is (22 Dec).** The scene pass `03CE` was run a second time with the camera at the jet, stopped at `04B1`, nothing drawn and everything put back. At 19,882 positions in 12 scripted flights, 12,625 of them inside something solid, at any heading, pitch and bank, it gave the cockpit's answer every time. The same held when it was asked from an outside view and the cockpit was drawn next at the same place. It took 0.4 to 0.8 ms. Contact with other aircraft uses the same pass and was not staged. Script: `private/detection1222/recheck/mon12.c`.
 
 ### D126. The carrier catapult works in mid-air
 
@@ -1289,7 +1292,25 @@ negative after about 32 to 36 minutes and stays so for another 36.
 - **Effect.** The computer's date stays a day behind until someone corrects it. Nothing in the game changes. It cannot happen in our app, which does not set the PC's clock.
 - **Mac.** Does not apply. This is the DOS sound driver.
 
-D110 to D166 come from the [detection audit](detection-audit.md) and the [gameplay audit](gameplay-audit.md). The first also lists suspected bugs, cleared leads and what is
+### D167. Missiles and other aircraft miss mountains
+
+- **What happens.** `78FD` (through `1007`) tells missiles to explode (`6CC6`) and other aircraft to climb (`5E55`) inside a mountain. It misses many:
+  - Its counter starts at 1 (`10B4`) but its pointer at object 0, so the last object of every map cell is never tested.
+  - It looks only at map level 4. Libya's mountains (types 9 and 10) are all on levels 3 and 2.
+  - It skips every object type with bit 10h or 40h set (`10BF`). That drops four of Vietnam's six solid types and one of Korea's two.
+  - It tests only the object whose centre is nearest.
+- **Evidence.** Random points inside mountains, original code, share missed: Libya 48 of 48, Vietnam 225 of 439, Middle East 218 of 702, Cuba 21 of 85, Persian Gulf 74 of 397, Korea 19 of 109. No false alarms at 5,293 empty points. With the counter at 0: Middle East 52, Persian Gulf 40, Cuba 4, Korea 15, Libya and Vietnam unchanged. North Cape, Central Europe and Kuwait were not run.
+- **In play.** Three enemy missiles flew into a mountain and carried on, one each in the scripted flights `strike`, `airair_type5` and `airair_type6`. No launch site stands inside a mountain (289 checked in six theatres).
+- **For the fix.** The same pass as D125's, limited to types with flag 10h and without moving objects. The Mac was not checked. Script: `private/detection1222/recheck/mon10.c`.
+
+### D168. Heat-seekers need their launcher
+
+- **What happens.** Beyond 200h cells (8 km) a missile flies straight unless its launcher still tracks you (`71C8`-`7204`). The test never looks at the missile's type. Only launcher numbers 1 and 2 are left out, and the unused infantry missile is given number 1.
+- **Evidence.** The original code run for all 27 enemy missile types, from a site and from an aircraft: with the launcher tracking, or at 512 cells, all kept homing; at 513 cells with it lost, none did, heat-seekers included.
+- **Why it is a slip.** The manual (p. 81) says that after launch "tracking radar is unnecessary, because the missile guides itself".
+- **Effect of a fix.** Harder: hiding from the launcher no longer shakes off a distant heat-seeker. How often it matters was not measured. The Mac was not checked. Script: `private/detection1222/launcher-heat.py`.
+
+D110 to D168 come from the [detection audit](detection-audit.md) and the [gameplay audit](gameplay-audit.md). The first also lists suspected bugs, cleared leads and what is
 still unchecked. The second compares every one with the [Mac code](gameplay-audit.md#mac-232-comparison). No fix is built yet; see the [fix plan](fix-plan.md).
 
 ### D36. Later MT-32s play no engine sound (reported)

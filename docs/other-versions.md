@@ -51,7 +51,7 @@ the owner supplied both archives (`references/PC DOS Version`, not in the reposi
 compared byte by byte. Scripts: `private/detection1222/versions/`.
 
 - **Tables.** Weapon ratings, missiles, radar, damage and scoring are the same in all four. Every data difference in VGAME is a colour, a font, a text, a moved address or a new flag.
-- **Bugs.** All D110 to D166 faults in VGAME, START and END were looked up at their own addresses. They are in 473.01 already, except D138 in 473.02.
+- **Bugs.** All D110 to D168 faults in VGAME, START and END were looked up at their own addresses. They are in 473.01 already, except D138 in 473.02.
 - **Sound drivers and logo.** D152, D153 and D154 are in the 473.01 drivers too, and so is the clock routine of D166. `MPS_LOGO`, `PLAYER` and `F117.COM` never changed (D135, D160, D161).
 - **Joystick (D138).** 473.02 changed one test in VGAME, START and END, so that a joystick that stops answering no longer causes a division error. 473.03 and 473.04 keep it only in
   VGAME: their START and END have the 473.01 test again.

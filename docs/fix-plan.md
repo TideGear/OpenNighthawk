@@ -1,4 +1,4 @@
-# Fix plan for D110 to D166
+# Fix plan for D110 to D168
 
 Written 22 December 2026 for the owner, and checked again against the original code the same day. **Nothing here is built yet.** Test evidence is in [bugs.md](bugs.md); counts, trials and the Mac comparison
 are in [gameplay-audit.md](gameplay-audit.md).
@@ -17,9 +17,12 @@ Every entry has the same six lines:
 | [Wave 1](#wave-1-combat-and-detection): combat and detection | 11, Q21 (also logged as D144) included | Fix all |
 | [Wave 2](#wave-2-flight-navigation-and-displays): flight, navigation, displays | 16 | Fix all |
 | [Wave 3](#wave-3-scoring-screens-start-up-and-sound): scoring, screens, start-up, sound | 14 | Fix all |
-| [Owner decisions](#owner-decisions) | 13 | 9 fix, 1 option, 3 leave |
+| [Owner decisions](#owner-decisions) | 14 | 10 fix, 1 option, 3 leave |
 
 D145 is left out: it cannot happen in play.
+
+**The owner's answers (22 Dec).** The plan is approved, apart from the entries they asked about: all three waves, and questions 1, 2, 3, 4, 6, 7, 11 and 12 as recommended. Question 5 is approved because the new check is as accurate as the cockpit's,
+which was their condition. **Still open: 8, 9, 10, 13 and 14.** Their questions about 8, 9, 10 and 13 are answered in the entries; 10 has changed and 14 is new.
 
 **The second check** confirmed every bug. It changed how 23 of the fixes are to be made, moved D117 and D118 to the owner decisions (question 13),
 and changed the advice in questions 1 and 4. Scripts: `private/detection1222/recheck/`.
@@ -27,7 +30,7 @@ and changed the advice in questions 1 and 4. Scripts: `private/detection1222/rec
 **Could a patch explain them?** No. All four DOS releases, 473.01 to 473.04, have been compared. Every gameplay fault was there in the first one, and no combat, scoring or
 weapon number was ever changed. Only D138 differs: 473.02 fixed it, and the later START and END lost the fix again. Details: [other-versions.md](other-versions.md#dos-releases-47301-to-47304).
 
-**Changes difficulty:** D110, D112 and question 13 (on Elite) most; D111, D121, D123, D124, D131 and questions 1, 2, 3, 5, 8 and 10 somewhat.
+**Changes difficulty:** D110, D112 and question 13 (on Elite) most; D111, D121, D123, D124, D131 and questions 1, 2, 3, 5, 8, 10 and 14 somewhat.
 
 ## Rules for every fix
 
@@ -457,11 +460,11 @@ The original intent, or the effect on the game, is less clear here. Approval is 
 ### 5 (D125). You can fly through mountains in outside views. Recommendation: fix
 
 - **Issue.** The game notices a mountain only when the camera is inside it. In outside views the camera is not the jet, so the game ignores the result and checks nothing else. The jet passes through.
-- **Why.** You crash into the same mountain from the cockpit, and the game stops missiles and warns other aircraft there. The owner doubts that it was intended (22 Dec), and the evidence agrees: skipping the camera's result was deliberate, letting the jet through was not.
-- **How.** In outside views, ask the game's own test for other aircraft and missiles, which uses a position instead of the camera, about your jet. The rest stays as in the cockpit: a crash, or a 500-foot lift in the easier flight mode. The cockpit views are not touched.
-- **Doubt.** Little. That test skips a few buildings, so a handful of objects would still let you through. At 61,845 test positions it agreed with the cockpit 99.6% of the time; it saw a mountain the cockpit did not 18 times, all at the edge of one.
+- **Why.** You crash into the same mountain from the cockpit, and the game tries to stop missiles and other aircraft there too. The owner doubts that it was intended (22 Dec), and the evidence agrees: skipping the camera's result was deliberate, letting the jet through was not.
+- **How.** In outside views, run the cockpit's own check a second time with the camera at your jet, draw nothing, and keep only its answer. The rest stays as in the cockpit: a crash, or a 500-foot lift in the easier flight mode. The cockpit views are not touched.
+- **Doubt.** Little. Tested at 19,882 positions in 12 flights, from outside views and at every heading, pitch and bank, it gave the cockpit's answer every time. It covers mountains and buildings alike. Hitting another aircraft works the same way but was not tested separately. An earlier idea, the check the game uses for other aircraft, was dropped because it misses many mountains (question 14).
 - **Effect.** Mountains stop you in every view. A chase camera clipping a hill cannot crash you, because only the jet's position counts.
-- **Where.** VGAME `42E5`; the game's test `78FD`, used at `5E55` and `6CC6`. `[C6B2]` is saved and put back.
+- **Where.** VGAME `42E5`; the scene pass `03CE` up to `04B1`, with everything it writes put back. It took under 1 ms a frame in the test.
 
 ### 6 (D148, D157). The Purple Heart page can be skipped. Recommendation: fix
 
@@ -487,26 +490,27 @@ The original intent, or the effect on the game, is less clear here. Approval is 
 - **Why.** Each row is exactly the other's in the manual, and the rest of the bomb and missile table follows the manual closely.
 - **How.** Exchange the two rows of numbers. The briefing program has its own copy, used to choose your default weapons, so both are changed.
 - **Doubt.** Little. The first DOS release, every later one and the Mac have the same table, so it is an old mistake and not a later change. The manual's weapon pages and the F-19 manual of 1988 agree with the manual's table.
-- **Effect.** The plain Rockeye gets weaker, the guided one stronger.
+- **Effect.** The plain Rockeye gets weaker, the guided one stronger. The plain one keeps its purpose: it needs no laser lock, you fly low and straight over the target, and you are clear when it lands. It still rates 4, "usually effective", against most targets. Today it is both the easier and the stronger bomb, so the guided one has no point.
 - **Where.** VGAME data `3898 + 16 x 7` and `+ 16 x 11`; START data `1D86 + 16 x 7` and `+ 16 x 11`.
 
 ### 9 (SA-14). Infantry missiles never fire. Recommendation: an option, off by default
 
-- **Issue.** A finished routine launches shoulder-fired missiles over enemy troops, but nothing calls it. The manual describes these ambushes and the briefing map marks the areas.
+- **Issue.** A finished routine launches shoulder-fired missiles over enemy troops, but nothing calls it. The manual (pp. 33, 81, 82) describes these ambushes and the briefing map boxes the areas.
+- **Do the boxes match?** Yes. The briefing draws, and the flight would use, the same grid of 32 km squares. The original draws only the first few boxes; our Q19 fix draws them all. In flight nothing marks the troops: there is nobody to see, track or bomb. You would only see "SA-14 fired" and the missile, launched from a random point in your square.
 - **Why.** The missile code has a special exception for the launcher number this routine uses, so the feature was finished. As an option it is forced on nobody.
 - **How.** Call the original routine once per game second. It already limits itself to one try every 16 seconds, in marked areas.
-- **Doubt.** Large. It may have been cut on purpose. It is a restored feature, not a repair, so it is built last.
+- **Doubt.** Some. It may have been cut on purpose, and it looks untuned: the launch point must be 16 km away on Green and 4 km on Elite, and the missile's range is 16 km, so Green shots can hardly reach you. It is a restored feature, not a repair, so it is built last.
 - **Effect.** With the option on, enemy troops can fire at you, a threat no DOS player has met. With it off, nothing changes.
 - **Where.** VGAME `5737`; launcher number set at `5828`, exception at `71D3`.
 
-### 10. Missiles keep guidance after their launcher is destroyed. Recommendation: fix
+### 10 (D168 and one more). Missiles and their launchers. Recommendation: fix both halves
 
-- **Issue.** A distant missile checks whether its launcher still tracks you and flies straight if not. Destroying the launcher never clears its tracking mark, so the missile keeps following you.
-- **Why.** The check exists for this purpose, and the manual (p. 79) says guidance needs continued tracking.
-- **How.** Clear the mark when a site or aircraft is destroyed.
+- **Issue.** A missile more than 8 km away checks whether its launcher still tracks you and flies straight if not. Two things are wrong. Destroying the launcher never clears its tracking mark, so a radar missile keeps following you. And heat-seekers get the same check, though they guide themselves (D168).
+- **Why.** The manual says a radar missile needs continued tracking (p. 79), and that a heat-seeker does not once it is launched (p. 81).
+- **How.** Clear the mark when a site or aircraft is destroyed, and leave heat-seekers out of the check. They ship together, so that destroying a launcher never stops a heat-seeker.
 - **Doubt.** Some. Every version does it.
-- **Effect.** It helps you: destroying the launcher becomes a real defence. Within about 8 km missiles still home on their own. The check does not leave out heat-seekers, so beyond 8 km they are affected too.
-- **Where.** VGAME `71E1`, `71FD`; destruction at `73C8` and `72D8`. It gets its own D number when built.
+- **Effect.** It cuts both ways. Destroying the launcher becomes a real defence against radar missiles, but a distant heat-seeker keeps coming when its launcher loses you. Within 8 km nothing changes. How often it matters was not measured.
+- **Where.** VGAME `71C8`-`7204`; destruction at `73C8` and `72D8`. The launcher half gets its own D number when built.
 
 ### 11. Friendly and neutral aircraft raise the enemy alarm. Recommendation: leave
 
@@ -541,9 +545,20 @@ The original intent, or the effect on the game, is less clear here. Approval is 
   | Veteran | 65 | 3 |
   | Elite | 62 | 44 |
 
+  A hit is a shot that does damage, and a shot can hit only once. Every shot is used up when it comes within 500 m. Damage needs 125 m on Green, 156 m on Regular, 250 m on Veteran and the full 500 m on Elite, which is why Elite jumps: only 2 of its 44 hits were inside the Veteran distance.
+
   A second flight gave the same within one hit. On Elite, one head-on pass from 6 km hits about 24 times in six seconds, and every hit can break up to four systems and add a fuel leak. At 8 updates a second, the pace of a 1991 PC, Elite is much the same (39 of 49), so our frame rate is not the cause. In seven recorded flights at Regular there were 84 shots and no hits.
 - **Other choices.** Only D118: Regular 2 hits, Elite 3 or 4, and your own shots count when you look away. Or both, with Elite limited to the Veteran distance, which would be our number and not the game's. Or leave both.
 - **Where.** D117: VGAME `5876`. D118: VGAME `A239`-`A245`, resuming at `9F9C`. Damage distance: 32 / (4 - level) cells.
+
+### 14 (D167). Missiles and other aircraft miss mountains. Recommendation: fix
+
+- **Issue.** The game has a mountain check for other aircraft and for all missiles, yours included. It skips the last object in each map square, some mountain types, and every mountain on the finer map levels. In Libya it sees none at all, in Vietnam about half.
+- **Why.** The check is there to blow up missiles and make aircraft climb. The skipped last object is a plain counting slip. The other gaps may have been shortcuts for speed, so this is a question and not a clear fix.
+- **How.** Use the same second pass as question 5 at the missile's or aircraft's position, counting mountains only.
+- **Doubt.** Some, about the shortcuts. The smallest fix, one byte for the counting slip, leaves Libya and Vietnam as they are.
+- **Effect.** Mountains protect you from missiles everywhere, and your own missiles can hit them too. It is not frequent: three enemy missiles flew through a mountain in the scripted flights. No launch site is inside a mountain, so none would blow up its own missile.
+- **Where.** VGAME `1007` (`10B4`, `10BF`), called through `78FD` at `5E55` and `6CC6`.
 
 ## Not planned
 
@@ -552,6 +567,6 @@ The remaining "probably" and "too small to matter" items in the two audits stay 
 ## Order and cost
 
 1. Q21 alone, because it corrects a fix that ships today.
-2. Waves 1, 2 and 3, with approved owner decisions joining the wave they belong to: 1, 2, 8, 10 and 13 in wave 1; 3, 4 and 5 in wave 2; 6 in wave 3; SA-14 last.
+2. Waves 1, 2 and 3, with approved owner decisions joining the wave they belong to: 1, 2, 8, 10 and 13 in wave 1; 3, 4, 5 and 14 in wave 2; 6 in wave 3; SA-14 last.
 3. Each wave ends with regenerated code, the full gate and a test build. The owner should fly wave 1, because it changes difficulty most.
 4. A release follows only when the owner asks.

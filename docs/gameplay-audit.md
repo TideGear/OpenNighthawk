@@ -55,7 +55,7 @@ already has, D156's skip and part of D110, are the best evidence that MicroProse
 
 ## Overlap with our existing fixes
 
-All 39 fixes on by default were compared with D110 to D166. No fix sits on the same instruction as a recommended new one.
+All 39 fixes on by default were compared with D110 to D166 (not yet D167 and D168). No fix sits on the same instruction as a recommended new one.
 
 | Existing fix | New bug | Relation |
 |---|---|---|
