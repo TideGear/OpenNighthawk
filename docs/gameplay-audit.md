@@ -51,6 +51,32 @@ airborne, mostly short tests. About 22 scripted flights were counted the same wa
 The nevers have reasons. No countermeasure was released (D110, D121, D122), and no flight was long enough for D111, D116, D147 or D158.
 D126's condition came up once, on the carrier's deck, where the catapult is meant to work. These flights cannot say how often players meet the rest.
 
+## Wave 1 in recorded flights (23 December)
+
+Twelve scripted flights were replayed with the wave off and on, each without countermeasures and with a flare or chaff released at every missile that came close: 48 runs, none failed.
+
+| | Launches | Missile hits | Aircraft shot down |
+|---|---|---|---|
+| No countermeasures, off / on | 55 / 56 | 14 / 9 | 15 / 3 |
+| With countermeasures, off / on | 59 / 51 | 1 / 0 | 8 / 1 |
+
+These numbers do not show how the difficulty changed. The recordings hold keys, not intentions: any fix shifts the first key by a frame, and from then on the same keys steer a slightly different flight. Several flights then hit the ground. So do control runs with only harmless fixes on (5 of 20). Five flights ended in a collision at height, one of them with the wave off. In the four looked at, the nearest aircraft was at least 8 km away and no missile was near, so it was the landscape.
+
+**Your own missiles were checked separately**, because the count of aircraft shot down fell so far. The four air-to-air flights were replayed as the original until a few seconds before the first shot, and wave 1 was switched on there. All 15 hits still happened, within a second of the original times.
+
+## Wave 2 in recorded flights (23 December)
+
+The same twelve flights and 48 runs, wave 2 alone against the original; none failed.
+
+| | Launches | Missile hits | Aircraft shot down |
+|---|---|---|---|
+| No countermeasures, off / on | 55 / 50 | 14 / 9 | 15 / 1 |
+| With countermeasures, off / on | 59 / 62 | 1 / 0 | 8 / 2 |
+
+- **The cause is again the recordings, not the fixes.** They hold key presses, and a changed flight no longer matches them. With the wave on 11 of 24 runs ended in a crash, in six flights; with it off 6 of 24 did, in the same six flights, once the countermeasure keys had changed them. In all 11 the jet had rolled to about 90 degrees or further, or was in a steep dive, seconds before it hit the ground, or once (`airair_type6`) a mountain.
+- **Which fixes shift a flight.** `secret_airstrip` was replayed with each fix alone and with each one left out. Only D127 (the drop while below stall speed, here during the take-off) and D167 (its extra check of the landscape takes a little emulated time) changed the flight at all, and the crash needed both.
+- **Your own missiles.** Wave 2 was switched on 12 seconds before the first hit of the four air-to-air flights: all 15 hits still happened, within half a second of the original times.
+
 ## Mac 2.3.2 comparison
 
 Every bug from D110 on, by reading the Mac code (addresses are `CODEnn:offset`). Nothing here was run on a Mac. A shared fault came over with the design. That does not make it intended.

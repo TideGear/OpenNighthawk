@@ -9,7 +9,7 @@ recompiled code is the original's machine code translated instruction for
 instruction, so it does what the original did, defects included. That is
 what 1:1 parity means. Fixes are switchable patches layered on top (see
 [How a fix attaches](#how-a-fix-attaches)). The app's normal play enables all
-65 fixes (66 registered including the `QUIZ` option, Q11 and D6 retired), including the D1REAL timing and D1PROX
+86 fixes (87 registered including the `QUIZ` option, Q11 and D6 retired), including the D1REAL timing and D1PROX
 balance choices (owner's decision, 17 October 2026). In the app,
 `--fixes original` turns them all off and `--fixes recommended` restores the
 set; `--fix none` clears it and a following `--fix ID` selects a subset;
@@ -90,21 +90,21 @@ in the entry. Smaller findings that never got a number are in the plan's [Left a
 | [D116](#d116-the-ground-scan-cooldown-wraps) | Confirmed (staged) | VGAME | The shared ground-scan cooldown wraps after about 68 quiet minutes and blocks ground scans | `--fix D116` |
 | [D117](#d117-enemy-cannon-shots-last-one-frame) | Confirmed | VGAME | Enemy cannon shots are erased one frame after they are fired, so enemy guns almost never reach the player (the fix also keeps enemy shots that come down from destroying things in your name) | `--fix D117` |
 | [D118](#d118-gunfire-counts-only-when-it-is-on-screen) | Confirmed (staged) | VGAME | Gunfire is tested for hits only while the tracer is in the current view, so looking away prevents hits | `--fix D118` |
-| [D119](#d119-home-and-end-move-the-mission-clock) | Confirmed | VGAME | Home/End (keypad 7/1) move the mission clock a minute per press while the navigation display is up | planned: wave 2 |
-| [D120](#d120-the-autopilot-depends-on-the-view) | Confirmed (staged) | VGAME | The autopilot's bearing and waypoint freeze outside the forward view, and the small HUD never advances the waypoint | planned: wave 2 |
+| [D119](#d119-home-and-end-move-the-mission-clock) | Confirmed | VGAME | Home/End (keypad 7/1) move the mission clock a minute per press while the navigation display is up | `--fix D119` |
+| [D120](#d120-the-autopilot-depends-on-the-view) | Confirmed (staged) | VGAME | The autopilot's bearing and waypoint freeze outside the forward view, and the small HUD never advances the waypoint | `--fix D120` |
 | [D121](#d121-countermeasures-can-be-used-up-with-nothing-released) | Confirmed | VGAME | A flare, chaff or decoy is used up with nothing released when its slots are busy | `--fix D121` |
 | [D122](#d122-countermeasures-behind-a-missile-kill-it) | Confirmed (staged) | VGAME | A flare or chaff point behind an incoming missile kills it, even one spent long before | `--fix D122` |
 | [D123](#d123-a-fifth-weapon-in-flight-is-wasted) | Confirmed (staged) | VGAME | A fifth weapon fired while four are in flight is used up and logged but never launched | `--fix D123` |
-| [D124](#d124-cannon-rounds-are-judged-at-the-last-explosion) | Confirmed (staged) | VGAME | Cannon rounds hitting the ground are judged at the last explosion while it is still running | planned: wave 2 |
-| [D125](#d125-mountains-cannot-be-hit-in-outside-views) | Confirmed (staged) | VGAME | Mountains and other solid models cannot be hit in outside views | planned: wave 2 |
-| [D126](#d126-the-carrier-catapult-works-in-mid-air) | Confirmed (staged) | VGAME | Retracting the brakes at full throttle above a carrier cuts the speed to 50 knots, at any height | planned: wave 2 |
-| [D127](#d127-stalls-depend-on-the-frame-rate) | Confirmed (staged) | VGAME | The stall's nose drop is applied per frame, so stalls are harsher on faster machines | planned: wave 2 |
-| [D128](#d128-the-carrier-glide-slope-reverses-below-128-feet) | Confirmed (staged) | VGAME | On a carrier approach below 128 feet the ILS glide-slope bar says too high | planned: wave 2 |
-| [D129](#d129-the-wait-after-parking-disappears-on-faster-machines) | Confirmed | VGAME | The wait after parking is divided by the frame rate, so the flight ends at once on faster machines | planned: wave 2 |
-| [D130](#d130-the-autopilot-settles-4096-feet-too-low) | Confirmed | VGAME | The autopilot dives and settles about 4,100 feet too low once the jet is more than 2,048 feet under its set height | planned: wave 2 |
+| [D124](#d124-cannon-rounds-are-judged-at-the-last-explosion) | Confirmed (staged) | VGAME | Cannon rounds hitting the ground are judged at the last explosion while it is still running | `--fix D124` |
+| [D125](#d125-mountains-cannot-be-hit-in-outside-views) | Confirmed (staged) | VGAME | Mountains and other solid models cannot be hit in outside views | `--fix D125` |
+| [D126](#d126-the-carrier-catapult-works-in-mid-air) | Confirmed (staged) | VGAME | Retracting the brakes at full throttle above a carrier cuts the speed to 50 knots, at any height | `--fix D126` |
+| [D127](#d127-stalls-depend-on-the-frame-rate) | Confirmed (staged) | VGAME | The stall's nose drop is applied per frame, so stalls are harsher on faster machines | `--fix D127` |
+| [D128](#d128-the-carrier-glide-slope-reverses-below-128-feet) | Confirmed (staged) | VGAME | On a carrier approach below 128 feet the ILS glide-slope bar says too high | `--fix D128` |
+| [D129](#d129-the-wait-after-parking-disappears-on-faster-machines) | Confirmed | VGAME | The wait after parking is divided by the frame rate, so the flight ends at once on faster machines | `--fix D129` |
+| [D130](#d130-the-autopilot-settles-4096-feet-too-low) | Confirmed | VGAME | The autopilot dives and settles about 4,100 feet too low once the jet is more than 2,048 feet under its set height | `--fix D130` |
 | [D131](#d131-aircraft-can-head-for-a-site-that-does-not-exist) | Confirmed | VGAME | Computer-flown aircraft can pick an empty entry past the end of the site table and head for the map corner | `--fix D131` |
-| [D132](#d132-the-fuel-projection-is-too-hopeful) | Confirmed | VGAME | The fuel projection on the navigation display leaves out part of the burn, so it is too hopeful below full throttle | planned: wave 2 |
-| [D133](#d133-laser-guided-bombs-stay-locked-on-targets-behind-the-jet) | Confirmed (staged) | VGAME | A laser-guided bomb keeps its lock when the target is beside or behind the jet | planned: wave 2 |
+| [D132](#d132-the-fuel-projection-is-too-hopeful) | Confirmed | VGAME | The fuel projection on the navigation display leaves out part of the burn, so it is too hopeful below full throttle | `--fix D132` |
+| [D133](#d133-laser-guided-bombs-stay-locked-on-targets-behind-the-jet) | Confirmed (staged) | VGAME | A laser-guided bomb keeps its lock when the target is beside or behind the jet | `--fix D133` |
 | [D134](#d134-destroyed-buildings-mark-their-copies) | Confirmed (staged) | VGAME | After a building is destroyed, copies of it elsewhere on the map are mis-tallied when destroyed, and the count goes into an aircraft record | planned: wave 3 |
 | [D135](#d135-the-logo-hangs-at-half-past-the-hour) | Confirmed | MPS_LOGO | The game hangs in the MicroProse logo if it is started seconds before about half past any hour | planned: wave 3 |
 | [D136](#d136-shift-can-leave-the-keyboard-stick-stuck) | Confirmed | VGAME | Releasing a keypad arrow while Shift is down leaves the stick held over | planned: wave 3 |
@@ -112,12 +112,12 @@ in the entry. Smaller findings that never got a number are in the plan's [Left a
 | [D138](#d138-a-joystick-that-stops-answering-kills-start) | Confirmed (staged) | START, END | A joystick that stops answering ends START or END with a divide error | planned: wave 3 |
 | [D139](#d139-start-and-end-crash-on-monochrome-vga) | Confirmed (staged) | START, END | START and END crash at the first palette change when the VGA BIOS has grey-scale summing on | left alone |
 | [D140](#d140-unauthorised-ground-targets-go-unreported) | Confirmed (staged) | END | In a cold war, destroying an unauthorised ground target costs points but the debriefing never mentions it | planned: wave 3 |
-| [D141](#d141-parked-jets-can-stand-at-the-wrong-height) | Confirmed | VGAME | Computer-flown jets on the ground can stand 128 feet above the runway | planned: wave 2 |
-| [D142](#d142-closing-the-throttle-stops-a-fuel-leak) | Confirmed (staged) | VGAME | Closing the throttle stops a fuel leak | planned: wave 2 |
-| [D143](#d143-the-fuel-bar-is-full-when-fuel-is-nearly-gone) | Confirmed (staged) | VGAME | The fuel bar on the waypoint display is full when the jet is nearly out of fuel at low speed | planned: wave 2 |
+| [D141](#d141-parked-jets-can-stand-at-the-wrong-height) | Confirmed | VGAME | Computer-flown jets on the ground can stand 128 feet above the runway | `--fix D141` |
+| [D142](#d142-closing-the-throttle-stops-a-fuel-leak) | Confirmed (staged) | VGAME | Closing the throttle stops a fuel leak | `--fix D142` |
+| [D143](#d143-the-fuel-bar-is-full-when-fuel-is-nearly-gone) | Confirmed (staged) | VGAME | The fuel bar on the waypoint display is full when the jet is nearly out of fuel at low speed | `--fix D143` |
 | [D144](#d144-the-bomb-bracket-is-wrong-in-a-steep-bank) | Closed: same fault as Q21 | VGAME | The free-fall bomb bracket jumps to full width when the bank passes 45 degrees | `--fix Q21` |
 | [D145](#d145-secondary-target-can-name-the-wrong-thing) | Closed: cannot happen in play | VGAME | The target camera could caption a ground site "Secondary Target" when the secondary target is an aircraft | left alone |
-| [D146](#d146-the-supply-message-checks-the-wrong-thing) | Confirmed (staged) | VGAME | "Drop supplies now" looks only at the first weapon station and not at what it holds | planned: wave 2 |
+| [D146](#d146-the-supply-message-checks-the-wrong-thing) | Confirmed (staged) | VGAME | "Drop supplies now" looks only at the first weapon station and not at what it holds | `--fix D146` |
 | [D147](#d147-a-full-event-log-can-award-the-medal-of-honor) | Confirmed (staged) | VGAME, END | A flight long enough to fill the event log can end with a negative score that earns the Medal of Honor | planned: wave 3 |
 | [D148](#d148-a-points-medal-hides-the-purple-heart) | Confirmed (staged) | END | A Purple Heart is never announced when the flight also earns a medal for points | planned: wave 3 |
 | [D149](#d149-capture-does-not-stop-a-promotion-on-mission-99) | Confirmed (staged) | END | A pilot of the top regular rank who is captured on mission 99 is still promoted | left alone |
@@ -126,25 +126,25 @@ in the entry. Smaller findings that never got a number are in the plan's [Left a
 | [D152](#d152-an-mt-32-sound-sends-invalid-pitch-bends) | Confirmed | RSOUND | One MT-32 sound sends pitch-bend bytes above the MIDI limit | planned: wave 3 |
 | [D153](#d153-the-mt-32-landing-music-leaves-notes-stuck) | Confirmed | RSOUND | The MT-32 music after a landing leaves notes sounding | planned: wave 3 |
 | [D154](#d154-adlib-explosions-always-sound-the-same) | Confirmed (code) | ASOUND | AdLib crash and explosion sounds never vary | planned: wave 3 |
-| [D155](#d155-the-fourth-missile-has-no-camera-view) | Confirmed (staged) | VGAME | The fourth Maverick in flight gets no missile camera | planned: wave 2 |
+| [D155](#d155-the-fourth-missile-has-no-camera-view) | Confirmed (staged) | VGAME | The fourth Maverick in flight gets no missile camera | `--fix D155` |
 | [D156](#d156-the-quiz-can-leave-out-the-right-answer) | Confirmed (staged) | START | The aircraft identification quiz can leave out the right answer | planned: wave 3 |
 | [D157](#d157-a-promotion-hides-the-purple-heart) | Confirmed (staged) | END | A Purple Heart is not announced when the same flight brings a promotion | planned: wave 3 |
-| [D158](#d158-the-waypoint-clock-runs-past-midnight) | Confirmed (staged) | VGAME | The waypoint display shows times past 24:00 after midnight | planned: wave 2 |
-| [D159](#d159-a-gun-hit-moves-the-designated-target) | Confirmed (staged) | VGAME | A cannon hit moves the marker of a designated unlisted building to whatever the shell hit | planned: wave 2 |
+| [D158](#d158-the-waypoint-clock-runs-past-midnight) | Confirmed (staged) | VGAME | The waypoint display shows times past 24:00 after midnight | `--fix D158` |
+| [D159](#d159-a-gun-hit-moves-the-designated-target) | Confirmed (staged) | VGAME | A cannon hit moves the marker of a designated unlisted building to whatever the shell hit | `--fix D159` |
 | [D160](#d160-a-missing-file-leaves-the-timer-hooked) | Confirmed (staged) | MPS_LOGO, START | A program that stops because a file is missing leaves the timer interrupt pointing into itself | left alone |
 | [D161](#d161-the-logo-hangs-when-the-sound-card-is-missing) | Confirmed (staged) | MPS_LOGO | The logo hangs for ever if the chosen sound card is not found | left alone |
-| [D162](#d162-the-parachute-is-drawn-in-the-wrong-place) | Confirmed (staged) | VGAME | A shot-down pilot's parachute vanishes past about 2 km and reappears near every 8 km as if very close | planned: wave 2 |
+| [D162](#d162-the-parachute-is-drawn-in-the-wrong-place) | Confirmed (staged) | VGAME | A shot-down pilot's parachute vanishes past about 2 km and reappears near every 8 km as if very close | `--fix D162` |
 | [D163](#d163-the-two-rockeye-bombs-are-swapped) | Confirmed (staged) | VGAME, START | The two Rockeye bombs have each other's effectiveness ratings, so the plain one is stronger than the laser-guided one | `--fix D163` |
 | [D164](#d164-ctrlbreak-is-left-pointing-into-end) | Confirmed | END | Quitting from the debriefing leaves the Ctrl+Break interrupt pointing into memory END has given back | left alone |
 | [D165](#d165-the-briefing-and-debriefing-hang-at-midnight) | Confirmed | START, END | The briefing or debriefing hangs if a fade starts in the last fifth of a second before midnight | planned: wave 3 |
 | [D166](#d166-speech-across-midnight-loses-a-day) | Confirmed (staged) | sound drivers | Speech playing across midnight leaves the DOS date, and the PC's own clock, a day behind | left alone |
-| [D167](#d167-missiles-and-other-aircraft-miss-mountains) | Confirmed | VGAME | The mountain check for other aircraft and for missiles has blind spots; in Libya it sees no mountain at all | planned: wave 2 |
+| [D167](#d167-missiles-and-other-aircraft-miss-mountains) | Confirmed | VGAME | The mountain check for other aircraft and for missiles has blind spots; in Libya it sees no mountain at all | `--fix D167` |
 | [D168](#d168-missiles-that-guide-themselves-need-their-launcher) | Confirmed (staged) | VGAME | A missile that guides itself (heat-seekers, radar AA-10) stops homing beyond 8 km when its launcher loses you | `--fix D168` |
 | [D169](#d169-friendly-aircraft-give-you-away) | Confirmed | VGAME | Friendly and neutral aircraft that see you raise the enemy's alarm | `--fix D169`, `--fix D169N` (neutral) |
 | [D170](#d170-detection-without-a-signal) | Confirmed | VGAME | With your visibility above 100 you are detected without any radar signal: by aircraft without a radar, by every radar over zero-strength map squares, and past a radar's listed range | `--fix D170` |
 | [D171](#d171-awareness-survives-a-landing) | Closed: not a defect (owner, 23 Dec) | VGAME | An aircraft takes off with the awareness left from its last flight | left alone |
 | [D172](#d172-a-fighter-can-be-given-a-base-it-cannot-use) | Confirmed (simulated) | START | After 21 tries the mission generator keeps an unsuitable base, and that fighter never takes off | `--fix D172` |
-| [D173](#d173-a-carrier-lifts-the-jet-onto-its-deck) | Confirmed (staged) | VGAME | Flying low into a carrier lifts the jet onto its deck | planned: wave 2 |
+| [D173](#d173-a-carrier-lifts-the-jet-onto-its-deck) | Confirmed (staged) | VGAME | Flying low into a carrier lifts the jet onto its deck; its hull is not solid | `--fix D173` |
 | [D174](#d174-a-destroyed-launcher-goes-on-guiding) | Confirmed (staged) | VGAME | A destroyed launcher goes on guiding its radar missile | `--fix D174` |
 | [D175](#d175-to-d177-weapon-data-that-differs-from-the-manual) | Data differs from the manual | VGAME | AIM-9W and SA-9 are second-generation heat-seekers in the data, first in the manual | `--fix D175` |
 | [D176](#d175-to-d177-weapon-data-that-differs-from-the-manual) | Data differs from the manual | VGAME | The SA-2 turns as well as the Rapier; the manual rates it "very poor" | `--fix D176` |
@@ -1074,6 +1074,7 @@ negative after about 32 to 36 minutes and stays so for another 36.
 - **Doubt.** In those views the eye is the camera, not the jet, so ignoring the camera's result was probably deliberate. Nothing checks the jet itself instead, and the owner does not believe that flying through mountains was intended (22 Dec).
 - **The other aircraft's check is not good enough.** `78FD` checks a position, but it has the blind spots of D167. Reusing it was the plan for part of 22 Dec and was dropped.
 - **The cockpit's own check, run again, is (22 Dec).** The scene pass `03CE` was run a second time with the camera at the jet, stopped at `04B1`, nothing drawn and everything put back. At 19,882 positions in 12 scripted flights, 12,625 of them inside something solid, at any heading, pitch and bank, it gave the cockpit's answer every time. The same held when it was asked from an outside view and the cockpit was drawn next at the same place. It took 0.4 to 0.8 ms. Contact with other aircraft uses the same pass and was not staged. Script: `private/detection1222/recheck/mon12.c`.
+- **The finished fix (23 Dec).** Four flights, 1,200 solid and 1,200 empty places found from the cockpit, asked again in the chase and slot views. Off: no solid place stopped the jet. On: all 1,200 did, and two empty ones, both the same spot at the edge of a mountain. In realistic flight the crash comes at the same moment as from the cockpit.
 
 ### D126. The carrier catapult works in mid-air
 
@@ -1368,6 +1369,8 @@ negative after about 32 to 36 minutes and stays so for another 36.
 
 - **What happens.** Near a carrier the ground height `[C0CE]` becomes 80h at any altitude (`4109`), and `2A98`-`2AAC` raises the jet to it. The touchdown checks are skipped, because they look only at a jet coming from above (`2AFA`).
 - **Evidence.** Staged in `strike`: 39 feet above the sea at the stern, 128 feet one frame later, no contact, and it flew on. Script: `gameplay1222/hull.py`.
+- **The ship is not solid either (23 Dec).** With only the lift removed, the jet flew through the ship. The game's contact check found nothing at any of 1,020 places in and around the hull, from 10 to 125 feet: its models carry no solid flag. The owner approved a crash, so the fix gives the hull its shape.
+- **The shape.** Eight theatres have a carrier (all but Central Europe), and all draw the same ship; Korea, Kuwait, the Middle East and the Persian Gulf have it turned round. What the ship covers both ways, in map cells of 15.6 m from its centre: 4.5 to each side and 26 fore and aft below 112 feet, 7.5 and 30 for the deck's edge above that. The game's landing rectangle is larger (8 by 30, or 12 by 38 in realistic flight), so it could not be used: the jet would have crashed beside the ship.
 
 ### D174. A destroyed launcher goes on guiding
 
@@ -1468,6 +1471,36 @@ Each row is one switch. Every hook replaces one faulty instruction or corrects o
 | D174 | `71CF` | A launcher marked destroyed counts as not tracking | launchers |
 | D178 | `5BA5` | The sign of the fighter's pitch is not flipped | cannon |
 | D175, D176, D177, D177R | `0019`, `001E`, `0021`, `0024`; START `0010` | The words are corrected in memory as the program starts, if they are the shipped ones | numbers, aim |
+
+### How wave 2 is fixed
+
+As for wave 1. Staged checks: `tests/check_wave2.c` (groups keys, autopilot, rounds, flight, displays), each with the fix off, which must show the fault, and on, in both engines. What needs the world in memory was flown in the original program, off and on.
+
+| Fix | Where | What changes | Check |
+|---|---|---|---|
+| D119 | `D2CC`, `D2D4` | Both sums on the mission clock are skipped | keys; in flight |
+| D120 | `79EF`, `7A97`, `8080`; back at `7FEF` | The views that skipped the bearing, and the small HUD, go through the game's own calculation and then on their way | autopilot; in flight: every view steps to the next waypoint |
+| D124 | `A101`, `A1DC` | A round that lands during an explosion is judged at its own place; the explosion then comes back unless the round destroyed something | rounds; in flight |
+| D159 | `A123`, `A1D9` | Record 0 is kept while a round is judged | rounds; in flight: marker moved 6 of 6 off, 0 of 6 on |
+| D125 | `42DE` | In an outside view the cockpit's own scene pass (`03CE` to `04B1`) is run with the eye at the jet, nothing drawn and everything put back; its answer goes to the cockpit's crash code | in flight, 2,400 places |
+| D126 | `2025` | The jet must be at the deck's height | flight; in flight: 0 to 81 knots from the deck, no change at 3,000 feet |
+| D127 | `297E` | The drop is scaled to 8 steps a second | flight; in flight: 4,100 and 4,300 units a half second at S 5 and 15, before 2,650 and 8,000 |
+| D128 | `97FA` | Below the deck the height keeps its sign | flight; in flight |
+| D129 | `4258` | The count needed grows with the frame rate: about 2 seconds | flight; in flight |
+| D130 | `228E` | The sum is limited before it is cut to 16 bits | flight; in flight: settles at 10,077 of 10,099 feet, before 5,982 |
+| D132 | `90DC` | The estimate uses the engine's own burn | displays |
+| D133 | `A3B2`, `A3EA` | Out of view, the distance is measured from the map; LOCK needs the target within 22.5 degrees of the nose | displays; in flight |
+| D141 | `6152` | The field is the jet's own | displays; in flight |
+| D142 | `252A` | With the throttle closed the leak alone is taken off | flight; in flight |
+| D143 | `91ED` | The total stops at empty | displays; pictures |
+| D146 | `B083` | All four stations are searched for supplies | displays; pictures |
+| D155 | `A81B`, `B449` | Slot 8 counts as the player's | displays; pictures |
+| D158 | `9319`, `9381` | The hour is taken from 24 | displays; pictures |
+| D162 | `9E41` | The distance is worked out in full (with the right constant), and a parachute out of range is not drawn | displays; pictures |
+| D167 | `78FD` | Answered by the same scene pass as D125, mountains only | in flight: 998 of 1,000 missiles placed inside a mountain explode, before 217; 0 of 1,000 in open air |
+| D173 | `4109`, `41C0`, `42E5` | The deck holds only a jet at its height or above it the step before; below, the hull is solid in every view | flight; in flight |
+
+D125 and D167 cost about 1 ms of a game step (there are 15 a second), D125 in outside views only and D167 with twelve missiles in the air.
 
 ### D36. Later MT-32s play no engine sound (reported)
 

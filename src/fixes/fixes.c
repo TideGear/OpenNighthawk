@@ -1515,6 +1515,403 @@ static int fix_d177r_radars(machine_t *m)
     return SET_TABLE_WORDS(m, w);
 }
 
+/* ---- Wave 2 of the fix plan: flight, navigation and displays. */
+static uint8_t ds_read8(cpu_t *c, uint16_t at) { return mem_read8(c, phys(c->seg[S_DS], at)); }
+static void ds_write8(cpu_t *c, uint16_t at, uint8_t v) { mem_write8(c, phys(c->seg[S_DS], at), v); }
+
+/* D119. With the navigation display up, Home and End (keypad 7 and 1 too)
+ * take a minute off the mission clock or add one. Skip both sums. */
+static int fix_d119_end(machine_t *m) { return go_on_at(&m->cpu, 0xD2D1); }
+static int fix_d119_home(machine_t *m) { return go_on_at(&m->cpu, 0xD2D9); }
+
+/* D120. The bearing to the next waypoint, and the step to the one after, are
+ * worked out in the middle of drawing the main HUD (0x7F6B-0x7FEC). The
+ * routine leaves before that without a cockpit (0x79EF) and in every view but
+ * the forward one (0x7A97), and the small HUD has a bearing of its own that
+ * never steps (0x8080). Send all three through the game's calculation, then
+ * back to where each was going. */
+static int fix_d120_bearing(machine_t *m) { return go_on_at(&m->cpu, 0x7F6B); }
+static int fix_d120_small_hud(machine_t *m) { return go_on_at(&m->cpu, 0x7F75); }
+static int fix_d120_back(machine_t *m)           /* 0x7FEF: the bearing is stored, its marker not begun */
+{
+    cpu_t *c = &m->cpu;
+    if (ds_read16(c, 0xC0A6) || !ds_read16(c, 0x368C)) return go_on_at(c, 0x8140);
+    if (!ds_read8(c, 0x294B)) return 0;
+    c->r[R_AX] = ds_read16(c, 0xC0A4);
+    return go_on_at(c, 0x80A3);
+}
+
+/* D124. A round that lands while an explosion is on the screen is judged at
+ * the explosion (0xA101-0xA135). Judge it where it
+ * landed: the explosion's place and timer wait on the stack, and come back
+ * unless the round destroyed something, which moves the explosion there.
+ * D159. The judging looks up the building at that spot (0xB850), and one that
+ * is not on the target list is written into record 0 - the record that also
+ * holds a designated building that is not on the list. Keep the player's.
+ * The loop keeps nothing on the stack between rounds, so its depth tells what
+ * is waiting: 4 words for D124, 5 for D159, D159's on top. */
+static int round_words(cpu_t *c) { return (uint16_t)(c->r[R_BP] - 0x4A - c->r[R_SP]) / 2; }
+static int fix_d124_own_place(machine_t *m)      /* 0xA101 */
+{
+    cpu_t *c = &m->cpu;
+    if ((int16_t)ds_read16(c, 0x9D3C) <= 0) return 0;
+    static const uint16_t place[3] = { 0xC0CC, 0xC0D6, 0xC0DC };
+    const uint16_t round = (uint16_t)(12 * bp_read16(c, -0x24) + 0xE47A);
+    for (int i = 0; i < 3; i++) {
+        cpu_push16(c, ds_read16(c, place[i]));
+        ds_write16(c, place[i], ds_read16(c, (uint16_t)(round + 2 * i)));
+    }
+    cpu_push16(c, ds_read16(c, 0x9D3C));
+    ds_write16(c, 0x9D3C, 1);
+    return go_on_at(c, 0xA123);
+}
+static int fix_d124_place_back(machine_t *m)     /* 0xA1DC: mov ax,[B198] */
+{
+    cpu_t *c = &m->cpu;
+    if (round_words(c) != 4) return 0;
+    const uint16_t timer = cpu_pop16(c), z = cpu_pop16(c), y = cpu_pop16(c), x = cpu_pop16(c);
+    if (ds_read16(c, 0x9D3C) != 0x10) {          /* 0x10: the round destroyed something */
+        ds_write16(c, 0xC0CC, x); ds_write16(c, 0xC0D6, y); ds_write16(c, 0xC0DC, z);
+        ds_write16(c, 0x9D3C, timer);
+    }
+    c->r[R_AX] = ds_read16(c, 0xB198);
+    return go_on_at(c, 0xA1DF);
+}
+static const uint16_t D159_KEPT[5] = { 0xB2D0, 0xB2D2, 0xB2DC, 0x3D96, 0x9D3E };
+static int fix_d159_keep(machine_t *m)           /* 0xA123: imul bx,[bp-24h],0Ch */
+{
+    cpu_t *c = &m->cpu;
+    if (ds_read16(c, 0x3D94)) return 0;          /* record 0 is not the designated target */
+    for (int i = 0; i < 5; i++) cpu_push16(c, ds_read16(c, D159_KEPT[i]));
+    c->r[R_BX] = (uint16_t)(12 * bp_read16(c, -0x24));
+    return go_on_at(c, 0xA127);
+}
+static int fix_d159_put_back(machine_t *m)       /* 0xA1D9: inc word [bp-24h] */
+{
+    cpu_t *c = &m->cpu;
+    const int words = round_words(c);
+    if (words != 5 && words != 9) return 0;
+    uint16_t was[5];
+    for (int i = 4; i >= 0; i--) was[i] = cpu_pop16(c);
+    if (ds_read16(c, 0xB2D0) != was[0] || ds_read16(c, 0xB2D2) != was[1]) {      /* another building was looked at */
+        for (int i = 0; i < 3; i++) ds_write16(c, D159_KEPT[i], was[i]);
+        /* [3D96] is the target that smokes: 0 now means that the other
+         * building was destroyed, and record 0 no longer says where it is. */
+        if (!ds_read16(c, 0x3D96)) ds_write16(c, 0x3D96, 0xFFFF);
+        else if (!was[3]) ds_write16(c, 0x3D96, 0);
+        ds_write16(c, 0x9D3E, was[4]);           /* the designated target was not destroyed */
+    }
+    const uint16_t at = (uint16_t)(c->r[R_BP] - 0x24);
+    seg_write16(c, c->seg[S_SS], at, (uint16_t)(seg_read16(c, c->seg[S_SS], at) + 1));
+    return go_on_at(c, 0xA1DC);
+}
+
+/* D126. The catapult asks only whether a deck is below ([C0CE], its height).
+ * Also ask whether the jet stands on it. */
+static int fix_d126_on_deck(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t deck = ds_read16(c, 0xC0CE);
+    return deck && ds_read16(c, 0x2DF4) != deck ? go_on_at(c, 0x2060) : 0;
+}
+
+/* D127. The nose drop below stall speed is a fixed amount per step. Scale it
+ * to 8 steps a second, the rate the owner approved (fix plan, question 3). */
+static int fix_d127_rate(machine_t *m)           /* 0x297E: shr ax,cl */
+{
+    cpu_t *c = &m->cpu;
+    const uint32_t s = ds_read16(c, 0x368E), drop = c->r[R_AX] >> (c->r[R_CX] & 0x1F);
+    c->r[R_AX] = (uint16_t)(s ? (drop * 8 + s / 2) / s : drop);
+    return go_on_at(c, 0x2980);
+}
+
+/* D128. Height above the deck is shifted without its sign on the way to the
+ * glide slope bar. Only the carrier's path comes here; a runway's height is
+ * unsigned and stays so. */
+static int fix_d128_below_deck(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (c->r[R_CX] >= 0x80) return 0;
+    c->r[R_CX] = 0xFFFF;                         /* (height - 80h) >> 7 for every height below the deck */
+    return go_on_at(c, 0x9814);
+}
+
+/* D129. A parked jet counts once in 16 frames and the flight ends above
+ * 16 / S, so the wait shrinks as the machine gets faster. End it two seconds
+ * after the message, which comes with count 1 (fix plan, question 4). */
+static int fix_d129_wait(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    c->r[R_AX] = (uint16_t)(1 + (ds_read16(c, 0x368E) + 4) / 8);
+    return go_on_at(c, 0x4260);
+}
+
+/* D130. (set height - height) * 16 - climb rate overflows 16 bits when the
+ * jet is 2,048 feet or more from the set height, and turns round. The limits
+ * that follow are EC00h and 0C00h; apply them to the true sum. */
+static int fix_d130_true_sum(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const int32_t want = (ds_read16(c, 0x3684) - ds_read16(c, 0x2DF4)) * 16 - (int16_t)ds_read16(c, 0x98F6);
+    if (want >= -32768 && want <= 32767) return 0;
+    c->r[R_AX] = want < 0 ? 0xEC00 : 0x0C00;
+    return go_on_at(c, 0x229C);
+}
+
+/* D132. The map's fuel estimate for a leg of [bp-1Ah] steps of 8 seconds is
+ * (throttle squared / 1000 + leak) * 5 a step. The engine burns throttle
+ * squared / 1000 + 2 + leak every two seconds, and with the throttle closed
+ * nothing, or the leak alone with D142. AX is throttle squared / 1000 here
+ * and CX the leak. */
+static int fix_d132_true_burn(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    uint32_t burn = (uint32_t)c->r[R_AX] + 2 + c->r[R_CX];
+    if (!ds_read16(c, 0x2E0A)) burn = fix_on("D142") ? c->r[R_CX] : 0;
+    burn *= 4u * bp_read16(c, -0x1A);
+    c->r[R_AX] = (uint16_t)(burn > 0x7FFF ? 0x7FFF : burn);
+    return go_on_at(c, 0x90E4);
+}
+
+/* D133. LOCK for the laser-guided bomb (class 1Ch) reads the depth of the last
+ * point drawn, [DEBE] (cells / 8, negative ahead), which keeps its old value
+ * while the target is out of view. The range test then gets the distance, as
+ * the game measures it (0xC6B3), in the same 56 cells a unit; and "ahead"
+ * becomes 22.5 degrees off the nose, the limit of the bomb's own steering
+ * (0x7286), from the bearing the routine has just worked out. */
+static int fix_d133_range(machine_t *m)          /* 0xA3B2 */
+{
+    cpu_t *c = &m->cpu;
+    if (bp_read16(c, -0x20) != 0x1C || ds_read16(c, 0x4A10) != 0xFFFF) return 0;
+    const uint16_t target = (uint16_t)(16 * ds_read16(c, 0x3D94));
+    int32_t dx = (int16_t)(ds_read16(c, 0xC0D0) - ds_read16(c, (uint16_t)(target + 0xB2D0)));
+    int32_t dy = (int16_t)(ds_read16(c, 0xC0DE) - ds_read16(c, (uint16_t)(target + 0xB2D2)));
+    if (dx < 0) dx = -dx;
+    if (dy < 0) dy = -dy;
+    c->r[R_AX] = (uint16_t)((dx > dy ? dx + dy / 2 : dy + dx / 2) / 56);
+    return go_on_at(c, 0xA3BB);
+}
+static int fix_d133_ahead(machine_t *m)          /* 0xA3EA */
+{
+    cpu_t *c = &m->cpu;
+    const int off = (int16_t)(ds_read16(c, 0x952E) - ds_read16(c, 0x2DEE));
+    return go_on_at(c, off > -0x1000 && off < 0x1000 ? 0xA3F1 : 0xA457);
+}
+
+/* D141. A parked jet's ground height is taken from the field nearest the
+ * player. Take it from the jet's own field, the first word of its record. */
+static int fix_d141_own_field(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    c->r[R_SI] = ds_read16(c, (uint16_t)(c->r[R_BX] + 0xC16A));
+    return go_on_at(c, 0x6156);
+}
+
+/* D142. With the throttle closed the whole fuel step is skipped, the leak
+ * (damage bit 20h, [C5F4] every two seconds) with it. */
+static int fix_d142_leak(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (ds_read16(c, 0x2E0A) || !(ds_read16(c, 0x3664) & 0x20)) return 0;
+    ds_write16(c, 0x3666, (uint16_t)(ds_read16(c, 0x3666) - ds_read16(c, 0xC5F4)));
+    return go_on_at(c, 0x2555);
+}
+
+/* D143. The fuel bar's running total goes far below nothing, wraps and is
+ * drawn full. Stop it at empty. */
+static int fix_d143_floor(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t left = bp_read16(c, -6);
+    seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 6), left > c->r[R_AX] ? (uint16_t)(left - c->r[R_AX]) : 0);
+    return go_on_at(c, 0x91F0);
+}
+
+/* D146. "Drop supplies now" asks whether station 0 holds anything. Ask whether
+ * any of the four holds the supplies, store type 18. */
+static int fix_d146_supplies(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    for (uint16_t s = 0; s < 4; s++)
+        if (ds_read16(c, (uint16_t)(0x3670 + 4 * s)) == 18 && ds_read16(c, (uint16_t)(0x3672 + 4 * s)))
+            return go_on_at(c, 0xB08A);
+    return go_on_at(c, 0xB091);
+}
+
+/* D155. The player's weapons fly in slots 8 to 11; the camera picture tests
+ * for "above 8", twice. */
+static int fix_d155_picture(machine_t *m) { return ds_read16(&m->cpu, 0xB07C) == 8 ? go_on_at(&m->cpu, 0xA822) : 0; }
+static int fix_d155_window(machine_t *m) { return ds_read16(&m->cpu, 0xB07C) == 8 ? go_on_at(&m->cpu, 0xB450) : 0; }
+
+/* D158. Both clock routines add the take-off hour to the hours flown and never
+ * go back to 00. The text at [98A6] holds just the two digits here. */
+static int fix_d158_midnight(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const int tens = ds_read8(c, 0x98A6) - '0', ones = ds_read8(c, 0x98A7) - '0';
+    if (tens < 0 || tens > 9 || ones < 0 || ones > 9 || 10 * tens + ones < 24) return 0;
+    const int hour = (10 * tens + ones) % 24;
+    ds_write8(c, 0x98A6, (uint8_t)('0' + hour / 10));
+    ds_write8(c, 0x98A7, (uint8_t)('0' + hour % 10));
+    return 0;
+}
+
+/* D162. A parachute's offset from the eye (0xBB0D) is scaled and cut to 16
+ * bits, so a far one is drawn as a near one. Its own test of the range looks
+ * at the cut value. Do the sum in full - 100000h turns the map's y round, not
+ * the 1000000h written at 0xBB50 - and draw it only when it fits. Q11 did this
+ * for every model with the wrong constant and hid them all. */
+static uint32_t ds_read32(cpu_t *c, uint16_t at) { return ds_read16(c, at) | (uint32_t)ds_read16(c, (uint16_t)(at + 2)) << 16; }
+static int fix_d162_range(machine_t *m)          /* 0x9E41: the arguments are pushed, all but the model */
+{
+    cpu_t *c = &m->cpu;
+    const int outside = ds_read16(c, 0xC0A6) & 0x80;
+    uint16_t arg[9];
+    for (int i = 0; i < 9; i++) arg[i] = seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_SP] + 2 * i));
+    int64_t dx = (int32_t)((arg[0] | (uint32_t)arg[1] << 16) - ds_read32(c, outside ? 0xB2B4 : 0xBA3C));
+    int64_t dy = (int32_t)((arg[2] | (uint32_t)arg[3] << 16) + ds_read32(c, outside ? 0xB77E : 0xC056) - 0x100000u);
+    const int shift = (int16_t)arg[8] - (ds_read8(c, 0x294B) ? 2 : 3);
+    if (shift > 0) { dx *= 1 << shift; dy *= 1 << shift; }
+    else { dx >>= -shift; dy >>= -shift; }
+    if (dx > -0x7FFF && dx < 0x7FFF && dy > -0x7FFF && dy < 0x7FFF) return 0;
+    c->r[R_SP] = (uint16_t)(c->r[R_SP] + 18);
+    return go_on_at(c, 0x9E49);
+}
+
+/* D125 and D167. The game knows one good way to tell that something is inside
+ * a mountain: it draws the picture, and a model that surrounds the eye marks
+ * it ([C6B2]). Run that same pass (0x03CE to 0x04B1) with the eye anywhere,
+ * draw nothing, take the mark and put everything back: memory, registers and
+ * clock are exactly as before. The routines left out only draw or copy
+ * pictures. `mountains` leaves out what is not one (type flag 10h) and
+ * everything that moves. Returns 1 or 0, and -1 if the pass did not finish. */
+typedef struct { uint32_t x, y; uint16_t z, yaw, pitch, bank; int mountains; } scene_eye;
+enum { SCENE_MEMORY = 0xA0000 };
+static F117_TLS uint8_t *scene_kept;
+static int scene_contact(machine_t *m, const scene_eye *eye)
+{
+    cpu_t *c = &m->cpu;
+    if (!scene_kept && !(scene_kept = malloc(SCENE_MEMORY))) return -1;
+    const cpu_t kept = *c;
+    const uint16_t cs = c->seg[S_CS];
+    memcpy(scene_kept, c->mem, SCENE_MEMORY);
+    ds_write16(c, 0xC0A6, 0);                    /* the forward view */
+    ds_write16(c, 0x262A, 0);
+    ds_write16(c, 0x7D8E, 0);
+    ds_write16(c, 0xC6B2, 0);
+    uint16_t yaw = eye->yaw, pitch = eye->pitch, bank = eye->bank;
+    if ((int16_t)pitch > 0x4000 || (int16_t)pitch < -0x4000) {
+        pitch = (uint16_t)(0x8000 - pitch); yaw = (uint16_t)(yaw + 0x8000); bank = (uint16_t)(0x8000 - bank);
+    }
+    ds_write16(c, 0xE478, yaw); ds_write16(c, 0xC0A8, pitch); ds_write16(c, 0xB79C, bank);
+    ds_write16(c, 0xB2B4, (uint16_t)eye->x); ds_write16(c, 0xB2B6, (uint16_t)(eye->x >> 16));
+    ds_write16(c, 0xB77E, (uint16_t)eye->y); ds_write16(c, 0xB780, (uint16_t)(eye->y >> 16));
+    ds_write16(c, 0xB788, eye->z);
+    const uint16_t lines = !ds_read16(c, 0x368C) ? 0xC8 : ds_read16(c, 0x2E08) ? 0x6B : 0x5B;
+    const uint16_t arg[14] = { lines, 0x140, 0, 0, (int16_t)eye->z < 0 ? 0xFFFF : 0, eye->z,
+        (uint16_t)(eye->y >> 16), (uint16_t)eye->y, (uint16_t)(eye->x >> 16), (uint16_t)eye->x,
+        bank, pitch, (uint16_t)-yaw, 0x37A8 };
+    for (int i = 0; i < 14; i++) cpu_push16(c, arg[i]);
+    c->ip = 0x03CE;
+    c->flags &= (uint16_t)~F_IF;
+    int found = -1;
+    for (int i = 0; i < 1000000; i++) {
+        const uint16_t seg = (uint16_t)(c->seg[S_CS] - cs), ip = c->ip;
+        if (!seg) {
+            if (ip == 0x04B1) { found = (ds_read16(c, 0xC6B2) & 0xFF) != 0; break; }
+            if (ip == 0x04C7 || ip == 0x1450 || ip == 0x1AE9 || ip == 0x886A || (eye->mountains && ip == 0x983E)) {
+                c->ip = cpu_pop16(c);
+                continue;
+            }
+            if (eye->mountains && ip == 0x0689      /* an object of the scene is about to be placed */
+                && !(ds_read8(c, (uint16_t)(0x960 + (ds_read8(c, (uint16_t)(ds_read16(c, 0xE476) + 6)) & 0x7F))) & 0x10)) {
+                c->ip = 0x06A9;
+                continue;
+            }
+        } else if (seg == 0x1E42 || seg == 0x114A || (seg == 0x120A && ip == 0x0F97)) {
+            c->ip = cpu_pop16(c);
+            c->seg[S_CS] = cpu_pop16(c);
+            c->r[R_AX] = 0;
+            continue;
+        } else if (seg == 0x120A && ip == 0x0190) { c->ip = 0x019F; continue; }
+        if (cpu_step(c)) break;
+    }
+    memcpy(c->mem, scene_kept, SCENE_MEMORY);
+    *c = kept;
+    return found;
+}
+
+/* D125. In an outside view the mark belongs to the camera and is ignored
+ * (0x42E5), and nothing looks at the jet. Ask at the jet's own place; the game
+ * then does what it does in the cockpit: a crash, or 500 feet up in the easier
+ * flight mode. Not after an ejection: the empty jet's ground crash is left out
+ * too (0x429B). */
+static int fix_d125_outside(machine_t *m)        /* 0x42DE */
+{
+    cpu_t *c = &m->cpu;
+    if (!(ds_read16(c, 0xC0A6) & 0x80) || (ds_read8(c, 0x9F96) & 1)) return 0;      /* bit 0: D173's */
+    if (ds_read16(c, 0xC09A) || ds_read16(c, 0x2E0C)) return go_on_at(c, 0x4326);
+    const scene_eye eye = { ds_read32(c, 0xBA3C), ds_read32(c, 0xC056), (uint16_t)(ds_read16(c, 0x2DF4) + 0x18),
+        ds_read16(c, 0x2DEE), ds_read16(c, 0x2DF0), ds_read16(c, 0x2DF2), 0 };
+    return go_on_at(c, scene_contact(m, &eye) > 0 ? 0x42EC : 0x4326);
+}
+
+/* D167. The mountain check for missiles (0x6CC6) and other aircraft (0x5E55)
+ * is a routine of its own, 0x78FD(x, y, z), that misses the last object of
+ * every map square, whole kinds of mountain and all but the finest map level.
+ * Answer it with the picture's check. */
+static int fix_d167_mountain(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t ss = c->seg[S_SS], sp = c->r[R_SP];
+    const scene_eye eye = { (uint32_t)(int32_t)(int16_t)seg_read16(c, ss, (uint16_t)(sp + 2)) << 5,
+        (uint32_t)(0x8000 - (int32_t)(int16_t)seg_read16(c, ss, (uint16_t)(sp + 4))) << 5,
+        seg_read16(c, ss, (uint16_t)(sp + 6)), 0, 0, 0, 1 };
+    const int found = scene_contact(m, &eye);
+    if (found < 0) return 0;
+    ds_write16(c, 0xC6B2, found ? 0x80 : 0);
+    const uint16_t back = cpu_pop16(c);
+    return go_on_at(c, back);
+}
+
+/* D173. Near a carrier the ground is the deck, 128 feet up, for a jet at any
+ * height: from below it is lifted onto the deck. Let the deck carry only a
+ * jet that is at deck height or was one step before (the flight record keeps
+ * the last 16 heights). Lower, the ground is the sea and the ship is solid.
+ * The game's contact check never finds the ship (its models carry no solid
+ * flag), so its outline is here: all eight theatres with a carrier draw one
+ * ship, some turned round, and what is the same both ways is, in cells of
+ * 1/64 km, a hull of 4.5 x 26 to each side below 112 feet and a deck edge of
+ * 7.5 x 30 above. Contact is bit 0 of the game's own mark [9F96], whose bit
+ * 7 means "the eye is inside a model"; the game's check then does the rest. */
+static int fix_d173_deck(machine_t *m)           /* 0x4109: [C0CE] = 80h */
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t before = (uint16_t)(((ds_read16(c, 0x3D8E) - 1) & 15) * 16);
+    if (ds_read16(c, 0x2DF4) >= 0x80 || ds_read16(c, (uint16_t)(before + 0xB09C)) >= 0x80) return 0;
+    if (ds_read16(c, 0xC09A) || ds_read16(c, 0x2E0C)) return 0;
+    return go_on_at(c, 0x410F);
+}
+static int fix_d173_hull(machine_t *m)           /* 0x41C0: the jet is inside the field's rectangle */
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t site = (uint16_t)(ds_read16(c, 0xE00C) << 4);
+    if (!(ds_read8(c, (uint16_t)(site + 0xB2D7)) & 2) || ds_read16(c, 0xC0CE)) return 0;
+    const int32_t x = (int32_t)ds_read32(c, 0xBA3C) - (int32_t)ds_read16(c, (uint16_t)(site + 0xB2D0)) * 32;
+    const int32_t y = 0x8000 * 32 - (int32_t)ds_read32(c, 0xC056) - (int32_t)ds_read16(c, (uint16_t)(site + 0xB2D2)) * 32;
+    const int edge = ds_read16(c, 0x2DF4) >= 0x70;
+    if (abs(x) <= (edge ? 240 : 144) && abs(y) <= (edge ? 960 : 832)) ds_write8(c, 0x9F96, (uint8_t)(ds_read8(c, 0x9F96) | 1));
+    return go_on_at(c, 0x41B5);                  /* outside the field: no ground but the sea */
+}
+static int fix_d173_contact(machine_t *m)        /* 0x42E5: contact; an outside view ignores a model's */
+{
+    cpu_t *c = &m->cpu;
+    const uint8_t mark = ds_read8(c, 0x9F96);
+    if (!(mark & 1)) return 0;
+    ds_write8(c, 0x9F96, (uint8_t)(mark & ~1));
+    return go_on_at(c, 0x42EC);
+}
+
 static const recomp_override OVERRIDES[] = {
     { "D110", "VGAME.EXE", VGAME_47304, 0x0000, 0x475B, fix_d110_expired, "an expired flare or chaff loses its kind" },
     { "D110T", "VGAME.EXE", VGAME_47304, 0x0000, 0x4775, fix_d110t_next, "every countermeasure timer runs" },
@@ -1545,6 +1942,38 @@ static const recomp_override OVERRIDES[] = {
     { "D117", "VGAME.EXE", VGAME_47304, 0x0000, 0x5876, fix_d117_keep_round, "an enemy round's slot is emptied once, not four times" },
     { "D117", "VGAME.EXE", VGAME_47304, 0x0000, 0xA12D, fix_d117_ground, "an enemy round that comes down destroys nothing for the player" },
     { "D178", "VGAME.EXE", VGAME_47304, 0x0000, 0x5BA5, fix_d178_round_climb, "an enemy round climbs or dives with the fighter that fired it" },
+    { "D119", "VGAME.EXE", VGAME_47304, 0x0000, 0xD2CC, fix_d119_end, "End: a minute on the mission clock, skipped" },
+    { "D119", "VGAME.EXE", VGAME_47304, 0x0000, 0xD2D4, fix_d119_home, "Home: a minute off the mission clock, skipped" },
+    { "D120", "VGAME.EXE", VGAME_47304, 0x0000, 0x79EF, fix_d120_bearing, "no cockpit: the waypoint bearing all the same" },
+    { "D120", "VGAME.EXE", VGAME_47304, 0x0000, 0x7A97, fix_d120_bearing, "not the forward view: the waypoint bearing all the same" },
+    { "D120", "VGAME.EXE", VGAME_47304, 0x0000, 0x8080, fix_d120_small_hud, "small HUD: the full bearing calculation, with its step" },
+    { "D120", "VGAME.EXE", VGAME_47304, 0x0000, 0x7FEF, fix_d120_back, "bearing stored: back to where the view was going" },
+    { "D124", "VGAME.EXE", VGAME_47304, 0x0000, 0xA101, fix_d124_own_place, "a round that lands during an explosion is judged at its own place" },
+    { "D124", "VGAME.EXE", VGAME_47304, 0x0000, 0xA1DC, fix_d124_place_back, "the explosion on the screen comes back" },
+    { "D159", "VGAME.EXE", VGAME_47304, 0x0000, 0xA123, fix_d159_keep, "the designated building is kept while a round is judged" },
+    { "D159", "VGAME.EXE", VGAME_47304, 0x0000, 0xA1D9, fix_d159_put_back, "the designated building comes back" },
+    { "D125", "VGAME.EXE", VGAME_47304, 0x0000, 0x42DE, fix_d125_outside, "outside views: solid contact at the jet's place" },
+    { "D126", "VGAME.EXE", VGAME_47304, 0x0000, 0x2025, fix_d126_on_deck, "the catapult needs a jet on the deck" },
+    { "D127", "VGAME.EXE", VGAME_47304, 0x0000, 0x297E, fix_d127_rate, "the nose drop of a stall per second" },
+    { "D128", "VGAME.EXE", VGAME_47304, 0x0000, 0x97FA, fix_d128_below_deck, "the carrier glide slope keeps the sign" },
+    { "D129", "VGAME.EXE", VGAME_47304, 0x0000, 0x4258, fix_d129_wait, "two seconds from the landing message to the end" },
+    { "D130", "VGAME.EXE", VGAME_47304, 0x0000, 0x228E, fix_d130_true_sum, "the height hold's sum without overflow" },
+    { "D132", "VGAME.EXE", VGAME_47304, 0x0000, 0x90DC, fix_d132_true_burn, "the fuel estimate uses the engine's burn" },
+    { "D133", "VGAME.EXE", VGAME_47304, 0x0000, 0xA3B2, fix_d133_range, "laser bomb lock: the distance of a target out of view" },
+    { "D133", "VGAME.EXE", VGAME_47304, 0x0000, 0xA3EA, fix_d133_ahead, "laser bomb lock: within 22.5 degrees of the nose" },
+    { "D141", "VGAME.EXE", VGAME_47304, 0x0000, 0x6152, fix_d141_own_field, "a parked jet stands at its own field's height" },
+    { "D142", "VGAME.EXE", VGAME_47304, 0x0000, 0x252A, fix_d142_leak, "the leak goes on with the throttle closed" },
+    { "D143", "VGAME.EXE", VGAME_47304, 0x0000, 0x91ED, fix_d143_floor, "the fuel bar's total stops at empty" },
+    { "D146", "VGAME.EXE", VGAME_47304, 0x0000, 0xB083, fix_d146_supplies, "the supply message looks for supplies on every station" },
+    { "D155", "VGAME.EXE", VGAME_47304, 0x0000, 0xA81B, fix_d155_picture, "camera picture: the first weapon slot too" },
+    { "D155", "VGAME.EXE", VGAME_47304, 0x0000, 0xB449, fix_d155_window, "camera window: the first weapon slot too" },
+    { "D158", "VGAME.EXE", VGAME_47304, 0x0000, 0x9319, fix_d158_midnight, "arrival time: hours go back to 00" },
+    { "D158", "VGAME.EXE", VGAME_47304, 0x0000, 0x9381, fix_d158_midnight, "current time: hours go back to 00" },
+    { "D162", "VGAME.EXE", VGAME_47304, 0x0000, 0x9E41, fix_d162_range, "a parachute out of range is not drawn" },
+    { "D167", "VGAME.EXE", VGAME_47304, 0x0000, 0x78FD, fix_d167_mountain, "the mountain check uses the picture's own test" },
+    { "D173", "VGAME.EXE", VGAME_47304, 0x0000, 0x4109, fix_d173_deck, "a carrier's deck does not lift a jet from below" },
+    { "D173", "VGAME.EXE", VGAME_47304, 0x0000, 0x41C0, fix_d173_hull, "below a carrier's deck: the hull is solid" },
+    { "D173", "VGAME.EXE", VGAME_47304, 0x0000, 0x42E5, fix_d173_contact, "contact with the hull counts in every view" },
     { "D118", "VGAME.EXE", VGAME_47304, 0x0000, 0xA239, fix_d118_unseen_round, "a round off the screen is still tested for hits" },
     { "D163", "VGAME.EXE", VGAME_47304, 0x0000, 0x8A87, fix_d163_vgame, "the Rockeyes' ratings, each its own" },
     { "D163", "START.EXE", START_47304, 0x0000, 0x52B2, fix_d163_start_a, "the Rockeyes' ratings in the default load" },
@@ -1670,6 +2099,27 @@ static const struct { const char *id, *what; } FIXES[] = {
     { "D117", "enemy cannon rounds fly on to you instead of vanishing one frame after they are fired" },
     { "D118", "cannon rounds hit whether or not they are on the screen" },
     { "D178", "enemy fighters above or below you fire at you instead of the opposite way" },
+    { "D119", "Home and End no longer move the mission clock while the navigation display is up" },
+    { "D120", "the autopilot follows the waypoints in every view and with the small HUD" },
+    { "D124", "cannon rounds count where they land, not where the last explosion is" },
+    { "D159", "a cannon hit on another building no longer moves your designated target" },
+    { "D125", "mountains and buildings stop you in outside views too" },
+    { "D126", "the carrier catapult works only from the deck, not when you fly over it" },
+    { "D127", "a stall drops the nose at the same rate whatever the frame rate" },
+    { "D128", "the carrier glide slope tells you to climb when you are below the deck" },
+    { "D129", "the flight goes on for two seconds after the landing message" },
+    { "D130", "the autopilot climbs back to its set height from more than 2,048 feet below it" },
+    { "D132", "the map's fuel estimate uses the fuel the engine really burns" },
+    { "D133", "a laser-guided bomb shows LOCK only for a target the bomb can steer to" },
+    { "D141", "parked jets stand on their own field's ground, not the nearest field's" },
+    { "D142", "a holed fuel tank goes on leaking with the throttle closed" },
+    { "D143", "the map's fuel bar reads empty, not full, when the fuel will not last" },
+    { "D146", "\"Drop supplies now\" appears only when you carry supplies, on any station" },
+    { "D155", "the first of the four weapon slots gets its camera picture too" },
+    { "D158", "waypoint times go back to 00:00 at midnight" },
+    { "D162", "a parachute far away is no longer drawn close by" },
+    { "D167", "missiles and other aircraft meet every mountain, not only some" },
+    { "D173", "a carrier's hull is solid; flying into it no longer lifts you onto the deck" },
     { "D163", "the Rockeye and Rockeye II have their own ratings instead of each other's" },
     { "D168", "heat-seekers and the radar AA-10 go on homing when their launcher loses you, because they guide themselves" },
     { "D169", "friendly aircraft no longer detect you and raise the enemy's alarm" },
@@ -1737,8 +2187,8 @@ int fixes_default_enabled(const char *id)
 }
 
 /* Fixes that were retired: a session log recorded while they existed still names them, and --fix accepts them, both with no effect.
- * Q11 (full-width model range) culled the two aircraft parked beside the Siconella tower, which the original draws through the
- * 16-bit wrap it removed (docs/bugs.md, "Closed"; docs/owner-issues.md R7).
+ * Q11 (full-width model range) used 1000000h where the map's y turns round at 100000h, so it hid every aircraft and missile;
+ * D162 has the right sum, for the one model that needs it (docs/bugs.md, Q11).
  * D6 raised zero exposure to 4 even in mountain sectors (docs/bugs.md D6). */
 static int is_retired(const char *id) { return !strcmp(id, "Q11") || !strcmp(id, "D6"); }
 

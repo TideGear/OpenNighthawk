@@ -1,6 +1,6 @@
 # Fix plan for D110 to D178
 
-Written 22 December 2026 for the owner, and checked again against the original code the same day. **Built so far: Q21, and wave 1 with the questions that belong to it (1, 2, 8, 10, 11, 13, 16, 17 and 18): written and tested in stages on 23 December, full gate still to come.** Test evidence is in [bugs.md](bugs.md); counts, trials and the Mac comparison
+Written 22 December 2026 for the owner, and checked again against the original code the same day. **Built so far: Q21; wave 1 with its questions (1, 2, 8, 10, 11, 13, 16, 17 and 18), gated and pushed on 23 December; wave 2 with its questions (3, 4, 5, 14 and 15), gated and pushed on 23 December.** Test evidence is in [bugs.md](bugs.md); counts, trials and the Mac comparison
 are in [gameplay-audit.md](gameplay-audit.md).
 
 Every entry has the same six lines:
@@ -15,7 +15,7 @@ Every entry has the same six lines:
 | Part | Entries | Recommendation |
 |---|---|---|
 | [Wave 1](#wave-1-combat-and-detection): combat and detection | 14, Q21 (also logged as D144) included | Fix all. Built 23 December |
-| [Wave 2](#wave-2-flight-navigation-and-displays): flight, navigation, displays | 16 | Fix all |
+| [Wave 2](#wave-2-flight-navigation-and-displays): flight, navigation, displays | 16 | Fix all. Built 23 December |
 | [Wave 3](#wave-3-scoring-screens-start-up-and-sound): scoring, screens, start-up, sound | 14 | Fix all |
 | [Owner decisions](#owner-decisions) | 18 | 16 fix, 2 leave |
 | [Left alone](#left-alone) | everything else that was found | Listed in full |
@@ -607,6 +607,7 @@ The original intent, or the effect on the game, is less clear here. What is appr
 - **Why.** You should hit the hull. The touchdown checks (gear, speed of descent) are skipped too, because they look only at jets coming from above.
 - **How.** Let the deck hold the jet only if it was at deck height or higher the moment before. From below, the jet meets the hull, and the game's own collision check decides.
 - **Doubt.** Some. It may have been left as a kindness to the player, and the hull check must be tested, because today it never gets the chance.
+- **Tested, and changed (23 Dec).** The game has no hull check: its ships are not solid, so the jet flew through. The fix therefore gives the hull its shape itself ([bugs.md](bugs.md#d173-a-carrier-lifts-the-jet-onto-its-deck)). In the easier flight mode you are lifted 500 feet, as with a mountain.
 - **Effect.** Coming in too low at a carrier becomes a crash instead of a free lift.
 - **Where.** VGAME `4109` (`[C0CE]`), `2A98`-`2AAC`, `2AFA`.
 
@@ -674,6 +675,6 @@ Everything else that was found, so that nothing is hidden. Say so if you want an
 ## Order and cost
 
 1. Q21 alone, because it corrects a fix that ships today. Built and gated.
-2. Waves 1, 2 and 3, with approved owner decisions joining the wave they belong to: 1, 2, 8, 10, 11, 13 and 16 to 18 in wave 1; 3, 4, 5, 14 and 15 in wave 2; 6 in wave 3; SA-14 last. **Wave 1 is written and its staged tests pass; its full gate comes next.**
+2. Waves 1, 2 and 3, with approved owner decisions joining the wave they belong to: 1, 2, 8, 10, 11, 13 and 16 to 18 in wave 1; 3, 4, 5, 14 and 15 in wave 2; 6 in wave 3; SA-14 last. **Waves 1 and 2 are gated and pushed. Wave 3 comes next.**
 3. Each wave ends with regenerated code, the full gate and a test build. The owner should fly wave 1, because it changes difficulty most.
 4. A release follows only when the owner asks.

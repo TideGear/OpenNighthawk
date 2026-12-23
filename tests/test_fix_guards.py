@@ -12,6 +12,8 @@ ROOT = Path(__file__).resolve().parents[1]
 REVIEWED = {
     ("Q4", "vgame_axis_normalise"),             # declines by itself on the zero divisor both hooks exist for
     ("D114", "vgame_key_toggle_height_hold"),   # one arm of the key dispatcher, CB77 to CB97; the size is the dispatcher's
+    ("D119", "vgame_key_toggle_height_hold"),   # the same arm; D2CC and D2D4 are two other keys' arms
+    ("D119", "vgame_key_arm_select"),           # hands back at the arm's address; its own code ends at D02A
     ("D4", "st4_near_ret_only"),                # a single RET at 8EDB
 }
 ROW = r'\{\s*"(\w+)",\s*"([\w.]+)",\s*\w+,\s*(0x\w+),\s*(0x\w+),\s*(\w+),'

@@ -17094,8 +17094,18 @@ static int clock_text(machine_t *m, uint16_t start, uint16_t sep, int seconds)
     near_ret(c);
     return 1;
 }
-static int vgame_nav_time(machine_t *m) { return clock_text(m, 0x4139, 0x413A, 0); }
-static int vgame_panel_deadline(machine_t *m) { return clock_text(m, 0x413C, 0x413D, 1); }
+static int vgame_nav_time(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (fix_inside(c, 0x92CE, 0x9335)) return 0;
+    return clock_text(m, 0x4139, 0x413A, 0);
+}
+static int vgame_panel_deadline(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (fix_inside(c, 0x9336, 0x93B2)) return 0;
+    return clock_text(m, 0x413C, 0x413D, 1);
+}
 
 /* VGAME 0x01007: probe the nearest collision-capable obstacle in a terrain
  * cell. Inputs are three 32-bit coordinates; level four scales them to the
@@ -23640,6 +23650,7 @@ test:                                                             /* 08759 */
 static int vgame_panel_ils(machine_t *m)
 {
     cpu_t *c = &m->cpu;
+    if (fix_inside(c, 0x971B, 0x983D)) return 0;
     if (!room(c, 22)) return 0;
     x86_enter(c, 8, 0);
     cpu_push16(c, c->r[R_DI]);
@@ -32090,6 +32101,7 @@ static int vgame_planar_line(machine_t *m)
 static int vgame_panel_seeker_lamp(machine_t *m)
 {
     cpu_t *c = &m->cpu;
+    if (fix_inside(c, 0xB436, 0xB4F5)) return 0;
     if (!room(c, 28)) return 0;
     cpu_push16(c, c->r[R_BP]);
     c->r[R_BP] = c->r[R_SP];
@@ -33786,6 +33798,7 @@ static int vgame_panel_frame(machine_t *m)
 {
     cpu_t *c = &m->cpu;
     if (g_f117_observer) observe_panel_pass(m);                 /* the panel items' state (the original path has no hook) */
+    if (fix_inside(c, 0x79BF, 0x81E8)) return 0;
     if (!room(c, 4)) return 0;
     x86_enter(c, 0x20, 0); x86_push_reg(c, R_DI); x86_push_reg(c, R_SI); c->icount += 3;
     VG3_FAR(0x79C4, 0);
@@ -34755,6 +34768,7 @@ restore_origin:
 static int vgame_moving_objects(machine_t *m)
 {
     cpu_t *c = &m->cpu;
+    if (fix_inside(c, 0x983F, 0x9EFA)) return 0;
     if (!room(c, 4 + 1)) return 0;
     x86_enter(c, 0x36, 0); x86_push_reg(c, R_SI);
     alu_sub(c, ds_get(c, 0xC0A6), 0x8B, 1, 0); c->icount += 4;
@@ -71324,6 +71338,7 @@ leave_pass:
 static int vgame_navigation_display(machine_t *m)
 {
     cpu_t *c = &m->cpu;
+    if (fix_inside(c, 0x8F72, 0x9216)) return 0;
 #define NB(n_,at_) do { SM4_NEED((n_),(at_)); c->icount += (n_); } while(0)
 #define NCMP(a_,b_) alu_op(c,7,(a_),(b_),1)
 #define NRUN(call_) do { const uint64_t until_=m->run_until; \
