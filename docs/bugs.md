@@ -1265,7 +1265,7 @@ negative after about 32 to 36 minutes and stays so for another 36.
 - **Mac.** Does not apply. This is the DOS sound driver.
 
 D110 to D166 come from the [detection audit](detection-audit.md) and the [gameplay audit](gameplay-audit.md). The first also lists suspected bugs, cleared leads and what is
-still unchecked. The second compares every one with the [Mac code](gameplay-audit.md#mac-232-comparison). No fix is built or approved for any of them.
+still unchecked. The second compares every one with the [Mac code](gameplay-audit.md#mac-232-comparison). No fix is built yet; see the [fix plan](fix-plan.md).
 
 ### D36. Later MT-32s play no engine sound (reported)
 
