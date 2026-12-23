@@ -139,7 +139,7 @@ Status values:
 | D165 | Confirmed | START, END | The briefing or debriefing hangs if a fade starts in the last fifth of a second before midnight | none yet |
 | D166 | Confirmed | sound drivers | Speech playing across midnight leaves the DOS date, and the PC's own clock, a day behind | none yet |
 | Q7 | Confirmed | VGAME | Zoomed views use the frustum limit instead of object distance for detail and far clipping | `--fix Q7` |
-| Q11 | Retired (1 Nov 2026): not a defect | VGAME | Model range checks keep the low word of 32-bit offsets; the original relies on it for the two jets parked beside the Siconella tower | - (see Closed) |
+| Q11 | Retired (1 Nov 2026); replaced by D162 | VGAME | Model range checks keep the low word of 32-bit offsets. Our fix was built on a wrong constant and hid every other aircraft and missile; only the parachute (D162) shows the fault | - (see Closed) |
 | Q12 | Confirmed | VGAME | The cannon's ground test is called with no argument and reads a stale stack word instead of the unit hit | `--fix Q12` |
 | Q12b | Confirmed | VGAME | Projectile map marker size comes from saved SI instead of a fourth argument | `--fix Q12b` |
 | Q14 | Confirmed | VGAME | An overdue objective's "Time expired" is copied to a buffer that was already copied into the displayed line | `--fix Q14` |
@@ -1048,7 +1048,9 @@ negative after about 32 to 36 minutes and stays so for another 36.
 - **What happens.** Contact is found while drawing, when the eye is inside a solid model, and sets `[9F96]`. `42E5` ignores it when the view word has bit 80h,
   which every outside view has.
 - **Evidence.** Six mountain points in four theatre flights. Chase and slot views: contact flagged, no crash, 6 of 6. Rear cockpit view at the same points: crash, 6 of 6.
-- **Doubt.** In those views the eye is the camera, not the jet, so ignoring the contact was probably deliberate. Nothing checks the jet itself instead.
+- **Doubt.** In those views the eye is the camera, not the jet, so ignoring the camera's result was probably deliberate. Nothing checks the jet itself instead, and the owner does not believe that flying through mountains was intended (22 Dec).
+- **The game has the right test already.** `78FD` checks a map position and altitude against the nearest solid model (`1007`). Other aircraft use it to climb (`5E55`) and missiles to explode (`6CC6`); the player's jet never does.
+- **It agrees with the cockpit (22 Dec).** The jet was placed at 61,845 points in eight flights, half of them in or beside a mountain, in the front view. Both saw one 17,669 times and neither 43,948 times. Only the drawing saw one 210 times (mostly buildings the test skips, or edges), only the test 18 times. Script: `private/detection1222/recheck/mon4.c`.
 
 ### D126. The carrier catapult works in mid-air
 
@@ -1255,7 +1257,8 @@ negative after about 32 to 36 minutes and stays so for another 36.
 - **Evidence.** Parachute moved in `strike` and `cargo`, compared with the same picture without it. Right from 0.2 to 1.6 km. Gone from about 2.2 km (about 1 km while it is still rising). Back near 8, 16 and 24 km: at 516 map cells (8 km) it changed 472 pixels, over the gunsight.
 - **Not the supply drop.** The dropped crate (class 26h) uses the same model, number 11, but it is a separate object in the weapon slots, drawn much larger and only within 256 map cells (4 km), so it does not wrap. This object's position is set only by `72D8`, which runs only when an aircraft is shot down (`6FC2`, `A028`). It shoots upward, then sinks at a steady rate. That it stands for the pilot ejecting is inferred from this; no text in the game says so.
 - **In normal play.** The four recorded air kills were 15 to 31 km away, where the parachute was missing. One passed through the 24 km band and still showed nothing, because it was about 3,700 feet below the jet. A false one needs a kill near the jet's own height.
-- **Limit on a fix.** This is the low-word range test that Q11 "repaired" for every model. Q11 was retired because two parked jets depend on it. So a fix may only touch this one call (`9E43`).
+- **Limit on a fix.** This is the low-word range test that Q11 "repaired" for every model. **Corrected 22 Dec:** the two parked jets do not depend on it; our Q11 was built wrongly ([Q11](#q11-retired-far-model-positions-wrap-into-the-nearby-scene)). A fix must first correct the constant at `BB50`, or the parachute never appears.
+- **Only the parachute is affected (22 Dec).** Every model drawn through `BB0D` in twelve recorded flights was checked against its real distance: about 8,700 aircraft, shadows and missiles, none out of range, because their callers test the distance first. The parachute was out of range in all 1,139 drawings.
 - **Mac.** Same test (`CODE11:01880`) and same call (`CODE10:0087C`).
 
 ### D163. The two Rockeye bombs are swapped
@@ -1385,6 +1388,12 @@ exactly the wrap Q11 removed. Nothing else showed a wrong object because of the 
 them from objects that are wrongly placed, and there is no flight in which any object is. So the fix and its `check_q11` test are
 removed. A session log or command line that still names Q11 is accepted and ignored. The Macintosh release has the same code; the
 two parked aircraft are therefore likely original design or an accident the shipped game depends on. See the closed list below.
+
+**Correction, 22 Dec 2026: the explanation above is wrong.** The two jets are where they belong, 1.4 km from the player's jet, and do not need the wrap. The game keeps the
+north-south position as 100000h minus y (`3CC6`-`3CD2`), but `BB50`-`BB53` subtracts 1000000h. The low word is the same either way, so the original's 16-bit test never
+notices. Q11 compared all 32 bits and so found every object too far away. In twelve recorded flights its test rejects every other aircraft, shadow, missile and parachute,
+near or far. From 25 October to 1 November normal play showed none of them; the two jets were only the ones the owner noticed. Retiring it was right. The fault it aimed
+at is real, but only the parachute shows it ([D162](#d162-the-parachute-is-drawn-in-the-wrong-place)). Script: `private/detection1222/recheck/mon3.c`.
 
 #### Q12. The cannon's ground test reads a stale stack word
 
@@ -1768,7 +1777,7 @@ speculative game patch was added.
 | D10, mountain collision | MicroProse Macintosh 2.3.0 release notes, 22 July 1994, in the 2.3.1 update archive | The notes establish a Mac defect; no DOS equivalent is established. The static stack walk flags only five known C-runtime paths among 490 VGAME census entries; it cannot exclude stray writes. |
 | D35, fast-PC startup | [DOS Days troubleshooting](https://www.dosdays.co.uk/topics/Games/game_f117.php) | All 18 fresh probes reach START: three speeds, two engines, three sound choices. Intros are skipped with normal Enter inputs, so full movie playback on a real fast PC is not reproduced. |
 | D36, missing Roland engine | [DOS Days troubleshooting](https://www.dosdays.co.uk/topics/Games/game_f117.php) | All available MT-32 control ROMs produce engine audio in Munt, and their 128 PCM-table entries agree. Physical units and MT-100/CM-32L PCM ROMs remain untested. |
-| Q11, model range wrap | Code reading (25 Oct 2026), then GOG DOSBox on the owner's takeoff | **Retired as a fix** (1 Nov 2026): the wrap places two aircraft the original draws (R7); no wrong object was ever seen from it. Reopen only with a flight where the wrap draws something that should not be there. |
+| Q11, model range wrap | Code reading (25 Oct 2026), then GOG DOSBox on the owner's takeoff | **Retired as a fix** (1 Nov 2026): it hid aircraft the original draws (R7), in fact all of them (22 Dec). The one object the wrap misplaces is the parachute, D162. |
 
 ### Startup and stack checks
 
@@ -1864,7 +1873,7 @@ and 3.7 G clocks; `D:/f117-gate/fix-audit-20261101/`, `-20261101b/`):
 
 | Fix | Changes the flight | Judgement |
 |---|---|---|
-| Q11 | both | **Removed original content** (the two parked jets by the tower): retired, no longer a fix (R7) |
+| Q11 | both | **Removed original content** (every other aircraft and missile; the two parked jets by the tower were noticed): retired, no longer a fix (R7) |
 | D4 | both | Data patch that enables the secret-airstrip missions (new content by design) |
 | D1REAL | both | Timing option (the real-time simulation clock) |
 | D101 | the first | START's transfer tick erase (visible pixels in START, not the flight) |

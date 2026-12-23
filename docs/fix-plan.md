@@ -17,7 +17,7 @@ Every entry has the same six lines:
 | [Wave 1](#wave-1-combat-and-detection): combat and detection | 11, Q21 (also logged as D144) included | Fix all |
 | [Wave 2](#wave-2-flight-navigation-and-displays): flight, navigation, displays | 16 | Fix all |
 | [Wave 3](#wave-3-scoring-screens-start-up-and-sound): scoring, screens, start-up, sound | 14 | Fix all |
-| [Owner decisions](#owner-decisions) | 13 | 8 fix, 1 option, 4 leave |
+| [Owner decisions](#owner-decisions) | 13 | 9 fix, 1 option, 3 leave |
 
 D145 is left out: it cannot happen in play.
 
@@ -27,7 +27,7 @@ and changed the advice in questions 1 and 4. Scripts: `private/detection1222/rec
 **Could a patch explain them?** No. All four DOS releases, 473.01 to 473.04, have been compared. Every gameplay fault was there in the first one, and no combat, scoring or
 weapon number was ever changed. Only D138 differs: 473.02 fixed it, and the later START and END lost the fix again. Details: [other-versions.md](other-versions.md#dos-releases-47301-to-47304).
 
-**Changes difficulty:** D110, D112 and question 13 (on Elite) most; D111, D121, D123, D124, D131 and questions 1, 2, 3, 8 and 10 somewhat.
+**Changes difficulty:** D110, D112 and question 13 (on Elite) most; D111, D121, D123, D124, D131 and questions 1, 2, 3, 5, 8 and 10 somewhat.
 
 ## Rules for every fix
 
@@ -281,10 +281,10 @@ weapon number was ever changed. Only D138 differs: 473.02 fixed it, and the late
 
 - **Issue.** When you shoot down an aircraft, its parachute is drawn by a distance test that wraps every 8 km. A far-away one can appear large in front of you.
 - **Why.** Something 8 km away is not close by.
-- **How.** Use the full distance for this one object. Only the parachute's own call changes: other models use the same shortcut, and two parked jets depend on it, which is why Q11 was retired.
+- **How.** Use the full distance for this one object. The full north-south distance is wrong in the original by a fixed amount (one zero too many in a number), so it is corrected first. Without that the parachute would never be drawn, which is the mistake our old Q11 made with every aircraft and missile.
 - **Doubt.** None.
 - **Effect.** A distant parachute no longer looks close. Near ones look as before.
-- **Where.** VGAME `9E43`, `BB0D`.
+- **Where.** VGAME `9E43`, `BB0D`; the wrong number is at `BB50`-`BB53`, 1000000h where 100000h is meant.
 
 ## Wave 3: scoring, screens, start-up and sound
 
@@ -454,14 +454,14 @@ The original intent, or the effect on the game, is less clear here. Approval is 
 - **Effect.** The flight ends 2 seconds later, so you can read the message.
 - **Where.** VGAME `4240`-`4268`.
 
-### 5 (D125). Mountains do not count in outside views. Recommendation: leave
+### 5 (D125). You can fly through mountains in outside views. Recommendation: fix
 
-- **Issue.** A mountain is detected when the camera is inside it, and outside views ignore that. So in those views you can fly through mountains.
-- **Why.** If it counted, a chase camera clipping a hill would crash a jet that was flying safely.
-- **How.** If wanted: a new test on the jet's own position.
-- **Doubt.** Large. Ignoring mountains there looks deliberate: MicroProse worked on the same ground-contact flag in its last patch and left this as it was. The Mac counts them in every view.
-- **Effect.** If fixed: mountains would stop you in every view. It would be a new feature with a risk of false crashes.
-- **Where.** VGAME `42E5`.
+- **Issue.** The game notices a mountain only when the camera is inside it. In outside views the camera is not the jet, so the game ignores the result and checks nothing else. The jet passes through.
+- **Why.** You crash into the same mountain from the cockpit, and the game stops missiles and warns other aircraft there. The owner doubts that it was intended (22 Dec), and the evidence agrees: skipping the camera's result was deliberate, letting the jet through was not.
+- **How.** In outside views, ask the game's own test for other aircraft and missiles, which uses a position instead of the camera, about your jet. The rest stays as in the cockpit: a crash, or a 500-foot lift in the easier flight mode. The cockpit views are not touched.
+- **Doubt.** Little. That test skips a few buildings, so a handful of objects would still let you through. At 61,845 test positions it agreed with the cockpit 99.6% of the time; it saw a mountain the cockpit did not 18 times, all at the edge of one.
+- **Effect.** Mountains stop you in every view. A chase camera clipping a hill cannot crash you, because only the jet's position counts.
+- **Where.** VGAME `42E5`; the game's test `78FD`, used at `5E55` and `6CC6`. `[C6B2]` is saved and put back.
 
 ### 6 (D148, D157). The Purple Heart page can be skipped. Recommendation: fix
 
@@ -552,6 +552,6 @@ The remaining "probably" and "too small to matter" items in the two audits stay 
 ## Order and cost
 
 1. Q21 alone, because it corrects a fix that ships today.
-2. Waves 1, 2 and 3, with approved owner decisions joining the wave they belong to: 1, 2, 8, 10 and 13 in wave 1; 3 and 4 in wave 2; 6 in wave 3; SA-14 last.
+2. Waves 1, 2 and 3, with approved owner decisions joining the wave they belong to: 1, 2, 8, 10 and 13 in wave 1; 3, 4 and 5 in wave 2; 6 in wave 3; SA-14 last.
 3. Each wave ends with regenerated code, the full gate and a test build. The owner should fly wave 1, because it changes difficulty most.
 4. A release follows only when the owner asks.

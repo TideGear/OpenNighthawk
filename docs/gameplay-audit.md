@@ -60,7 +60,7 @@ All 39 fixes on by default were compared with D110 to D166. No fix sits on the s
 | Existing fix | New bug | Relation |
 |---|---|---|
 | Q21 | D144 | Same fault. Q21's own fix is wrong and needs correcting |
-| Q11 (retired) | D162 | Same cause. Only a narrow fix is safe |
+| Q11 (retired) | D162 | Same cause. Q11 was built on a wrong constant and hid every aircraft and missile; only the parachute needs the fix |
 | D1SLOT | D122, D110 | Makes D122 worse: launchers refire at once after each cancelled missile |
 | D1REAL | D111, D127, D129 | S is always 15: D111 comes after 36 minutes, stalls are at their harshest, and the wait after parking is always missing |
 | D12 | D147 | Fixes the best score, not the medal |

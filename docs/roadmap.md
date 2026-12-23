@@ -778,7 +778,7 @@ Each is fixed; the named regressions keep the failing seed or case.
 | [D12](bugs.md#d12-ends-hidden-rating-tally-mixes-signed-and-unsigned) | Signed rating tally |
 | [D34](bugs.md#d34-the-destroyed-object-table-has-no-end) | Bound destroyed-object table |
 | [Q7](bugs.md#q7-zoomed-view-distance-uses-the-view-limit) | Zoomed-view range |
-| [Q11](bugs.md#q11-retired-far-model-positions-wrap-into-the-nearby-scene) | Full-width model-range cull (retired: the original draws two parked aircraft through the wrap) |
+| [Q11](bugs.md#q11-retired-far-model-positions-wrap-into-the-nearby-scene) | Full-width model-range cull (retired: it hid every other aircraft and missile; see the correction in bugs.md) |
 | [Q12](bugs.md#q12-the-cannons-ground-test-reads-a-stale-stack-word) | Pass the cannon ground-test unit |
 | [Q14](bugs.md#q14-an-overdue-objective-never-shows-time-expired) | Overdue objective text |
 | [Q15](bugs.md#q15-adlib-noise-take-over-reads-the-wrong-generators-count) | AdLib noise take-over count |
