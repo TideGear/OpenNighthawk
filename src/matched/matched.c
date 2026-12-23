@@ -6488,8 +6488,18 @@ static int axis_normalise(machine_t *m, const axis_variant *v)
 }
 static const axis_variant START_AXIS = { 0x69AA, 0x6992, 0x6982, 0x698A, 0x699A, 0x69A2, 0x69B2, 0x84E4, 0x8507, 0 };
 static const axis_variant END_AXIS = { 0x23EC, 0x23D4, 0x23C4, 0x23CC, 0x23DC, 0x23E4, 0x23F4, 0x4450, 0x447B, 1 };
-static int start_axis_normalise(machine_t *m) { return axis_normalise(m, &START_AXIS); }
-static int end_axis_normalise(machine_t *m) { return axis_normalise(m, &END_AXIS); }
+static int start_axis_normalise(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (fix_inside(c, 0x84B2, 0x851A)) return 0;
+    return axis_normalise(m, &START_AXIS);
+}
+static int end_axis_normalise(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (fix_inside(c, 0x441E, 0x448E)) return 0;
+    return axis_normalise(m, &END_AXIS);
+}
 
 /* END 0x00EF3, time_string(t, buffer): the debriefing's clock text, t in
  * 2-second units as in START's, first moved on by (([71F0] + [7202]) & 0Fh)
@@ -6731,6 +6741,7 @@ out:
 static int end_awards(machine_t *m)
 {
     cpu_t *c = &m->cpu;
+    if (fix_inside(c, 0x2477, 0x26A9)) return 0;
     if (!room(c, 110)) return 0;                                  /* the longest path */
     unsigned n = 0;
 #define LES(reg, at) do { c->r[reg] = ds_get(c, (at)); c->seg[S_ES] = ds_get(c, (uint16_t)((at) + 2)); n++; } while (0)
@@ -16655,6 +16666,7 @@ static int vgame_detect_evaluate(machine_t *m)
 static int vgame_scene_hit_lookup(machine_t *m)
 {
     cpu_t *c = &m->cpu;
+    if (fix_inside(c, 0xB851, 0xB905)) return 0;
     if (!room(c, 11)) return 0;
     x86_enter(c, 2, 0);
     c->r[R_AX] = FRAME(6);
@@ -17646,6 +17658,7 @@ announce:
 static int vgame_target_damage(machine_t *m)
 {
     cpu_t *c = &m->cpu;
+    if (fix_inside(c, 0x73C9, 0x7594)) return 0;
     if (!room(c, 6)) return 0;
     x86_enter(c, 0x0C, 0);
     cpu_push16(c, c->r[R_DI]);
@@ -29888,6 +29901,7 @@ out_ret:
 static int vgame_map_walk(machine_t *m)
 {
     cpu_t *c = &m->cpu;
+    if (fix_inside(c, 0x11FF, 0x1360)) return 0;
     if (!room(c, 10)) return 0;
     x86_enter(c, 0x14, 0);
     set_r8(c, R_CL, VG3_FRAME(8) & 0xFF);
@@ -42127,6 +42141,7 @@ done:
 static int end_debrief_narrative(machine_t *m)
 {
     cpu_t *c = &m->cpu;
+    if (fix_inside(c, 0x2BED, 0x3021)) return 0;
     enum { OBJECTIVES=-0x182, GROUND=-0x180, SCORE=-0x17E, AIR=-0x17C,
            TEMP=-0x17A, UNAUTHORISED=-0x118, PARAGRAPH=-0x116, TEXT=-0x16 };
 #define DN_ADDR(o_) ((uint16_t)(c->r[R_BP]+(o_)))
@@ -49876,6 +49891,7 @@ leave:
 static int end_wait_answer(machine_t *m)
 {
     cpu_t *c=&m->cpu;
+    if (fix_inside(c, 0x2093, 0x2200)) return 0;
     enum { TIMEOUT=4, ANSWER=-2, KEY=-6, KEYHIGH=-5 };
 #define PB(n_,at_) do { SM4_NEED((n_),(at_));c->icount+=(n_); } while(0)
 #define PP(v_) cpu_push16(c,(uint16_t)(v_))
@@ -51908,6 +51924,7 @@ room_for_it:
 static int mps_logo_play_intro(machine_t *m)
 {
     cpu_t *c=&m->cpu;
+    if (fix_inside(c, 0x0073, 0x0335)) return 0;
     enum { RESULT=-0x318, HEIGHT=-0x316, WIDTH=-0x314, SCREEN_OFF=-0x312,
            SCREEN_SEG=-0x310, FRAME=-0x30E, DEADLINE_LO=-0x30C,
            DEADLINE_HI=-0x30A, PALETTE=-0x308, MUSIC_CHAR=-8,
@@ -62338,6 +62355,7 @@ static int end_debrief_score_step(machine_t *m) { return end_debrief_score_resum
 static int end_promotion_announce(machine_t *m)
 {
     cpu_t *c = &m->cpu;
+    if (fix_inside(c, 0x2A02, 0x2AFA)) return 0;
     enum { BUILT = -0x104, MSG = -0x102, BUF = -0x100 };
 #define PAB(n_,at_) do { SM4_NEED((n_),(at_)); c->icount += (n_); } while(0)
 #define PACMP8(a_,b_) alu_op(c,7,(a_),(b_),0)
@@ -66199,6 +66217,7 @@ rate:
 static int end_run_awards_pages(machine_t *m)
 {
     cpu_t *c=&m->cpu;
+    if (fix_inside(c, 0x2266, 0x22EA)) return 0;
 #define AX c->r[R_AX]
 #define BX c->r[R_BX]
 #define XB(n_,at_) do { SM4_NEED((n_),(at_));c->icount+=(n_); } while(0)
@@ -66835,6 +66854,7 @@ static int end_debrief_log_score(machine_t *m)
     set_r8(c,R_BL,(uint8_t)x86_shift(c,5,get_r8(c,R_BL),get_r8(c,R_CL),0)); \
     set_r8(c,R_BH,(uint8_t)alu_op(c,5,get_r8(c,R_BH),get_r8(c,R_BH),0)); \
     TEST(ds_get8(c,(uint16_t)(BX+SI+0x55EA)),3,0);} while(0)
+    if (fix_inside(c, 0x3022, 0x34EA)) return 0;
     if(!room(c,21))return 0;
     XB(21,0x3021);frame_open(c,0x0E);x86_push_reg(c,R_SI);
     set_r8(c,R_AL,(uint8_t)alu_op(c,5,get_r8(c,R_AL),get_r8(c,R_AL),0));
@@ -67383,6 +67403,7 @@ static int start_load_picture_for_page(machine_t *m)
 static int end_wait_ticks_with_callback(machine_t *m)
 {
     cpu_t *c=&m->cpu;
+    if (fix_inside(c, 0x1709, 0x1755)) return 0;
 #define WB(n_,at_) do { SM4_NEED((n_),(at_));c->icount+=(n_); } while(0)
 #define WC(target_,ret_) do { const uint64_t until_=m->run_until; \
     if(m->run_until>c->stop_at)m->run_until=c->stop_at; \
@@ -67435,6 +67456,7 @@ l_done:
 static int start_wait_ticks_with_callback(machine_t *m)
 {
     cpu_t *c=&m->cpu;
+    if (fix_inside(c, 0x31AE, 0x31FA)) return 0;
 #define WB(n_,at_) do { SM4_NEED((n_),(at_));c->icount+=(n_); } while(0)
 #define WC(target_,ret_) do { const uint64_t until_=m->run_until; \
     if(m->run_until>c->stop_at)m->run_until=c->stop_at; \
@@ -79757,6 +79779,7 @@ octal_radix:
 static int start_quiz_draw_screen(machine_t *m)
 {
     cpu_t *c=&m->cpu;
+    if (fix_inside(c, 0x0694, 0x06A7)) return 0;
     enum { DECOY1=-0x12, DECOY2=-0x14, POSX=-0x16, POSY=-0x18, ROW=-0x1A, CELL=-0x1C, NAME=-0x1E,
            ANSWER=0xB282, ROWS=0xB270, NAMES=0x936A, LEFT=0xDC1C, MODE=0xDC24, STRING=0xDC18 };
 #define WB(n_,at_) do { SM4_NEED((n_),(at_));c->icount+=(n_); } while(0)
@@ -90333,6 +90356,7 @@ static int rsound_117_send_program_change(machine_t *m)
 static int rsound_117_flush_pending_notes(machine_t *m)
 {
     cpu_t *c = &m->cpu;
+    if (fix_inside(c, 0x03D7, 0x0444)) return 0;
     enum { CHANNEL = 0x23A0, QUEUES = 0x23A2, STATUS_NOW = 0x130D, STATUS_SENT = 0x130C, WRITER = 0x0C7C };
 #define XB(n, at) do { SM4_NEED((n), (at)); c->icount += (n); } while (0)
 #define XRUN(call_) do { const uint64_t until_ = m->run_until; \

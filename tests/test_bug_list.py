@@ -60,7 +60,8 @@ for fix, program, seg, ip in hooks:
     if not any(re.search(rf"(?<![0-9a-f]){f}(?![0-9a-f])", text) for f in forms):
         errors.append(f"fix {fix} hooks {program} {seg:04X}:{ip:04X}, which the page never mentions")
 
-on = len(fixes) - ("QUIZ" in fixes)
+options = re.findall(r'"(\w+)"', re.search(r"static int is_option.*", source)[0])       # off unless named
+on = len(fixes) - len(set(options) & set(fixes))
 count = re.search(r"^(\d+) fixes \((\d+) registered", bugs, re.M)
 if not count or (int(count[1]), int(count[2])) != (on, len(fixes)):
     errors.append(f"the page should say {on} fixes ({len(fixes)} registered")

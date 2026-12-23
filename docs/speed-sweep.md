@@ -14,7 +14,7 @@ conclusion and where the evidence is. Private evidence lives under
   compressed updates/s
   ([production candidate](#production-fifteen-step-candidate-accepted-18-october),
   [broader validation](#fifteen-step-play-mode-validation)). Normal play enables every
-  fix, D1REAL and D1PROX included (owner, 17 October; eighty-six now, Q11 retired on 1 November). With
+  fix, D1REAL and D1PROX included (owner, 17 October; 101 now, Q11 retired on 1 November). With
   D1REAL the world clock runs at real time while the emulated CPU keeps up:
   60 MIPS does in every validated scene; 40 falls behind in North Cape's
   compressed flight.
@@ -653,7 +653,7 @@ undocumented historical fixed target or equate virtual MIPS with a period
 CPU. They ran before the default changed, with no runtime change, and with
 the fifteen fixes normal play had then (D1, D1TTL, D1SLOT, D1PROX, D1REAL,
 D1ACCEL, D2, D3, D4, D5, D6, D8, D11, D12, D34); the nineteen added on 25
-October, which brought normal play to thirty-four ([bugs.md](bugs.md); eighty-six now, Q11 retired on 1 November), were
+October, which brought normal play to thirty-four ([bugs.md](bugs.md); 101 now, Q11 retired on 1 November), were
 not part of them. The previous eight/20 mode stays available
 (`--sim-hz 8 --ips 20000000`); reference runners and legacy recordings keep
 their own defaults. 15/40 is not used: its undamaged compressed North Cape

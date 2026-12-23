@@ -73,10 +73,10 @@ static unsigned q16(const uint8_t *file, size_t len)
     /* A record at DS:DATA: step bytes at +2 (volume) and +3 (pan), fields at +0Ch and +0Eh. */
     const struct { uint8_t field; int8_t step; } cases[] = {
         {0x40, 5}, {0x40, -5}, {0x7C, 8}, {0x7F, 1}, {0x03, -8}, {0x00, -1}, {0x7F, 0}, {0x00, 0}, {0x7E, 1}, {0x01, -1} };
-    for (int pan = 0; pan < 2; pan++) for (unsigned k = 0; k < sizeof cases / sizeof cases[0]; k++) for (int on = 0; on < 2; on++) {
-        const uint16_t site = pan ? 0x039D : 0x0348, next = pan ? 0x03A6 : 0x0351;
-        const uint16_t step_at = DATA + (pan ? 3 : 2), field_at = DATA + (pan ? 0x0E : 0x0C);
-        stage("RSOUND.117", file, len, 0x023E, site, "Q16", on);
+    for (int pan = 0; pan < 3; pan++) for (unsigned k = 0; k < sizeof cases / sizeof cases[0]; k++) for (int on = 0; on < 2; on++) {
+        const uint16_t site = pan == 2 ? 0x036E : pan ? 0x039D : 0x0348, next = (uint16_t)(site + 9);
+        const uint16_t step_at = DATA + (pan == 2 ? 1 : pan ? 3 : 2), field_at = DATA + (pan == 2 ? 0x0D : pan ? 0x0E : 0x0C);
+        stage("RSOUND.117", file, len, 0x023E, site, pan == 2 ? "D152" : "Q16", on);     /* 2: the pitch bend */
         m.cpu.r[R_BX] = DATA; m.cpu.r[R_AX] = 0x5500;
         put8(step_at, (uint8_t)cases[k].step); put8(field_at, cases[k].field);
         const unsigned want_clock = 3;
@@ -95,6 +95,79 @@ static unsigned q16(const uint8_t *file, size_t len)
     return checks;
 }
 
+/* D153. A chord of n notes on one channel, then the routine that ends the channel's notes. The bytes for the MT-32 are
+ * taken where the driver hands them to its writer (0x0C7C). */
+static uint8_t sent[256]; static unsigned nsent;
+static void to(uint16_t stop)
+{
+    for (int n = 0; m.cpu.ip != stop && n < 20000; n++) {
+        if (m.cpu.ip == 0x0C7C) { if (nsent < sizeof sent) sent[nsent++] = get_r8(&m.cpu, R_BL); m.cpu.ip = cpu_pop16(&m.cpu); }
+        else step();
+    }
+    CHECK(m.cpu.ip == stop);
+}
+static unsigned d153(const uint8_t *file, size_t len)
+{
+    unsigned checks = 0;
+    enum { SCRIPT = 0xE100, FRAME = 0xF100, QUEUE = 0x23A2 };
+    for (int n = 1; n <= 8; n++) for (int channel = 1; channel < 9; channel += 7) for (int on = 0; on < 2; on++) {
+        stage("RSOUND.117", file, len, 0x023E, 0x019A, "D153", on);
+        for (int i = 0; i < 64; i++) put8((uint16_t)(QUEUE + i), 0xFF);
+        const uint16_t mine = (uint16_t)(QUEUE + 4 * channel);
+        put8((uint16_t)(mine + 4), 90); put8((uint16_t)(mine + 5), 91);                 /* the next channel is playing */
+        put8(0x23A0, (uint8_t)channel); put8(DATA + 6, 64); put8(DATA + 7, 2);
+        put8(SCRIPT + 1, (uint8_t)n); for (int i = 0; i < n; i++) put8((uint16_t)(SCRIPT + 2 + i), (uint8_t)(40 + 3 * i));
+        put8((uint16_t)(SCRIPT + 2 + n), 30);
+        m.cpu.r[R_BP] = FRAME; m.cpu.r[R_SI] = SCRIPT; m.cpu.r[R_BX] = DATA;
+        put8(FRAME + 4, DATA & 0xFF); put8(FRAME + 5, DATA >> 8);
+        nsent = 0; to(0x02BC);
+        int down[128] = {0}; unsigned at = 0;
+        if (sent[0] == (0x90 | channel)) at = 1;                                        /* the status byte once */
+        CHECK(nsent == at + 2u * (unsigned)n);
+        for (; at + 1 < nsent; at += 2) down[sent[at] & 127] += sent[at + 1] ? 1 : -1;
+        const int spilt = n > 4 && !on;
+        CHECK((get8((uint16_t)(mine + 4)) == 90) == !spilt && (get8((uint16_t)(mine + 5)) == 91) == !(n > 5 && !on));
+        m.cpu.r[R_SP] = 0xF000 - 2; put8(0xEFFE, 0x00); put8(0xEFFF, 0xFF); m.cpu.ip = 0x03D6; m.cpu.stop_at = m.cpu.icount + 100000;
+        nsent = 0; to(0xFF00);
+        at = nsent && sent[0] == (0x90 | channel);
+        for (; at + 1 < nsent; at += 2) down[sent[at] & 127] += sent[at + 1] ? 1 : -1;
+        int hanging = 0; for (int i = 0; i < 128; i++) { CHECK(down[i] >= 0); hanging += down[i]; }
+        CHECK(hanging == (spilt ? n - 4 : 0));
+        CHECK((get8((uint16_t)(mine + 4)) == 90) == !spilt);
+        m.cpu.r[R_SP] = 0xF000 - 2; put8(0xEFFE, 0x00); put8(0xEFFF, 0xFF); m.cpu.ip = 0x03D6; nsent = 0; to(0xFF00);
+        CHECK(!nsent);                                                                  /* ended once */
+        checks++;
+    }
+    return checks;
+}
+
+/* D154. The two explosions with four variations: BX as the dispatcher leaves it, twice the sound's number. */
+static unsigned d154(const uint8_t *file, size_t len)
+{
+    unsigned checks = 0;
+    for (int large = 0; large < 2; large++) for (int on = 0; on < 2; on++) {
+        const uint16_t site = large ? 0x0876 : 0x085F, table = large ? 0x086E : 0x0857, next = large ? 0x05DC : 0x05E3;
+        unsigned seen[4] = {0}; uint16_t random = 0;
+        for (int i = 0; i < 400; i++) {
+            stage("ASOUND.117", file, len, 0x01B6, site, "D154", on);
+            m.cpu.r[R_BX] = (uint16_t)(large ? 10 : 8);
+            put8(0x17E4, (uint8_t)random); put8(0x17E5, (uint8_t)(random >> 8));
+            for (int n = 0; m.cpu.ip != next && n < 20; n++) step();
+            CHECK(m.cpu.ip == next);
+            int which = -1;
+            for (int v = 0; v < 4; v++) if (m.cpu.r[R_CX] == seg_read16(&m.cpu, m.cpu.seg[S_CS], (uint16_t)(table + 2 * v))) which = v;
+            CHECK(which >= 0); if (which >= 0) seen[which]++;
+            uint16_t want = (uint16_t)(random + 0x9248); want = (uint16_t)(want >> 3 | want << 13);
+            random = (uint16_t)(get8(0x17E4) | get8(0x17E5) << 8);
+            CHECK(random == (on ? want : 0));
+            checks++;
+        }
+        const unsigned most = seen[0] > seen[1] ? seen[0] : seen[1], more = seen[2] > seen[3] ? seen[2] : seen[3];
+        if (on) CHECK(seen[0] > 40 && seen[1] > 40 && seen[2] > 40 && seen[3] > 40); else CHECK((most > more ? most : more) == 400);
+    }
+    return checks;
+}
+
 int main(int argc, char **argv)
 {
     if (argc != 3) { fprintf(stderr, "usage: check_drivers ASOUND.117 RSOUND.117\n"); return 2; }
@@ -103,8 +176,8 @@ int main(int argc, char **argv)
     m.mem = calloc(1, MEM_SIZE);
     if (!a || !r || !m.mem) return 2;
     cpu_init(&m.cpu, m.mem); recomp_init(&m);
-    const unsigned n15 = q15(a, alen), n16 = q16(r, rlen);
+    const unsigned n15 = q15(a, alen), n16 = q16(r, rlen), n153 = d153(r, rlen), n154 = d154(a, alen);
     recomp_shutdown(&m); free(m.mem); free(a); free(r);
-    printf("Q15: %u staged runs; Q16: %u staged runs; both states; %d failures\n", n15, n16, failures);
+    printf("Q15: %u staged runs; Q16 and D152: %u; D153: %u; D154: %u; both states; %d failures\n", n15, n16, n153, n154, failures);
     return failures ? 1 : 0;
 }

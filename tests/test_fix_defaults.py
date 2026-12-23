@@ -15,9 +15,10 @@ import unittest
 
 REPAIRS = {"D110", "D110T", "D111", "D112", "D113", "D114", "D115", "D116", "D117", "D118", "D119", "D120", "D121", "D122", "D123", "D124", "D125", "D126", "D127", "D128", "D129", "D130", "D131",
            "D132", "D133", "D141", "D142", "D143", "D146", "D155", "D158", "D159", "D162", "D163", "D167", "D168", "D169", "D169N", "D170", "D172", "D173", "D174", "D175", "D176", "D177", "D177R", "D178",
+           "D134", "D135", "D136", "D137", "D138", "D140", "D147", "D148", "D150", "D151", "D152", "D153", "D156", "D157", "D165",
            "D1", "D1TTL", "D1SLOT", "D1ACCEL", "D2", "D3", "D4", "D5", "D8", "D11", "D12", "D34", "Q7", "Q12", "Q14", "Q15", "Q16", "Q17", "Q18", "Q19", "Q20", "Q13a", "Q21", "Q22", "Q4", "Q13b", "D18", "Q23", "D101", "D104", "D105", "D106", "D107", "D108", "D109", "Q12b", "SEA"}
 OPTIONS = {"D1REAL", "D1PROX"}
-EXPLICIT = {"QUIZ"}
+EXPLICIT = {"QUIZ", "D154"}      # off unless named; D154 until the owner has heard its recording
 APP = RUNNER = None
 
 
@@ -124,6 +125,7 @@ class DefaultsTests(unittest.TestCase):
         self.assertNotIn("QUIZ", enabled(APP, ["--fix", "all"], app=True))      # `all` is the repairs and options, not the quiz
         self.assertEqual(enabled(APP, ["--fix", "none", "--fix", "QUIZ"], app=True), {"QUIZ"})
         self.assertEqual(enabled(RUNNER, ["--fix", "QUIZ"]), {"QUIZ"})
+        self.assertNotIn("D154", enabled(APP, [], app=True)); self.assertEqual(enabled(RUNNER, ["--fix", "D154"]), {"D154"})
         self.assertEqual(enabled(APP, ["--fix", "QUIZ", "--fix", "all"], app=True), REPAIRS | OPTIONS | {"QUIZ"})
 
     def test_retired_d6_is_inert_in_old_commands_and_configs(self):

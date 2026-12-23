@@ -9,7 +9,7 @@ recompiled code is the original's machine code translated instruction for
 instruction, so it does what the original did, defects included. That is
 what 1:1 parity means. Fixes are switchable patches layered on top (see
 [How a fix attaches](#how-a-fix-attaches)). The app's normal play enables all
-86 fixes (87 registered including the `QUIZ` option, Q11 and D6 retired), including the D1REAL timing and D1PROX
+101 fixes (103 registered including the `QUIZ` option, Q11 and D6 retired), including the D1REAL timing and D1PROX
 balance choices (owner's decision, 17 October 2026). In the app,
 `--fixes original` turns them all off and `--fixes recommended` restores the
 set; `--fix none` clears it and a following `--fix ID` selects a subset;
@@ -105,30 +105,30 @@ in the entry. Smaller findings that never got a number are in the plan's [Left a
 | [D131](#d131-aircraft-can-head-for-a-site-that-does-not-exist) | Confirmed | VGAME | Computer-flown aircraft can pick an empty entry past the end of the site table and head for the map corner | `--fix D131` |
 | [D132](#d132-the-fuel-projection-is-too-hopeful) | Confirmed | VGAME | The fuel projection on the navigation display leaves out part of the burn, so it is too hopeful below full throttle | `--fix D132` |
 | [D133](#d133-laser-guided-bombs-stay-locked-on-targets-behind-the-jet) | Confirmed (staged) | VGAME | A laser-guided bomb keeps its lock when the target is beside or behind the jet | `--fix D133` |
-| [D134](#d134-destroyed-buildings-mark-their-copies) | Confirmed (staged) | VGAME | After a building is destroyed, copies of it elsewhere on the map are mis-tallied when destroyed, and the count goes into an aircraft record | planned: wave 3 |
-| [D135](#d135-the-logo-hangs-at-half-past-the-hour) | Confirmed | MPS_LOGO | The game hangs in the MicroProse logo if it is started seconds before about half past any hour | planned: wave 3 |
-| [D136](#d136-shift-can-leave-the-keyboard-stick-stuck) | Confirmed | VGAME | Releasing a keypad arrow while Shift is down leaves the stick held over | planned: wave 3 |
-| [D137](#d137-the-world-screen-saves-the-old-choices) | Confirmed | START | The world screen saves the roster without the theatre, tension and mission type just chosen | planned: wave 3 |
-| [D138](#d138-a-joystick-that-stops-answering-kills-start) | Confirmed (staged) | START, END | A joystick that stops answering ends START or END with a divide error | planned: wave 3 |
+| [D134](#d134-destroyed-buildings-mark-their-copies) | Confirmed (staged) | VGAME | After a building is destroyed, copies of it elsewhere on the map are mis-tallied when destroyed, and the count goes into an aircraft record | `--fix D134` |
+| [D135](#d135-the-logo-hangs-at-half-past-the-hour) | Confirmed | MPS_LOGO | The game hangs in the MicroProse logo if it is started seconds before about half past any hour | `--fix D135` |
+| [D136](#d136-shift-can-leave-the-keyboard-stick-stuck) | Confirmed | VGAME | Releasing a keypad arrow while Shift is down leaves the stick held over | `--fix D136` |
+| [D137](#d137-the-world-screen-saves-the-old-choices) | Confirmed | START | The world screen saves the roster without the theatre, tension and mission type just chosen | `--fix D137` |
+| [D138](#d138-a-joystick-that-stops-answering-kills-start) | Confirmed (staged) | START, END | A joystick that stops answering ends START or END with a divide error | `--fix D138` |
 | [D139](#d139-start-and-end-crash-on-monochrome-vga) | Confirmed (staged) | START, END | START and END crash at the first palette change when the VGA BIOS has grey-scale summing on | left alone |
-| [D140](#d140-unauthorised-ground-targets-go-unreported) | Confirmed (staged) | END | In a cold war, destroying an unauthorised ground target costs points but the debriefing never mentions it | planned: wave 3 |
+| [D140](#d140-unauthorised-ground-targets-go-unreported) | Confirmed (staged) | END | In a cold war, destroying an unauthorised ground target costs points but the debriefing never mentions it | `--fix D140` |
 | [D141](#d141-parked-jets-can-stand-at-the-wrong-height) | Confirmed | VGAME | Computer-flown jets on the ground can stand 128 feet above the runway | `--fix D141` |
 | [D142](#d142-closing-the-throttle-stops-a-fuel-leak) | Confirmed (staged) | VGAME | Closing the throttle stops a fuel leak | `--fix D142` |
 | [D143](#d143-the-fuel-bar-is-full-when-fuel-is-nearly-gone) | Confirmed (staged) | VGAME | The fuel bar on the waypoint display is full when the jet is nearly out of fuel at low speed | `--fix D143` |
 | [D144](#d144-the-bomb-bracket-is-wrong-in-a-steep-bank) | Closed: same fault as Q21 | VGAME | The free-fall bomb bracket jumps to full width when the bank passes 45 degrees | `--fix Q21` |
 | [D145](#d145-secondary-target-can-name-the-wrong-thing) | Closed: cannot happen in play | VGAME | The target camera could caption a ground site "Secondary Target" when the secondary target is an aircraft | left alone |
 | [D146](#d146-the-supply-message-checks-the-wrong-thing) | Confirmed (staged) | VGAME | "Drop supplies now" looks only at the first weapon station and not at what it holds | `--fix D146` |
-| [D147](#d147-a-full-event-log-can-award-the-medal-of-honor) | Confirmed (staged) | VGAME, END | A flight long enough to fill the event log can end with a negative score that earns the Medal of Honor | planned: wave 3 |
-| [D148](#d148-a-points-medal-hides-the-purple-heart) | Confirmed (staged) | END | A Purple Heart is never announced when the flight also earns a medal for points | planned: wave 3 |
+| [D147](#d147-a-full-event-log-can-award-the-medal-of-honor) | Confirmed (staged) | VGAME, END | A flight long enough to fill the event log can end with a negative score that earns the Medal of Honor | `--fix D147` |
+| [D148](#d148-a-points-medal-hides-the-purple-heart) | Confirmed (staged) | END | A Purple Heart is never announced when the flight also earns a medal for points | `--fix D148` |
 | [D149](#d149-capture-does-not-stop-a-promotion-on-mission-99) | Confirmed (staged) | END | A pilot of the top regular rank who is captured on mission 99 is still promoted | left alone |
-| [D150](#d150-altq-then-n-garbles-the-debriefing) | Confirmed | END | Pressing Alt+Q and answering N in the debriefing makes later text print over old text | planned: wave 3 |
-| [D151](#d151-the-last-box-on-the-briefing-map-cannot-be-clicked) | Confirmed (staged) | START | The last target box on the briefing map ignores clicks | planned: wave 3 |
-| [D152](#d152-an-mt-32-sound-sends-invalid-pitch-bends) | Confirmed | RSOUND | One MT-32 sound sends pitch-bend bytes above the MIDI limit | planned: wave 3 |
-| [D153](#d153-the-mt-32-landing-music-leaves-notes-stuck) | Confirmed | RSOUND | The MT-32 music after a landing leaves notes sounding | planned: wave 3 |
-| [D154](#d154-adlib-explosions-always-sound-the-same) | Confirmed (code) | ASOUND | AdLib crash and explosion sounds never vary | planned: wave 3 |
+| [D150](#d150-altq-then-n-garbles-the-debriefing) | Confirmed | END | Pressing Alt+Q and answering N in the debriefing makes later text print over old text | `--fix D150` |
+| [D151](#d151-the-last-box-on-the-briefing-map-cannot-be-clicked) | Confirmed (staged) | START | The last target box on the briefing map ignores clicks | `--fix D151` |
+| [D152](#d152-an-mt-32-sound-sends-invalid-pitch-bends) | Confirmed | RSOUND | One MT-32 sound sends pitch-bend bytes above the MIDI limit | `--fix D152` |
+| [D153](#d153-the-mt-32-landing-music-leaves-notes-stuck) | Confirmed | RSOUND | The MT-32 music after a landing leaves notes sounding | `--fix D153` |
+| [D154](#d154-adlib-explosions-always-sound-the-same) | Confirmed (code) | ASOUND | AdLib crash and explosion sounds never vary | `--fix D154` (off until the owner has heard it) |
 | [D155](#d155-the-fourth-missile-has-no-camera-view) | Confirmed (staged) | VGAME | The fourth Maverick in flight gets no missile camera | `--fix D155` |
-| [D156](#d156-the-quiz-can-leave-out-the-right-answer) | Confirmed (staged) | START | The aircraft identification quiz can leave out the right answer | planned: wave 3 |
-| [D157](#d157-a-promotion-hides-the-purple-heart) | Confirmed (staged) | END | A Purple Heart is not announced when the same flight brings a promotion | planned: wave 3 |
+| [D156](#d156-the-quiz-can-leave-out-the-right-answer) | Confirmed (staged) | START | The aircraft identification quiz can leave out the right answer | `--fix D156` |
+| [D157](#d157-a-promotion-hides-the-purple-heart) | Confirmed (staged) | END | A Purple Heart is not announced when the same flight brings a promotion | `--fix D157` |
 | [D158](#d158-the-waypoint-clock-runs-past-midnight) | Confirmed (staged) | VGAME | The waypoint display shows times past 24:00 after midnight | `--fix D158` |
 | [D159](#d159-a-gun-hit-moves-the-designated-target) | Confirmed (staged) | VGAME | A cannon hit moves the marker of a designated unlisted building to whatever the shell hit | `--fix D159` |
 | [D160](#d160-a-missing-file-leaves-the-timer-hooked) | Confirmed (staged) | MPS_LOGO, START | A program that stops because a file is missing leaves the timer interrupt pointing into itself | left alone |
@@ -136,7 +136,7 @@ in the entry. Smaller findings that never got a number are in the plan's [Left a
 | [D162](#d162-the-parachute-is-drawn-in-the-wrong-place) | Confirmed (staged) | VGAME | A shot-down pilot's parachute vanishes past about 2 km and reappears near every 8 km as if very close | `--fix D162` |
 | [D163](#d163-the-two-rockeye-bombs-are-swapped) | Confirmed (staged) | VGAME, START | The two Rockeye bombs have each other's effectiveness ratings, so the plain one is stronger than the laser-guided one | `--fix D163` |
 | [D164](#d164-ctrlbreak-is-left-pointing-into-end) | Confirmed | END | Quitting from the debriefing leaves the Ctrl+Break interrupt pointing into memory END has given back | left alone |
-| [D165](#d165-the-briefing-and-debriefing-hang-at-midnight) | Confirmed | START, END | The briefing or debriefing hangs if a fade starts in the last fifth of a second before midnight | planned: wave 3 |
+| [D165](#d165-the-briefing-and-debriefing-hang-at-midnight) | Confirmed | START, END | The briefing or debriefing hangs if a fade starts in the last fifth of a second before midnight | `--fix D165` |
 | [D166](#d166-speech-across-midnight-loses-a-day) | Confirmed (staged) | sound drivers | Speech playing across midnight leaves the DOS date, and the PC's own clock, a day behind | left alone |
 | [D167](#d167-missiles-and-other-aircraft-miss-mountains) | Confirmed | VGAME | The mountain check for other aircraft and for missiles has blind spots; in Libya it sees no mountain at all | `--fix D167` |
 | [D168](#d168-missiles-that-guide-themselves-need-their-launcher) | Confirmed (staged) | VGAME | A missile that guides itself (heat-seekers, radar AA-10) stops homing beyond 8 km when its launcher loses you | `--fix D168` |
@@ -1284,7 +1284,7 @@ negative after about 32 to 36 minutes and stays so for another 36.
 - **What happens.** When an enemy aircraft is destroyed (`72D8`), its parachute is drawn by `9DE7`-`9E36` through `BB0D`. The range test there takes the absolute value of only the low 16 bits of a 32-bit distance, so far distances wrap round and pass as near ones.
 - **Evidence.** Parachute moved in `strike` and `cargo`, compared with the same picture without it. Right from 0.2 to 1.6 km. Gone from about 2.2 km (about 1 km while it is still rising). Back near 8, 16 and 24 km: at 516 map cells (8 km) it changed 472 pixels, over the gunsight.
 - **Not the supply drop.** The dropped crate (class 26h) uses the same model, number 11, but it is a separate object in the weapon slots, drawn much larger and only within 256 map cells (4 km), so it does not wrap. This object's position is set only by `72D8`, which runs only when an aircraft is shot down (`6FC2`, `A028`). It shoots upward, then sinks at a steady rate. That it stands for the pilot ejecting is inferred from this; no text in the game says so.
-- **In normal play.** The four recorded air kills were 15 to 31 km away, where the parachute was missing. One passed through the 24 km band and still showed nothing, because it was about 3,700 feet below the jet. A false one needs a kill near the jet's own height.
+- **In normal play.** The four recorded air kills were 15 to 31 km away, where the parachute was missing. One passed through the 24 km band and still showed nothing, because it was about 3,700 feet below the jet. To see one drawn too near, the kill must be close to the jet's own height.
 - **Limit on a fix.** This is the low-word range test that Q11 "repaired" for every model. **Corrected 22 Dec:** the two parked jets do not depend on it; our Q11 was built wrongly ([Q11](#q11-retired-far-model-positions-wrap-into-the-nearby-scene)). A fix must first correct the constant at `BB50`, or the parachute never appears.
 - **Only the parachute is affected (22 Dec).** Every model drawn through `BB0D` in twelve recorded flights was checked against its real distance: about 8,700 aircraft, shadows and missiles, none out of range, because their callers test the distance first. The parachute was out of range in all 1,139 drawings.
 - **Mac.** Same test (`CODE11:01880`) and same call (`CODE10:0087C`).
@@ -1497,10 +1497,33 @@ As for wave 1. Staged checks: `tests/check_wave2.c` (groups keys, autopilot, rou
 | D155 | `A81B`, `B449` | Slot 8 counts as the player's | displays; pictures |
 | D158 | `9319`, `9381` | The hour is taken from 24 | displays; pictures |
 | D162 | `9E41` | The distance is worked out in full (with the right constant), and a parachute out of range is not drawn | displays; pictures |
-| D167 | `78FD` | Answered by the same scene pass as D125, mountains only | in flight: 998 of 1,000 missiles placed inside a mountain explode, before 217; 0 of 1,000 in open air |
+| D167 | `78FD` | Answered by the same scene pass as D125, mountains only | in flight: of 1,000 missiles placed where the cockpit reports a mountain, 998 explode at once, before 217; 0 of 1,000 in open air. The other 2 are one place, met in two flights: the missile was 1 foot above the slope (the test's jet had sunk 10 feet into it) and exploded 0.8 s later, when it flew into the mountain |
 | D173 | `4109`, `41C0`, `42E5` | The deck holds only a jet at its height or above it the step before; below, the hull is solid in every view | flight; in flight |
 
 D125 and D167 cost about 1 ms of a game step (there are 15 a second), D125 in outside views only and D167 with twelve missiles in the air.
+
+### How wave 3 is fixed
+
+As for wave 1. Staged checks: `tests/check_wave3.c` (groups copies, roster, scoring, awards, screens, clocks, stick) and `tests/check_drivers.c` for the sound drivers, each with the fix off, which must show the fault, and on, in both engines. The rest was run in the original programs, off and on.
+
+| Fix | Where | What changes | Check |
+|---|---|---|---|
+| D134 | `74D0`, `B8E7`, `12AA` | A hit is counted, logged and recorded under the building's plain type; the satellite map keeps drawing the copies, and leaves out only the building that was destroyed | copies; in play a second copy, hit after the first, was logged as an aircraft (kind A7h) and the count went to `C18D`; with the fix it is logged as the building (27h) and counted at `C10D` |
+| D135 | MPS_LOGO `0006:0270` | The wait compares how much is left, so the change of sign and midnight do not matter. It takes the timer's own count: the logo reads the two low bytes one after the other, and a tick in between makes its reading 256 ticks too low for a moment | clocks; started 186 to 190.5 seconds before the half hour the logo hung in all 4 trials; with the fix the logo lasts 7.2 s in all 457 starts tried, on every tick of 14 seconds and of the last 11 seconds before the half hour (where the original hung in 146 of 201), and never hangs at midnight |
+| D136 | `1132:00BD` | A key's release counts with Shift down; its press still does not | stick; arrow let go with Shift down: the jet went on looping; with the fix the pitch stays where it was. Steering without Shift is unchanged |
+| D137 | START `5DFE` | Theatre, tension and mission type go into the pilots' table before it is saved | roster; after the world screen was left the file still held the old theatre, tension and mission type; with the fix it holds the new ones, and nothing else in the file differs |
+| D138 | START `84C7`; END `4433` | The reading is compared unsigned, as in 473.02: full deflection | stick; unplugged in the menus: START went straight to the flight, END stopped; with the fix both go on |
+| D140 | END `324C` | A target that costs points is counted | scoring; one such hit in peacetime: unauthorised count 0, with the fix 1. The rating is the same, and at war nothing changes |
+| D147 | END `0428`, `2BFC` | A negative rating for the whole flight is 0 | scoring; three such hits and no entry for the end: rating -24, best rating 65512 and the Medal of Honor; with the fix rating 0, best 405, no medal. With the end entry nothing changes |
+| D148 | END `2583`, `22DD` | The Purple Heart's page comes first, then the other awards' | awards; wounds and 400 points: only the points medal's page; with the fix the Purple Heart's page, then the medal's |
+| D157 | END `2AF1` | A promotion no longer clears the Purple Heart's award | awards; wounds and a promotion: no Purple Heart page; with the fix it follows the promotion's. Wounds, promotion and medal together show all three |
+| D150 | END `2197`, `219A` | The report's background page is kept during the question and put back | screens; Alt+Q and N on a medal's page: the next text printed over the old; with the fix the page is the same, dot for dot, as without the question |
+| D151 | START `0FFC` | The search includes the last box | screens; a click in box 35 did nothing; with the fix it switches like box 34 |
+| D156 | START `06A4` | After a name is left out, the next is tested again | screens (all 380 pairs); with names 13 and 14 left out the Il-76 was missing; with the fix it is there |
+| D165 | START `31DD`; END `1738` | The wait ends when what is left is not 1 to 4 ticks | clocks; the clock at 1800ACh or 1800AFh during a fade: both programs hung; with the fix they go on. At 1800ABh nothing changes |
+| D152 | RSOUND `023E:036E` | The bend's modulator stays within 0 to 7Fh, as Q16 does for two others | drivers; sound 11: 2 of 17 bends held a byte above 7Fh; with the fix none |
+| D153 | RSOUND `023E:01CC`, `01EF`, `043F`, `0420` | A chord's fifth note and on are remembered outside the driver and ended with the rest | drivers; tune 39 left three notes down for 24 to 30 seconds; with the fix none. Tune 37 is unchanged byte for byte |
+| D154 | ASOUND `01B6:085F`, `0876` | The variation comes from the driver's own random numbers, as for its other varied sounds. Off by default until the owner has heard the recording | drivers; six explosions of each kind: always one instrument setting; with the fix two or three |
 
 ### D36. Later MT-32s play no engine sound (reported)
 

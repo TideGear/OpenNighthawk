@@ -26,6 +26,7 @@
 #define ISOUND_47304 0x10F8563448FCD578ULL
 #define END_47304   0xFA7167EE4E377EC1ULL
 #define SETUP_47304 0xEDD5021CF28E7FC4ULL
+#define MPS_LOGO_47304 0x02B05A7CAB0B4197ULL
 
 /* D5. VGAME's impact gate at 0x06D1C admits weapon types 1Eh, 1Dh and 1Ch;
  * anything else reaches the jmp at 0x6D2E to the skip at 0x6EBB. A supply
@@ -1912,6 +1913,264 @@ static int fix_d173_contact(machine_t *m)        /* 0x42E5: contact; an outside 
     return go_on_at(c, 0x42EC);
 }
 
+/* ---- Wave 3 of the fix plan: scoring, screens, start-up and sound. */
+
+/* D134. Map cells share one object list, and destroying an object sets bit 7
+ * of its type there (0x0FB1), so its copies elsewhere carry the mark too.
+ * The hit code then counts and logs type + 80h, and a building that is not on
+ * the target list goes into record 0 that way (0xB8E7). Count, log and record
+ * the plain type. 0x792E keeps the mark: it tells a building already
+ * destroyed from one that is not. */
+static int fix_d134_count(machine_t *m)          /* 0x74D0: the hit's counter and its log entry's type */
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t type = ds_read16(c, c->r[R_BX]);
+    if (type & 0xFF00 || !(type & 0x80)) return 0;
+    c->r[R_SI] = type & 0x7F;
+    ds_write8(c, (uint16_t)(c->r[R_SI] + 0xC0E6), (uint8_t)(ds_read8(c, (uint16_t)(c->r[R_SI] + 0xC0E6)) + 1));
+    cpu_push16(c, c->r[R_SI]);
+    return go_on_at(c, 0x74D8);
+}
+static int fix_d134_record(machine_t *m)         /* 0xB8E7: mov ax,[bx] */
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t type = ds_read16(c, c->r[R_BX]);
+    if (type & 0xFF00 || !(type & 0x80)) return 0;
+    c->r[R_AX] = type & 0x7F;
+    return go_on_at(c, 0xB8E9);
+}
+/* The satellite map gives the marked type to the model drawer, which has no
+ * such model and draws nothing: right for the building that was destroyed,
+ * wrong for its copies. A copy has no entry in the table of replaced objects. */
+static int fix_d134_map(machine_t *m)            /* 0x12AA: sub ah,ah, the type in AL */
+{
+    cpu_t *c = &m->cpu;
+    if (!(c->r[R_AX] & 0x80)) return 0;
+    const uint8_t key[4] = { (uint8_t)ds_read16(c, 0xE328), (uint8_t)bp_read16(c, -0x0A),
+                             (uint8_t)bp_read16(c, -0x0C), (uint8_t)bp_read16(c, -0x0E) };
+    const int n = ds_read16(c, 0x9932);
+    for (int i = 0; i < n + d34_n; i++) {
+        int same = 1;
+        for (int k = 0; k < 4 && same; k++)
+            same = (i < n ? ds_read8(c, (uint16_t)(0xB79E + 5 * i + k)) : d34_ext[i - n][k]) == key[k];
+        if (same) return 0;
+    }
+    set_r8(c, R_AL, (uint8_t)(c->r[R_AX] & 0x7F));
+    return 0;
+}
+
+/* D137. Leaving the world screen writes the pilots' table to disk before the
+ * choices made there, which are in the flying pilot's own record, have been
+ * copied to it. Copy the three: theatre, tension and mission type. */
+static int fix_d137_choices(machine_t *m)        /* START 0x5DFE: call 7272 */
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t at = ds_read16(c, 0xCACA), seg = ds_read16(c, 0xCACC);
+    const uint8_t pilot = mem_read8(c, phys(seg, at));
+    if (pilot >= 10) return 0;
+    for (uint16_t k = 0x38; k <= 0x3C; k += 2)
+        ds_write16(c, (uint16_t)(0xD892 + 0x50 * pilot + k), seg_read16(c, seg, (uint16_t)(at + k)));
+    return 0;
+}
+
+/* D140. An unauthorised target of this kind is counted only when it costs
+ * nothing, and it always costs something. The other kinds count a target that
+ * costs points (0x3495). */
+static int fix_d140_count(machine_t *m)          /* END 0x324C: je 3251 */
+{
+    cpu_t *c = &m->cpu;
+    return go_on_at(c, c->r[R_CX] ? 0x3251 : 0x34EA);
+}
+
+/* D147. The end of the flight sets a negative rating to 0, but a full event
+ * log has no entry for the end. The two places that ask for the rating of the
+ * whole flight then read it as an enormous one. */
+static int fix_d147_rating(machine_t *m)         /* END 0x0428, 0x2BFC: after call 3021 */
+{
+    cpu_t *c = &m->cpu;
+    if (c->r[R_AX] & 0x8000) c->r[R_AX] = 0;
+    return 0;
+}
+
+/* D148. The award to show is one byte ([643A]), and a medal for points
+ * overwrites the Purple Heart. Show the Purple Heart's page first.
+ * D157. After a promotion the Purple Heart's award is cleared. Keep it. */
+static F117_TLS uint8_t d148_heart, d148_kept[4];    /* earned in this debriefing; the other awards, meanwhile */
+static F117_TLS int d148_first;
+static const uint16_t D148_AWARDS[4] = { 0x643A, 0x55DD, 0x55E2, 0x55DA };
+static int fix_d148_earned(machine_t *m)         /* END 0x2583: past the Purple Heart's test */
+{
+    d148_heart = ds_read8(&m->cpu, 0x643A) == 1;
+    d148_first = 0;
+    return 0;
+}
+static int fix_d148_page(machine_t *m)           /* END 0x22DD: call 2703, the awards' pages */
+{
+    cpu_t *c = &m->cpu;
+    if (d148_first) {                            /* back from the Purple Heart's page */
+        d148_first = 0;
+        for (int i = 0; i < 4; i++) ds_write8(c, D148_AWARDS[i], d148_kept[i]);
+        return 0;
+    }
+    if (!d148_heart || ds_read8(c, 0x643A) <= 1) return 0;
+    d148_heart = 0;
+    d148_first = 1;
+    for (int i = 0; i < 4; i++) {
+        d148_kept[i] = ds_read8(c, D148_AWARDS[i]);
+        ds_write8(c, D148_AWARDS[i], i == 0);
+    }
+    cpu_push16(c, 0x22DD);
+    return go_on_at(c, 0x2703);
+}
+static int fix_d157_keep(machine_t *m) { return go_on_at(&m->cpu, 0x2AF6); }   /* END 0x2AF1 */
+
+/* D150. The quit question keeps the screen in page 1, which the report uses
+ * as its clean background. Put the background back after a No. */
+static F117_TLS uint8_t d150_page[64000];
+static F117_TLS uint16_t d150_seg;
+static int fix_d150_save(machine_t *m)           /* END 0x2197: call 3E61 */
+{
+    cpu_t *c = &m->cpu;
+    d150_seg = ds_read16(c, 0x55D2);
+    for (unsigned i = 0; i < sizeof d150_page; i++) d150_page[i] = mem_read8(c, phys(d150_seg, (uint16_t)i));
+    return 0;
+}
+static int fix_d150_back(machine_t *m)           /* END 0x219A, after it */
+{
+    cpu_t *c = &m->cpu;
+    if (d150_seg) for (unsigned i = 0; i < sizeof d150_page; i++) mem_write8(c, phys(d150_seg, (uint16_t)i), d150_page[i]);
+    d150_seg = 0;
+    return 0;
+}
+
+/* D151. The search for the box under the pointer stops one short. */
+static int fix_d151_last(machine_t *m)           /* START 0x0FFC: cmp ax,[bp-4] */
+{
+    cpu_t *c = &m->cpu;
+    return go_on_at(c, (int16_t)c->r[R_AX] >= (int16_t)bp_read16(c, -4) ? 0x1001 : 0x1064);
+}
+
+/* D156. Two of 20 names are left out. After stepping over one, test again. */
+static int fix_d156_again(machine_t *m)          /* START 0x06A4: inc [bp-1E] */
+{
+    cpu_t *c = &m->cpu;
+    seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x1E), (uint16_t)(bp_read16(c, -0x1E) + 1));
+    return go_on_at(c, 0x0694);
+}
+
+/* D135. The logo's clock is the low half of the BIOS tick count, as a signed
+ * number: once an hour it turns negative and the wait for the next picture
+ * never ends. What is left of a wait is never more than that picture's own
+ * time, so compare the difference; if it is more, the count went back to 0 at
+ * midnight, and the time runs on from there. Take the count itself, not the
+ * value in DX:AX: the logo reads its two low bytes one after the other
+ * (0045:007C, 0085), and a tick between them gives a time 256 ticks ago. */
+static int fix_d135_wait(machine_t *m)           /* MPS_LOGO 0006:0270, the clock in DX:AX */
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t due = bp_read16(c, -0x30C), now = seg_read16(c, 0x0040, 0x006C);
+    const uint16_t table = bp_read16(c, -4), seg = bp_read16(c, -2);
+    const uint16_t time = seg_read16(c, seg, (uint16_t)(table + 0x14 + 0x0E * bp_read16(c, -0x30E) + 4));
+    const int16_t left = (int16_t)(due - now);
+    if (left > 0 && left <= time) return go_on_at(c, 0x026B);
+    if (left > 0) seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x30C), now);
+    return go_on_at(c, 0x0280);
+}
+
+/* D165. The fades wait until the tick count reaches a value 4 ahead, which it
+ * never does when it goes back to 0 at midnight first. */
+static int four_ticks(machine_t *m, uint16_t wait, uint16_t done)
+{
+    cpu_t *c = &m->cpu;
+    const uint32_t due = (uint32_t)bp_read16(c, -2) << 16 | bp_read16(c, -4);
+    const uint32_t left = due - ((uint32_t)c->r[R_DX] << 16 | c->r[R_AX]);
+    return go_on_at(c, left >= 1 && left <= 4 ? wait : done);
+}
+static int fix_d165_start(machine_t *m) { return four_ticks(m, 0x31E9, 0x31F6); }   /* START 0x31DD */
+static int fix_d165_end(machine_t *m) { return four_ticks(m, 0x1744, 0x1751); }     /* END 0x1738 */
+
+/* D136. The keyboard stick ignores the keypad while Shift is down, and a key
+ * let go then stays held for the game. Take the release, never the press. */
+static int fix_d136_release(machine_t *m)        /* VGAME 1132:00BD: or ah,ah */
+{
+    cpu_t *c = &m->cpu;
+    if (!(c->r[R_AX] & 0xFF00) || !(c->r[R_AX] & 0x80)) return 0;
+    return go_on_at(c, 0x00C4);
+}
+
+/* D138. A joystick that stops answering reads FFFFh. Compare it unsigned, as
+ * VGAME does and as MicroProse did in all three programs of 473.02: full
+ * deflection, instead of a division that overflows. */
+static int beyond_centre(machine_t *m, uint16_t high, uint16_t low)
+{
+    cpu_t *c = &m->cpu;
+    return go_on_at(c, c->flags & (F_CF | F_ZF) ? low : high);
+}
+static int fix_d138_start(machine_t *m) { return beyond_centre(m, 0x84F6, 0x84C9); }   /* START 0x84C7: jns */
+static int fix_d138_end(machine_t *m)            /* END 0x4433: jns; END widens its range to what it reads, but not to this */
+{
+    return beyond_centre(m, m->cpu.r[R_DX] == 0xFFFF ? 0x4470 : 0x4462, 0x4435);
+}
+
+/* D152. Q16's fault in the same driver's pitch bend. */
+static int fix_d152_bend(machine_t *m) { return q16_modulate(m, 1, 0x0D, 0x0377); }    /* 023E:036E */
+
+/* D153. A chord may have more notes than the four the driver keeps for each
+ * channel, and the rest are kept in the next channel's four: they are never
+ * ended, and that channel's own are lost. Keep up to four more here. */
+static F117_TLS uint8_t d153_more[16][4];        /* 0: none, else the note + 1 */
+static uint8_t *d153_note(cpu_t *c, int i)       /* the channel's note i, from 4 on */
+{
+    return i >= 4 && i < 8 ? &d153_more[ds_read8(c, 0x23A0) & 15][i - 4] : NULL;
+}
+static int fix_d153_same(machine_t *m)           /* 0x01CC: cmp [bx+23A2],al - already sounding? */
+{
+    cpu_t *c = &m->cpu;
+    const int i = (int8_t)bp_read16(c, -6);
+    if (i < 4) return 0;
+    const uint8_t *kept = d153_note(c, i);
+    return go_on_at(c, !kept || *kept == (uint8_t)(c->r[R_AX] + 1) ? 0x01F3 : 0x01D2);
+}
+static int fix_d153_keep(machine_t *m)           /* 0x01EF: mov [bx+23A2],al */
+{
+    cpu_t *c = &m->cpu;
+    uint8_t *kept = d153_note(c, (int8_t)bp_read16(c, -6));
+    if (!kept) return 0;
+    *kept = (uint8_t)(c->r[R_AX] + 1);
+    return go_on_at(c, 0x01F3);
+}
+static int fix_d153_end(machine_t *m)            /* 0x043F: the channel's four are ended */
+{
+    cpu_t *c = &m->cpu;
+    uint8_t *kept = d153_more[ds_read8(c, 0x23A0) & 15];
+    for (int i = 0; i < 4; i++) {
+        if (!kept[i]) continue;
+        mem_write8(c, phys(c->seg[S_SS], (uint16_t)(c->r[R_BP] - 2)), (uint8_t)(kept[i] - 1));
+        mem_write8(c, phys(c->seg[S_SS], (uint16_t)(c->r[R_BP] - 4)), 4);    /* past the four: 0x0420 */
+        kept[i] = 0;
+        return go_on_at(c, 0x03FD);              /* sends the note's end, then comes back here */
+    }
+    return 0;
+}
+static int fix_d153_clear(machine_t *m)          /* 0x0420: the ended note's place, FFh */
+{
+    cpu_t *c = &m->cpu;
+    return (bp_read16(c, -4) & 0xFF) >= 4 ? go_on_at(c, 0x0436) : 0;
+}
+
+/* D154. Two explosions choose one of four variations from BX, which always
+ * holds the sound's own number here. Use the driver's random numbers
+ * (01B6:03C4), as its two other varied sounds do. */
+static uint16_t d154_random(cpu_t *c)
+{
+    uint16_t r = (uint16_t)(0x9248 + ds_read16(c, 0x17E4));
+    r = (uint16_t)(r >> 3 | r << 13);
+    ds_write16(c, 0x17E4, r);
+    return r;
+}
+static int fix_d154_small(machine_t *m) { cpu_t *c = &m->cpu; c->r[R_BX] = d154_random(c) >> 1; return go_on_at(c, 0x0861); }
+static int fix_d154_large(machine_t *m) { cpu_t *c = &m->cpu; c->r[R_BX] = d154_random(c) >> 1; return go_on_at(c, 0x0878); }
+
 static const recomp_override OVERRIDES[] = {
     { "D110", "VGAME.EXE", VGAME_47304, 0x0000, 0x475B, fix_d110_expired, "an expired flare or chaff loses its kind" },
     { "D110T", "VGAME.EXE", VGAME_47304, 0x0000, 0x4775, fix_d110t_next, "every countermeasure timer runs" },
@@ -1972,6 +2231,33 @@ static const recomp_override OVERRIDES[] = {
     { "D162", "VGAME.EXE", VGAME_47304, 0x0000, 0x9E41, fix_d162_range, "a parachute out of range is not drawn" },
     { "D167", "VGAME.EXE", VGAME_47304, 0x0000, 0x78FD, fix_d167_mountain, "the mountain check uses the picture's own test" },
     { "D173", "VGAME.EXE", VGAME_47304, 0x0000, 0x4109, fix_d173_deck, "a carrier's deck does not lift a jet from below" },
+    { "D134", "VGAME.EXE", VGAME_47304, 0x0000, 0x74D0, fix_d134_count, "a hit is counted and logged under the building's plain type" },
+    { "D134", "VGAME.EXE", VGAME_47304, 0x0000, 0xB8E7, fix_d134_record, "an unlisted building's record gets its plain type" },
+    { "D134", "VGAME.EXE", VGAME_47304, 0x0000, 0x12AA, fix_d134_map, "the satellite map draws the copies of a destroyed building" },
+    { "D137", "START.EXE", START_47304, 0x0000, 0x5DFE, fix_d137_choices, "the pilots' table gets the choices before it is saved" },
+    { "D140", "END.EXE", END_47304, 0x0000, 0x324C, fix_d140_count, "an unauthorised target that costs points is counted" },
+    { "D147", "END.EXE", END_47304, 0x0000, 0x0428, fix_d147_rating, "a negative final rating is 0" },
+    { "D147", "END.EXE", END_47304, 0x0000, 0x2BFC, fix_d147_rating, "a negative final rating is 0, on the report too" },
+    { "D148", "END.EXE", END_47304, 0x0000, 0x2583, fix_d148_earned, "remembers a Purple Heart before a points medal" },
+    { "D148", "END.EXE", END_47304, 0x0000, 0x22DD, fix_d148_page, "the Purple Heart's page, then the other awards'" },
+    { "D157", "END.EXE", END_47304, 0x0000, 0x2AF1, fix_d157_keep, "a promotion keeps the Purple Heart's award" },
+    { "D150", "END.EXE", END_47304, 0x0000, 0x2197, fix_d150_save, "the report's background is kept during the quit question" },
+    { "D150", "END.EXE", END_47304, 0x0000, 0x219A, fix_d150_back, "the report's background comes back after No" },
+    { "D151", "START.EXE", START_47304, 0x0000, 0x0FFC, fix_d151_last, "the briefing map's last box answers too" },
+    { "D156", "START.EXE", START_47304, 0x0000, 0x06A4, fix_d156_again, "the quiz tests again after leaving out a name" },
+    { "D135", "MPS_LOGO.EXE", MPS_LOGO_47304, 0x0006, 0x0270, fix_d135_wait, "the logo's wait survives the clock's sign change" },
+    { "D165", "START.EXE", START_47304, 0x0000, 0x31DD, fix_d165_start, "a fade's wait survives midnight, menus and briefing" },
+    { "D165", "END.EXE", END_47304, 0x0000, 0x1738, fix_d165_end, "a fade's wait survives midnight, debriefing" },
+    { "D136", "VGAME.EXE", VGAME_47304, 0x1132, 0x00BD, fix_d136_release, "a steering key let go with Shift down is let go" },
+    { "D138", "START.EXE", START_47304, 0x0000, 0x84C7, fix_d138_start, "a joystick that does not answer reads as full deflection" },
+    { "D138", "END.EXE", END_47304, 0x0000, 0x4433, fix_d138_end, "a joystick that does not answer reads as full deflection" },
+    { "D152", "RSOUND.117", RSOUND_47304, 0x023E, 0x036E, fix_d152_bend, "MT-32 pitch bend modulator stays within 0..7Fh" },
+    { "D153", "RSOUND.117", RSOUND_47304, 0x023E, 0x01CC, fix_d153_same, "a chord's fifth note and on: already sounding?" },
+    { "D153", "RSOUND.117", RSOUND_47304, 0x023E, 0x01EF, fix_d153_keep, "a chord's fifth note and on: remembered" },
+    { "D153", "RSOUND.117", RSOUND_47304, 0x023E, 0x043F, fix_d153_end, "a chord's fifth note and on: ended" },
+    { "D153", "RSOUND.117", RSOUND_47304, 0x023E, 0x0420, fix_d153_clear, "a chord's fifth note and on: the next channel's notes kept" },
+    { "D154", "ASOUND.117", ASOUND_47304, 0x01B6, 0x085F, fix_d154_small, "AdLib explosion: a random variation" },
+    { "D154", "ASOUND.117", ASOUND_47304, 0x01B6, 0x0876, fix_d154_large, "AdLib explosion: a random variation" },
     { "D173", "VGAME.EXE", VGAME_47304, 0x0000, 0x41C0, fix_d173_hull, "below a carrier's deck: the hull is solid" },
     { "D173", "VGAME.EXE", VGAME_47304, 0x0000, 0x42E5, fix_d173_contact, "contact with the hull counts in every view" },
     { "D118", "VGAME.EXE", VGAME_47304, 0x0000, 0xA239, fix_d118_unseen_round, "a round off the screen is still tested for hits" },
@@ -2120,6 +2406,22 @@ static const struct { const char *id, *what; } FIXES[] = {
     { "D162", "a parachute far away is no longer drawn close by" },
     { "D167", "missiles and other aircraft meet every mountain, not only some" },
     { "D173", "a carrier's hull is solid; flying into it no longer lifts you onto the deck" },
+    { "D134", "hitting a building whose copy elsewhere is destroyed is logged as what it is" },
+    { "D137", "your theatre, tension and mission type are saved when you leave the world screen" },
+    { "D140", "the debriefing counts every unauthorised target that costs you points" },
+    { "D147", "a long flight with a negative rating no longer earns the Medal of Honor" },
+    { "D148", "the Purple Heart's page is shown before a medal for points" },
+    { "D157", "the Purple Heart's page is shown after a promotion too" },
+    { "D150", "the debriefing stays readable after Alt+Q and No" },
+    { "D151", "the last box on the briefing map can be clicked" },
+    { "D156", "the aircraft quiz always lists the right answer" },
+    { "D135", "the logo no longer hangs near half past the hour" },
+    { "D165", "the menus and debriefing no longer hang at midnight" },
+    { "D136", "a steering key released while Shift is down lets go of the stick" },
+    { "D138", "unplugging the joystick no longer ends the menus" },
+    { "D152", "an MT-32 sound no longer sends invalid pitch bends" },
+    { "D153", "MT-32 chords of more than four notes end with the rest" },
+    { "D154", "AdLib explosions vary instead of always sounding the same" },
     { "D163", "the Rockeye and Rockeye II have their own ratings instead of each other's" },
     { "D168", "heat-seekers and the radar AA-10 go on homing when their launcher loses you, because they guide themselves" },
     { "D169", "friendly aircraft no longer detect you and raise the enemy's alarm" },
@@ -2178,7 +2480,8 @@ _Static_assert(NFIXES <= FIXES_MAX, "raise FIXES_MAX in fixes.h");
 static int g_on[NFIXES];
 
 /* Explicit options stay off under all and are cleared by none. */
-static int is_option(const char *id) { return !strcmp(id, "QUIZ"); }
+/* D154 waits for the owner, who hears the recording first (docs/fix-plan.md). */
+static int is_option(const char *id) { return !strcmp(id, "QUIZ") || !strcmp(id, "D154"); }
 
 int fixes_default_enabled(const char *id)
 {
@@ -2289,6 +2592,7 @@ typedef struct {
     int clamp_logged, keypad_logged;
     uint8_t ext[D34_EXTRA][5];
     uint8_t followed[8];
+    uint8_t more[16][4];
 } fixes_pending;
 
 size_t fixes_pending_size(void) { return sizeof(fixes_pending); }
@@ -2302,6 +2606,7 @@ void fixes_pending_save(void *dst)
     p->clamp_logged = d8_logged; p->keypad_logged = d3_logged;
     memcpy(p->ext, d34_ext, sizeof p->ext);
     memcpy(p->followed, d122_followed, sizeof p->followed);
+    memcpy(p->more, d153_more, sizeof p->more);
 }
 
 void fixes_pending_restore(const void *src)
@@ -2312,4 +2617,5 @@ void fixes_pending_restore(const void *src)
     d8_logged = p->clamp_logged; d3_logged = p->keypad_logged;
     memcpy(d34_ext, p->ext, sizeof d34_ext);
     memcpy(d122_followed, p->followed, sizeof d122_followed);
+    memcpy(d153_more, p->more, sizeof d153_more);
 }

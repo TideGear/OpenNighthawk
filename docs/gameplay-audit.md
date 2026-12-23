@@ -77,6 +77,12 @@ The same twelve flights and 48 runs, wave 2 alone against the original; none fai
 - **Which fixes shift a flight.** `secret_airstrip` was replayed with each fix alone and with each one left out. Only D127 (the drop while below stall speed, here during the take-off) and D167 (its extra check of the landscape takes a little emulated time) changed the flight at all, and the crash needed both.
 - **Your own missiles.** Wave 2 was switched on 12 seconds before the first hit of the four air-to-air flights: all 15 hits still happened, within half a second of the original times.
 
+## Wave 3 in recorded flights (23 December)
+
+The same twelve flights and 48 runs, wave 3 against the original: **every flight is the same, frame for frame, with the wave on and off**. That is what should happen, because the wave changes scoring, screens, the logo and sound, not flying.
+
+It was not so the first time: `cargo` crashed at 81 seconds with the wave on. The cause was D135, not chance. The logo reads the clock's two low bytes one after the other, and a clock tick in between makes the reading 256 ticks too low for a moment. The fix took that for midnight and ended the logo after 3.5 seconds instead of 7.4, so every recorded key arrived early. Its staged tests and a full gate had passed, because neither tried a clock read in two halves. The fix now takes the timer's own count, and the staged test tries split readings (44,444 runs, no failure). In 457 starts of the real logo it lasts 7.2 seconds every time; the original hung in 146 of 201.
+
 ## Mac 2.3.2 comparison
 
 Every bug from D110 on, by reading the Mac code (addresses are `CODEnn:offset`). Nothing here was run on a Mac. A shared fault came over with the design. That does not make it intended.

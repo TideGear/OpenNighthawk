@@ -1,6 +1,6 @@
 # Fix plan for D110 to D178
 
-Written 22 December 2026 for the owner, and checked again against the original code the same day. **Built so far: Q21; wave 1 with its questions (1, 2, 8, 10, 11, 13, 16, 17 and 18), gated and pushed on 23 December; wave 2 with its questions (3, 4, 5, 14 and 15), gated and pushed on 23 December.** Test evidence is in [bugs.md](bugs.md); counts, trials and the Mac comparison
+Written 22 December 2026 for the owner, and checked again against the original code the same day. **Built so far: Q21; wave 1 with its questions (1, 2, 8, 10, 11, 13, 16, 17 and 18), gated and pushed on 23 December; wave 2 with its questions (3, 4, 5, 14 and 15) and wave 3 with question 6, gated and pushed on 23 December.** D154 (AdLib explosions) is built but off until the owner has heard its recording. Test evidence is in [bugs.md](bugs.md); counts, trials and the Mac comparison
 are in [gameplay-audit.md](gameplay-audit.md).
 
 Every entry has the same six lines:
@@ -16,7 +16,7 @@ Every entry has the same six lines:
 |---|---|---|
 | [Wave 1](#wave-1-combat-and-detection): combat and detection | 14, Q21 (also logged as D144) included | Fix all. Built 23 December |
 | [Wave 2](#wave-2-flight-navigation-and-displays): flight, navigation, displays | 16 | Fix all. Built 23 December |
-| [Wave 3](#wave-3-scoring-screens-start-up-and-sound): scoring, screens, start-up, sound | 14 | Fix all |
+| [Wave 3](#wave-3-scoring-screens-start-up-and-sound): scoring, screens, start-up, sound | 14 | Fix all. Built 23 December; D154 off until heard |
 | [Owner decisions](#owner-decisions) | 18 | 16 fix, 2 leave |
 | [Left alone](#left-alone) | everything else that was found | Listed in full |
 
@@ -675,6 +675,6 @@ Everything else that was found, so that nothing is hidden. Say so if you want an
 ## Order and cost
 
 1. Q21 alone, because it corrects a fix that ships today. Built and gated.
-2. Waves 1, 2 and 3, with approved owner decisions joining the wave they belong to: 1, 2, 8, 10, 11, 13 and 16 to 18 in wave 1; 3, 4, 5, 14 and 15 in wave 2; 6 in wave 3; SA-14 last. **Waves 1 and 2 are gated and pushed. Wave 3 comes next.**
+2. Waves 1, 2 and 3, with approved owner decisions joining the wave they belong to: 1, 2, 8, 10, 11, 13 and 16 to 18 in wave 1; 3, 4, 5, 14 and 15 in wave 2; 6 in wave 3; SA-14 last. **Waves 1, 2 and 3 are gated and pushed. SA-14 comes next.**
 3. Each wave ends with regenerated code, the full gate and a test build. The owner should fly wave 1, because it changes difficulty most.
 4. A release follows only when the owner asks.

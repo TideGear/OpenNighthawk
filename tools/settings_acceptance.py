@@ -131,7 +131,7 @@ def run(app, data, session, out, timeout=45):
             listed=subprocess.run([str(app),"--no-config","--list-fixes"],env=env,capture_output=True,text=True,timeout=timeout).stdout
             known=set(re.findall(r"^(\w+)\s+(?:on|off)\s",listed,re.M))
             require(len(known)>30 and set(defaults)==known,f"the fix picker lacks {sorted(known-set(defaults))}")
-            require({key for key,value in defaults.items() if value=="0"}=={"QUIZ"} and defaults.get("SEA")=="1"
+            require({key for key,value in defaults.items() if value=="0"}=={"QUIZ","D154"} and defaults.get("SEA")=="1"
                     and set(defaults.values())=={"0","1"},"reset fix-picker defaults disagree with normal-play policy")
         elif name=="cancel-reset":require(config.read_text()==text,"cancelled reset changed the file")
         elif name=="keys-remap":require(values.get("remap")=="Q:=,=:Q","Keys tab did not save the swapped binding")

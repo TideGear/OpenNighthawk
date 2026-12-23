@@ -755,7 +755,7 @@ Each is fixed; the named regressions keep the failing seed or case.
       set of 38; core/headless and ordinary parity keep them off. `--fix none`
       restores the original and `--fix ID` adds selected fixes. Inert when off. Details:
       [architecture.md](architecture.md#the-run-time).
-- [x] **Fixes for the original's bugs**: 86 normal-play switches (Q11 and [D6](bugs.md#d6-stealth-mountains) retired), individually
+- [x] **Fixes for the original's bugs**: 101 normal-play switches (Q11 and [D6](bugs.md#d6-stealth-mountains) retired), individually
       selectable; recordings retain the selected set. Each linked entry gives
       the implementation and its focused evidence. D10, D35 and D36 remain
       closed ([closed historical reports](bugs.md#closed-historical-reports)); `QUIZ` is an

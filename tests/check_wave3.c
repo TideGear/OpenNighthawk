@@ -1,0 +1,266 @@
+/* Staged checks of the fix plan's third wave: check_wave3 DIR_WITH_THE_GAME [one group] (generated build).
+ * As check_wave1: the state just before one faulty instruction, the original code run to the next decision in both
+ * engines with the fix off and on. The sound drivers' fixes are in check_drivers.c; whole screens, the MIDI output
+ * and the clocks were checked in the running game (docs/bugs.md has the results). */
+#include "staged.h"
+
+static program end_ = { "END.EXE", NULL, NULL, 0, 0x1000+0x05FA, NULL }, logo = { "MPS_LOGO.EXE", NULL, NULL, 0, 0x1000+0x0045, NULL };
+static uint32_t seed=1;
+static uint32_t rnd(void) { seed^=seed<<13; seed^=seed>>17; seed^=seed<<5; return seed; }
+static void put8(uint16_t at,uint8_t v) { mem_write8(&m.cpu,phys(ds,at),v); }
+static uint8_t get8(uint16_t at) { return mem_read8(&m.cpu,phys(ds,at)); }
+static void clock_is(uint32_t t) { mem_write16(&m.cpu,0x46C,(uint16_t)t); mem_write16(&m.cpu,0x46E,(uint16_t)(t>>16)); }
+
+/* D134: a hit on a building, its copy's mark set or not. */
+static void copies(void)
+{
+    enum { OBJECT=0xD000 };
+    for(int type=1;type<0x80;type++) for(int mark=0;mark<2;mark++) {
+        const uint16_t seen=(uint16_t)(type|(mark?0x80:0));
+        BOTH("D134",vgame) {
+            put(0x9F40,OBJECT); put(OBJECT,seen); put8((uint16_t)(0xC0E6+type),5); put8((uint16_t)(0xC0E6+0x80+type),9);
+            CHECK(reach(0x74CC,0x74DA,0x74DA,-2)==0x74DA);
+            const uint16_t counted=on?(uint16_t)type:seen;
+            CHECK(get(m.cpu.r[R_SP])==2&&get((uint16_t)(m.cpu.r[R_SP]+2))==counted);
+            CHECK(get8((uint16_t)(0xC0E6+type))==5+(counted==type)&&get8((uint16_t)(0xC0E6+0x80+type))==9+(counted!=type));
+            same();
+        }
+        BOTH("D134",vgame) {
+            put(0x9F40,OBJECT); put(OBJECT,seen); put(0x3D96,1);
+            CHECK(reach(0xB8E3,0xB8EF,0xB8EF,0)==0xB8EF);
+            CHECK(get(0xB2DC)==(on?type:seen)+0x100);
+            same();
+        }
+    }
+    /* The satellite map: the object's own entry in the table (key: level, object, cell x, cell y) keeps the mark. */
+    for(int extra=0;extra<2;extra++) for(int n=0;n<=30;n+=15) for(int own=-1;own<n;own+=8) for(int mark=0;mark<2;mark++) for(int part=0;part<4;part++)
+     for(int on=0;on<2;on++) for(int e=ENGINE_INTERP;e<=ENGINE_RECOMP;e++) {
+        now_id="D134"; now_on=on; fixes_enable("all",0); fixes_enable("D34",1); fixes_enable("D134",on);
+        prepare(&vgame,e);
+        m.cpu.ip=0xE6BE; recomp_override_step(&m);                                  /* the extension empty */
+        static const uint8_t key[4]={2,7,33,44};
+        for(int i=0;i<n;i++) for(int k=0;k<5;k++) put8((uint16_t)(0xB79E+5*i+k),k==4?1:(uint8_t)(key[k]+(i!=own&&k==part)));
+        put(0x9932,(uint16_t)n);
+        int listed=own>=0;
+        if(extra&&n==30) {                                                          /* record 31 is the extension's */
+            for(int k=0;k<4;k++) put8((uint16_t)(OBJECT+0x0E+k),key[k]);
+            bp(4,OBJECT); m.cpu.ip=0x0F97; CHECK(recomp_override_step(&m)>0); listed=1;
+        }
+        put(0xE328,key[0]); bp(-0x0A,key[1]); bp(-0x0C,key[2]); bp(-0x0E,key[3]);
+        m.cpu.r[R_BX]=OBJECT+0x40; put8(OBJECT+0x46,(uint8_t)(0x27|(mark?0x80:0)));
+        CHECK(reach(0x12A7,0x13F1,0x13F1,-2)==0x13F1);
+        CHECK(get((uint16_t)(m.cpu.r[R_SP]+2))==(mark&&(!on||listed)?0xA7:0x27));
+        same();
+    }
+}
+
+/* D137: ten records of 50h bytes; only the flying pilot's three words change. */
+static void roster(void)
+{
+    enum { LIVE=0x1272 }; const uint16_t seg=0x7000;
+    for(int pilot=0;pilot<12;pilot++) for(int round=0;round<4;round++) {
+        const uint32_t was=seed;
+        BOTH("D137",start) {
+            seed=was;
+            for(int i=0;i<10*0x50;i++) put8((uint16_t)(0xD892+i),(uint8_t)rnd());
+            for(int i=0;i<0x50;i++) mem_write8(&m.cpu,phys(seg,(uint16_t)(LIVE+i)),(uint8_t)rnd());
+            seg_write16(&m.cpu,seg,LIVE,(uint16_t)pilot); put(0xCACA,LIVE); put(0xCACC,seg);
+            uint8_t before[10*0x50]; for(int i=0;i<10*0x50;i++) before[i]=get8((uint16_t)(0xD892+i));
+            CHECK(reach(0x5DFB,0x7272,0x7272,-2)==0x7272);
+            for(int i=0;i<10*0x50;i++) {
+                const int choice=on&&i/0x50==pilot&&i%0x50>=0x38&&i%0x50<0x3E;
+                CHECK(get8((uint16_t)(0xD892+i))==(choice?mem_read8(&m.cpu,phys(seg,(uint16_t)(LIVE+i%0x50))):before[i]));
+            }
+            same();
+        }
+    }
+}
+
+static void scoring(void)
+{
+    enum { PILOT=0x3000 };
+    /* A cold war (level 0) is the only way to the unauthorised target's count; its points are changed too. */
+    for(int points=-5;points<=5;points+=5) BOTH("D140",end_) {
+        CHECK((int16_t)get(0x0DE0)==-5); put(0x0DE0,(uint16_t)points);
+        put(0x55DE,PILOT); put(0x55E0,ds); put(PILOT+0x3A,0); m.cpu.r[R_CX]=0; bp(-0x0C,1000); bp(-0x0A,0); put8(0x6D88,3); put8(0x6984,8);
+        CHECK(reach(0x320F,0x34EA,0x34EA,0)==0x34EA);
+        CHECK((int16_t)bpv(-0x0C)==1000+points&&get8(0x6984)==8&&get8(0x6D88)==3+(on?points!=0:!points));
+        same();
+    }
+    /* The whole log, from the routine's entry: hits on a target nobody asked for. */
+    for(int level=0;level<3;level++) for(int hits=0;hits<4;hits++) BOTH("D140",end_) {
+        enum { LOG=0x5E38, UNIT=0x56F2+16*5 };
+        const uint16_t all=0x100;
+        put(0x55DE,PILOT); put(0x55E0,ds); for(int i=0;i<0x50;i+=2) put((uint16_t)(PILOT+i),0);
+        put(PILOT+0x3A,(uint16_t)level); for(int i=0;i<16;i+=2) put((uint16_t)(UNIT+i),0); put8(0x6902,0);
+        for(int i=0;i<=hits;i++) { put((uint16_t)(LOG+6*i),(uint16_t)(16*i)); put((uint16_t)(LOG+6*i+2),0x4040); put((uint16_t)(LOG+6*i+4),i<hits?0x0501:0); }
+        CHECK(near_call(0x3021,1,&all)==0xFF00);
+        CHECK(get8(0x6D88)==(level||!on?0:hits)&&get8(0x6984)==(level?hits:0));
+        same();
+    }
+    for(int32_t v=-32768;v<32768;v+=v>-60&&v<60?1:257) for(int report=0;report<2;report++) BOTH("D147",end_) {
+        m.cpu.r[R_AX]=(uint16_t)v;
+        CHECK(reach(report?0x2BFC:0x0428,report?0x2BFD:0x0429,0,1)==(report?0x2BFD:0x0429));
+        CHECK(m.cpu.r[R_AX]==(uint16_t)(on&&v<0?0:v));
+        same();
+    }
+}
+
+/* D148 and D157: which awards the page routine 0x2703 finds, call by call. */
+static void awards(void)
+{
+    static const uint16_t A[4]={0x643A,0x55DD,0x55E2,0x55DA};
+    for(int heart=0;heart<2;heart++) for(int medal=0;medal<7;medal++) for(int mix=0;mix<8;mix++) BOTH("D148",end_) {
+        if(medal==1) continue;                                                      /* the points give 2 to 6 */
+        put8(0x643A,(uint8_t)heart); put(0x55DE,0x3000); put(0x55E0,ds);
+        CHECK(reach(0x2583,0x2587,0,0)==0x2587);
+        if(medal) put8(0x643A,(uint8_t)medal);
+        uint8_t last[4]={get8(0x643A),(uint8_t)(mix&1),(uint8_t)(mix&2?3:0),(uint8_t)(mix&4?5:0)};
+        for(int i=1;i<4;i++) put8(A[i],last[i]);
+        CHECK(reach(0x22DD,0x2703,0,-1)==0x2703);
+        if(on&&heart&&medal) {
+            CHECK(get8(A[0])==1&&!get8(A[1])&&!get8(A[2])&&!get8(A[3])&&get(m.cpu.r[R_SP])==0x22DD);
+            m.cpu.r[R_SP]+=2;                                                       /* its RET */
+            CHECK(reach(0x22DD,0x2703,0,-1)==0x2703);
+        }
+        for(int i=0;i<4;i++) CHECK(get8(A[i])==last[i]);
+        CHECK(get(m.cpu.r[R_SP])==0x22E0);
+        same();
+    }
+    for(int award=0;award<7;award++) for(int promoted=0;promoted<2;promoted++) BOTH("D157",end_) {
+        put8(0x643A,(uint8_t)award); put8(0x55E6,(uint8_t)promoted);
+        CHECK(reach(0x2AE3,0x2AF6,0,0)==0x2AF6);
+        CHECK(get8(0x643A)==(award==1&&promoted&&!on?0:award));
+        same();
+    }
+}
+
+static void screens(void)
+{
+    BOTH("D150",end_) {
+        const uint16_t page=0x7000; put(0x55D2,page);
+        for(uint32_t i=0;i<0x10000;i++) mem_write8(&m.cpu,phys(page,(uint16_t)i),(uint8_t)(i*7+i/251));
+        CHECK(reach(0x2193,0x3E61,0,-2)==0x3E61);
+        m.cpu.r[R_SP]+=2;                                                           /* its RET, a No after the copy of the screen */
+        for(uint32_t i=0;i<64000;i++) mem_write8(&m.cpu,phys(page,(uint16_t)i),0x55);
+        CHECK(reach(0x219A,0x219B,0,1)==0x219B);
+        unsigned wrong=0; for(uint32_t i=0;i<0x10000;i++) wrong+=mem_read8(&m.cpu,phys(page,(uint16_t)i))!=(uint8_t)(i*7+i/251);
+        CHECK(on?!wrong:wrong>60000);
+        same();
+    }
+    for(int n=0;n<50;n++) for(int i=0;i<=n+1;i++) BOTH("D151",start) {
+        put8(0x6D21,(uint8_t)n); bp(-4,(uint16_t)i);
+        CHECK(reach(0x0FF7,0x1001,0x1064,0)==(i<n+on?0x1001:0x1064));
+        same();
+    }
+    /* D156: the 18 names of the quiz for every pair left out, the original loop between its drawing calls. */
+    for(int a=0;a<20;a++) for(int b=0;b<20;b++) if(a!=b) {
+        int missing[2]={0,0};
+        BOTH("D156",start) {
+            uint32_t names=0; unsigned count=0;
+            bp(-0x12,(uint16_t)a); bp(-0x14,(uint16_t)b); bp(-0x1A,0); bp(-0x1E,0);
+            for(int row=0;row<18;row++) {
+                CHECK(reach(0x068E,0x06AA,0,0)==0x06AA);
+                const unsigned name=bpv(-0x1E); CHECK(name<20); names|=1u<<name; count++;
+                bp(-0x1A,(uint16_t)(row+1)); bp(-0x1E,(uint16_t)(name+1));          /* 0x0688, 0x068B */
+            }
+            CHECK(reach(0x068E,0x06E3,0,0)==0x06E3&&count==18);
+            if(on) CHECK(names==(0xFFFFFu&~(1u<<a)&~(1u<<b)));
+            missing[on]|=__popcnt(names&~(1u<<a)&~(1u<<b))!=18;
+            same();
+        }
+        CHECK(!missing[1]&&missing[0]==(abs(a-b)==1&&a!=19&&b!=19));               /* with the last name left out nothing is lost */
+    }
+}
+
+/* D135 and D165: the clock now, the tick waited for, and whether the wait is over. */
+static void clocks(void)
+{
+    enum { DAY=0x1800B0, TABLE=0x100, SEG=0x7000 };
+    static const uint32_t around[]={0,3,0x7FF0,0x7FFF,0x8000,0x9000,0xFFFA,0x10000,0x17FFE,0x18000,0x9FFFF,0x178000,0x17FFFF,0x1800A0,0x1800AF};
+    for(unsigned k=0;k<sizeof around/sizeof around[0];k++) for(int plus=0;plus<8;plus+=7) for(int time=1;time<=40;time+=time<3?1:time<4?7:30) for(int left=-2;left<=time;left+=left<2||left>=time-1?1:left+4<time?3:1) BOTH("D135",logo) {
+        const uint32_t now=around[k]+(uint32_t)plus, started=now>=8?now-8:0;
+        if(now>=DAY) continue;
+        const int32_t due=(int16_t)started+(int32_t)(now-started)+left;             /* the original's sum: the first reading's low half, sign extended, and the pictures' times */
+        clock_is(now); m.cpu.seg[S_CS]=0x1006;
+        bp(-4,TABLE); bp(-2,SEG); bp(-0x30E,2); seg_write16(&m.cpu,SEG,TABLE+0x14+0x1C+4,(uint16_t)time);
+        bp(-0x30C,(uint16_t)due); bp(-0x30A,(uint16_t)((uint32_t)due>>16));
+        const uint16_t at=reach(0x026B,0x0280,0x026B,0);
+        if(on) CHECK(at==(left>0?0x026B:0x0280)&&bpv(-0x30C)==(uint16_t)due);
+        else if((started&0xFFFF)>0x8000||((now&0xFFFF)<0x8000&&(started>>15)==(now>>15))) CHECK(at==(left>0?0x026B:0x0280));
+        else if((now&0xFFFF)>=0x8000) CHECK(at==0x026B);                            /* the hang: even a wait that is over */
+        same();
+    }
+    for(int over=0;over<12;over++) for(int time=2;time<=40;time+=4) BOTH("D135",logo) {
+        clock_is((uint32_t)over); m.cpu.seg[S_CS]=0x1006;                           /* past midnight, the wait begun before it */
+        bp(-4,TABLE); bp(-2,SEG); bp(-0x30E,1); seg_write16(&m.cpu,SEG,TABLE+0x14+0x0E+4,(uint16_t)time);
+        bp(-0x30C,(uint16_t)(0xAF+time)); bp(-0x30A,0);
+        CHECK(reach(0x026B,0x0280,0x026B,0)==(on?0x0280:0x026B)&&bpv(-0x30C)==(on?over:0xAF+time));
+        same();
+    }
+    for(uint32_t now=0x1000;now<DAY;now+=0x1000) for(int time=2;time<=40;time+=19) for(int left=-1;left<=time;left+=left<1||left>=time-1?1:time-1-left) BOTH("D135",logo) {
+        clock_is(now); m.cpu.seg[S_CS]=0x1006;                                      /* a tick between the two low bytes: read as 256 ticks ago */
+        const uint32_t due=(uint32_t)(int32_t)(int16_t)(now-1)+1+(uint32_t)left; const uint16_t torn=(uint16_t)(now-0x100);
+        bp(-4,TABLE); bp(-2,SEG); bp(-0x30E,1); seg_write16(&m.cpu,SEG,TABLE+0x14+0x0E+4,(uint16_t)time);
+        bp(-0x30C,(uint16_t)due); bp(-0x30A,(uint16_t)(due>>16));
+        m.cpu.r[R_AX]=torn; m.cpu.r[R_DX]=(uint16_t)(torn&0x8000?0xFFFF:0);
+        const uint16_t at=reach(0x0270,0x026B,0x0280,0);
+        if(on) CHECK(at==(left>0?0x026B:0x0280)&&bpv(-0x30C)==(uint16_t)due);       /* not taken for midnight */
+        else CHECK(at==0x026B);                                                    /* the original waits for the next reading */
+        same();
+    }
+    for(int prog=0;prog<2;prog++) for(uint32_t from=0;from<DAY;from+=from<0x10||from>DAY-0x10||(from&0xFFFF)>0xFFF8||(from&0xFFFF)<4?1:from>DAY-0x200?8:(0xFFFA-(from&0xFFFF))) for(uint32_t t=0;t<7;t++) BOTH("D165",*(prog?&end_:&start)) {
+        const uint32_t due=from+4, now=(from+t)%DAY; const int through=from+t>=DAY;
+        clock_is(now); bp(-4,(uint16_t)due); bp(-2,(uint16_t)(due>>16));
+        const uint16_t wait=prog?0x1744:0x31E9, done=prog?0x1751:0x31F6;
+        CHECK(reach(prog?0x1729:0x31CE,wait,done,0)==(through?on?done:wait:t<4?wait:done));
+        same();
+    }
+}
+
+static void stick(void)
+{
+    for(int other=0;other<2;other++) for(int code=0;code<256;code++) for(int held=0;held<9;held++) BOTH("D136",vgame) {
+        m.cpu.seg[S_CS]=0x1000+0x1132; m.cpu.seg[S_ES]=0x40; m.cpu.r[R_AX]=(uint16_t)(other<<8|code);
+        put8(0x2CD8,(uint8_t)held); put8(0x2CD6,0x26); put8(0x2CD7,0xDA);
+        const uint8_t key=(code&0x7F)>=0x29&&(code&0x7F)<=0x51?get8((uint16_t)(0x2CDE+(code&0x7F)-0x29)):0;
+        CHECK(reach(0x00BD,0x0149,0,0)==0x0149);
+        if(code&0x80) {
+            const int let_go=(!other||on)&&key&&key==held;
+            CHECK(get8(0x2CD8)==(let_go?0:held));
+            if(!let_go) CHECK(get8(0x2CD6)==0x26&&get8(0x2CD7)==0xDA);
+        } else if(other) CHECK(get8(0x2CD8)==held&&get8(0x2CD6)==0x26&&get8(0x2CD7)==0xDA);   /* a press: ignored as before */
+        same();
+    }
+    /* D138: both axis routines over a calibrated stick, and the reading of one that does not answer. */
+    static const struct { program *p; uint16_t entry,raw,mid,min,max,low,high,out; } S[2]={
+        {&start,0x84B1,0x69AA,0x6992,0x6982,0x698A,0x699A,0x69A2,0x69B2},{&end_,0x441D,0x23EC,0x23D4,0x23C4,0x23CC,0x23DC,0x23E4,0x23F4}};
+    for(int prog=0;prog<2;prog++) for(int axis=0;axis<2;axis++) for(uint32_t raw=0;raw<=0x10000;raw+=raw>=0x1000?0xEFFF:37) BOTH("D138",*S[prog].p) {
+        if(raw==0x10000) continue;
+        const uint16_t two=(uint16_t)(2*axis);
+        put((uint16_t)(S[prog].raw+two),(uint16_t)raw); put((uint16_t)(S[prog].mid+two),500); put((uint16_t)(S[prog].min+two),20); put((uint16_t)(S[prog].max+two),1100);
+        put((uint16_t)(S[prog].low+two),480); put((uint16_t)(S[prog].high+two),600);
+        m.cpu.r[R_SI]=(uint16_t)axis;
+        if(raw==0xFFFF&&!on) { runs++; continue; }                                  /* the division that ends the program */
+        CHECK(near_call(S[prog].entry,0,NULL)==0xFF00);
+        const uint8_t want=raw==500?0x7F:raw<500?raw<=20?0:(uint8_t)((uint16_t)~(uint16_t)(((500-raw)<<16)/480)>>9):raw>=1100?0xFF:(uint8_t)(0x80+((((raw-500)<<16)/600)>>9));
+        CHECK(get8((uint16_t)(S[prog].out+axis))==want);
+        if(raw==0xFFFF) CHECK(get((uint16_t)(S[prog].max+two))==1100&&get((uint16_t)(S[prog].high+two))==600);
+        same();
+    }
+}
+
+int main(int argc,char **argv)
+{
+    if(argc!=2&&argc!=3) { fprintf(stderr,"usage: check_wave3 DIR_WITH_THE_GAME [one group]\n"); return 2; }
+    m.mem=calloc(1,MEM_SIZE); saved=malloc(MEM_SIZE);
+    if(!m.mem||!saved) return 2;
+    program *all[]={&vgame,&start,&end_,&logo};
+    for(int i=0;i<4;i++) { char path[600]; snprintf(path,sizeof path,"%s/%s",argv[1],all[i]->name); if(!load(all[i],path)) { fprintf(stderr,"%s?\n",path); return 2; } }
+    cpu_init(&m.cpu,m.mem); recomp_init(&m); matched_runner=run;
+    struct { const char *name; void (*test)(void); } T[]={{"copies",copies},{"roster",roster},{"scoring",scoring},{"awards",awards},{"screens",screens},{"clocks",clocks},{"stick",stick}};
+    for(unsigned i=0;i<sizeof T/sizeof T[0];i++) { if(argc==3&&strcmp(argv[2],T[i].name)) continue; const int f=failures; const unsigned r=runs; T[i].test(); printf("%s: %u runs, %d failures\n",T[i].name,runs-r,failures-f); fflush(stdout); }
+    recomp_shutdown(&m);
+    printf("wave 3: %u staged runs, both engines; %d failures\n",runs,failures);
+    return failures?1:0;
+}
