@@ -81,7 +81,7 @@ minute are reported to the owner.
 
 | # | Subject | Why it is not clear | Suggestion |
 |---|---|---|---|
-| 1 | D122: a flare or chaff *behind* a missile destroys it | May be meant: the missile flew past the decoy and lost you. But it also kills missiles launched after the decoy. With D110 it raises hits from 8 to about 19 in some 120 launches | Fix |
+| 1 | D122: a flare or chaff *behind* a missile destroys it | May be meant: the missile flew past the decoy and lost you. But it also kills missiles launched after the decoy. With D110 it raises hits from 8 to 16 in about 115 launches | Fix |
 | 2 | D110, second half: only one countermeasure counts down at a time, so flares last longer in a row and freeze while a decoy runs | The Mac programmers changed this routine and kept it | Fix: each has its own timer |
 | 3 | D127: how fast should a stall drop the nose? | It depended on the PC: 14 degrees a second at 5 updates, 26 at 9, 44 now | As at 8 updates, about 23 |
 | 4 | D129: how long to wait after parking? | The formula is upside down, so no intended time can be read from it. Now about 1 to 2 s | About 6 s, as at 8 updates |
@@ -90,8 +90,8 @@ minute are reported to the owner.
 | 7 | D149: a captured pilot is still promoted on mission 99 | Written as a special case | Leave |
 | 8 | D163: the two Rockeyes' ratings are swapped against the manual | The Mac has the same table | Swap them. The rows are exactly each other's in the manual, and the rest of the bomb and missile table follows it closely |
 | 9 | SA-14 infantry never fire, though the manual and briefing map have them | Cut or disconnected, unknown. It would make the game harder | An option, off by default |
-| 10 | A missile keeps its guidance after its launcher is destroyed | The manual (p. 79) says it needs tracking. Every version does it | Leave |
-| 11 | Friendly and neutral aircraft raise the enemy alarm | Ground sites skip this for neutrals, aircraft do not | Leave |
+| 10 | A missile keeps its guidance after its launcher is destroyed | Every version does it. But the code does test the launcher's tracking mark (`71E1`, `71FD`), the manual (p. 79) says guidance needs tracking, and destroying the launcher just never clears the mark | Fix: clear the mark when the launcher is destroyed |
+| 11 | Friendly and neutral aircraft raise the enemy alarm | Ground sites skip this for neutrals, aircraft do not. The manual (p. 95) warns against being seen by neutrals | Leave |
 | 12 | D139, D160, D161, D164, D166: monochrome VGA, missing files, missing sound card, state left behind in DOS | Real, but in this app they cannot happen or need a damaged install, and D166 has nothing to act on | Leave, documented |
 
 ## Not planned

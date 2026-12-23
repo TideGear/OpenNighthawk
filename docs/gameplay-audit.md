@@ -83,6 +83,7 @@ every hit is counted. In the second half, flares and chaff were dropped automati
 | D112 | 95, 53 | 121, 2 |
 | D117 and D118 | 96, 51 | 112, 2 |
 | D122 | 90, 51 | 86, 14 |
+| D110 and D122 | not run | 114, 16 |
 | All five | 90, 50 | 123, 19, one of them by cannon |
 
 - Without countermeasures the fixes change almost nothing.
