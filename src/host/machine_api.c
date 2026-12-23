@@ -167,7 +167,7 @@ API int f117_machine_record(run_api *r, const char *path)
     if (!r->record) return 0;
     inputlog_header(r->record, r->m.ips, r->m.boot_time_us);
     inputlog_cadence(r->record, r->m.sim_hz);
-    char ids[256];
+    char ids[FIXES_TEXT];
     fixes_enabled(ids, sizeof ids);
     inputlog_fixes(r->record, ids);
     return 1;

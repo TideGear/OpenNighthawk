@@ -8,31 +8,33 @@ stack another above it.
 Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it. **Phase 2 is complete** (P1, P2v4 100.00%;
 `docs/p2v4-failures.tsv`); a fixture-only matched byte needs a reason in `docs/reference-reviewed.tsv`.
 
-**R121 extended cockpit (21 Dec):** side views reach a wide window's edges, option `extended-cockpit`, default on; `docs/presentation.md`; pictures `ONShots/20261221-002727-*`.
+**R121 extended cockpit (21 Dec):** side views reach a wide window's edges, option `extended-cockpit`, default on; `docs/presentation.md`.
 
-**Released** `v2026.12.22` (`f90c7afa`): R122, rear highlights, D109 default, D6 retired. RecompLauncher schema, fresh prepare with all inputs, update from library, ME replay frame and downloaded assets verified (tmp/release1222).
+**Released** `v2026.12.22` (`f90c7afa`): R122, rear highlights, D109 default, D6 retired.
 `v2026.12.21` (`ecfca605`): R121. `v2026.12.20-2`: R119, R120. `v2026.12.20` (`a2beb721`): 0 hitches at 4K/60 on all eight flights, twice (`hitch1219/hitch6.py`, max power).
 4K/120 never seen on a 120 Hz display; High-refresh Off ([plan](docs/r101-120-plan.md)).
 
-**Done 18-19 Dec (details in `docs/bugs.md`):** D105 (21 parking spots, 14 shelter jets centred, gates `d105b`, `shelter`), D106 (second shadow
-above parked jets, gate `d106`), D108 (PG bridge pad), R117. Static audit `private/audit105.c` (DS 37BC); staging `private/a105/stage.py`.
+**Done 18-19 Dec (`docs/bugs.md`):** D105, D106, D108, R117. Static audit `private/audit105.c`; staging `private/a105/stage.py`.
 
 **21-22 Dec, released, details in `docs/owner-issues.md` and `docs/bugs.md`:** R122 clouds (f2a70f92; open for the owner, pictures
 `ONShots/20261221-181237-R122-*`), R121 rear rail highlights (30a83a85), D109 default (bbbf7f33), D6 retired (9d1e0356, `tools/d6_terrain.py`).
 Fresh interpreter baselines for the rerun: `tmp/r122base22/runs` (November's are stale). Lighting remains planned (night-sky roadmap 7e205fe4, notes d4a00f0a).
 
-**NEXT TASK, R123 bug fixes ([plan](docs/fix-plan.md), approved).** Q21 done and gated. **Wave 1 is committed but NOT gated:** 25 switches
-(D110-D118, D110T, D121-D123, D131, D163, D168-D170, D169N, D172, D174-D177, D177R), on by default. `tests/check_wave1.c` passes
-(run `D:/F117A-Scratch-Files/tmp/w1.sh`, ~50 s, one process per group). Do, in order:
-1. Full gate `gate.sh wave1`. Then replay recorded flights, with countermeasures and without, fixes on.
-2. Measure: with D117+D118 enemy cannon rounds reach the ground, and `A0F3`-`A1D3` ignores whose round it is. Do they destroy sites, credited to the player? Tell the owner if so.
-3. ONTests build; the owner flies wave 1 (it changes difficulty most).
+**NEXT TASK, R123 bug fixes ([plan](docs/fix-plan.md), approved).** Q21 done and gated. **Wave 1 is pushed but has NOT passed a full gate:** 26 switches
+(D110-D118, D110T, D121-D123, D131, D163, D168-D170, D169N, D172, D174-D178, D177R), on by default. Gate `wave1` (23 Dec, 85f64a87) failed on `settings`
+and `code_overrides` only: 65 fixes outgrew the menu's list (48) and the hook table (4,096). Session logs also cut the list at 256 characters. Now 128 / 6,144 /
+`FIXES_TEXT`; all quick checks and the state hash pass. D178 (enemy rounds' vertical sign) and
+the ground half of D117 (`A12D`) are new. Do, in order:
+1. Full gate `gate.sh wave1b` until GATE-PASS (26 min, clean tree).
+2. Recorded flights, with countermeasures and without: `tmp/mix1222` (`own.py`, `CM=0|1`; relink `mon.dll` with `mon.cmd` first; mask 0, wave 1 ids in `tmp/groundfire/w1ids.txt` plus D178).
+3. ONTests build; the owner flies wave 1 (it changes difficulty most). D178 was told to the owner on 23 Dec; no answer yet.
 4. Wave 2 (with questions 3, 4, 5, 14, 15), wave 3 (with 6), SA-14 last; one full gate each. D162 also corrects the wrong Q11 comment in `fixes.c`.
-Traps: one hook per address. A fix inside a matched routine needs `fix_inside` there (`tests/test_fix_guards.py`), and a staged test must start at the routine's entry.
-`QUIZ` lacked that guard too; run route `quiz_right` in the app.
-New IDs go in `tests/test_fix_defaults.py`; next free number D178. Left alone: questions 7, 12, D171, weapon ratings against the p. 139 chart, Mainstay range.
-Records: `docs/bugs.md`, `docs/detection-audit.md`, `private/detection1222/detection-notes.md`.
-**Whole-code read done:** 2,600/2,600 in `docs/code-read.tsv`; verdicts in `docs/gameplay-audit.md`.
+5. **Then the second read** (owner, 23 Dec): every line of all 2,600 routines again, alone, no subagents: `docs/gameplay-audit.md`, "Second read".
+Staged checks: `tmp/w1.sh` (~50 s, one process per group). Traps: one hook per address. A fix inside a matched routine needs `fix_inside` there
+(`tests/test_fix_guards.py`); a staged test must start at the routine's entry. `QUIZ` lacked that guard too; run route `quiz_right` in the app.
+New IDs go in `tests/test_fix_defaults.py`; next free number D179. Left alone: questions 7, 12, D171, weapon ratings against the p. 139 chart, Mainstay range.
+Records: `docs/bugs.md`, `docs/detection-audit.md`, `private/detection1222/` (`detection-notes.md`, `groundfire/`).
+`docs/bugs.md` must match `fixes.c`: `tests/test_bug_list.py`. Terrain masking (`docs/terrain-masking.md`) is a proposal only; do not start it.
 
 **Owner waiting on:**
 1. **R113 true blend DONE** (`F117_SPRITE_BLEND`, on).
@@ -71,8 +73,7 @@ sound setup, and take the Original's picture before blaming Remastered: `D:/F117
 - `.\tools\build.cmd` from PowerShell. Set `F117_HIDDEN_WINDOW=1 SDL_AUDIODRIVER=dummy` for silent hidden game and GPU checks. The GPU gate uses SDL's normal video driver. Python is `py`.
 - Write patch scripts to a file to preserve backslashes. Encode output before opening the destination for writing.
 - A worktree needs `tools\build.cmd "-DF117R_GEN_DIR=C:/Users/Tideg/f117-recomp-local/gen"`, or the lockstep tests are not registered.
-- Sound matches by code, every platform: docs/sound-code-proof.md (16 Dec). Board reviewed; 38 is Mac 200 by ear.
-- Do not compare the app with `F117R_NO_MATCHED=1` (translated code skips the sound hooks).
+- Sound matches by code, every platform: docs/sound-code-proof.md (16 Dec).
 - A matched routine sharing an entry with a drawing observer records before it declines (`tests/test_observe_order.py`).
 - Worktrees under `D:/f117-wt`, `rescue/*` branches and stashes are kept until the owner agrees to delete them. Never push `rescue/*`:
   some carry private overrides and the repository is public.
@@ -85,7 +86,7 @@ Scoring decisions with dates are in [docs/progress.md](docs/progress.md); this i
   Keep all original graphics; no vector replacements.
 - **Phase 3 features are off or inert unless asked for:** `--crt`, `--subtitles`, `--sound`, `--remap`, `pad-*`, `--watch` and the
   settings menu (Ctrl+Alt+S) change nothing in the game's logic.
-- **Normal play:** 15 Hz / 60 MIPS, all 64 normal-play fixes on. `--fix QUIZ` adds the opt-in. Parity uses `--fix none`.
+- **Normal play:** 15 Hz / 60 MIPS, all 65 normal-play fixes on. `--fix QUIZ` adds the opt-in. Parity uses `--fix none`.
 - **Keep checks intact.** Parallelise independent work. Batch 30–50 routines per gate and keep proof agents out during gates.
 - **No screen takeover, no sound:** emulators run headless, silent and hidden; ask before anything visible.
 - **Fixes to accepted bodies are re-proved and gated before they are committed as accepted.**

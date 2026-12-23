@@ -1404,6 +1404,26 @@ static int fix_d117_keep_round(machine_t *m)
     return ds_read16(&m->cpu, 0x3D8E) & 3 ? go_on_at(&m->cpu, 0x588C) : 0;
 }
 
+/* D117, the other half. The rounds now live long enough to come down, and the
+ * code after the hit tests treats every round on the ground as the player's:
+ * it destroys what stands there, credits the player and can complete the
+ * mission. An enemy round keeps its puff of dust and does nothing else, as in
+ * the original, where it never got that far. */
+static int fix_d117_ground(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    return (int16_t)bp_read16(c, -0x24) >= (int16_t)ds_read16(c, 0xB198) ? go_on_at(c, 0xA1D9) : 0;
+}
+
+/* D178. An enemy round's climb is the sine of the fighter's pitch negated
+ * (0x5BA5), but the fighter itself climbs by the sine of its pitch (0x603C) and
+ * so do the player's rounds (0x4831): a diving fighter fires upwards. Leave
+ * the negation out. */
+static int fix_d178_round_climb(machine_t *m)
+{
+    return go_on_at(&m->cpu, 0x5BA7);
+}
+
 /* D118. A round with either end off the screen skips its hit tests with its
  * drawing (0xA239-0xA244). Skip the drawing only: 0x9F9C starts the tests. */
 static int fix_d118_unseen_round(machine_t *m)
@@ -1523,6 +1543,8 @@ static const recomp_override OVERRIDES[] = {
     { "D123", "VGAME.EXE", VGAME_47304, 0x0000, 0x76F4, fix_d123_free_first, "no weapon is spent without a free slot" },
     { "D131", "VGAME.EXE", VGAME_47304, 0x0000, 0x5974, fix_d131_past_end, "a patrol never heads for the empty entry" },
     { "D117", "VGAME.EXE", VGAME_47304, 0x0000, 0x5876, fix_d117_keep_round, "an enemy round's slot is emptied once, not four times" },
+    { "D117", "VGAME.EXE", VGAME_47304, 0x0000, 0xA12D, fix_d117_ground, "an enemy round that comes down destroys nothing for the player" },
+    { "D178", "VGAME.EXE", VGAME_47304, 0x0000, 0x5BA5, fix_d178_round_climb, "an enemy round climbs or dives with the fighter that fired it" },
     { "D118", "VGAME.EXE", VGAME_47304, 0x0000, 0xA239, fix_d118_unseen_round, "a round off the screen is still tested for hits" },
     { "D163", "VGAME.EXE", VGAME_47304, 0x0000, 0x8A87, fix_d163_vgame, "the Rockeyes' ratings, each its own" },
     { "D163", "START.EXE", START_47304, 0x0000, 0x52B2, fix_d163_start_a, "the Rockeyes' ratings in the default load" },
@@ -1647,6 +1669,7 @@ static const struct { const char *id, *what; } FIXES[] = {
     { "D131", "enemy aircraft no longer patrol towards the empty corner of the map" },
     { "D117", "enemy cannon rounds fly on to you instead of vanishing one frame after they are fired" },
     { "D118", "cannon rounds hit whether or not they are on the screen" },
+    { "D178", "enemy fighters above or below you fire at you instead of the opposite way" },
     { "D163", "the Rockeye and Rockeye II have their own ratings instead of each other's" },
     { "D168", "heat-seekers and the radar AA-10 go on homing when their launcher loses you, because they guide themselves" },
     { "D169", "friendly aircraft no longer detect you and raise the enemy's alarm" },
@@ -1700,6 +1723,7 @@ static const struct { const char *id, *what; } FIXES[] = {
     { "QUIZ", "OPTION (off unless named): START's aircraft-identification quiz, the copy protection GOG's build skips" },
 };
 #define NFIXES (sizeof FIXES / sizeof FIXES[0])
+_Static_assert(NFIXES <= FIXES_MAX, "raise FIXES_MAX in fixes.h");
 
 static int g_on[NFIXES];
 

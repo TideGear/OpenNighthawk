@@ -1,4 +1,4 @@
-# Fix plan for D110 to D177
+# Fix plan for D110 to D178
 
 Written 22 December 2026 for the owner, and checked again against the original code the same day. **Built so far: Q21, and wave 1 with the questions that belong to it (1, 2, 8, 10, 11, 13, 16, 17 and 18): written and tested in stages on 23 December, full gate still to come.** Test evidence is in [bugs.md](bugs.md); counts, trials and the Mac comparison
 are in [gameplay-audit.md](gameplay-audit.md).
@@ -148,10 +148,10 @@ weapon number was ever changed. Only D138 differs: 473.02 fixed it, and the late
 
 - **Issue.** A friendly aircraft that sees you raises the enemy's alarm. In Vietnam one passing A-10 took the alarm from zero and put 15 enemy sites on guard. All 16 cases in the recorded flights were friendly F-15s, A-10s and F-18s.
 - **Why.** Friends do not report you. Friendly ground sites never scan you at all; the aircraft code lacks that rule.
-- **How.** Give friendly aircraft the ground sites' rule: they do not detect you. They are always the last two aircraft slots, while the nearest field is a friendly one.
+- **How.** Give friendly aircraft the ground sites' rule: they do not detect you. As built, they are told by type: the game gives F-18s, F-15s and A-10s to friendly traffic only.
 - **Doubt.** None for friendly aircraft. Neutral ones are question 11.
 - **Effect.** Flying near a friendly base or carrier no longer alerts the enemy.
-- **Where.** VGAME `6504`, `654F`; slots `[DEFC]`-1 and -2, field `[E00C]`, flag 0400h. The ground rule is at `5172`.
+- **Where.** VGAME `63F2`; types 8, 10, 21 and 28, chosen at `3E85`-`3FC2`. The ground rule is at `5172`.
 
 ### D170. You can be detected with no radar signal at all
 
@@ -567,7 +567,7 @@ The original intent, or the effect on the game, is less clear here. What is appr
 - **Effect.** If fixed: you would see no difference, and every added fix carries some risk.
 - **Where.** START `8424`, END `4390`; MPS_LOGO `0006:0072`; END `3F62`; sound drivers `2734`.
 
-### 13 (D117, D118). Enemy cannon fire never hits. Approved: fix both
+### 13 (D117, D118, D178). Enemy cannon fire never hits. Approved: fix both
 
 - **Issue.** Two faults hide each other. D117: enemy fighters fire tracers, but each is erased on the next frame, before it can reach you. All 23 enemy shots in the owner's flights and all 205 in scripted ones were lost. D118: hits are tested after the code that skips anything off screen, so a shot from behind cannot hurt you in the forward view, and your own shots miss if you look away.
 - **Why.** Both faults are clear. The shot is given a speed and moved every frame, which is pointless for a single frame, and the code just above clears wreck smoke correctly. The manual gives enemy cannon a 3 km range. How close a shot must pass to do damage was deliberately set per opponent level.
@@ -584,9 +584,13 @@ The original intent, or the effect on the game, is less clear here. What is appr
 
   A hit is a shot that does damage, and a shot can hit only once. Every shot is used up when it comes within 500 m. Damage needs 125 m on Green, 156 m on Regular, 250 m on Veteran and the full 500 m on Elite, which is why Elite jumps: only 2 of its 44 hits were inside the Veteran distance.
 
+  **Added on 23 December, D178.** While building this I found a third fault that the first two had hidden: a fighter diving at you fires upwards, and one climbing at you fires downwards, because one instruction flips the sign of its pitch. With D117 and D118 alone only fighters at your own height can hit you. D178 leaves that instruction out. Below Elite a fighter flying itself still scored nothing in 24 passes; on Elite, one coming from 2,000 feet above went from 0 to 4 hits in 4 shots. It has its own switch. Details: [bugs.md](bugs.md#d178-enemy-cannon-rounds-go-the-wrong-way-up-or-down).
+
+  **And one side effect, prevented.** Enemy rounds that reach the ground would have destroyed buildings and sites for you, up to completing your mission. D117 now makes them raise dust and nothing else, as in the original, where they never got that far.
+
   A second flight gave the same within one hit. On Elite, one head-on pass from 6 km hits about 24 times in six seconds, and every hit can break up to four systems and add a fuel leak. At 8 updates a second, the pace of a 1991 PC, Elite is much the same (39 of 49), so our frame rate is not the cause. In seven recorded flights at Regular there were 84 shots and no hits.
 - **Other choices.** Only D118: Regular 2 hits, Elite 3 or 4, and your own shots count when you look away. Or both, with Elite limited to the Veteran distance, which would be our number and not the game's. Or leave both.
-- **Where.** D117: VGAME `5876`. D118: VGAME `A239`-`A245`, resuming at `9F9C`. Damage distance: 32 / (4 - level) cells.
+- **Where.** D117: VGAME `5876`, and `A12D` for the ground. D178: VGAME `5BA5`. D118: VGAME `A239`-`A245`, resuming at `9F9C`. Damage distance: 32 / (4 - level) cells.
 
 ### 14 (D167). Missiles and other aircraft miss mountains. Recommendation: fix
 

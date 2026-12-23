@@ -13,7 +13,7 @@ import sys
 import tempfile
 import unittest
 
-REPAIRS = {"D110", "D110T", "D111", "D112", "D113", "D114", "D115", "D116", "D117", "D118", "D121", "D122", "D123", "D131", "D163", "D168", "D169", "D169N", "D170", "D172", "D174", "D175", "D176", "D177", "D177R",
+REPAIRS = {"D110", "D110T", "D111", "D112", "D113", "D114", "D115", "D116", "D117", "D118", "D121", "D122", "D123", "D131", "D163", "D168", "D169", "D169N", "D170", "D172", "D174", "D175", "D176", "D177", "D177R", "D178",
            "D1", "D1TTL", "D1SLOT", "D1ACCEL", "D2", "D3", "D4", "D5", "D8", "D11", "D12", "D34", "Q7", "Q12", "Q14", "Q15", "Q16", "Q17", "Q18", "Q19", "Q20", "Q13a", "Q21", "Q22", "Q4", "Q13b", "D18", "Q23", "D101", "D104", "D105", "D106", "D107", "D108", "D109", "Q12b", "SEA"}
 OPTIONS = {"D1REAL", "D1PROX"}
 EXPLICIT = {"QUIZ"}
@@ -92,6 +92,20 @@ class DefaultsTests(unittest.TestCase):
                         self.assertNotIn("D6", headers)
                     self.assertIn("# f117r-input ips=%d " % ips, headers)
                     self.assertEqual("# f117r-sim-hz 15\n" in headers, cadence == 15)
+
+    def test_a_recording_names_every_fix_and_its_replay_restores_them(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder); data = root / "data"; data.mkdir(); (data / "F117.COM").write_bytes(b"\xeb\xfe")
+            first = root / "first.input"; second = root / "second.input"
+            for record, options in ((first, []), (second, ["--replay", str(first)])):
+                result = subprocess.run([str(APP), "--no-config", *options, "--data", str(data), "--save", str(root / record.stem),
+                    "--roland", "off", "--engine", "interp", "--record", str(record), "--exit-after", "600000"],
+                    capture_output=True, text=True, timeout=15, env=dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy"))
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                named = re.search(r"^# f117r-fixes (.*)$", record.read_text(), re.M).group(1).split()
+                self.assertEqual(set(named), REPAIRS | OPTIONS)
+                self.assertEqual(len(named), len(REPAIRS | OPTIONS))
+            self.assertEqual(set((root / "first.fixset").read_text().split()), REPAIRS | OPTIONS)
 
     def test_normal_play_enables_every_fix(self):
         self.assertEqual(enabled(APP, [], app=True), REPAIRS | OPTIONS)

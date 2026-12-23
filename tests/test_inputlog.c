@@ -1,3 +1,4 @@
+#include "fixes.h"
 #include "inputlog.h"
 #include <stdio.h>
 #include <string.h>
@@ -36,6 +37,22 @@ int main(void)
     inputlog_cadence(f, 15); fclose(f);
     unsigned hz;
     CHECK(inputlog_read_cadence(path, &hz) && hz == 15);
+    {   /* every fix on at once: the header names them all, and reading it back loses none (23 December: 256 characters held 52 of 64) */
+        char all[FIXES_TEXT], back[FIXES_TEXT];
+        fixes_enable("all", 1); fixes_enable("QUIZ", 1);
+        fixes_enabled(all, sizeof all);
+        fixes_enable("all", 0); fixes_enable("QUIZ", 0);
+        CHECK(strlen(all) > 256 && strlen(all) + 16 < sizeof all && strstr(all, " QUIZ"));
+        f = fopen(path, "w"); CHECK(f);
+        inputlog_header(f, 40000000, 1); inputlog_fixes(f, all); inputlog_cadence(f, 15); fclose(f);
+        inputlog_read_fixes(path, back, sizeof back);
+        CHECK(!strcmp(all, back));
+        CHECK(inputlog_read_cadence(path, &hz) && hz == 15);      /* a line after the long one is still a line */
+        CHECK(fixes_enable_list(back));
+        fixes_enabled(back, sizeof back);
+        CHECK(!strcmp(all, back));
+        fixes_enable("all", 0); fixes_enable("QUIZ", 0);
+    }
     {   /* the AdLib sidecar flag: written 1 or 0, read back; a log without the line reports none (R28, 7 November) */
         int on = -1;
         CHECK(!inputlog_read_adlib_effects(path, &on) && on == -1);

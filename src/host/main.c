@@ -2664,7 +2664,7 @@ static uint64_t era_clock(const char *v)
 }
 static int pace_held_by_fixes(void)
 {
-    char cur[1024];
+    char cur[FIXES_TEXT];
     fixes_enabled(cur, sizeof cur);
     for (const char *p = cur; (p = strstr(p, "D1REAL")) != NULL; p += 6)
         if ((p == cur || p[-1] == ' ' || p[-1] == ',') && (p[6] == 0 || p[6] == ' ' || p[6] == ',')) return 1;
@@ -2693,7 +2693,7 @@ static void era_offer(SDL_Window *win, const char *settings_path)
 
 static void save_fixset_check(const char *save, SDL_Window *win)
 {
-    char path[760], cur[512], prev[512] = { 0 };
+    char path[760], cur[FIXES_TEXT], prev[FIXES_TEXT] = { 0 };
     size_t len = strlen(save);
     while (len && (save[len - 1] == '/' || save[len - 1] == '\\')) len--;   /* beside the folder, not in it */
     snprintf(path, sizeof path, "%.*s.fixset", (int)len, save);
@@ -2994,6 +2994,7 @@ static void draw_subtitle(uint32_t *px, const char *line) { if (g_sub_top) draw_
 static void draw_note(uint32_t *px, const char *line) { if (g_sub_top) draw_banner(px, line, 368, 1, 0); else draw_banner(px, line, 8, 0, 0); }
 
 /* The settings menu's fix picker: every fix with what it does and whether it is on in this run (fixes_list). */
+_Static_assert(SETTINGS_MAX_FIXES >= FIXES_MAX, "the menu must hold every fix");
 static void fill_fix_picker(settings_state *st)
 {
     FILE *f = tmpfile();
@@ -3017,7 +3018,7 @@ static void fill_fix_picker(settings_state *st)
 /* The picker closed with a change: write fixes = custom and the list of fixes that are on to the INI file. */
 static void write_custom_fixes(settings_state *st, const char *path)
 {
-    char list[600] = "";
+    char list[FIXES_TEXT] = "";
     for (int i = 0; i < st->pick_count; i++)
         if (st->pick_on[i]) {
             const size_t used = strlen(list);
@@ -4044,12 +4045,12 @@ int main(int argc, char **argv)
             fprintf(stderr, "%s has an invalid simulation cadence\n", replay);
             SDL_Quit(); return 2;
         }
-        char ids[256];
+        char ids[FIXES_TEXT];
         inputlog_read_fixes(replay, ids, sizeof ids);
         if (replay_fixes_cli) {
             fprintf(stderr, "replay fixes: the command line's set, not the log's (%s)\n", ids[0] ? ids : "none");
         } else {
-            char before[256], after[256];
+            char before[FIXES_TEXT], after[FIXES_TEXT];
             fixes_enabled(before, sizeof before);
             if (!fixes_enable_list(ids)) {
                 fprintf(stderr, "%s names an unknown fix: %s\n", replay, ids);
@@ -4217,7 +4218,7 @@ int main(int argc, char **argv)
             inputlog_header(H.record, ips, time_us);
             inputlog_cadence(H.record, sim_hz);
             inputlog_adlib_effects(H.record, g_adlib_effects > 0);
-            char ids[256];
+            char ids[FIXES_TEXT];
             fixes_enabled(ids, sizeof ids);
             inputlog_fixes(H.record, ids);
             H.m.on_input = on_input;

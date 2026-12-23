@@ -4,8 +4,8 @@ Started 22 December 2026. The owner asked for every routine to be read line by l
 Nothing here is fixed or approved. The owner chooses fixes afterwards. Proven bugs are described in [bugs.md](bugs.md), from D117 on.
 The earlier detection work is in [detection-audit.md](detection-audit.md).
 
-**Coverage: complete on 22 December.** All 2,600 entries of the matched table are marked read in [code-read.tsv](code-read.tsv). Reading was
-shared among several readers. Every candidate was traced again in `matched.c`, then tested where a test was possible.
+**Coverage: complete on 22 December.** All 2,600 entries of the matched table are marked read in [code-read.tsv](code-read.tsv). The reading was
+done by subagents, in 21 batches that cover the whole table. Every candidate was traced again in `matched.c`, then tested where a test was possible.
 
 **Double check, also 22 December.** The owner asked for the gaps to be checked again. About 80 routines marked clean were read again from
 the original instructions: VGAME damage, hits, objectives, aircraft behaviour, landing aids and displays; START mission set-up, targets,
@@ -15,6 +15,20 @@ then read again too, C library excepted: VGAME 304, START 130 (mission generator
 SETUP 29, every sound driver and F117.COM. That gave D161 and D162.
 
 **Order:** VGAME, END, START, the small programs, then the sound drivers.
+
+## Second read
+
+**Asked for by the owner on 23 December. Not started; it follows the bug fixes.** Subagents did the whole first read, so the main reader reads every line
+again, alone: 2,600 routines, about 113,000 lines of `matched.c` plus the bodies made by macros.
+
+1. Order: VGAME, START, END, then the small programs and the sound drivers. Within a program, by batch: the lists are `routines.tsv` in
+   `D:/F117A-Scratch-Files/tmp/coderead1222/*/` (`v1` to `v9`, `s-start1` to `3`, `e1` to `e3`, `t-*`, `u-sound1` to `3`).
+2. Read each body in `matched.c` itself, in full, before looking at the first verdict. For a body made by a macro, read the macro and the values it is given.
+   Check what the first readers' brief (`BRIEF.md` there) lists, and also callers, guards (`fix_inside`) and our own hooks.
+3. Then compare with the batch's `results.tsv` and `candidates.md`. A difference either way is a finding: a missed fault, a wrong "clean", or a wrong description.
+4. Prove or disprove every candidate by running the original code, and log it in [bugs.md](bugs.md) or in this file, also when it comes to nothing.
+5. Record each routine as it is finished, in two new columns of `code-read.tsv`: `second_read` (date) and `second_verdict`. Count progress from those only.
+   A later session continues at the first row without a date.
 
 ## How often
 
@@ -55,7 +69,7 @@ already has, D156's skip and part of D110, are the best evidence that MicroProse
 
 ## Overlap with our existing fixes
 
-All 39 fixes that were on by default on 22 December were compared with D110 to D166 (not yet D167 to D177, which share no instruction with them either). No fix sits on the same instruction as a recommended new one.
+All 39 fixes that were on by default on 22 December were compared with D110 to D166 (not yet D167 to D178, which share no instruction with them either). No fix sits on the same instruction as a recommended new one.
 
 | Existing fix | New bug | Relation |
 |---|---|---|

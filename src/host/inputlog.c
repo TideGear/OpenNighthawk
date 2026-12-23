@@ -4,6 +4,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+enum { HEADER_LINE = 2048 };          /* the longest header line: the list of fixes (FIXES_TEXT) */
+
 void inputlog_header(FILE *f, uint64_t ips, uint64_t time_us)
 {
     fprintf(f, "# f117r-input ips=%llu time_us=%llu\n",
@@ -24,7 +26,7 @@ int inputlog_read_adlib_effects(const char *path, int *on)
 {
     FILE *f = fopen(path, "r");
     if (!f) return 0;
-    char line[512];
+    char line[HEADER_LINE];
     int seen = 0;
     while (fgets(line, sizeof line, f) && line[0] == '#') {
         if (strncmp(line, "# f117r-adlib-effects ", 22)) continue;
@@ -47,7 +49,7 @@ int inputlog_read_cadence(const char *path, unsigned *hz)
     *hz = 8;
     FILE *f = fopen(path, "r");
     if (!f) return 0;
-    char line[512];
+    char line[HEADER_LINE];
     int valid = 1, seen = 0;
     while (fgets(line, sizeof line, f) && line[0] == '#') {
         if (strncmp(line, "# f117r-sim-hz", 14)) continue;
@@ -66,7 +68,7 @@ void inputlog_read_fixes(const char *path, char *ids, size_t n)
     if (n) ids[0] = 0;
     FILE *f = fopen(path, "r");
     if (!f) return;
-    char line[512];
+    char line[HEADER_LINE];
     while (fgets(line, sizeof line, f) && line[0] == '#') {
         if (strncmp(line, "# f117r-fixes ", 14)) continue;
         line[strcspn(line, "\r\n")] = 0;

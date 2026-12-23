@@ -46,7 +46,7 @@ machines is a game-preservation job, and this project treats it as one.
 **1:1 parity with the original is the first priority.** With fixes off, the
 game does exactly what the DOS original does, including its bugs, which are
 tracked in [docs/bugs.md](docs/bugs.md) so they can be fixed as switchable
-options. Sixty-four catalogued fixes and balance options are enabled by
+options. Sixty-five catalogued fixes and balance options are enabled by
 default for normal play, including D1REAL and D1PROX. `--fix none` restores
 the original behavior. The headless reference runner and ordinary parity
 gates keep fixes off; recorded sessions restore their recorded fix set
@@ -54,13 +54,24 @@ gates keep fixes off; recorded sessions restore their recorded fix set
 original aircraft-identification quiz. It is off by default and is enabled
 only when named explicitly; `--fix all` does not enable it.
 
+**Every bug we know of is listed**, fixed or not:
+
+- [The full table](docs/bugs.md#summary): each bug's number, how sure we are of it, what goes wrong and which fix repairs it. The evidence
+  follows below the table.
+- [The fix plan](docs/fix-plan.md): the bugs found in December 2026, what each fix changes and how it affects play, and
+  [everything left alone](docs/fix-plan.md#left-alone), with the reason.
+- Possible bugs that were checked and cleared, or are not proven: [enemy detection](docs/detection-audit.md), [the rest of the
+  game](docs/gameplay-audit.md) and [open questions](docs/bugs.md#r1-open-questions-from-this-project).
+- [Player and owner reports](docs/owner-issues.md) about this version, with their status.
+- In the game: press ` and open the fix list to read what each fix does and switch it on or off.
+
 **On top of that parity, OpenNighthawk adds** (none of it changes the game's
 logic unless it says it is a fix; "optional" means off until you ask for it):
 
 - **On by default**
   - *Real-time pace*: fifteen simulation steps a second whatever the PC's speed
     (the D1REAL fix), so the world no longer runs faster on a fast machine.
-  - *Sixty-four switchable fixes* for the original's bugs (missiles, speech
+  - *Sixty-five switchable fixes* for the original's bugs (missiles, speech
     hangs, supply-drop credit, secret airstrips, the table overrun) and for its
     enemy detection, countermeasures, missiles and cannon fire. `--fixes
     original` plays the shipped game, bugs included. Saves remember their fix
@@ -273,8 +284,8 @@ set (and, for Munt, `mt32-roms`).
 | `--timing dosbox\|386` | the emulated PC's speed model: `dosbox` (default) is this machine's instruction model at `--ips`; `386` models a 1991 386DX/33 (original flight typically 5-9 fps with fixes off) |
 | `--ips N` | emulated CPU speed under `dosbox` timing, instructions per second (60,000,000 in `f117a`; 9,000,000 in `f117run` and route checks, GOG DOSBox's `cycles=9000`). Default D1REAL separately targets fifteen simulation steps per second |
 | `--sim-hz 8\|15` | the D1REAL simulation rate (below): 15 (default) or the earlier 8; `--sim-hz 8 --ips 20000000` is the previous play mode. Replays restore their recorded rate; logs without one use 8 |
-| `--fixes original\|recommended` | the fix set as a single choice: `original` plays the shipped game with every fix off; `recommended` enables the sixty-four normal-play fixes (the default). Later `--fix ID` options make a custom set. The saves remember the set that last wrote them (a `.fixset` file beside the save folder), and the app warns once when a session switches between the original game and a fixed set on the same saves |
-| `--fix ID`, `--list-fixes` | enable a fix; `all` enables the sixty-four normal-play fixes, `none` clears the set. Normal play starts with all sixty-four enabled; `--fix none --fix D5` selects only D5. `QUIZ` requires explicit selection. Old `D6` and `Q11` entries are ignored. Listing prints the current selection |
+| `--fixes original\|recommended` | the fix set as a single choice: `original` plays the shipped game with every fix off; `recommended` enables the sixty-five normal-play fixes (the default). Later `--fix ID` options make a custom set. The saves remember the set that last wrote them (a `.fixset` file beside the save folder), and the app warns once when a session switches between the original game and a fixed set on the same saves |
+| `--fix ID`, `--list-fixes` | enable a fix; `all` enables the sixty-five normal-play fixes, `none` clears the set. Normal play starts with all sixty-five enabled; `--fix none --fix D5` selects only D5. `QUIZ` requires explicit selection. Old `D6` and `Q11` entries are ignored. Listing prints the current selection |
 | `--config FILE`, `--no-config` | read settings from FILE instead of `f117a.ini` beside the executable; or read none |
 
 **Sound**

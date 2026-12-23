@@ -790,7 +790,7 @@ int main(int argc, char **argv)
         if (!inputlog_read_cadence(replay, &sim_hz)) {
             fprintf(stderr, "%s has an invalid simulation cadence\n", replay); return 2;
         }
-        char ids[256];
+        char ids[FIXES_TEXT];
         inputlog_read_fixes(replay, ids, sizeof ids);
         if (!fixes_enable_list(ids)) { fprintf(stderr, "%s names an unknown fix: %s\n", replay, ids); return 2; }
     }
@@ -845,7 +845,7 @@ int main(int argc, char **argv)
         if (!g_record) { fprintf(stderr, "cannot write %s\n", record); return 1; }
         inputlog_header(g_record, ips, time_us);
         inputlog_cadence(g_record, sim_hz);
-        char ids[256];
+        char ids[FIXES_TEXT];
         fixes_enabled(ids, sizeof ids);
         inputlog_fixes(g_record, ids);
     }

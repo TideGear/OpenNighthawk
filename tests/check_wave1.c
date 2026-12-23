@@ -303,6 +303,18 @@ static void cannon(void)
         for(int k=0;k<20;k++) { const uint16_t at=(uint16_t)(0xE47A+12*k); CHECK(get(at)==(at==mine&&!(on&&frame&3)?0:1234)); }
         same();
     }
+    for(int p=-0x2000;p<=0x2000;p+=0x80) for(uint16_t i=1;i<12;i+=5) BOTH("D178",vgame) {      /* the round climbs as its fighter does */
+        put((uint16_t)(0xC17C+36*i),(uint16_t)p); m.cpu.r[R_SI]=(uint16_t)(36*i); m.cpu.r[R_AX]=14; m.cpu.r[R_CX]=5; bp(-0x2A,14);
+        CHECK(reach(0x5BA0,0x5BB9,0x5BB9,0)==0x5BB9);
+        const int climb=(int16_t)get((uint16_t)(0xE484+12*5)), up=14*32*sin(p*3.14159265358979/32768)*(on?1:-1);
+        CHECK(climb%32==0&&abs(climb-up)<=32&&(abs(p)<0x800||(climb>0)==((p>0)==on)));
+        same();
+    }
+    for(uint16_t own=4;own<16;own+=5) for(uint16_t k=0;k<own+4;k++) BOTH("D117",vgame) {     /* a round on the ground: whose is it? */
+        const int enemy=k>=own; put(0xB198,own); bp(-0x24,k); put(0xC0CC,8000); put(0xC0D6,9000);
+        if(on&&enemy) CHECK(reach(0xA12D,0xA1D9,0xA1D9,0)==0xA1D9); else CHECK(reach(0xA12D,0xA135,0xA135,-2)==0xA135);
+        same();
+    }
     for(int far_=0;far_<2;far_++) for(int near_=0;near_<2;near_++) for(uint16_t k=0;k<8;k++) BOTH("D118",vgame) {
         put(0x4A10,far_?160:0xFFFF); bp(-0x38,near_?0:0xFFFF); bp(-0x24,k); put(0xB198,4); bp(-0x1E,1);
         const int seen=far_&&near_;

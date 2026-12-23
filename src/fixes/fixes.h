@@ -11,6 +11,12 @@
 
 #include <stdio.h>
 
+/* Room for the fixes and for the list of their ids as text (session logs, the
+ * .fixset file, the menu, the INI). fixes.c refuses to compile past FIXES_MAX;
+ * an id has at most 7 characters. */
+#define FIXES_MAX 128
+#define FIXES_TEXT (FIXES_MAX * 10)
+
 /* Register every fix (off). Safe to call more than once. */
 void fixes_register(void);
 /* Switch a fix by its bug ID ("D5"), or "all"; the number switched. */

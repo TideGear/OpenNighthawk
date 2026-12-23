@@ -27,7 +27,7 @@ uint8_t cpu_codebits[MEM_SIZE / 8];
 unsigned long long rc_mutant_hits;
 int rc_instruction_budget = -1;
 
-#define MAX_OVERRIDES 4096   /* matched routines, fixes and observer hooks: room for the whole census */
+#define MAX_OVERRIDES 6144   /* matched routines, fixes and observer hooks: room for the whole census */
 #define MAX_PLACED MAX_OVERRIDES /* every registered override can share a module */
 
 typedef struct { uint32_t lin; int index; } placed_override;
