@@ -1181,7 +1181,7 @@ END.EXE	0000:2092	end_wait_answer	366	238	2026-12-22	read	clean
 END.EXE	0000:0714	end_replay_step	364	200	2026-12-22	read	clean
 START.EXE	0000:74B1	start_world_page_objects	352	135	2026-12-22	read	clean
 START.EXE	0000:64E5	start_draw_pilot_record_sheet	374	453	2026-12-22	read	clean
-VGAME.EXE	0000:BB0D	vgame_draw_model_in_view	338	152	2026-12-22	read	known Q11
+VGAME.EXE	0000:BB0D	vgame_draw_model_in_view	338	152	2026-12-22	read	known Q11; candidate D162
 START.EXE	0000:008D	start_draw_pilot_card	386	161	2026-12-22	read	clean
 VGAME.EXE	0000:F5F2	vgame_open_file_handle	419	294	2026-12-22	read	clean
 START.EXE	0000:A59A	start_sopen_file	419	280	2026-12-22	read	clean

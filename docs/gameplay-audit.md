@@ -10,7 +10,15 @@ shared among several readers. Every candidate was traced again in `matched.c`, t
 **Double check, also 22 December.** The owner asked for the gaps to be checked again. About 80 routines marked clean were read again from
 the original instructions: VGAME damage, hits, objectives, aircraft behaviour, landing aids and displays; START mission set-up, targets,
 arming and roster; and all of END's remaining logic. That gave D157 and D158, and testing the untested leads gave D159 and D160. D145
-turned out to be unreachable. Clean drawing, library and helper routines were not read a second time.
+turned out to be unreachable. The remaining clean routines were
+then read again too, C library excepted: VGAME 304, START 130 (mission generator included), END 79, PLAYER 54, MPS_LOGO 37, DSWAP 36,
+SETUP 29, every sound driver and F117.COM. That gave D161 and D162.
+
+**Mac 2.3.2 comparison.** The Mac code has the same fault for D119 (`CODE13:00E94`), D122 (`CODE13:04DD8`), D123 (`CODE13:0548A`), D126
+(`CODE12:0260E`), D130 (`CODE12:028DC`) and D142 (`CODE12:02C7A`). So the faults came over with the design; it does not make them
+intended. For D119, which Mac key reaches it was not checked. D131, D133 and D162 were not compared.
+
+**How often.** The 28 recorded flights are scripted, so they cannot show how often players meet the staged bugs.
 
 **Order:** VGAME, END, START, the small programs, then the sound drivers.
 
@@ -32,6 +40,7 @@ turned out to be unreachable. Clean drawing, library and helper routines were no
 | Service ribbons might be given in the wrong order | No. All four tiers are right |
 | The home-risk sum might overflow | No. It cannot reach the limit |
 | START and END timer handlers might differ from VGAME's | No. Compared instruction by instruction, identical apart from addresses |
+| Film damaged by a slow disk (PLAYER `03FE`, `0738`) | No. Reads slowed by up to 1.5 s each: the film pauses (98.9 s became 167.8 s), and all 21 still pictures matched |
 | Wreck marker on an air target (`C18F`) | No. The picture was the same with the ground target dead or alive (2 flights) |
 
 ## Real in the code, too small to matter
@@ -46,20 +55,23 @@ turned out to be unreachable. Clean drawing, library and helper routines were no
   the old theatre (`623E`). A world file with 501 points would overflow (`7E88`).
 - MGRAPHIC: text clipped at the left edge ignores colour codes it skips (`02B9`). Callers were not traced.
 - END's secondary score arm for objective kind 2 reads the wrong index (`33D5`), but nothing reaches it.
+- RSOUND engine messages are not protected from the timer (`124C`): with a port busy 320 microseconds per byte, 1 engine message in about 860 was cut in 60 s (`landing`, `strike`); none with an instant port. The next frame repairs it.
+- RSOUND engine volume taken from the caller (`1098`, `1280`): one frame at most. Read, not run.
+- Far trail alias, bisection and obstacle probe (`D9FE`, `130D:0577`, `1007`): one pixel at most. Read, not run.
+- PLAYER position read between its two halves (`0244`): about 1 film in 2,500, one bad frame. Worked out, not run.
+- END's fade waits on the BIOS clock (`1708`): never ends if it starts in the last 0.2 s before midnight. Read, not run.
+- Sound drivers set the DOS clock from the PC's clock after speech: could leave the date a day behind if that happens exactly at midnight. Read, not run.
 
 ## Not tested, with the reason
 
 | Lead | Reason |
 |---|---|
 | Error exits other than the two in D160 (END `41CA`, `3F62`, SETUP, DSWAP `0754`, PLAYER `1476`) | Each needs its own failure. Ctrl+Break showed no fault in the cases run |
-| MPS_LOGO waiting for ever when AdLib is not found | The test machine always has an AdLib |
-| PLAYER: buffer wrap (`03FE`, `0738`), read errors ignored (`0B84`), a position read between its two halves (`0244`) | Needs a disk slower than the film, or an interrupt on one exact instruction |
+| PLAYER ignoring disk read errors (`0B84`) | Needs a failing disk |
 | PLAYER leaving half an arrow key for the next program (`0696`) | Read only. The effect would be one stray character |
 | F117.COM's error digit | Needs a DOS error while starting a program |
-| ASOUND.LOG delays cut to 8 bits on fast machines (`00FE`) | The effect depends on a real AdLib card's timing |
+| ASOUND.LOG delays cut to 8 bits on fast machines (`00FE`) | Needs a real AdLib card. If it made detection fail, D161 would follow |
 | Sound Blaster speech one byte too long at a 64K boundary (`1BF0`) | At most one click, and only if the buffer crosses a boundary |
-| RSOUND engine update race and engine volume from the caller (`124C`, `1098`, `1280`) | Needs an interrupt between two exact instructions. The volume lead was only read |
-| Far trail alias, bisection and obstacle probe (`D9FE`, `130D:0577`, `1007`) | Read only. Judged unlikely to show |
 
 ## Code outside `matched.c`
 
@@ -68,7 +80,8 @@ turned out to be unreachable. Clean drawing, library and helper routines were no
 - The other 2,121 entries in the reference table were sorted by script. About 41.6 KB lies inside bodies already read. About 16.7 KB has
   no address in `matched.c`, of which 9.3 KB is not C library.
 - The game-logic pieces of that 9.3 KB in VGAME, START and END were read, with nothing new. The rest is mostly drawing for other video
-  modes and one-line jumps. The leftovers in the small programs and drivers were not each read.
+  modes and one-line jumps. The leftovers in the small programs and drivers were read later the
+  same day, with nothing new.
 
 ## Game data
 

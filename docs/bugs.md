@@ -132,6 +132,8 @@ Status values:
 | D158 | Confirmed (staged) | VGAME | The waypoint display shows times past 24:00 after midnight | none yet |
 | D159 | Confirmed (staged) | VGAME | A cannon hit moves the marker of a designated unlisted building to whatever the shell hit | none yet |
 | D160 | Confirmed (staged) | MPS_LOGO, START | A program that stops because a file is missing leaves the timer interrupt pointing into itself | none yet |
+| D161 | Confirmed (staged) | MPS_LOGO | The logo hangs for ever if the chosen sound card is not found | none yet |
+| D162 | Confirmed (staged) | VGAME | A shot-down pilot's parachute vanishes past about 2 km and reappears near every 8 km as if very close | none yet |
 | Q7 | Confirmed | VGAME | Zoomed views use the frustum limit instead of object distance for detail and far clipping | `--fix Q7` |
 | Q11 | Retired (1 Nov 2026): not a defect | VGAME | Model range checks keep the low word of 32-bit offsets; the original relies on it for the two jets parked beside the Siconella tower | - (see Closed) |
 | Q12 | Confirmed | VGAME | The cannon's ground test is called with no argument and reads a stale stack word instead of the unit hit | `--fix Q12` |
@@ -1210,7 +1212,18 @@ negative after about 32 to 36 minutes and stays so for another 36.
 - **What happens.** The error exit does not put INT 8 back, so the timer calls memory that the next program may overwrite.
 - **Evidence.** `LABSLOGO.SS` removed: after MPS_LOGO ended, INT 8 still pointed into it while F117.COM and START ran. `KO.WLD` removed: INT 8 still pointed into START while VGAME ran. An intact copy, and copies without `PALETTES.PAL`, `MEDALS.PIC` or `TASS.PIC`, were normal. Only a damaged installation can meet it.
 
-D110 to D160 come from the [detection audit](detection-audit.md) and the [gameplay audit](gameplay-audit.md). The first also lists suspected bugs, cleared leads and what is
+### D161. The logo hangs when the sound card is missing
+
+- **What happens.** `play_intro` (`0006:0072`) calls the sound driver's open routine (`00DA:0307`). If it fails, the code jumps back and calls it again, with no limit and no way out by keyboard.
+- **Evidence.** Test machine with its AdLib removed (`strike`, `landing`), and with Roland chosen but no MIDI port: still in the logo after 60 seconds, and Space, Enter, Esc and Ctrl+C did nothing. The same runs with the card present went on to the briefing. Only a PC set up for a card it does not have, or does not detect, can meet it.
+
+### D162. The parachute is drawn in the wrong place
+
+- **What happens.** When an enemy aircraft is destroyed (`72D8`), its parachute is drawn by `9DE7`-`9E36` through `BB0D`. The range test there takes the absolute value of only the low 16 bits of a 32-bit distance, so far distances wrap round and pass as near ones.
+- **Evidence.** Parachute moved in `strike` and `cargo`, compared with the same picture without it. Right from 0.2 to 1.6 km. Gone from about 2.2 km (about 1 km while it is still rising). Back near 8, 16 and 24 km: at 516 map cells (8 km) it changed 472 pixels, over the gunsight.
+- **In normal play.** The four recorded air kills were 15 to 31 km away, where the parachute was missing. One passed through the 24 km band and still showed nothing, because it was about 3,700 feet below the jet. A false one needs a kill near the jet's own height.
+
+D110 to D162 come from the [detection audit](detection-audit.md) and the [gameplay audit](gameplay-audit.md). The first also lists suspected bugs, cleared leads and what is
 still unchecked. No fix is built or approved for any of them.
 
 ### D36. Later MT-32s play no engine sound (reported)

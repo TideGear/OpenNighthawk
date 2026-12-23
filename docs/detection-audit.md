@@ -77,7 +77,8 @@ Already logged and fixed before this audit: Q13a (no sensor, stale range and bea
   The special target of mission types 6 and 7 (`49B3`-`4A0B`) would be stale only if no site qualified. Read, not run.
 - D111's zeroed pointers can remove mountains and draw sea as land. See D111.
 - An IL-76 can fire. A flying fighter given the IL-76's sensor and AA-10 missile launched after 15.2 seconds at 800 cells, against
-  15.3 for an ordinary fighter, with exposure and awareness staged high. An IL-76 itself was not made to fire. The earlier "no
+  15.3 for an ordinary fighter, with exposure and awareness staged high. A real IL-76 (`airair_type6`, slot 4) also
+  fired: 4 of 4 runs at 800 cells, none of 2 at 400 cells, with the same staging. The Mac versions have the same data. The earlier "no
   launch" result had no working control and is withdrawn.
 
 ## Not checked
