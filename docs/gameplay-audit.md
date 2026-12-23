@@ -55,11 +55,11 @@ already has, D156's skip and part of D110, are the best evidence that MicroProse
 
 ## Overlap with our existing fixes
 
-All 39 fixes on by default were compared with D110 to D166 (not yet D167 and D168). No fix sits on the same instruction as a recommended new one.
+All 39 fixes on by default were compared with D110 to D166 (not yet D167 to D177). No fix sits on the same instruction as a recommended new one.
 
 | Existing fix | New bug | Relation |
 |---|---|---|
-| Q21 | D144 | Same fault. Q21's own fix is wrong and needs correcting |
+| Q21 | D144 | Same fault. Q21's fix was wrong and was corrected on 23 Dec |
 | Q11 (retired) | D162 | Same cause. Q11 was built on a wrong constant and hid every aircraft and missile; only the parachute needs the fix |
 | D1SLOT | D122, D110 | Makes D122 worse: launchers refire at once after each cancelled missile |
 | D1REAL | D111, D127, D129 | S is always 15: D111 comes after 36 minutes, stalls are at their harshest, and the wait after parking is always missing |
@@ -152,7 +152,8 @@ every hit is counted. In the second half, flares and chaff were dropped automati
 
 ## Game data
 
-- Weapon ranges and types agree with the manual wherever its scan is legible. The effectiveness chart (p. 139) was
+- Missile and radar data were compared with the manual page by page on 23 Dec. The differences are [D175 to D177](bugs.md#d175-to-d177-weapon-data-that-differs-from-the-manual).
+  An earlier line here said that ranges and types all agree; that was wrong for the SA-12, the AIM-9W and the SA-9. The effectiveness chart (p. 139) was
   read in full from the page picture. The table follows it closely, apart from D163, and the cannon rates 1 to 2 lower than printed against most targets. The
   supply crate shares the cannon's row, but `6D31` skips the damage code for it, so D5 cannot make a crate destroy anything.
 - All nine world files were parsed: no position out of range, no duplicate site, and every aircraft type exists.

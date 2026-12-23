@@ -788,7 +788,7 @@ Each is fixed; the named regressions keep the failing seed or case.
 | [Q19](bugs.md#q19-the-enemy-troops-overlay-loses-its-place) | Enemy Troops overlay iteration |
 | [Q20](bugs.md#q20-a-click-can-leave-the-briefing-popup-on-the-map) | Briefing popup ownership |
 | [Q13a](bugs.md#q13a-a-sensorless-unit-reports-a-stale-range) | Sensorless range/bearing (owner choice) |
-| [Q21](bugs.md#q21-the-steering-brackets-width-comes-from-stale-stack) | Retain steering-bracket width (owner choice) |
+| [Q21](bugs.md#q21-the-steering-brackets-width-comes-from-stale-stack) | Steering-bracket width at any bank |
 | [Q22](bugs.md#q22-the-armoury-shortage-counts-a-repeated-draw) | Do not count repeated armoury refusals |
 | [Q4](bugs.md#q4-joystick-scaling-divides-by-an-unchecked-span) | Guard zero joystick spans (hardening) |
 | [Q13b](bugs.md#q13b-the-written-orders-test-the-wrong-bases-record) | Read the landing-base record (hardening) |

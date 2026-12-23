@@ -115,7 +115,7 @@ Status values:
 | D141 | Confirmed | VGAME | Computer-flown jets on the ground can stand 128 feet above the runway | none yet |
 | D142 | Confirmed (staged) | VGAME | Closing the throttle stops a fuel leak | none yet |
 | D143 | Confirmed (staged) | VGAME | The fuel bar on the waypoint display is full when the jet is nearly out of fuel at low speed | none yet |
-| D144 | Closed: same fault as Q21 | VGAME | The free-fall bomb bracket jumps to full width when the bank passes 45 degrees | see Q21, whose fix is faulty |
+| D144 | Closed: same fault as Q21 | VGAME | The free-fall bomb bracket jumps to full width when the bank passes 45 degrees | see Q21 |
 | D145 | Latent: cannot happen in play | VGAME | The target camera could caption a ground site "Secondary Target" when the secondary target is an aircraft | none yet |
 | D146 | Confirmed (staged) | VGAME | "Drop supplies now" looks only at the first weapon station and not at what it holds | none yet |
 | D147 | Confirmed (staged) | VGAME, END | A flight long enough to fill the event log can end with a negative score that earns the Medal of Honor | none yet |
@@ -139,7 +139,16 @@ Status values:
 | D165 | Confirmed | START, END | The briefing or debriefing hangs if a fade starts in the last fifth of a second before midnight | none yet |
 | D166 | Confirmed | sound drivers | Speech playing across midnight leaves the DOS date, and the PC's own clock, a day behind | none yet |
 | D167 | Confirmed | VGAME | The mountain check for other aircraft and for missiles has blind spots; in Libya it sees no mountain at all | none yet |
-| D168 | Confirmed (staged) | VGAME | A heat-seeking missile more than 8 km away stops homing when its launcher loses you | none yet |
+| D168 | Confirmed (staged) | VGAME | A missile that guides itself (heat-seekers, radar AA-10) stops homing beyond 8 km when its launcher loses you | none yet |
+| D169 | Confirmed | VGAME | Friendly aircraft that see you raise the enemy's alarm (neutral ones too: open question) | none yet |
+| D170 | Confirmed | VGAME | With your visibility above 100 you are detected without any radar signal: by aircraft without a radar, by every radar over zero-strength map squares, and past a radar's listed range | none yet |
+| D171 | Confirmed | VGAME | An aircraft takes off with the awareness left from its last flight | none yet |
+| D172 | Confirmed (simulated) | START | After 21 tries the mission generator keeps an unsuitable base, and that fighter never takes off | none yet |
+| D173 | Confirmed (staged) | VGAME | Flying low into a carrier lifts the jet onto its deck | none yet, open question |
+| D174 | Confirmed (staged) | VGAME | A destroyed launcher goes on guiding its radar missile | none yet, open question |
+| D175 | Data differs from the manual | VGAME, START | AIM-9W and SA-9 are second-generation heat-seekers in the data, first in the manual | none yet, open question |
+| D176 | Data differs from the manual | VGAME | The SA-2 turns as well as the Rapier; the manual rates it "very poor" | none yet, open question |
+| D177 | Data differs from the manual | VGAME | SA-12 range, SA-N-4 and SA-N-7 radar types, the Tu-95's and IL-76's radars and the cannon's ratings | none yet, open question |
 | Q7 | Confirmed | VGAME | Zoomed views use the frustum limit instead of object distance for detail and far clipping | `--fix Q7` |
 | Q11 | Retired (1 Nov 2026); replaced by D162 | VGAME | Model range checks keep the low word of 32-bit offsets. Our fix was built on a wrong constant and hid every other aircraft and missile; only the parachute (D162) shows the fault | - (see Closed) |
 | Q12 | Confirmed | VGAME | The cannon's ground test is called with no argument and reads a stale stack word instead of the unit hit | `--fix Q12` |
@@ -153,7 +162,7 @@ Status values:
 | Q20 | Confirmed | START | A briefing-map click can leave its popup stuck on the map | `--fix Q20` |
 | D101 | Confirmed | START | Transfer tick erase reads an unwritten stack slot; staged slot 11 changes visible pixels | `--fix D101` |
 | Q13a | Confirmed | VGAME | A unit with no sensor leaves the detection routine's range and bearing unwritten | `--fix Q13a` |
-| Q21 | Confirmed | VGAME | The steering bracket's half-width is computed from stale stack when banked 45 degrees or more with weapon 1Eh | `--fix Q21`, **faulty: keeps the wrong value** |
+| Q21 | Confirmed | VGAME | The steering bracket's half-width is computed from stale stack when banked 45 degrees or more with weapon 1Eh | `--fix Q21` (corrected 23 Dec 2026) |
 | Q22 | Confirmed | START | The armoury shortage does not check the refused entry's own flag, so a repeated draw counts without refusing anything new | `--fix Q22` |
 | Q4 | Confirmed | VGAME | Hardening: joystick axis scaling divides by a calibrated span with no zero test | `--fix Q4` |
 | Q13b | Confirmed | START | Hardening: the written orders test the departure base's record before naming the landing base | `--fix Q13b` |
@@ -1162,7 +1171,7 @@ negative after about 32 to 36 minutes and stays so for another 36.
 
 - **What happens.** Above 45 degrees the impact point is not worked out (`AD7D`-`AD86`), but the bracket width (`AEA5`-`AED5`) still uses it and reads leftover stack values.
 - **Evidence.** Same place, speed and pitch: 44 degrees gave a narrow bracket, 51 degrees the full width. Two and three approaches agreed. The bank was set in memory, not flown.
-- **Disposition.** Closed: the same fault as [Q21](#q21-the-steering-brackets-width-comes-from-stale-stack), found again by reading on 22 Dec 2026. The remaining work is the correction to Q21.
+- **Disposition.** Closed: the same fault as [Q21](#q21-the-steering-brackets-width-comes-from-stale-stack), found again by reading on 22 Dec 2026. Q21's fix was corrected on 23 Dec 2026.
 
 ### D145. "Secondary Target" can name the wrong thing
 
@@ -1303,15 +1312,66 @@ negative after about 32 to 36 minutes and stays so for another 36.
 - **In play.** Three enemy missiles flew into a mountain and carried on, one each in the scripted flights `strike`, `airair_type5` and `airair_type6`. No launch site stands inside a mountain (289 checked in six theatres).
 - **For the fix.** The same pass as D125's, limited to types with flag 10h and without moving objects. The Mac was not checked. Script: `private/detection1222/recheck/mon10.c`.
 
-### D168. Heat-seekers need their launcher
+### D168. Missiles that guide themselves need their launcher
 
 - **What happens.** Beyond 200h cells (8 km) a missile flies straight unless its launcher still tracks you (`71C8`-`7204`). The test never looks at the missile's type. Only launcher numbers 1 and 2 are left out, and the unused infantry missile is given number 1.
-- **Evidence.** The original code run for all 27 enemy missile types, from a site and from an aircraft: with the launcher tracking, or at 512 cells, all kept homing; at 513 cells with it lost, none did, heat-seekers included.
+- **Which missiles.** All heat-seekers, and the radar AA-10: it "has its own radar in the nose" and homes "independent of launching aircraft" (manual pp. 140, 147). It shares seeker kind 3 with the SA-10, SA-12 and SA-N-6, which do need theirs.
+- **Evidence.** The original code run for 27 of the 29 enemy missile types (all but AIM-7W and AIM-9W; the code never looks at the type), from a site and from an aircraft: with the launcher tracking, or at 512 cells, all kept homing; at 513 cells with it lost, none did, heat-seekers included.
 - **Why it is a slip.** The manual (p. 81) says that after launch "tracking radar is unnecessary, because the missile guides itself".
 - **Effect of a fix.** Harder: hiding from the launcher no longer shakes off a distant heat-seeker. How often it matters was not measured. The Mac was not checked. Script: `private/detection1222/launcher-heat.py`.
 
-D110 to D168 come from the [detection audit](detection-audit.md) and the [gameplay audit](gameplay-audit.md). The first also lists suspected bugs, cleared leads and what is
-still unchecked. The second compares every one with the [Mac code](gameplay-audit.md#mac-232-comparison). No fix is built yet; see the [fix plan](fix-plan.md).
+### D169. Friendly aircraft give you away
+
+- **What happens.** `63F2` runs the hostile detection for every flying aircraft, friendly approach traffic included, and a success above 192 calls the alarm (`654F` to `56BB`). Ground sites have two rules that the aircraft code lacks: friendly ones never scan (`5172`) and neutral ones do not raise the alarm (`541A`).
+- **Evidence.** All 16 successful checks by aircraft with sensor -1 in the recorded flights were friendly F-15s, A-10s and F-18s. In Vietnam (staged, Q13a on) an A-10 took the alarm from zero and put 15 sites on guard. Neutral C-5s over Qatar did the same (staged).
+- **For the fix.** Allegiance comes from the slot, not from the home field: slots `[DEFC]`-1 and -2 are the traffic of field `[E00C]`. An enemy fighter's home field can be overwritten with a friendly or neutral one (`6213`).
+
+### D170. Detection without a signal
+
+- **What happens.** `5582` returns the radar's signal: 0 for no radar (sensor 0 or -1), 0 in map squares of strength 0 (`B1A0`, bits 2-3), 0 when the height difference is too steep, and a negative number past the listed range. `63F2` sets it to 0 when a pulse-type aircraft radar points away (`6484`). `650E` and `53DA` then test only signal + EMV `[3D8A]` > 100, so an EMV above 100 is enough by itself. `567F` ends accelerated time on the same sum.
+- **Evidence.** Original code, Central Europe, jet over square (8, 10): at EMV 100 none of 21 radar sites detects it, at EMV 101 all 21 do. North Cape: 15 of 15, the farthest at 511 km with a listed 350. Cuba: 13 of 13. The arithmetic puts the reach of any radar at exactly its listed range for EMV 100. At EMV 120 on Regular a head-on SA-5 radar reaches 691 km instead of 350, at 140 it reaches 1,041.
+- **Recorded flights.** EMV was above 100 in 1,025 of 171,384 frames, always with the bay open. 28 checks succeeded without a positive signal: 17 aircraft without a radar, 5 aircraft radars pointing away, 4 ground sites just inside their range and 2 just past it. The highest EMV possible is about 148 in the MicroProse jet and 116 in the Lockheed one.
+- **Why it is a fault.** The manual (p. 49): "If an incoming signal overlaps your EMV bar, it has detected you." The bar is clamped at 99 (`5078`), and no bar is drawn for a signal of 0 or less (`6432`). 17 of the 20 zero squares contain mountains, which should hide you (p. 74).
+- **For the fix.** Require a signal above 0 at `6504`, `53D1` and `5678`. An aircraft without a radar that is not friendly keeps the present test within the visual range of `6559`-`6565` (8 km, 4 at night; manual p. 95). Its distance must be worked out, because `5582` leaves without one and Q13a writes 7FFFh. Scripts: `private/detection1222/anyrange.py`, `reach.py`.
+
+### D171. Awareness survives a landing
+
+- **What happens.** `66F8` starts an aircraft's flight without clearing its awareness `[C18C]`.
+- **Evidence.** 2 of 54 recorded take-offs began with an old value, both friendly aircraft.
+
+### D172. A fighter can be given a base it cannot use
+
+- **What happens.** START picks a fighter's base at random (`4CDB`-`4D36`) and gives up after 21 tries, keeping the last pick even if it is a missile site, a friendly base or already taken. Writing the aircraft there also changes that site's record. `66F8` never launches the fighter.
+- **Evidence.** Simulated missions with such a fighter: Kuwait 4.4%, Central Europe 3.2%, Korea 0.7%, the others 0.2% or less.
+- **For the fix.** When the tries run out, take the next entry with (flags & 0801h) = 1 and no aircraft (`+0Ah` = 0).
+
+### D173. A carrier lifts the jet onto its deck
+
+- **What happens.** Near a carrier the ground height `[C0CE]` becomes 80h at any altitude (`4109`), and `2A98`-`2AAC` raises the jet to it. The touchdown checks are skipped, because they look only at a jet coming from above (`2AFA`).
+- **Evidence.** Staged in `strike`: 39 feet above the sea at the stern, 128 feet one frame later, no contact, and it flew on. Script: `gameplay1222/hull.py`.
+
+### D174. A destroyed launcher goes on guiding
+
+- **What happens.** Destroying a site (`73C8`) or aircraft (`72D8`) leaves its tracking mark set, so the check at `71C8`-`7204` still passes and the missile keeps turning after you.
+- **Evidence.** Staged ground and air kills; clearing the mark stopped the missile. The manual (p. 79) says a radar missile needs continued tracking. Scripts: `launcher-dos.py`, `launcher-loss.py`, `air-loss.py`.
+
+### D175 to D177. Weapon data that differs from the manual
+
+Every enemy missile and aircraft radar was compared with the manual's pages (pp. 140-172) on 23 December 2026. All four DOS releases have the same data. Everything not listed here agrees, apart from three turning ratings that are one step off (SA-N-5, AA-7, AA-10).
+
+| | Item | Data | Manual |
+|---|---|---|---|
+| D175 | AIM-9W, SA-9 | second-generation heat-seekers (kind 0) | first generation (pp. 140, 141) |
+| D176 | SA-2 turning | 4, as the Rapier | "Very poor" (pp. 141, 157); the Rapier is "very good" |
+| D177 | SA-12 range / radar range | 125 / 250 km | 150 / 290 km |
+| D177 | SA-N-4 and SA-N-7 radars | Doppler, pulse | pulse, Doppler |
+| D177 | Tu-95 radar | none | very good long-range pulse radars (p. 172) |
+| D177 | F-14 as mission target in the Persian Gulf (type 12, chosen at START `4AA2`) | none; the MiG-29 it replaces has 80 km | excellent range, high quality Doppler (p. 165) |
+| D177 | IL-76 radar range | 200 km | "300+ mile" in the theatre pages (pp. 105, 134); its data page (p. 172) gives no figure |
+| D177 | Cannon ratings | 1 to 2 lower against most targets | chart, p. 139 |
+
+D110 to D177 come from the [detection audit](detection-audit.md) and the [gameplay audit](gameplay-audit.md). The first also lists suspected bugs, cleared leads and what is
+still unchecked. The second compares every one with the [Mac code](gameplay-audit.md#mac-232-comparison). Built so far: Q21 (D144). The rest is in the [fix plan](fix-plan.md).
 
 ### D36. Later MT-32s play no engine sound (reported)
 
@@ -1637,20 +1697,14 @@ behaviour chosen in each entry.
   aircraft is banked 45 degrees or more (`|[2DF2]| >= 2000h`, tested at `0x0AD81`),
   so the width is computed from whatever the stack held. Macintosh and Amiga have
   the same flaw, and no version shows the intended width.
-- **Chosen behaviour (owner, 25 October 2026).** Keep the previous frame's width.
-- **Fix.** `--fix Q21` at `0x0AE9F`: when the weapon is 1Eh and the original's
-  16-bit absolute-value roll test (compared signed) fails, go on to `0x0AEDE`
-  without storing; otherwise the hook declines. The containing display pass
-  (`0x09EFA`) already declines while any of its fixes is placed.
-- **Check.** `build/check_q21 path/to/VGAME.EXE` tries nine roll values (around
-  +-2000h, 7FFFh and 8000h) with weapons 1Eh, 1Dh and 1Fh in both engines: the hook
-  skips exactly when the weapon is 1Eh and the roll test fails, declines with
-  nothing changed otherwise, and the skipped run ends at `0x0AEDE` with `[DEBE]`
-  untouched and the same state in both engines (110 staged runs, 0 failures).
-- **The fix does not do what was chosen (22 Dec 2026).** `[DEBE]` is shared. Just before the bracket, `0x0AE8F` projects the target
-  and `B5DC` writes the target's depth into the same word. So "without storing" keeps that depth, not the previous width.
-  Staged `strike`, same place and speed: 20 pixels wide at 44 degrees; at 51 degrees 120 without the fix and 80 with it. The check above
-  tested only that the word was left alone. A correct fix must save the width itself.
+- **First fix, replaced.** The owner chose on 25 October 2026 to keep the previous frame's width. The fix at `0x0AE9F` skipped the
+  store, but `[DEBE]` is shared: `0x0AE8F` has just written the target's depth there. In `strike` that gave 80 pixels where 20 is right.
+- **Fix (23 December 2026).** `--fix Q21` lets the original work the corner out at any bank. The impact calculation uses height, pitch and
+  heading, never bank. At `0x0AD81` a steep bank goes on to `0x0AD89` instead of leaving, and at `0x0ADD8` it goes to `0x0AE43`, so
+  the marker that is meant to be hidden stays hidden. Below 45 degrees both hooks decline.
+- **Check.** `build/check_q21 path/to/VGAME.EXE`: nine banks and six attitudes, fix off and on, in both engines (216 staged runs, 0 failures).
+  In `strike` the bracket is 20 pixels wide at 44 and at 51 degrees; without the fix it is 120 at 51. The division cannot fault at any height
+  the game allows (about 155,000 combinations of pitch and height).
 
 #### Q22. The armoury shortage counts a repeated draw
 

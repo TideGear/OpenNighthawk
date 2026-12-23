@@ -1,6 +1,6 @@
-# Fix plan for D110 to D168
+# Fix plan for D110 to D177
 
-Written 22 December 2026 for the owner, and checked again against the original code the same day. **Nothing here is built yet.** Test evidence is in [bugs.md](bugs.md); counts, trials and the Mac comparison
+Written 22 December 2026 for the owner, and checked again against the original code the same day. **Built so far: Q21.** Test evidence is in [bugs.md](bugs.md); counts, trials and the Mac comparison
 are in [gameplay-audit.md](gameplay-audit.md).
 
 Every entry has the same six lines:
@@ -14,15 +14,16 @@ Every entry has the same six lines:
 
 | Part | Entries | Recommendation |
 |---|---|---|
-| [Wave 1](#wave-1-combat-and-detection): combat and detection | 11, Q21 (also logged as D144) included | Fix all |
+| [Wave 1](#wave-1-combat-and-detection): combat and detection | 15, Q21 (also logged as D144) included | Fix all |
 | [Wave 2](#wave-2-flight-navigation-and-displays): flight, navigation, displays | 16 | Fix all |
 | [Wave 3](#wave-3-scoring-screens-start-up-and-sound): scoring, screens, start-up, sound | 14 | Fix all |
-| [Owner decisions](#owner-decisions) | 14 | 10 fix, 1 option, 3 leave |
+| [Owner decisions](#owner-decisions) | 18 | 16 fix, 2 leave |
+| [Left alone](#left-alone) | everything else that was found | Listed in full |
 
 D145 is left out: it cannot happen in play.
 
-**The owner's answers (22 Dec).** The plan is approved, apart from the entries they asked about: all three waves, and questions 1, 2, 3, 4, 6, 7, 11 and 12 as recommended. Question 5 is approved because the new check is as accurate as the cockpit's,
-which was their condition. **Still open: 8, 9, 10, 13 and 14.** Their questions about 8, 9, 10 and 13 are answered in the entries; 10 has changed and 14 is new.
+**The owner's answers (22-23 Dec).** Approved: all three waves, and questions 1 to 6, 8, 9 (on by default), 14, and the friendly half of 11, with 7 and 12 left alone. D169 to D172 were added on 23 December: the owner found that this plan had
+kept them behind one vague line, and asked for them to be fixed. The same day the owner asked for everything that can detect at any range to be fixed, so D170 now covers all of those cases. **Still open: 10, 13, the neutral half of 11, and 15 to 18**, which are new.
 
 **The second check** confirmed every bug. It changed how 23 of the fixes are to be made, moved D117 and D118 to the owner decisions (question 13),
 and changed the advice in questions 1 and 4. Scripts: `private/detection1222/recheck/`.
@@ -30,7 +31,7 @@ and changed the advice in questions 1 and 4. Scripts: `private/detection1222/rec
 **Could a patch explain them?** No. All four DOS releases, 473.01 to 473.04, have been compared. Every gameplay fault was there in the first one, and no combat, scoring or
 weapon number was ever changed. Only D138 differs: 473.02 fixed it, and the later START and END lost the fix again. Details: [other-versions.md](other-versions.md#dos-releases-47301-to-47304).
 
-**Changes difficulty:** D110, D112 and question 13 (on Elite) most; D111, D121, D123, D124, D131 and questions 1, 2, 3, 5, 8, 10 and 14 somewhat.
+**Changes difficulty:** D110, D112 and question 13 (on Elite) most; D111, D121, D123, D124, D131, D169, D170 and questions 1, 2, 3, 5, 8, 9, 10, 14, 16 and 17 somewhat.
 
 ## Rules for every fix
 
@@ -48,7 +49,7 @@ weapon number was ever changed. Only D138 differs: 473.02 fixed it, and the late
 
 - **Issue.** Above 45 degrees of bank the game skips the calculation the bracket's width needs. Our shipped fix holds the last value, but another display uses the same memory in between, so it holds the wrong number: 80 pixels where 20 is right. With no fix it is 120.
 - **Why.** Our own fix is wrong and already in the released game. That is why it goes first.
-- **How.** Let the game run its own impact calculation at any bank, and skip only the drawing that is meant to be hidden when banked. The held value goes away.
+- **How.** Let the game run its own impact calculation at any bank, and skip only the drawing that is meant to be hidden when banked. The held value goes away. **Built 23 December:** in `strike` the bracket is 20 pixels wide at 44 and at 51 degrees.
 - **Doubt.** Small. No version shows the intended width in a steep bank. But the impact calculation uses height, pitch and heading and never bank, so the width is right at any bank.
 - **Effect.** The bracket has the correct width in steep turns. This replaces the owner's choice of 25 October to keep the previous width.
 - **Where.** VGAME `AD81`-`ADD8`, drawing skipped from there to `AE43`, `AE9F`.
@@ -73,9 +74,9 @@ weapon number was ever changed. Only D138 differs: 473.02 fixed it, and the late
 
 ### D112. Infrared missile generations are swapped
 
-- **Issue.** First-generation heat-seekers (AA-2, SA-N-5) should need to see your tail. Second-generation ones (such as AA-8, SA-9, SA-13, AIM-9W and the heat-seeking AA-10) should work from any side. The seeker has them the wrong way round.
-- **Why.** The manual states the rule, and the game's own jammer code treats the two generations correctly.
-- **How.** Test for the other generation. One comparison changes.
+- **Issue.** First-generation heat-seekers (AA-2, SA-N-5) should need to see your tail. Second-generation ones (such as AA-8, SA-13 and the heat-seeking AA-10) should work from any side. The seeker has them the wrong way round.
+- **Why.** The manual states the rule, and each missile's page repeats it: the AA-2 "locks onto tail exhaust", the AA-8 has "all-aspect lock on". The game's own jammer code treats the two generations correctly.
+- **How.** Test for the other generation. One comparison changes. The AIM-9W and SA-9 carry the wrong generation in the game's data, so they need question 16 as well, or this fix would make them worse.
 - **Doubt.** Little. The Mac has the same fault, but the manual and the game's own jammer code both contradict it.
 - **Effect.** Difficulty moves both ways: older missiles can be avoided by turning, newer ones become dangerous head-on. In trials the total barely moved (51 hits to 53).
 - **Where.** VGAME `72B0`.
@@ -142,6 +143,50 @@ weapon number was ever changed. Only D138 differs: 473.02 fixed it, and the late
 - **Doubt.** None.
 - **Effect.** A few more enemy aircraft stay where you might meet them.
 - **Where.** VGAME `5969`-`5974`, the game's own "try again" at `5960`; empty entry = `[C0E0]`.
+
+### D169. Friendly aircraft give you away to the enemy
+
+- **Issue.** A friendly aircraft that sees you raises the enemy's alarm. In Vietnam one passing A-10 took the alarm from zero and put 15 enemy sites on guard. All 16 cases in the recorded flights were friendly F-15s, A-10s and F-18s.
+- **Why.** Friends do not report you. Friendly ground sites never scan you at all; the aircraft code lacks that rule.
+- **How.** Give friendly aircraft the ground sites' rule: they do not detect you. They are always the last two aircraft slots, while the nearest field is a friendly one.
+- **Doubt.** None for friendly aircraft. Neutral ones are question 11.
+- **Effect.** Flying near a friendly base or carrier no longer alerts the enemy.
+- **Where.** VGAME `6504`, `654F`; slots `[DEFC]`-1 and -2, field `[E00C]`, flag 0400h. The ground rule is at `5172`.
+
+### D170. You can be detected with no radar signal at all
+
+- **Issue.** The game adds a radar's signal to your own visibility (EMV) and says "detected" when the sum passes 100. It never asks whether there is any signal. So once your EMV alone passes 100, you are detected by things that cannot see you:
+
+  | Who detects you | How far |
+  |---|---|
+  | An aircraft without a radar: neutral C-5, the mission's target aircraft, friendly traffic | Any distance |
+  | Any radar, while you fly over one of 20 map squares, mostly mountains, where the game sets radar strength to zero to hide you (12 in Central Europe, 7 at the North Cape, 1 in Cuba) | Any distance. In a test all 21 radar sites of a Central Europe mission saw you at once |
+  | Any ordinary radar | Past its listed range. At EMV 120 a head-on SA-5 radar on Regular reaches 691 km instead of 350 |
+  | A fighter whose radar points away from you | Within or just past its range |
+
+- **Why.** The manual's rule is an overlap of two bars: "If an incoming signal overlaps your EMV bar, it has detected you" (p. 49). No signal means no bar. The EMV bar also stops at 99, and at exactly 100 every radar reaches exactly its listed range.
+- **How.** No signal, no detection. One test in front of the sum, in the aircraft code, the ground code and the check that ends accelerated time. One exception: a neutral or target aircraft without a radar can still see you within the game's own visual range, 8 km by day and 4 km at night, because the manual (p. 95) says aircraft that come close identify you by eye. Friendly aircraft never detect you (D169).
+- **Doubt.** Little. Every version adds the two numbers this way, but the manual, the capped bar and the listed ranges all agree with each other and not with it.
+- **Effect.** Nothing changes while your EMV is 100 or less, which is nearly always: it was above 100 in 0.6% of the frames of 18 test flights, always with the bay open. High up, with the bay open, the jammer on or in a steep turn, distant radars stop seeing you.
+- **Where.** VGAME `6504` (fails to `66CD`), `53D1` (fails to `5566`), `5678`; visual range as at `6559`-`6565`. Our fix Q13a sets the range to "unknown" for aircraft without a radar, so the visual range must be worked out here.
+
+### D171. An aircraft can take off already aware of you
+
+- **Issue.** How much an aircraft has noticed you is never cleared when it lands or takes off. Its next flight starts with the old value.
+- **Why.** It is a new flight, and a left-over value brings the alarm closer for no reason.
+- **How.** Clear it at take-off.
+- **Doubt.** None.
+- **Effect.** Almost never noticed: 2 of 54 take-offs, both friendly, which D169 already covers.
+- **Where.** VGAME `66F8`, value `[C18C]`.
+
+### D172. Some enemy fighters can never take off
+
+- **Issue.** The mission generator picks a base for each fighter at random and tries up to 21 times. Then it keeps the last pick, even a missile site or a base already taken. That fighter never appears.
+- **Why.** The checks say what a proper base is. Running out of tries should not turn a missile site into one.
+- **How.** When the tries run out, take the next proper base in the list. If there is none, keep the pick as now. All other missions stay exactly as they are.
+- **Doubt.** Small. The limit on tries is deliberate, to avoid an endless loop, and the new search always ends.
+- **Effect.** A few missions get the fighter they were meant to have: 4.4% of simulated ones in Kuwait, 3.2% in Central Europe, 0.7% in Korea, 0.2% or less elsewhere.
+- **Where.** START `4CDB`-`4D36`; a proper base has flag 1, not 0800h, and no aircraft yet.
 
 ## Wave 2: flight, navigation and displays
 
@@ -419,7 +464,7 @@ weapon number was ever changed. Only D138 differs: 473.02 fixed it, and the late
 
 ## Owner decisions
 
-The original intent, or the effect on the game, is less clear here. Approval is still open. The owner has read an earlier version: questions 1 and 4 have changed since, and 13 is new.
+The original intent, or the effect on the game, is less clear here. What is approved and what is open is listed at the top.
 
 ### 1 (D122). A flare or chaff behind a missile destroys it. Recommendation: fix, the gentle way
 
@@ -493,33 +538,34 @@ The original intent, or the effect on the game, is less clear here. Approval is 
 - **Effect.** The plain Rockeye gets weaker, the guided one stronger. The plain one keeps its purpose: it needs no laser lock, you fly low and straight over the target, and you are clear when it lands. It still rates 4, "usually effective", against most targets. Today it is both the easier and the stronger bomb, so the guided one has no point.
 - **Where.** VGAME data `3898 + 16 x 7` and `+ 16 x 11`; START data `1D86 + 16 x 7` and `+ 16 x 11`.
 
-### 9 (SA-14). Infantry missiles never fire. Recommendation: an option, off by default
+### 9 (SA-14). Infantry missiles never fire. Approved: fix, on by default
 
 - **Issue.** A finished routine launches shoulder-fired missiles over enemy troops, but nothing calls it. The manual (pp. 33, 81, 82) describes these ambushes and the briefing map boxes the areas.
 - **Do the boxes match?** Yes. The briefing draws, and the flight would use, the same grid of 32 km squares. The original draws only the first few boxes; our Q19 fix draws them all. In flight nothing marks the troops: there is nobody to see, track or bomb. You would only see "SA-14 fired" and the missile, launched from a random point in your square.
-- **Why.** The missile code has a special exception for the launcher number this routine uses, so the feature was finished. As an option it is forced on nobody.
+- **Why.** The missile code has a special exception for the launcher number this routine uses, so the feature was finished. The owner chose to have it on by default (23 Dec). It has its own switch like every fix.
 - **How.** Call the original routine once per game second. It already limits itself to one try every 16 seconds, in marked areas.
 - **Doubt.** Some. It may have been cut on purpose, and it looks untuned: the launch point must be 16 km away on Green and 4 km on Elite, and the missile's range is 16 km, so Green shots can hardly reach you. It is a restored feature, not a repair, so it is built last.
-- **Effect.** With the option on, enemy troops can fire at you, a threat no DOS player has met. With it off, nothing changes.
+- **Effect.** Enemy troops can fire at you, a threat no DOS player has met. The game gets harder over enemy ground forces.
 - **Where.** VGAME `5737`; launcher number set at `5828`, exception at `71D3`.
 
-### 10 (D168 and one more). Missiles and their launchers. Recommendation: fix both halves
+### 10 (D168, D174). Missiles and their launchers. Recommendation: fix both halves
 
-- **Issue.** A missile more than 8 km away checks whether its launcher still tracks you and flies straight if not. Two things are wrong. Destroying the launcher never clears its tracking mark, so a radar missile keeps following you. And heat-seekers get the same check, though they guide themselves (D168).
-- **Why.** The manual says a radar missile needs continued tracking (p. 79), and that a heat-seeker does not once it is launched (p. 81).
-- **How.** Clear the mark when a site or aircraft is destroyed, and leave heat-seekers out of the check. They ship together, so that destroying a launcher never stops a heat-seeker.
+- **Issue.** A missile more than 8 km away checks whether its launcher still tracks you and flies straight if not. Two things are wrong. Destroying the launcher never clears its tracking mark, so a radar missile keeps following you (D174). And missiles that guide themselves get the same check (D168).
+- **Which missiles guide themselves?** All heat-seekers, and the radar AA-10, which "has its own radar in the nose" and homes "independent of launching aircraft" (manual pp. 140, 147). All 29 enemy missile types were compared with the manual's tables on 23 December: the split between heat and radar is right for all 28 it lists (the heat-seeking AA-9 is missing from it). An earlier version of this entry had missed the AA-10.
+- **Why.** The manual says a radar missile needs continued tracking (p. 79), that "the missile guides itself" for heat-seekers (p. 81), and "fire-and-forget" on their pages (p. 145).
+- **How.** Clear the mark when a site or aircraft is destroyed, and leave heat-seekers and the AA-10 out of the check. The halves ship together, so that destroying a launcher never stops a missile that does not need it.
 - **Doubt.** Some. Every version does it.
-- **Effect.** It cuts both ways. Destroying the launcher becomes a real defence against radar missiles, but a distant heat-seeker keeps coming when its launcher loses you. Within 8 km nothing changes. How often it matters was not measured.
-- **Where.** VGAME `71C8`-`7204`; destruction at `73C8` and `72D8`. The launcher half gets its own D number when built.
+- **Effect.** It cuts both ways. Destroying the launcher becomes a real defence against radar missiles, but a distant heat-seeker or AA-10 keeps coming when its launcher loses you. Within 8 km nothing changes. How often it matters was not measured.
+- **Where.** VGAME `71C8`-`7204`; destruction at `73C8` and `72D8`. The radar AA-10 is weapon 21; it shares seeker kind 3 with the SA-10, SA-12 and SA-N-6, which do need their launcher.
 
-### 11. Friendly and neutral aircraft raise the enemy alarm. Recommendation: leave
+### 11 (D169, second half). Neutral aircraft raise the enemy alarm. Recommendation: fix
 
-- **Issue.** A friendly or neutral aircraft that spots you can trigger the enemy alarm. Neutral ground sites are left out of this, aircraft are not.
-- **Why.** The manual (p. 95) warns you not to be seen by neutrals, so part of it is by design.
-- **How.** If wanted: skip the alarm for friendly aircraft only.
-- **Doubt.** Large. Friendly aircraft raising the alarm does look wrong, but that cannot be proven.
-- **Effect.** If fixed: friendly aircraft could no longer give you away. Neutral ones still could.
-- **Where.** VGAME `654F`, compare `5414`.
+- **Issue.** Friendly aircraft are settled: they no longer detect you (D169). How far a neutral aircraft can see you is settled too: 8 km by day, 4 km at night (D170). What is left is what happens then: a neutral C-5 that sees you raises the enemy's alarm.
+- **Why.** Neutral ground sites can detect you too, but they are kept from alerting the enemy (`541A`). Aircraft lack that rule.
+- **How.** A neutral aircraft still detects you and you are still warned, as the manual says (p. 95: neutrals are friendly, "avoid detection by them"). Only the enemy's alarm is left out.
+- **Doubt.** Some. The manual does not say what a neutral does after seeing you.
+- **Effect.** Being seen by a neutral transport no longer puts enemy sites on guard.
+- **Where.** VGAME `654F`, field flag 0100h.
 
 ### 12 (D139, D160, D161, D164, D166). Faults that cannot matter in this app. Recommendation: leave
 
@@ -560,13 +606,74 @@ The original intent, or the effect on the game, is less clear here. Approval is 
 - **Effect.** Mountains protect you from missiles everywhere, and your own missiles can hit them too. It is not frequent: three enemy missiles flew through a mountain in the scripted flights. No launch site is inside a mountain, so none would blow up its own missile.
 - **Where.** VGAME `1007` (`10B4`, `10BF`), called through `78FD` at `5E55` and `6CC6`.
 
-## Not planned
+### 15 (D173). A carrier lifts you onto its deck. Recommendation: fix
 
-The remaining "probably" and "too small to matter" items in the two audits stay as they are.
+- **Issue.** Fly low towards a carrier, below deck height, and the jet jumps onto the deck in one frame. In a test at 39 feet above the sea it was at 128 feet a moment later and flew on.
+- **Why.** You should hit the hull. The touchdown checks (gear, speed of descent) are skipped too, because they look only at jets coming from above.
+- **How.** Let the deck hold the jet only if it was at deck height or higher the moment before. From below, the jet meets the hull, and the game's own collision check decides.
+- **Doubt.** Some. It may have been left as a kindness to the player, and the hull check must be tested, because today it never gets the chance.
+- **Effect.** Coming in too low at a carrier becomes a crash instead of a free lift.
+- **Where.** VGAME `4109` (`[C0CE]`), `2A98`-`2AAC`, `2AFA`.
+
+### 16 (D175). The AIM-9W and SA-9 have the wrong heat-seeker generation. Recommendation: fix, with D112
+
+- **Issue.** The manual lists the enemy Sidewinder and the SA-9 as first generation (pp. 140, 141): they need your tail and are easily jammed. The game's data has them as second generation.
+- **Why.** D112 corrects the rule for each generation. With this data left as it is, D112 would let Iran's Sidewinders hit you head-on, which the manual says they cannot.
+- **How.** Change the generation of those two missiles in the table. Of the other nine heat-seekers eight agree with the manual, and one, the heat-seeking AA-9, is not in it.
+- **Doubt.** Some. It may have been a choice, but both would be wrong in the same direction.
+- **Effect.** The tail-only rule stays for these two, as today. Your infrared jammer now works fully against them. In the one Gulf mission checked, five of Iran's seven fighters carry the AIM-9W.
+- **Where.** VGAME data `33A0 + 18 x 32` and `+ 18 x 39`; START has its own copy.
+
+### 17 (D176). The SA-2 turns far too well. Recommendation: fix
+
+- **Issue.** The manual rates the SA-2's turning "very poor" on both pages that mention it (pp. 141, 157), the worst of all missiles. The game lets it turn as fast as the Rapier, which is rated "very good": 4 on a scale where the SA-5 ("poor") has 1.
+- **Why.** The other surface missiles follow the manual's scale: poor 1, fair 2, good 3, very good 4, excellent 5. Only the SA-N-5 is also off, by one step. It looks as if "very" was read as "very good".
+- **How.** Change that one number to 1, the lowest any missile has. "Very poor" would be 0, which means it cannot turn at all.
+- **Doubt.** Some. It may have been raised on purpose, because the SA-2 is easy to jam and very common: it had the most sites in four of nine missions checked, one per theatre, and shares first place with the SA-5 over all nine.
+- **Effect.** The game gets easier: an SA-2 can be out-turned, as the manual says. How much easier was not measured.
+- **Where.** VGAME data `33A2 + 18 x 1`, used at `6AF1` and `6BB6`.
+
+### 18 (D177). Other numbers that differ from the manual. Recommendation: see each row
+
+| Item | Game | Manual | Recommendation |
+|---|---|---|---|
+| Tu-95 "Bear" radar | None. It is the only Tu-95 in the aircraft table | "Very good long-range pulse radars" (p. 172) | **Fix (the owner agreed on 23 Dec).** Give it the 200 km pulse radar the SA-11 already uses. It looks forward only, as the manual says of every enemy aircraft but the Mainstay (p. 88) |
+| SA-12 range, and its radar | 125 km, 250 km | 150 km, 290 km | Fix |
+| SA-N-4 and SA-N-7 radars | Doppler, pulse | Pulse, Doppler | Fix: they look swapped |
+| F-14 as a mission target (Persian Gulf) | No radar. The game swaps the usual MiG-29 target, which has one, for an F-14 entry without | "Excellent range, high quality Doppler radar" (p. 165) | Fix: use the entry the other Iranian F-14s use for its radar, 80 km |
+| IL-76 Mainstay radar | 200 km | "300+ mile" in two theatre pages (pp. 105, 134), no figure on its data page | Leave |
+| Cannon ratings | 1 to 2 lower against most targets | Chart, p. 139 | Leave: the whole row is lower, which looks like tuning |
+
+- **Doubt.** Some, for all of them. The manual gives the Tu-95 no range in figures. The only other enemy aircraft it calls "long-range" is the Mainstay, which has 200 km, and "very good" is one step below its "excellent". In real life the Bear-D's big radar was made to find ships, so leaving it out may have been deliberate; but the manual says its ratings cover air-to-air search radars only (p. 163).
+- **Effect.** The SA-12 becomes more dangerous from far away. A pulse radar sees you best from the side and a Doppler radar head-on, so the two ship missiles swap places in that. A Tu-95 you are hunting can raise the alarm: on Regular at an EMV of 40, from about 70 km if your side faces it, and not at all if you point straight at it.
+- **Where.** VGAME data: missiles from `3394`, 18 bytes each; radars from `2EB6`, 14 bytes each; aircraft radar at `300C + 32 x type` (Tu-95 is type 15, the target F-14 type 12). START `4A94`-`4AA2` makes the F-14 swap.
+
+## Left alone
+
+Everything else that was found, so that nothing is hidden. Say so if you want any of these fixed.
+
+| What | Why it is left |
+|---|---|
+| In easier flight mode, or at height zero, touching something solid throws the jet up 500 feet (`431A`) | In easier mode it is a deliberate rescue. At height zero it was never reached: 9,468 positions around six airfields |
+| With ground detail off, the target camera's horizon is off at extreme range, and its picture can wrap | Far beyond where you can see anything |
+| A landing enemy jet flies level instead of down a slope | Barely visible |
+| Thrust drops at once when you close the throttle, and speed settles up to 9 knots short | Too small to notice |
+| One pixel can be wrong on a distant smoke trail or a clipped edge | Too small to notice |
+| About one film in 2,500 has a single bad frame | Too rare |
+| An engine sound message is cut short now and then on Roland | The next frame repairs it |
+| Ground alarms are raised a second time only on Green and Regular when a site dies (`7586`) | Same in every version, intent unknown |
+| Accelerated time can end early | Looks deliberate |
+| The IL-76 carries missiles | The manual gives it weapon pylons |
+| Turning ratings one step off for the SA-N-5, AA-7 and AA-10 | One step, no pattern |
+| A failed quiz followed by a cancelled dialog keeps the old theatre | The quiz is off in this version |
+| Limits no shipped file or mission reaches: a world with 501 points, a first base on a carrier, an unused scoring arm | Cannot happen |
+| Damaged or missing files make the film player or a menu program stop badly | Needs a damaged installation |
+| Slips without any effect: START reserves 24 KB twice, SETUP writes an unused joystick flag, three in the logo program, one unused AdLib command, five in SETUP routines nothing calls | Nothing changes |
+| Old handlers left behind when a program ends badly, or SETUP is left with Ctrl+C | DOS only; the app is not affected |
 
 ## Order and cost
 
-1. Q21 alone, because it corrects a fix that ships today.
-2. Waves 1, 2 and 3, with approved owner decisions joining the wave they belong to: 1, 2, 8, 10 and 13 in wave 1; 3, 4, 5 and 14 in wave 2; 6 in wave 3; SA-14 last.
+1. Q21 alone, because it corrects a fix that ships today. Built.
+2. Waves 1, 2 and 3, with approved owner decisions joining the wave they belong to: 1, 2, 8, 10, 11, 13 and 16 to 18 in wave 1; 3, 4, 5, 14 and 15 in wave 2; 6 in wave 3; SA-14 last.
 3. Each wave ends with regenerated code, the full gate and a test build. The owner should fly wave 1, because it changes difficulty most.
 4. A release follows only when the owner asks.

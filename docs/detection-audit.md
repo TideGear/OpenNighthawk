@@ -1,7 +1,7 @@
 # Detection audit
 
-22 December 2026. The owner asked for every possible bug in the detection code to be proven or disproven. Original behaviour is
-unchanged: nothing here is fixed or approved. Addresses are VGAME unless marked START. "Signature" is the number on the EMV
+22 December 2026. The owner asked for every possible bug in the detection code to be proven or disproven. None of these is fixed
+yet; what is approved is in the [fix plan](fix-plan.md). Addresses are VGAME unless marked START. "Signature" is the number on the EMV
 gauge.
 
 **How it was checked.** Routines were read in `src/matched/matched.c`, in Ghidra decompiles and in disassembly. Behaviour was
@@ -36,24 +36,24 @@ Found in the same read, outside detection:
 Already logged and fixed before this audit: Q13a (no sensor, stale range and bearing), Q19 (Enemy Troops overlay), D1SLOT
 (abandoned missiles).
 
-## Probably bugs, intent not proven
+## First filed as "probably bugs"
+
+The owner approved D169 (friendly aircraft), D170, D171, D172 and SA-14 on 22-23 December. D174 is still open.
 
 | Behaviour | Evidence | Doubt |
 |---|---|---|
-| Friendly and neutral aircraft raise the enemy alarm (`654F`) | 16 friendly passes in recorded flights. In Vietnam an A-10 took the alarm from zero and readied 15 sites (staged). Ground sites skip this for neutrals at `5414` | The air path may have been left out on purpose |
-| Aircraft with no radar lock on signature alone | `5582` returns nothing for them, then `63F2` still tests the sum | Same additive rule as everything else |
-| Destroyed launchers keep guiding their missile (`71C8`, `71F8`) | Staged ground and air kills: the missile kept turning. Clearing the launcher's bit stopped it. Manual p. 79 says guidance needs continued tracking. Heat-seekers get the same check by mistake: D168 | Same in the ports |
+| [D169](bugs.md#d169-friendly-aircraft-give-you-away): friendly and neutral aircraft raise the enemy alarm (`654F`) | 16 friendly passes in recorded flights. In Vietnam an A-10 took the alarm from zero and readied 15 sites (staged). Ground sites skip this for neutrals at `5414` | The air path may have been left out on purpose |
+| [D170](bugs.md#d170-detection-without-a-signal): detection without a signal. Aircraft with no radar, every radar over zero-strength squares, and radars past their range | The sum is tested without asking for a signal. At EMV 100 a radar reaches exactly its listed range | Settled 23 Dec: the manual (p. 49) needs the two bars to overlap |
+| [D174](bugs.md#d174-a-destroyed-launcher-goes-on-guiding): destroyed launchers keep guiding their missile (`71C8`, `71F8`) | Staged ground and air kills: the missile kept turning. Clearing the launcher's bit stopped it. Manual p. 79 says guidance needs continued tracking. Heat-seekers get the same check by mistake: D168 | Same in the ports |
 | SA-14 infantry never fire | `5737` has no caller. Run directly it launched 59 of 59 times in a marked cell and 0 of 59 in an unmarked one. START thins the marked cells by difficulty (`4EE0`), and the briefing map draws them. The manual describes these ambushes | Cut on purpose or disconnected by accident. Restoring it makes the game harder |
-| Aircraft keep awareness from their last flight | 2 of 54 recorded take-offs, both friendly | Small |
-| START gives up after 20 tries when choosing an aircraft's base and keeps the last pick, even a friendly base or a SAM site (`4CDB`-`4D36`) | Simulated missions where a grounded fighter can never take off: Kuwait 4.4%, Central Europe 3.2%, Korea 0.7%, all others 0.2% or less | Not a detection fault |
+| [D171](bugs.md#d171-awareness-survives-a-landing): aircraft keep awareness from their last flight | 2 of 54 recorded take-offs, both friendly | Small |
+| [D172](bugs.md#d172-a-fighter-can-be-given-a-base-it-cannot-use): START gives up after 21 tries when choosing an aircraft's base and keeps the last pick, even a friendly base or a SAM site (`4CDB`-`4D36`) | Simulated missions where a grounded fighter can never take off: Kuwait 4.4%, Central Europe 3.2%, Korea 0.7%, all others 0.2% or less | Not a detection fault |
 
 ## Not bugs, or not shown to be
 
 | Lead | Result |
 |---|---|
 | Seacat boat identifying the player at 81 km | Inside its 200 km search range |
-| Zero or negative return passing on a high signature | The sum is tested by design, in every version |
-| Detection slightly past the listed range | Same rule |
 | No terrain masking (D6) | Retired by the owner |
 | High-altitude signature overflow | Largest product fits |
 | Flare or chaff setting the missile's bearing to 1 | Steering is skipped in that case |
