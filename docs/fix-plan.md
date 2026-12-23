@@ -24,8 +24,8 @@ D145 is left out: it cannot happen in play.
 **The second check** confirmed every bug. It changed how 23 of the fixes are to be made, moved D117 and D118 to the owner decisions (question 13),
 and changed the advice in questions 1 and 4. Scripts: `private/detection1222/recheck/`.
 
-**Could a patch explain them?** Not the last one. The November 1991 version (473.03) has the same faults and the same tables as ours (473.04). The first two versions have been
-found but not compared. Details: [other-versions.md](other-versions.md#dos-releases-47301-to-47304).
+**Could a patch explain them?** No. All four DOS releases, 473.01 to 473.04, have been compared. Every gameplay fault was there in the first one, and no combat, scoring or
+weapon number was ever changed. Only D138 differs: 473.02 fixed it, and the later START and END lost the fix again. Details: [other-versions.md](other-versions.md#dos-releases-47301-to-47304).
 
 **Changes difficulty:** D110, D112 and question 13 (on Elite) most; D111, D121, D123, D124, D131 and questions 1, 2, 3, 8 and 10 somewhat.
 
@@ -308,11 +308,11 @@ found but not compared. Details: [other-versions.md](other-versions.md#dos-relea
 
 ### D140. Some unauthorised targets are not counted
 
-- **Issue.** Hit certain ground targets you were not cleared for and you lose the points, but the debriefing's count of unauthorised kills does not go up.
+- **Issue.** In a cold war, hit certain ground targets you were not cleared for and the game takes points off, as it should, but the debriefing never says why. The target is also missing from its total of ground targets destroyed.
 - **Why.** The code for other ground targets counts them.
 - **How.** Count the target when there is a penalty, not when there is none.
 - **Doubt.** None.
-- **Effect.** The debriefing reports every unauthorised target. Your score stays the same.
+- **Effect.** The debriefing names every unauthorised target and counts it in the total. The points you lose are the same as now.
 - **Where.** END `324A`, counter `[6D88]`; matching code `3495`-`349F`.
 
 ### D147. A very long flight can wrongly earn the Medal of Honor
@@ -382,10 +382,10 @@ found but not compared. Details: [other-versions.md](other-versions.md#dos-relea
 
 - **Issue.** If the joystick stops answering, START and END divide by a bad number and crash. The game then goes straight into the flight.
 - **Why.** A missing joystick should not end the program.
-- **How.** Treat no answer as centred.
-- **Doubt.** None.
-- **Effect.** The menus keep working when a joystick is unplugged. In flight the game reads the same failure as full deflection; that is a separate matter and is not changed.
-- **Where.** START `84B1`-`84E4`, END `441D`-`4450`. Same kind as Q4.
+- **How.** Use MicroProse's own repair: version 473.02 changed one instruction in all three programs, and ours kept it only in the flight. Put it back in START and END.
+- **Doubt.** None. The makers fixed this themselves.
+- **Effect.** The menus keep running when a joystick is unplugged. Until it answers again they read it as pushed fully to one corner, as the flight already does.
+- **Where.** `JNS` becomes `JA` at START `84C7` and END `4433` (one byte each, 79h to 77h). Same kind as Q4.
 
 ### D152. An MT-32 sound sends bad data
 
@@ -486,7 +486,7 @@ The original intent, or the effect on the game, is less clear here. Approval is 
 - **Issue.** The plain Rockeye has the ratings the manual gives the laser-guided Rockeye II, and the other way round. In tests it destroyed targets 25% further from where it landed.
 - **Why.** Each row is exactly the other's in the manual, and the rest of the bomb and missile table follows the manual closely.
 - **How.** Exchange the two rows of numbers. The briefing program has its own copy, used to choose your default weapons, so both are changed.
-- **Doubt.** Little. The Mac and the November 1991 version have the same table, so it is an old mistake and not a later change. The manual's weapon pages and the F-19 manual of 1988 agree with the manual's table.
+- **Doubt.** Little. The first DOS release, every later one and the Mac have the same table, so it is an old mistake and not a later change. The manual's weapon pages and the F-19 manual of 1988 agree with the manual's table.
 - **Effect.** The plain Rockeye gets weaker, the guided one stronger.
 - **Where.** VGAME data `3898 + 16 x 7` and `+ 16 x 11`; START data `1D86 + 16 x 7` and `+ 16 x 11`.
 

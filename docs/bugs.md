@@ -511,7 +511,7 @@ Status values:
   or lower, 150 or more above the ground, 60-300 map units short of the
   target), which falls several units a frame on every machine.
 - **Detail.** Reimp catalogue:626-675.
-- **473.03 compared (22 Dec).** The credit code is the same in both versions. 473.04 only added a local variable that nothing uses ([other-versions.md](other-versions.md#dos-releases-47301-to-47304)).
+- **Earlier releases compared (22 Dec).** The credit code is the same in all four, 473.01 to 473.04. 473.04 only added a local variable that nothing uses ([other-versions.md](other-versions.md#dos-releases-47301-to-47304)).
 
 ### D6. "Stealth mountains"
 
@@ -1125,6 +1125,7 @@ negative after about 32 to 36 minutes and stays so for another 36.
 
 - **What happens.** A read that times out gives FFFFh. START (`84B1`-`84E4`) and END (`441D`-`4450`) compare it as signed, take it as below centre and overflow a division. VGAME compares unsigned and reads full deflection.
 - **Evidence.** Calibrated joystick unplugged 3 seconds into START: START ended at once and the launcher went straight to VGAME. Left plugged in: START ran on. END's menu gave the same result.
+- **MicroProse fixed it once (22 Dec).** 473.01 has the signed test (`JNS`) in all three programs. 473.02 has the unsigned one (`JA`) in all three. 473.03 and 473.04 keep `JA` in VGAME, but their START and END are back to `JNS` (START `84C7`, END `4433`). With `JA` a reading of FFFFh lies above the calibrated maximum and takes the full-deflection exit, so nothing is divided.
 
 ### D139. START and END crash on monochrome VGA
 
@@ -1263,7 +1264,7 @@ negative after about 32 to 36 minutes and stays so for another 36.
 - **Evidence.** Both dropped beside lone type 27h objects in `strike`, original code. Difficulty 0: weapon 7 destroyed at 156 cells and missed at 166 (rule: 160); weapon 11 destroyed at 124 and missed at 136 (rule: 128). At 150 cells, two targets each: weapon 7 destroyed both, weapon 11 missed both. Difficulty 1: weapon 7 100 yes, 112 no; weapon 11 82 yes, 92 no.
 - **Doubt.** The Mac versions have the same rows. Either the table or the manual could be the one in error. A guided bomb should land closer, so the plain bomb's extra reach probably matters more.
 - **A second copy.** START holds the same table (DS `1D86`, file offset CA56h for weapon 7) and picks default weapons with it (`5282`).
-- **Other sources (22 Dec).** The F-19 manual of 1988 and the F-117A manual's own weapon pages (pp. 150-151) also call ships a poor target for the plain Rockeye only. So three texts agree against the table. The table is the same in 473.03.
+- **Other sources (22 Dec).** The F-19 manual of 1988 and the F-117A manual's own weapon pages (pp. 150-151) also call ships a poor target for the plain Rockeye only. So three texts agree against the table. The table is the same in every DOS release, 473.01 to 473.04, and so is START's copy.
 
 ### D164. Ctrl+Break is left pointing into END
 

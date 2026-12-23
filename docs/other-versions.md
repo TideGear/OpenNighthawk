@@ -23,21 +23,19 @@ code 248,520 bytes against 252,860). Addresses below are 2.3.2 unless marked 2.1
 
 ## DOS releases (473.01 to 473.04)
 
-Checked 22 December 2026, to see whether a late patch could explain where the code and the manual disagree.
+Checked 22 December 2026, to see whether a patch could explain where the code and the manual disagree. **It cannot: no DOS release changed a gameplay rule or table.**
 
-| Version | Date | What is known |
+| Version | Date | What changed |
 |---|---|---|
-| 473.01 | Newest data files 26 August 1991 | First release, according to [DOS Days](https://dosdays.co.uk/topics/Games/game_f117.php). Located, not compared |
-| 473.02 | Probably October 1991 | Second release, same source. Changes not recorded. Located, not compared |
-| 473.03 | Files 10-25 October 1991; on MicroProse's bulletin board 6 November 1991 | Speech, palettes, lock-ups, opening graphics, "some bugs in the 3D portion" (its `READ.ME`) |
+| 473.01 | Newest data files 26 August 1991 | First release, according to [DOS Days](https://dosdays.co.uk/topics/Games/game_f117.php) |
+| 473.02 | Probably October 1991 | New colours for the HUD, panels and messages; the joystick repair below; Num Lock switched off; Alt+Q no longer records the flight; the Persian Gulf and Libya mission files corrected; MT-32 music data |
+| 473.03 | Files 10-25 October 1991; on MicroProse's bulletin board 6 November 1991 | Speech, faster palette writes, new models, messages for low memory and a write-protected disk, fuller debriefing captions. Its `READ.ME` also lists lock-ups and "some bugs in the 3D portion" |
 | 473.04 | File 5 June 1992; on the board 29 June 1992 | Only `VGAME.EXE`. "Corrects the stealth mountains, no-credit for cargo drops, and all other reported problems" |
 
 The dates and notes come from the patches in `references/PC DOS Patches` and from `mpslong.txt` in the
 [archived MicroProse FTP site](https://archive.org/details/ftp.microprose.com). A press release there announced the game for spring 1991.
-Most data files are dated June to August 1991.
-
-**The first two versions, located 22 December 2026** in the [Total DOS Collection](https://archive.org/details/total-dos-collection-f_202401) on the Internet Archive. Only the
-file lists were read; nothing was downloaded, because these are complete copies of a game that is still sold.
+Most data files are dated June to August 1991. The first two versions are in the [Total DOS Collection](https://archive.org/details/total-dos-collection-f_202401);
+the owner supplied both archives (`references/PC DOS Version`, not in the repository). They were only read, never run.
 
 | File | 473.01 | 473.02 | 473.03 | 473.04 |
 |---|---|---|---|---|
@@ -46,24 +44,25 @@ file lists were read; nothing was downloaded, because these are complete copies 
 | END.EXE | 24,155 | 24,155 | 24,203 | 24,203 |
 | KU.WLD, LB.WLD | 2,542, 2,171 | 2,558, 2,159 | 2,558, 2,159 | 2,558, 2,159 |
 
-- The older set that DOS Days lists has the 473.01 sizes, so it dates that version: newest data and sound files 26 August 1991. Its programs carry a later copy date (7 February 1992).
-- 473.02 already has the KU.WLD and LB.WLD sizes of the files dated 10 October 1991, so it is probably from October.
+- 473.01's START.EXE is not as MicroProse shipped it: someone repacked it (PKLITE) with the aircraft quiz switched off. The rest of its code fits the other versions.
 - **EGA edition, v1473.01:** a separate 16-colour program with files of September and October 1991, also on the Internet Archive. It is not the first release.
 
-**473.03 compared with 473.04** (update unpacked, both VGAMEs unpacked, code aligned instruction by instruction; scripts in
-`private/detection1222/versions/`):
+**How they were compared.** VGAME, START and END of all four were unpacked and aligned instruction by instruction, with addresses masked, and their initialised data was
+compared byte by byte. Scripts: `private/detection1222/versions/`.
 
-- END, SETUP, the three sound drivers, speech and the world files in the update are byte-identical to ours. START differs only in the three bytes that GOG and Steam
-  use to switch off the aircraft quiz.
-- **No gameplay rule or table changed in VGAME.** All initialised data is the same apart from moved addresses, a new flag and the text of the HEADING / AIRSPEED / ALTITUDE
-  readout. The code differences are that readout, camera and map drawing, helpers moved to another segment, and comparisons the compiler wrote the other way round.
-- **Every bug from D110 to D166 that was looked up is already in 473.03**, at the matching address. So 473.04 did not cause any of them.
-- *Stealth mountains:* the ground-contact flag `[C6B2]` is now saved before the display pass and put back after it (`04B1`-`04BD`), so drawing effects can no longer
+- **Tables.** Weapon ratings, missiles, radar, damage and scoring are the same in all four. Every data difference in VGAME is a colour, a font, a text, a moved address or a new flag.
+- **Bugs.** All D110 to D166 faults in VGAME, START and END were looked up at their own addresses. They are in 473.01 already, except D138 in 473.02.
+- **Sound drivers and logo.** D152, D153 and D154 are in the 473.01 drivers too, and so is the clock routine of D166. `MPS_LOGO`, `PLAYER` and `F117.COM` never changed (D135, D160, D161).
+- **Joystick (D138).** 473.02 changed one test in VGAME, START and END, so that a joystick that stops answering no longer causes a division error. 473.03 and 473.04 keep it only in
+  VGAME: their START and END have the 473.01 test again.
+- **Alt+Q.** 473.01 ended the flight with result 1, which is recorded. Since 473.02 it uses result 7, which only ends the program loop.
+- *Stealth mountains (473.04):* the ground-contact flag `[C6B2]` is now saved before the display pass and put back after it (`04B1`-`04BD`), so drawing effects can no longer
   change it. That is our reading of the note.
-- *Cargo drops:* the credit code did not change. The routine only gained a local variable that nothing uses, so the fix was not finished. That agrees with
+- *Cargo drops (473.04):* the credit code is the same in all four. The routine only gained a local variable that nothing uses, so the fix was not finished. That agrees with
   [D5](bugs.md#d5-supply-drops-never-award-credit).
+- END, SETUP, the three sound drivers, speech and the world files of 473.03 are byte-identical to ours. START differs only in the three bytes that GOG and Steam use to switch off the quiz.
 
-**Not known:** what changed in the code and tables between 473.01, 473.02 and 473.03. VGAME, START and END of those versions would show it.
+**Not decoded:** which objects the changed mission files move or add (KU.WLD has one more entry in 473.02), and the MT-32 music data.
 
 **The F-19 manual (1988)** is the parent of ours. It says the same about first- and second-generation infrared missiles, shoulder-launched missiles over troops and beam
 riding, so those passages are inherited text. The number table on our p. 139 is not: F-19 used letter grades.

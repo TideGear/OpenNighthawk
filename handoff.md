@@ -36,7 +36,7 @@ above parked jets, gate `d106`), D108 (PG bridge pad), R117. Static audit `priva
 - Lighting remains planned (night-sky roadmap 7e205fe4, notes d4a00f0a).
 
 **Detection audit (22 Dec, R123):** `docs/detection-audit.md`; D110-D166 logged, unfixed (D145 void; D144 = Q21, whose fix is wrong). Next: [plan](docs/fix-plan.md),
-rechecked 22 Dec, 13 owner questions open, nothing built. Log: `private/detection1222/`.
+rechecked 22 Dec, 13 owner questions open, nothing built. Faults date from 473.01 (all 4 compared). Log: `private/detection1222/`.
 **Whole-code read done:** 2,600/2,600 in `docs/code-read.tsv`; verdicts in `docs/gameplay-audit.md`.
 
 **Owner waiting on:**
