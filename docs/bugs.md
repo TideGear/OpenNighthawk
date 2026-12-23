@@ -1221,6 +1221,7 @@ negative after about 32 to 36 minutes and stays so for another 36.
 
 - **What happens.** When an enemy aircraft is destroyed (`72D8`), its parachute is drawn by `9DE7`-`9E36` through `BB0D`. The range test there takes the absolute value of only the low 16 bits of a 32-bit distance, so far distances wrap round and pass as near ones.
 - **Evidence.** Parachute moved in `strike` and `cargo`, compared with the same picture without it. Right from 0.2 to 1.6 km. Gone from about 2.2 km (about 1 km while it is still rising). Back near 8, 16 and 24 km: at 516 map cells (8 km) it changed 472 pixels, over the gunsight.
+- **Not the supply drop.** The dropped crate (class 26h) uses the same model, number 11, but it is a separate object in the weapon slots, drawn much larger and only within 256 map cells (4 km), so it does not wrap. This object's position is set only by `72D8`, which runs only when an aircraft is shot down (`6FC2`, `A028`). It shoots upward, then sinks at a steady rate. That it stands for the pilot ejecting is inferred from this; no text in the game says so.
 - **In normal play.** The four recorded air kills were 15 to 31 km away, where the parachute was missing. One passed through the 24 km band and still showed nothing, because it was about 3,700 feet below the jet. A false one needs a kill near the jet's own height.
 
 D110 to D162 come from the [detection audit](detection-audit.md) and the [gameplay audit](gameplay-audit.md). The first also lists suspected bugs, cleared leads and what is
