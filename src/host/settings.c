@@ -277,12 +277,13 @@ static int wrap_piece(const char *text, int columns)
     return n;
 }
 
+#define FIX_COLUMNS 33                                /* a fix's explanation, right of the longest name (D1ACCEL) */
 static int fix_height(const settings_state *s, int index)
 {
     const char *text = s->pick_what[index];
     int lines = 0;
     do {
-        text += wrap_piece(text, 34);
+        text += wrap_piece(text, FIX_COLUMNS);
         while (*text == ' ') ++text;
         ++lines;
     } while (*text);
@@ -876,7 +877,7 @@ void settings_render(const settings_state *s, uint32_t *px, int w, int h)
             snprintf(line, sizeof line, "[%c] %s", s->pick_on[i] ? 'x' : ' ', s->pick_id[i]);
             if (on) put_text(px, w, h, x0 + 12, y, ">", 0xFFFFE060u);
             put_text(px, w, h, x0 + 30, y, line, on ? 0xFFFFE060u : 0xFFD0D0D0u);
-            put_wrapped(px, w, h, x0 + 110, y, s->pick_what[i], 34, height / 16, on ? 0xFFFFE060u : 0xFFD0D0D0u);
+            put_wrapped(px, w, h, x0 + 126, y, s->pick_what[i], FIX_COLUMNS, height / 16, on ? 0xFFFFE060u : 0xFFD0D0D0u);
             y += height;
         }
         put_text(px, w, h, x0 + 16, y0 + ph - 22, "Enter: toggle   Esc: back (restart needed)", 0xFF909090u);

@@ -767,7 +767,7 @@ diverge. `tools/d6_check.py` stages zero exposure in Central Europe and compares
   field's position (`[B2D0]`, `[B2D2]`) plus 0Ah east and `((field + slot) & 3) << 4` north, height 0, marked busy (`+18h` bit 1) so
   approach traffic never takes them, fine position = cell << 5, heading a random 0 to 90 degrees each mission. Nothing checks what
   stands on that spot.
-- **Observed.** The Siconella tower base in Libya, a Persian Gulf shelter and a long building in Central Europe
+- **Observed.** The Sigonella tower base in Libya, a Persian Gulf shelter and a long building in Central Europe
   were visible in flight replays. A static scan of nine theatre snapshots found the same three layouts at 21 of 116
   land parking positions. Aircraft on carriers use a different placement rule. Parked jets are air units with zero
   endurance. No missile acquires them (the class-7 sweep at `0x68C0` needs non-zero endurance), but cannon tracers hit them
@@ -1638,7 +1638,7 @@ each scaled x/y offset as 32 bits but compares only the low word of its absolute
 full offset exceeds 7FFFh can pass the range test and be drawn at the wrapped position. The fix rejected those objects. It was checked
 only with staged inputs (108 runs), never in a flight, and no normal route was known to reach the range.
 
-The owner then found that the original game draws two aircraft parked beside the control tower at the end of the Siconella runway
+The owner then found that the original game draws two aircraft parked beside the control tower at the end of the Sigonella runway
 (crashable, and drawn in GOG's DOSBox) and this build did not. Replaying the same takeoff with Q11 removed from the log's fix list
 restores them (`DS:49F4`, the frame's placed-object count, 9 with the fix and 11 without, as in DOSBox), so they are placed through
 exactly the wrap Q11 removed. Nothing else showed a wrong object because of the wrap. A version that kept the jets would have to tell
@@ -2121,7 +2121,7 @@ fidelity checks (also with fixes off) could see it. So:
 ## Fix audit (1 Nov 2026)
 
 `tools/fix_audit.py` replays a recorded session once with the full fix set and once per fix with just that fix removed from the log's
-header, and compares the final machine state hash. Results for the owner's two takeoff sessions (Siconella training, to 5.1 G clocks
+header, and compares the final machine state hash. Results for the owner's two takeoff sessions (Sigonella training, to 5.1 G clocks
 and 3.7 G clocks; `D:/f117-gate/fix-audit-20261101/`, `-20261101b/`):
 
 | Fix | Changes the flight | Judgement |
