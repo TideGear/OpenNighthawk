@@ -281,6 +281,48 @@ static void troops(void)
     CHECK(fired>tried/3);
 }
 
+/* D180 to D183, from the second read of the code. */
+static void second_read(void)
+{
+    for(int kind=-1;kind<6;kind++) for(uint16_t frame=0;frame<4;frame++) BOTH("D180",vgame) {
+        const uint16_t want=!(frame&2)&&(kind>0||(kind<0&&!on))?0x6A88:0x6A8D;            /* 6A88 switches the RAD lamp on */
+        bp(-0x24,(uint16_t)kind); put(0x3D8E,frame);
+        CHECK(reach(0x6A77,want,want,want==0x6A88?-2:0)==want);
+        CHECK(want==0x6A8D||get(m.cpu.r[R_SP])==0);
+        same();
+    }
+    for(uint32_t b=0;b<0x10000;b+=0x0FFF) for(uint16_t target=0;target<2;target++) BOTH("D181",vgame) {
+        bp(-8,(uint16_t)b); bp(-6,target);
+        CHECK(reach(0x6AAD,0x6ABF,0x6BDE,0)==(target&&(on||b)?0x6ABF:0x6BDE));
+        same();
+    }
+    for(int g=-160;g<=160;g++) BOTH("D182",vgame) {
+        char text[16]={0},want[16]; const int size=abs(g);
+        put(0x990C,(uint16_t)g);
+        CHECK(reach(0x25CA,0x2620,0x2620,0)==0x2620);
+        for(int i=0;i<12;i++) text[i]=(char)get8((uint16_t)(0x9900+i));
+        snprintf(want,sizeof want,"%s%d.%dG",g<=-16||(on&&g<-1)?"-":"",size/16,on?(size&15)*10/16:(size&15)/2);
+        CHECK(!strcmp(text,want));
+        CHECK(get(0x990C)==(uint16_t)g);
+        same();
+    }
+    static const uint16_t ring[]={0x2A,0x29,0x11,0x0A};
+    for(int k=0;k<4;k++) {
+        BOTH("D183",vgame) {
+            put(0x98A2,ring[k]); CHECK(reach(0xB017,0xB01E,0xB01E,-1)==0xB01E);
+            CHECK(get(0x98A2)==(on?ring[k]:10)&&get(m.cpu.r[R_SP])==10);
+            same();
+        }
+        for(int own=0;own<2;own++) BOTH("D183",vgame) {                                    /* the beacon's label, and a detection's */
+            const uint16_t given=own?ring[k]:10;
+            put(0x98A2,ring[k]); put(0x4A10,160); put(0x4A18,40); bp(4,0x42D8); bp(6,given); bp(8,3);
+            CHECK(reach(0xB554,0xB572,0xB572,-4)==0xB572);
+            CHECK(get((uint16_t)(m.cpu.r[R_SP]+6))==(on?given:ring[k])&&get((uint16_t)(m.cpu.r[R_SP]+4))==45);
+            same();
+        }
+    }
+}
+
 int main(int argc,char **argv)
 {
     if(argc!=2&&argc!=3) { fprintf(stderr,"usage: check_wave3 DIR_WITH_THE_GAME [one group]\n"); return 2; }
@@ -289,7 +331,7 @@ int main(int argc,char **argv)
     program *all[]={&vgame,&start,&end_,&logo};
     for(int i=0;i<4;i++) { char path[600]; snprintf(path,sizeof path,"%s/%s",argv[1],all[i]->name); if(!load(all[i],path)) { fprintf(stderr,"%s?\n",path); return 2; } }
     cpu_init(&m.cpu,m.mem); recomp_init(&m); matched_runner=run;
-    struct { const char *name; void (*test)(void); } T[]={{"copies",copies},{"roster",roster},{"scoring",scoring},{"awards",awards},{"screens",screens},{"clocks",clocks},{"stick",stick},{"troops",troops}};
+    struct { const char *name; void (*test)(void); } T[]={{"copies",copies},{"roster",roster},{"scoring",scoring},{"awards",awards},{"screens",screens},{"clocks",clocks},{"stick",stick},{"troops",troops},{"second_read",second_read}};
     for(unsigned i=0;i<sizeof T/sizeof T[0];i++) { if(argc==3&&strcmp(argv[2],T[i].name)) continue; const int f=failures; const unsigned r=runs; T[i].test(); printf("%s: %u runs, %d failures\n",T[i].name,runs-r,failures-f); fflush(stdout); }
     recomp_shutdown(&m);
     printf("wave 3: %u staged runs, both engines; %d failures\n",runs,failures);

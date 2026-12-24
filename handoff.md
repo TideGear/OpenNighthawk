@@ -20,7 +20,7 @@ Fresh interpreter baselines for the rerun: `tmp/r122base22/runs`. Lighting remai
 D153 stays on, D179 left alone (owner hears no difference). Sound page: https://claude.ai/artifact/2ZSHxzfWZtAuooCU7LwH4o
 **R125, answered:** the coastline fix matches the game's map in all nine theatres (`docs/coastline-reconstruction.md`, end; scripts `private/coast1223/`). Open and small: a brown line a quarter of an original pixel wide by Suda Bay, and four low views about 1 pixel off, both of unknown cause.
 Left to do, in this order:
-1. **The second read is DONE** (23 Dec, 2,600 of 2,600): `docs/gameplay-audit.md`, "Second read". It found D180 to D183: written, being built and tested (`tests/check_wave3.c`, group `second_read`), then one gate.
+1. **The second read is DONE** (23 Dec, 2,600 of 2,600): `docs/gameplay-audit.md`, "Second read". It found D180 to D183: built and pushed (gate `read2`).
    Four questions wait for the owner (R128). `docs/terrain-masking.md` ends in a recommendation: stages 1 and 2 only; build nothing before the owner agrees.
 2. **Very last: performance** (owner): the eight flights, final build against `v2026.12.22`: game-step time, hitches at 4K/60 (ask before visible runs).
    Anything slower gets fixed. Known: D125 and D167 cost about 1 ms a game step (`tmp/w2f/cost167.py`).
@@ -80,7 +80,7 @@ Scoring decisions with dates are in [docs/progress.md](docs/progress.md); this i
   Keep all original graphics; no vector replacements.
 - **Phase 3 features are off or inert unless asked for:** `--crt`, `--subtitles`, `--sound`, `--remap`, `pad-*`, `--watch` and the
   settings menu (Ctrl+Alt+S) change nothing in the game's logic.
-- **Normal play:** 15 Hz / 60 MIPS, all 103 normal-play fixes on. `--fix QUIZ` adds the opt-in. Parity uses `--fix none`.
+- **Normal play:** 15 Hz / 60 MIPS, all 107 normal-play fixes on. `--fix QUIZ` adds the opt-in. Parity uses `--fix none`.
 - **Keep checks intact.** Parallelise independent work. Batch 30–50 routines per gate and keep proof agents out during gates.
 - **No screen takeover, no sound:** emulators run headless, silent and hidden; ask before anything visible.
 - **Fixes to accepted bodies are re-proved and gated before they are committed as accepted.**

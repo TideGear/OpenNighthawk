@@ -2188,6 +2188,48 @@ static int fix_sa14_second(machine_t *m)         /* 0x4382: mov word [bp-0Eh],0 
     return go_on_at(c, 0x5737);
 }
 
+/* D180. The RAD lamp lights for every seeker but kind 0 (0x6A77), and the
+ * first infrared generation is kind -1. The IR lamp (0x6A65) and the map
+ * (0x8D45) treat both as infrared. */
+static int fix_d180_lamp(machine_t *m)           /* 0x6A7B: je 0x6A8D */
+{
+    return (int16_t)bp_read16(&m->cpu, -0x24) < 0 ? go_on_at(&m->cpu, 0x6A8D) : 0;
+}
+
+/* D181. A bearing of 0 is taken for "no target" (0x6AAD), but it is due north.
+ * The next test, 0x6AB6, asks whether there is a target. */
+static int fix_d181_north(machine_t *m) { return go_on_at(&m->cpu, 0x6AB6); }
+
+/* D182. The G readout: the load factor [990C] is in sixteenths. The digit after
+ * the point is the eighths; make it the tenths, cut off like the whole
+ * part. Between 0 and -1 the whole part is 0 and loses the sign: give the text
+ * its minus, except for -1/16, which reads 0.0. */
+static int fix_d182_tenths(machine_t *m)         /* 0x2600: AX = the size of the load factor */
+{
+    cpu_t *c = &m->cpu;
+    c->r[R_AX] = (uint16_t)((c->r[R_AX] & 15) * 10 >> 4);
+    return go_on_at(c, 0x2605);
+}
+static int fix_d182_sign(machine_t *m)           /* 0x25E6: the text at 9900h is the whole part */
+{
+    cpu_t *c = &m->cpu;
+    const int16_t g = (int16_t)ds_read16(c, 0x990C);
+    if (g < -1 && g > -16) { ds_write16(c, 0x9900, 0x302D); ds_write16(c, 0x9902, 0); }      /* "-0" */
+    return 0;
+}
+
+/* D183. The supply beacon's label is written in [98A2], the colour of the last
+ * detection, so 0xB01A overwrites that. The label routine is given its colour as
+ * an argument too: take that (0xB554) and leave [98A2] alone. Its two other
+ * callers (0xA50D, 0xAD44) pass [98A2] itself. */
+static int fix_d183_keep(machine_t *m) { return go_on_at(&m->cpu, 0xB01D); }
+static int fix_d183_colour(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    cpu_push16(c, bp_read16(c, 6));
+    return go_on_at(c, 0xB558);
+}
+
 static const recomp_override OVERRIDES[] = {
     { "D110", "VGAME.EXE", VGAME_47304, 0x0000, 0x475B, fix_d110_expired, "an expired flare or chaff loses its kind" },
     { "D110T", "VGAME.EXE", VGAME_47304, 0x0000, 0x4775, fix_d110t_next, "every countermeasure timer runs" },
@@ -2218,6 +2260,12 @@ static const recomp_override OVERRIDES[] = {
     { "D117", "VGAME.EXE", VGAME_47304, 0x0000, 0x5876, fix_d117_keep_round, "an enemy round's slot is emptied once, not four times" },
     { "D117", "VGAME.EXE", VGAME_47304, 0x0000, 0xA12D, fix_d117_ground, "an enemy round that comes down destroys nothing for the player" },
     { "D178", "VGAME.EXE", VGAME_47304, 0x0000, 0x5BA5, fix_d178_round_climb, "an enemy round climbs or dives with the fighter that fired it" },
+    { "D180", "VGAME.EXE", VGAME_47304, 0x0000, 0x6A7B, fix_d180_lamp, "a first-generation infrared missile lights the IR lamp only" },
+    { "D181", "VGAME.EXE", VGAME_47304, 0x0000, 0x6AB1, fix_d181_north, "a bearing of 0 is due north, not \"no target\"" },
+    { "D182", "VGAME.EXE", VGAME_47304, 0x0000, 0x2600, fix_d182_tenths, "the G readout's last digit is tenths" },
+    { "D182", "VGAME.EXE", VGAME_47304, 0x0000, 0x25E6, fix_d182_sign, "the G readout keeps its minus between 0 and -1" },
+    { "D183", "VGAME.EXE", VGAME_47304, 0x0000, 0xB01A, fix_d183_keep, "the beacon's label leaves the detection colour alone" },
+    { "D183", "VGAME.EXE", VGAME_47304, 0x0000, 0xB554, fix_d183_colour, "a marker's label is written in the colour it was given" },
     { "D119", "VGAME.EXE", VGAME_47304, 0x0000, 0xD2CC, fix_d119_end, "End: a minute on the mission clock, skipped" },
     { "D119", "VGAME.EXE", VGAME_47304, 0x0000, 0xD2D4, fix_d119_home, "Home: a minute off the mission clock, skipped" },
     { "D120", "VGAME.EXE", VGAME_47304, 0x0000, 0x79EF, fix_d120_bearing, "no cockpit: the waypoint bearing all the same" },
@@ -2403,6 +2451,10 @@ static const struct { const char *id, *what; } FIXES[] = {
     { "D117", "enemy cannon rounds fly on to you instead of vanishing one frame after they are fired" },
     { "D118", "cannon rounds hit whether or not they are on the screen" },
     { "D178", "enemy fighters above or below you fire at you instead of the opposite way" },
+    { "D180", "early heat-seeking missiles light only the IR warning lamp, not the radar one too" },
+    { "D181", "missiles and guided bombs steer to a target exactly due north of them" },
+    { "D182", "the G meter shows real tenths, and the minus sign between 0 and -1 G" },
+    { "D183", "the ring around whoever detected you keeps its colour near a supply drop beacon" },
     { "D119", "Home and End no longer move the mission clock while the navigation display is up" },
     { "D120", "the autopilot follows the waypoints in every view and with the small HUD" },
     { "D124", "cannon rounds count where they land, not where the last explosion is" },

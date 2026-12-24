@@ -34,7 +34,7 @@ again, alone: 2,600 routines, about 113,000 lines of `matched.c` plus the bodies
 
 ### What it has found so far
 
-Four clear faults the first read missed: [D180](bugs.md#d180-some-infrared-missiles-light-the-radar-lamp), [D181](bugs.md#d181-a-target-exactly-north-gets-no-guidance),
+Four clear faults the first read missed, all fixed the same day and on by default: [D180](bugs.md#d180-some-infrared-missiles-light-the-radar-lamp), [D181](bugs.md#d181-a-target-exactly-north-gets-no-guidance),
 [D182](bugs.md#d182-the-g-readout-shows-eighths-as-tenths) and [D183](bugs.md#d183-a-supply-beacon-recolours-the-detection-ring). Four questions for the owner (R128 in [owner-issues.md](owner-issues.md)):
 
 1. **Bombs and the alarm** (VGAME `7584`). A bomb that destroys a target raises the alarm at the jet's position on Green and Regular only: 6 of 6. On Veteran and

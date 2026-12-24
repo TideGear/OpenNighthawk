@@ -9,7 +9,7 @@ recompiled code is the original's machine code translated instruction for
 instruction, so it does what the original did, defects included. That is
 what 1:1 parity means. Fixes are switchable patches layered on top (see
 [How a fix attaches](#how-a-fix-attaches)). The app's normal play enables all
-103 fixes (104 registered including the `QUIZ` option, Q11 and D6 retired), including the D1REAL timing and D1PROX
+107 fixes (108 registered including the `QUIZ` option, Q11 and D6 retired), including the D1REAL timing and D1PROX
 balance choices (owner's decision, 17 October 2026). In the app,
 `--fixes original` turns them all off and `--fixes recommended` restores the
 set; `--fix none` clears it and a following `--fix ID` selects a subset;
@@ -151,10 +151,10 @@ in the entry. Smaller findings that never got a number are in the plan's [Left a
 | [D177](#d175-to-d177-weapon-data-that-differs-from-the-manual) | Data differs from the manual | VGAME, START | The SA-12's ranges and radar quality, the SA-N-4's and SA-N-7's kinds of radar, and two aircraft without the radar the manual gives them | `--fix D177`, `--fix D177R` (the aircraft) |
 | [D178](#d178-enemy-cannon-rounds-go-the-wrong-way-up-or-down) | Confirmed | VGAME | Enemy cannon rounds go up when the fighter dives at you, and down when it climbs | `--fix D178` |
 | [D179](#d179-held-mt-32-chords-are-never-ended) | Confirmed | RSOUND | A held MT-32 chord followed by another chord is never ended | left alone: only heard in the landing music, where it works like a sustain pedal |
-| [D180](#d180-some-infrared-missiles-light-the-radar-lamp) | Confirmed (staged) | VGAME | First-generation infrared missiles light the RAD lamp as well as the IR one | planned: second read |
-| [D181](#d181-a-target-exactly-north-gets-no-guidance) | Confirmed (staged) | VGAME | A guided weapon whose target lies exactly due north of it flies straight on | planned: second read |
-| [D182](#d182-the-g-readout-shows-eighths-as-tenths) | Confirmed | VGAME | The G readout's last digit counts eighths: 2.88 G is shown as 2.7 | planned: second read |
-| [D183](#d183-a-supply-beacon-recolours-the-detection-ring) | Confirmed (staged) | VGAME | Near a supply-drop beacon the detection ring turns green, whatever saw you | planned: second read |
+| [D180](#d180-some-infrared-missiles-light-the-radar-lamp) | Confirmed (staged) | VGAME | First-generation infrared missiles light the RAD lamp as well as the IR one | `--fix D180` |
+| [D181](#d181-a-target-exactly-north-gets-no-guidance) | Confirmed (staged) | VGAME | A guided weapon whose target lies exactly due north of it flies straight on | `--fix D181` |
+| [D182](#d182-the-g-readout-shows-eighths-as-tenths) | Confirmed | VGAME | The G readout's last digit counts eighths: 2.88 G is shown as 2.7 | `--fix D182` |
+| [D183](#d183-a-supply-beacon-recolours-the-detection-ring) | Confirmed (staged) | VGAME | Near a supply-drop beacon the detection ring turns green, whatever saw you | `--fix D183` |
 | [SA-14](#sa-14-infantry-missiles-never-fire) | Confirmed (staged) | VGAME | Enemy troops never fire their SA-14 missiles at you: nothing calls the finished routine | `--fix SA14` |
 | [Q7](#q7-zoomed-view-distance-uses-the-view-limit) | Confirmed (staged) | VGAME | Zoomed views use the frustum limit instead of object distance for detail and far clipping | `--fix Q7` |
 | [Q11](#q11-retired-far-model-positions-wrap-into-the-nearby-scene) | Retired (1 Nov 2026) | VGAME | Model range checks keep the low word of 32-bit offsets. Our fix used a wrong constant and hid every other aircraft and missile. Only the parachute shows the fault, and D162 will repair that | left alone |
@@ -1459,25 +1459,25 @@ still unchecked. The second compares every one with the [Mac code](gameplay-audi
 
 - **What happens.** `6A77` lights the RAD lamp unless the missile's seeker kind is 0. First-generation infrared missiles are kind -1 (SA-N-5, AA-2, and the infrared AA-6, AA-7 and AA-9), so they light RAD and IR together. The F3 map (`8D45`) does treat -1 as infrared.
 - **Evidence.** Each type was put behind the jet in the running game: those five lit both lamps, the kind 0 missiles only IR, the radar missiles only RAD. The manual calls the lamps the only indication of what kind of missile is coming, and the wrong one invites chaff instead of flares.
-- **Planned fix.** Infrared means kind 0 or below. Found in the [second read](gameplay-audit.md#second-read).
+- **Fix.** `--fix D180`, on by default: infrared means kind 0 or below (`6A7B`). Found in the [second read](gameplay-audit.md#second-read).
 
 ### D181. A target exactly north gets no guidance
 
 - **What happens.** `6AAD` takes a bearing of 0 to mean "no target". Bearing 0 is also due north, so a weapon in the same map column as its target, south of it, is not steered. Your guided weapons and missiles coming at you are both affected. The next test (`6AB6`) already asks whether there is a target.
 - **Evidence.** A Maverick released 700 cells due south of its target passed over it at 8,000 feet; the same shot from one cell to the side hit.
-- **Planned fix.** Leave the bearing test out.
+- **Fix.** `--fix D181`, on by default: the bearing test is left out (`6AB1`).
 
 ### D182. The G readout shows eighths as tenths
 
 - **What happens.** The load factor is kept in sixteenths. `25FC`-`2606` halves the remainder and prints it after the point, so the digit runs from 0 to 7. The minus sign is also lost between 0 and -1 G.
 - **Evidence.** In recorded flights 15/16 G shows as "0.7G", 46/16 (2.88) as "2.7G" and 62/16 (3.88) as "3.7G"; 8 and 9 never appear.
-- **Planned fix.** Print real tenths. Only the text changes.
+- **Fix.** `--fix D182`, on by default: real tenths, cut off rather than rounded (`2600`), and the minus sign kept between 0 and -1 (`25E6`). Only the text changes.
 
 ### D183. A supply beacon recolours the detection ring
 
 - **What happens.** The ring and label around whoever detected you take their colour from `[98A2]`, set once per detection. While the "Radio Beacon" label is shown, `B019` stores its own green there in every picture.
 - **Evidence.** In the supply mission a detection's colour 2Ah became 0Ah in 5 of 5 pictures within range of the beacon, and stayed 2Ah out of range.
-- **Planned fix.** Put the detection's colour back after the beacon's label.
+- **Fix.** `--fix D183`, on by default: the beacon leaves `[98A2]` alone (`B01A`), and a marker's label is written in the colour it was given (`B554`). The two other callers give it `[98A2]` anyway.
 
 ### SA-14. Infantry missiles never fire
 
@@ -1594,6 +1594,17 @@ As for wave 1. Staged checks: `tests/check_wave3.c` (groups copies, roster, scor
 | D152 | RSOUND `023E:036E` | The bend's modulator stays within 0 to 7Fh, as Q16 does for two others | drivers; sound 11: 2 of 17 bends held a byte above 7Fh; with the fix none |
 | D153 | RSOUND `023E:01CC`, `01EF`, `043F`, `0420` | A chord's fifth note and on are remembered outside the driver and ended with the rest | drivers; tune 39 leaves five notes down in each 11-second round; with the fix none. Tune 37 is unchanged byte for byte |
 | D154 | ASOUND `01B6:085F`, `0876` | The variation comes from the driver's own random numbers, as for its other varied sounds. On by default: the owner heard all eight and approved (23 December) | drivers; six explosions of each kind: always one instrument setting; with the fix two or three |
+
+### How the second read's fixes are made
+
+Staged checks: `tests/check_wave3.c`, group second_read, off and on in both engines. Each fix was also run alone in 11 recorded flights, and compared frame by frame with the original on ten of them (70,150 frames).
+
+| Fix | Where | What changes | Check |
+|---|---|---|---|
+| D180 | VGAME `6A7B` | Seeker kinds below 0 skip the RAD lamp too | 14 missile types behind the jet: every infrared one lights only IR, every radar one only RAD. In the flights only the lamp and its drawing change |
+| D181 | VGAME `6AB1` | Whether there is a target is asked once, by `6AB6` | The Maverick from due south now lands within 1 cell of its target. In the flights a missile's steering changed on 3 frames, by about a degree at most |
+| D182 | VGAME `2600`, `25E6` | Tenths instead of eighths; the minus kept between 0 and -1, except at -1/16, which reads 0.0 | 15/16 shows 0.9, 46/16 shows 2.8 and 62/16 shows 3.8. Only the text changes |
+| D183 | VGAME `B01A`, `B554` | The beacon leaves the detection's colour alone; a marker's label uses the colour it is given | Within range of the beacon a detection keeps colour 2Ah in 5 of 5 pictures |
 
 ### D36. Later MT-32s play no engine sound (reported)
 

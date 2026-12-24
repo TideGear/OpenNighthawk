@@ -24196,6 +24196,7 @@ quit:
 static int vgame_panel_marker_label(machine_t *m)
 {
     cpu_t *c = &m->cpu;
+    if (fix_inside(c, 0xB4F6, 0xB577)) return 0;
     if (!room(c, 28)) return 0;
     cpu_push16(c, c->r[R_BP]);
     c->r[R_BP] = c->r[R_SP];
