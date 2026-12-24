@@ -35,22 +35,34 @@ again, alone: 2,600 routines, about 113,000 lines of `matched.c` plus the bodies
 ### What it has found so far
 
 Four clear faults the first read missed, all fixed the same day and on by default: [D180](bugs.md#d180-some-infrared-missiles-light-the-radar-lamp), [D181](bugs.md#d181-a-target-exactly-north-gets-no-guidance),
-[D182](bugs.md#d182-the-g-readout-shows-eighths-as-tenths) and [D183](bugs.md#d183-a-supply-beacon-recolours-the-detection-ring). Four questions for the owner (R128 in [owner-issues.md](owner-issues.md)):
+[D182](bugs.md#d182-the-g-readout-shows-eighths-as-tenths) and [D183](bugs.md#d183-a-supply-beacon-recolours-the-detection-ring). Four questions went to the owner (R128 in [owner-issues.md](owner-issues.md)).
+All four were decided on 23 December and are fixed:
 
-1. **Bombs and the alarm** (VGAME `7584`). A bomb that destroys a target raises the alarm at the jet's position on Green and Regular only: 6 of 6. On Veteran and
-   Elite 1 of 6, and that one came from the radar site itself. A missile hit raises it on every level. It looks the wrong way round, but may be meant.
-2. **The landing picture's sky** (END `372F`; the first read said clean). END holds three skies, dawn, day and night, and picks day for a 06:00 takeoff and night for an 18:00
-   one. The sky was meant to change with the length of the flight, fully after an hour. It never does: the search for the landing in the event log finds the
+1. **Destroyed targets and the alarm, fixed as [D187](bugs.md#d187-ground-targets-raise-the-alarm-on-the-easy-levels-only)** (VGAME `7584`). Destroying a ground target, with a bomb or a missile, raises the full alarm at the jet's position on Green and Regular only: bombs 6 of 6. On Veteran
+   and Elite 1 of 6, and that one came from the radar site itself. The manual (page 24) names no level: "Even if you are never detected by radar on your approach to a target, when you destroy the
+   target, the enemy will certainly be alerted." Every DOS version and the Mac (`13:0520C`) have the same test. Separate from it, a missile that hits a ground target sends enemies to look at the place of
+   the hit on every level (`701F`); it does not give away the jet. An earlier text here called that the alarm, which was wrong. Shooting down an aircraft raises nothing on any level (read, and four recorded
+   shoot-downs on Regular: the alarm's countdown ran on in three, and in the fourth a radar saw the jet at the same moment, as it did every few seconds). The manual's ambush page (96) fits that. "Them" in
+   "hit your man, drop a decoy to confuse them, and zoom away" is the leader's fighter escort, named in the sentence before. Page 97 says that destroying radar sites "may draw off enemy
+   interceptors", again at no level. What the alarm does, measured on four flights on Regular: it lasts 250 seconds, one to three fighters come to the place, and up to about two more radars switch on. While
+   a decoy is out, ground radars cannot raise it and every alarm is noted at the decoy's place (`56C6`). **Decided:** ground targets raise it on every level, aircraft stay silent.
+   The target of an air-to-air mission has two fighters beside it (`[3D9C]` leader, flag 100h; An-72, Tu-95 and Il-76 in four recorded missions, 0.3 to 3 km). When it goes down they leave for an airfield and look for the jet no harder
+   than before: one alarm in four staged kills, after 51 seconds, and one in four without a kill.
+2. **The landing picture's sky, fixed as [D184](bugs.md#d184-the-landing-picture-always-shows-the-takeoff-sky)** (END `372F`; the first read said clean). END holds three skies, dawn, day and night, and picks day for a 06:00 takeoff and night for an 18:00
+   one, whatever the time of the landing. The sky was meant to change with the length of the flight, fully after an hour. It never does: the search for the landing in the event log finds the
    takeoff, which has the same code and is always the first entry (5 of 5 recorded flights). The sum behind it is wrong as well: with only the search put right, the real program shows
    a lime green, beige or red, blue and cyan sky.
-3. **"Believed to be under repair"** (START `40F0`; the first read said clean). Up to two radars a mission carry this note, and one marked radar in three really is off. That one
+3. **"Believed to be under repair", fixed as [D185](bugs.md#d185-a-radar-that-is-off-for-repairs-is-missing-from-the-briefing)** (START `40F0`; the first read said clean). Up to two radars a mission carry this note, and one marked radar in three really is off. That one
    loses its radar data, so its note is never shown: the note is only ever seen on radars that work. About 25 missions were generated to check.
-4. **Shaking of a damaged jet** (VGAME `22C6`-`22D6`). The term for low-level turbulence goes negative above 500 feet and cancels the shaking that damage causes. On the easiest landing setting a
-   damaged jet shakes at every height; on the others up to about 800 feet and not at all above (tested at 300, 2,000 and 8,000 feet).
+4. **Shaking of a damaged jet, fixed as [D186](bugs.md#d186-a-damaged-jet-stops-shaking-above-500-feet)** (VGAME `22C6`-`22D6`). The jet shakes from turbulence below 500 feet, from the gear being down above 200 knots, and from flight control damage. The turbulence term goes on below zero
+   above 500 feet and cancels the other two. It is left out on the easiest landing setting. So there a damaged jet shakes at every height, and on Easy and Realistic landings not at all from about 600 feet up
+   (light damage) or 1,000 to 2,000 feet (heavy damage). Measured at seven heights, roll per step at 420 knots, heavy damage: 44 at 200 feet, 26 at 600, 8 at 1,000, 0 at 2,000 and 8,000; easiest setting 31 at every
+   height. The gear's shaking stops the same way, by 800 feet. This shaking is the only effect flight control damage has anywhere in the program, and the manual (page 51) gives it no height: "flight control computer
+   damage makes the F-117A more difficult to control". The Mac has the same sum (`12:02918`).
 
 Too small to matter: the closing remarks for a General and after 99 missions print the last one to four lines of one text; the radars put under repair never include the last one in the list;
 END's debriefing page and START's page memory are each allocated twice; the climb of an aircraft leaving the runway goes by pictures, not seconds.
-Disproved: an overflow of the radar signature above 24,576 feet (`450A`), an overrun of the target mode's ring `[E32A]`, a wreck marker in the target camera's picture of an aircraft (`C18F`).
+Disproved: an overflow of the turbulence sum above 33,268 feet (`22C6`): the height it uses is a compressed one and never exceeds 23,192 (`2AB7`-`2AE8`). Also an overflow of the radar signature above 24,576 feet (`450A`), an overrun of the target mode's ring `[E32A]`, a wreck marker in the target camera's picture of an aircraft (`C18F`).
 Descriptions the first read got wrong are noted in the `second_verdict` column.
 
 The small programs and the sound drivers gave two more slips, neither of which can be heard in this build:

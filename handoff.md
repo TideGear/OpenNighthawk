@@ -1,6 +1,6 @@
 # Handoff
 
-## Current state, 23 December 2026 (read first)
+## Current state, 24 December 2026, 02:15 (read first)
 
 **Limit this file to 10,000 characters** (`py tools/progress.py --title` warns). This section is the only current one: replace it, do not
 stack another above it.
@@ -8,36 +8,26 @@ stack another above it.
 Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it. **Phase 2 is complete** (P1, P2v4 100.00%;
 `docs/p2v4-failures.tsv`); a fixture-only matched byte needs a reason in `docs/reference-reviewed.tsv`.
 
-**Released** `v2026.12.22` (`f90c7afa`): R122, rear highlights, D109 default, D6 retired.
-`v2026.12.20` (`a2beb721`): 0 hitches at 4K/60 on all eight flights, twice (`hitch1219/hitch6.py`).
-4K/120 never seen on a 120 Hz display; High-refresh Off ([plan](docs/r101-120-plan.md)).
+**Released:** `v2026.12.22` (`f90c7afa`); `v2026.12.20` had 0 hitches at 4K/60 on all eight flights, twice.
+4K/120 never seen on a 120 Hz display ([plan](docs/r101-120-plan.md)).
 
-**21-22 Dec, released, details in `docs/owner-issues.md` and `docs/bugs.md`:** R122 clouds (f2a70f92; open for the owner, pictures
-`ONShots/20261221-181237-R122-*`), R121 rear rail highlights (30a83a85), D109 default (bbbf7f33), D6 retired (9d1e0356, `tools/d6_terrain.py`).
-Lighting remains planned (night-sky roadmap 7e205fe4).
-
-**NEXT TASK, R123 ([fix plan](docs/fix-plan.md), approved).** How each fix works: `docs/bugs.md`, "How wave 1/2/3 is fixed". **Everything approved is built and pushed:** Q21, waves 1 to 3 and the SA-14 step (gates `wave1b`, `wave2`, `wave3b`, `sa14`; flights replayed). The SA-14 step also holds D154 (on), D34/Q17/D162/D118 corrected in Remastered, and R124.
-D153 stays on. Sound page: https://claude.ai/artifact/2ZSHxzfWZtAuooCU7LwH4o
-**R125, answered:** the coastline fix matches the game's map in all nine theatres (`docs/coastline-reconstruction.md`, end; scripts `private/coast1223/`). Open, small, cause unknown: a very thin brown line by Suda Bay; four low views about 1 pixel off.
+D184 to D190, R129, R131 and R132 are committed; gate `d190` passed 24 Dec 02:08 (all checks, baselines unchanged).
+The goal is Part 1 (second read, DONE), Part 2 (last: performance), then a final report. The owner's words: `docs/owner-issues.md` (R125, R130 to R132), `docs/bugs.md`.
 Left to do, in this order:
-1. **The second read is DONE** (23 Dec, 2,600 of 2,600): `docs/gameplay-audit.md`, "Second read". It found D180 to D183: built and pushed (gate `read2`).
-   Four questions wait for the owner (R128). `docs/terrain-masking.md` ends in a recommendation: stages 1 and 2 only; build nothing before the owner agrees.
-2. **Very last: performance** against `v2026.12.22`. Game steps DONE (`docs/frame-benchmark.md`, end; `tmp/stepcost2.py`): the new fixes add 0.08 to 0.52 ms
-   a step; D167 made cheaper with the same answers (gate `perf1`). Left: hitches at 4K/60, visible, ASK FIRST: `hitch1219/hitch8.py old new`
-   (old build in `D:/f117-wt/v22`; try it hidden once), then the final report with the four questions (R128).
+1. **R132 DONE** (01:33): checked from 24 angles, five heights and distances, view keys, other aircraft. Before/after pictures for the owner: `Desktop/ONShots/2026-12-24_013*` (landing gear, side, hangars, cable).
+   Tools in `D:/F117A-Scratch-Files/tmp/r131/`: copy `build/f117a.exe` to `exe/`, then `ring.sh NAME EL DIST CHUTE,GEAR,BAY` (gear 3 = down), `zr.py` (sheet), `vw.sh` (view keys).
+2. **Fix group DONE**, gated (`private/step6/d190.txt`).
+4. **Terrain masking, stages 1 and 2 DONE:** numbers and recommendation at the end of `docs/terrain-masking.md`. Stages 3 and 4 need the owner's yes.
+5. **R125**, the thin brown line by Suda Bay: cause found (the sea piece's rounded direction, 4 units at its far corner). Fix = `level_piece_matrix` in `remaster_scene.c` (copy `D:/F117A-Scratch-Files/tmp/scene-r125.c`), needs pictures and a gate.
+6. **Performance, last:** game steps done (`docs/frame-benchmark.md`, end). Left: one short visible repeat of `airair`, long1, secret (`hitch1219/hitch8.py`): ASK right before. Then the final report; ask before any release.
+Before/after in replays: `--fix none` replays with the log's own fixes, `--replay-fixes cli` with all. Left alone: questions 7, 12, D171, D179, weapon ratings, Mainstay range. Fix plan: `docs/fix-plan.md`.
+Sound page: https://claude.ai/artifact/2ZSHxzfWZtAuooCU7LwH4o
 Each fix group: regenerate, build, staged checks, gate, docs, push, CI, ONTests. Traps: one hook per address; a fix inside a matched routine needs `fix_inside` (`tests/test_fix_guards.py`);
 a staged test starts at the routine's entry; Remastered repeats some game rules itself (`rerun.c`, `hud_state.c`), so check a drawing fix there too; a flight that changes is never "just drift"
 until `tmp/rep/step.py` (one frame at a time, fix on, from the unchanged flight) shows what the fix changed. Recordings in `tools/routes` carry no fixes: pass the list, and rebuild the replay library first (`tmp/rep/mon.cmd`, full path): an old one ignored SA-14 once.
-New IDs go in `tests/test_fix_defaults.py`; next free number D184. Left alone: questions 7, 12, D171, D179, weapon ratings against the p. 139 chart, Mainstay range.
-Records: `docs/detection-audit.md`, `private/detection1222/`.
-`docs/bugs.md` must match `fixes.c`: `tests/test_bug_list.py`.
+New IDs go in `tests/test_fix_defaults.py`; `docs/bugs.md` must match `fixes.c` (`tests/test_bug_list.py`). Records: `private/detection1222/`.
 
-**Owner waiting on:**
-1. **R113 true blend DONE** (`F117_SPRITE_BLEND`, on).
-2. **Overlaps:** 17 kinds pictured 19 Dec; D108 fixed the bridge pad; the rest kept.
-3. **R113 dusk fade** (`palette_fade.c`, `F117_DUSK_FADE`; gate pins it off): owner "looks good".
-
-**Open reviews:** S8, R94, R95, R97, R98, R113. HW changes need `pixcmp.py`.
+**Open for the owner:** S8 (sound balance, `ONTests/ON-mac.bat`), R94, R95, R98. HW changes need `pixcmp.py`.
 
 **Measuring traps:** shots before "replay seek done" are inline copies; test exes need every `*.dxil`; no `start /wait`; ask before visible runs; no runs during a gate.
 
@@ -68,7 +58,6 @@ sound setup, and take the Original's picture before blaming Remastered: `D:/F117
 - `.\tools\build.cmd` from PowerShell. Set `F117_HIDDEN_WINDOW=1 SDL_AUDIODRIVER=dummy` for silent hidden game and GPU checks. The GPU gate uses SDL's normal video driver. Python is `py`.
 - Write patch scripts to a file to preserve backslashes. Encode output before opening the destination for writing.
 - A worktree needs `tools\build.cmd "-DF117R_GEN_DIR=C:/Users/Tideg/f117-recomp-local/gen"`, or the lockstep tests are not registered.
-- Sound matches by code, every platform: docs/sound-code-proof.md (16 Dec).
 - A matched routine sharing an entry with a drawing observer records before it declines (`tests/test_observe_order.py`).
 - Worktrees under `D:/f117-wt`, `rescue/*` branches and stashes are kept until the owner agrees to delete them. Never push `rescue/*`:
   some carry private overrides and the repository is public.
@@ -81,7 +70,7 @@ Scoring decisions with dates are in [docs/progress.md](docs/progress.md); this i
   Keep all original graphics; no vector replacements.
 - **Phase 3 features are off or inert unless asked for:** `--crt`, `--subtitles`, `--sound`, `--remap`, `pad-*`, `--watch` and the
   settings menu (Ctrl+Alt+S) change nothing in the game's logic.
-- **Normal play:** 15 Hz / 60 MIPS, all 107 normal-play fixes on. `--fix QUIZ` adds the opt-in. Parity uses `--fix none`.
+- **Normal play:** 15 Hz / 60 MIPS, all 114 normal-play fixes on. `--fix QUIZ` adds the opt-in. Parity uses `--fix none`.
 - **Keep checks intact.** Parallelise independent work. Batch 30–50 routines per gate and keep proof agents out during gates.
 - **No screen takeover, no sound:** emulators run headless, silent and hidden; ask before anything visible.
 - **Fixes to accepted bodies are re-proved and gated before they are committed as accepted.**
@@ -94,7 +83,6 @@ For matching work (writing bodies, lockstep, batches), read the end of [docs/rep
 
 Tools and shells:
 - Run `tools\build.cmd` in PowerShell. PowerShell `*>` writes UTF-16 logs. Use PowerShell for `tasklist` filters.
-- Wait for the background job's result file. If stopping a pool, check for its children.
 
 Presentation:
 - Never force `F117R_OBSERVE_PAGES=1` on live presentation. `drawfeed`/`rerun` changes need the full gate plus
@@ -106,7 +94,6 @@ Presentation:
 - Sound board clips and renderer: `C:/Users/Tideg/f117-recomp-local/sound-board`;
   MT-32 ROMs: `C:/Users/Tideg/f117-recomp-local/roms`; the sound page: https://claude.ai/artifact/F1L8R5uFN1BPhf4aiuCfFK.
 - Generated code `C:/Users/Tideg/f117-recomp-local/gen` (never committed); coverage and route outputs beside it.
-- Ghidra 12.2: `D:/ghidra-trial/ghidra/ghidra_12.2_PUBLIC`; reuse `proj/all_SETUP.gpr`, `proj/rng_SETUP.gpr` and `out_ranges/`. Resolve address aliases against matched starts first (VGAME `1132:0002` aliases `1058:0DA2`; `1132:0052` aliases `1058:0DF2`). Verify decompiler leads against bytes, routes and lockstep/mutation/acceptance checks.
 - Proofs, gates and evidence: `D:/f117-gate/` (`p2-*` proofs, `p2-batch-*-accept` gates, `kit/`, `accept-kit/`,
   `kit-libs/`, `census.tsv`, `checklist-full-20261026/`, `bn-budget/`).
 - Worktrees `D:/f117-wt` (`setup-main-0010` and `mission-generation-4239` carry private /Od overrides: never merge

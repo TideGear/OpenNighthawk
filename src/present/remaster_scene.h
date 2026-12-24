@@ -45,6 +45,7 @@ typedef struct {
     uint8_t terrain;                        /* placed by the terrain walk, so its world geometry is stationary */
     uint8_t projectile;                     /* the game's projectile slot plus one, or zero */
     uint8_t alpha;                          /* a stipple fill's opacity in 255ths (R113 true blend); 0: the original's half, exactly as before */
+    uint8_t plate;                          /* a flat part drawn from both sides (a fin, a wing, a wheel, a gear door): the model has the same place filled facing the other way, so seen edge on it has no thickness at all (R132) */
 } remaster_prim;
 
 /* R106. FE6F cuts water into the land ramp. Extending that cut beyond
@@ -69,6 +70,7 @@ extern F117_TLS unsigned remaster_scene_dropped[3];   /* counters, for diagnosti
 remaster_prim *remaster_prim_realloc(remaster_prim *p, size_t count);
 void remaster_prim_free(remaster_prim *p);
 void remaster_frame_clear(remaster_frame *f);
+int remaster_frame_room(remaster_frame *f, size_t more);   /* room for this many more primitives; 0: no memory */
 void remaster_frame_free(remaster_frame *f);
 
 typedef struct remaster_scene remaster_scene;

@@ -9,7 +9,7 @@ recompiled code is the original's machine code translated instruction for
 instruction, so it does what the original did, defects included. That is
 what 1:1 parity means. Fixes are switchable patches layered on top (see
 [How a fix attaches](#how-a-fix-attaches)). The app's normal play enables all
-107 fixes (108 registered including the `QUIZ` option, Q11 and D6 retired), including the D1REAL timing and D1PROX
+114 fixes (115 registered including the `QUIZ` option, Q11 and D6 retired), including the D1REAL timing and D1PROX
 balance choices (owner's decision, 17 October 2026). In the app,
 `--fixes original` turns them all off and `--fixes recommended` restores the
 set; `--fix none` clears it and a following `--fix ID` selects a subset;
@@ -155,6 +155,13 @@ in the entry. Smaller findings that never got a number are in the plan's [Left a
 | [D181](#d181-a-target-exactly-north-gets-no-guidance) | Confirmed (staged) | VGAME | A guided weapon whose target lies exactly due north of it flies straight on | `--fix D181` |
 | [D182](#d182-the-g-readout-shows-eighths-as-tenths) | Confirmed | VGAME | The G readout's last digit counts eighths: 2.88 G is shown as 2.7 | `--fix D182` |
 | [D183](#d183-a-supply-beacon-recolours-the-detection-ring) | Confirmed (staged) | VGAME | Near a supply-drop beacon the detection ring turns green, whatever saw you | `--fix D183` |
+| [D184](#d184-the-landing-picture-always-shows-the-takeoff-sky) | Confirmed | END | The landing picture has the sky of the takeoff, however long the flight was | `--fix D184` |
+| [D185](#d185-a-radar-that-is-off-for-repairs-is-missing-from-the-briefing) | Confirmed | START | A radar switched off for repairs is not on the briefing map, so its note is never seen | `--fix D185` |
+| [D186](#d186-a-damaged-jet-stops-shaking-above-500-feet) | Confirmed | VGAME | The shaking from damage and from the gear fades out above 500 feet, except on the easiest landing setting | `--fix D186` |
+| [D187](#d187-ground-targets-raise-the-alarm-on-the-easy-levels-only) | Confirmed | VGAME | Destroying a ground target raises the alarm on Green and Regular, but not on Veteran and Elite | `--fix D187` |
+| [D188](#d188-spelling-mistakes-in-the-games-texts) | Confirmed | START, END | Eleven misspelled words and three doubled ones in the briefings, a help line and the debriefing | `--fix D188` |
+| [D189](#d189-hangars-are-painted-over-the-jet-in-front-of-them) | Confirmed | VGAME | In the outside views a hangar behind your jet is painted over it | `--fix D189` |
+| [D190](#d190-the-parachutes-cable-shows-with-the-parachute-stowed) | Confirmed | STFLT.3DX | With the gear down a bar hangs behind the jet: the landing parachute's cable, drawn even when the parachute is stowed | `--fix D190` |
 | [SA-14](#sa-14-infantry-missiles-never-fire) | Confirmed (staged) | VGAME | Enemy troops never fire their SA-14 missiles at you: nothing calls the finished routine | `--fix SA14` |
 | [Q7](#q7-zoomed-view-distance-uses-the-view-limit) | Confirmed (staged) | VGAME | Zoomed views use the frustum limit instead of object distance for detail and far clipping | `--fix Q7` |
 | [Q11](#q11-retired-far-model-positions-wrap-into-the-nearby-scene) | Retired (1 Nov 2026) | VGAME | Model range checks keep the low word of 32-bit offsets. Our fix used a wrong constant and hid every other aircraft and missile. Only the parachute shows the fault, and D162 will repair that | left alone |
@@ -1422,7 +1429,7 @@ They are left as they are: they differ both ways, so nothing points to a slip.
 
 **The new radars look forward only.** An aircraft radar sees 69 degrees to each side of the nose (`6452`-`6484`) unless its flag 2 is set, as only the IL-76's is. `check_wave1` flies each aircraft one step with the game's own movement code and puts the jet all round it: seen within the cone about the direction of flight, never outside it. Neither aircraft carries a missile, like the mission's target aircraft in all nine theatres, so they can only raise the alarm.
 
-D110 to D183 come from the [detection audit](detection-audit.md) and the [gameplay audit](gameplay-audit.md). The first also lists suspected bugs, cleared leads and what is
+D110 to D188 come from the [detection audit](detection-audit.md) and the [gameplay audit](gameplay-audit.md). The first also lists suspected bugs, cleared leads and what is
 still unchecked. The second compares every one with the [Mac code](gameplay-audit.md#mac-232-comparison). Everything approved is built: Q21 (D144), waves 1 to 3 and SA-14, below. What was left alone, and why, is in the [fix plan](fix-plan.md#left-alone).
 
 ### D178. Enemy cannon rounds go the wrong way up or down
@@ -1459,25 +1466,95 @@ still unchecked. The second compares every one with the [Mac code](gameplay-audi
 
 - **What happens.** `6A77` lights the RAD lamp unless the missile's seeker kind is 0. First-generation infrared missiles are kind -1 (SA-N-5, AA-2, and the infrared AA-6, AA-7 and AA-9), so they light RAD and IR together. The F3 map (`8D45`) does treat -1 as infrared.
 - **Evidence.** Each type was put behind the jet in the running game: those five lit both lamps, the kind 0 missiles only IR, the radar missiles only RAD. The manual calls the lamps the only indication of what kind of missile is coming, and the wrong one invites chaff instead of flares.
+- **Doubt.** None: the game's own F3 map treats the same missiles as infrared. The Mac has the same fault (`13:04370`-`04372`).
 - **Fix.** `--fix D180`, on by default: infrared means kind 0 or below (`6A7B`). Found in the [second read](gameplay-audit.md#second-read).
 
 ### D181. A target exactly north gets no guidance
 
 - **What happens.** `6AAD` takes a bearing of 0 to mean "no target". Bearing 0 is also due north, so a weapon in the same map column as its target, south of it, is not steered. Your guided weapons and missiles coming at you are both affected. The next test (`6AB6`) already asks whether there is a target.
 - **Evidence.** A Maverick released 700 cells due south of its target passed over it at 8,000 feet; the same shot from one cell to the side hit.
+- **Doubt.** None: the test right after it asks the same question properly. The Mac has the same fault (`13:043B6`).
 - **Fix.** `--fix D181`, on by default: the bearing test is left out (`6AB1`).
 
 ### D182. The G readout shows eighths as tenths
 
 - **What happens.** The load factor is kept in sixteenths. `25FC`-`2606` halves the remainder and prints it after the point, so the digit runs from 0 to 7. The minus sign is also lost between 0 and -1 G.
 - **Evidence.** In recorded flights 15/16 G shows as "0.7G", 46/16 (2.88) as "2.7G" and 62/16 (3.88) as "3.7G"; 8 and 9 never appear.
+- **Doubt.** None that the number shown is wrong. Halving the remainder may have been a deliberate shortcut to save a multiplication. The Mac does the same (`12:02E42`-`02E46`).
 - **Fix.** `--fix D182`, on by default: real tenths, cut off rather than rounded (`2600`), and the minus sign kept between 0 and -1 (`25E6`). Only the text changes.
 
 ### D183. A supply beacon recolours the detection ring
 
 - **What happens.** The ring and label around whoever detected you take their colour from `[98A2]`, set once per detection. While the "Radio Beacon" label is shown, `B019` stores its own green there in every picture.
 - **Evidence.** In the supply mission a detection's colour 2Ah became 0Ah in 5 of 5 pictures within range of the beacon, and stayed 2Ah out of range.
+- **Doubt.** None: the colour changed only with a beacon nearby, never with who saw the jet. It is cosmetic. The Mac has the same fault (`10:02834`-`0283C`).
 - **Fix.** `--fix D183`, on by default: the beacon leaves `[98A2]` alone (`B01A`), and a marker's label is written in the colour it was given (`B554`). The two other callers give it `[98A2]` anyway.
+
+### D184. The landing picture always shows the takeoff sky
+
+- **What happens.** END holds three skies for this picture: the painted dawn or dusk (`1396`), day (`1336`) and night (`13F6`). `372F` was meant to mix them by the length of the flight, complete after an hour on
+  the game's clock (1,800 units of two seconds, which is 30 minutes of flying). It looks for the landing in the event log and finds the takeoff, which has the same code and always comes first. So no time ever passes.
+- **Evidence.** Five recorded flights of up to 27 minutes: the search stopped at the takeoff every time and the painted sky was shown. With only the search put right the sky turns lime green, beige, or red, blue and cyan,
+  because the sum behind it is wrong three ways: it divides by the time where it should multiply, leaves out the starting colour, and uses one target colour for all 32.
+- **Doubt.** None that it was meant to change: the tables, the hour and the sum have no other use. How it should look is inferred from the same three tables.
+- **Fix.** `--fix D184`, on by default (approved by the owner, 23 December 2026): `3781` takes the log's last entry, which the end of a flight always writes, and mixes the program's own tables. If the
+  [realistic lighting](roadmap.md) is built, this picture must follow it.
+
+### D185. A radar that is off for repairs is missing from the briefing
+
+- **What happens.** `40F0` marks up to two radars a mission "Believed to be under repair". One marked radar in three is switched off for the whole mission. For that one `4221` also clears the radar type, and the
+  briefing map shows only sites with a type (or an airbase). So the note appears only on radars that work, and the one that is off is not on the map at all.
+- **Evidence.** About 25 generated missions. In the flight the switched-off radar stands there intact and its dish turns (48 of 48 pictures equal to a working one), but it never searches, shows on no
+  instrument, and cannot be locked.
+- **Doubt.** Some about the intent: leaving it off the map could have been meant. But the note is then never true. The Mac has the same code (`02:03786`-`0380E`).
+- **Fix.** `--fix D185`, on by default (approved by the owner, 23 December 2026): the type is kept (`4221`) and cleared when the mission is handed to the flight (`5625`). The flight itself does not change.
+
+### D186. A damaged jet stops shaking above 500 feet
+
+- **What happens.** The jet shakes from turbulence near the ground, from the gear above 200 knots, and from flight control damage, all added up. Turbulence is (500 - height) x speed (`22C6`-`22D6`): above 500 feet it goes
+  below zero and cancels the other two. The easiest landing setting leaves turbulence out, so only there does the shaking last at every height.
+- **Evidence.** Roll per step at 420 knots with heavy damage: 44 at 200 feet, 26 at 600, 8 at 1,000, 0 from 2,000 up; on the easiest setting 31 at every height. The shaking is the only effect flight control
+  damage has, and the manual (page 51) names no height: it "makes the F-117A more difficult to control".
+- **Doubt.** None. The Mac has the same sum (`12:02918`).
+- **Fix.** `--fix D186`, on by default (approved by the owner, 23 December 2026): turbulence stops at 0 (`22D6`).
+
+### D187. Ground targets raise the alarm on the easy levels only
+
+- **What happens.** When a ground target is destroyed, `7586` asks for the level and raises the full alarm at the jet's position only on Green and Regular. On Veteran and Elite the enemy does not react to a bombed target.
+- **Evidence.** Bombed targets raised it 6 of 6 times on the two easy levels. On the two hard ones 1 of 6, and that one came from a radar that saw the jet. The manual names no level: "when you destroy the target, the enemy will
+  certainly be alerted" (page 24), and destroying radar sites "may draw off enemy interceptors" (page 97).
+- **Doubt.** Real: every DOS version and the Mac (`13:0520C`) have the same test, so it may have been a choice. The owner decided: people near a ground target would report the attack. Veteran and Elite become harder.
+- **What it covers.** Every ground installation, target or not and friend or enemy, destroyed by bomb, missile or cannon (`73C8`, called from `6DD6`, `700F` and `A1B7`). For a missile hit `701E` then moves the mark to the
+  place that was hit and starts the same 250 seconds on every level, so there the fix only adds the more watchful radars. For bombs and the cannon it adds the whole alarm, at the jet's position.
+- **Aircraft kills stay silent, on purpose.** Nothing raises an alarm for them on any level. The alarm marks the jet's place, and the target's two escorts do not know it until they see the jet: the manual says "if the fighter
+  escorts get a visual ID on your plane" (page 96). The scoring fits (END `3021`): being identified by an aircraft costs 20 points in a cold war and 12 in a limited one, shooting that aircraft down gives them back, and
+  shooting down one that has not identified you costs only 2 in a cold war and earns points otherwise. The owner agreed on 24 December 2026: no alarm for air kills is intended gameplay.
+- **Fix.** `--fix D187`, on by default (approved by the owner, 23 December 2026): the test of the level is skipped (`758B`). While a decoy is out, the alarm marks the decoy's place, as on the easy levels.
+
+### D188. Spelling mistakes in the game's texts
+
+- **What happens.** START: "decription" (a help line of the briefing), "photograhped", "sabatoged", "surveilance", "replinishmet", "weaponand" (orders), "that analyst can", "a a surprise", "of the the report", "against against".
+  END: "achievment" (promotion), "lieuteneant", "ehough" and "Schwarzkoff" (closing remarks).
+- **Evidence.** The texts themselves, and the real screens before and after for all fourteen: eight mission briefings, the help line, a weapon's help, a promotion and three closing remarks.
+- **Doubt.** None.
+- **Fix.** `--fix D188`, on by default (approved by the owner, 24 December 2026): START and END break a text into lines with the same routine, and the line is corrected after it is copied, before it is measured
+  (START `382B`, END `1B2A`). If the correction makes the line too wide, its last word goes to the next line (START `383E`, END `1B3D`): with a long pilot name "achievement" ran over the edge.
+  The text in memory stays as it is.
+
+### D189. Hangars are painted over the jet in front of them
+
+- **What happens.** In the outside views (Shift+F1 to F6) a hangar, a tower or another building that stands behind your jet is painted over it. The owner saw it on 24 December 2026 in Shift+F3 after takeoff.
+- **Evidence.** The game paints from far to near and sorts by distance. It places aircraft and weapons at 2, 4 or 8 times their real size and distance to keep fine positions (`BB0D`), and sorts by that
+  distance (`E2B6`): the jet counts as at least twice as far away as it is. The original shows it in the same place as our Enhanced.
+- **Doubt.** None.
+- **Fix.** `--fix D189`, on by default (24 December 2026): once the model is on the list, its real distance is put in and it moves to its place (`BC59`). Only the order of painting changes. Remastered sorts by true depth and never had this fault.
+
+### D190. The parachute's cable shows with the parachute stowed
+
+- **What happens.** With the gear down, a thin bar stretches from the jet's tail to the place where the braking parachute would be.
+- **Evidence.** In the jet's model with its gear down (33 in STFLT.3DX) faces 4Eh and 4Fh draw the cable without a condition. Every piece of the parachute itself (model 35) has the condition "parachute out".
+- **Doubt.** None: the cable leads to a parachute that is not there.
+- **Fix.** `--fix D190`, on by default (24 December 2026): the two faces get the parachute's own condition (12 bytes of the loaded data). With the parachute out nothing changes: seen from 12 angles, in and out, in Enhanced and Remastered.
 
 ### SA-14. Infantry missiles never fire
 
@@ -1601,7 +1678,7 @@ As for wave 1. Staged checks: `tests/check_wave3.c` (groups copies, roster, scor
 
 ### How the second read's fixes are made
 
-Staged checks: `tests/check_wave3.c`, group second_read, off and on in both engines. Each fix was also run alone in 11 recorded flights, and compared frame by frame with the original on ten of them (70,150 frames).
+Staged checks: `tests/check_wave3.c`, group second_read, off and on in both engines. D180 to D183 were also run alone in 11 recorded flights, and compared frame by frame with the original on ten of them (70,150 frames). D184 and D185 change nothing in those flights: they work on the landing and briefing screens.
 
 | Fix | Where | What changes | Check |
 |---|---|---|---|
@@ -1609,6 +1686,13 @@ Staged checks: `tests/check_wave3.c`, group second_read, off and on in both engi
 | D181 | VGAME `6AB1` | Whether there is a target is asked once, by `6AB6` | The Maverick from due south now lands within 1 cell of its target. In the flights a missile's steering changed on 3 frames, by about a degree at most |
 | D182 | VGAME `2600`, `25E6` | Tenths instead of eighths; the minus kept between 0 and -1, except at -1/16, which reads 0.0 | 15/16 shows 0.9, 46/16 shows 2.8 and 62/16 shows 3.8. Only the text changes |
 | D183 | VGAME `B01A`, `B554` | The beacon leaves the detection's colour alone; a marker's label uses the colour it is given | Within range of the beacon a detection keeps colour 2Ah in 5 of 5 pictures |
+| D184 | END `3781` | The mix of the program's own three skies is worked out from the log's last entry; the faulty search and sum are skipped | In the running program two flights gave the intended colours for 51 and 54 minutes on the game's clock; staged: evening after 30 minutes, day after 2. Pictures looked at |
+| D185 | START `4221`, `5625` | The radar type is kept for the briefing and cleared at the handover | The switched-off radar at Sabha is on the briefing map with its data, its ring and the note; the flight starts with the same 896 bytes of sites and aircraft, with and without a switched-off radar |
+| D186 | VGAME `22D6` | Turbulence below zero counts as zero | Roll with heavy damage 31 at 600, 1,000 and 8,000 feet, as on the easiest landing setting (before: 26, 8, 0); gear down 11 at each (before: 7, 0, 0); at 200 feet nothing changes. Frame by frame over 80,139 frames of 12 recorded flights: 13,838 differ, all in the seven flights that had flight control damage or the gear down at speed; none in the five without |
+| D187 | VGAME `758B` | The test of the level is skipped | Staged on all four levels, with and without a decoy: the alarm starts at the jet's or the decoy's place; Green and Regular unchanged. In the running game three bombed radar sites a level: Veteran and Elite 6 of 6 (before: 0 of 6 in the same test) |
+| D188 | START `382B`, `383E`; END `1B2A`, `1B3D` | The line is corrected before it is measured; one that became too wide gives its last word to the next | `check_wave3`, groups spelling (1,024 runs) and spelling_width (336 runs): no failure. All fourteen seen on the real screens; every line fits |
+| D189 | VGAME `BC59` | The aircraft's or weapon's real distance decides its place in the painting order | Group painting (3,072 runs): no failure. The takeoff of 24 December in Original and Enhanced: the jet is in front of the hangars. Seen from the hangars' side, a hangar that really is in front still hides it |
+| D190 | STFLT.3DX, 12 bytes at 45131 and 45140 | "If the parachute is out" before the cable | Twelve angles, parachute in and out: the bar is gone when it is stowed and unchanged when it is out |
 
 ### D36. Later MT-32s play no engine sound (reported)
 

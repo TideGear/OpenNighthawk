@@ -1,6 +1,6 @@
 # Terrain masking: a plan for an optional feature
 
-**Status: a proposal. Not approved and not started. [Recommendation](#recommendation-after-the-second-read): yes, but only up to the dry run at first.** Drawn up for the owner on 21 December 2026 and kept only in that session's log until
+**Status: stages 1 and 2 (the height map and the dry run) approved by the owner on 24 December 2026; they change nothing in the game. The later stages are not approved. [Recommendation](#recommendation-after-the-second-read).** Drawn up for the owner on 21 December 2026 and kept only in that session's log until
 23 December, when the owner asked for it. It is a new realism feature, not a bug fix, so it would be off by default with its own setting.
 The same evening the owner said they are interested in possibly building it, and asked for it to be kept in mind during the second read: see the last section.
 
@@ -138,3 +138,57 @@ What the read added to the plan:
 3. **The F3 map and the briefing map keep their radar rings.** They show the range without hills, as a printed map would.
 4. **Cannon rounds fly through mountains,** yours and the enemy's. That is a separate small matter and need not be part of this.
 5. **The old grid stays in the first trial.** Treating its 0 and 4 squares as ordinary land is a second step, to be decided with the dry run's numbers.
+
+## Stages 1 and 2: measured, 24 December 2026
+
+The owner approved stages 1 and 2 on 24 December 2026, 00:01 ("Yes and yes."): the height map and a dry run that only counts. Nothing in the game changes. **Stages 3 and 4 are not approved.**
+
+Measured so far, from the theatres' own map files (all nine):
+
+- **Nearly every mountain is a four-sided pyramid,** 2 to 5 different solid shapes a theatre. A line of sight can be tested against the shapes themselves, exactly, so a height map may not be needed.
+  The game's own contact test is the same idea: a point is inside when it lies behind every plane of a shape with four planes or more (`120A:0561`).
+- **Mountains and how much land they cover:**
+
+| Theatre | Mountains | Land under them | Highest | Lines 20 to 60 km long, eye at 200 ft, that a mountain blocks |
+|---|---|---|---|---|
+| Central Europe | 54 | 6.4% | 12,288 ft | 3.7% |
+| Cuba | 38 | 0.5% | 3,072 ft | 5.2% |
+| Korea | 58 | 1.4% | 10,240 ft | 4.4% |
+| Desert Storm | 741 | 2.5% | 6,144 ft | 11.8% |
+| Libya | 1,405 | 0.5% | 1,536 ft | 9.4% |
+| Middle East | 894 | 2.2% | 6,144 ft | 21.0% |
+| North Cape | 481 | 0.8% | 6,144 ft | 13.4% |
+| Persian Gulf | 985 | 4.0% | 6,144 ft | 15.6% |
+| Vietnam | 135 | 6.8% | 6,144 ft | 10.0% |
+
+  The lines run from every ground site in random directions. At 5 to 20 km, where a site usually finds you, only 0 to 4.3% are blocked at 200 ft.
+
+**The line test is right.** At 13,500 points, 1,500 a theatre near the mountains, the game's own check (the picture's contact test, D167) and this one were asked "is this point inside a mountain?".
+They differ at 299 points (2.2%), nearly all on the largest mountains, within 330 ft of the surface, and in 290 of them only the game says "inside". The cause is the game's rounding: on its coarsest map level it counts in steps of 64 units and halves and
+doubles the eye's place on the way. The same arithmetic put into this test (`quant.py`) leaves 22 of the 290 (and, being only close to the game's, puts 81 others the other way). So the test follows the mountain's true shape, and the game's check is the one that is a little too large.
+
+**It costs almost nothing.** 0.06 to 0.07 microseconds a line (200,000 lines in each of four theatres). The game's own point check takes 0.24 milliseconds, over 3,000 times as long.
+
+**The dry run.** The counter watched 127 recordings: the owner's sessions with more than 60 inputs and the recorded test flights. 95 of them have a flight with ground sites, 142 minutes together. They were replayed
+with the fixes they were recorded with, so that they end as they did. It changed nothing: all 127 recordings end in the same machine state with and without the counter.
+
+| Moment | Counted | A mountain in between |
+|---|---|---|
+| A ground site picks up some signal from you | 1,059 | 57 (5.4%) |
+| A ground site is alerted | 223 | 7 (3.1%) |
+| An aircraft picks up some signal from you | 85 | 6 (7.1%) |
+| An aircraft is alerted | 32 | 0 |
+| A missile is guided from its launcher (each check) | 6,063 | 0 |
+| A heat-seeker follows you (each check) | 7,499 | 0 |
+
+- 15 of the 95 flights had at least one hidden moment. 6 of the 7 alerts are in one flight, the recorded air-to-air flight in Central Europe.
+- **All 63 hidden signals came from more than 80 km away,** none of the 332 nearer ones. Mountains cover only 0.5 to 6.8% of the land, so at the ranges where a site fires there is seldom one in between.
+- Below 1,000 ft 36 of 465 were hidden (8%), above it 27 of 679 (4%).
+- With today's fixes on (all but D170, whose place in the code the counter needs) 85 flights gave 59 hidden signals of 714 and no hidden alert of 17. Old recordings no longer follow their old path with new fixes, so
+  this row says less. No missile row was counted there.
+- Not measured: a flight that uses the mountains on purpose, low and close to them. No recording does that. The table above (3.7 to 21% of lines at 200 ft) is the best estimate for it.
+
+**Recommendation (the owner decides; nothing is built).** It is safe and cheap, and it would change little in ordinary play. It would matter to a player who flies low behind mountains on purpose, mostly in the
+Middle East, the Persian Gulf, North Cape and Desert Storm. So: build stages 3 and 4 only as an option, off by default, with its own switch, for ground sites and aircraft first; missiles last, or not at all.
+
+Private tools: `D:/F117A-Scratch-Files/tmp/tm/` (`sight.py`, `sight.c`: the line test; `cmpc.py`, `quant.py`: the comparison; `tm.c`: the counter; `own.py`: one replay; `dry.py`, `r2.py`: the tables; `maps.png`: all mountains of the nine maps).

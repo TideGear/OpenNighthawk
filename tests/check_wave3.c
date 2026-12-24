@@ -281,7 +281,7 @@ static void troops(void)
     CHECK(fired>tried/3);
 }
 
-/* D180 to D183, from the second read of the code. */
+/* D180 to D187, from the second read of the code. */
 static void second_read(void)
 {
     for(int kind=-1;kind<6;kind++) for(uint16_t frame=0;frame<4;frame++) BOTH("D180",vgame) {
@@ -321,6 +321,150 @@ static void second_read(void)
             same();
         }
     }
+    /* The landing picture's sky: takeoff at 100, some events, the landing last; both codes are 8. */
+    static const uint16_t after[]={0,1,7,60,599,900,1534,1799,1800,1801,6000};
+    for(int k=0;k<11;k++) for(int evening=0;evening<2;evening++) for(int events=0;events<254;events+=126) BOTH("D184",end_) {
+        enum { LOG=0x5E38, PILOT=0x3000 };
+        const uint16_t to=evening?0x13F6:0x1336; const int span=after[k]>1800?1800:after[k];
+        uint8_t was[96],want[96]; for(int i=0;i<96;i++) { was[i]=get8((uint16_t)(0x1396+i)); want[i]=(uint8_t)(was[i]+(get8((uint16_t)(to+i))-was[i])*span/1800); }
+        for(int i=0;i<events+2;i++) { put((uint16_t)(LOG+6*i),(uint16_t)(i==events+1?100+after[k]:100)); put((uint16_t)(LOG+6*i+4),i&&i<=events?0x0009:8); }
+        put(0x7222,PILOT); put(0x7224,ds); put8(PILOT+0x33,(uint8_t)evening);
+        put((uint16_t)(m.cpu.r[R_SP]-2),0); bp(-0x0A,0);
+        CHECK(reach(0x3768,0x3881,0x3881,0)==0x3881);
+        for(int i=0;i<96;i++) CHECK(get8((uint16_t)(0x2165+i))==(on?want[i]:was[i]));
+        same();
+    }
+    /* A radar under repair: switched off (one in three) or not, then the handover. */
+    for(int marks=0;marks<8;marks++) {
+        BOTH("D185",start) {
+            put(0xD33C,5); bp(-0x1A,0xCBDE+32); bp(-0x16,2); put(0xCBE4+32,7); put8(0xCBE6+32,(uint8_t)(0x40|(marks&1)*8)); m.cpu.r[R_AX]=0;
+            CHECK(reach(0x421A,0x4224,0x4224,0)==0x4224);
+            CHECK(get(0xCBE4+32)==(on?7:0)&&get8(0xCBE6+32)==(0xC0|(marks&1)*8));
+            same();
+        }
+        BOTH("D185",start) {
+            put(0xD33C,3); for(int i=0;i<5;i++) { put((uint16_t)(0xCBE4+16*i),(uint16_t)(i+1)); put8((uint16_t)(0xCBE6+16*i),(uint8_t)(i==4?0xC0:i==3?(marks&4?0xC0:0x40):i==1?(marks&1?0xC8:0x80):marks&2?0x40:0)); }
+            CHECK(reach(0x5625,0x5636,0x5636,0)==0x5636);
+            for(int i=0;i<5;i++) CHECK(get((uint16_t)(0xCBE4+16*i))==(on&&((i==3&&marks&4)||(i==1&&marks&1))?0:i+1));
+            same();
+        }
+    }
+    for(uint16_t feet=0;feet<23000;feet=(uint16_t)(feet<1200?feet+100:feet*2)) for(uint16_t knots=0;knots<700;knots+=70) for(int set=0;set<3;set++) for(int more=0;more<8;more++) BOTH("D186",vgame) {
+        const int rough=set?(500-feet)*knots>>13:0; int sum=on&&rough<0?0:rough;
+        const int gear=((int16_t)(knots-200))>>4,hurt=3*4;
+        put(0x9924,0x3000); put(0x9926,ds); put(0x3040,(uint16_t)set); put(0x2DF4,feet); put(0xB194,knots);
+        put8(0x9B34,(uint8_t)((more&1?0:1)|(more&2))); put8(0x3664,(uint8_t)(more&4)); put(0xC5F4,3);
+        if(more&1) sum+=gear<0?0:gear>32?32:gear;
+        if(more&2) sum>>=1;
+        if(more&4) sum+=hurt;
+        CHECK(reach(0x22BB,0x2323,0x2323,0)==0x2323);
+        CHECK((int16_t)bpv(-0x24)==sum);
+        same();
+    }
+    /* A ground target is gone: the alarm on every level, at the jet's place or at the decoy's. */
+    for(int level=0;level<4;level++) for(int decoy=0;decoy<2;decoy++) BOTH("D187",vgame) {
+        const int alarm=on||level<2;
+        put(0x3686,(uint16_t)level); put(0x3688,1); put(0x3D90,7); put(0xB2B2,3750); put(0xE56C,0); put(0xB2D4,0);
+        put(0x39E0,(uint16_t)(decoy*90)); put(0x39D8,0x1111); put(0x39DA,0x2222); put(0xC0D0,0x3333); put(0xC0DE,0x4444); put(0xB2CC,1); put(0xB786,2);
+        put(0x2DF4,600);
+        CHECK(reach(0x7586,0x7590,0x7590,0)==0x7590);
+        CHECK(get(0x3D90)==(alarm?3750:7));
+        CHECK(get(0xB2CC)==(alarm?decoy?0x1111:0x3333:1)&&get(0xB786)==(alarm?decoy?0x2222:0x4444:2));
+        same();
+    }
+}
+
+/* D188: the line about to be drawn, with a mistake at every place in it, and lines without one. */
+static void spelling(void)
+{
+    static const char *const word[][2]={
+        {"decription","description"},{"photograhped","photographed"},{"replinishmet","replenishment"},{"sabatoged","sabotaged"},{"surveilance","surveillance"},{"weaponand","weapon and"},
+        {"achievment","achievement"},{"lieuteneant","lieutenant"},{"ehough","enough"},{"Schwarzkoff","Schwarzkopf"},{"that analyst can","that analysts can"},{" a a surprise"," a surprise"},
+        {"of the the report","of the report"},{"against against","against"},{"nothing wrong here","nothing wrong here"},{"the","the"}};
+    enum { LINE=0xF100-0x110 };
+    for(int w=0;w<16;w++) for(int before=0;before<40;before+=13) for(int after=0;after<30;after+=29) for(int end=0;end<2;end++) {
+        char is[200],should[200];
+        snprintf(is,sizeof is,"%.*s%s%.*s",before,"In the first week of the war the enemy was",word[w][0],after," and more of it to the margin");
+        snprintf(should,sizeof should,"%.*s%s%.*s",before,"In the first week of the war the enemy was",word[w][1],after," and more of it to the margin");
+        program *prog=end?&end_:&start;
+        BOTH("D188",*prog) {
+            m.cpu.r[R_SP]=0xE000; for(size_t i=0;i<sizeof is;i++) put8((uint16_t)(LINE+i),0x7E); for(size_t i=0;is[i];i++) put8((uint16_t)(LINE+i),(uint8_t)is[i]); bp(-0x10,(uint16_t)strlen(is));
+            CHECK(reach(end?0x1B27:0x3828,end?0x1B32:0x3833,0,3)==(end?0x1B32:0x3833));
+            char got[200]; for(int i=0;i<199;i++) got[i]=(char)get8((uint16_t)(LINE+i)); got[199]=0;
+            CHECK(!strcmp(got,on?should:is)&&bpv(-0x10)==strlen(on?should:is));
+            same();
+        }
+    }
+}
+
+/* D188: a corrected line that is too wide gives its last word back; every other line stays as it is. */
+static void spelling_width(void)
+{
+    static const struct { const char *text; int length,moves; const char *line; } T[]={
+        {"achievment, 2nd Lt. -TIGER- SERGE was",33,1,"achievement, 2nd Lt. -TIGER-"},{"skill and daring achievment",27,1,"skill and daring"},
+        {"this new weaponand you",22,1,"this new weapon and"},{"daring achievment-award",18,1,"daring"},{"achievment",10,0,""},{"in the war of nerves",20,0,""},{" surveilance",12,0,""}};
+    enum { LINE=0xF100-0x110,TEXT=0xD000 };
+    for(int t=0;t<7;t++) for(int wide=-1;wide<2;wide++) for(int last=0;last<2;last++) for(int end=0;end<2;end++) {
+        program *prog=end?&end_:&start; const int off=end?0x1B3D-0x383E:0;
+        BOTH("D188",*prog) {
+            m.cpu.r[R_SP]=0xE000; for(int i=0;i<200;i++) { put8((uint16_t)(LINE+i),0x7E); put8((uint16_t)(TEXT+i),0); }
+            for(int i=0;T[t].text[i];i++) put8((uint16_t)(TEXT+i),(uint8_t)T[t].text[i]);
+            for(int i=0;i<T[t].length;i++) put8((uint16_t)(LINE+i),(uint8_t)T[t].text[i]);
+            const int hyphen=T[t].text[T[t].length-1]=='-';
+            bp(-0x10,(uint16_t)T[t].length); bp(-4,TEXT); bp(-0x0A,(uint16_t)(TEXT+T[t].length-hyphen)); bp(-0x0C,(uint16_t)last); bp(0x0C,0x9E);
+            m.cpu.r[R_AX]=(uint16_t)(0x9E+wide); m.cpu.r[R_SP]=0xDFFC;
+            const int moved=on&&wide>0&&T[t].moves; char got[200];
+            CHECK(reach((uint16_t)(0x383E + off),(uint16_t)(0x383B + off),(uint16_t)(0x3840+off),moved?0:2)==(moved?0x383B:0x3840)+off);
+            for(int i=0;i<199;i++) got[i]=(char)get8((uint16_t)(LINE+i)); got[199]=0;
+            if(moved) {
+                const int n=(int)strlen(T[t].line); int cut=T[t].length-1; while(T[t].text[cut]!=' ') cut--;
+                CHECK(!strcmp(got,T[t].line)&&bpv(-0x10)==n&&bpv(-0x0A)==TEXT+cut&&(uint8_t)bpv(-0x0C)==0&&m.cpu.r[R_SP]==0xDFFC);
+            } else CHECK(!strncmp(got,T[t].text,(size_t)T[t].length)&&got[T[t].length]==0x7E&&bpv(-0x0A)==TEXT+T[t].length-hyphen&&(uint8_t)bpv(-0x0C)==last&&m.cpu.r[R_SP]==0xE000);
+            same();
+        }
+    }
+}
+
+/* D189: BB0D from its entry, with a model at a known depth and a list of others: the list stays in order of the real distance. */
+static void painting(void)
+{
+    enum { COUNT=0x49F4, LIST=0x4E6C, RECORDS=0x4A20, MODEL=0x18 };
+    static const int many[]={0,1,2,7,49,50};
+    for(int n=0;n<6;n++) for(int scale=1;scale<=7;scale++) for(int detail=0;detail<2;detail++) for(int depth=40;depth<4000;depth=depth*3+7) for(int seen=0;seen<2;seen++) {
+        const uint32_t was=seed; const int shift=scale-(detail?2:3);
+        BOTH("D189",vgame) {
+            seed=was;
+            int32_t key[51],real[51]; const int count=many[n];
+            for(int i=0;i<count;i++) key[i]=(int32_t)(rnd()%(uint32_t)(depth*2048));
+            for(int i=0;i<count;i++) for(int j=i+1;j<count;j++) if(key[j]>key[i]) { const int32_t t=key[i]; key[i]=key[j]; key[j]=t; }      /* farthest first */
+            for(int i=0;i<count;i++) {
+                const uint16_t at=(uint16_t)(RECORDS+22*i); put((uint16_t)(LIST+2*i),at); put(at,(uint16_t)key[i]); put((uint16_t)(at+2),(uint16_t)((uint32_t)key[i]>>16));
+                for(int k=4;k<22;k+=2) put((uint16_t)(at+k),(uint16_t)(0x100*i+k));
+            }
+            put(COUNT,(uint16_t)count);
+            put(0x0510+2*MODEL,MODEL); put8(0x0760+MODEL,0x80); put8(0x294B,(uint8_t)detail); put(0xC058,0x0100); put(0x49C2,seen?0x7FFF:0x8001);      /* the camera looks along x, or the other way */
+            for(int i=0;i<8;i++) { put((uint16_t)(0x48E6+2*i),0x7FFF); put((uint16_t)(0xE000+2*i),0x100); } put(0xE56A,0xE000); put(0xE570,0xE000);
+            if((int64_t)depth<<(shift>0?shift:0)>=0x6000) continue;
+            const uint16_t a[10]={0x100|MODEL,(uint16_t)depth,0,0,0,0,0x1111,0x2222,0x3333,(uint16_t)scale};
+            CHECK(near_call(0xBB0D,10,a)==0xFF00);
+            const int kept=count==50&&seen?49:count,now=get(COUNT);
+            CHECK(now==kept+seen);
+            int found=0; int32_t last=INT32_MAX;
+            for(int i=0;i<now;i++) {
+                const uint16_t at=get((uint16_t)(LIST+2*i)); int32_t k=(int32_t)(get(at)|(uint32_t)get((uint16_t)(at+2))<<16);
+                CHECK((at-RECORDS)%22==0&&at>=RECORDS&&at<RECORDS+50*22);
+                for(int j=0;j<i;j++) CHECK(get((uint16_t)(LIST+2*j))!=at);                      /* every record once */
+                if(get((uint16_t)(at+0x10))==(uint16_t)-0x1111) {
+                    found++;
+                    const int32_t scaled=(int32_t)((int64_t)(shift>0?depth<<shift:depth>>-shift)*0x7FFF*2>>6);
+                    CHECK(k==(on?shift>0?scaled>>shift:scaled*(1<<-shift):scaled));
+                }
+                CHECK(k<=last); last=k;
+            }
+            CHECK(found==seen); (void)real;
+            same();
+        }
+    }
 }
 
 int main(int argc,char **argv)
@@ -331,7 +475,7 @@ int main(int argc,char **argv)
     program *all[]={&vgame,&start,&end_,&logo};
     for(int i=0;i<4;i++) { char path[600]; snprintf(path,sizeof path,"%s/%s",argv[1],all[i]->name); if(!load(all[i],path)) { fprintf(stderr,"%s?\n",path); return 2; } }
     cpu_init(&m.cpu,m.mem); recomp_init(&m); matched_runner=run;
-    struct { const char *name; void (*test)(void); } T[]={{"copies",copies},{"roster",roster},{"scoring",scoring},{"awards",awards},{"screens",screens},{"clocks",clocks},{"stick",stick},{"troops",troops},{"second_read",second_read}};
+    struct { const char *name; void (*test)(void); } T[]={{"copies",copies},{"roster",roster},{"scoring",scoring},{"awards",awards},{"screens",screens},{"clocks",clocks},{"stick",stick},{"troops",troops},{"second_read",second_read},{"spelling",spelling},{"spelling_width",spelling_width},{"painting",painting}};
     for(unsigned i=0;i<sizeof T/sizeof T[0];i++) { if(argc==3&&strcmp(argv[2],T[i].name)) continue; const int f=failures; const unsigned r=runs; T[i].test(); printf("%s: %u runs, %d failures\n",T[i].name,runs-r,failures-f); fflush(stdout); }
     recomp_shutdown(&m);
     printf("wave 3: %u staged runs, both engines; %d failures\n",runs,failures);

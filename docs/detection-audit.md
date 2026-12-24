@@ -60,7 +60,7 @@ The owner approved D169, D170, D172, D174 and SA-14 on 22-23 December, and left 
 | Neutral sites' long-range missiles flying blind without an alarm | Same rule in every version checked |
 | Aircraft outside their scan cone resetting the ground cooldown | Same in every version |
 | Accelerated time ending early | Plausibly deliberate |
-| A second alert only on Green and Regular when a site dies (`7586`) | Same in every version, intent unknown |
+| A second alert only on Green and Regular when a site dies (`7586`), fixed as [D187](bugs.md#d187-ground-targets-raise-the-alarm-on-the-easy-levels-only) | Same in every DOS version and on the Mac. The manual (page 24) says a destroyed target "certainly" alerts the enemy, at no level in particular: [question 1](gameplay-audit.md#what-it-has-found-so-far), R128 |
 | Tu-95 has no radar although the manual lists one | Data mismatch in every version. Given one on 23 Dec (D177R) |
 | Airbases store an aircraft type in the radar-awareness word | No stock airbase has a radar type |
 | A second MiG-23 entry with no sensor | Never placed: `3ADA` always writes type 10 |
@@ -70,8 +70,11 @@ The owner approved D169, D170, D172, D174 and SA-14 on 22-23 December, and left 
 
 Every write of the alarm was read, for the owner's questions about shooting down a target unseen.
 
-- **Full alarm (`56BB`).** Called when a ground site (`542F`) or an aircraft (`654F`) has found you, when a ground site is destroyed on Green or Regular (`758D`), and by the unused infantry missiles (`584B`).
-- **Search point (`701F`).** A missile of yours that hits a ground target sends enemies to look at the place, whether or not the target dies. An air-to-air hit jumps past it (`6FC6`).
+- **Full alarm (`56BB`).** Called when a ground site (`542F`) or an aircraft (`654F`) has found you, when a ground site is destroyed (`758D`; without D187 on Green or Regular only), and by the unused infantry missiles (`584B`).
+- **What the alarm does.** It lasts 250 seconds (`[B2B2]` into `[3D90]`) and marks one place, which does not follow the jet. Fighters in the air fly there; escorts and those tied to a field only in the first 50 seconds (`63A2`-`63A8`), when parked fighters in reach may also take off (`62E6`-`6351`). Ground radars get a minimum alertness of 16 x (opponents + tension - 1) (`56FD`-`5722`). Everyone still has to find the jet. Hunting fighters fly to that place, or to a decoy while one is out (`63B4`-`63D5`). Measured on four flights on Regular: one to three fighters came, and up to about two more radars switched on in the next 40 seconds.
+- **A decoy** runs 72, 56, 40 or 24 seconds from Green to Elite (`469A`). Meanwhile a ground site cannot raise the alarm (`5421`), and an alarm raised by an aircraft or a destroyed site is noted at the decoy's place (`56C6`).
+- **A radar switched off for repairs** (flag 80h) stands and turns like a working one, but shows no mark, arcs or meter bar and cannot find you (staged beside the same radar switched on).
+- **Search point (`701F`).** A missile of yours that hits a ground target puts the mark at the place of the hit, over the one just set at the jet, and starts the same 250 seconds, whether or not the target dies and with or without a decoy. An air-to-air hit jumps past it (`6FC6`).
 - **Shooting down an aircraft raises nothing**, by missile (`6FBF`) or cannon (`A028`).
 - **A target notices a missile only within 6 km** (`6919`-`691E`). It then rolls (`5E2C`), and tells nobody.
 - **An aircraft scans every 16 seconds** (`6275`-`629D`). Each success adds 16 x (opponents + tension + 2) to its awareness, half with the radar jammer on, and each failure takes 32. Above 192 it raises the alarm: on Regular 32 to 64 seconds after the first success, on Elite 16 to 32.

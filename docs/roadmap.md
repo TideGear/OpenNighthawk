@@ -755,7 +755,7 @@ Each is fixed; the named regressions keep the failing seed or case.
       set of 38; core/headless and ordinary parity keep them off. `--fix none`
       restores the original and `--fix ID` adds selected fixes. Inert when off. Details:
       [architecture.md](architecture.md#the-run-time).
-- [x] **Fixes for the original's bugs**: 107 normal-play switches (Q11 and [D6](bugs.md#d6-stealth-mountains) retired), individually
+- [x] **Fixes for the original's bugs**: 114 normal-play switches (Q11 and [D6](bugs.md#d6-stealth-mountains) retired), individually
       selectable; recordings retain the selected set. Each linked entry gives
       the implementation and its focused evidence. D10, D35 and D36 remain
       closed ([closed historical reports](bugs.md#closed-historical-reports)); `QUIZ` is an
@@ -1007,6 +1007,8 @@ this project did not build. Not scored by `tools/progress.py` (owner, 15 Oct 202
       untouched in a separate library folder. [The comparison](other-versions.md#dos-lighting-modifications)
       found palette data inside PixelWings' VGAME. Keep the Original presentation unchanged.
       Test the lit dots, distant lights and cockpit at dawn, dusk and night, including Alt-N.
+      **The landing picture belongs to it** (owner, 23 Dec 2026): since [D184](bugs.md#d184-the-landing-picture-always-shows-the-takeoff-sky) its sky follows the
+      time of the landing, mixed from END's own dawn, day and night colours. If the lighting is changed, change this sky to match.
 
       **Night sky from mission date, time and theatre** (owner, 29 Nov 2026).
       Alongside the realistic lighting work above, render a physically accurate night sky (starfield, moon phase/position,

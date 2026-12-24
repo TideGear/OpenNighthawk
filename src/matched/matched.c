@@ -19123,8 +19123,18 @@ next_start:                                                       /* 0x03891: th
 #undef S
 }
 
-static int start_draw_wrapped(machine_t *m) { return st2_draw_wrapped(m, 0x3776, 0x9612, 0x373C, 0x36C4, 0); }
-static int end_draw_wrapped(machine_t *m) { return st2_draw_wrapped(m, 0x1A75, 0x5290, 0x1A3B, 0x19C3, 1); }
+static int start_draw_wrapped(machine_t *m)
+{
+    const cpu_t *c = &m->cpu;
+    if (fix_inside(c, 0x3777, 0x38AB)) return 0;
+    return st2_draw_wrapped(m, 0x3776, 0x9612, 0x373C, 0x36C4, 0);
+}
+static int end_draw_wrapped(machine_t *m)
+{
+    const cpu_t *c = &m->cpu;
+    if (fix_inside(c, 0x1A76, 0x1BAA)) return 0;
+    return st2_draw_wrapped(m, 0x1A75, 0x5290, 0x1A3B, 0x19C3, 1);
+}
 
 /* START 0x08378 and END 0x042E4, set_dac(): load CX colours into the VGA DAC from the
  * RGB triples at ES:DX, starting at index BL, each with interrupts off (CLI, the index
@@ -50174,6 +50184,7 @@ static int start_mission_take_out_sites(machine_t *m)
     if(m->run_until>c->stop_at)m->run_until=c->stop_at; \
     const int returned_=(call_);m->run_until=until_;if(!returned_)return 1; } while(0)
 #define MNEAR(at_,target_,ret_) do { SM4_NEED(1,(at_)); MRUN(guest_call_pop(m,(target_),(ret_),0)); } while(0)
+    if(fix_inside(c,0x40F1,0x4239))return 0;
     if(!room(c,14))return 0;
     MB(14,0x40F0);
     frame_open(c,0x1A);MP(R_SI);
@@ -61972,6 +61983,7 @@ static int end_landing_fade_rates(machine_t *m)
     if(m->run_until>c->stop_at)m->run_until=c->stop_at; \
     const int returned_=(call_);m->run_until=until_;if(!returned_)return 1; } while(0)
 #define LFNEAR(at_,target_,ret_,pops_) do { SM4_NEED(1,(at_)); LFRUN(guest_call_pop(m,(target_),(ret_),(pops_))); } while(0)
+    if (fix_inside(c, 0x3730, 0x3887)) return 0;
     if (!room(c, 9)) return 0;
     /* The three pictures, into pages 2, 3 and 4. */
     LFB(9, 0x372F);

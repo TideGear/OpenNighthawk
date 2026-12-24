@@ -546,7 +546,14 @@ static int run_copy_to(drawlive *r, const drawlive_step *a, const drawlive_step 
         if (!init) { const char *e = getenv("F117_SKIP_COMPOSE_BEFORE"); until = e ? strtoull(e, NULL, 0) : 0; init = 1; }
         if (until && a->snap.m.cpu.icount < until) return 0;
     }
-    if (!rerun_draw(&a->snap, b && b->have_compose ? &b->snap : NULL, t, out, r->check) || out->first < 0) return 0;
+    /* After a crash the game waits on a black screen and closes no more steps: the plan stays at the last two steps and t = 1, where the copy meets that wait,
+     * runs to its limit (up to 28 ms) and gives nothing. The same steps at the same t give nothing again, so ask only once. */
+    static F117_TLS struct { uint64_t a, b; double t; } none;
+    if (b && none.b && none.a == a->end && none.b == b->end && none.t == t) return 0;
+    if (!rerun_draw(&a->snap, b && b->have_compose ? &b->snap : NULL, t, out, r->check) || out->first < 0) {
+        if (b) { none.a = a->end; none.b = b->end; none.t = t; }
+        return 0;
+    }
     r->rerun_insn += out->insn;
     return 1;
 }

@@ -2263,6 +2263,163 @@ static int fix_d183_colour(machine_t *m)
     return go_on_at(c, 0xB558);
 }
 
+/* D184. The landing picture's sky should go from the painted dawn or dusk to
+ * day or night in an hour of the game's clock (1800 of the event log's units).
+ * The routine takes the takeoff for the landing, so no time ever passes, and
+ * the sum after that is wrong as well. A flight always ends with an entry:
+ * take the log's last one, and mix the program's own tables (1396h painted,
+ * 1336h day, 13F6h night). */
+static int fix_d184_sky(machine_t *m)            /* END 0x3781, the search is over */
+{
+    cpu_t *c = &m->cpu;
+    unsigned last = 0;
+    while (last < 255 && ds_read8(c, (uint16_t)(0x5E3C + 6 * (last + 1)))) last++;
+    uint16_t span = (uint16_t)(ds_read16(c, (uint16_t)(0x5E38 + 6 * last)) - ds_read16(c, 0x5E38));
+    if (span > 1800) span = 1800;
+    const int evening = mem_read8(c, phys(ds_read16(c, 0x7224), (uint16_t)(ds_read16(c, 0x7222) + 0x33)));
+    const uint16_t to = evening ? 0x13F6 : 0x1336;
+    for (uint16_t i = 0; i < 96; i++) {
+        const int painted = ds_read8(c, (uint16_t)(0x1396 + i));
+        ds_write8(c, (uint16_t)(0x2165 + i), (uint8_t)(painted + (ds_read8(c, (uint16_t)(to + i)) - painted) * span / 1800));
+    }
+    return go_on_at(c, 0x3881);
+}
+
+/* D185. One radar in three of those "believed to be under repair" is switched
+ * off for the mission, and loses its radar type while the briefing still needs
+ * it. Keep the type, and clear it when the mission is handed over: the flight
+ * gets what it always got. */
+static int fix_d185_keep(machine_t *m) { return go_on_at(&m->cpu, 0x4224); }     /* START 0x4221: mov [bx+6],ax */
+static int fix_d185_hand_over(machine_t *m)      /* START 0x5625, the handover's entry */
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t last = ds_read16(c, 0xD33C);
+    for (uint16_t i = 0; i <= last && i < 128; i++)
+        if ((ds_read8(c, (uint16_t)(0xCBE6 + 16 * i)) & 0xC0) == 0xC0) ds_write16(c, (uint16_t)(0xCBE4 + 16 * i), 0);
+    return 0;
+}
+
+/* D186. The jet shakes from turbulence near the ground, from the gear and from
+ * flight control damage. Turbulence is (500 - height) times the speed: above
+ * 500 feet it goes below 0 and cancels the other two. Stop it at 0. */
+static int fix_d186_turbulence(machine_t *m)     /* 0x22D6: AX = the turbulence */
+{
+    if (m->cpu.r[R_AX] & 0x8000) m->cpu.r[R_AX] = 0;
+    return 0;
+}
+
+/* D187. A destroyed ground target raises the alarm on Green and Regular only.
+ * The manual names no level: "when you destroy the target, the enemy will
+ * certainly be alerted". Skip the test of the level. */
+static int fix_d187_alarm(machine_t *m) { return go_on_at(&m->cpu, 0x758D); }    /* 0x758B: jge past the alarm */
+
+/* D188. Eleven misspelled words and three doubled ones in the game's texts. START
+ * and END have the same routine that breaks a text into lines: it has just
+ * copied one line to [bp-110h], [bp-10h] letters long. Correct the line there;
+ * its width is measured after this, and the text itself stays as it is. */
+static int d188_correct(char *line, unsigned size)       /* 1: something was corrected */
+{
+    static const struct { const char *is, *should; } WORD[] = {
+        { "decription", "description" }, { "photograhped", "photographed" }, { "replinishmet", "replenishment" },
+        { "sabatoged", "sabotaged" }, { "surveilance", "surveillance" }, { "weaponand", "weapon and" },
+        { "achievment", "achievement" }, { "lieuteneant", "lieutenant" }, { "ehough", "enough" },
+        { "Schwarzkoff", "Schwarzkopf" }, { "that analyst can", "that analysts can" },
+        { " a a surprise", " a surprise" }, { "of the the report", "of the report" }, { "against against", "against" },
+    };
+    int changed = 0;
+    for (unsigned w = 0; w < sizeof WORD / sizeof WORD[0]; w++) {
+        char *at = strstr(line, WORD[w].is);
+        const size_t is = strlen(WORD[w].is), should = strlen(WORD[w].should);
+        if (!at || strlen(line) - is + should >= size) continue;
+        memmove(at + should, at + is, strlen(at + is) + 1);
+        memcpy(at, WORD[w].should, should);
+        changed = 1;
+    }
+    return changed;
+}
+enum { D188_LINE = -0x110, D188_LENGTH = -0x10, D188_START = -4, D188_NEXT = -0x0A, D188_LAST = -0x0C, D188_LIMIT = 0x0C, D188_SIZE = 250 };
+static void d188_store(cpu_t *c, const char *line)
+{
+    const unsigned n = (unsigned)strlen(line);
+    for (unsigned i = 0; i < n; i++) mem_write8(c, phys(c->seg[S_SS], (uint16_t)(c->r[R_BP] + D188_LINE + i)), (uint8_t)line[i]);
+    seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + D188_LENGTH), (uint16_t)n);
+}
+static int fix_d188_line(machine_t *m)           /* START 0x382B, END 0x1B2A */
+{
+    cpu_t *c = &m->cpu;
+    char line[D188_SIZE];
+    const unsigned n = bp_read16(c, D188_LENGTH);
+    if (!n || n >= sizeof line - 8) return 0;
+    for (unsigned i = 0; i < n; i++) line[i] = (char)mem_read8(c, phys(c->seg[S_SS], (uint16_t)(c->r[R_BP] + D188_LINE + i)));
+    line[n] = 0;
+    if (d188_correct(line, sizeof line)) d188_store(c, line);
+    return 0;
+}
+/* The line's width is in AX. The words were divided over the lines as they
+ * were spelled, and a longer word can take the line over the limit: a
+ * centred line is then drawn across the whole screen. Its last word goes
+ * to the next line: the text is read again from the space before it. */
+static int fix_d188_width(machine_t *m)          /* START 0x383E, END 0x1B3D */
+{
+    cpu_t *c = &m->cpu;
+    char line[D188_SIZE];
+    const uint16_t start = bp_read16(c, D188_START), next = bp_read16(c, D188_NEXT);
+    unsigned n = (uint16_t)(next - start);
+    if (c->r[R_AX] <= bp_read16(c, D188_LIMIT) || !n || n >= sizeof line - 8) return 0;
+    if (ds_read8(c, next) == '-') n++;
+    for (unsigned i = 0; i < n; i++) line[i] = (char)ds_read8(c, (uint16_t)(start + i));
+    line[n] = 0;
+    char *space = strrchr(line, ' ');
+    if (!space || space == line) return 0;
+    char whole[D188_SIZE];
+    memcpy(whole, line, n + 1);
+    if (!d188_correct(whole, sizeof whole)) return 0;    /* too long as it was written: not from this fix */
+    *space = 0;
+    const uint16_t cut = (uint16_t)(start + (space - line));
+    d188_correct(line, sizeof line);
+    d188_store(c, line);
+    seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + D188_NEXT), cut);
+    mem_write8(c, phys(c->seg[S_SS], (uint16_t)(c->r[R_BP] + D188_LAST)), 0);      /* more text follows */
+    c->r[R_SP] += 4;                             /* the two arguments of the width routine */
+    return go_on_at(c, (uint16_t)(c->ip - 0x13));
+}
+
+/* D189. The game paints what stands in the scene from far to near. BB0D
+ * places aircraft and weapons at 2, 4 or 8 times their size and distance, to
+ * keep fine positions, and the list is sorted by that distance: a jet counts
+ * as twice as far away, and a hangar behind it is painted over it. The model
+ * has just gone on the list: take the scale out of its distance and
+ * move it to its place, after the last one that is not nearer. */
+static int fix_d189_order(machine_t *m)          /* 0xBC59: back from 0xE2B6; [bp+16h] is the scale, as a shift */
+{
+    enum { COUNT = 0x49F4, LIST = 0x4E6C, FULL = 50 };
+    static const uint16_t FIELD[7] = { 0x4986, 0x4994, 0x4996, 0x4998, 0x499A, 0x499C, 0x499E };      /* the record's +8 to +14h */
+    cpu_t *c = &m->cpu;
+    const int shift = (int16_t)bp_read16(c, 0x16), ring = ds_read8(c, 0xE328), count = ds_read16(c, COUNT);
+    if (!shift || shift < -8 || shift > 8 || ring < 1 || ring > 4 || count < 1 || count > FULL) return 0;
+    const int32_t was = (int32_t)ds_read32(c, 0x4990) >> 2 * (4 - ring);
+    int i = count;
+    uint16_t record = 0;
+    while (i-- > 0) {                            /* not there when it was out of view */
+        record = ds_read16(c, (uint16_t)(LIST + 2 * i));
+        int same = (int32_t)ds_read32(c, record) == was;
+        for (int k = 0; same && k < 7; k++) same = ds_read16(c, (uint16_t)(record + 8 + 2 * k)) == ds_read16(c, FIELD[k]);
+        if (same) break;
+    }
+    if (i < 0) return 0;
+    const int64_t real = shift > 0 ? was >> shift : (int64_t)was * (1 << -shift);
+    const int32_t distance = real > INT32_MAX ? INT32_MAX : real < INT32_MIN ? INT32_MIN : (int32_t)real;
+    ds_write16(c, record, (uint16_t)distance); ds_write16(c, (uint16_t)(record + 2), (uint16_t)((uint32_t)distance >> 16));
+    for (; i + 1 < count; i++) ds_write16(c, (uint16_t)(LIST + 2 * i), ds_read16(c, (uint16_t)(LIST + 2 * i + 2)));
+    for (; i > 0; i--) {
+        const uint16_t before = ds_read16(c, (uint16_t)(LIST + 2 * i - 2));
+        if ((int32_t)ds_read32(c, before) >= distance) break;
+        ds_write16(c, (uint16_t)(LIST + 2 * i), before);
+    }
+    ds_write16(c, (uint16_t)(LIST + 2 * i), record);
+    return 0;
+}
+
 static const recomp_override OVERRIDES[] = {
     { "D110", "VGAME.EXE", VGAME_47304, 0x0000, 0x475B, fix_d110_expired, "an expired flare or chaff loses its kind" },
     { "D110T", "VGAME.EXE", VGAME_47304, 0x0000, 0x4775, fix_d110t_next, "every countermeasure timer runs" },
@@ -2299,6 +2456,16 @@ static const recomp_override OVERRIDES[] = {
     { "D182", "VGAME.EXE", VGAME_47304, 0x0000, 0x25E6, fix_d182_sign, "the G readout keeps its minus between 0 and -1" },
     { "D183", "VGAME.EXE", VGAME_47304, 0x0000, 0xB01A, fix_d183_keep, "the beacon's label leaves the detection colour alone" },
     { "D183", "VGAME.EXE", VGAME_47304, 0x0000, 0xB554, fix_d183_colour, "a marker's label is written in the colour it was given" },
+    { "D184", "END.EXE", END_47304, 0x0000, 0x3781, fix_d184_sky, "the landing picture's sky at the time of the landing" },
+    { "D185", "START.EXE", START_47304, 0x0000, 0x4221, fix_d185_keep, "a radar under repair keeps its type for the briefing" },
+    { "D185", "START.EXE", START_47304, 0x0000, 0x5625, fix_d185_hand_over, "a radar under repair is switched off for the flight" },
+    { "D186", "VGAME.EXE", VGAME_47304, 0x0000, 0x22D6, fix_d186_turbulence, "turbulence stops at 0 above 500 feet" },
+    { "D187", "VGAME.EXE", VGAME_47304, 0x0000, 0x758B, fix_d187_alarm, "a destroyed ground target raises the alarm on every level" },
+    { "D188", "START.EXE", START_47304, 0x0000, 0x382B, fix_d188_line, "misspelled words are corrected in the line about to be drawn" },
+    { "D188", "END.EXE", END_47304, 0x0000, 0x1B2A, fix_d188_line, "misspelled words are corrected in the line about to be drawn" },
+    { "D188", "START.EXE", START_47304, 0x0000, 0x383E, fix_d188_width, "a corrected line that became too long gives its last word to the next" },
+    { "D188", "END.EXE", END_47304, 0x0000, 0x1B3D, fix_d188_width, "a corrected line that became too long gives its last word to the next" },
+    { "D189", "VGAME.EXE", VGAME_47304, 0x0000, 0xBC59, fix_d189_order, "aircraft and weapons are sorted by their real distance" },
     { "D119", "VGAME.EXE", VGAME_47304, 0x0000, 0xD2CC, fix_d119_end, "End: a minute on the mission clock, skipped" },
     { "D119", "VGAME.EXE", VGAME_47304, 0x0000, 0xD2D4, fix_d119_home, "Home: a minute off the mission clock, skipped" },
     { "D120", "VGAME.EXE", VGAME_47304, 0x0000, 0x79EF, fix_d120_bearing, "no cockpit: the waypoint bearing all the same" },
@@ -2458,6 +2625,24 @@ static const data_fix DATA[] = {
      * all 96 places the tile is used. The pad's x becomes 320 (64 east),
      * leaving a 32-unit gap. Record at 755: flag, x, z, y, model. */
     { "D108", "PG.3DT", 3100, 756, 0x00, 0x40 },
+    /* D190. In the jet's model with its gear down (33), faces 4Eh and 4Fh draw
+     * the braking parachute's cable: "an invisible face; line F2h in colour
+     * EFh; end". Every piece of the parachute (model 35) has the condition
+     * 87h 01h before it, drawn only while it is out; the cable has none.
+     * The invisible face does nothing (120A:0D0E skips it), so the
+     * condition takes its place: "if the parachute is out: the line; end". */
+    { "D190", "STFLT.3DX", 48363, 45131, 0x03, 0x87 },
+    { "D190", "STFLT.3DX", 48363, 45132, 0xf0, 0x01 },
+    { "D190", "STFLT.3DX", 48363, 45133, 0xf1, 0x41 },
+    { "D190", "STFLT.3DX", 48363, 45134, 0xf2, 0xef },
+    { "D190", "STFLT.3DX", 48363, 45135, 0xff, 0xf2 },
+    { "D190", "STFLT.3DX", 48363, 45136, 0x41, 0xff },
+    { "D190", "STFLT.3DX", 48363, 45140, 0x03, 0x87 },
+    { "D190", "STFLT.3DX", 48363, 45141, 0xf1, 0x01 },
+    { "D190", "STFLT.3DX", 48363, 45142, 0xf0, 0x41 },
+    { "D190", "STFLT.3DX", 48363, 45143, 0xf2, 0xef },
+    { "D190", "STFLT.3DX", 48363, 45144, 0xff, 0xf2 },
+    { "D190", "STFLT.3DX", 48363, 45145, 0x41, 0xff },
     /* D109. Level 3 tile 19 places patch 125h at (0,1024,1024).
      * Clear only the high byte of z in the loaded data. */
     { "D109", "ME.3DT", 3164, 2401, 0x04, 0x00 },
@@ -2488,6 +2673,13 @@ static const struct { const char *id, *what; } FIXES[] = {
     { "D181", "missiles and guided bombs steer to a target exactly due north of them" },
     { "D182", "the G meter shows real tenths, and the minus sign between 0 and -1 G" },
     { "D183", "the ring around whoever detected you keeps its colour near a supply drop beacon" },
+    { "D184", "the sky in the landing picture matches the time you landed" },
+    { "D185", "the briefing map shows a radar that is switched off for repairs, with its note" },
+    { "D186", "a damaged jet shakes above 500 feet too, and so does one flying fast with its gear down" },
+    { "D187", "destroying a ground target alerts the enemy on Veteran and Elite too, not only on Green and Regular" },
+    { "D188", "spelling mistakes in the briefings, menus and debriefing are corrected" },
+    { "D189", "hangars and other things behind an aircraft or a missile are no longer painted over it" },
+    { "D190", "the cable of your landing parachute shows only when the parachute is out" },
     { "D119", "Home and End no longer move the mission clock while the navigation display is up" },
     { "D120", "the autopilot follows the waypoints in every view and with the small HUD" },
     { "D124", "cannon rounds count where they land, not where the last explosion is" },

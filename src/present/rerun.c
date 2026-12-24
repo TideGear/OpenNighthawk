@@ -3748,7 +3748,40 @@ static int eye_at_apply(uint8_t *mem, uint16_t ds, uint64_t icount)
     g_eye_frac[0] = g_eye_frac[1] = g_eye_frac[2] = 0;
     return 1;
 }
-static void on_copy_compose(void *u, machine_t *m) { (void)u; eye_at_apply(m->mem, m->cpu.seg[S_DS], m->cpu.icount); }
+
+/* F117_CAM_AT=AZ,EL,DIST[;AZ,EL,DIST...] (diagnostic, R131: the player's jet from every side): the picture's camera on a circle round the jet - AZ degrees from its nose
+ * (0 in front, 90 its right side, 180 behind), EL degrees above it, DIST scene units away (the side view's own is 384) - looking at it. It is the game's chase view (84h) with all
+ * 16 remembered places at B094h set to this one (matched.c, compose_preset). With a list, the next one every F117_CAM_PERIOD clocks (default 50000000) from F117_CAM_FROM.
+ * F117_CAM_SET=CHUTE,GEAR,BAY also sets the parachute (0, 1), the gear [C09E] (0 up to 3 down) and the bay doors [9908] (0 to 2); -1 leaves one alone.
+ * Only the drawing copy changes. The jet's own heading, pitch, bank and place are the flight's. */
+static void cam_at_apply(uint8_t *mem, uint16_t ds, uint64_t icount)
+{
+    enum { MOST = 64 };
+    static int init, n, set_n, set[3]; static double at[MOST][3];
+    static unsigned long long from, period = 50000000;
+    if (!init) {
+        init = 1;
+        const char *e = getenv("F117_CAM_AT");
+        while (e && *e && n < MOST && sscanf(e, "%lf,%lf,%lf", &at[n][0], &at[n][1], &at[n][2]) == 3) { n++; e = strchr(e, ';'); if (e) e++; }
+        if ((e = getenv("F117_CAM_FROM")) != NULL) from = strtoull(e, NULL, 0);
+        if ((e = getenv("F117_CAM_PERIOD")) != NULL && strtoull(e, NULL, 0)) period = strtoull(e, NULL, 0);
+        if ((e = getenv("F117_CAM_SET")) != NULL) set_n = sscanf(e, "%d,%d,%d", &set[0], &set[1], &set[2]);
+    }
+    if (icount < from) return;
+    if (set_n > 0 && set[0] >= 0) mem[(((uint32_t)ds << 4) + 0x9B34) & 0xFFFFF] = (uint8_t)((mem[(((uint32_t)ds << 4) + 0x9B34) & 0xFFFFF] & ~8) | (set[0] ? 8 : 0));
+    if (set_n > 1 && set[1] >= 0) wr16(mem, ds, 0xC09E, (uint16_t)set[1]);
+    if (set_n > 2 && set[2] >= 0) wr16(mem, ds, 0x9908, (uint16_t)set[2]);
+    if (!n) return;
+    const double *a = at[(icount - from) / period % (unsigned)n], turn = 3.14159265358979 / 180.0;
+    const double bearing = rd16(mem, ds, 0x2DEE) * 360.0 / 65536.0 + a[0], flat = a[2] * cos(a[1] * turn);
+    const uint32_t x = (uint32_t)(rd16(mem, ds, 0xBA3C) | (uint32_t)rd16(mem, ds, 0xBA3E) << 16) + (uint32_t)(int32_t)lround(flat * sin(bearing * turn));
+    const uint32_t y = (uint32_t)(rd16(mem, ds, 0xC056) | (uint32_t)rd16(mem, ds, 0xC058) << 16) + (uint32_t)(int32_t)lround(flat * cos(bearing * turn));
+    const uint16_t word[8] = { (uint16_t)x, (uint16_t)(x >> 16), (uint16_t)y, (uint16_t)(y >> 16), (uint16_t)(rd16(mem, ds, 0x2DF4) + (int)lround(a[2] * sin(a[1] * turn))),
+                               (uint16_t)(int32_t)lround((bearing + 180.0) * 65536.0 / 360.0), (uint16_t)(int32_t)lround(-a[1] * 65536.0 / 360.0), 0 };
+    for (int k = 0; k < 16; k++) for (int i = 0; i < 8; i++) wr16(mem, ds, (uint16_t)(0xB094 + 16 * k + 2 * i), word[i]);
+    wr16(mem, ds, 0xC0A6, 0x84); wr16(mem, ds, 0x2E7A, 0x84);
+}
+static void on_copy_compose(void *u, machine_t *m) { (void)u; eye_at_apply(m->mem, m->cpu.seg[S_DS], m->cpu.icount); cam_at_apply(m->mem, m->cpu.seg[S_DS], m->cpu.icount); }
 
 int rerun_begin(const rerun_snap *a, const rerun_snap *b, double t, rerun_list *out, int check)
 {

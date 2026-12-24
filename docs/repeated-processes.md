@@ -620,6 +620,13 @@ its heading and height recomputed. Take shots with `F117_PRESENT_SHOTS`, `_FROM`
 pictured; any place in that theatre draws. A presented replay is paced to
 the guest clock (6 minutes to 3.2 G), so add `--seek SECONDS` (flat out to
 100 M before the shot): 47 s, and the same picture byte for byte (19 Dec).
+
+**The player's jet from all round** (24 Dec 2026): `F117_CAM_AT=AZ,EL,DIST;...` puts the outside view's camera at an angle, height angle and
+distance from the jet, the next one every `F117_CAM_PERIOD` clocks from `F117_CAM_FROM`; `F117_CAM_SET=CHUTE,GEAR,BAY` sets the parachute (0, 1),
+the gear (0 up to 3 down) and the bay doors (0 to 2). Enhanced and Remastered only; the Original's picture needs the real view keys in
+the recording. Four runs side by side (Enhanced, Remastered with and without the change, exact path) of 24 angles take 15 seconds. After any
+renderer change to aircraft look at the jet and at the Original's Shift+F1 to F6 views. "Before" is `--fix none`: a recording's own list
+only ever adds fixes, and `--replay-fixes cli` uses today's. `F117_UNIT_LOG=1` prints a `LOST` line for a model drawn without its place (R131).
 Run several in parallel. Scripts: `D:/F117A-Scratch-Files/tmp/outview/run4.sh`
 and `ovjob.sh` (private). Limit (19 Dec): an eye more than about 300,000-450,000
 units east or west of the flying jet gives the live picture again (north and

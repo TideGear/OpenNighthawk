@@ -16,6 +16,7 @@
 
 #define CACHE_SIZE 1024
 #define CACHED_VERTICES 16
+#define PLATES_MAX 128              /* the player's jet has the most: 66 */
 
 F117_TLS unsigned remaster_scene_dropped[3];   /* primitives left out: a vertex the game did not make (dots), (edges), a chain that is not one */
 
@@ -27,6 +28,7 @@ typedef struct {
     int offsets_valid;
     int16_t offset_matrix[9];
     uint32_t offsets[CACHED_VERTICES][3];
+    unsigned nplates; uint16_t plate[PLATES_MAX];   /* the polygon commands that draw one side of a flat part (find_plates), in rising order */
 } cache_entry;
 
 struct remaster_scene {
@@ -115,6 +117,101 @@ static uint64_t bank_signature_cached(remaster_scene *s, const uint8_t *page)
     return s->sig;
 }
 
+static unsigned chain_ids(const scene_mesh *m, const uint8_t *items, unsigned count, uint8_t *ids)
+{
+    if (!count) return 0;
+    unsigned n = 0, used = 1u, taken = 1, cur;
+    const scene_edge *e0 = &m->edge[items[0]];
+    ids[n++] = e0->a; ids[n++] = e0->b; cur = e0->b;
+    for (int progress = 1; progress && taken < count;) {
+        progress = 0;
+        for (unsigned k = 1; k < count; k++) {
+            if (used >> k & 1u) continue;
+            const scene_edge *e = &m->edge[items[k]];
+            if (e->a == cur) { if (n < REMASTER_PRIM_VERTICES) ids[n++] = e->b; cur = e->b; }
+            else if (e->b == cur) { if (n < REMASTER_PRIM_VERTICES) ids[n++] = e->a; cur = e->a; }
+            else continue;
+            used |= 1u << k; taken++; progress = 1;
+        }
+    }
+    if (taken < count) return 0;
+    if (n > 2 && ids[n - 1] == ids[0]) n--;
+    return n;
+}
+/* R132: the flat parts of a model. A fin, a wing or a gear door is one flat sheet, given as polygons on two planes that are the same plane facing opposite ways, so
+ * that it shows from both sides. Seen edge on it has no thickness (the original's fill still draws it one pixel thick). A polygon is such a part when another one on
+ * the opposite plane covers some of the same place; the two sides need not be cut into the same polygons (a jet's wings from above and below). */
+typedef struct { uint16_t offset, face; uint8_t n, id[REMASTER_PRIM_VERTICES]; } plate_poly;
+static int plate_inside(const scene_mesh *m, const plate_poly *p, const double at[3], int u, int v)      /* at lies within p, both seen along the axis that is neither u nor v */
+{
+    int left = 0, right = 0;
+    for (unsigned k = 0; k < p->n; k++) {
+        const int16_t *a = m->vertex[p->id[k]].xyz, *b = m->vertex[p->id[(k + 1) % p->n]].xyz;
+        const double side = ((double)b[u] - a[u]) * (at[v] - a[v]) - ((double)b[v] - a[v]) * (at[u] - a[u]);
+        if (side > 0.0) left = 1; else if (side < 0.0) right = 1; else return 0;
+    }
+    return left != right;
+}
+static int plate_overlap(const scene_mesh *m, const plate_poly *p, const plate_poly *q, int u, int v)      /* the middle of one of p's triangles lies within q */
+{
+    for (unsigned k = 1; k + 1 < p->n; k++) {
+        double at[3];
+        for (int i = 0; i < 3; i++) at[i] = ((double)m->vertex[p->id[0]].xyz[i] + m->vertex[p->id[k]].xyz[i] + m->vertex[p->id[k + 1]].xyz[i]) / 3.0;
+        if (plate_inside(m, q, at, u, v)) return 1;
+    }
+    return 0;
+}
+static unsigned find_plates(const scene_mesh *m, uint16_t *plate)
+{
+    static F117_TLS plate_poly poly[256];
+    static F117_TLS uint8_t sheet[256];
+    unsigned n = 0, found = 0;
+    for (unsigned f = 0; f < m->nfaces && f < m->nplanes; f++) {
+        unsigned at = m->face[f];
+        for (int steps = 0; steps < 256 && at + 1 < SCENE_SEGMENT && n < 256; steps++) {
+            const unsigned start = at;
+            const uint8_t op = m->bank[at++];
+            if (op == 255) break;
+            if (op & 128) { at++; continue; }
+            const unsigned count = op & 31u;
+            if (!count || at + count + 1 >= SCENE_SEGMENT) break;
+            if (!(op & 96) && m->bank[at + count] != 0xFF) {       /* a polygon with a colour */
+                plate_poly *p = &poly[n];
+                int whole = 1;
+                for (unsigned k = 0; k < count; k++) whole &= m->bank[at + k] < m->nedges;
+                p->offset = (uint16_t)start; p->face = (uint16_t)f;
+                p->n = (uint8_t)(whole ? chain_ids(m, &m->bank[at], count, p->id) : 0);
+                for (unsigned k = 0; k < p->n; k++) whole &= p->id[k] < m->nvertices && !m->vertex[p->id[k]].shared && m->vertex[p->id[k]].part == m->vertex[p->id[0]].part;
+                if (whole && p->n >= 3) sheet[n++] = 0;
+            }
+            at += count + 1;
+        }
+    }
+    for (unsigned i = 0; i < n; i++) {
+        const int16_t *a = m->plane[poly[i].face].normal, *o = m->vertex[poly[i].id[0]].xyz;
+        const double al = sqrt((double)a[0] * a[0] + (double)a[1] * a[1] + (double)a[2] * a[2]);
+        const int w = abs(a[0]) >= abs(a[1]) && abs(a[0]) >= abs(a[2]) ? 0 : abs(a[1]) >= abs(a[2]) ? 1 : 2, u = (w + 1) % 3, v = (w + 2) % 3;
+        for (unsigned j = i + 1; j < n && al > 0.0; j++) {
+            const int16_t *b = m->plane[poly[j].face].normal;
+            const double bl = sqrt((double)b[0] * b[0] + (double)b[1] * b[1] + (double)b[2] * b[2]);
+            if ((double)a[0] * b[0] + (double)a[1] * b[1] + (double)a[2] * b[2] > -0.999 * al * bl || m->vertex[poly[j].id[0]].part != m->vertex[poly[i].id[0]].part) continue;
+            int level = 1;
+            for (unsigned k = 0; k < poly[j].n && level; k++) {
+                const int16_t *c = m->vertex[poly[j].id[k]].xyz;
+                level = fabs(((double)c[0] - o[0]) * a[0] + ((double)c[1] - o[1]) * a[1] + ((double)c[2] - o[2]) * a[2]) <= 0.75 * al;
+            }
+            if (level && (plate_overlap(m, &poly[i], &poly[j], u, v) || plate_overlap(m, &poly[j], &poly[i], u, v))) sheet[i] = sheet[j] = 1;
+        }
+    }
+    for (unsigned i = 0; i < n && found < PLATES_MAX; i++) {
+        if (!sheet[i]) continue;
+        unsigned at = found++;                                     /* the faces' commands need not lie in order */
+        while (at > 0 && plate[at - 1] > poly[i].offset) { plate[at] = plate[at - 1]; at--; }
+        plate[at] = poly[i].offset;
+    }
+    return found;
+}
+
 /* The mesh for a model at a camera depth. The cache is keyed on the detail level the depth selects, not on the depth: every object at its own depth used to
  * decode its model again (a copy of the 64 KB bank and a hash of it each time). */
 static cache_entry *lookup(remaster_scene *s, const uint8_t *bank_page, uint64_t sig, uint16_t model, uint16_t depth)
@@ -136,6 +233,7 @@ static cache_entry *lookup(remaster_scene *s, const uint8_t *bank_page, uint64_t
     e->bank = sig; e->model = model; e->depth = lod;
     e->failed = e->mesh == NULL;
     e->offsets_valid = 0;
+    e->nplates = e->mesh ? find_plates(e->mesh, e->plate) : 0;
     unsigned put = h;
     if (s->index[h]) { const cache_entry *o = &s->cache[s->index[h] - 1]; if (o->mesh || o->failed) put = h ^ 1; }     /* the second probe when the first holds a live entry */
     s->index[put] = (uint16_t)(slot + 1);
@@ -154,6 +252,7 @@ typedef struct {
     uint32_t serial;
     const morph_tab *morph;         /* the gear's and bay doors' in-between shapes, or NULL */
     const int16_t *matrix;          /* the base part's matrix (for a panel's closed pose) */
+    const uint16_t *plate; unsigned nplates;       /* the flat parts' commands (cache_entry) */
     double frac[2];                 /* how far into the shown stage: [0] the gear (setting 6), [1] the bay doors (setting 8); -1 none */
 } emit_ctx;
 
@@ -165,6 +264,17 @@ static int grow(remaster_frame *f)
     if (!p) return 0;
     f->prim = p;
     f->cap = cap;
+    return 1;
+}
+int remaster_frame_room(remaster_frame *f, size_t more)
+{
+    while (f->cap < f->n + more) {
+        const size_t n = f->n;
+        f->n = f->cap;                           /* grow() enlarges a full buffer */
+        const int ok = grow(f);
+        f->n = n;
+        if (!ok) return 0;
+    }
     return 1;
 }
 
@@ -240,27 +350,6 @@ struct morph_tab {
     double gear_ratio;              /* the half-down gear's depth below the hinges over the full-down gear's */
     struct { uint16_t offset; uint8_t setting, expected, count, matched; uint8_t to[REMASTER_PRIM_VERTICES], from[REMASTER_PRIM_VERTICES]; } e[MORPH_MAX];
 };
-static unsigned chain_ids(const scene_mesh *m, const uint8_t *items, unsigned count, uint8_t *ids)
-{
-    if (!count) return 0;
-    unsigned n = 0, used = 1u, taken = 1, cur;
-    const scene_edge *e0 = &m->edge[items[0]];
-    ids[n++] = e0->a; ids[n++] = e0->b; cur = e0->b;
-    for (int progress = 1; progress && taken < count;) {
-        progress = 0;
-        for (unsigned k = 1; k < count; k++) {
-            if (used >> k & 1u) continue;
-            const scene_edge *e = &m->edge[items[k]];
-            if (e->a == cur) { if (n < REMASTER_PRIM_VERTICES) ids[n++] = e->b; cur = e->b; }
-            else if (e->b == cur) { if (n < REMASTER_PRIM_VERTICES) ids[n++] = e->a; cur = e->a; }
-            else continue;
-            used |= 1u << k; taken++; progress = 1;
-        }
-    }
-    if (taken < count) return 0;
-    if (n > 2 && ids[n - 1] == ids[0]) n--;
-    return n;
-}
 static double morph_d2(const scene_mesh *m, unsigned a, unsigned b)
 {
     double d = 0.0;
@@ -402,6 +491,8 @@ static void init_primitive(remaster_prim *p, const emit_ctx *x, const scene_mate
     p->owner = x->serial << 12 | (c->face & 0xFFFu);
     p->flat = 0;
     p->inv_depth_scale = 0.0; p->shrink = 0;
+    p->plate = 0;
+    if (c->kind == SCENE_POLYGON) for (unsigned i = 0; i < x->nplates && x->plate[i] <= c->offset; i++) if (x->plate[i] == c->offset) p->plate = 1;
 }
 
 static int emit(void *user, const scene_material *c)
@@ -606,7 +697,7 @@ int remaster_scene_add_at(remaster_scene *s, const uint8_t *dsp, const uint8_t *
     }
     if (!scene_mesh_eval_offsets(mesh, &s->pose, &s->geometry, offsets)) return -1;
     const size_t frame_start = f->n;
-    emit_ctx ctx = { mesh, &s->geometry, f, model, dsp[0x48C4], 0, 1, s->serial, NULL, NULL, { -1.0, -1.0 } };
+    emit_ctx ctx = { mesh, &s->geometry, f, model, dsp[0x48C4], 0, 1, s->serial, NULL, NULL, entry->plate, entry->nplates, { -1.0, -1.0 } };
     {   static int on = -1; if (on < 0) { const char *e = getenv("F117_GEAR_SMOOTH"); on = !(e && atoi(e) == 0); }
         if (on && (g_morph_value[0] >= 0.0 || g_morph_value[1] >= 0.0) && (ctx.morph = morph_table(mesh)) != NULL) {
             /* the stage the in-between value falls in is shown; a whole value is the game's own stage */

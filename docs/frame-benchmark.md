@@ -163,4 +163,26 @@ flight. Differences under about 0.1 ms are within the measuring error.
 A second saving, running the pass's plain calculations as their matched C bodies, was dropped: every answer was the same, but the clock of later
 port writes shifted on seven of the eight flights. The cause was not looked for.
 
-**Hitches at 4K/60, visible.** Not run yet.
+**Hitches at 4K/60, visible** (23 Dec, 21:52 to 22:37, `hitch1219/hitch8.py old new`, records in `runs-1223/`). All 16 runs finished, no input, sound never dry,
+no game time lost. Pictures shown for more than 25 ms after the seek:
+
+| Flight | v2026.12.22 | New build, all fixes |
+|---|---|---|
+| runway, late, busy, today | 0 | 0 |
+| long1 | 0 | 47, in the black after a crash |
+| long2 | 0 | 0, but the new flight had already ended in a crash: no comparison |
+| airair | 0 | 60, over 8 seconds with missiles in flight |
+| secret | 0 | 9, in the black after a crash |
+
+Neither cause is a gameplay fix. Both are older than v2026.12.22, and the changed flights only brought them out:
+
+- **Black pause after a crash.** The game closes no more steps there. The picture copy met its wait, ran to its limit (14 to 28 ms) and gave nothing, again for every picture. A crash forced in
+  v2026.12.22 does the same: 26.3 ms a copy. Now the same steps at the same moment are asked only once (`run_copy_to`, `drawfeed.c`).
+- **A missile or aircraft drawn last.** It leaves its own light direction in the game's memory. The batch that makes the far scenery then declined all 41,000 objects and made them
+  again: 15.6 ms a copy for 10. v2026.12.22 did it for 138 of 2,142 pictures of the same stretch, in pulses. The batch now starts from the light every unturned object gets
+  (`base_light`, `remaster_live.c`; `F117_BASE_LIGHT=0` turns it off).
+
+Hidden repeats of the slow stretches, median copy time before and after: long1 27.7 and 0.0 ms, secret 13.7 and 0.0, airair 15.7 and 10.2 (two at a time; 10.6 in the seconds before it).
+
+Same pictures: with the exact compositor (`F117_HW_RASTER=0`, 1280x720) all 477 pictures both builds made are identical. With hardware drawing at 4K, 615 of 618 are identical and three
+differ by 1, 5 and 5 single pixels of 8.3 million. The repairs have not been seen on the visible screen yet.
