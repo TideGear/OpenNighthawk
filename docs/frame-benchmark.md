@@ -185,4 +185,16 @@ Neither cause is a gameplay fix. Both are older than v2026.12.22, and the change
 Hidden repeats of the slow stretches, median copy time before and after: long1 27.7 and 0.0 ms, secret 13.7 and 0.0, airair 15.7 and 10.2 (two at a time; 10.6 in the seconds before it).
 
 Same pictures: with the exact compositor (`F117_HW_RASTER=0`, 1280x720) all 477 pictures both builds made are identical. With hardware drawing at 4K, 615 of 618 are identical and three
-differ by 1, 5 and 5 single pixels of 8.3 million. The repairs have not been seen on the visible screen yet.
+differ by 1, 5 and 5 single pixels of 8.3 million.
+
+**Visible repeat, 24 December 2026, 03:05 to 03:31** (full-screen 4K/60, commit `3a428b6c`, `runs-1224/` and `runs-1224c/`). Sound never dry, no game time lost.
+
+| Flight | Late pictures before | Now | Slowest 1% of picture copies, before | Now |
+|---|---|---|---|---|
+| airair, all fixes | 60 | 0 | 14.3 ms | 9.7 ms |
+| secret, without D186 | 9 | 0 | 13.5 ms | 7.9 ms |
+| long1, without D186 | 47 | 1 (33 ms, at the moment of the crash) | 5.9 ms | 5.2 ms |
+
+With D186 (the shaking) on, the recorded stick movements of `long1` and `secret` no longer fit and both flights hit the ground before the measured part began (4.38 G and 7.64 G), so
+those two runs showed nothing and were repeated without it. A fix can only be left out in the program with `--fix none` first: the list alone adds to the default set (`runs-1224b/` shows that mistake).
+The other five flights were not repeated on the screen with D184 to D190, R131, R132 and R125.

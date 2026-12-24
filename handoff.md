@@ -1,6 +1,6 @@
 # Handoff
 
-## Current state, 24 December 2026, 03:05 (read first)
+## Current state, 24 December 2026, 03:40 (read first)
 
 **Limit this file to 10,000 characters** (`py tools/progress.py --title` warns). This section is the only current one: replace it, do not
 stack another above it.
@@ -19,7 +19,8 @@ Left to do, in this order:
 2. **Fix group DONE**, gated (`private/step6/d190.txt`).
 4. **Terrain masking, stages 1 and 2 DONE:** numbers and recommendation at the end of `docs/terrain-masking.md`. Stages 3 and 4 need the owner's yes.
 5. **R125 DONE**: level ground pieces are placed unrounded; gate `r125` passed 03:00, new picture baselines `baseline-farair-r125`, `baseline-r125`.
-6. **Performance, last:** game steps done (`docs/frame-benchmark.md`, end). Visible repeat started 03:05 (owner allowed the screen while away): `hitch1219/runs-1224/result.txt`. Then the final report; ask before any release.
+6. **Performance DONE** (24 Dec 03:31): late pictures at 4K/60 60, 9, 47 before, now 0, 0, 1 (`docs/frame-benchmark.md`, end). The final report has been given; ask before any release.
+**Waiting for the owner:** a release? terrain masking stages 3 and 4 as an option, off by default?
 Before/after in replays: `--fix none` replays with the log's own fixes, `--replay-fixes cli` with all. Left alone: questions 7, 12, D171, D179, weapon ratings, Mainstay range. Fix plan: `docs/fix-plan.md`.
 Sound page: https://claude.ai/artifact/2ZSHxzfWZtAuooCU7LwH4o
 Each fix group: regenerate, build, staged checks, gate, docs, push, CI, ONTests. Traps: one hook per address; a fix inside a matched routine needs `fix_inside` (`tests/test_fix_guards.py`);
