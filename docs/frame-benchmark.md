@@ -138,3 +138,29 @@ and trace_86box.ps1. Keep the private assets local.
 - **Visible 8-flight 4K/60 sweep (`release60-1214c`, default):** `late`, `long1`, `long2`, `busy`, `airair` (`13,334` frames, `max 17.49 ms`), `secret`, and `today` all had `0` play hitches, `0` underruns, and `0.0 ms` lost time. `runway` had `2` raw hitches (`max 25.79 ms`), both `initial_pair_hitches` (`initial_pair: True`), `0` in flight, `0` underruns, `0.0 ms` lost time.
 - **3D-entry DVFS ramp:** Four synthetic warmup/pacing experiments (`warm14a`, short hold warmup, `post_entry_pace`, and 2D/loading `preplace_tex` warmup) all regressed 3D entry (`25.4–39.6 ms`) and were rejected/reverted. Owner approved waiving the single `0.12 s` post-entry GPU DVFS ramp frame in continuous `airair` (`23.36 ms` at frame 35 in `release60-continuous1214`, followed by `29,000+` clean frames `<= 17.57 ms`) and proceeding to release + 4K/120 optimization.
 - **Gate (`release1214c`):** `GATE-PASS` (`805+63` tests, `5,615,851` lockstep states exact, `12/12` host, `901` CPU/GPU/CPU0/GPU0 and `900` ahead checksums identical, `3,481` live frames and `2` shots `0` differing pixels).
+
+## The fixes of 23 December against v2026.12.22
+
+**Game steps, hidden.** Processor time of one game step in flight, drawing left out: `f117run.exe` replays each flight to two clocks and the
+difference is divided by the game's own frame counter; the best of three runs. The game has 66.7 ms for a step.
+
+| Flight | v2026.12.22 | New build, the 39 fixes of v2026.12.22 | New build, all 107 fixes | Added | Before the D167 speed-up |
+|---|---|---|---|---|---|
+| runway | 2.59 ms | 2.62 | 2.67 | +0.08 | 2.70 |
+| late | 2.13 | 2.13 | 2.41 | +0.28 | 2.40 |
+| long1 | 2.12 | 2.07 | 2.26 | +0.15 | 2.26 |
+| long2 | 2.17 | 2.18 | 2.43 | +0.27 | 2.45 |
+| busy | 2.18 | 2.16 | 2.34 | +0.16 | 2.39 |
+| airair | 2.92 | 2.93 | 3.43 | +0.52 | 4.01 |
+| secret | 2.64 | 2.64 | 3.01 | +0.37 | 3.39 |
+| today | 2.10 | 2.10 | 2.26 | +0.15 | 2.25 |
+
+The new program costs nothing by itself; the new fixes do, and most of that was D167. It now skips what is out of reach
+([bugs.md](bugs.md#how-wave-2-is-fixed)). Some flights are flown differently with the new fixes on (`runway` no longer ends in a mountain), so the
+last columns compare similar flying, not the same. D135 also adds about 0.7 s of processor time to the 7-second logo on `runway`, and nothing in
+flight. Differences under about 0.1 ms are within the measuring error.
+
+A second saving, running the pass's plain calculations as their matched C bodies, was dropped: every answer was the same, but the clock of later
+port writes shifted on seven of the eight flights. The cause was not looked for.
+
+**Hitches at 4K/60, visible.** Not run yet.

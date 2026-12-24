@@ -1795,6 +1795,38 @@ static int fix_d162_range(machine_t *m)          /* 0x9E41: the arguments are pu
 typedef struct { uint32_t x, y; uint16_t z, yaw, pitch, bank; int mountains; } scene_eye;
 enum { SCENE_MEMORY = 0xA0000 };
 static F117_TLS uint8_t *scene_kept;
+/* The game's own first two tests of a model (120A:00CF: its range, 02B2: its
+ * reach), asked before the object is placed: a model that fails either is never
+ * contact, whatever the rest of its drawing finds. Most are far too far away, and
+ * leaving them out saves over half of a check's time. The object is [E476], its
+ * type as drawn at bp-14h, the camera's place [49AC] and its matrix 7B28. */
+static int scene_out_of_reach(cpu_t *c)
+{
+    const uint16_t object = ds_read16(c, 0xE476), word = ds_read16(c, (uint16_t)(0x0510 + 2 * (bp_read16(c, -0x14) & 0x7F)));
+    const uint16_t library = (word >> 8) & 0x7F, model = word & 0x7F;
+    if (!library || (library & 4)) return 0;     /* not drawn as this one model */
+    const uint16_t seg = ds_read16(c, (uint16_t)(0xB78A + 2 * library));
+    if (seg_read16(c, seg, 0) <= model) return 0;
+    const int32_t at[3] = { (int16_t)(ds_read16(c, object) - ds_read16(c, 0x49AC)),
+        (int16_t)(ds_read16(c, (uint16_t)(object + 4)) - ds_read16(c, 0x49B0)),
+        (int16_t)(ds_read16(c, 0x49AE) - ds_read16(c, (uint16_t)(object + 2))) };
+    int32_t eye[3];                              /* the high words the tests use */
+    for (int k = 0; k < 3; k++) {
+        uint32_t sum = 0;
+        for (int r = 0; r < 3; r++) sum += (uint32_t)(at[r] * (int16_t)ds_read16(c, (uint16_t)(0x7B28 + 6 * r + 2 * k)));
+        eye[k] = (int16_t)(sum >> 16);
+        if (eye[k] == -0x8000) return 0;
+    }
+    const int32_t depth = abs(eye[2]);
+    uint16_t level = seg_read16(c, seg, (uint16_t)(2 * model + 2));
+    int n = 0;
+    while (depth > seg_read16(c, seg, level)) { level = (uint16_t)(level + 4); if (++n == 8) return 0; }
+    const int32_t own = seg_read16(c, seg, seg_read16(c, seg, (uint16_t)(level + 2)));
+    if (own >= 0x2000) return 0;
+    if (own <= depth) return 1;
+    const int32_t reach = 2 * eye[2] + own;
+    return reach < 0 || abs(eye[0]) > reach + 1 || abs(eye[1]) > reach + 1;
+}
 static int scene_contact(machine_t *m, const scene_eye *eye)
 {
     cpu_t *c = &m->cpu;
@@ -1835,6 +1867,7 @@ static int scene_contact(machine_t *m, const scene_eye *eye)
                 c->ip = 0x06A9;
                 continue;
             }
+            if (ip == 0x0689 && scene_out_of_reach(c)) { c->ip = 0x06A9; continue; }
         } else if (seg == 0x1E42 || seg == 0x114A || (seg == 0x120A && ip == 0x0F97)) {
             c->ip = cpu_pop16(c);
             c->seg[S_CS] = cpu_pop16(c);

@@ -1570,7 +1570,11 @@ As for wave 1. Staged checks: `tests/check_wave2.c` (groups keys, autopilot, rou
 | D167 | `78FD` | Answered by the same scene pass as D125, mountains only | in flight, on four routes: of 1,000 missiles placed where the cockpit had just reported a mountain, 999 explode at once, before 217; of 1,000 placed where it had just reported none, 998 fly on. The three exceptions are at a mountain's surface: missiles are placed on a 16-metre grid and the jet is not. At the exact places of the two that exploded the cockpit reports a mountain too; the third was less than 12 feet from the top of the slope and exploded 12 frames later, when it flew into it |
 | D173 | `4109`, `41C0`, `42E5` | The deck holds only a jet at its height or above it the step before; below, the hull is solid in every view | flight; in flight |
 
-D125 and D167 cost about 1 ms of a game step (there are 15 a second), D125 in outside views only and D167 with twelve missiles in the air.
+D125 (outside views only) and D167 (missiles and other aircraft) run the game's drawing pass once more for each question. Since 23 Dec that pass
+leaves out every object the game's own range and reach tests would refuse (`scene_out_of_reach` in `fixes.c`), which halved D167's cost: on `airair`
+from 1.0 to about 0.5 ms a game step (there are 15 a second). The answers are the same: no difference in 28,822 questions from the eight test flights
+and 996,660 random places in the nine theatres (about 59,000 of them inside something solid), and the eight flights end in the same state.
+Timing of all fixes together: [frame-benchmark.md](frame-benchmark.md#the-fixes-of-23-december-against-v20261222).
 
 ### How wave 3 is fixed
 

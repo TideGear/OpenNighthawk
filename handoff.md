@@ -22,10 +22,9 @@ D153 stays on. Sound page: https://claude.ai/artifact/2ZSHxzfWZtAuooCU7LwH4o
 Left to do, in this order:
 1. **The second read is DONE** (23 Dec, 2,600 of 2,600): `docs/gameplay-audit.md`, "Second read". It found D180 to D183: built and pushed (gate `read2`).
    Four questions wait for the owner (R128). `docs/terrain-masking.md` ends in a recommendation: stages 1 and 2 only; build nothing before the owner agrees.
-2. **Very last: performance** (owner): the eight flights, final build against `v2026.12.22`: game-step time, hitches at 4K/60 (ask before visible runs).
-   Anything slower gets fixed. Known: D125 and D167 cost about 1 ms a game step (`tmp/w2f/cost167.py`).
-   Started, no result yet. Old release: worktree `D:/f117-wt/v22`; build it once, then `tmp/regen22.py`, then `tmp/b22.cmd`.
-   Game-step time, hidden: `tmp/stepcost.py [flights] [reps]` (untested). Hitches, visible, ASK FIRST: `hitch1219/hitch6.py`, once per build.
+2. **Very last: performance** against `v2026.12.22`. Game steps DONE (`docs/frame-benchmark.md`, end; `tmp/stepcost2.py`): the new fixes add 0.08 to 0.52 ms
+   a step; D167 made cheaper with the same answers (gate `perf1`). Left: hitches at 4K/60, visible, ASK FIRST: `hitch1219/hitch8.py old new`
+   (old build in `D:/f117-wt/v22`; try it hidden once), then the final report with the four questions (R128).
 Each fix group: regenerate, build, staged checks, gate, docs, push, CI, ONTests. Traps: one hook per address; a fix inside a matched routine needs `fix_inside` (`tests/test_fix_guards.py`);
 a staged test starts at the routine's entry; Remastered repeats some game rules itself (`rerun.c`, `hud_state.c`), so check a drawing fix there too; a flight that changes is never "just drift"
 until `tmp/rep/step.py` (one frame at a time, fix on, from the unchanged flight) shows what the fix changed. Recordings in `tools/routes` carry no fixes: pass the list, and rebuild the replay library first (`tmp/rep/mon.cmd`, full path): an old one ignored SA-14 once.
