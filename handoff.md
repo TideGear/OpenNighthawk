@@ -14,16 +14,18 @@ Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it
 
 **21-22 Dec, released, details in `docs/owner-issues.md` and `docs/bugs.md`:** R122 clouds (f2a70f92; open for the owner, pictures
 `ONShots/20261221-181237-R122-*`), R121 rear rail highlights (30a83a85), D109 default (bbbf7f33), D6 retired (9d1e0356, `tools/d6_terrain.py`).
-Fresh interpreter baselines for the rerun: `tmp/r122base22/runs`. Lighting remains planned (night-sky roadmap 7e205fe4).
+Lighting remains planned (night-sky roadmap 7e205fe4).
 
-**NEXT TASK, R123 ([fix plan](docs/fix-plan.md), approved).** How each fix works: `docs/bugs.md`, "How wave 1/2/3 is fixed". **Everything approved is built and pushed:** Q21, waves 1 to 3 and the SA-14 step (gates `wave1b`, `wave2`, `wave3b`, `sa14`; flights replayed). The SA-14 step also holds D154 on by default (owner), D34/Q17/D162/D118 corrected in Remastered and R124 (missing far mountains).
-D153 stays on, D179 left alone (owner hears no difference). Sound page: https://claude.ai/artifact/2ZSHxzfWZtAuooCU7LwH4o
-**R125, answered:** the coastline fix matches the game's map in all nine theatres (`docs/coastline-reconstruction.md`, end; scripts `private/coast1223/`). Open and small: a brown line a quarter of an original pixel wide by Suda Bay, and four low views about 1 pixel off, both of unknown cause.
+**NEXT TASK, R123 ([fix plan](docs/fix-plan.md), approved).** How each fix works: `docs/bugs.md`, "How wave 1/2/3 is fixed". **Everything approved is built and pushed:** Q21, waves 1 to 3 and the SA-14 step (gates `wave1b`, `wave2`, `wave3b`, `sa14`; flights replayed). The SA-14 step also holds D154 (on), D34/Q17/D162/D118 corrected in Remastered, and R124.
+D153 stays on. Sound page: https://claude.ai/artifact/2ZSHxzfWZtAuooCU7LwH4o
+**R125, answered:** the coastline fix matches the game's map in all nine theatres (`docs/coastline-reconstruction.md`, end; scripts `private/coast1223/`). Open, small, cause unknown: a very thin brown line by Suda Bay; four low views about 1 pixel off.
 Left to do, in this order:
 1. **The second read is DONE** (23 Dec, 2,600 of 2,600): `docs/gameplay-audit.md`, "Second read". It found D180 to D183: built and pushed (gate `read2`).
    Four questions wait for the owner (R128). `docs/terrain-masking.md` ends in a recommendation: stages 1 and 2 only; build nothing before the owner agrees.
 2. **Very last: performance** (owner): the eight flights, final build against `v2026.12.22`: game-step time, hitches at 4K/60 (ask before visible runs).
    Anything slower gets fixed. Known: D125 and D167 cost about 1 ms a game step (`tmp/w2f/cost167.py`).
+   Started, no result yet. Old release: worktree `D:/f117-wt/v22`; build it once, then `tmp/regen22.py`, then `tmp/b22.cmd`.
+   Game-step time, hidden: `tmp/stepcost.py [flights] [reps]` (untested). Hitches, visible, ASK FIRST: `hitch1219/hitch6.py`, once per build.
 Each fix group: regenerate, build, staged checks, gate, docs, push, CI, ONTests. Traps: one hook per address; a fix inside a matched routine needs `fix_inside` (`tests/test_fix_guards.py`);
 a staged test starts at the routine's entry; Remastered repeats some game rules itself (`rerun.c`, `hud_state.c`), so check a drawing fix there too; a flight that changes is never "just drift"
 until `tmp/rep/step.py` (one frame at a time, fix on, from the unchanged flight) shows what the fix changed. Recordings in `tools/routes` carry no fixes: pass the list, and rebuild the replay library first (`tmp/rep/mon.cmd`, full path): an old one ignored SA-14 once.
