@@ -176,19 +176,27 @@ and Central America were recorded for it. Fixes were off and draw distance was O
 | Remastered | 7,360 | 0.41 | 93.5% | 2.0% |
 | Enhanced | 7,326 | 0.74 | 79.4% | 8.2% |
 | Enhanced, allowing for the original's rounding of the eye | 7,284 | 0.38 | 94.3% | 2.4% |
+| Remastered since 24 December (below) | 7,355 | 0.31 | 96.6% | 2.0% |
 
 So Enhanced is off by the original's rounding and Remastered is not. Remastered's average by theatre: Central Europe 0.44, Central America 0.49,
 Korea 0.25, Kuwait 0.31, Libya 0.35, Middle East 0.56, North Cape 0.63, Persian Gulf 0.29, Vietnam 0.35.
 
 **What did not fit.** Of 7,701 predicted points in a clear part of the picture, 7,360 (96%) found a shoreline beside them in Remastered. The other 341 are not in the averages.
 The points more than 2 pixels off sit where several shorelines run close together near the horizon or a lake covers the coast; Enhanced is off by the
-same amount there. Four low views are about 1 pixel off over the whole line (Middle East 1, North Cape 1 and 2, Kuwait 0) and Kuwait 1 about 0.7. The cause is not known.
-It is not this correction: Enhanced has the same leftover once its rounding is allowed for. The game's 16-bit view directions were tried as the cause and do not explain it.
+same amount there. Four low views are about 1 pixel off over the whole line (Middle East 1, North Cape 1 and 2, Kuwait 0) and Kuwait 1 about 0.7. It was not
+this correction: Enhanced has the same leftover once its rounding is allowed for. The cause was found on 24 December (below), and all five are now right: average 0.0 to 0.3 along the line.
 
 **The brown strip of R125.** The jet was over the dark ground beside Suda Bay (996,672, 787,706). That piece's south edge and the sea's edge are the same
 line on the map (north 786,432). Of Libya's eleven such pieces only this one and one by Sigonella reach the sea, both exactly. With the eye 671 feet up
 (altitude 647) the original rounds it to 640 for the sea and 672 for the dark ground, which opens the brown strip. Six more pictures over the spot confirm
 it: the rounding predicts a strip of 5.3, 1.7 and no original pixels at altitudes 647, 680 and 670, Enhanced drew 5, 1.7 and none, and Remastered drew none
-at 960 by 600. In the R125 picture at 4K Remastered still shows a line about 3 pixels wide (a quarter of an original pixel) where the map has none; its cause is not known.
+at 960 by 600. In the R125 picture at 4K Remastered still showed a line about 4 pixels wide (a third of an original pixel) where the map has none.
+
+**Its cause, found and fixed 24 December.** The game multiplies every piece's own turn by the view direction before it places the corners. "Not turned" is stored as
+32767/32768, and the product is cut to 16 bits, so a corner lands up to 1/32768 of its distance from the piece's middle off. The sea piece's edge is 131,072 units
+from its middle: 4 units off. The dark plate's edge is 4,096 from its middle: an eighth of a unit. That predicts a gap of about 4 pixels at 4K, and 4 to 5 were measured. Remastered now gives an
+unturned level piece the view's own directions, unrounded (`level_piece_matrix` in `remaster_scene.c`; `F117_LEVEL_EXACT=0` turns it off). Brown pixels along that edge:
+1,055 before, 11 single ones now. Original and Enhanced are unchanged.
+The same 72 views were drawn again: no theatre is worse by more than 0.01, and Middle East went from 0.56 to 0.26, North Cape from 0.63 to 0.42.
 
 Scripts and results: `private/coast1223/`; pictures `D:/F117A-Scratch-Files/tmp/coast/`.

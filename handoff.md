@@ -1,6 +1,6 @@
 # Handoff
 
-## Current state, 24 December 2026, 02:15 (read first)
+## Current state, 24 December 2026, 03:05 (read first)
 
 **Limit this file to 10,000 characters** (`py tools/progress.py --title` warns). This section is the only current one: replace it, do not
 stack another above it.
@@ -18,8 +18,8 @@ Left to do, in this order:
    Tools in `D:/F117A-Scratch-Files/tmp/r131/`: copy `build/f117a.exe` to `exe/`, then `ring.sh NAME EL DIST CHUTE,GEAR,BAY` (gear 3 = down), `zr.py` (sheet), `vw.sh` (view keys).
 2. **Fix group DONE**, gated (`private/step6/d190.txt`).
 4. **Terrain masking, stages 1 and 2 DONE:** numbers and recommendation at the end of `docs/terrain-masking.md`. Stages 3 and 4 need the owner's yes.
-5. **R125**, the thin brown line by Suda Bay: cause found (the sea piece's rounded direction, 4 units at its far corner). Fix = `level_piece_matrix` in `remaster_scene.c` (copy `D:/F117A-Scratch-Files/tmp/scene-r125.c`), needs pictures and a gate.
-6. **Performance, last:** game steps done (`docs/frame-benchmark.md`, end). Left: one short visible repeat of `airair`, long1, secret (`hitch1219/hitch8.py`): ASK right before. Then the final report; ask before any release.
+5. **R125 DONE**: level ground pieces are placed unrounded; gate `r125` passed 03:00, new picture baselines `baseline-farair-r125`, `baseline-r125`.
+6. **Performance, last:** game steps done (`docs/frame-benchmark.md`, end). Visible repeat started 03:05 (owner allowed the screen while away): `hitch1219/runs-1224/result.txt`. Then the final report; ask before any release.
 Before/after in replays: `--fix none` replays with the log's own fixes, `--replay-fixes cli` with all. Left alone: questions 7, 12, D171, D179, weapon ratings, Mainstay range. Fix plan: `docs/fix-plan.md`.
 Sound page: https://claude.ai/artifact/2ZSHxzfWZtAuooCU7LwH4o
 Each fix group: regenerate, build, staged checks, gate, docs, push, CI, ONTests. Traps: one hook per address; a fix inside a matched routine needs `fix_inside` (`tests/test_fix_guards.py`);

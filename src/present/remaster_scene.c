@@ -669,6 +669,22 @@ static void complete_parts(const scene_mesh *mesh, scene_pose *p, const uint8_t 
     for (unsigned k = (unsigned)set; k < p->nparts; k++) build_part(mesh, p, k);
 }
 
+/* R125: the ground is made of level pieces of very different sizes. The game multiplies an unturned piece's own turn (1 is stored as 32767/32768) by the view and drops
+ * the rest, so a corner lands up to 1/32768 of its distance from the piece's middle off: 4 of the finest units for the sea's 131,072, next to nothing for a small plate.
+ * Beside a plate that shares its edge that is a thin line of the ground below. An unturned level piece has the view's own directions, so it takes those, unrounded.
+ * F117_LEVEL_EXACT=0 turns it off. */
+static const int16_t *level_piece_matrix(const scene_mesh *mesh, const int16_t *matrix, const int16_t *camera)
+{
+    static int on = -1;
+    if (on < 0) { const char *e = getenv("F117_LEVEL_EXACT"); on = !(e && atoi(e) == 0); }
+    if (!on || mesh->nvertices < 3) return matrix;
+    for (unsigned k = 1; k < mesh->nvertices; k++)
+        if (mesh->vertex[k].xyz[1] != mesh->vertex[0].xyz[1]) return matrix;
+    for (int k = 0; k < 9; k++)
+        if (abs(matrix[k] - camera[k]) > 1) return matrix;     /* turned, or a view from another moment */
+    return camera;
+}
+
 int remaster_scene_add_at(remaster_scene *s, const uint8_t *dsp, const uint8_t *bank, uint16_t model, const int16_t position[3], int16_t eye_height, remaster_frame *f)
 {
     int16_t camera[9];
@@ -685,7 +701,7 @@ int remaster_scene_add_at(remaster_scene *s, const uint8_t *dsp, const uint8_t *
     complete_parts(mesh, &s->pose, dsp);
     const uint32_t (*offsets)[3] = NULL;
     if (s->pose.nparts == 1 && !(mesh->raw_vertices & 0x8000) && mesh->nvertices <= CACHED_VERTICES) {
-        const int16_t *matrix = s->pose.part[0].matrix;
+        const int16_t *matrix = level_piece_matrix(mesh, s->pose.part[0].matrix, camera);
         if (!entry->offsets_valid || memcmp(entry->offset_matrix, matrix, sizeof entry->offset_matrix)) {
             for (unsigned k = 0; k < mesh->nvertices; k++)
                 for (int axis = 0; axis < 3; axis++)

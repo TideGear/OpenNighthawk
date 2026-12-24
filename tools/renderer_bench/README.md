@@ -49,3 +49,14 @@ same private replay and INI. Verify SHA-256 before installing the files.
 Worker-stage diagnostics: set `F117_WORKER_TIMING` to an output CSV path. The presentation worker writes one row per job, with `frame`, `got`, `composed`, `gpu_begin_ns`, `picture_ns`, `compose_ns`, `total_ns`, `gpu_wait_ns` (how long the compose call blocked on the GPU fence) and `gpu_span_ns` (from the scene's submission to that fence; it overlaps the picture layer). The stages measure CPU elapsed time around GPU begin/submission, `drawlive_render`, and `remaster_apply_ex`. Their sum is `total_ns`; the semaphore wait and CSV write are excluded. `got` and `composed` identify jobs that produced and composed a picture. The file is buffered and closes when the worker exits.
 
 These are elapsed times on the worker thread, including waits inside each call. They are not CPU execution time or GPU timestamp measurements: GPU work can overlap picture drawing, and composition can wait for it. Keep diagnostic runs separate from acceptance timing runs, since CSV output adds work. Leave the variable unset for normal play and performance acceptance. Compare picture checksums and the final machine hash with diagnostics enabled before accepting an instrumentation change.
+
+## R125 references, 24 December 2026
+
+Remastered places level ground pieces unrounded (`F117_LEVEL_EXACT`), so ground edges move by a fraction of a pixel in every picture:
+in 24 pictures of 1280x600 at most 340 of 768,000 pixels changed. The gate uses `baseline-farair-r125` and `baseline-r125`. With
+`F117_LEVEL_EXACT=0` the same build matched all six r108 files.
+
+```text
+eb77ecc17700e732db2bc110ae60cb0e5e96e985ee66e193078efd4e56656960  far and maximum, both folders
+d3a68319a8d65090eadfcc04ef3b1a4ece3c5ec25be03ba2bdc1ce2eef693708  near, both folders
+```
