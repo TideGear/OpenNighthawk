@@ -5434,7 +5434,9 @@ int main(int argc, char **argv)
         if (g_replay == 2) {
             present_capture(&H.m, &H.frame);
             hud_overlay_note_palette(H.frame.dac);
-            flight_clear = g_hook_flight && present_graphics_cleared(&H.frame);
+            /* Not only while VGAME runs: only a flight makes a finer picture, and the last one can be finished a moment after
+             * the debriefing program has been loaded (R127: one picture of the old view in the black after a crash). */
+            flight_clear = present_graphics_cleared(&H.frame);
             if (g_pwx.thread) {
                 /* The machine as it stands now: the next plan and its palette come from this, not from the
                  * frame shown below, which carries the previous plan's picture and palette (handing that on

@@ -1,6 +1,6 @@
 # Terrain masking: a plan for an optional feature
 
-**Status: a proposal. Not approved and not started.** Drawn up for the owner on 21 December 2026 and kept only in that session's log until
+**Status: a proposal. Not approved and not started. [Recommendation](#recommendation-after-the-second-read): yes, but only up to the dry run at first.** Drawn up for the owner on 21 December 2026 and kept only in that session's log until
 23 December, when the owner asked for it. It is a new realism feature, not a bug fix, so it would be off by default with its own setting.
 The same evening the owner said they are interested in possibly building it, and asked for it to be kept in mind during the second read: see the last section.
 
@@ -100,3 +100,41 @@ Every routine that touches detection, radar, sight, missiles, target locks, came
 
 | Routine | What it does | Should a mountain block it? | Where a check would go, and its cost | What else it would affect |
 |---|---|---|---|---|
+| `528D`, `5046` ground radars with `5582` (signal strength) | Each radar site gets a turn and works out how strongly it sees the jet | Yes. This is the main place | After range and strength have passed, before the alarm: one line per site turn, so usually well under one line a frame | Alarm, launches, the warning ring, scoring for staying unseen |
+| `63F2`, `6559` enemy aircraft | Radar and eyesight of each enemy aircraft | Yes. High fighters see over ridges | Where a new contact is accepted, and again for a kept one: one line per hunting aircraft, every few frames | Fighters would lose you behind a ridge and fly to your last known place (state 8 to search) |
+| `56BB` alarm | Tells every site and aircraft in the area | No. It is a radio message | None | - |
+| `5737` SA-14 troops, `66F8` aircraft called up | Launch decision near a site; which aircraft take off | SA-14: yes, by eye. Call-up: no | One line per launch attempt, rare | Fewer SA-14 launches in hills |
+| `683E` missiles in flight, `7243` seeker | Launcher's hold on you beyond 8 km (`71C8`); what an infrared seeker sees | Yes, both | One line per flying missile every 2 to 4 frames. The missile already meets mountains itself (D167) | Chaff and flare choice are made in the same routine; a missile that loses you flies straight, as now |
+| `7663`, `BA2B` weapon release | Checks and takes the player's lock | Follows the lock | None of its own | - |
+| `983E` the player's target selection | Chooses and keeps the ground or air target | Yes, if the rule is to hold for both sides | One line a frame for the kept target, plus one for each candidate when a new one is chosen | Target camera goes blank with the lock; the automatic switch to a near aircraft |
+| `9EFA` lock boxes, recon photo | Shows and accepts a lock (`A313`, `AABD`) and a photo (`A646`) | Yes | Uses the answer from `983E`; the photo needs one line when the shutter is pressed | Recon missions in hills may need a different run-in |
+| `9FB6`, `A062`, `4777` cannon | Hits are judged by distance only, and rounds do not meet mountains | Yes, but rarely matters at gun range | One line per burst that would hit | Also true of enemy guns |
+| `8A90` F3 map | Draws sites, aircraft and missiles from the mission data | No. The map is intelligence, not sight | None | Its radar rings would stay the plain "no hills" range, as on the briefing map (START `183A`) |
+| `2F9D`, `BCEF` cameras | Outside views; the target camera puts its own eye close to the target | No | None | The target camera already shows a target that a mountain hides, so blanking has to come from the lock |
+| `78FD`, `1007` point test | "Is this point inside something solid?" One object of one map cell, 0.4 to 0.8 ms | - | Too slow and too narrow for lines of sight: it looks at the nearest solid object only and skips entry 0. A height map is needed (stage 1) | - |
+| Radio beacons, landing aids | Bearing and messages | No. Radio | None | - |
+| Drawing: `120A:02B2`, `D9FE`, `E3BF` | Decide what is drawn and how far | No. Drawing order hides things already | None | - |
+
+All 2,600 routines have been read. The small programs and the sound drivers had nothing to add.
+
+## Recommendation after the second read
+
+**Yes, it can be done well, but build only stages 1 and 2 first:** the height map, and a dry run that changes nothing. They answer the one question the code cannot:
+how often a mountain really stands in the way. If the answer is "hardly ever", stop there.
+
+What the read settled:
+
+- **There are few places to change.** Six decisions need a line of sight: ground radars (`5046`), enemy aircraft by radar and by eye (`63F2`, `6559`), SA-14 troops (`5737`),
+  a missile's launcher (`71C8`), its infrared seeker (`7243`) and your own target choice (`983E`). Everything else follows from those.
+- **It should cost little time.** Each of them works on one object at a time, so a normal frame needs a handful of lines, not hundreds. The game's own point test is too slow for that
+  (0.4 to 0.8 ms a point), which is why the height map comes first. The cost with the map is an expectation, to be measured in stage 2.
+- **Losing you already works.** The game knows what to do when a fighter or a launcher loses you: the fighter searches your last known place, the missile flies straight on. No new behaviour has to be invented.
+- **Missiles already hit mountains** (D167), so only their sight is missing.
+
+What the read added to the plan:
+
+1. **Your own lock has to be blocked as well,** or the feature only helps you. Blanking the target camera then comes from the lock, not from the camera.
+2. **Laser bombs need care.** Low behind a ridge you would lose the lock you are guiding with. That is realistic, but it makes some low attacks harder.
+3. **The F3 map and the briefing map keep their radar rings.** They show the range without hills, as a printed map would.
+4. **Cannon rounds fly through mountains,** yours and the enemy's. That is a separate small matter and need not be part of this.
+5. **The old grid stays in the first trial.** Treating its 0 and 4 squares as ordinary land is a second step, to be decided with the dry run's numbers.

@@ -151,6 +151,10 @@ in the entry. Smaller findings that never got a number are in the plan's [Left a
 | [D177](#d175-to-d177-weapon-data-that-differs-from-the-manual) | Data differs from the manual | VGAME, START | The SA-12's ranges and radar quality, the SA-N-4's and SA-N-7's kinds of radar, and two aircraft without the radar the manual gives them | `--fix D177`, `--fix D177R` (the aircraft) |
 | [D178](#d178-enemy-cannon-rounds-go-the-wrong-way-up-or-down) | Confirmed | VGAME | Enemy cannon rounds go up when the fighter dives at you, and down when it climbs | `--fix D178` |
 | [D179](#d179-held-mt-32-chords-are-never-ended) | Confirmed | RSOUND | A held MT-32 chord followed by another chord is never ended | left alone: only heard in the landing music, where it works like a sustain pedal |
+| [D180](#d180-some-infrared-missiles-light-the-radar-lamp) | Confirmed (staged) | VGAME | First-generation infrared missiles light the RAD lamp as well as the IR one | planned: second read |
+| [D181](#d181-a-target-exactly-north-gets-no-guidance) | Confirmed (staged) | VGAME | A guided weapon whose target lies exactly due north of it flies straight on | planned: second read |
+| [D182](#d182-the-g-readout-shows-eighths-as-tenths) | Confirmed | VGAME | The G readout's last digit counts eighths: 2.88 G is shown as 2.7 | planned: second read |
+| [D183](#d183-a-supply-beacon-recolours-the-detection-ring) | Confirmed (staged) | VGAME | Near a supply-drop beacon the detection ring turns green, whatever saw you | planned: second read |
 | [SA-14](#sa-14-infantry-missiles-never-fire) | Confirmed (staged) | VGAME | Enemy troops never fire their SA-14 missiles at you: nothing calls the finished routine | `--fix SA14` |
 | [Q7](#q7-zoomed-view-distance-uses-the-view-limit) | Confirmed (staged) | VGAME | Zoomed views use the frustum limit instead of object distance for detail and far clipping | `--fix Q7` |
 | [Q11](#q11-retired-far-model-positions-wrap-into-the-nearby-scene) | Retired (1 Nov 2026) | VGAME | Model range checks keep the low word of 32-bit offsets. Our fix used a wrong constant and hid every other aircraft and missile. Only the parachute shows the fault, and D162 will repair that | left alone |
@@ -1380,6 +1384,9 @@ negative after about 32 to 36 minutes and stays so for another 36.
 - **Evidence.** Staged in `strike`: 39 feet above the sea at the stern, 128 feet one frame later, no contact, and it flew on. Script: `gameplay1222/hull.py`.
 - **The ship is not solid either (23 Dec).** With only the lift removed, the jet flew through the ship. The game's contact check found nothing at any of 1,020 places in and around the hull, from 10 to 125 feet: its models carry no solid flag. The owner approved a crash, so the fix gives the hull its shape.
 - **The shape.** Eight theatres have a carrier (all but Central Europe), and all draw the same ship; Korea, Kuwait, the Middle East and the Persian Gulf have it turned round. What the ship covers both ways, in map cells of 15.6 m from its centre: 4.5 to each side and 26 fore and aft below 112 feet, 7.5 and 30 for the deck's edge above that. The game's landing rectangle is larger (8 by 30, or 12 by 38 in realistic flight), so it could not be used: the jet would have crashed beside the ship.
+- **Landings are not affected (23 Dec).** 256 staged approaches in two theatres, both directions, both flight models, each from a fresh start with the fix on and off. All 150 that reached the ship at
+  deck height (128 feet) or higher and came down on it are the same, step for step. 90 arrived lower. The original lifted 88 of them aboard; now 74 hit the ship and 14 end
+  in the sea. The other two went into the sea either way. Script: `private/deck1223/land.py`.
 
 ### D174. A destroyed launcher goes on guiding
 
@@ -1415,7 +1422,7 @@ They are left as they are: they differ both ways, so nothing points to a slip.
 
 **The new radars look forward only.** An aircraft radar sees 69 degrees to each side of the nose (`6452`-`6484`) unless its flag 2 is set, as only the IL-76's is. `check_wave1` flies each aircraft one step with the game's own movement code and puts the jet all round it: seen within the cone about the direction of flight, never outside it. Neither aircraft carries a missile, like the mission's target aircraft in all nine theatres, so they can only raise the alarm.
 
-D110 to D179 come from the [detection audit](detection-audit.md) and the [gameplay audit](gameplay-audit.md). The first also lists suspected bugs, cleared leads and what is
+D110 to D183 come from the [detection audit](detection-audit.md) and the [gameplay audit](gameplay-audit.md). The first also lists suspected bugs, cleared leads and what is
 still unchecked. The second compares every one with the [Mac code](gameplay-audit.md#mac-232-comparison). Everything approved is built: Q21 (D144), waves 1 to 3 and SA-14, below. What was left alone, and why, is in the [fix plan](fix-plan.md#left-alone).
 
 ### D178. Enemy cannon rounds go the wrong way up or down
@@ -1448,6 +1455,30 @@ still unchecked. The second compares every one with the [Mac code](gameplay-audi
 - **Evidence.** The landing music (tune 39) has this chord 6.5 seconds into each round: E, G, E, G for 80 ticks, held, then a chord of six. In the recorded MIDI three of its notes ring for 5.5 seconds, until the tune plays them again. It is the same with D153 on and off. Found on 23 December, while checking D153 for the owner.
 - **Disposition.** Closed: left as it is (owner, 23 December 2026, who hears no difference between the versions). No key hangs for good, because the tune plays the notes again. Ending them would make the tune drier still.
 
+### D180. Some infrared missiles light the radar lamp
+
+- **What happens.** `6A77` lights the RAD lamp unless the missile's seeker kind is 0. First-generation infrared missiles are kind -1 (SA-N-5, AA-2, and the infrared AA-6, AA-7 and AA-9), so they light RAD and IR together. The F3 map (`8D45`) does treat -1 as infrared.
+- **Evidence.** Each type was put behind the jet in the running game: those five lit both lamps, the kind 0 missiles only IR, the radar missiles only RAD. The manual calls the lamps the only indication of what kind of missile is coming, and the wrong one invites chaff instead of flares.
+- **Planned fix.** Infrared means kind 0 or below. Found in the [second read](gameplay-audit.md#second-read).
+
+### D181. A target exactly north gets no guidance
+
+- **What happens.** `6AAD` takes a bearing of 0 to mean "no target". Bearing 0 is also due north, so a weapon in the same map column as its target, south of it, is not steered. Your guided weapons and missiles coming at you are both affected. The next test (`6AB6`) already asks whether there is a target.
+- **Evidence.** A Maverick released 700 cells due south of its target passed over it at 8,000 feet; the same shot from one cell to the side hit.
+- **Planned fix.** Leave the bearing test out.
+
+### D182. The G readout shows eighths as tenths
+
+- **What happens.** The load factor is kept in sixteenths. `25FC`-`2606` halves the remainder and prints it after the point, so the digit runs from 0 to 7. The minus sign is also lost between 0 and -1 G.
+- **Evidence.** In recorded flights 15/16 G shows as "0.7G", 46/16 (2.88) as "2.7G" and 62/16 (3.88) as "3.7G"; 8 and 9 never appear.
+- **Planned fix.** Print real tenths. Only the text changes.
+
+### D183. A supply beacon recolours the detection ring
+
+- **What happens.** The ring and label around whoever detected you take their colour from `[98A2]`, set once per detection. While the "Radio Beacon" label is shown, `B019` stores its own green there in every picture.
+- **Evidence.** In the supply mission a detection's colour 2Ah became 0Ah in 5 of 5 pictures within range of the beacon, and stayed 2Ah out of range.
+- **Planned fix.** Put the detection's colour back after the beacon's label.
+
 ### SA-14. Infantry missiles never fire
 
 - **What happens.** VGAME `5737` launches a shoulder-fired SA-14 at you over enemy troops, at most one try every 16 seconds. Nothing calls it, in this or
@@ -1461,11 +1492,26 @@ still unchecked. The second compares every one with the [Mac code](gameplay-audi
   no friendly or neutral airfield lies in one (the nearest is 25 km off, a secret airstrip in Libya 12 km). START keeps each with a chance of 0 (Green), 20, 40 or 60 percent (Elite).
 - **Fixed on 23 December 2026** with `--fix SA14`, on by default (owner). `4382`, in the frame routine's once-a-second part, now calls `5737`, which keeps
   to its own rules: every 16th second, a marked square, a free missile slot, and only by day: the routine asks the
-  game's own darkness flag `[98A4]`. The missile lives about 18 seconds, flies about 7 km and does not explode in its last 4 seconds.
+  game's own darkness flag `[98A4]`. The missile lives about 18 seconds at about 0.7 km a second (measured 23 Dec; an earlier note said 7 km in all)
+  and does not explode in its last 4, so it reaches about 10 km, or up to 14 km towards a jet that is coming closer.
 - **In flight, with every square marked and daylight forced.** Every fix on, `airair_type7`: 53 launches on Veteran and Elite gave 7 hits, 21 on
   Regular gave none. With only D112 and SA14 on, six flights: 580 launches, 16 hits (Regular 3, Veteran 6, Elite 7), none from further than 16 km.
-  Launched 4 to 8 km straight ahead it hit 8 of 8 times; with one flare dropped at 1 to 3 km, 0 of 12. Without D112 it never hits from ahead (0 of 191 in
+  Launched 4 to 8 km straight ahead it hit 8 of 8 times; with one flare dropped at 1 to 3 km, 0 of 12. The next point repeats this over a really marked square. Without D112 it never hits from ahead (0 of 191 in
   flight, 0 of 10 placed ahead), because the original lets it see the jet from behind only. The ten recorded flights cross no really marked square.
+- **Over a really marked square (23 Dec, second test).** Persian Gulf by day, every fix on, Veteran, 380 knots, 400 and 600 feet, damage on. Forty flights, each with its own launch
+  point and flown six ways. In 39 a missile was fired, 8 to 28 km away; the ones that hit had been fired from 9 to 14 km. A later missile never came near in the time watched.
+
+  | What the pilot did | First missile hit |
+  |---|---|
+  | Nothing | 3 of 39 |
+  | Turned only, at 2.5 km | 4 of 39 |
+  | One flare at 1.5, 2.5 or 3.5 km | 0 of 39 each |
+  | Flare and turn at 2.5 km | 0 of 39 |
+
+  So it is a mild threat: most launches are too far away, and a flare at 1.5 to 3.5 km beat all four that would have hit. Turning alone did not help. A missile follows a flare only while
+  the flare is within 22.5 degrees of its nose (`7243`). A training mission switches damage off (bit 10h of `[9B35]`), so a hit there only shows its message.
+- **Withdrawn.** An earlier table here gave 7 of 16 hits without a flare and up to 9 of 14 in a turn. Its flights shared one launch point, so they were one situation repeated.
+  Scripts: `private/deck1223/rnd.py`, `rndsum.py`.
 
 ### How wave 1 is fixed
 

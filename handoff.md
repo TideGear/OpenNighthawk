@@ -20,13 +20,14 @@ Fresh interpreter baselines for the rerun: `tmp/r122base22/runs`. Lighting remai
 D153 stays on, D179 left alone (owner hears no difference). Sound page: https://claude.ai/artifact/2ZSHxzfWZtAuooCU7LwH4o
 **R125, answered:** the coastline fix matches the game's map in all nine theatres (`docs/coastline-reconstruction.md`, end; scripts `private/coast1223/`). Open and small: a brown line a quarter of an original pixel wide by Suda Bay, and four low views about 1 pixel off, both of unknown cause.
 Left to do, in this order:
-1. **The second read** (owner, 23 Dec): every line of all 2,600 routines again, alone, no subagents: `docs/gameplay-audit.md`, "Second read". Fill `docs/terrain-masking.md`, "Notes", on the way (owner interested; build nothing). Leads so far: `tmp/second-read-candidates.txt`.
+1. **The second read is DONE** (23 Dec, 2,600 of 2,600): `docs/gameplay-audit.md`, "Second read". It found D180 to D183: written, being built and tested (`tests/check_wave3.c`, group `second_read`), then one gate.
+   Four questions wait for the owner (R128). `docs/terrain-masking.md` ends in a recommendation: stages 1 and 2 only; build nothing before the owner agrees.
 2. **Very last: performance** (owner): the eight flights, final build against `v2026.12.22`: game-step time, hitches at 4K/60 (ask before visible runs).
    Anything slower gets fixed. Known: D125 and D167 cost about 1 ms a game step (`tmp/w2f/cost167.py`).
 Each fix group: regenerate, build, staged checks, gate, docs, push, CI, ONTests. Traps: one hook per address; a fix inside a matched routine needs `fix_inside` (`tests/test_fix_guards.py`);
 a staged test starts at the routine's entry; Remastered repeats some game rules itself (`rerun.c`, `hud_state.c`), so check a drawing fix there too; a flight that changes is never "just drift"
 until `tmp/rep/step.py` (one frame at a time, fix on, from the unchanged flight) shows what the fix changed. Recordings in `tools/routes` carry no fixes: pass the list, and rebuild the replay library first (`tmp/rep/mon.cmd`, full path): an old one ignored SA-14 once.
-New IDs go in `tests/test_fix_defaults.py`; next free number D180. Left alone: questions 7, 12, D171, D179, weapon ratings against the p. 139 chart, Mainstay range.
+New IDs go in `tests/test_fix_defaults.py`; next free number D184. Left alone: questions 7, 12, D171, D179, weapon ratings against the p. 139 chart, Mainstay range.
 Records: `docs/detection-audit.md`, `private/detection1222/`.
 `docs/bugs.md` must match `fixes.c`: `tests/test_bug_list.py`.
 

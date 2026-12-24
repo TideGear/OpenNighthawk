@@ -18,7 +18,7 @@ SETUP 29, every sound driver and F117.COM. That gave D161 and D162.
 
 ## Second read
 
-**Asked for by the owner on 23 December. Not started; it follows the bug fixes.** Subagents did the whole first read, so the main reader reads every line
+**Asked for by the owner on 23 December and finished the same day: all 2,600 routines read twice.** Subagents did the whole first read, so the main reader read every line
 again, alone: 2,600 routines, about 113,000 lines of `matched.c` plus the bodies made by macros.
 
 1. Order: VGAME, START, END, then the small programs and the sound drivers. Within a program, by batch: the lists are `routines.tsv` in
@@ -31,6 +31,35 @@ again, alone: 2,600 routines, about 113,000 lines of `matched.c` plus the bodies
    A later session continues at the first row without a date.
 6. For terrain masking (owner, 23 December): note every routine that touches detection, sight, missiles, locks, cameras, terrain height or collision in
    [terrain-masking.md](terrain-masking.md#notes-from-the-second-read). Notes only; nothing is built without the owner's approval.
+
+### What it has found so far
+
+Four clear faults the first read missed: [D180](bugs.md#d180-some-infrared-missiles-light-the-radar-lamp), [D181](bugs.md#d181-a-target-exactly-north-gets-no-guidance),
+[D182](bugs.md#d182-the-g-readout-shows-eighths-as-tenths) and [D183](bugs.md#d183-a-supply-beacon-recolours-the-detection-ring). Four questions for the owner (R128 in [owner-issues.md](owner-issues.md)):
+
+1. **Bombs and the alarm** (VGAME `7584`). A bomb that destroys a target raises the alarm at the jet's position on Green and Regular only: 6 of 6. On Veteran and
+   Elite 1 of 6, and that one came from the radar site itself. A missile hit raises it on every level. It looks the wrong way round, but may be meant.
+2. **The landing picture's sky** (END `372F`; the first read said clean). END holds three skies, dawn, day and night, and picks day for a 06:00 takeoff and night for an 18:00
+   one. The sky was meant to change with the length of the flight, fully after an hour. It never does: the search for the landing in the event log finds the
+   takeoff, which has the same code and is always the first entry (5 of 5 recorded flights). The sum behind it is wrong as well: with only the search put right, the real program shows
+   a lime green, beige or red, blue and cyan sky.
+3. **"Believed to be under repair"** (START `40F0`; the first read said clean). Up to two radars a mission carry this note, and one marked radar in three really is off. That one
+   loses its radar data, so its note is never shown: the note is only ever seen on radars that work. About 25 missions were generated to check.
+4. **Shaking of a damaged jet** (VGAME `22C6`-`22D6`). The term for low-level turbulence goes negative above 500 feet and cancels the shaking that damage causes. On the easiest landing setting a
+   damaged jet shakes at every height; on the others up to about 800 feet and not at all above (tested at 300, 2,000 and 8,000 feet).
+
+Too small to matter: the closing remarks for a General and after 99 missions print the last one to four lines of one text; the radars put under repair never include the last one in the list;
+END's debriefing page and START's page memory are each allocated twice; the climb of an aircraft leaving the runway goes by pictures, not seconds.
+Disproved: an overflow of the radar signature above 24,576 feet (`450A`), an overrun of the target mode's ring `[E32A]`, a wreck marker in the target camera's picture of an aircraft (`C18F`).
+Descriptions the first read got wrong are noted in the `second_verdict` column.
+
+The small programs and the sound drivers gave two more slips, neither of which can be heard in this build:
+
+- **AdLib tune 3, sixth voice** (ASOUND.117 `01B6:0C2E`, data `15AA`). Its balance slide runs below 0 and then reads outside the balance table, so the sound jumps from side to side.
+  It needs a sound card with two chips (Sound Blaster Pro, Pro Audio Spectrum); this build always presents a plain AdLib. Read and worked out from the data, not heard.
+- **AdLib logo** (ASOUND.LOG `0901`). It looks at the first vibrato slot where the second is meant, the same slip as Q15. None of the logo's four instruments uses vibrato, so it never runs.
+
+The MT-32 logo driver has the weakness behind D153 and D179 too, but the logo tune has no chords.
 
 ## How often
 
