@@ -2203,8 +2203,44 @@ static void add_gap(strip_gaps *g, double lo, double hi)
     if (hi > lo && g->n < (int)(sizeof g->at / sizeof g->at[0])) { g->at[g->n][0] = lo; g->at[g->n][1] = hi; g->n++; }
 }
 
+/* The face lies in the plane of q, another face of its model; with `inside` set it must also lie within q. The corners are rounded, so q's size decides how near is near. */
+static int in_plane_of(const remaster_prim *q, const remaster_prim *face, int inside)
+{
+    double n[3] = { 0, 0, 0 }, size = 0.0;
+    const remaster_v3 *o = &q->v[0];
+    for (int v = 1; v + 1 < q->n; v++) {
+        const remaster_v3 *a = &q->v[v], *b = &q->v[v + 1];
+        const double x1 = (double)a->x - o->x, y1 = (double)a->y - o->y, z1 = (double)a->z - o->z, x2 = (double)b->x - o->x, y2 = (double)b->y - o->y, z2 = (double)b->z - o->z;
+        n[0] += y1 * z2 - z1 * y2; n[1] += z1 * x2 - x1 * z2; n[2] += x1 * y2 - y1 * x2;
+        size = fmax(size, sqrt(x1 * x1 + y1 * y1 + z1 * z1));
+    }
+    const double area = sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]), slack = size * 0.01;
+    if (area <= 0.0) return 0;
+    for (int c = 0; c < face->n; c++) {
+        const remaster_v3 *p = &face->v[c];
+        if (fabs(n[0] * ((double)p->x - o->x) + n[1] * ((double)p->y - o->y) + n[2] * ((double)p->z - o->z)) > slack * area) return 0;
+        for (int v = 0; v < q->n && inside; v++) {
+            const remaster_v3 *a = &q->v[v], *b = &q->v[v + 1 < q->n ? v + 1 : 0];
+            const double ex = (double)b->x - a->x, ey = (double)b->y - a->y, ez = (double)b->z - a->z, px = (double)p->x - a->x, py = (double)p->y - a->y, pz = (double)p->z - a->z;
+            if (n[0] * (ey * pz - ez * py) + n[1] * (ez * px - ex * pz) + n[2] * (ex * py - ey * px) < -slack * area * sqrt(ex * ex + ey * ey + ez * ez)) return 0;
+        }
+    }
+    return 1;
+}
+
+/* The face is painted over completely: a later one in the same plane reaches past all its corners, as the right wing does over its aileron without D191. The one on top has the strip. */
+static int painted_over(const remaster_frame *f, size_t end, size_t self, const remaster_prim *face)
+{
+    for (size_t k = self + 1; k < end; k++) {
+        const remaster_prim *q = &f->prim[k];
+        unsigned idx = 0;
+        if (q->plate && q->kind == SCENE_POLYGON && q->n >= 3 && q->model == face->model && word_style(q->colour_word, q->darken, &idx) < 1 && in_plane_of(q, face, 1)) return 1;
+    }
+    return 0;
+}
+
 /* Where the face (measured in m, its corners `along` the strip) only closes something solid, as the belly's sheet does under the sides: a face that is no plate, or a
- * plate wide enough to be seen (the wing beside its narrow rear edge), goes on from the strip, above or below it, and the plate stands out from it towards the camera by less than two game pixels. A strip there would be a dark band round the body. */
+ * plate in the same plane that is wide enough to be seen (the wing beside its narrow rear edge), goes on from the strip, above or below it, and the plate stands out from it towards the camera by less than two game pixels. A strip there would be a dark band round the body. */
 static void solid_gaps(const remaster_frame *f, size_t first, size_t end, size_t self, const remaster_prim *face, const flat_face *m, const double *along, strip_gaps *g)
 {
     const double mid = (m->low + m->high) * 0.5, reach = (m->high - m->low) * 0.5 + 0.3;
@@ -2228,7 +2264,7 @@ static void solid_gaps(const remaster_frame *f, size_t first, size_t end, size_t
                 const remaster_prim *q = &f->prim[k];
                 unsigned idx = 0; double part[2];
                 if (k == self || q->kind != SCENE_POLYGON || q->n < 3 || word_style(q->colour_word, q->darken, &idx) >= 1) continue;
-                if (q->plate && (!measure_face(q, &other) || other.high - other.low < 1.0)) continue;
+                if (q->plate && (!measure_face(q, &other) || other.high - other.low < 1.0 || !in_plane_of(q, face, 0))) continue;
                 if (!line_covered_by(q, ax, ay, z0 * back, m->ux * length, m->uy * length, (z1 - z0) * back, part)) continue;
                 const double p0 = along[v] + part[0] * length, p1 = along[v] + part[1] * length;
                 add_gap(g, p0 < p1 ? p0 : p1, p0 < p1 ? p1 : p0);
@@ -2237,22 +2273,26 @@ static void solid_gaps(const remaster_frame *f, size_t first, size_t end, size_t
     }
 }
 
-/* how wide the face would be at s if it were seen square on, in game pixels (its reach towards the camera) */
-static double width_at(const remaster_prim *face, const double *along, double s)
+/* how wide the face would be at s if it were seen square on, in game pixels: its reach towards the camera and, for a narrow face that is not edge on (the brace beside a wheel), its width on the screen */
+static double width_at(const remaster_prim *face, const flat_face *m, const double *along, double s)
 {
-    double low = 1e9, high = 0.0;                                  /* 1/z of the face's two sides at s */
+    double left = 1e9, right = -1e9, low = 1e9, high = 0.0;                                  /* 1/z of the face's two sides at s */
     for (int v = 0; v < face->n; v++) {
         const int w = v + 1 < face->n ? v + 1 : 0;
         const double z0 = 1.0 / face->v[v].z, z1 = 1.0 / face->v[w].z, a = along[v] < along[w] ? along[v] : along[w], b = along[v] < along[w] ? along[w] : along[v];
         if (s < a - 1e-6 || s > b + 1e-6) continue;
         const double e0 = b - a < 1e-6 ? z0 : z0 + (z1 - z0) * (s - along[v]) / (along[w] - along[v]), e1 = b - a < 1e-6 ? z1 : e0;
+        const double c0 = (m->y[v] - m->y[m->a]) * m->ux - (m->x[v] - m->x[m->a]) * m->uy, c1 = (m->y[w] - m->y[m->a]) * m->ux - (m->x[w] - m->x[m->a]) * m->uy;
+        const double d0 = b - a < 1e-6 ? c0 : c0 + (c1 - c0) * (s - along[v]) / (along[w] - along[v]), d1 = b - a < 1e-6 ? c1 : d0;
+        left = fmin(left, fmin(d0, d1)); right = fmax(right, fmax(d0, d1));
         if (e0 < low) low = e0;
         if (e1 < low) low = e1;
         if (e0 > high) high = e0;
         if (e1 > high) high = e1;
     }
     if (high <= 0.0) return 0.0;
-    return (high - low) / high * 256.0;
+    const double reach = (high - low) / high * 256.0, across = right - left;
+    return sqrt(reach * reach + across * across);
 }
 
 static void keep_thin_faces(remaster_frame *f, size_t first)
@@ -2273,7 +2313,7 @@ static void keep_thin_faces(remaster_frame *f, size_t first)
         double thick = m.high - m.low < 1.0 ? 1.0 : 2.0 - (m.high - m.low);
         if (m.length < 2.0) thick *= (m.length - 0.5) / 1.5;
         if (part < 1.0) thick *= part;
-        if (thick < 0.05) continue;
+        if (thick < 0.05 || painted_over(f, end, i, &face)) continue;
         double st = 0.0, sz = 0.0, stt = 0.0, stz = 0.0, along[REMASTER_PRIM_VERTICES];
         for (int v = 0; v < face.n; v++) {
             const double z = 1.0 / face.v[v].z;
@@ -2318,8 +2358,9 @@ static void keep_thin_faces(remaster_frame *f, size_t first)
         double stop[REMASTER_PRIM_VERTICES + 2]; int stops = 0;    /* where its width may change: the corners */
         for (int v = 0; v < face.n; v++) if (along[v] > 1e-3 && along[v] < m.length - 1e-3) stop[stops++] = along[v];
         qsort(stop, (size_t)stops, sizeof stop[0], cmp_double);
-        double full = 0.0;                                         /* the strip narrows where the face itself does, as at the point of the nose; a wheel's leg, evenly narrow, keeps its strip */
-        for (int v = 0; v < face.n; v++) { const double w = width_at(&face, along, along[v]); if (w > full) full = w; }
+        double full = 0.0;                                         /* the strip narrows where the face itself does, as at the point of the nose */
+        for (int v = 0; v < face.n; v++) { const double w = width_at(&face, &m, along, along[v]); if (w > full) full = w; }
+        const double rod = 0.6 * fmin(fmax((0.2 - full / m.length) / 0.1, 0.0), 1.0);      /* but a part that is long and narrow by itself, as a wheel's leg, its brace and its door, keeps more than half its thickness to the end */
         if (full > 3.0) full = 3.0;
         if (full < 1e-6) continue;
         stop[stops++] = m.length;
@@ -2328,7 +2369,7 @@ static void keep_thin_faces(remaster_frame *f, size_t first)
             const double upto = c < gaps.n ? gaps.at[c][0] : m.length;
             for (int t = 0; t < stops && from < upto; t++) {
                 if (stop[t] <= from) continue;
-                const double to = stop[t] < upto ? stop[t] : upto, a0 = width_at(&face, along, from) / full, a1 = width_at(&face, along, to) / full, w0 = thick * (a0 < 1.0 ? a0 : 1.0), w1 = thick * (a1 < 1.0 ? a1 : 1.0);
+                const double to = stop[t] < upto ? stop[t] : upto, a0 = fmin(width_at(&face, &m, along, from) / full, 1.0), a1 = fmin(width_at(&face, &m, along, to) / full, 1.0), w0 = thick * (a0 + (1.0 - a0) * rod), w1 = thick * (a1 + (1.0 - a1) * rod);
                 remaster_prim strip = face;
                 strip.n = 4; strip.owner = (face.owner & ~0x7FFu) | 0x400u | (face.owner & 0x3FFu);      /* a face of its own: the real one is so steep that no depth may be read from both */
                 int bad = to - from < 1e-3 || (w0 < 0.05 && w1 < 0.05) || !remaster_frame_room(f, 1);

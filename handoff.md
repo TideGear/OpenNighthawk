@@ -1,6 +1,6 @@
 # Handoff
 
-## Current state, 24 December 2026, 03:40 (read first)
+## Current state, 24 December 2026, 14:40 (read first)
 
 **Limit this file to 10,000 characters** (`py tools/progress.py --title` warns). This section is the only current one: replace it, do not
 stack another above it.
@@ -11,16 +11,12 @@ Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it
 **Released:** `v2026.12.22` (`f90c7afa`); `v2026.12.20` had 0 hitches at 4K/60 on all eight flights, twice.
 4K/120 never seen on a 120 Hz display ([plan](docs/r101-120-plan.md)).
 
-D184 to D190, R129, R131 and R132 are committed; gate `d190` passed 24 Dec 02:08 (all checks, baselines unchanged).
-The goal is Part 1 (second read, DONE), Part 2 (last: performance), then a final report. The owner's words: `docs/owner-issues.md` (R125, R130 to R132), `docs/bugs.md`.
-Left to do, in this order:
-1. **R132 DONE** (01:33): checked from 24 angles, five heights and distances, view keys, other aircraft. Before/after pictures for the owner: `Desktop/ONShots/2026-12-24_013*` (landing gear, side, hangars, cable).
-   Tools in `D:/F117A-Scratch-Files/tmp/r131/`: copy `build/f117a.exe` to `exe/`, then `ring.sh NAME EL DIST CHUTE,GEAR,BAY` (gear 3 = down), `zr.py` (sheet), `vw.sh` (view keys).
-2. **Fix group DONE**, gated (`private/step6/d190.txt`).
-4. **Terrain masking, stages 1 and 2 DONE:** numbers and recommendation at the end of `docs/terrain-masking.md`. Stages 3 and 4 need the owner's yes.
-5. **R125 DONE**: level ground pieces are placed unrounded; gate `r125` passed 03:00, new picture baselines `baseline-farair-r125`, `baseline-r125`.
-6. **Performance DONE** (24 Dec 03:31): late pictures at 4K/60 60, 9, 47 before, now 0, 0, 1 (`docs/frame-benchmark.md`, end). The final report has been given; ask before any release.
-**Waiting for the owner:** a release? terrain masking stages 3 and 4 as an option, off by default?
+The goal of 24 Dec 01:09 is done and reported: D184 to D190, R125 (gate `r125`), R129, R131, R132, terrain masking stages 1 and 2 (`docs/terrain-masking.md`), performance (`docs/frame-benchmark.md`, end).
+Since then, asked for by the owner (R132 and R133 in `docs/owner-issues.md`), gate `r132b`:
+- **D191**: the jet's right aileron shows. **R132**: gear doors, legs and braces keep their width in Remastered.
+- **Model search** over all 988 shapes: D192 (a destroyed tower's radar stays in the air; Libya, Persian Gulf) and D193 (faces painted in the wrong order; Original and Enhanced only). Neither is fixed: the owner decides.
+Next free numbers: D194, R134. Tools: `D:/F117A-Scratch-Files/tmp/r131/`: `ring.sh NAME EL DIST CHUTE,GEAR,BAY` (the jet from all sides), `mshot.sh` (a picture from any place), `audit.py`, `sev.py`, `order.py` (the model search). `mshot.sh` replays with fixes off unless `FIXARGS` says otherwise.
+**Waiting for the owner:** fix D192? D193? A release? Terrain masking stages 3 and 4 as an option, off by default?
 Before/after in replays: `--fix none` replays with the log's own fixes, `--replay-fixes cli` with all. Left alone: questions 7, 12, D171, D179, weapon ratings, Mainstay range. Fix plan: `docs/fix-plan.md`.
 Sound page: https://claude.ai/artifact/2ZSHxzfWZtAuooCU7LwH4o
 Each fix group: regenerate, build, staged checks, gate, docs, push, CI, ONTests. Traps: one hook per address; a fix inside a matched routine needs `fix_inside` (`tests/test_fix_guards.py`);
@@ -71,7 +67,7 @@ Scoring decisions with dates are in [docs/progress.md](docs/progress.md); this i
   Keep all original graphics; no vector replacements.
 - **Phase 3 features are off or inert unless asked for:** `--crt`, `--subtitles`, `--sound`, `--remap`, `pad-*`, `--watch` and the
   settings menu (Ctrl+Alt+S) change nothing in the game's logic.
-- **Normal play:** 15 Hz / 60 MIPS, all 114 normal-play fixes on. `--fix QUIZ` adds the opt-in. Parity uses `--fix none`.
+- **Normal play:** 15 Hz / 60 MIPS, all 115 normal-play fixes on. `--fix QUIZ` adds the opt-in. Parity uses `--fix none`.
 - **Keep checks intact.** Parallelise independent work. Batch 30–50 routines per gate and keep proof agents out during gates.
 - **No screen takeover, no sound:** emulators run headless, silent and hidden; ask before anything visible.
 - **Fixes to accepted bodies are re-proved and gated before they are committed as accepted.**

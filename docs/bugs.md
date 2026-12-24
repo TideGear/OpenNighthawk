@@ -9,7 +9,7 @@ recompiled code is the original's machine code translated instruction for
 instruction, so it does what the original did, defects included. That is
 what 1:1 parity means. Fixes are switchable patches layered on top (see
 [How a fix attaches](#how-a-fix-attaches)). The app's normal play enables all
-114 fixes (115 registered including the `QUIZ` option, Q11 and D6 retired), including the D1REAL timing and D1PROX
+115 fixes (116 registered including the `QUIZ` option, Q11 and D6 retired), including the D1REAL timing and D1PROX
 balance choices (owner's decision, 17 October 2026). In the app,
 `--fixes original` turns them all off and `--fixes recommended` restores the
 set; `--fix none` clears it and a following `--fix ID` selects a subset;
@@ -162,6 +162,9 @@ in the entry. Smaller findings that never got a number are in the plan's [Left a
 | [D188](#d188-spelling-mistakes-in-the-games-texts) | Confirmed | START, END | Eleven misspelled words and three doubled ones in the briefings, a help line and the debriefing | `--fix D188` |
 | [D189](#d189-hangars-are-painted-over-the-jet-in-front-of-them) | Confirmed | VGAME | In the outside views a hangar behind your jet is painted over it | `--fix D189` |
 | [D190](#d190-the-parachutes-cable-shows-with-the-parachute-stowed) | Confirmed | STFLT.3DX | With the gear down a bar hangs behind the jet: the landing parachute's cable, drawn even when the parachute is stowed | `--fix D190` |
+| [D191](#d191-the-right-aileron-is-painted-over) | Confirmed | STFLT.3DX | From above your jet shows the left aileron only: the right wing is painted over its own | `--fix D191` |
+| [D192](#d192-the-radar-of-a-destroyed-tower-stays-in-the-air) | Confirmed (staged) | VGAME | Libya and Persian Gulf: destroy a control tower and its radar panel goes on turning in the empty air | open: the owner decides |
+| [D193](#d193-some-models-paint-a-far-part-over-a-near-one) | Confirmed | theatre .3DX files | From some directions a control tower or another model is painted with a far part over a near one. Original and Enhanced only | open: the owner decides |
 | [SA-14](#sa-14-infantry-missiles-never-fire) | Confirmed (staged) | VGAME | Enemy troops never fire their SA-14 missiles at you: nothing calls the finished routine | `--fix SA14` |
 | [Q7](#q7-zoomed-view-distance-uses-the-view-limit) | Confirmed (staged) | VGAME | Zoomed views use the frustum limit instead of object distance for detail and far clipping | `--fix Q7` |
 | [Q11](#q11-retired-far-model-positions-wrap-into-the-nearby-scene) | Retired (1 Nov 2026) | VGAME | Model range checks keep the low word of 32-bit offsets. Our fix used a wrong constant and hid every other aircraft and missile. Only the parachute shows the fault, and D162 will repair that | left alone |
@@ -1487,6 +1490,7 @@ still unchecked. The second compares every one with the [Mac code](gameplay-audi
 
 - **What happens.** The ring and label around whoever detected you take their colour from `[98A2]`, set once per detection. While the "Radio Beacon" label is shown, `B019` stores its own green there in every picture.
 - **Evidence.** In the supply mission a detection's colour 2Ah became 0Ah in 5 of 5 pictures within range of the beacon, and stayed 2Ah out of range.
+- **Which colour is right.** The manual: the arcs on the map and the HUD have the colours of the EMV gauge, "so that you can easily locate the radar that has detected you": red, pink (faintly detected) or yellow (fully) for a ground radar, light blue or white for an aircraft. The code sets the same: 2Ah, 29h from strength 50 and 11h from 100 (`52D6`-`52F8`), 0Bh and 0Fh (`64A7`-`64BB`). Green is none of them.
 - **Doubt.** None: the colour changed only with a beacon nearby, never with who saw the jet. It is cosmetic. The Mac has the same fault (`10:02834`-`0283C`).
 - **Fix.** `--fix D183`, on by default: the beacon leaves `[98A2]` alone (`B01A`), and a marker's label is written in the colour it was given (`B554`). The two other callers give it `[98A2]` anyway.
 
@@ -1555,6 +1559,33 @@ still unchecked. The second compares every one with the [Mac code](gameplay-audi
 - **Evidence.** In the jet's model with its gear down (33 in STFLT.3DX) faces 4Eh and 4Fh draw the cable without a condition. Every piece of the parachute itself (model 35) has the condition "parachute out".
 - **Doubt.** None: the cable leads to a parachute that is not there.
 - **Fix.** `--fix D190`, on by default (24 December 2026): the two faces get the parachute's own condition (12 bytes of the loaded data). With the parachute out nothing changes: seen from 12 angles, in and out, in Enhanced and Remastered.
+
+### D191. The right aileron is painted over
+
+- **What happens.** From above, the left wing of your jet has a lighter strip and an aileron along its rear edge. The right wing is one plain dark shape. In Remastered the hidden aileron showed through as a broken line along the edge.
+- **Evidence.** In both of the jet's models in STFLT.3DX (31, gear up, whose data model 24 shares, and 33, gear down) face 1 paints the top of the two wings: the left wing's sheet (colour 9Eh), then both strips (9Ch) and both ailerons (9Bh). The right wing's sheet is a face of its own (5) in the same plane, painted later, so it covers its strip and its aileron completely. The model holds both ailerons, the same size on both sides.
+- **Doubt.** None: a part that is in the model and can never be seen.
+- **Fix.** `--fix D191`, on by default (24 December 2026): the two faces trade their paint (8 bytes of the loaded data), so the right wing's sheet comes first, as the left one's does.
+
+### D192. The radar of a destroyed tower stays in the air
+
+- **What happens.** In Libya (8 towers) and the Persian Gulf (21) every control tower has a turning radar panel above its roof. Destroy the tower and a wreck takes its place, but the panel stays where it was and goes on turning in the empty air.
+- **Evidence.** The panel is an object of its own (model 73 in LB.3DX, 83 in PG.3DX), placed at height 72; the tower's roof is at 64. A hit changes only the record of the object that was struck (`74BE` to `7549`, `0F3D`): the tower becomes model 74 or 88 (24 or 48 high).
+  The panel is plain scenery (class 0): nothing can hit it and it has no destroyed state. Seen in Enhanced and Remastered after writing the bytes such a hit writes for the tower at Libya's home base.
+- **The panel does nothing else.** It is in no list of radars that can see you. The other seven theatres have no radar on their towers; some have a mast that belongs to the tower's own model and goes with it. The same panel stands on the aircraft carriers.
+- **Doubt.** None about the panel. How often a player destroys a tower in these two theatres is not known.
+- **Possible fix.** Leave the panel out when the tower under it is in the table of destroyed objects.
+
+### D193. Some models paint a far part over a near one
+
+- **What happens.** From some directions part of a model is painted over a part that is nearer. The clearest cases, with the largest wrong area in pixels of the original's 320 x 200 picture:
+  the control tower of Central Europe (18 of them; its platform covers the shaft, so the cabin seems to float; 1,683 pixels, 20 of 48 directions), the control tower of Libya (8; the roof covers the windows on one side; 1,524, 9 of 48),
+  a building at a Kuwait chemical plant (4; 675, 11 of 48), a large building in Korea (41; a dark patch on its roof; 636, 11 of 48), the missile launchers of Vietnam (112; the missile and a fin cover the launcher; 426, 45 of 48).
+- **Evidence.** All 988 shapes in the eleven model files were drawn twice from 48 to 60 directions, once in the order the file gives and once by true distance. Every suspect that stands in the game world was then looked at there, in Enhanced and Remastered: the five above are wrong in Enhanced and right in Remastered.
+  The others differ by a few pixels or not at all: towers and a hangar in Kuwait, a carrier's radar mast (North Cape), a mast in Cuba, a crate in Libya, and the fins of bombs and missiles.
+- **Also checked, nothing found:** open outlines, missing corners, faces without area, and parts present on one side of an aircraft, ship or building only (the jet's right aileron is [D191](#d191-the-right-aileron-is-painted-over)).
+- **Doubt.** None that the order is wrong. The game sorts a model's faces with a fixed plan stored in the file, so such mistakes come from the tool that made it.
+- **Remastered** draws by true distance and shows all of them correctly.
 
 ### SA-14. Infantry missiles never fire
 
@@ -1693,6 +1724,7 @@ Staged checks: `tests/check_wave3.c`, group second_read, off and on in both engi
 | D188 | START `382B`, `383E`; END `1B2A`, `1B3D` | The line is corrected before it is measured; one that became too wide gives its last word to the next | `check_wave3`, groups spelling (1,024 runs) and spelling_width (336 runs): no failure. All fourteen seen on the real screens; every line fits |
 | D189 | VGAME `BC59` | The aircraft's or weapon's real distance decides its place in the painting order | Group painting (3,072 runs): no failure. The takeoff of 24 December in Original and Enhanced: the jet is in front of the hangars. Seen from the hangars' side, a hangar that really is in front still hides it |
 | D190 | STFLT.3DX, 12 bytes at 45131 and 45140 | "If the parachute is out" before the cable | Twelve angles, parachute in and out: the bar is gone when it is stowed and unchanged when it is out |
+| D191 | STFLT.3DX, 8 bytes at 38770, 38778, 44116 and 44124 | Words 1 and 5 of the table of faces trade places | Remastered: 144 views (24 angles, six heights and distances; gear up, half down and down; bay open and shut): the right wing now matches the left. Enhanced, the game's own drawing: eight angles from 8 to 60 degrees above, gear up and down, the same |
 
 ### D36. Later MT-32s play no engine sound (reported)
 

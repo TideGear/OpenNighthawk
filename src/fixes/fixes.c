@@ -2643,6 +2643,21 @@ static const data_fix DATA[] = {
     { "D190", "STFLT.3DX", 48363, 45143, 0xf2, 0xef },
     { "D190", "STFLT.3DX", 48363, 45144, 0xff, 0xf2 },
     { "D190", "STFLT.3DX", 48363, 45145, 0x41, 0xff },
+    /* D191. The jet has two models: 31, gear up (model 24 shares its data),
+     * and 33, gear down. In both, face 1 paints the top of the wings with
+     * their ailerons. Face 5, in the same plane and painted later, is the
+     * sheet of the right wing alone, so it covers the right aileron and the
+     * strip before it; the left wing's sheet is the first thing face 1
+     * paints. The two faces trade their paint (words 1 and 5 of the table of
+     * faces). */
+    { "D191", "STFLT.3DX", 48363, 38770, 0xc3, 0x45 },
+    { "D191", "STFLT.3DX", 48363, 38771, 0x98, 0x99 },
+    { "D191", "STFLT.3DX", 48363, 38778, 0x45, 0xc3 },
+    { "D191", "STFLT.3DX", 48363, 38779, 0x99, 0x98 },
+    { "D191", "STFLT.3DX", 48363, 44116, 0xdd, 0x5f },
+    { "D191", "STFLT.3DX", 48363, 44117, 0xad, 0xae },
+    { "D191", "STFLT.3DX", 48363, 44124, 0x5f, 0xdd },
+    { "D191", "STFLT.3DX", 48363, 44125, 0xae, 0xad },
     /* D109. Level 3 tile 19 places patch 125h at (0,1024,1024).
      * Clear only the high byte of z in the loaded data. */
     { "D109", "ME.3DT", 3164, 2401, 0x04, 0x00 },
@@ -2680,6 +2695,7 @@ static const struct { const char *id, *what; } FIXES[] = {
     { "D188", "spelling mistakes in the briefings, menus and debriefing are corrected" },
     { "D189", "hangars and other things behind an aircraft or a missile are no longer painted over it" },
     { "D190", "the cable of your landing parachute shows only when the parachute is out" },
+    { "D191", "your jet shows both ailerons from above, not only the left one" },
     { "D119", "Home and End no longer move the mission clock while the navigation display is up" },
     { "D120", "the autopilot follows the waypoints in every view and with the small HUD" },
     { "D124", "cannon rounds count where they land, not where the last explosion is" },
