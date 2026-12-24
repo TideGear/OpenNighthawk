@@ -1184,8 +1184,10 @@ static uint8_t far_detail(const machine_t *m, uint16_t ds, int16_t zh, unsigned 
 /* VGAME 0FBD, scene_override (matched.c): the override table at DS:B79E ([9932] entries of five bytes: ring, entry in the tile, cell x, cell y, and a
  * replacement type), searched from the last down; what the game keeps there is the state of changed objects (a destroyed building shows its wreck). The walker
  * asks it for every entry, with the ring it walks, the entry's number in its tile and the cell's absolute coordinates (low bytes). -1 when there is none. */
-static int far_override(const machine_t *m, uint16_t ds, const far_inst *f)
+static int far_override(const machine_t *m, uint16_t ds, const far_inst *f, const uint8_t (*more)[5], int nmore)
 {
+    for (int i = nmore - 1; i >= 0; i--)                     /* D34 keeps the records past the game's thirty itself: newest first, as its lookup */
+        if (more[i][0] == f->ring && more[i][1] == f->entry && more[i][2] == (uint8_t)f->cx && more[i][3] == (uint8_t)f->cy) return more[i][4];
     const int count = (int16_t)rd16(m->mem, ds, 0x9932);
     for (int i = count - 1; i >= 0; i--) {
         const uint32_t at = ((uint32_t)ds << 4) + (uint16_t)(0xB79E + 5 * i);
@@ -1323,6 +1325,7 @@ typedef struct {
     const choose_row *rows;
     choose_buf *bufs;
     int nrows, parts;
+    const uint8_t (*more)[5]; int nmore;                     /* D34's records, taken on the copy's thread (they are per thread) */
 } choose_ctx;
 
 static void far_choose_row(const choose_ctx *cc, const choose_ring *rg, int64_t cy, choose_buf *o)
@@ -1371,7 +1374,7 @@ static void far_choose_row(const choose_ctx *cc, const choose_ring *rg, int64_t 
                 continue;
             }
             if (!resolved) {
-                const int ov = far_override(m, ds, f);
+                const int ov = far_override(m, ds, f, cc->more, cc->nmore);
                 const unsigned type = (ov < 0 ? f->type : (unsigned)ov) & 0x7F;
                 same_type = ov >= 0 && type == (f->type & 0x7Fu);
                 w = (uint16_t)(model_by_type[type] | (same_type ? 0x8000u : 0));
@@ -1672,7 +1675,8 @@ static int far_scenery_body(machine_t *m)
         far_cull_init();
         static int serial = -1;            /* the diagnostics that print or count while choosing keep it on one thread */
         if (serial < 0) serial = getenv("F117_FAR_WHY") != NULL || getenv("F117_CULL_WHY") != NULL || getenv("F117_NATIVE_FORCE_BASE") != NULL ? 1 : 0;
-        choose_ctx cx = { m, ds, ss, matrix, model_by_type, class_by_type, eye_l, base, extra_levels, reach, game_would, game_draws, step_lo, step_hi, own_x, own_y, rings, rows, bufs, nrows, 1 };
+        choose_ctx cx = { m, ds, ss, matrix, model_by_type, class_by_type, eye_l, base, extra_levels, reach, game_would, game_draws, step_lo, step_hi, own_x, own_y, rings, rows, bufs, nrows, 1, NULL, 0 };
+        cx.more = fixes_scene_records(&cx.nmore);
         if (!serial && g_choose_par && g_choose_parts > 1 && nrows >= 8) { cx.parts = g_choose_parts; g_choose_par(far_choose_part, &cx, cx.parts); }
         else far_choose_part(&cx, 0);
         size_t total = 0;
@@ -1792,7 +1796,7 @@ static int far_scenery_body(machine_t *m)
     c->r[R_BP] = c->r[R_SP];
     const uint16_t frame_sp = c->r[R_SP];
     /* E2B6 defers an object whose class byte has bit 7 (the table at [0A60 + 2 * bank], by model) into the game's own 50-entry list, which drops
-     * its nearest entry when full: far objects placed through the game filled it and pushed out the game's own (lights and buildings flickered while
+     * its farthest entry when full: far objects placed through the game filled it and pushed out the game's own (lights and buildings flickered while
      * banking). In the copy, while the far scenery is placed, those bits are cleared so such an object is drawn at once (the renderer orders by depth),
      * and put back after: the list the game's own frame uses is not touched. */
     struct { uint16_t at; uint8_t was; } nodefer[256]; unsigned n_nodefer = 0;
@@ -2004,7 +2008,7 @@ static int far_scenery_body(machine_t *m)
     c->ip = sv_ip; c->flags = sv_fl;
     if (g_native_walk) { wr16(m->mem, ds, 0xE328, 0); c->ip = cpu_pop16(c); }     /* the walk is done: return from it (a near call; the caller drops the arguments) */
     if (bad) fprintf(stderr, "[far] %d placements did not return\n", bad);
-    {   /* F117_FAR_TRACE: how full the game's 50-entry deferred-draw list is once the far scenery has been placed (a full list drops its nearest entry) */
+    {   /* F117_FAR_TRACE: how full the game's 50-entry deferred-draw list is once the far scenery has been placed (a full list drops its farthest entry, 0DB47) */
         static int tr = -1; static unsigned mx;
         if (tr < 0) tr = getenv("F117_FAR_TRACE") != NULL;
         if (tr) { const unsigned d = rd16(m->mem, ds, 0x49F4); if (d > mx) mx = d; fprintf(stderr, "[far-trace] deferred %u of 50 (most %u), guest-placed %u, native %u\n", d, mx, guest, native); }
@@ -2322,6 +2326,11 @@ static int wreck_game_draws(machine_t *m, uint16_t ds, uint16_t ss)
     if (sc > 0) { rx = (int32_t)((uint32_t)rx << sc); ry = (int32_t)((uint32_t)ry << sc); rz = (int16_t)((uint16_t)rz << sc); }
     else if (sc < 0) { rx >>= -sc; ry >>= -sc; rz = (int16_t)(rz >> -sc); }
     if (abs_w((uint16_t)rx) >= 0x7FFF || abs_w((uint16_t)ry) >= 0x7FFF) return 0;
+    if (fixes_is_on("D162")) {                          /* with D162 the game tests the whole distance: near every 8 km it no longer draws the wreck close by, so the dot is ours to draw */
+        const int64_t fx = (int32_t)(((uint32_t)rd16(m->mem, ds, 0xC0D2) << 5) - ox), fy = (int32_t)(((uint32_t)rd16(m->mem, ds, 0xC0E4) << 5) + oy - 0x00100000u);
+        const int64_t sx = sc > 0 ? fx * (1 << sc) : fx >> -sc, sy = sc > 0 ? fy * (1 << sc) : fy >> -sc;      /* as fix_d162_range */
+        if (sx <= -0x7FFF || sx >= 0x7FFF || sy <= -0x7FFF || sy >= 0x7FFF) return 0;
+    }
     const int16_t bp = (int16_t)(uint16_t)rx, bx = (int16_t)(-(int16_t)(uint16_t)ry), cx = (int16_t)(rz + 1);   /* the height is not zero here */
     int32_t hi[3];
     for (int i = 0; i < 3; i++) {
@@ -3307,8 +3316,82 @@ static void stage_puffs(machine_t *m)
 }
 
 static F117_TLS int g_probe_label_k = -1, g_probe_marker_k = -1;   /* F117_RING_PROBE=1 (diagnostic): hooks at B4F5 (marker label) and B171 (lock marker) */
+/* R124: the game keeps at most 50 deferred objects ([49F4] pointers at 4E6C to 22-byte records at 4A20, the farthest first), and a full list
+ * drops its farthest for each new one (VGAME DB3C). A wide view or a farther Draw distance meets that limit over busy ground, and far mountains
+ * and buildings vanished. In Remastered's copy every dropped record is kept, and when the game draws the list (DC46, called from D87C) all of
+ * them are drawn, farthest first, 50 at a time: the list is filled again and the routine called once more for each lot. The game's own 4:3
+ * picture at its own distance keeps the limit. F117_DEFER_ALL=0 turns this off. */
+#define DEFER_LIST 50
+#define DEFER_REC 22
+#define DEFER_MORE 1024
+static F117_TLS struct { const machine_t *m; int n, total, at; uint8_t rec[DEFER_MORE + DEFER_LIST][DEFER_REC]; } g_defer;
+
+static void defer_begin(machine_t *m, int scene)         /* a terrain walk starts; scene: the forward view's, not the camera display's */
+{
+    static int on = -1;
+    if (on < 0) { const char *e = getenv("F117_DEFER_ALL"); on = !(e && atoi(e) == 0); }
+    g_defer.m = on && scene && g_collector.overlay_rect && (g_air_pct > 130 || g_distance > 0) ? m : NULL;     /* 130: the 4:3 picture (rerun_set_wide) */
+    g_defer.n = g_defer.total = g_defer.at = 0;
+}
+
+static void defer_keep(machine_t *m)                     /* DB3C: a new object; a full list is about to drop its first */
+{
+    const uint16_t ds = m->cpu.seg[S_DS];
+    if (g_defer.m != m || rd16(m->mem, ds, 0x49F4) != DEFER_LIST || g_defer.n >= DEFER_MORE) return;
+    const uint16_t at = rd16(m->mem, ds, 0x4E6C);
+    for (int i = 0; i < DEFER_REC; i++) g_defer.rec[g_defer.n][i] = m->mem[(((uint32_t)ds << 4) + (uint16_t)(at + i)) & 0xFFFFF];
+    g_defer.n++;
+}
+
+static int32_t defer_distance(const uint8_t *r) { return (int32_t)((uint32_t)r[0] | (uint32_t)r[1] << 8 | (uint32_t)r[2] << 16 | (uint32_t)r[3] << 24); }
+
+static void defer_draw(machine_t *m)                     /* DC46: the list is about to be drawn */
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t ds = c->seg[S_DS];
+    {   /* F117_DEFER_STATS=1 (diagnostic): how often the list is full when it is drawn, and how many dropped objects were kept */
+        static int on = -1; static F117_TLS unsigned pictures, full, most;
+        if (on < 0) on = getenv("F117_DEFER_STATS") != NULL;
+        if (on && rd16(m->mem, c->seg[S_SS], c->r[R_SP]) == 0xD883) {
+            if (rd16(m->mem, ds, 0x49F4) >= DEFER_LIST) full++;
+            const unsigned kept = g_defer.m == m ? (unsigned)g_defer.n : 0;
+            if (kept > most) most = kept;
+            if (++pictures % 100 == 0) fprintf(stderr, "[defer] full in %u of %u pictures; %u dropped objects kept now, %u at most\n", full, pictures, kept, most);
+        }
+    }
+    if (g_defer.m != m || (!g_defer.n && !g_defer.total)) return;
+    if (!g_defer.total) {
+        if (rd16(m->mem, c->seg[S_SS], c->r[R_SP]) != 0xD883) return;
+        const int count = rd16(m->mem, ds, 0x49F4);
+        for (int k = 0; k < count && k < DEFER_LIST; k++) {
+            const uint16_t at = rd16(m->mem, ds, (uint16_t)(0x4E6C + 2 * k));
+            for (int i = 0; i < DEFER_REC; i++) g_defer.rec[g_defer.n][i] = m->mem[(((uint32_t)ds << 4) + (uint16_t)(at + i)) & 0xFFFFF];
+            g_defer.n++;
+        }
+        g_defer.total = g_defer.n; g_defer.at = 0;
+        for (int k = 1; k < g_defer.total; k++) {        /* the farthest first, equal ones as the list had them. Nearly sorted already */
+            uint8_t r[DEFER_REC]; memcpy(r, g_defer.rec[k], DEFER_REC);
+            const int32_t d = defer_distance(r); int j = k;
+            for (; j > 0 && defer_distance(g_defer.rec[j - 1]) < d; j--) memcpy(g_defer.rec[j], g_defer.rec[j - 1], DEFER_REC);
+            memcpy(g_defer.rec[j], r, DEFER_REC);
+        }
+    }
+    const int left = g_defer.total - g_defer.at, lot = left > DEFER_LIST ? (left - 1) % DEFER_LIST + 1 : left;     /* the last lot is the nearest 50: the game's own list */
+    for (int k = 0; k < lot; k++) {
+        const uint16_t at = (uint16_t)(0x4A20 + DEFER_REC * k);
+        wr16(m->mem, ds, (uint16_t)(0x4E6C + 2 * k), at);
+        for (int i = 0; i < DEFER_REC; i++) m->mem[(((uint32_t)ds << 4) + (uint16_t)(at + i)) & 0xFFFFF] = g_defer.rec[g_defer.at + k][i];
+    }
+    wr16(m->mem, ds, 0x49F4, (uint16_t)lot);
+    g_defer.at += lot;
+    if (g_defer.at < g_defer.total) cpu_push16(c, 0xDC46);     /* returns here for the next lot */
+    else g_defer.m = NULL;
+}
+
 static int wide_air_exec(void *user, machine_t *m, unsigned k)
 {
+    if (m->cpu.ip == 0xDB3C) { defer_keep(m); return 0; }
+    if (m->cpu.ip == 0xDC46) { defer_draw(m); return 0; }
     if ((int)k == g_probe_label_k || (int)k == g_probe_marker_k) {   /* log the arguments (cdecl: [sp+2..] after the return address) */
         const uint16_t ds = m->cpu.seg[S_DS], ss = m->cpu.seg[S_SS], sp = m->cpu.r[R_SP];
         if ((int)k == g_probe_label_k)
@@ -3326,7 +3409,8 @@ static int wide_air_exec(void *user, machine_t *m, unsigned k)
     if ((int)k == g_walk_k) {
         /* VGAME BCEF's camera MFD uses the guest terrain walk, as the
          * cockpit receives its image from the original drawing pass. */
-        if (rd16(m->mem, m->cpu.seg[S_SS], m->cpu.r[R_SP]) == 0xC254) return 0;
+        if (rd16(m->mem, m->cpu.seg[S_SS], m->cpu.r[R_SP]) == 0xC254) { defer_begin(m, 0); return 0; }
+        if (!g_walk_busy) defer_begin(m, 1);
         g_walk_calls++;
         g_npend = 0;                                /* a frame's pending far overlays never carry over */
         g_air_nlate = 0;
@@ -3819,6 +3903,14 @@ int rerun_begin(const rerun_snap *a, const rerun_snap *b, double t, rerun_list *
                 s->exec_hook[s->exec_hook_n].ip = 0x9BDF;
                 s->exec_hook_n++;
             }
+            if (g_walk_k >= 0 && s->exec_hook_n + 2 <= EXEC_HOOKS_MAX) {      /* R124: the deferred list's two, told apart by their address */
+                static const uint16_t at[2] = { 0xDB3C, 0xDC46 };
+                for (int q = 0; q < 2; q++) {
+                    s->exec_hook[s->exec_hook_n].cs = s->exec_hook[g_walk_k].cs;
+                    s->exec_hook[s->exec_hook_n].ip = at[q];
+                    s->exec_hook_n++;
+                }
+            }
             {   static int warned;                                  /* a hook that did not fit is a picture that silently lacks something: say so */
                 const int want_air = !getenv("F117_WIDE_NO_AIR"), want_probe = getenv("F117_WIDE_AIR_PROBE") != NULL;
                 int watch = 0;                                      /* VGAME's draw watch present: the hooks belong to this program */
@@ -3844,6 +3936,7 @@ int rerun_begin(const rerun_snap *a, const rerun_snap *b, double t, rerun_list *
     fixes_pending_save(g_fix_pending);
     fixes_pending_restore(a->fix_pending);
     fixes_pending_save(g_cfix);
+    fixes_pending_drawing(g_cfix);
     observe_pending_clear();
     observe_pending_save(g_cpend);
     observe_pending_restore(g_pending);

@@ -12,6 +12,9 @@ tools/remaster_diff.py lists differing regions, including candidates for the int
 above the thresholds; the crop sheet per flight holds at most the first 40 (reference left, candidate right).
 
 R72 in docs/owner-issues.md; method and findings in docs/renderer-audit.md. Runs hidden and silent. Needs the game data the ini names.
+
+A recording replays with its own list of bug fixes, usually an old one. --fixes recommended runs both sides with every fix that is on by
+default (the flight then goes its own way, the same on both sides) and so finds a fix that Remastered's own drawing does not follow.
 """
 import argparse
 import hashlib
@@ -47,7 +50,7 @@ def sha256(path):
 
 
 def run(exe, ini, flight, mode, clock, out, scale, full_replay=False, skip_compose=True,
-        distance="original", view="4:3", comparison="enhanced", input_log=None, warmup=4):
+        distance="original", view="4:3", comparison="enhanced", input_log=None, warmup=4, fixes="log"):
     rec, _, _ = FLIGHTS[flight]
     replay = os.path.abspath(input_log or os.path.join(rec, "input.log"))
     with open(replay) as f:
@@ -83,6 +86,10 @@ def run(exe, ini, flight, mode, clock, out, scale, full_replay=False, skip_compo
     else:
         args += ["--presentation", "remastered", "--draw-distance", distance, "--dot-distance", "original",
                  "--model-detail", "original", "--far-light-size", "original", "--remaster-view", view]
+    if fixes != "log":                       # both sides run the same fixes: does Remastered draw what the fixed game draws?
+        args += ["--replay-fixes", "cli", "--fixes", "recommended" if fixes == "recommended" else "original"]
+        for i in (fixes.split(",") if fixes not in ("recommended", "original") else ()):
+            args += ["--fix", i]
     # The runway recording was flown with the AdLib effects option on and its log does not say so; without it the replay ends differently.
     if flight == "runway":
         args += ["--adlib-effects"]
@@ -307,6 +314,7 @@ def main():
     ap.add_argument("--view", choices=("4:3", "wide"), default="4:3")
     ap.add_argument("--comparison", choices=("original", "enhanced", "hardware"), default="enhanced",
                     help="compare Remastered with Enhanced (default; its thin lines match best), with the Original at 320 x 200 (noisy on thin HUD lines; use it to settle a difference), or hardware drawing with the exact compositor")
+    ap.add_argument("--fixes", default="log", help="the bug fixes both sides run: log (the recording's own; default), recommended (all that are on by default), original (none), or a comma-separated list")
     ap.add_argument("--input-log", help="use a staged input log with the selected flight's start save (one flight only)")
     a = ap.parse_args()
     if a.step_g <= 0 or int(a.step_g * 1e9) < 1 or a.scale < 1 or a.jobs < 1 or a.warmup < 1 or not 1 <= a.rows <= 200:
@@ -347,7 +355,7 @@ def main():
         os.makedirs(a.out, exist_ok=True)
         with open(os.path.join(a.out, "audit-settings.json"), "w") as f:
             json.dump({"distance": a.distance, "view": a.view, "comparison": a.comparison,
-                       "seeked": a.seeked, "warmup": a.warmup, "flights": flights, "step_g": a.step_g,
+                       "seeked": a.seeked, "warmup": a.warmup, "fixes": a.fixes, "flights": flights, "step_g": a.step_g,
                        "clocks": explicit_clocks, "rows": a.rows, "scale": a.scale, "exe": exe, "exe_sha256": sha256(exe), "ini": ini,
                        "inputs": {flight: {"path": path, "sha256": sha256(path)} for flight, path in inputs.items()},
                        "inherited_f117_environment": {k: v for k, v in os.environ.items() if k.startswith("F117")}}, f, indent=2)
@@ -357,7 +365,7 @@ def main():
             _, lo, hi = FLIGHTS[f]
             clocks = explicit_clocks if explicit_clocks is not None else list(range(lo, hi + 1, step))
             jobs += [(exe, ini, f, m, c, os.path.abspath(a.out), a.scale, not a.seeked, True,
-                      a.distance, a.view, a.comparison, a.input_log, a.warmup)
+                      a.distance, a.view, a.comparison, a.input_log, a.warmup, a.fixes)
                      for m in (("original" if a.comparison == "original" else "enhanced"), "remastered") for c in (clocks if a.seeked else [clocks])]
         with ThreadPoolExecutor(a.jobs) as pool:
             failed = False

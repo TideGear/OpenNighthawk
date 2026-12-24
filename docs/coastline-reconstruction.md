@@ -158,3 +158,37 @@ Remastered at Original draw distance. None matched before the change.
 The three captures in r106-runway14 used fixed cadence and no copy ahead.
 See the [renderer checks](../tools/renderer_bench/README.md#r106-runway-references-14-december-2026)
 for the versioned references.
+
+## Checked against the map in all nine theatres, 23 December 2026
+
+The owner asked whether this correction matches the game's map (R125). It does.
+
+**Method.** The outlines of land, sea and lakes were read from each theatre's own map files (`.3DG`, `.3DT`, `.3DX`). The place of every
+shoreline on the screen was then calculated with separate arithmetic, not the renderer's, using only the game's own camera values: centre 159, 52;
+vertical scale 3/4; the eye 24 units above the jet's altitude (VGAME `2FDE`). 72 views at random coast points, 8 in each theatre, from 230 to 7,460
+feet and with banks up to 30 degrees, were drawn hidden with `F117_EYE_AT` at 960 by 600 and the drawn shoreline measured. Kuwait, North Cape
+and Central America were recorded for it. Fixes were off and draw distance was Original.
+
+**Result**, distance from the map in original pixels (320 by 200):
+
+| Picture | Points | Average | Within 1 pixel | More than 2 pixels |
+|---|---|---|---|---|
+| Remastered | 7,360 | 0.41 | 93.5% | 2.0% |
+| Enhanced | 7,326 | 0.74 | 79.4% | 8.2% |
+| Enhanced, allowing for the original's rounding of the eye | 7,284 | 0.38 | 94.3% | 2.4% |
+
+So Enhanced is off by the original's rounding and Remastered is not. Remastered's average by theatre: Central Europe 0.44, Central America 0.49,
+Korea 0.25, Kuwait 0.31, Libya 0.35, Middle East 0.56, North Cape 0.63, Persian Gulf 0.29, Vietnam 0.35.
+
+**What did not fit.** Of 7,701 predicted points in a clear part of the picture, 7,360 (96%) found a shoreline beside them in Remastered. The other 341 are not in the averages.
+The points more than 2 pixels off sit where several shorelines run close together near the horizon or a lake covers the coast; Enhanced is off by the
+same amount there. Four low views are about 1 pixel off over the whole line (Middle East 1, North Cape 1 and 2, Kuwait 0) and Kuwait 1 about 0.7. The cause is not known.
+It is not this correction: Enhanced has the same leftover once its rounding is allowed for. The game's 16-bit view directions were tried as the cause and do not explain it.
+
+**The brown strip of R125.** The jet was over the dark ground beside Suda Bay (996,672, 787,706). That piece's south edge and the sea's edge are the same
+line on the map (north 786,432). Of Libya's eleven such pieces only this one and one by Sigonella reach the sea, both exactly. With the eye 671 feet up
+(altitude 647) the original rounds it to 640 for the sea and 672 for the dark ground, which opens the brown strip. Six more pictures over the spot confirm
+it: the rounding predicts a strip of 5.3, 1.7 and no original pixels at altitudes 647, 680 and 670, Enhanced drew 5, 1.7 and none, and Remastered drew none
+at 960 by 600. In the R125 picture at 4K Remastered still shows a line about 3 pixels wide (a quarter of an original pixel) where the map has none; its cause is not known.
+
+Scripts and results: `private/coast1223/`; pictures `D:/F117A-Scratch-Files/tmp/coast/`.

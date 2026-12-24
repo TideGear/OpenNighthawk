@@ -9,35 +9,31 @@ Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it
 `docs/p2v4-failures.tsv`); a fixture-only matched byte needs a reason in `docs/reference-reviewed.tsv`.
 
 **Released** `v2026.12.22` (`f90c7afa`): R122, rear highlights, D109 default, D6 retired.
-`v2026.12.21` (`ecfca605`): R121. `v2026.12.20-2`: R119, R120. `v2026.12.20` (`a2beb721`): 0 hitches at 4K/60 on all eight flights, twice (`hitch1219/hitch6.py`).
+`v2026.12.20` (`a2beb721`): 0 hitches at 4K/60 on all eight flights, twice (`hitch1219/hitch6.py`).
 4K/120 never seen on a 120 Hz display; High-refresh Off ([plan](docs/r101-120-plan.md)).
 
 **21-22 Dec, released, details in `docs/owner-issues.md` and `docs/bugs.md`:** R122 clouds (f2a70f92; open for the owner, pictures
 `ONShots/20261221-181237-R122-*`), R121 rear rail highlights (30a83a85), D109 default (bbbf7f33), D6 retired (9d1e0356, `tools/d6_terrain.py`).
 Fresh interpreter baselines for the rerun: `tmp/r122base22/runs`. Lighting remains planned (night-sky roadmap 7e205fe4).
 
-**NEXT TASK, R123 bug fixes ([plan](docs/fix-plan.md), approved).** How each is fixed: `docs/bugs.md`, "How wave 1/2/3 is fixed". Q21 and waves 1 to 3 are done:
-gates `wave1b`, `wave2`, `wave3b` GATE-PASS, replays in `docs/gameplay-audit.md`. ONTests has the last pushed build. D154 (AdLib explosions) stays off until the owner has heard
-`Desktop/ONTests/D154-adlib-explosions.mp3`. To do, in order:
-1. SA-14 (on by default) and five places where Remastered's own drawing did not follow a fix (D34, Q17, D118, D120, D162), found 23 Dec after the owner asked. Both are in worktree
-   `D:/f117-wt/wave3` (own `build`, `D:/f117-wt/gen-w3`; build `tmp/w3b.cmd TARGETS`), staged tests pass. Prove the drawing with pictures (`tmp/pix/shot.sh`, `d162.sh`),
-   run `tools/renderer_audit.py --fixes recommended` (new option), fly SA-14 (`tmp/w3f`, `tmp/sa14/flight.py`), then move over with `tmp/sa14ins.py ROOT`, `tmp/rmfix.py ROOT`, `tmp/audfix.py ROOT`,
-   `tests/check_wave3.c`, `tests/test_fix_defaults.py`; docs `tmp/sa14docs.py`; gate, plus `presentation_check.py --mode rerun`.
-2. **Then the second read** (owner, 23 Dec): every line of all 2,600 routines again, alone, no subagents: `docs/gameplay-audit.md`, "Second read". Leads so far: `tmp/second-read-candidates.txt`.
-3. **Very last: performance** (owner): the eight flights, final build against `v2026.12.22`: game-step time, hitches at 4K/60 (ask before visible runs).
+**NEXT TASK, R123 ([fix plan](docs/fix-plan.md), approved).** How each fix works: `docs/bugs.md`, "How wave 1/2/3 is fixed". **Everything approved is built and pushed:** Q21, waves 1 to 3 and the SA-14 step (gates `wave1b`, `wave2`, `wave3b`, `sa14`; flights replayed). The SA-14 step also holds D154 on by default (owner), D34/Q17/D162/D118 corrected in Remastered and R124 (missing far mountains).
+D153 stays on, D179 left alone (owner hears no difference). Sound page: https://claude.ai/artifact/2ZSHxzfWZtAuooCU7LwH4o
+**R125, answered:** the coastline fix matches the game's map in all nine theatres (`docs/coastline-reconstruction.md`, end; scripts `private/coast1223/`). Open and small: a brown line a quarter of an original pixel wide by Suda Bay, and four low views about 1 pixel off, both of unknown cause.
+Left to do, in this order:
+1. **The second read** (owner, 23 Dec): every line of all 2,600 routines again, alone, no subagents: `docs/gameplay-audit.md`, "Second read". Leads so far: `tmp/second-read-candidates.txt`.
+2. **Very last: performance** (owner): the eight flights, final build against `v2026.12.22`: game-step time, hitches at 4K/60 (ask before visible runs).
    Anything slower gets fixed. Known: D125 and D167 cost about 1 ms a game step (`tmp/w2f/cost167.py`).
-Each group: regenerate, build, staged checks, gate, docs, push, CI, ONTests. Traps: one hook per address; a fix inside a matched routine needs `fix_inside` (`tests/test_fix_guards.py`);
+Each fix group: regenerate, build, staged checks, gate, docs, push, CI, ONTests. Traps: one hook per address; a fix inside a matched routine needs `fix_inside` (`tests/test_fix_guards.py`);
 a staged test starts at the routine's entry; Remastered repeats some game rules itself (`rerun.c`, `hud_state.c`), so check a drawing fix there too; a flight that changes is never "just drift"
-until `tmp/rep/step.py` (one frame at a time, fix on, from the unchanged flight) shows what the fix changed.
-New IDs go in `tests/test_fix_defaults.py`; next free number D179. Left alone: questions 7, 12, D171, weapon ratings against the p. 139 chart, Mainstay range.
+until `tmp/rep/step.py` (one frame at a time, fix on, from the unchanged flight) shows what the fix changed. Recordings in `tools/routes` carry no fixes: pass the list, and rebuild the replay library first (`tmp/rep/mon.cmd`, full path): an old one ignored SA-14 once.
+New IDs go in `tests/test_fix_defaults.py`; next free number D180. Left alone: questions 7, 12, D171, D179, weapon ratings against the p. 139 chart, Mainstay range.
 Records: `docs/detection-audit.md`, `private/detection1222/`.
-`docs/bugs.md` must match `fixes.c`: `tests/test_bug_list.py`. Terrain masking is a proposal only; do not start it.
+`docs/bugs.md` must match `fixes.c`: `tests/test_bug_list.py`. Terrain masking: proposal only.
 
 **Owner waiting on:**
 1. **R113 true blend DONE** (`F117_SPRITE_BLEND`, on).
 2. **Overlaps:** 17 kinds pictured 19 Dec; D108 fixed the bridge pad; the rest kept.
-3. **Ships and vehicles never move** (R116, 18 Dec).
-4. **R113 dusk fade** (`palette_fade.c`, `F117_DUSK_FADE`; gate pins it off): owner "looks good".
+3. **R113 dusk fade** (`palette_fade.c`, `F117_DUSK_FADE`; gate pins it off): owner "looks good".
 
 **Open reviews:** S8, R94, R95, R97, R98, R113. HW changes need `pixcmp.py`.
 
@@ -83,7 +79,7 @@ Scoring decisions with dates are in [docs/progress.md](docs/progress.md); this i
   Keep all original graphics; no vector replacements.
 - **Phase 3 features are off or inert unless asked for:** `--crt`, `--subtitles`, `--sound`, `--remap`, `pad-*`, `--watch` and the
   settings menu (Ctrl+Alt+S) change nothing in the game's logic.
-- **Normal play:** 15 Hz / 60 MIPS, all 101 normal-play fixes on. `--fix QUIZ` adds the opt-in. Parity uses `--fix none`.
+- **Normal play:** 15 Hz / 60 MIPS, all 103 normal-play fixes on. `--fix QUIZ` adds the opt-in. Parity uses `--fix none`.
 - **Keep checks intact.** Parallelise independent work. Batch 30–50 routines per gate and keep proof agents out during gates.
 - **No screen takeover, no sound:** emulators run headless, silent and hidden; ask before anything visible.
 - **Fixes to accepted bodies are re-proved and gated before they are committed as accepted.**

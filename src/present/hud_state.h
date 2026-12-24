@@ -51,6 +51,10 @@ static const uint16_t hud_extra_off[HUD_NEXTRA] = {
 enum { HUD_HDG = 0x2DEE, HUD_PITCH = 0x2DF0, HUD_ROLL = 0x2DF2, HUD_ALT = 0x2DF6, HUD_SPEED_RAW = 0xB07E,
        HUD_SPEED = 0xB194, HUD_LADDER_ON = 0xE56E };
 
+/* Q17 (docs/bugs.md) changes what the HUD pass draws, the ladder's labels past 90 degrees: set by the host, off is the original.
+ * D120 changes nothing here: the waypoint message shows only in the full forward view, where the original steps too. */
+void hud_state_fixes(int q17);
+
 typedef struct {
     uint8_t ds[0x10000];              /* only the snapshot's words are meaningful */
     int     have_ticks;

@@ -250,6 +250,37 @@ static void stick(void)
     }
 }
 
+/* SA-14. One second of the frame routine: the enemy troops' own routine runs, keeps to every 16th second, a marked square, an
+ * daylight and a free slot, and launches from the jet's square, further off the easier the game. */
+static void troops(void)
+{
+    static const uint16_t WHEN[]={0,1,15,16,32,47,48,64,80,96,112,128,144,3600}, X[]={3*2048+1000,3*2048+10}, Y[]={5*2048+1000,5*2048+2040};
+    unsigned fired=0,tried=0;
+    for(unsigned t=0;t<sizeof WHEN/sizeof WHEN[0];t++) for(int marked=0;marked<2;marked++) for(int busy=0;busy<3;busy++ /* 1 it is dark, 2 no slot is free */) for(uint16_t level=0;level<4;level++) for(int at=0;at<2;at++) for(uint32_t seed=1;seed<4;seed++) BOTH("SA14",vgame) {
+        enum { SLOT=0x3C3A };
+        const uint16_t slot=(uint16_t)(SLOT+28*(WHEN[t]>>4&7));
+        put(0xC0D0,X[at]); put(0xC0DE,Y[at]); mem_write8(&m.cpu,phys(ds,0xB1A0+16*5+3),(uint8_t)(marked?0x1F:0x0F));
+        put(0x9912,WHEN[t]); put(0x98A4,busy==1); put(0x3686,level); put(0x3688,1); put(0x368E,15); put(0xB2B2,3750); put(0x3D90,0);
+        put(0xE56C,0); for(int i=0;i<12;i++) put((uint16_t)(SLOT+28*i+14),(uint16_t)(busy==2?77:0));
+        put(0x929E,(uint16_t)(seed*12345)); put(0x92A0,(uint16_t)(seed*777)); bp(-0x0E,0x1234);
+        CHECK(reach(0x4382,0x4387,0x4387,0)==0x4387); CHECK(bpv(-0x0E)==0);
+        const int may=on&&marked&&!busy&&!(WHEN[t]&15);
+        const int life=get((uint16_t)(slot+14)),out=busy==2?life!=77:life!=0;
+        CHECK(!out||may);
+        if(may&&m.engine==ENGINE_INTERP) { tried++; fired+=out; }
+        if(out) {
+            const int x=get(slot),y=get((uint16_t)(slot+2)); const double d=hypot(x-X[at],y-Y[at]);
+            CHECK(x>>11==3&&y>>11==5&&life>0); CHECK(d>(4-level)*256*0.93);                 /* the game's quick distance is a few per cent off */
+            CHECK(get((uint16_t)(slot+4))==0&&get((uint16_t)(slot+16))==0x21&&get((uint16_t)(slot+22))==1&&get((uint16_t)(slot+10))==0x2000);
+            CHECK(get(0x3D90)==3750&&get(0xB2CC)==X[at]&&get(0xB786)==Y[at]);               /* the troops report the jet */
+        } else CHECK(get(0x3D90)==0);
+        for(int i=0;i<12;i++) if(SLOT+28*i!=slot) CHECK(get((uint16_t)(SLOT+28*i+14))==(busy==2?77:0));
+        same();
+    }
+    printf("troops: %u launches in %u chances\n",fired,tried);
+    CHECK(fired>tried/3);
+}
+
 int main(int argc,char **argv)
 {
     if(argc!=2&&argc!=3) { fprintf(stderr,"usage: check_wave3 DIR_WITH_THE_GAME [one group]\n"); return 2; }
@@ -258,7 +289,7 @@ int main(int argc,char **argv)
     program *all[]={&vgame,&start,&end_,&logo};
     for(int i=0;i<4;i++) { char path[600]; snprintf(path,sizeof path,"%s/%s",argv[1],all[i]->name); if(!load(all[i],path)) { fprintf(stderr,"%s?\n",path); return 2; } }
     cpu_init(&m.cpu,m.mem); recomp_init(&m); matched_runner=run;
-    struct { const char *name; void (*test)(void); } T[]={{"copies",copies},{"roster",roster},{"scoring",scoring},{"awards",awards},{"screens",screens},{"clocks",clocks},{"stick",stick}};
+    struct { const char *name; void (*test)(void); } T[]={{"copies",copies},{"roster",roster},{"scoring",scoring},{"awards",awards},{"screens",screens},{"clocks",clocks},{"stick",stick},{"troops",troops}};
     for(unsigned i=0;i<sizeof T/sizeof T[0];i++) { if(argc==3&&strcmp(argv[2],T[i].name)) continue; const int f=failures; const unsigned r=runs; T[i].test(); printf("%s: %u runs, %d failures\n",T[i].name,runs-r,failures-f); fflush(stdout); }
     recomp_shutdown(&m);
     printf("wave 3: %u staged runs, both engines; %d failures\n",runs,failures);

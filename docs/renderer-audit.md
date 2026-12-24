@@ -19,6 +19,37 @@ game's own 2D drawing, redrawn finer from the game's draw calls, and replaces on
   puffs, blast, flare, wreck, weapon box, HUD markers).
 - **Additions:** what the game never draws: far scenery and far aircraft past the game's reach, the margins, the in-between pictures.
 
+## Remastered and the bug fixes (23 December 2026)
+
+A bug fix changes the game's own code. Remastered works a few things out for itself, so a fix can be right in the game and still be missing from the picture. The owner asked
+whether that had happened elsewhere after the parachute (D162). Every fix that is on by default was compared with the addresses `rerun.c` and `hud_state.c` read:
+
+| Fix | What Remastered did | Now |
+|---|---|---|
+| D162, parachute distance | Hid its dot wherever the original's wrapped distance passed as near, although the fixed game draws nothing there | Uses the whole distance; dot right at 8.6, 11.7 and 23 km, the parachute itself up close |
+| D34, destroyed objects past the table's 30 | Asked only the game's table, so far targets destroyed later stood intact | Asks the fix's own list too; a radar site 12 km away is destroyed |
+| Q17, ladder labels past 90 degrees | Drew the original's wrong label | Mirrors the label as the fix does; right at -92 degrees |
+| D118, rounds off the screen | The copy that draws would have run the hit tests, between two steps | The fix stays out of a copy that only draws |
+| D120, waypoint step in every view | Nothing to change: the message shows only in the full forward view, which steps in the original too | - |
+
+`tools/renderer_audit.py --fixes recommended` runs both sides with every fix that is on by default and compares the pictures. Without it a recording replays with its own list, usually an old one.
+
+**Result, 23 December** (late, runway, busy, airair, secret; 48 pairs, 39 of them comparable, scale 3, every 0.8 G; `D:/F117A-Scratch-Files/tmp/aud/recommended`). Both sides ended every flight in the
+same machine state. No difference comes from a fix. Besides single-pixel edges and the approved shoreline correction there were three:
+
+- *busy 5.1 G:* the pieces of an explosion lie elsewhere. They scatter at random in every copy; the same with the recording's own fixes.
+- *airair 8.0 G:* the weapon box sits a few pixels off. That is the precise box (R54): the game rounds the missile's position.
+- *busy 1.9 G:* beside an airbase, a strip of land about 5 to 9 pixels wide between the dark ground and the sea is drawn as sea. That is the approved shoreline correction, and it is right: on the map the two edges
+  are the same line ([checked in all nine theatres](coastline-reconstruction.md#checked-against-the-map-in-all-nine-theatres-23-december-2026), R125).
+
+### More than 50 deferred objects (R124)
+
+The game keeps at most 50 objects to draw last, and a full list throws out its farthest (VGAME `DB3C`; list `4E6C`, count `[49F4]`). It happens in the original's own view too: 3,847 of 37,500
+pictures of airair and 4,669 of 30,400 of secret at 4:3 and Original distance. In a wide view at Maximum distance: all 1,700 pictures of secret from 660 s, 509 of 1,700 of long2 from 250 s, none in 18 other
+sections. Remastered now keeps what is thrown out and draws it with the rest, farthest first, 50 at a time (`defer_keep`, `defer_draw` in `rerun.c`), in a wide view or beyond Original distance. At 4:3
+and Original distance it keeps the game's limit. `F117_DEFER_ALL=0` turns it off; `F117_DEFER_STATS=1` counts. Checked on secret at 672 s: a ridge of mountains
+comes back in the wide view, and 4:3 at Original distance is identical with it on and off. Picture: `ONShots/20261223-164000-R124-missing-mountains-before-after.png`.
+
 ## The frame, in drawing order (read from the matched code, 3 December 2026)
 
 The flight's frame loop (VGAME `1BCE`, `vgame_frame_loop`): `2F9D` composes the view and draws the 3D scene; `79BE` reads the controls and

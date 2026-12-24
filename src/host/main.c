@@ -73,6 +73,7 @@
 #include "mt32.h"
 #include "drawfeed.h"
 #include "hud_overlay.h"
+#include "hud_state.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -4155,6 +4156,7 @@ int main(int argc, char **argv)
             fprintf(stderr, "[era-pc] %s: %llu instructions a second\n", g_era_pc, (unsigned long long)ips);
         }
     }
+    hud_state_fixes(fixes_is_on("Q17"));       /* the state-driven HUD draws what the fixed game draws */
     if (!machine_boot(&H.m, H.mem, data, save, "F117.COM", ips, time_us, &hooks)) {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "F-117A", H.m.fault, win);
         return 1;

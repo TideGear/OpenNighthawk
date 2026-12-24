@@ -1,6 +1,6 @@
-# Fix plan for D110 to D178
+# Fix plan for D110 to D179
 
-Written 22 December 2026 for the owner, and checked again against the original code the same day. **Built so far: Q21; wave 1 with its questions (1, 2, 8, 10, 11, 13, 16, 17 and 18), gated and pushed on 23 December; wave 2 with its questions (3, 4, 5, 14 and 15) and wave 3 with question 6, gated and pushed on 23 December.** D154 (AdLib explosions) is built but off until the owner has heard its recording. Test evidence is in [bugs.md](bugs.md); counts, trials and the Mac comparison
+Written 22 December 2026 for the owner, and checked again against the original code the same day. **Built so far: Q21; wave 1 with its questions (1, 2, 8, 10, 11, 13, 16, 17 and 18), gated and pushed on 23 December; wave 2 with its questions (3, 4, 5, 14 and 15) and wave 3 with question 6, both gated and pushed on 23 December. SA-14 (question 9) followed the same day: gate `sa14` passed, pushed. Nothing approved is left to build.** The owner heard D154 (AdLib explosions) and approved it the same day, so it is on by default. Test evidence is in [bugs.md](bugs.md); counts, trials and the Mac comparison
 are in [gameplay-audit.md](gameplay-audit.md).
 
 Every entry has the same six lines:
@@ -16,7 +16,7 @@ Every entry has the same six lines:
 |---|---|---|
 | [Wave 1](#wave-1-combat-and-detection): combat and detection | 14, Q21 (also logged as D144) included | Fix all. Built 23 December |
 | [Wave 2](#wave-2-flight-navigation-and-displays): flight, navigation, displays | 16 | Fix all. Built 23 December |
-| [Wave 3](#wave-3-scoring-screens-start-up-and-sound): scoring, screens, start-up, sound | 14 | Fix all. Built 23 December; D154 off until heard |
+| [Wave 3](#wave-3-scoring-screens-start-up-and-sound): scoring, screens, start-up, sound | 14 | Fix all. Built 23 December |
 | [Owner decisions](#owner-decisions) | 18 | 16 fix, 2 leave |
 | [Left alone](#left-alone) | everything else that was found | Listed in full |
 
@@ -437,18 +437,18 @@ weapon number was ever changed. Only D138 differs: 473.02 fixed it, and the late
 
 ### D153. The MT-32 landing music leaves notes hanging
 
-- **Issue.** The tune plays six-note chords, but the driver remembers only four notes to end. Some hang for up to 30 seconds.
+- **Issue.** The tune plays six-note chords, but the driver remembers only four notes to end for each instrument. The other two overwrite the bass's, so five notes hang in each 11-second round: two bass notes for 11 seconds, three others for up to 4.5.
 - **Why.** Every note should end.
 - **How.** Remember all six. The two extra notes must be stored outside the driver, so this is one of the few fixes that adds state.
-- **Doubt.** None.
-- **Effect.** No more hanging notes after a landing. Roland only.
+- **Doubt.** That it is a fault: none, the data has a rest there and the AdLib version stops at the same place. The owner first found the fixed chord a little abrupt, then heard no difference between the original, the fix and every note as written (23 December), so it stays on.
+- **Effect.** Those five notes end with their chord. One other chord still rings on (D179, left alone). Roland only.
 - **Where.** RSOUND `023E:0002`.
 
 ### D154. AdLib explosions always sound the same
 
 - **Issue.** The driver has several explosion variations but always picks the same one, because its random choice reads a fixed value.
 - **Why.** The variations are there, and the same driver picks at random for two related sounds.
-- **How.** Use the driver's own random routine, as those two sounds do. This one is heard, so the owner gets a recording before it becomes the default.
+- **How.** Use the driver's own random routine, as those two sounds do. This one is heard, so the owner got recordings of all eight variations first, and approved it on 23 December.
 - **Doubt.** None.
 - **Effect.** AdLib explosions vary. The other sounds stay the same.
 - **Where.** ASOUND `01B6:0876`, `085F`; random routine `03C4`, used at `064D` and `0670`.
@@ -535,8 +535,8 @@ The original intent, or the effect on the game, is less clear here. What is appr
 - **Do the boxes match?** Yes. The briefing draws, and the flight would use, the same grid of 32 km squares. The original draws only the first few boxes; our Q19 fix draws them all. In flight nothing marks the troops: there is nobody to see, track or bomb. You would only see "SA-14 fired" and the missile, launched from a random point in your square.
 - **Why.** The missile code has a special exception for the launcher number this routine uses, so the feature was finished. The owner chose to have it on by default (23 Dec). It has its own switch like every fix.
 - **How.** Call the original routine once per game second. It already limits itself to one try every 16 seconds, in marked areas.
-- **Doubt.** Some. It may have been cut on purpose, and it looks untuned: the launch point must be 16 km away on Green and 4 km on Elite, and the missile's range is 16 km, so Green shots can hardly reach you. It is a restored feature, not a repair, so it is built last.
-- **Effect.** Enemy troops can fire at you, a threat no DOS player has met. The game gets harder over enemy ground forces.
+- **Doubt.** Some. It may have been cut on purpose, and it looks untuned: the launch point must be 4 km away on Elite, 8 on Veteran, 12 on Regular and 16 on Green, while the missile flies only about 7 km, so most shots reach you only when you fly towards them. It is a restored feature, not a repair, so it is built last.
+- **Effect.** Enemy troops can fire at you, a threat no DOS player has met. The game gets harder over enemy ground forces, but only by day, because the routine checks for darkness itself, and never on Green, because no square stays marked there. In test flights with every square marked, 13% of launches hit on Veteran and Elite and none on Regular. A launch 4 to 8 km straight ahead hit 8 of 8 times, and 0 of 12 times once a flare was dropped at 1 to 3 km. Without D112 it can only hit from behind.
 - **Where.** VGAME `5737`; launcher number set at `5828`, exception at `71D3`.
 
 ### 10 (D168, D174). Missiles and their launchers. Approved: fix both halves
@@ -654,6 +654,7 @@ Everything else that was found, so that nothing is hidden. Say so if you want an
 
 | What | Why it is left |
 |---|---|
+| On Roland, a held chord followed by another chord is never ended (D179): three notes ring on for 5.5 seconds in each round of the landing music | It works like a sustain pedal, and ending them would make the tune drier. Recommended: leave it |
 | An aircraft keeps what it had noticed of you while it is on the ground, so its next flight starts with the old value (D171, `66F8`, `[C18C]`) | Not a fault (owner, 23 Dec): pilots do not forget you by landing. In the air it would forget you in about two minutes. Seen in 2 of 54 take-offs, both friendly ones, which D169 already stops |
 | In easier flight mode, or at height zero, touching something solid throws the jet up 500 feet (`431A`) | In easier mode it is a deliberate rescue. At height zero it was never reached: 9,468 positions around six airfields |
 | With ground detail off, the target camera's horizon is off at extreme range, and its picture can wrap | Far beyond where you can see anything |
@@ -675,6 +676,6 @@ Everything else that was found, so that nothing is hidden. Say so if you want an
 ## Order and cost
 
 1. Q21 alone, because it corrects a fix that ships today. Built and gated.
-2. Waves 1, 2 and 3, with approved owner decisions joining the wave they belong to: 1, 2, 8, 10, 11, 13 and 16 to 18 in wave 1; 3, 4, 5, 14 and 15 in wave 2; 6 in wave 3; SA-14 last. **Waves 1, 2 and 3 are gated and pushed. SA-14 comes next.**
+2. Waves 1, 2 and 3, with approved owner decisions joining the wave they belong to: 1, 2, 8, 10, 11, 13 and 16 to 18 in wave 1; 3, 4, 5, 14 and 15 in wave 2; 6 in wave 3; SA-14 last. **All three waves and SA-14 are gated and pushed.**
 3. Each wave ends with regenerated code, the full gate and a test build. The owner should fly wave 1, because it changes difficulty most.
 4. A release follows only when the owner asks.

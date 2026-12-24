@@ -60,7 +60,7 @@ Twelve scripted flights were replayed with the wave off and on, each without cou
 | No countermeasures, off / on | 55 / 56 | 14 / 9 | 15 / 3 |
 | With countermeasures, off / on | 59 / 51 | 1 / 0 | 8 / 1 |
 
-These numbers do not show how the difficulty changed. The recordings hold keys, not intentions: any fix shifts the first key by a frame, and from then on the same keys steer a slightly different flight. Several flights then hit the ground. So do control runs with only harmless fixes on (5 of 20). Five flights ended in a collision at height, one of them with the wave off. In the four looked at, the nearest aircraft was at least 8 km away and no missile was near, so it was the landscape.
+These numbers do not show how the difficulty changed. The recordings hold keys, not intentions: once a fix has changed anything, the same keys steer a slightly different flight. [What each fix changed itself](#what-each-fix-changed-frame-by-frame-23-december) was measured separately. Several flights then hit the ground. So do control runs with only harmless fixes on (5 of 20). Five flights ended in a collision at height, one of them with the wave off. In the four looked at, the nearest aircraft was at least 8 km away and no missile was near, so it was the landscape.
 
 **Your own missiles were checked separately**, because the count of aircraft shot down fell so far. The four air-to-air flights were replayed as the original until a few seconds before the first shot, and wave 1 was switched on there. All 15 hits still happened, within a second of the original times.
 
@@ -73,15 +73,49 @@ The same twelve flights and 48 runs, wave 2 alone against the original; none fai
 | No countermeasures, off / on | 55 / 50 | 14 / 9 | 15 / 1 |
 | With countermeasures, off / on | 59 / 62 | 1 / 0 | 8 / 2 |
 
-- **The cause is again the recordings, not the fixes.** They hold key presses, and a changed flight no longer matches them. With the wave on 11 of 24 runs ended in a crash, in six flights; with it off 6 of 24 did, in the same six flights, once the countermeasure keys had changed them. In all 11 the jet had rolled to about 90 degrees or further, or was in a steep dive, seconds before it hit the ground, or once (`airair_type6`) a mountain.
+- **The crashes follow from a changed flight steered by unchanged keys.** The [frame-by-frame check](#what-each-fix-changed-frame-by-frame-23-december) shows that each fix by itself changes only what it should. With the wave on 11 of 24 runs ended in a crash, in six flights; with it off 6 of 24 did, in the same six flights, once the countermeasure keys had changed them. In all 11 the jet had rolled to about 90 degrees or further, or was in a steep dive, seconds before it hit the ground, or once (`airair_type6`) a mountain.
 - **Which fixes shift a flight.** `secret_airstrip` was replayed with each fix alone and with each one left out. Only D127 (the drop while below stall speed, here during the take-off) and D167 (its extra check of the landscape takes a little emulated time) changed the flight at all, and the crash needed both.
 - **Your own missiles.** Wave 2 was switched on 12 seconds before the first hit of the four air-to-air flights: all 15 hits still happened, within half a second of the original times.
+
+## What each fix changed, frame by frame (23 December)
+
+A replay with a fix on cannot tell the fix's own effect from the different flight that follows. This check can. At every frame of the original flight a copy of the whole machine ran one frame with one fix on, and its data was compared word by word with the original's. A second frame, with the fix off again, caught anything the first had left behind. The same twelve flights as above, without countermeasures (80,139 frames) and with automatic flares and chaff (73,956 frames), all 49 fixes built up to wave 2. D116, D125 and D167 ran without countermeasures only. No frame was skipped.
+
+**No fix changed anything outside its own subject.** These acted at least once:
+
+| Fix | What it changed | Frames without / with countermeasures |
+|---|---|---|
+| D110, D110T | The missile no longer turns towards a flare that has burnt out; the second flare slot's timer runs | 0 / 58, 0 / 154 |
+| D112 | What a heat-seeker sees, and so its heading, pitch and steering | 994 / 1,818 |
+| D114 | A bearing of exactly 180 degrees | 1 / 111 |
+| D116 | The pause before the enemy's next cannon burst stops at -1 instead of counting on | 47,351 / not run |
+| D117, D178 | The enemy cannon round's record: emptied once, its direction | 87 / 219, 83 / 207 |
+| D120 | The autopilot's bearing to the waypoint | 218 / 218 |
+| D122 | A missile keeps its life when a flare it did not follow goes out | 0 / 2,081 |
+| D127 | The nose drop below stall speed, one step of the angle, and the picture's matrix that follows from it | 275 / 406 |
+| D128 | The glide slope bar on the HUD | 74 / 74 |
+| D131 | A patrol draws its next site again when the draw was past the end of the table | 42 / 39 |
+| D141 | A parked aircraft's heading | 873 / 625 |
+| D162 | Nothing but the parachute's drawing | 178 / 168 |
+| D167 | Other aircraft climb over a mountain ahead, a missile explodes on one; apart from that only drawing scratch, which is set again before it is used, and in under 1% of frames the timer interrupt fell one tick to the other side of the frame's end | 76,618 / not run |
+| D169 | A friendly aircraft's sighting of the jet, and the alarm it raised | 411 / 390 |
+| D170 | Who detects the jet without a signal, and how far | 28 / 273 |
+
+The other fixes never came into play in these flights; their evidence is their staged tests. `strike` and `strike_return` start with the same flight, so the counts hold some frames twice. D167 asks the landscape on nearly every frame; that costs the emulated PC a little time and is why its replays drift even where no mountain is near.
 
 ## Wave 3 in recorded flights (23 December)
 
 The same twelve flights and 48 runs, wave 3 against the original: **every flight is the same, frame for frame, with the wave on and off**. That is what should happen, because the wave changes scoring, screens, the logo and sound, not flying.
 
 It was not so the first time: `cargo` crashed at 81 seconds with the wave on. The cause was D135, not chance. The logo reads the clock's two low bytes one after the other, and a clock tick in between makes the reading 256 ticks too low for a moment. The fix took that for midnight and ended the logo after 3.5 seconds instead of 7.4, so every recorded key arrived early. Its staged tests and a full gate had passed, because neither tried a clock read in two halves. The fix now takes the timer's own count, and the staged test tries split readings (44,444 runs, no failure). In 457 starts of the real logo it lasts 7.2 seconds every time; the original hung in 146 of 201.
+
+## SA-14 and D154 in recorded flights (23 December)
+
+Eleven flights, each without and with countermeasures, with SA14 or D154 switched on alone, against the original (66 runs). **21 of the 22 flights are the same, frame for frame, with SA14 on, and all 22 with D154 on.** No SA-14 was fired, which is right: these flights cross no square with troops in it. The launches were tested in flights with every square marked ([bugs.md](bugs.md#sa-14-infantry-missiles-never-fire)).
+
+The other one is `cargo` without countermeasures. There a recorded key lands one frame earlier from second 374, because the added call makes the frames start at slightly different moments. Run one frame at a time from the unchanged flight, SA14 changed nothing in any of 5,672 frames: 58 frames had a difference, and every one also appears when the original's own frame starts a few instructions later.
+
+A first set of these runs proved nothing: the replay library was older than the fix and ignored the name SA14. The script now stops at an unknown fix.
 
 ## Mac 2.3.2 comparison
 
@@ -101,7 +135,7 @@ already has, D156's skip and part of D110, are the best evidence that MicroProse
 
 ## Overlap with our existing fixes
 
-All 39 fixes that were on by default on 22 December were compared with D110 to D166 (not yet D167 to D178, which share no instruction with them either). No fix sits on the same instruction as a recommended new one.
+All 39 fixes that were on by default on 22 December were compared with D110 to D166 (not yet D167 to D179, which share no instruction with them either). No fix sits on the same instruction as a recommended new one.
 
 | Existing fix | New bug | Relation |
 |---|---|---|

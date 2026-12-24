@@ -1,6 +1,6 @@
 /* test_hud_logs.c - the state-driven HUD's EXACT models against observer logs that carry the HUD's state records.
  *
- *   test_hud_logs LIST
+ *   test_hud_logs LIST [Q17]
  *
  * LIST names observer logs (f117run --observe with F117R_OBSERVE_HUD=1), one per line, relative to the list's folder.
  * Every state record is checked against the library calls that follow it in the same log:
@@ -13,7 +13,8 @@
  * FINE is evaluated at each record's own integer state and compared with the integer positions: the waypoint cue,
  * the flight-path marker, the bars and the map arrow (integer minus float, reported as ranges).
  * The report counts the passes by layout and mode, altitude band, ladder switch and the rungs at |n| >= 9, so it
- * says which cases the logs exercise. Exit 1 on any mismatch, 77 when LIST is absent. */
+ * says which cases the logs exercise. Q17 after LIST: the logs were recorded with that fix (f117run --fix).
+ * Exit 1 on any mismatch, 77 when LIST is absent. */
 #include "hud_state.h"
 
 #include <math.h>
@@ -290,7 +291,10 @@ static int32_t g_v[3 + 3 * 65536 + 16];
 
 int main(int argc, char **argv)
 {
-    if (argc < 2) { fprintf(stderr, "usage: test_hud_logs LIST\n"); return 2; }
+    if (argc < 2) { fprintf(stderr, "usage: test_hud_logs LIST [Q17]\n"); return 2; }
+    int q17 = 0;
+    for (int i = 2; i < argc; i++) q17 |= !strcmp(argv[i], "Q17");
+    hud_state_fixes(q17);
     FILE *lf = fopen(argv[1], "r");
     if (!lf) { printf("SKIP: no list at %s\n", argv[1]); return 77; }
     char dir[1024];

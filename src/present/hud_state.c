@@ -12,6 +12,17 @@
 static int s16(int v) { return (int16_t)(uint16_t)v; }
 static int s8(int v) { return (int8_t)(uint8_t)v; }
 
+static int g_q17;
+void hud_state_fixes(int q17) { g_q17 = q17 != 0; }
+
+/* Q17: a ladder label past the table's 23 is the one mirrored about the vertical (fixes.c, q17_label) */
+static int ladder_label(int idx)
+{
+    if (!g_q17 || (idx >= 0 && idx <= 22)) return idx;
+    idx = idx < 0 ? 4 - idx : 40 - idx;
+    return idx < 0 ? 0 : idx > 22 ? 22 : idx;
+}
+
 /* ---- data segment access over a working copy ------------------------------------------------- */
 typedef struct { uint8_t *d; } mem_t;
 #define MB(m, o) ((m)->d[(o) & 0xFFFF])
@@ -536,7 +547,7 @@ int hud_exact(const hud_state *st, hud_exact_list *out)
         int lsi = 0;
         for (int rungi = 0; rungi < 5; rungi++) {
             for (int end = 0; end < 2; end++) {
-                const int bxv = (first << 2) & 0xFFFF;
+                const int bxv = (int)((unsigned)ladder_label(s16(first)) << 2) & 0xFFFF;
                 pW(d, 0x2C8C, MW(d, (0x2C30 + bxv) & 0xFFFF));
                 pW(d, 0x2C8E, MW(d, (0x2C32 + bxv) & 0xFFFF));
                 const int vi = idxb[lsi] & 0xFF;
@@ -851,7 +862,7 @@ int hud_fine(const hud_state *st, int N, const hud_exact_list *ex, hud_fine_list
         const int lx = MSW(d, 0x2940), ly = MSW(d, 0x293E);
         g_item = HI_LADDER_LABEL;
         for (int j = 0; j < 5; j++) {
-            const int n = n0 + j, idx = n + 11;
+            const int n = n0 + j, idx = ladder_label(n + 11);
             if (idx < 0 || idx > 22) continue;
             uint8_t text[12];
             pW(d, 0x2C8C, MW(d, 0x2C30 + 4 * idx));

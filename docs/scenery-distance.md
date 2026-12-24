@@ -399,7 +399,7 @@ bias" setting (finer detail farther out) is easy and would bring the shimmer bac
 - Beyond about 524,000 units nothing small is drawn (ring 4's reach); that is half the map.
 - Multi-part and shared-vertex models (a few percent of objects, for instance a spinning radar dish) still go through the game's placement every copy.
 - Maximum is renderer-bound: the lines stage draws thousands of tiny strokes. A cheaper path for strokes under a pixel is possible and not built.
-- The deferred-draw list: the far scenery used to fill the game's 50-entry list (full in 116 of 1,392 copies of the owner's banking flight), dropping its nearest entries (lights and buildings flickered while banking). While the
+- The deferred-draw list: the far scenery used to fill the game's 50-entry list (full in 116 of 1,392 copies of the owner's banking flight), dropping its farthest entries (lights and buildings flickered while banking). While the
   far scenery is placed the defer bit of the classes it places is cleared and restored after; the list is empty after it in all 1,484 copies of that flight (`F117_FAR_TRACE=FROM` prints it).
 - No moving-sequence capture of a building appearing earlier; the evidence is the placement and reach logs and the oracle. The owner judges Near, Far and Maximum, the banking flicker, and the lights (3 Nov late: the owner reported
   lights becoming tiny flickery points far away, groups thinning then thickening on approach, and some buildings still popping in at a distance; the LOD fix above answers the second; the third is Near's reach, one step: Far is two).

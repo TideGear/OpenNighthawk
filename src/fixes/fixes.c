@@ -344,6 +344,8 @@ static int fix_d4_table(machine_t *m)
 #define D34_EXTRA 4096
 static F117_TLS uint8_t d34_ext[D34_EXTRA][5];
 static F117_TLS int d34_n, d34_found_logged;
+static F117_TLS int drawing_copy;                /* this machine is a copy that only draws a picture */
+const uint8_t (*fixes_scene_records(int *n))[5] { *n = d34_n; return (const uint8_t (*)[5])d34_ext; }
 
 static uint16_t ds_read16(cpu_t *c, uint16_t off) { return seg_read16(c, c->seg[S_DS], off); }
 static void ds_write16(cpu_t *c, uint16_t off, uint16_t v)
@@ -1426,10 +1428,14 @@ static int fix_d178_round_climb(machine_t *m)
 }
 
 /* D118. A round with either end off the screen skips its hit tests with its
- * drawing (0xA239-0xA244). Skip the drawing only: 0x9F9C starts the tests. */
+ * drawing (0xA239-0xA244). Skip the drawing only: 0x9F9C starts the tests.
+ * Not in a copy that only draws: Remastered draws the rounds itself, so to
+ * the copy all are off the screen, and between two steps they are at places
+ * where the game never tests them. */
 static int fix_d118_unseen_round(machine_t *m)
 {
     cpu_t *c = &m->cpu;
+    if (drawing_copy) return 0;
     return ds_read16(c, 0x4A10) == 0xFFFF || bp_read16(c, -0x38) == 0xFFFF ? go_on_at(c, 0x9F9C) : 0;
 }
 
@@ -2171,6 +2177,17 @@ static uint16_t d154_random(cpu_t *c)
 static int fix_d154_small(machine_t *m) { cpu_t *c = &m->cpu; c->r[R_BX] = d154_random(c) >> 1; return go_on_at(c, 0x0861); }
 static int fix_d154_large(machine_t *m) { cpu_t *c = &m->cpu; c->r[R_BX] = d154_random(c) >> 1; return go_on_at(c, 0x0878); }
 
+/* SA-14. VGAME 0x5737 launches a shoulder-fired missile at the jet over enemy
+ * troops, at most one try every 16 seconds, and nothing calls it. Call it
+ * once a game second, where the second's own work begins. */
+static int fix_sa14_second(machine_t *m)         /* 0x4382: mov word [bp-0Eh],0 */
+{
+    cpu_t *c = &m->cpu;
+    seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x0E), 0);
+    cpu_push16(c, 0x4387);
+    return go_on_at(c, 0x5737);
+}
+
 static const recomp_override OVERRIDES[] = {
     { "D110", "VGAME.EXE", VGAME_47304, 0x0000, 0x475B, fix_d110_expired, "an expired flare or chaff loses its kind" },
     { "D110T", "VGAME.EXE", VGAME_47304, 0x0000, 0x4775, fix_d110t_next, "every countermeasure timer runs" },
@@ -2270,6 +2287,7 @@ static const recomp_override OVERRIDES[] = {
     { "D170", "VGAME.EXE", VGAME_47304, 0x0000, 0x6504, fix_d170_air, "no signal, no detection: aircraft" },
     { "D170", "VGAME.EXE", VGAME_47304, 0x0000, 0x53D1, fix_d170_ground, "no signal, no detection: ground sites" },
     { "D170", "VGAME.EXE", VGAME_47304, 0x0000, 0x5678, fix_d170_clock, "no signal, no detection: accelerated time" },
+    { "SA14", "VGAME.EXE", VGAME_47304, 0x0000, 0x4382, fix_sa14_second, "enemy troops try an SA-14 once a second (the routine keeps to every 16th)" },
     { "D172", "START.EXE", START_47304, 0x0000, 0x4D13, fix_d172_next_base, "a fighter gets a base it can use" },
     { "D174", "VGAME.EXE", VGAME_47304, 0x0000, 0x71CF, fix_d174_dead_launcher, "a destroyed launcher guides nothing" },
     { "D175", "VGAME.EXE", VGAME_47304, 0x0000, 0x0019, fix_d175_first_generation, "AIM-9W and SA-9: first-generation seekers" },
@@ -2427,6 +2445,7 @@ static const struct { const char *id, *what; } FIXES[] = {
     { "D169", "friendly aircraft no longer detect you and raise the enemy's alarm" },
     { "D169N", "neutral aircraft that see you no longer raise the enemy's alarm" },
     { "D170", "nothing detects you without a radar signal, except an aircraft close enough to see you" },
+    { "SA14", "enemy troops fire the shoulder-launched SA-14 the manual describes; the original never calls that routine" },
     { "D172", "every enemy fighter is given a base it can take off from" },
     { "D174", "a radar-guided missile more than 8 km away loses you when its launcher is destroyed" },
     { "D175", "the enemy AIM-9W and the SA-9 are first-generation heat-seekers, as in the manual" },
@@ -2480,8 +2499,7 @@ _Static_assert(NFIXES <= FIXES_MAX, "raise FIXES_MAX in fixes.h");
 static int g_on[NFIXES];
 
 /* Explicit options stay off under all and are cleared by none. */
-/* D154 waits for the owner, who hears the recording first (docs/fix-plan.md). */
-static int is_option(const char *id) { return !strcmp(id, "QUIZ") || !strcmp(id, "D154"); }
+static int is_option(const char *id) { return !strcmp(id, "QUIZ"); }
 
 int fixes_default_enabled(const char *id)
 {
@@ -2593,6 +2611,7 @@ typedef struct {
     uint8_t ext[D34_EXTRA][5];
     uint8_t followed[8];
     uint8_t more[16][4];
+    int drawing;
 } fixes_pending;
 
 size_t fixes_pending_size(void) { return sizeof(fixes_pending); }
@@ -2607,7 +2626,10 @@ void fixes_pending_save(void *dst)
     memcpy(p->ext, d34_ext, sizeof p->ext);
     memcpy(p->followed, d122_followed, sizeof p->followed);
     memcpy(p->more, d153_more, sizeof p->more);
+    p->drawing = drawing_copy;
 }
+
+void fixes_pending_drawing(void *saved) { ((fixes_pending *)saved)->drawing = 1; }
 
 void fixes_pending_restore(const void *src)
 {
@@ -2618,4 +2640,5 @@ void fixes_pending_restore(const void *src)
     memcpy(d34_ext, p->ext, sizeof d34_ext);
     memcpy(d122_followed, p->followed, sizeof d122_followed);
     memcpy(d153_more, p->more, sizeof d153_more);
+    drawing_copy = p->drawing;
 }

@@ -9,7 +9,7 @@ recompiled code is the original's machine code translated instruction for
 instruction, so it does what the original did, defects included. That is
 what 1:1 parity means. Fixes are switchable patches layered on top (see
 [How a fix attaches](#how-a-fix-attaches)). The app's normal play enables all
-101 fixes (103 registered including the `QUIZ` option, Q11 and D6 retired), including the D1REAL timing and D1PROX
+103 fixes (104 registered including the `QUIZ` option, Q11 and D6 retired), including the D1REAL timing and D1PROX
 balance choices (owner's decision, 17 October 2026). In the app,
 `--fixes original` turns them all off and `--fixes recommended` restores the
 set; `--fix none` clears it and a following `--fix ID` selects a subset;
@@ -125,7 +125,7 @@ in the entry. Smaller findings that never got a number are in the plan's [Left a
 | [D151](#d151-the-last-box-on-the-briefing-map-cannot-be-clicked) | Confirmed (staged) | START | The last target box on the briefing map ignores clicks | `--fix D151` |
 | [D152](#d152-an-mt-32-sound-sends-invalid-pitch-bends) | Confirmed | RSOUND | One MT-32 sound sends pitch-bend bytes above the MIDI limit | `--fix D152` |
 | [D153](#d153-the-mt-32-landing-music-leaves-notes-stuck) | Confirmed | RSOUND | The MT-32 music after a landing leaves notes sounding | `--fix D153` |
-| [D154](#d154-adlib-explosions-always-sound-the-same) | Confirmed (code) | ASOUND | AdLib crash and explosion sounds never vary | `--fix D154` (off until the owner has heard it) |
+| [D154](#d154-adlib-explosions-always-sound-the-same) | Confirmed (code) | ASOUND | AdLib crash and explosion sounds never vary | `--fix D154` |
 | [D155](#d155-the-fourth-missile-has-no-camera-view) | Confirmed (staged) | VGAME | The fourth Maverick in flight gets no missile camera | `--fix D155` |
 | [D156](#d156-the-quiz-can-leave-out-the-right-answer) | Confirmed (staged) | START | The aircraft identification quiz can leave out the right answer | `--fix D156` |
 | [D157](#d157-a-promotion-hides-the-purple-heart) | Confirmed (staged) | END | A Purple Heart is not announced when the same flight brings a promotion | `--fix D157` |
@@ -150,7 +150,8 @@ in the entry. Smaller findings that never got a number are in the plan's [Left a
 | [D176](#d175-to-d177-weapon-data-that-differs-from-the-manual) | Data differs from the manual | VGAME | The SA-2 turns as well as the Rapier; the manual rates it "very poor" | `--fix D176` |
 | [D177](#d175-to-d177-weapon-data-that-differs-from-the-manual) | Data differs from the manual | VGAME, START | The SA-12's ranges and radar quality, the SA-N-4's and SA-N-7's kinds of radar, and two aircraft without the radar the manual gives them | `--fix D177`, `--fix D177R` (the aircraft) |
 | [D178](#d178-enemy-cannon-rounds-go-the-wrong-way-up-or-down) | Confirmed | VGAME | Enemy cannon rounds go up when the fighter dives at you, and down when it climbs | `--fix D178` |
-| [SA-14](#sa-14-infantry-missiles-never-fire) | Confirmed (staged) | VGAME | Enemy troops never fire their SA-14 missiles at you: nothing calls the finished routine | planned: last, after wave 3 |
+| [D179](#d179-held-mt-32-chords-are-never-ended) | Confirmed | RSOUND | A held MT-32 chord followed by another chord is never ended | left alone: only heard in the landing music, where it works like a sustain pedal |
+| [SA-14](#sa-14-infantry-missiles-never-fire) | Confirmed (staged) | VGAME | Enemy troops never fire their SA-14 missiles at you: nothing calls the finished routine | `--fix SA14` |
 | [Q7](#q7-zoomed-view-distance-uses-the-view-limit) | Confirmed (staged) | VGAME | Zoomed views use the frustum limit instead of object distance for detail and far clipping | `--fix Q7` |
 | [Q11](#q11-retired-far-model-positions-wrap-into-the-nearby-scene) | Retired (1 Nov 2026) | VGAME | Model range checks keep the low word of 32-bit offsets. Our fix used a wrong constant and hid every other aircraft and missile. Only the parachute shows the fault, and D162 will repair that | left alone |
 | [Q12](#q12-the-cannons-ground-test-reads-a-stale-stack-word) | Confirmed (staged) | VGAME | The cannon's ground test is called with no argument and reads a stale stack word instead of the unit hit | `--fix Q12` |
@@ -713,6 +714,8 @@ diverge. `tools/d6_check.py` stages zero exposure in Central Europe and compares
   record 31 is kept past the table and found again by the game's lookup, the
   target stays destroyed, and both engines agree.
 - **Detail.** Reimp catalogue:1331-1404.
+- **Remastered** looks up destroyed objects for its far scenery itself, and now asks the extension too. Checked with a
+  full table: a destroyed radar site 12 km away stood intact in Remastered before, and is destroyed now.
 
 ### D35. Fast machines stop after the intro (reported)
 
@@ -1008,6 +1011,7 @@ negative after about 32 to 36 minutes and stays so for another 36.
 - **Why Elite differs.** The damage distance is 32 / (4 - level) cells: 8, 10, 16 and 32. A hit breaks up to level + 1 systems and adds a fuel leak. "Hit by gunfire" appears for any shot within 32 cells, with or without damage.
 - **What counts as a hit.** One that does damage (`761A`). A shot scores once at most: `A0C8`-`A0ED` empties its slot as soon as it comes within 32 cells, 500 m, damage or not. So below Elite most shots are used up at 250 to 500 m without harm, and on Elite every shot that comes that close does damage. Of Elite's 44 hits, 2 passed inside the Veteran distance.
 - **For the fix.** Resume at `9F9C`, not `9FA1`: it clears the "player hit" flag `[bp-1Eh]`.
+- **Remastered** draws every picture with the original's code on a copy of the game, where it draws the rounds itself. The fix stays out of that copy: its hit tests belong to the game alone.
 
 ### D119. Home and End move the mission clock
 
@@ -1228,16 +1232,20 @@ negative after about 32 to 36 minutes and stays so for another 36.
 
 - **What happens.** Sound 11 (`023E:04B9`, `0371`) adds to the bend without limiting it. Same kind as Q16, whose fix does not cover it.
 - **Evidence.** The recorded MIDI for sound 11 holds data bytes up to 8Bh. The limit is 7Fh.
+- **How it sounds.** The same on Munt with the fix on and off, sample for sample (23 December).
 
 ### D153. The MT-32 landing music leaves notes stuck
 
-- **What happens.** The tune has six-note chords, but the queue that ends notes holds four (`023E:0002`).
-- **Evidence.** Recorded MIDI for tune 39: three notes held 24 to 30 seconds. Tune 37 has none. The title music was suspected too, but its recording shows none.
+- **What happens.** The driver remembers four notes for each channel (`23A2h`), but the tune has chords of six. The fifth and sixth notes are written over the next channel's four (`01EF`), so neither they nor that channel's own notes are ever ended (`03D6`-`0443`).
+- **Evidence.** 166 seconds of tune 39's MIDI, recorded in flight (23 December). The tune repeats every 11 seconds, and five notes are left down in each round: two in the bass until the tune plays them again 11 seconds later, three for up to 4.5 seconds. With the fix, those five end with the rest of their chord. Another chord still rings on: that is [D179](#d179-held-mt-32-chords-are-never-ended). Tune 37 has none. The title music was suspected too, but its recording shows none.
+- **How it sounds.** Small. The MT-32's notes fade by themselves, so on Munt the chord 7 to 8 seconds into each round rings on 2 to 3 seconds too long.
+- **Is it a fault, or a wish?** The owner asked on 23 December, because the fixed chord ends more abruptly. The music data has that chord for 50 ticks (0.9 seconds) and then a rest of 120 (2.1 seconds): four of its notes stop on time, two ring through the rest. The bass C sounds on for 11 seconds under a bass line that has moved to D. The AdLib version of the tune rests at the same place and ends its bass C on time. So it is a fault, though the extra notes do work like a sustain pedal.
 
 ### D154. AdLib explosions always sound the same
 
 - **What happens.** `01B6:0876` and `085F` choose a variation from BX, which always holds the caller's value, so the same entry is used each time. The Roland versions use a random number.
-- **Evidence.** The dispatcher (`0B98`-`0BAD`) sets BX to twice the sound number just before the call, for sounds 4 and 5, so the same entry is certain. Not recorded.
+- **Evidence.** The dispatcher (`0B98`-`0BAD`) sets BX to twice the sound number just before the call, for sounds 4 and 5, so the same entry is certain. Sound 4 (a hit, mostly on the player's own aircraft) always takes the first of its four entries and sound 5 (a target or aircraft destroyed) always its second.
+- **How it sounds.** All eight entries were played through the driver one at a time (23 December). They are the same low note with different settings of the chip's two oscillators. Half of the sound's energy lies below 221, 370, 373 and 262 Hz for sound 4's four entries, and below 228, 214, 190 and 160 Hz for sound 5's, so sound 4 varies clearly and sound 5 only a little. The driver's random routine (`03C4`) picks each entry a quarter of the time over its 63,331 steps.
 
 ### D155. The fourth missile has no camera view
 
@@ -1288,6 +1296,7 @@ negative after about 32 to 36 minutes and stays so for another 36.
 - **Limit on a fix.** This is the low-word range test that Q11 "repaired" for every model. **Corrected 22 Dec:** the two parked jets do not depend on it; our Q11 was built wrongly ([Q11](#q11-retired-far-model-positions-wrap-into-the-nearby-scene)). A fix must first correct the constant at `BB50`, or the parachute never appears.
 - **Only the parachute is affected (22 Dec).** Every model drawn through `BB0D` in twelve recorded flights was checked against its real distance: about 8,700 aircraft, shadows and missiles, none out of range, because their callers test the distance first. The parachute was out of range in all 1,139 drawings.
 - **Mac.** Same test (`CODE11:01880`) and same call (`CODE10:0087C`).
+- **Remastered** draws the parachute as a black dot where the game does not draw it. It used the original's wrapped distance to decide, so with the fix on the dot was missing near every 8 km. Now it uses the whole distance: the dot stood at the right place at 8.6, 11.7 and 23 km, and up close the parachute itself is drawn, the same with the fix on and off.
 
 ### D163. The two Rockeye bombs are swapped
 
@@ -1406,8 +1415,8 @@ They are left as they are: they differ both ways, so nothing points to a slip.
 
 **The new radars look forward only.** An aircraft radar sees 69 degrees to each side of the nose (`6452`-`6484`) unless its flag 2 is set, as only the IL-76's is. `check_wave1` flies each aircraft one step with the game's own movement code and puts the jet all round it: seen within the cone about the direction of flight, never outside it. Neither aircraft carries a missile, like the mission's target aircraft in all nine theatres, so they can only raise the alarm.
 
-D110 to D178 come from the [detection audit](detection-audit.md) and the [gameplay audit](gameplay-audit.md). The first also lists suspected bugs, cleared leads and what is
-still unchecked. The second compares every one with the [Mac code](gameplay-audit.md#mac-232-comparison). Built so far: Q21 (D144) and wave 1, below. The rest is in the [fix plan](fix-plan.md).
+D110 to D179 come from the [detection audit](detection-audit.md) and the [gameplay audit](gameplay-audit.md). The first also lists suspected bugs, cleared leads and what is
+still unchecked. The second compares every one with the [Mac code](gameplay-audit.md#mac-232-comparison). Everything approved is built: Q21 (D144), waves 1 to 3 and SA-14, below. What was left alone, and why, is in the [fix plan](fix-plan.md#left-alone).
 
 ### D178. Enemy cannon rounds go the wrong way up or down
 
@@ -1433,6 +1442,12 @@ still unchecked. The second compares every one with the [Mac code](gameplay-audi
   held-fighter runs 264 of 3,472 came down, and 7 destroyed something: two enemy sites and five plain buildings. D117 therefore also makes an
   enemy round that comes down do nothing but raise its dust (`A12D`).
 
+### D179. Held MT-32 chords are never ended
+
+- **What happens.** A note with a negative gap is held into the next one (`[bx+7]`). A single note after it ends the old one first (`02F2`), but a chord (`019A`-`023D`) only starts its own notes and forgets the old ones.
+- **Evidence.** The landing music (tune 39) has this chord 6.5 seconds into each round: E, G, E, G for 80 ticks, held, then a chord of six. In the recorded MIDI three of its notes ring for 5.5 seconds, until the tune plays them again. It is the same with D153 on and off. Found on 23 December, while checking D153 for the owner.
+- **Disposition.** Closed: left as it is (owner, 23 December 2026, who hears no difference between the versions). No key hangs for good, because the tune plays the notes again. Ending them would make the tune drier still.
+
 ### SA-14. Infantry missiles never fire
 
 - **What happens.** VGAME `5737` launches a shoulder-fired SA-14 at you over enemy troops, at most one try every 16 seconds. Nothing calls it, in this or
@@ -1441,7 +1456,16 @@ still unchecked. The second compares every one with the [Mac code](gameplay-audi
   difficulty (`4EE0`) and the briefing map draws them as Enemy Troops. The manual (pp. 33, 81, 82) describes the ambushes, and the missile code
   has an exception for the launcher number this routine uses (`71D3`). Script: `private/detection1222/sa14.py`.
 - **Doubt.** It may have been cut on purpose. Turning it on restores a feature and makes the game harder.
-- **Disposition.** Approved by the owner on 23 December 2026, on by default with its own switch. It is built last, after wave 3.
+- **Where the troops are.** In 32 km squares marked in the theatre files: Persian Gulf 17 of 256, Libya 15, North Cape 10, Central Europe 8, Korea 6,
+  Desert Storm 5, Cuba 4, Middle East and Vietnam none. They surround enemy airfields, headquarters and Libya's camps, as the manual says (pp. 81, 82);
+  no friendly or neutral airfield lies in one (the nearest is 25 km off, a secret airstrip in Libya 12 km). START keeps each with a chance of 0 (Green), 20, 40 or 60 percent (Elite).
+- **Fixed on 23 December 2026** with `--fix SA14`, on by default (owner). `4382`, in the frame routine's once-a-second part, now calls `5737`, which keeps
+  to its own rules: every 16th second, a marked square, a free missile slot, and only by day: the routine asks the
+  game's own darkness flag `[98A4]`. The missile lives about 18 seconds, flies about 7 km and does not explode in its last 4 seconds.
+- **In flight, with every square marked and daylight forced.** Every fix on, `airair_type7`: 53 launches on Veteran and Elite gave 7 hits, 21 on
+  Regular gave none. With only D112 and SA14 on, six flights: 580 launches, 16 hits (Regular 3, Veteran 6, Elite 7), none from further than 16 km.
+  Launched 4 to 8 km straight ahead it hit 8 of 8 times; with one flare dropped at 1 to 3 km, 0 of 12. Without D112 it never hits from ahead (0 of 191 in
+  flight, 0 of 10 placed ahead), because the original lets it see the jet from behind only. The ten recorded flights cross no really marked square.
 
 ### How wave 1 is fixed
 
@@ -1497,7 +1521,7 @@ As for wave 1. Staged checks: `tests/check_wave2.c` (groups keys, autopilot, rou
 | D155 | `A81B`, `B449` | Slot 8 counts as the player's | displays; pictures |
 | D158 | `9319`, `9381` | The hour is taken from 24 | displays; pictures |
 | D162 | `9E41` | The distance is worked out in full (with the right constant), and a parachute out of range is not drawn | displays; pictures |
-| D167 | `78FD` | Answered by the same scene pass as D125, mountains only | in flight: of 1,000 missiles placed where the cockpit reports a mountain, 998 explode at once, before 217; 0 of 1,000 in open air. The other 2 are one place, met in two flights: the missile was 1 foot above the slope (the test's jet had sunk 10 feet into it) and exploded 0.8 s later, when it flew into the mountain |
+| D167 | `78FD` | Answered by the same scene pass as D125, mountains only | in flight, on four routes: of 1,000 missiles placed where the cockpit had just reported a mountain, 999 explode at once, before 217; of 1,000 placed where it had just reported none, 998 fly on. The three exceptions are at a mountain's surface: missiles are placed on a 16-metre grid and the jet is not. At the exact places of the two that exploded the cockpit reports a mountain too; the third was less than 12 feet from the top of the slope and exploded 12 frames later, when it flew into it |
 | D173 | `4109`, `41C0`, `42E5` | The deck holds only a jet at its height or above it the step before; below, the hull is solid in every view | flight; in flight |
 
 D125 and D167 cost about 1 ms of a game step (there are 15 a second), D125 in outside views only and D167 with twelve missiles in the air.
@@ -1522,8 +1546,8 @@ As for wave 1. Staged checks: `tests/check_wave3.c` (groups copies, roster, scor
 | D156 | START `06A4` | After a name is left out, the next is tested again | screens (all 380 pairs); with names 13 and 14 left out the Il-76 was missing; with the fix it is there |
 | D165 | START `31DD`; END `1738` | The wait ends when what is left is not 1 to 4 ticks | clocks; the clock at 1800ACh or 1800AFh during a fade: both programs hung; with the fix they go on. At 1800ABh nothing changes |
 | D152 | RSOUND `023E:036E` | The bend's modulator stays within 0 to 7Fh, as Q16 does for two others | drivers; sound 11: 2 of 17 bends held a byte above 7Fh; with the fix none |
-| D153 | RSOUND `023E:01CC`, `01EF`, `043F`, `0420` | A chord's fifth note and on are remembered outside the driver and ended with the rest | drivers; tune 39 left three notes down for 24 to 30 seconds; with the fix none. Tune 37 is unchanged byte for byte |
-| D154 | ASOUND `01B6:085F`, `0876` | The variation comes from the driver's own random numbers, as for its other varied sounds. Off by default until the owner has heard the recording | drivers; six explosions of each kind: always one instrument setting; with the fix two or three |
+| D153 | RSOUND `023E:01CC`, `01EF`, `043F`, `0420` | A chord's fifth note and on are remembered outside the driver and ended with the rest | drivers; tune 39 leaves five notes down in each 11-second round; with the fix none. Tune 37 is unchanged byte for byte |
+| D154 | ASOUND `01B6:085F`, `0876` | The variation comes from the driver's own random numbers, as for its other varied sounds. On by default: the owner heard all eight and approved (23 December) | drivers; six explosions of each kind: always one instrument setting; with the fix two or three |
 
 ### D36. Later MT-32s play no engine sound (reported)
 
@@ -1733,6 +1757,8 @@ at is real, but only the parachute shows it ([D162](#d162-the-parachute-is-drawn
 - **Check.** `build/check_q17 path/to/VGAME.EXE` runs the original index load in
   both engines with Q17 off and on for every index from -6 to 30 on both sides,
   and a hand-back at every instruction count (372 staged runs, 0 failures).
+- **Remastered** draws the ladder from the game's state and mirrors the labels in the same way. Checked at a pitch of -92 degrees:
+  the labels no longer print over each other. `test_hud_logs LIST Q17` compares its ladder with the fixed game's own calls.
 
 #### Q18. The campaign date runs past December
 
