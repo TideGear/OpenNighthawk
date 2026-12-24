@@ -1572,7 +1572,8 @@ still unchecked. The second compares every one with the [Mac code](gameplay-audi
 - **What happens.** In Libya (8 towers) and the Persian Gulf (21) every control tower has a turning radar panel above its roof. Destroy the tower and a wreck takes its place, but the panel stays where it was and goes on turning in the empty air.
 - **Evidence.** The panel is an object of its own (model 73 in LB.3DX, 83 in PG.3DX), placed at height 72; the tower's roof is at 64. A hit changes only the record of the object that was struck (`74BE` to `7549`, `0F3D`): the tower becomes model 74 or 88 (24 or 48 high).
   The panel is plain scenery (class 0): nothing can hit it and it has no destroyed state. Seen in Enhanced and Remastered after writing the bytes such a hit writes for the tower at Libya's home base.
-- **The panel does nothing else.** It is in no list of radars that can see you. The other seven theatres have no radar on their towers; some have a mast that belongs to the tower's own model and goes with it. The same panel stands on the aircraft carriers.
+- **The panel does nothing else.** It is in no list of radars that can see you. The other seven theatres have no radar on their towers; some have a mast that belongs to the tower's own model and goes with it. The same panel stands on the aircraft carriers, four times as large, as the whole ship is.
+- **Its size.** The panel is 28 wide and 8 high everywhere; the roof under it is 48 wide in Libya and 32 in the Persian Gulf. Its two end posts and two lights are never thinner than one pixel of the original, so from the runway it looks half as wide again as from close by, in the game's own drawing and in Remastered alike.
 - **Doubt.** None about the panel. How often a player destroys a tower in these two theatres is not known.
 - **Possible fix.** Leave the panel out when the tower under it is in the table of destroyed objects.
 
@@ -1580,8 +1581,9 @@ still unchecked. The second compares every one with the [Mac code](gameplay-audi
 
 - **What happens.** From some directions part of a model is painted over a part that is nearer. The clearest cases, with the largest wrong area in pixels of the original's 320 x 200 picture:
   the control tower of Central Europe (18 of them; its platform covers the shaft, so the cabin seems to float; 1,683 pixels, 20 of 48 directions), the control tower of Libya (8; the roof covers the windows on one side; 1,524, 9 of 48),
-  a building at a Kuwait chemical plant (4; 675, 11 of 48), a large building in Korea (41; a dark patch on its roof; 636, 11 of 48), the missile launchers of Vietnam (112; the missile and a fin cover the launcher; 426, 45 of 48).
-- **Evidence.** All 988 shapes in the eleven model files were drawn twice from 48 to 60 directions, once in the order the file gives and once by true distance. Every suspect that stands in the game world was then looked at there, in Enhanced and Remastered: the five above are wrong in Enhanced and right in Remastered.
+  a building at a Kuwait chemical plant (4; 675, 11 of 48), a large building in Korea (41; a dark patch on its roof; 636, 11 of 48), the missile launchers of Vietnam (112; the missile and a fin cover the launcher; 426, 45 of 48),
+  and a six-sided shelter among the mission targets (model 36 in PHOTO.3DX; the wall behind covers its front; 3,293, 40 of 48; which missions use it is not known).
+- **Evidence.** All 988 shapes in the eleven model files were drawn twice from 48 to 60 directions, once in the order the file gives and once by true distance. Every suspect that stands in the game world was then looked at there, in Enhanced and Remastered: those above are wrong in Enhanced and right in Remastered (the shelter was put in the place of another object to see it).
   The others differ by a few pixels or not at all: towers and a hangar in Kuwait, a carrier's radar mast (North Cape), a mast in Cuba, a crate in Libya, and the fins of bombs and missiles.
 - **Also checked, nothing found:** open outlines, missing corners, faces without area, and parts present on one side of an aircraft, ship or building only (the jet's right aileron is [D191](#d191-the-right-aileron-is-painted-over)).
 - **Doubt.** None that the order is wrong. The game sorts a model's faces with a fixed plan stored in the file, so such mistakes come from the tool that made it.

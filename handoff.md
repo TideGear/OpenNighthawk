@@ -12,7 +12,7 @@ Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it
 4K/120 never seen on a 120 Hz display ([plan](docs/r101-120-plan.md)).
 
 The goal of 24 Dec 01:09 is done and reported: D184 to D190, R125 (gate `r125`), R129, R131, R132, terrain masking stages 1 and 2 (`docs/terrain-masking.md`), performance (`docs/frame-benchmark.md`, end).
-Since then, asked for by the owner (R132 and R133 in `docs/owner-issues.md`), gate `r132b`:
+Since then, asked for by the owner (R132 and R133 in `docs/owner-issues.md`), committed (`b4176298`), gate `r132b` passed 14:23:
 - **D191**: the jet's right aileron shows. **R132**: gear doors, legs and braces keep their width in Remastered.
 - **Model search** over all 988 shapes: D192 (a destroyed tower's radar stays in the air; Libya, Persian Gulf) and D193 (faces painted in the wrong order; Original and Enhanced only). Neither is fixed: the owner decides.
 Next free numbers: D194, R134. Tools: `D:/F117A-Scratch-Files/tmp/r131/`: `ring.sh NAME EL DIST CHUTE,GEAR,BAY` (the jet from all sides), `mshot.sh` (a picture from any place), `audit.py`, `sev.py`, `order.py` (the model search). `mshot.sh` replays with fixes off unless `FIXARGS` says otherwise.
