@@ -9,7 +9,7 @@ recompiled code is the original's machine code translated instruction for
 instruction, so it does what the original did, defects included. That is
 what 1:1 parity means. Fixes are switchable patches layered on top (see
 [How a fix attaches](#how-a-fix-attaches)). The app's normal play enables all
-115 fixes (116 registered including the `QUIZ` option, Q11 and D6 retired), including the D1REAL timing and D1PROX
+115 fixes (116 registered including the `QUIZ` option, Q11, D6 and D189 retired), including the D1REAL timing and D1PROX
 balance choices (owner's decision, 17 October 2026). In the app,
 `--fixes original` turns them all off and `--fixes recommended` restores the
 set; `--fix none` clears it and a following `--fix ID` selects a subset;
@@ -160,11 +160,12 @@ in the entry. Smaller findings that never got a number are in the plan's [Left a
 | [D186](#d186-a-damaged-jet-stops-shaking-above-500-feet) | Confirmed | VGAME | The shaking from damage and from the gear fades out above 500 feet, except on the easiest landing setting | `--fix D186` |
 | [D187](#d187-ground-targets-raise-the-alarm-on-the-easy-levels-only) | Confirmed | VGAME | Destroying a ground target raises the alarm on Green and Regular, but not on Veteran and Elite | `--fix D187` |
 | [D188](#d188-spelling-mistakes-in-the-games-texts) | Confirmed | START, END | Eleven misspelled words and three doubled ones in the briefings, a help line and the debriefing | `--fix D188` |
-| [D189](#d189-hangars-are-painted-over-the-jet-in-front-of-them) | Confirmed | VGAME | In the outside views a hangar behind your jet is painted over it | `--fix D189` |
+| [D189](#d189-hangars-are-painted-over-the-jet-in-front-of-them) | Confirmed | VGAME | In the outside views a hangar behind your jet is painted over it (Original and Enhanced only) | left alone |
 | [D190](#d190-the-parachutes-cable-shows-with-the-parachute-stowed) | Confirmed | STFLT.3DX | With the gear down a bar hangs behind the jet: the landing parachute's cable, drawn even when the parachute is stowed | `--fix D190` |
 | [D191](#d191-the-right-aileron-is-painted-over) | Confirmed | STFLT.3DX | From above your jet shows the left aileron only: the right wing is painted over its own | `--fix D191` |
-| [D192](#d192-the-radar-of-a-destroyed-tower-stays-in-the-air) | Confirmed (staged) | VGAME | Libya and Persian Gulf: destroy a control tower and its radar panel goes on turning in the empty air | open: the owner decides |
-| [D193](#d193-some-models-paint-a-far-part-over-a-near-one) | Confirmed | theatre .3DX files | From some directions a control tower or another model is painted with a far part over a near one. Original and Enhanced only | open: the owner decides |
+| [D192](#d192-the-radar-of-a-destroyed-tower-stays-in-the-air) | Confirmed (staged) | VGAME | Libya and Persian Gulf: destroy a control tower and its radar panel goes on turning in the empty air; a destroyed aircraft carrier leaves its bridge and radar behind | `--fix D192` |
+| [D193](#d193-some-models-paint-a-far-part-over-a-near-one) | Confirmed | theatre .3DX files | From some directions a control tower or another model is painted with a far part over a near one. Original and Enhanced only | left alone |
+| [D194](#d194-wrecks-are-painted-as-if-they-lay-flat) | Confirmed | theatre .WLD files | An aircraft behind a destroyed building or ship is painted over the wreck. Original and Enhanced only | left alone |
 | [SA-14](#sa-14-infantry-missiles-never-fire) | Confirmed (staged) | VGAME | Enemy troops never fire their SA-14 missiles at you: nothing calls the finished routine | `--fix SA14` |
 | [Q7](#q7-zoomed-view-distance-uses-the-view-limit) | Confirmed (staged) | VGAME | Zoomed views use the frustum limit instead of object distance for detail and far clipping | `--fix Q7` |
 | [Q11](#q11-retired-far-model-positions-wrap-into-the-nearby-scene) | Retired (1 Nov 2026) | VGAME | Model range checks keep the low word of 32-bit offsets. Our fix used a wrong constant and hid every other aircraft and missile. Only the parachute shows the fault, and D162 will repair that | left alone |
@@ -1551,7 +1552,8 @@ still unchecked. The second compares every one with the [Mac code](gameplay-audi
 - **Evidence.** The game paints from far to near and sorts by distance. It places aircraft and weapons at 2, 4 or 8 times their real size and distance to keep fine positions (`BB0D`), and sorts by that
   distance (`E2B6`): the jet counts as at least twice as far away as it is. The original shows it in the same place as our Enhanced.
 - **Doubt.** None.
-- **Fix.** `--fix D189`, on by default (24 December 2026): once the model is on the list, its real distance is put in and it moves to its place (`BC59`). Only the order of painting changes. Remastered sorts by true depth and never had this fault.
+- **Disposition.** Closed: left as it is (owner, 24 December 2026). Original and Enhanced keep the original's drawing, faults included. Remastered sorts by true depth and never had this one.
+  A fix built that morning (`BC59`) was taken out the same day; no release had it. `--fix D189` in an old log or command line is accepted and does nothing.
 
 ### D190. The parachute's cable shows with the parachute stowed
 
@@ -1575,7 +1577,11 @@ still unchecked. The second compares every one with the [Mac code](gameplay-audi
 - **The panel does nothing else.** It is in no list of radars that can see you. The other seven theatres have no radar on their towers; some have a mast that belongs to the tower's own model and goes with it. The same panel stands on the aircraft carriers, four times as large, as the whole ship is.
 - **Its size.** The panel is 28 wide and 8 high everywhere; the roof under it is 48 wide in Libya and 32 in the Persian Gulf. Its two end posts and two lights are never thinner than one pixel of the original, so from the runway it looks half as wide again as from close by, in the game's own drawing and in Remastered alike.
 - **Doubt.** None about the panel. How often a player destroys a tower in these two theatres is not known.
-- **Possible fix.** Leave the panel out when the tower under it is in the table of destroyed objects.
+- **Aircraft carriers have the same fault** (found 24 December 2026, while the fix was built). The bridge and the radar of each of the ten carriers, in every theatre but Central Europe, are objects of their own above the hull (32 and 64 up, in units four times as large).
+  Destroy the ship and the wreck takes the hull's place only. All ten are American, so on your side.
+- **Fix.** `--fix D192`, on by default (owner, 24 December 2026: "Fix it"). While the game draws the map's scenery it passes over an object that stands on a destroyed one (`E2B6`, on the scene walk's own call; Remastered chooses its scenery by the same rule in `rerun.c`).
+  "Stands on" means: in the same map tile, at most 100 above the ground, and at most 100 to the side of an object on the ground. Over all 3,360 objects in the nine theatres' tiles, 38 of them above the ground, this finds the radars of the 29 towers and the bridge and radar of the ten carriers, and nothing else.
+  An object that was hit but keeps its own model keeps what stands on it. Aircraft, missiles and parachutes are placed by another routine and are never left out.
 
 ### D193. Some models paint a far part over a near one
 
@@ -1587,7 +1593,16 @@ still unchecked. The second compares every one with the [Mac code](gameplay-audi
   The others differ by a few pixels or not at all: towers and a hangar in Kuwait, a carrier's radar mast (North Cape), a mast in Cuba, a crate in Libya, and the fins of bombs and missiles.
 - **Also checked, nothing found:** open outlines, missing corners, faces without area, and parts present on one side of an aircraft, ship or building only (the jet's right aileron is [D191](#d191-the-right-aileron-is-painted-over)).
 - **Doubt.** None that the order is wrong. The game sorts a model's faces with a fixed plan stored in the file, so such mistakes come from the tool that made it.
-- **Remastered** draws by true distance and shows all of them correctly.
+- **Disposition.** Closed: left as it is (owner, 24 December 2026). Original and Enhanced keep the original's drawing. Remastered draws by true distance and shows all of them correctly.
+
+### D194. Wrecks are painted as if they lay flat
+
+- **What happens.** An aircraft that stands or flies behind the wreck of a destroyed building or ship is painted over it. The owner saw it on 24 December 2026 at the control tower of Libya's home base: the parked jet behind the wreck stood on top of it.
+- **Evidence.** Every model has a class byte in the theatre's .WLD file. With bit 7 set the game sorts the object by distance (`E2B6`, `DB3C`); without it the object is painted at once, together with the ground, and everything sorted goes over it.
+  The tower has the bit (class 83h), its wreck does not (00h). The wreck is not flat: model 74 in LB.3DX is a stump 24 high with leaning walls; the tower is 64 high.
+  Each theatre has one wreck for land targets and one for ships (the first two bytes of its .WLD file). None of the 18 has the bit, and all have height: 12 to 32 on land, 48 for ships.
+- **Doubt.** None about the order. Whether the makers left the bit out on purpose, to save time, is not known.
+- **Disposition.** Closed: left as it is (owner's rule of 24 December 2026). Original and Enhanced keep the original's drawing. Remastered draws by true distance: the wreck hides what is behind it.
 
 ### SA-14. Infantry missiles never fire
 
@@ -1724,9 +1739,9 @@ Staged checks: `tests/check_wave3.c`, group second_read, off and on in both engi
 | D186 | VGAME `22D6` | Turbulence below zero counts as zero | Roll with heavy damage 31 at 600, 1,000 and 8,000 feet, as on the easiest landing setting (before: 26, 8, 0); gear down 11 at each (before: 7, 0, 0); at 200 feet nothing changes. Frame by frame over 80,139 frames of 12 recorded flights: 13,838 differ, all in the seven flights that had flight control damage or the gear down at speed; none in the five without |
 | D187 | VGAME `758B` | The test of the level is skipped | Staged on all four levels, with and without a decoy: the alarm starts at the jet's or the decoy's place; Green and Regular unchanged. In the running game three bombed radar sites a level: Veteran and Elite 6 of 6 (before: 0 of 6 in the same test) |
 | D188 | START `382B`, `383E`; END `1B2A`, `1B3D` | The line is corrected before it is measured; one that became too wide gives its last word to the next | `check_wave3`, groups spelling (1,024 runs) and spelling_width (336 runs): no failure. All fourteen seen on the real screens; every line fits |
-| D189 | VGAME `BC59` | The aircraft's or weapon's real distance decides its place in the painting order | Group painting (3,072 runs): no failure. The takeoff of 24 December in Original and Enhanced: the jet is in front of the hangars. Seen from the hangars' side, a hangar that really is in front still hides it |
 | D190 | STFLT.3DX, 12 bytes at 45131 and 45140 | "If the parachute is out" before the cable | Twelve angles, parachute in and out: the bar is gone when it is stowed and unchanged when it is out |
 | D191 | STFLT.3DX, 8 bytes at 38770, 38778, 44116 and 44124 | Words 1 and 5 of the table of faces trade places | Remastered: 144 views (24 angles, six heights and distances; gear up, half down and down; bay open and shut): the right wing now matches the left. Enhanced, the game's own drawing: eight angles from 8 to 60 degrees above, gear up and down, the same |
+| D192 | VGAME `E2B6` | Does this object stand on a destroyed one? Then it is not placed | Group wrecks (5,616 runs of the whole scene walk `04E6`: three map levels, 13 positions, the object below whole, destroyed, hit but unchanged, or destroyed in another map square or level; first record, the 30th, and the 31st of [D34](#d34-the-destroyed-object-table-has-no-end)): no failure. Libya: the tower beside the takeoff of 24 December destroyed; only the radar is gone, the jet flying over the wreck and the one parked at it stay. Persian Gulf: a tower and the carrier. Each in Enhanced and Remastered |
 
 ### D36. Later MT-32s play no engine sound (reported)
 

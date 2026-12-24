@@ -947,7 +947,7 @@ static int walk_second(machine_t *m)
  * in the same units in [49AC..49B0]: exactly what the walker leaves there. The renderer shrinks a model drawn at a coarser scale than its
  * own ring by the same factor (rerun_scale_shift). Objects the game's own call draws (its nine cells of a ring, where the ring is drawn at
  * all) are left to it. The copy only: the live machine is never touched. */
-typedef struct { int32_t x, y, z; int16_t cx, cy; uint8_t ring, type, entry; } far_inst;
+typedef struct { int32_t x, y, z; int16_t cx, cy; uint8_t ring, type, entry; int8_t on; } far_inst;       /* on: the entry of its tile it stands on (D192), or -1 */
 static far_inst *g_inst; static size_t g_ninst, g_cap_inst; static uint64_t g_world_key;
 #ifdef _WIN32
 static SRWLOCK g_inst_lock = SRWLOCK_INIT;
@@ -1079,6 +1079,7 @@ static void world_build(const machine_t *m, uint16_t ds)
                     f->z = (int16_t)rd16(m->mem, ds, (uint16_t)(a + 4));
                     f->cx = (int16_t)x; f->cy = (int16_t)y; f->ring = (uint8_t)r; f->entry = (uint8_t)e;
                     f->type = m->mem[(((uint32_t)ds << 4) + (uint16_t)(a + 6)) & 0xFFFFF];
+                    f->on = (int8_t)fixes_stands_on(m, ds, (uint16_t)p, (int)n, (int)e);
                 }
             }
         if (g_cell_first[r]) g_cell_first[r][(size_t)side * side] = (uint32_t)g_ninst;
@@ -1326,6 +1327,7 @@ typedef struct {
     choose_buf *bufs;
     int nrows, parts;
     const uint8_t (*more)[5]; int nmore;                     /* D34's records, taken on the copy's thread (they are per thread) */
+    int wrecks_bare;                                         /* D192: what stood on a destroyed object is not drawn */
 } choose_ctx;
 
 static void far_choose_row(const choose_ctx *cc, const choose_ring *rg, int64_t cy, choose_buf *o)
@@ -1374,6 +1376,11 @@ static void far_choose_row(const choose_ctx *cc, const choose_ring *rg, int64_t 
                 continue;
             }
             if (!resolved) {
+                if (f->on >= 0 && cc->wrecks_bare) {                             /* D192: the tower or hull it stands on is a wreck now */
+                    const far_inst *under = f + f->on - f->entry;                /* a tile's entries lie together */
+                    const int wreck = far_override(m, ds, under, cc->more, cc->nmore);
+                    if (wreck >= 0 && ((wreck ^ under->type) & 0x7F)) { chosen = -1; break; }
+                }
                 const int ov = far_override(m, ds, f, cc->more, cc->nmore);
                 const unsigned type = (ov < 0 ? f->type : (unsigned)ov) & 0x7F;
                 same_type = ov >= 0 && type == (f->type & 0x7Fu);
@@ -1677,6 +1684,7 @@ static int far_scenery_body(machine_t *m)
         if (serial < 0) serial = getenv("F117_FAR_WHY") != NULL || getenv("F117_CULL_WHY") != NULL || getenv("F117_NATIVE_FORCE_BASE") != NULL ? 1 : 0;
         choose_ctx cx = { m, ds, ss, matrix, model_by_type, class_by_type, eye_l, base, extra_levels, reach, game_would, game_draws, step_lo, step_hi, own_x, own_y, rings, rows, bufs, nrows, 1, NULL, 0 };
         cx.more = fixes_scene_records(&cx.nmore);
+        cx.wrecks_bare = fixes_is_on("D192");
         if (!serial && g_choose_par && g_choose_parts > 1 && nrows >= 8) { cx.parts = g_choose_parts; g_choose_par(far_choose_part, &cx, cx.parts); }
         else far_choose_part(&cx, 0);
         size_t total = 0;

@@ -15,7 +15,7 @@ import unittest
 
 REPAIRS = {"D110", "D110T", "D111", "D112", "D113", "D114", "D115", "D116", "D117", "D118", "D119", "D120", "D121", "D122", "D123", "D124", "D125", "D126", "D127", "D128", "D129", "D130", "D131",
            "D132", "D133", "D141", "D142", "D143", "D146", "D155", "D158", "D159", "D162", "D163", "D167", "D168", "D169", "D169N", "D170", "D172", "D173", "D174", "D175", "D176", "D177", "D177R", "D178",
-           "D134", "D135", "D136", "D137", "D138", "D140", "D147", "D148", "D150", "D151", "D152", "D153", "D154", "D156", "D157", "D165", "SA14", "D180", "D181", "D182", "D183", "D184", "D185", "D186", "D187", "D188", "D189", "D190", "D191",
+           "D134", "D135", "D136", "D137", "D138", "D140", "D147", "D148", "D150", "D151", "D152", "D153", "D154", "D156", "D157", "D165", "SA14", "D180", "D181", "D182", "D183", "D184", "D185", "D186", "D187", "D188", "D190", "D191", "D192",
            "D1", "D1TTL", "D1SLOT", "D1ACCEL", "D2", "D3", "D4", "D5", "D8", "D11", "D12", "D34", "Q7", "Q12", "Q14", "Q15", "Q16", "Q17", "Q18", "Q19", "Q20", "Q13a", "Q21", "Q22", "Q4", "Q13b", "D18", "Q23", "D101", "D104", "D105", "D106", "D107", "D108", "D109", "Q12b", "SEA"}
 OPTIONS = {"D1REAL", "D1PROX"}
 EXPLICIT = {"QUIZ"}      # off unless named
@@ -138,6 +138,8 @@ class DefaultsTests(unittest.TestCase):
     def test_retired_q11_is_not_listed_but_still_accepted(self):
         self.assertNotIn("Q11", enabled(APP, [], app=True))                      # not a fix any more (the listing check rejects an extra row)
         self.assertEqual(enabled(APP, ["--fix", "none", "--fix", "Q11"], app=True), set())   # old command lines and logs still run, with no effect
+        self.assertNotIn("D189", enabled(APP, [], app=True))                     # Original and Enhanced keep the original's painting order
+        self.assertEqual(enabled(APP, ["--fix", "none", "--fix", "D189"], app=True), set())
 
     def test_original_mode_and_custom_subset_override_normal_defaults(self):
         self.assertEqual(enabled(APP, ["--fix", "none"], app=True), set())

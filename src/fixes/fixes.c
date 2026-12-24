@@ -2384,40 +2384,66 @@ static int fix_d188_width(machine_t *m)          /* START 0x383E, END 0x1B3D */
     return go_on_at(c, (uint16_t)(c->ip - 0x13));
 }
 
-/* D189. The game paints what stands in the scene from far to near. BB0D
- * places aircraft and weapons at 2, 4 or 8 times their size and distance, to
- * keep fine positions, and the list is sorted by that distance: a jet counts
- * as twice as far away, and a hangar behind it is painted over it. The model
- * has just gone on the list: take the scale out of its distance and
- * move it to its place, after the last one that is not nearer. */
-static int fix_d189_order(machine_t *m)          /* 0xBC59: back from 0xE2B6; [bp+16h] is the scale, as a shift */
+/* D192. The radar on a control tower's roof (Libya, Persian Gulf) and an
+ * aircraft carrier's bridge and radar are objects of their own in the map's
+ * tile, above the tower or the hull. A hit changes only the record of the
+ * object that was struck, so they stayed in the air over the wreck. With the
+ * fix the scene walk (0x04E6) passes over an object that stands on one the
+ * table of destroyed objects lists with another type. The hook is the entry
+ * of the placement routine (0xE2B6), a call target: it acts only on the
+ * walk's own call (return address 0x06A6, its frame of 20h bytes and seven
+ * arguments above), for an object above the ground, and returns to the walk,
+ * which drops the arguments, as after an object out of view. Remastered
+ * chooses its scenery itself, by the same rule (rerun.c). */
+static int16_t tile_word(const machine_t *m, uint16_t ds, uint16_t at)
 {
-    enum { COUNT = 0x49F4, LIST = 0x4E6C, FULL = 50 };
-    static const uint16_t FIELD[7] = { 0x4986, 0x4994, 0x4996, 0x4998, 0x499A, 0x499C, 0x499E };      /* the record's +8 to +14h */
+    const uint32_t p = (uint32_t)ds << 4;
+    return (int16_t)(m->mem[(p + at) & 0xFFFFF] | m->mem[(p + (uint16_t)(at + 1)) & 0xFFFFF] << 8);
+}
+
+/* The object of the tile (n records of 7 bytes at `list`: x, y, z, type) that this one stands on; -1 when it stands on none. */
+int fixes_stands_on(const machine_t *m, uint16_t ds, uint16_t list, int n, int entry)
+{
+    enum { REACH = 100 };                        /* the carrier's radar is 88 from the hull's middle, a tower's 72 up; the clouds, 128 up over a piece of ground, stay out */
+    const uint16_t me = (uint16_t)(list + 7 * entry);
+    const int up = tile_word(m, ds, (uint16_t)(me + 4));
+    if (up <= 0 || up > REACH) return -1;
+    int best = -1; long nearest = 0;
+    for (int i = 0; i < n; i++) {
+        const uint16_t at = (uint16_t)(list + 7 * i);
+        const long dx = (long)tile_word(m, ds, at) - tile_word(m, ds, me), dy = (long)tile_word(m, ds, (uint16_t)(at + 2)) - tile_word(m, ds, (uint16_t)(me + 2));
+        if (i == entry || tile_word(m, ds, (uint16_t)(at + 4)) || labs(dx) > REACH || labs(dy) > REACH) continue;
+        const long d = dx * dx + dy * dy;
+        if (best < 0 || d < nearest) { best = i; nearest = d; }
+    }
+    return best;
+}
+
+static int fix_d192_standing(machine_t *m)
+{
     cpu_t *c = &m->cpu;
-    const int shift = (int16_t)bp_read16(c, 0x16), ring = ds_read8(c, 0xE328), count = ds_read16(c, COUNT);
-    if (!shift || shift < -8 || shift > 8 || ring < 1 || ring > 4 || count < 1 || count > FULL) return 0;
-    const int32_t was = (int32_t)ds_read32(c, 0x4990) >> 2 * (4 - ring);
-    int i = count;
-    uint16_t record = 0;
-    while (i-- > 0) {                            /* not there when it was out of view */
-        record = ds_read16(c, (uint16_t)(LIST + 2 * i));
-        int same = (int32_t)ds_read32(c, record) == was;
-        for (int k = 0; same && k < 7; k++) same = ds_read16(c, (uint16_t)(record + 8 + 2 * k)) == ds_read16(c, FIELD[k]);
-        if (same) break;
+    const uint16_t ss = c->seg[S_SS], ds = c->seg[S_DS], sp = c->r[R_SP], bp = c->r[R_BP];
+    if (seg_read16(c, ss, sp) != 0x06A6 || (int16_t)seg_read16(c, ss, (uint16_t)(sp + 0x0E)) <= 0) return 0;
+    const int count = (int16_t)ds_read16(c, 0x9932);
+    if ((count <= 0 && !d34_n) || (uint16_t)(bp - sp) != 0x30) return 0;
+    const uint16_t ring = ds_read16(c, 0xE328), slot = (uint16_t)(2 * (32 * ring + seg_read16(c, ss, (uint16_t)(bp - 0x1E))));
+    const uint16_t list = ds_read16(c, (uint16_t)(0xE330 + slot));
+    const int under = fixes_stands_on(m, ds, list, (int16_t)ds_read16(c, (uint16_t)(0x061E + slot)), seg_read16(c, ss, (uint16_t)(bp - 0x0C)));
+    if (under < 0) return 0;
+    const uint8_t key[4] = { (uint8_t)ring, (uint8_t)under, (uint8_t)(seg_read16(c, ss, (uint16_t)(bp - 0x16)) + seg_read16(c, ss, (uint16_t)(bp - 2))),
+                             (uint8_t)(seg_read16(c, ss, (uint16_t)(bp - 0x18)) + seg_read16(c, ss, (uint16_t)(bp - 4))) };
+    int type = -1;                               /* the newest record of the object below, as 0x0FBD looks it up */
+    for (int i = d34_n - 1; i >= 0 && type < 0; i--) if (!memcmp(d34_ext[i], key, 4)) type = d34_ext[i][4];
+    for (int i = count - 1; i >= 0 && type < 0; i--) {
+        uint8_t rec[5];
+        for (int k = 0; k < 5; k++) rec[k] = mem_read8(c, phys(ds, (uint16_t)(0xB79E + 5 * i + k)));
+        if (!memcmp(rec, key, 4)) type = rec[4];
     }
-    if (i < 0) return 0;
-    const int64_t real = shift > 0 ? was >> shift : (int64_t)was * (1 << -shift);
-    const int32_t distance = real > INT32_MAX ? INT32_MAX : real < INT32_MIN ? INT32_MIN : (int32_t)real;
-    ds_write16(c, record, (uint16_t)distance); ds_write16(c, (uint16_t)(record + 2), (uint16_t)((uint32_t)distance >> 16));
-    for (; i + 1 < count; i++) ds_write16(c, (uint16_t)(LIST + 2 * i), ds_read16(c, (uint16_t)(LIST + 2 * i + 2)));
-    for (; i > 0; i--) {
-        const uint16_t before = ds_read16(c, (uint16_t)(LIST + 2 * i - 2));
-        if ((int32_t)ds_read32(c, before) >= distance) break;
-        ds_write16(c, (uint16_t)(LIST + 2 * i), before);
-    }
-    ds_write16(c, (uint16_t)(LIST + 2 * i), record);
-    return 0;
+    if (type < 0 || !((type ^ mem_read8(c, phys(ds, (uint16_t)(list + 7 * under + 6)))) & 0x7F)) return 0;      /* standing, or hit and still itself */
+    c->op_cs = c->seg[S_CS]; c->op_ip = c->ip;
+    c->ip = cpu_pop16(c);
+    c->icount++;
+    return 1;
 }
 
 static const recomp_override OVERRIDES[] = {
@@ -2465,7 +2491,7 @@ static const recomp_override OVERRIDES[] = {
     { "D188", "END.EXE", END_47304, 0x0000, 0x1B2A, fix_d188_line, "misspelled words are corrected in the line about to be drawn" },
     { "D188", "START.EXE", START_47304, 0x0000, 0x383E, fix_d188_width, "a corrected line that became too long gives its last word to the next" },
     { "D188", "END.EXE", END_47304, 0x0000, 0x1B3D, fix_d188_width, "a corrected line that became too long gives its last word to the next" },
-    { "D189", "VGAME.EXE", VGAME_47304, 0x0000, 0xBC59, fix_d189_order, "aircraft and weapons are sorted by their real distance" },
+    { "D192", "VGAME.EXE", VGAME_47304, 0x0000, 0xE2B6, fix_d192_standing, "what stood on a destroyed object goes with it" },
     { "D119", "VGAME.EXE", VGAME_47304, 0x0000, 0xD2CC, fix_d119_end, "End: a minute on the mission clock, skipped" },
     { "D119", "VGAME.EXE", VGAME_47304, 0x0000, 0xD2D4, fix_d119_home, "Home: a minute off the mission clock, skipped" },
     { "D120", "VGAME.EXE", VGAME_47304, 0x0000, 0x79EF, fix_d120_bearing, "no cockpit: the waypoint bearing all the same" },
@@ -2693,9 +2719,9 @@ static const struct { const char *id, *what; } FIXES[] = {
     { "D186", "a damaged jet shakes above 500 feet too, and so does one flying fast with its gear down" },
     { "D187", "destroying a ground target alerts the enemy on Veteran and Elite too, not only on Green and Regular" },
     { "D188", "spelling mistakes in the briefings, menus and debriefing are corrected" },
-    { "D189", "hangars and other things behind an aircraft or a missile are no longer painted over it" },
     { "D190", "the cable of your landing parachute shows only when the parachute is out" },
     { "D191", "your jet shows both ailerons from above, not only the left one" },
+    { "D192", "a destroyed control tower takes the radar on its roof with it, and a sunk aircraft carrier its bridge and radar; they no longer hang in the air" },
     { "D119", "Home and End no longer move the mission clock while the navigation display is up" },
     { "D120", "the autopilot follows the waypoints in every view and with the small HUD" },
     { "D124", "cannon rounds count where they land, not where the last explosion is" },
@@ -2803,8 +2829,9 @@ int fixes_default_enabled(const char *id)
 /* Fixes that were retired: a session log recorded while they existed still names them, and --fix accepts them, both with no effect.
  * Q11 (full-width model range) used 1000000h where the map's y turns round at 100000h, so it hid every aircraft and missile;
  * D162 has the right sum, for the one model that needs it (docs/bugs.md, Q11).
- * D6 raised zero exposure to 4 even in mountain sectors (docs/bugs.md D6). */
-static int is_retired(const char *id) { return !strcmp(id, "Q11") || !strcmp(id, "D6"); }
+ * D6 raised zero exposure to 4 even in mountain sectors (docs/bugs.md D6).
+ * D189 put aircraft in front of hangars in Original and Enhanced, which keep the original's drawing (owner, 24 December 2026). */
+static int is_retired(const char *id) { return !strcmp(id, "Q11") || !strcmp(id, "D6") || !strcmp(id, "D189"); }
 
 void fixes_register(void)
 {

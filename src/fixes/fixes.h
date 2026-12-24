@@ -38,6 +38,8 @@ void fixes_pending_restore(const void *src);
 void fixes_pending_drawing(void *saved);         /* the saved state is a copy's that only draws */
 /* D34's records past the game's table of destroyed objects, oldest first: level, object, cell x, cell y, type. */
 const uint8_t (*fixes_scene_records(int *n))[5];
+/* D192: which object of a map tile (n records of 7 bytes at DS:list) the entry stands on, or -1. */
+int fixes_stands_on(const machine_t *m, uint16_t ds, uint16_t list, int n, int entry);
 /* machine_hooks.file_data: the data corrections of the fixes that are on. */
 void fixes_file_data(void *user, machine_t *m, const char *name, long size, long pos,
                      uint8_t *buf, size_t n);

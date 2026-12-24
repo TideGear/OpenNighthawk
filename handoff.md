@@ -1,6 +1,6 @@
 # Handoff
 
-## Current state, 24 December 2026, 14:40 (read first)
+## Current state, 24 December 2026, 15:52 (read first)
 
 **Limit this file to 10,000 characters** (`py tools/progress.py --title` warns). This section is the only current one: replace it, do not
 stack another above it.
@@ -14,9 +14,10 @@ Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it
 The goal of 24 Dec 01:09 is done and reported: D184 to D190, R125 (gate `r125`), R129, R131, R132, terrain masking stages 1 and 2 (`docs/terrain-masking.md`), performance (`docs/frame-benchmark.md`, end).
 Since then, asked for by the owner (R132 and R133 in `docs/owner-issues.md`), committed (`b4176298`), gate `r132b` passed 14:23:
 - **D191**: the jet's right aileron shows. **R132**: gear doors, legs and braces keep their width in Remastered.
-- **Model search** over all 988 shapes: D192 (a destroyed tower's radar stays in the air; Libya, Persian Gulf) and D193 (faces painted in the wrong order; Original and Enhanced only). Neither is fixed: the owner decides.
-Next free numbers: D194, R134. Tools: `D:/F117A-Scratch-Files/tmp/r131/`: `ring.sh NAME EL DIST CHUTE,GEAR,BAY` (the jet from all sides), `mshot.sh` (a picture from any place), `audit.py`, `sev.py`, `order.py` (the model search). `mshot.sh` replays with fixes off unless `FIXARGS` says otherwise.
-**Waiting for the owner:** fix D192? D193? A release? Terrain masking stages 3 and 4 as an option, off by default?
+- **Model search** over all 988 shapes. The owner's answers, 14:48: **D192 fixed** (a destroyed tower takes its radar with it, a carrier its bridge and radar; `E2B6` and the same rule in `rerun.c`),
+  **D193 left alone** and **D189 taken out** (rule below). Gate `d192` passed 15:45; no measurable cost (0.5% or less). D194 (wrecks painted as if flat) logged, left alone. Ailerons and gear doors: "Look good."
+Next free numbers: D195, R134. `F117_POKE` takes one clock; find the data segment of the flight first (`d192.py`). Tools: `D:/F117A-Scratch-Files/tmp/r131/`: `ring.sh NAME EL DIST CHUTE,GEAR,BAY` (the jet from all sides), `mshot.sh` (a picture from any place), `audit.py`, `sev.py`, `order.py` (the model search). `mshot.sh` replays with fixes off unless `FIXARGS` says otherwise.
+**Waiting for the owner:** a release? Terrain masking stages 3 and 4 as an option, off by default?
 Before/after in replays: `--fix none` replays with the log's own fixes, `--replay-fixes cli` with all. Left alone: questions 7, 12, D171, D179, weapon ratings, Mainstay range. Fix plan: `docs/fix-plan.md`.
 Sound page: https://claude.ai/artifact/2ZSHxzfWZtAuooCU7LwH4o
 Each fix group: regenerate, build, staged checks, gate, docs, push, CI, ONTests. Traps: one hook per address; a fix inside a matched routine needs `fix_inside` (`tests/test_fix_guards.py`);
@@ -65,6 +66,7 @@ Scoring decisions with dates are in [docs/progress.md](docs/progress.md); this i
 
 - **Parity target is the original on its own hardware, not DOSBox**; gameplay and logic parity outrank rendering.
   Keep all original graphics; no vector replacements.
+- **Rendering glitches are fixed only where Remastered needs it** (24 Dec): Original and Enhanced keep the original's drawing, faults included. A fault in shared data or logic that shows in every look: ask first.
 - **Phase 3 features are off or inert unless asked for:** `--crt`, `--subtitles`, `--sound`, `--remap`, `pad-*`, `--watch` and the
   settings menu (Ctrl+Alt+S) change nothing in the game's logic.
 - **Normal play:** 15 Hz / 60 MIPS, all 115 normal-play fixes on. `--fix QUIZ` adds the opt-in. Parity uses `--fix none`.

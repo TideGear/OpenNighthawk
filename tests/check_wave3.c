@@ -425,45 +425,55 @@ static void spelling_width(void)
     }
 }
 
-/* D189: BB0D from its entry, with a model at a known depth and a list of others: the list stays in order of the real distance. */
-static void painting(void)
+/* D192: the whole scene walk (04E6) over one level of the map, every cell the same tile: an object struck in one cell or in none. What the walk
+ * places goes on the deferred list. Only what stood on the wreck, in that cell, may be missing. */
+static void wrecks(void)
 {
-    enum { COUNT=0x49F4, LIST=0x4E6C, RECORDS=0x4A20, MODEL=0x18 };
-    static const int many[]={0,1,2,7,49,50};
-    for(int n=0;n<6;n++) for(int scale=1;scale<=7;scale++) for(int detail=0;detail<2;detail++) for(int depth=40;depth<4000;depth=depth*3+7) for(int seen=0;seen<2;seen++) {
-        const uint32_t was=seed; const int shift=scale-(detail?2:3);
-        BOTH("D189",vgame) {
-            seed=was;
-            int32_t key[51],real[51]; const int count=many[n];
-            for(int i=0;i<count;i++) key[i]=(int32_t)(rnd()%(uint32_t)(depth*2048));
-            for(int i=0;i<count;i++) for(int j=i+1;j<count;j++) if(key[j]>key[i]) { const int32_t t=key[i]; key[i]=key[j]; key[j]=t; }      /* farthest first */
-            for(int i=0;i<count;i++) {
-                const uint16_t at=(uint16_t)(RECORDS+22*i); put((uint16_t)(LIST+2*i),at); put(at,(uint16_t)key[i]); put((uint16_t)(at+2),(uint16_t)((uint32_t)key[i]>>16));
-                for(int k=4;k<22;k+=2) put((uint16_t)(at+k),(uint16_t)(0x100*i+k));
-            }
-            put(COUNT,(uint16_t)count);
-            put(0x0510+2*MODEL,MODEL); put8(0x0760+MODEL,0x80); put8(0x294B,(uint8_t)detail); put(0xC058,0x0100); put(0x49C2,seen?0x7FFF:0x8001);      /* the camera looks along x, or the other way */
-            for(int i=0;i<8;i++) { put((uint16_t)(0x48E6+2*i),0x7FFF); put((uint16_t)(0xE000+2*i),0x100); } put(0xE56A,0xE000); put(0xE570,0xE000);
-            if((int64_t)depth<<(shift>0?shift:0)>=0x6000) continue;
-            const uint16_t a[10]={0x100|MODEL,(uint16_t)depth,0,0,0,0,0x1111,0x2222,0x3333,(uint16_t)scale};
-            CHECK(near_call(0xBB0D,10,a)==0xFF00);
-            const int kept=count==50&&seen?49:count,now=get(COUNT);
-            CHECK(now==kept+seen);
-            int found=0; int32_t last=INT32_MAX;
-            for(int i=0;i<now;i++) {
-                const uint16_t at=get((uint16_t)(LIST+2*i)); int32_t k=(int32_t)(get(at)|(uint32_t)get((uint16_t)(at+2))<<16);
-                CHECK((at-RECORDS)%22==0&&at>=RECORDS&&at<RECORDS+50*22);
-                for(int j=0;j<i;j++) CHECK(get((uint16_t)(LIST+2*j))!=at);                      /* every record once */
-                if(get((uint16_t)(at+0x10))==(uint16_t)-0x1111) {
-                    found++;
-                    const int32_t scaled=(int32_t)((int64_t)(shift>0?depth<<shift:depth>>-shift)*0x7FFF*2>>6);
-                    CHECK(k==(on?shift>0?scaled>>shift:scaled*(1<<-shift):scaled));
-                }
-                CHECK(k<=last); last=k;
-            }
-            CHECK(found==seen); (void)real;
-            same();
+    enum { COUNT=0x49F4, LIST=0x4E6C, TILE=0xD100, MAIN=0x32, TOP=0x49, WRECK=0x4A, CELL=10 };
+    static const struct { int dx,dy,z,stands; } TOPS[]={{-24,0,72,1},{24,0,72,1},{-50,88,64,1},{50,-60,32,1},{100,100,1,1},{101,0,72,0},{0,-101,72,0},{0,0,100,1},{0,0,101,0},{0,0,128,0},{-24,0,0,0},{0,0,-5,0},{300,0,72,0}};
+    enum { NONE, STRUCK, ITSELF, OTHER_CELL, OTHER_LEVEL, OTHER_OBJECT, HOW };
+    for(int level=1;level<=3;level++) for(unsigned t=0;t<sizeof TOPS/sizeof TOPS[0];t++) for(int how=0;how<HOW;how++) for(int late=0;late<3;late++) for(int first=0;first<2;first++)
+     for(int on=0;on<2;on++) for(int e=ENGINE_INTERP;e<=ENGINE_RECOMP;e++) {
+        now_id="D192"; now_on=on; fixes_enable("all",0); fixes_enable("D34",1); fixes_enable("D192",on);
+        prepare(&vgame,e);
+        m.cpu.ip=0xE6BE; recomp_override_step(&m); if(late<2) fixes_enable("D34",0);                    /* the extension empty */
+        /* the tile: the lower object, what stands above it (before or after it in the list), and one far off on the ground */
+        const int lower=first,top=1-first,n=3; const int16_t mx=200,my=-1000;
+        const int16_t rec[3][3]={{(int16_t)(mx+(first?TOPS[t].dx:0)),(int16_t)(my+(first?TOPS[t].dy:0)),(int16_t)(first?TOPS[t].z:0)},
+                                 {(int16_t)(mx+(first?0:TOPS[t].dx)),(int16_t)(my+(first?0:TOPS[t].dy)),(int16_t)(first?0:TOPS[t].z)},{-700,600,0}};
+        for(int i=0;i<n;i++) { for(int k=0;k<3;k++) put((uint16_t)(TILE+7*i+2*k),(uint16_t)rec[i][k]); put8((uint16_t)(TILE+7*i+6),i==lower?MAIN:i==top?TOP:0x21); }
+        for(int i=0;i<256;i++) { put8((uint16_t)(0x9F98+i),1); } for(int i=0;i<64;i++) put8((uint16_t)(0xB03C+i),1);
+        for(int i=0;i<0x200;i++) { put8((uint16_t)(0x9D40+i),1); put8((uint16_t)(0x9B38+i),1); put8((uint16_t)(0x9934+i),1); }
+        for(int l=0;l<5;l++) { put((uint16_t)(0x0506+2*l),(uint16_t)(l==4?8:1024>>2*l)); put((uint16_t)(0x04FA+2*l),l==level); }
+        const int slot=32*level+1; put((uint16_t)(0xE330+2*slot),TILE); put((uint16_t)(0x061E+2*slot),(uint16_t)n);
+        const int struck=how==NONE?-1:how==OTHER_OBJECT?2:lower;
+        if(struck>=0) {
+            put8((uint16_t)(TILE+7*struck+6),(uint8_t)(get8((uint16_t)(TILE+7*struck+6))|0x80));
+            const uint8_t key[5]={(uint8_t)(level+(how==OTHER_LEVEL)),(uint8_t)struck,(uint8_t)(CELL+(how==OTHER_CELL?90:0)),CELL,(uint8_t)(how==ITSELF?MAIN:WRECK)};
+            const int before=late?late>1?30:29:0;
+            for(int i=0;i<before;i++) for(int k=0;k<5;k++) put8((uint16_t)(0xB79E+5*i+k),0x7F);
+            put(0x9932,(uint16_t)before);
+            enum { OBJECT=0xD000 }; for(int k=0;k<5;k++) put8((uint16_t)(OBJECT+0x0E+k),key[k]);
+            if(late>1) { bp(4,OBJECT); m.cpu.ip=0x0F97; CHECK(recomp_override_step(&m)>0); m.cpu.icount=1000; }
+            else { for(int k=0;k<5;k++) put8((uint16_t)(0xB79E+5*before+k),key[k]); put(0x9932,(uint16_t)(before+1)); }
         }
+        put(0x990E,2); put(COUNT,0); put(0x438E,0); put8(0x294B,1); put(0x49C2,1);                                     /* the camera sees everything */
+        for(int i=0;i<8;i++) { put((uint16_t)(0x48E6+2*i),0x7FFF); put((uint16_t)(0x48F6+2*i),0x8000); put((uint16_t)(0xE000+2*i),0x100); } put(0xE56A,0xE000); put(0xE570,0xE000);
+        for(int i=0;i<0x80;i++) { put((uint16_t)(0x0510+2*i),(uint16_t)i); put8((uint16_t)(0x0760+i),0x80); }                 /* every model goes on the list */
+        for(int i=0;i<16;i++) put((uint16_t)(0x0A60+2*i),0x0760);
+        const uint32_t at=(uint32_t)(CELL*4096+2048)<<2*(level-1);
+        const uint16_t a[8]={0,0,(uint16_t)at,(uint16_t)(at>>16),(uint16_t)at,(uint16_t)(at>>16),100,0};
+        m.cpu.r[R_SP]=0xEF00;
+        CHECK(near_call(0x04E6,8,a)==0xFF00);
+        const int placed=get(COUNT); int tops=0,mains=0,wreck=0,ground=0;
+        for(int i=0;i<placed;i++) {
+            const uint16_t r=get((uint16_t)(LIST+2*i)); const int model=get((uint16_t)(r+8))&0x7F;
+            tops+=model==TOP; mains+=model==MAIN; wreck+=model==WRECK; ground+=model==0x21;
+        }
+        const int all=9; const int hit=how==STRUCK;
+        CHECK(mains==all-hit&&wreck==hit+(how==OTHER_OBJECT)&&ground==all-(how==OTHER_OBJECT));
+        CHECK(tops==all-(on&&hit&&TOPS[t].stands)&&placed==tops+mains+wreck+ground);
+        same();
     }
 }
 
@@ -475,7 +485,7 @@ int main(int argc,char **argv)
     program *all[]={&vgame,&start,&end_,&logo};
     for(int i=0;i<4;i++) { char path[600]; snprintf(path,sizeof path,"%s/%s",argv[1],all[i]->name); if(!load(all[i],path)) { fprintf(stderr,"%s?\n",path); return 2; } }
     cpu_init(&m.cpu,m.mem); recomp_init(&m); matched_runner=run;
-    struct { const char *name; void (*test)(void); } T[]={{"copies",copies},{"roster",roster},{"scoring",scoring},{"awards",awards},{"screens",screens},{"clocks",clocks},{"stick",stick},{"troops",troops},{"second_read",second_read},{"spelling",spelling},{"spelling_width",spelling_width},{"painting",painting}};
+    struct { const char *name; void (*test)(void); } T[]={{"copies",copies},{"roster",roster},{"scoring",scoring},{"awards",awards},{"screens",screens},{"clocks",clocks},{"stick",stick},{"troops",troops},{"second_read",second_read},{"spelling",spelling},{"spelling_width",spelling_width},{"wrecks",wrecks}};
     for(unsigned i=0;i<sizeof T/sizeof T[0];i++) { if(argc==3&&strcmp(argv[2],T[i].name)) continue; const int f=failures; const unsigned r=runs; T[i].test(); printf("%s: %u runs, %d failures\n",T[i].name,runs-r,failures-f); fflush(stdout); }
     recomp_shutdown(&m);
     printf("wave 3: %u staged runs, both engines; %d failures\n",runs,failures);
