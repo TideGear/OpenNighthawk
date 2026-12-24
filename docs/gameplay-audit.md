@@ -29,6 +29,8 @@ again, alone: 2,600 routines, about 113,000 lines of `matched.c` plus the bodies
 4. Prove or disprove every candidate by running the original code, and log it in [bugs.md](bugs.md) or in this file, also when it comes to nothing.
 5. Record each routine as it is finished, in two new columns of `code-read.tsv`: `second_read` (date) and `second_verdict`. Count progress from those only.
    A later session continues at the first row without a date.
+6. For terrain masking (owner, 23 December): note every routine that touches detection, sight, missiles, locks, cameras, terrain height or collision in
+   [terrain-masking.md](terrain-masking.md#notes-from-the-second-read). Notes only; nothing is built without the owner's approval.
 
 ## How often
 

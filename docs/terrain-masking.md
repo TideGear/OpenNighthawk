@@ -2,6 +2,7 @@
 
 **Status: a proposal. Not approved and not started.** Drawn up for the owner on 21 December 2026 and kept only in that session's log until
 23 December, when the owner asked for it. It is a new realism feature, not a bug fix, so it would be off by default with its own setting.
+The same evening the owner said they are interested in possibly building it, and asked for it to be kept in mind during the second read: see the last section.
 
 ## What the game does now
 
@@ -91,3 +92,11 @@ Each stage stands alone and can be stopped after.
 
 1. Whether to do it at all, and when. **Recommendation:** after the bug fixes, up to stage 2 first, because the dry run shows whether it is worth the rest.
 2. What becomes of the 0 and 4 squares in Realistic mode, as above.
+
+## Notes from the second read
+
+Every routine that touches detection, radar, sight, missiles, target locks, cameras, terrain height or collision gets a line here as it is read
+([Second read](gameplay-audit.md#second-read)). When the read is finished, the plan above is corrected from these notes and ends in a recommendation.
+
+| Routine | What it does | Should a mountain block it? | Where a check would go, and its cost | What else it would affect |
+|---|---|---|---|---|
