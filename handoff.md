@@ -1,26 +1,22 @@
 # Handoff
 
-## Current state, 24 December 2026, 16:56 (read first)
+## Current state, 24 December 2026, evening (read first)
 
 **Limit this file to 10,000 characters** (`py tools/progress.py --title` warns). This section is the only current one: replace it, do not
 stack another above it.
 
-Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it. **Phase 2 is complete** (P1, P2v4 100.00%;
-`docs/p2v4-failures.tsv`); a fixture-only matched byte needs a reason in `docs/reference-reviewed.tsv`.
+Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it. **Phase 2 is complete** (`docs/p2v4-failures.tsv`); a fixture-only matched byte needs a reason in `docs/reference-reviewed.tsv`.
 
-**Released:** `v2026.12.22` (`f90c7afa`); `v2026.12.20` had 0 hitches at 4K/60 on all eight flights, twice.
-4K/120 never seen on a 120 Hz display ([plan](docs/r101-120-plan.md)).
+**Released:** `v2026.12.22` (`f90c7afa`). 4K/120 never seen on a 120 Hz display ([plan](docs/r101-120-plan.md)).
 
-The goal of 24 Dec 01:09 is done and reported: D184 to D190, R125 (gate `r125`), R129, R131, R132, terrain masking stages 1 and 2 (`docs/terrain-masking.md`), performance (`docs/frame-benchmark.md`, end).
-Since then, all asked for by the owner (R132 to R134) and gated: D191, R132, the model search (D192 fixed, D193 and D194 left alone, D189 taken out; `fed54ae2`), and the review of all fixes (R134):
-- **D8 taken out**: it removed a limit the manual describes. 114 fixes on. D177R, SA14 and D4 stay on (owner, 15:47).
-- **Tested in whole missions from the menus:** SA-14 (works by the game's rules), the enemy cannon (no difference below Elite), D4 (landing credited in Libya, North Cape and the Middle East; home again in Libya and the Middle East). Numbers in `docs/bugs.md`. Gate `d8out` passed (24 Dec, 17:31).
-- The owner's own list: `Desktop/F-117A fixes explained.md`, made by `D:/F117A-Scratch-Files/tmp/fixdoc/mk.py` (stops if a fix is missing from it).
-- Mission robots in `D:/F117A-Scratch-Files/tmp/diff/`: `fly.py` (whole mission), `troops.py` (SA-14), `strip.py` (secret airstrip). A start number gives another mission at another speed (`ips`). Check in the recording that a fix was really off: `exec` of a shared script head once switched it on again.
-- The jet that "stopped obeying the stick" in a test flight was the robot: 60 ms taps five times a second, in step with the game's 15 looks a second at the stick, fell between two of them. Taps of 70 ms or more cure it (`strip.py`). Not a bug.
-- **Terrain masking approved, 16:56** (stages 3 and 4): the setup wizard explains it and asks, on for anyone unsure; who updates without the wizard is asked once on the first start; check thoroughly; 4K/60 must keep its headroom. Drafts only: `D:/F117A-Scratch-Files/tmp/tm/new/`.
-Next free numbers: D195, R135. `F117_POKE` takes one clock; find the data segment of the flight first (`d192.py`). Tools: `D:/F117A-Scratch-Files/tmp/r131/`: `ring.sh NAME EL DIST CHUTE,GEAR,BAY` (the jet from all sides), `mshot.sh` (a picture from any place), `audit.py`, `sev.py`, `order.py` (the model search). `mshot.sh` replays with fixes off unless `FIXARGS` says otherwise.
-**Release approved, 16:59** (this one only): after gate, push and green CI, before terrain masking; plain notes since v2026.12.22, D8 out and why.
+**The goal in force (owner, 24 Dec 16:58, amended 16:59):** finish the open work; publish one release, `v2026.12.24`, before any terrain masking; then build terrain masking (one setting, Original or Realistic; six places), check it thoroughly, add it to the setup wizard and as a question on the first start; report in plain language. Full text: `D:/F117A-Scratch-Files/tmp/w24/goal-20261224.md`. No second release without asking.
+
+- **Watch fix (R135), gate `watchfix` passed 18:22:** "Watch a flight" ran every recording with all of today's fixes; `--watch` and `--replay` now use the recording's own, plus those named on the command line. A log without a fix list means none (busy, airair, secret: `bench.sh` passes the INI's list, changed after the gate, result not compared yet).
+- **NEXT, in this order (stopped 18:30):** 1. CI green for `71ec03e6`. 2. Package it: `py tools/package-source.py --ref COMMIT --out D:/F117A-Scratch-Files/tmp/release1224/OpenNighthawk-setup-v2026.12.24-Windows-x64.zip` (the ZIP there now is of `83c64d8b`, without the Watch fix: replace it and its `.sha256`). 3. Copy `build/f117a.exe` to ONTests (keep the old one under another name). 4. Fill `@@VERIFY@@` and `@@SHA@@` in `D:/F117A-Scratch-Files/tmp/rel/notes.md`. 5. `gh release create v2026.12.24`, title "OpenNighthawk 2026-12-24", ZIP and `.sha256`. 6. Download it and test a fresh install and an update through `prepare.cmd` (hidden, own LOCALAPPDATA). Done already, for `83c64d8b`: PC comparison 10 of 10, fresh install 5:53.
+- **Terrain masking:** branch `terrain`, worktree `D:/f117-wt/terrain`. State, checks and next steps: "Where the work stands" at the top of its `docs/terrain-masking.md`.
+- The owner's own list: `Desktop/F-117A fixes explained.md` (`D:/F117A-Scratch-Files/tmp/fixdoc/mk.py`).
+- Mission robots in `D:/F117A-Scratch-Files/tmp/diff/`: `fly.py` (whole mission), `troops.py` (SA-14), `strip.py` (secret airstrip). Another `ips` or start number gives another mission. Robot taps of 60 ms can fall between the game's 15 looks a second at the stick: use 70 ms or more.
+Next free numbers: D195, R136. `F117_POKE` takes one clock; find the data segment of the flight first (`d192.py`). Tools: `D:/F117A-Scratch-Files/tmp/r131/`: `ring.sh NAME EL DIST CHUTE,GEAR,BAY` (the jet from all sides), `mshot.sh` (a picture from any place), `audit.py`, `sev.py`, `order.py` (the model search). `mshot.sh` replays with fixes off unless `FIXARGS` says otherwise.
 Before/after in replays: `--fix none` replays with the log's own fixes, `--replay-fixes cli` with all. Left alone: questions 7, 12, D171, D179, weapon ratings, Mainstay range. Fix plan: `docs/fix-plan.md`.
 Sound page: https://claude.ai/artifact/2ZSHxzfWZtAuooCU7LwH4o
 Each fix group: regenerate, build, staged checks, gate, docs, push, CI, ONTests. Traps: one hook per address; a fix inside a matched routine needs `fix_inside` (`tests/test_fix_guards.py`);
