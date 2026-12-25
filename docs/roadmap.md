@@ -1020,9 +1020,9 @@ this project did not build. Not scored by `tools/progress.py` (owner, 15 Oct 202
       Check star and moon occlusion from below, between and above the plates, including
       a theatre without clouds as a control. Keep clouds visual only, with no effect on
       detection, collision or mission state.
-- [ ] **Proposed: realistic terrain masking** (asked by the owner 21 Dec 2026, "interested in possibly implementing" it on 23 Dec; not approved, not started, not scored).
-      An optional setting, off by default, in which mountains really block radars, heat-seekers and pilots' eyes, for both
-      sides. The plan, its risks and the open questions: [terrain-masking.md](terrain-masking.md).
+- [x] **Realistic terrain masking** (asked by the owner 21 Dec 2026, approved 24 Dec 16:56, not scored).
+      A setting in which mountains really block radars, heat-seekers and pilots' eyes, for both sides. Setup explains it and asks,
+      with "on" as the answer for players who are unsure. What it does, how it was checked and what it changes: [terrain-masking.md](terrain-masking.md).
 
 ## Housekeeping
 

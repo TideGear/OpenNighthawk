@@ -1,31 +1,109 @@
-# Terrain masking: a plan for an optional feature
+# Terrain masking
 
-**Status, 24 December 2026, 18:30: approved in full by the owner (16:56 to 16:59); stages 3 and 4 are written on the branch `terrain` and only partly checked. None of it is in master, and it stays out of the release `v2026.12.24`.**
+**Status: built, checked and in the game (24 December 2026).** The setting is `terrain-masking = original|realistic`. The owner approved it on 24 December, 16:56 to 16:59.
 
-## Where the work stands
+In the original no mountain ever hides anyone: radars, pilots and missiles look straight through the land. With **Realistic**, a mountain or hill between two sides hides each from the other.
+With **Original** nothing changes. The choice is the same in the Original, Enhanced and Remastered looks, does not depend on the *Fixes* setting, and is stored in recordings.
 
-**Written** (branch `terrain`, worktree `D:/f117-wt/terrain`, generated code in `C:/Users/Tideg/f117-recomp-local/gen-terrain`; build with `tools\build.cmd -DF117R_GEN_DIR=C:/Users/Tideg/f117-recomp-local/gen-terrain`; it built without errors at 18:07):
+## The rules
 
-- `src/fixes/sight.c`: the line test. `src/fixes/fixes.c`: the option `TERRAIN` with 16 hooks (addresses in [bugs.md](bugs.md)), all six places.
-- The setting `terrain-masking = original|realistic`, `--terrain-masking`, the settings menu row, the launcher's setting, and the question on the first start (`src/host/ask.c`, `terrain_ask` in `main.c`). It never asks with a hidden window, a dummy video driver, autotests, replays or without a settings file; `F117_ASK_SCRIPT` forces and answers it in tests.
-- The setup wizard's explanation and question. README, settings.md, setup-user-guide.md, bugs.md, f117a.example.ini.
+1. **The same world for both sides.** What hides you from them hides them from you.
+2. **Losing sight is not forgetting.** An alarm already raised stays raised, and its countdown runs as before.
+3. **No invented difficulty.** No stronger radars, faster missiles or extra enemies. Realistic only ever takes a sighting away; it never adds one, so no place in the game becomes more dangerous than in the original. What does get harder is your own work: see the table below.
+4. **Only mountains and hills block.** Clouds, flat ground patches, trees and buildings do not.
+5. **The maps keep their radar rings.** They show the range without hills, as a printed map would.
 
-**To tell the owner:** unattended setup writes `realistic` for a new install, but `original` with `-PlayStyle original`; an unattended update leaves a missing choice open, so the game asks once at its first start.
+## What a mountain blocks
 
-**Checked:** the wizard, 15 of 15 cases with a stand-in for the build (`D:/F117A-Scratch-Files/tmp/tm/wiz/wiz.py`: yes, no, Enter, a typo, kept settings, unattended, launcher). `test_settings` passes.
+| Part of the game | With a mountain in between | Hook in VGAME |
+|---|---|---|
+| Ground radars and enemy aircraft with a radar | No signal: no arc on the map, no alarm, no launch. The radar turns on; the next clear look finds you | `5675` |
+| Enemy pilots without a radar | They do not see you | `6507` |
+| Troops with the SA-14 | They do not fire | `57DE` |
+| Radar-guided missiles | Beyond 8 km they follow their launcher, which loses you as above | (`5675`) |
+| Heat-seekers, the radar AA-10, and any missile in its last 8 km | Lose you and fly straight on. A decoy in the open is still followed | `7139` |
+| Your own air-to-air missiles | Lose their target | `68F7` |
+| Your locks on ground targets and aircraft | Not accepted, or lost | `A3F1`, `A42A`, `AB4D` |
+| Your laser-guided bomb | Needs your laser on the target all the way | `69E5` |
+| Photographs | Do not count | `A6B3` |
+| The target camera | Shows "Target Hidden" and no picture; name, bearing, distance and box stay | `C0A5`, `A77B`, `A8BD`, `ABE3` |
 
-**Not checked yet, in this order:**
+Every hook but the camera's leaves by a jump that the original itself makes from the same place when it sees nothing, so nothing new happens afterwards. The camera's lets the original do its bookkeeping and replaces only the drawing. Accelerated time uses the same radar routine, so it follows the same rules.
 
-1. Rebuild: `int7.py` changed the question's wording, `test_ask.c` (its limit for the last text line failed before the change) and `check_terrain.c` (it took over two minutes and was stopped before it printed a result; a theatre is now copied from prepared bytes). Then `test_ask`, `check_terrain D:/GOG/F-117A` (all groups, both engines; it has never finished), `test_settings`, `tests/test_fix_defaults.py --app ... --runner ...`, `tools/settings_acceptance.py`.
-2. The game's line test against the Python one: `check_terrain D:/GOG/F-117A lines > L`, then `D:/F117A-Scratch-Files/tmp/tm/cmpnew.py L`.
-3. Whole missions, off and on: in `D:/F117A-Scratch-Files/tmp/diff/`, `JOBS=jobst.txt bash runt.sh all "green regular veteran elite"`, the same with `tm` (on) and `tmsq` (on, and the weak squares count as ordinary land). `flyt.py` records alarms (jumps of the countdown `[3D90]`), seconds under alarm, seconds seen (`[B080]`, the number of units that had the jet in the last pass), launches, hits, mission done. Results in `outt/`. Never run yet.
-4. Flights that hide on purpose: `hide.py TAG LEVEL THEATRE TENSION TYPE SEED FIXSET 600`; `plan.py` finds a low way with mountains between the jet and the radars. Results in `outh/`. Never run yet.
-5. **The weak squares** (strength 0 and 4): decide from 3 and 4. If they are to count as ordinary land, the hook belongs at `55F2` (after `and ax,0Ch`): treat 0 and 4 as 8. Only `5582` reads those two bits; the grid's other bits are the ground colour (3) and the SA-14 troops (10h).
-6. Photo and laser-bomb missions in hills; D167, D168, D170, D174, SA14 and D4 with it on.
-7. The first-start question with keyboard, mouse and gamepad, windowed and full screen (hidden by script first; ask before a visible run). One full run of the real wizard.
-8. Pictures for the owner: one hidden and one visible case, with the map.
-9. 4K/60 on the eight flights, off and on, against the release build: `D:/F117A-Scratch-Files/hitch1219/hitch8.py` (visible: ask right before).
-10. Merge into master (the Watch fix, R135, is in both and identical), owner-issues row R136, full gate, push, CI, ONTests, handoff, report.
+**The line test** (`src/fixes/sight.c`) uses the mountains' own shapes, read from the map the game holds in memory: 38 to 1,405 a theatre, nearly all four-sided pyramids. A mountain that holds one end of the line itself is left out,
+so a radar on a slope is not blind. Both ends get 24 feet, the height of an antenna or a cockpit.
+
+## Decided by measurement: the old weak-radar squares stay
+
+The original has a rough substitute for hiding: a grid of 32 km squares with a radar strength of 0, 4, 8 or 12, where the *jet's* square counts, from every direction and at every height. 230 of the 2,304 squares are weak (0 or 4).
+The question was whether Realistic should treat them as ordinary land, because the mountains now do the hiding.
+
+- **What the mountains do in those squares by themselves:** at 500 feet a real mountain stops 24 to 60% of the radar looks at a jet in a weak square (6 to 28% in ordinary squares). At 9,000 feet it is 0 to 23%, at 20,000 feet 3% at most.
+- **Flown both ways,** Realistic on, the weak squares as in the original against counted as ordinary land: 58 flights (22 missions, 36 low ones). 35 were identical. Together: missions done 8 and 8, alarms 55 and 56, enemy missiles 1,139 and 1,165, damage 668 and 672.
+
+So the grid is left exactly as the original has it. Treating those squares as ordinary land would make them more dangerous than in the original, mostly at height, where no mountain can hide you; that breaks rule 3 and gains nothing that can be measured.
+
+## How it was checked
+
+| Check | Result |
+|---|---|
+| Line test against a separate version written in another language, random lines in all nine theatres | 180,000 lines, 0 different |
+| Staged test of every hook, both engines, off and on, all nine theatres (`tests/check_terrain.c`) | Radars 3,456 runs, pilots 20,736, own weapons 18,984, camera 784, missiles 51,840, SA-14 troops 27,648: 0 failures |
+| Edges: one foot under and one foot over 144 ridges | 36,000 runs, 0 failures |
+| Together with every other fix tested on staged states, D168, D170, D174 and SA14 among them (`F117_STAGE_ALSO=TERRAIN`) | 27 groups, about 249,000 runs, 0 failures |
+| Switched off, against the release v2026.12.24: the eight test flights, each with its own fixes and with today's | 16 of 16 end in exactly the same state |
+| Is any target out of reach? All 425 ground sites from 72 directions, 3 to 16 km, 500 to 8,000 ft | In view from 97 to 100% of them; the most hidden (Middle East, site 20) from 69 of 72 at 6 km and 500 ft |
+| Photo and laser-bomb missions in the hills of Cuba, Korea, the Middle East, North Cape and Vietnam | 9 photo and 3 laser-bomb missions done in the same second with Original and Realistic. In 4 others the robot did not reach the target, with the same result both ways |
+| Secret airstrip missions (D4) with it on, in Libya, North Cape and the Middle East | Landed and credited in all three (flown before the repair described below, which touches only the camera's picture) |
+| SA-14 troops with it on (flown before that repair, too) | They fire and hit: Libya 15 fired, 3 hits (Original the same), North Cape 1 and 1 (the same), Persian Gulf 13 and 1 (Original 10 and 2) |
+| The first-start question, hidden: keyboard, mouse and gamepad, windowed and full screen, every answer | 36 of 36 |
+| The setup wizard: yes, no, Enter, a typing mistake, kept settings, unattended, launcher | 15 of 15, and one complete real installation |
+
+**One fault was found by flying and repaired.** Two photo missions in Vietnam worked with Original and failed with Realistic. The first version skipped the target camera's whole picture routine for a hidden target,
+but that routine also works out the direction to the target, and the camera, with the search for the next target, turns by it. So after choosing a hidden target the camera looked backwards, and only targets behind the jet could be
+chosen. Now the original routine does everything it does (direction, bearing, zoom) and only its drawing is replaced. The staged test compares the 15 values it leaves behind, off and on. All numbers below were flown after the repair.
+
+## What it changes in play
+
+Robot pilots flew the same missions twice, off and on (off > on). The missions come from the game's own menus, 22 at each of the four levels, in all nine theatres, by day and night, high and low, strikes and air targets.
+
+| Level | Pairs | Missions done | Alarms | Minutes in the air | Seen, share of the time | Enemy missiles per hour | Damage per hour | Identical flights |
+|---|---:|---|---|---|---|---|---|---:|
+| Beginner | 22 | 8 > 8 | 25 > 23 | 617 > 619 | 16.9% > 17.0% | 31 > 31 | 8 > 10 | 10 |
+| Regular | 22 | 8 > 8 | 23 > 23 | 375 > 365 | 29.3% > 31.7% | 127 > 117 | 59 > 53 | 7 |
+| Veteran | 22 | 4 > 4 | 22 > 22 | 231 > 232 | 22.4% > 22.9% | 149 > 149 | 119 > 122 | 7 |
+| Elite | 22 | 1 > 1 | 22 > 22 | 177 > 179 | 20.2% > 19.9% | 134 > 132 | 317 > 300 | 7 |
+| **All** | 88 | 21 > 21 | 92 > 90 | 1,401 > 1,396 | 21.5% > 22.2% | 89 > 86 | 79 > 77 | 31 |
+| Low behind mountains, Regular | 20 | 0 > 0 | 17 > 17 | 218 > 215 | 9.3% > 6.8% | 49 > 46 | 31 > 26 | 8 |
+| Low behind mountains, Elite | 18 | 0 > 0 | 18 > 17 | 148 > 174 | 9.5% > 10.9% | 96 > 100 | 93 > 92 | 3 |
+
+- **No mission became impossible:** 21 of 88 done with Original and 21 with Realistic, 20 of them the same. One Cuban strike was done only with Original: its target was in plain view at every one of 499 looks from within 60 km, but the robot, hit by missiles, chose other targets. One air mission in Korea was done only with Realistic. (The robots fly simply and are shot down often, so the number itself says little; the comparison does.)
+- **High up it hardly matters.** Most of these flights are at 3,000 to 9,000 feet, where few mountains are in the way: a third of all flights are identical, and Libya and Kuwait are nearly flat.
+- **Low behind mountains it helps a little:** on Regular you are seen for 6.8% of the time instead of 9.3%, and on Elite the jet lasts 18% longer. It is no cloak: every radar with a clear view still finds you.
+- **What gets harder for you:** a lock, a laser-guided bomb and a photograph need a clear view of the target. In the hills, come in higher or from another side; from 3 to 16 km every target can be seen from nearly every direction.
+- Single flights differ a lot in both directions. Once one sighting changes, everything after it does.
+
+## Speed
+
+One line of sight takes 0.06 to 0.07 microseconds; the game asks for a handful in each of its 15 steps a second. The processor time of the eight test flights, game only, nothing drawn, best of three:
+
+| Flight | Release v2026.12.24 | Original | Realistic |
+|---|---:|---:|---:|
+| runway | 2.67 s | 2.73 s | 2.72 s |
+| late | 4.36 s | 4.44 s | 4.41 s |
+| long1 | 2.56 s | 2.62 s | 2.62 s |
+| long2 | 4.00 s | 4.06 s | 4.05 s |
+| busy | 6.31 s | 6.47 s | 6.45 s |
+| airair | 12.84 s | 13.14 s | 13.14 s |
+| secret | 13.08 s | 13.39 s | 13.41 s |
+| today | 11.72 s | 11.88 s | 11.95 s |
+
+Realistic costs nothing that can be measured. The build itself takes 1 to 3% longer for a game step than the release, about 0.05 ms, 15 times a second: the places where the option can step in cost a little even when it is off.
+The 4K/60 numbers are measured on the finished build in master, after the full gate.
+
+# Background: the plan and the measurements before it was built
+
+The rest of this page is the record of how it came about. Where it says "would" or "nothing is built", it was written before the work above.
 
 ## Origin
 
@@ -64,7 +142,7 @@ One setting, **Terrain masking**, with two choices:
 
 | Choice | What it does |
 |---|---|
-| Original (default) | The game's own grid, unchanged |
+| Original | The game's own grid, unchanged |
 | Realistic | A mountain between you and a radar, a heat-seeker or an enemy pilot blocks its view, for both sides |
 
 It would work the same in the Original, Enhanced and Remastered pictures, and be stored in recordings, so that replays stay exact.
