@@ -9,7 +9,7 @@ recompiled code is the original's machine code translated instruction for
 instruction, so it does what the original did, defects included. That is
 what 1:1 parity means. Fixes are switchable patches layered on top (see
 [How a fix attaches](#how-a-fix-attaches)). The app's normal play enables all
-115 fixes (116 registered including the `QUIZ` option, Q11, D6 and D189 retired), including the D1REAL timing and D1PROX
+114 fixes (115 registered including the `QUIZ` option, Q11, D6, D8 and D189 retired), including the D1REAL timing and D1PROX
 balance choices (owner's decision, 17 October 2026). In the app,
 `--fixes original` turns them all off and `--fixes recommended` restores the
 set; `--fix none` clears it and a following `--fix ID` selects a subset;
@@ -66,8 +66,8 @@ in the entry. Smaller findings that never got a number are in the plan's [Left a
 | [D4](#d4-secret-airstrip-missions-are-disabled-outside-the-gulf) | Confirmed | START + .WLD | Secret-airstrip missions disabled in Libya, North Cape, Middle East | `--fix D4` |
 | [D5](#d5-supply-drops-never-award-credit) | Confirmed | VGAME | Supply drops never award credit (despite the 473.04 note) | `--fix D5` |
 | [D6](#d6-stealth-mountains) | Retired (22 Dec 2026) | world data + VGAME | Twenty map squares give no radar strength. Judged to be intended | left alone |
-| [D7](#d7-strike-training-does-not-complete-reported) | Explained | VGAME (via D8) | Strike training seems not to complete: the bomb only hits from an 80-150 unit release | `--fix D8` |
-| [D8](#d8-laser-guided-bomb-pitch-clamp) | Confirmed | VGAME | Laser-guided bomb pitch clamped at -11.25 degrees | `--fix D8` |
+| [D7](#d7-strike-training-does-not-complete-reported) | Explained | VGAME | Strike training seems not to complete: a laser-guided bomb dropped low must be dropped close, as the manual says | left alone |
+| [D8](#d8-laser-guided-bomb-pitch-clamp) | Retired (24 Dec 2026) | VGAME | A laser-guided bomb never glides flatter than 11.25 degrees down. That is the reach the manual gives | left alone |
 | [D10](#d10-mountain-collision-stack-corruption-macintosh) | Closed: Mac only | Macintosh | Mountain-collision stack corruption; no DOS equivalent established | left alone |
 | [D11](#d11-fragile-saves) | Confirmed (code) | START | Fragile saves: ROSTER.FIL truncated in place | `--fix D11` |
 | [D12](#d12-ends-hidden-rating-tally-mixes-signed-and-unsigned) | Confirmed (staged) | END | Signed/unsigned mix in the hidden campaign rating tally | `--fix D12` |
@@ -500,8 +500,12 @@ in the entry. Smaller findings that never got a number are in the plan's [Left a
   the original instruction then runs. Measured: with the fix, Libya's
   generator offers a supply drop at airstrip target 26 (start clock
   700000036000000, normal input), which the shipped mask cannot; VGAME loads
-  North Cape's airstrips with flags 09 instead of 08. An airstrip mission
-  outside the Gulf has not yet been flown with the fix.
+  North Cape's airstrips with flags 09 instead of 08.
+- **Flown outside the Gulf (24 Dec).** Whole missions from the menus with every fix on, by a robot pilot; all three theatres offer them. Libya (strip 26, Regular): landed on the strip and stopped, the
+  mission credited at once, the supplies gone from the bay, and airborne again; shot down on the way home. North Cape (strip 30): the same up to the credit, with damage to the jet switched off by
+  the game's own training switch, because the robot does not get there alive otherwise. The Middle East (strip 21) likewise. A hidden strip reaches 40 units (0.6 km) either side of its
+  middle, half of a normal runway (`40F5`), so touch down near its southern end. **Whole missions finished:** the Middle East twice and Libya once, with
+  damage off as above: strip, delivery, take-off, 9 to 18 minutes home, landing on the home runway, recorded by the game as a safe return (flight block result 0, status 3).
 - **Detail.** Reimp catalogue:524-622; Reimp `docs/re/04-mission-generator.md`.
 
 ### D5. Supply drops never award credit
@@ -596,7 +600,7 @@ diverge. `tools/d6_check.py` stages zero exposure in Central Europe and compares
 
 ### D7. Strike training does not complete (reported)
 
-- **Fixed by:** D8.
+- **Disposition.** Closed: not a defect (24 December 2026). A bomb dropped at 177 feet has to be dropped very close; from 2,000 feet it reaches 3 km ([D8](#d8-laser-guided-bomb-pitch-clamp)).
 - **What happens.** Players report the training mission not completing
   ("Strike Training vs Strike Mission"); a community workaround exists.
 - **Finding the mission.** The start clock seeds the mission generator. At
@@ -609,7 +613,7 @@ diverge. `tools/d6_check.py` stages zero exposure in Central Europe and compares
   Released once designated, at about 177 ft above the ground, it destroys
   the target and earns the objective credit (flags 0x4000, one hit event)
   from 80, 120 and 150 map units, and not from 40 or from 190-2,500 (short or
-  long). This is what D8's clamp predicts: the bomb's guidance can steepen
+  long). This is what the limit described under D8 predicts: the bomb's guidance can steepen
   its fixed 11.25-degree dive but never flatten it, so its reach is a
   fraction of the release height (about height / 6.4 by the Reimp's
   arithmetic). A player who releases at the range other strike weapons use,
@@ -622,21 +626,27 @@ diverge. `tools/d6_check.py` stages zero exposure in Central Europe and compares
 
 ### D8. Laser-guided bomb pitch clamp
 
-- **What happens.** After guidance writes a pitch demand, `0x6C17` forces any
-  pitch shallower than -2048 (11.25 degrees down) to -2048: a demand of -500
-  still leaves the bomb at -2048 on every frame measured. HARM guidance was
-  cleared: with a lock it guides and hits; released nose-down without one it
-  keeps diving (one-sided correction at `0x6BDE`), which may be intended.
-- **Where.** VGAME bomb test `0x69E5`, `0x6A16`, clamp `0x6C17`; HARM
-  `0x782B`, `0x6BDE`; release refused past 70 degrees of bank at `0x7670`.
-- **Fix available: `--fix D8`.** The compare and the store at
-  `0x6C0F`-`0x6C17` are skipped (an override at `0x6C0F` continues at
-  `0x6C1D`), so the guidance can flatten the dive. On Ground Strike Training
-  (D7, start clock +5 s), releases from 250, 600, 1,200 and 2,500 units then
-  all destroy the target and earn the credit. Route `strike_training_d8`
-  replays the 1,200-unit release with the fix; `strike_training` is the same
-  mission without it.
-- **Detail.** Reimp catalogue:731-808; Reimp `docs/re/21-bomb-guidance.md`.
+- **Disposition.** Closed: retired by owner decision (24 December 2026). The limit is part of the game's design, and the fix that took it away was our mistake.
+- **What the game does.** After the guidance has worked out a pitch, VGAME `6C0F`-`6C17` lets a laser-guided bomb (class 1Ch, no other weapon) go no flatter
+  than 11.25 degrees down. So the height at release decides how far it can go.
+- **Why it is meant.** The manual gives these bombs an effective range of "2 kilometers per 1K' of altitude", advises a level release from 2,000 feet, and warns
+  that from low down the bomb must be released close to the target. The LOCK sign uses the same angle (`A3CE`-`A3F1`: five times the height,
+  and 5 is 1 / tan 11.25). The Macintosh version kept the limit (`CODE13:03C16`-`03C26`).
+- **Measured.** Level, 400 knots, target straight ahead:
+
+  | Height | The manual's range | Hits from | Falls short from | With the old fix it still hit from |
+  |---|---|---|---|---|
+  | 500 feet | 1 km | 1.0 km | 1.5 km | 11.7 km |
+  | 2,000 feet | 4 km | 2.9 km | 4.4 km | 9.7 km |
+  | 8,000 feet | 16 km | 11.7 km | 17.6 km | 17.6 km |
+
+  The fix made height nearly worthless: a bomb dropped at 500 feet flew on level for 11.7 km.
+- **LOCK is a little hopeful.** At 2,000 feet it still shows at 4.4 km, where a level drop lands 1.3 km short. That is the original's; it is left alone.
+- **What was taken out.** `--fix D8` skipped the limit from 7 October to 24 December 2026, and releases up to v2026.12.22 have it switched on. In an old log or on the command line it is
+  accepted and does nothing. The route `strike_training_d8` went with it.
+- **HARM.** Its guidance was checked at the same time: with a lock it guides and hits; released nose-down without one it
+  keeps diving (one-sided correction at `0x6BDE`), which may be intended. Release is refused past 70 degrees of bank (`0x7670`).
+- **Detail.** Reimp catalogue:731-808; Reimp `docs/re/21-bomb-guidance.md`. Script: `private/detection1222/gameplay/lgbs.py`.
 
 ### D10. Mountain-collision stack corruption (Macintosh)
 
@@ -1459,6 +1469,18 @@ still unchecked. The second compares every one with the [Mac code](gameplay-audi
   stands there (`73C8`), logs it as the player's and can complete the mission (`7594`). In the original no enemy round lived long enough. In the
   held-fighter runs 264 of 3,472 came down, and 7 destroyed something: two enemy sites and five plain buildings. D117 therefore also makes an
   enemy round that comes down do nothing but raise its dust (`A12D`).
+- **In whole missions, D117, D118 and D178 together (24 Dec).** Sixteen missions (nine theatres, half of them air-to-air) from the menus at each level, flown by a robot pilot that flies high, drops flares and
+  chaff but does not evade. Nearly every flight ends shot down by missiles.
+
+  | Opponent | Enemy rounds | Hits | Flights hit | Minutes flown, fixes on / off | Missions done, on / off |
+  |---|---|---|---|---|---|
+  | Green | 329 | 0 | 0 | 430 / not flown | 8 / - |
+  | Regular | 267 | 0 | 0 | 248 / not flown | 7 / - |
+  | Veteran | 172 | 2 | 1 | 183 / 183 | 5 / 5 |
+  | Elite | 180 | 95 | 8 | 135 / 144 | 2 / 2 |
+
+  On Veteran every flight lasts as long as without the fixes, to the second. On Elite eight do, seven are shorter, one is longer; only one is much shorter (447 seconds, 877 without). A cannon hit is
+  not fatal by itself: one jet took 33 and flew on until a missile ended it. A pilot who shakes off the missiles would notice the guns more. Levels other than Elite stay as the original felt.
 
 ### D179. Held MT-32 chords are never ended
 
@@ -1635,6 +1657,19 @@ still unchecked. The second compares every one with the [Mac code](gameplay-audi
 
   So it is a mild threat: most launches are too far away, and a flare at 1.5 to 3.5 km beat all four that would have hit. Turning alone did not help. A missile follows a flare only while
   the flare is within 22.5 degrees of its nose (`7243`). A training mission switches damage off (bit 10h of `[9B35]`), so a hit there only shows its message.
+- **In ordinary missions (24 Dec, third test).** Missions taken from the menus, every fix on, no memory changed. The pilot flew at 1,500 to 6,000 feet to a square the game itself had marked
+  and circled in it for five minutes without evading. 57 flights in seven theatres; 18 reached such a square by day (the others were shot down on the way, or it was still dark).
+
+  | Opponent | Flights in a square by day | SA-14s fired | Fired from | Hits |
+  |---|---|---|---|---|
+  | Regular | 9 | 19 | 14 km or more | 0 |
+  | Veteran | 4 | 21 | 7 km or more | 2 |
+  | Elite | 5 | 31 | 4 km or more | 8 |
+
+  Every one was fired from a marked square, by day and on a sixteenth second, and none from closer than its level allows (12, 8 and 4 km, as the game reckons distance). The ones that hit had been
+  fired from 4 to 9 km. With one flare at 2.5 km, the five Elite flights saw 30 fired and 2 hits. The same five with SA14 off saw none fired.
+  In the app (Remastered) the HUD says SA-14 FIRED, the IR lamp lights and the missile comes up from the ground.
+- **How often it is met.** Not often: only by day, and 23 of 86 mission starts tried were by day. Green keeps no troops, and the Middle East and Vietnam have none.
 - **Withdrawn.** An earlier table here gave 7 of 16 hits without a flare and up to 9 of 14 in a turn. Its flights shared one launch point, so they were one situation repeated.
   Scripts: `private/deck1223/rnd.py`, `rndsum.py`.
 
@@ -1824,6 +1859,9 @@ Q12's marker sibling Q12b, and D101.
   evidence of the range and culling decisions, not a measured flight image.
   Acceptance (full gate, two pre-check seeds, presentation checks):
   `D:/f117-gate/q7-20261025/`.
+- **What it changes on the screen (24 Dec).** `[438E]` is set only while the cockpit camera display is drawn, so Q7 touches nothing else. Over 1,520 pictures of three flights it changed 112, by 1 to 84 dots of the
+  original's screen. Enhanced and Remastered (Near, Far and Maximum) show the same change, up to 190 dots of an 800-line
+  picture. In 3 of 60 Remastered pictures up to 17 dots of distant lights outside the display differed too; the cause was not looked for (two equal runs give equal pictures).
 
 #### Q11. Retired: far model positions wrap into the nearby scene
 

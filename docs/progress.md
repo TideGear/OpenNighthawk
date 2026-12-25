@@ -277,7 +277,7 @@ A rounded display of 100.00% is insufficient if any bytes or closing requirement
   inside a Q-series group (D18, D101); a D and digits only: the D1 sub-reports
   such as D1REAL and the Q-series are not counted here. An explicit `Disposition. Closed:`
   excludes an unestablished historical report; `Fixed by:` credits a report
-  addressed by another available fix (D7 by D8). Closed reports (D10, D35,
+  addressed by another available fix. Closed reports (D7, D8, D10, D35,
   D36; [closed historical reports](bugs.md#closed-historical-reports)) are printed separately and
   never counted as fixes; closing them (13 Oct 2026) cut this item's weight
   in proportion before Phase 3's weights were renormalised.

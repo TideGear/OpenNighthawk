@@ -1,6 +1,6 @@
 # Terrain masking: a plan for an optional feature
 
-**Status: stages 1 and 2 (the height map and the dry run) approved by the owner on 24 December 2026; they change nothing in the game. The later stages are not approved. [Recommendation](#recommendation-after-the-second-read).** Drawn up for the owner on 21 December 2026 and kept only in that session's log until
+**Status: all stages approved by the owner on 24 December 2026. Stages 1 and 2 (the height map and the dry run) are measured and change nothing in the game; stages 3 and 4 are not started. The owner, 16:56: "implement terrain masking safely and effectively. Check it thoroughly after", 4K at 60 must stay solid with headroom, and the setup wizard explains the setting and asks, on by default for anyone unsure. Whoever updates without the wizard is asked once, on the first start (16:57). [Recommendation](#recommendation-after-the-second-read).** Drawn up for the owner on 21 December 2026 and kept only in that session's log until
 23 December, when the owner asked for it. It is a new realism feature, not a bug fix, so it would be off by default with its own setting.
 The same evening the owner said they are interested in possibly building it, and asked for it to be kept in mind during the second read: see the last section.
 
@@ -141,7 +141,7 @@ What the read added to the plan:
 
 ## Stages 1 and 2: measured, 24 December 2026
 
-The owner approved stages 1 and 2 on 24 December 2026, 00:01 ("Yes and yes."): the height map and a dry run that only counts. Nothing in the game changes. **Stages 3 and 4 are not approved.**
+The owner approved stages 1 and 2 on 24 December 2026, 00:01 ("Yes and yes."): the height map and a dry run that only counts. Nothing in the game changes. (Stages 3 and 4 were approved later that day.)
 
 Measured so far, from the theatres' own map files (all nine):
 

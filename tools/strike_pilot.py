@@ -102,7 +102,7 @@ def main():
     parser.add_argument("--engine", choices=("recomp", "interp"), default="recomp")
     parser.add_argument("--time-us", type=int, default=700_000_000_000_000,
                         help="the start clock; it seeds the mission generator (a recorded replay needs the default)")
-    parser.add_argument("--fix", action="append", default=[], help="a switchable fix to run with (docs/bugs.md), e.g. D8")
+    parser.add_argument("--fix", action="append", default=[], help="a switchable fix to run with (docs/bugs.md), e.g. D5")
     parser.add_argument("--release-range", type=int, default=0,
                         help="release the selected weapon once designated and this close (a laser-guided bomb)")
     parser.add_argument("--select-key", default="b", help="b (the original recipe) or n (next target)")

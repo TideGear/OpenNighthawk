@@ -1,6 +1,6 @@
 # Handoff
 
-## Current state, 24 December 2026, 15:52 (read first)
+## Current state, 24 December 2026, 16:56 (read first)
 
 **Limit this file to 10,000 characters** (`py tools/progress.py --title` warns). This section is the only current one: replace it, do not
 stack another above it.
@@ -12,12 +12,15 @@ Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it
 4K/120 never seen on a 120 Hz display ([plan](docs/r101-120-plan.md)).
 
 The goal of 24 Dec 01:09 is done and reported: D184 to D190, R125 (gate `r125`), R129, R131, R132, terrain masking stages 1 and 2 (`docs/terrain-masking.md`), performance (`docs/frame-benchmark.md`, end).
-Since then, asked for by the owner (R132 and R133 in `docs/owner-issues.md`), committed (`b4176298`), gate `r132b` passed 14:23:
-- **D191**: the jet's right aileron shows. **R132**: gear doors, legs and braces keep their width in Remastered.
-- **Model search** over all 988 shapes. The owner's answers, 14:48: **D192 fixed** (a destroyed tower takes its radar with it, a carrier its bridge and radar; `E2B6` and the same rule in `rerun.c`),
-  **D193 left alone** and **D189 taken out** (rule below). Gate `d192` passed 15:45; no measurable cost (0.5% or less). D194 (wrecks painted as if flat) logged, left alone. Ailerons and gear doors: "Look good."
-Next free numbers: D195, R134. `F117_POKE` takes one clock; find the data segment of the flight first (`d192.py`). Tools: `D:/F117A-Scratch-Files/tmp/r131/`: `ring.sh NAME EL DIST CHUTE,GEAR,BAY` (the jet from all sides), `mshot.sh` (a picture from any place), `audit.py`, `sev.py`, `order.py` (the model search). `mshot.sh` replays with fixes off unless `FIXARGS` says otherwise.
-**Waiting for the owner:** a release? Terrain masking stages 3 and 4 as an option, off by default?
+Since then, all asked for by the owner (R132 to R134) and gated: D191, R132, the model search (D192 fixed, D193 and D194 left alone, D189 taken out; `fed54ae2`), and the review of all fixes (R134):
+- **D8 taken out**: it removed a limit the manual describes. 114 fixes on. D177R, SA14 and D4 stay on (owner, 15:47).
+- **Tested in whole missions from the menus:** SA-14 (works by the game's rules), the enemy cannon (no difference below Elite), D4 (landing credited in Libya, North Cape and the Middle East; home again in Libya and the Middle East). Numbers in `docs/bugs.md`. Gate `d8out` passed (24 Dec, 17:31).
+- The owner's own list: `Desktop/F-117A fixes explained.md`, made by `D:/F117A-Scratch-Files/tmp/fixdoc/mk.py` (stops if a fix is missing from it).
+- Mission robots in `D:/F117A-Scratch-Files/tmp/diff/`: `fly.py` (whole mission), `troops.py` (SA-14), `strip.py` (secret airstrip). A start number gives another mission at another speed (`ips`). Check in the recording that a fix was really off: `exec` of a shared script head once switched it on again.
+- The jet that "stopped obeying the stick" in a test flight was the robot: 60 ms taps five times a second, in step with the game's 15 looks a second at the stick, fell between two of them. Taps of 70 ms or more cure it (`strip.py`). Not a bug.
+- **Terrain masking approved, 16:56** (stages 3 and 4): the setup wizard explains it and asks, on for anyone unsure; who updates without the wizard is asked once on the first start; check thoroughly; 4K/60 must keep its headroom. Drafts only: `D:/F117A-Scratch-Files/tmp/tm/new/`.
+Next free numbers: D195, R135. `F117_POKE` takes one clock; find the data segment of the flight first (`d192.py`). Tools: `D:/F117A-Scratch-Files/tmp/r131/`: `ring.sh NAME EL DIST CHUTE,GEAR,BAY` (the jet from all sides), `mshot.sh` (a picture from any place), `audit.py`, `sev.py`, `order.py` (the model search). `mshot.sh` replays with fixes off unless `FIXARGS` says otherwise.
+**Release approved, 16:59** (this one only): after gate, push and green CI, before terrain masking; plain notes since v2026.12.22, D8 out and why.
 Before/after in replays: `--fix none` replays with the log's own fixes, `--replay-fixes cli` with all. Left alone: questions 7, 12, D171, D179, weapon ratings, Mainstay range. Fix plan: `docs/fix-plan.md`.
 Sound page: https://claude.ai/artifact/2ZSHxzfWZtAuooCU7LwH4o
 Each fix group: regenerate, build, staged checks, gate, docs, push, CI, ONTests. Traps: one hook per address; a fix inside a matched routine needs `fix_inside` (`tests/test_fix_guards.py`);
@@ -69,7 +72,7 @@ Scoring decisions with dates are in [docs/progress.md](docs/progress.md); this i
 - **Rendering glitches are fixed only where Remastered needs it** (24 Dec): Original and Enhanced keep the original's drawing, faults included. A fault in shared data or logic that shows in every look: ask first.
 - **Phase 3 features are off or inert unless asked for:** `--crt`, `--subtitles`, `--sound`, `--remap`, `pad-*`, `--watch` and the
   settings menu (Ctrl+Alt+S) change nothing in the game's logic.
-- **Normal play:** 15 Hz / 60 MIPS, all 115 normal-play fixes on. `--fix QUIZ` adds the opt-in. Parity uses `--fix none`.
+- **Normal play:** 15 Hz / 60 MIPS, all 114 normal-play fixes on. `--fix QUIZ` adds the opt-in. Parity uses `--fix none`.
 - **Keep checks intact.** Parallelise independent work. Batch 30–50 routines per gate and keep proof agents out during gates.
 - **No screen takeover, no sound:** emulators run headless, silent and hidden; ask before anything visible.
 - **Fixes to accepted bodies are re-proved and gated before they are committed as accepted.**

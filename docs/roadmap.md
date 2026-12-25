@@ -395,7 +395,7 @@ Notes that still matter:
   steering, gravity, terrain contact, blast, supply objectives, proximity
   damage, markers; four seeds, all 25 callee-return checks. Replay 8,459
   calls. The supply arm (normally bypassed by D5) is reached only by a staged
-  fixture; the entry keeps the D5, D8, D1TTL, D1SLOT, D1PROX and D1ACCEL
+  fixture; the entry keeps the D5, D1TTL, D1SLOT, D1PROX and D1ACCEL
   hooks. `D:/f117-gate/frame-683e`.
 - `5046` ground defences (195 instructions): damage/stealth bars, site reload
   and engagement, incoming marker and arc, warning countdown; the reload's
@@ -773,7 +773,6 @@ Each is fixed; the named regressions keep the failing seed or case.
 | [D3](bugs.md#d3-keypad-keys-on-the-sound-driver-screen-quit-to-dos) | Keypad sound-board selection |
 | [D4](bugs.md#d4-secret-airstrip-missions-are-disabled-outside-the-gulf) | Secret airstrips outside the Gulf |
 | [D5](bugs.md#d5-supply-drops-never-award-credit) | Supply-drop credit |
-| [D8](bugs.md#d8-laser-guided-bomb-pitch-clamp) | Laser-guided bomb pitch clamp; includes D7 |
 | [D11](bugs.md#d11-fragile-saves) | Atomic save replacement |
 | [D12](bugs.md#d12-ends-hidden-rating-tally-mixes-signed-and-unsigned) | Signed rating tally |
 | [D34](bugs.md#d34-the-destroyed-object-table-has-no-end) | Bound destroyed-object table |

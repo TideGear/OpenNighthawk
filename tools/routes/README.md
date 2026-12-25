@@ -16,7 +16,7 @@ and so the inputs.
 interpreter and the recompiled code at 50-million-clock checkpoints and the
 final state. Routes with identical options play one session per engine
 (today `recon_return` and `recon_career`), and each is held to its own
-milestones on it: 63 routes, 62 sessions. Every replay starts from a fresh
+milestones on it: 62 routes, 61 sessions. Every replay starts from a fresh
 `save-*` directory holding the install's roster, so coverage runs or an
 earlier pipeline's edited pilot cannot change its starting state.
 
@@ -142,8 +142,7 @@ the flight invalidates the recording.
 |---|---|---|
 | `strike` | Libya training: destroys primary target 3 with the Maverick | airborne after credit; *observer* |
 | `strike_return` | the same credit kept through a normal landing at home 33 and the debrief | landed; *observer* |
-| `strike_training` | Central America Ground Strike Training, started at a clock (+5 s) that makes it a ground strike; the laser-guided bomb is released inside its narrow 80-150 map-unit window ([bugs.md](../../docs/bugs.md) D7, D8) | airborne after credit; *observer* |
-| `strike_training_d8` | the same mission with fix D8: the bomb released at 1,200 units still hits and earns credit | airborne after credit; *observer* |
+| `strike_training` | Central America Ground Strike Training, started at a clock (+5 s) that makes it a ground strike; the laser-guided bomb is released 80-150 map units from the target, as its low height needs ([bugs.md](../../docs/bugs.md) D7, D8) | airborne after credit; *observer* |
 | `recon` | Libya: photographs target 1 | airborne after credit; *observer* |
 | `recon_darken` | `recon` with F6 at 100 million VGAME clocks (camera darkening) | airborne; no return claim |
 | `recon_return` | primary and secondary photos, then a stop on the raised home runway and END's debrief | landed, END exits normally; *observer* |
@@ -175,7 +174,7 @@ Each observer replays the route's recording read-only under either engine
 | Route | Command (inputs under `tools/routes/`) | Checks |
 |---|---|---|
 | `strike` | `strike_pilot.py --replay strike.input` | ground-strike type, target damage, primary credit, one matching hit event, release events, consumed stores; airborne with fuel, no ejection or crash |
-| `strike_training`, `strike_training_d8` | `strike_pilot.py --replay strike_training.input` (or `_d8.input`) | as `strike`; takes the start clock and fixes from the recording's header |
+| `strike_training` | `strike_pilot.py --replay strike_training.input` | as `strike`; takes the start clock and fixes from the recording's header |
 | `strike_return` | `strike_pilot.py --complete --replay strike_return.input` | primary hit and credit persist through stop and debrief; fuel, gear, brakes and idle; parent result 0 / status 3 |
 | `recon`, `recon_return` | `recon_pilot.py --replay recon.input`; `--complete --replay recon_return.input` | credited photograph; with `--complete` both event types, intact targets and the successful parent result |
 | `landing` | `landing_pilot.py --replay landing.input` | ground contact inside the home approach box, stop at idle, gear and brakes, countdown, successful result |

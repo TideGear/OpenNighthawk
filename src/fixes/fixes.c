@@ -564,26 +564,6 @@ static int fix_d1_pace(machine_t *m)
     return 1;
 }
 
-/* D8, the laser-guided bomb's pitch clamp. After the guidance writes its pitch demand, VGAME 0x6C0F
- * compares the bomb's pitch with -2048 and, when it is greater (shallower than 11.25 degrees down),
- * stores -2048 (0x6C17): the bomb can dive harder than that and never less, so the guidance can
- * steepen a dive and nothing else, and a bomb released beyond Z / 6.4 of range falls short. With the
- * fix the compare and the store are skipped and the guidance's own demand stands. */
-static F117_TLS int d8_logged;
-static int fix_d8_clamp(machine_t *m)
-{
-    cpu_t *c = &m->cpu;
-    if (!d8_logged) {
-        d8_logged = 1;
-        dos_log(m, "[fix D8] bomb pitch clamp skipped @%llu\n", (unsigned long long)c->icount);
-    }
-    c->op_cs = c->seg[S_CS];
-    c->op_ip = c->ip;
-    c->ip = 0x6C1D;
-    c->icount += 2;                  /* the compare and the jle */
-    return 1;
-}
-
 /* D3. SETUP's sound question reads a key through MISC.EXE's DOS read (INT 21h
  * AH=01h, which leaves AH 1) and quits to DOS when the word is 100h
  * (0x042D-0x0437): the 0 an extended key reads as first. With NumLock off a
@@ -2622,7 +2602,6 @@ static const recomp_override OVERRIDES[] = {
     { "D2", "ASOUND.117", ASOUND_47304, 0x01B6, 0x09F2, fix_d2_speech, "AdLib speech without the busy-wait" },
     { "D12", "END.EXE", END_47304, 0x0000, 0x0443, fix_d12_best, "END's best-rating compare, signed" },
     { "D12", "END.EXE", END_47304, 0x0000, 0x0450, fix_d12_total, "END's rating total, sign-extended" },
-    { "D8", "VGAME.EXE", VGAME_47304, 0x0000, 0x6C0F, fix_d8_clamp, "the laser-guided bomb's pitch clamp, skipped" },
     { "D3", "SETUP.EXE", SETUP_47304, 0x0000, 0x042D, fix_d3_keypad, "the sound question: a keypad digit, not a quit" },
 };
 
@@ -2804,7 +2783,6 @@ static const struct { const char *id, *what; } FIXES[] = {
     { "D5", "supply drops earn the credit for their delivery" },
     { "D12", "negative mission ratings count as negative in the career totals (the game never shows these totals)" },
     { "D34", "destroying more than 30 objects in one mission no longer damages the game's memory" },
-    { "D8", "a laser-guided bomb can level out to reach its target; the original always kept it at least 11 degrees nose down" },
     { "D3", "the number pad answers SETUP's sound question with NumLock off too, instead of quitting to DOS" },
     { "SEA", "the green seam in Vietnam's open sea is closed" },
     { "D108", "a Persian Gulf bridge no longer runs into the building at its north end (96 places)" },
@@ -2830,8 +2808,9 @@ int fixes_default_enabled(const char *id)
  * Q11 (full-width model range) used 1000000h where the map's y turns round at 100000h, so it hid every aircraft and missile;
  * D162 has the right sum, for the one model that needs it (docs/bugs.md, Q11).
  * D6 raised zero exposure to 4 even in mountain sectors (docs/bugs.md D6).
+ * D8 let laser-guided bombs glide on level from any height; the shipped limit is the reach the manual describes (docs/bugs.md D8).
  * D189 put aircraft in front of hangars in Original and Enhanced, which keep the original's drawing (owner, 24 December 2026). */
-static int is_retired(const char *id) { return !strcmp(id, "Q11") || !strcmp(id, "D6") || !strcmp(id, "D189"); }
+static int is_retired(const char *id) { return !strcmp(id, "Q11") || !strcmp(id, "D6") || !strcmp(id, "D8") || !strcmp(id, "D189"); }
 
 void fixes_register(void)
 {
@@ -2927,7 +2906,7 @@ void fixes_file_data(void *user, machine_t *m, const char *name, long size, long
 typedef struct {
     uint64_t next;
     int pace_logged, best_logged, ext_n, ext_logged;
-    int clamp_logged, keypad_logged;
+    int keypad_logged;
     uint8_t ext[D34_EXTRA][5];
     uint8_t followed[8];
     uint8_t more[16][4];
@@ -2942,7 +2921,7 @@ void fixes_pending_save(void *dst)
     memset(p, 0, sizeof *p);
     p->next = d1_next; p->pace_logged = d1_logged; p->best_logged = d12_logged;
     p->ext_n = d34_n; p->ext_logged = d34_found_logged;
-    p->clamp_logged = d8_logged; p->keypad_logged = d3_logged;
+    p->keypad_logged = d3_logged;
     memcpy(p->ext, d34_ext, sizeof p->ext);
     memcpy(p->followed, d122_followed, sizeof p->followed);
     memcpy(p->more, d153_more, sizeof p->more);
@@ -2956,7 +2935,7 @@ void fixes_pending_restore(const void *src)
     const fixes_pending *p = (const fixes_pending *)src;
     d1_next = p->next; d1_logged = p->pace_logged; d12_logged = p->best_logged;
     d34_n = p->ext_n; d34_found_logged = p->ext_logged;
-    d8_logged = p->clamp_logged; d3_logged = p->keypad_logged;
+    d3_logged = p->keypad_logged;
     memcpy(d34_ext, p->ext, sizeof d34_ext);
     memcpy(d122_followed, p->followed, sizeof d122_followed);
     memcpy(d153_more, p->more, sizeof d153_more);
