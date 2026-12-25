@@ -17,7 +17,7 @@ With **Original** nothing changes. The choice is the same in the Original, Enhan
 
 | Part of the game | With a mountain in between | Hook in VGAME |
 |---|---|---|
-| Ground radars and enemy aircraft with a radar | No signal: no arc on the map, no alarm, no launch. The radar turns on; the next clear look finds you | `5675` |
+| Ground radars and enemy aircraft with a radar | No signal: no arc on the map, no alarm, no launch. The radar turns on; the next clear look finds you. Any other radar with a clear view keeps its arc and its bar | `5675` |
 | Enemy pilots without a radar | They do not see you | `6507` |
 | Troops with the SA-14 | They do not fire | `57DE` |
 | Radar-guided missiles | Beyond 8 km they follow their launcher, which loses you as above | (`5675`) |

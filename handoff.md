@@ -7,13 +7,15 @@ stack another above it.
 
 Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it. **Phase 2 is complete** (`docs/p2v4-failures.tsv`); a fixture-only matched byte needs a reason in `docs/reference-reviewed.tsv`.
 
-**Released:** `v2026.12.24` (`71ec03e6`), 24 Dec 19:14: download identical to the tested ZIP; fresh install from it passed (hidden, runway hash right). 4K/120 never seen on a 120 Hz display ([plan](docs/r101-120-plan.md)).
+**Released:** `v2026.12.24` (`71ec03e6`), 24 Dec 19:14: download, fresh install and update tested. 4K/120 never seen on a 120 Hz display ([plan](docs/r101-120-plan.md)).
 
-**The goal in force (owner, 24 Dec 19:06):** the release (done), then finish terrain masking, check it thoroughly, pictures, 4K/60 on the eight flights on and off against the release, merge, full gate, push, CI, ONTests, plain-language report. Full text: `D:/F117A-Scratch-Files/tmp/w24/goal-20261224.md`. No second release without asking.
+**The goal in force (owner, 24 Dec 19:06):** release (done), terrain masking finished and checked (done), pictures (done), 4K/60 on the eight flights on and off against the release (open), merge, gate, push, ONTests (done), plain-language report. Full text: `D:/F117A-Scratch-Files/tmp/w24/goal-20261224.md`. No second release without asking.
 
-- **Release tests** in `D:/F117A-Scratch-Files/tmp/release1224/`: `one.ps1 NAME` installs, `inst.sh DIR TAG` checks. Never two setup builds at once: the PC runs out of memory (drive C: has 6 GB free, so the page file cannot grow).
-- **Watch fix (R135):** a log without a fix list means none (busy, airair, secret: `bench.sh` passes the INI's list; same result as before, `a268c88056d06440` for busy at 5 G).
-- **Terrain masking:** branch `terrain` (`0929b048`), worktree `D:/f117-wt/terrain`; generated code by `tmp/tm/regent.py`, build `tmp/tm/build.ps1`. Checked: staged tests, off = release (16 of 16, repeat after `0929b048`), wizard, first-start question, SA14, D4, reach. 24 Dec 20:30: a hidden target turned the camera backwards (two Vietnam photo missions failed), repaired; all masking-on missions fly again (`tmp/diff/again.sh`, compare with `tott.py`, `hs.py`). The weak squares stay as they are. **Next:** `tmp/tm/tm-doc.md` (new docs page) with `doc3.py`, merge, gate, push, CI, ONTests, then ask for the visible run (`hitch1219/hitch8tm.py`), report.
+- **Terrain masking is in master** (`82f80583`, 24 Dec): gate `terrain1224c` PASS, build in ONTests. Results: [docs/terrain-masking.md](docs/terrain-masking.md). **Still to do:** the visible 4K/60 run (`D:/F117A-Scratch-Files/hitch1219/hitch8tm.py`, about 70 minutes, ask right before; release, off, on) and the first-start question once in real full screen; then its numbers go into that page's Speed section, then the report.
+- **Memory (24 Dec):** 48 GB with the page file, 30 in use at idle; another session's builds take up to 20. A guard run with "1,901d0" or "-1 checksums" died, it did not differ: read its `out.txt`. The gate runs at most 3 CPU and 4 GPU copies at once, writes to `D:/F117A-Scratch-Files/gates/NAME`, logs `mem.txt`, repeats a group only when memory was provably full. Keep C: above 10 GB free; never two setup builds at once.
+- **Release tests** in `D:/F117A-Scratch-Files/tmp/release1224/`: `one.ps1 NAME` installs, `inst.sh DIR TAG` checks. The worktrees `terrain`, `v22`, `readwatch` have no build now (deleted to free C:).
+- **Radar arcs on the map:** a contact lights its bar at once; its arc grows from the radar to the jet in about a second (`5046`, `8719`), so a picture can show a bar without an arc.
+- **R135:** a log without a fix list means none.
 - The owner's own list: `Desktop/F-117A fixes explained.md` (`D:/F117A-Scratch-Files/tmp/fixdoc/mk.py`).
 - Mission robots in `D:/F117A-Scratch-Files/tmp/diff/`: `fly.py` (whole mission), `troops.py` (SA-14), `strip.py` (secret airstrip). Another `ips` or start number gives another mission. Robot taps of 60 ms can fall between the game's 15 looks a second at the stick: use 70 ms or more.
 Next free numbers: D195, R137. `F117_POKE` takes one clock; find the data segment of the flight first (`d192.py`). Tools: `D:/F117A-Scratch-Files/tmp/r131/`: `ring.sh NAME EL DIST CHUTE,GEAR,BAY` (the jet from all sides), `mshot.sh` (a picture from any place), `audit.py`, `sev.py`, `order.py` (the model search). `mshot.sh` replays with fixes off unless `FIXARGS` says otherwise.
@@ -28,7 +30,7 @@ New IDs go in `tests/test_fix_defaults.py`; `docs/bugs.md` must match `fixes.c` 
 
 **Measuring traps:** shots before "replay seek done" are inline copies; test exes need every `*.dxil`; no `start /wait`; ask before visible runs; no runs during a gate.
 
-**Baselines.** `dd47aec12ff0547b` is the required hash at 4.8 G (`guards.sh statehash`). Gate: `private/step6/gate.sh NAME` (26 min). Adding a fix override changes generated code: regenerate (`D:/F117A-Scratch-Files/r108/regen.py`) before building.
+**Baselines.** `dd47aec12ff0547b` is the required hash at 4.8 G (`guards.sh statehash`). Gate: `private/step6/gate.sh NAME` (25 min). Adding a fix override changes generated code: regenerate (`D:/F117A-Scratch-Files/r108/regen.py`) before building.
 Run bash scripts with `C:/Program Files/Git/bin/bash.exe` (never WSL). Temp files: `D:/F117A-Scratch-Files/tmp` (owner).
 
 **Hardware drawing is the default**; `F117_HW_RASTER=0` turns it off and the guards pin it off (exact compositor).
