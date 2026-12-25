@@ -197,4 +197,4 @@ differ by 1, 5 and 5 single pixels of 8.3 million.
 
 With D186 (the shaking) on, the recorded stick movements of `long1` and `secret` no longer fit and both flights hit the ground before the measured part began (4.38 G and 7.64 G), so
 those two runs showed nothing and were repeated without it. A fix can only be left out in the program with `--fix none` first: the list alone adds to the default set (`runs-1224b/` shows that mistake).
-The other five flights were not repeated on the screen with D184 to D190, R131, R132 and R125.
+The other five flights were not repeated that night. All eight, with v2026.12.24 and with terrain masking off and on, followed on 24 and 25 December: [terrain-masking.md, Speed](terrain-masking.md#speed).

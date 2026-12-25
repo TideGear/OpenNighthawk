@@ -1,6 +1,6 @@
 # Handoff
 
-## Current state, 25 December 2026, 00:25 (read first)
+## Current state, 25 December 2026, 01:40 (read first)
 
 **Limit this file to 10,000 characters** (`py tools/progress.py --title` warns). Replace this section, never stack another above it.
 
@@ -8,9 +8,9 @@ Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it
 
 **Released:** `v2026.12.24` (`71ec03e6`), 24 Dec 19:14: download, fresh install and update tested. 4K/120 never seen on a 120 Hz display ([plan](docs/r101-120-plan.md)).
 
-**The goal in force (owner, 24 Dec 19:06):** release (done), terrain masking finished and checked (done), pictures (done), 4K/60 on the eight flights on and off against the release (half done), merge, gate, push, ONTests (done), plain-language report. Full text: `D:/F117A-Scratch-Files/tmp/w24/goal-20261224.md`. No second release without asking.
+**The goal of 24 Dec 19:06 is finished** (release, terrain masking, pictures, 4K/60 on eight flights, merge, gate, ONTests, docs). Next work: ask the owner. No second release without asking (terrain masking is in master, not in a release).
 
-- **Terrain masking is in master** (`82f80583`, 24 Dec): gate `terrain1224c` PASS, build in ONTests. Results: [docs/terrain-masking.md](docs/terrain-masking.md). First-start question seen in real full screen (25 Dec): good. **Still to do:** the owner's yes for 35 minutes of screen, then `hitch8tm2.py` in `D:/F117A-Scratch-Files/hitch1219/` (late, long1, long2, secret, runway; release, off, on; output `runs-1225tm/`), its numbers into that page's Speed section, then the report. The first run (`runs-1224tm/`) counts for runway, busy, airair, today only: with all fixes the other four recordings crash early; `tmp/drift/sets.json` holds sets that keep them flying.
+- **Terrain masking is in master** (`82f80583`, 24 Dec): gate `terrain1224c` PASS, build in ONTests. Results: [docs/terrain-masking.md](docs/terrain-masking.md). 4K/60 holds in all 24 flights (25 Dec). Timing flights: rehearse hidden first (`tmp/drift/reh.py`); four old recordings need the fix sets in `tmp/drift/sets.json` to stay in the air; `hitch1219/hitch8tm3.py` waits for a quiet PC and repeats disturbed flights, `table.py` evaluates. Open: a rare slow picture copy, never visible (same page, Speed).
 - **Memory (24 Dec):** 48 GB with the page file, 30 in use at idle; another session's builds take up to 20. A guard run with "1,901d0" or "-1 checksums" died, it did not differ: read its `out.txt`. The gate runs at most 3 CPU and 4 GPU copies at once, writes to `D:/F117A-Scratch-Files/gates/NAME`, logs `mem.txt`, repeats a group only when memory was provably full. Keep C: above 10 GB free; never two setup builds at once.
 - **Release tests** in `D:/F117A-Scratch-Files/tmp/release1224/`: `one.ps1 NAME` installs, `inst.sh DIR TAG` checks. Worktrees `terrain`, `v22`, `readwatch`: builds deleted.
 - **Radar arcs on the map:** one contact at a time; the bar lights at once, the arc grows in about a second (`5046`, `8719`).

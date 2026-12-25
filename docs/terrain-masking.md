@@ -105,17 +105,27 @@ One line of sight takes 0.06 to 0.07 microseconds; the game asks for a handful i
 and the first measurement of them, replaced here, had mostly timed the debriefing. The other four fly to the end with all fixes on.
 
 Realistic costs at most 0.7%, which is within the noise of the measurement. The build itself takes 1 to 3% longer for a game step than the release, about 0.05 ms, 15 times a second: the places where the option can step in cost a little even when it is off.
-**4K at 60 pictures a second, on the screen** (24 December 2026, 22:49 to 23:53, commit `378d9964`, `hitch1219/hitch8tm.py`, records in `runs-1224tm/`; full screen 3840x2160, GeForce RTX 3060). Counted from one second after the first 3D picture:
+**4K at 60 pictures a second, on the screen** (24 and 25 December 2026, commit `378d9964`, full screen 3840x2160, GeForce RTX 3060). Every flight with the release v2026.12.24, with Original and with Realistic; 3D pictures only, from one second after the first. A picture has 16.7 ms.
 
-| Flight | Build | 3D flight | Pictures a second | Slowest 0.1% | Slowest | Later than 20 ms | Main worker, slowest 1% | GPU, slowest 1% |
-|---|---|---:|---:|---:|---:|---:|---:|---:|
-| runway | release / Original / Realistic | 56 s | 60.0 / 60.0 / 60.0 | 16.9 / 17.0 / 16.9 ms | 17.1 / 17.1 / 17.0 ms | 0 / 0 / 0 | 12.3 / 12.3 / 12.4 ms | 4.7 / 4.7 / 4.7 ms |
-| busy | release / Original / Realistic | 149 s | 60.0 / 60.0 / 60.0 | 17.0 / 17.0 / 16.9 ms | 17.4 / 17.1 / 17.1 ms | 0 / 0 / 0 | 13.4 / 13.3 / 13.3 ms | 4.0 / 4.1 / 4.0 ms |
-| airair | release / Original / Realistic | 221 s | 60.0 / 60.0 / 60.0 | 16.9 / 16.9 / 16.9 ms | 17.2 / 17.3 / 17.3 ms | 0 / 0 / 0 | 12.5 / 12.4 / 12.5 ms | 5.4 / 5.4 / 5.4 ms |
-| today | release / Original / Realistic | 132 s | 60.0 / 60.0 / 60.0 | 16.8 / 16.8 / 16.8 ms | 17.0 / 16.9 / 17.1 ms | 0 / 0 / 0 | 11.7 / 11.6 / 11.6 ms | 4.5 / 4.5 / 4.5 ms |
+| Flight | 3D flight | Pictures a second | Slowest 0.1%, ms | Slowest, ms | Shown too long (over 25 ms) | Main worker, slowest 1%, ms | GPU, slowest 1%, ms |
+|---|---:|---|---|---|---|---|---|
+| runway | 56 s | 60.0 / 60.0 / 60.0 | 16.9 / 17.0 / 16.9 | 17.1 / 17.1 / 17.0 | 0 / 0 / 0 | 12.3 / 12.3 / 12.4 | 4.7 / 4.7 / 4.7 |
+| late | 71 s | 60.0 / 60.0 / 60.0 | 17.3 / 16.9 / 17.2 | 34.4 / 17.2 / 35.4 | 0 / 0 / 0 | 12.8 / 12.9 / 12.9 | 4.4 / 4.4 / 4.4 |
+| long1 | 149 s | 60.0 / 60.0 / 60.0 | 16.9 / 16.9 / 16.9 | 17.1 / 17.1 / 17.1 | 0 / 0 / 0 | 13.7 / 13.7 / 13.6 | 3.9 / 3.9 / 3.9 |
+| long2 | 79 s | 60.0 / 60.0 / 60.0 | 16.9 / 16.9 / 16.9 | 21.5 / 18.6 / 26.6 | 0 / 0 / 0 | 11.7 / 11.7 / 11.7 | 4.8 / 4.8 / 4.8 |
+| busy | 149 s | 60.0 / 60.0 / 60.0 | 17.0 / 17.0 / 16.9 | 17.4 / 17.1 / 17.1 | 0 / 0 / 0 | 13.4 / 13.3 / 13.3 | 4.0 / 4.1 / 4.0 |
+| airair | 221 s | 60.0 / 60.0 / 60.0 | 16.9 / 16.9 / 16.9 | 17.2 / 17.3 / 17.3 | 0 / 0 / 0 | 12.5 / 12.4 / 12.5 | 5.4 / 5.4 / 5.4 |
+| secret | 164 s | 60.0 / 60.0 / 60.0 | 16.9 / 16.9 / 16.9 | 17.1 / 17.1 / 17.0 | 0 / 0 / 0 | 13.9 / 13.8 / 13.8 | 4.4 / 4.4 / 4.4 |
+| today | 132 s | 60.0 / 60.0 / 60.0 | 16.8 / 16.8 / 16.8 | 17.0 / 16.9 / 17.1 | 0 / 0 / 0 | 11.7 / 11.6 / 11.6 | 4.5 / 4.5 / 4.5 |
 
-A picture has 16.7 ms. The sound never ran dry. `late`, `long1`, `long2` and `secret` must be repeated with the fix sets above (`hitch8tm2.py`, about 35 minutes; `reh.py` rehearsed them hidden): in this run they showed mostly flat screens.
-In one of the three runway runs (Original) the mission's loading screen paused for 146 ms while another program used the processor; runway is repeated with them.
+In each cell: release / Original / Realistic. 51 minutes of flight in all, about 184,000 pictures. In the counted flights the sound never ran dry. The option makes no difference to the picture rate.
+
+- **Which runs count.** `runs-1224tm/`: runway, busy, airair, today, with all fixes. `runs-1225tm/`: late, long2, secret (release and Original); `runs-1225r/`: long1, secret (Realistic); these with the fix sets above. All in `D:/F117A-Scratch-Files/hitch1219/`, evaluated with `table.py`.
+- **Not counted:** the first long1 (48, 30 and 57 pictures a second in the three builds), secret and runway (Realistic) of `runs-1225tm/`. Another program was running several copies of its own game: 91 to 92% of the graphics card and 28 of 32 threads were taken before two of the long1 flights (`load-1225.txt`).
+  On a quiet PC the same five were clean. With another heavy 3D program running beside it, 4K/60 cannot hold, in the release either.
+- **Open observation, not from this option:** in `late` a single picture copy sometimes takes 14 to 34 ms instead of 5: five times with the release, four with Realistic, never with Original. It is always the last picture before a game step, and three of the moments are the same in both runs (steps 1667, 1980, 2108).
+  `long2` has one or two of 14 to 23 ms in each build, at other moments. Nothing was shown late: the next picture was already waiting. Of six older full runs of `late` five have none, one has it at step 2108. Hidden repeats did not show it: not with 8 busy programs beside it, not with 2 GB of memory taken and
+  returned all the time, not with 2,000 program starts (`tmp/slow/run.py`). The test's own record files are not the cause.
 
 # Background: the plan and the measurements before it was built
 
