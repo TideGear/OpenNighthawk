@@ -2532,39 +2532,33 @@ static int terrain_photo(machine_t *m)
     cpu_t *c = &m->cpu;
     return hidden(m, sight_jet(c), sight_site(c, bp_read16(c, -0x34))) ? go_on_at(c, 0xA6BB) : 0;
 }
-/* The camera's picture (0xBCEF, nine words of arguments) has its eye close to
- * the target, so it would look through the mountain. In its place: the
- * display's own background (114A:0280) and the words Target Hidden. The name,
- * the distance and the box stay: the map knows them. [9D38], the game's "a
- * picture was drawn", is 2 between the two steps. */
-static int terrain_no_picture(cpu_t *c, uint16_t mode, uint16_t after)
+/* The camera's picture (0xBCEF) has its eye close to the target, so it would
+ * look through the mountain. The routine does all its own bookkeeping first:
+ * the direction to the target in [DF00], which turns the camera ([E582]) and
+ * with it the search for the next target, the zoom's record, the heights.
+ * Only then, at 0xC0A5, it starts to draw. There a hidden target gets the
+ * display's own background (114A:0280) instead, and the routine goes on after
+ * its drawing. [9D38], the game's "a picture was drawn", is 2 until the caption
+ * is written. The bearing, the name, the distance and the box stay: the map
+ * knows them. */
+static int terrain_no_picture(machine_t *m)      /* 0xC0A5 */
 {
-    for (int i = 0; i < 7; i++) cpu_push16(c, 0);
+    cpu_t *c = &m->cpu;
+    const uint16_t from = bp_read16(c, 2);
+    if (from != 0xA77B && from != 0xA8BD && from != 0xABE3) return 0;       /* the photograph's, the ground and the air camera */
+    const uint16_t slot = mem_read16(c, phys(c->seg[S_SS], (uint16_t)(bp_read16(c, 0) - 0x34)));    /* the caller's own local */
+    if (!hidden(m, sight_jet(c), from == 0xABE3 ? sight_aircraft(c, slot) : sight_site(c, slot))) return 0;
+    ds_write16(c, 0x7D80, 0x7D90);               /* as the end of the drawing leaves it (0xC338) */
+    ds_write16(c, 0x9D38, 2);
+    for (int i = 0; i < 5; i++) cpu_push16(c, 0);
     cpu_push16(c, 0x9F);
     cpu_push16(c, 2);
     cpu_push16(c, c->seg[S_CS]);
-    cpu_push16(c, after);
-    ds_write16(c, 0x9D38, 2);
-    ds_write16(c, 0xE580, mode);
+    cpu_push16(c, 0xC36E);                       /* add sp,0Eh: the end of the original's last drawing call */
     const uint16_t panel = seg_read16(c, c->seg[S_CS], 0xB0BA);     /* the far call at 0xB0B7: its segment */
     const int r = go_on_at(c, 0x0280);
     c->seg[S_CS] = panel;
     return r;
-}
-static int terrain_ground_picture(machine_t *m)  /* 0xA89B, and 0xA756 for the camera store */
-{
-    cpu_t *c = &m->cpu;
-    const int photo = c->ip == 0xA756;
-    if (!hidden(m, sight_jet(c), sight_site(c, bp_read16(c, -0x34)))) return 0;
-    return terrain_no_picture(c, photo ? 3 : 1, photo ? 0xA77B : 0xA8BD);
-}
-static int terrain_air_picture(machine_t *m)     /* 0xABB3; SI is the aircraft's offset from here on */
-{
-    cpu_t *c = &m->cpu;
-    const uint16_t slot = bp_read16(c, -0x34);
-    if (!hidden(m, sight_jet(c), sight_aircraft(c, slot))) return 0;
-    c->r[R_SI] = (uint16_t)(36 * slot);
-    return terrain_no_picture(c, 1, 0xABE3);
 }
 static int terrain_caption(machine_t *m)         /* 0xA77B, 0xA8BD, 0xABE3: add sp,12h */
 {
@@ -2749,9 +2743,7 @@ static const recomp_override OVERRIDES[] = {
     { "TERRAIN", "VGAME.EXE", VGAME_47304, 0x0000, 0xA42A, terrain_ground_lock, "no lock on a ground target through a mountain" },
     { "TERRAIN", "VGAME.EXE", VGAME_47304, 0x0000, 0xAB4D, terrain_air_lock, "no lock on an aircraft through a mountain" },
     { "TERRAIN", "VGAME.EXE", VGAME_47304, 0x0000, 0xA6B3, terrain_photo, "no photograph through a mountain" },
-    { "TERRAIN", "VGAME.EXE", VGAME_47304, 0x0000, 0xA89B, terrain_ground_picture, "the camera shows no ground target behind a mountain" },
-    { "TERRAIN", "VGAME.EXE", VGAME_47304, 0x0000, 0xA756, terrain_ground_picture, "nor the photograph's camera" },
-    { "TERRAIN", "VGAME.EXE", VGAME_47304, 0x0000, 0xABB3, terrain_air_picture, "nor an aircraft" },
+    { "TERRAIN", "VGAME.EXE", VGAME_47304, 0x0000, 0xC0A5, terrain_no_picture, "the camera shows no target behind a mountain" },
     { "TERRAIN", "VGAME.EXE", VGAME_47304, 0x0000, 0xA77B, terrain_caption, "Target Hidden, on the photograph's camera" },
     { "TERRAIN", "VGAME.EXE", VGAME_47304, 0x0000, 0xA8BD, terrain_caption, "Target Hidden, on the ground camera" },
     { "TERRAIN", "VGAME.EXE", VGAME_47304, 0x0000, 0xABE3, terrain_caption, "Target Hidden, on the air camera" },

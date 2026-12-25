@@ -94,8 +94,8 @@ static void jet_at(uint16_t x,uint16_t y,int16_t z)
     const uint32_t fx=(uint32_t)x*32,fy=(uint32_t)(0x8000-y)*32;
     put(0xC0D0,x); put(0xC0DE,y); put(0x2DF4,(uint16_t)z); put(0xBA3C,(uint16_t)fx); put(0xBA3E,(uint16_t)(fx>>16)); put(0xC056,(uint16_t)fy); put(0xC058,(uint16_t)(fy>>16));
 }
-static int only=-1;                    /* one theatre, so that the slow groups can run side by side */
-#define EACH(l_) for(int t_=0;t_<9;t_++) if(only<0||only==t_) for(int i_=0;i_<nl[t_];i_++) for(const line *l_=&L[t_][i_];l_;l_=NULL)
+static int one_theatre=-1;                    /* one theatre, so that the slow groups can run side by side */
+#define EACH(l_) for(int t_=0;t_<9;t_++) if(one_theatre<0||one_theatre==t_) for(int i_=0;i_<nl[t_];i_++) for(const line *l_=&L[t_][i_];l_;l_=NULL)
 #define CASE(l_) BOTH("TERRAIN",vgame) for(int once_=(theatre((l_)->map),1);once_;once_=0)
 static int distance(int x1,int y1,int x2,int y2) { const int x=abs((int16_t)(x1-x2)),y=abs((int16_t)(y1-y2)); return x>y?x+y/2:y+x/2; }
 static void swap_ends(line *b,const line *l) { *b=*l; b->x=l->jx; b->y=l->jy; b->z=l->jz; b->jx=l->x; b->jy=l->y; b->jz=l->z; }
@@ -120,7 +120,7 @@ static void radars(void)
             if(on&&m.engine==ENGINE_INTERP) { if(lose) lost++; else if(plain>0) kept++; }
         }
     }
-    printf("radars: %u hidden, %u seen\n",lost,kept); CHECK(only>=0?lost>5&&kept>5:lost>100&&kept>100);
+    printf("radars: %u hidden, %u seen\n",lost,kept); CHECK(one_theatre>=0?lost>5&&kept>5:lost>100&&kept>100);
 }
 /* A radar site's whole turn (0x528D): hidden, the site stays as it was: no alarm, no track, and what it had counts down. */
 static void eyes(void)
@@ -154,7 +154,7 @@ static void troops(void)
             if(m.engine==ENGINE_INTERP) { fired[on]+=out; stopped+=on&&hides; }
         }
     }
-    printf("troops: %u launches, %u of them stopped by a mountain\n",fired[0],stopped); CHECK(fired[0]==fired[1]+stopped&&fired[0]>50&&(only>=0||stopped>20));
+    printf("troops: %u launches, %u of them stopped by a mountain\n",fired[0],stopped); CHECK(fired[0]==fired[1]+stopped&&fired[0]>50&&(one_theatre>=0||stopped>20));
 }
 /* What a missile's own seeker sees, for every enemy type; 0x7139 with no flare or chaff out. */
 static void seekers(void)
@@ -173,7 +173,7 @@ static void seekers(void)
             if(m.engine==ENGINE_INTERP) lost+=lose;
         }
     }
-    printf("seekers: %u lost behind a mountain\n",lost); CHECK(lost>(only>=0?5u:100u));
+    printf("seekers: %u lost behind a mountain\n",lost); CHECK(lost>(one_theatre>=0?5u:100u));
 }
 /* The player's side: missiles at aircraft, the laser bomb's way down, the three locks and the photograph. */
 static void own_side(void)
@@ -225,33 +225,43 @@ static void own_side(void)
         CHECK(reach(0xAB4D,0xAB67,0xAB67,0)==0xAB67); CHECK(get(0xE588)==locks&&bpv(-8)==locks); same();
     }
 }
-/* The camera's picture. Hidden, the display's own background and two words take its place, and everything after it runs on as
- * it does after a picture: the same stack, the same registers it needs. A free line only has to reach the drawing. */
+/* The camera's picture. Hidden, the display's own background and two words take its place. Everything else the picture's routine
+ * leaves behind has to be what it leaves without the option: the direction in [DF00] turns the camera, and with it the search for
+ * the next target; the zoom keys use [4390]. A free line goes on to the original's drawing. */
 static void camera(void)
 {
     static const struct { uint16_t from,to; int air,mode; } P[]={{0xA756,0xA77E,0,3},{0xA89B,0xA8C0,0,1},{0xABB3,0xABE6,1,1}};
+    static const uint16_t KEEP[]={0xDF00,0x953A,0x953C,0x953E,0x9538,0xC5A2,0x4390,0xB792,0xB794,0xB796,0xB798,0xB834,0xB836,0xE580,0x436A};
+    enum { NKEEP=sizeof KEEP/sizeof *KEEP };
+    unsigned hid=0,seen=0,turned=0;
     EACH(l) for(int p=0;p<3;p++) {
         if((!P[p].air&&l->z)||(i_+p)%3) continue;
-        if(!l->hidden) {                                                                              /* the hook lets the original go on */
-            prepare(&vgame,ENGINE_INTERP); theatre(l->map); now_on=1; fixes_enable("all",0); fixes_enable("TERRAIN",1);
-            jet_at(P[p].air?l->x:l->jx,P[p].air?l->y:l->jy,P[p].air?l->z:l->jz); bp(-0x34,5);
-            put(0xB2D0+16*5,l->x); put(0xB2D2+16*5,l->y); put(0xC16C+36*5,l->jx); put(0xC16E+36*5,l->jy); put(0xC170+36*5,(uint16_t)l->jz);
-            m.cpu.ip=P[p].from; CHECK(recomp_override_step(&m)<=0&&m.cpu.ip==P[p].from&&!get(0x9D38)); runs++;
-            continue;
-        }
-        for(int e=ENGINE_INTERP;e<=ENGINE_RECOMP;e++) {
-            now_id="TERRAIN"; now_on=1; fixes_enable("all",0); fixes_enable("TERRAIN",1); prepare(&vgame,e); theatre(l->map);
-            jet_at(P[p].air?l->x:l->jx,P[p].air?l->y:l->jy,P[p].air?l->z:l->jz); bp(-0x34,5);
-            put(0xB2D0+16*5,l->x); put(0xB2D2+16*5,l->y); put(0xC16C+36*5,l->jx); put(0xC16E+36*5,l->jy); put(0xC170+36*5,(uint16_t)l->jz);
-            for(uint16_t at=0x010B;at<0x0200;at+=5) put8(at,0xCB);        /* the graphics driver's entries: each returns at once */
-            put(0x43E0,1); m.cpu.r[R_AX]=5;
-            CHECK(reach(P[p].from,P[p].to,P[p].to,0)==P[p].to);
-            CHECK(get(0x9D38)==1&&get(0xE580)==P[p].mode&&m.cpu.r[R_BP]==FRAME&&m.cpu.r[R_DI]==0x4321);
-            if(P[p].air) CHECK(m.cpu.r[R_SI]==36*5);
-            for(int k=0;k<14;k++) CHECK(get8((uint16_t)(0x98A6+k))==(uint8_t)"TARGET HIDDEN"[k]);        /* the text routine makes capitals of it */
-            same();
+        uint16_t keep[NKEEP]={0};
+        for(int on=0;on<2;on++) {
+            for(int e=ENGINE_INTERP;e<=ENGINE_RECOMP;e++) {
+                now_id="TERRAIN"; now_on=on; fixes_enable("all",0); fixes_enable("TERRAIN",on); prepare(&vgame,e); theatre(l->map);
+                jet_at(P[p].air?l->x:l->jx,P[p].air?l->y:l->jy,P[p].air?l->z:l->jz); bp(-0x34,5);
+                put(0xB2D0+16*5,l->x); put(0xB2D2+16*5,l->y); put(0xC16C+36*5,l->jx); put(0xC16E+36*5,l->jy); put(0xC170+36*5,(uint16_t)l->jz);
+                for(uint16_t at=0x010B;at<0x0260;at+=5) put8(at,0xCB);        /* the graphics driver's entries: each returns at once */
+                put(0x43E0,(uint16_t)(i_%2)); put8(0x294B,3); put(0xDF00,0x1234); put(0x3D94,5); m.cpu.r[R_AX]=5;
+                if(!on||!l->hidden) {                                                   /* to where the drawing starts, 46 words deeper */
+                    CHECK(reach(P[p].from,0xC0A5,0xC0A5,-46)==0xC0A5); CHECK(get(0x9D38)==1&&get8(0x294B)==0);
+                    if(on) { CHECK(recomp_override_step(&m)<=0&&m.cpu.ip==0xC0A5&&get(0x9D38)==1); seen++; }
+                    for(int k=0;k<NKEEP;k++) { if(on||e==ENGINE_RECOMP) CHECK(get(KEEP[k])==keep[k]); else keep[k]=get(KEEP[k]); }
+                    if(!on&&e==ENGINE_INTERP&&P[p].mode==1&&((keep[0]-0x1234)&0xC000)) turned++;
+                    continue;
+                }
+                CHECK(reach(P[p].from,P[p].to,P[p].to,0)==P[p].to); hid++;
+                CHECK(get(0x9D38)==1&&get(0xE580)==P[p].mode&&m.cpu.r[R_BP]==FRAME&&m.cpu.r[R_DI]==0x4321);
+                for(int k=0;k<NKEEP;k++) CHECK(get(KEEP[k])==keep[k]);
+                CHECK(get(0x7D80)==0x7D90&&!get(0x438E)&&!get8(0x4368)&&get8(0x294B)==3);              /* as the drawing's end leaves them */
+                if(P[p].air) CHECK(m.cpu.r[R_SI]==36*5);
+                for(int k=0;k<14;k++) CHECK(get8((uint16_t)(0x98A6+k))==(uint8_t)"TARGET HIDDEN"[k]);  /* the text routine makes capitals of it */
+                same();
+            }
         }
     }
+    printf("camera: %u hidden, %u seen, %u with another direction than before\n",hid,seen,turned); CHECK(one_theatre>=0||(hid>100&&seen>100&&turned>100));
 }
 /* The maps' edges, and lines that begin or end inside a mountain, never fail and never blind the one who stands there. */
 static void edges(void)
@@ -290,7 +300,7 @@ static int print_lines(void)
 int main(int argc,char **argv)
 {
     if(argc<2||argc>4) { fprintf(stderr,"usage: check_terrain DIR_WITH_THE_GAME [one group [one theatre, 0 to 8]]\n"); return 2; }
-    if(argc==4) only=atoi(argv[3]);
+    if(argc==4) one_theatre=atoi(argv[3]);
     m.mem=calloc(1,MEM_SIZE); saved=malloc(MEM_SIZE);
     if(!m.mem||!saved) return 2;
     char path[600]; snprintf(path,sizeof path,"%s/VGAME.EXE",argv[1]); if(!load(&vgame,path)) { fprintf(stderr,"%s?\n",path); return 2; }

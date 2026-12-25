@@ -35145,6 +35145,7 @@ moving_return:
 static int vgame_camera_image(machine_t *m)
 {
     cpu_t *c = &m->cpu;
+    if (fix_inside(c, 0xBCF0, 0xC435)) return 0;
     if (!room(c, 6)) return 0;
     x86_enter(c, 0x42, 0); x86_push_reg(c, R_DI); x86_push_reg(c, R_SI);
     ds_put(c, 0x9D38, 1); cpu_push16(c, VG3_FRAME(4)); c->icount += 5;

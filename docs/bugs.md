@@ -2242,7 +2242,7 @@ Not a bug and not a repair: a new feature with its own setting (`terrain-masking
 ([terrain-masking.md](terrain-masking.md)). In VGAME a mountain between two points hides each from the other: radar signals (`0x05675`), pilots
 without radar (`0x06507`), SA-14 troops (`0x057DE`), an enemy missile's own seeker (`0x07139`), the player's air-to-air missiles (`0x068F7`)
 and laser (`0x069E5`), the locks on ground targets (`0x0A3F1`, `0x0A42A`) and aircraft (`0x0AB4D`), photographs (`0x0A6B3`), and the target
-camera's picture (`0x0A756`, `0x0A89B`, `0x0ABB3`, with the words "Target Hidden" at `0x0A77B`, `0x0A8BD`, `0x0ABE3`). `--fix TERRAIN`
+camera's picture (`0x0C0A5`, with the words "Target Hidden" at `0x0A77B`, `0x0A8BD`, `0x0ABE3`). `--fix TERRAIN`
 switches it on in the headless runner; neither `--fix all` nor a fix choice in the menu touches it.
 
 ## The copy-protection quiz option
