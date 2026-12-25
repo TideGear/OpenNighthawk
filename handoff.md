@@ -1,25 +1,23 @@
 # Handoff
 
-## Current state, 24 December 2026, evening (read first)
+## Current state, 25 December 2026, 00:25 (read first)
 
-**Limit this file to 10,000 characters** (`py tools/progress.py --title` warns). This section is the only current one: replace it, do not
-stack another above it.
+**Limit this file to 10,000 characters** (`py tools/progress.py --title` warns). Replace this section, never stack another above it.
 
 Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it. **Phase 2 is complete** (`docs/p2v4-failures.tsv`); a fixture-only matched byte needs a reason in `docs/reference-reviewed.tsv`.
 
 **Released:** `v2026.12.24` (`71ec03e6`), 24 Dec 19:14: download, fresh install and update tested. 4K/120 never seen on a 120 Hz display ([plan](docs/r101-120-plan.md)).
 
-**The goal in force (owner, 24 Dec 19:06):** release (done), terrain masking finished and checked (done), pictures (done), 4K/60 on the eight flights on and off against the release (open), merge, gate, push, ONTests (done), plain-language report. Full text: `D:/F117A-Scratch-Files/tmp/w24/goal-20261224.md`. No second release without asking.
+**The goal in force (owner, 24 Dec 19:06):** release (done), terrain masking finished and checked (done), pictures (done), 4K/60 on the eight flights on and off against the release (half done), merge, gate, push, ONTests (done), plain-language report. Full text: `D:/F117A-Scratch-Files/tmp/w24/goal-20261224.md`. No second release without asking.
 
-- **Terrain masking is in master** (`82f80583`, 24 Dec): gate `terrain1224c` PASS, build in ONTests. Results: [docs/terrain-masking.md](docs/terrain-masking.md). **Still to do:** the visible 4K/60 run (`D:/F117A-Scratch-Files/hitch1219/hitch8tm.py`, about 70 minutes, ask right before; release, off, on) and the first-start question once in real full screen; then its numbers go into that page's Speed section, then the report.
+- **Terrain masking is in master** (`82f80583`, 24 Dec): gate `terrain1224c` PASS, build in ONTests. Results: [docs/terrain-masking.md](docs/terrain-masking.md). First-start question seen in real full screen (25 Dec): good. **Still to do:** the owner's yes for 35 minutes of screen, then `hitch8tm2.py` in `D:/F117A-Scratch-Files/hitch1219/` (late, long1, long2, secret, runway; release, off, on; output `runs-1225tm/`), its numbers into that page's Speed section, then the report. The first run (`runs-1224tm/`) counts for runway, busy, airair, today only: with all fixes the other four recordings crash early; `tmp/drift/sets.json` holds sets that keep them flying.
 - **Memory (24 Dec):** 48 GB with the page file, 30 in use at idle; another session's builds take up to 20. A guard run with "1,901d0" or "-1 checksums" died, it did not differ: read its `out.txt`. The gate runs at most 3 CPU and 4 GPU copies at once, writes to `D:/F117A-Scratch-Files/gates/NAME`, logs `mem.txt`, repeats a group only when memory was provably full. Keep C: above 10 GB free; never two setup builds at once.
-- **Release tests** in `D:/F117A-Scratch-Files/tmp/release1224/`: `one.ps1 NAME` installs, `inst.sh DIR TAG` checks. The worktrees `terrain`, `v22`, `readwatch` have no build now (deleted to free C:).
-- **Radar arcs on the map:** a contact lights its bar at once; its arc grows from the radar to the jet in about a second (`5046`, `8719`), so a picture can show a bar without an arc.
-- **R135:** a log without a fix list means none.
+- **Release tests** in `D:/F117A-Scratch-Files/tmp/release1224/`: `one.ps1 NAME` installs, `inst.sh DIR TAG` checks. Worktrees `terrain`, `v22`, `readwatch`: builds deleted.
+- **Radar arcs on the map:** one contact at a time; the bar lights at once, the arc grows in about a second (`5046`, `8719`).
 - The owner's own list: `Desktop/F-117A fixes explained.md` (`D:/F117A-Scratch-Files/tmp/fixdoc/mk.py`).
-- Mission robots in `D:/F117A-Scratch-Files/tmp/diff/`: `fly.py` (whole mission), `troops.py` (SA-14), `strip.py` (secret airstrip). Another `ips` or start number gives another mission. Robot taps of 60 ms can fall between the game's 15 looks a second at the stick: use 70 ms or more.
+- Mission robots in `D:/F117A-Scratch-Files/tmp/diff/`: `fly.py` (whole mission), `troops.py` (SA-14), `strip.py` (secret airstrip). Another `ips` or start number gives another mission. Robot taps: 70 ms or more.
 Next free numbers: D195, R137. `F117_POKE` takes one clock; find the data segment of the flight first (`d192.py`). Tools: `D:/F117A-Scratch-Files/tmp/r131/`: `ring.sh NAME EL DIST CHUTE,GEAR,BAY` (the jet from all sides), `mshot.sh` (a picture from any place), `audit.py`, `sev.py`, `order.py` (the model search). `mshot.sh` replays with fixes off unless `FIXARGS` says otherwise.
-Before/after in replays: `--fix none` replays with the log's own fixes, `--replay-fixes cli` with all. Left alone: questions 7, 12, D171, D179, weapon ratings, Mainstay range. Fix plan: `docs/fix-plan.md`.
+A log without a fix list means none. Before/after in replays: `--fix none` replays with the log's own fixes, `--replay-fixes cli` with all. Left alone: questions 7, 12, D171, D179, weapon ratings, Mainstay range. Fix plan: `docs/fix-plan.md`.
 Sound page: https://claude.ai/artifact/2ZSHxzfWZtAuooCU7LwH4o
 Each fix group: regenerate, build, staged checks, gate, docs, push, CI, ONTests. Traps: one hook per address; a fix inside a matched routine needs `fix_inside` (`tests/test_fix_guards.py`);
 a staged test starts at the routine's entry; Remastered repeats some game rules itself (`rerun.c`, `hud_state.c`), so check a drawing fix there too; a flight that changes is never "just drift"

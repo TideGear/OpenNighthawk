@@ -57,6 +57,7 @@ So the grid is left exactly as the original has it. Treating those squares as or
 | Secret airstrip missions (D4) with it on, in Libya, North Cape and the Middle East | Landed and credited in all three (flown before the repair described below, which touches only the camera's picture) |
 | SA-14 troops with it on (flown before that repair, too) | They fire and hit: Libya 15 fired, 3 hits (Original the same), North Cape 1 and 1 (the same), Persian Gulf 13 and 1 (Original 10 and 2) |
 | The first-start question, hidden: keyboard, mouse and gamepad, windowed and full screen, every answer | 36 of 36 |
+| The same question once on the real screen, full screen 3840x2160 | Shown, readable, "On" marked, the answer saved |
 | The setup wizard: yes, no, Enter, a typing mistake, kept settings, unattended, launcher | 15 of 15, and one complete real installation |
 
 **One fault was found by flying and repaired.** Two photo missions in Vietnam worked with Original and failed with Realistic. The first version skipped the target camera's whole picture routine for a hidden target,
@@ -81,6 +82,8 @@ Robot pilots flew the same missions twice, off and on (off > on). The missions c
 - **High up it hardly matters.** Most of these flights are at 3,000 to 9,000 feet, where few mountains are in the way: a third of all flights are identical, and Libya and Kuwait are nearly flat.
 - **Low behind mountains it helps a little:** on Regular you are seen for 6.8% of the time instead of 9.3%, and on Elite the jet lasts 18% longer. It is no cloak: every radar with a clear view still finds you.
 - **What gets harder for you:** a lock, a laser-guided bomb and a photograph need a clear view of the target. In the hills, come in higher or from another side; from 3 to 16 km every target can be seen from nearly every direction.
+- **The cockpit shows one contact at a time,** as in the original: a new contact replaces the last one (`[C0AA]`, `[3D98]`), and a ground site's turn is skipped while another contact is still shown (`5138`). So when a mountain hides you from
+  one radar, the arc of the next one with a clear view can appear in its place. In one North Cape flight about ten ground radars took turns, one every 1.5 seconds, off and on alike, and an enemy plane looked every 16 seconds; only the plane's looks fell away.
 - Single flights differ a lot in both directions. Once one sighting changes, everything after it does.
 
 ## Speed
@@ -90,16 +93,29 @@ One line of sight takes 0.06 to 0.07 microseconds; the game asks for a handful i
 | Flight | Release v2026.12.24 | Original | Realistic |
 |---|---:|---:|---:|
 | runway | 2.67 s | 2.73 s | 2.72 s |
-| late | 4.36 s | 4.44 s | 4.41 s |
-| long1 | 2.56 s | 2.62 s | 2.62 s |
-| long2 | 4.00 s | 4.06 s | 4.05 s |
+| late | 4.91 s | 5.00 s | 5.00 s |
+| long1 | 7.45 s | 7.56 s | 7.61 s |
+| long2 | 8.23 s | 8.42 s | 8.42 s |
 | busy | 6.31 s | 6.47 s | 6.45 s |
 | airair | 12.84 s | 13.14 s | 13.14 s |
-| secret | 13.08 s | 13.39 s | 13.41 s |
+| secret | 12.55 s | 12.83 s | 12.88 s |
 | today | 11.72 s | 11.88 s | 11.95 s |
 
-Realistic costs nothing that can be measured. The build itself takes 1 to 3% longer for a game step than the release, about 0.05 ms, 15 times a second: the places where the option can step in cost a little even when it is off.
-The 4K/60 numbers are measured on the finished build in master, after the full gate.
+`late`, `long1`, `long2` and `secret` are replayed with a set of fixes that keeps the recorded flight in the air (`D:/F117A-Scratch-Files/tmp/drift/sets.json`): with all of today's fixes these old recordings crash early,
+and the first measurement of them, replaced here, had mostly timed the debriefing. The other four fly to the end with all fixes on.
+
+Realistic costs at most 0.7%, which is within the noise of the measurement. The build itself takes 1 to 3% longer for a game step than the release, about 0.05 ms, 15 times a second: the places where the option can step in cost a little even when it is off.
+**4K at 60 pictures a second, on the screen** (24 December 2026, 22:49 to 23:53, commit `378d9964`, `hitch1219/hitch8tm.py`, records in `runs-1224tm/`; full screen 3840x2160, GeForce RTX 3060). Counted from one second after the first 3D picture:
+
+| Flight | Build | 3D flight | Pictures a second | Slowest 0.1% | Slowest | Later than 20 ms | Main worker, slowest 1% | GPU, slowest 1% |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| runway | release / Original / Realistic | 56 s | 60.0 / 60.0 / 60.0 | 16.9 / 17.0 / 16.9 ms | 17.1 / 17.1 / 17.0 ms | 0 / 0 / 0 | 12.3 / 12.3 / 12.4 ms | 4.7 / 4.7 / 4.7 ms |
+| busy | release / Original / Realistic | 149 s | 60.0 / 60.0 / 60.0 | 17.0 / 17.0 / 16.9 ms | 17.4 / 17.1 / 17.1 ms | 0 / 0 / 0 | 13.4 / 13.3 / 13.3 ms | 4.0 / 4.1 / 4.0 ms |
+| airair | release / Original / Realistic | 221 s | 60.0 / 60.0 / 60.0 | 16.9 / 16.9 / 16.9 ms | 17.2 / 17.3 / 17.3 ms | 0 / 0 / 0 | 12.5 / 12.4 / 12.5 ms | 5.4 / 5.4 / 5.4 ms |
+| today | release / Original / Realistic | 132 s | 60.0 / 60.0 / 60.0 | 16.8 / 16.8 / 16.8 ms | 17.0 / 16.9 / 17.1 ms | 0 / 0 / 0 | 11.7 / 11.6 / 11.6 ms | 4.5 / 4.5 / 4.5 ms |
+
+A picture has 16.7 ms. The sound never ran dry. `late`, `long1`, `long2` and `secret` must be repeated with the fix sets above (`hitch8tm2.py`, about 35 minutes; `reh.py` rehearsed them hidden): in this run they showed mostly flat screens.
+In one of the three runway runs (Original) the mission's loading screen paused for 146 ms while another program used the processor; runway is repeated with them.
 
 # Background: the plan and the measurements before it was built
 
