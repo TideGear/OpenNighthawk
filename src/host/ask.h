@@ -19,7 +19,7 @@ typedef struct {
     "In the original game radars, pilots and missiles see straight through mountains. " \
     "With realistic terrain masking, mountains and hills block the view for both sides. Fly low behind a ridge and the enemy loses you, " \
     "but you cannot lock, guide a laser bomb or photograph what you cannot see either. " \
-    "You can change this at any time: press ` and choose Terrain masking."
+    "Not sure? Leave it on. You can change it at any time: press ` and choose Terrain masking."
 
 void ask_press(ask_state *s, ask_key k);
 /* The pointer at a place of the ASK_W x ASK_H picture: marks the answer under it and, with click, takes it. */

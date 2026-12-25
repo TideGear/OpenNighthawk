@@ -1,4 +1,4 @@
-/* Staged checks of terrain masking (docs/terrain-masking.md): check_terrain DIR_WITH_THE_GAME [one group] (generated build).
+/* Staged checks of terrain masking (docs/terrain-masking.md): check_terrain DIR_WITH_THE_GAME [one group [one theatre, 0 to 8]] (generated build).
  * The maps of all nine theatres are put in the game's memory as its own loader puts them. Then every place that asks for a line
  * of sight runs with a mountain in between and without one, switched off and on, in both engines; many of the lines go one foot
  * under and one foot over a ridge. Off, each place must do what the original does. */
@@ -94,7 +94,8 @@ static void jet_at(uint16_t x,uint16_t y,int16_t z)
     const uint32_t fx=(uint32_t)x*32,fy=(uint32_t)(0x8000-y)*32;
     put(0xC0D0,x); put(0xC0DE,y); put(0x2DF4,(uint16_t)z); put(0xBA3C,(uint16_t)fx); put(0xBA3E,(uint16_t)(fx>>16)); put(0xC056,(uint16_t)fy); put(0xC058,(uint16_t)(fy>>16));
 }
-#define EACH(l_) for(int t_=0;t_<9;t_++) for(int i_=0;i_<nl[t_];i_++) for(const line *l_=&L[t_][i_];l_;l_=NULL)
+static int only=-1;                    /* one theatre, so that the slow groups can run side by side */
+#define EACH(l_) for(int t_=0;t_<9;t_++) if(only<0||only==t_) for(int i_=0;i_<nl[t_];i_++) for(const line *l_=&L[t_][i_];l_;l_=NULL)
 #define CASE(l_) BOTH("TERRAIN",vgame) for(int once_=(theatre((l_)->map),1);once_;once_=0)
 static int distance(int x1,int y1,int x2,int y2) { const int x=abs((int16_t)(x1-x2)),y=abs((int16_t)(y1-y2)); return x>y?x+y/2:y+x/2; }
 static void swap_ends(line *b,const line *l) { *b=*l; b->x=l->jx; b->y=l->jy; b->z=l->jz; b->jx=l->x; b->jy=l->y; b->jz=l->z; }
@@ -119,7 +120,7 @@ static void radars(void)
             if(on&&m.engine==ENGINE_INTERP) { if(lose) lost++; else if(plain>0) kept++; }
         }
     }
-    printf("radars: %u hidden, %u seen\n",lost,kept); CHECK(lost>100&&kept>100);
+    printf("radars: %u hidden, %u seen\n",lost,kept); CHECK(only>=0?lost>5&&kept>5:lost>100&&kept>100);
 }
 /* A radar site's whole turn (0x528D): hidden, the site stays as it was: no alarm, no track, and what it had counts down. */
 static void eyes(void)
@@ -142,7 +143,8 @@ static void troops(void)
         int was=0;
         CASE(l) {
             enum { SLOT=0x3C3A+28*2 };
-            jet_at(l->jx,l->jy,l->jz); put(0x9912,32); put(0x3686,level); put(0x368E,15); put(0xB2B2,3750); put(0x929E,(uint16_t)(dice*12345)); put(0x92A0,(uint16_t)(dice*777));
+            jet_at(l->jx,l->jy,l->jz); put(0x9912,32); put(0x98A4,0); put(SLOT+14,0); put(0x3D90,0); put(0x3686,level);   /* by day, a free slot */
+             put(0x368E,15); put(0xB2B2,3750); put(0x929E,(uint16_t)(dice*12345)); put(0x92A0,(uint16_t)(dice*777));
             put8((uint16_t)(0xB1A0+16*(l->jy>>11)+(l->jx>>11)),0x1F); put(0x3688,1); put(0xE56C,0);
             CHECK(near_call(0x5737,0,NULL)==0xFF00);
             const int out=get(SLOT+14)!=0; line from={l->map,get(SLOT),get(SLOT+2),0,l->jx,l->jy,l->jz,0};
@@ -152,7 +154,7 @@ static void troops(void)
             if(m.engine==ENGINE_INTERP) { fired[on]+=out; stopped+=on&&hides; }
         }
     }
-    printf("troops: %u launches, %u of them stopped by a mountain\n",fired[0],stopped); CHECK(fired[0]==fired[1]+stopped&&stopped>0);
+    printf("troops: %u launches, %u of them stopped by a mountain\n",fired[0],stopped); CHECK(fired[0]==fired[1]+stopped&&fired[0]>50&&(only>=0||stopped>20));
 }
 /* What a missile's own seeker sees, for every enemy type; 0x7139 with no flare or chaff out. */
 static void seekers(void)
@@ -171,7 +173,7 @@ static void seekers(void)
             if(m.engine==ENGINE_INTERP) lost+=lose;
         }
     }
-    printf("seekers: %u lost behind a mountain\n",lost); CHECK(lost>100);
+    printf("seekers: %u lost behind a mountain\n",lost); CHECK(lost>(only>=0?5u:100u));
 }
 /* The player's side: missiles at aircraft, the laser bomb's way down, the three locks and the photograph. */
 static void own_side(void)
@@ -241,11 +243,12 @@ static void camera(void)
             now_id="TERRAIN"; now_on=1; fixes_enable("all",0); fixes_enable("TERRAIN",1); prepare(&vgame,e); theatre(l->map);
             jet_at(P[p].air?l->x:l->jx,P[p].air?l->y:l->jy,P[p].air?l->z:l->jz); bp(-0x34,5);
             put(0xB2D0+16*5,l->x); put(0xB2D2+16*5,l->y); put(0xC16C+36*5,l->jx); put(0xC16E+36*5,l->jy); put(0xC170+36*5,(uint16_t)l->jz);
+            for(uint16_t at=0x010B;at<0x0200;at+=5) put8(at,0xCB);        /* the graphics driver's entries: each returns at once */
             put(0x43E0,1); m.cpu.r[R_AX]=5;
             CHECK(reach(P[p].from,P[p].to,P[p].to,0)==P[p].to);
             CHECK(get(0x9D38)==1&&get(0xE580)==P[p].mode&&m.cpu.r[R_BP]==FRAME&&m.cpu.r[R_DI]==0x4321);
             if(P[p].air) CHECK(m.cpu.r[R_SI]==36*5);
-            for(int k=0;k<14;k++) CHECK(get8((uint16_t)(0x98A6+k))==(uint8_t)"Target Hidden"[k]);
+            for(int k=0;k<14;k++) CHECK(get8((uint16_t)(0x98A6+k))==(uint8_t)"TARGET HIDDEN"[k]);        /* the text routine makes capitals of it */
             same();
         }
     }
@@ -286,7 +289,8 @@ static int print_lines(void)
 
 int main(int argc,char **argv)
 {
-    if(argc!=2&&argc!=3) { fprintf(stderr,"usage: check_terrain DIR_WITH_THE_GAME [one group]\n"); return 2; }
+    if(argc<2||argc>4) { fprintf(stderr,"usage: check_terrain DIR_WITH_THE_GAME [one group [one theatre, 0 to 8]]\n"); return 2; }
+    if(argc==4) only=atoi(argv[3]);
     m.mem=calloc(1,MEM_SIZE); saved=malloc(MEM_SIZE);
     if(!m.mem||!saved) return 2;
     char path[600]; snprintf(path,sizeof path,"%s/VGAME.EXE",argv[1]); if(!load(&vgame,path)) { fprintf(stderr,"%s?\n",path); return 2; }
@@ -295,7 +299,7 @@ int main(int argc,char **argv)
     if(argc==3&&!strcmp(argv[2],"lines")) return print_lines();
     make_lines();
     struct { const char *name; void (*test)(void); } T[]={{"radars",radars},{"eyes",eyes},{"troops",troops},{"seekers",seekers},{"own",own_side},{"camera",camera},{"edges",edges}};
-    for(unsigned i=0;i<sizeof T/sizeof T[0];i++) { if(argc==3&&strcmp(argv[2],T[i].name)) continue; const int f=failures; const unsigned r=runs; T[i].test(); printf("%s: %u runs, %d failures\n",T[i].name,runs-r,failures-f); fflush(stdout); }
+    for(unsigned i=0;i<sizeof T/sizeof T[0];i++) { if(argc>=3&&strcmp(argv[2],T[i].name)) continue; const int f=failures; const unsigned r=runs; T[i].test(); printf("%s: %u runs, %d failures\n",T[i].name,runs-r,failures-f); fflush(stdout); }
     recomp_shutdown(&m);
     printf("terrain masking: %u staged runs; %d failures\n",runs,failures);
     return failures?1:0;
