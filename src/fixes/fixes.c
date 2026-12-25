@@ -10,6 +10,7 @@
  * entry's id, module, hash, segment and offset on one line in this form.
  */
 #include "../present/tls.h"
+#include "sight.h"
 #include "fixes.h"
 #include "recomp_rt.h"
 #include "x86_sem.h"
@@ -2426,6 +2427,162 @@ static int fix_d192_standing(machine_t *m)
     return 1;
 }
 
+/* TERRAIN (docs/terrain-masking.md), an option of its own: a mountain between
+ * two sides hides them from each other. Whoever is hidden is treated as the
+ * game treats someone it does not see: every hook goes to the original's own
+ * "not seen" path. Heights get 24 feet, an antenna's or a cockpit's. */
+enum { SIGHT_EYE = 24 };
+static sight_point sight_at(uint16_t x, uint16_t y, uint16_t z)     /* a map position: 1/64 km, y from the north edge */
+{
+    const sight_point p = { (int32_t)x * 32, (0x8000 - (int32_t)y) * 32, (int16_t)z + SIGHT_EYE };
+    return p;
+}
+static sight_point sight_jet(cpu_t *c)
+{
+    const sight_point p = { (int32_t)ds_read32(c, 0xBA3C), (int32_t)ds_read32(c, 0xC056), (int16_t)ds_read16(c, 0x2DF4) + SIGHT_EYE };
+    return p;
+}
+static sight_point sight_site(cpu_t *c, uint16_t site)
+{
+    const uint16_t at = (uint16_t)(16 * site);
+    return sight_at(ds_read16(c, (uint16_t)(at + 0xB2D0)), ds_read16(c, (uint16_t)(at + 0xB2D2)), 0);
+}
+static sight_point sight_aircraft(cpu_t *c, uint16_t slot)
+{
+    return sight_at(ds_read16(c, AIRCRAFT(slot, 0xC16C)), ds_read16(c, AIRCRAFT(slot, 0xC16E)), ds_read16(c, AIRCRAFT(slot, 0xC170)));
+}
+static sight_point sight_missile(cpu_t *c, uint16_t slot)
+{
+    const uint16_t at = (uint16_t)(28 * slot);
+    return sight_at(ds_read16(c, (uint16_t)(at + 0x3C3A)), ds_read16(c, (uint16_t)(at + 0x3C3C)), ds_read16(c, (uint16_t)(at + 0x3C3E)));
+}
+static int hidden(machine_t *m, sight_point a, sight_point b) { return sight_blocked(m, m->cpu.seg[S_DS], &a, &b); }
+
+/* Radars, on the ground and in the air: 0x5582(x, y, height, ...) has the
+ * signal at bp-0Eh. Behind a mountain it is far below nothing, so that not even
+ * a signature above 100 (which needs no signal without D170) is seen. */
+static int terrain_signal(machine_t *m)          /* 0x5675 */
+{
+    cpu_t *c = &m->cpu;
+    if ((int16_t)bp_read16(c, -0x0E) <= 0 && (int16_t)ds_read16(c, 0x3D8A) <= 100) return 0;
+    if (!hidden(m, sight_at(bp_read16(c, 4), bp_read16(c, 6), bp_read16(c, 8)), sight_jet(c))) return 0;
+    seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 0x0E), 0x8000);
+    return go_on_at(c, 0x5684);
+}
+/* An enemy aircraft without a radar looks for the jet by eye. */
+static int terrain_eyes(machine_t *m)            /* 0x6507: AX = the signal; slot [bp+4] */
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t radar = bp_read16(c, -0x14);
+    if ((radar != 0 && radar != 0xFFFF) || (int16_t)(c->r[R_AX] + ds_read16(c, 0x3D8A)) <= 100) return 0;
+    return hidden(m, sight_aircraft(c, bp_read16(c, 4)), sight_jet(c)) ? go_on_at(c, 0x66CD) : 0;
+}
+/* Troops with an SA-14 aim by eye. The place is chosen (SI = the new missile's record). */
+static int terrain_troops(machine_t *m)          /* 0x57DE */
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t si = c->r[R_SI];
+    return hidden(m, sight_at(ds_read16(c, (uint16_t)(si + 0x3C3A)), ds_read16(c, (uint16_t)(si + 0x3C3C)), 0), sight_jet(c)) ? go_on_at(c, 0x584E) : 0;
+}
+/* A missile that sees the jet with its own seeker: a heat-seeker, the AA-10,
+ * or any in the last 8 km. The others follow their launcher, whose own turn
+ * loses the jet (above). Hidden, it flies straight on, as after the seeker's
+ * other failures. A decoy in the jet's place is not hidden. */
+static int terrain_seeker(machine_t *m)          /* 0x7139 */
+{
+    cpu_t *c = &m->cpu;
+    if (!bp_read16(c, -6) || ds_read16(c, 0x39E0)) return 0;
+    if ((int16_t)bp_read16(c, -0x24) > 0 && bp_read16(c, -0x12) != 21 && bp_read16(c, -0x10) > 0x200) return 0;
+    const uint16_t slot = bp_read16(c, -0x1E);
+    if (!hidden(m, sight_missile(c, slot), sight_jet(c))) return 0;
+    seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 6), 0);
+    seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 8), ds_read16(c, (uint16_t)(28 * slot + 0x3C42)));
+    return 0;
+}
+/* The same for the player's air-to-air missiles: 0x68F7 asks whether this one saw aircraft [bp-22h]. */
+static int terrain_own_missile(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (bp_read16(c, -4) && hidden(m, sight_missile(c, bp_read16(c, -0x1E)), sight_aircraft(c, bp_read16(c, -0x22))))
+        seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] - 4), 0);
+    return 0;
+}
+/* A laser-guided bomb needs the jet's laser on the target all the way. */
+static int terrain_laser(machine_t *m)           /* 0x69E5 */
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t target = ds_read16(c, 0x3D94);
+    if (bp_read16(c, -0x12) != 0x1C || target == 0xFFFF) return 0;
+    return hidden(m, sight_jet(c), sight_site(c, target)) ? go_on_at(c, 0x6A32) : 0;
+}
+/* The player's lock: accepted at 0xA3F1 (laser bomb), 0xA42A (the other weapons for ground targets) and 0xAB4D (air). */
+static int terrain_ground_lock(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    return hidden(m, sight_jet(c), sight_site(c, ds_read16(c, 0x3D94))) ? go_on_at(c, 0xA457) : 0;
+}
+static int terrain_air_lock(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    return hidden(m, sight_jet(c), sight_aircraft(c, ds_read16(c, 0x3D92) & 0x7F)) ? go_on_at(c, 0xAB67) : 0;
+}
+/* A photograph of target [bp-34h] counts at 0xA6B3. */
+static int terrain_photo(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    return hidden(m, sight_jet(c), sight_site(c, bp_read16(c, -0x34))) ? go_on_at(c, 0xA6BB) : 0;
+}
+/* The camera's picture (0xBCEF, nine words of arguments) has its eye close to
+ * the target, so it would look through the mountain. In its place: the
+ * display's own background (114A:0280) and the words Target Hidden. The name,
+ * the distance and the box stay: the map knows them. [9D38], the game's "a
+ * picture was drawn", is 2 between the two steps. */
+static int terrain_no_picture(cpu_t *c, uint16_t mode, uint16_t after)
+{
+    for (int i = 0; i < 7; i++) cpu_push16(c, 0);
+    cpu_push16(c, 0x9F);
+    cpu_push16(c, 2);
+    cpu_push16(c, c->seg[S_CS]);
+    cpu_push16(c, after);
+    ds_write16(c, 0x9D38, 2);
+    ds_write16(c, 0xE580, mode);
+    const uint16_t panel = seg_read16(c, c->seg[S_CS], 0xB0BA);     /* the far call at 0xB0B7: its segment */
+    const int r = go_on_at(c, 0x0280);
+    c->seg[S_CS] = panel;
+    return r;
+}
+static int terrain_ground_picture(machine_t *m)  /* 0xA89B, and 0xA756 for the camera store */
+{
+    cpu_t *c = &m->cpu;
+    const int photo = c->ip == 0xA756;
+    if (!hidden(m, sight_jet(c), sight_site(c, bp_read16(c, -0x34)))) return 0;
+    return terrain_no_picture(c, photo ? 3 : 1, photo ? 0xA77B : 0xA8BD);
+}
+static int terrain_air_picture(machine_t *m)     /* 0xABB3; SI is the aircraft's offset from here on */
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t slot = bp_read16(c, -0x34);
+    if (!hidden(m, sight_jet(c), sight_aircraft(c, slot))) return 0;
+    c->r[R_SI] = (uint16_t)(36 * slot);
+    return terrain_no_picture(c, 1, 0xABE3);
+}
+static int terrain_caption(machine_t *m)         /* 0xA77B, 0xA8BD, 0xABE3: add sp,12h */
+{
+    cpu_t *c = &m->cpu;
+    static const char words[] = "Target Hidden";
+    if (ds_read16(c, 0x9D38) != 2) return 0;
+    ds_write16(c, 0x9D38, 1);
+    for (unsigned i = 0; i < sizeof words; i++) ds_write8(c, (uint16_t)(0x98A6 + i), (uint8_t)words[i]);
+    const uint16_t back = c->ip;
+    c->r[R_SP] = (uint16_t)(c->r[R_SP] + 8);     /* four of the nine words, for the text routine's four */
+    cpu_push16(c, ds_read16(c, 0x43E0) ? 0 : (uint16_t)(int16_t)(int8_t)ds_read8(c, 0x2CA0));
+    cpu_push16(c, 0x8B);
+    cpu_push16(c, 0xB5);
+    cpu_push16(c, 0x98A6);
+    cpu_push16(c, back);
+    return go_on_at(c, 0x898F);
+}
+
 static const recomp_override OVERRIDES[] = {
     { "D110", "VGAME.EXE", VGAME_47304, 0x0000, 0x475B, fix_d110_expired, "an expired flare or chaff loses its kind" },
     { "D110T", "VGAME.EXE", VGAME_47304, 0x0000, 0x4775, fix_d110t_next, "every countermeasure timer runs" },
@@ -2582,6 +2739,22 @@ static const recomp_override OVERRIDES[] = {
     { "Q7", "VGAME.EXE", VGAME_47304, 0x0000, 0xE4AC, fix_q7_range, "zoomed-view range uses absolute camera coordinates" },
     { "D5", "VGAME.EXE", VGAME_47304, 0x0000, 0x6D2E, fix_d5, "the supply-drop impact gate" },
     { "D1", "VGAME.EXE", VGAME_47304, 0x0000, 0x441D, fix_d1_pace, "frames paced at the parked GOG baseline" },
+    { "TERRAIN", "VGAME.EXE", VGAME_47304, 0x0000, 0x5675, terrain_signal, "a radar signal through a mountain is no signal" },
+    { "TERRAIN", "VGAME.EXE", VGAME_47304, 0x0000, 0x6507, terrain_eyes, "a pilot without radar does not see through a mountain" },
+    { "TERRAIN", "VGAME.EXE", VGAME_47304, 0x0000, 0x57DE, terrain_troops, "troops with an SA-14 do not see through a mountain" },
+    { "TERRAIN", "VGAME.EXE", VGAME_47304, 0x0000, 0x7139, terrain_seeker, "an enemy seeker loses the jet behind a mountain" },
+    { "TERRAIN", "VGAME.EXE", VGAME_47304, 0x0000, 0x68F7, terrain_own_missile, "the player's missile loses an aircraft behind a mountain" },
+    { "TERRAIN", "VGAME.EXE", VGAME_47304, 0x0000, 0x69E5, terrain_laser, "the laser does not reach a target behind a mountain" },
+    { "TERRAIN", "VGAME.EXE", VGAME_47304, 0x0000, 0xA3F1, terrain_ground_lock, "no laser lock through a mountain" },
+    { "TERRAIN", "VGAME.EXE", VGAME_47304, 0x0000, 0xA42A, terrain_ground_lock, "no lock on a ground target through a mountain" },
+    { "TERRAIN", "VGAME.EXE", VGAME_47304, 0x0000, 0xAB4D, terrain_air_lock, "no lock on an aircraft through a mountain" },
+    { "TERRAIN", "VGAME.EXE", VGAME_47304, 0x0000, 0xA6B3, terrain_photo, "no photograph through a mountain" },
+    { "TERRAIN", "VGAME.EXE", VGAME_47304, 0x0000, 0xA89B, terrain_ground_picture, "the camera shows no ground target behind a mountain" },
+    { "TERRAIN", "VGAME.EXE", VGAME_47304, 0x0000, 0xA756, terrain_ground_picture, "nor the photograph's camera" },
+    { "TERRAIN", "VGAME.EXE", VGAME_47304, 0x0000, 0xABB3, terrain_air_picture, "nor an aircraft" },
+    { "TERRAIN", "VGAME.EXE", VGAME_47304, 0x0000, 0xA77B, terrain_caption, "Target Hidden, on the photograph's camera" },
+    { "TERRAIN", "VGAME.EXE", VGAME_47304, 0x0000, 0xA8BD, terrain_caption, "Target Hidden, on the ground camera" },
+    { "TERRAIN", "VGAME.EXE", VGAME_47304, 0x0000, 0xABE3, terrain_caption, "Target Hidden, on the air camera" },
     { "QUIZ", "START.EXE", START_47304, 0x0000, 0x001D, fix_quiz, "the aircraft-identification quiz call the GOG and Steam builds patched out" },
     { "D1REAL", "VGAME.EXE", VGAME_47304, 0x0000, 0xD441, fix_d1real_rates, "selected simulation rates" },
     { "D1REAL", "VGAME.EXE", VGAME_47304, 0x0000, 0x4359, fix_d1real_frame, "selected real-time simulation cadence" },
@@ -2788,6 +2961,7 @@ static const struct { const char *id, *what; } FIXES[] = {
     { "D108", "a Persian Gulf bridge no longer runs into the building at its north end (96 places)" },
     { "D109", "ten patches of Middle East desert that floated in the air lie on the ground" },
     { "D107", "AdLib speech has the same pitch as on the PC speaker, instead of about 5 percent higher" },
+    { "TERRAIN", "OPTION, with its own setting (Terrain masking): mountains and hills hide you from the enemy, and the enemy from you" },
     { "QUIZ", "OPTION (off unless you choose it): the aircraft quiz at the start, the copy protection that the GOG version leaves out" },
 };
 #define NFIXES (sizeof FIXES / sizeof FIXES[0])
@@ -2796,7 +2970,7 @@ _Static_assert(NFIXES <= FIXES_MAX, "raise FIXES_MAX in fixes.h");
 static int g_on[NFIXES];
 
 /* Explicit options stay off under all and are cleared by none. */
-static int is_option(const char *id) { return !strcmp(id, "QUIZ"); }
+static int is_option(const char *id) { return !strcmp(id, "QUIZ") || !strcmp(id, "TERRAIN"); }
 
 int fixes_default_enabled(const char *id)
 {

@@ -2,13 +2,15 @@
 # shows only its stage lines ('## ...') and a live progress line, writes everything to a log, installs the settings, and removes the build
 # workspace. A Windows PowerShell 5.1 pipeline inside one process would turn any tool's warning on standard error into a fatal error, so the
 # build runs in a child whose combined output is read line by line.
-# Scripted use: -AcceptLicences asks nothing and takes the defaults (or -InstallDir, -NoDesktopShortcut, -StartMenu, -KeepBuildFiles, -Portable, -PlayStyle original).
+# Scripted use: -AcceptLicences asks nothing and takes the defaults (or -InstallDir, -NoDesktopShortcut, -StartMenu, -KeepBuildFiles, -Portable, -PlayStyle original,
+# -TerrainMasking original). Terrain masking is then realistic for a new install, original with -PlayStyle original; kept settings that
+# never chose it are left alone, and the game asks once on its first start.
 # -LauncherProgress (used by RecompLauncher through prepare.cmd) also prints lines like 'progress 0.40 Compiling the game' on standard output as the stages pass.
 [CmdletBinding()]
 param([string]$Data,[string]$Work,[string]$ArchiveFolder,[ValidateSet('Zig','VisualStudio')][string]$Compiler='Zig',
       [string]$InstallDir,[switch]$NoDesktopShortcut,[switch]$StartMenu,[switch]$KeepBuildFiles,[switch]$NoSystemEntries,[switch]$Portable,[string]$MacSource,[string]$Mt32Roms,
       [ValidateSet('original','enhanced','remastered')][string]$Presentation,[ValidateSet('wide','4:3')][string]$RemasterView,
-      [ValidateSet('original','near','far','maximum')][string]$DrawDistance,[ValidateSet('recommended','original')][string]$PlayStyle,[switch]$AcceptLicences,[switch]$LauncherProgress)
+      [ValidateSet('original','near','far','maximum')][string]$DrawDistance,[ValidateSet('recommended','original')][string]$PlayStyle,[ValidateSet('realistic','original')][string]$TerrainMasking,[switch]$AcceptLicences,[switch]$LauncherProgress)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'setup-paths.ps1')
 . (Join-Path $PSScriptRoot 'setup-licences.ps1')
@@ -263,6 +265,8 @@ try {
         if ($DrawDistance) { $settings['draw-distance'] = $DrawDistance }
         if ($PlayStyle -eq 'original') { $settings['fixes'] = 'original' }
         if (-not $keep) { $settings['era-pc'] = '486DX-33' }   # a new install has chosen: no one-time offer in the game
+        if ($TerrainMasking) { $settings['terrain-masking'] = $TerrainMasking }
+        elseif (-not $keep) { $settings['terrain-masking'] = $(if ($PlayStyle -eq 'original') { 'original' } else { 'realistic' }) }
     }
     if ($interactive) {
         # An existing install's settings come first: keeping them also keeps the sound setup they hold, so it is not asked for again.
@@ -312,6 +316,15 @@ try {
             if ($f -eq 1) { $settings['fixes'] = 'original' }
             $settings['era-pc'] = '486DX-33'
             Write-F117Text 'This only sets the starting point. Press the ` key (left of 1) at any time in the game to open the settings: switch between these, pick which fixes to use, choose the PC the game runs on, and set the picture and sound the way you like.'
+        }
+        # Terrain masking (owner, 24 Dec 2026): explained and asked once, also when older settings that never chose it are kept.
+        if (-not $keep -or -not ($existingLines | Where-Object { $_ -match '^\s*terrain-masking\s*=' })) {
+            Write-F117Heading 'Terrain masking'
+            Write-F117Text 'In the original game radars, pilots and missiles see straight through mountains. With realistic terrain masking, mountains and hills block the view for both sides. Fly low behind a ridge and the enemy loses you, but you cannot lock, guide a laser bomb or photograph what you cannot see either.'
+            Write-F117Text 'Not sure? Press Enter: on is recommended. You can change it at any time in the game: press the ` key and choose Terrain masking.' 'Gray'
+            $settings['terrain-masking'] = $(if (Ask-YesNo 'Turn on realistic terrain masking?' $true) { 'realistic' } else { 'original' })
+        }
+        if (-not $keep) {
             Write-F117Heading 'Settings'
             Write-F117Text 'Choose your settings now, or take the defaults. Either way you can change everything later in the game: press the ` key (left of 1) for the settings menu.'
             if (Ask-YesNo 'Choose settings now?' $false) {

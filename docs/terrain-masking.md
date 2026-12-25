@@ -1,7 +1,36 @@
 # Terrain masking: a plan for an optional feature
 
-**Status: all stages approved by the owner on 24 December 2026. Stages 1 and 2 (the height map and the dry run) are measured and change nothing in the game; stages 3 and 4 are not started. The owner, 16:56: "implement terrain masking safely and effectively. Check it thoroughly after", 4K at 60 must stay solid with headroom, and the setup wizard explains the setting and asks, on by default for anyone unsure. Whoever updates without the wizard is asked once, on the first start (16:57). [Recommendation](#recommendation-after-the-second-read).** Drawn up for the owner on 21 December 2026 and kept only in that session's log until
-23 December, when the owner asked for it. It is a new realism feature, not a bug fix, so it would be off by default with its own setting.
+**Status, 24 December 2026, 18:30: approved in full by the owner (16:56 to 16:59); stages 3 and 4 are written on the branch `terrain` and only partly checked. None of it is in master, and it stays out of the release `v2026.12.24`.**
+
+## Where the work stands
+
+**Written** (branch `terrain`, worktree `D:/f117-wt/terrain`, generated code in `C:/Users/Tideg/f117-recomp-local/gen-terrain`; build with `tools\build.cmd -DF117R_GEN_DIR=C:/Users/Tideg/f117-recomp-local/gen-terrain`; it built without errors at 18:07):
+
+- `src/fixes/sight.c`: the line test. `src/fixes/fixes.c`: the option `TERRAIN` with 16 hooks (addresses in [bugs.md](bugs.md)), all six places.
+- The setting `terrain-masking = original|realistic`, `--terrain-masking`, the settings menu row, the launcher's setting, and the question on the first start (`src/host/ask.c`, `terrain_ask` in `main.c`). It never asks with a hidden window, a dummy video driver, autotests, replays or without a settings file; `F117_ASK_SCRIPT` forces and answers it in tests.
+- The setup wizard's explanation and question. README, settings.md, setup-user-guide.md, bugs.md, f117a.example.ini.
+
+**To tell the owner:** unattended setup writes `realistic` for a new install, but `original` with `-PlayStyle original`; an unattended update leaves a missing choice open, so the game asks once at its first start.
+
+**Checked:** the wizard, 15 of 15 cases with a stand-in for the build (`D:/F117A-Scratch-Files/tmp/tm/wiz/wiz.py`: yes, no, Enter, a typo, kept settings, unattended, launcher). `test_settings` passes.
+
+**Not checked yet, in this order:**
+
+1. Rebuild: `int7.py` changed the question's wording, `test_ask.c` (its limit for the last text line failed before the change) and `check_terrain.c` (it took over two minutes and was stopped before it printed a result; a theatre is now copied from prepared bytes). Then `test_ask`, `check_terrain D:/GOG/F-117A` (all groups, both engines; it has never finished), `test_settings`, `tests/test_fix_defaults.py --app ... --runner ...`, `tools/settings_acceptance.py`.
+2. The game's line test against the Python one: `check_terrain D:/GOG/F-117A lines > L`, then `D:/F117A-Scratch-Files/tmp/tm/cmpnew.py L`.
+3. Whole missions, off and on: in `D:/F117A-Scratch-Files/tmp/diff/`, `JOBS=jobst.txt bash runt.sh all "green regular veteran elite"`, the same with `tm` (on) and `tmsq` (on, and the weak squares count as ordinary land). `flyt.py` records alarms (jumps of the countdown `[3D90]`), seconds under alarm, seconds seen (`[B080]`, the number of units that had the jet in the last pass), launches, hits, mission done. Results in `outt/`. Never run yet.
+4. Flights that hide on purpose: `hide.py TAG LEVEL THEATRE TENSION TYPE SEED FIXSET 600`; `plan.py` finds a low way with mountains between the jet and the radars. Results in `outh/`. Never run yet.
+5. **The weak squares** (strength 0 and 4): decide from 3 and 4. If they are to count as ordinary land, the hook belongs at `55F2` (after `and ax,0Ch`): treat 0 and 4 as 8. Only `5582` reads those two bits; the grid's other bits are the ground colour (3) and the SA-14 troops (10h).
+6. Photo and laser-bomb missions in hills; D167, D168, D170, D174, SA14 and D4 with it on.
+7. The first-start question with keyboard, mouse and gamepad, windowed and full screen (hidden by script first; ask before a visible run). One full run of the real wizard.
+8. Pictures for the owner: one hidden and one visible case, with the map.
+9. 4K/60 on the eight flights, off and on, against the release build: `D:/F117A-Scratch-Files/hitch1219/hitch8.py` (visible: ask right before).
+10. Merge into master (the Watch fix, R135, is in both and identical), owner-issues row R136, full gate, push, CI, ONTests, handoff, report.
+
+## Origin
+
+Drawn up for the owner on 21 December 2026 and kept only in that session's log until
+23 December, when the owner asked for it. It is a new realism feature, not a bug fix, so it has its own setting.
 The same evening the owner said they are interested in possibly building it, and asked for it to be kept in mind during the second read: see the last section.
 
 ## What the game does now

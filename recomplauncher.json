@@ -181,6 +181,18 @@
       }
     },
     {
+      "id": "terrain",
+      "label": "Terrain masking",
+      "help": "Realistic: mountains and hills block the view for both sides, so you can hide behind them. Original: everyone sees through them, as in 1991.",
+      "choices": [
+        { "label": "Realistic", "set": { "terrain-masking": "realistic" } },
+        { "label": "Original", "set": { "terrain-masking": "original" } }
+      ],
+      "defaults": {
+        "terrain-masking": "realistic"
+      }
+    },
+    {
       "id": "subtitles",
       "label": "Radio subtitles",
       "help": "Show text for radio calls when using the PC speaker or Roland sound driver.",

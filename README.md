@@ -76,6 +76,9 @@ logic unless it says it is a fix; "optional" means off until you ask for it):
     enemy detection, missiles, autopilot, collisions and displays. `--fixes
     original` plays the shipped game, bugs included. Saves remember their fix
     set and warn once if you switch.
+  - *Terrain masking*, a setting that setup explains and asks about (on if you
+    are unsure): mountains and hills block the view for both sides, so you can
+    hide behind them. The original lets everyone see through them.
   - *Works from your GOG or Steam install* without ever writing to it; saves
     live in `%APPDATA%\OpenNighthawk`.
   - *Every flight is recorded* (input log plus the starting save) and can be
@@ -284,6 +287,7 @@ set (and, for Munt, `mt32-roms`).
 | `--timing dosbox\|386` | the emulated PC's speed model: `dosbox` (default) is this machine's instruction model at `--ips`; `386` models a 1991 386DX/33 (original flight typically 5-9 fps with fixes off) |
 | `--ips N` | emulated CPU speed under `dosbox` timing, instructions per second (60,000,000 in `f117a`; 9,000,000 in `f117run` and route checks, GOG DOSBox's `cycles=9000`). Default D1REAL separately targets fifteen simulation steps per second |
 | `--sim-hz 8\|15` | the D1REAL simulation rate (below): 15 (default) or the earlier 8; `--sim-hz 8 --ips 20000000` is the previous play mode. Replays restore their recorded rate; logs without one use 8 |
+| `--terrain-masking original\|realistic` | `realistic`: a mountain or hill between two sides hides them from each other: radars, pilots, SA-14 troops and missiles lose you behind it, and you cannot lock, guide a laser bomb or photograph a target behind one. `original`: everyone sees through the land. Setup asks, or the game does once on its first start; recordings store it ([how it works](docs/terrain-masking.md)) |
 | `--fixes original\|recommended` | the fix set as a single choice: `original` plays the shipped game with every fix off; `recommended` enables the 114 normal-play fixes (the default). Later `--fix ID` options make a custom set. The saves remember the set that last wrote them (a `.fixset` file beside the save folder), and the app warns once when a session switches between the original game and a fixed set on the same saves |
 | `--fix ID`, `--list-fixes` | enable a fix; `all` enables the 114 normal-play fixes, `none` clears the set. Normal play starts with all 114 enabled; `--fix none --fix D5` selects only D5. `QUIZ` requires explicit selection. Old `D6`, `D8`, `D189` and `Q11` entries are ignored. Listing prints the current selection |
 | `--config FILE`, `--no-config` | read settings from FILE instead of `f117a.ini` beside the executable; or read none |
@@ -339,7 +343,7 @@ set (and, for Munt, `mt32-roms`).
 | Option | Meaning |
 |---|---|
 | `--record FILE`, `--no-record`, `--replay FILE` | record this session's input to FILE, or record nothing; play a recorded input log back |
-| `--watch latest\|SESSION`, `--seek SECONDS`, `--replay-fixes log\|cli` | play a recorded session again (from the sessions folder beside the save folder), starting this many seconds in; use the fix set recorded in the log, or this command line's |
+| `--watch latest\|SESSION`, `--seek SECONDS`, `--replay-fixes log\|cli` | play a recorded session again (from the sessions folder beside the save folder), starting this many seconds in; a recording plays with the fixes it was flown with (`log`), or with this command line's (`cli`) |
 | `--remap A:B` | swap two keys, in SDL key names (`Q:W`, `Left Shift`, `F5`, `Keypad 4`); repeatable. The Keys tab in the settings menu does the same |
 | `--pad-deadzone N`, `--pad-fire1 N`, `--pad-fire2 N`, `--pad-invert-x`, `--pad-invert-y`, `--pad-keys B:KEY,...` | controller options: the stick dead zone (0 to 50), the fire buttons, axis inversion, and extra buttons sent as keys (for example `2:G,3:Left Shift`) |
 | `--joystick auto\|yes\|no`, `--key-stick yes\|no`, `--look hold\|latch`, `--joy-stick-x`, `--joy-stick-y`, `--joy-throttle`, `--joy-fire1`, `--joy-fire2` CONTROL, `--joy-keys`, `--joy-switches` LIST | joysticks, HOTAS and pedals: SETUP's joystick answer, the arrow keys on the stick, and which control of which device does what ([controllers.md](docs/controllers.md)) |

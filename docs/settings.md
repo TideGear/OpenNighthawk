@@ -34,6 +34,14 @@ The same names with a leading `--` work
 on the command line. Roland uses MIDI expression, so the response depends on
 the synthesizer and existing reverb can decay after a change.
 
+Terrain masking (main page, 24 Dec 2026; [how it works](terrain-masking.md)) decides whether mountains and hills block the view.
+Realistic hides you from radars, pilots and missiles behind one, and them and your targets from you; Original lets everyone see
+through the land, as the 1991 game does. It is the same in Original, Enhanced and Remastered, does not depend on Fixes, and is
+applied after a restart. The key is `terrain-masking = original|realistic`. The setup wizard explains it and asks, with "on" as the
+answer to a plain Enter; scripted setup takes `-TerrainMasking original`. A settings file without the key gets the same question
+once, before the game starts, answered with the keyboard, the mouse or a gamepad; closing the window there asks again next time.
+A replay, a test run and a run without a settings file never ask, and then it is off. Recordings store it.
+
 PC of the era (main page, R115, 18 Dec 2026) sets the game's pace while no fix holds it: Fixes Original, or
 Custom without D1REAL. The original paces its world by how fast the PC draws, so a modern machine plays it faster
 than any PC of 1991 and changes combat. The choices are 386DX-25 (a typical 1991 buyer's), 386DX-33, 386DX-40,

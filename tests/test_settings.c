@@ -535,6 +535,19 @@ int main(void)
             if (settings_text_lines(settings_description(settings_text_key(t)), 46) > 5) { printf("help of folder %s is too long\n", settings_text_key(t)); bad++; }
         CHECK(bad == 0);
     }
+    {   /* terrain masking: on the main page, realistic by default, two choices, applied after a restart */
+        const int terrain = find("terrain-masking");
+        CHECK(terrain >= 0 && settings_group("terrain-masking") == SETTINGS_MAIN && !settings_defs(NULL)[terrain].live);
+        settings_load(&s, "terrain-masking = original\n");
+        CHECK(!strcmp(settings_value(&s, terrain), "original"));
+        s.open = 1; s.page = SETTINGS_MAIN; s.cursor = terrain;
+        settings_key_event(&s, SKEY_RIGHT);
+        CHECK(!strcmp(settings_value(&s, terrain), "realistic") && settings_needs_restart(&s));
+        char *text = settings_apply(&s, "terrain-masking = original\nfixes = recommended\n"), value[32];
+        CHECK(text && config_get(text, "terrain-masking", value, sizeof value) && !strcmp(value, "realistic")); free(text);
+        settings_reset_defaults(&s);
+        CHECK(!strcmp(settings_value(&s, terrain), "realistic"));
+    }
     {   /* R115: PC of the era is on the main page, 486DX-33 by default, greyed out (Left/Right do nothing) while the fixes hold the pace */
         const int era = find("era-pc");
         CHECK(era >= 0 && settings_group("era-pc") == SETTINGS_MAIN);

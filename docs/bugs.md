@@ -9,7 +9,7 @@ recompiled code is the original's machine code translated instruction for
 instruction, so it does what the original did, defects included. That is
 what 1:1 parity means. Fixes are switchable patches layered on top (see
 [How a fix attaches](#how-a-fix-attaches)). The app's normal play enables all
-114 fixes (115 registered including the `QUIZ` option, Q11, D6, D8 and D189 retired), including the D1REAL timing and D1PROX
+114 fixes (116 registered including the `QUIZ` and `TERRAIN` options, Q11, D6, D8 and D189 retired), including the D1REAL timing and D1PROX
 balance choices (owner's decision, 17 October 2026). In the app,
 `--fixes original` turns them all off and `--fixes recommended` restores the
 set; `--fix none` clears it and a following `--fix ID` selects a subset;
@@ -18,7 +18,7 @@ starts with fixes off, ordinary parity routes explicitly clear them, and
 fix-specific checks enable only theirs, so the original's behaviour stays
 independently testable. Replays restore the recorded set; a log without a
 fix header means the original. The [`QUIZ` option](#the-copy-protection-quiz-option)
-is never part of the normal-play set.
+is never part of the normal-play set, and [`TERRAIN`](#the-terrain-masking-option) has a setting of its own.
 
 Most entries were first established by the Reimp, the author's earlier
 private project (see [provenance.md](provenance.md)). They are restated here
@@ -186,6 +186,7 @@ in the entry. Smaller findings that never got a number are in the plan's [Left a
 | [Q13b](#q13b-the-written-orders-test-the-wrong-bases-record) | Confirmed (staged) | START | Hardening: the written orders test the departure base's record before naming the landing base | `--fix Q13b` |
 | [D18](#d18-an-unnamed-airbase-prints-null) | Confirmed (staged) | START | Hardening: an unnamed airbase passes NULL to `sprintf %s` and prints "(null)" | `--fix D18` |
 | [Q23](#q23-the-roster-fix-up-masks-one-record-ten-times) | Confirmed (staged) | START | Hardening: the roster fix-up masks record 0's realism word ten times instead of each record's once | `--fix Q23` |
+| [TERRAIN](#the-terrain-masking-option) | Option | VGAME | No mountain ever blocks a view in the original; a setting of its own changes that | `--fix TERRAIN` (its own setting, Terrain masking) |
 | [QUIZ](#the-copy-protection-quiz-option) | Option | START | The aircraft identification quiz (copy protection), which the GOG and Steam copies skip | `--fix QUIZ` (off unless you name it) |
 | [quirks](#code-quirks-with-no-effect) | Confirmed | several | Wrong code with no observable effect, and rows that were never the original's (below) | none |
 | [R1](#r1-open-questions-from-this-project) | Recomp | - | Open questions from this project (below) | open |
@@ -2234,6 +2235,15 @@ routine stand aside in normal play.
 | D97 | START | The name-typing loop draws a random number before testing for the end, n + 1 draws for n letters | Nothing visible changes; the generator is clock-seeded |
 | D98 | START | Box 14, once disabled, is never re-enabled | The clearance that disables it cannot change within one run of START |
 | D103 | START | The secondary objective's route word is never written | No program reads it; START clears it at every launch |
+
+## The terrain masking option
+
+Not a bug and not a repair: a new feature with its own setting (`terrain-masking`), carried by the same mechanism so that recordings store it
+([terrain-masking.md](terrain-masking.md)). In VGAME a mountain between two points hides each from the other: radar signals (`0x05675`), pilots
+without radar (`0x06507`), SA-14 troops (`0x057DE`), an enemy missile's own seeker (`0x07139`), the player's air-to-air missiles (`0x068F7`)
+and laser (`0x069E5`), the locks on ground targets (`0x0A3F1`, `0x0A42A`) and aircraft (`0x0AB4D`), photographs (`0x0A6B3`), and the target
+camera's picture (`0x0A756`, `0x0A89B`, `0x0ABB3`, with the words "Target Hidden" at `0x0A77B`, `0x0A8BD`, `0x0ABE3`). `--fix TERRAIN`
+switches it on in the headless runner; neither `--fix all` nor a fix choice in the menu touches it.
 
 ## The copy-protection quiz option
 

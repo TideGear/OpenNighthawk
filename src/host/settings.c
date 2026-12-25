@@ -52,6 +52,7 @@ static const char *const C_CRT_BRIGHT[] = { "100", "115", "130", "145", NULL };
 static const char *const C_CRT_CURVE[] = { "off", "subtle", "medium", NULL };
 static const char *const C_SUB_SIZE[] = { "auto", "normal", NULL };
 static const char *const C_SUB_POS[] = { "bottom", "top", NULL };
+static const char *const C_TERRAIN[] = { "original", "realistic", NULL };
 static const char *const C_JOYSTICK[] = { "auto", "yes", "no", NULL };   /* SETUP's joystick question: auto is yes with a controller connected */
 
 /* The folders the Folders screen edits, typed or pasted. */
@@ -105,6 +106,7 @@ static const char *const C_SOURCE_VOLUME[] = {
 static const setting_def DEFS[] = {
     { "presentation", "Presentation",     C_PRESENTATION, 0, 0 },
     { "fixes",        "Fixes",            C_FIXES,        1, 0 },
+    { "terrain-masking", "Terrain masking", C_TERRAIN,    1, 0 },     /* asked by the setup wizard, or once on the first start (docs/terrain-masking.md) */
     { "era-pc",       "PC of the era",    C_ERA,          4, 0 },     /* R115: 486DX-33 unless chosen */
     { "scale",        "Window size",      C_SCALE,        2, 0 },
     { "fullscreen",   "Fullscreen",       C_YESNO,        0, 1 },
@@ -185,6 +187,7 @@ const char *settings_description(const char *key)
     static const struct { const char *key, *text; } help[] = {
         { "presentation", "Original preserves the DOS picture. Enhanced adds finer drawing. Remastered rebuilds the 3D view." },
         { "fixes", "Original disables repairs. Recommended enables them. Custom uses your choices in Choose fixes." },
+        { "terrain-masking", "Realistic: mountains and hills block the view, for both sides. Hide behind them from radars, pilots and missiles; you cannot lock or photograph through them either. Original: everyone sees through them, as in 1991." },
         { "scale", "Sets the starting window size. Picture detail controls how finely the world is drawn." },
         { "fullscreen", "Fills the display with the game. Alt+Enter also switches this immediately." },
         { "vsync", "Synchronises pictures with display refresh. Off can help with VRR displays. Restart to apply." },

@@ -91,7 +91,9 @@ rather than using another installation it finds), `-InstallDir FOLDER`,
 `-NoDesktopShortcut`, `-StartMenu`, `-KeepBuildFiles`, `-Portable` (writes `portable.txt`: the install folder keeps
 its pilots, flights, screenshots and logs; see the README), `-Mt32Roms FOLDER`,
 `-MacSource PATH` (both copied into the library), `-Presentation original|enhanced|remastered`, `-RemasterView wide|4:3`,
-`-DrawDistance original|near|far|maximum`, `-Work FOLDER` (the temporary build workspace, default
+`-DrawDistance original|near|far|maximum`, `-PlayStyle recommended|original`,
+`-TerrainMasking realistic|original` (a new install gets realistic, or original with `-PlayStyle original`; kept settings that never
+chose it are left alone, and the game asks once on its first start), `-Work FOLDER` (the temporary build workspace, default
 `%LOCALAPPDATA%\OpenNighthawk\setup-work`). Scripted runs keep existing settings and
 merge these choices in. `uninstall.ps1 -Yes [-RemoveSaves]` uninstalls without asking.
 

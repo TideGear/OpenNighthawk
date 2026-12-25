@@ -43,6 +43,7 @@
 #include "colourblind.h"
 #include "controls.h"
 #include "joymap.h"
+#include "ask.h"
 #include "couch.h"
 #include "hostfiles.h"
 #include "remap.h"
@@ -2645,6 +2646,25 @@ static int find_mt32_roms(const char *dir, const char **ctrl, const char **pcm, 
     return mt32_find_roms(files, n, ctrl, pcm, what, what_size);
 }
 
+/* A replay's fixes: only those the command line itself names, not f117a.ini's; the log's own come on top. Returns how many were named. */
+static int cli_fixes(int argc, char **argv)
+{
+    int from = 1, n = 0;
+    fixes_enable("all", 0);
+    for (int i = 1; i < argc; i++) if (!strcmp(argv[i], CONFIG_CLI_MARK)) from = i + 1;      /* no mark: no settings file was read */
+    for (int i = from; i + 1 < argc; i++) {
+        const int one = !strcmp(argv[i], "--fix"), set = !strcmp(argv[i], "--fixes");
+        if (!strcmp(argv[i], "--terrain-masking")) { fixes_enable("TERRAIN", !strcmp(argv[++i], "realistic")); n++; continue; }
+        if (!one && !set) continue;
+        const char *v = argv[++i];
+        n++;
+        if (!strcmp(v, one ? "none" : "original")) fixes_enable("all", 0);
+        else if (one) fixes_enable(v, 1);
+        else if (!strcmp(v, "recommended")) fixes_enable("all", 1);
+    }
+    return n;
+}
+
 /* Saves carry the fix set that last wrote them (docs/roadmap.md, Phase 3), in a file beside the save
  * folder, never in it: the game sees only its own files. Crossing between the original game (every fix
  * off) and a fixed set warns once, since a saved state one setting produces may be one the other never
@@ -2692,6 +2712,95 @@ static void era_offer(SDL_Window *win, const char *settings_path)
     joy_save(settings_path, "era-pc", g_era_pc);
 }
 
+/* Terrain masking (docs/terrain-masking.md) for a player who never chose: settings from before it existed, brought up to date without the
+ * setup wizard's question. Asked once, before the game starts, with "on" marked, and the answer is saved. Never in a replay or a test run, nor
+ * without a settings file. SDL's own message box knows no gamepad, so this is a screen of the game's window (ask.h). */
+static int g_terrain = -1;                   /* --terrain-masking / terrain-masking in f117a.ini: 1 realistic, 0 original; -1: never chosen */
+static int terrain_ask_wanted(const char *settings_path)
+{
+    if (g_terrain >= 0 || fixes_is_on("TERRAIN") || !settings_path[0]) return 0;
+    if (getenv("F117_ASK_SCRIPT")) return 1;                                         /* the test of the question itself */
+    const char *video = SDL_GetCurrentVideoDriver();
+    return !getenv("F117_HIDDEN_WINDOW") && !getenv("F117_SETTINGS_AUTOTEST") && !getenv("F117_SHOT_AUTOTEST") &&
+           video && strcmp(video, "dummy") && strcmp(video, "offscreen");            /* nobody would see it */
+}
+/* F117_ASK_SCRIPT (test): "Down,Return", "Move:X:Y", "Click:X:Y" in window pixels, "Shot:FILE.bmp", "Close"; one step a picture. */
+static void ask_script(SDL_Window *win, SDL_Renderer *ren, int step)
+{
+    const char *p = getenv("F117_ASK_SCRIPT");
+    for (; p && step > 0; step--) { p = strchr(p, ','); if (p) p++; }
+    if (!p || !*p) return;
+    char item[300]; snprintf(item, sizeof item, "%.*s", (int)strcspn(p, ","), p);
+    float x = 0, y = 0;
+    SDL_Event e; SDL_zero(e);
+    if (!strncmp(item, "Shot:", 5)) {
+        SDL_Surface *s = SDL_RenderReadPixels(ren, NULL);
+        if (s) { SDL_SaveBMP(s, item + 5); SDL_DestroySurface(s); }
+    } else if (sscanf(item, "Move:%f:%f", &x, &y) == 2 || sscanf(item, "Click:%f:%f", &x, &y) == 2) {
+        const int click = item[0] == 'C';
+        e.type = click ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_MOTION;
+        if (click) { e.button.windowID = SDL_GetWindowID(win); e.button.button = SDL_BUTTON_LEFT; e.button.down = true; e.button.x = x; e.button.y = y; }
+        else { e.motion.windowID = SDL_GetWindowID(win); e.motion.x = x; e.motion.y = y; }
+        SDL_PushEvent(&e);
+    } else if (!strcmp(item, "Close")) { e.type = SDL_EVENT_QUIT; SDL_PushEvent(&e); }
+    else if (item[0]) { e.type = SDL_EVENT_KEY_DOWN; e.key.windowID = SDL_GetWindowID(win); e.key.scancode = SDL_GetScancodeFromName(item); e.key.down = true; SDL_PushEvent(&e); }
+}
+/* 1 realistic, 0 original, -1 the window was closed. */
+static int terrain_ask(SDL_Window *win, SDL_Renderer *ren, SDL_Texture *tex, int aspect)
+{
+    static uint32_t px[ASK_W * ASK_H];
+    ask_state q = { "TERRAIN MASKING", TERRAIN_QUESTION, { "On: mountains hide you, and your targets", "Off: as in the original game" }, 0, 0 };
+    int closed = 0;
+    SDL_ShowCursor();
+    for (int picture = 0; !q.done && !closed; picture++) {
+        SDL_Event ev;
+        while (SDL_PollEvent(&ev)) {
+            int gx, gy, key = 0;
+            switch (ev.type) {
+            case SDL_EVENT_QUIT: closed = 1; break;
+            case SDL_EVENT_JOYSTICK_ADDED: dev_open(ev.jdevice.which); break;
+            case SDL_EVENT_JOYSTICK_REMOVED: dev_close(ev.jdevice.which); break;
+            case SDL_EVENT_GAMEPAD_BUTTON_DOWN: key = couch_menu_scancode(ev.gbutton.button); break;
+            case SDL_EVENT_KEY_DOWN: if (!ev.key.repeat) key = ev.key.scancode == SDL_SCANCODE_KP_ENTER ? SDL_SCANCODE_RETURN : (int)ev.key.scancode; break;
+            case SDL_EVENT_MOUSE_MOTION:
+                window_to_guest(ren, aspect, ev.motion.x, ev.motion.y, &gx, &gy);
+                ask_point(&q, 2 * gx, 2 * gy, 0); break;
+            case SDL_EVENT_MOUSE_BUTTON_DOWN:
+                window_to_guest(ren, aspect, ev.button.x, ev.button.y, &gx, &gy);
+                if (ev.button.button == SDL_BUTTON_LEFT) ask_point(&q, 2 * gx, 2 * gy, 1);
+                break;
+            default: break;
+            }
+            if (key == SDL_SCANCODE_UP) ask_press(&q, ASK_UP);
+            if (key == SDL_SCANCODE_DOWN) ask_press(&q, ASK_DOWN);
+            if (key == SDL_SCANCODE_RETURN) ask_press(&q, ASK_ACCEPT);
+        }
+        ask_render(&q, px);
+        const SDL_FRect dst = output_rect(ren, aspect);
+        SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
+        SDL_RenderClear(ren);
+        SDL_UpdateTexture(tex, NULL, px, ASK_W * 4);
+        SDL_RenderTexture(ren, tex, NULL, &dst);
+        vjoy_run((uint64_t)picture);
+        ask_script(win, ren, picture);
+        SDL_RenderPresent(ren);
+        SDL_Delay(10);
+    }
+    SDL_HideCursor();
+    fprintf(stderr, "[terrain-masking] asked: %s\n", closed ? "closed" : q.choice ? "original" : "realistic");
+    return closed ? -1 : q.choice == 0;
+}
+
+/* A save's fix set without terrain masking: that is a setting of its own and leaves nothing behind in a save. */
+static void without_terrain(char *ids)
+{
+    char *p = strstr(ids, "TERRAIN");
+    if (!p) return;
+    char *rest = p + strlen("TERRAIN");
+    if (*rest == ' ') rest++; else if (p > ids) p--;
+    memmove(p, rest, strlen(rest) + 1);
+}
+
 static void save_fixset_check(const char *save, SDL_Window *win)
 {
     char path[760], cur[FIXES_TEXT], prev[FIXES_TEXT] = { 0 };
@@ -2699,6 +2808,7 @@ static void save_fixset_check(const char *save, SDL_Window *win)
     while (len && (save[len - 1] == '/' || save[len - 1] == '\\')) len--;   /* beside the folder, not in it */
     snprintf(path, sizeof path, "%.*s.fixset", (int)len, save);
     fixes_enabled(cur, sizeof cur);
+    without_terrain(cur);
     FILE *f = fopen(path, "rb");
     if (f) {
         const size_t n = fread(prev, 1, sizeof prev - 1, f);
@@ -3006,7 +3116,7 @@ static void fill_fix_picker(settings_state *st)
     for (int i = 0; fgets(line, sizeof line, f) && i < SETTINGS_MAX_FIXES; i++) {
         char id[16] = "", state[8] = "";
         int used = 0;
-        if (sscanf(line, "%15s %7s %n", id, state, &used) < 2) { i--; continue; }
+        if (sscanf(line, "%15s %7s %n", id, state, &used) < 2 || !strcmp(id, "TERRAIN")) { i--; continue; }     /* it has a row of its own */
         char *what = line + used;
         what[strcspn(what, "\r\n")] = 0;
         settings_set_fix(st, i, id, what, !strcmp(state, "on"));
@@ -3412,12 +3522,12 @@ int main(int argc, char **argv)
     }
     /* Normal play enables all fixes, including the timing/balance options.
      * Recorded sessions keep their
-     * recorded fix set (old logs without a fix header mean the original).
-     * Explicit --fix options can still add fixes to a diagnostic replay. */
-    int replay_requested = 0, fixes_custom = 0, cli_fix_flags = 0, replay_fixes_cli = 0;
+     * recorded fix set (old logs without a fix header mean the original),
+     * whatever the settings file says; --fix and --fixes on the command line
+     * can still add fixes to a diagnostic replay. */
+    int replay_requested = 0, fixes_custom = 0, replay_fixes_cli = 0;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--replay")) replay_requested = 1;
-        if (!strcmp(argv[i], "--fix") || !strcmp(argv[i], "--fixes")) cli_fix_flags = 1;
         /* --replay-fixes cli: run the replay with the fixes the command line names, not the ones its log header records */
         if (!strcmp(argv[i], "--replay-fixes") && i + 1 < argc && !strcmp(argv[i + 1], "cli")) replay_fixes_cli = 1;
         /* --fixes custom (a Custom fix set): start from none, so the --fix IDs given add to nothing, wherever they
@@ -3686,7 +3796,7 @@ int main(int argc, char **argv)
         else if (!strcmp(a, "--fix") && v) {
             if (!strcmp(v, "none")) fixes_enable("all", 0);
             else if (!fixes_enable(v, 1)) { fprintf(stderr, "no fix %s (--list-fixes)\n", v); return 2; }
-            fix_choice=!strcmp(v,"none") ? "original" : !strcmp(v,"all") && strcmp(fix_choice,"custom") ? "recommended" : "custom";
+            if (strcmp(v, "TERRAIN")) fix_choice=!strcmp(v,"none") ? "original" : !strcmp(v,"all") && strcmp(fix_choice,"custom") ? "recommended" : "custom";
             i++;
         }
         else if (!strcmp(a, "--replay-fixes") && v) {
@@ -3735,6 +3845,10 @@ int main(int argc, char **argv)
             else if (!strcmp(v, "custom")) { /* the set the --fix options name, started from none above */ }
             else { fprintf(stderr, "--fixes takes original, recommended or custom\n"); return 2; }
             i++;
+        }
+        else if (!strcmp(a, "--terrain-masking") && v) {
+            if (strcmp(v, "original") && strcmp(v, "realistic")) { fprintf(stderr, "--terrain-masking takes original or realistic\n"); return 2; }
+            g_terrain = !strcmp(v, "realistic"); i++;
         }
         else if (!strcmp(a, "--pick-order") && v) {                     /* Remastered: exact (the game's order) or fast (radix sort of the far-scenery picks) */
             if (strcmp(v, "exact") && strcmp(v, "fast")) { fprintf(stderr, "--pick-order takes exact or fast\n"); return 2; }
@@ -4048,6 +4162,8 @@ int main(int argc, char **argv)
         }
         char ids[FIXES_TEXT];
         inputlog_read_fixes(replay, ids, sizeof ids);
+        /* what normal play and the settings file switched on is not part of a recorded flight (--watch, or --replay beside an f117a.ini) */
+        const int cli_fix_flags = cli_fixes(argc, argv);
         if (replay_fixes_cli) {
             fprintf(stderr, "replay fixes: the command line's set, not the log's (%s)\n", ids[0] ? ids : "none");
         } else {
@@ -4146,7 +4262,15 @@ int main(int argc, char **argv)
      * replay (F117_SHOT_AUTOTEST) keeps the screenshots/<session>-clock<N>.bmp names it reads */
     if (replay && getenv("F117_SHOT_AUTOTEST")) g_shot_legacy = 1;
     if (!time_us) time_us = machine_local_time_us();
-    if (!replay) save_fixset_check(save, win);      /* a replay brings its recorded set */
+    if (!replay) {                                  /* a replay brings its recorded set, terrain masking included */
+        if (tex_menu && terrain_ask_wanted(settings_path)) {
+            g_terrain = terrain_ask(win, ren, tex_menu, aspect);
+            if (g_terrain < 0) { SDL_Quit(); return 0; }                  /* closed without an answer: asked again next time */
+            joy_save(settings_path, "terrain-masking", g_terrain ? "realistic" : "original");
+        }
+        if (g_terrain >= 0) fixes_enable("TERRAIN", g_terrain);
+        save_fixset_check(save, win);
+    }
     if (!replay && !pace_held_by_fixes()) {         /* R115: the era PC's pace, unless overridden */
         const char *t = getenv("F117R_TIMING");
         const int overridden = ips != MACHINE_APP_IPS || (t && *t);
@@ -4723,6 +4847,7 @@ int main(int argc, char **argv)
                         }
                         settings_mark_saved(&g_set, "presentation", g_remaster ? "remastered" : g_replay == 2 ? "enhanced" : "original");
                         settings_mark_saved(&g_set,"fixes",fix_choice);
+                        settings_mark_saved(&g_set, "terrain-masking", fixes_is_on("TERRAIN") ? "realistic" : "original");
                         if (g_era_pc) settings_mark_saved(&g_set, "era-pc", g_era_pc);
                         if (g_replay == 2 || g_remaster) {
                             snprintf(b, sizeof b, "%d", g_scale);
