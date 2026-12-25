@@ -77,7 +77,14 @@ static void same(void)
     CHECK(!memcmp(saved,m.mem,MEM_SIZE));
 }
 /* Every case twice (fix off, on) and in both engines. */
-#define BOTH(id_,prog_) for(int on=0;on<2;on++) for(int e_=(now_id=(id_),now_on=on,fixes_enable("all",0),fixes_enable((id_),on),ENGINE_INTERP); \
+/* Only this fix, off or on. F117_STAGE_ALSO names one more that is on throughout: do the two get along? */
+static void only(const char *id,int on)
+{
+    const char *also=getenv("F117_STAGE_ALSO");
+    now_id=id; now_on=on; fixes_enable("all",0); fixes_enable(id,on);
+    if(also&&*also&&!fixes_enable(also,1)) { fprintf(stderr,"no fix %s\n",also); exit(2); }
+}
+#define BOTH(id_,prog_) for(int on=0;on<2;on++) for(int e_=(only((id_),on),ENGINE_INTERP); \
     e_<=ENGINE_RECOMP&&(prepare(&(prog_),e_),1);e_++)
 static uint16_t near_call(uint16_t ip,int n,const uint16_t *args)         /* a near routine; its return address is 0FF00h */
 {
