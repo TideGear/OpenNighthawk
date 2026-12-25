@@ -339,7 +339,7 @@ set (and, for Munt, `mt32-roms`).
 | Option | Meaning |
 |---|---|
 | `--record FILE`, `--no-record`, `--replay FILE` | record this session's input to FILE, or record nothing; play a recorded input log back |
-| `--watch latest\|SESSION`, `--seek SECONDS`, `--replay-fixes log\|cli` | play a recorded session again (from the sessions folder beside the save folder), starting this many seconds in; use the fix set recorded in the log, or this command line's |
+| `--watch latest\|SESSION`, `--seek SECONDS`, `--replay-fixes log\|cli` | play a recorded session again (from the sessions folder beside the save folder), starting this many seconds in; a recording plays with the fixes it was flown with (`log`), or with this command line's (`cli`) |
 | `--remap A:B` | swap two keys, in SDL key names (`Q:W`, `Left Shift`, `F5`, `Keypad 4`); repeatable. The Keys tab in the settings menu does the same |
 | `--pad-deadzone N`, `--pad-fire1 N`, `--pad-fire2 N`, `--pad-invert-x`, `--pad-invert-y`, `--pad-keys B:KEY,...` | controller options: the stick dead zone (0 to 50), the fire buttons, axis inversion, and extra buttons sent as keys (for example `2:G,3:Left Shift`) |
 | `--joystick auto\|yes\|no`, `--key-stick yes\|no`, `--look hold\|latch`, `--joy-stick-x`, `--joy-stick-y`, `--joy-throttle`, `--joy-fire1`, `--joy-fire2` CONTROL, `--joy-keys`, `--joy-switches` LIST | joysticks, HOTAS and pedals: SETUP's joystick answer, the arrow keys on the stick, and which control of which device does what ([controllers.md](docs/controllers.md)) |

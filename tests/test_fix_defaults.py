@@ -109,6 +109,33 @@ class DefaultsTests(unittest.TestCase):
                 self.assertEqual(len(named), len(REPAIRS | OPTIONS))
             self.assertEqual(set((root / "first.fixset").read_text().split()), REPAIRS | OPTIONS)
 
+    def test_a_recorded_flight_runs_only_the_fixes_it_was_flown_with(self):
+        """Watching a flight, or replaying one beside a settings file: neither normal play's fixes nor the file's come on top."""
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder); data = root / "data"; data.mkdir(); (data / "F117.COM").write_bytes(b"\xeb\xfe")
+            session = root / "home" / "sessions" / "session-1"; (session / "save-start").mkdir(parents=True)
+            log = session / "input.log"
+            recommended = root / "recommended.ini"; recommended.write_text("fixes = recommended\n")
+            custom = root / "custom.ini"; custom.write_text("fixes = custom\nfix = D4, D12\n")
+            for number, (flown, options, expected) in enumerate((
+                    ("D5 D11", ["--no-config", "--watch", "session-1"], {"D5", "D11"}),
+                    ("", ["--no-config", "--watch", "latest"], set()),
+                    ("D5 D11", ["--config", str(recommended), "--watch", "session-1"], {"D5", "D11"}),
+                    ("D5 D11", ["--config", str(custom), "--watch", "session-1"], {"D5", "D11"}),
+                    ("D5 D11", ["--config", str(recommended), "--replay", str(log)], {"D5", "D11"}),
+                    ("D5 D11", ["--config", str(custom), "--replay", str(log)], {"D5", "D11"}),
+                    ("D5 D11", ["--config", str(custom), "--watch", "session-1", "--fix", "D2"], {"D2", "D5", "D11"}),
+                    ("D5 D11", ["--no-config", "--replay", str(log), "--replay-fixes", "cli", "--fix", "D2"], {"D2"}))):
+                with self.subTest(flown=flown, options=options):
+                    log.write_text("# f117r-input ips=9000000 time_us=1000000\n" + ("# f117r-fixes %s\n" % flown if flown else ""))
+                    record = root / ("again-%d.input" % number)
+                    result = subprocess.run([str(APP), *options, "--data", str(data), "--save", str(root / "home" / "save"),
+                        "--roland", "off", "--engine", "interp", "--record", str(record), "--exit-after", "600000"],
+                        capture_output=True, text=True, timeout=15, env=dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy"))
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    named = re.search(r"^# f117r-fixes ?(.*)$", record.read_text(), re.M)
+                    self.assertEqual(set(named.group(1).split()) if named else set(), expected)
+
     def test_normal_play_enables_every_fix(self):
         self.assertEqual(enabled(APP, [], app=True), REPAIRS | OPTIONS)
 

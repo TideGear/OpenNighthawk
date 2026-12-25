@@ -10,7 +10,7 @@
 #   XARGS="..."         extra f117a options (for example --pick-order fast, --log FILE)
 #   EXITAT=CLOCKS       --exit-after (default 4800000000)
 #   BENCH_WORK=DIR      where runs are written (default ~/f117-bench)
-#   SESSION, INI, GAME  the recorded flight, the ini its fix list needs, the game folder
+#   SESSION, INI, GAME  the recorded flight, the ini (its fix list serves a log without one), the game folder
 # Extra NAME=value arguments become environment variables for the run (F117_GPU_COMPOSE=1 ...).
 # Docs: docs/gpu-compositor.md, last section. Data lives in private/renderer-bench (git-ignored).
 name=$1; dist=$2; shift 2
@@ -27,8 +27,13 @@ if [ "${MODE:-software}" = gpu ]; then
 else
   export SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software
 fi
+# A replay uses the fixes its log names. A log from before that list existed names none: then the ini's list is given on the command line.
+FIX=()
+if ! grep -qm1 '^# f117r-fixes' <(head -n 40 "$SESSION/input.log"); then
+  while read -r id; do [ -n "$id" ] && FIX+=(--fix "$id"); done < <(sed -n 's/^fix *= *//p' "$INI" | tr -d '\r' | tr ',' '\n' | tr -d ' ')
+fi
 "${EXE:-$ROOT/build/f117a.exe}" --data "$GAME" --save "$D/save" --replay "$SESSION/input.log" \
-  --config "$INI" --presentation ${PRES:-remastered} --present-scale ${PSCALE:-3} --draw-distance "$dist" $XARGS \
+  --config "$INI" --presentation ${PRES:-remastered} --present-scale ${PSCALE:-3} --draw-distance "$dist" "${FIX[@]}" $XARGS \
   --exit-after ${EXITAT:-4800000000} --present-log "$D/log.txt" > "$D/out.txt" 2>&1
 py -I - "$D/log.txt" <<'PY'
 import sys

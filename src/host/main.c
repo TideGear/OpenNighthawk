@@ -2645,6 +2645,24 @@ static int find_mt32_roms(const char *dir, const char **ctrl, const char **pcm, 
     return mt32_find_roms(files, n, ctrl, pcm, what, what_size);
 }
 
+/* A replay's fixes: only those the command line itself names, not f117a.ini's; the log's own come on top. Returns how many were named. */
+static int cli_fixes(int argc, char **argv)
+{
+    int from = 1, n = 0;
+    fixes_enable("all", 0);
+    for (int i = 1; i < argc; i++) if (!strcmp(argv[i], CONFIG_CLI_MARK)) from = i + 1;      /* no mark: no settings file was read */
+    for (int i = from; i + 1 < argc; i++) {
+        const int one = !strcmp(argv[i], "--fix"), set = !strcmp(argv[i], "--fixes");
+        if (!one && !set) continue;
+        const char *v = argv[++i];
+        n++;
+        if (!strcmp(v, one ? "none" : "original")) fixes_enable("all", 0);
+        else if (one) fixes_enable(v, 1);
+        else if (!strcmp(v, "recommended")) fixes_enable("all", 1);
+    }
+    return n;
+}
+
 /* Saves carry the fix set that last wrote them (docs/roadmap.md, Phase 3), in a file beside the save
  * folder, never in it: the game sees only its own files. Crossing between the original game (every fix
  * off) and a fixed set warns once, since a saved state one setting produces may be one the other never
@@ -3412,12 +3430,12 @@ int main(int argc, char **argv)
     }
     /* Normal play enables all fixes, including the timing/balance options.
      * Recorded sessions keep their
-     * recorded fix set (old logs without a fix header mean the original).
-     * Explicit --fix options can still add fixes to a diagnostic replay. */
-    int replay_requested = 0, fixes_custom = 0, cli_fix_flags = 0, replay_fixes_cli = 0;
+     * recorded fix set (old logs without a fix header mean the original),
+     * whatever the settings file says; --fix and --fixes on the command line
+     * can still add fixes to a diagnostic replay. */
+    int replay_requested = 0, fixes_custom = 0, replay_fixes_cli = 0;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--replay")) replay_requested = 1;
-        if (!strcmp(argv[i], "--fix") || !strcmp(argv[i], "--fixes")) cli_fix_flags = 1;
         /* --replay-fixes cli: run the replay with the fixes the command line names, not the ones its log header records */
         if (!strcmp(argv[i], "--replay-fixes") && i + 1 < argc && !strcmp(argv[i + 1], "cli")) replay_fixes_cli = 1;
         /* --fixes custom (a Custom fix set): start from none, so the --fix IDs given add to nothing, wherever they
@@ -4048,6 +4066,8 @@ int main(int argc, char **argv)
         }
         char ids[FIXES_TEXT];
         inputlog_read_fixes(replay, ids, sizeof ids);
+        /* what normal play and the settings file switched on is not part of a recorded flight (--watch, or --replay beside an f117a.ini) */
+        const int cli_fix_flags = cli_fixes(argc, argv);
         if (replay_fixes_cli) {
             fprintf(stderr, "replay fixes: the command line's set, not the log's (%s)\n", ids[0] ? ids : "none");
         } else {
