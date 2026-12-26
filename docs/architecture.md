@@ -3,8 +3,8 @@
 How the recompilation is built, and why it can claim 1:1 parity with the
 original DOS game. Written for contributors: people extending the recompiler
 or the runtime, or checking a parity claim. Current figures and open work are
-in [roadmap.md](roadmap.md); building and running are in the
-[README](../README.md); the current working state is in
+in [roadmap.md](roadmap.md); building and checking are in
+[building.md](building.md); the current working state is in
 [../handoff.md](../handoff.md).
 
 ## The idea in one paragraph
@@ -318,7 +318,7 @@ fallback instructions, not everything that ran.
   module (by name and file hash): fixes, matched routines and observer
   hooks. Fixes start off in the core and headless runner; the application
   enables the normal-play set (the options are in the
-  [README](../README.md#running)). Ordinary parity routes explicitly start
+  [options reference](options.md)). Ordinary parity routes explicitly start
   with none; fix-specific routes enable their tested fixes. Replays restore
   their recorded set (no header means none). Matched routines are always on
   for the recompiled engine; observer hooks are always on under both engines

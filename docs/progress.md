@@ -17,6 +17,20 @@ numbers mean and holds the owner's scoring decisions, so that they can be
 checked and argued with. What each item covers is in [roadmap.md](roadmap.md);
 the current figures are quoted in [../handoff.md](../handoff.md).
 
+## Where each area stands (25 December 2026)
+
+| Area | Where it stands |
+|---|---|
+| **The game loop** | All of it runs: SETUP, the MicroProse logo, the intro, the front end (roster, pilot form, briefing, arming, hangar), takeoff, flight, the debriefing (END) and back. All three sound drivers work: AdLib (music and digitised speech through an OPL emulator), the PC speaker, and Roland (Munt synthesis with your MT-32 ROMs, or Windows MIDI; exact rendered Roland parity is still open). |
+| **Translated** | All 17 code files and the LZEXE decompressor: 89,443 instruction starts, 96% of the bytes of the code areas (the rest is strings, tables and variables). On the scripted sessions no game instruction is interpreted under the default timing profile; only the emulated BIOS's own stubs are. |
+| **Named and matched** | 2,600 registered routines have named, explained C equivalents proved against the original's instructions (five seeds x 4,000 random states each, 0 mismatches). They run 160,819 of the 163,906 instruction bytes the scripted routes execute; with 3,087 bytes of reviewed code that stays original by design, that is the **gameplay score, 100.00%**. Across the whole program, 215,289 of 218,951 code bytes are matched and 3,662 stay original by design; 54,470 of the matched bytes lie outside the routes and are proved by fixtures only; every one of them has a reviewed reference entry (`py tools/progress.py` prints the current figures). |
+| **Parity, measured** | 63 scripted routes, run as 62 sessions, end in identical state under the reference interpreter and the recompiled code (all of memory, the registers and every byte sent to the sound card, the palette, MIDI and the disk), checked every 50 million clocks. They cover boot to flight, full sorties through the debriefing, all three sound drivers, all nine theatres, every primary objective type, the pilot roster and the career to retirement ([every route](../tools/routes/README.md)). Every translated instruction, reached or not, is also compared from random machine states (0 differences), the translator is checked against 8088 and 80286 silicon test vectors, and planted defects in the generated code are caught. |
+| **Other machines** | The emulated PC is held to GOG's DOSBox (the machine the game is sold on: the machine probe, the intro's pictures and music), DOSBox-X, and 86Box running a 386DX/33 with MS-DOS 5.00. The 386DX/33 timing profile plays at a period PC's pace. |
+| **Releases** | Steam's game files are byte-identical to GOG's (`tools/verify_install.py`), and the app finds its install. |
+| **Visuals** | Optional sharper and smoother visuals (finer polygon geometry and HUD strokes up to 4K, original bitmap text and artwork kept) are **experimental**; the original picture is the verified one. See [Presentation](pictures.md). |
+| **What is left** | The code side (Phase 2) is complete: every code byte is matched and proved, original by design, or certified as not needed, and every matched routine passes the lockstep against the original at every gate seed (`P2v4`, [docs/progress.md](progress.md)). The Remastered picture has been checked against the original's own drawing code ([audit](renderer-audit.md)). Next: the rest of [Phase 3](roadmap.md#phase-3---fixes-and-enhancements-switchable). Not scored: play by a person at the keyboard, rendered Roland output against an independent reference and listening checks, refresh rates above 60 Hz and other hardware ([Phase 4](roadmap.md#phase-4---checked-by-people-and-independent-references)). |
+| **Re-release features** | Partly built: see the [README](../README.md#what-you-get) and the [roadmap](roadmap.md#phase-3---fixes-and-enhancements-switchable). The game's logic is the same under every presentation. |
+
 ## The method
 
 `docs/progress.json` lists each phase's work as items. Each item has:

@@ -1,5 +1,7 @@
 # 60+ fps and 4K: design and status
 
+For players: [the three looks](pictures.md). This page is the design record.
+
 Roadmap Phase 3 asks for 60+ frames a second and 4K output; the owner's target is **4K at 60 Hz** (a 16.67 ms
 host-frame budget) and, for the method, any scale and any refresh rate, lower or higher. This page describes the
 optional presentation modes, the rules each part follows, the decisions that constrain them and the measurements

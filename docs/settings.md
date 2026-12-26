@@ -1,5 +1,8 @@
 # In-game settings
 
+See also: [the three looks](pictures.md), [every command-line option and the settings file](options.md),
+[controllers](controllers.md).
+
 Open the menu with the tilde key (or a gamepad's Back button). Use Up/Down to choose a row, Left/Right
 to change a value, and Enter to open a page or choose an action. Escape goes
 back one page. On a gamepad the D-pad moves, A is Enter and B is Escape. Quit OpenNighthawk, near the end of the main
@@ -7,7 +10,7 @@ page, quits the game (edits not saved are dropped). A description below the list
 Blue values differ from their defaults; a star marks a pending restart change.
 
 **High-refresh mode (120+ Hz)** is experimental. Set `high-refresh = off|auto|on`
-in the INI, use `--high-refresh off|auto|on`, or change it in Video and restart.
+in the INI, use `--high-refresh off|auto|on`, or change it on the Display page and restart.
 Off is the default. Auto enables it for Remastered GPU rendering above 65 Hz
 or with VSync off, including a 60 Hz display with VSync disabled. On forces
 it for Remastered GPU rendering. It allows two render copies in flight and
@@ -129,7 +132,7 @@ the library. An install made before the manual was added gets it when you run se
 
 Developer verification is documented in [host-acceptance.md](host-acceptance.md).
 
-Subtitles and messages (Video, applied at once): Radio subtitles turns the radio-call text on. Subtitle size: Auto (default) draws a
+Subtitles and messages (Text and messages, applied at once): Radio subtitles turns the radio-call text on. Subtitle size: Auto (default) draws a
 line large when it fits the picture and wraps longer lines at the smaller size; Normal always uses the smaller size. Subtitle position:
 Bottom (default) or Top. Short messages, such as the screenshot note, use the other edge so the two never overlap. Screenshot message
 (default Yes) shows the "Saved ..." note after a screenshot; No keeps the picture clear and still saves the file. Text wraps onto up to

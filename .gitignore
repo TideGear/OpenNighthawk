@@ -49,7 +49,7 @@ setup_*.exe
 *.snap
 
 # ---------------------------------------------------------------------------
-# Build output (tools/build.cmd puts it on local disk; see README)
+# Build output (tools/build.cmd puts it on local disk; see docs/building.md)
 # ---------------------------------------------------------------------------
 /build/
 /build-*/
