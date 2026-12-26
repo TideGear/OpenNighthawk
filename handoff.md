@@ -1,6 +1,6 @@
 # Handoff
 
-## Current state, 26 December 2026, 00:45 (read first)
+## Current state, 26 December 2026, 01:45 (read first)
 
 **Limit 10,000 characters** (`py tools/progress.py --title`). Replace this section in place.
 
@@ -8,12 +8,10 @@ Keep [owner issues](docs/owner-issues.md) until the owner approves closure. **Ph
 
 **Released** `v2026.12.25` (`9bfdacc9`, terrain masking). [4K/120 plan](docs/r101-120-plan.md) awaits a 120 Hz display.
 
-**Manual errata audit: tests finished, lists in draft, nothing corrected.** Three private drafts in `Desktop/ONManualCheck`, `Manual errata - confirmed|debatable|coverage (draft).md`: 68 confirmed entries, 69 print slips, 7 map labels; 36 debatable entries, 22 faults the fixes already cover, 10 real-world claims. Keep them private (manual quotes).
-- Sources in `D:/F117A-Scratch-Files/tmp/errata/`: `conf_list.py`, `typos.py`, `deb_list.py`, `rest.py`. Edit these, then `py val.py` (quotes) and `py build.py` (rewrites the drafts). `sum11.txt` has the evidence tables; parts of `notes.md` are superseded.
-- **Camera settled** (six hidden flights, fixes off): comma (<) looks right, M looks left; Shift+< is view left, Shift+M view right. PDF 19/45/48, 38 and the camera labels in `keyref.c` are wrong.
-- New original-game faults, not in `docs/bugs.md`: fuel leak lights FIRE and FUEL never lights (PDF 53); HUD green by day, white at night (42); weapon name typos. Strike training starts at Suda Bay, not the carrier: game or manual slip unknown.
-- **Left:** read the drafts through once against the scans; add the method used (flight, code, data, reading) per page to the coverage file; present both lists. Unverified items are in the coverage file.
-- **Then stop for the owner's decisions** before any correction to PDF, rendering, search, `keyref.c`, keys or game.
+**Manual errata audit: COMPLETE and presented, awaiting owner decisions (nothing changed).** Final private lists in `Desktop/ONManualCheck/Manual errata - confirmed|debatable|coverage.md` (draft labels removed; never commit/publish): 69 confirmed, 72 print slips, 7 map labels; 36 debatable, 22 fixes-covered, 10 cited real-world claims, 4 new game faults; all 184 pages have check methods (55 flight, 93 code, 83 data, 62 cross-check, 34 source, 22 reading-only).
+- Sources in `D:/F117A-Scratch-Files/tmp/errata/` (`val.py` 0 bad, `build.py`).
+- **Settled in hidden flights (`fixes=()`):** camera `,`(<) right / `M` left, `Shift+<` view left / `Shift+M` right (PDF 19/45/48, 38 & `keyref.c` wrong); joy btn 1 = cannon (54); Rapier shootdown at 30k ft (158); SA-2 launch/miss at 2.1/0.27 km (100); slow ejects survived 400/25k ft (50); day/night cam 100/50 & 75/37.5 km (47); constant AIR box (45); neutral Qatar ILS & gear AoA (56/67–68); timers 9/3 & 72/24 s (52/84–85); cannon 3.46 km (70); Lockheed day mission seed 2 (31).
+- **Decisions pending** (no PDF/render/search/`keyref.c`/keys/game edits): `keyref.c` camera labels/defaults; FIRE/FUEL lamps & 8th bit (53); HUD day/night colours (42); Strike Training start 22h vs 24h (17/20–25/32); search text (`ircns` p.103 & 5 silent typo fixes); weapon string typos; errata policy.
 
 **[Manual search](docs/settings.md#the-manual) R137** `d79cf06`, CI 51912641122 passed. ONTests verified. Ask before releasing. Review: `Desktop/ONManualCheck/Review.md`. Keep `private/manual-text/review/`, follow its README; older OCR scripts lose corrections.
 
