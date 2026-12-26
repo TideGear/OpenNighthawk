@@ -82,8 +82,8 @@ def run(app, data, session, out, timeout=45):
     base="presentation = original\nsound = ask\nroland = off\n"
     changed=base+f"data = {data}\nmt32-roms = kept-rom-folder\nips = 9000000\ncrt = yes\nfixes = custom\nfix = D4\nremap = Q:W\npad-keys = 2:G\npad-invert-x = yes\n"
     # Root rows, top to bottom (src/host/settings.c settings_menu_rows).
-    ROW=dict(display=0,filters=1,world=2,text=3,audio=4,controls=5,advanced=6,save=7,close=8,fixes=9,terrain=10,era_pc=11,choose_fixes=12,
-             folders=13,watch_last=14,watch=15,reset=16,quit=17)
+    ROW=dict(display=0,filters=1,world=2,text=3,audio=4,controls=5,advanced=6,manual=7,save=8,close=9,fixes=10,terrain=11,era_pc=12,choose_fixes=13,
+             folders=14,watch_last=15,watch=16,reset=17,quit=18)
     down=lambda row:["Down"]*ROW[row]
     cases=[
         ("audio",base,["Open"]+down("audio")+["Return","Escape","Escape"],"audio",None,[]),

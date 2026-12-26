@@ -26,7 +26,7 @@ typedef struct {
 typedef enum { SKEY_UP, SKEY_DOWN, SKEY_LEFT, SKEY_RIGHT, SKEY_ENTER, SKEY_ESC, SKEY_BACKSPACE,
     SKEY_PAGEUP, SKEY_PAGEDOWN, SKEY_HOME, SKEY_END } settings_key;
 
-#define SETTINGS_TEXTS 5             /* the folders the Folders screen edits: the game's, the MT-32 ROMs', the Mac recordings', the save folder, the screenshots folder */
+#define SETTINGS_TEXTS 6             /* what the Folders screen edits: the game's folder, the MT-32 ROMs', the Mac recordings', the save folder, the screenshots folder, the manual's file */
 #define SETTINGS_TEXT_MAX 260
 /* The pages. SETTINGS_VIDEO is the Display page (the name is kept for the code that uses it). */
 enum { SETTINGS_MAIN, SETTINGS_AUDIO, SETTINGS_ADVANCED, SETTINGS_VIDEO, SETTINGS_CONTROLS, SETTINGS_FILTERS, SETTINGS_WORLD, SETTINGS_TEXT };
@@ -44,6 +44,8 @@ enum { SBIND_STICK_X, SBIND_STICK_Y, SBIND_THROTTLE, SBIND_FIRE1, SBIND_FIRE2, S
 #define SETTINGS_FILTERS_ROW (SETTINGS_SHADER_ROW + 1)
 #define SETTINGS_WORLD_ROW (SETTINGS_SHADER_ROW + 2)
 #define SETTINGS_TEXT_ROW (SETTINGS_SHADER_ROW + 3)
+/* The main page's Game manual... row: the host opens the manual over the menu (manualview.h). */
+#define SETTINGS_MANUAL_ROW (SETTINGS_SHADER_ROW + 4)
 
 typedef struct {
     int open;
@@ -78,6 +80,7 @@ typedef struct {
     char watch_name[40];           /* the flight chosen; empty with watch_now means the newest */
     int watch_now;                 /* "Watch last flight" was chosen: the host restarts into the newest recording */
     int quit_now;                  /* "Quit OpenNighthawk" was chosen: the host quits */
+    int manual_now;                /* "Game manual..." was chosen: the host opens it; the menu stays open behind it */
     int want_restart;              /* Save was chosen with a restart-only setting changed */
     int text_picker;               /* the Folders screen is up */
     int text_edit;                 /* the row being typed into, or -1 */

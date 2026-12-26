@@ -285,9 +285,9 @@ def check_shots(directory):
 
 
 def check_menu(log, path):
-    states = re.findall(r"\[esc\] after key (\d+): settings (\d), keys (\d), strip (\d), paused (\d)", log)
+    states = re.findall(r"\[esc\] after key (\d+): settings (\d), keys (\d), manual (\d), strip (\d), paused (\d)", log)
     got = {int(k): tuple(map(int, rest)) for k, *rest in states}
-    for k, state in {1: (1,0,1,1), 2: (0,1,1,1), 3: (1,0,1,1), 4: (0,0,0,0)}.items():
+    for k, state in {1: (1,0,0,1,1), 2: (0,1,0,1,1), 3: (0,0,1,1,1), 4: (1,0,0,1,1), 5: (0,0,0,0,0)}.items():
         require(got.get(k) == state, f"menu transition {k} failed")
     with Image.open(path) as image:
         im = image.convert("RGB")
@@ -296,7 +296,7 @@ def check_menu(log, path):
         left, right = min(xs), max(xs)
         require(not any(im.getpixel((x,y)) != (0,0,0) for y in range(6,30)
                         for x in range(im.width) if x < left or x > right), "menu text spills outside its strip")
-    return {"transitions": 4, "strip_bounds": [left, right]}
+    return {"transitions": 5, "strip_bounds": [left, right]}
 
 
 class Runner:

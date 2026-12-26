@@ -40,13 +40,15 @@ install folder, and the game reads only these copies; your GOG or Steam installa
   OpenNighthawk from this copy too.
 - `library\mac-sounds`: the Mac version's recordings, when you gave your Mac copy.
 - `library\mt32-roms`: the MT-32 ROM files, when you gave them.
+- `library\manual`: the game's manual, when your GOG or Steam folder has it, for the Manual tab of the game's menu.
 
 At the end setup lists what the library holds and what a missing part costs: without the DOS game
 nothing starts; without the Mac sounds the DOS sound plays and the Mac-only sounds are not heard;
-without the ROMs there is no Roland music unless a real MT-32 is connected. To add or replace a part
+without the ROMs there is no Roland music unless a real MT-32 is connected; without the manual the
+menu's Manual tab is empty. To add or replace a part
 later, run `library.cmd` in the install folder: alone it shows the list; `library.cmd -MacSource PATH`
 imports the Mac sounds, `library.cmd -Mt32Roms FOLDER` copies the ROMs (and turns on Roland music
-through Munt), `library.cmd -Game FOLDER` copies the game again. It updates `f117a.ini` to match
+through Munt), `library.cmd -Game FOLDER` copies the game again, `library.cmd -Manual FILE.pdf` copies the manual. It updates `f117a.ini` to match
 (paths relative to the install folder in a portable install). An update by setup moves an earlier
 install's `mac-sounds` folder into the library and copies the ROMs its settings named. Uninstalling
 removes the library with the install folder; your own copies are untouched.

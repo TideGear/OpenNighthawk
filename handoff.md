@@ -1,6 +1,6 @@
 # Handoff
 
-## Current state, 25 December 2026, 01:40 (read first)
+## Current state, 25 December 2026, 20:45 (read first)
 
 **Limit this file to 10,000 characters** (`py tools/progress.py --title` warns). Replace this section, never stack another above it.
 
@@ -8,15 +8,15 @@ Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it
 
 **Released:** `v2026.12.25` (`9bfdacc9`, terrain masking), 25 Dec 01:48: download, fresh install and update tested. 4K/120 never seen on a 120 Hz display ([plan](docs/r101-120-plan.md)).
 
-**The goal of 24 Dec 19:06 is finished** (release, terrain masking, pictures, 4K/60 on eight flights, merge, gate, ONTests, docs). Next work: ask the owner. No further release without asking.
+**The manual in the game (R137) is done and in master, not released:** the menu's third tab, setup's `library\manual` ([settings](docs/settings.md#the-manual), [how it is built](docs/architecture.md)). Test tools: `D:/F117A-Scratch-Files/tmp/manual/` (`run.py` front end, `fly.py` over a replayed flight, `ps/t.ps1` setup, `pkg/im.py` an installed game). Text search offered (`Windows.Media.Ocr`): the owner decides. Next work: ask the owner. No further release without asking.
 
-- **Terrain masking is released** (merged `82f80583`, 24 Dec): gate `terrain1224c` PASS, build in ONTests. Results: [docs/terrain-masking.md](docs/terrain-masking.md). 4K/60 holds in all 24 flights (25 Dec). Timing flights: rehearse hidden first (`tmp/drift/reh.py`); four old recordings need the fix sets in `tmp/drift/sets.json` to stay in the air; `hitch1219/hitch8tm3.py` waits for a quiet PC and repeats disturbed flights, `table.py` evaluates. Open: a rare slow picture copy, never visible (same page, Speed).
+- **Terrain masking:** [docs/terrain-masking.md](docs/terrain-masking.md). 4K/60 holds in all 24 flights (25 Dec). Timing flights: rehearse hidden first (`tmp/drift/reh.py`); four old recordings need the fix sets in `tmp/drift/sets.json` to stay in the air; `hitch1219/hitch8tm3.py` waits for a quiet PC and repeats disturbed flights, `table.py` evaluates. Open: a rare slow picture copy, never visible (same page, Speed).
 - **Memory (24 Dec):** 48 GB with the page file, 30 in use at idle; another session's builds take up to 20. A guard run with "1,901d0" or "-1 checksums" died, it did not differ: read its `out.txt`. The gate runs at most 3 CPU and 4 GPU copies at once, writes to `D:/F117A-Scratch-Files/gates/NAME`, logs `mem.txt`, repeats a group only when memory was provably full. Keep C: above 10 GB free; never two setup builds at once.
 - **Release tests** in `D:/F117A-Scratch-Files/tmp/release1224/`: `one.ps1 NAME` installs, `inst.sh DIR TAG` checks. Worktrees `terrain`, `v22`, `readwatch`: builds deleted.
 - **Radar arcs on the map:** one contact at a time; the bar lights at once, the arc grows in about a second (`5046`, `8719`).
 - The owner's own list: `Desktop/F-117A fixes explained.md` (`D:/F117A-Scratch-Files/tmp/fixdoc/mk.py`).
 - Mission robots in `D:/F117A-Scratch-Files/tmp/diff/`: `fly.py` (whole mission), `troops.py` (SA-14), `strip.py` (secret airstrip). Another `ips` or start number gives another mission. Robot taps: 70 ms or more.
-Next free numbers: D195, R137. `F117_POKE` takes one clock; find the data segment of the flight first (`d192.py`). Tools: `D:/F117A-Scratch-Files/tmp/r131/`: `ring.sh NAME EL DIST CHUTE,GEAR,BAY` (the jet from all sides), `mshot.sh` (a picture from any place), `audit.py`, `sev.py`, `order.py` (the model search). `mshot.sh` replays with fixes off unless `FIXARGS` says otherwise.
+Next free numbers: D195, R138. `F117_POKE` takes one clock; find the data segment of the flight first (`d192.py`). Tools: `D:/F117A-Scratch-Files/tmp/r131/`: `ring.sh NAME EL DIST CHUTE,GEAR,BAY` (the jet from all sides), `mshot.sh` (a picture from any place), `audit.py`, `sev.py`, `order.py` (the model search). `mshot.sh` replays with fixes off unless `FIXARGS` says otherwise.
 A log without a fix list means none. Before/after in replays: `--fix none` replays with the log's own fixes, `--replay-fixes cli` with all. Left alone: questions 7, 12, D171, D179, weapon ratings, Mainstay range. Fix plan: `docs/fix-plan.md`.
 Sound page: https://claude.ai/artifact/2ZSHxzfWZtAuooCU7LwH4o
 Each fix group: regenerate, build, staged checks, gate, docs, push, CI, ONTests. Traps: one hook per address; a fix inside a matched routine needs `fix_inside` (`tests/test_fix_guards.py`);

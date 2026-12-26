@@ -46,6 +46,8 @@ play back the same, and the game's logic is untouched.
 - **The settings menu:** Back opens it (and closes it again). The D-pad moves and changes values, A selects, B goes
   back a page and then closes the menu. A row waiting for a control, and typing a folder name, still take the
   control or the keyboard. If you bind Back yourself (a controller key or a fire button), it is left to you.
+- **The manual:** *Game manual...* on the menu's main page. The D-pad moves over the page and turns it, LB and RB turn
+  pages, Y and X make it larger and smaller, A opens the table of contents and B goes back.
 - **Quitting:** *Quit OpenNighthawk*, near the end of the menu's main page, quits at once, as Ctrl+Alt+F12 does.
 - **Steam Big Picture and Steam Deck** start the game in full screen unless `fullscreen` is set in `f117a.ini`
   (or on the command line).

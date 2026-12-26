@@ -33,6 +33,10 @@ int main(void)
     CHECK(couch_menu_scancode(COUCH_BTN_EAST) == COUCH_SC_ESCAPE);
     CHECK(couch_menu_scancode(COUCH_BTN_WEST) == 0);
     CHECK(couch_menu_scancode(COUCH_BTN_BACK) == 0);
+    /* the Manual tab: the shoulders and X and Y as well, and nothing the menu already has */
+    CHECK(couch_manual_scancode(COUCH_BTN_LEFT_SHOULDER) == COUCH_SC_PAGEUP && couch_manual_scancode(COUCH_BTN_RIGHT_SHOULDER) == COUCH_SC_PAGEDOWN);
+    CHECK(couch_manual_scancode(COUCH_BTN_WEST) == COUCH_SC_MINUS && couch_manual_scancode(COUCH_BTN_NORTH) == COUCH_SC_EQUALS);
+    for (int b = 0; b < 32; b++) CHECK(!couch_manual_scancode(b) || !couch_menu_scancode(b));
     CHECK(couch_back_toggles(0));
     CHECK(!couch_back_toggles(1));                               /* Back bound by the player: left alone */
 

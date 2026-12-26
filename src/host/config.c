@@ -18,10 +18,10 @@ static const char *const VALUED[] = {
     "exit-after", "opl", "audio-queue-log", "audio-dump", "mt32-control", "mt32-pcm", "mt32-seed",
     "coverage", "fix", "roland", "mt32-roms", "speaker", "adlib-speech", "master-volume", "music-volume", "effects-volume", "speech-volume", "mac-volume", "mac-only-sounds", "mac-engine", "roland-volume", "adlib-volume", "speaker-volume", "present", "present-scale", "draw-distance", "dot-distance", "model-detail", "far-light-size", "map-marker-size", "map-marker-angle", "map-marker-outline", "map-marker-outline-colour", "map-marker","pick-order", "remaster-view", "extended-cockpit", "remaster-resolution", "present-line-width", "present-age", "present-log", "timing",
     "shader", "shader-params", "shader-lines", "shader-pictures", "crt-scanlines", "crt-lines", "crt-beam", "crt-mask-type", "crt-brightness", "crt-curve", "subtitle-size", "subtitle-position", "screenshot-note", "vsync", "high-refresh", "low-latency", "screen-shake",
-    "presentation", "fixes", "terrain-masking", "era-pc", "pad-deadzone", "pad-fire1", "pad-fire2", "pad-invert-x", "pad-invert-y", "pad-keys", "joystick", "key-stick", "joy-stick-x", "joy-stick-y", "joy-throttle", "joy-fire1", "joy-fire2", "joy-keys", "joy-keys-version", "joy-switches", "look", "remap", "sound", "mac-sounds", "screenshots", "music-source", "sound-source", "colourblind", NULL };
+    "presentation", "fixes", "terrain-masking", "era-pc", "pad-deadzone", "pad-fire1", "pad-fire2", "pad-invert-x", "pad-invert-y", "pad-keys", "joystick", "key-stick", "joy-stick-x", "joy-stick-y", "joy-throttle", "joy-fire1", "joy-fire2", "joy-keys", "joy-keys-version", "joy-switches", "look", "remap", "sound", "mac-sounds", "screenshots", "manual", "music-source", "sound-source", "colourblind", NULL };
 static const char *const PATHS[] = {
     "data", "save", "log", "record", "replay", "audio-queue-log", "audio-dump", "mt32-control",
-    "mt32-pcm", "mt32-roms", "coverage", "present-log", "mac-sounds", "screenshots", "shader", NULL };
+    "mt32-pcm", "mt32-roms", "coverage", "present-log", "mac-sounds", "screenshots", "manual", "shader", NULL };
 static const char *const SWITCHES[] = { "fullscreen", "no-aspect", "no-record", "crt", "crt-mask", "crt-glow", "subtitles", "adlib-effects", NULL };
 
 static int in(const char *const *list, const char *s)

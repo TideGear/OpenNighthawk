@@ -927,3 +927,10 @@ speech takes the Macintosh recording, then the PC speaker; music takes the Mac r
 them and maps game sound ids to Mac resources; none are in the repository. With Roland as the music driver, `--adlib-effects` lets the AdLib effects driver play the effects beside it. The
 sound-id table, the open mappings and the code proof of ids across the three drivers are in [sound-board.md](sound-board.md), [sound-id-table.md](sound-id-table.md) and
 [sound-code-proof.md](sound-code-proof.md). The policy is a host-side choice of what is heard; how requests are intercepted is described in sound-board.md.
+
+**The manual (the menu's third tab).** `src/host/manual.c` holds the pages, sizes, scrolling, table of contents and text, without a window (`tests/test_manual.c`);
+`src/host/manualview.c` shows it: a worker thread draws pages, the main thread keeps the last few as textures. `src/host/pdfdoc.c` draws a page with Windows'
+`Windows.Data.Pdf`, called from C with the few interfaces declared by hand, because the Zig build has no Windows Runtime headers. Two traps: Windows
+multiplies the asked size by the display's scaling, so the factor is measured from what came back; and the component must be unloaded before the program
+ends (`CoFreeUnusedLibrariesEx` when the manual closes), or its own clean-up crashes at exit. `src/host/pdfoutline.c` reads the table of contents, which
+Windows does not give, from the file itself, with every offset and count checked. `F117_PDF_TRACE=1` prints whether the component was unloaded.

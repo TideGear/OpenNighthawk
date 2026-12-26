@@ -15,11 +15,11 @@
 
 enum {
     COUCH_BTN_SOUTH = 0, COUCH_BTN_EAST = 1, COUCH_BTN_WEST = 2, COUCH_BTN_NORTH = 3,
-    COUCH_BTN_BACK = 4, COUCH_BTN_GUIDE = 5, COUCH_BTN_START = 6,
+    COUCH_BTN_BACK = 4, COUCH_BTN_GUIDE = 5, COUCH_BTN_START = 6, COUCH_BTN_LEFT_SHOULDER = 9, COUCH_BTN_RIGHT_SHOULDER = 10,
     COUCH_BTN_DPAD_UP = 11, COUCH_BTN_DPAD_DOWN = 12, COUCH_BTN_DPAD_LEFT = 13, COUCH_BTN_DPAD_RIGHT = 14
 };
 enum {
-    COUCH_SC_RETURN = 40, COUCH_SC_ESCAPE = 41, COUCH_SC_GRAVE = 53,
+    COUCH_SC_RETURN = 40, COUCH_SC_ESCAPE = 41, COUCH_SC_GRAVE = 53, COUCH_SC_MINUS = 45, COUCH_SC_EQUALS = 46, COUCH_SC_PAGEUP = 75, COUCH_SC_PAGEDOWN = 78,
     COUCH_SC_RIGHT = 79, COUCH_SC_LEFT = 80, COUCH_SC_DOWN = 81, COUCH_SC_UP = 82
 };
 
@@ -33,6 +33,9 @@ const char *couch_setup_hint(int yn_done);
 /* The settings menu or the key list is open: the key a gamepad button stands for there, or 0. B is Escape, so it
  * leaves a page, then closes the menu. Back is handled by couch_back_toggles. */
 int couch_menu_scancode(int button);
+
+/* The Manual tab is open: what the buttons the menu leaves free do there (the shoulders turn pages, X smaller, Y larger), or 0. */
+int couch_manual_scancode(int button);
 
 /* Back opens or closes the settings menu unless the player has bound it to something else (pad-keys or joy-keys). */
 int couch_back_toggles(int back_bound);

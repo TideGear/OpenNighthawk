@@ -191,15 +191,15 @@ class InputVerdicts(unittest.TestCase):
                 host.check_shots(root)
 
     def test_menu_spill_and_state_transitions(self):
-        log = "\n".join(f"[esc] after key {k}: settings {s}, keys {r}, strip {t}, paused {p}"
-                        for k,s,r,t,p in [(1,1,0,1,1),(2,0,1,1,1),(3,1,0,1,1),(4,0,0,0,0)])
+        log = "\n".join(f"[esc] after key {k}: settings {s}, keys {r}, manual {m}, strip {t}, paused {p}"
+                        for k,s,r,m,t,p in [(1,1,0,0,1,1),(2,0,1,0,1,1),(3,0,0,1,1,1),(4,1,0,0,1,1),(5,0,0,0,0,0)])
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "menu.ppm"
             im = Image.new("RGB", (640,400))
             im.paste((16,24,32), (40,6,600,30))
             im.putpixel((530,14), (112,112,112))
             im.save(path)
-            self.assertEqual(host.check_menu(log,path)["transitions"], 4)
+            self.assertEqual(host.check_menu(log,path)["transitions"], 5)
             im.paste((0,0,0), (40,6,120,30))
             im.paste((0,0,0), (520,6,600,30))
             im.putpixel((530,14), (112,112,112))

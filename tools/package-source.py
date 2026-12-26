@@ -39,7 +39,7 @@ def check_archive(path):
                 raise ValueError(f'Unsafe archive path: {name}')
             if (lower in GAME_NAMES or lower.startswith('gen_') and lower.endswith('.c')
                     or lower in {'recomp_gen.c', 'recomp_gen.h'} and 'src/recomp' not in str(p)
-                    or p.suffix.lower() in {'.exe', '.dll', '.obj', '.lib', '.rom', '.ppm', '.dxil'}
+                    or p.suffix.lower() in {'.exe', '.dll', '.obj', '.lib', '.rom', '.ppm', '.dxil', '.pdf'}
                     or any(part.lower() in {'private', 'generated', 'build', 'sessions', 'save-start', 'library'} for part in p.parts)):
                 raise ValueError(f'Forbidden game/build artifact: {name}')
         missing = REQUIRED_SOURCE_FILES - set(names)

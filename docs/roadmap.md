@@ -904,6 +904,7 @@ Each is fixed; the named regressions keep the failing seed or case.
       *Remastered* (built in the app and experimental; design in [remastered-design.md](remastered-design.md), state in [../handoff.md](../handoff.md); credit today per `py tools/progress.py`: widescreen 82%, depth-correct drawing 70%, longer draw distance 25%, interpolation 60%, no jitter not started, the owner's approval 0%): widescreen with a widened field of view, a longer draw distance, depth-correct drawing (the original sorts whole
       objects, so a far hangar's edge can be drawn over a nearer hangar until the camera is closer; owner's screenshots, 24 Oct) and no
       road or coastline jitter.
+      *The manual in the menu* (owner, 25 Dec; built): the player's own PDF manual on a third tab ([settings.md](settings.md#the-manual)). The text stored in the PDF is misread too often to search ("radar" is right in about 26 of 410 places); a search would read the pages again with Windows' own text recognition (`Windows.Media.Ocr`: 0.2 to 0.4 s a page, a few words a page wrong). Offered to the owner 25 Dec.
       *Also:* an in-game settings menu for every option now set on the command line or in an .ini, which also answers SETUP's
       joystick and sound-driver questions as typed keys (from the controller and sound-device settings; an option still shows them); controller and HOTAS support with
       remapping, an on-screen key reference and mouse where the original had it; the sound device (AdLib, Roland MT-32 via Munt, PC

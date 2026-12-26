@@ -85,6 +85,8 @@ logic unless it says it is a fix; "optional" means off until you ask for it):
     watched again with `--watch`, with seek, speed and jump keys.
   - *An in-game settings menu* (the ` key) with a description for every
     option, changed values in blue, and a Keys tab.
+  - *The game's manual inside the game*: the menu's Manual tab shows your copy's PDF, with its table of
+    contents; the flight waits meanwhile.
   - *Key remapping* (on the Keys tab, or any key with `--remap`) and *controller support* (dead zone,
     inversion, fire buttons, any button sent as a key).
   - *Sound*: AdLib through an OPL emulator, the PC speaker with smoothed
@@ -350,6 +352,7 @@ set (and, for Munt, `mt32-roms`).
 | `--colourblind off\|protanopia\|deuteranopia\|tritanopia` | a colour-vision aid for the HUD colours |
 | `--subtitles` | show radio calls as text so they can be read as well as heard |
 | `--subtitle-size auto\|normal`, `--subtitle-position bottom\|top` | subtitle look: `auto` (default) is large when the line fits and wraps longer lines at the smaller size, `normal` always uses the smaller size; `bottom` (default) or `top` of the picture. Short messages such as the screenshot note use the other edge, so the two never overlap (settings menu: Text and messages, applied at once) |
+| `--manual FILE` | the PDF the menu's Manual tab shows, when it is not the game's own `Manual.pdf` (see [the manual](docs/settings.md#the-manual)) |
 | `--screenshot-note yes\|no` | the brief on-screen message after a screenshot (default `yes`; settings menu: Text and messages) |
 
 Any option the app does not recognise (for example `--help`) prints a usage
@@ -370,7 +373,7 @@ Host keys (chosen so as not to collide with the game's):
 
 | Keys | Action |
 |---|---|
-| ` (tilde) | the menu: two tabs, Settings and Keys; pauses the game. Tab switches tab, ` or Esc closes it |
+| ` (tilde) | the menu: three tabs, Settings, Keys and Manual; pauses the game. Tab switches tab, ` or Esc closes it |
 | Alt+Enter | toggle fullscreen |
 | Ctrl+Alt+P | pause / resume |
 | Tab or Ctrl+Alt+C | screenshot in live play (Tab with the menu closed): a PNG named `OpenNighthawk YYYY-MM-DD HH-MM-SS.png` in your Pictures folder, in `OpenNighthawk` (change it with `--screenshots DIR`, the `screenshots` ini key or Settings, Folders), with a brief on-screen message naming the file (turn it off with `--screenshot-note no`); a second picture in the same second gets ` (2)`. In a replay, Tab saves `screenshots/<session>-clock<flight clock>.bmp` beside `sessions` so the picture names the flight and moment, unless a screenshots folder is given |

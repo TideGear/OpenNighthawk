@@ -2,11 +2,13 @@
 #   library.cmd                         shows what the library holds and what each missing part costs
 #   library.cmd -MacSource PATH         imports the Mac sounds from your Mac copy (a .sit archive, a folder holding it, or an unpacked copy)
 #   library.cmd -Mt32Roms FOLDER        copies the MT-32 ROM files and turns on Roland music through Munt
-#   library.cmd -Game FOLDER            copies the DOS game again from a GOG or Steam install (checked like setup's copy)
+#   library.cmd -Game FOLDER            copies the DOS game again from a GOG or Steam install (checked like setup's copy), and its
+#                                       manual if the library has none
+#   library.cmd -Manual FILE.pdf        copies this PDF as the manual of the menu's Manual tab
 # The settings file beside the game (f117a.ini) is pointed at the library's parts; relative paths in a portable install.
 # Installed by setup in <install>\setup\tools; it also runs from the source tree with -InstallDir.
 [CmdletBinding()]
-param([string]$InstallDir,[string]$Library,[string]$Game,[string]$MacSource,[string]$Mt32Roms,[string]$ArchiveFolder)
+param([string]$InstallDir,[string]$Library,[string]$Game,[string]$MacSource,[string]$Mt32Roms,[string]$Manual,[string]$ArchiveFolder)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 . (Join-Path $PSScriptRoot 'setup-paths.ps1')
@@ -36,12 +38,17 @@ try {
         $n = Import-F117GameToLibrary -Game $Game -Library $Library -Python $python
         Write-Host "Game files copied and checked: $n files." -ForegroundColor Cyan
         $changed = $true
+        if (-not $Manual -and -not (Test-Path -LiteralPath (Join-Path (Get-F117LibraryParts $Library).Manual 'Manual.pdf'))) { $Manual = Find-F117Manual $Game }
     }
     if ($MacSource) {
         $out = (Get-F117LibraryParts $Library).Mac
         $n = Import-F117MacSounds -Source $MacSource -Python $python -Work $work -Out $out -ArchiveFolder $ArchiveFolder
         Write-Host "Mac sounds imported: $n recordings." -ForegroundColor Cyan
         $changed = $true
+    }
+    if ($Manual) {
+        $null = Import-F117ManualToLibrary -File ([IO.Path]::GetFullPath($Manual.Trim('"'))) -Library $Library
+        Write-Host 'Manual copied: it is in the menu''s Manual tab.' -ForegroundColor Cyan
     }
     $roland = $false
     if ($Mt32Roms) {

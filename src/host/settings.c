@@ -55,10 +55,10 @@ static const char *const C_SUB_POS[] = { "bottom", "top", NULL };
 static const char *const C_TERRAIN[] = { "original", "realistic", NULL };
 static const char *const C_JOYSTICK[] = { "auto", "yes", "no", NULL };   /* SETUP's joystick question: auto is yes with a controller connected */
 
-/* The folders the Folders screen edits, typed or pasted. */
+/* The folders the Folders screen edits, typed or pasted, and the manual's file. */
 static const struct { const char *key, *label; } TEXTS[SETTINGS_TEXTS] = {
     { "data", "Game folder" }, { "mt32-roms", "MT-32 ROM folder" }, { "mac-sounds", "Mac recordings" },
-    { "save", "Save folder" }, { "screenshots", "Screenshots folder" },
+    { "save", "Save folder" }, { "screenshots", "Screenshots folder" }, { "manual", "Manual (a PDF file)" },
 };
 const char *settings_text_label(int i) { return i >= 0 && i < SETTINGS_TEXTS ? TEXTS[i].label : ""; }
 const char *settings_text_key(int i) { return i >= 0 && i < SETTINGS_TEXTS ? TEXTS[i].key : ""; }
@@ -260,6 +260,7 @@ const char *settings_description(const char *key)
         { "mac-sounds", "Folder of Mac recordings: the setup wizard imports them from your own Macintosh copy of the game." },
         { "save", "Folder for your pilots, settings history and recorded flights. Clear to use the default under your user profile." },
         { "screenshots", "Folder where Tab saves pictures, as PNG files named OpenNighthawk and the date and time. Clear for the Pictures folder, in OpenNighthawk." },
+        { "manual", "The PDF file the Manual tab shows. Clear for the game's own manual: Manual.pdf in the game folder or in the library." },
     };
     for (unsigned i = 0; i < sizeof help / sizeof help[0]; ++i)
         if (!strcmp(help[i].key, key)) return help[i].text;
@@ -344,7 +345,7 @@ int settings_menu_rows(const settings_state *s, int *rows, int capacity)
     if (s->page == SETTINGS_MAIN) {
         /* the pages, then Save and Close (reachable without scrolling), then the rest */
         ROW(NDEFS + 14); ROW(NDEFS + SETTINGS_FILTERS_ROW); ROW(NDEFS + SETTINGS_WORLD_ROW); ROW(NDEFS + SETTINGS_TEXT_ROW);
-        ROW(NDEFS + 11); ROW(NDEFS + 15); ROW(NDEFS + 10);
+        ROW(NDEFS + 11); ROW(NDEFS + 15); ROW(NDEFS + 10); ROW(NDEFS + SETTINGS_MANUAL_ROW);
         ROW(NDEFS + 0); ROW(NDEFS + 9);
         for (int i = 0; i < NDEFS; ++i) if (settings_group(DEFS[i].key) == SETTINGS_MAIN) ROW(i);    /* Fixes */
         ROW(NDEFS + 4); ROW(NDEFS + 6); ROW(NDEFS + 1); ROW(NDEFS + 5);   /* Choose fixes, Folders, Watch last flight, Watch a flight */
@@ -491,6 +492,7 @@ void settings_open(settings_state *s)
     s->saved_now = 0;
     s->watch_now = 0;
     s->quit_now = 0;
+    s->manual_now = 0;
     memcpy(s->at_open, s->value, sizeof s->at_open);
 }
 
@@ -683,6 +685,7 @@ int settings_key_event(settings_state *s, settings_key k)
             revert(s);
             s->quit_now = 1;
         }
+        else if (s->cursor == NDEFS + SETTINGS_MANUAL_ROW) s->manual_now = 1;
         else if (s->cursor == NDEFS + 13) {
             s->page = SETTINGS_MAIN; s->cursor = s->parent_cursor; s->top = s->parent_top;
             return 1;
@@ -797,6 +800,7 @@ static const char *action_help(int action)
         "The built-in CRT effect (scanlines, phosphor mask, glow, curvature), a RetroArch shader preset, and the colour-blind aid.",   /* SETTINGS_FILTERS_ROW */
         "Remastered scenery: draw distance, terrain dots, model detail, far lights, far object order and the map marker.",   /* SETTINGS_WORLD_ROW */
         "Radio subtitles (size and position) and the message shown after a screenshot.",   /* SETTINGS_TEXT_ROW */
+        "Reads the game's own manual here, with its table of contents. The game waits meanwhile, and your changes in this menu stay as they are.",   /* SETTINGS_MANUAL_ROW */
     };
     return action >= 0 && action < (int)(sizeof help / sizeof help[0]) ? help[action] : "";
 }
@@ -841,7 +845,7 @@ void settings_render(const settings_state *s, uint32_t *px, int w, int h)
     if (s->text_picker) {                          /* the Folders screen */
         put_text(px, w, h, x0 + 16, y0 + 10, "FOLDERS", 0xFFFFFFFFu);
         for (int i = 0; i < SETTINGS_TEXTS; i++) {
-            const int y = y0 + 34 + i * 40, on = i == s->pick_cursor, editing = s->text_edit == i;
+            const int y = y0 + 32 + i * 34, on = i == s->pick_cursor, editing = s->text_edit == i;
             const uint32_t color = on ? 0xFFFFE060u : 0xFFD0D0D0u;
             if (on) put_text(px, w, h, x0 + 12, y, ">", color);
             put_text(px, w, h, x0 + 30, y, TEXTS[i].label, color);
@@ -851,7 +855,7 @@ void settings_render(const settings_state *s, uint32_t *px, int w, int h)
             const size_t n = strlen(v);
             if (n > 40) snprintf(line, sizeof line, "...%s%s", v + n - 37, editing ? "_" : "");
             else snprintf(line, sizeof line, "%s%s", v[0] ? v : "(the game's default)", editing ? "_" : "");
-            put_text(px, w, h, x0 + 46, y + 18, line, editing ? 0xFFFFFFFFu : s->text_val[i][0] ? 0xFF60B0FFu : 0xFFA0A0A0u);
+            put_text(px, w, h, x0 + 46, y + 16, line, editing ? 0xFFFFFFFFu : s->text_val[i][0] ? 0xFF60B0FFu : 0xFFA0A0A0u);
         }
         put_wrapped(px, w, h, x0 + 16, y0 + ph - 40 - HELP_LINES * 16, settings_description(TEXTS[s->pick_cursor].key), 46, HELP_LINES, 0xFFB0B0B0u);
         put_text(px, w, h, x0 + 16, y0 + ph - 38, s->text_edit >= 0 ? "Type or paste (Ctrl+V). Enter: keep  Esc: undo" : "Enter: edit   Backspace: clear   Esc: back", 0xFF909090u);
@@ -911,7 +915,7 @@ void settings_render(const settings_state *s, uint32_t *px, int w, int h)
         } else put_text(px, w, h, x0 + 30, y, i == NDEFS ? "Save" : i == NDEFS + 1 ? "Watch last flight" :
                   i == NDEFS + 4 ? "Choose fixes..." : i == NDEFS + 5 ? "Watch a flight..." : i == NDEFS + 6 ? "Folders..." : i == NDEFS + 10 ? "Advanced..." : i == NDEFS + 11 ? "Audio..." :
                   i == NDEFS + SETTINGS_SHADER_ROW ? "RetroArch shader..." : i == NDEFS + SETTINGS_FILTERS_ROW ? "Picture filters..." : i == NDEFS + SETTINGS_WORLD_ROW ? "World detail..." :
-                  i == NDEFS + SETTINGS_TEXT_ROW ? "Text and messages..." : i == NDEFS + 14 ? "Display..." : i == NDEFS + 15 ? "Controls..." : i == NDEFS + 12 ? "Reset all settings to default" : i == NDEFS + 13 ? "Back" : i == NDEFS + SETTINGS_QUIT_ROW ? "Quit OpenNighthawk" :
+                  i == NDEFS + SETTINGS_TEXT_ROW ? "Text and messages..." : i == NDEFS + SETTINGS_MANUAL_ROW ? "Game manual..." : i == NDEFS + 14 ? "Display..." : i == NDEFS + 15 ? "Controls..." : i == NDEFS + 12 ? "Reset all settings to default" : i == NDEFS + 13 ? "Back" : i == NDEFS + SETTINGS_QUIT_ROW ? "Quit OpenNighthawk" :
                   i >= NDEFS + SETTINGS_BIND_ROW && i < NDEFS + SETTINGS_BIND_ROW + SETTINGS_BINDS ? bind_label(i - NDEFS - SETTINGS_BIND_ROW) : "Close without saving", color);
         if (i >= NDEFS + SETTINGS_BIND_ROW && i < NDEFS + SETTINGS_BIND_ROW + SETTINGS_BINDS - 1) {
             const char *t = s->bind_text[i - NDEFS - SETTINGS_BIND_ROW];

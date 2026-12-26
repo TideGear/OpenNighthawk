@@ -6,7 +6,7 @@ param([string]$Data,[string]$Work,[string]$ArchiveFolder,[ValidateSet('Zig','Vis
       [string]$InstallDir,[switch]$NoDesktopShortcut,[switch]$StartMenu,[string]$MacSource,[switch]$NoSystemEntries,[switch]$AcceptLicences,[switch]$LauncherInstall,
       [string]$Library,[string]$Mt32Roms)
 # -Library (the wizard passes InstallDir\library): the game is copied there, checked, and built and played from the copy; the Mac sounds and
-# the MT-32 ROMs (-Mt32Roms) go there too (setup-library.ps1). Without it the game is built and played from the install, as before.
+# the MT-32 ROMs (-Mt32Roms) go there too, and the manual, when the install has it (setup-library.ps1). Without it the game is built and played from the install, as before.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'     # Windows PowerShell's download progress bar slows Invoke-WebRequest many times over
 . (Join-Path $PSScriptRoot 'setup-paths.ps1')
@@ -48,6 +48,15 @@ if (-not $accepted -and $Data) { throw "The folder given with -Data does not hol
 if (-not $accepted) { throw 'No verified F-117A installation found. Supply -Data with your GOG or Steam game folder.' }
 Write-Host "## Game files verified: $accepted"
 if ($Library) {
+    # The manual, for the menu's Manual tab. A copy already in the library stays. An update builds from the library's own game files, which have no
+    # manual beside them, so the installs found on this PC are looked at as well. Not fatal: only the Manual tab is empty without it.
+    if (-not (Test-Path -LiteralPath (Join-Path (Get-F117LibraryParts $Library).Manual 'Manual.pdf'))) {
+        try {
+            $manual = Find-F117Manual (@($accepted) + @(Get-F117InstallCandidates))
+            if ($manual) { $null = Import-F117ManualToLibrary -File $manual -Library $Library; Write-Host "## Manual copied to the library: $manual" }
+            else { Write-Host '## No manual (Manual.pdf) in the game folder: the Manual tab stays empty' }
+        } catch { Write-Host "## Manual not copied: $($_.Exception.Message)" }
+    }
     # From here on only the library's copy is read: the build translates it and the shortcut plays it.
     $libraryDos = (Get-F117LibraryParts $Library).Dos
     if ([IO.Path]::GetFullPath($accepted).TrimEnd('\') -ieq [IO.Path]::GetFullPath($libraryDos).TrimEnd('\')) {

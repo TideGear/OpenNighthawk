@@ -98,11 +98,34 @@ set and take effect after restart.
 
 Folders accepts typed or pasted paths: the game folder, the MT-32 ROM folder,
 the Mac recordings, the save folder (pilots, settings history and recorded
-flights) and the screenshots folder (Tab saves PNG pictures there; empty means
-Pictures\OpenNighthawk). Enter keeps an edit, Escape undoes it,
+flights), the screenshots folder (Tab saves PNG pictures there; empty means
+Pictures\OpenNighthawk) and the manual (a PDF file; empty means the game's own). Enter keeps an edit, Escape undoes it,
 and Backspace clears a folder choice. Save writes folder changes; they apply
 after restart. Choose Fixes
 wraps complete descriptions and scrolls by their actual rendered height.
+
+## The manual
+
+The Manual tab (Tab from Keys, or *Game manual...* on the main page of the settings) shows the game's own PDF manual
+inside the game. The game is paused while it is open, and the page is drawn again at every size, so it stays sharp.
+
+| Keys | Mouse | Gamepad | What it does |
+|---|---|---|---|
+| Left, Right, Page Up, Page Down, Space | wheel | LB, RB, D-pad | the page before or after |
+| Up, Down (and Left, Right on an enlarged page) | wheel, or drag the page | D-pad | move over the page |
+| `+`, `-` | Ctrl and the wheel | Y, X | larger, smaller (up to 4 times) |
+| Enter | click a line | A | the table of contents; Enter or a click goes to that chapter |
+| a number, then Enter | | | go to that page of the file (the number printed on the page is 2 lower) |
+| Home, End | | | first, last page |
+| Esc | | B | back |
+
+The page and size are kept until you quit. There is no text search: the text stored
+behind the scanned pages is misread too often for one (most words with an *a* are wrong: "rcdcr" for radar).
+
+Setup copies the manual from your GOG or Steam folder into `library\manual`. The game looks at the `manual` setting
+(Folders, or `--manual FILE`), then for `Manual.pdf` or another PDF with "manual" in its name in the game folder, then in
+the library. An install made before the manual was added gets it when you run setup again, or with
+`library.cmd -Manual FILE.pdf`. Any other PDF works too.
 
 Developer verification is documented in [host-acceptance.md](host-acceptance.md).
 

@@ -529,7 +529,7 @@ int main(void)
                 if (len > (d[i].live ? 24 : 21)) { printf("value of %s is %d columns: < %s >\n", d[i].key, len, d[i].choices[c]); bad++; }
             }
         }
-        for (int a = 0; a <= SETTINGS_TEXT_ROW; a++)
+        for (int a = 0; a <= SETTINGS_MANUAL_ROW; a++)
             if (settings_text_lines(settings_action_help(a), 46) > 5) { printf("help of action %d takes %d lines: %s\n", a, settings_text_lines(settings_action_help(a), 46), settings_action_help(a)); bad++; }
         for (int t = 0; t < SETTINGS_TEXTS; t++)
             if (settings_text_lines(settings_description(settings_text_key(t)), 46) > 5) { printf("help of folder %s is too long\n", settings_text_key(t)); bad++; }
