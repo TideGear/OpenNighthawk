@@ -4,6 +4,7 @@
 #include "settings.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static const double ZOOMS[] = { 1.0, 1.25, 1.5, 2.0, 2.5, 3.0, 4.0 };
@@ -21,9 +22,103 @@ static void settle(manual_state *s) { s->x = limit(s->x, s->page_w, s->view_w); 
 static void show(manual_state *s, int page, int end)           /* end: at its foot, coming back from the next page */
 {
     if (page < 0 || page >= s->pages) return;
-    s->page = page;
+    s->page = s->origin = page;
     s->y = end ? 1.0 : 0.0;
+    s->reveal = 0;
     settle(s);
+}
+
+/* ---- the search ---- */
+
+static void show_hit(manual_state *s, int hit)
+{
+    s->hit = hit;
+    show(s, manualtext_page_of(s->text, s->hits[hit].from), 0);
+    s->reveal = 1;
+}
+
+/* The query has changed: the first place from the page where the search began. */
+static void look_for(manual_state *s)
+{
+    const int from = s->origin;
+    free(s->hits);
+    s->hits = NULL;
+    s->hit = 0;
+    s->nhits = s->text && s->query[0] ? manualtext_find(s->text, s->query, &s->hits) : 0;
+    if (!s->nhits) return;
+    int i = 0;
+    while (i < s->nhits && manualtext_page_of(s->text, s->hits[i].from) < from) i++;
+    show_hit(s, i < s->nhits ? i : 0);
+    s->origin = from;
+}
+
+/* The next place, or the one before; round the ends. Where the reader has turned to another page, from there. */
+static void step_hit(manual_state *s, int by)
+{
+    if (!s->nhits) return;
+    int i = s->hit + by;
+    if (manualtext_page_of(s->text, s->hits[s->hit].from) != s->page) {
+        for (i = 0; i < s->nhits && manualtext_page_of(s->text, s->hits[i].from) < s->page + (by < 0); ) i++;
+        if (by < 0) i--;
+    }
+    show_hit(s, i < 0 ? s->nhits - 1 : i >= s->nhits ? 0 : i);
+}
+
+static void search_open(manual_state *s)
+{
+    if (!s->pages) return;
+    s->contents = 0;
+    s->typed = -1;
+    s->searching = s->text ? 1 : -1;
+    s->query[0] = 0;
+    s->origin = s->page;
+    look_for(s);
+}
+
+void manual_type(manual_state *s, int c)
+{
+    if (c <= ' ' ? s->searching <= 0 || c != ' ' : c > '~') return;
+    if (s->searching <= 0) {
+        if (c != '/' && !(c >= 'a' && c <= 'z') && !(c >= 'A' && c <= 'Z')) return;
+        search_open(s);
+        if (c == '/' || s->searching <= 0) return;
+    }
+    const size_t n = strlen(s->query);
+    if (n + 1 >= sizeof s->query) return;
+    s->query[n] = (char)c;
+    s->query[n + 1] = 0;
+    look_for(s);
+}
+
+int manual_marks(const manual_state *s, int *first)
+{
+    int n = 0;
+    *first = 0;
+    if (s->searching <= 0) return 0;
+    for (int i = 0; i < s->nhits; i++) {
+        const int page = manualtext_page_of(s->text, s->hits[i].from);
+        if (page > s->page) break;
+        if (page == s->page && !n++) *first = i;
+    }
+    return n;
+}
+
+/* A key while the search line is up; 0 for one that does what it does without it. */
+static int search_press(manual_state *s, int key)
+{
+    const size_t n = strlen(s->query);
+    if (key >= MANUAL_DIGIT0 && key < MANUAL_DIGIT0 + 10) { manual_type(s, '0' + key - MANUAL_DIGIT0); return 1; }
+    switch (key) {
+    case MANUAL_ESC: s->searching = 0; return 1;
+    case MANUAL_FIND: search_open(s); return 1;
+    case MANUAL_ENTER: case MANUAL_DOWN: case MANUAL_NEXT: step_hit(s, 1); return 1;
+    case MANUAL_UP: case MANUAL_PREVIOUS: step_hit(s, -1); return 1;
+    case MANUAL_BACKSPACE:
+        if (!n) s->searching = 0;
+        else { s->query[n - 1] = 0; look_for(s); }
+        return 1;
+    default: return 0;
+    }
 }
 
 void manual_opened(manual_state *s)
@@ -34,10 +129,15 @@ void manual_opened(manual_state *s)
     s->contents = 0;
     s->typed = -1;
     s->wheel = 0;
+    s->text = NULL;
+    s->searching = s->reveal = 0;
+    s->query[0] = 0;
+    look_for(s);
 }
 
-void manual_loaded(manual_state *s, int pages, const pdfoutline_entry *entries, int count)
+void manual_loaded(manual_state *s, int pages, const pdfoutline_entry *entries, int count, const manualtext *text)
 {
+    s->text = text;
     s->pages = pages;
     s->entries = entries;
     s->count = count;
@@ -90,13 +190,27 @@ static int scroll(manual_state *s, double right, double down)
     s->y += down * s->view_h / s->page_h;
     settle(s);
     const double dx = s->x - x, dy = s->y - y;
-    return dx > 1e-9 || dx < -1e-9 || dy > 1e-9 || dy < -1e-9;
+    const int moved = dx > 1e-9 || dx < -1e-9 || dy > 1e-9 || dy < -1e-9;
+    if (moved) s->reveal = 0;
+    return moved;
 }
 
 static void turn(manual_state *s, int by) { show(s, s->page + by, 0); }
 
 int manual_press(manual_state *s, int key, int repeat)
 {
+    if (s->searching > 0) { if (search_press(s, key)) return 0; }
+    else if (s->searching < 0) { s->searching = 0; if (key == MANUAL_ESC) return 0; }
+    if (key == MANUAL_FIND) { search_open(s); return 0; }
+    if (key == MANUAL_NEXT || key == MANUAL_PREVIOUS) {                         /* without the line: what was looked for last, or a new search */
+        if (!s->pages) return 0;
+        if (!s->nhits) { search_open(s); return 0; }
+        s->contents = 0;
+        s->typed = -1;
+        s->searching = 1;
+        step_hit(s, key == MANUAL_NEXT ? 1 : -1);
+        return 0;
+    }
     if (s->contents) {
         switch (key) {
         case MANUAL_UP: s->cursor = s->cursor > 0 ? s->cursor - 1 : repeat ? 0 : s->count - 1; break;
@@ -192,6 +306,7 @@ void manual_wheel(manual_state *s, double notches, int zoom)
 void manual_drag(manual_state *s, double dx, double dy)
 {
     if (s->contents || s->page_w <= 0 || s->page_h <= 0) return;
+    if (dx || dy) s->reveal = 0;
     s->x -= dx / s->page_w;
     s->y -= dy / s->page_h;
     settle(s);
@@ -212,6 +327,11 @@ void manual_place(manual_state *s, double vw, double vh, double w, double h, dou
     s->view_w = vw; s->view_h = vh;
     s->page_w = w * fit * ZOOMS[s->zoom];
     s->page_h = h * fit * ZOOMS[s->zoom];
+    manualtext_box b;
+    if (s->reveal && s->searching > 0 && s->nhits && manualtext_boxes(s->text, s->hits[s->hit], &b, 1)) {
+        s->x = (b.x0 + b.x1) / 2 / w - vw / s->page_w / 2;
+        s->y = (b.y0 + b.y1) / 2 / h - vh / s->page_h / 2;
+    }
     settle(s);
     *pw = s->page_w; *ph = s->page_h;
     *x = s->page_w > vw ? -s->x * s->page_w : (vw - s->page_w) / 2;
@@ -226,6 +346,25 @@ static void box(uint32_t *px, int x0, int y0, int w, int h, uint32_t fill, uint3
 }
 
 static void text(uint32_t *px, int x, int y, const char *t, uint32_t colour) { settings_text_at(px, MANUAL_W, MANUAL_H, x, y, t, colour); }
+
+/* The footer while searching: what was typed, which of how many places this is and its page, the keys. The keys give way to a long query. */
+static void search_line(const manual_state *s, uint32_t *px, int y)
+{
+    static const char *const KEYS[] = { "Enter: next  Up: back  Esc: close", "Esc: close" };
+    char where[48] = "", line[MANUAL_QUERY + 16];
+    int found = 0;
+    for (const char *c = s->query; *c; c++) found |= *c != ' ';
+    if (s->nhits) snprintf(where, sizeof where, "%d of %d, page %d", s->hit + 1, s->nhits, manualtext_page_of(s->text, s->hits[s->hit].from) + 1);
+    else if (found) snprintf(where, sizeof where, "not found");
+    else snprintf(where, sizeof where, "type a word");
+    const int n = (int)strlen(s->query), all = 6 + n + 1 + 2 + (int)strlen(where) + 2;                  /* "Find: ", the query, its cursor */
+    const char *keys = KEYS[all + (int)strlen(KEYS[0]) > 77];
+    const int room = 77 - (int)strlen(keys) - (all - n), shown = n < room ? n : room;
+    snprintf(line, sizeof line, "Find: %s_", s->query + n - shown);
+    text(px, 12, y, line, 0xFFFFE060u);
+    text(px, 12 + 8 * ((int)strlen(line) + 2), y, where, s->nhits ? 0xFFD0D0D0u : found ? 0xFFFF9060u : 0xFF909090u);
+    text(px, MANUAL_W - 12 - 8 * (int)strlen(keys), y, keys, 0xFF909090u);
+}
 
 void manual_render(const manual_state *s, const char *message, uint32_t *px)
 {
@@ -255,10 +394,13 @@ void manual_render(const manual_state *s, const char *message, uint32_t *px)
     /* the footer: where the reader is on the left, the keys on the right */
     for (int y = MANUAL_BOTTOM + 2; y < MANUAL_H - 2; y++) for (int x = 0; x < MANUAL_W; x++) px[y * MANUAL_W + x] = 0xFF101820u;
     const int fy = MANUAL_BOTTOM + 5;
+    if (s->searching > 0) { search_line(s, px, fy); return; }
     const char *keys = s->contents ? "Left/Right: chapter  Enter: open  Esc: back" : s->typed >= 0 ? "Enter: go there  Esc: cancel" :
-                       !s->pages ? "Esc: close" : s->count ? "Enter: contents  +/-: size  Esc: close" : "Number: page  +/-: size  Esc: close";
+                       s->searching < 0 ? "Esc: back" : !s->pages ? "Esc: close" :
+                       s->text && s->count ? "Type to search  Enter: contents  +/-: size" : s->count ? "Enter: contents  +/-: size  Esc: close" : "Number: page  +/-: size  Esc: close";
     text(px, MANUAL_W - 12 - 8 * (int)strlen(keys), fy, keys, 0xFF909090u);
     if (!s->pages) return;
+    if (s->searching < 0) { text(px, 12, fy, "Only the game's own manual can be searched, not this file.", 0xFFFFE060u); return; }
     if (s->typed >= 0) { snprintf(line, sizeof line, "Go to page %d_ of %d", s->typed, s->pages); text(px, 12, fy, line, 0xFFFFE060u); return; }
     const int at = manual_section(s), used = snprintf(line, sizeof line, "Page %d of %d", s->page + 1, s->pages), room = 76 - (int)strlen(keys) - used - 2;
     text(px, 12, fy, line, 0xFFD0D0D0u);

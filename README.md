@@ -21,7 +21,7 @@ You need 64-bit Windows 10 or 11, an internet connection and about 2 GB of free 
 2. Install OpenNighthawk in one of two ways:
    - **RecompLauncher:** [get it there](https://recomplauncher.com/game/opennighthawk) and choose your game folder (the one with `VGAME.EXE`).
    - **By hand:** download the ZIP from [Releases](https://github.com/TideGear/OpenNighthawk/releases/latest),
-     extract it and double-click `setup.cmd`. It finds your game and asks a few questions; pressing Enter takes the usual answer.
+     extract it and double-click `setup.cmd`. It finds your game and asks a few questions; after the licence question, Enter takes the usual answer.
 3. Wait 5 to 15 minutes. The game is built on your PC from your own files. Your Steam or GOG folder is never changed.
 4. Start OpenNighthawk. It asks the 1991 questions about joystick and sound first; for sound, 2 is AdLib.
 
@@ -47,7 +47,7 @@ about an unknown program, or something goes wrong, see the [setup guide](docs/se
   [Controllers](docs/controllers.md).
 - **And:** every flight is recorded and can be watched again, subtitles for the radio, a colour-vision aid for the
   HUD, and the aircraft-identification quiz the Steam and GOG versions leave out (off by default).
-- **In the next release:** the game's PDF manual inside the game.
+- **In the next release** you can open the [Manual tab](docs/settings.md#the-manual) in Settings and type a word to search the game's PDF. Use Ctrl+F to start with a number.
 
 ## Keys to know
 

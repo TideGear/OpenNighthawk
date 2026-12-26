@@ -1,6 +1,8 @@
 /* pdfoutline.c - reading a PDF's bookmarks (see pdfoutline.h). Positions are offsets into the file; 0 means "not there" (no value starts there). */
 #include "pdfoutline.h"
 
+#include "inflate.h"
+
 #include <stdlib.h>
 #include <string.h>
 
@@ -291,24 +293,130 @@ static int read_items(pdf *p, size_t item, int level, pdfoutline_entry *out, int
     return count;
 }
 
+/* The file's objects and pages; the document's root dictionary, or 0. close_file in any case. */
+static size_t open_file(pdf *p, const uint8_t *data, size_t n)
+{
+    uint32_t object = 0;
+    memset(p, 0, sizeof *p);
+    p->d = data;
+    p->n = n;
+    if (!data || n < 32 || memcmp(data, "%PDF-", 5)) return 0;
+    const size_t trailer = read_xref(p);
+    if (!trailer || !(p->page = (uint32_t *)malloc(MAX_PAGES * sizeof *p->page))) return 0;
+    const size_t root = get(p, trailer, "Root", NULL), pages = get(p, root, "Pages", &object);
+    read_pages(p, pages, object, 0);
+    p->steps = 0;
+    return root;
+}
+
+static void close_file(pdf *p) { free(p->page); free(p->at); }
+
 int pdfoutline_read(const uint8_t *data, size_t n, pdfoutline_entry *out, int capacity)
 {
     pdf p;
     int count = 0;
-    memset(&p, 0, sizeof p);
-    p.d = data;
-    p.n = n;
-    if (!data || n < 32 || memcmp(data, "%PDF-", 5)) return 0;
-    const size_t trailer = read_xref(&p);
-    if (trailer && (p.page = (uint32_t *)malloc(MAX_PAGES * sizeof *p.page)) != NULL) {
-        uint32_t object = 0;
-        const size_t root = get(&p, trailer, "Root", NULL);
-        const size_t pages = get(&p, root, "Pages", &object);
-        read_pages(&p, pages, object, 0);
-        p.steps = 0;
-        count = read_items(&p, get(&p, get(&p, root, "Outlines", NULL), "First", NULL), 0, out, count, capacity);
-    }
-    free(p.page);
-    free(p.at);
+    const size_t root = open_file(&p, data, n);
+    if (root) count = read_items(&p, get(&p, get(&p, root, "Outlines", NULL), "First", NULL), 0, out, count, capacity);
+    close_file(&p);
     return count;
+}
+
+/* ---- the text behind the pages ---- */
+
+enum { MAX_CONTENT = 4 << 20, MAX_WORD = 256 };
+typedef struct { char *text; size_t n, room; int failed; } growing;
+
+static void add(growing *g, const char *t, size_t n)
+{
+    if (g->failed) return;
+    if (g->n + n > g->room) {
+        const size_t room = g->room ? g->room * 2 + n : 65536;
+        char *more = room > (64u << 20) ? NULL : (char *)realloc(g->text, room);
+        if (!more) { g->failed = 1; return; }
+        g->text = more;
+        g->room = room;
+    }
+    memcpy(g->text + g->n, t, n);
+    g->n += n;
+}
+
+/* The strings a page's drawing commands show: (...) Tj, <...> Tj and [...] TJ. */
+static void read_commands(const uint8_t *d, size_t n, growing *g)
+{
+    pdf c;
+    char word[MAX_WORD + 1];
+    size_t k = 0, i = 0;
+    memset(&c, 0, sizeof c);
+    c.d = d;
+    c.n = n;
+    while ((i = skip_space(&c, i)) < n) {
+        if (d[i] == '(' || (d[i] == '<' && byte_at(&c, i + 1) != '<')) {
+            uint8_t raw[MAX_WORD];
+            const size_t got = string_bytes(&c, i, raw, sizeof raw);
+            for (size_t j = 0; j < got && k < MAX_WORD; j++) {
+                const int v = raw[j] >= 'A' && raw[j] <= 'Z' ? raw[j] + 32 : raw[j];
+                if ((v >= 'a' && v <= 'z') || is_digit(v)) word[k++] = (char)v;
+            }
+            if (!(i = skip_value(&c, i, 0))) return;
+        } else if (is_delim(d[i])) {
+            i++;
+            if (d[i - 1] == '/') while (i < n && !is_space(d[i]) && !is_delim(d[i])) i++;
+        } else {
+            const size_t from = i;
+            while (i < n && !is_space(d[i]) && !is_delim(d[i])) i++;
+            const int c0 = d[from];
+            if (is_digit(c0) || c0 == '-' || c0 == '.' || c0 == '+') continue;          /* a number, as between the strings of an array */
+            if (i - from == 2 && c0 == 'T' && (d[from + 1] == 'j' || d[from + 1] == 'J') && k) { word[k++] = ' '; add(g, word, k); }
+            k = 0;
+        }
+    }
+}
+
+static void read_stream(const pdf *p, size_t dict, uint8_t *room, growing *g)
+{
+    uint64_t length;
+    const size_t end = dict ? skip_value(p, dict, 0) : 0, filter = get(p, dict, "Filter", NULL);
+    size_t i = end ? skip_space(p, end) : 0;
+    if (!i || !starts(p, i, "stream") || !number(p, get(p, dict, "Length", NULL), &length)) return;
+    i += 6;
+    if (byte_at(p, i) == '\r') i++;
+    if (byte_at(p, i) == '\n') i++;
+    if (i > p->n || length > p->n - i) return;
+    if (!filter) { read_commands(p->d + i, (size_t)length, g); return; }
+    if (!starts(p, filter, "/FlateDecode")) return;
+    const long got = inflate_zlib(p->d + i, (size_t)length, room, MAX_CONTENT);
+    if (got > 0) read_commands(room, (size_t)got, g);
+}
+
+int pdfoutline_read_words(const uint8_t *data, size_t n, pdfoutline_words *out)
+{
+    pdf p;
+    growing g;
+    uint8_t *room = NULL;
+    memset(out, 0, sizeof *out);
+    memset(&g, 0, sizeof g);
+    const int ok = open_file(&p, data, n) && p.pages && (room = (uint8_t *)malloc(MAX_CONTENT)) != NULL &&
+                   (out->start = (uint32_t *)malloc(((size_t)p.pages + 1) * sizeof *out->start)) != NULL;
+    for (int i = 0; ok && i < p.pages; i++) {
+        size_t at = get(&p, object_at(&p, p.page[i]), "Contents", NULL);
+        out->start[i] = (uint32_t)g.n;
+        if (byte_at(&p, at) != '[') { read_stream(&p, at, room, &g); continue; }
+        uint32_t part;
+        for (at = skip_space(&p, at + 1); (at = reference(&p, at, &part)) != 0; at = skip_space(&p, at)) read_stream(&p, object_at(&p, part), room, &g);
+    }
+    free(room);
+    out->pages = p.pages;
+    close_file(&p);
+    add(&g, "", 1);                                                    /* the text ends with a 0 */
+    out->text = g.text;
+    if (!ok || g.failed) { pdfoutline_free_words(out); return 0; }
+    out->start[out->pages] = (uint32_t)(g.n - 1);
+    return 1;
+}
+
+void pdfoutline_free_words(pdfoutline_words *w)
+{
+    free(w->text);
+    free(w->start);
+    memset(w, 0, sizeof *w);
 }

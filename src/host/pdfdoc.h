@@ -14,7 +14,7 @@ typedef struct pdfdoc pdfdoc;
 pdfdoc *pdfdoc_open(const char *path, char *err, size_t errlen);
 void pdfdoc_close(pdfdoc *d);
 int pdfdoc_pages(const pdfdoc *d);
-/* The size of a page (from 0) in the document's own units. */
+/* The size of a page (from 0) in points. */
 int pdfdoc_page_size(pdfdoc *d, int page, float *w, float *h);
 /* Draw a page (from 0) at about w*h pixels, never more than a pixel over: ARGB, opaque, on white paper, malloc'd (the caller frees it), the
  * size it came out at in got_w and got_h. NULL on failure. */

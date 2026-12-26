@@ -934,3 +934,11 @@ sound-id table, the open mappings and the code proof of ids across the three dri
 multiplies the asked size by the display's scaling, so the factor is measured from what came back; and the component must be unloaded before the program
 ends (`CoFreeUnusedLibrariesEx` when the manual closes), or its own clean-up crashes at exit. `src/host/pdfoutline.c` reads the table of contents, which
 Windows does not give, from the file itself, with every offset and count checked. `F117_PDF_TRACE=1` prints whether the component was unloaded.
+
+**The manual's search.** The pages are pictures with a text behind them that a scanner's software guessed badly, in an order of its own. `src/host/pdfoutline.c` reads that text
+(`src/host/inflate.c` undoes the compression), and `src/host/manualtext.c` turns it into the printed one, with each word's place on its page, by the list in `src/host/manualtext_data.c`:
+which word comes next, which letters of it change, where it stands. The list fits one file only, checked by a sum over its text; for any other PDF there is no search. The manual's text is
+kept private. When the PDF omits a word or misreads it beyond use, the list stores the replacement under a mask derived from the PDF's own text.
+`tools/manual_text.py` builds the list from the reviewed transcription. The controls appendix pairs actions with keys in row order and spells out symbol keys.
+`test_manual --every FILE` checks the start and end of every one-, two- and three-word search on each page. It fails on a missed location.
+`test_manual --text FILE` prints the words and highlight positions for comparison with the transcription using `tools/manual_text.py --check`.

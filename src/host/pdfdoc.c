@@ -158,7 +158,7 @@ int pdfdoc_page_size(pdfdoc *d, int page, float *w, float *h)
     if (!p) return 0;
     const int ok = SUCCEEDED(VT(page_vt, p)->get_Size(p, &s)) && s.w > 0 && s.h > 0;
     drop(&p);
-    if (ok) { *w = s.w; *h = s.h; }
+    if (ok) { *w = s.w * 72 / 96; *h = s.h * 72 / 96; }              /* Windows counts in 96ths of an inch */
     return ok;
 }
 

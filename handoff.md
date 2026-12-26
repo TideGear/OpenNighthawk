@@ -1,6 +1,6 @@
 # Handoff
 
-## Current state, 25 December 2026, 20:45 (read first)
+## Current state, 25 December 2026, 22:49 (read first)
 
 **Limit this file to 10,000 characters** (`py tools/progress.py --title` warns). Replace this section, never stack another above it.
 
@@ -8,7 +8,7 @@ Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it
 
 **Released:** `v2026.12.25` (`9bfdacc9`, terrain masking), 25 Dec 01:48: download, fresh install and update tested. 4K/120 never seen on a 120 Hz display ([plan](docs/r101-120-plan.md)).
 
-**The manual in the game (R137) is done and in master, not released:** the menu's third tab, setup's `library\manual` ([settings](docs/settings.md#the-manual), [how it is built](docs/architecture.md)). Test tools: `D:/F117A-Scratch-Files/tmp/manual/` (`run.py` front end, `fly.py` over a replayed flight, `ps/t.ps1` setup, `pkg/im.py` an installed game). Text search offered (`Windows.Media.Ocr`): the owner decides. Next work: ask the owner. No further release without asking.
+**[Manual search](docs/settings.md#the-manual) (R137)** built and reviewed against all 184 scans. All 171,506 lookups passed. Rebuild from `private/manual-text/` with `tools/manual_text.py hw.txt final.json OUT.c` ([format](docs/architecture.md)). Keep the second pass in `review/repair.py` and its inputs. The older OCR scripts alone lose it. Review packet in `Desktop/ONManualCheck`. Ask before releasing.
 
 - **Terrain masking:** [docs/terrain-masking.md](docs/terrain-masking.md). 4K/60 holds in all 24 flights (25 Dec). Timing flights: rehearse hidden first (`tmp/drift/reh.py`); four old recordings need the fix sets in `tmp/drift/sets.json` to stay in the air; `hitch1219/hitch8tm3.py` waits for a quiet PC and repeats disturbed flights, `table.py` evaluates. Open: a rare slow picture copy, never visible (same page, Speed).
 - **Memory (24 Dec):** 48 GB with the page file, 30 in use at idle; another session's builds take up to 20. A guard run with "1,901d0" or "-1 checksums" died, it did not differ: read its `out.txt`. The gate runs at most 3 CPU and 4 GPU copies at once, writes to `D:/F117A-Scratch-Files/gates/NAME`, logs `mem.txt`, repeats a group only when memory was provably full. Keep C: above 10 GB free; never two setup builds at once.

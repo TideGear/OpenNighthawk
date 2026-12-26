@@ -3,6 +3,7 @@
 
 #include "keyref.h"
 #include "manual.h"
+#include "manualtext.h"
 #include "pdfdoc.h"
 #include "pdfoutline.h"
 
@@ -16,7 +17,7 @@ enum { CONTENTS_MAX = 512, WANTS = 4, KEPT = 8, LARGEST = 5000 };      /* LARGES
 typedef struct { int page, w, h; } want;                               /* a page and the size asked for */
 typedef struct { want asked; int w, h; uint32_t *px; } drawn;          /* px NULL: it could not be drawn */
 typedef struct { want asked; int w, h, used; SDL_Texture *tex; } kept;
-typedef struct { int pages; float *size; pdfoutline_entry *entries; int count; } book;
+typedef struct { int pages; float *size; pdfoutline_entry *entries; int count, known; manualtext text; } book;       /* known: the text is there */
 
 static struct {
     /* shared with the worker, under the lock */
@@ -41,7 +42,7 @@ static int same(const want *a, const want *b) { return a->page == b->page && abs
 
 /* ---- the worker ---- */
 
-static void book_free(book *b) { if (b) { free(b->size); free(b->entries); free(b); } }
+static void book_free(book *b) { if (b) { manualtext_free(&b->text); free(b->size); free(b->entries); free(b); } }
 
 static book *book_read(pdfdoc *d, const char *path)
 {
@@ -54,7 +55,11 @@ static book *book_read(pdfdoc *d, const char *path)
     for (int i = 0; i < b->pages; i++) if (!pdfdoc_page_size(d, i, &b->size[2 * i], &b->size[2 * i + 1])) { b->size[2 * i] = 612; b->size[2 * i + 1] = 792; }
     size_t n = 0;
     void *file = SDL_LoadFile(path, &n);
-    if (file) b->count = pdfoutline_read((const uint8_t *)file, n, b->entries, CONTENTS_MAX);
+    if (file) {
+        b->count = pdfoutline_read((const uint8_t *)file, n, b->entries, CONTENTS_MAX);
+        b->known = manualtext_open((const uint8_t *)file, n, &b->text) && b->text.pages == b->pages;
+        fprintf(stderr, "[manual] %d pages, %d entries in the contents, %s\n", b->pages, b->count, b->known ? "its words are known" : "no search for this file");
+    }
     SDL_free(file);
     return b;
 }
@@ -193,8 +198,11 @@ void manualview_quit(void)
     G.lock = NULL;
 }
 
-int manualview_key(SDL_Scancode sc, int repeat)
+int manualview_key(const SDL_KeyboardEvent *ev)
 {
+    const SDL_Scancode sc = ev->scancode;
+    const SDL_Keymod mod = ev->mod;
+    const int plain = !(mod & (SDL_KMOD_CTRL | SDL_KMOD_ALT | SDL_KMOD_GUI)), shift = (mod & SDL_KMOD_SHIFT) != 0;
     static const struct { SDL_Scancode sc; int key; } keys[] = {
         { SDL_SCANCODE_UP, MANUAL_UP }, { SDL_SCANCODE_DOWN, MANUAL_DOWN }, { SDL_SCANCODE_LEFT, MANUAL_LEFT }, { SDL_SCANCODE_RIGHT, MANUAL_RIGHT },
         { SDL_SCANCODE_RETURN, MANUAL_ENTER }, { SDL_SCANCODE_KP_ENTER, MANUAL_ENTER }, { SDL_SCANCODE_ESCAPE, MANUAL_ESC }, { SDL_SCANCODE_BACKSPACE, MANUAL_BACKSPACE },
@@ -204,7 +212,16 @@ int manualview_key(SDL_Scancode sc, int repeat)
     int key = sc >= SDL_SCANCODE_1 && sc <= SDL_SCANCODE_9 ? MANUAL_DIGIT0 + 1 + (int)(sc - SDL_SCANCODE_1) :
               sc >= SDL_SCANCODE_KP_1 && sc <= SDL_SCANCODE_KP_9 ? MANUAL_DIGIT0 + 1 + (int)(sc - SDL_SCANCODE_KP_1) : -1;
     for (size_t i = 0; key < 0 && i < SDL_arraysize(keys); i++) if (keys[i].sc == sc) key = keys[i].key;
-    return key >= 0 && manual_press(&G.s, key, repeat);
+    if (sc == SDL_SCANCODE_F3) key = shift ? MANUAL_PREVIOUS : MANUAL_NEXT;
+    if (sc == SDL_SCANCODE_F && (mod & SDL_KMOD_CTRL)) key = MANUAL_FIND;
+    if (key == MANUAL_ENTER && shift && G.s.searching > 0) key = MANUAL_PREVIOUS;
+    /* the search takes what the keyboard's own layout writes on a key; + and the number pad's - still change the size */
+    const int code = (int)(ev->key ? ev->key : SDL_GetKeyFromScancode(sc, SDL_KMOD_NONE, false));
+    if (plain && code > 32 - (G.s.searching > 0) && code < 127 && (G.s.searching > 0 ? key != MANUAL_ZOOM_IN && sc != SDL_SCANCODE_KP_MINUS && key < MANUAL_DIGIT0 : key < 0)) {
+        manual_type(&G.s, code);
+        return 0;
+    }
+    return key >= 0 && manual_press(&G.s, key, ev->repeat);
 }
 
 static void text_point(SDL_Renderer *ren, float wx, float wy, int click)
@@ -291,6 +308,31 @@ static void ask_for(const want *list, int n)
     if (m) SDL_SignalCondition(G.wake);
 }
 
+/* The places found on the page, which lies at to on the screen: laid over it as a marker pen would, the one the reader is at in orange with a line
+ * around it. */
+static void draw_marks(SDL_Renderer *ren, const SDL_FRect *to, const float *size)
+{
+    int first;
+    const int n = manual_marks(&G.s, &first);
+    const float kx = to->w / size[0], ky = to->h / size[1];
+    for (int i = first; i < first + n; i++) {
+        manualtext_box b[8];
+        const int boxes = manualtext_boxes(G.s.text, G.s.hits[i], b, 8), here = i == G.s.hit;
+        for (int j = 0; j < boxes; j++) {
+            const SDL_FRect r = { floorf(to->x + (b[j].x0 - 1.0f) * kx), floorf(to->y + (b[j].y0 - 0.5f) * ky), ceilf((b[j].x1 - b[j].x0 + 2.0f) * kx), ceilf((b[j].y1 - b[j].y0 + 1.0f) * ky) };
+            SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_MOD);
+            if (here) SDL_SetRenderDrawColor(ren, 255, 170, 60, 255); else SDL_SetRenderDrawColor(ren, 255, 236, 90, 255);
+            SDL_RenderFillRect(ren, &r);
+            SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);
+            if (!here) continue;
+            const float line = ceilf(ky * 0.6f);
+            const SDL_FRect edge[4] = { { r.x - line, r.y - line, r.w + 2 * line, line }, { r.x - line, r.y + r.h, r.w + 2 * line, line }, { r.x - line, r.y, line, r.h }, { r.x + r.w, r.y, line, r.h } };
+            SDL_SetRenderDrawColor(ren, 224, 96, 0, 255);
+            SDL_RenderFillRects(ren, edge, 4);
+        }
+    }
+}
+
 void manualview_draw(SDL_Renderer *ren, SDL_Texture *text, uint32_t *px, const SDL_FRect *at, int tabs)
 {
     int ww = 0, wh = 0;
@@ -303,7 +345,7 @@ void manualview_draw(SDL_Renderer *ren, SDL_Texture *text, uint32_t *px, const S
     char why[sizeof G.why];
     memcpy(why, G.why, sizeof why);
     SDL_UnlockMutex(G.lock);
-    if (b && !G.seen) { G.seen = 1; manual_loaded(&G.s, b->pages, b->entries, b->count); }
+    if (b && !G.seen) { G.seen = 1; manual_loaded(&G.s, b->pages, b->entries, b->count, b->known ? &b->text : NULL); }
     collect(ren);
 
     SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);
@@ -344,6 +386,7 @@ void manualview_draw(SDL_Renderer *ren, SDL_Texture *text, uint32_t *px, const S
         if (k && k->tex) {
             if (fabs(k->w - w) <= 2 && fabs(k->h - h) <= 2) { to.w = (float)k->w; to.h = (float)k->h; }      /* dot for dot */
             SDL_RenderTexture(ren, k->tex, NULL, &to);
+            draw_marks(ren, &to, size);
         } else {                                                       /* not drawn yet: empty paper */
             SDL_SetRenderDrawColor(ren, 236, 236, 232, 255);
             SDL_RenderFillRect(ren, &to);

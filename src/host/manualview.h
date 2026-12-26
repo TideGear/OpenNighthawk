@@ -14,7 +14,7 @@ void manualview_open(const char *chosen, const char *data);
 void manualview_close(void);
 int manualview_is_open(void);
 /* A key pressed while it is open. Returns 1 when it asks to be closed (Esc). */
-int manualview_key(SDL_Scancode key, int repeat);
+int manualview_key(const SDL_KeyboardEvent *key);
 /* The mouse while it is open (motion, buttons, wheel). */
 void manualview_mouse(SDL_Renderer *ren, const SDL_Event *ev);
 /* Draw it over the window: text is the menu's 640x400 texture and px its pixels, at is where the menu goes; tabs draws the tab strip. */

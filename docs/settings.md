@@ -119,11 +119,21 @@ inside the game. The game is paused while it is open, and the page is drawn agai
 | `+`, `-` | Ctrl and the wheel | Y, X | larger, smaller (up to 4 times) |
 | Enter | click a line | A | the table of contents; Enter or a click goes to that chapter |
 | a number, then Enter | | | go to that page of the file (the number printed on the page is 2 lower) |
+| a letter, or Ctrl+F | | | search, see below |
 | Home, End | | | first, last page |
 | Esc | | B | back |
 
-The page and size are kept until you quit. There is no text search: the text stored
-behind the scanned pages is misread too often for one (most words with an *a* are wrong: "rcdcr" for radar).
+The page and size are kept until you quit.
+
+**Searching.** Type a word. The manual turns to the first place from the page you are on and marks every place on the page,
+the current one in orange.
+
+- Enter or Down goes to the next place, Up or Shift+Enter to the one before (F3 and Shift+F3 work too, also after the search is closed). Backspace corrects, Esc ends the search.
+- Several words are found when they stand in that order, also across a line end. Capitals, commas and apostrophes do not matter, and hyphens can be left out: `f117` finds *F-117*.
+- `bomb` also finds *bombing*. A space at the end asks for the whole word. If no word begins with what you typed, words that contain it are shown (`raft` finds *aircraft*).
+- Use Ctrl+F to start with a number. You can search for labels and many of the small numbers in diagrams. Some tiny print in pictures is hard to read.
+- In the controls appendix, try the action with its key, such as `slot view shift f1`. Type `plus`, `minus`, `equals`, `slash`, `greater-than` or `less-than` for a key shown as a symbol.
+- Only the `Manual.pdf` that GOG and Steam deliver (it is the same file) can be searched. Other PDFs can be read, not searched. There is no search on the gamepad.
 
 Setup copies the manual from your GOG or Steam folder into `library\manual`. The game looks at the `manual` setting
 (Folders, or `--manual FILE`), then for `Manual.pdf` or another PDF with "manual" in its name in the game folder, then in

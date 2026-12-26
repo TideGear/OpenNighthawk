@@ -800,7 +800,7 @@ static const char *action_help(int action)
         "The built-in CRT effect (scanlines, phosphor mask, glow, curvature), a RetroArch shader preset, and the colour-blind aid.",   /* SETTINGS_FILTERS_ROW */
         "Remastered scenery: draw distance, terrain dots, model detail, far lights, far object order and the map marker.",   /* SETTINGS_WORLD_ROW */
         "Radio subtitles (size and position) and the message shown after a screenshot.",   /* SETTINGS_TEXT_ROW */
-        "Reads the game's own manual here, with its table of contents. The game waits meanwhile, and your changes in this menu stay as they are.",   /* SETTINGS_MANUAL_ROW */
+        "Reads the game's own manual here, with its table of contents and a search: type a word. The game waits, and your changes in this menu stay.",   /* SETTINGS_MANUAL_ROW */
     };
     return action >= 0 && action < (int)(sizeof help / sizeof help[0]) ? help[action] : "";
 }

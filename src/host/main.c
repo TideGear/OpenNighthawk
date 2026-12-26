@@ -4965,7 +4965,7 @@ int main(int argc, char **argv)
                     break;
                 }
                 if (man_open) {                                     /* the manual has the keyboard; over the settings, Tab and Esc go back to them */
-                    if (down && (ev.key.scancode == SDL_SCANCODE_TAB ? g_set.open && !ev.key.repeat : manualview_key(ev.key.scancode, ev.key.repeat))) {
+                    if (down && (ev.key.scancode == SDL_SCANCODE_TAB ? g_set.open && !ev.key.repeat : manualview_key(&ev.key))) {
                         manualview_close();
                         if (man_paused) { paused_ns += SDL_GetTicksNS() - pause_began; paused = 0; man_paused = 0; }
                     }
