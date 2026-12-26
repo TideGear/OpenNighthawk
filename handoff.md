@@ -1,25 +1,27 @@
 # Handoff
 
-## Current state, 25 December 2026, 23:30 (read first)
+## Current state, 26 December 2026, 00:45 (read first)
 
 **Limit 10,000 characters** (`py tools/progress.py --title`). Replace this section in place.
 
 Keep [owner issues](docs/owner-issues.md) until the owner approves closure. **Phase 2 is complete** (`docs/p2v4-failures.tsv`); a fixture-only matched byte needs a reason in `docs/reference-reviewed.tsv`.
 
-**Released** `v2026.12.25` (`9bfdacc9`, terrain masking). Download, install and update tested. [4K/120 plan](docs/r101-120-plan.md) awaits a 120 Hz display.
+**Released** `v2026.12.25` (`9bfdacc9`, terrain masking). [4K/120 plan](docs/r101-120-plan.md) awaits a 120 Hz display.
 
-**Next session only. Full manual errata audit.** Check all 184 scans in `Desktop/ONManualCheck` against DOS code/data and gameplay, including controls, tables, diagrams, weapons and radar. Track coverage. Distinguish original behavior from OpenNighthawk fixes, OCR errors and possible game bugs. Recheck leads on PDF pp. 24, 43, 83/175 and 177.
-- Verify tracking camera left/right in-game, hidden and silent. Test comma (<) and M against targets on known sides. Compare pp. 19/45/48 with 176, `keyref.c` and VGAME CC19/CC0B. Observe direction independently of function names.
-- Give the owner separate confirmed and debatable lists with PDF/printed pages, claim, code or test evidence, proposed reading and uncertainty. Flag unverified items. **Stop for approval before any corrections** to PDF, rendering, search, keys or game.
+**Manual errata audit: tests finished, lists in draft, nothing corrected.** Three private drafts in `Desktop/ONManualCheck`, `Manual errata - confirmed|debatable|coverage (draft).md`: 68 confirmed entries, 69 print slips, 7 map labels; 36 debatable entries, 22 faults the fixes already cover, 10 real-world claims. Keep them private (manual quotes).
+- Sources in `D:/F117A-Scratch-Files/tmp/errata/`: `conf_list.py`, `typos.py`, `deb_list.py`, `rest.py`. Edit these, then `py val.py` (quotes) and `py build.py` (rewrites the drafts). `sum11.txt` has the evidence tables; parts of `notes.md` are superseded.
+- **Camera settled** (six hidden flights, fixes off): comma (<) looks right, M looks left; Shift+< is view left, Shift+M view right. PDF 19/45/48, 38 and the camera labels in `keyref.c` are wrong.
+- New original-game faults, not in `docs/bugs.md`: fuel leak lights FIRE and FUEL never lights (PDF 53); HUD green by day, white at night (42); weapon name typos. Strike training starts at Suda Bay, not the carrier: game or manual slip unknown.
+- **Left:** read the drafts through once against the scans; add the method used (flight, code, data, reading) per page to the coverage file; present both lists. Unverified items are in the coverage file.
+- **Then stop for the owner's decisions** before any correction to PDF, rendering, search, `keyref.c`, keys or game.
 
-**[Manual search](docs/settings.md#the-manual) R137** `d79cf06`, CI 51912641122 passed. ONTests verified. Ask before releasing. Transcription review in `Desktop/ONManualCheck/Review.md` (171,506 searches passed). Keep `private/manual-text/review/` and follow its README. Older OCR scripts lose corrections.
+**[Manual search](docs/settings.md#the-manual) R137** `d79cf06`, CI 51912641122 passed. ONTests verified. Ask before releasing. Review: `Desktop/ONManualCheck/Review.md`. Keep `private/manual-text/review/`, follow its README; older OCR scripts lose corrections.
 
-- [Terrain](docs/terrain-masking.md) 4K/60 in 24 flights. Hidden rehearsal `tmp/drift/reh.py`, four fix lists in `sets.json`. Quiet runs `hitch1219/hitch8tm3.py`, `table.py`. Rare invisible slow copy (Speed).
-- Memory 48 GB incl. swap, 30 idle, builds up to 20. Keep C: above 10 GB free. One setup build. Gate 3 CPU/4 GPU, `D:/F117A-Scratch-Files/gates/NAME/mem.txt`. Check `out.txt` for dead guards. Retry only proven exhaustion.
-- `D:/F117A-Scratch-Files/tmp/release1224/` has `one.ps1 NAME` and `inst.sh DIR TAG`. Builds removed from terrain, v22, readwatch.
-- Map radar arcs grow for about a second, one contact at a time. The bar lights immediately (`5046`, `8719`).
+- [Terrain](docs/terrain-masking.md) 4K/60 in 24 flights. Hidden rehearsal `tmp/drift/reh.py`, four fix lists in `sets.json`. Quiet runs `hitch1219/hitch8tm3.py`, `table.py`.
+- Memory 48 GB incl. swap. Keep C: above 10 GB free. One setup build. Gate 3 CPU/4 GPU, `D:/F117A-Scratch-Files/gates/NAME/mem.txt`. Check `out.txt` for dead guards. Retry only proven exhaustion.
+- Release scripts: `D:/F117A-Scratch-Files/tmp/release1224/` (`one.ps1 NAME`, `inst.sh DIR TAG`).
 - Owner list at `Desktop/F-117A fixes explained.md` (`D:/F117A-Scratch-Files/tmp/fixdoc/mk.py`).
-- Mission robots in `tmp/diff/`: `fly.py` (whole mission), `troops.py` (SA-14), `strip.py` (secret airstrip). Another `ips` or start number gives another mission. Robot taps: 70 ms or more.
+- Mission robots in `tmp/diff/`: `fly.py` (whole mission), `troops.py` (SA-14), `strip.py` (secret airstrip). Robot taps: 70 ms or more.
 Next free numbers: D195, R138. `F117_POKE` takes one clock; find the data segment of the flight first (`d192.py`). Tools: `tmp/r131/`: `ring.sh NAME EL DIST CHUTE,GEAR,BAY` (the jet from all sides), `mshot.sh` (a picture from any place), `audit.py`, `sev.py`, `order.py` (the model search). `mshot.sh` replays with fixes off unless `FIXARGS` says otherwise.
 A log without a fix list means none. Before/after in replays: `--fix none` replays with the log's own fixes, `--replay-fixes cli` with all. Left alone: questions 7, 12, D171, D179, weapon ratings, Mainstay range. Fix plan: `docs/fix-plan.md`.
 Sound page: https://claude.ai/artifact/2ZSHxzfWZtAuooCU7LwH4o
@@ -57,7 +59,7 @@ sound setup, and take the Original's picture before blaming Remastered: `D:/F117
 ## Build and run
 
 - `.\tools\build.cmd` from PowerShell. Set `F117_HIDDEN_WINDOW=1 SDL_AUDIODRIVER=dummy` for silent hidden game and GPU checks. The GPU gate uses SDL's normal video driver. Python is `py`.
-- Write patch scripts to a file to preserve backslashes. Encode output before opening the destination for writing.
+- Write patch scripts to a file; encode output before opening the destination.
 - A worktree needs `tools\build.cmd "-DF117R_GEN_DIR=C:/Users/Tideg/f117-recomp-local/gen"`, or the lockstep tests are not registered.
 - A matched routine sharing an entry with a drawing observer records before it declines (`tests/test_observe_order.py`).
 - Worktrees under `D:/f117-wt`, `rescue/*` branches and stashes are kept until the owner agrees to delete them. Never push `rescue/*`:
@@ -84,7 +86,7 @@ For matching work (writing bodies, lockstep, batches), read the end of [docs/rep
 - **R44:** `transport-and-screen-edge` fails under load and passes alone. The gate runs host acceptance alone.
 
 Tools and shells:
-- Run `tools\build.cmd` in PowerShell. PowerShell `*>` writes UTF-16 logs. Use PowerShell for `tasklist` filters.
+- PowerShell `*>` writes UTF-16 logs. Use PowerShell for `tasklist` filters.
 
 Presentation:
 - Never force `F117R_OBSERVE_PAGES=1` on live presentation. `drawfeed`/`rerun` changes need the full gate plus
@@ -93,8 +95,7 @@ Presentation:
 ## Where things are
 
 - Game install `D:/GOG/F-117A`: never mounted or written; copy per run that needs state.
-- Sound board clips and renderer: `C:/Users/Tideg/f117-recomp-local/sound-board`;
-  MT-32 ROMs: `C:/Users/Tideg/f117-recomp-local/roms`; the sound page: https://claude.ai/artifact/F1L8R5uFN1BPhf4aiuCfFK.
+- In `C:/Users/Tideg/f117-recomp-local`: `sound-board` (clips, renderer), `roms` (MT-32). Sound page: https://claude.ai/artifact/F1L8R5uFN1BPhf4aiuCfFK.
 - Generated code `C:/Users/Tideg/f117-recomp-local/gen` (never committed); coverage and route outputs beside it.
 - Proofs, gates and evidence: `D:/f117-gate/` (`p2-*` proofs, `p2-batch-*-accept` gates, `kit/`, `accept-kit/`,
   `kit-libs/`, `census.tsv`, `checklist-full-20261026/`, `bn-budget/`).
@@ -110,4 +111,4 @@ Presentation:
   Stage files by name; never stage the owner's `4k60.bat` or `original-fixed.bat`.
 - **Public repo, code only:** no game data, generated C, raw captures or private-project references
   ([docs/provenance.md](docs/provenance.md)).
-- Long commands (over about 30 s) run in the background. While waiting, do a doc pass over every `.md`.
+- Long commands (over about 30 s) run in the background.
