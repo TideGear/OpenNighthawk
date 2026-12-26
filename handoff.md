@@ -1,6 +1,6 @@
 # Handoff
 
-## Current state, 25 December 2026, 23:11 (read first)
+## Current state, 25 December 2026, 23:30 (read first)
 
 **Limit 10,000 characters** (`py tools/progress.py --title`). Replace this section in place.
 
@@ -8,18 +8,19 @@ Keep [owner issues](docs/owner-issues.md) until the owner approves closure. **Ph
 
 **Released** `v2026.12.25` (`9bfdacc9`, terrain masking). Download, install and update tested. [4K/120 plan](docs/r101-120-plan.md) awaits a 120 Hz display.
 
-**[Manual search](docs/settings.md#the-manual) (R137)** is on master at `d79cf06`. CI 51912641122 passed. Ask before releasing. Open Settings > Manual and type a word, or Ctrl+F for numbers. Zoom follows the match until you pan.
-- Reviewed all 184 GOG/Steam scans. Text or order changed on 75 pages. The printed chaff keys conflict on PDF pages 83 and 175. Keep both. Tiny advert text on page 2 remains uncertain.
-- 57,350 words, 57,543 boxes. Passed 171,506 searches (1–3 words), 53 host/presentation tests, 12 integration cases and four state hashes. Updated `Desktop/ONTests/f117a.exe`. All 7 search screenshots matched.
-- Report and prompt in `Desktop/ONManualCheck/Review.md`. Use `private/manual-text/review/README.md` to rebuild from `../final.json`. Keep `repair.py` and inputs. Earlier OCR scripts lose the review.
+**Next session only. Full manual errata audit.** Check all 184 scans in `Desktop/ONManualCheck` against DOS code/data and gameplay, including controls, tables, diagrams, weapons and radar. Track coverage. Distinguish original behavior from OpenNighthawk fixes, OCR errors and possible game bugs. Recheck leads on PDF pp. 24, 43, 83/175 and 177.
+- Verify tracking camera left/right in-game, hidden and silent. Test comma (<) and M against targets on known sides. Compare pp. 19/45/48 with 176, `keyref.c` and VGAME CC19/CC0B. Observe direction independently of function names.
+- Give the owner separate confirmed and debatable lists with PDF/printed pages, claim, code or test evidence, proposed reading and uncertainty. Flag unverified items. **Stop for approval before any corrections** to PDF, rendering, search, keys or game.
 
-- [Terrain masking](docs/terrain-masking.md) held 4K/60 in all 24 flights. Rehearse hidden with `tmp/drift/reh.py`. Four recordings need `tmp/drift/sets.json`. `hitch1219/hitch8tm3.py` waits for quiet and repeats disturbed flights. `table.py` evaluates. Rare slow picture copy remains invisible (Speed).
-- **Memory** (24 Dec) 48 GB including swap, 30 idle. Other builds use up to 20. Check `out.txt` for a dead guard on "1,901d0" or "-1 checksums". The gate caps copies at 3 CPU and 4 GPU, logs `mem.txt` in `D:/F117A-Scratch-Files/gates/NAME`, retries only proven exhaustion. Keep C: above 10 GB free. One setup build at a time.
-- Release tests in `D:/F117A-Scratch-Files/tmp/release1224/`. `one.ps1 NAME` installs, `inst.sh DIR TAG` checks. Builds removed from terrain, v22, readwatch.
+**[Manual search](docs/settings.md#the-manual) R137** `d79cf06`, CI 51912641122 passed. ONTests verified. Ask before releasing. Transcription review in `Desktop/ONManualCheck/Review.md` (171,506 searches passed). Keep `private/manual-text/review/` and follow its README. Older OCR scripts lose corrections.
+
+- [Terrain](docs/terrain-masking.md) 4K/60 in 24 flights. Hidden rehearsal `tmp/drift/reh.py`, four fix lists in `sets.json`. Quiet runs `hitch1219/hitch8tm3.py`, `table.py`. Rare invisible slow copy (Speed).
+- Memory 48 GB incl. swap, 30 idle, builds up to 20. Keep C: above 10 GB free. One setup build. Gate 3 CPU/4 GPU, `D:/F117A-Scratch-Files/gates/NAME/mem.txt`. Check `out.txt` for dead guards. Retry only proven exhaustion.
+- `D:/F117A-Scratch-Files/tmp/release1224/` has `one.ps1 NAME` and `inst.sh DIR TAG`. Builds removed from terrain, v22, readwatch.
 - Map radar arcs grow for about a second, one contact at a time. The bar lights immediately (`5046`, `8719`).
 - Owner list at `Desktop/F-117A fixes explained.md` (`D:/F117A-Scratch-Files/tmp/fixdoc/mk.py`).
-- Mission robots in `D:/F117A-Scratch-Files/tmp/diff/`: `fly.py` (whole mission), `troops.py` (SA-14), `strip.py` (secret airstrip). Another `ips` or start number gives another mission. Robot taps: 70 ms or more.
-Next free numbers: D195, R138. `F117_POKE` takes one clock; find the data segment of the flight first (`d192.py`). Tools: `D:/F117A-Scratch-Files/tmp/r131/`: `ring.sh NAME EL DIST CHUTE,GEAR,BAY` (the jet from all sides), `mshot.sh` (a picture from any place), `audit.py`, `sev.py`, `order.py` (the model search). `mshot.sh` replays with fixes off unless `FIXARGS` says otherwise.
+- Mission robots in `tmp/diff/`: `fly.py` (whole mission), `troops.py` (SA-14), `strip.py` (secret airstrip). Another `ips` or start number gives another mission. Robot taps: 70 ms or more.
+Next free numbers: D195, R138. `F117_POKE` takes one clock; find the data segment of the flight first (`d192.py`). Tools: `tmp/r131/`: `ring.sh NAME EL DIST CHUTE,GEAR,BAY` (the jet from all sides), `mshot.sh` (a picture from any place), `audit.py`, `sev.py`, `order.py` (the model search). `mshot.sh` replays with fixes off unless `FIXARGS` says otherwise.
 A log without a fix list means none. Before/after in replays: `--fix none` replays with the log's own fixes, `--replay-fixes cli` with all. Left alone: questions 7, 12, D171, D179, weapon ratings, Mainstay range. Fix plan: `docs/fix-plan.md`.
 Sound page: https://claude.ai/artifact/2ZSHxzfWZtAuooCU7LwH4o
 Each fix group: regenerate, build, staged checks, gate, docs, push, CI, ONTests. Traps: one hook per address; a fix inside a matched routine needs `fix_inside` (`tests/test_fix_guards.py`);
