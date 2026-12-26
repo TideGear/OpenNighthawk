@@ -1,20 +1,23 @@
 # Handoff
 
-## Current state, 25 December 2026, 22:49 (read first)
+## Current state, 25 December 2026, 23:11 (read first)
 
-**Limit this file to 10,000 characters** (`py tools/progress.py --title` warns). Replace this section, never stack another above it.
+**Limit 10,000 characters** (`py tools/progress.py --title`). Replace this section in place.
 
-Keep each [owner issue](docs/owner-issues.md) until the owner agrees to close it. **Phase 2 is complete** (`docs/p2v4-failures.tsv`); a fixture-only matched byte needs a reason in `docs/reference-reviewed.tsv`.
+Keep [owner issues](docs/owner-issues.md) until the owner approves closure. **Phase 2 is complete** (`docs/p2v4-failures.tsv`); a fixture-only matched byte needs a reason in `docs/reference-reviewed.tsv`.
 
-**Released:** `v2026.12.25` (`9bfdacc9`, terrain masking), 25 Dec 01:48: download, fresh install and update tested. 4K/120 never seen on a 120 Hz display ([plan](docs/r101-120-plan.md)).
+**Released** `v2026.12.25` (`9bfdacc9`, terrain masking). Download, install and update tested. [4K/120 plan](docs/r101-120-plan.md) awaits a 120 Hz display.
 
-**[Manual search](docs/settings.md#the-manual) (R137)** built and reviewed against all 184 scans. All 171,506 lookups passed. Rebuild from `private/manual-text/` with `tools/manual_text.py hw.txt final.json OUT.c` ([format](docs/architecture.md)). Keep the second pass in `review/repair.py` and its inputs. The older OCR scripts alone lose it. Review packet in `Desktop/ONManualCheck`. Ask before releasing.
+**[Manual search](docs/settings.md#the-manual) (R137)** is on master at `d79cf06`. CI 51912641122 passed. Ask before releasing. Open Settings > Manual and type a word, or Ctrl+F for numbers. Zoom follows the match until you pan.
+- Reviewed all 184 GOG/Steam scans. Text or order changed on 75 pages. The printed chaff keys conflict on PDF pages 83 and 175. Keep both. Tiny advert text on page 2 remains uncertain.
+- 57,350 words, 57,543 boxes. Passed 171,506 searches (1–3 words), 53 host/presentation tests, 12 integration cases and four state hashes. Updated `Desktop/ONTests/f117a.exe`. All 7 search screenshots matched.
+- Report and prompt in `Desktop/ONManualCheck/Review.md`. Use `private/manual-text/review/README.md` to rebuild from `../final.json`. Keep `repair.py` and inputs. Earlier OCR scripts lose the review.
 
-- **Terrain masking:** [docs/terrain-masking.md](docs/terrain-masking.md). 4K/60 holds in all 24 flights (25 Dec). Timing flights: rehearse hidden first (`tmp/drift/reh.py`); four old recordings need the fix sets in `tmp/drift/sets.json` to stay in the air; `hitch1219/hitch8tm3.py` waits for a quiet PC and repeats disturbed flights, `table.py` evaluates. Open: a rare slow picture copy, never visible (same page, Speed).
-- **Memory (24 Dec):** 48 GB with the page file, 30 in use at idle; another session's builds take up to 20. A guard run with "1,901d0" or "-1 checksums" died, it did not differ: read its `out.txt`. The gate runs at most 3 CPU and 4 GPU copies at once, writes to `D:/F117A-Scratch-Files/gates/NAME`, logs `mem.txt`, repeats a group only when memory was provably full. Keep C: above 10 GB free; never two setup builds at once.
-- **Release tests** in `D:/F117A-Scratch-Files/tmp/release1224/`: `one.ps1 NAME` installs, `inst.sh DIR TAG` checks. Worktrees `terrain`, `v22`, `readwatch`: builds deleted.
-- **Radar arcs on the map:** one contact at a time; the bar lights at once, the arc grows in about a second (`5046`, `8719`).
-- The owner's own list: `Desktop/F-117A fixes explained.md` (`D:/F117A-Scratch-Files/tmp/fixdoc/mk.py`).
+- [Terrain masking](docs/terrain-masking.md) held 4K/60 in all 24 flights. Rehearse hidden with `tmp/drift/reh.py`. Four recordings need `tmp/drift/sets.json`. `hitch1219/hitch8tm3.py` waits for quiet and repeats disturbed flights. `table.py` evaluates. Rare slow picture copy remains invisible (Speed).
+- **Memory** (24 Dec) 48 GB including swap, 30 idle. Other builds use up to 20. Check `out.txt` for a dead guard on "1,901d0" or "-1 checksums". The gate caps copies at 3 CPU and 4 GPU, logs `mem.txt` in `D:/F117A-Scratch-Files/gates/NAME`, retries only proven exhaustion. Keep C: above 10 GB free. One setup build at a time.
+- Release tests in `D:/F117A-Scratch-Files/tmp/release1224/`. `one.ps1 NAME` installs, `inst.sh DIR TAG` checks. Builds removed from terrain, v22, readwatch.
+- Map radar arcs grow for about a second, one contact at a time. The bar lights immediately (`5046`, `8719`).
+- Owner list at `Desktop/F-117A fixes explained.md` (`D:/F117A-Scratch-Files/tmp/fixdoc/mk.py`).
 - Mission robots in `D:/F117A-Scratch-Files/tmp/diff/`: `fly.py` (whole mission), `troops.py` (SA-14), `strip.py` (secret airstrip). Another `ips` or start number gives another mission. Robot taps: 70 ms or more.
 Next free numbers: D195, R138. `F117_POKE` takes one clock; find the data segment of the flight first (`d192.py`). Tools: `D:/F117A-Scratch-Files/tmp/r131/`: `ring.sh NAME EL DIST CHUTE,GEAR,BAY` (the jet from all sides), `mshot.sh` (a picture from any place), `audit.py`, `sev.py`, `order.py` (the model search). `mshot.sh` replays with fixes off unless `FIXARGS` says otherwise.
 A log without a fix list means none. Before/after in replays: `--fix none` replays with the log's own fixes, `--replay-fixes cli` with all. Left alone: questions 7, 12, D171, D179, weapon ratings, Mainstay range. Fix plan: `docs/fix-plan.md`.
