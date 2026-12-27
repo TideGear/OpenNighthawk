@@ -30,6 +30,19 @@ free space while it builds, and about 5 to 15 minutes.
    better and costs frame rate). Everything can be changed later in the game with the `
    key.
 
+## Installing from a launcher
+
+- **RecompLauncher** shows the tool licences and your game folder in its own Easy Setup, then runs the same
+  setup without further questions.
+- **Quiver Launcher** asks for your game folder. When the build starts, setup shows the licences in a window of
+  its own; choose Yes to build. No, or no answer within half an hour, stops with nothing downloaded.
+- **Decomp Buddy** downloads and unpacks the setup ZIP. Open the game's folder from there, double-click `setup.cmd`
+  and answer the questions above; the game goes into the install folder you choose. When setup is done, Play in
+  Decomp Buddy starts the game. After an update there, Play opens the new version's setup first.
+
+An install made by RecompLauncher or Quiver Launcher takes the defaults, keeps the game in the launcher's own
+folder and adds no shortcuts; its setup logs are in the `logs` folder there.
+
 ## The library
 
 Setup copies everything OpenNighthawk takes from your own files into one folder, `library` in the

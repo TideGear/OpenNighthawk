@@ -5,6 +5,9 @@
 *.bat text eol=crlf
 *.cmd text eol=crlf
 
+# git archive writes the commit's time and id into it (tools/play.ps1 compares versions).
+tools/source-version.txt export-subst
+
 # Unified patches require a space on blank context lines.
 *.patch whitespace=-blank-at-eol
 

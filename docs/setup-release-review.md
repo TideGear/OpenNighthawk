@@ -76,6 +76,19 @@ PowerShell 5.1 (accept, refuse, full `setup.ps1` refusal creating no work folder
 the interactive `YES` prompt itself was not exercised in a console and PowerShell 7
 was not available on this PC for this change.
 
+Launcher installs (27 December): Quiver Launcher runs `prepare.cmd` from `recomplauncher.json` but does not read
+the step's `options`, so it never passes `-AcceptLicences`, and setup used to stop there. Setup now shows the same
+terms in a Yes/No window (No is the default button; half an hour without an answer stops). RecompLauncher still
+passes the player's agreement and sees no window.
+
+Decomp Buddy (27 December) unpacks the ZIP and leaves `setup.cmd` to the player. Its Play button starts only an
+`.exe` or `.bat` from that folder, and it cannot start a `.bat` when the folder's name has a space, which its
+names have. The ZIP stays source only, so after installing from such a folder (`decomp-buddy.json` in it) setup
+compiles a 5 KB starter there, `OpenNighthawk.exe`, with the C# compiler of Windows' own .NET Framework
+(`tools/launcher-starter.ps1`). It runs `tools/play.ps1`: the installed game if it is the same version or newer,
+else this version's setup in its own window. `tools/source-version.txt` holds the commit's time and id for that
+comparison; `git archive` fills it in and `tools/package-source.py` refuses a package without it.
+
 Reviewed in full: `setup.cmd`, `build.cmd`, `tools/setup.ps1`,
 `tools/setup-python.ps1`, `tools/setup-sources.ps1`,
 `tools/setup-build-tools.ps1`, `tools/setup-visual-studio.ps1`,

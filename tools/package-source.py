@@ -7,6 +7,7 @@ import argparse
 import hashlib
 import json
 import pathlib
+import re
 import stat
 import subprocess
 import tempfile
@@ -23,6 +24,7 @@ REQUIRED_SOURCE_FILES = {
     'README.md', 'LICENSE', 'CMakeLists.txt', 'setup.cmd', 'tools/verify_install.py', 'recompiler/recomp.py',
     'prepare.cmd', 'tools/setup.ps1', 'tools/setup-wizard.ps1', 'tools/setup-mac.ps1', 'tools/mac_sounds.py',
     'tools/uninstall.ps1', 'tools/uninstall.cmd', 'tools/setup-library.ps1', 'tools/library.ps1', 'tools/library.cmd',
+    'tools/play.ps1', 'tools/launcher-starter.ps1', 'tools/source-version.txt',
 }
 
 
@@ -45,6 +47,8 @@ def check_archive(path):
         missing = REQUIRED_SOURCE_FILES - set(names)
         if missing:
             raise ValueError(f'Missing source files: {sorted(missing)}')
+        if not re.fullmatch(rb'\d+ [0-9a-f]{40}\s*', archive.read('tools/source-version.txt')):
+            raise ValueError('tools/source-version.txt holds no commit time and id (git archive with export-subst writes them)')
         require_launcher_manifest(archive)
         return len(names)
 

@@ -60,7 +60,7 @@ LIMITS = {
 def judge_86box_pictures(text, expected_text, min_total):
     """compare_intro.py's report against the reviewed list of expected misses: (ok, summary, stale).
     Every picture that is not exact must be on the list with its current hash (close, or unmatched when
-    its line says why), none may have no candidate or be out of order, and the counts must add up (a
+    its line says why; a picture with two known versions has a line for each), none may have no candidate or be out of order, and the counts must add up (a
     picture the report does not name cannot slip through)."""
     m = re.search(r"graphics pictures (\d+): exact (\d+), close (\d+), unmatched (\d+); backwards matches (\d+)", text)
     if not m:
@@ -70,9 +70,9 @@ def judge_86box_pictures(text, expected_text, min_total):
     for line in expected_text.splitlines():
         if line.strip() and not line.startswith("#"):
             name, digest = line.split()[:2]
-            expected[name] = digest
+            expected.setdefault(name, set()).add(digest)
     seen = dict(re.findall(r"^\s+(p\d+\.png) (?:close|unmatched) .*?hash (\w+)", text, re.M))
-    unlisted = sorted(n for n, h in seen.items() if expected.get(n) != h)
+    unlisted = sorted(n for n, h in seen.items() if h not in expected.get(n, ()))
     stale = sorted(n for n in expected if n not in seen)
     ok = (total >= min_total and back == 0 and not unlisted and "no candidate" not in text
           and len(seen) == close + unmatched and exact + close + unmatched == total)

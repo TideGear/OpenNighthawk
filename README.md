@@ -19,7 +19,8 @@ You need 64-bit Windows 10 or 11, an internet connection and about 2 GB of free 
 
 1. Install F-117A from Steam or GOG.
 2. Install OpenNighthawk in one of two ways:
-   - **RecompLauncher:** [get it there](https://recomplauncher.com/game/opennighthawk) and choose your game folder (the one with `VGAME.EXE`).
+   - **From a launcher:** [get it on RecompLauncher](https://recomplauncher.com/game/opennighthawk) and choose your game folder (the one with `VGAME.EXE`).
+     [Quiver Launcher](https://github.com/QuiverLauncher/quiver-launcher) and [Decomp Buddy](https://github.com/TanookiStudios/decomp-buddy) list it too.
    - **By hand:** download the ZIP from [Releases](https://github.com/TideGear/OpenNighthawk/releases/latest),
      extract it and double-click `setup.cmd`. It finds your game and asks a few questions; after the licence question, Enter takes the usual answer.
 3. Wait 5 to 15 minutes. The game is built on your PC from your own files. Your Steam or GOG folder is never changed.

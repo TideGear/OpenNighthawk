@@ -44,3 +44,27 @@ function Confirm-F117Licences {
         Write-Host '  Please type yes or no.' -ForegroundColor Magenta
     }
 }
+
+# The same question in a window of its own, for a launcher that runs prepare.cmd without passing the player's agreement on: Quiver Launcher
+# reads recomplauncher.json but not its options, where RecompLauncher shows the licences. No console there can take an answer. The window
+# waits half an hour (Quiver ends a step that prints nothing for an hour) and No is its default button, so a stray Enter agrees to nothing.
+function Confirm-F117LicencesInWindow {
+    [CmdletBinding()]
+    param([string]$Compiler = 'Zig',[string]$Folder)
+    $ErrorActionPreference = 'Stop'
+    if (-not [Environment]::UserInteractive) { throw 'Setup needs your agreement to the build-tool licences. Rerun with -AcceptLicences to agree without being asked.' }
+    $tools = 'Python (PSF licence), CMake (BSD-3), Ninja (Apache-2.0), SDL (zlib), Munt (LGPL-2.1), '
+    if ($Compiler -eq 'Zig') { $tools += 'Zig (MIT) ' }
+    $text = @(
+        'OpenNighthawk is built on this PC from your own copy of F-117A. Setup downloads these free tools from their publishers, checks each one, builds with them, and then deletes them:'
+        ($tools + 'and the DirectX Shader Compiler (LLVM, MIT and Microsoft terms).')
+        'Only if you import the Mac version''s sounds: The Unarchiver''s unar (LGPL-2.1).'
+        'Microsoft''s terms for the shader compiler: Windows only, it may send usage data to Microsoft, no redistribution.'
+        ('Full licence texts: ' + (Join-Path $Folder 'docs\provenance.md') + ', and each publisher''s download.')
+        'Do you accept these licences and want to start the build?') -join "`n`n"
+    # 4 Yes/No, 32 question mark, 256 the second button is the default, 4096 above other windows, 65536 brought to the front
+    $answer = (New-Object -ComObject WScript.Shell).Popup($text, 1800, 'OpenNighthawk setup', (4 + 32 + 256 + 4096 + 65536))
+    if ($answer -eq 6) { return }
+    if ($answer -eq 7) { throw 'You did not accept the build-tool licences, so nothing was downloaded or built. Run setup again to be asked again.' }
+    throw 'The question about the build-tool licences was not answered within half an hour, so nothing was downloaded or built. Run setup again to be asked again.'
+}
