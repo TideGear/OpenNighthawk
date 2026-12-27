@@ -12,7 +12,7 @@
 #include "pdfoutline.h"
 
 typedef enum { MANUAL_UP, MANUAL_DOWN, MANUAL_LEFT, MANUAL_RIGHT, MANUAL_ENTER, MANUAL_ESC, MANUAL_BACKSPACE, MANUAL_PAGEUP, MANUAL_PAGEDOWN,
-    MANUAL_HOME, MANUAL_END, MANUAL_ZOOM_IN, MANUAL_ZOOM_OUT, MANUAL_FIND, MANUAL_NEXT, MANUAL_PREVIOUS, MANUAL_DIGIT0 } manual_key;   /* MANUAL_DIGIT0 + 0 to 9 */
+    MANUAL_HOME, MANUAL_END, MANUAL_ZOOM_IN, MANUAL_ZOOM_OUT, MANUAL_FIND, MANUAL_NEXT, MANUAL_PREVIOUS, MANUAL_NOTE, MANUAL_DIGIT0 } manual_key;   /* MANUAL_DIGIT0 + 0 to 9 */
 
 #define MANUAL_QUERY 48
 
@@ -24,6 +24,7 @@ typedef struct {
     const pdfoutline_entry *entries;    /* the table of contents, borrowed; none when count is 0 */
     int count;
     int contents, cursor, top;          /* the contents list is up; its marked line and its first line */
+    int note;                           /* the errata note for this page is up */
     int typed;                          /* the page number being typed, or -1 */
     double wheel;                       /* parts of a wheel notch (a touchpad sends many) not yet used */
     const manualtext *text;             /* the words on the pages, borrowed; NULL: not known for this file */
@@ -54,8 +55,10 @@ int manual_marks(const manual_state *s, int *first);
 void manual_wheel(manual_state *s, double notches, int zoom);
 /* The page dragged by dx, dy window pixels. */
 void manual_drag(manual_state *s, double dx, double dy);
-/* The mouse over the contents list, in text-layer coordinates; a click opens that page. */
-void manual_point(manual_state *s, int x, int y, int click);
+/* The mouse over the contents list or footer note cue, in text-layer coordinates; a click acts on it and returns 1 when taken. */
+int manual_point(manual_state *s, int x, int y, int click);
+/* The errata note for the page now shown (known game manual only), or NULL when the page has none. */
+const char *manual_note(const manual_state *s);
 /* Where the page goes in a view of vw*vh window pixels, for a page of w*h points: its top left corner relative to the view's and
  * its size, all in window pixels (outside the view when zoomed). */
 void manual_place(manual_state *s, double vw, double vh, double w, double h, double *x, double *y, double *pw, double *ph);

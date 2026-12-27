@@ -120,6 +120,7 @@ inside the game. The game is paused while it is open, and the page is drawn agai
 | Enter | click a line | A | the table of contents; Enter or a click goes to that chapter |
 | a number, then Enter | | | go to that page of the file (the number printed on the page is 2 lower) |
 | a letter, or Ctrl+F | | | search, see below |
+| F1 | click `F1: note` | R3 | open or close the [errata note](manual-errata.md) on pages where the manual differs from the game |
 | Home, End | | | first, last page |
 | Esc | | B | back |
 

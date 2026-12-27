@@ -1927,13 +1927,26 @@ static int settings_root_steps(int row)
     return settings_steps_to_row(&state,row);
 }
 
+static SDL_Scancode padkey_from_name(const char *name)
+{
+    if (!strncmp(name, "Scan", 4) && name[4]) {
+        char *end;
+        const long id = strtol(name + 4, &end, 10);
+        if (!*end && id > 0 && id < SDL_SCANCODE_COUNT && *SDL_GetScancodeName((SDL_Scancode)id)) return (SDL_Scancode)id;
+    }
+    return SDL_GetScancodeFromName(name);
+}
+
 /* The controller-key list as f117a.ini holds it ("2:G,3:Left Shift"), written from the table; NULL clears the key. */
 static void padkeys_save(const char *settings_path)
 {
     char list[PAD_KEYS_MAX * (CONTROLS_KEYNAME + 6)] = "";
     for (int j = 0; j < g_npadkeys; j++) {
         const size_t used = strlen(list);
-        snprintf(list + used, sizeof list - used, "%s%d:%s", used ? "," : "", g_padkeys[j].button, SDL_GetScancodeName(g_padkeys[j].key));
+        const char *kname = SDL_GetScancodeName(g_padkeys[j].key);
+        char coded[24];
+        if (strpbrk(kname, ",;:")) { snprintf(coded, sizeof coded, "Scan%d", g_padkeys[j].key); kname = coded; }
+        snprintf(list + used, sizeof list - used, "%s%d:%s", used ? "," : "", g_padkeys[j].button, kname);
     }
     char *text = config_read_file(settings_path);
     char *out = config_set(text ? text : "", "pad-keys", list[0] ? list : NULL);
@@ -3283,11 +3296,13 @@ _Static_assert(COUCH_BTN_SOUTH == (int)SDL_GAMEPAD_BUTTON_SOUTH && COUCH_BTN_EAS
                COUCH_BTN_DPAD_UP == (int)SDL_GAMEPAD_BUTTON_DPAD_UP && COUCH_BTN_DPAD_DOWN == (int)SDL_GAMEPAD_BUTTON_DPAD_DOWN &&
                COUCH_BTN_WEST == (int)SDL_GAMEPAD_BUTTON_WEST && COUCH_BTN_NORTH == (int)SDL_GAMEPAD_BUTTON_NORTH &&
                COUCH_BTN_LEFT_SHOULDER == (int)SDL_GAMEPAD_BUTTON_LEFT_SHOULDER && COUCH_BTN_RIGHT_SHOULDER == (int)SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER &&
+               COUCH_BTN_RIGHT_STICK == (int)SDL_GAMEPAD_BUTTON_RIGHT_STICK &&
                COUCH_BTN_DPAD_LEFT == (int)SDL_GAMEPAD_BUTTON_DPAD_LEFT && COUCH_BTN_DPAD_RIGHT == (int)SDL_GAMEPAD_BUTTON_DPAD_RIGHT,
                "couch.h button numbers are SDL's");
 _Static_assert(COUCH_SC_RETURN == (int)SDL_SCANCODE_RETURN && COUCH_SC_ESCAPE == (int)SDL_SCANCODE_ESCAPE && COUCH_SC_GRAVE == (int)SDL_SCANCODE_GRAVE &&
                COUCH_SC_UP == (int)SDL_SCANCODE_UP && COUCH_SC_DOWN == (int)SDL_SCANCODE_DOWN && COUCH_SC_LEFT == (int)SDL_SCANCODE_LEFT &&
-               COUCH_SC_MINUS == (int)SDL_SCANCODE_MINUS && COUCH_SC_EQUALS == (int)SDL_SCANCODE_EQUALS && COUCH_SC_PAGEUP == (int)SDL_SCANCODE_PAGEUP &&
+               COUCH_SC_MINUS == (int)SDL_SCANCODE_MINUS && COUCH_SC_EQUALS == (int)SDL_SCANCODE_EQUALS && COUCH_SC_F1 == (int)SDL_SCANCODE_F1 &&
+               COUCH_SC_PAGEUP == (int)SDL_SCANCODE_PAGEUP &&
                COUCH_SC_PAGEDOWN == (int)SDL_SCANCODE_PAGEDOWN && COUCH_SC_RIGHT == (int)SDL_SCANCODE_RIGHT, "couch.h key numbers are SDL's");
 
 /* A key press and release for the app's own keyboard handling (the menu), as if typed. */
@@ -3706,7 +3721,7 @@ int main(int argc, char **argv)
                 if (k < 0) { fprintf(stderr, "--pad-keys takes button:key pairs, e.g. 2:G,3:Left Shift (SDL key names)\n"); return 2; }
                 g_npadkeys = 0;
                 for (int j = 0; j < k; j++) {
-                    const SDL_Scancode sc = SDL_GetScancodeFromName(names[j]);
+                    const SDL_Scancode sc = padkey_from_name(names[j]);
                     if (sc == SDL_SCANCODE_UNKNOWN) { fprintf(stderr, "--pad-keys: no key named %s\n", names[j]); return 2; }
                     g_padkeys[g_npadkeys].button = btn[j]; g_padkeys[g_npadkeys].key = sc; g_padkeys[g_npadkeys].held = 0; g_npadkeys++;
                 }

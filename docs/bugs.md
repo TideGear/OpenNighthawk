@@ -9,7 +9,7 @@ recompiled code is the original's machine code translated instruction for
 instruction, so it does what the original did, defects included. That is
 what 1:1 parity means. Fixes are switchable patches layered on top (see
 [How a fix attaches](#how-a-fix-attaches)). The app's normal play enables all
-114 fixes (116 registered including the `QUIZ` and `TERRAIN` options, Q11, D6, D8 and D189 retired), including the D1REAL timing and D1PROX
+117 fixes (119 registered including the `QUIZ` and `TERRAIN` options, Q11, D6, D8 and D189 retired), including the D1REAL timing and D1PROX
 balance choices (owner's decision, 17 October 2026). In the app,
 `--fixes original` turns them all off and `--fixes recommended` restores the
 set; `--fix none` clears it and a following `--fix ID` selects a subset;
@@ -166,6 +166,9 @@ in the entry. Smaller findings that never got a number are in the plan's [Left a
 | [D192](#d192-the-radar-of-a-destroyed-tower-stays-in-the-air) | Confirmed (staged) | VGAME | Libya and Persian Gulf: destroy a control tower and its radar panel goes on turning in the empty air; a destroyed aircraft carrier leaves its bridge and radar behind | `--fix D192` |
 | [D193](#d193-some-models-paint-a-far-part-over-a-near-one) | Confirmed | theatre .3DX files | From some directions a control tower or another model is painted with a far part over a near one. Original and Enhanced only | left alone |
 | [D194](#d194-wrecks-are-painted-as-if-they-lay-flat) | Confirmed | theatre .WLD files | An aircraft behind a destroyed building or ship is painted over the wreck. Original and Enhanced only | left alone |
+| [D195](#d195-a-fuel-leak-lights-the-fire-warning-lamp-instead-of-fuel) | Confirmed (staged) | VGAME | A fuel leak lights the cockpit's FIRE lamp, while the painted FUEL lamp next to it can never light | `--fix D195` |
+| [D196](#d196-three-weapon-names-are-misspelled-in-part-of-the-game) | Confirmed | START, VGAME, END | START and END print "AGM-650 Maverick", while VGAME prints "AGM-86A Harpoon" and "Mk 122 Fireeye" | `--fix D196` |
+| [D197](#d197-fourteen-towns-are-misspelled-on-the-maps) | Confirmed | START + .WLD | Fourteen towns are misspelled on the maps, in the orders and in the debriefing, such as Stupsk for Slupsk and Pnom Penh for Phnom Penh | `--fix D197` |
 | [SA-14](#sa-14-infantry-missiles-never-fire) | Confirmed (staged) | VGAME | Enemy troops never fire their SA-14 missiles at you: nothing calls the finished routine | `--fix SA14` |
 | [Q7](#q7-zoomed-view-distance-uses-the-view-limit) | Confirmed (staged) | VGAME | Zoomed views use the frustum limit instead of object distance for detail and far clipping | `--fix Q7` |
 | [Q11](#q11-retired-far-model-positions-wrap-into-the-nearby-scene) | Retired (1 Nov 2026) | VGAME | Model range checks keep the low word of 32-bit offsets. Our fix used a wrong constant and hid every other aircraft and missile. Only the parachute shows the fault, and D162 will repair that | left alone |
@@ -1627,6 +1630,36 @@ still unchecked. The second compares every one with the [Mac code](gameplay-audi
 - **Doubt.** None about the order. Whether the makers left the bit out on purpose, to save time, is not known.
 - **Disposition.** Closed: left as it is (owner's rule of 24 December 2026). Original and Enhanced keep the original's drawing. Remastered draws by true distance: the wreck hides what is behind it.
 
+### D195. A fuel leak lights the FIRE warning lamp instead of FUEL
+
+- **What happens.** When enemy fire holes the fuel tank (bit `20h` of `[0x3664]`, deducted every frame at VGAME `0x2530`), the cockpit's **FIRE** lamp lights up instead of **FUEL**, and the painted **FUEL** lamp beside it can never light at all.
+- **Evidence.** The cockpit panel `256PIT.PIC` paints a 3x3 warning grid (`MW`, `ENG`, `FC`; `JAM`, `FIRE`, `FUEL`; `BD`, `AV`, plus a blank ninth cell), and VGAME's element table at `DS:4708` defines all nine `18 x 8` rectangles — including element 9 at `(24, 127)` for `FIRE` and element 10 at `(44, 127)` for `FUEL`. In the lamp table at `DS:3F30`, lamp `0Fh` (`DS:3F8A`, driven by bit `20h` in `0x83E9`) names element 9 instead of element 10, leaving element 10 unreferenced. Confirmed in two staged hidden flights (`H5`, `H6`).
+- **The eighth damage roll is left alone.** `0x761A` picks `rnd(8)` (`0..7`), and `DS:3F30` has an eighth entry (`11h`) pointing at the blank ninth cell (element 13, `44, 137`), while `0x83E9` loops only `0..6` and no flight routine tests bit `80h`. The manual (PDF 53) attributes `FIRE` to fire-control damage, an eighth system that was never finished. Inventing an effect for bit `80h` or changing `rnd(8)` to `rnd(7)` would alter gameplay odds and random-number streams, so bit `80h` stays inert.
+- **Doubt.** None for the `FUEL` lamp: its exact `18 x 8` rectangle is already in `DS:4708` (`4780h`) and bit `20h` is the fuel leak.
+- **Fix.** `--fix D195`, on by default (owner, 26 December 2026): as VGAME starts (`0x0027`), word `DS:3F8A` is changed from `9` to `10` if it holds `9`.
+
+### D196. Three weapon names are misspelled in part of the game
+
+- **What happens.** START (`DS:A48E`) and END (`DS:123A`) call the infrared Maverick **"AGM-650 MAVERICK"** / **"AGM-650 Maverick"**, while VGAME (`DS:3712`) rightly calls it **"AGM-65D"** (`D` misread as `0`; the manual's screenshot on PDF 36 and HUD drawing on PDF 43 repeat START's `"AGM-650"`). Conversely, VGAME calls the Harpoon **"AGM-86A"** (`DS:36F8`; `AGM-86` is the Boeing air-launched cruise missile) and the incendiary bomb **"Fireeye"** (`DS:37D2`), whereas START, END and the manual's weapon tables (PDF 139–141, 151, 155) rightly print **"AGM-84A"** and **"MK 122 FIREYE"** / **"MK 122 Fireye"**.
+- **Doubt.** None: the game's own three executables contradict each other on all three names, and the military designations are AGM-65D, AGM-84A and Mk 122 Fireye.
+- **Fix.** `--fix D196`, on by default (owner, 26 December 2026): corrected in memory inside each program's existing fixed-width or equal-length string slot as the program starts (VGAME `0x002D`, START `0x0013`, END `0x0010`), shifting no offsets.
+- **Not changed: the minelets.** START and END have "ISCB-1", VGAME "ISC B-1", and the manual prints both (PDF 36; PDF 139 and 154). No outside source was found that settles which is right, and START and END have no room for the longer one.
+
+### D197. Fourteen towns are misspelled on the maps
+
+- **What happens.** The names in the theatres' `.WLD` files have plain slips, seen on the briefing map, in the orders, in flight and in the debriefing.
+
+  | Map | As shipped | Corrected |
+  |---|---|---|
+  | Central Europe | Stupsk, Grossenhaim, Konmarno, Neuberg, Poznam, Kaiserlautern, Bruno | Slupsk, Grossenhain, Komarno, Neuburg, Poznan, Kaiserslautern, Brno |
+  | North Cape | Kildenstroy, Sodanklya, Alakurtii | Kildinstroy, Sodankyla, Alakurtti |
+  | Persian Gulf | Bandar Khomenyi, Oaysumah | Bandar Khomeini, Qaysumah |
+  | Cuba | Cunapua | Cunagua |
+  | Vietnam | Pnom Penh | Phnom Penh |
+- **Evidence.** Each town was compared with the place it marks: their places on the maps lie 18 to 102 km from the real towns, about the error of the maps themselves (cities whose names are right are up to 112 km off). The manual spells Kaiserslautern, Brno, Cunagua and Phnom Penh (PDF 128) correctly, and shares nine of the slips.
+- **Doubt.** None for these. Older or other spellings of real names are not slips and stay: Strassburg, Udorn, Tadmur, Halab, Ruweiss, Huffuf, Nahodka and others. Wittenburg stays too: a town of that name exists in Mecklenburg, and the place on the map is nearer to it than to Wittenberg.
+- **Fix.** `--fix D197`, on by default (owner, 26 December 2026: "The one that seems worth fixing maybe is 6?"). START reads all the names of a map at once (`54BB`) and hands them to the flight and the debriefing, so they are corrected there, at `7D71`, the next routine it calls. Three names change length, so the names after them move up or down and the table of their addresses (`DC70`) is made again. No map comes near the end of its space. The files on disk are not changed.
+
 ### SA-14. Infantry missiles never fire
 
 - **What happens.** VGAME `5737` launches a shoulder-fired SA-14 at you over enemy troops, at most one try every 16 seconds. Nothing calls it, in this or
@@ -1778,6 +1811,9 @@ Staged checks: `tests/check_wave3.c`, group second_read, off and on in both engi
 | D190 | STFLT.3DX, 12 bytes at 45131 and 45140 | "If the parachute is out" before the cable | Twelve angles, parachute in and out: the bar is gone when it is stowed and unchanged when it is out |
 | D191 | STFLT.3DX, 8 bytes at 38770, 38778, 44116 and 44124 | Words 1 and 5 of the table of faces trade places | Remastered: 144 views (24 angles, six heights and distances; gear up, half down and down; bay open and shut): the right wing now matches the left. Enhanced, the game's own drawing: eight angles from 8 to 60 degrees above, gear up and down, the same |
 | D192 | VGAME `E2B6` | Does this object stand on a destroyed one? Then it is not placed | Group wrecks (5,616 runs of the whole scene walk `04E6`: three map levels, 13 positions, the object below whole, destroyed, hit but unchanged, or destroyed in another map square or level; first record, the 30th, and the 31st of [D34](#d34-the-destroyed-object-table-has-no-end)): no failure. Libya: the tower beside the takeoff of 24 December destroyed; only the radar is gone, the jet flying over the wreck and the one parked at it stay. Persian Gulf: a tower and the carrier. Each in Enhanced and Remastered |
+| D195 | VGAME, word `3F8A`, set at `0x0027` | Lamp `0Fh` names element 10 (FUEL) instead of 9 (FIRE) | `check_wave1`, group numbers: only that word changes. The running program, hit until the tank leaked: FIRE lit without the fix, FUEL with it, and every other lamp the same |
+| D196 | VGAME `36F8`, `37D2`; START `A48E`; END `123A` | Six bytes in four names, each as its program starts | `check_wave1` numbers and `check_wave3` spelling: only those bytes change. Read from the running programs in one flight without the fix and one with it, from the armoury to the debriefing: all three programs now have the same names |
+| D197 | START `7D71` | The names of the map just read, and the table of their addresses | `check_wave3` towns: the nine maps' own names, indexed by the game's own loop: only the fourteen change, every other name keeps its number, nothing after them is written, and the game's loop makes the same table from the corrected names; also with no room to spare. Six flights (Central Europe, North Cape and Vietnam, with and without the fix): every name on the map read in START, VGAME and END, right in all three; the orders in flight show Komarno and Brno |
 
 ### D36. Later MT-32s play no engine sound (reported)
 

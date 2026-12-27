@@ -275,20 +275,21 @@ static void neutrals(void)
     }
 }
 
-/* D175 to D177: the corrected words and nothing else, read from the start of each program. */
+/* D175 to D177, D195 and D196: the corrected words and nothing else, read from the start of each program. */
 static void numbers(void)
 {
     static const struct { const char *id; uint16_t at, was, now; } W[]={
         {"D175",0x35E0,0,0xFFFF},{"D175",0x365E,0,0xFFFF},{"D176",0x33B4,4,1},{"D177",0x3408,125,150},{"D177",0x2F0E,250,290},{"D177",0x2F10,5,6},
-        {"D177",0x2F2E,1,0},{"D177",0x2F58,0,1},{"D177R",0x31EC,0,5},{"D177R",0x318C,0xFFFF,19} };
+        {"D177",0x2F2E,1,0},{"D177",0x2F58,0,1},{"D177R",0x31EC,0,5},{"D177R",0x318C,0xFFFF,19},
+        {"D195",0x3F8A,9,10},{"D196",0x36FC,0x3638,0x3438},{"D196",0x37D6,0x7965,0x6579},{"D196",0x37D8,0x0065,0x0000} };
     static const struct { uint16_t at, was, now; } S[]={ {0x1B1C,150,150},{0x1622,290,290},{0x1624,6,6},{0x1642,1,0},{0x166C,0,1} };
-    static const char *ids[]={"D175","D176","D177","D177R"};
-    static uint16_t before[0x500];
-    for(int i=0;i<4;i++) BOTH(ids[i],vgame) {
-        for(int k=0;k<0x500;k++) before[k]=get((uint16_t)(0x2E00+2*k));
-        for(int k=0;k<10;k++) { CHECK(get(W[k].at)==W[k].was); if(on&&!strcmp(ids[i],W[k].id)) before[(W[k].at-0x2E00)/2]=W[k].now; }
+    static const char *ids[]={"D175","D176","D177","D177R","D195","D196"};
+    static uint16_t before[0x900];
+    for(int i=0;i<6;i++) BOTH(ids[i],vgame) {
+        for(int k=0;k<0x900;k++) before[k]=get((uint16_t)(0x2E00+2*k));
+        for(int k=0;k<14;k++) { CHECK(get(W[k].at)==W[k].was); if(on&&!strcmp(ids[i],W[k].id)) before[(W[k].at-0x2E00)/2]=W[k].now; }
         CHECK(reach(0x0010,0x0041,0x0041,-4)==0x0041);                     /* from the routine's entry, as the game does */
-        for(int k=0;k<0x500;k++) CHECK(get((uint16_t)(0x2E00+2*k))==before[k]);
+        for(int k=0;k<0x900;k++) CHECK(get((uint16_t)(0x2E00+2*k))==before[k]);
         same();
     }
     BOTH("D177",start) {
@@ -296,6 +297,15 @@ static void numbers(void)
         for(int k=0;k<5;k++) { CHECK(get(S[k].at)==S[k].was); if(on) before[(S[k].at-0x1500)/2]=S[k].now; }
         CHECK(reach(0x0010,0x7312,0x7312,-1)==0x7312);
         for(int k=0;k<0x500;k++) CHECK(get((uint16_t)(0x1500+2*k))==before[k]);
+        same();
+    }
+    BOTH("D196",start) {
+        for(int k=0;k<0x100;k++) before[k]=get((uint16_t)(0xA400+2*k));
+        CHECK(get(0xA494)==0x2030);
+        if(on) before[(0xA494-0xA400)/2]=0x2044;
+        put(0xCBD8,0); put(0xCBDA,ds); put(0,0);
+        CHECK(reach(0x0013,0x0020,0x0020,0)==0x0020);
+        for(int k=0;k<0x100;k++) CHECK(get((uint16_t)(0xA400+2*k))==before[k]);
         same();
     }
 }

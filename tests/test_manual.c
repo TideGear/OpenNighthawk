@@ -586,6 +586,71 @@ static void test_render(void)
     free(all);
 }
 
+static void test_notes(void)
+{
+    enum { GUARD = 64 * MANUAL_W };
+    uint32_t *all = (uint32_t *)malloc((MANUAL_W * MANUAL_H + 2 * GUARD) * sizeof *all);
+    if (!all) return;
+    uint32_t *layer = all + GUARD;
+    manual_state s;
+    manualtext t;
+    make_corrections();
+    CHECK(manualtext_build(BEHIND, BEHIND_START, 3, raw, raw_n, &t));
+    memset(&s, 0, sizeof s);
+    manual_opened(&s);
+
+    /* unknown PDFs and other page counts never show game errata */
+    manual_loaded(&s, 184, TOC, 6, NULL);
+    s.page = 23;
+    CHECK(!manual_note(&s));
+    manual_press(&s, MANUAL_NOTE, 0);
+    CHECK(!s.note);
+    manual_loaded(&s, 3, TOC, 3, &t);
+    CHECK(!manual_note(&s));
+
+    /* the 184-page game manual: F1 and the footer cue open and close the note; Esc and turning pages close it */
+    manual_loaded(&s, 184, TOC, 6, &t);
+    s.page = 0;
+    CHECK(!manual_note(&s));
+    manual_press(&s, MANUAL_NOTE, 0);
+    CHECK(!s.note);
+    s.page = 23;                                                        /* PDF 24: Gear is 6, not 8 */
+    CHECK(manual_note(&s) && strstr(manual_note(&s), "6") != NULL);
+    manual_press(&s, MANUAL_NOTE, 0);
+    CHECK(s.note);
+    CHECK(manual_press(&s, MANUAL_ESC, 0) == 0 && !s.note);             /* closes the note, not the manual */
+    CHECK(manual_point(&s, 290, MANUAL_BOTTOM + 8, 1) == 1 && s.note);  /* clicking F1: note in the footer opens it */
+    CHECK(manual_point(&s, 100, 100, 1) == 1 && !s.note);               /* clicking anywhere dismisses it */
+    manual_press(&s, MANUAL_NOTE, 0);
+    CHECK(s.note);
+    manual_press(&s, MANUAL_PAGEDOWN, 0);                               /* turning to PDF 25 closes the previous page's note */
+    CHECK(s.page == 24 && !s.note && manual_note(&s) != NULL);
+
+    /* every errata page renders cleanly inside the text layer and margins, closed and open */
+    int count = 0;
+    for (int p = 0; p < 184; p++) {
+        s.page = p;
+        s.note = 0;
+        if (!manual_note(&s)) continue;
+        count++;
+        for (int open = 0; open <= 1; open++) {
+            s.note = open;
+            for (int i = 0; i < MANUAL_W * MANUAL_H + 2 * GUARD; i++) all[i] = i < GUARD || i >= GUARD + MANUAL_W * MANUAL_H ? 0xDEADBEEFu : 0;
+            manual_render(&s, NULL, layer);
+            int guard = 1, over = 0;
+            for (int i = 0; i < GUARD; i++) guard &= all[i] == 0xDEADBEEFu && all[GUARD + MANUAL_W * MANUAL_H + i] == 0xDEADBEEFu;
+            for (int y = MANUAL_BOTTOM + 2; y < MANUAL_H - 2; y++)
+                for (int x = 0; x < 12; x++) over += layer[y * MANUAL_W + x] != 0xFF101820u || layer[y * MANUAL_W + MANUAL_W - 1 - x] != 0xFF101820u;
+            for (int y = 0; y < MANUAL_TOP; y++) for (int x = 0; x < MANUAL_W; x++) over += layer[y * MANUAL_W + x] != 0;
+            CHECK(guard && !over);
+        }
+    }
+    CHECK(count >= 50);
+    manual_opened(&s);
+    manualtext_free(&t);
+    free(all);
+}
+
 /* The player's own Manual.pdf, for tools/manual_text.py and by hand: --words, the text behind its pages; --text, the corrected words and their
  * places; --find, where something stands; --every, all one-, two- and three-word queries on each page. */
 static int with_file(const char *mode, const char *path, const char *typed)
@@ -676,6 +741,7 @@ int main(int argc, char **argv)
     test_contents();
     test_search();
     test_render();
+    test_notes();
     if (failures) { fprintf(stderr, "%d failures\n", failures); return 1; }
     puts("ok");
     return 0;

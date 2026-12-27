@@ -395,6 +395,15 @@ static void spelling(void)
             same();
         }
     }
+    BOTH("D196",end_) {
+        uint16_t before[0x80];
+        for(int k=0;k<0x80;k++) before[k]=get((uint16_t)(0x1200+2*k));
+        CHECK(get(0x1240)==0x2030);
+        if(on) before[(0x1240-0x1200)/2]=0x2044;
+        CHECK(reach(0x0010,0x3BF4,0x3BF4,-2)==0x3BF4);
+        for(int k=0;k<0x80;k++) CHECK(get((uint16_t)(0x1200+2*k))==before[k]);
+        same();
+    }
 }
 
 /* D188: a corrected line that is too wide gives its last word back; every other line stays as it is. */
@@ -477,15 +486,60 @@ static void wrecks(void)
     }
 }
 
+/* D197: each map's real names, indexed by the game's own loop, then the next routine START calls. Every name is found
+ * at its own number, only the fourteen towns differ, and the game's loop makes the same table of the corrected names. */
+static const char *folder_;
+static void towns(void)
+{
+    static const char *const T[14][3]={ {"CE","Stupsk","Slupsk"},{"CE","Grossenhaim","Grossenhain"},{"CE","Konmarno","Komarno"},{"CE","Neuberg","Neuburg"},{"CE","Poznam","Poznan"},
+        {"CE","Kaiserlautern","Kaiserslautern"},{"CE","Bruno","Brno"},{"CU","Cunapua","Cunagua"},{"NC","Kildenstroy","Kildinstroy"},{"NC","Sodanklya","Sodankyla"},{"NC","Alakurtii","Alakurtti"},
+        {"PG","Bandar Khomenyi","Bandar Khomeini"},{"PG","Oaysumah","Qaysumah"},{"VN","Pnom Penh","Phnom Penh"} };
+    static const char *const maps[]={"CE","CU","KO","KU","LB","ME","NC","PG","VN","full"};
+    enum { TEXT=0xDD70,INDEX=0xDC70,SIZE=0x2EE }; int found=0;
+    for(int k=0;k<10;k++) {
+        static uint8_t f[8192]; char names[SIZE]={0}; const int full=k==9;
+        if(full) for(int i=0;i<SIZE;i++) names[i]="Pnom Penh"[i%10];                     /* no room at all: 75 names of ten bytes */
+        else {
+            char path[600]; snprintf(path,sizeof path,"%s/%s.WLD",folder_,maps[k]);
+            FILE *in=fopen(path,"rb"); CHECK(in); if(!in) continue;
+            const size_t n=fread(f,1,sizeof f,in); fclose(in);
+            size_t at=8+16*(f[2]|f[3]<<8); at+=2+36*(f[at]|f[at+1]<<8)+0x180+0x100;       /* as 0x54BB reads it */
+            CHECK(at<n&&n-at<=SIZE); if(at>=n||n-at>SIZE) continue;
+            memcpy(names,f+at,n-at);
+        }
+        BOTH("D197",start) {
+            for(int i=0;i<SIZE;i++) put8((uint16_t)(TEXT+i),(uint8_t)names[i]);
+            for(int i=0;i<0x26;i++) put8((uint16_t)(TEXT+SIZE+i),(uint8_t)(0x90+i));
+            CHECK(reach(0x55E4,0x5620,0x5620,1)==0x5620);                                /* the game's own loop */
+            char was[128][40]; for(int i=0;i<128;i++) for(int j=0;j<40;j++) was[i][j]=(char)get8((uint16_t)(get((uint16_t)(INDEX+2*i))+j));
+            m.cpu.r[R_BP]=FRAME; m.cpu.r[R_SP]=STACK;
+            CHECK(reach(0x7D71,0x7D7E,0x7D7E,-6)==0x7D7E);
+            for(int i=0;i<128;i++) {
+                char is[40]; for(int j=0;j<40;j++) is[j]=(char)get8((uint16_t)(get((uint16_t)(INDEX+2*i))+j));
+                const char *want=was[i];
+                if(!full) { was[i][39]=is[39]=0; for(int t=0;t<14;t++) if(on&&!strcmp(T[t][0],maps[k])&&!strcmp(T[t][1],was[i])) { want=T[t][2]; found++; } CHECK(!strcmp(is,want)); }
+                else if(i<68) CHECK(!strcmp(is,on?"Phnom Penh":"Pnom Penh"));
+            }
+            for(int i=0;i<0x26;i++) CHECK(get8((uint16_t)(TEXT+SIZE+i))==0x90+i);        /* nothing after the names */
+            uint16_t table[128]; for(int i=0;i<128;i++) table[i]=get((uint16_t)(INDEX+2*i));
+            m.cpu.r[R_BP]=FRAME; m.cpu.r[R_SP]=STACK;
+            CHECK(reach(0x55E4,0x5620,0x5620,1)==0x5620);
+            for(int i=0;i<128;i++) CHECK(table[i]==get((uint16_t)(INDEX+2*i)));
+            same();
+        }
+    }
+    now_on=1; CHECK(found==28);                                                          /* fourteen, in both engines */
+}
+
 int main(int argc,char **argv)
 {
     if(argc!=2&&argc!=3) { fprintf(stderr,"usage: check_wave3 DIR_WITH_THE_GAME [one group]\n"); return 2; }
     m.mem=calloc(1,MEM_SIZE); saved=malloc(MEM_SIZE);
     if(!m.mem||!saved) return 2;
-    program *all[]={&vgame,&start,&end_,&logo};
+    folder_=argv[1]; program *all[]={&vgame,&start,&end_,&logo};
     for(int i=0;i<4;i++) { char path[600]; snprintf(path,sizeof path,"%s/%s",argv[1],all[i]->name); if(!load(all[i],path)) { fprintf(stderr,"%s?\n",path); return 2; } }
     cpu_init(&m.cpu,m.mem); recomp_init(&m); matched_runner=run;
-    struct { const char *name; void (*test)(void); } T[]={{"copies",copies},{"roster",roster},{"scoring",scoring},{"awards",awards},{"screens",screens},{"clocks",clocks},{"stick",stick},{"troops",troops},{"second_read",second_read},{"spelling",spelling},{"spelling_width",spelling_width},{"wrecks",wrecks}};
+    struct { const char *name; void (*test)(void); } T[]={{"copies",copies},{"roster",roster},{"scoring",scoring},{"awards",awards},{"screens",screens},{"clocks",clocks},{"stick",stick},{"troops",troops},{"second_read",second_read},{"spelling",spelling},{"spelling_width",spelling_width},{"towns",towns},{"wrecks",wrecks}};
     for(unsigned i=0;i<sizeof T/sizeof T[0];i++) { if(argc==3&&strcmp(argv[2],T[i].name)) continue; const int f=failures; const unsigned r=runs; T[i].test(); printf("%s: %u runs, %d failures\n",T[i].name,runs-r,failures-f); fflush(stdout); }
     recomp_shutdown(&m);
     printf("wave 3: %u staged runs, both engines; %d failures\n",runs,failures);

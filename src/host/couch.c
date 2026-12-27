@@ -34,6 +34,7 @@ int couch_manual_scancode(int button)
     case COUCH_BTN_RIGHT_SHOULDER: return COUCH_SC_PAGEDOWN;
     case COUCH_BTN_WEST: return COUCH_SC_MINUS;
     case COUCH_BTN_NORTH: return COUCH_SC_EQUALS;
+    case COUCH_BTN_RIGHT_STICK: return COUCH_SC_F1;
     default: return 0;
     }
 }

@@ -212,6 +212,7 @@ int manualview_key(const SDL_KeyboardEvent *ev)
     int key = sc >= SDL_SCANCODE_1 && sc <= SDL_SCANCODE_9 ? MANUAL_DIGIT0 + 1 + (int)(sc - SDL_SCANCODE_1) :
               sc >= SDL_SCANCODE_KP_1 && sc <= SDL_SCANCODE_KP_9 ? MANUAL_DIGIT0 + 1 + (int)(sc - SDL_SCANCODE_KP_1) : -1;
     for (size_t i = 0; key < 0 && i < SDL_arraysize(keys); i++) if (keys[i].sc == sc) key = keys[i].key;
+    if (sc == SDL_SCANCODE_F1) key = MANUAL_NOTE;
     if (sc == SDL_SCANCODE_F3) key = shift ? MANUAL_PREVIOUS : MANUAL_NEXT;
     if (sc == SDL_SCANCODE_F && (mod & SDL_KMOD_CTRL)) key = MANUAL_FIND;
     if (key == MANUAL_ENTER && shift && G.s.searching > 0) key = MANUAL_PREVIOUS;
@@ -224,11 +225,11 @@ int manualview_key(const SDL_KeyboardEvent *ev)
     return key >= 0 && manual_press(&G.s, key, ev->repeat);
 }
 
-static void text_point(SDL_Renderer *ren, float wx, float wy, int click)
+static int text_point(SDL_Renderer *ren, float wx, float wy, int click)
 {
     float x = 0, y = 0;
-    if (G.at.w <= 0 || G.at.h <= 0 || !SDL_RenderCoordinatesFromWindow(ren, wx, wy, &x, &y)) return;
-    manual_point(&G.s, (int)floorf((x - G.at.x) * MANUAL_W / G.at.w), (int)floorf((y - G.at.y) * MANUAL_H / G.at.h), click);
+    if (G.at.w <= 0 || G.at.h <= 0 || !SDL_RenderCoordinatesFromWindow(ren, wx, wy, &x, &y)) return 0;
+    return manual_point(&G.s, (int)floorf((x - G.at.x) * MANUAL_W / G.at.w), (int)floorf((y - G.at.y) * MANUAL_H / G.at.h), click);
 }
 
 void manualview_mouse(SDL_Renderer *ren, const SDL_Event *ev)
@@ -240,7 +241,7 @@ void manualview_mouse(SDL_Renderer *ren, const SDL_Event *ev)
         if (G.dragging && SDL_RenderCoordinatesFromWindow(ren, 0, 0, &x0, &y0) && SDL_RenderCoordinatesFromWindow(ren, ev->motion.xrel, ev->motion.yrel, &x1, &y1)) manual_drag(&G.s, x1 - x0, y1 - y0);
         text_point(ren, ev->motion.x, ev->motion.y, 0);
     } else if (ev->type == SDL_EVENT_MOUSE_BUTTON_DOWN && ev->button.button == SDL_BUTTON_LEFT) {
-        if (G.s.contents) text_point(ren, ev->button.x, ev->button.y, 1); else G.dragging = 1;
+        if (!text_point(ren, ev->button.x, ev->button.y, 1) && !G.s.contents && !G.s.note) G.dragging = 1;
     } else if (ev->type == SDL_EVENT_MOUSE_BUTTON_UP && ev->button.button == SDL_BUTTON_LEFT) G.dragging = 0;
 }
 

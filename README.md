@@ -32,7 +32,7 @@ about an unknown program, or something goes wrong, see the [setup guide](docs/se
 
 - **The original game.** Switch the fixes off and it behaves as the DOS version did, bugs included. That is
   [checked by machine](docs/architecture.md#verification-why-11-is-a-claim-with-evidence), instruction by instruction, not judged by eye.
-- **114 fixes, on by default**, each with its own switch: missiles that could not hurt you on a fast PC, speech that
+- **117 fixes, on by default**, each with its own switch: missiles that could not hurt you on a fast PC, speech that
   hung the game, supply drops that never earned credit, secret airstrips missing outside the Persian Gulf, and more.
   [Every bug we know of](docs/bugs.md#summary) is listed, fixed or not.
 - **The right speed on any PC.** The original ran faster on faster machines.
@@ -47,7 +47,7 @@ about an unknown program, or something goes wrong, see the [setup guide](docs/se
   [Controllers](docs/controllers.md).
 - **And:** every flight is recorded and can be watched again, subtitles for the radio, a colour-vision aid for the
   HUD, and the aircraft-identification quiz the Steam and GOG versions leave out (off by default).
-- **In the next release** you can open the [Manual tab](docs/settings.md#the-manual) in Settings and type a word to search the game's PDF. Use Ctrl+F to start with a number.
+- **In the next release** you can open the [Manual tab](docs/settings.md#the-manual) in Settings and type a word to search the game's PDF (use Ctrl+F to start with a number); pages where the 1991 manual differs from the game have an `F1: note` panel ([manual errata](docs/manual-errata.md)).
 
 ## Keys to know
 
@@ -92,7 +92,7 @@ fixes and visual improvements continue. [What is done and what is left](docs/roa
 
 - **Playing:** [setup](docs/setup-user-guide.md) · [settings and the manual](docs/settings.md) · [the three looks](docs/pictures.md) ·
   [controllers](docs/controllers.md) · [MT-32 ROMs](docs/mt32-roms.md) · [all options](docs/options.md)
-- **The game:** [every known bug](docs/bugs.md#summary) · [what each fix changes](docs/fix-plan.md) and
+- **The game:** [every known bug](docs/bugs.md#summary) · [manual errata](docs/manual-errata.md) · [what each fix changes](docs/fix-plan.md) and
   [what was left alone](docs/fix-plan.md#left-alone) · [terrain masking](docs/terrain-masking.md) ·
   [enemy detection](docs/detection-audit.md) · [other versions](docs/other-versions.md) (Macintosh, Amiga)
 - **Developers:** [building and checking](docs/building.md) · [architecture](docs/architecture.md) ·

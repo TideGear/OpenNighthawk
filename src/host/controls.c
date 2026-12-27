@@ -52,9 +52,10 @@ int controls_pad_keys(const char *spec, int *buttons, char names[][CONTROLS_KEYN
         const long b = strtol(p, &end, 10);
         if (end == p || *end != ':' || b < 0 || b > 31) return -1;
         p = end + 1;
-        int len = 0;
-        while (p[len] && p[len] != ',') len++;
-        while (len && p[len - 1] == ' ') len--;
+        while (*p == ' ') p++;
+        int len = *p == ',' && (!p[1] || p[1] == ',' || p[1] == ' ') ? 1 : 0;
+        if (!len) while (p[len] && p[len] != ',') len++;
+        while (len > 1 && p[len - 1] == ' ') len--;
         if (len <= 0 || len >= CONTROLS_KEYNAME) return -1;
         if (n == max) return -1;
         buttons[n] = (int)b;

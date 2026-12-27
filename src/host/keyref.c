@@ -55,9 +55,9 @@ static const keyref_row PAGE2[] = {
 static const keyref_row PAGE3[] = {
     { NULL, "TRACKING CAMERA (RIGHT MFD)" },
     { "Cam ahead", "/", "/" },
-    { "Cam rear", ">" },
-    { "Cam left", "<   (see note)" },
-    { "Cam right", "M   (see note)", "M" },
+    { "Cam rear", ">", "." },
+    { "Cam left", "M   (see note)", "M" },
+    { "Cam right", "<   (see note)", "," },
     { "Designate new target", "N", "N" },
     { "Select target", "B", "B" },
     { NULL, "INS WAYPOINTS" },
@@ -102,7 +102,7 @@ static const char *const NOTES[KEYREF_PAGES] = {
     "Joystick, mouse, arrow keys or the numeric keypad all steer.",
     "",
     "",
-    "Cam left and right: the manual's appendix has them the other way round; its text's order is shown. * shift without a joystick.",
+    "Cam left and right: the manual's text (pp. 17, 43, 46) has them swapped; its appendix is right. * shift without a joystick.",
     "A gamepad's right stick looks while held (Settings, Controls: Look) and R3 is the compact cockpit.",
     "The settings menu and the pause work while you fly; the last four keys only while a saved flight is watched (--watch).",
 };

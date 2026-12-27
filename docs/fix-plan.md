@@ -669,6 +669,13 @@ Everything else that was found, so that nothing is hidden. Say so if you want an
 | Turning ratings one step off for the SA-N-5, AA-7 and AA-10 | One step, no pattern |
 | A failed quiz followed by a cancelled dialog keeps the old theatre | The quiz is off in this version |
 | Limits no shipped file or mission reaches: a world with 501 points, a first base on a carrier, an unused scoring arm | Cannot happen |
+| The HUD starts white at night and green by day; the manual says the reverse (`00F0`) | Left (26 Dec; of these the owner named only the spellings as worth fixing). Not clearly a fault: every version does it, one of them reworked the HUD's colours and kept it, and F4 changes the colour |
+| Libya's strike training starts at Suda Bay, not on the carrier the manual describes (START `45B3`) | Left (26 Dec; of these the owner named only the spellings as worth fixing). Probably text left over from F-19. The Lockheed F-117A cannot use a carrier, and training has to work for it too |
+| One hit in eight damages a system that does not exist (bit `80h` of `[3664]`, `761A`) | Left (26 Dec; of these the owner named only the spellings as worth fixing). An unfinished part of the game. An effect would be invented, and leaving the roll out would make every hit about 14% harsher |
+| With the Lockheed F-117A one mission in ten is by day; the manual says only at night (START `50BD`) | Left (26 Dec; of these the owner named only the spellings as worth fixing). The game chooses it on purpose |
+| "ISCB-1" (START, END) or "ISC B-1" (VGAME) for the minelets | The manual prints both, no outside source settles it, and START and END have no room for the longer one. The misspelled towns are fixed ([D197](bugs.md#d197-fourteen-towns-are-misspelled-on-the-maps)) |
+| Older or other spellings of towns on the maps, such as Strassburg, Udorn or Tadmur | Not mistakes |
+| What the manual describes and the game never had, such as gear torn off by speed or failures at random | [Listed](manual-errata.md#mechanics-described-in-the-manual-that-are-not-modelled); adding it would be new design. Left (26 Dec), as above |
 | Damaged or missing files make the film player or a menu program stop badly | Needs a damaged installation |
 | Slips without any effect: START reserves 24 KB twice, SETUP writes an unused joystick flag, three in the logo program, one unused AdLib command, five in SETUP routines nothing calls | Nothing changes |
 | Old handlers left behind when a program ends badly, or SETUP is left with Ctrl+C | DOS only; the app is not affected |

@@ -33,6 +33,8 @@ int main(void)
         CHECK(controls_pad_keys("", b, nm, 4) == 0);
         CHECK(controls_pad_keys("2:G, 3:Left Shift", b, nm, 4) == 2 && b[0] == 2 && !strcmp(nm[0], "G") && b[1] == 3 && !strcmp(nm[1], "Left Shift"));
         CHECK(controls_pad_keys("0:Space", b, nm, 4) == 1 && !strcmp(nm[0], "Space"));
+        CHECK(controls_pad_keys("2:,, 3:.", b, nm, 4) == 2 && b[0] == 2 && !strcmp(nm[0], ",") && b[1] == 3 && !strcmp(nm[1], "."));
+        CHECK(controls_pad_keys("4:Scan54,5:M", b, nm, 4) == 2 && !strcmp(nm[0], "Scan54") && !strcmp(nm[1], "M"));
         CHECK(controls_pad_keys("x:G", b, nm, 4) == -1 && controls_pad_keys("40:G", b, nm, 4) == -1);
         CHECK(controls_pad_keys("2:", b, nm, 4) == -1 && controls_pad_keys("2G", b, nm, 4) == -1);
         CHECK(controls_pad_keys("1:A,2:B,3:C", b, nm, 2) == -1);          /* more than room */

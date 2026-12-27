@@ -25,6 +25,7 @@ static void show(manual_state *s, int page, int end)           /* end: at its fo
     s->page = s->origin = page;
     s->y = end ? 1.0 : 0.0;
     s->reveal = 0;
+    s->note = 0;
     settle(s);
 }
 
@@ -68,6 +69,7 @@ static void search_open(manual_state *s)
 {
     if (!s->pages) return;
     s->contents = 0;
+    s->note = 0;
     s->typed = -1;
     s->searching = s->text ? 1 : -1;
     s->query[0] = 0;
@@ -127,12 +129,118 @@ void manual_opened(manual_state *s)
     s->entries = NULL;
     s->count = 0;
     s->contents = 0;
+    s->note = 0;
     s->typed = -1;
     s->wheel = 0;
     s->text = NULL;
     s->searching = s->reveal = 0;
     s->query[0] = 0;
     look_for(s);
+}
+
+const char *manual_note(const manual_state *s)
+{
+    static const struct { int pdf; const char *note; } NOTES[] = {
+        {   5, "Surface-to-air missiles starts on printed page 79 (PDF 81), not 76." },
+        {   6, "The Korea theatre is set in 1997, not 1996." },
+        {  17, "In the game, Libya Strike Training starts on the runway at Suda Bay, Crete, not on the USS America." },
+        {  19, "Cam Left and Cam Right are swapped here: M aims the tracking camera left and < (comma) aims it right, as in the appendix on PDF 176." },
+        {  20, "Libya Strike Training takes off from the runway at Suda Bay, Crete (no carrier catapult). High speed never tears off the landing gear; it only adds drag and flashes the gear lamp above 250 knots." },
+        {  21, "Libya Strike Training flies from Suda Bay, Crete to Tripoli and Sigonella; the route fits internal fuel, so no extra fuel tank is loaded." },
+        {  22, "No extra fuel tank is carried on the default training mission. Opening the weapon bay or lowering the gear does not cancel accelerated time; Shift+X, enemy detection or releasing a weapon does." },
+        {  23, "When the secondary objective is to photograph the missile boat, bay 2 carries a camera rather than a weapon. The armoury gives 1,000 feet (or a toss from 500 feet) as the minimum drop height for laser-guided bombs." },
+        {  24, "Landing gear is key 6, not 8 (8 opens the weapon bay)." },
+        {  25, "Maps is F3, not F2 (F2 changes the HUD mode). Libya Strike Training launches from Suda Bay, Crete rather than a carrier deck." },
+        {  27, "Running the IR jammer does not reduce your airspeed. Details on the IR jammer are on printed page 82 (PDF 84)." },
+        {  31, "With the Lockheed F-117A selected, about one mission in ten is generated in daylight rather than night only." },
+        {  32, "Libya Strike Training starts at Suda Bay, Crete, not on the USS America." },
+        {  36, "The original armoury and debriefing misprint AGM-65D Maverick as AGM-650 (corrected by fix D196). They write ISCB-1 for the minelets that the flight and PDF 139 call ISC B-1." },
+        {  37, "Individual weapon descriptions are on printed pages 146-155 (PDF 148-157); printed pages 137-139 hold the summary tables." },
+        {  38, "View Left and View Right are swapped here: Shift < looks out the left window and Shift M looks out the right, as on PDF 21 and 176. Wide Angle widens the view from about 64 to about 103 degrees." },
+        {  40, "Opening the bay or lowering the gear does not end accelerated time. Alt+Q asks for Y/N confirmation before leaving the flight." },
+        {  42, "In all DOS releases, missions start with a white HUD at night and a green HUD by day -- the opposite of this page. F4 switches between them." },
+        {  43, "The illustration copies AGM-650 from START's armoury typo (AGM-65D) and shows climbing VVI ticks alongside -70 to -90 degree dive bars. Flights start with GUN 650 (Alt+R in training sets 1000)." },
+        {  44, "Each tick on the vertical velocity scale is about 1,900 feet per minute, not 100; follow the coloured landing arrow for a safe descent rate." },
+        {  45, "Cam Left is M and Cam Right is < (comma). In AIR mode the target box size is constant and does not grow with weapon effectiveness. The gunsight looks back about 1 second, not 6." },
+        {  46, "The drawing shows GUN 1000, but a flight starts with 650 rounds; only Alt+R in training gives 1000." },
+        {  47, "Tracking camera range is 100 km by day and 50 km at night for ground targets, and 75 km by day and 37.5 km at night for aircraft." },
+        {  48, "Cam Left is M and Cam Right is < (comma), as in the appendix on PDF 176." },
+        {  50, "Your own EMV bar grows from the right and enemy signals from the left (as on PDF 26). High speed never rips off gear or flaps, and bailout survival depends on low speed and level attitude, not altitude." },
+        {  51, "Enemy radar signals grow from the left of the EMV gauge and your own visibility bar from the right." },
+        {  52, "The IR jammer does not reduce airspeed. Flares and chaff last 9, 7, 5 or 3 seconds from Green to Elite." },
+        {  53, "Systems never fail at random; only weapon hits or own-bomb blast cause damage. In the original game a fuel leak lights FIRE instead of FUEL (corrected by fix D195), and fire-control damage is not implemented." },
+        {  54, "Fire Cannon is Backspace or joystick button 1 (button 2 fires the selected weapon, as on PDF 175)." },
+        {  55, "The sample screen's printed leg times differ by 26:45 rather than 28:00, and the game draws one white fuel band (for the active leg), not two." },
+        {  56, "ILS guides you to the nearest friendly or neutral airbase within 40 km north or south, as stated on PDF 67." },
+        {  58, "The Overseas Long Tour ribbon is awarded at 10 missions, not 15. Combat Readiness is a ribbon awarded for completing a training mission." },
+        {  63, "Speed never tears off the flaps or landing gear; extending them only reduces airspeed." },
+        {  68, "ILS bars appear within 40 km, and at 500-1,000 feet the glide slope is met 5-9 km out. Step 4 is skipped in the numbering, and four VVI ticks are about 7,700 ft/min -- follow the approach arrow instead." },
+        {  70, "The gunsight looks back about 1 second (not 6), and cannon shells reach about 3.5 km at 15 fps." },
+        {  71, "Weapon release is refused above 67.5 degrees of bank, but after release the game does not limit your pitch or roll while a laser bomb falls." },
+        {  72, "ISC BB-1 is a misprint for ISC B-1, as on PDF 139 and 154. The danger zone around your own bomb depends on the enemy's skill: none on Green, about 3,000 feet on Elite." },
+        {  73, "The danger zone around your own bomb depends on the enemy's skill: none on Green, about 3,000 feet on Elite." },
+        {  77, "Print slip near the foot of the page: \"he plane is 'visible'\" means \"the plane is 'invisible'\"." },
+        {  79, "In the original DOS game mountains do not block radar lines of sight (only 32 km grid radar-strength values apply). OpenNighthawk's Terrain masking setting adds line-of-sight ridge masking." },
+        {  80, "In the original DOS game mountains do not block radar lines of sight. OpenNighthawk's Terrain masking setting adds line-of-sight ridge masking." },
+        {  82, "A decoy lasts 72, 56, 40 or 24 seconds from Green to Elite, not 20 to 60. Chaff lasts 9, 7, 5 or 3 seconds." },
+        {  83, "Drop Chaff is key 2, not 1 (pressing 1 drops a flare, as on PDF 27, 52 and 175)." },
+        {  84, "The IR jammer costs no airspeed. Decoys last 72, 56, 40 or 24 seconds from Green to Elite." },
+        {  85, "Flares burn for 9, 7, 5 or 3 seconds from Green to Elite." },
+        {  90, "The gunsight looks back about 1 second, not 6 seconds." },
+        {  92, "The AA-8's range in the game and on PDF 142 and 147 is 12 km, not 8 km." },
+        {  98, "The first paragraph under Conventional War (\"specified targets only\") belongs to Limited War on the previous page. The Falklands conflict was in 1982, not 1984." },
+        { 100, "Being above or very near a SAM battery is not safe in the game: its radar sees straight up, and the SA-2, SA-5, SA-10 and SA-12 have no minimum range. A missile fired from very near often misses because it cannot turn in time." },
+        { 102, "Bandar Khomenyi should read Bandar Khomeini. The original game misspells it too (corrected by fix D197)." },
+        { 103, "Bandar Khomenyi should read Bandar Khomeini. The original game misspells it too (corrected by fix D197)." },
+        { 105, "\"Khafi in the UAE\" refers to Dubai (shown on the map on PDF 102 and in PG.WLD). The heading Level of Conflict stands one paragraph too early." },
+        { 106, "Sodanklya should read Sodankyla. The original game misspells it too (corrected by fix D197)." },
+        { 108, "In NC.WLD Polyarnyy lies 32 km west of Pechenga (real geography places Polyarny east of Pechenga). Kildenstroy should read Kildinstroy; the original game misspells it too (corrected by fix D197)." },
+        { 109, "The game's map has Gallivare as a friendly base, not a neutral one." },
+        { 111, "Fixed SAM sites in Libya use only SA-2, SA-5 or SA-12 (never SA-10)." },
+        { 112, "The heading Neutral Bases stands one paragraph too early. Al Badya should read Al Bayda, as in the game." },
+        { 114, "Misspelled on this map: Stupsk is Slupsk, Poznam is Poznan, Grossenhaim is Grossenhain, Konmarno is Komarno and Neuberg is Neuburg. The original game misspells them too (corrected by fix D197)." },
+        { 116, "No SA-N-10 exists in the game or tables (likely SA-N-6). Stupsk is Slupsk, Grossenhaim is Grossenhain and Konmarno is Komarno; the original game misspells them too (corrected by fix D197)." },
+        { 117, "Hanover is a town in CE.WLD, not an airbase you can fly from. Neuberg should read Neuburg; the original game misspells it too (corrected by fix D197)." },
+        { 119, "Print slip: \"during the war with Iraq\" means the war with Iran." },
+        { 120, "Middle East missions spawn MiG-23, MiG-29, MiG-31 and F-5 fighters (no MiG-21 or MiG-25)." },
+        { 121, "Jordan's bases are enemy sites in ME.WLD and carry SA-2 and SA-5, not Hawk." },
+        { 122, "Desert Storm's carrier in KU.WLD is CVN Theodore Roosevelt, not CV Constellation." },
+        { 124, "The SA-6 is not in the game's missile table; fixed sites in Desert Storm carry SA-2, SA-5 or SA-12." },
+        { 125, "Desert Storm's carrier is CVN Theodore Roosevelt, not CV Constellation. The second Samarra entry (chemical weapons plant) describes Baiji." },
+        { 126, "Pnom Penh should read Phnom Penh, as on PDF 128. The original game misspells it too (corrected by fix D197)." },
+        { 127, "Vietnam fixed SAM sites carry SA-2, SA-5 or SA-12 (not SA-10/11), and fighters are MiG-23 and Yak-38." },
+        { 128, "Constellation and Kitty Hawk are conventional carriers (CV), not nuclear (CVN)." },
+        { 131, "Cuba's sites in CU.WLD still field SA-2 and SA-5 (sometimes SA-12, never SA-10), and Santiago has no SAM site." },
+        { 132, "The game's map has Guantanamo as a neutral base; you can still land there." },
+        { 134, "North Korean sites carry SA-2, SA-5 and SA-8 (only Soviet Far East sites have SA-10/12), and Korea spawns MiG-17, 21, 23, 29 and Su-27." },
+        { 136, "Poltavka has no OTH radar in KO.WLD (only airfield and SA-10), and Korea spawns MiG-17, 21, 23, 29 and Su-27." },
+        { 137, "Poltavka has no OTH radar in KO.WLD, and Korea's carriers are CVN Nimitz and CV America (not Constellation)." },
+        { 139, "In the game's weapon table Maverick speed is 800 knots (not 700) and HARM speed is 1,200 knots (not 1,400). The camera's range is 8, 6, 4 or 2 km from Green to Elite, not 10." },
+        { 141, "Game ratings: Penguin vs ships 6, Harpoon vs ships 8, HARM vs radars 8, Durandal vs runways 8; CBU-72 FAE also scores 6 vs depots/oil and 2 vs SAMs/radars; M61A1 cannon scores 1-3 across targets. ISC 5-1 is a misprint for ISC B-1." },
+        { 142, "AMRAAM speed is 2,400 knots (about Mach 3.6 at sea level, as on PDF 139)." },
+        { 143, "Where detail pages disagree with this table, the game follows this page for SA-11 (pulse), Hawk (Doppler) and SA-13 search range (125 km), and follows PDF 164 for SA-N-5 turning (very good)." },
+        { 145, "AMRAAM speed is 2,400 knots (about Mach 3.6 at sea level, as on PDF 139)." },
+        { 150, "The game sets no highest altitude for launching a weapon." },
+        { 151, "Print slip: the AGM-84A Harpoon is an anti-ship missile, not an \"anti-missile\". The game sets no highest altitude for launching a weapon." },
+        { 152, "For laser-guided bombs the game's armoury gives 1,000 feet as the lowest height for level bombing, not 2,000." },
+        { 157, "The camera's range is not nil: a photograph counts from within 8, 6, 4 or 2 km from Green to Elite." },
+        { 158, "Missiles have no altitude ceiling in the game (and player weapons have no maximum launch altitude); the Max Alt figures on PDF 143 and 159-164 are background text only." },
+        { 159, "Missiles have no altitude ceiling in the game; the Max Altitude figures are background only." },
+        { 160, "Missiles have no altitude ceiling in the game; the Max Altitude figures are background only." },
+        { 161, "In the game's data SA-11 uses a pulse radar and MIM-23B Hawk uses a Doppler radar, matching PDF 143. Missiles have no altitude ceiling." },
+        { 162, "Missiles have no altitude ceiling in the game; the Max Altitude figures are background only." },
+        { 163, "Missiles have no altitude ceiling in the game; the Max Altitude figures are background only." },
+        { 164, "In the game's data SA-13 search range is 125 km (matching PDF 143) and SA-N-5 turning is very good (matching this page). Missiles have no altitude ceiling." },
+        { 169, "Total B-1B thrust is 120,000+ lb (four 30,000+ lb engines), not 120 lb." },
+        { 172, "The MiG-31 is a two-seat aircraft, not single-seat." },
+        { 177, "Training teleport keys are Alt+I, K, J and L (not Alt+cursor keys). Alt+N locks daylight or night, while the mission clock continues to run." },
+        { 178, "Visually guided enemy missiles draw a yellow line (like radar missiles, as on PDF 47); white lines mark your own missiles." },
+    };
+    if (!s || !s->text || s->pages != 184) return NULL;
+    const int pdf = s->page + 1;
+    for (unsigned i = 0; i < sizeof NOTES / sizeof NOTES[0]; i++)
+        if (NOTES[i].pdf == pdf) return NOTES[i].note;
+    return NULL;
 }
 
 void manual_loaded(manual_state *s, int pages, const pdfoutline_entry *entries, int count, const manualtext *text)
@@ -199,6 +307,13 @@ static void turn(manual_state *s, int by) { show(s, s->page + by, 0); }
 
 int manual_press(manual_state *s, int key, int repeat)
 {
+    if (key == MANUAL_NOTE) {
+        if (!repeat && manual_note(s)) {
+            s->note = !s->note;
+            if (s->note) { s->contents = 0; s->typed = -1; s->searching = 0; }
+        }
+        return 0;
+    }
     if (s->searching > 0) { if (search_press(s, key)) return 0; }
     else if (s->searching < 0) { s->searching = 0; if (key == MANUAL_ESC) return 0; }
     if (key == MANUAL_FIND) { search_open(s); return 0; }
@@ -206,6 +321,7 @@ int manual_press(manual_state *s, int key, int repeat)
         if (!s->pages) return 0;
         if (!s->nhits) { search_open(s); return 0; }
         s->contents = 0;
+        s->note = 0;
         s->typed = -1;
         s->searching = 1;
         step_hit(s, key == MANUAL_NEXT ? 1 : -1);
@@ -228,6 +344,7 @@ int manual_press(manual_state *s, int key, int repeat)
         list_show(s);
         return 0;
     }
+    if (s->note && (key == MANUAL_ESC || key == MANUAL_BACKSPACE)) { s->note = 0; return 0; }
     if (key == MANUAL_ESC) {
         if (s->typed < 0) return 1;
         s->typed = -1;
@@ -262,6 +379,7 @@ int manual_press(manual_state *s, int key, int repeat)
     case MANUAL_ENTER:
         if (s->count && !repeat) {
             const int at = manual_section(s);
+            s->note = 0;
             s->contents = 1;
             s->cursor = at < 0 ? 0 : at;
             s->top = s->cursor - MANUAL_CONTENTS_LINES / 2;
@@ -312,13 +430,34 @@ void manual_drag(manual_state *s, double dx, double dy)
     settle(s);
 }
 
-void manual_point(manual_state *s, int x, int y, int click)
+static const char NOTE_CUE[] = "F1: note";
+static const char NOTE_TAIL_TOC[] = "  Type: search  Enter: contents  +/-";
+static const char NOTE_TAIL_PLAIN[] = "  Type to search  +/-: size  Esc: close";
+
+static int note_cue_x(const manual_state *s)
 {
-    if (!s->contents || x < LIST_X || x >= LIST_X + LIST_W || y < LIST_TOP) return;
+    if (!manual_note(s) || s->contents || s->note || s->searching != 0 || s->typed >= 0) return -1;
+    const char *tail = s->count ? NOTE_TAIL_TOC : NOTE_TAIL_PLAIN;
+    return MANUAL_W - 12 - 8 * ((int)strlen(NOTE_CUE) + (int)strlen(tail));
+}
+
+int manual_point(manual_state *s, int x, int y, int click)
+{
+    if (s->note) {
+        if (click) s->note = 0;
+        return 1;
+    }
+    const int cx = note_cue_x(s);
+    if (cx >= 0 && y >= MANUAL_BOTTOM + 2 && y < MANUAL_H - 2 && x >= cx && x < cx + 8 * (int)strlen(NOTE_CUE)) {
+        if (click) s->note = 1;
+        return 1;
+    }
+    if (!s->contents || x < LIST_X || x >= LIST_X + LIST_W || y < LIST_TOP) return 0;
     const int line = (y - LIST_TOP) / 16;
-    if (line >= MANUAL_CONTENTS_LINES || s->top + line >= s->count) return;
+    if (line >= MANUAL_CONTENTS_LINES || s->top + line >= s->count) return 0;
     s->cursor = s->top + line;
     if (click) list_choose(s);
+    return 1;
 }
 
 void manual_place(manual_state *s, double vw, double vh, double w, double h, double *x, double *y, double *pw, double *ph)
@@ -391,18 +530,34 @@ void manual_render(const manual_state *s, const char *message, uint32_t *px)
             if (on) text(px, LIST_X + 10, y, ">", colour);
         }
     }
+    const char *note_msg = manual_note(s);
+    if (s->note && note_msg) {
+        enum { NX = 52, NW = 536, NCOLS = 63 };
+        int nlines = settings_text_lines(note_msg, NCOLS);
+        if (nlines > 12) nlines = 12;
+        const int nh = 42 + nlines * 16, ny = MANUAL_TOP + (MANUAL_BOTTOM - MANUAL_TOP - nh) / 2;
+        box(px, NX, ny, NW, nh, 0xFF101820u, 0xFFA0A0A0u);
+        text(px, NX + 16, ny + 10, "NOTE FOR THIS PAGE", 0xFFFFE060u);
+        settings_wrapped_at(px, MANUAL_W, MANUAL_H, NX + 16, ny + 30, note_msg, NCOLS, nlines, 0xFFD0D0D0u);
+    }
     /* the footer: where the reader is on the left, the keys on the right */
     for (int y = MANUAL_BOTTOM + 2; y < MANUAL_H - 2; y++) for (int x = 0; x < MANUAL_W; x++) px[y * MANUAL_W + x] = 0xFF101820u;
     const int fy = MANUAL_BOTTOM + 5;
     if (s->searching > 0) { search_line(s, px, fy); return; }
-    const char *keys = s->contents ? "Left/Right: chapter  Enter: open  Esc: back" : s->typed >= 0 ? "Enter: go there  Esc: cancel" :
+    const int cx = note_cue_x(s);
+    const char *keys = s->contents ? "Left/Right: chapter  Enter: open  Esc: back" :
+                       s->note && note_msg ? "F1/Esc: back  Left/Right: page" :
+                       s->typed >= 0 ? "Enter: go there  Esc: cancel" :
                        s->searching < 0 ? "Esc: back" : !s->pages ? "Esc: close" :
+                       cx >= 0 ? (s->count ? NOTE_TAIL_TOC : NOTE_TAIL_PLAIN) :
                        s->text && s->count ? "Type to search  Enter: contents  +/-: size" : s->count ? "Enter: contents  +/-: size  Esc: close" : "Number: page  +/-: size  Esc: close";
+    if (cx >= 0) text(px, cx, fy, NOTE_CUE, 0xFFFFE060u);
     text(px, MANUAL_W - 12 - 8 * (int)strlen(keys), fy, keys, 0xFF909090u);
     if (!s->pages) return;
     if (s->searching < 0) { text(px, 12, fy, "Only the game's own manual can be searched, not this file.", 0xFFFFE060u); return; }
     if (s->typed >= 0) { snprintf(line, sizeof line, "Go to page %d_ of %d", s->typed, s->pages); text(px, 12, fy, line, 0xFFFFE060u); return; }
-    const int at = manual_section(s), used = snprintf(line, sizeof line, "Page %d of %d", s->page + 1, s->pages), room = 76 - (int)strlen(keys) - used - 2;
+    const int klen = (int)strlen(keys) + (cx >= 0 ? (int)strlen(NOTE_CUE) : 0);
+    const int at = manual_section(s), used = snprintf(line, sizeof line, "Page %d of %d", s->page + 1, s->pages), room = 76 - klen - used - 2;
     text(px, 12, fy, line, 0xFFD0D0D0u);
     if (at >= 0 && room >= 8) {
         const char *t = s->entries[at].title;

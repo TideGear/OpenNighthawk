@@ -1503,8 +1503,75 @@ static int fix_d177r_radars(machine_t *m)
     return SET_TABLE_WORDS(m, w);
 }
 
+/* D195. Damage bit 20h (fuel leak, 0x2530) drives cockpit lamp 0Fh (0x83E9),
+ * whose descriptor at DS:3F8Ah (3F30h + 0Fh * 6) names panel element 9 (FIRE,
+ * 24, 127) instead of element 10 (FUEL, defined at DS:4780h as 44, 127, 18x8
+ * and otherwise unused). Point lamp 0Fh at element 10 as VGAME starts. */
+static int fix_d195_fuel_lamp(machine_t *m)
+{
+    static const table_word w[] = { { 0x3F8A, 9, 10 } };
+    return SET_TABLE_WORDS(m, w);
+}
+
+/* D196. Three weapon designations where the programs disagree with each other
+ * and the manual's tables: "AGM-650" in START and END (VGAME has "AGM-65D"),
+ * and "AGM-86A" and "Fireeye" in VGAME (START and END have "AGM-84A" and
+ * "FIREYE"/"Fireye"). Fixed in memory inside each program's existing slots. */
+static int fix_d196_vgame(machine_t *m)
+{
+    static const table_word w[] = { { 0x36FC, 0x3638, 0x3438 }, { 0x37D6, 0x7965, 0x6579 }, { 0x37D8, 0x0065, 0x0000 } };
+    return SET_TABLE_WORDS(m, w);
+}
+static int fix_d196_start(machine_t *m)
+{
+    static const table_word w[] = { { 0xA494, 0x2030, 0x2044 } };
+    return SET_TABLE_WORDS(m, w);
+}
+static int fix_d196_end(machine_t *m)
+{
+    static const table_word w[] = { { 0x1240, 0x2030, 0x2044 } };
+    return SET_TABLE_WORDS(m, w);
+}
+
 /* ---- Wave 2 of the fix plan: flight, navigation and displays. */
 static uint8_t ds_read8(cpu_t *c, uint16_t at) { return mem_read8(c, phys(c->seg[S_DS], at)); }
+
+/* D197. Fourteen misspelled towns on the theatres' maps. START reads a map's
+ * names (START 0x54BB, 2EEh bytes at DD70, one after another) and hands them to
+ * the flight and to END, so one place is enough: 0x7D71, the next routine START
+ * calls, before anything uses a name. Some names change length, so the names
+ * after them move and the table of their addresses (DC70, at most 128) is made
+ * again. Every map has room for it (the fullest has 57 bytes to spare). */
+static int fix_d197_towns(machine_t *m)          /* START 0x7D71, the terrain tables' entry */
+{
+    static const struct { const char *is, *should; } TOWN[] = {
+        { "Stupsk", "Slupsk" }, { "Grossenhaim", "Grossenhain" }, { "Konmarno", "Komarno" }, { "Neuberg", "Neuburg" },
+        { "Poznam", "Poznan" }, { "Kaiserlautern", "Kaiserslautern" }, { "Bruno", "Brno" }, { "Cunapua", "Cunagua" },
+        { "Kildenstroy", "Kildinstroy" }, { "Sodanklya", "Sodankyla" }, { "Alakurtii", "Alakurtti" },
+        { "Bandar Khomenyi", "Bandar Khomeini" }, { "Oaysumah", "Qaysumah" }, { "Pnom Penh", "Phnom Penh" },
+    };
+    enum { TEXT = 0xDD70, INDEX = 0xDC70, SIZE = 0x2EE };
+    cpu_t *c = &m->cpu;
+    char was[SIZE + 1], now[2 * SIZE + 32];
+    unsigned n = 0, changed = 0;
+    for (unsigned i = 0; i < SIZE; i++) was[i] = (char)ds_read8(c, (uint16_t)(TEXT + i));
+    was[SIZE] = 0;
+    memset(now, 0, sizeof now);
+    for (unsigned i = 0; i < SIZE && n < SIZE; i += (unsigned)strlen(was + i) + 1) {
+        const char *name = was + i;
+        for (unsigned k = 0; k < sizeof TOWN / sizeof TOWN[0]; k++)
+            if (!strcmp(name, TOWN[k].is)) { name = TOWN[k].should; changed = 1; break; }
+        memcpy(now + n, name, strlen(name) + 1);
+        n += (unsigned)strlen(name) + 1;
+    }
+    if (!changed) return 0;
+    if (n > SIZE) now[SIZE - 1] = 0;
+    for (unsigned i = 0, k = 1; i < SIZE; i++) {
+        mem_write8(c, phys(c->seg[S_DS], (uint16_t)(TEXT + i)), (uint8_t)now[i]);
+        if (!now[i] && k < 0x80) ds_write16(c, (uint16_t)(INDEX + 2 * k++), (uint16_t)(TEXT + i + 1));
+    }
+    return 0;
+}
 static void ds_write8(cpu_t *c, uint16_t at, uint8_t v) { mem_write8(c, phys(c->seg[S_DS], at), v); }
 
 /* D119. With the navigation display up, Home and End (keypad 7 and 1 too)
@@ -2700,6 +2767,11 @@ static const recomp_override OVERRIDES[] = {
     { "D177", "VGAME.EXE", VGAME_47304, 0x0000, 0x0021, fix_d177_vgame, "the SA-12's ranges and radar, and the SA-N-4's and SA-N-7's radars" },
     { "D177", "START.EXE", START_47304, 0x0000, 0x0010, fix_d177_start, "the SA-N-4's and SA-N-7's radars in the briefing" },
     { "D177R", "VGAME.EXE", VGAME_47304, 0x0000, 0x0024, fix_d177r_radars, "radars for the Tu-95 and the F-14 target" },
+    { "D195", "VGAME.EXE", VGAME_47304, 0x0000, 0x0027, fix_d195_fuel_lamp, "the fuel-leak damage lamp lights FUEL instead of FIRE" },
+    { "D196", "VGAME.EXE", VGAME_47304, 0x0000, 0x002D, fix_d196_vgame, "AGM-84A Harpoon and Mk 122 Fireye in flight" },
+    { "D196", "START.EXE", START_47304, 0x0000, 0x0013, fix_d196_start, "AGM-65D Maverick in the armoury" },
+    { "D196", "END.EXE", END_47304, 0x0000, 0x0010, fix_d196_end, "AGM-65D Maverick in the debriefing" },
+    { "D197", "START.EXE", START_47304, 0x0000, 0x7D71, fix_d197_towns, "misspelled towns are corrected as a map is loaded" },
     { "Q12b", "VGAME.EXE", VGAME_47304, 0x0000, 0x7071, fix_q12b_size, "projectile map marker has explicit 2x2 size" },
     { "Q12b", "VGAME.EXE", VGAME_47304, 0x0000, 0x7072, fix_q12b_colour, "projectile marker colour continuation" },
     { "Q12b", "VGAME.EXE", VGAME_47304, 0x0000, 0x707E, fix_q12b_drop, "projectile marker drops all four arguments" },
@@ -2866,6 +2938,9 @@ static const struct { const char *id, *what; } FIXES[] = {
     { "D190", "the cable of your landing parachute shows only when the parachute is out" },
     { "D191", "your jet shows both ailerons from above, not only the left one" },
     { "D192", "a destroyed control tower takes the radar on its roof with it, and a sunk aircraft carrier its bridge and radar; they no longer hang in the air" },
+    { "D195", "a holed fuel tank lights the FUEL warning lamp instead of FIRE" },
+    { "D196", "weapon names match across the menus, flight and debriefing: AGM-65D Maverick, AGM-84A Harpoon and Mk 122 Fireye" },
+    { "D197", "fourteen misspelled towns are corrected on the maps and in the orders, such as Slupsk, Poznan, Neuburg, Sodankyla and Phnom Penh" },
     { "D119", "Home and End no longer move the mission clock while the navigation display is up" },
     { "D120", "the autopilot follows the waypoints in every view and with the small HUD" },
     { "D124", "cannon rounds count where they land, not where the last explosion is" },
