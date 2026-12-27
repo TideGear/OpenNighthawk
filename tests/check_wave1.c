@@ -281,15 +281,17 @@ static void numbers(void)
     static const struct { const char *id; uint16_t at, was, now; } W[]={
         {"D175",0x35E0,0,0xFFFF},{"D175",0x365E,0,0xFFFF},{"D176",0x33B4,4,1},{"D177",0x3408,125,150},{"D177",0x2F0E,250,290},{"D177",0x2F10,5,6},
         {"D177",0x2F2E,1,0},{"D177",0x2F58,0,1},{"D177R",0x31EC,0,5},{"D177R",0x318C,0xFFFF,19},
-        {"D195",0x3F8A,9,10},{"D196",0x36FC,0x3638,0x3438},{"D196",0x37D6,0x7965,0x6579},{"D196",0x37D8,0x0065,0x0000} };
+        {"D195",0x3F8A,9,10},{"D196",0x36FC,0x3638,0x3438},{"D196",0x37D6,0x7965,0x6579},{"D196",0x37D8,0x0065,0x0000},
+        {"D196",0x3818,0x2043,0x4243},{"D196",0x381A,0x2D42,0x312D},{"D196",0x381C,0x0031,0x0000} };
     static const struct { uint16_t at, was, now; } S[]={ {0x1B1C,150,150},{0x1622,290,290},{0x1624,6,6},{0x1642,1,0},{0x166C,0,1} };
     static const char *ids[]={"D175","D176","D177","D177R","D195","D196"};
     static uint16_t before[0x900];
     for(int i=0;i<6;i++) BOTH(ids[i],vgame) {
         for(int k=0;k<0x900;k++) before[k]=get((uint16_t)(0x2E00+2*k));
-        for(int k=0;k<14;k++) { CHECK(get(W[k].at)==W[k].was); if(on&&!strcmp(ids[i],W[k].id)) before[(W[k].at-0x2E00)/2]=W[k].now; }
+        for(int k=0;k<17;k++) { CHECK(get(W[k].at)==W[k].was); if(on&&!strcmp(ids[i],W[k].id)) before[(W[k].at-0x2E00)/2]=W[k].now; }
         CHECK(reach(0x0010,0x0041,0x0041,-4)==0x0041);                     /* from the routine's entry, as the game does */
         for(int k=0;k<0x900;k++) CHECK(get((uint16_t)(0x2E00+2*k))==before[k]);
+        if(!strcmp(ids[i],"D196")) for(int k=0;k<8;k++) CHECK((uint8_t)(get((uint16_t)(0x3816+k))&255)==(uint8_t)(on?"ISCB-1\0\0":"ISC B-1\0")[k]);
         same();
     }
     BOTH("D177",start) {

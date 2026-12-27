@@ -1513,13 +1513,16 @@ static int fix_d195_fuel_lamp(machine_t *m)
     return SET_TABLE_WORDS(m, w);
 }
 
-/* D196. Three weapon designations where the programs disagree with each other
+/* D196. Four weapon designations where the programs disagree with each other
  * and the manual's tables: "AGM-650" in START and END (VGAME has "AGM-65D"),
- * and "AGM-86A" and "Fireeye" in VGAME (START and END have "AGM-84A" and
- * "FIREYE"/"Fireye"). Fixed in memory inside each program's existing slots. */
+ * and "AGM-86A", "Fireeye" and "ISC B-1" in VGAME (START and END have "AGM-84A",
+ * "FIREYE"/"Fireye" and "ISCB-1"). Fixed in memory inside each program's existing slots.
+ * The flight never shows the first half of a weapon's name (only +0Ah of its 26-byte
+ * record is read), so AGM-84A and ISCB-1 there change nothing on the screen. */
 static int fix_d196_vgame(machine_t *m)
 {
-    static const table_word w[] = { { 0x36FC, 0x3638, 0x3438 }, { 0x37D6, 0x7965, 0x6579 }, { 0x37D8, 0x0065, 0x0000 } };
+    static const table_word w[] = { { 0x36FC, 0x3638, 0x3438 }, { 0x37D6, 0x7965, 0x6579 }, { 0x37D8, 0x0065, 0x0000 },
+                                    { 0x3818, 0x2043, 0x4243 }, { 0x381A, 0x2D42, 0x312D }, { 0x381C, 0x0031, 0x0000 } };
     return SET_TABLE_WORDS(m, w);
 }
 static int fix_d196_start(machine_t *m)
@@ -2076,6 +2079,21 @@ static int fix_d147_rating(machine_t *m)         /* END 0x0428, 0x2BFC: after ca
 {
     cpu_t *c = &m->cpu;
     if (c->r[R_AX] & 0x8000) c->r[R_AX] = 0;
+    return 0;
+}
+
+/* D198. A mission's score is multiplied by a number for its theatre (0E68h,
+ * in eighths), but the table has five numbers for nine theatres: the last four
+ * read the next table, for the kind of mission (0E72h). The fifth, Vietnam,
+ * pays 8, as easy Libya does. START's own table of the theatres' risk (DS:0060)
+ * has all nine: 0 2 5 6 3 3 4 2 5. The first four pay 8, 10, 12 and 13 for
+ * their risk; the other five get what that scale gives for theirs. */
+static int fix_d198_pay(machine_t *m)            /* END 0x354B: the number is in AX, SI is 2 * theatre */
+{
+    static const uint8_t PAY[5] = { 11, 11, 11, 10, 12 };    /* Vietnam, Middle East, Desert Storm, Cuba, Korea */
+    cpu_t *c = &m->cpu;
+    const unsigned k = (unsigned)(c->r[R_SI] >> 1) - 4;
+    if (k < sizeof PAY) c->r[R_AX] = PAY[k];
     return 0;
 }
 
@@ -2768,10 +2786,11 @@ static const recomp_override OVERRIDES[] = {
     { "D177", "START.EXE", START_47304, 0x0000, 0x0010, fix_d177_start, "the SA-N-4's and SA-N-7's radars in the briefing" },
     { "D177R", "VGAME.EXE", VGAME_47304, 0x0000, 0x0024, fix_d177r_radars, "radars for the Tu-95 and the F-14 target" },
     { "D195", "VGAME.EXE", VGAME_47304, 0x0000, 0x0027, fix_d195_fuel_lamp, "the fuel-leak damage lamp lights FUEL instead of FIRE" },
-    { "D196", "VGAME.EXE", VGAME_47304, 0x0000, 0x002D, fix_d196_vgame, "AGM-84A Harpoon and Mk 122 Fireye in flight" },
+    { "D196", "VGAME.EXE", VGAME_47304, 0x0000, 0x002D, fix_d196_vgame, "Fireye in flight, and the stored names AGM-84A and ISCB-1" },
     { "D196", "START.EXE", START_47304, 0x0000, 0x0013, fix_d196_start, "AGM-65D Maverick in the armoury" },
     { "D196", "END.EXE", END_47304, 0x0000, 0x0010, fix_d196_end, "AGM-65D Maverick in the debriefing" },
     { "D197", "START.EXE", START_47304, 0x0000, 0x7D71, fix_d197_towns, "misspelled towns are corrected as a map is loaded" },
+    { "D198", "END.EXE", END_47304, 0x0000, 0x354B, fix_d198_pay, "every theatre has a reward number of its own" },
     { "Q12b", "VGAME.EXE", VGAME_47304, 0x0000, 0x7071, fix_q12b_size, "projectile map marker has explicit 2x2 size" },
     { "Q12b", "VGAME.EXE", VGAME_47304, 0x0000, 0x7072, fix_q12b_colour, "projectile marker colour continuation" },
     { "Q12b", "VGAME.EXE", VGAME_47304, 0x0000, 0x707E, fix_q12b_drop, "projectile marker drops all four arguments" },
@@ -2939,8 +2958,9 @@ static const struct { const char *id, *what; } FIXES[] = {
     { "D191", "your jet shows both ailerons from above, not only the left one" },
     { "D192", "a destroyed control tower takes the radar on its roof with it, and a sunk aircraft carrier its bridge and radar; they no longer hang in the air" },
     { "D195", "a holed fuel tank lights the FUEL warning lamp instead of FIRE" },
-    { "D196", "weapon names match across the menus, flight and debriefing: AGM-65D Maverick, AGM-84A Harpoon and Mk 122 Fireye" },
+    { "D196", "weapon names are spelled right: AGM-65D Maverick in the armoury and debriefing, and Fireye in flight" },
     { "D197", "fourteen misspelled towns are corrected on the maps and in the orders, such as Slupsk, Poznan, Neuburg, Sodankyla and Phnom Penh" },
+    { "D198", "missions in Vietnam, the Middle East, Desert Storm, Cuba and Korea score more, as their danger deserves" },
     { "D119", "Home and End no longer move the mission clock while the navigation display is up" },
     { "D120", "the autopilot follows the waypoints in every view and with the small HUD" },
     { "D124", "cannon rounds count where they land, not where the last explosion is" },

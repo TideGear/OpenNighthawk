@@ -62347,7 +62347,12 @@ next:
  * [7000, 9000), [9000, 11500) or [11500, ...) (unsigned). The low word of the total is returned in
  * AX; the frame is taken down (POP SI / MOV SP,BP / POP BP) and the routine returns with RET. */
 static int end_debrief_score_resume(machine_t *m, int advance);
-static int end_debrief_score_step(machine_t *m) { return end_debrief_score_resume(m,1); }
+static int end_debrief_score_step(machine_t *m)
+{
+    const cpu_t *c = &m->cpu;
+    if (fix_inside(c, 0x34EB, 0x3681)) return 0;
+    return end_debrief_score_resume(m,1);
+}
 
 /* END 2A01: the promotion announcement after a mission. The text is built in
  * a 256-byte buffer on the stack (bp-100h) by format_n (0x521C, cdecl:
@@ -66868,7 +66873,7 @@ static int end_debrief_log_score(machine_t *m)
     set_r8(c,R_BL,(uint8_t)x86_shift(c,5,get_r8(c,R_BL),get_r8(c,R_CL),0)); \
     set_r8(c,R_BH,(uint8_t)alu_op(c,5,get_r8(c,R_BH),get_r8(c,R_BH),0)); \
     TEST(ds_get8(c,(uint16_t)(BX+SI+0x55EA)),3,0);} while(0)
-    if (fix_inside(c, 0x3022, 0x34EA)) return 0;
+    if (fix_inside(c, 0x3022, 0x3681)) return 0;
     if(!room(c,21))return 0;
     XB(21,0x3021);frame_open(c,0x0E);x86_push_reg(c,R_SI);
     set_r8(c,R_AL,(uint8_t)alu_op(c,5,get_r8(c,R_AL),get_r8(c,R_AL),0));

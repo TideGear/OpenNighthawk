@@ -58,6 +58,8 @@ static const keyref_row PAGE3[] = {
     { "Cam rear", ">", "." },
     { "Cam left", "M   (see note)", "M" },
     { "Cam right", "<   (see note)", "," },
+    { "Cam zoom in", "]", "]" },
+    { "Cam zoom out", "[", "[" },
     { "Designate new target", "N", "N" },
     { "Select target", "B", "B" },
     { NULL, "INS WAYPOINTS" },

@@ -1,6 +1,6 @@
 # Handoff
 
-## Current state, 26 December 2026, 19:34 (read first)
+## Current state, 26 December 2026, 23:57 (read first)
 
 **Limit 10,000 characters** (`py tools/progress.py --title`). Replace this section in place.
 
@@ -8,21 +8,21 @@ Keep [owner issues](docs/owner-issues.md) until the owner approves closure. **Ph
 
 **Released** `v2026.12.25` (`9bfdacc9`, terrain masking). [4K/120 plan](docs/r101-120-plan.md) awaits a 120 Hz display.
 
-**Manual errata, R138: DONE 26 Dec, not released.** Gate `towns1226` GATE-PASS; `e225e8d4`, CI 52050307959 passed, ONTests verified. The player's PDF is never changed. Ask before releasing.
-- [Manual errata](docs/manual-errata.md) (public, own words) and a note on 94 pages of the Manual tab (`NOTES` in `src/host/manual.c`; F1, click, R3). Change both together.
-- KEYS page: tracking camera `M` left, `<` right; `,` and `.` can be remapped (`keyref.c`; controller lists store them as `ScanNN`).
-- New fixes, on by default: D195 (FUEL lamp), D196 (AGM-65D, AGM-84A, Fireye), D197 (fourteen towns). Live checks in `tmp/verify1226/`, a minute, side by side: `live2.py orig|fixed`, `townlive.py CE|NC|VN orig|fixed`.
-- Owner, 18:47, on seven differences: only the spellings seemed worth fixing. The other six stay, all in the errata ([left alone](docs/fix-plan.md#left-alone)). "ISCB-1" or "ISC B-1": no source found, unchanged.
-- Private lists in `Desktop/ONManualCheck/Manual errata - *.md` (never commit). Edit the sources in `tmp/errata/`, then `val.py` and `build.py`.
+**Manual errata, R138 to R140 (second audit of all 184 pages; three fixes from it): DONE 26 Dec, not released.** Gate `audit1226` GATE-PASS. The player's PDF is never changed. Ask before releasing.
+- [Manual errata](docs/manual-errata.md) (public, own words) and a note on 106 pages of the Manual tab (`NOTES` in `src/host/manual.c`; F1, click, R3). Change both together.
+- KEYS page: tracking camera `M` left, `<` right, `]` `[` zoom; `,` and `.` can be remapped (`keyref.c`; controller lists store them as `ScanNN`).
+- New fixes, on by default: D195 (FUEL lamp), D196 (AGM-65D, Fireye; AGM-84A and ISCB-1 are stored in VGAME but never shown), D197 (fourteen towns), D198 (pay in the five newer theatres, END `354B`; the numbers are an estimate). Live checks: `tmp/verify1226/` `live2.py`, `townlive.py`. Second audit: `tmp/audit2/` (`findings.md`, `fl_*.py`).
+- Owner, 18:47, on seven differences: only the spellings seemed worth fixing. The other six stay, all in the errata ([left alone](docs/fix-plan.md#left-alone)). ISCB-1 is the real name (owner, 22:50; sources in the errata).
+- Private lists in `D:/F117A-Scratch-Files/ONManualCheck/Manual errata - *.md` (never commit). Edit the sources in `tmp/errata/`, then `val.py` and `build.py`.
 
-**[Manual search](docs/settings.md#the-manual) R137.** 26 Dec: six words corrected (Iran's on p. 103, five printed misprints restored). Ask before releasing. Review: `Desktop/ONManualCheck/Review.md`. Keep `private/manual-text/review/`, follow its README; older OCR scripts lose corrections.
+**[Manual search](docs/settings.md#the-manual) R137.** 26 Dec: six words corrected (Iran's on p. 103, five printed misprints restored). Ask before releasing. Review: `Review.md` there. Keep `private/manual-text/review/`, follow its README; older OCR scripts lose corrections.
 
 - [Terrain](docs/terrain-masking.md) 4K/60 in 24 flights. Hidden rehearsal `tmp/drift/reh.py`, four fix lists in `sets.json`. Quiet runs `hitch1219/hitch8tm3.py`, `table.py`.
 - Memory 48 GB incl. swap. Keep C: above 10 GB free. One setup build. Gate 3 CPU/4 GPU, `D:/F117A-Scratch-Files/gates/NAME/mem.txt`. Check `out.txt` for dead guards. Retry only proven exhaustion.
 - Release scripts: `D:/F117A-Scratch-Files/tmp/release1224/` (`one.ps1 NAME`, `inst.sh DIR TAG`).
-- Owner list at `Desktop/F-117A fixes explained.md` (`D:/F117A-Scratch-Files/tmp/fixdoc/mk.py`).
+- Owner list at `D:/F117A-Scratch-Files/F-117A fixes explained.md` (`tmp/fixdoc/mk.py`).
 - Mission robots in `tmp/diff/`: `fly.py` (whole mission), `troops.py` (SA-14), `strip.py` (secret airstrip). Robot taps: 70 ms or more.
-Next free numbers: D198, R139. `F117_POKE` takes one clock; find the data segment of the flight first (`d192.py`). Tools: `tmp/r131/`: `ring.sh NAME EL DIST CHUTE,GEAR,BAY` (the jet from all sides), `mshot.sh` (a picture from any place), `audit.py`, `sev.py`, `order.py` (the model search). `mshot.sh` replays with fixes off unless `FIXARGS` says otherwise.
+Next free numbers: D199, R141. `F117_POKE` takes one clock; find the data segment of the flight first (`d192.py`). Tools: `tmp/r131/`: `ring.sh NAME EL DIST CHUTE,GEAR,BAY` (the jet from all sides), `mshot.sh` (a picture from any place), `audit.py`, `sev.py`, `order.py` (the model search). `mshot.sh` replays with fixes off unless `FIXARGS` says otherwise.
 A log without a fix list means none. Before/after in replays: `--fix none` replays with the log's own fixes, `--replay-fixes cli` with all. Left alone: questions 7, 12, D171, D179, weapon ratings, Mainstay range. Fix plan: `docs/fix-plan.md`.
 Sound page: https://claude.ai/artifact/2ZSHxzfWZtAuooCU7LwH4o
 Each fix group: regenerate, build, staged checks, gate, docs, push, CI, ONTests. Traps: one hook per address; a fix inside a matched routine needs `fix_inside` (`tests/test_fix_guards.py`);
@@ -74,7 +74,7 @@ Scoring decisions with dates are in [docs/progress.md](docs/progress.md); this i
 - **Rendering glitches are fixed only where Remastered needs it** (24 Dec): Original and Enhanced keep the original's drawing, faults included. A fault in shared data or logic that shows in every look: ask first.
 - **Phase 3 features are off or inert unless asked for:** `--crt`, `--subtitles`, `--sound`, `--remap`, `pad-*`, `--watch` and the
   settings menu (Ctrl+Alt+S) change nothing in the game's logic.
-- **Normal play:** 15 Hz / 60 MIPS, all 117 normal-play fixes on. `--fix QUIZ` adds the opt-in. Parity uses `--fix none`.
+- **Normal play:** 15 Hz / 60 MIPS, all 118 normal-play fixes on. `--fix QUIZ` adds the opt-in. Parity uses `--fix none`.
 - **Keep checks intact.** Parallelise independent work. Batch 30–50 routines per gate and keep proof agents out during gates.
 - **No screen takeover, no sound:** emulators run headless, silent and hidden; ask before anything visible.
 - **Fixes to accepted bodies are re-proved and gated before they are committed as accepted.**

@@ -98,6 +98,30 @@ static void scoring(void)
         CHECK(get8(0x6D88)==(level||!on?0:hits)&&get8(0x6984)==(level?hits:0));
         same();
     }
+    /* D198: each theatre's number, then the next table's (the kind of mission), on totals of either sign. */
+    for(int theatre=0;theatre<9;theatre++) for(int kind=0;kind<4;kind++) for(int32_t total=-90;total<40000;total+=total<90?45:9977) BOTH("D198",end_) {
+        static const int WAS[9]={8,10,12,13,8,8,9,8,9},PAY[9]={8,10,12,13,11,11,11,10,12},KIND[4]={8,9,8,9};
+        put(0x55DE,PILOT); put(0x55E0,ds); put(PILOT+0x38,(uint16_t)theatre); put(PILOT+0x3C,(uint16_t)kind);
+        bp(-0x0C,(uint16_t)total); bp(-0x0A,(uint16_t)(total>>16));
+        CHECK(reach(0x3531,0x3556,0x3556,0)==0x3556);
+        const int32_t paid=total*(on?PAY:WAS)[theatre]/8;
+        CHECK((int32_t)(m.cpu.r[R_AX]|(uint32_t)m.cpu.r[R_DX]<<16)==paid);
+        CHECK(reach(0x3556,0x3581,0x3581,0)==0x3581);
+        CHECK((int32_t)(m.cpu.r[R_AX]|(uint32_t)m.cpu.r[R_DX]<<16)==paid*KIND[kind]/8);
+        same();
+    }
+    /* The same from the routine's entry, as the game calls it: a log of hits worth 400 points each, a cold war against
+     * the weakest opponents with the easiest landings (8, 8 and 5 eighths after the theatre's number). */
+    for(int theatre=0;theatre<9;theatre++) for(int hits=0;hits<4;hits++) BOTH("D198",end_) {
+        enum { LOG=0x5E38, UNIT=0x56F2+16*5 }; const uint16_t all=0x100;
+        static const int WAS[9]={8,10,12,13,8,8,9,8,9},PAY[9]={8,10,12,13,11,11,11,10,12};
+        put(0x0DE0,400); put(0x55DE,PILOT); put(0x55E0,ds); for(int i=0;i<0x50;i+=2) put((uint16_t)(PILOT+i),0);
+        put(PILOT+0x38,(uint16_t)theatre); for(int i=0;i<16;i+=2) put((uint16_t)(UNIT+i),0); put8(0x6902,0);
+        for(int i=0;i<=hits;i++) { put((uint16_t)(LOG+6*i),(uint16_t)(16*i)); put((uint16_t)(LOG+6*i+2),0x4040); put((uint16_t)(LOG+6*i+4),i<hits?0x0501:0); }
+        CHECK(near_call(0x3021,1,&all)==0xFF00);
+        CHECK(m.cpu.r[R_AX]==400*hits*(on?PAY:WAS)[theatre]/8*5/8);
+        same();
+    }
     for(int32_t v=-32768;v<32768;v+=v>-60&&v<60?1:257) for(int report=0;report<2;report++) BOTH("D147",end_) {
         m.cpu.r[R_AX]=(uint16_t)v;
         CHECK(reach(report?0x2BFC:0x0428,report?0x2BFD:0x0429,0,1)==(report?0x2BFD:0x0429));

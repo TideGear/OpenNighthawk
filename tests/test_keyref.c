@@ -34,13 +34,15 @@ int main(void)
         }
     }
     CHECK(remappable >= 27);
-    {   /* tracking camera: M looks left, < (comma) looks right, and all four directions remap */
+    {   /* tracking camera: M looks left, < (comma) looks right, and all four directions and the zoom remap */
         int n;
         const keyref_row *p3 = keyref_rows(3, &n);
-        CHECK(n >= 5 && p3[1].what && !strcmp(p3[1].what, "Cam ahead") && !strcmp(keyref_row_default(&p3[1]), "/"));
+        CHECK(n >= 7 && p3[1].what && !strcmp(p3[1].what, "Cam ahead") && !strcmp(keyref_row_default(&p3[1]), "/"));
         CHECK(p3[2].what && !strcmp(p3[2].what, "Cam rear") && !strcmp(keyref_row_default(&p3[2]), "."));
         CHECK(p3[3].what && !strcmp(p3[3].what, "Cam left") && p3[3].keys[0] == 'M' && !strcmp(keyref_row_default(&p3[3]), "M"));
         CHECK(p3[4].what && !strcmp(p3[4].what, "Cam right") && p3[4].keys[0] == '<' && !strcmp(keyref_row_default(&p3[4]), ","));
+        CHECK(p3[5].what && !strcmp(p3[5].what, "Cam zoom in") && !strcmp(p3[5].keys, "]") && !strcmp(keyref_row_default(&p3[5]), "]"));
+        CHECK(p3[6].what && !strcmp(p3[6].what, "Cam zoom out") && !strcmp(p3[6].keys, "[") && !strcmp(keyref_row_default(&p3[6]), "["));
     }
     /* the manual's keys that matter most are all present */
     const char *must[] = { "Shift F10", "F2", "F7", "space bar", "Backspace", "Shift F8", "Ctrl+Alt+S", "Ctrl+Alt+K", "Ctrl+Alt+P", NULL };
