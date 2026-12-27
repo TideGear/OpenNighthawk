@@ -1,28 +1,28 @@
 # Handoff
 
-## Current state, 26 December 2026, 23:57 (read first)
+## Current state, 27 December 2026, 01:46 (read first)
 
 **Limit 10,000 characters** (`py tools/progress.py --title`). Replace this section in place.
 
 Keep [owner issues](docs/owner-issues.md) until the owner approves closure. **Phase 2 is complete** (`docs/p2v4-failures.tsv`); a fixture-only matched byte needs a reason in `docs/reference-reviewed.tsv`.
 
-**Released** `v2026.12.25` (`9bfdacc9`, terrain masking). [4K/120 plan](docs/r101-120-plan.md) awaits a 120 Hz display.
+**Released** `v2026.12.27` (`6deb9aae`: manual tab, errata, D195 to D198, launchers). 4K/60 clean, 11 flights. The next release needs a new OK. [4K/120 plan](docs/r101-120-plan.md) awaits a 120 Hz display.
 
-**Manual errata, R138 to R140 (second audit of all 184 pages; three fixes from it): DONE 26 Dec, not released.** Gate `audit1226` GATE-PASS. The player's PDF is never changed. Ask before releasing.
+**Manual errata, R138 to R140 (second audit of all 184 pages; three fixes from it): released.** Gate `audit1226` GATE-PASS. The player's PDF is never changed.
 - [Manual errata](docs/manual-errata.md) (public, own words) and a note on 106 pages of the Manual tab (`NOTES` in `src/host/manual.c`; F1, click, R3). Change both together.
 - KEYS page: tracking camera `M` left, `<` right, `]` `[` zoom; `,` and `.` can be remapped (`keyref.c`; controller lists store them as `ScanNN`).
 - New fixes, on by default: D195 (FUEL lamp), D196 (AGM-65D, Fireye; AGM-84A and ISCB-1 are stored in VGAME but never shown), D197 (fourteen towns), D198 (pay in the five newer theatres, END `354B`; the numbers are an estimate). Live checks: `tmp/verify1226/` `live2.py`, `townlive.py`. Second audit: `tmp/audit2/` (`findings.md`, `fl_*.py`).
 - Owner, 18:47, on seven differences: only the spellings seemed worth fixing. The other six stay, all in the errata ([left alone](docs/fix-plan.md#left-alone)). ISCB-1 is the real name (owner, 22:50; sources in the errata).
 - Private lists in `D:/F117A-Scratch-Files/ONManualCheck/Manual errata - *.md` (never commit). Edit the sources in `tmp/errata/`, then `val.py` and `build.py`.
 
-**[Manual search](docs/settings.md#the-manual) R137.** 26 Dec: six words corrected (Iran's on p. 103, five printed misprints restored). Ask before releasing. Review: `Review.md` there. Keep `private/manual-text/review/`, follow its README; older OCR scripts lose corrections.
+**[Manual search](docs/settings.md#the-manual) R137.** 26 Dec: six words corrected (Iran's on p. 103, five printed misprints restored). Released. Review: `Review.md` there. Keep `private/manual-text/review/`, follow its README; older OCR scripts lose corrections.
 
-- [Terrain](docs/terrain-masking.md) 4K/60 in 24 flights. Hidden rehearsal `tmp/drift/reh.py`, four fix lists in `sets.json`. Quiet runs `hitch1219/hitch8tm3.py`, `table.py`.
+- 4K runs: hidden rehearsal `tmp/drift/reh27.py`, fix lists in `sets.json`; then `hitch1219/hitch27.py`, `table27.py`.
 - Memory 48 GB incl. swap. Keep C: above 10 GB free. One setup build. Gate 3 CPU/4 GPU, `D:/F117A-Scratch-Files/gates/NAME/mem.txt`. Check `out.txt` for dead guards. Retry only proven exhaustion.
-- Release scripts: `D:/F117A-Scratch-Files/tmp/release1224/` (`one.ps1 NAME`, `inst.sh DIR TAG`).
+- Release scripts: `D:/F117A-Scratch-Files/tmp/release1227/` (`final.sh A|B`, at most two builds at once; `quiver.py`, `bplay.py`: the [launchers](docs/setup-release-review.md), R141).
 - Owner list at `D:/F117A-Scratch-Files/F-117A fixes explained.md` (`tmp/fixdoc/mk.py`).
 - Mission robots in `tmp/diff/`: `fly.py` (whole mission), `troops.py` (SA-14), `strip.py` (secret airstrip). Robot taps: 70 ms or more.
-Next free numbers: D199, R141. `F117_POKE` takes one clock; find the data segment of the flight first (`d192.py`). Tools: `tmp/r131/`: `ring.sh NAME EL DIST CHUTE,GEAR,BAY` (the jet from all sides), `mshot.sh` (a picture from any place), `audit.py`, `sev.py`, `order.py` (the model search). `mshot.sh` replays with fixes off unless `FIXARGS` says otherwise.
+Next free numbers: D199, R142. `F117_POKE` takes one clock; find the data segment of the flight first (`d192.py`). Tools: `tmp/r131/`: `ring.sh NAME EL DIST CHUTE,GEAR,BAY` (the jet from all sides), `mshot.sh` (a picture from any place), `audit.py`, `sev.py`, `order.py` (the model search). `mshot.sh` replays with fixes off unless `FIXARGS` says otherwise.
 A log without a fix list means none. Before/after in replays: `--fix none` replays with the log's own fixes, `--replay-fixes cli` with all. Left alone: questions 7, 12, D171, D179, weapon ratings, Mainstay range. Fix plan: `docs/fix-plan.md`.
 Sound page: https://claude.ai/artifact/2ZSHxzfWZtAuooCU7LwH4o
 Each fix group: regenerate, build, staged checks, gate, docs, push, CI, ONTests. Traps: one hook per address; a fix inside a matched routine needs `fix_inside` (`tests/test_fix_guards.py`);
