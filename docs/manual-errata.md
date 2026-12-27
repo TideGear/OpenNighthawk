@@ -23,12 +23,16 @@ background notes that do not affect play are omitted.
 | 25 (23) | Maps: `F2` | **`F3`** cycles the left MFD maps (`F2` changes the HUD mode, as on PDF 22, 47 and 176) |
 | 54 (52) | Fire Cannon: `Backspace` or joystick button `2` | **`Backspace` or joystick button `1`** fires the cannon; button `2` launches the selected weapon, matching PDF 175 (p. 173) |
 | 83 (81) | Drop Chaff: `1` | **`2`** drops chaff (`1` drops a flare, matching PDF 27, 52 and 175) |
-| 177 (175) | Training teleport: `Alt` + cursor keys | **`Alt+I`, `Alt+K`, `Alt+J` and `Alt+L`** jump north, south, west and east in training (half as far when the satellite map is zoomed in) |
+| 177 (175) | Training teleport: `Alt` + cursor keys | **`Alt+I`, `Alt+K`, `Alt+J` and `Alt+L`** jump north, south, west and east in training (half as far when the satellite map is zoomed in). MicroProse's own `READ.ME` with `473.03` corrects the keys too, but has east and west the wrong way round |
 
-**Undocumented keys in the original DOS flight program:** `Ins` (stick sensitivity, listed only in the appendix on
-PDF 175), `Alt+A` (scene detail master switch), `Alt+C` (cockpit strip height), `Alt+F` (frame-rate readout), `Alt+H`
-and `Alt+W` (display switches), `Alt+M` (external-view readouts), `Alt+S` (recentre joystick), and `Home`/`End` on
-the navigation display (stepped the mission clock in the original; disabled by default under `--fix D119`).
+**Undocumented keys in the original DOS flight program:**
+
+- Listed in MicroProse's `READ.ME` with `473.03` and confirmed in flight: `]` and `[` (zoom the tracking camera in and
+  out), `Alt+W` (tracking camera shows the 3D world or a flat picture), `Alt+H` (HUD side posts on or off) and `Alt+C`
+  (the view behind the cockpit's top corners, or plain black).
+- Not listed there either: `Alt+A` (scene detail master switch), `Alt+F` (frame-rate readout), `Alt+M` (external-view
+  readouts), `Alt+S` (recentre joystick), and `Home`/`End` on the navigation display (stepped the mission clock in the
+  original; disabled by default under `--fix D119`). `Ins` (stick sensitivity) is only in the appendix on PDF 175.
 
 ---
 
@@ -38,8 +42,8 @@ the navigation display (stepped the mission clock in the original; disabled by d
   Across all DOS releases (`473.01`–`473.04`), Libya Strike Training takes off from the runway at Suda Bay (`22h`),
   strikes Tripoli, visits the missile boat, and lands at Sigonella (`21h`). There is no carrier deck or catapult, and
   because the route uses about 8,360 lb of the 10,000 lb internal fuel load, no extra fuel tank is loaded into the
-  weapon bay. *(The carrier tutorial is probably left over from an earlier version or from F-19; starting at Suda Bay allows new
-  pilots flying the non-carrier Lockheed F-117A mode to fly Strike Training.)* When the secondary objective is to
+  weapon bay. *(The carrier tutorial comes from MicroProse's 1988 [F-19 manual](#where-some-of-these-came-from); starting at Suda
+  Bay allows new pilots flying the non-carrier Lockheed F-117A mode to fly Strike Training.)* When the secondary objective is to
   photograph the missile boat, bay 2 holds a camera rather than a weapon.
 - **Day and night initial HUD colours are reversed — PDF 42 (p. 40).** Every DOS release starts night missions with a
   **white** HUD and daytime missions with a **green** HUD (matching the `"White rectangle"` target-box summary on
@@ -79,8 +83,8 @@ the navigation display (stepped the mission clock in the original; disabled by d
 
 ## Mechanics described in the manual that are not modelled
 
-Several passages, some perhaps left over from *F-19 Stealth Fighter* (1988) or written as real-world flavour,
-describe penalties that the DOS simulation does not implement:
+Several passages, some [carried over from *F-19 Stealth Fighter*](#where-some-of-these-came-from) and some perhaps
+written as real-world flavour, describe penalties that the DOS simulation does not implement:
 
 - **Gear and flaps cannot be torn off by airspeed — PDF 20, 50, 63 (pp. 18, 48, 61).** Extending either at high speed
   only adds drag (and flashes the gear light above 250 knots).
@@ -220,3 +224,26 @@ or different spellings of real names, such as Strassburg, Udorn, Tadmur or Ruwei
   - PDF 119 (p. 117): Iraq's 1980s war was with **Iran**, not Iraq.
   - PDF 169, 172 (pp. 167, 170): B-1B total thrust is **120,000+ lb** (printed `120 lbs`), and the MiG-31 is a
     **two-seat** aircraft (printed `single-seat`).
+
+---
+
+## Where some of these came from
+
+Parts of the text were adapted from MicroProse's manual for
+[*F-19 Stealth Fighter* (1988)](https://archive.org/details/microprose-f-19-stealth-fighter-manual). These passages are
+already there, and were kept although the new game differs:
+
+- The first training mission from the carrier *America* to Tripoli and Sigonella, with an extra fuel tank.
+- Gear and flaps torn off by speed, random malfunctions, and an IR jammer that slows the aircraft by about 15%.
+- Vertical velocity ticks of 100 feet per minute, decoys lasting 15 to 60 seconds, and 15 missions for the Long Tour
+  ribbon.
+- "Directly above" as the safest place near a SAM site, `SA-N-10` on Baltic warships, and "Al Khafi at Dubai", which
+  explains the "Khafi" on PDF 105.
+- The spellings Stupsk, Grossenhaim, Neuberg, Kildenstroy and Bandar Khomenyi. Its text has `ISC B-1` minelets, and its
+  armoury picture appears to have `ISCB-1`, so that disagreement is as old.
+
+The weapon names corrected by fix `D196` are real designations:
+[AGM-65D Maverick](https://designation-systems.net/dusrm/m-65.html),
+[AGM-84A Harpoon](https://designation-systems.net/dusrm/m-84.html) (AGM-86A was
+[a different missile](https://designation-systems.net/dusrm/m-86.html)) and the
+[Mk 122 Fireye](https://designation-systems.net/usmilav/misc/mk-bomb.html).
