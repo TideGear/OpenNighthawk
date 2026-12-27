@@ -1,6 +1,6 @@
 # Handoff
 
-## Current state, 26 December 2026, 19:24 (read first)
+## Current state, 26 December 2026, 19:34 (read first)
 
 **Limit 10,000 characters** (`py tools/progress.py --title`). Replace this section in place.
 
@@ -8,7 +8,7 @@ Keep [owner issues](docs/owner-issues.md) until the owner approves closure. **Ph
 
 **Released** `v2026.12.25` (`9bfdacc9`, terrain masking). [4K/120 plan](docs/r101-120-plan.md) awaits a 120 Hz display.
 
-**Manual errata, R138: DONE 26 Dec, not released.** Gate `towns1226` GATE-PASS; committed and pushed; CI and ONTests being checked. The player's PDF is never changed. Ask before releasing.
+**Manual errata, R138: DONE 26 Dec, not released.** Gate `towns1226` GATE-PASS; `e225e8d4`, CI 52050307959 passed, ONTests verified. The player's PDF is never changed. Ask before releasing.
 - [Manual errata](docs/manual-errata.md) (public, own words) and a note on 94 pages of the Manual tab (`NOTES` in `src/host/manual.c`; F1, click, R3). Change both together.
 - KEYS page: tracking camera `M` left, `<` right; `,` and `.` can be remapped (`keyref.c`; controller lists store them as `ScanNN`).
 - New fixes, on by default: D195 (FUEL lamp), D196 (AGM-65D, AGM-84A, Fireye), D197 (fourteen towns). Live checks in `tmp/verify1226/`, a minute, side by side: `live2.py orig|fixed`, `townlive.py CE|NC|VN orig|fixed`.
