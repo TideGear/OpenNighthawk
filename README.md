@@ -45,9 +45,10 @@ about an unknown program, or something goes wrong, see the [setup guide](docs/se
   version's recorded sounds from your own Mac copy.
 - **Controls:** remap any key; gamepads, joysticks, throttles and pedals. A gamepad alone is enough to play.
   [Controllers](docs/controllers.md).
+- **The manual, inside the game.** The menu's [Manual tab](docs/settings.md#the-manual) shows the game's own PDF; type a word
+  to search it. Pages where the 1991 manual is wrong about the game have an `F1: note` ([manual errata](docs/manual-errata.md)).
 - **And:** every flight is recorded and can be watched again, subtitles for the radio, a colour-vision aid for the
   HUD, and the aircraft-identification quiz the Steam and GOG versions leave out (off by default).
-- **In the next release** you can open the [Manual tab](docs/settings.md#the-manual) in Settings and type a word to search the game's PDF (use Ctrl+F to start with a number); pages where the 1991 manual differs from the game have an `F1: note` panel ([manual errata](docs/manual-errata.md)).
 
 ## Keys to know
 
