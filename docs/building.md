@@ -146,6 +146,9 @@ builds the full interpreter application and runs ROM-free CPU, machine and
 comparator tests on pushes and pull requests. Game-dependent parity checks
 run locally against the user's installation.
 
+CTest does not cover GitHub's Python steps. Before a push, run them all here, hidden and silent (about 25 seconds):
+`py tools/ci_steps.py`. It reads the list from the workflow.
+
 ## Repository layout
 
 | Path | What |

@@ -2707,17 +2707,23 @@ static int pace_held_by_fixes(void)
     return 0;
 }
 
+/* A question in the game's window waits for its answer, so it is asked only where somebody can see it: not in a hidden window, a test run or
+ * without a real display (CI) - unless F117_ASK_SCRIPT answers it, the test of the question itself. */
+static int someone_to_ask(void)
+{
+    if (getenv("F117_ASK_SCRIPT")) return 1;
+    const char *video = SDL_GetCurrentVideoDriver();
+    return !getenv("F117_HIDDEN_WINDOW") && !getenv("F117_SETTINGS_AUTOTEST") && !getenv("F117_SHOT_AUTOTEST") &&
+           video && strcmp(video, "dummy") && strcmp(video, "offscreen");
+}
+
 /* Terrain masking (docs/terrain-masking.md) for a player who never chose: settings from before it existed, brought up to date without the
  * setup wizard's question. Asked once, before the game starts, with "on" marked, and the answer is saved. Never in a replay or a test run, nor
  * without a settings file. A screen of the game's window (ask.h), so a gamepad can answer. */
 static int g_terrain = -1;                   /* --terrain-masking / terrain-masking in f117a.ini: 1 realistic, 0 original; -1: never chosen */
 static int terrain_ask_wanted(const char *settings_path)
 {
-    if (g_terrain >= 0 || fixes_is_on("TERRAIN") || !settings_path[0]) return 0;
-    if (getenv("F117_ASK_SCRIPT")) return 1;                                         /* the test of the question itself */
-    const char *video = SDL_GetCurrentVideoDriver();
-    return !getenv("F117_HIDDEN_WINDOW") && !getenv("F117_SETTINGS_AUTOTEST") && !getenv("F117_SHOT_AUTOTEST") &&
-           video && strcmp(video, "dummy") && strcmp(video, "offscreen");            /* nobody would see it */
+    return g_terrain < 0 && !fixes_is_on("TERRAIN") && settings_path[0] && someone_to_ask();
 }
 /* F117_ASK_SCRIPT (test): "Down,Return", "Move:X:Y", "Click:X:Y" in window pixels, "Shot:FILE.bmp", "Close"; one step a picture. */
 static void ask_script(SDL_Window *win, SDL_Renderer *ren, int step)
@@ -2798,11 +2804,10 @@ static int terrain_ask(SDL_Window *win, SDL_Renderer *ren, SDL_Texture *tex, int
 }
 
 /* A player who chose no era PC yet (an f117a.ini from before 18 Dec), without a fix holding the pace: asked once, the answer
- * saved. Never asked in a test run (hidden window, an autotest) or without a settings file. 0 when the window was closed instead. */
+ * saved. Never asked without a settings file. 0 when the window was closed instead. */
 static int era_offer(SDL_Window *win, SDL_Renderer *ren, SDL_Texture *tex, int aspect, const char *settings_path)
 {
-    if (g_era_pc || !settings_path[0] || !tex) return 1;
-    if (!getenv("F117_ASK_SCRIPT") && (getenv("F117_HIDDEN_WINDOW") || getenv("F117_SETTINGS_AUTOTEST") || getenv("F117_SHOT_AUTOTEST"))) return 1;
+    if (g_era_pc || !settings_path[0] || !tex || !someone_to_ask()) return 1;
     const int answer = ask_window(win, ren, tex, aspect, "PC OF THE ERA",
         "You are playing without the real-time fixes, so the game's pace depends on the PC it runs on. "
         "On a modern PC it runs faster than on any PC of 1991, which changes the game (enemy missiles hit less often). "
@@ -2857,6 +2862,7 @@ static void save_fixset_check(const char *save, SDL_Window *win)
 static int restart_wanted(SDL_Window *win, SDL_Renderer *ren, SDL_Texture *tex, int aspect, uint64_t clock, uint64_t step)
 {
     if(getenv("F117_SETTINGS_AUTOTEST"))return 1;
+    if (!someone_to_ask()) return 0;
     const int answer = ask_window(win, ren, tex, aspect, "SETTINGS SAVED", "Some of these settings apply when the game next starts. "
                                   "Restart now? A mission in progress is not saved.", "Restart now", "Later", 1, clock, step);
     fprintf(stderr, "[settings-restart] asked: %s\n", answer < 0 ? "closed" : answer ? "later" : "now");
