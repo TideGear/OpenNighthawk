@@ -43,12 +43,13 @@ play back the same, and the game's logic is untouched.
   picks the sound driver: left 1 (PC speaker), down 2 (AdLib), right 3 (Roland). A hint at the top of the picture
   says so while SETUP waits. The answers are typed keys, recorded like the keyboard's. After a yes, SETUP's
   calibration uses the stick and the fire buttons as always.
-- **The settings menu:** Back opens it (and closes it again). The D-pad moves and changes values, A selects, B goes
-  back a page and then closes the menu. A row waiting for a control, and typing a folder name, still take the
+- **The menu:** Back opens it (and closes it again). LB and RB switch between its tabs, Settings, Keys and Manual. The D-pad
+  moves and changes values, A selects, B goes back a page and then closes the menu. A row waiting for a control, and typing a folder name, still take the
   control or the keyboard. If you bind Back yourself (a controller key or a fire button), it is left to you.
-- **The manual:** *Game manual...* on the menu's main page. The D-pad moves over the page and turns it, LB and RB turn
+- **The manual:** *Game manual...* on the menu's main page. The D-pad moves over the page and turns it, LT and RT turn
   pages, Y and X make it larger and smaller, A opens the table of contents and B goes back. On a page where the manual
   differs from the game, R3 opens and closes a [note](manual-errata.md) about it.
+- **Starting again:** *Restart the game*, under Save on the main page, starts it from the beginning, with the intro. Press A twice.
 - **Quitting:** *Quit OpenNighthawk*, near the end of the menu's main page, quits at once, as Ctrl+Alt+F12 does.
 - **Steam Big Picture and Steam Deck** start the game in full screen unless `fullscreen` is set in `f117a.ini`
   (or on the command line).

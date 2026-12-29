@@ -47,6 +47,31 @@ def check_restart(log):
             "fresh-process evidence is out of order")
 
 
+def menu_states(log):
+    """The [menu-state] lines a scripted State:NAME printed: {name: {field: number}}."""
+    return {name: {k:int(v) for k,v in re.findall(r"(\w+)=(-?\d+)",rest)}
+            for name,rest in re.findall(r"^\[menu-state\] (\S+) (.*)$",log,re.M)}
+
+
+def tab_of(state):
+    """The tab on show, 0 to 2, or None with the menu closed."""
+    shown=[state["settings"],state["keys"],state["manual"]]
+    require(sum(shown)<=1,"two tabs are up at once")
+    return shown.index(1) if 1 in shown else None
+
+
+def check_pad_tabs(log):
+    """RB and LB go round the tabs both ways, an unsaved change stays while they do, and closing from another tab puts it back."""
+    s=menu_states(log)
+    require([tab_of(s[f"t{i}"]) for i in range(7)]==[0,1,2,0,2,1,0],"LB/RB did not go round the tabs")
+    require(all(s[f"t{i}"]["pad"]==1 for i in range(7)),"the tab strip does not name the gamepad's buttons")
+    require(s["edited"]["scanlines"]!=s["t0"]["scanlines"],"the live change was not made")
+    require(tab_of(s["back"])==0 and all(s["back"][k]==s["edited"][k] for k in ("page","row","scanlines")),
+            "changing tabs lost the page or an unsaved change")
+    require(tab_of(s["closed"]) is None and s["closed"]["scanlines"]==s["t0"]["scanlines"] and not s["closed"]["paused"]
+            and not s["closed"]["swallow"],"closing the menu from the Keys tab left something behind")
+
+
 def wait_child(pid, timeout):
     """Wait on the process handle belonging to our traced restart, not a name."""
     if os.name!="nt":
@@ -82,9 +107,15 @@ def run(app, data, session, out, timeout=45):
     base="presentation = original\nsound = ask\nroland = off\n"
     changed=base+f"data = {data}\nmt32-roms = kept-rom-folder\nips = 9000000\ncrt = yes\nfixes = custom\nfix = D4\nremap = Q:W\npad-keys = 2:G\npad-invert-x = yes\n"
     # Root rows, top to bottom (src/host/settings.c settings_menu_rows).
-    ROW=dict(display=0,filters=1,world=2,text=3,audio=4,controls=5,advanced=6,manual=7,save=8,close=9,fixes=10,terrain=11,era_pc=12,choose_fixes=13,
-             folders=14,watch_last=15,watch=16,reset=17,quit=18)
+    ROW=dict(display=0,filters=1,world=2,text=3,audio=4,controls=5,advanced=6,manual=7,save=8,close=9,restart=10,fixes=11,terrain=12,era_pc=13,choose_fixes=14,
+             folders=15,watch_last=16,watch=17,reset=18,quit=19)
     down=lambda row:["Down"]*ROW[row]
+    A,B,BACK,LB,RB,DOWN,RIGHT=0,1,4,9,10,12,14                       # SDL's gamepad buttons
+    pad=lambda *buttons:[x for b in buttons for x in (f"Pad:b:{b}:1","",f"Pad:b:{b}:0","")]
+    state=lambda name:["","State:"+name]
+    tabs=pad(BACK)+state("t0")
+    for i,b in enumerate((RB,RB,RB,LB,LB,LB)):tabs+=pad(b)+state(f"t{i+1}")
+    tabs+=pad(DOWN,A,RIGHT,DOWN,RIGHT)+state("edited")+pad(RB,LB)+state("back")+pad(RB,B)+state("closed")
     cases=[
         ("audio",base,["Open"]+down("audio")+["Return","Escape","Escape"],"audio",None,[]),
         ("advanced",base,["Open"]+down("advanced")+["Return","Escape","Escape"],"advanced",None,[]),
@@ -92,6 +123,8 @@ def run(app, data, session, out, timeout=45):
         ("keys-restore",base+"remap = Q:=,=:Q\n",["OpenKeys","Backspace","Escape"],"keys-tab",None,[]),
         ("reset",changed,["Open"]+down("reset")+["Return"]+["Up"]*(ROW["reset"]-ROW["save"])+["Return"],"reset",None,["--ips","9000000","--crt","--engine","interp","--fix","none","--remap","A:B","--pad-keys","3:B"]),
         ("cancel-reset",changed,["Open"]+down("reset")+["Return","Escape"],"reset",None,[]),
+        ("pad-tabs",base,tabs,None,None,[]),
+        ("pad-restart",base,pad(BACK,*[DOWN]*ROW["restart"],A,A),None,None,[]),
         ("fresh restart",base,["Open","Return","Right","Escape"]+down("save")+["Return"],None,None,["--presentation","original"]),
     ]
     report=dict(app_sha256=digest(app),checker_sha256=digest(__file__),cases=[])
@@ -103,6 +136,7 @@ def run(app, data, session, out, timeout=45):
         env.update(SDL_VIDEODRIVER="dummy",SDL_AUDIODRIVER="dummy",SDL_RENDER_DRIVER="software",F117_WINDOW="1280x960",
                    F117_SETTINGS_SCRIPT=",".join(script),F117_SETTINGS_TRACE="1",F117_SETTINGS_AUTOTEST="1")
         if name!="fresh restart":env["F117_RESTART_DRYRUN"]="1"
+        if name.startswith("pad-"):env["F117_VJOY"]="Test pad:6:15:0:pad"
         if shot_state=="keys-tab":env.update(F117_MENU_SHOT=str(folder/"menu.ppm"),F117_REF_AUTOTEST="1")
         elif shot_state:env.update(F117_MENU_SHOT=str(folder/"menu.ppm"),F117_MENU_SHOT_STATE=shot_state)
         # The final backslash exercises actual Windows restart argument quoting.
@@ -136,6 +170,10 @@ def run(app, data, session, out, timeout=45):
         elif name=="cancel-reset":require(config.read_text()==text,"cancelled reset changed the file")
         elif name=="keys-remap":require(values.get("remap")=="Q:=,=:Q","Keys tab did not save the swapped binding")
         elif name=="keys-restore":require("remap" not in values,"Keys tab did not restore the default binding")
+        elif name=="pad-tabs":check_pad_tabs(log)
+        elif name=="pad-restart":
+            require(any(line.startswith(f"{app} --config ") for line in log.splitlines()),"Restart the game did not start the game again")
+            require(config.read_text()==text,"Restart the game changed the settings file")
         elif name=="fresh restart":require(values.get("sound")=="roland" and values.get("presentation")=="enhanced","restart choices were not persisted")
         if shot_state=="keys-tab":
             with Image.open(folder/"menu.ppm") as im:

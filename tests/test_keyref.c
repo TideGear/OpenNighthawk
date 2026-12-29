@@ -56,6 +56,8 @@ int main(void)
         }
         CHECK(found);
     }
+    CHECK(strlen(keyref_tabs_hint(0)) <= KEYREF_HINT_CHARS && strlen(keyref_tabs_hint(1)) <= KEYREF_HINT_CHARS);   /* the strip's hint fits beside the tabs */
+    CHECK(strstr(keyref_tabs_hint(0), "Tab") && strstr(keyref_tabs_hint(1), "LB/RB"));
     enum { W = 640, H = 400 };
     uint32_t *px = (uint32_t *)calloc((size_t)W * H, 4);
     CHECK(px);
@@ -68,6 +70,13 @@ int main(void)
         for (int i = 0; i < W * H; i++) blue += px[i] == 0xFF60B0FFu;
         CHECK(blue > 0);
         keyref_render_bind(1, px, W, H, 1, 1, bound, changed);
+    }
+    for (int pad = 0; pad < 2; pad++) for (int tab = 0; tab < KEYREF_TABS; tab++) {   /* the hint starts right of the last tab's name and its underline */
+        memset(px, 0, (size_t)W * H * 4);
+        keyref_tabs(tab, pad, px, W, H);
+        int first = W;
+        for (int y = 6; y < 30; y++) for (int x = 0; x < W; x++) if (px[y * W + x] == 0xFF707070u && x < first) first = x;
+        CHECK(first < W && first >= (W - 560) / 2 + 16 + (KEYREF_TABS - 1) * 112 + 100);
     }
     for (int page = 0; page < KEYREF_PAGES; page++) {
         memset(px, 0, (size_t)W * H * 4);

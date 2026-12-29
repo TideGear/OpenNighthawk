@@ -116,9 +116,15 @@ F-117A, spend it on [the game](https://store.steampowered.com/app/328920/).
 
 ## Thanks
 
-**MicroProse / MPS Labs** for the game · the **DOSBox Team** (DOSBox and its DBOPL AdLib synthesizer), **86Box** and
-**DOSBox-X** (Jonathan Campbell and contributors) for the reference machines · **Munt** for the MT-32 · **Nuked OPL3**
-(nukeykt) · **SDL** (Sam Lantinga and contributors) · **librashader** for the shaders · **Zig** for the compiler setup downloads · **SingleStepTests** for
-the processor test vectors · **Capstone** and **Ghidra** (NSA Research Directorate and contributors) as reading aids ·
-**debugcom** and **damsonn** for the secret-airstrip analysis and its fan patch · **GOG** and **Steam** for keeping the
-game on sale.
+- **The game:** MicroProse / MPS Labs: Jeffery L. Briggs, Joe Hellesen, Ed Fletcher and [the whole team of 1991](docs/provenance.md#the-1991-team),
+  building on Sid Meier's F-19 Stealth Fighter. **GOG** and **Steam** keep it on sale.
+- **People:** [csig1001-commits](https://github.com/csig1001-commits) for all the helpful reports and suggestions ·
+  [doerrhb](https://github.com/doerrhb) for the idea of the extended cockpit · **debugcom** and **damsonn** for the secret-airstrip
+  analysis and its fan patch · [kylofon](https://github.com/kylofon) for being nice and supportive.
+- **In the game:** **DOSBox Team** (its DBOPL AdLib synthesizer) · **Nuked OPL3** (nukeykt) · **Munt** for the MT-32 · **SDL** (Sam Lantinga
+  and contributors) · **librashader** for the shaders · **GNU Unifont** for the menu's letters.
+- **Behind it:** **DOSBox**, **86Box** and **DOSBox-X** (Jonathan Campbell and contributors), the reference machines · **SingleStepTests**
+  (Daniel Balsom) for the processor test vectors · **Capstone** and **Ghidra** (NSA Research Directorate and contributors) as reading aids ·
+  **Tesseract** and **RapidOCR** for reading the manual's scans · **Zig**, **CMake**, **Ninja** and **Python** for setup · **The Unarchiver** for
+  the Mac version's sounds · **DOS Days** and the **Total DOS Collection** (Internet Archive) for the game's history.
+- **Launchers** that carry it: **RecompLauncher**, **Quiver Launcher** and **Decomp Buddy**.

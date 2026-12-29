@@ -173,6 +173,28 @@ int main(void)
         int save_at = -1, close_at = -1;
         for (int k = 0; k < listed; k++) { if (rows[k] == n) save_at = k; if (rows[k] == n + 9) close_at = k; }
         CHECK(save_at >= 0 && save_at < 10 && close_at >= 0 && close_at < 10);   /* Save and Close are on the first screen */
+        CHECK(rows[close_at + 1] == n + SETTINGS_RESTART_ROW);                    /* and Restart the game beside them (issue #7) */
+    }
+    /* Restart the game: Enter asks, a second Enter does it with pending edits dropped; any other key takes the question back */
+    {
+        settings_state q = s;
+        settings_open(&q);
+        q.value[pres] = !q.saved[pres];
+        q.cursor = n + SETTINGS_RESTART_ROW;
+        settings_key_event(&q, SKEY_ENTER);
+        CHECK(q.open && q.restart_armed && !q.restart_now);
+        settings_key_event(&q, SKEY_LEFT);
+        CHECK(q.open && !q.restart_armed && q.cursor == n + SETTINGS_RESTART_ROW);
+        settings_key_event(&q, SKEY_ENTER);
+        settings_key_event(&q, SKEY_UP);
+        settings_key_event(&q, SKEY_DOWN);
+        CHECK(!q.restart_armed && q.cursor == n + SETTINGS_RESTART_ROW);
+        settings_key_event(&q, SKEY_ENTER);
+        CHECK(q.open && q.restart_armed && !q.restart_now);
+        settings_key_event(&q, SKEY_ENTER);
+        CHECK(!q.open && q.restart_now && !q.restart_armed && !q.saved_now && !q.quit_now && q.value[pres] == q.saved[pres]);
+        settings_open(&q);
+        CHECK(!q.restart_now && !q.restart_armed);
     }
     /* Quit OpenNighthawk (controller-only exit): drops pending edits as Close does, closes the menu and asks the host to quit */
     {
@@ -529,7 +551,7 @@ int main(void)
                 if (len > (d[i].live ? 24 : 21)) { printf("value of %s is %d columns: < %s >\n", d[i].key, len, d[i].choices[c]); bad++; }
             }
         }
-        for (int a = 0; a <= SETTINGS_MANUAL_ROW; a++)
+        for (int a = 0; a <= SETTINGS_RESTART_ROW; a++)
             if (settings_text_lines(settings_action_help(a), 46) > 5) { printf("help of action %d takes %d lines: %s\n", a, settings_text_lines(settings_action_help(a), 46), settings_action_help(a)); bad++; }
         for (int t = 0; t < SETTINGS_TEXTS; t++)
             if (settings_text_lines(settings_description(settings_text_key(t)), 46) > 5) { printf("help of folder %s is too long\n", settings_text_key(t)); bad++; }

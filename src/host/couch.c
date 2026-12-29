@@ -27,11 +27,29 @@ int couch_menu_scancode(int button)
     }
 }
 
+int couch_tab_step(int button)
+{
+    return button == COUCH_BTN_LEFT_SHOULDER ? -1 : button == COUCH_BTN_RIGHT_SHOULDER ? 1 : 0;
+}
+
+int couch_tab_to(int from, int step, int tabs)
+{
+    return ((from + step) % tabs + tabs) % tabs;
+}
+
+int couch_manual_trigger(int axis, int value, int held[2])
+{
+    if (axis != COUCH_AXIS_LEFT_TRIGGER && axis != COUCH_AXIS_RIGHT_TRIGGER) return 0;
+    int *const h = &held[axis - COUCH_AXIS_LEFT_TRIGGER];
+    if (*h) { if (value < 8192) *h = 0; return 0; }
+    if (value <= 16384) return 0;
+    *h = 1;
+    return axis == COUCH_AXIS_LEFT_TRIGGER ? COUCH_SC_PAGEUP : COUCH_SC_PAGEDOWN;
+}
+
 int couch_manual_scancode(int button)
 {
     switch (button) {
-    case COUCH_BTN_LEFT_SHOULDER: return COUCH_SC_PAGEUP;
-    case COUCH_BTN_RIGHT_SHOULDER: return COUCH_SC_PAGEDOWN;
     case COUCH_BTN_WEST: return COUCH_SC_MINUS;
     case COUCH_BTN_NORTH: return COUCH_SC_EQUALS;
     case COUCH_BTN_RIGHT_STICK: return COUCH_SC_F1;

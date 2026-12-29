@@ -17,8 +17,8 @@ int manualview_is_open(void);
 int manualview_key(const SDL_KeyboardEvent *key);
 /* The mouse while it is open (motion, buttons, wheel). */
 void manualview_mouse(SDL_Renderer *ren, const SDL_Event *ev);
-/* Draw it over the window: text is the menu's 640x400 texture and px its pixels, at is where the menu goes; tabs draws the tab strip. */
-void manualview_draw(SDL_Renderer *ren, SDL_Texture *text, uint32_t *px, const SDL_FRect *at, int tabs);
+/* Draw it over the window: text is the menu's 640x400 texture and px its pixels, at is where the menu goes; tabs draws the tab strip, pad with a gamepad's buttons in its hint. */
+void manualview_draw(SDL_Renderer *ren, SDL_Texture *text, uint32_t *px, const SDL_FRect *at, int tabs, int pad);
 /* Before SDL ends. */
 void manualview_quit(void);
 

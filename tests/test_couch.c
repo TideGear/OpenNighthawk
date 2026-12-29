@@ -33,8 +33,22 @@ int main(void)
     CHECK(couch_menu_scancode(COUCH_BTN_EAST) == COUCH_SC_ESCAPE);
     CHECK(couch_menu_scancode(COUCH_BTN_WEST) == 0);
     CHECK(couch_menu_scancode(COUCH_BTN_BACK) == 0);
-    /* the Manual tab: the shoulders, X, Y and R3 as well, and nothing the menu already has */
-    CHECK(couch_manual_scancode(COUCH_BTN_LEFT_SHOULDER) == COUCH_SC_PAGEUP && couch_manual_scancode(COUCH_BTN_RIGHT_SHOULDER) == COUCH_SC_PAGEDOWN);
+    /* the tabs: LB the one before, RB the one after, round at the ends; no other button, and in every tab alike */
+    for (int b = 0; b < 32; b++) CHECK(couch_tab_step(b) == (b == COUCH_BTN_LEFT_SHOULDER ? -1 : b == COUCH_BTN_RIGHT_SHOULDER ? 1 : 0));
+    for (int b = 0; b < 32; b++) CHECK(!couch_tab_step(b) || (!couch_manual_scancode(b) && !couch_menu_scancode(b)));
+    CHECK(couch_tab_to(0, 1, 3) == 1 && couch_tab_to(1, 1, 3) == 2 && couch_tab_to(2, 1, 3) == 0);
+    CHECK(couch_tab_to(0, -1, 3) == 2 && couch_tab_to(1, -1, 3) == 0 && couch_tab_to(2, -1, 3) == 1);
+    {   /* the Manual tab's triggers: once a pull, again only after letting go; the sticks and a trigger at rest do nothing */
+        int held[2] = { 0, 0 };
+        CHECK(!couch_manual_trigger(COUCH_AXIS_RIGHT_TRIGGER, 0, held) && !couch_manual_trigger(COUCH_AXIS_RIGHT_TRIGGER, 16384, held));
+        CHECK(couch_manual_trigger(COUCH_AXIS_RIGHT_TRIGGER, 20000, held) == COUCH_SC_PAGEDOWN);
+        CHECK(!couch_manual_trigger(COUCH_AXIS_RIGHT_TRIGGER, 32767, held) && !couch_manual_trigger(COUCH_AXIS_RIGHT_TRIGGER, 12000, held) &&
+              !couch_manual_trigger(COUCH_AXIS_RIGHT_TRIGGER, 30000, held));
+        CHECK(couch_manual_trigger(COUCH_AXIS_LEFT_TRIGGER, 32767, held) == COUCH_SC_PAGEUP);      /* each on its own */
+        CHECK(!couch_manual_trigger(COUCH_AXIS_RIGHT_TRIGGER, 100, held) && couch_manual_trigger(COUCH_AXIS_RIGHT_TRIGGER, 32767, held) == COUCH_SC_PAGEDOWN);
+        for (int a = 0; a < 4; a++) CHECK(!couch_manual_trigger(a, 32767, held));
+    }
+    /* the Manual tab: X, Y and R3 as well, and nothing the menu already has */
     CHECK(couch_manual_scancode(COUCH_BTN_WEST) == COUCH_SC_MINUS && couch_manual_scancode(COUCH_BTN_NORTH) == COUCH_SC_EQUALS);
     CHECK(couch_manual_scancode(COUCH_BTN_RIGHT_STICK) == COUCH_SC_F1);
     for (int b = 0; b < 32; b++) CHECK(!couch_manual_scancode(b) || !couch_menu_scancode(b));

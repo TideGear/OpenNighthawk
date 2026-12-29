@@ -85,7 +85,7 @@ static const keyref_row PAGE_VIEWS[] = {
 static const keyref_row PAGE4[] = {
     { NULL, "THIS PROGRAM" },
     { "Menu (anywhere)", "` (tilde)" },
-    { "Next tab in the menu", "Tab" },
+    { "Next tab in the menu", "Tab (gamepad: LB / RB)" },
     { "Settings menu", "Ctrl+Alt+S" },
     { "This key list", "Ctrl+Alt+K" },
     { "Turn its pages", "left / right arrow" },
@@ -188,14 +188,16 @@ void keyref_render_bind(int page, uint32_t *px, int w, int h, int cursor, int wa
              "Up/Down: row  Enter: remap  Backspace: default  Left/Right: page", 0xFF909090u);
 }
 
-void keyref_tabs(int active, uint32_t *px, int w, int h)
+const char *keyref_tabs_hint(int pad) { return pad ? "LB/RB: switch   B: close" : "Tab: switch   `: close"; }
+
+void keyref_tabs(int active, int pad, uint32_t *px, int w, int h)
 {
-    static const char *const NAME[3] = { "SETTINGS", "KEYS", "MANUAL" };
-    static const char hint[] = "Tab: switch   `: close";
+    static const char *const NAME[KEYREF_TABS] = { "SETTINGS", "KEYS", "MANUAL" };
+    const char *const hint = keyref_tabs_hint(pad);
     const int pw = 560, x0 = (w - pw) / 2;
     for (int y = 6; y < 30 && y < h; y++)
         for (int x = x0; x < x0 + pw && x < w; x++) px[y * w + x] = 0xF0101820u;
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < KEYREF_TABS; i++) {
         const int x = x0 + 16 + i * 112;
         if (i == active) for (int y = 26; y < 29; y++) for (int xx = x - 6; xx < x + 100; xx++) px[y * w + xx] = 0xFFFFE060u;
         put_text(px, w, h, x, 10, NAME[i], i == active ? 0xFFFFE060u : 0xFF909090u);

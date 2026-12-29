@@ -109,7 +109,7 @@ These belong to OpenNighthawk and were chosen so as not to collide with the game
 
 | Keys | Action |
 |---|---|
-| ` (tilde) | the menu: three tabs, Settings, Keys and Manual; pauses the game. Tab switches tab, ` or Esc closes it |
+| ` (tilde) | the menu: three tabs, Settings, Keys and Manual; pauses the game. Tab and Shift+Tab (gamepad: RB and LB) switch tabs, ` or Esc closes it |
 | Alt+Enter | toggle fullscreen |
 | Ctrl+Alt+P | pause / resume |
 | Tab or Ctrl+Alt+C | screenshot in live play (Tab with the menu closed): a PNG named `OpenNighthawk YYYY-MM-DD HH-MM-SS.png` in your Pictures folder, in `OpenNighthawk` (change it with `--screenshots DIR`, the `screenshots` ini key or Settings, Folders), with a brief on-screen message naming the file (turn it off with `--screenshot-note no`); a second picture in the same second gets ` (2)`. In a replay, Tab saves `screenshots/<session>-clock<flight clock>.bmp` beside `sessions` so the picture names the flight and moment, unless a screenshots folder is given |

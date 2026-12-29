@@ -180,6 +180,17 @@ class InputVerdicts(unittest.TestCase):
                        log.replace("rc=0","rc=1"),log.replace("pid 1234","pid 0")):
             with self.subTest(log=broken),self.assertRaises(ValueError):host.settings_acceptance.check_restart(broken)
 
+    def test_pad_tabs_evidence(self):
+        def line(name,tab,scanlines=50,page=0,**more):
+            f=dict(settings=int(tab==0),page=page,row=14,keys=int(tab==1),manual=int(tab==2),pad=1,paused=int(tab is not None),swallow=0,scanlines=scanlines)
+            return f"[menu-state] {name} "+" ".join(f"{k}={v}" for k,v in {**f,**more}.items())
+        good=[line(f"t{i}",tab) for i,tab in enumerate((0,1,2,0,2,1,0))]+[line("edited",0,75,5),line("back",0,75,5),line("closed",None)]
+        check=host.settings_acceptance.check_pad_tabs
+        check("\n".join(good))
+        for at,broken in ((1,line("t1",0)),(3,line("t3",2)),(5,line("t5",1,pad=0)),(7,line("edited",0,50,5)),(8,line("back",0,50,5)),(8,line("back",0,75,0)),
+                          (9,line("closed",1)),(9,line("closed",None,75)),(9,line("closed",None,swallow=1)),(2,line("t2",2,keys=1))):
+            with self.subTest(broken=broken),self.assertRaises(ValueError):check("\n".join(good[:at]+[broken]+good[at+1:]))
+
     def test_paused_unique_screenshots_and_held_repeat(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

@@ -334,7 +334,7 @@ static void draw_marks(SDL_Renderer *ren, const SDL_FRect *to, const float *size
     }
 }
 
-void manualview_draw(SDL_Renderer *ren, SDL_Texture *text, uint32_t *px, const SDL_FRect *at, int tabs)
+void manualview_draw(SDL_Renderer *ren, SDL_Texture *text, uint32_t *px, const SDL_FRect *at, int tabs, int pad)
 {
     int ww = 0, wh = 0;
     if (!G.open || !SDL_GetCurrentRenderOutputSize(ren, &ww, &wh) || ww < 1 || wh < 1) return;
@@ -397,7 +397,7 @@ void manualview_draw(SDL_Renderer *ren, SDL_Texture *text, uint32_t *px, const S
     }
     memset(px, 0, (size_t)MANUAL_W * MANUAL_H * 4);
     manual_render(&G.s, message, px);
-    if (tabs) keyref_tabs(2, px, MANUAL_W, MANUAL_H);
+    if (tabs) keyref_tabs(2, pad, px, MANUAL_W, MANUAL_H);
     SDL_UpdateTexture(text, NULL, px, MANUAL_W * 4);
     SDL_RenderTexture(ren, text, NULL, at);
 }

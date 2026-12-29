@@ -129,6 +129,10 @@ argument, verifies the actual child process, normal N/driver SETUP inputs and
 progress beyond SETUP, then waits for that owned child to exit. Timeouts fail
 and terminate only that captured child handle. Both checker file hashes bind
 the host report; changing `settings_acceptance.py` invalidates old evidence.
+Two cases use a virtual gamepad: `pad-tabs` (LB and RB go round the tabs, an
+unsaved change stays, and closing the menu from another tab puts it back) and
+`pad-restart` (Restart the game). They read the menu's state from `State:NAME`
+steps of `F117_SETTINGS_SCRIPT`; `Pad:b:BUTTON:1` or `:0` presses or lets go.
 Actual menu PNGs appear in the report gallery. ROM-free negative verdicts
 reject parent-only, wrong-driver, stalled-SETUP and unsuccessful-child traces.
 

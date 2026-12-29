@@ -346,7 +346,7 @@ int settings_menu_rows(const settings_state *s, int *rows, int capacity)
         /* the pages, then Save and Close (reachable without scrolling), then the rest */
         ROW(NDEFS + 14); ROW(NDEFS + SETTINGS_FILTERS_ROW); ROW(NDEFS + SETTINGS_WORLD_ROW); ROW(NDEFS + SETTINGS_TEXT_ROW);
         ROW(NDEFS + 11); ROW(NDEFS + 15); ROW(NDEFS + 10); ROW(NDEFS + SETTINGS_MANUAL_ROW);
-        ROW(NDEFS + 0); ROW(NDEFS + 9);
+        ROW(NDEFS + 0); ROW(NDEFS + 9); ROW(NDEFS + SETTINGS_RESTART_ROW);
         for (int i = 0; i < NDEFS; ++i) if (settings_group(DEFS[i].key) == SETTINGS_MAIN) ROW(i);    /* Fixes */
         ROW(NDEFS + 4); ROW(NDEFS + 6); ROW(NDEFS + 1); ROW(NDEFS + 5);   /* Choose fixes, Folders, Watch last flight, Watch a flight */
         ROW(NDEFS + 12); ROW(NDEFS + SETTINGS_QUIT_ROW);
@@ -492,6 +492,7 @@ void settings_open(settings_state *s)
     s->saved_now = 0;
     s->watch_now = 0;
     s->quit_now = 0;
+    s->restart_armed = s->restart_now = 0;
     s->manual_now = 0;
     memcpy(s->at_open, s->value, sizeof s->at_open);
 }
@@ -575,6 +576,8 @@ void settings_text_input(settings_state *s, const char *utf8)
 int settings_key_event(settings_state *s, settings_key k)
 {
     if (!s->open) return 0;
+    const int armed = s->restart_armed;            /* any key but a second Enter takes the question back */
+    s->restart_armed = 0;
     if (s->bind_target) {                          /* waiting for a control (the host takes it); Esc cancels */
         if (k == SKEY_ESC) { s->bind_target = 0; s->bind_stage = 0; s->note[0] = 0; }
         return 1;
@@ -684,6 +687,10 @@ int settings_key_event(settings_state *s, settings_key k)
         else if (s->cursor == NDEFS + SETTINGS_QUIT_ROW) {   /* Quit: edits are dropped, as at Close */
             revert(s);
             s->quit_now = 1;
+        }
+        else if (s->cursor == NDEFS + SETTINGS_RESTART_ROW) {
+            if (!armed) s->restart_armed = 1;
+            else { revert(s); s->restart_now = 1; }          /* edits are dropped, as at Close */
         }
         else if (s->cursor == NDEFS + SETTINGS_MANUAL_ROW) s->manual_now = 1;
         else if (s->cursor == NDEFS + 13) {
@@ -801,6 +808,7 @@ static const char *action_help(int action)
         "Remastered scenery: draw distance, terrain dots, model detail, far lights, far object order and the map marker.",   /* SETTINGS_WORLD_ROW */
         "Radio subtitles (size and position) and the message shown after a screenshot.",   /* SETTINGS_TEXT_ROW */
         "Reads the game's own manual here, with its table of contents and a search: type a word. The game waits, and your changes in this menu stay.",   /* SETTINGS_MANUAL_ROW */
+        "Closes the game and starts it again from the beginning, with the intro. Press twice. Unsaved setting changes are dropped; a flight in progress is not saved.",   /* SETTINGS_RESTART_ROW */
     };
     return action >= 0 && action < (int)(sizeof help / sizeof help[0]) ? help[action] : "";
 }
@@ -915,7 +923,8 @@ void settings_render(const settings_state *s, uint32_t *px, int w, int h)
         } else put_text(px, w, h, x0 + 30, y, i == NDEFS ? "Save" : i == NDEFS + 1 ? "Watch last flight" :
                   i == NDEFS + 4 ? "Choose fixes..." : i == NDEFS + 5 ? "Watch a flight..." : i == NDEFS + 6 ? "Folders..." : i == NDEFS + 10 ? "Advanced..." : i == NDEFS + 11 ? "Audio..." :
                   i == NDEFS + SETTINGS_SHADER_ROW ? "RetroArch shader..." : i == NDEFS + SETTINGS_FILTERS_ROW ? "Picture filters..." : i == NDEFS + SETTINGS_WORLD_ROW ? "World detail..." :
-                  i == NDEFS + SETTINGS_TEXT_ROW ? "Text and messages..." : i == NDEFS + SETTINGS_MANUAL_ROW ? "Game manual..." : i == NDEFS + 14 ? "Display..." : i == NDEFS + 15 ? "Controls..." : i == NDEFS + 12 ? "Reset all settings to default" : i == NDEFS + 13 ? "Back" : i == NDEFS + SETTINGS_QUIT_ROW ? "Quit OpenNighthawk" :
+                  i == NDEFS + SETTINGS_TEXT_ROW ? "Text and messages..." : i == NDEFS + SETTINGS_MANUAL_ROW ? "Game manual..." :
+                  i == NDEFS + SETTINGS_RESTART_ROW ? (s->restart_armed ? "Restart the game? Press again" : "Restart the game") : i == NDEFS + 14 ? "Display..." : i == NDEFS + 15 ? "Controls..." : i == NDEFS + 12 ? "Reset all settings to default" : i == NDEFS + 13 ? "Back" : i == NDEFS + SETTINGS_QUIT_ROW ? "Quit OpenNighthawk" :
                   i >= NDEFS + SETTINGS_BIND_ROW && i < NDEFS + SETTINGS_BIND_ROW + SETTINGS_BINDS ? bind_label(i - NDEFS - SETTINGS_BIND_ROW) : "Close without saving", color);
         if (i >= NDEFS + SETTINGS_BIND_ROW && i < NDEFS + SETTINGS_BIND_ROW + SETTINGS_BINDS - 1) {
             const char *t = s->bind_text[i - NDEFS - SETTINGS_BIND_ROW];
@@ -941,5 +950,5 @@ void settings_render(const settings_state *s, uint32_t *px, int w, int h)
         return;
     }
     put_text(px, w, h, x0 + 16, fy, "Up/Down choose, Left/Right change,", 0xFF909090u);
-    put_text(px, w, h, x0 + 16, fy + 16, s->note[0] ? s->note : s->page==SETTINGS_MAIN ? "* applies after restart. ` closes." : "* applies after restart. Esc: back.", 0xFF909090u);
+    put_text(px, w, h, x0 + 16, fy + 16, s->note[0] ? s->note : s->page==SETTINGS_MAIN ? "* applies after restart." : "* applies after restart. Esc: back.", 0xFF909090u);
 }

@@ -5,8 +5,10 @@ See also: [the three looks](pictures.md), [every command-line option and the set
 
 Open the menu with the tilde key (or a gamepad's Back button). Use Up/Down to choose a row, Left/Right
 to change a value, and Enter to open a page or choose an action. Escape goes
-back one page. On a gamepad the D-pad moves, A is Enter and B is Escape. Quit OpenNighthawk, near the end of the main
-page, quits the game (edits not saved are dropped). A description below the list explains the selected setting.
+back one page. Tab and Shift+Tab switch between the menu's tabs, Settings, Keys and Manual; changes you have not saved are still
+there when you come back to Settings. On a gamepad the D-pad moves, A is Enter, B is Escape, and LB and RB switch tabs. Restart the
+game, under Save, starts it from the beginning, with the intro (choose it twice); Quit OpenNighthawk, near the end of the main page,
+quits. Both drop changes that are not saved. A description below the list explains the selected setting.
 Blue values differ from their defaults; a star marks a pending restart change.
 
 **High-refresh mode (120+ Hz)** is experimental. Set `high-refresh = off|auto|on`
@@ -114,7 +116,7 @@ inside the game. The game is paused while it is open, and the page is drawn agai
 
 | Keys | Mouse | Gamepad | What it does |
 |---|---|---|---|
-| Left, Right, Page Up, Page Down, Space | wheel | LB, RB, D-pad | the page before or after |
+| Left, Right, Page Up, Page Down, Space | wheel | LT, RT, D-pad | the page before or after |
 | Up, Down (and Left, Right on an enlarged page) | wheel, or drag the page | D-pad | move over the page |
 | `+`, `-` | Ctrl and the wheel | Y, X | larger, smaller (up to 4 times) |
 | Enter | click a line | A | the table of contents; Enter or a click goes to that chapter |

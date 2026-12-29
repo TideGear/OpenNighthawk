@@ -27,7 +27,11 @@ void keyref_render_bind(int page, uint32_t *pixels, int w, int h, int cursor, in
 
 /* Draw page into an ARGB buffer (w*h, w >= 640, h >= 400) over whatever it holds. */
 void keyref_render(int page, uint32_t *pixels, int w, int h);
-/* The tab strip across the top of the menu: tab 0 Settings, 1 Keys, 2 Manual, the active one lit; Tab switches, Esc closes. */
-void keyref_tabs(int active, uint32_t *pixels, int w, int h);
+/* The tab strip across the top of the menu: tab 0 Settings, 1 Keys, 2 Manual, the active one lit. Its hint names the keys, or with pad
+ * (the menu was last used from a gamepad) the gamepad's buttons. */
+#define KEYREF_TABS 3
+#define KEYREF_HINT_CHARS 24         /* the room beside the three names */
+const char *keyref_tabs_hint(int pad);
+void keyref_tabs(int active, int pad, uint32_t *pixels, int w, int h);
 
 #endif

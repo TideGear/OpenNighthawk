@@ -46,6 +46,9 @@ enum { SBIND_STICK_X, SBIND_STICK_Y, SBIND_THROTTLE, SBIND_FIRE1, SBIND_FIRE2, S
 #define SETTINGS_TEXT_ROW (SETTINGS_SHADER_ROW + 3)
 /* The main page's Game manual... row: the host opens the manual over the menu (manualview.h). */
 #define SETTINGS_MANUAL_ROW (SETTINGS_SHADER_ROW + 4)
+/* The main page's Restart the game row (issue #7), after Save and Close: chosen twice in a row it drops edits, as at Close, and the host starts
+ * the game again as it was started, from the intro. The first press only asks: the row is next to Close, and a flight would be lost. */
+#define SETTINGS_RESTART_ROW (SETTINGS_SHADER_ROW + 5)
 
 typedef struct {
     int open;
@@ -80,6 +83,8 @@ typedef struct {
     char watch_name[40];           /* the flight chosen; empty with watch_now means the newest */
     int watch_now;                 /* "Watch last flight" was chosen: the host restarts into the newest recording */
     int quit_now;                  /* "Quit OpenNighthawk" was chosen: the host quits */
+    int restart_armed;             /* "Restart the game" was chosen once: the next key must be Enter on it again */
+    int restart_now;               /* ... and confirmed: the host starts the game again */
     int manual_now;                /* "Game manual..." was chosen: the host opens it; the menu stays open behind it */
     int want_restart;              /* Save was chosen with a restart-only setting changed */
     int text_picker;               /* the Folders screen is up */
