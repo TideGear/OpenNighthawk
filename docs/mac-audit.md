@@ -5,7 +5,7 @@ A reading of every routine in the Macintosh 2.1.0 program next to its DOS counte
 The 2.3.2 update is compared with 2.1.0 in the same way: one row for each of its 972 routines in [mac-read-232.tsv](mac-read-232.tsv), summary [below](#the-232-update).
 
 Corrected on 30 December: M1, M21 and M32 were listed as Macintosh features that DOS lacks. DOS has all three in another form, so M1 and M21 moved to "Rules that differ" and M32 to "Not differences".
-Checked again the same day, because the owner asked how sure this audit is: M8 had been withdrawn wrongly and is back, and M36 to M40 were missing. All six concern displays or controls, none a rule of the fight. [What was tested again, and what is still thin](#how-sure-the-audit-is).
+Checked again the same day, because the owner asked how sure this audit is: M8 had been withdrawn wrongly and is back, and M36 to M41 were missing. All seven concern displays or controls, none a rule of the fight. [What was tested again, and what is still thin](#how-sure-the-audit-is).
 
 Nothing found here is built. The owner decides what, if anything, becomes an option.
 
@@ -78,6 +78,7 @@ How sure:
 | M35 | On the moving map, the page has more points at the same scale, so it shows more ground at every zoom step, about twice the area in our pictures; the widest step is left out | `11:05014`-`05078`, `050AE` | `8575`, `85B3`, `85F1` | Proven; the factor is measured, not calculated |
 | M8 | The warning lamp for an infra-red missile stays lit; on DOS it flashes, as the radar lamp does in both games and as the manual says of both (page 26). 2.3.2 is the same | `13:0435E`-`04368`: state 1, plain on, no flash test; radar lamp `13:04374` | `6A61`-`6A75` tests bit 2 of `[3D8E]`; radar lamp `6A7D` | Proven |
 | M40 | The pitch ladder has a line every 5 degrees; on DOS every 10. In the air and ground modes it goes away below 25 degrees of pitch; on DOS below 22.5 less half the bank | `11:00A28`-`00A62` and on | `1058:04B6` on; end of `1EB0` | Proven; the DOS spacing is also seen in pictures |
+| M41 | The radar and missile rings on the briefing map are too small for the map: they cover 71% of the true range from west to east and 79% from north to south, so a planned route can look safe and is not. The map was enlarged, the rings were not enlarged with it. On DOS they are right (64 units to a kilometre, 146 and 195 units to a point). 2.3.2 has the same fault | `2:02A0C`-`02A62`: radius in points = km / 2 on a map drawn 1.6 and 1.92 times as large; 2.3.2 `8:029AA` | START `2E50`, `183A` | Proven |
 | M36 | Buttons on the office pages for what DOS has on a key only: radar range on the briefing map (*Eff* and *Max Radar Range*; the space bar on DOS, manual page 35), *Decline Mission*, *Exit Debriefing*, *Erase Pilot* | `2:00004`, `2:02904` | START `0FA3`, `183A` | Proven |
 
 Small things in the drawing, without an effect on play: warning lamps that flash change every quarter second on the Macintosh and every step on DOS (`2:02FBE`); the camera's cross and its caption change every two steps instead of every step; on the map DOS draws the first leg of the route white and the rest in one colour, the Macintosh changes between two colours leg by leg (`12:010D8`, `9216`); the names beside the markers are pushed back inside the Macintosh's display (`10:02EF8`).
@@ -96,12 +97,12 @@ Tested again:
 - **Numbers.** Every number in the 167 pairs of the same routine, all large numbers, and the tables behind scoring.
 - **Conditions.** For 167 pairs marked "same", 14 marked "differs" and 76 marked "drawing", a script lists every game variable that only one side reads and every bit test whose number differs. It was tried on a known case first (M8) and finds it. Each hit was then read in both programs.
 - **The in-flight drawing.** The display, the ladder, the scales, the markers, the map, the camera, the sorted objects and the lamps were read again side by side.
+- **The office pages**, line by line against START and END: launch question, ready room, pilot board, transfer request, arming page, briefing map and orders, crash, capture and rescue pages, mission replay, awards page and closing remark.
 - **Texts**, in both directions.
 
-That gave M8, M36 to M40 and the small things above. No new difference in a rule of the flight, the enemies, the missiles, the damage or the scoring came out.
+That gave M8, M36 to M41 and the small things above. The Macintosh also has two known DOS faults: the orders test the wrong base ([Q13b](bugs.md#q13b-the-written-orders-test-the-wrong-bases-record), `2:00938`-`00950`) and the roster check masks the first pilot ten times ([Q23](bugs.md#q23-the-roster-fix-up-masks-one-record-ten-times), `5:0521E`). No new difference in a rule of the flight, the enemies, the missiles, the damage or the scoring came out.
 
 Still thin:
-- **Office, briefing and debriefing pages.** Their rules (choices, orders, scoring, awards, transfers, saving) were compared; how the pages are drawn was read on the Macintosh side but not line by line against START and END.
 - **The 3-D engine's inner routines** (resource 9) were compared by their structure.
 - **One direction.** The ledger goes from each Macintosh routine to DOS. What only DOS has was looked for by variables, keys and texts, not with a row for every DOS routine.
 - **Nothing was played on a Macintosh.** The films (M27), the camera in a hill (M11), the refused jump (M22), a DOS pilot file (M28), the parachute (M39) and 60 steps (M7) are read, not seen.

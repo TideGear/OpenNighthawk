@@ -13,7 +13,7 @@ Keep [owner issues](docs/owner-issues.md) until the owner approves closure. **Ph
 - Private lists: `D:/F117A-Scratch-Files/ONManualCheck/` (never commit). Edit the sources in `tmp/errata/`, then `val.py` and `build.py`.
 
 **Macintosh graphics (R144 to R149, D199): done and merged into master (gate `mac1229b` GATE-PASS), not released.** Night colours on by default, in-flight graphics off ([how](docs/mac-graphics.md)). The next release needs a new OK.
-**Macintosh audit (R151): done.** [Findings M1 to M40, U1 to U7](docs/mac-audit.md), [still thin](docs/mac-audit.md#how-sure-the-audit-is), ledgers for [2.1.0](docs/mac-read.tsv) and [2.3.2](docs/mac-read-232.tsv). The owner picks what becomes an option; build none unasked, do not match the Macintosh code, no Macintosh code, art or text in the repo. Tools: `D:/F117A-Scratch-Files/tmp/r144/audit/README.txt`.
+**Macintosh audit (R151): done.** [Findings M1 to M41, U1 to U7](docs/mac-audit.md), [still thin](docs/mac-audit.md#how-sure-the-audit-is), ledgers for [2.1.0](docs/mac-read.tsv) and [2.3.2](docs/mac-read-232.tsv). The owner picks what becomes an option; build none unasked, do not match the Macintosh code, no Macintosh code, art or text in the repo. Tools: `D:/F117A-Scratch-Files/tmp/r144/audit/README.txt`.
 **4K/60 with Macintosh graphics: yes.** Full screen, four flights at 60.00 with DOS and Macintosh graphics, 1.3 ms to spare at the worst moment ([figures](docs/mac-graphics.md#speed-at-4k)), after [a scheduling fix](docs/gpu-compositor.md#copy-beside-a-late-picture).
 Test build of 30 Dec in `ONTests`. Tests: `tmp/r142/live.py [CASE]` (R142), `tmp/r144/`; daylight replay `tmp/r144/st/day.sh`.
 

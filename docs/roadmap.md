@@ -985,7 +985,7 @@ this project did not build. Not scored by `tools/progress.py` (owner, 15 Oct 202
       Macintosh copy) in all three presentations. The owner wants the flight only: the briefing, the hangar and the other screens
       stay DOS (29 Dec). The game's logic stays DOS's in every mode. Merged 30 Dec, not released yet. Not scored.
 - [x] **The Macintosh program compared with DOS, routine by routine** (owner, 29 Dec 2026, R151; done 30 Dec): [the audit](mac-audit.md), all 898
-      routines of 2.1.0 and all 972 of 2.3.2, differences M1 to M40 and U1 to U7. The owner then picks which, if any, become options. Not scored.
+      routines of 2.1.0 and all 972 of 2.3.2, differences M1 to M41 and U1 to U7. The owner then picks which, if any, become options. Not scored.
 - [ ] **Planned: realistic lighting, after the PixelWings mod** (owner, 9 Nov 2026; promoted from "Maybe" to the Phase 3 to-do list by the owner, 10 Nov 2026; not started, not scored yet).
       The community mod "F-117A - Cockpit & Palette Mod 1.1" by PixelWings
       ([page](https://pixelwings.org/f117.dir/f117a.htm); write-up:

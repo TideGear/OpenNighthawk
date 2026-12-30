@@ -31,7 +31,7 @@ address	dos_twin	verdict	notes
 02:026EA	-	drawing	Drawing of the briefing pages.
 02:02820	-	same	Briefing map (sites, marks, objective text, route legs, labels, flight plan, troops, radar rings, pop-up): same rules, drawn larger.
 02:02904	START:0183A site_rings	same	The radar rings: same rules; the page has buttons for effective and maximum range, DOS the space bar (M36).
-02:02A0C	-	drawing	Drawing of the briefing pages.
+02:02A0C	START:02E50 range_ring	differs	Draws one range ring; too small for the enlarged map, 71% of the true range across and 79% down (M41).
 02:02B48	-	same	Briefing map (sites, marks, objective text, route legs, labels, flight plan, troops, radar rings, pop-up): same rules, drawn larger.
 02:02ED2	-	same	Cockpit lamps and number read-outs: same values, drawn larger.
 02:02FBE	-	same	The lamps, drawn larger. Flashing lamps change every quarter second, on DOS every step.
