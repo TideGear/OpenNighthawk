@@ -59,7 +59,8 @@ def clean_environment():
     env = {k: v for k, v in os.environ.items() if not k.startswith("F117_")}
     env.update(SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy",
                SDL_RENDER_DRIVER="software", F117_WINDOW="1920x1080",
-               F117_PRESENT_THREADS_OFF="1")
+               F117_PRESENT_THREADS_OFF="1",
+               F117_MAC_PALETTE="0")      # the features are looked for in the DOS colours; tools/mac_palette_check.py checks the Macintosh's
     return env
 
 
