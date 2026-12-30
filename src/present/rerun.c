@@ -270,17 +270,45 @@ static int16_t sdiff(uint16_t a, uint16_t b) { return (int16_t)(uint16_t)(b - a)
  * heading and roll by nearly half a turn while the model barely moves. Moving each angle by its own shortest difference
  * would twist the model half a turn about the vertical between the two steps, so b is taken in whichever of the two
  * spellings is nearer a. */
+static void att_between(uint16_t out[3], const uint16_t a[3], const uint16_t b[3], double t)
+{
+    uint16_t hb = b[0], pb = b[1], rb = b[2];
+    const int direct = abs(sdiff(a[0], hb)) + abs(sdiff(a[1], pb)) + abs(sdiff(a[2], rb));
+    const uint16_t h2 = (uint16_t)(hb + 0x8000), p2 = (uint16_t)(0x8000 - pb), r2 = (uint16_t)(rb + 0x8000);
+    if (abs(sdiff(a[0], h2)) + abs(sdiff(a[1], p2)) + abs(sdiff(a[2], r2)) < direct) { hb = h2; pb = p2; rb = r2; }
+    out[0] = (uint16_t)(a[0] + lerp_i(sdiff(a[0], hb), t));
+    out[1] = (uint16_t)(a[1] + lerp_i(sdiff(a[1], pb), t));
+    out[2] = (uint16_t)(a[2] + lerp_i(sdiff(a[2], rb), t));
+}
 static void nudge_att(uint8_t *dst, uint16_t ds, const uint8_t *amem, uint16_t ads, const uint8_t *bmem, uint16_t bds,
                       uint16_t hdg, uint16_t pit, uint16_t rol, double t)
 {
-    const uint16_t ha = rd16(amem, ads, hdg), pa = rd16(amem, ads, pit), ra = rd16(amem, ads, rol);
-    uint16_t hb = rd16(bmem, bds, hdg), pb = rd16(bmem, bds, pit), rb = rd16(bmem, bds, rol);
-    const int direct = abs(sdiff(ha, hb)) + abs(sdiff(pa, pb)) + abs(sdiff(ra, rb));
-    const uint16_t h2 = (uint16_t)(hb + 0x8000), p2 = (uint16_t)(0x8000 - pb), r2 = (uint16_t)(rb + 0x8000);
-    if (abs(sdiff(ha, h2)) + abs(sdiff(pa, p2)) + abs(sdiff(ra, r2)) < direct) { hb = h2; pb = p2; rb = r2; }
-    wr16(dst, ds, hdg, (uint16_t)(ha + lerp_i(sdiff(ha, hb), t)));
-    wr16(dst, ds, pit, (uint16_t)(pa + lerp_i(sdiff(pa, pb), t)));
-    wr16(dst, ds, rol, (uint16_t)(ra + lerp_i(sdiff(ra, rb), t)));
+    const uint16_t a[3] = { rd16(amem, ads, hdg), rd16(amem, ads, pit), rd16(amem, ads, rol) };
+    const uint16_t b[3] = { rd16(bmem, bds, hdg), rd16(bmem, bds, pit), rd16(bmem, bds, rol) };
+    uint16_t v[3];
+    att_between(v, a, b, t);
+    wr16(dst, ds, hdg, v[0]); wr16(dst, ds, pit, v[1]); wr16(dst, ds, rol, v[2]);
+}
+
+/* The chase view (84h) looks from where the jet was a second ago: the composition takes the camera from one of the 16 remembered places
+ * at B094 (x, y, height, heading, pitch, roll; matched.c compose_preset), picked by the frame counter [3D8E] less the frames a second
+ * [368E]. The next step's is the next place, so the picture between two steps needs the place between those two: without it the jet
+ * moved every picture and its camera only once a step (found 29 December 2026). F117_NUDGE_CHASE=0 leaves it stepping. */
+static void nudge_chase(uint8_t *dst, uint16_t ds, const uint8_t *amem, const uint8_t *bmem, uint16_t bds, double t)
+{
+    static int on = -1; if (on < 0) { const char *e = getenv("F117_NUDGE_CHASE"); on = !(e && atoi(e) == 0); }
+    if (!on || rd16(amem, ds, 0xC0A6) != 0x84 || rd16(bmem, bds, 0xC0A6) != 0x84) return;
+    const uint16_t pa = (uint16_t)(0xB094 + 16 * ((rd16(amem, ds, 0x3D8E) - rd16(amem, ds, 0x368E)) & 15));
+    const uint16_t pb = (uint16_t)(0xB094 + 16 * ((rd16(bmem, bds, 0x3D8E) - rd16(bmem, bds, 0x368E)) & 15));
+    const int32_t dx = (int32_t)(rd32(bmem, bds, pb) - rd32(amem, ds, pa)), dy = (int32_t)(rd32(bmem, bds, (uint16_t)(pb + 4)) - rd32(amem, ds, (uint16_t)(pa + 4)));
+    if (dx > 0x8000 || dx < -0x8000 || dy > 0x8000 || dy < -0x8000) return;      /* a place from another flight, or none yet */
+    wr32(dst, ds, pa, rd32(amem, ds, pa) + (uint32_t)lerp_i(dx, t));
+    wr32(dst, ds, (uint16_t)(pa + 4), rd32(amem, ds, (uint16_t)(pa + 4)) + (uint32_t)lerp_i(dy, t));
+    wr16(dst, ds, (uint16_t)(pa + 8), (uint16_t)(rd16(amem, ds, (uint16_t)(pa + 8)) + lerp_i(sdiff(rd16(amem, ds, (uint16_t)(pa + 8)), rd16(bmem, bds, (uint16_t)(pb + 8))), t)));
+    uint16_t a[3], b[3], v[3];
+    for (unsigned k = 0; k < 3; k++) { a[k] = rd16(amem, ds, (uint16_t)(pa + 10 + 2 * k)); b[k] = rd16(bmem, bds, (uint16_t)(pb + 10 + 2 * k)); }
+    att_between(v, a, b, t);
+    for (unsigned k = 0; k < 3; k++) wr16(dst, ds, (uint16_t)(pa + 10 + 2 * k), v[k]);
 }
 
 /* The inputs the composition reads, moved t of the way: the aircraft (32-bit X/Y at BA3C/C056; heading, pitch, roll,
@@ -340,6 +368,7 @@ static double puff_age(const machine_t *m, uint16_t ds, int age)
 }
 static double puff_scale(double age) { return 0.5 + 0.125 * age; }   /* 1/2 at age 0 to all of it at 4, an eighth an age: the game's table f[] */
 
+static F117_TLS int g_nudge_quiet;     /* rerun_state_between: the state only, nothing for the renderer */
 static void nudge(uint8_t *dst, uint16_t ds, const uint8_t *amem, const uint8_t *bmem, uint16_t bds, double t)
 {
     for (int i = 0; i < RERUN_PROJECTILE_COUNT; i++) g_proj_exact[i].valid = 0;
@@ -354,7 +383,7 @@ static void nudge(uint8_t *dst, uint16_t ds, const uint8_t *amem, const uint8_t 
             ba = cyc[rd16(amem, ds, 0x3D8E) & 15]; bb = cyc[rd16(bmem, bds, 0x3D8E) & 15];
             wr16(dst, ds, 0x9908, (uint16_t)ba);   /* the copy is step a's: its own stage (b's made the stepped pictures a step early) */
         }
-        remaster_scene_set_morph(ga != gb ? (ga - 1) + t * (gb - ga) : -1.0, ba != bb ? ba + t * (bb - ba) : -1.0);
+        if (!g_nudge_quiet) remaster_scene_set_morph(ga != gb ? (ga - 1) + t * (gb - ga) : -1.0, ba != bb ? ba + t * (bb - ba) : -1.0);
     }
     {   static int on = -1; if (on < 0) { const char *e = getenv("F117_EYE_FRAC"); on = !(e && atoi(e) == 0); }   /* F117_EYE_FRAC=0: whole units, as before */
         if (on) {
@@ -366,6 +395,7 @@ static void nudge(uint8_t *dst, uint16_t ds, const uint8_t *amem, const uint8_t 
         static int nlog = -1; if (nlog < 0) nlog = getenv("F117_NUDGE_LOG") != NULL;   /* diagnostic: the copy's eye per picture */
         if (nlog) fprintf(stderr, "[nudge] t %.3f eye a %08X b %08X -> %08X | %08X %08X -> %08X frame a %u b %u\n", t, rd32(amem, ds, 0xBA3C), rd32(bmem, bds, 0xBA3C), ex,
                           rd32(amem, ds, 0xC056), rd32(bmem, bds, 0xC056), ey, rd16(amem, ds, 0x3D8E), rd16(bmem, bds, 0x3D8E)); }
+    nudge_chase(dst, ds, amem, bmem, bds, t);
     static const uint16_t own[] = { 0x2DEE, 0x2DF0, 0x2DF2, 0x2DF4, 0x2DF6 };
     for (int k = 0; k < 5; k++) nudge16(dst, ds, amem, bmem, bds, own[k], t);
     /* R108 (owner, 17 Dec: the radar on the tower still turns at the old rate): the scene's two animation angles, words 15 and 16 of the object settings
@@ -403,6 +433,30 @@ static void nudge(uint8_t *dst, uint16_t ds, const uint8_t *amem, const uint8_t 
             wr16(dst, ds, 0xC62E, (uint16_t)g_flare_exact.z);
         }
     }
+}
+
+/* The flight's data segment between two steps, for a drawing that needs the state alone (the Macintosh graphics, mac_flight.h): what
+ * the copies' inputs are moved by, and what the instruments show moving: the airspeed (raw and in knots), the vertical speed, the
+ * flight path marker, and the jet's place in map units, which the game works out from the exact one. seg holds a's segment on entry. */
+void rerun_state_between(const rerun_snap *a, const rerun_snap *b, double t, uint8_t seg[0x10000])
+{
+    if (!b || !b->valid || t <= 0) return;
+    if (t > 1) t = 1;
+    const uint16_t ds = a->m.cpu.seg[S_DS], bds = b->m.cpu.seg[S_DS];
+    if (((uint32_t)ds << 4) + 0x10000u > 0x100000u) return;
+    struct { double eye[3], t; char proj[sizeof g_proj_exact], flare[sizeof g_flare_exact]; } keep;       /* a copy may be under way on this thread */
+    memcpy(keep.eye, g_eye_frac, sizeof keep.eye); keep.t = g_nudge_t;
+    memcpy(keep.proj, g_proj_exact, sizeof keep.proj); memcpy(keep.flare, &g_flare_exact, sizeof keep.flare);
+    uint8_t *dst = (uint8_t *)((uintptr_t)seg - ((uintptr_t)ds << 4));
+    g_nudge_quiet = 1;
+    nudge(dst, ds, a->mem, b->mem, bds, t);
+    g_nudge_quiet = 0;
+    static const uint16_t shown[] = { 0xB07E, 0xB194, 0xE586, 0x98F6 };
+    for (unsigned k = 0; k < sizeof shown / sizeof *shown; k++) nudge16(dst, ds, a->mem, b->mem, bds, shown[k], t);
+    wr16(dst, ds, 0xC0D0, (uint16_t)((rd32(dst, ds, 0xBA3C) + 16u) >> 5));
+    wr16(dst, ds, 0xC0DE, (uint16_t)((0x100000u - rd32(dst, ds, 0xC056) + 15u) >> 5));
+    memcpy(g_eye_frac, keep.eye, sizeof keep.eye); g_nudge_t = keep.t;
+    memcpy(g_proj_exact, keep.proj, sizeof keep.proj); memcpy(&g_flare_exact, keep.flare, sizeof keep.flare);
 }
 
 rerun_projectile_key rerun_projectile_read(const uint8_t *mem, uint16_t ds, unsigned slot)

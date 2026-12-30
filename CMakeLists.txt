@@ -53,6 +53,10 @@ add_library(f117present STATIC src/host/present.c src/host/keys.c src/host/input
 target_include_directories(f117present PUBLIC src/host src/present src/matched)
 target_link_libraries(f117present PUBLIC f117machine)
 
+# ---- The Macintosh release's flight graphics, drawn by the player's own copy of it (docs/mac-graphics.md)
+add_library(f117mac STATIC src/mac/m68k.c src/mac/mac_sane.c src/mac/mac_host.c src/mac/mac_flight.c)
+target_include_directories(f117mac PUBLIC src/mac)
+
 # ---- The recomp runtime: generated code if there is any ------------------
 # Switchable fixes attach to the runtime as code overrides (src/fixes).
 # Both runtimes use the same matched bodies and compile settings. Compile
@@ -166,7 +170,7 @@ if(F117R_BUILD_APP)
   add_executable(audio_render tools/audio_render.c src/host/audio.c src/host/speaker.c)
   f117r_audio_target(audio_render)
 
-  set(F117R_APP_SOURCES src/host/main.c src/host/audio.c src/host/speaker.c src/host/config.c src/host/settings.c src/host/shadermenu.c src/host/crt.c src/host/colourblind.c src/host/controls.c src/host/joymap.c src/host/couch.c src/host/ask.c src/host/hostfiles.c src/host/remap.c src/host/keyref.c src/host/manual.c src/host/manualview.c src/host/pdfdoc.c src/host/pdfoutline.c src/host/inflate.c src/host/manualtext.c src/host/manualtext_data.c src/host/subtitles.c src/host/soundpolicy.c src/host/macsound.c src/host/sidecar.c src/host/rashader.c src/present/gpu_compose.c)
+  set(F117R_APP_SOURCES src/host/main.c src/host/audio.c src/host/speaker.c src/host/config.c src/host/settings.c src/host/shadermenu.c src/host/crt.c src/host/colourblind.c src/host/controls.c src/host/joymap.c src/host/couch.c src/host/ask.c src/host/hostfiles.c src/host/remap.c src/host/keyref.c src/host/manual.c src/host/manualview.c src/host/pdfdoc.c src/host/pdfoutline.c src/host/inflate.c src/host/manualtext.c src/host/manualtext_data.c src/host/subtitles.c src/host/soundpolicy.c src/host/macsound.c src/host/sidecar.c src/host/rashader.c src/present/gpu_compose.c src/host/maclook.c)
   add_executable(f117a WIN32 ${F117R_APP_SOURCES})
   if(F117_GPU_TIMESTAMPS)
     enable_language(CXX)
@@ -174,7 +178,7 @@ if(F117R_BUILD_APP)
     target_compile_definitions(f117a PRIVATE F117_GPU_TIMESTAMPS=1)
   endif()
   f117r_audio_target(f117a)
-  target_link_libraries(f117a PRIVATE SDL3::SDL3)
+  target_link_libraries(f117a PRIVATE SDL3::SDL3 f117mac)
   target_include_directories(f117a PRIVATE src/present)
   # the commented settings file, beside the executable to copy as f117a.ini
   # The GPU compositor (docs/gpu-compositor.md): HLSL compiled to DXIL with the Windows SDK's dxc; build outputs, never committed.

@@ -158,6 +158,7 @@ static const setting_def DEFS[] = {
     { "remaster-view", "Remastered view", C_VIEW,         0, 1 },     /* Remastered: wide (fills a wide window) or 4:3 (the original's framing); applied at once */
     { "extended-cockpit", "Extended cockpit", C_YESNO,     1, 1 },     /* Remastered: the side views' artwork continued to a wide window's edges (cockpit_ext.h); on by default; applied at once */
     { "mac-palette", "Mac night colours", C_YESNO,       1, 1 },     /* the Macintosh version's darker flight colours at night, dusk and dawn (mac_palette.h); on by default; applied at once */
+    { "mac-graphics", "Mac graphics",   C_YESNO,       0, 1 },     /* the Macintosh version's flight graphics, drawn by the player's own copy of it (maclook.h); off by default (owner, 29 Dec 2026); applied at once */
     { "pick-order", "Far object order", C_PICKORD,    0, 1 },     /* Remastered: exact (the game's own order) or fast (cheaper by about 0.65 ms a frame); applied at once */     /* Remastered: how far the small dark ground dots are drawn; applied at once */
     { "present-scale", "Picture detail",  C_PSCALE,       0, 0 },     /* fine pixels per original pixel; auto fits the display */
     { "present-line-width", "Line width",  C_WIDTH,        0, 0 },
@@ -244,6 +245,7 @@ const char *settings_description(const char *key)
         { "remaster-view", "Remastered only: Wide fills a wide window with a wider view of the world; 4:3 keeps the original's framing, with black bars at the sides. Both redraw the picture without the original's road and coastline jitter." },
         { "extended-cockpit", "Remastered only: in a wide window the cockpit's left, right and rear views reach the edges of the picture. No keeps their original 4:3 artwork in the middle." },
         { "mac-palette", "Yes flies with the Macintosh version's colours: night, dusk and dawn are darker, full daylight is the same. No keeps the DOS game's brighter nights. No Macintosh files are needed." },
+        { "mac-graphics", "Yes flies with the Macintosh version's cockpit, instruments and head-up display. Needs the files the setup wizard takes from your own Macintosh copy. The other screens stay the DOS game's." },
         { "dot-distance", "Remastered only: how far the small dark dots that add detail to plain ground are drawn. Original keeps the game's reach; each step reaches one scale coarser, up to Maximum. Far lights and buildings follow Draw distance." },
         { "present-scale", "How many times finer than the original 320 x 200. Its pixels are 1.2 times as tall as wide, so 9 draws 1800 lines that fill 2160 (the p number shown). Wide view adds the sides. Auto fits the display height." },
         { "present-line-width", "Changes fine-line thickness. Auto scales the width with resolution." },
@@ -299,7 +301,7 @@ static int fix_height(const settings_state *s, int index)
 int settings_group(const char *key)
 {
     static const char *const audio[] = { "sound", "music-source", "sound-source", "mac-only-sounds", "mac-engine", "roland", "adlib-effects", "speaker", "adlib-speech", "opl", "master-volume", "music-volume", "effects-volume", "speech-volume", "mac-volume", "roland-volume", "adlib-volume", "speaker-volume", NULL };
-    static const char *const video[] = { "presentation", "scale", "fullscreen", "no-aspect", "remaster-view", "extended-cockpit", "mac-palette", "present-scale", "present-line-width", "present-age", "vsync", "low-latency", "screen-shake", "high-refresh", NULL };
+    static const char *const video[] = { "presentation", "scale", "fullscreen", "no-aspect", "remaster-view", "extended-cockpit", "mac-palette", "mac-graphics", "present-scale", "present-line-width", "present-age", "vsync", "low-latency", "screen-shake", "high-refresh", NULL };
     static const char *const filters[] = { "crt", "crt-scanlines", "crt-lines", "crt-beam", "crt-mask", "crt-mask-type", "crt-brightness", "crt-glow", "crt-curve", "colourblind", NULL };
     static const char *const world[] = { "draw-distance", "dot-distance", "model-detail", "far-light-size", "pick-order", "map-marker", "map-marker-size", "map-marker-angle", "map-marker-outline", "map-marker-outline-colour", NULL };
     static const char *const text[] = { "subtitles", "subtitle-size", "subtitle-position", "screenshot-note", NULL };

@@ -31,6 +31,9 @@ typedef struct {
 
 int rerun_forward_view_at(const rerun_snap *a, const rerun_snap *b, double t, rerun_forward_view *view);
 
+/* The flight's data segment the fraction t of the way from a to b: seg holds a's 64 KB on entry. Any thread; no copy is run. */
+void rerun_state_between(const rerun_snap *a, const rerun_snap *b, double t, uint8_t seg[0x10000]);
+
 void rerun_snap_take(rerun_snap *s, const machine_t *m);
 void rerun_snap_free(rerun_snap *s);
 void rerun_snap_swap(rerun_snap *a, rerun_snap *b);

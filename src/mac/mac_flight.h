@@ -1,0 +1,47 @@
+/* mac_flight.h - the Macintosh release's flight pictures, drawn by its own code from this game's state (R144, 29 Dec 2026).
+ *
+ * The two releases were compiled from nearly the same source: the same variables, tables and routines, in another order and
+ * byte order. mac_flight_draw copies what the drawing code reads out of the game's data segment into the Macintosh program's
+ * variables, then calls the program's own routines for the instruments, the displays, the head-up display and the final
+ * picture. The game itself is not touched: the data segment is only read, and what the Macintosh code changes in its own
+ * memory is written over at the next picture.
+ *
+ * The program, its art and its worlds are the player's own copy; nothing of them is in this project. */
+#ifndef F117_MAC_FLIGHT_H
+#define F117_MAC_FLIGHT_H
+
+#include "mac_host.h"
+
+typedef struct mac_flight mac_flight;
+
+/* What a picture is drawn from: the game's data segment, and the words 38h to 43h of the campaign block it points to. */
+typedef struct mac_state { uint8_t ds[0x10000], campaign[12]; } mac_state;
+void mac_state_take(mac_state *s, const uint8_t *mem, uint16_t segment);    /* from the machine's first megabyte */
+
+enum {
+    MAC_OWN_WORLD = 1,      /* the program draws the 3-D world too; without it the world is left out: its pixels are MAC_CLEAR */
+    MAC_CLEAR = 0x01        /* a colour number nothing of the program's flight pictures uses (01h to 0Eh are black in its table) */
+};
+
+/* The resource forks of the program, its art and its worlds, in that order. NULL and `error` on failure. */
+mac_flight *mac_flight_open(const uint8_t *const fork[MAC_FILES], const size_t size[MAC_FILES], char *error, size_t room);
+void mac_flight_close(mac_flight *f);
+
+/* The time of the next pictures: 60ths of a second on any clock that only goes forward (blinking lamps), and how much of the
+ * game's step has passed, 0 to 255 (the running message strip). */
+void mac_flight_time(mac_flight *f, uint32_t ticks, unsigned part);
+
+/* Draws the picture for a state. 1 = drawn; 0 = the program stopped (mac_flight_error), and the caller shows the DOS picture. */
+int mac_flight_draw(mac_flight *f, const mac_state *s, unsigned how);
+const char *mac_flight_error(const mac_flight *f);
+
+/* The jet has just been hit: the program turns the whole screen this red (12:064D0) for the moment the game stands still. */
+int mac_flight_flash(const mac_flight *f);
+enum { MAC_FLASH_RGB = 0xD20000 };
+
+/* The picture: 640 x 480 colour numbers and the 256 colours for them. */
+const uint8_t *mac_flight_picture(const mac_flight *f, int *row);
+void mac_flight_colours(mac_flight *f, uint8_t rgb[256][3]);
+mac_host *mac_flight_host(mac_flight *f);
+
+#endif
