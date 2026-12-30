@@ -120,8 +120,9 @@ F-117A, spend it on [the game](https://store.steampowered.com/app/328920/).
 - **The game:** MicroProse / MPS Labs: Jeffery L. Briggs, Joe Hellesen, Ed Fletcher and [the whole team of 1991](docs/provenance.md#the-1991-team),
   building on Sid Meier's F-19 Stealth Fighter. **GOG** and **Steam** keep it on sale.
 - **People:** [csig1001-commits](https://github.com/csig1001-commits) for all the helpful reports and suggestions ·
-  [doerrhb](https://github.com/doerrhb) for the idea of the extended cockpit · **debugcom** and **damsonn** for the secret-airstrip
-  analysis and its fan patch · [kylofon](https://github.com/kylofon) for being nice and supportive.
+  [doerrhb](https://github.com/doerrhb) for the idea of the extended cockpit · [Xarishark](https://github.com/Xarishark) for improving
+  setup in RecompLauncher · **debugcom** and **damsonn** for the secret-airstrip analysis and its fan patch ·
+  [kylofon](https://github.com/kylofon) for being nice and supportive.
 - **In the game:** **DOSBox Team** (its DBOPL AdLib synthesizer) · **Nuked OPL3** (nukeykt) · **Munt** for the MT-32 · **SDL** (Sam Lantinga
   and contributors) · **librashader** for the shaders · **GNU Unifont** for the menu's letters.
 - **Behind it:** **DOSBox**, **86Box** and **DOSBox-X** (Jonathan Campbell and contributors), the reference machines · **SingleStepTests**
