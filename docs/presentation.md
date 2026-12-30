@@ -646,6 +646,38 @@ explosion); a clip status that differs (an edge crossing the window or the near 
 that changes size; every `T`, `S`, `W`, `C`, `H` and `D` record. Numbers and text change at the middle and target
 boxes jump (`D:/f117-gate/p3-stage3/png`). Pairing is frozen by the owner's decision; `rerun` avoids it.
 
+## Day and night
+
+Read from the code and checked in pictures, 29 December 2026. A flight has a *mission* (day or night, fixed before take-off) and a *light*
+(how bright it is now). Always state both.
+
+| | Day mission (`DS:368A` = 0) | Night mission (`DS:368A` = 1) |
+| --- | --- | --- |
+| Take-off time | 06:00 to 08:08 | 18:00 to 20:08 |
+| Colours it starts from | the **night** table (`DS:1C4A`), moved 0 to 30 steps toward day | the dusk table (`DS:194A`), moved 0 to 30 steps toward night |
+| Colours it moves toward | the day table (`DS:164A`), at most 59 steps away | the night table, at most 12 steps away |
+| Looks like | a violet, almost night-dark sky; then dawn; blue sky and bright ground only at the end | a violet dusk for up to 13 minutes, then night |
+| HUD at the start | green | white (F4 swaps the colours, so later it proves nothing) |
+
+- **Pace.** Each band of colours moves one step every 64 units of the mission clock `DS:9912`, about one a minute. A day mission is in full
+  daylight 31 minutes after an 08:08 take-off and 63 minutes after a 06:00 one. Only one recorded flight has got there.
+- **What decides the mission** (START `508B`-`50E5`). A secret airstrip as either objective is always night. Otherwise a draw of ten: in the
+  Lockheed F-117A 1 in 10 is a day mission, in the MicroProse one 3 in 10. The byte goes to the flight record at +33h; VGAME `00F0`
+  copies it to `368A`.
+- **What decides the light at take-off.** `n = ([E30C] + [E31E]) & 15`, kept in the high byte of `98A0`: `n` x 8.5 minutes on the clock and
+  `2n` steps of colour (VGAME `4973`). Training flights have been `n` = 2.
+- **What changes it in flight.** The clock (VGAME `4E5F`). In training, Alt+N shows the full day or night table at once and stops the
+  stepping (`43DC` = 1).
+- **What does not.** The time shown on the clock: Home and End on the waypoint page move it by two minutes, but a band steps only when the
+  clock's low six bits land on its phase, so 11:31 can still look like dawn. Nor the theatre, the file's name or a dark picture.
+- **Read it** from a memory dump (`F117_DUMP_RAM`): `368A`, `98A0`, `9912`, and how far the table at `104A` is from its target. Then look at the picture.
+
+| Recorded flight | Mission and light |
+| --- | --- |
+| `D:/F117A-Scratch-Files/r47-day/pilot-daylight-ffe84457` | day; near night at 3.2 G, dawn to 4.3 G, blue sky from there, all colours at full daylight by 9.4 G in the air (its clock was moved by hand). Replay with `--fix none` and AdLib effects off, or it flies differently |
+| sessions `20261107-223638`, `20261216-124458`, `20261101-212451`, `20261102-154150`, first flight of `20261217-160831` | day, but before sunrise from start to end (4 to 9 of 59 steps) |
+| `renderer-bench/session-20261103-154444`, `airair_type7`, `secret_airstrip_return` and the other sampled sessions | night |
+
 ## The rerun mode: in-between pictures drawn by the original
 
 `--present rerun` (`src/present/rerun.c`, `drawfeed.c`) draws each in-between picture with the original's own,

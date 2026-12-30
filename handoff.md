@@ -2,7 +2,7 @@
 
 ## Current state, 29 December 2026 (read first)
 
-**Limit 10,000 characters** (`py tools/progress.py --title`). Replace this section in place.
+**Limit 10,000 characters** (`py tools/progress.py --title`). Replace in place.
 
 Keep [owner issues](docs/owner-issues.md) until the owner approves closure. **Phase 2 is complete** (`docs/p2v4-failures.tsv`); a fixture-only matched byte needs a reason in `docs/reference-reviewed.tsv`.
 
@@ -14,14 +14,14 @@ Keep [owner issues](docs/owner-issues.md) until the owner approves closure. **Ph
 - Owner, 18:47, on seven differences: only the spellings seemed worth fixing. The other six stay, all in the errata ([left alone](docs/fix-plan.md#left-alone)). ISCB-1 is the real name (owner).
 - Private lists: `D:/F117A-Scratch-Files/ONManualCheck/` (never commit). Edit the sources in `tmp/errata/`, then `val.py` and `build.py`.
 
-**R144, in work:** Mac night colours (on) and in-flight graphics (off), branch `mac-look`, `D:/f117-wt/mac`; tools `tmp/r144/`.
+**R144, in work:** Mac night colours (on), in-flight graphics (off): branch `mac-look`, `D:/f117-wt/mac`, `tmp/r144/`. Daylight replay: `st/day.sh`.
 **R142 (issue #7, answered), R143 (credits): released.** Tests: `tmp/r142/live.py [CASE]`.
 
 **[Manual search](docs/settings.md#the-manual) R137.** 26 Dec: six words corrected (Iran's on p. 103, five printed misprints restored). Released. Review: `Review.md` there. Keep `private/manual-text/review/`, follow its README; older OCR scripts lose corrections.
 
 - 4K runs: hidden rehearsal `tmp/drift/reh27.py`, fix lists in `sets.json`; then `hitch1219/hitch27.py`, `table27.py`.
 - Memory 48 GB incl. swap. Keep C: above 10 GB free. One setup build. Gate 3 CPU/4 GPU, `D:/F117A-Scratch-Files/gates/NAME/mem.txt`. Check `out.txt` for dead guards. Retry only proven exhaustion.
-- Release scripts: `D:/F117A-Scratch-Files/tmp/release1229/` (`round.sh A`, `roundc.sh`, at most two builds at once; `quiver.py`, `bplay.py`: the [launchers](docs/setup-release-review.md), R141).
+- Release scripts: `tmp/release1229/` (`round.sh A`, `roundc.sh`, at most two builds at once; `quiver.py`, `bplay.py`: the [launchers](docs/setup-release-review.md), R141).
 - Owner list: `D:/F117A-Scratch-Files/F-117A fixes explained.md` (`tmp/fixdoc/mk.py`).
 - Mission robots in `tmp/diff/`: `fly.py` (whole mission), `troops.py` (SA-14), `strip.py` (secret airstrip). Robot taps: 70 ms or more.
 Next free numbers: D199, R145. `F117_POKE` takes one clock; find the data segment of the flight first (`d192.py`). Tools: `tmp/r131/`: `ring.sh NAME EL DIST CHUTE,GEAR,BAY` (the jet from all sides), `mshot.sh` (a picture from any place), `audit.py`, `sev.py`, `order.py` (the model search). `mshot.sh` replays with fixes off unless `FIXARGS` says otherwise.
