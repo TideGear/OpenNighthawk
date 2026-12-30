@@ -5,11 +5,13 @@ picture. The game's own logic is the same under all three.
 
 | | Original | Enhanced | Remastered |
 |---|---|---|---|
-| What it is | exactly the picture the 1991 game drew, 320 x 200 | the same picture, redrawn finer (up to 4K) | the 3-D world redrawn by this project's own renderer |
+| What it is | the picture the 1991 game drew, 320 x 200, pixel for pixel | the same picture, redrawn finer (up to 4K) | the 3-D world redrawn by this project's own renderer |
 | Movement | a new picture when the game draws one (about fifteen a second) | pictures in between, at your display's refresh rate | the same, and smoother: gear, weapon doors, smoke, explosions and dusk move in every picture |
 | Shape | 4:3 | 4:3 | fills a wide window, or 4:3 if you prefer |
 | Scenery | as far as the original draws it | as far as the original draws it | up to the whole map (*Draw distance*) |
 | The original's drawing faults | kept | kept (jittering roads and coasts, objects drawn in the wrong order) | corrected |
+| Night, dusk and dawn | the Macintosh version's darker colours; *Mac night colours* off gives the DOS game's | the same | the same |
+| *Mac graphics* (off by default, [needs your own Macintosh copy](mac-graphics.md)) | the Macintosh's complete picture, 640 x 480 | the same, smooth in motion, with the smooth sky | the Macintosh's cockpit and head-up display over our own 3-D world |
 | Status | the verified picture | experimental | experimental |
 
 The cockpit artwork, HUD text and maps keep the original's look in all three.

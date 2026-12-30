@@ -2961,6 +2961,7 @@ static const struct { const char *id, *what; } FIXES[] = {
     { "D196", "weapon names are spelled right: AGM-65D Maverick in the armoury and debriefing, and Fireye in flight" },
     { "D197", "fourteen misspelled towns are corrected on the maps and in the orders, such as Slupsk, Poznan, Neuburg, Sodankyla and Phnom Penh" },
     { "D198", "missions in Vietnam, the Middle East, Desert Storm, Cuba and Korea score more, as their danger deserves" },
+    { "D199", "with Macintosh graphics, a wreck in Central Europe has black walls as in the DOS game, not white ones" },
     { "D119", "Home and End no longer move the mission clock while the navigation display is up" },
     { "D120", "the autopilot follows the waypoints in every view and with the small HUD" },
     { "D124", "cannon rounds count where they land, not where the last explosion is" },

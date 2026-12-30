@@ -9,7 +9,7 @@ recompiled code is the original's machine code translated instruction for
 instruction, so it does what the original did, defects included. That is
 what 1:1 parity means. Fixes are switchable patches layered on top (see
 [How a fix attaches](#how-a-fix-attaches)). The app's normal play enables all
-118 fixes (120 registered including the `QUIZ` and `TERRAIN` options, Q11, D6, D8 and D189 retired), including the D1REAL timing and D1PROX
+119 fixes (121 registered including the `QUIZ` and `TERRAIN` options, Q11, D6, D8 and D189 retired), including the D1REAL timing and D1PROX
 balance choices (owner's decision, 17 October 2026). In the app,
 `--fixes original` turns them all off and `--fixes recommended` restores the
 set; `--fix none` clears it and a following `--fix ID` selects a subset;
@@ -170,6 +170,7 @@ in the entry. Smaller findings that never got a number are in the plan's [Left a
 | [D196](#d196-four-weapon-names-are-misspelled-in-part-of-the-game) | Confirmed | START, VGAME, END | START and END print "AGM-650 Maverick" and VGAME prints "Fireeye"; VGAME also stores "AGM-86A" and "ISC B-1", but never shows them | `--fix D196` |
 | [D197](#d197-fourteen-towns-are-misspelled-on-the-maps) | Confirmed | START + .WLD | Fourteen towns are misspelled on the maps, in the orders and in the debriefing, such as Stupsk for Slupsk and Pnom Penh for Phnom Penh | `--fix D197` |
 | [D198](#d198-four-theatres-are-paid-with-numbers-from-another-table) | Confirmed | END | The Middle East, Desert Storm, Cuba and Korea have no reward number of their own: their scores are multiplied by numbers for the mission type, so Korea pays less than the Persian Gulf. Vietnam pays no more than easy Libya | `--fix D198` |
+| [D199](#d199-a-wreck-has-white-walls-in-the-macintosh-graphics) | Confirmed: Mac only | Macintosh | With Macintosh graphics the standing walls of a destroyed building in Central Europe are bright white; the DOS game draws them black | `--fix D199` |
 | [SA-14](#sa-14-infantry-missiles-never-fire) | Confirmed (staged) | VGAME | Enemy troops never fire their SA-14 missiles at you: nothing calls the finished routine | `--fix SA14` |
 | [Q7](#q7-zoomed-view-distance-uses-the-view-limit) | Confirmed (staged) | VGAME | Zoomed views use the frustum limit instead of object distance for detail and far clipping | `--fix Q7` |
 | [Q11](#q11-retired-far-model-positions-wrap-into-the-nearby-scene) | Retired (1 Nov 2026) | VGAME | Model range checks keep the low word of 32-bit offsets. Our fix used a wrong constant and hid every other aircraft and missile. Only the parachute shows the fault, and D162 will repair that | left alone |
@@ -1676,6 +1677,22 @@ still unchecked. The second compares every one with the [Mac code](gameplay-audi
 - **Doubt.** Reading past the end is certain, and so is that Vietnam pays no more than the easiest theatre; why it does is not known. The numbers the authors would have used are not known either: MicroProse's Macintosh releases 2.1.0 and 2.3.2 have the same five numbers and the same mistake (`CODE 7`, checked 26 Dec 2026), and nothing was found online.
 - **Fix.** `--fix D198`, on by default (owner, 26 December 2026: "Yes, fix all of these."). The five newer theatres get the number that the game's own scale gives for their risk: Vietnam, the Middle East and Desert Storm 11, Cuba 10, Korea 12. The first four theatres pay 8, 10, 12 and 13 for risks of 0, 2, 5 and 6, and the opponents' quality 8, 11, 14 and 17 for 0, 3, 5 and 8. Scores there rise by 22% to 38%, so promotions and medals come sooner. Set at END `0x354B`, after the game has read its own number.
 
+### D199. A wreck has white walls in the Macintosh graphics
+
+- **What happens.** With *Mac graphics* on, in Original and Enhanced, some buildings in Central Europe leave a patch of scorched earth with
+  bright white pieces of wall. The owner, 29 December 2026: "Bright white seems wrong for scorched earth. Verify and investigate."
+- **Evidence.** Both releases paint those walls with colour number 0 of the models; the files with the models are the same byte for byte. On DOS
+  number 0 is black. A Macintosh keeps number 0 of its screen white and has its black at 255, and the program's four tables from the models'
+  numbers to the screen's (`EE46`, `F246`, `F046`, `EC46`) turn 0 into 0. They were adapted elsewhere: 0Dh, the flickering
+  colour of fires, became 0Fh, which flickers on the Macintosh.
+- **What else has number 0.** Of the 989 models in the eleven files, one has surfaces with it: this wreck (49h in `CE.3DX`). Six have one or two short
+  lines with it: the same wreck, a pole in the North Cape (20h), and four aircraft (`CU.3DX` 4Ch, `NC.3DX` 4Dh, `STFLT.3DX` 13h, `PHOTO.3DX` 20h). DOS draws
+  them black too. White things have other numbers.
+- **Doubt.** None that it differs from DOS. Whether MicroProse saw it is not known.
+- **Fix.** `--fix D199`, on by default (owner, 29 December 2026: "Ok, make it an optional fix that defaults to on, right?"): number 0 becomes
+  the Macintosh's plain black (`00FF`, which its shading by light leaves alone) in the four tables. Nothing in the DOS program changes, and without Macintosh graphics there is nothing to see. Remastered
+  paints its own world, where the walls were always black; there it only matters in the cockpit's camera picture.
+
 ### SA-14. Infantry missiles never fire
 
 - **What happens.** VGAME `5737` launches a shoulder-fired SA-14 at you over enemy troops, at most one try every 16 seconds. Nothing calls it, in this or
@@ -1831,6 +1848,7 @@ Staged checks: `tests/check_wave3.c`, group second_read, off and on in both engi
 | D196 | VGAME `36F8`, `37D2`, `3816`; START `A48E`; END `123A` | Eleven bytes in five places, each as its program starts | `check_wave1` numbers and `check_wave3` spelling: only those bytes change. Read from the running programs in one flight without the fix and one with it, from the armoury to the debriefing: all three programs now have the same names |
 | D197 | START `7D71` | The names of the map just read, and the table of their addresses | `check_wave3` towns: the nine maps' own names, indexed by the game's own loop: only the fourteen change, every other name keeps its number, nothing after them is written, and the game's loop makes the same table from the corrected names; also with no room to spare. Six flights (Central Europe, North Cape and Vietnam, with and without the fix): every name on the map read in START, VGAME and END, right in all three; the orders in flight show Komarno and Brno |
 | D198 | END `354B` | The five newer theatres' numbers replace the one just read | `check_wave3` scoring: nine theatres, four kinds of mission and totals of either sign, through both multiplications: the first four theatres are unchanged and the five others get their own number. Nine real debriefings of one recorded mission, one for each theatre: 243, 303, 365, 396, 335, 335, 335, 303 and 365 points; without the fix the last five were 243, 243, 273, 243 and 273, and the first four were the same |
+| D199 | none: the Macintosh program's tables, set before each picture (`src/mac/mac_flight.c`) | Number 0 becomes 255 | 2,814 saved states of 27 flights, nine theatres, each drawn with and without the fix: the picture changes in the seven that show this wreck close by, 65,441 pixels, every one from white to black; the other 2,807 are the same to the pixel |
 
 ### D36. Later MT-32s play no engine sound (reported)
 
@@ -2472,7 +2490,7 @@ of a copy of the log's header line.
    through the machine's `file_data` hook, each pinned by file name, size
    and the byte it replaces. The code is untouched.
 2. **Host-side fixes** (D11 in the emulated PC's file layer, D107 in the sound
-   mix): invisible to the program.
+   mix, D199 in the Macintosh graphics): invisible to the program.
 3. **Code overrides** (every other fix, including D4's table half): a
    hand-written C function registered for a module address replaces that
    address's code under either engine (mechanism in `src/recomp/recomp.c`).

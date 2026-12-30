@@ -31,6 +31,10 @@ typedef struct {
 
 int rerun_forward_view_at(const rerun_snap *a, const rerun_snap *b, double t, rerun_forward_view *view);
 
+/* The flight's data segment the fraction t of the way from a to b: seg holds a's 64 KB on entry. Any thread; no copy is run. */
+void rerun_state_between(const rerun_snap *a, const rerun_snap *b, double t, uint8_t seg[0x10000]);
+void rerun_stage_effects(machine_t *m);     /* diagnostic: F117_STAGE_PUFFS and F117_STAGE_BLAST put into a state */
+
 void rerun_snap_take(rerun_snap *s, const machine_t *m);
 void rerun_snap_free(rerun_snap *s);
 void rerun_snap_swap(rerun_snap *a, rerun_snap *b);
@@ -136,6 +140,12 @@ typedef struct {
     int (*end_hold)(void *user);  /* finish an already drawn main view without starting another */
 } rerun_collector;
 void rerun_set_collector(const rerun_collector *c);   /* NULL clears it */
+/* The Macintosh's pictures of smoke (8) and blasts (16) instead of the game's in the copies' scenes, with its tracers' colours and
+ * without the weapon box (its head-up display has one): NULL, the game's. px: w x h colour numbers, 0 where one sees through. x, y: from
+ * the point to the picture's corner, and dw, dh: its size, all four in the game's pixels for an effect one game pixel across. */
+typedef struct { int w, h; double x, y, dw, dh; const uint8_t *px; } rerun_picture;
+typedef struct { rerun_picture smoke[8], blast[16]; } rerun_pictures;
+void rerun_set_pictures(const rerun_pictures *p);
 /* The copies' view widened to this percent (100 = the game's own): the cull's side planes only, in the copy only. */
 void rerun_set_wide(int percent);
 /* The extra terrain walks' reach in world units (0 turns them off; the 16-bit limit of the guest's cell offsets caps every ring, whatever is asked). */

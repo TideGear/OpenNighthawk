@@ -20,7 +20,8 @@ free space while it builds, and about 5 to 15 minutes.
    StuffIt archive (`.sit`), a folder holding it, or an unpacked copy (disk images are not read):
    setup imports its 33 recorded sounds, music and speech words into the library's
    `mac-sounds`, and the game then uses them first (Mac, then Roland, then
-   AdLib). Unpacking an archive uses The Unarchiver's `unar`, downloaded and checked
+   AdLib). From a copy of release 2.1 it also takes the three files that the
+   [Mac graphics](mac-graphics.md) need, a setting that stays off until you turn it on. Unpacking an archive uses The Unarchiver's `unar`, downloaded and checked
    like the other tools. A failed import does not stop setup; the game uses AdLib.
 5. **Settings (optional).** Take the defaults, or choose the visuals (Original, Enhanced or
    Remastered), full screen, and whether the bug fixes are on. If you choose Remastered,
@@ -52,15 +53,17 @@ install folder, and the game reads only these copies; your GOG or Steam installa
   files are left out), checked against the verified version as the installation was. Setup builds
   OpenNighthawk from this copy too.
 - `library\mac-sounds`: the Mac version's recordings, when you gave your Mac copy.
+- `library\mac-graphics`: three files of the Mac version (its program, art and worlds), when your Mac copy is release 2.1.
 - `library\mt32-roms`: the MT-32 ROM files, when you gave them.
 - `library\manual`: the game's manual, when your GOG or Steam folder has it, for the Manual tab of the game's menu.
 
 At the end setup lists what the library holds and what a missing part costs: without the DOS game
 nothing starts; without the Mac sounds the DOS sound plays and the Mac-only sounds are not heard;
+without the Mac graphics files the setting *Mac graphics* changes nothing;
 without the ROMs there is no Roland music unless a real MT-32 is connected; without the manual the
 menu's Manual tab is empty. To add or replace a part
 later, run `library.cmd` in the install folder: alone it shows the list; `library.cmd -MacSource PATH`
-imports the Mac sounds, `library.cmd -Mt32Roms FOLDER` copies the ROMs (and turns on Roland music
+imports the Mac sounds and graphics files, `library.cmd -Mt32Roms FOLDER` copies the ROMs (and turns on Roland music
 through Munt), `library.cmd -Game FOLDER` copies the game again, `library.cmd -Manual FILE.pdf` copies the manual. It updates `f117a.ini` to match
 (paths relative to the install folder in a portable install). An update by setup moves an earlier
 install's `mac-sounds` folder into the library and copies the ROMs its settings named. Uninstalling

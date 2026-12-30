@@ -816,6 +816,7 @@ int main(int argc, char **argv)
     if (g_replay) {
         drawfeed_init(&g_feed, mem);
         drawlive_init(&g_live);
+        g_live.left_at = &g_feed.left_at;
         g_live.interp = g_live.check = g_replay == 2;
         g_live.extrapolate = g_age;
         if (g_scale) drawlive_set_scale(&g_live, g_scale);

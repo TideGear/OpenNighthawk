@@ -603,6 +603,24 @@ bus or guest memory change under both timing profiles. 10 band-live checks pass.
 horizon-height second differences fall from RMS about 3.3 to 0.4 fine pixels; strike, all band edges 3.67 to 1.26
 (these include logic-step changes and camera acceleration). Evidence: `D:/f117-gate/present-v2/band-finish`.
 
+## The smooth sky in Enhanced
+
+The game paints the sky and the ground as sixteen flat stripes each. Water is ground recoloured: OR 80h makes 70h-7Fh into
+F0h-FFh (deep), AND EFh makes it 60h-6Fh (shallow), both make E0h-EFh. Remastered shades all of them: the edge between two
+stripes takes the mean of their colours and the colour runs evenly across each (`band_palette.h` for the water). Enhanced does the
+same since R145, after its picture is finished and still made of colour numbers (`sky_smooth.c`):
+
+- The stripes' edges are parallel, so one table over the distance from the horizon gives every colour. It is built for each
+  picture from the stripes that picture was drawn with (`sky_bands`, kept with every step and in-between picture).
+- A sky or ground pixel is one the stripes themselves left, by its origin tag; Enhanced therefore keeps the tag plane, as
+  Remastered does. A water pixel has the very number the stripe at its place would have as water.
+- The Macintosh picture has no tags: its sky and ground are found by number too, without the cockpit's two displays. The stripes'
+  corners are read from the Macintosh program as it paints them (`mac_flight_stripes`).
+- Original keeps the stripes. So do the cockpit's camera pictures and the detail levels below 3, in Remastered too.
+
+At 4K a picture that is all sky costs 4.5 ms on one thread, against 2.1 ms before, and one without sky 1.1 ms; four threads share
+it. `F117_SKY_SMOOTH=0` shows the stripes again, for comparing.
+
 ## Stage 3: interpolation between logic frames
 
 This is the `--present interp` mode, and the fallback when a `rerun` copy fails. `tools/interp_frame.py LOG`
@@ -1039,6 +1057,26 @@ ordering trees, vertices, edges and material commands and derives the detail sel
 requests that reach geometry agree with original-byte execution, as do 2,330 camera vertices, 488 plane tests and all
 205 reachable detail variants in controlled fixtures. Material commands are decoded but not rendered; pose
 preparation is not independent. Evidence: `D:/f117-gate/present-v2/scene`.
+
+## The Macintosh night colours
+
+`--mac-palette yes` (the default; *Mac night colours* in the menu; `F117_MAC_PALETTE=0` in the environment turns it off and the gate
+pins it off) shows the flight in the colours of the Macintosh version, in all three presentations. R144, 29 December 2026.
+
+- **What the Macintosh does.** Its three time-of-day tables (day, dusk, night) and its theatre colours are the DOS game's, byte for
+  byte. Before use, its set-up (2.3.2, `CODE 2:0580C`) halves most of the dusk and night ones: `value * 50 / 100` on the six-bit
+  value, for entries 50h-97h and F0h-FFh and for the theatre rows 70h-7Fh and A0h-AFh (the latter not in theatre kind 2,
+  `[0D47]`). The day table stays. Both step from one table to the next exactly as in DOS
+  ([day and night](#day-and-night)). Averaged over the colours that change, a night settles at 60% of the DOS brightness; a day mission
+  begins its dawn at 60 to 96% (06:00 to 08:08) and ends in the same full daylight.
+- **What we do.** `src/present/mac_palette.c` works from the player's own DOS tables; no Macintosh file is needed. It finds how many steps each band has taken
+  and gives the Macintosh's colour after as many. Only the colours put on the screen change: the machine, its palette and every
+  comparison of palette entries stay as they are. Values go out as `v << 2` (the Macintosh's scaling, so white is 252 of 255).
+- **What keeps the DOS colours.** Entries 00h-4Fh (the DOS cockpit's own art, which the Macintosh replaced), 50h-5Fh (the
+  explosions: full brightness in both), flashes, menus, and any palette that is on neither path.
+- **Proof.** `tools/mac_palette_check.py` runs the Macintosh program's own 68000 code in an emulator, for both times of day, all theatre kinds, every
+  start time and into the night, and compares entries 60h-FFh: 2,448,000 colours in 102 flights, 0 differ. It needs the
+  owner's copy, so CI runs `test_mac_palette` (made-up tables) instead.
 
 ## Extended cockpit: the side views in a wide window
 

@@ -51,11 +51,13 @@
 #include "manualview.h"
 #include "subtitles.h"
 #include "macsound.h"
+#include "maclook.h"
 #include "sidecar.h"
 #include "soundpolicy.h"
 #include "remaster_live.h"
 #include "cockpit_ext.h"
 #include "palette_fade.h"
+#include "mac_palette.h"
 #include "tls.h"
 #include "remaster_scene.h"
 #include "gpu_compose.h"
@@ -239,6 +241,9 @@ static char g_shot_note_buf[160];
 static unsigned g_shot_now;
 static uint64_t g_shot_note_until;
 static const char *g_shot_note;
+/* Mac graphics chosen without its files: said on the screen when the game starts and when the setting is switched on, whatever Screenshot note says. */
+static const char MAC_FILES_NOTE[] = "Mac graphics: its files are missing (see Settings, Display)";
+static void mac_files_note(void) { g_shot_note = MAC_FILES_NOTE; g_shot_note_until = SDL_GetTicks() + 8000; }
 /* A screenshot is written by its own thread: compressing a 4K PNG on the main thread held the game for about a quarter of a second.
  * The thread gets its own copy of the picture; one save runs at a time (a second shot waits for the first, so names stay unique). */
 static struct { SDL_Thread *thread; SDL_AtomicInt done; SDL_Surface *sf; char path[1000], name[200], err[200]; int bmp, ok; } g_shot_job;
@@ -427,7 +432,10 @@ static SDL_Texture *g_wshow;             /* the wide texture to draw this time: 
 static int g_gpu_present;                /* the renderer is a GPU renderer and the compositor is on its device */
 static int g_gpu_tex_fresh;              /* the picture composed this time is in a wrapped texture */
 static int gpu_tex_mode(void);           /* 0 the readback path, 1 texture only, 2 texture and readback into g_wpix */
-#define WIDE_IS(t) ((t) == g_wtex || (t) == g_gtex[0] || (t) == g_gtex[1])
+static SDL_Texture *g_mtex, *g_otex;     /* Remastered with the Macintosh graphics: the picture with its cockpit laid over it, and that cockpit (640 x 480) */
+static int g_mac_shown = -1;             /* Enhanced and Remastered: the Macintosh picture on the screen (maclook.h), as its ticket */
+static int g_mac_under;                  /* the picture composed this time is a world for the Macintosh's cockpit (remaster_live_done_mac) */
+#define WIDE_IS(t) ((t) == g_wtex || (t) == g_gtex[0] || (t) == g_gtex[1] || ((t) && (t) == g_mtex))
 
 static int own_size_on(void);
 /* Where the wide picture goes in the window: all of it, or with own_size_on a 4:3 box in the middle of a window that is not wider than 4:3 (or with --remaster-view 4:3). Whole
@@ -458,6 +466,18 @@ static int wide_width(void)
     if (a < 4.0 / 3.0 + 0.04) return 0;
     const int wide_w = (int)(200.0 * g_scale * a * 1.2 + 0.5) & ~1;
     return wide_w < 320 * g_scale || wide_w > 16384 ? 0 : wide_w;
+}
+
+/* Remastered with the Macintosh graphics (R144): our own world, seen through its camera, under its cockpit and head-up display. The copies made from now on are. */
+static void mac_world_apply(void)
+{
+    static int was;
+    const int on = g_remaster && g_rerun && maclook_on() && wide_width() > 0;
+    if (on == was) return;
+    was = on;
+    rerun_set_pictures(on ? maclook_effects() : NULL);
+    remaster_live_set_mac_camera(on);
+    if (!on) gpu_compose_set_late_colour(0);
 }
 
 /* The Remastered scene at the display's own size (R107; until 16 December 2026 an option, `remaster-resolution`, stretched by default). The game's pixels are 1.2 times as tall as wide, so step 9 draws 3840 x 1800 and the display stretched it to
@@ -590,6 +610,7 @@ static int gpu_compose_finish_cb(const uint8_t *src, const uint8_t *tag, const u
     else gpu_compose_set_rows(g_gpu, 0, 0, 0, 0);
     gpu_compose_set_strokes(g_gpu, src == g_live.shown_hi && g_live.shown_strokes ? g_live.sink.s : NULL, src == g_live.shown_hi ? g_live.shown_strokes : 0);   /* GPU step A: the HUD strokes */
     cockpit_ext_pic ext;
+    if (remaster_live_whole_is(src)) { gpu_compose_set_canvas_picture(g_gpu); gpu_compose_set_rows(g_gpu, 0x656C6F6877ull, g_ww, 0, 0); }                        /* a world shown whole: always the same empty picture */
     if (cockpit_ext_is(src, &ext)) { gpu_compose_set_canvas_picture(g_gpu); gpu_compose_set_rows(g_gpu, ext.key, ext.w, ext.y0, ext.y1); }                 /* a cockpit side view extended to the canvas */
     const int ok = gpu_compose_finish(g_gpu, src, tag, dac, tex && !both ? NULL : wide_out);
     if (ok && (tex || (check && wide_out))) g_gpu_tex_fresh = 1;
@@ -705,6 +726,7 @@ static const uint8_t *remaster_apply_ex(const uint8_t *hi, const uint8_t *dac, i
     }
     g_remaster_src = src;
     g_wide_filled = 0;
+    g_mac_under = 0;
     int ww = ww_given;
     if (ww_given < 0) {
         ww = wide_width();
@@ -714,6 +736,7 @@ static const uint8_t *remaster_apply_ex(const uint8_t *hi, const uint8_t *dac, i
     const uint64_t t0 = SDL_GetPerformanceCounter();
     const int composed = remaster_live_compose(src, &H.m, g_scale, hi, g_live.shown_tag, dac, g_rbuf, g_rrgb, g_rmask, ww, ww ? g_wpix : NULL);
     g_wide_filled = composed && ww;
+    g_mac_under = g_wide_filled && remaster_live_done_mac(src);
     if (getenv("F117_REMASTER_TIMING")) {               /* diagnostic: where a Remastered picture's milliseconds go (stderr, every 120th) */
         static double sum; static unsigned n;
         sum += (double)(SDL_GetPerformanceCounter() - t0) * 1000.0 / (double)SDL_GetPerformanceFrequency();
@@ -736,18 +759,81 @@ static void remaster_true_colour(uint32_t *pixels, size_t count)
         if (g_rmask[i]) pixels[i] = g_rrgb[i];
 }
 
+/* The Macintosh's cockpit over the world composed with this picture: as pixels, and over g_wpix or the texture that is shown. */
+static struct { uint32_t px[MACLOOK_W * MACLOOK_H]; int on; maclook_wash wash; } g_over;
+static uint16_t g_vgame_ds;
+static void over_take(void)
+{
+    const maclook_shot *mac = g_mac_under ? maclook_wait(g_mac_shown, 0) : NULL;
+    g_over.on = mac != NULL;
+    if (!mac) return;
+    const uint8_t *ds = H.m.mem + ((uint32_t)g_vgame_ds << 4);
+    g_over.wash = maclook_over(mac, H.frame.dac, ds, H.m.cpu.icount, H.m.ips, g_over.px);
+    uint32_t c[256], effect[19];
+    maclook_colours(mac, H.frame.dac, ds, c);
+    memcpy(effect, c + 0x50, 16 * sizeof *c);
+    effect[16] = c[0x4B]; effect[17] = c[0x3C];              /* the tracers' pens (12:06F4E) */
+    effect[18] = c[0x0F];                                    /* fires and exhausts (12:0687A) */
+    remaster_live_set_mac_colours(effect);
+    gpu_compose_set_late_colour(effect[18]);
+}
+static void over_pixels(uint32_t *px)
+{
+    const int side = (int)((long long)(g_ww - 320 * g_scale) * g_rw / (2 * g_ww));
+    if (g_over.on) maclook_lay(g_over.px, g_over.wash, px, g_rw, g_wh, side, g_rw - side);
+}
+static void over_texture(SDL_Renderer *ren)
+{
+    if (!g_over.on) return;
+    float w = 0, h = 0;
+    if (g_mtex) SDL_GetTextureSize(g_mtex, &w, &h);
+    if ((int)w != g_rw || (int)h != g_wh) {
+        if (g_mtex) SDL_DestroyTexture(g_mtex);
+        g_mtex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, g_rw, g_wh);
+    }
+    if (!g_otex && (g_otex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, MACLOOK_W, MACLOOK_H)) != NULL) {
+        SDL_SetTextureScaleMode(g_otex, SDL_SCALEMODE_PIXELART);
+        SDL_SetTextureBlendMode(g_otex, SDL_BLENDMODE_BLEND_PREMULTIPLIED);
+    }
+    if (!g_mtex || !g_otex || !SDL_SetRenderTarget(ren, g_mtex)) return;
+    SDL_SetTextureBlendMode(g_wshow, SDL_BLENDMODE_NONE);
+    SDL_SetTextureBlendMode(g_mtex, SDL_BLENDMODE_NONE);
+    SDL_RenderTexture(ren, g_wshow, NULL, NULL);
+    if (g_over.wash.red || g_over.wash.dark) {
+        SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
+        if (g_over.wash.red) {
+            SDL_SetRenderDrawColor(ren, MAC_FLASH_RGB >> 16, MAC_FLASH_RGB >> 8 & 255, MAC_FLASH_RGB & 255, 128);
+            SDL_RenderFillRect(ren, NULL);
+        }
+        if (g_over.wash.dark) {
+            SDL_SetRenderDrawColor(ren, 0, 0, 0, (Uint8)((g_over.wash.dark * 255 + 50) / 100));
+            SDL_RenderFillRect(ren, NULL);
+        }
+        SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);
+    }
+    SDL_UpdateTexture(g_otex, NULL, g_over.px, MACLOOK_W * 4);
+    const float across = 320.0f * (float)g_scale * (float)g_rw / (float)g_ww;
+    const SDL_FRect at = { ((float)g_rw - across) / 2, 0, across, (float)g_wh };
+    SDL_RenderTexture(ren, g_otex, NULL, &at);
+    SDL_SetRenderTarget(ren, NULL);
+    g_wshow = g_mtex;
+}
+
 /* The wide picture composed with this picture, in the texture; 0 when there is none (the window is not wide, or nothing was composed). */
 static int wide_make(SDL_Renderer *ren, int aspect)
 {
-    (void)ren; (void)aspect;
+    (void)aspect;
     if (!g_wide_filled || !g_wtex || !g_wpix) return 0;
+    over_take();
     if (g_gpu_tex_fresh && g_gtex[0] && g_gtex[1]) {                         /* drawn straight from the compositor's texture */
         g_gpu_tex_fresh = 0;
-        if (gpu_tex_mode() == 2 && !getenv("F117_GPU_PRESENT_CHECK")) gpu_compose_read_target(g_gpu, g_wpix);
+        if (gpu_tex_mode() == 2 && !getenv("F117_GPU_PRESENT_CHECK")) { gpu_compose_read_target(g_gpu, g_wpix); over_pixels(g_wpix); }
         g_wshow = g_gtex[gpu_compose_last_written(g_gpu)];
+        over_texture(ren);
         return 1;
     }
     g_gpu_tex_fresh = 0;
+    over_pixels(g_wpix);
     SDL_UpdateTexture(g_wtex, NULL, g_wpix, g_rw * 4);
     g_wshow = g_wtex;
     return 1;
@@ -1236,6 +1322,7 @@ typedef struct {
     int late_flash_palette;
     present_frame frame;
     int got;
+    int mac;                              /* the Macintosh picture of this plan (maclook.h), as its ticket + 1; 0: none */
     int ww, composed;                     /* the wide picture's width the composite is to use; whether the worker composed this picture */
     const uint8_t *fine;                  /* the composed picture (g_rbuf), when composed */
 } present_worker;
@@ -1341,6 +1428,18 @@ static int copy_ahead_main(void *u)
     }
     return 0;
 }
+/* --mac-graphics, live. Original has no observer of its own; while this is on it has the one that takes the states. */
+static void mac_graphics_set(int on)
+{
+    if (on == maclook_wanted()) return;
+    maclook_enable(on);
+    if (on && !maclook_available()) mac_files_note();
+    if (!g_replay && maclook_available()) {
+        if (!on) maclook_original_stop();
+        observe_set(on ? maclook_original_observer(H.mem) : NULL);
+    }
+}
+
 /* Wait for a copy in flight; its result is not used (the next pass plans and copies afresh). */
 static void copy_ahead_drain(void)
 {
@@ -1564,11 +1663,19 @@ typedef struct {
     SDL_Semaphore *go, *done;
     const uint32_t *pal;
     const uint8_t *src;
+    const uint8_t *tag;                       /* the picture's origin plane, when g_sky is on */
     uint32_t *dst;
-    size_t from, to;
+    size_t from, to, width;
     int quit;
 } pal_helper;
 static pal_helper g_pal[PAL_HELPERS];
+static sky_smooth g_sky;                      /* the smooth sky, ground and sea of the picture being turned into colours (R145) */
+
+static void pal_rows(const uint32_t *pal, const uint8_t *src, const uint8_t *tag, uint32_t *dst, size_t from, size_t to, size_t width)
+{
+    if (!tag) { for (size_t k = from; k < to; k++) dst[k] = pal[src[k]]; return; }
+    for (size_t k = from; k + width <= to; k += width) sky_smooth_row(&g_sky, (int)(k / width), src + k, tag + k, pal, dst + k, (int)width);
+}
 
 static int pal_helper_main(void *u)
 {
@@ -1576,7 +1683,7 @@ static int pal_helper_main(void *u)
     for (;;) {
         SDL_WaitSemaphore(p->go);
         if (p->quit) break;
-        for (size_t k = p->from; k < p->to; k++) p->dst[k] = p->pal[p->src[k]];
+        pal_rows(p->pal, p->src, p->tag, p->dst, p->from, p->to, p->width);
         SDL_SignalSemaphore(p->done);
     }
     return 0;
@@ -1651,6 +1758,13 @@ static void par_run_copy(void (*fn)(void *, int), void *arg, int parts) { par_ru
 static void par_run_pair(void (*fn)(void *, int), void *arg, int parts) { par_run_on(g_ppar, fn, arg, parts); }
 static void par_run_blend(void (*fn)(void *, int), void *arg, int parts) { par_run_on(g_bpar, fn, arg, parts); }
 
+static int smooth_sky(void)                    /* diagnostic: F117_SKY_SMOOTH=0 leaves the stripes flat */
+{
+    static int on = -1;
+    if (on < 0) { const char *e = getenv("F117_SKY_SMOOTH"); on = !e || atoi(e) != 0; }
+    return on;
+}
+
 /* The fine picture through the frame's palette, in bands on the helpers. */
 static void convert_fine(const uint8_t *dac, const uint8_t *src, uint32_t *dst, size_t n)
 {
@@ -1658,18 +1772,19 @@ static void convert_fine(const uint8_t *dac, const uint8_t *src, uint32_t *dst, 
     for (int k = 0; k < 256; k++) {
         pal[k] = palette_fade_colour(dac, (unsigned)k);   /* the dusk fade's colour while the entry fades, else v << 2 | v >> 4 */
     }
-    const size_t band = n / (PAL_HELPERS + 1);
+    /* Enhanced: the stripes of the sky, the ground and the sea run into each other as Remastered's do (sky_smooth.h) */
+    const size_t width = (size_t)320 * (g_scale < 1 ? 1 : g_scale), rows = n / width;
+    const uint8_t *tag = smooth_sky() && !g_remaster && g_live.shown_tag && src == g_live.shown_hi &&
+                         sky_smooth_make(&g_sky, drawlive_shown_sky(&g_live), pal, g_scale, g_scale) ? g_live.shown_tag : NULL;
+    const size_t band = rows / (PAL_HELPERS + 1) * width;
     for (int h = 0; h < PAL_HELPERS; h++) {
         pal_helper *p = &g_pal[h];
         const size_t from = band * (size_t)h, to = band * (size_t)(h + 1);
-        if (!p->thread) {                                    /* no helper: this band is done here */
-            for (size_t k = from; k < to; k++) dst[k] = pal[src[k]];
-            continue;
-        }
-        p->pal = pal; p->src = src; p->dst = dst; p->from = from; p->to = to;
+        if (!p->thread) { pal_rows(pal, src, tag, dst, from, to, width); continue; }       /* no helper: this band is done here */
+        p->pal = pal; p->src = src; p->tag = tag; p->dst = dst; p->from = from; p->to = to; p->width = width;
         SDL_SignalSemaphore(p->go);
     }
-    for (size_t k = band * PAL_HELPERS; k < n; k++) dst[k] = pal[src[k]];
+    pal_rows(pal, src, tag, dst, band * PAL_HELPERS, n, width);
     for (int h = 0; h < PAL_HELPERS; h++)
         if (g_pal[h].thread) SDL_WaitSemaphore(g_pal[h].done);
 }
@@ -3513,7 +3628,7 @@ int main(int argc, char **argv)
     g_settings_child=getenv("F117_SETTINGS_CHILD")!=NULL;
     const char *data = NULL, *save = NULL, *log_path = NULL;
     int data_option=0;
-    const char *mac_sounds_path=NULL;
+    const char *mac_sounds_path=NULL, *mac_files_path=NULL;
     const char *audio_queue_log_path = NULL;
     const char *audio_dump_path = NULL;
     uint64_t ips = MACHINE_APP_IPS;
@@ -3878,11 +3993,11 @@ int main(int argc, char **argv)
             /* the re-release's presentation setting (docs/roadmap.md, Phase 3): shorthand for the --present
              * options, which a later one still refines; Remastered needs its own renderer */
             if (!strcmp(v, "original")) { g_replay = g_rerun = g_scale = g_fit_scale = g_remaster = 0; }
-            else if (!strcmp(v, "enhanced")) { g_remaster = 0; g_replay = 2; g_rerun = 1; g_fit_scale = 1; }
-            else if (!strcmp(v, "remastered")) {                 /* the Enhanced picture with the 3D view redrawn (remaster_live.h) */
-                g_replay = 2; g_rerun = 1; g_fit_scale = 1; g_remaster = 1;
+            else if (!strcmp(v, "enhanced") || !strcmp(v, "remastered")) {
+                g_replay = 2; g_rerun = 1; g_fit_scale = 1;
+                g_remaster = v[0] == 'r';                         /* the Enhanced picture with the 3D view redrawn (remaster_live.h) */
 #ifdef _WIN32
-                _putenv_s("F117_PRESENT_DIAG", "1");              /* the origin planes say which pixels are the 3D view */
+                _putenv_s("F117_PRESENT_DIAG", "1");              /* the origin planes say which pixels are the 3D view, or its sky (sky_smooth.h) */
 #else
                 setenv("F117_PRESENT_DIAG", "1", 0);
 #endif
@@ -3917,6 +4032,15 @@ int main(int argc, char **argv)
             if (strcmp(v, "yes") && strcmp(v, "no")) { fprintf(stderr, "--extended-cockpit takes yes or no\n"); return 2; }
             g_ext_cockpit = !strcmp(v, "yes"); i++;
         }
+        else if (!strcmp(a, "--mac-palette") && v) {                   /* the Macintosh version's darker nights (R144) */
+            if (strcmp(v, "yes") && strcmp(v, "no")) { fprintf(stderr, "--mac-palette takes yes or no\n"); return 2; }
+            mac_palette_enable(!strcmp(v, "yes")); i++;
+        }
+        else if (!strcmp(a, "--mac-graphics") && v) {                  /* the Macintosh version's flight graphics, from the player's own copy (R144) */
+            if (strcmp(v, "yes") && strcmp(v, "no")) { fprintf(stderr, "--mac-graphics takes yes or no\n"); return 2; }
+            maclook_enable(!strcmp(v, "yes")); i++;
+        }
+        else if (!strcmp(a, "--mac-graphics-files") && v) { mac_files_path = v; i++; }
         else if (!strcmp(a, "--model-detail") && v) {                  /* Remastered: full (every model at its finest version) or original (by distance) */
             if (strcmp(v, "full") && strcmp(v, "original")) { fprintf(stderr, "--model-detail takes full or original\n"); return 2; }
             g_detail_choice = v; remaster_scene_set_full_detail(!strcmp(v, "full")); i++;
@@ -3990,7 +4114,7 @@ int main(int argc, char **argv)
                 "             [--exit-after CLOCKS] [--opl dbopl|nuked] [--speaker realsound|pwm] [--adlib-speech dac|dac-levels|opl]\n"
                 "             [--audio-queue-log FILE]\n"
                 "             [--presentation original|enhanced|remastered] [--fixes original|recommended|custom] [--sound ask|adlib|roland|speaker] [--watch latest|SESSION] [--seek SECONDS]\n"
-                "             [--draw-distance maximum|far|near|original|N] [--dot-distance original|near|far|maximum] [--far-light-size original|perspective] [--map-marker triangle|original] [--map-marker-size N] [--map-marker-angle N] [--map-marker-outline N] [--pick-order exact|fast] [--remaster-view wide|4:3] [--extended-cockpit yes|no] [--model-detail full|original]\n"
+                "             [--draw-distance maximum|far|near|original|N] [--dot-distance original|near|far|maximum] [--far-light-size original|perspective] [--map-marker triangle|original] [--map-marker-size N] [--map-marker-angle N] [--map-marker-outline N] [--pick-order exact|fast] [--remaster-view wide|4:3] [--extended-cockpit yes|no] [--mac-palette yes|no] [--model-detail full|original]\n"
                 "             [--crt] [--crt-scanlines 0|25|50|75|100] [--crt-lines 200|240|400|480] [--crt-beam sharp|soft|bloom]\n"
                 "             [--crt-mask] [--crt-mask-type aperture|slot|shadow] [--crt-brightness 100|115|130|145] [--crt-glow] [--crt-curve off|subtle|medium] [--shader PRESET.slangp] [--shader-lines N (default 400, 0 = full picture)] [--shader-pictures all|original] [--shader-params \"name=value;...\"]\n"
                 "             [--colourblind off|protanopia|deuteranopia|tritanopia] [--subtitles]\n"
@@ -4171,7 +4295,7 @@ int main(int argc, char **argv)
         settings_set_auto_scale(g_scale);        /* the menu labels "auto" with what it picked here */
     }
     SDL_Texture *tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888,
-                                         SDL_TEXTUREACCESS_STREAMING, 640, 400);
+                                         SDL_TEXTUREACCESS_STREAMING, MACLOOK_W, MACLOOK_H);
     SDL_SetTextureScaleMode(tex, SDL_SCALEMODE_NEAREST);
     /* the finer picture (--present-scale) has a texture of its own size */
     SDL_Texture *tex_fine = NULL;
@@ -4303,6 +4427,7 @@ int main(int argc, char **argv)
     if (g_replay) {
         drawfeed_init(&g_feed, H.mem);
         drawlive_init(&g_live);
+        g_live.left_at = &g_feed.left_at;
         g_live.interp = g_replay == 2;
         g_live.extrapolate = g_age;
         if (g_scale) drawlive_set_scale(&g_live, g_scale);
@@ -4310,6 +4435,12 @@ int main(int argc, char **argv)
         if (g_rerun) { drawfeed_set_rerun(&g_feed); drawlive_set_rerun(&g_live); }
         observe_set(&g_feed.obs);
     }
+    if (mac_files_path) {
+        char note[1400] = "";
+        if (!maclook_load(mac_files_path, note, sizeof note)) fprintf(stderr, "--mac-graphics-files: %s\n", note);
+    }
+    if (maclook_wanted() && !maclook_available()) { fprintf(stderr, "[mac-graphics] no Macintosh files: showing the DOS graphics\n"); if (!replay) mac_files_note(); }
+    if (!g_replay && maclook_on()) observe_set(maclook_original_observer(H.mem));
     /* A replay brings its own speed and boot time; a recording writes ours. */
     if (replay) g_setup_sound = 0;                  /* a replay brings its own inputs, SETUP's answers included */
     /* Tab in a replay saves to Pictures\OpenNighthawk like a live flight (owner, 20 Nov); the acceptance test's
@@ -4412,7 +4543,7 @@ int main(int argc, char **argv)
     /* Live input during a replay would make it a different session. */
     const int live = player == NULL, menu_live = live || getenv("F117_MENU_IN_REPLAY") != NULL;      /* diagnostic: the menu over a replayed flight, for a picture of it there */
     unsigned last_axis[2] = { 0x200, 0x200 }, last_buttons = 0x100;
-    static uint32_t pixels[640 * 400];
+    static uint32_t pixels[MACLOOK_W * MACLOOK_H];     /* the game's screen: 640 x 400, or the Macintosh's 640 x 480 */
     static int16_t abuf[AUDIO_RATE * 2];
     FILE *audio_queue_log = audio_queue_log_path ? fopen(audio_queue_log_path, "w") : NULL;
     FILE *audio_dump = audio_dump_path ? fopen(audio_dump_path, "wb") : NULL;
@@ -4649,12 +4780,13 @@ int main(int argc, char **argv)
         window_keep_over_taskbar(win, fullscreen);
         /* A bounded integration script uses ordinary SDL keys, never guest edits.
          * Comma-separated SDL key names; Open means the normal menu shortcut. Pad:b:INDEX:VALUE and Pad:a:INDEX:VALUE set a button or
-         * an axis of the first virtual device (F117_VJOY); State:NAME prints what is open. */
+         * an axis of the first virtual device (F117_VJOY); State:NAME prints what is open; At:CLOCK waits for that moment, MacGraphics:1 or 0. */
         {
             static char *script, *next;
             static int loaded, frame;
             if(!loaded) {loaded=1;const char *e=getenv("F117_SETTINGS_SCRIPT");if(e)script=next=SDL_strdup(e);}
-            if(next && *next && ++frame>=5) {
+            if(next && !strncmp(next,"At:",3) && H.m.cpu.icount < strtoull(next+3,NULL,0)) {}                         /* At:CLOCK waits for the machine's clock */
+            else if(next && *next && ++frame>=5) {
                 char key[300];size_t len=strcspn(next,",");
                 if(len<sizeof key && !strncmp(next,"Shot:",5)) snprintf(g_script_shot,sizeof g_script_shot,"%.*s",(int)len-5,next+5);   /* the window as it is, menus and all: Shot:FILE.bmp */
                 else if(!strncmp(next,"Pad:",4)) {
@@ -4665,6 +4797,7 @@ int main(int argc, char **argv)
                         SDL_UpdateJoysticks();
                     }
                 }
+                else if(!strncmp(next,"MacGraphics:",12)) mac_graphics_set(next[12]=='1');            /* as the setting does; for a replay, where the menu does not open */
                 else if(!strncmp(next,"State:",6)) {
                     int defs;settings_defs(&defs);                       /* row: the action rows count from 0, the settings below it */
                     fprintf(stderr,"[menu-state] %.*s settings=%d page=%d row=%d waiting=%d keys=%d wait=%d manual=%d strip=%d pad=%d paused=%d swallow=%d scanlines=%d fullscreen=%d\n",
@@ -5019,6 +5152,12 @@ int main(int argc, char **argv)
                         settings_mark_saved(&g_set, "remaster-view", g_view_choice);
                         settings_mark_saved(&g_set, "extended-cockpit", g_ext_cockpit ? "yes" : "no");
                         settings_set_live(&g_set, "extended-cockpit", g_ext_cockpit);
+                        settings_mark_saved(&g_set, "mac-palette", mac_palette_enabled() ? "yes" : "no");
+                        settings_set_live(&g_set, "mac-palette", mac_palette_enabled());
+                        settings_mark_saved(&g_set, "mac-graphics", maclook_wanted() ? "yes" : "no");
+                        settings_set_live(&g_set, "mac-graphics", maclook_wanted());
+                        settings_set_mac_files(&g_set, maclook_available());
+                        if (mac_files_path) settings_mark_folder_saved(&g_set, "mac-graphics-files", mac_files_path);
                         settings_mark_saved(&g_set, "model-detail", g_detail_choice);
                         settings_mark_saved(&g_set, "far-light-size", g_far_light_choice);
                         settings_mark_saved(&g_set, "map-marker-size", g_marker_size_choice);
@@ -5142,6 +5281,8 @@ int main(int argc, char **argv)
                                 if (!strcmp(d[i].key, "pick-order")) { rerun_set_pick_order(!strcmp(settings_value(&g_set, i), "fast")); g_pick_choice = d[i].choices[g_set.value[i]]; }
                                 if (!strcmp(d[i].key, "remaster-view")) g_view_choice = d[i].choices[g_set.value[i]];
                                 if (!strcmp(d[i].key, "extended-cockpit")) { g_ext_cockpit = !strcmp(settings_value(&g_set, i), "yes"); ext_cockpit_apply(); }
+                                if (!strcmp(d[i].key, "mac-palette")) mac_palette_enable(!strcmp(settings_value(&g_set, i), "yes"));
+                                if (!strcmp(d[i].key, "mac-graphics")) mac_graphics_set(!strcmp(settings_value(&g_set, i), "yes"));
                                 if (!strcmp(d[i].key, "model-detail")) { g_detail_choice = d[i].choices[g_set.value[i]]; remaster_scene_set_full_detail(!strcmp(g_detail_choice, "full")); }
                                 if (!strcmp(d[i].key, "far-light-size")) { g_far_light_choice = d[i].choices[g_set.value[i]]; remaster_live_set_far_light_size(!strcmp(g_far_light_choice, "perspective")); }
                                 if (!strcmp(d[i].key, "map-marker-size")) { g_marker_size_choice = d[i].choices[g_set.value[i]]; hud_overlay_map_marker_size(atoi(settings_value(&g_set, i))); }
@@ -5635,13 +5776,16 @@ int main(int argc, char **argv)
                     #undef WPUT
                 }
             }
-            {   /* F117_DUMP_RAM=CLOCK:FILE (diagnostic): the machine's 1 MB of memory once, when the clock reaches CLOCK */
-                static const char *spec; static int init; static uint64_t at;
-                if (!init) { init = 1; spec = getenv("F117_DUMP_RAM"); if (spec) at = strtoull(spec, NULL, 0); }
+            {   /* F117_DUMP_RAM=CLOCK:FILE (diagnostic): the machine's 1 MB of memory once, when the clock reaches CLOCK; CLOCK+EVERY:FILE writes FILE-<millions of clocks>.ram again and again */
+                static const char *spec; static int init; static uint64_t at, every;
+                if (!init) { init = 1; spec = getenv("F117_DUMP_RAM"); if (spec) { char *e; at = strtoull(spec, &e, 0); if (*e == '+') every = strtoull(e + 1, NULL, 0); } }
                 if (spec && at && H.m.cpu.icount >= at) {
-                    at = 0;
+                    char name[600];
                     const char *colon = strchr(spec, ':');
-                    FILE *df = colon ? fopen(colon + 1, "wb") : NULL;
+                    if (every) snprintf(name, sizeof name, "%s-%05llu.ram", colon ? colon + 1 : "", (unsigned long long)(at / 1000000));
+                    else snprintf(name, sizeof name, "%s", colon ? colon + 1 : "");
+                    at = every ? at + every : 0;
+                    FILE *df = colon ? fopen(name, "wb") : NULL;
                     if (df) { fwrite(H.m.mem, 1, 0x100000, df); fclose(df); fprintf(stderr, "memory dumped at clock %llu\n", (unsigned long long)H.m.cpu.icount); }
                 }
             }
@@ -5660,8 +5804,9 @@ int main(int argc, char **argv)
         memcpy(g_bt_pass0, g_bt, sizeof g_bt);
         if (!H.have_frame) present_capture(&H.m, &H.frame);
         hud_overlay_note_palette(H.frame.dac);      /* R104: the map outline's nearest colour */
-        /* R113 dusk fade: the live palette, before anything this pass composes with it; Enhanced and Remastered, in flight */
-        {   palette_fade_in fi = { H.m.dac, NULL, NULL, 0, g_replay == 2 && g_vgame_ds && !H.frame.text, 0, 0 };
+        /* R113 dusk fade: the live palette, before anything this pass composes with it; Enhanced and Remastered, in flight.
+         * R144: with it the Macintosh's darker nights, in every presentation. */
+        {   palette_fade_in fi = { H.m.dac, NULL, NULL, 0, g_vgame_ds && !H.frame.text, 0, 0, g_replay == 2, NULL };
             if (fi.in_flight) {
                 const uint32_t ds = (uint32_t)g_vgame_ds << 4;
                 const uint8_t *mem = H.m.mem;
@@ -5671,7 +5816,8 @@ int main(int argc, char **argv)
                 fi.seconds = (unsigned)(vgame_peek8(0x9912) | vgame_peek8(0x9913) << 8);
                 fi.cycling = !(vgame_peek8(0x43DC) | vgame_peek8(0x43DD));
                 fi.cockpit = (vgame_peek8(0x368C) | vgame_peek8(0x368D)) != 0;
-                if (ds + 0x1C4A + 768 > 0x100000u) fi.in_flight = 0;
+                if (ds + 0x10000u > 0x100000u) fi.in_flight = 0;
+                else fi.mac_ds = mem + ds;
             }
             palette_fade_update(&fi);
         }
@@ -5695,6 +5841,7 @@ int main(int argc, char **argv)
                 uint64_t bt0 = g_loop_timing ? SDL_GetTicksNS() : 0, bt1;
                 fresh = H.frame;
                 if (H.m.ips && !H.frame.text) drawfeed_flush_stale(&g_feed, H.m.cpu.icount, H.m.ips / 8);
+                mac_world_apply();
                 if (g_live.thread) drawlive_collector_kick(&g_live, 1); else drawlive_collect(&g_live, &g_feed);
                 if (g_loop_timing) { bt1 = SDL_GetTicksNS(); g_bt[0] += bt1 - bt0; bt0 = bt1; }
                 if (g_pwx.overlap_copy && g_pw.busy && !seek_target) copy_ahead_start(&fresh, frames != NULL);
@@ -5704,10 +5851,10 @@ int main(int argc, char **argv)
                  * and fixed-cadence replays wait as before; F117_LATE_PICTURE_WAIT=1 restores the wait everywhere. */
                 if (g_pw.busy && late_picture_skip_ok(!g_pipe && !g_s2.scene && !g_live.check && !seek_target && !replay_frame_clocks)) {
                     const Uint64 wait_start = frames ? SDL_GetTicksNS() : 0;
-                    const int ready = SDL_WaitSemaphoreTimeout(g_pwx.done, 1);
+                    if (!g_pw_done_taken && SDL_WaitSemaphoreTimeout(g_pwx.done, 1)) g_pw_done_taken = 1;
+                    const int ready = g_pw_done_taken && (!g_pw.mac || maclook_ready_in(g_pw.mac - 1, 1));
                     if (frames) sync_ns += SDL_GetTicksNS() - wait_start;
-                    if (ready) g_pw_done_taken = 1;
-                    else { if (!g_pw_late_noted) { g_pw_late_noted = 1; runhealth_late(&g_health); } picture_skipped = 1; goto picture_not_ready; }
+                    if (!ready) { if (!g_pw_late_noted) { g_pw_late_noted = 1; runhealth_late(&g_health); } picture_skipped = 1; goto picture_not_ready; }
                 }
                 /* Overlap (docs/gpu-compositor.md, step 5): while the worker still draws the previous picture, publish, plan and run the copy for the next one, and
                  * only then wait. Safe because the plan carries the steps it names and the replayed picture, the oldest step is released after the wait, the copy
@@ -5815,6 +5962,12 @@ int main(int argc, char **argv)
                     older = g_pw.plan.older; newer = g_pw.plan.newer; t_shown = g_pw.plan.t_shown;
                     g_present_plan_age = H.m.cpu.icount >= g_pw.plan_clock ? H.m.cpu.icount - g_pw.plan_clock : 0;
                     got = g_pw.got;
+                    if (g_pw.mac) {
+                        const int ticket = g_pw.mac - 1;
+                        g_pw.mac = 0;
+                        if (maclook_wait(ticket, -1)) { maclook_free(g_mac_shown); g_mac_shown = ticket; }
+                        else maclook_free(ticket);
+                    }
                     shown_id = g_pw.timing_id;
                     shown_plan = g_pw.planned_ns;
                     view_clock = g_pw.view_clock;
@@ -6162,6 +6315,9 @@ int main(int argc, char **argv)
                     g_pw.planned_ns = g_ca2.used ? g_ca2.used_planned_ns : g_ca.used ? g_ca.planned_ns : early_ns;
                     g_pw.copy_ns = g_ca2.used ? (Uint64)(g_ca2.used_ms * 1e6) : g_ca.used ? (Uint64)(g_ca.ms * 1e6) : early_copy_ns;
                     g_pw.plan_clock = H.m.cpu.icount;
+                    /* the Macintosh graphics: in Remastered for a copy that was made for them, without the world */
+                    g_pw.mac = (g_remaster ? plan.rerun_ready && remaster_live_done_mac(g_rlive_copy) : maclook_on())
+                             ? maclook_ask_plan(&g_live, &plan, g_remaster ? 0 : MAC_OWN_WORLD, H.m.ips) + 1 : 0;
                     g_pw.frame = g_ca2.used ? g_ca2.used_frame : g_ca.used ? g_ca.frame : fresh;   /* the copy ahead's plan was made from the previous pass's frame (10 Dec: its palette, at a fade, changed 1 picture in 901) */
                     g_ca.used = 0;
                     g_ca2.used = 0;
@@ -6223,7 +6379,18 @@ int main(int argc, char **argv)
             g_fine = NULL;
             got = 0;
         }
-        if (g_fine && tex_fine && !H.frame.text) {           /* the finer picture, with the frame's palette */
+        const maclook_shot *mac = NULL;                       /* the Macintosh graphics (R144): Original and Enhanced show its whole picture */
+        if (maclook_on() && !g_remaster && !H.frame.text) {
+            if (!g_replay) mac = maclook_original(&H.m, replay != NULL);
+            else if (got && !flight_clear) mac = maclook_wait(g_mac_shown, 0);
+        }
+        if (mac) {
+            maclook_fill(mac, H.frame.dac, H.m.mem + ((uint32_t)g_vgame_ds << 4), H.m.cpu.icount, H.m.ips, g_rerun && smooth_sky(), pixels);
+            w = MACLOOK_W; h = MACLOOK_H;
+            g_due_tex.w = w; g_due_tex.h = h;
+            if (!g_rashader) upload_due(tex, pixels, &g_due_tex.w, &g_due_tex.h);
+            g_fine = NULL;                                    /* (the hash, the shots and the filters below read `pixels`) */
+        } else if (g_fine && tex_fine && !H.frame.text) {    /* the finer picture, with the frame's palette */
             w = 320 * g_scale; h = 200 * g_scale;
             /* The wide composite already contains the centre, HUD and cockpit.
              * Converting and uploading a separate 4:3 texture here would be
@@ -6394,6 +6561,7 @@ int main(int argc, char **argv)
                 SDL_LockMutex(g_gpu_lock);
                 gpu_compose_read_target(g_gpu, g_wpix);
                 SDL_UnlockMutex(g_gpu_lock);
+                if (show == g_mtex) over_pixels(g_wpix);
             }
             const uint32_t *px = crt_view(WIDE_IS(show) ? g_wpix : show == tex_fine ? fine_pixels : pixels, w, h);
             static uint32_t *shake_px; static size_t shake_n;
@@ -6554,7 +6722,7 @@ int main(int argc, char **argv)
             SDL_UpdateTexture(tex_menu, NULL, menu_pixels, 640 * 4);
             SDL_RenderTexture(ren, tex_menu, NULL, &dst);
         }
-        if (g_shot_note_on && g_shot_note && SDL_GetTicks() < g_shot_note_until && tex_menu) {
+        if ((g_shot_note_on || g_shot_note == MAC_FILES_NOTE) && g_shot_note && SDL_GetTicks() < g_shot_note_until && tex_menu) {
             memset(menu_pixels, 0, sizeof menu_pixels);
             draw_note(menu_pixels, g_shot_note);
             SDL_UpdateTexture(tex_menu, NULL, menu_pixels, 640 * 4);
@@ -6694,6 +6862,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "%s\n", hl);
     }
     if (g_tb_checks) fprintf(stderr, "[taskbar] checked %u times while the game was full screen and in front; on top of it %u times\n", g_tb_checks, g_tb_over);
+    maclook_quit();
     copy_ahead_drain();
     if (g_ca.thread) { g_ca.quit = 1; SDL_SignalSemaphore(g_ca.go); SDL_WaitThread(g_ca.thread, NULL); g_ca.thread = NULL; }
     for (int s = 0; s < 2; s++) {

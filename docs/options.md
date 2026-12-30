@@ -16,8 +16,8 @@ An option is given on the command line (`f117a.exe --fullscreen`) or, without it
 | `--ips N` | emulated CPU speed under `dosbox` timing, instructions per second (60,000,000 in `f117a`; 9,000,000 in `f117run` and route checks, GOG DOSBox's `cycles=9000`). Default D1REAL separately targets fifteen simulation steps per second |
 | `--sim-hz 8\|15` | the D1REAL simulation rate (below): 15 (default) or the earlier 8; `--sim-hz 8 --ips 20000000` is the previous play mode. Replays restore their recorded rate; logs without one use 8 |
 | `--terrain-masking original\|realistic` | `realistic`: a mountain or hill between two sides hides them from each other: radars, pilots, SA-14 troops and missiles lose you behind it, and you cannot lock, guide a laser bomb or photograph a target behind one. `original`: everyone sees through the land. Setup asks, or the game does once on its first start; recordings store it ([how it works](terrain-masking.md)) |
-| `--fixes original\|recommended` | the fix set as a single choice: `original` plays the shipped game with every fix off; `recommended` enables the 118 normal-play fixes (the default). Later `--fix ID` options make a custom set. The saves remember the set that last wrote them (a `.fixset` file beside the save folder), and the app warns once when a session switches between the original game and a fixed set on the same saves |
-| `--fix ID`, `--list-fixes` | enable a fix; `all` enables the 118 normal-play fixes, `none` clears the set. Normal play starts with all 118 enabled; `--fix none --fix D5` selects only D5. `QUIZ` requires explicit selection. Old `D6`, `D8`, `D189` and `Q11` entries are ignored. Listing prints the current selection |
+| `--fixes original\|recommended` | the fix set as a single choice: `original` plays the shipped game with every fix off; `recommended` enables the 119 normal-play fixes (the default). Later `--fix ID` options make a custom set. The saves remember the set that last wrote them (a `.fixset` file beside the save folder), and the app warns once when a session switches between the original game and a fixed set on the same saves |
+| `--fix ID`, `--list-fixes` | enable a fix; `all` enables the 119 normal-play fixes, `none` clears the set. Normal play starts with all 119 enabled; `--fix none --fix D5` selects only D5. `QUIZ` requires explicit selection. Old `D6`, `D8`, `D189` and `Q11` entries are ignored. Listing prints the current selection |
 | `--config FILE`, `--no-config` | read settings from FILE instead of `f117a.ini` beside the executable; or read none |
 
 ## Sound
@@ -62,6 +62,9 @@ An option is given on the command line (`f117a.exe --fullscreen`) or, without it
 | `--map-marker-outline-colour RRGGBB` | Remastered: that outline's colour as hex (default `000000`, black); the nearest of the game's 256 colours is drawn, so it fades with the cockpit |
 | `--remaster-view wide\|4:3` | Remastered: `wide` (default) fills a wide window with a wider view; `4:3` keeps the original's framing, with black bars in a wide window. Either way the picture is redrawn without the original's road and coastline jitter |
 | `--extended-cockpit yes\|no` | Remastered in a wide window: `yes` (default) continues the cockpit's left, right and rear views to the edges of the picture; `no` keeps their original 4:3 artwork in the middle |
+| `--mac-palette yes\|no` | in flight: `yes` (default) uses the Macintosh version's colours: darker at night, dusk and dawn, the same in full daylight; `no` keeps the DOS game's. [How it works](presentation.md#the-macintosh-night-colours) |
+| `--mac-graphics yes\|no` | in flight: `yes` shows the Macintosh version's cockpit, instruments and head-up display, drawn by your own Macintosh copy of the game; `no` (default) keeps the DOS game's. [How it works](mac-graphics.md) |
+| `--mac-graphics-files DIR` | the folder with the three files for `--mac-graphics` (`program.rsrc`, `art.rsrc`, `worlds.rsrc`), which setup takes from your Macintosh copy |
 | `--pick-order exact\|fast` | Remastered: the order far objects are sorted in. `exact` (default) is the order every picture comparison was made against; `fast` is cheaper by about 0.8 ms a frame at Maximum and lets objects tied on distance swap places, changing a few edge pixels in some frames |
 | `--crt`, `--crt-mask`, `--crt-glow` | a CRT look: dark scanlines, a coloured phosphor mask, and a soft glow around bright parts (settings menu: Picture filters) |
 | `--crt-scanlines N`, `--crt-lines N`, `--crt-beam sharp\|soft\|bloom`, `--crt-mask-type aperture\|slot\|shadow`, `--crt-brightness N`, `--crt-curve off\|subtle\|medium` | the CRT look in detail: depth of the dark lines (0, 25, 50, 75 or 100%; default 50), their number (200, 240, 400 or 480; default 200), the beam (`soft`), the mask's shape (`aperture`), brightness (100, 115, 130 or 145%; default 115) and the glass curve (`off`) |
@@ -141,7 +144,7 @@ command line still wins (any Roland option there replaces all of the file's).
 Put an empty file named `portable.txt` beside `f117a.exe` (or answer yes to setup's *Portable install* question, `-Portable` when scripted) and the
 pilots, recorded flights and watch copy go to `userdata\`, screenshots to `screenshots\` and logs to `logs\`, all in the
 install folder, so it can be moved or copied with its data. Settings (`f117a.ini`) and the Mac recordings are always
-there. The game files, Mac recordings and MT-32 ROMs that setup copied into the install's
+there. The game files, Mac recordings and graphics files, and MT-32 ROMs that setup copied into the install's
 [library](setup-user-guide.md#the-library) go along too.
 
 ## Logs

@@ -59,6 +59,7 @@ static const char *const C_JOYSTICK[] = { "auto", "yes", "no", NULL };   /* SETU
 static const struct { const char *key, *label; } TEXTS[SETTINGS_TEXTS] = {
     { "data", "Game folder" }, { "mt32-roms", "MT-32 ROM folder" }, { "mac-sounds", "Mac recordings" },
     { "save", "Save folder" }, { "screenshots", "Screenshots folder" }, { "manual", "Manual (a PDF file)" },
+    { "mac-graphics-files", "Mac graphics files" },
 };
 const char *settings_text_label(int i) { return i >= 0 && i < SETTINGS_TEXTS ? TEXTS[i].label : ""; }
 const char *settings_text_key(int i) { return i >= 0 && i < SETTINGS_TEXTS ? TEXTS[i].key : ""; }
@@ -157,6 +158,8 @@ static const setting_def DEFS[] = {
     { "map-marker-outline-colour", "Map outline colour", C_MARK_OUTLINE_RGB, 0, 1 },     /* Remastered (R104): RRGGBB, any hex from the file or command line; black by default; applied at once */
     { "remaster-view", "Remastered view", C_VIEW,         0, 1 },     /* Remastered: wide (fills a wide window) or 4:3 (the original's framing); applied at once */
     { "extended-cockpit", "Extended cockpit", C_YESNO,     1, 1 },     /* Remastered: the side views' artwork continued to a wide window's edges (cockpit_ext.h); on by default; applied at once */
+    { "mac-palette", "Mac night colours", C_YESNO,       1, 1 },     /* the Macintosh version's darker flight colours at night, dusk and dawn (mac_palette.h); on by default; applied at once */
+    { "mac-graphics", "Mac graphics",   C_YESNO,       0, 1 },     /* the Macintosh version's flight graphics, drawn by the player's own copy of it (maclook.h); off by default (owner, 29 Dec 2026); applied at once */
     { "pick-order", "Far object order", C_PICKORD,    0, 1 },     /* Remastered: exact (the game's own order) or fast (cheaper by about 0.65 ms a frame); applied at once */     /* Remastered: how far the small dark ground dots are drawn; applied at once */
     { "present-scale", "Picture detail",  C_PSCALE,       0, 0 },     /* fine pixels per original pixel; auto fits the display */
     { "present-line-width", "Line width",  C_WIDTH,        0, 0 },
@@ -242,6 +245,8 @@ const char *settings_description(const char *key)
         { "map-marker-angle", "Remastered only: the angle at the nose of your aircraft's triangle on the cockpit map, in degrees. Smaller is thinner; 40 is closest to the original's marker." },
         { "remaster-view", "Remastered only: Wide fills a wide window with a wider view of the world; 4:3 keeps the original's framing, with black bars at the sides. Both redraw the picture without the original's road and coastline jitter." },
         { "extended-cockpit", "Remastered only: in a wide window the cockpit's left, right and rear views reach the edges of the picture. No keeps their original 4:3 artwork in the middle." },
+        { "mac-palette", "Yes flies with the Macintosh version's colours: night, dusk and dawn are darker, full daylight is the same. No keeps the DOS game's brighter nights. No Macintosh files are needed." },
+        { "mac-graphics", "Yes flies with the Macintosh version's cockpit, instruments and head-up display. Needs files that setup takes from your own Macintosh copy. The other screens stay the DOS game's." },
         { "dot-distance", "Remastered only: how far the small dark dots that add detail to plain ground are drawn. Original keeps the game's reach; each step reaches one scale coarser, up to Maximum. Far lights and buildings follow Draw distance." },
         { "present-scale", "How many times finer than the original 320 x 200. Its pixels are 1.2 times as tall as wide, so 9 draws 1800 lines that fill 2160 (the p number shown). Wide view adds the sides. Auto fits the display height." },
         { "present-line-width", "Changes fine-line thickness. Auto scales the width with resolution." },
@@ -261,6 +266,7 @@ const char *settings_description(const char *key)
         { "save", "Folder for your pilots, settings history and recorded flights. Clear to use the default under your user profile." },
         { "screenshots", "Folder where Tab saves pictures, as PNG files named OpenNighthawk and the date and time. Clear for the Pictures folder, in OpenNighthawk." },
         { "manual", "The PDF file the Manual tab shows. Clear for the game's own manual: Manual.pdf in the game folder or in the library." },
+        { "mac-graphics-files", "Folder of the three files Mac graphics is drawn with. Setup takes them from your own Macintosh copy of the game." },
     };
     for (unsigned i = 0; i < sizeof help / sizeof help[0]; ++i)
         if (!strcmp(help[i].key, key)) return help[i].text;
@@ -297,7 +303,7 @@ static int fix_height(const settings_state *s, int index)
 int settings_group(const char *key)
 {
     static const char *const audio[] = { "sound", "music-source", "sound-source", "mac-only-sounds", "mac-engine", "roland", "adlib-effects", "speaker", "adlib-speech", "opl", "master-volume", "music-volume", "effects-volume", "speech-volume", "mac-volume", "roland-volume", "adlib-volume", "speaker-volume", NULL };
-    static const char *const video[] = { "presentation", "scale", "fullscreen", "no-aspect", "remaster-view", "extended-cockpit", "present-scale", "present-line-width", "present-age", "vsync", "low-latency", "screen-shake", "high-refresh", NULL };
+    static const char *const video[] = { "presentation", "scale", "fullscreen", "no-aspect", "remaster-view", "extended-cockpit", "mac-palette", "mac-graphics", "present-scale", "present-line-width", "present-age", "vsync", "low-latency", "screen-shake", "high-refresh", NULL };
     static const char *const filters[] = { "crt", "crt-scanlines", "crt-lines", "crt-beam", "crt-mask", "crt-mask-type", "crt-brightness", "crt-glow", "crt-curve", "colourblind", NULL };
     static const char *const world[] = { "draw-distance", "dot-distance", "model-detail", "far-light-size", "pick-order", "map-marker", "map-marker-size", "map-marker-angle", "map-marker-outline", "map-marker-outline-colour", NULL };
     static const char *const text[] = { "subtitles", "subtitle-size", "subtitle-position", "screenshot-note", NULL };
@@ -337,6 +343,14 @@ static int era_locked(const settings_state *s)
     return 0;
 }
 static const char ERA_LOCKED_HELP[] = "Not used now: the fixes keep the game at real time on any PC. It applies with Fixes set to Original, or Custom without D1REAL.";
+static const char MAC_FILES_HELP[] = "Shows nothing new yet: the Macintosh files are missing. To add them from your own Macintosh copy, run library.cmd -MacSource PATH in the game's folder (or setup again), then restart the game.";
+void settings_set_mac_files(settings_state *s, int loaded) { s->mac_files_missing = !loaded; }
+const char *settings_row_help(const settings_state *s, int i)
+{
+    if (!strcmp(DEFS[i].key, "era-pc") && era_locked(s)) return ERA_LOCKED_HELP;
+    if (!strcmp(DEFS[i].key, "mac-graphics") && s->mac_files_missing) return MAC_FILES_HELP;
+    return settings_description(DEFS[i].key);
+}
 
 int settings_menu_rows(const settings_state *s, int *rows, int capacity)
 {
@@ -853,7 +867,7 @@ void settings_render(const settings_state *s, uint32_t *px, int w, int h)
     if (s->text_picker) {                          /* the Folders screen */
         put_text(px, w, h, x0 + 16, y0 + 10, "FOLDERS", 0xFFFFFFFFu);
         for (int i = 0; i < SETTINGS_TEXTS; i++) {
-            const int y = y0 + 32 + i * 34, on = i == s->pick_cursor, editing = s->text_edit == i;
+            const int y = y0 + 29 + i * 30, on = i == s->pick_cursor, editing = s->text_edit == i;
             const uint32_t color = on ? 0xFFFFE060u : 0xFFD0D0D0u;
             if (on) put_text(px, w, h, x0 + 12, y, ">", color);
             put_text(px, w, h, x0 + 30, y, TEXTS[i].label, color);
@@ -863,7 +877,7 @@ void settings_render(const settings_state *s, uint32_t *px, int w, int h)
             const size_t n = strlen(v);
             if (n > 40) snprintf(line, sizeof line, "...%s%s", v + n - 37, editing ? "_" : "");
             else snprintf(line, sizeof line, "%s%s", v[0] ? v : "(the game's default)", editing ? "_" : "");
-            put_text(px, w, h, x0 + 46, y + 16, line, editing ? 0xFFFFFFFFu : s->text_val[i][0] ? 0xFF60B0FFu : 0xFFA0A0A0u);
+            put_text(px, w, h, x0 + 46, y + 15, line, editing ? 0xFFFFFFFFu : s->text_val[i][0] ? 0xFF60B0FFu : 0xFFA0A0A0u);
         }
         put_wrapped(px, w, h, x0 + 16, y0 + ph - 40 - HELP_LINES * 16, settings_description(TEXTS[s->pick_cursor].key), 46, HELP_LINES, 0xFFB0B0B0u);
         put_text(px, w, h, x0 + 16, y0 + ph - 38, s->text_edit >= 0 ? "Type or paste (Ctrl+V). Enter: keep  Esc: undo" : "Enter: edit   Backspace: clear   Esc: back", 0xFF909090u);
@@ -936,7 +950,7 @@ void settings_render(const settings_state *s, uint32_t *px, int w, int h)
     }
     if (s->top > 0) put_text(px, w, h, x0 + pw - 40, y0 + 10, "^", 0xFF909090u);
     if (s->top + shown < total) put_text(px, w, h, x0 + pw - 24, y0 + 10, "v", 0xFF909090u);
-    put_wrapped(px, w, h, x0 + 16, y0 + ph - 40 - HELP_LINES * 16, s->cursor < NDEFS ? (!strcmp(DEFS[s->cursor].key, "era-pc") && era_locked(s) ? ERA_LOCKED_HELP : settings_description(DEFS[s->cursor].key)) : action_help(s->cursor - NDEFS), 46, HELP_LINES, 0xFFB0B0B0u);
+    put_wrapped(px, w, h, x0 + 16, y0 + ph - 40 - HELP_LINES * 16, s->cursor < NDEFS ? settings_row_help(s, s->cursor) : action_help(s->cursor - NDEFS), 46, HELP_LINES, 0xFFB0B0B0u);
     const int fy = y0 + ph - 38;
     if (s->bind_target) {
         static const char *const ask[SETTINGS_BINDS] = { "Move the stick right", "Pull the stick back", "Push the throttle forward",

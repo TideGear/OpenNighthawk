@@ -162,6 +162,8 @@ jobs:
         run: python tests/test_commit_title.py
       - name: RecompLauncher release packaging regressions
         run: python tests/test_package_source.py
+      - name: Import of the Macintosh graphics files
+        run: python tests/test_mac_graphics.py
       - name: Accept normal player roster changes during setup verification
         run: python tests/test_verify_install_roster.py
       - name: Phase 2 census classification regressions

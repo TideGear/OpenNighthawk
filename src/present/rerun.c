@@ -270,17 +270,45 @@ static int16_t sdiff(uint16_t a, uint16_t b) { return (int16_t)(uint16_t)(b - a)
  * heading and roll by nearly half a turn while the model barely moves. Moving each angle by its own shortest difference
  * would twist the model half a turn about the vertical between the two steps, so b is taken in whichever of the two
  * spellings is nearer a. */
+static void att_between(uint16_t out[3], const uint16_t a[3], const uint16_t b[3], double t)
+{
+    uint16_t hb = b[0], pb = b[1], rb = b[2];
+    const int direct = abs(sdiff(a[0], hb)) + abs(sdiff(a[1], pb)) + abs(sdiff(a[2], rb));
+    const uint16_t h2 = (uint16_t)(hb + 0x8000), p2 = (uint16_t)(0x8000 - pb), r2 = (uint16_t)(rb + 0x8000);
+    if (abs(sdiff(a[0], h2)) + abs(sdiff(a[1], p2)) + abs(sdiff(a[2], r2)) < direct) { hb = h2; pb = p2; rb = r2; }
+    out[0] = (uint16_t)(a[0] + lerp_i(sdiff(a[0], hb), t));
+    out[1] = (uint16_t)(a[1] + lerp_i(sdiff(a[1], pb), t));
+    out[2] = (uint16_t)(a[2] + lerp_i(sdiff(a[2], rb), t));
+}
 static void nudge_att(uint8_t *dst, uint16_t ds, const uint8_t *amem, uint16_t ads, const uint8_t *bmem, uint16_t bds,
                       uint16_t hdg, uint16_t pit, uint16_t rol, double t)
 {
-    const uint16_t ha = rd16(amem, ads, hdg), pa = rd16(amem, ads, pit), ra = rd16(amem, ads, rol);
-    uint16_t hb = rd16(bmem, bds, hdg), pb = rd16(bmem, bds, pit), rb = rd16(bmem, bds, rol);
-    const int direct = abs(sdiff(ha, hb)) + abs(sdiff(pa, pb)) + abs(sdiff(ra, rb));
-    const uint16_t h2 = (uint16_t)(hb + 0x8000), p2 = (uint16_t)(0x8000 - pb), r2 = (uint16_t)(rb + 0x8000);
-    if (abs(sdiff(ha, h2)) + abs(sdiff(pa, p2)) + abs(sdiff(ra, r2)) < direct) { hb = h2; pb = p2; rb = r2; }
-    wr16(dst, ds, hdg, (uint16_t)(ha + lerp_i(sdiff(ha, hb), t)));
-    wr16(dst, ds, pit, (uint16_t)(pa + lerp_i(sdiff(pa, pb), t)));
-    wr16(dst, ds, rol, (uint16_t)(ra + lerp_i(sdiff(ra, rb), t)));
+    const uint16_t a[3] = { rd16(amem, ads, hdg), rd16(amem, ads, pit), rd16(amem, ads, rol) };
+    const uint16_t b[3] = { rd16(bmem, bds, hdg), rd16(bmem, bds, pit), rd16(bmem, bds, rol) };
+    uint16_t v[3];
+    att_between(v, a, b, t);
+    wr16(dst, ds, hdg, v[0]); wr16(dst, ds, pit, v[1]); wr16(dst, ds, rol, v[2]);
+}
+
+/* The chase view (84h) looks from where the jet was a second ago: the composition takes the camera from one of the 16 remembered places
+ * at B094 (x, y, height, heading, pitch, roll; matched.c compose_preset), picked by the frame counter [3D8E] less the frames a second
+ * [368E]. The next step's is the next place, so the picture between two steps needs the place between those two: without it the jet
+ * moved every picture and its camera only once a step (found 29 December 2026). F117_NUDGE_CHASE=0 leaves it stepping. */
+static void nudge_chase(uint8_t *dst, uint16_t ds, const uint8_t *amem, const uint8_t *bmem, uint16_t bds, double t)
+{
+    static int on = -1; if (on < 0) { const char *e = getenv("F117_NUDGE_CHASE"); on = !(e && atoi(e) == 0); }
+    if (!on || rd16(amem, ds, 0xC0A6) != 0x84 || rd16(bmem, bds, 0xC0A6) != 0x84) return;
+    const uint16_t pa = (uint16_t)(0xB094 + 16 * ((rd16(amem, ds, 0x3D8E) - rd16(amem, ds, 0x368E)) & 15));
+    const uint16_t pb = (uint16_t)(0xB094 + 16 * ((rd16(bmem, bds, 0x3D8E) - rd16(bmem, bds, 0x368E)) & 15));
+    const int32_t dx = (int32_t)(rd32(bmem, bds, pb) - rd32(amem, ds, pa)), dy = (int32_t)(rd32(bmem, bds, (uint16_t)(pb + 4)) - rd32(amem, ds, (uint16_t)(pa + 4)));
+    if (dx > 0x8000 || dx < -0x8000 || dy > 0x8000 || dy < -0x8000) return;      /* a place from another flight, or none yet */
+    wr32(dst, ds, pa, rd32(amem, ds, pa) + (uint32_t)lerp_i(dx, t));
+    wr32(dst, ds, (uint16_t)(pa + 4), rd32(amem, ds, (uint16_t)(pa + 4)) + (uint32_t)lerp_i(dy, t));
+    wr16(dst, ds, (uint16_t)(pa + 8), (uint16_t)(rd16(amem, ds, (uint16_t)(pa + 8)) + lerp_i(sdiff(rd16(amem, ds, (uint16_t)(pa + 8)), rd16(bmem, bds, (uint16_t)(pb + 8))), t)));
+    uint16_t a[3], b[3], v[3];
+    for (unsigned k = 0; k < 3; k++) { a[k] = rd16(amem, ds, (uint16_t)(pa + 10 + 2 * k)); b[k] = rd16(bmem, bds, (uint16_t)(pb + 10 + 2 * k)); }
+    att_between(v, a, b, t);
+    for (unsigned k = 0; k < 3; k++) wr16(dst, ds, (uint16_t)(pa + 10 + 2 * k), v[k]);
 }
 
 /* The inputs the composition reads, moved t of the way: the aircraft (32-bit X/Y at BA3C/C056; heading, pitch, roll,
@@ -340,6 +368,7 @@ static double puff_age(const machine_t *m, uint16_t ds, int age)
 }
 static double puff_scale(double age) { return 0.5 + 0.125 * age; }   /* 1/2 at age 0 to all of it at 4, an eighth an age: the game's table f[] */
 
+static F117_TLS int g_nudge_quiet;     /* rerun_state_between: the state only, nothing for the renderer */
 static void nudge(uint8_t *dst, uint16_t ds, const uint8_t *amem, const uint8_t *bmem, uint16_t bds, double t)
 {
     for (int i = 0; i < RERUN_PROJECTILE_COUNT; i++) g_proj_exact[i].valid = 0;
@@ -354,7 +383,7 @@ static void nudge(uint8_t *dst, uint16_t ds, const uint8_t *amem, const uint8_t 
             ba = cyc[rd16(amem, ds, 0x3D8E) & 15]; bb = cyc[rd16(bmem, bds, 0x3D8E) & 15];
             wr16(dst, ds, 0x9908, (uint16_t)ba);   /* the copy is step a's: its own stage (b's made the stepped pictures a step early) */
         }
-        remaster_scene_set_morph(ga != gb ? (ga - 1) + t * (gb - ga) : -1.0, ba != bb ? ba + t * (bb - ba) : -1.0);
+        if (!g_nudge_quiet) remaster_scene_set_morph(ga != gb ? (ga - 1) + t * (gb - ga) : -1.0, ba != bb ? ba + t * (bb - ba) : -1.0);
     }
     {   static int on = -1; if (on < 0) { const char *e = getenv("F117_EYE_FRAC"); on = !(e && atoi(e) == 0); }   /* F117_EYE_FRAC=0: whole units, as before */
         if (on) {
@@ -366,6 +395,7 @@ static void nudge(uint8_t *dst, uint16_t ds, const uint8_t *amem, const uint8_t 
         static int nlog = -1; if (nlog < 0) nlog = getenv("F117_NUDGE_LOG") != NULL;   /* diagnostic: the copy's eye per picture */
         if (nlog) fprintf(stderr, "[nudge] t %.3f eye a %08X b %08X -> %08X | %08X %08X -> %08X frame a %u b %u\n", t, rd32(amem, ds, 0xBA3C), rd32(bmem, bds, 0xBA3C), ex,
                           rd32(amem, ds, 0xC056), rd32(bmem, bds, 0xC056), ey, rd16(amem, ds, 0x3D8E), rd16(bmem, bds, 0x3D8E)); }
+    nudge_chase(dst, ds, amem, bmem, bds, t);
     static const uint16_t own[] = { 0x2DEE, 0x2DF0, 0x2DF2, 0x2DF4, 0x2DF6 };
     for (int k = 0; k < 5; k++) nudge16(dst, ds, amem, bmem, bds, own[k], t);
     /* R108 (owner, 17 Dec: the radar on the tower still turns at the old rate): the scene's two animation angles, words 15 and 16 of the object settings
@@ -403,6 +433,30 @@ static void nudge(uint8_t *dst, uint16_t ds, const uint8_t *amem, const uint8_t 
             wr16(dst, ds, 0xC62E, (uint16_t)g_flare_exact.z);
         }
     }
+}
+
+/* The flight's data segment between two steps, for a drawing that needs the state alone (the Macintosh graphics, mac_flight.h): what
+ * the copies' inputs are moved by, and what the instruments show moving: the airspeed (raw and in knots), the vertical speed, the
+ * flight path marker, and the jet's place in map units, which the game works out from the exact one. seg holds a's segment on entry. */
+void rerun_state_between(const rerun_snap *a, const rerun_snap *b, double t, uint8_t seg[0x10000])
+{
+    if (!b || !b->valid || t <= 0) return;
+    if (t > 1) t = 1;
+    const uint16_t ds = a->m.cpu.seg[S_DS], bds = b->m.cpu.seg[S_DS];
+    if (((uint32_t)ds << 4) + 0x10000u > 0x100000u) return;
+    struct { double eye[3], t; char proj[sizeof g_proj_exact], flare[sizeof g_flare_exact]; } keep;       /* a copy may be under way on this thread */
+    memcpy(keep.eye, g_eye_frac, sizeof keep.eye); keep.t = g_nudge_t;
+    memcpy(keep.proj, g_proj_exact, sizeof keep.proj); memcpy(keep.flare, &g_flare_exact, sizeof keep.flare);
+    uint8_t *dst = (uint8_t *)((uintptr_t)seg - ((uintptr_t)ds << 4));
+    g_nudge_quiet = 1;
+    nudge(dst, ds, a->mem, b->mem, bds, t);
+    g_nudge_quiet = 0;
+    static const uint16_t shown[] = { 0xB07E, 0xB194, 0xE586, 0x98F6 };
+    for (unsigned k = 0; k < sizeof shown / sizeof *shown; k++) nudge16(dst, ds, a->mem, b->mem, bds, shown[k], t);
+    wr16(dst, ds, 0xC0D0, (uint16_t)((rd32(dst, ds, 0xBA3C) + 16u) >> 5));
+    wr16(dst, ds, 0xC0DE, (uint16_t)((0x100000u - rd32(dst, ds, 0xC056) + 15u) >> 5));
+    memcpy(g_eye_frac, keep.eye, sizeof keep.eye); g_nudge_t = keep.t;
+    memcpy(g_proj_exact, keep.proj, sizeof keep.proj); memcpy(&g_flare_exact, keep.flare, sizeof keep.flare);
 }
 
 rerun_projectile_key rerun_projectile_read(const uint8_t *mem, uint16_t ds, unsigned slot)
@@ -2154,9 +2208,26 @@ static void wide_puff_overlay(machine_t *m, uint16_t ds, int sx, int sy, int siz
  * dw x dh in game pixels, each source pixel dw/sw x dh/sh (the game's blitter scales by whole pixels with Bresenham steps; here the same source pixels are
  * spread evenly, so the sprite moves and grows smoothly picture by picture). Runs of one colour in a source row are one rectangle; colour 0 is transparent;
  * rows are kept inside the 3D clip window as the blitter's own clip does. */
+static const rerun_pictures *volatile g_pictures;       /* the Macintosh's (rerun_set_pictures), or NULL */
+void rerun_set_pictures(const rerun_pictures *p) { g_pictures = p; }
+static const rerun_picture *own_picture(uint16_t table, unsigned kind)
+{
+    const rerun_pictures *p = g_pictures;
+    return !p ? NULL : table == 0x9208 ? kind < 8 ? &p->smoke[kind] : NULL : kind < 16 ? &p->blast[kind] : NULL;
+}
 static void wide_sprite_fine(machine_t *m, uint16_t ds, double x0, double y0, double dw, double dh, unsigned kind, uint16_t table, unsigned kinds, int layer)
 {
     if (!g_collector.overlay_rect || dw <= 0.0 || dh <= 0.0 || dw > 400.0 || kind >= kinds) return;
+    const rerun_picture *o = own_picture(table, kind);
+    if (o) {
+        for (int j = 0; j < o->h; j++)
+            for (int i = 0, e; i < o->w; i = e) {
+                const uint8_t *q = o->px + (size_t)j * o->w;
+                for (e = i + 1; e < o->w && q[e] == q[i]; e++) {}
+                if (q[i]) g_collector.overlay_rect(g_collector.user, x0 + i * dw / o->w, y0 + j * dh / o->h, (e - i) * dw / o->w, dh / o->h, 0xFF00u | q[i], 0, layer);
+            }
+        return;
+    }
     const uint16_t seg = rd16(m->mem, ds, (uint16_t)(table + 2 + kind * 4)), off = rd16(m->mem, ds, (uint16_t)(table + kind * 4));
     const uint32_t base = (((uint32_t)seg << 4) + off) & 0xFFFFF;
     const int sw = (int)(m->mem[base] | m->mem[(base + 1) & 0xFFFFF] << 8), sh = (int)(m->mem[(base + 2) & 0xFFFFF] | m->mem[(base + 3) & 0xFFFFF] << 8);
@@ -2180,6 +2251,8 @@ static void wide_sprite_fine(machine_t *m, uint16_t ds, double x0, double y0, do
 /* R113 (owner 18 Dec: true blend for the impact blast and the smoke puffs). A sprite's pixels as a grid (colour 0 transparent), read as wide_sprite_fine reads them. */
 static int sprite_grid(machine_t *m, uint16_t ds, uint16_t table, unsigned kind, uint8_t *g, int *pw, int *ph)
 {
+    const rerun_picture *o = own_picture(table, kind);
+    if (o) { memcpy(g, o->px, (size_t)o->w * o->h); *pw = o->w; *ph = o->h; return 1; }
     const uint16_t seg = rd16(m->mem, ds, (uint16_t)(table + 2 + kind * 4)), off = rd16(m->mem, ds, (uint16_t)(table + kind * 4));
     const uint32_t base = (((uint32_t)seg << 4) + off) & 0xFFFFF;
     const int sw = (int)(m->mem[base] | m->mem[(base + 1) & 0xFFFFF] << 8), sh = (int)(m->mem[(base + 2) & 0xFFFFF] | m->mem[(base + 3) & 0xFFFFF] << 8);
@@ -2225,6 +2298,7 @@ static void blend_sprite_fine(machine_t *m, uint16_t ds, double x0, double y0, d
     uint8_t *ga = (uint8_t *)malloc(2 * 65536 + 2 * 514 * sizeof(double));
     if (!ga) return;
     uint8_t *gb = ga + 65536;
+    const int rows = g_pictures == NULL;            /* kept to the rows of the game's window; the Macintosh's cockpit has a taller one, and covers what is below it */
     double *ex = (double *)(gb + 65536), *ey = ex + 514;
     int wa, ha, wb, hb;
     if (sprite_grid(m, ds, table, ka, ga, &wa, &ha) && sprite_grid(m, ds, table, kb, gb, &wb, &hb)) {
@@ -2242,10 +2316,10 @@ static void blend_sprite_fine(machine_t *m, uint16_t ds, double x0, double y0, d
                 if (!last && na == ca && nb == cb) continue;               /* the run goes on */
                 const double rx = x0 + ex[run] * dw, rw = (ex[q + 1] - ex[run]) * dw, ry = y0 + ey[r] * dh, rh = (ey[r + 1] - ey[r]) * dh;
                 if (ca && cb) {
-                    g_collector.overlay_rect(g_collector.user, rx, ry, rw, rh, 0xFF00u | ca, 1, layer);
-                    if (cb != ca) g_collector.overlay_rect(g_collector.user, rx, ry, rw, rh, 0xFF00u | cb | a << 16, 1, layer);
-                } else if (ca) g_collector.overlay_rect(g_collector.user, rx, ry, rw, rh, 0xFF00u | ca | (255u - a) << 16, 1, layer);
-                else if (cb) g_collector.overlay_rect(g_collector.user, rx, ry, rw, rh, 0xFF00u | cb | a << 16, 1, layer);
+                    g_collector.overlay_rect(g_collector.user, rx, ry, rw, rh, 0xFF00u | ca, rows, layer);
+                    if (cb != ca) g_collector.overlay_rect(g_collector.user, rx, ry, rw, rh, 0xFF00u | cb | a << 16, rows, layer);
+                } else if (ca) g_collector.overlay_rect(g_collector.user, rx, ry, rw, rh, 0xFF00u | ca | (255u - a) << 16, rows, layer);
+                else if (cb) g_collector.overlay_rect(g_collector.user, rx, ry, rw, rh, 0xFF00u | cb | a << 16, rows, layer);
                 run = q + 1;
             }
         }
@@ -2254,6 +2328,13 @@ static void blend_sprite_fine(machine_t *m, uint16_t ds, double x0, double y0, d
 }
 static unsigned wide_sprite_mode_colour(machine_t *m, uint16_t ds, uint16_t table, unsigned kind)
 {
+    const rerun_picture *o = own_picture(table, kind);
+    if (o) {
+        unsigned n[256] = { 0 }, best = 0;
+        for (int i = 0; i < o->w * o->h; i++) n[o->px[i]]++;
+        for (unsigned c = 1; c < 256; c++) if (n[c] > n[best] || !best) best = c;
+        return best;
+    }
     const uint16_t seg = rd16(m->mem, ds, (uint16_t)(table + 2 + kind * 4)), off = rd16(m->mem, ds, (uint16_t)(table + kind * 4));
     const uint32_t base = (((uint32_t)seg << 4) + off) & 0xFFFFF;
     const int sw = (int)(m->mem[base] | m->mem[(base + 1) & 0xFFFFF] << 8), sh = (int)(m->mem[(base + 2) & 0xFFFFF] | m->mem[(base + 3) & 0xFFFFF] << 8);
@@ -2286,7 +2367,7 @@ static void wide_puff_far(machine_t *m, uint16_t ds, int64_t z, int64_t x, int64
     if (plog < 0) { const char *e = getenv("F117_WIDE_DOTS_LOG"); plog = e && e[0] == '3'; }
     if (plog) fprintf(stderr, "[wide-puff-far] clock %llu x %lld y %d depth %.0f size %.3f kind %u colour %u\n", (unsigned long long)m->cpu.icount, (long long)px, py, depth, size, kind, c);
     {   const double fx = (double)x * 256.0 / (double)z + 160.0, fy = (double)y * 256.0 / (double)z * 0.75 + (double)(py - (q - (int16_t)(q >> 2)));   /* exact projection, as for the wreck dot */
-    g_collector.overlay_rect(g_collector.user, fx - size / 2, fy - size / 2, size, size, 0xFF00u | c, 1, -(int)(-z > 2147483647 ? 2147483647 : -z));   /* true depth (-z', not |[DEBE]| = -z' >> 3): the original depth-sorts puffs with the other deferred objects */ }
+    g_collector.overlay_rect(g_collector.user, fx - size / 2, fy - size / 2, size, size, 0xFF00u | c, g_pictures == NULL, -(int)(-z > 2147483647 ? 2147483647 : -z));   /* true depth (-z', not |[DEBE]| = -z' >> 3): the original depth-sorts puffs with the other deferred objects */ }
 }
 
 /* The view's eye, as the game's projections take it: the aircraft ([BA3C]:[BA3E], [C056]:[C058], [2DF4]) in the cockpit views, the camera ([B2B4]:[B2B6], [B77E]:[B780],
@@ -2792,7 +2873,7 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
             if (ret == 0xA203) { g_tracer_tail.valid = on; g_tracer_tail.x = fx; g_tracer_tail.y = fy; return; }
             if (on && g_tracer_tail.valid) {
                 const int idx = (int16_t)rd16(m->mem, ss, (uint16_t)(m->cpu.r[R_BP] - 0x24)), players = (int16_t)rd16(m->mem, ds, 0xB198);
-                const unsigned colour = 0xFF00u | (idx < players ? 0x0Du : 0x29u);
+                const unsigned colour = 0xFF00u | (g_pictures ? idx % 5 ? 0x3Cu : 0x4Bu : idx < players ? 0x0Du : 0x29u);    /* (the Macintosh: every fifth one is red, 10:00C00) */
                 g_collector.overlay_line(g_collector.user, fx, fy, g_tracer_tail.x, g_tracer_tail.y, colour);
             }
             g_tracer_tail.valid = 0;
@@ -2800,7 +2881,7 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
             return;
         }
     }
-    if (ret == 0x9F49 && !(view & 0x80) && g_collector.overlay_line) {
+    if (ret == 0x9F49 && !(view & 0x80) && g_collector.overlay_line && !g_pictures) {
         static int precise = -1; if (precise < 0) { const char *e = getenv("F117_WIDE_BOX_PRECISE"); precise = !(e && atoi(e) == 0); }
         const int slot = (int16_t)rd16(m->mem, ss, (uint16_t)(m->cpu.r[R_BP] - 0x24));
         if (precise && slot >= 0 && slot < 12) {
@@ -2876,7 +2957,9 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
                  * the next age would wrap the picture to 0), u the frames gone of those sixteen plus the copy's part of the next */
                 const unsigned kind = (unsigned)((age & 14) >> 1) & 7u, knext = (unsigned)(((age | 1) + 1) & 14) >> 1;
                 const double u = age < 0 ? 0.0 : ((age & 1) + (((rd16(m->mem, ds, 0x3D8E) - 1u) & 7u) + g_nudge_t) / 8.0) / 2.0;
-                blend_sprite_fine(m, ds, fx - 0.5 - size / 2.0, fy - 0.5 - t / 2.0, size, t, kind, knext > kind ? knext : kind, u, 0x9208, 8, -(int)(-g_fine_z / 2.0 > 2147483647.0 ? 2147483647.0 : -g_fine_z / 2.0));
+                const rerun_picture *o = own_picture(0x9208, kind);
+                if (o) blend_sprite_fine(m, ds, fx - 0.5 + o->x * size, fy - 0.5 + o->y * size, o->dw * size, o->dh * size, kind, knext > kind ? knext : kind, u, 0x9208, 8, -(int)(-g_fine_z / 2.0 > 2147483647.0 ? 2147483647.0 : -g_fine_z / 2.0));
+                else blend_sprite_fine(m, ds, fx - 0.5 - size / 2.0, fy - 0.5 - t / 2.0, size, t, kind, knext > kind ? knext : kind, u, 0x9208, 8, -(int)(-g_fine_z / 2.0 > 2147483647.0 ? 2147483647.0 : -g_fine_z / 2.0));
                 point_behind_eye(m, ds, ss, sp);
                 return;
             }
@@ -2887,7 +2970,9 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
                 const double t = size * 0.75;
                 /* R113: the next pass shows phase + 1 unless the blast ends there (|clock| 1 is its last picture); the copy is g_nudge_t of the way to it */
                 const int next = abs(clock) > 1 && phase + 1 < 16 ? phase + 1 : phase;
-                if (clock != 0 && phase >= 0 && phase < 16) blend_sprite_fine(m, ds, fx - 0.5 - size / 2.0, fy - 0.5 - t / 2.0, size, t, (unsigned)phase, (unsigned)next, g_nudge_t, 0x91B8, 16, 0);
+                const rerun_picture *o = own_picture(0x91B8, (unsigned)phase);
+                if (o && clock != 0 && phase >= 0) blend_sprite_fine(m, ds, fx - 0.5 + o->x * size, fy - 0.5 + o->y * size, o->dw * size, o->dh * size, (unsigned)phase, (unsigned)next, g_nudge_t, 0x91B8, 16, 0);
+                else if (clock != 0 && phase >= 0 && phase < 16) blend_sprite_fine(m, ds, fx - 0.5 - size / 2.0, fy - 0.5 - t / 2.0, size, t, (unsigned)phase, (unsigned)next, g_nudge_t, 0x91B8, 16, 0);
                 point_behind_eye(m, ds, ss, sp);
                 return;
             }
@@ -3322,6 +3407,8 @@ static void stage_puffs(machine_t *m)
         wr16(m->mem, ds, 0x9D3C, cycle ? (uint16_t)(k < 16 ? 16 - k : 0) : 0x000C);
     }
 }
+
+void rerun_stage_effects(machine_t *m) { stage_puffs(m); }
 
 static F117_TLS int g_probe_label_k = -1, g_probe_marker_k = -1;   /* F117_RING_PROBE=1 (diagnostic): hooks at B4F5 (marker label) and B171 (lock marker) */
 /* R124: the game keeps at most 50 deferred objects ([49F4] pointers at 4E6C to 22-byte records at 4A20, the farthest first), and a full list

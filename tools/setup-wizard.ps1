@@ -274,7 +274,7 @@ try {
         if ($Presentation) { $settings['presentation'] = $Presentation }
         if ($RemasterView) { $settings['remaster-view'] = $RemasterView }
         if ($DrawDistance) { $settings['draw-distance'] = $DrawDistance }
-        if ($PlayStyle -eq 'original') { $settings['fixes'] = 'original' }
+        if ($PlayStyle -eq 'original') { $settings['fixes'] = 'original'; $settings['mac-palette'] = 'no' }
         if (-not $keep) { $settings['era-pc'] = '486DX-33' }   # a new install has chosen: no one-time offer in the game
         if ($TerrainMasking) { $settings['terrain-masking'] = $TerrainMasking }
         elseif (-not $keep) { $settings['terrain-masking'] = $(if ($PlayStyle -eq 'original') { 'original' } else { 'realistic' }) }
@@ -293,7 +293,7 @@ try {
         Write-F117Heading 'Sound'
         if ($skipSound) { Say 'Keeping the sound setup in your settings (MT-32 ROM folder and Mac sounds as listed above).' }
         else {
-        Write-F117Text 'The game plays its AdLib music, effects and speech, the sound most players know. Two optional extras come from your own files: the music as a Roland MT-32 played it (needs the two MT-32 ROM files), and the Macintosh version''s recorded sounds, music and speech (needs your Mac copy of F-117A). You can skip both if you are happy with AdLib.'
+        Write-F117Text 'The game plays its AdLib music, effects and speech, the sound most players know. Two optional extras come from your own files: the music as a Roland MT-32 played it (needs the two MT-32 ROM files), and the Macintosh version''s recorded sounds, music and speech (needs your Mac copy of F-117A). The Mac copy also brings its flight graphics, a choice in the game''s Display settings. You can skip both if you are happy with AdLib.'
         if (Ask-YesNo 'Do you have MT-32 ROM files to use?' $false) {
             while ($true) {
                 $folder = Ask 'Folder holding the two ROM files' 'skip' 'Type or paste the folder, or press Enter to skip.'
@@ -313,7 +313,7 @@ try {
                 $m = Ask 'Your Mac copy: its StuffIt archive (.sit), a folder holding it, or an unpacked copy' 'skip' 'Type or paste the path, or press Enter to skip.'
                 if ($m -eq 'skip') { break }
                 $m = Normalize-Path $m
-                if ($m -and (Test-Path -LiteralPath $m)) { $MacSource = $m; Say '  The Mac sounds will be imported during setup.' 'Cyan'; break }
+                if ($m -and (Test-Path -LiteralPath $m)) { $MacSource = $m; Say '  The Mac sounds and graphics will be imported during setup.' 'Cyan'; break }
                 Write-F117Text '  That file or folder does not exist.' 'Magenta'
             }
         }
@@ -324,7 +324,7 @@ try {
             Write-F117Heading 'How do you want to play?'
             $f = Ask-Pick 'How do you want to play?' @('Recommended - smooth, steady play with the original''s bugs fixed',
                 'Original - the 1991 game as it was, bugs and all, at the pace of the best PC of its day') 0
-            if ($f -eq 1) { $settings['fixes'] = 'original' }
+            if ($f -eq 1) { $settings['fixes'] = 'original'; $settings['mac-palette'] = 'no' }     # the 1991 game's own night colours too
             $settings['era-pc'] = '486DX-33'
             Write-F117Text 'This only sets the starting point. Press the ` key (left of 1) at any time in the game to open the settings: switch between these, pick which fixes to use, choose the PC the game runs on, and set the picture and sound the way you like.'
         }
@@ -433,7 +433,7 @@ try {
         elseif ($stage -like 'Downloading SDL*')           { Emit-Progress 0.22 'Downloading SDL and Munt' }
         elseif ($stage -like 'Compiling OpenNighthawk*')    { Emit-Progress 0.25 'Compiling OpenNighthawk' }
         elseif ($stage -like 'Installing to*')             { Emit-Progress 0.92 'Installing the game' }
-        elseif ($stage -like 'Importing the Mac sounds*')  { Emit-Progress 0.95 'Importing the Mac sounds' }
+        elseif ($stage -like 'Importing the Mac sounds*')  { Emit-Progress 0.95 'Importing the Mac sounds and graphics' }
         elseif ($stage -like 'Build complete*')            { Emit-Progress 0.97 'Cleaning up' }
     }
     Emit-Progress 0.01 'Starting setup'

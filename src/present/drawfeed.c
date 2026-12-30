@@ -128,7 +128,9 @@ static void on_prim(void *user, uint64_t icount, char kind, const int32_t *v, in
     drawfeed *f = (drawfeed *)user;
     drawfeed_frame *fr = open_frame(f);
     if (kind == 'Z') { f->want_seed = 0; fr->seeded = 1; }
-    if (kind == 'D' && n >= 1 && v[0] == 44) { f->presented = 1; f->presented_at = icount; }
+    if (kind == 'D' && n >= 1 && v[0] == 44) { f->presented = 1; f->presented_at = icount; f->left_at = 0; }
+    /* the whole screen copied away: the game puts a picture of its own over it (the quit question, VGAME 2093) */
+    if (kind == 'C' && n >= 10 && v[8] == 0xA000 && v[9] != 0xA000 && v[6] == 320 && v[7] == 200) f->left_at = icount;
     {   /* the cockpit map's moving marks (map_marks.h) */
         /* The boxed-line routine changes the pen for both pages of every segment.
          * Finish the warning at the next map copy, HUD pass or presentation. */
@@ -837,7 +839,7 @@ static void close_frame(drawlive *r, drawfeed *f, const drawfeed_frame *fr)
     const double c1 = probe_ms();
     memcpy(s->picture, disp->b, 64000);
     const double c2 = probe_ms();
-    if (r->scale) take_fine(r, disp, s->picture_hi, s->picture_tag);
+    if (r->scale) { take_fine(r, disp, s->picture_hi, s->picture_tag); s->sky = r->hr->sky; }
     const double c3 = probe_ms();
     s->seq = fr->seq;
     s->end = fr->end;
@@ -1048,6 +1050,14 @@ int drawlive_update(drawlive *r, drawfeed *f)
     return taken;
 }
 
+const sky_bands *drawlive_shown_sky(const drawlive *r)
+{
+    if (!r->scale || !r->shown_hi) return NULL;
+    if (r->shown_hi == r->inter_hi) return &r->scratch_hr->sky;         /* an in-between picture: drawn with this state */
+    for (int k = 0; k < DRAWLIVE_POOL; k++) if (r->step[k].picture_hi == r->shown_hi) return &r->step[k].sky;
+    return NULL;
+}
+
 void drawlive_steps(const drawlive *r, const drawlive_step **older, const drawlive_step **newer)
 {
     const int prev = r->smooth ? r->im : r->ia;
@@ -1064,6 +1074,7 @@ int drawlive_current(const drawlive *r, const machine_t *m)
     static int shake = -1; if (shake < 0) { const char *e = getenv("F117_REMASTER_SHAKE"); shake = !(e && atoi(e) == 0); }
     const int start_ok = m->scan_start == 0 || (shake && m->scan_start <= 12 && (m->scan_start & 3) == 0);
     if (!r->shown || m->video_mode != 0x13 || !start_ok || strcmp(dos_current_program(m), "VGAME.EXE")) return 0;
+    if (r->left_at && *r->left_at) return 0;   /* its palette is already up: the last frame would show in the wrong colours for a moment (R147) */
     if (m->cpu.icount - r->picture_end < m->ips / 4) return 1;
     /* R53: keep the fine/Remastered cockpit during blocking in-flight stalls
      * (such as "Cleared for takeoff" speech) while VRAM still holds the exact

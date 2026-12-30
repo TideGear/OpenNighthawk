@@ -1,0 +1,900 @@
+# Mac 2.1 program, every routine compared with the DOS game (docs/mac-audit.md). address = CODE resource:offset. verdict: same / differs (see the note) / mac-only / drawing (Macintosh drawing of the same screen) / system (Macintosh system work) / library (compiler run-time) / unused (empty, or nothing calls it) / to do (not compared yet).
+address	dos_twin	verdict	notes
+01:00014	-	to do	Not compared yet.
+01:002A8	-	to do	Not compared yet.
+01:002BC	-	to do	Not compared yet.
+01:002D0	-	to do	Not compared yet.
+01:002EC	-	to do	Not compared yet.
+01:00322	-	to do	Not compared yet.
+01:00342	-	to do	Not compared yet.
+01:00364	-	to do	Not compared yet.
+01:00384	-	to do	Not compared yet.
+01:004AA	-	to do	Not compared yet.
+02:00004	-	to do	Not compared yet.
+02:006BA	-	to do	Not compared yet.
+02:006C4	-	to do	Not compared yet.
+02:00CE2	-	to do	Not compared yet.
+02:00E20	-	to do	Not compared yet.
+02:00EC4	-	to do	Not compared yet.
+02:010CE	-	to do	Not compared yet.
+02:01332	-	to do	Not compared yet.
+02:0146E	-	to do	Not compared yet.
+02:01676	-	to do	Not compared yet.
+02:016D2	-	to do	Not compared yet.
+02:017CC	-	to do	Not compared yet.
+02:019BC	-	to do	Not compared yet.
+02:01BD8	-	to do	Not compared yet.
+02:01C4C	-	to do	Not compared yet.
+02:01F14	-	to do	Not compared yet.
+02:02084	-	to do	Not compared yet.
+02:021CC	-	to do	Not compared yet.
+02:026EA	-	to do	Not compared yet.
+02:02820	-	to do	Not compared yet.
+02:02904	-	to do	Not compared yet.
+02:02A0C	-	to do	Not compared yet.
+02:02B48	-	to do	Not compared yet.
+02:02ED2	-	to do	Not compared yet.
+02:02FBE	-	to do	Not compared yet.
+02:03384	-	to do	Not compared yet.
+02:03490	-	to do	Not compared yet.
+02:034D2	-	to do	Not compared yet.
+02:03564	-	to do	Not compared yet.
+02:03694	-	to do	Not compared yet.
+02:036BE	-	to do	Not compared yet.
+02:036C6	-	to do	Not compared yet.
+02:03828	-	to do	Not compared yet.
+02:04B22	-	to do	Not compared yet.
+02:04BDC	-	to do	Not compared yet.
+02:04C7C	-	to do	Not compared yet.
+02:04D46	-	to do	Not compared yet.
+02:04D98	-	to do	Not compared yet.
+02:04EDC	-	to do	Not compared yet.
+02:04F36	-	to do	Not compared yet.
+02:05436	-	to do	Not compared yet.
+02:05582	-	to do	Not compared yet.
+02:055B6	-	to do	Not compared yet.
+02:05770	-	to do	Not compared yet.
+02:0580C	-	to do	Not compared yet.
+02:05D8C	-	to do	Not compared yet.
+02:05F38	-	to do	Not compared yet.
+02:05F8A	-	to do	Not compared yet.
+02:05FC2	-	to do	Not compared yet.
+02:0602C	-	to do	Not compared yet.
+02:0610C	-	to do	Not compared yet.
+02:0630E	-	to do	Not compared yet.
+02:065F6	-	to do	Not compared yet.
+02:0663A	-	to do	Not compared yet.
+02:06764	-	to do	Not compared yet.
+02:068B2	-	to do	Not compared yet.
+02:06B2A	-	to do	Not compared yet.
+02:06CE2	-	to do	Not compared yet.
+02:06D3A	-	to do	Not compared yet.
+02:06DD6	-	to do	Not compared yet.
+02:06E60	-	to do	Not compared yet.
+02:06EBA	-	to do	Not compared yet.
+02:06F00	-	to do	Not compared yet.
+02:06F64	-	to do	Not compared yet.
+02:06F8E	-	to do	Not compared yet.
+02:07206	-	to do	Not compared yet.
+02:07378	-	to do	Not compared yet.
+02:07502	-	to do	Not compared yet.
+02:077F4	-	to do	Not compared yet.
+02:0782C	-	to do	Not compared yet.
+02:078E0	-	to do	Not compared yet.
+02:079BC	-	to do	Not compared yet.
+02:07A62	-	to do	Not compared yet.
+03:00004	-	to do	Not compared yet.
+03:00060	-	to do	Not compared yet.
+03:000AE	-	to do	Not compared yet.
+03:000E4	-	to do	Not compared yet.
+03:0018E	-	to do	Not compared yet.
+03:0019C	-	to do	Not compared yet.
+03:001DE	-	to do	Not compared yet.
+03:00238	-	to do	Not compared yet.
+03:0024E	-	to do	Not compared yet.
+03:00274	-	to do	Not compared yet.
+03:002DA	-	to do	Not compared yet.
+03:00312	-	to do	Not compared yet.
+03:00372	-	to do	Not compared yet.
+03:003B0	-	to do	Not compared yet.
+03:003FE	-	to do	Not compared yet.
+03:00466	-	to do	Not compared yet.
+03:004F4	-	to do	Not compared yet.
+03:00550	-	to do	Not compared yet.
+03:0056E	-	to do	Not compared yet.
+03:005CA	-	to do	Not compared yet.
+03:0062C	-	to do	Not compared yet.
+03:006D6	-	to do	Not compared yet.
+03:00750	-	to do	Not compared yet.
+03:00798	-	to do	Not compared yet.
+03:007CA	-	to do	Not compared yet.
+03:0086C	-	to do	Not compared yet.
+03:00A66	-	to do	Not compared yet.
+03:00AAE	-	to do	Not compared yet.
+03:00CEE	-	to do	Not compared yet.
+03:00EC6	-	to do	Not compared yet.
+03:00F1E	-	to do	Not compared yet.
+03:00FCA	-	to do	Not compared yet.
+03:01048	-	to do	Not compared yet.
+03:010B0	-	to do	Not compared yet.
+03:0113A	-	to do	Not compared yet.
+03:0117C	-	to do	Not compared yet.
+03:01254	-	to do	Not compared yet.
+03:0133E	-	to do	Not compared yet.
+03:01376	-	to do	Not compared yet.
+03:0139A	-	to do	Not compared yet.
+03:013E2	-	to do	Not compared yet.
+03:01416	-	to do	Not compared yet.
+03:01452	-	to do	Not compared yet.
+03:01490	-	to do	Not compared yet.
+03:014CE	-	to do	Not compared yet.
+03:014FA	-	to do	Not compared yet.
+03:0152A	-	to do	Not compared yet.
+03:01556	-	to do	Not compared yet.
+03:0157E	-	to do	Not compared yet.
+03:015A4	-	to do	Not compared yet.
+03:015B2	-	to do	Not compared yet.
+03:015E6	-	to do	Not compared yet.
+03:01628	-	to do	Not compared yet.
+03:0166E	-	to do	Not compared yet.
+03:016CC	-	to do	Not compared yet.
+03:016F8	-	to do	Not compared yet.
+03:01716	-	to do	Not compared yet.
+03:01724	-	to do	Not compared yet.
+03:01736	-	to do	Not compared yet.
+03:01756	-	to do	Not compared yet.
+03:0186C	-	to do	Not compared yet.
+03:018FC	-	to do	Not compared yet.
+03:01972	-	to do	Not compared yet.
+03:02276	-	to do	Not compared yet.
+03:02362	-	to do	Not compared yet.
+03:02370	-	to do	Not compared yet.
+03:02526	-	to do	Not compared yet.
+03:026D6	-	to do	Not compared yet.
+03:028CE	-	to do	Not compared yet.
+03:0299C	-	to do	Not compared yet.
+03:02A40	-	to do	Not compared yet.
+03:02A7C	-	to do	Not compared yet.
+03:02A9C	-	to do	Not compared yet.
+03:02AD0	-	to do	Not compared yet.
+03:02BD0	-	to do	Not compared yet.
+03:02C76	-	to do	Not compared yet.
+03:02CC8	-	to do	Not compared yet.
+03:02D0E	-	to do	Not compared yet.
+03:02DA0	-	to do	Not compared yet.
+03:02E56	-	to do	Not compared yet.
+03:02ED6	-	to do	Not compared yet.
+03:02EFC	-	to do	Not compared yet.
+03:02FC2	-	to do	Not compared yet.
+03:02FE8	-	to do	Not compared yet.
+03:03072	-	to do	Not compared yet.
+03:03098	-	to do	Not compared yet.
+03:030BE	-	to do	Not compared yet.
+03:03148	-	to do	Not compared yet.
+03:031B0	-	to do	Not compared yet.
+03:0329C	-	to do	Not compared yet.
+03:0358A	-	to do	Not compared yet.
+03:0361A	-	to do	Not compared yet.
+03:036E4	-	to do	Not compared yet.
+03:037C4	-	to do	Not compared yet.
+03:039A8	-	to do	Not compared yet.
+03:03C6E	-	to do	Not compared yet.
+03:03C8A	-	to do	Not compared yet.
+03:03D06	-	to do	Not compared yet.
+03:03D0E	-	to do	Not compared yet.
+03:03D16	-	to do	Not compared yet.
+03:03DA8	-	to do	Not compared yet.
+03:03DC4	-	to do	Not compared yet.
+03:03DDC	-	to do	Not compared yet.
+03:03DF4	-	to do	Not compared yet.
+03:03E8A	-	to do	Not compared yet.
+03:040C4	-	to do	Not compared yet.
+03:043EA	-	to do	Not compared yet.
+03:044D8	-	to do	Not compared yet.
+03:0462A	-	to do	Not compared yet.
+03:046C6	-	to do	Not compared yet.
+03:0471C	-	to do	Not compared yet.
+03:0479C	-	to do	Not compared yet.
+03:0482E	-	to do	Not compared yet.
+03:0484C	-	to do	Not compared yet.
+03:04862	-	to do	Not compared yet.
+03:048AC	-	to do	Not compared yet.
+03:048FC	-	to do	Not compared yet.
+03:049FE	-	to do	Not compared yet.
+03:04A60	-	to do	Not compared yet.
+03:04AAC	-	to do	Not compared yet.
+03:04B1C	-	to do	Not compared yet.
+03:04BAC	-	to do	Not compared yet.
+03:04BD0	-	to do	Not compared yet.
+03:04C3C	-	to do	Not compared yet.
+03:04D24	-	to do	Not compared yet.
+03:04E3A	-	to do	Not compared yet.
+03:04E4E	-	to do	Not compared yet.
+03:04E8C	-	to do	Not compared yet.
+03:04ECE	-	to do	Not compared yet.
+03:04EE8	-	to do	Not compared yet.
+03:04F4A	-	to do	Not compared yet.
+03:04F82	-	to do	Not compared yet.
+03:04FAE	-	to do	Not compared yet.
+03:05002	-	to do	Not compared yet.
+03:05052	-	to do	Not compared yet.
+03:050B4	-	to do	Not compared yet.
+03:050DA	-	to do	Not compared yet.
+03:05104	-	to do	Not compared yet.
+03:05176	-	to do	Not compared yet.
+03:051DA	-	to do	Not compared yet.
+03:05222	-	to do	Not compared yet.
+03:0522A	-	to do	Not compared yet.
+03:052AE	-	to do	Not compared yet.
+03:05312	-	to do	Not compared yet.
+03:05360	-	to do	Not compared yet.
+03:053A2	-	to do	Not compared yet.
+03:05412	-	to do	Not compared yet.
+03:05552	-	to do	Not compared yet.
+03:055A6	-	to do	Not compared yet.
+03:055DE	-	to do	Not compared yet.
+03:056B4	-	to do	Not compared yet.
+03:0574C	-	to do	Not compared yet.
+03:057C8	-	to do	Not compared yet.
+03:057E6	-	to do	Not compared yet.
+03:05806	-	to do	Not compared yet.
+03:05828	-	to do	Not compared yet.
+04:00004	-	to do	Not compared yet.
+04:00040	-	to do	Not compared yet.
+04:000C0	-	to do	Not compared yet.
+04:001C6	-	to do	Not compared yet.
+04:001DC	-	to do	Not compared yet.
+04:00290	-	to do	Not compared yet.
+04:002AA	-	to do	Not compared yet.
+04:002C4	-	to do	Not compared yet.
+04:002F2	-	to do	Not compared yet.
+04:00328	-	to do	Not compared yet.
+04:00374	-	to do	Not compared yet.
+04:003F4	-	to do	Not compared yet.
+04:00418	-	to do	Not compared yet.
+04:0043A	-	to do	Not compared yet.
+04:0044A	-	to do	Not compared yet.
+04:00454	-	to do	Not compared yet.
+04:00460	-	to do	Not compared yet.
+04:0046C	-	to do	Not compared yet.
+04:0050C	-	to do	Not compared yet.
+04:00528	-	to do	Not compared yet.
+04:0058A	-	to do	Not compared yet.
+04:0062E	-	to do	Not compared yet.
+04:00670	-	to do	Not compared yet.
+04:006BE	-	to do	Not compared yet.
+04:006F4	-	to do	Not compared yet.
+04:00760	-	to do	Not compared yet.
+04:00796	-	to do	Not compared yet.
+04:007D0	-	to do	Not compared yet.
+04:007FA	-	to do	Not compared yet.
+04:00820	-	to do	Not compared yet.
+04:00860	-	to do	Not compared yet.
+04:008C0	-	to do	Not compared yet.
+04:0093E	-	to do	Not compared yet.
+04:00964	-	to do	Not compared yet.
+04:00978	-	to do	Not compared yet.
+04:009C8	-	to do	Not compared yet.
+04:009FC	-	to do	Not compared yet.
+04:00B1E	-	to do	Not compared yet.
+04:00C3E	-	to do	Not compared yet.
+04:00E32	-	to do	Not compared yet.
+04:00E7E	-	to do	Not compared yet.
+04:00F26	-	to do	Not compared yet.
+04:0105C	-	to do	Not compared yet.
+04:010CE	-	to do	Not compared yet.
+04:01146	-	to do	Not compared yet.
+04:0125E	-	to do	Not compared yet.
+04:0130C	-	to do	Not compared yet.
+04:01390	-	to do	Not compared yet.
+04:01414	-	to do	Not compared yet.
+04:0144A	-	to do	Not compared yet.
+04:0146E	-	to do	Not compared yet.
+04:015B6	-	to do	Not compared yet.
+04:01614	-	to do	Not compared yet.
+04:01682	-	to do	Not compared yet.
+04:016AA	-	to do	Not compared yet.
+04:016F4	-	to do	Not compared yet.
+04:01742	-	to do	Not compared yet.
+04:01856	-	to do	Not compared yet.
+04:018DE	-	to do	Not compared yet.
+04:018E2	-	to do	Not compared yet.
+04:019FE	-	to do	Not compared yet.
+04:01A3E	-	to do	Not compared yet.
+04:01AB8	-	to do	Not compared yet.
+04:01AF0	-	to do	Not compared yet.
+04:01B34	-	to do	Not compared yet.
+04:01BE6	-	to do	Not compared yet.
+04:01CEA	-	to do	Not compared yet.
+04:02012	-	to do	Not compared yet.
+04:02062	-	to do	Not compared yet.
+04:021EE	-	to do	Not compared yet.
+04:0220A	-	to do	Not compared yet.
+04:02226	-	to do	Not compared yet.
+04:02242	-	to do	Not compared yet.
+04:0225E	-	to do	Not compared yet.
+04:0227A	-	to do	Not compared yet.
+04:02296	-	to do	Not compared yet.
+04:022B2	-	to do	Not compared yet.
+04:022CE	-	to do	Not compared yet.
+04:022EA	-	to do	Not compared yet.
+04:02306	-	to do	Not compared yet.
+04:02322	-	to do	Not compared yet.
+04:02348	-	to do	Not compared yet.
+04:02370	-	to do	Not compared yet.
+04:023A8	-	to do	Not compared yet.
+04:023F2	-	to do	Not compared yet.
+04:02434	-	to do	Not compared yet.
+04:0245A	-	to do	Not compared yet.
+04:024DE	-	to do	Not compared yet.
+04:024F8	-	to do	Not compared yet.
+04:0257A	-	to do	Not compared yet.
+04:0269A	-	to do	Not compared yet.
+04:026E2	-	to do	Not compared yet.
+04:02708	-	to do	Not compared yet.
+04:02862	-	to do	Not compared yet.
+04:02936	-	to do	Not compared yet.
+04:0297A	-	to do	Not compared yet.
+04:02AB4	-	to do	Not compared yet.
+04:02B24	-	to do	Not compared yet.
+04:02B3C	-	to do	Not compared yet.
+04:02B58	-	to do	Not compared yet.
+04:02B80	-	to do	Not compared yet.
+04:02BB0	-	to do	Not compared yet.
+04:02D02	-	to do	Not compared yet.
+04:02D70	-	to do	Not compared yet.
+04:02DCE	-	to do	Not compared yet.
+04:02E02	-	to do	Not compared yet.
+04:02E8C	-	to do	Not compared yet.
+04:02EA4	-	to do	Not compared yet.
+04:02EB8	-	to do	Not compared yet.
+04:02ED0	-	to do	Not compared yet.
+04:02EE8	-	to do	Not compared yet.
+04:02EFC	-	to do	Not compared yet.
+04:02F14	-	to do	Not compared yet.
+04:02F3A	-	to do	Not compared yet.
+04:02FC0	-	to do	Not compared yet.
+04:03014	-	to do	Not compared yet.
+04:03072	-	to do	Not compared yet.
+04:0309A	-	to do	Not compared yet.
+04:030C2	-	to do	Not compared yet.
+04:030EA	-	to do	Not compared yet.
+04:03112	-	to do	Not compared yet.
+04:0313A	-	to do	Not compared yet.
+04:03162	-	to do	Not compared yet.
+04:03188	-	to do	Not compared yet.
+04:031D0	-	to do	Not compared yet.
+04:03200	-	to do	Not compared yet.
+04:03228	-	to do	Not compared yet.
+04:03250	-	to do	Not compared yet.
+04:03278	-	to do	Not compared yet.
+04:035E8	-	to do	Not compared yet.
+04:036B0	-	to do	Not compared yet.
+04:037DE	-	to do	Not compared yet.
+04:0380E	-	to do	Not compared yet.
+04:038D2	-	to do	Not compared yet.
+04:03936	-	to do	Not compared yet.
+04:0399A	-	to do	Not compared yet.
+04:039C4	-	to do	Not compared yet.
+04:03B84	-	to do	Not compared yet.
+04:03BAE	-	to do	Not compared yet.
+04:03C1C	-	to do	Not compared yet.
+04:03C8A	-	to do	Not compared yet.
+04:03D6C	-	to do	Not compared yet.
+04:03DDA	-	to do	Not compared yet.
+04:0408A	-	to do	Not compared yet.
+04:04264	-	to do	Not compared yet.
+04:0430C	-	to do	Not compared yet.
+04:04336	-	to do	Not compared yet.
+04:0438C	-	to do	Not compared yet.
+04:043EA	-	to do	Not compared yet.
+04:04402	-	to do	Not compared yet.
+04:04468	-	to do	Not compared yet.
+04:04480	-	to do	Not compared yet.
+04:04E7C	-	to do	Not compared yet.
+04:04E9E	-	to do	Not compared yet.
+04:04EB0	-	to do	Not compared yet.
+04:05814	-	to do	Not compared yet.
+04:0584A	-	to do	Not compared yet.
+04:0586E	-	to do	Not compared yet.
+04:0592E	-	to do	Not compared yet.
+04:05976	-	to do	Not compared yet.
+04:059E6	-	to do	Not compared yet.
+04:05A20	-	to do	Not compared yet.
+04:05A48	-	to do	Not compared yet.
+04:05A6A	-	to do	Not compared yet.
+04:05A8C	-	to do	Not compared yet.
+04:05AC4	-	to do	Not compared yet.
+04:05ACE	-	to do	Not compared yet.
+04:05AE6	-	to do	Not compared yet.
+04:05B22	-	to do	Not compared yet.
+04:05B3A	-	to do	Not compared yet.
+04:05B5E	-	to do	Not compared yet.
+04:05B76	-	to do	Not compared yet.
+04:05B90	-	to do	Not compared yet.
+04:05BAA	-	to do	Not compared yet.
+04:05BBA	-	to do	Not compared yet.
+04:05BEE	-	to do	Not compared yet.
+04:05CCA	-	to do	Not compared yet.
+04:05CD8	-	to do	Not compared yet.
+04:05CE0	-	to do	Not compared yet.
+04:05D54	-	to do	Not compared yet.
+04:05D92	-	to do	Not compared yet.
+04:05DB0	-	to do	Not compared yet.
+04:05DD2	-	to do	Not compared yet.
+04:05DE8	-	to do	Not compared yet.
+04:05DF2	-	to do	Not compared yet.
+04:05E14	-	to do	Not compared yet.
+04:06112	-	to do	Not compared yet.
+04:06212	-	to do	Not compared yet.
+04:062A0	-	to do	Not compared yet.
+04:062C4	-	to do	Not compared yet.
+05:00004	-	to do	Not compared yet.
+05:003A2	-	system	Decides which clicks an office page takes.
+05:00442	-	to do	Not compared yet.
+05:00CD4	-	to do	Not compared yet.
+05:01180	-	to do	Not compared yet.
+05:0135A	-	to do	Not compared yet.
+05:01522	-	to do	Not compared yet.
+05:016E4	-	to do	Not compared yet.
+05:0187A	START:00E23 weapon_shortage	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+05:01910	START:00E96 draw_load_caption	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+05:019F2	-	drawing	Loads and frees the pictures of a page.
+05:01CD0	-	drawing	Loads and frees the pictures of a page.
+05:01D16	START:0038C launch_prompt	drawing	The question before the flight; the start is a film or a picture (M27).
+05:01F4C	-	system	Decides which clicks an office page takes.
+05:01F6E	-	system	Reads the keyboard map and keeps a list of 25 keys. After the end of a flight only Escape and Space count.
+05:01FDE	-	unused	Empty.
+05:01FE6	-	system	Reads the keyboard map and keeps a list of 25 keys. After the end of a flight only Escape and Space count.
+05:022E0	-	system	Reads the keyboard map and keeps a list of 25 keys. After the end of a flight only Escape and Space count.
+05:02398	-	system	Reads the keyboard map and keeps a list of 25 keys. After the end of a flight only Escape and Space count.
+05:023FA	-	system	The Macintosh program's start: opens the window, then office, flight and debriefing in turn, as DOS's launcher does.
+05:02598	-	unused	Empty.
+05:025A0	-	system	Opens the resource files.
+05:0262E	-	system	Opens the resource files.
+05:0265C	-	system	Opens the resource files.
+05:02680	START:05BF0 world_options	same	The transfer request (theatre, tension, mission kind). Same limits: without security clearance only Libya and training; with the realistic flight model no air missions.
+05:02EA2	-	system	Decides which clicks an office page takes.
+05:03156	-	drawing	Parts of the transfer request page.
+05:03330	-	drawing	Parts of the transfer request page.
+05:03492	-	drawing	Parts of the transfer request page.
+05:0357E	-	drawing	Parts of the transfer request page.
+05:0363A	-	drawing	Parts of the transfer request page.
+05:036D2	-	drawing	Loads and frees the pictures of a page.
+05:037E8	-	drawing	Loads and frees the pictures of a page.
+05:0381E	-	to do	Not compared yet.
+05:04248	-	drawing	Parts of the pilot board and of the ready room page.
+05:044C2	-	drawing	Parts of the pilot board and of the ready room page.
+05:046C4	START:06D07 roster_settle_and_save	same	Takes the clicks of the pilot page. The rule in it is DOS's: with the realistic flight model an air mission becomes a strike mission.
+05:04A10	-	system	Decides which clicks an office page takes.
+05:04B24	-	drawing	Parts of the pilot board and of the ready room page.
+05:050CA	-	drawing	Parts of the pilot board and of the ready room page.
+05:051CA	-	drawing	Parts of the pilot board and of the ready room page.
+05:05206	START:06D07 roster_settle_and_save	same	Corrects the pilots' settings and swaps the current pilot in or out.
+05:052BC	-	system	Reads and writes the file "F117a Roster" in DOS byte order; a file of 322h bytes, the DOS size, is accepted too (M28).
+05:05400	-	system	Reads and writes the file "F117a Roster" in DOS byte order; a file of 322h bytes, the DOS size, is accepted too (M28).
+05:054C6	-	system	Reads and writes the file "F117a Roster" in DOS byte order; a file of 322h bytes, the DOS size, is accepted too (M28).
+05:05624	-	system	Reads and writes the file "F117a Roster" in DOS byte order; a file of 322h bytes, the DOS size, is accepted too (M28).
+05:05642	-	system	Reads and writes the file "F117a Roster" in DOS byte order; a file of 322h bytes, the DOS size, is accepted too (M28).
+05:05684	-	to do	Not compared yet.
+05:05694	-	to do	Not compared yet.
+05:0570A	-	to do	Not compared yet.
+05:05B34	-	system	Decides which clicks an office page takes.
+05:05B56	-	drawing	Parts of the pilot board and of the ready room page.
+05:05CF6	-	to do	Not compared yet.
+05:05D6E	-	mac-only	M27: the opening with two films and twelve credit pictures.
+05:060FA	-	system	Joins recorded words into one radio message.
+07:00004	-	drawing	The crash picture; its text follows the same cause number 0 to 6.
+07:0017E	-	system	Decides which clicks a debriefing page takes.
+07:00196	-	drawing	The page of the mission replay, with its buttons.
+07:00638	-	system	Decides which clicks a debriefing page takes.
+07:00642	END:004D2 draw_mission_route	same	The mission replay: same records, order and texts.
+07:00808	END:005CA site_boxes	same	The mission replay: same records, order and texts.
+07:00A22	END:00714 replay_step	same	The mission replay: same records, order and texts.
+07:00CF6	END:00880 end_icon_place_open	same	The mission replay: same records, order and texts.
+07:014E0	-	drawing	Marks and lines on the replay's map.
+07:0153E	END:00ECD scale_146	same	The mission replay: same records, order and texts.
+07:01562	END:00EE0 scale_195	same	The mission replay: same records, order and texts.
+07:0158C	END:00EF3 time_string	same	The mission replay: same records, order and texts.
+07:01662	-	drawing	Marks and lines on the replay's map.
+07:01780	-	drawing	Marks and lines on the replay's map.
+07:01988	-	drawing	Marks and lines on the replay's map.
+07:019E4	-	same	The order of the debriefing (picture, story, replay, awards, closing remark) is END's.
+07:01B6A	END:000A1 terrain_class	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+07:01BA4	-	system	Decides which clicks a debriefing page takes.
+07:01BBC	-	drawing	Window outlines of the cockpit pictures.
+07:01D4E	-	drawing	Window outlines of the cockpit pictures.
+07:01E34	-	drawing	Window outlines of the cockpit pictures.
+07:025DA	-	drawing	One line of text in a frame.
+07:02718	-	differs	M27: a film after a landing, or a picture when the jet is on the carrier. DOS shows still pictures.
+07:02954	-	system	Decides which clicks a debriefing page takes.
+07:0296C	END:02265 run_awards_pages	same	Awards, medals and promotion: same rules, and the 109 numbers behind them (END DS:0DB6-0E8F) are identical.
+07:02D30	END:02703 announce_awards	same	Awards, medals and promotion: same rules, and the 109 numbers behind them (END DS:0DB6-0E8F) are identical.
+07:03034	-	drawing	Rank badges, and the page of the award.
+07:032AA	END:02A01 promotion_announce	same	Awards, medals and promotion: same rules, and the 109 numbers behind them (END DS:0DB6-0E8F) are identical.
+07:03434	END:02AFA promote	same	Awards, medals and promotion: same rules, and the 109 numbers behind them (END DS:0DB6-0E8F) are identical.
+07:034F2	END:02476 awards	same	Awards, medals and promotion: same rules, and the 109 numbers behind them (END DS:0DB6-0E8F) are identical.
+07:0375C	-	drawing	The text of the report page; same choice of text.
+07:0387E	-	system	Decides which clicks a debriefing page takes.
+07:03888	-	drawing	Rank badges, and the page of the award.
+07:039E8	-	system	Decides which clicks a debriefing page takes.
+07:03A00	-	differs	M27: a film at the retirement after 99 missions; the rule is the same.
+07:03CDC	-	drawing	The closing page.
+07:03EF4	-	system	Decides which clicks a debriefing page takes.
+07:03EFE	END:02BEC debrief_narrative	same	The story of the flight, and the score: same rules, same numbers.
+07:0468E	END:03021 debrief_log_score	same	The story of the flight, and the score: same rules, same numbers.
+07:04DE8	-	system	Decides which clicks a debriefing page takes.
+07:04E00	-	drawing	The pictures after an ejection, over friendly or enemy land, chosen by the same rule.
+07:04F38	-	system	Decides which clicks a debriefing page takes.
+07:04F50	-	drawing	The pictures after an ejection, over friendly or enemy land, chosen by the same rule.
+07:05088	-	system	Decides which clicks a debriefing page takes.
+08:00004	-	mac-only	Plays the Macintosh's six short films (M27); DOS shows still pictures and its own small animations there.
+08:00108	-	mac-only	Plays the Macintosh's six short films (M27); DOS shows still pictures and its own small animations there.
+08:00144	-	mac-only	Plays the Macintosh's six short films (M27); DOS shows still pictures and its own small animations there.
+08:0035E	-	mac-only	Plays the Macintosh's six short films (M27); DOS shows still pictures and its own small animations there.
+08:003A4	-	mac-only	Plays the Macintosh's six short films (M27); DOS shows still pictures and its own small animations there.
+08:0049E	-	mac-only	Plays the Macintosh's six short films (M27); DOS shows still pictures and its own small animations there.
+08:00638	-	mac-only	Plays the Macintosh's six short films (M27); DOS shows still pictures and its own small animations there.
+08:00652	-	mac-only	Plays the Macintosh's six short films (M27); DOS shows still pictures and its own small animations there.
+08:006CC	-	mac-only	Plays the Macintosh's six short films (M27); DOS shows still pictures and its own small animations there.
+08:0076E	-	mac-only	Plays the Macintosh's six short films (M27); DOS shows still pictures and its own small animations there.
+08:0084C	-	mac-only	Plays the Macintosh's six short films (M27); DOS shows still pictures and its own small animations there.
+08:008DA	-	mac-only	Plays the Macintosh's six short films (M27); DOS shows still pictures and its own small animations there.
+08:00A36	-	unused	Empty.
+08:00A3E	-	unused	Empty.
+08:00A46	-	unused	Empty.
+08:00A4E	-	unused	Empty.
+08:00A56	-	mac-only	Plays the Macintosh's six short films (M27); DOS shows still pictures and its own small animations there.
+08:00A9E	-	mac-only	Plays the Macintosh's six short films (M27); DOS shows still pictures and its own small animations there.
+08:00AFA	-	mac-only	Plays the Macintosh's six short films (M27); DOS shows still pictures and its own small animations there.
+08:00C20	-	mac-only	Plays the Macintosh's six short films (M27); DOS shows still pictures and its own small animations there.
+08:00CC0	-	mac-only	Plays the Macintosh's six short films (M27); DOS shows still pictures and its own small animations there.
+08:00D06	-	mac-only	Plays the Macintosh's six short films (M27); DOS shows still pictures and its own small animations there.
+08:00D78	-	mac-only	Plays the Macintosh's six short films (M27); DOS shows still pictures and its own small animations there.
+08:00D9A	-	mac-only	Plays the Macintosh's six short films (M27); DOS shows still pictures and its own small animations there.
+08:00E34	-	mac-only	Plays the Macintosh's six short films (M27); DOS shows still pictures and its own small animations there.
+08:00F50	-	mac-only	Plays the Macintosh's six short films (M27); DOS shows still pictures and its own small animations there.
+08:00F80	-	mac-only	Plays the Macintosh's six short films (M27); DOS shows still pictures and its own small animations there.
+08:00FA0	-	mac-only	Plays the Macintosh's six short films (M27); DOS shows still pictures and its own small animations there.
+08:00FD0	-	mac-only	Plays the Macintosh's six short films (M27); DOS shows still pictures and its own small animations there.
+08:00FF0	-	mac-only	Plays the Macintosh's six short films (M27); DOS shows still pictures and its own small animations there.
+08:01026	-	mac-only	Plays the Macintosh's six short films (M27); DOS shows still pictures and its own small animations there.
+08:01126	-	library	The Macintosh compiler's start-up and text conversion.
+08:01142	-	library	The Macintosh compiler's start-up and text conversion.
+08:0115C	-	system	System information, and texts read from the resource file by number.
+08:012C6	-	library	The Macintosh compiler's start-up and text conversion.
+08:014D4	-	library	The Macintosh compiler's start-up and text conversion.
+08:014E2	-	library	The Macintosh compiler's start-up and text conversion.
+08:014F6	-	library	The Macintosh compiler's start-up and text conversion.
+08:01510	-	library	The Macintosh compiler's start-up and text conversion.
+08:01514	-	library	The Macintosh compiler's start-up and text conversion.
+08:01516	-	library	The Macintosh compiler's start-up and text conversion.
+08:01558	-	library	The Macintosh compiler's start-up and text conversion.
+08:0157A	-	library	The Macintosh compiler's start-up and text conversion.
+08:0159C	-	library	The Macintosh compiler's start-up and text conversion.
+08:01632	-	library	The Macintosh compiler's start-up and text conversion.
+08:01644	-	system	System information, and texts read from the resource file by number.
+08:0165A	-	system	System information, and texts read from the resource file by number.
+08:016A0	-	library	The Macintosh compiler's start-up and text conversion.
+08:016FA	-	library	The Macintosh compiler's start-up and text conversion.
+08:01780	-	library	The Macintosh compiler's start-up and text conversion.
+08:017C0	-	library	The Macintosh compiler's start-up and text conversion.
+08:018A2	-	drawing	An office page with text, choices and buttons.
+08:01AB2	-	drawing	An office page with text, choices and buttons.
+08:01D0C	-	system	Waits for a click or a key on an office page (DOS: table events in START and END).
+08:021EE	-	system	Waits for a click or a key on an office page (DOS: table events in START and END).
+08:0267C	-	drawing	An office page with text, choices and buttons.
+08:0271E	-	system	Waits for a click or a key on an office page (DOS: table events in START and END).
+09:00004	VGAME:1311A model_edge_spans	drawing	The same 3-D engine in C; it draws polygons through the Macintosh's own fills.
+09:00124	VGAME:131E6 model_poly_finish	drawing	The same 3-D engine in C; it draws polygons through the Macintosh's own fills.
+09:00210	VGAME:1328D 130d_01bd	drawing	The same 3-D engine in C; it draws polygons through the Macintosh's own fills.
+09:00254	VGAME:132D5 130d_0205	drawing	The same 3-D engine in C; it draws polygons through the Macintosh's own fills.
+09:00272	VGAME:132E7 mclip_publish	drawing	The same 3-D engine in C; it draws polygons through the Macintosh's own fills.
+09:0030A	VGAME:13341 mclip_point	drawing	The same 3-D engine in C; it draws polygons through the Macintosh's own fills.
+09:003EA	-	drawing	Part of the 3-D engine that DOS has inside a larger assembly routine (clipping, fill kinds, lists).
+09:004B4	VGAME:133AD mclip_outcode	drawing	The same 3-D engine in C; it draws polygons through the Macintosh's own fills.
+09:00502	-	drawing	Part of the 3-D engine that DOS has inside a larger assembly routine (clipping, fill kinds, lists).
+09:00564	VGAME:13950 fill_begin	drawing	The same 3-D engine in C; it draws polygons through the Macintosh's own fills.
+09:005B6	-	drawing	Part of the 3-D engine that DOS has inside a larger assembly routine (clipping, fill kinds, lists).
+09:0062C	-	drawing	Part of the 3-D engine that DOS has inside a larger assembly routine (clipping, fill kinds, lists).
+09:006F6	-	drawing	Part of the 3-D engine that DOS has inside a larger assembly routine (clipping, fill kinds, lists).
+09:007C0	VGAME:141F9 model_fill_or	drawing	The same 3-D engine in C; it draws polygons through the Macintosh's own fills.
+09:0088A	-	drawing	Part of the 3-D engine that DOS has inside a larger assembly routine (clipping, fill kinds, lists).
+09:008DC	VGAME:100C4 span_edge_boundary	drawing	The same 3-D engine in C; it draws polygons through the Macintosh's own fills.
+09:00978	VGAME:13E9B mpoly_edge	drawing	The same 3-D engine in C; it draws polygons through the Macintosh's own fills.
+09:00A68	VGAME:139F7 1377_0287	drawing	The same 3-D engine in C; it draws polygons through the Macintosh's own fills.
+09:00AC2	-	drawing	Part of the 3-D engine that DOS has inside a larger assembly routine (clipping, fill kinds, lists).
+09:00BF4	VGAME:13BDF model_line	drawing	The same 3-D engine in C; it draws polygons through the Macintosh's own fills.
+09:00C9A	VGAME:14804 camera_matrix_transpose	drawing	The same 3-D engine in C; it draws polygons through the Macintosh's own fills.
+09:00CD6	-	drawing	Part of the 3-D engine that DOS has inside a larger assembly routine (clipping, fill kinds, lists).
+09:00D3A	-	drawing	Part of the 3-D engine that DOS has inside a larger assembly routine (clipping, fill kinds, lists).
+09:00D9C	-	drawing	Part of the 3-D engine that DOS has inside a larger assembly routine (clipping, fill kinds, lists).
+09:00E1C	VGAME:1473B camera_matrix_multiply	drawing	The same 3-D engine in C; it draws polygons through the Macintosh's own fills.
+09:00F0E	VGAME:120A8 model_matrix	drawing	The same 3-D engine in C; it draws polygons through the Macintosh's own fills.
+09:00FF0	-	drawing	Part of the 3-D engine that DOS has inside a larger assembly routine (clipping, fill kinds, lists).
+09:01020	VGAME:1216F model_draw	drawing	The same 3-D engine in C; it draws polygons through the Macintosh's own fills.
+09:01140	VGAME:12254 model_probe	drawing	The same 3-D engine in C; it draws polygons through the Macintosh's own fills.
+09:01238	VGAME:123B7 model_parts_setup	drawing	The same 3-D engine in C; it draws polygons through the Macintosh's own fills.
+09:013AA	VGAME:124DC model_vertex_world	drawing	The same 3-D engine in C; it draws polygons through the Macintosh's own fills.
+09:0141E	-	drawing	Part of the 3-D engine that DOS has inside a larger assembly routine (clipping, fill kinds, lists).
+09:01456	VGAME:12595 model_part_light	drawing	The same 3-D engine in C; it draws polygons through the Macintosh's own fills.
+09:01486	VGAME:12601 model_planes	drawing	The same 3-D engine in C; it draws polygons through the Macintosh's own fills.
+09:015FC	VGAME:12352 model_in_range	drawing	The same 3-D engine in C; it draws polygons through the Macintosh's own fills.
+09:01684	-	drawing	Part of the 3-D engine that DOS has inside a larger assembly routine (clipping, fill kinds, lists).
+09:016C4	VGAME:12755 model_vertices	drawing	The same 3-D engine in C; it draws polygons through the Macintosh's own fills.
+09:0179E	VGAME:128B5 model_xform_vertex	drawing	The same 3-D engine in C; it draws polygons through the Macintosh's own fills.
+09:0184C	-	drawing	Part of the 3-D engine that DOS has inside a larger assembly routine (clipping, fill kinds, lists).
+09:018C2	-	drawing	Part of the 3-D engine that DOS has inside a larger assembly routine (clipping, fill kinds, lists).
+09:019CE	VGAME:12A2C model_near_clip	drawing	The same 3-D engine in C; it draws polygons through the Macintosh's own fills.
+09:01A50	VGAME:12AD3 model_edge_pass	drawing	The same 3-D engine in C; it draws polygons through the Macintosh's own fills.
+09:01AA8	VGAME:12BDB model_prepare_edge	drawing	The same 3-D engine in C; it draws polygons through the Macintosh's own fills.
+09:01C48	-	drawing	Part of the 3-D engine that DOS has inside a larger assembly routine (clipping, fill kinds, lists).
+09:01CE8	VGAME:12D89 model_fill_stream	drawing	The same 3-D engine in C; it draws polygons through the Macintosh's own fills.
+09:01E36	-	unused	An empty loop.
+09:01E60	VGAME:12EFB model_depth_order	drawing	The same 3-D engine in C; it draws polygons through the Macintosh's own fills.
+09:01EE4	-	differs	Random numbers come from the Macintosh's own generator; the sequence differs, the odds do not.
+09:01EFE	-	system	Reads the DOS model and world files and swaps their byte order.
+09:02132	-	system	Reads the DOS model and world files and swaps their byte order.
+09:0260C	-	drawing	Sets the picture size and the drawing tables.
+09:026EA	-	drawing	Sets the picture size and the drawing tables.
+09:026FC	-	drawing	Sets the picture size and the drawing tables.
+09:027D0	-	drawing	Sets the picture size and the drawing tables.
+09:02A00	-	system	Reads the DOS model and world files and swaps their byte order.
+09:02A2C	-	system	Reads the DOS model and world files and swaps their byte order.
+09:02A50	-	system	Reads the DOS model and world files and swaps their byte order.
+09:02A6C	-	system	Reads the DOS model and world files and swaps their byte order.
+09:02ABA	-	system	Reads the DOS model and world files and swaps their byte order.
+09:02B08	-	system	Tests one key.
+09:02B2C	-	library	Fills memory.
+09:02BC0	-	drawing	A fast copy of the picture.
+09:02CAC	-	system	Builds number tables (sine, division) at the start.
+09:02EAC	-	system	Builds number tables (sine, division) at the start.
+09:0337A	-	system	Builds number tables (sine, division) at the start.
+09:0355E	-	same	Fixed-point multiply, long multiply, cosine and sine.
+09:03570	-	same	Fixed-point multiply, long multiply, cosine and sine.
+09:0357C	-	same	Fixed-point multiply, long multiply, cosine and sine.
+09:03592	-	same	Fixed-point multiply, long multiply, cosine and sine.
+10:00004	-	drawing	A test text on the map screen; draws only.
+10:0006C	VGAME:0983E moving_objects	same	The order of the drawing and the automatic target choice are the same.
+10:009B4	VGAME:09EFA display_pass	differs	Lock circle about half the DOS size (M24); your own cannon rounds are marked so that they can never count as hits on yourself (M23). Rounds, hits, photographs, range texts and radio beacons follow the same rules.
+10:02974	VGAME:0B0C2 panel_projected_diamond	drawing	Head-up and camera symbols, drawn larger. Same conditions.
+10:02A48	VGAME:0B13C camera_view_caption	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+10:02A9A	VGAME:0B171 weapon_lock_marker	drawing	Head-up and camera symbols, drawn larger. Same conditions.
+10:02C00	VGAME:0B27E seeker_lamp_cross	drawing	Head-up and camera symbols, drawn larger. Same conditions.
+10:02CE4	VGAME:0B33A seeker_lamp_bracket	drawing	Head-up and camera symbols, drawn larger. Same conditions.
+10:02E18	VGAME:0B435 panel_seeker_lamp	drawing	Head-up and camera symbols, drawn larger. Same conditions.
+10:02EF8	VGAME:0B4F5 panel_marker_label	drawing	Head-up and camera symbols, drawn larger. Same conditions.
+10:030D4	VGAME:0B577 recon_range_text	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+10:03166	VGAME:0B5DC camera_effect_point	drawing	Where a point falls on the picture, for the Macintosh's picture size.
+10:0331C	VGAME:0B792 camera_body_axis	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+10:0337A	-	drawing	One row of the picture matrix.
+10:033D2	VGAME:0B7E6 camera_relative_depth	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+10:03440	VGAME:0B850 scene_hit_lookup	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+10:034FE	VGAME:0B905 target_range	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+10:03530	VGAME:0B91D unit_range	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+10:0355C	VGAME:0B933 point_range	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+10:035AE	VGAME:0B96A V_B96A	same	The bomb-release angle.
+10:035E6	VGAME:0B991 camimage_target_model	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+10:0369A	VGAME:0B9F6 destroyed_type	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+10:036E4	VGAME:0BA2B class5_takes_lock	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+10:03722	VGAME:0BA56 recon_air_ground	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+10:0379E	-	system	Looks for a joystick on the Apple desktop bus.
+11:00004	-	drawing	The head-up display's tapes, sprites and colours, loaded from Macintosh pictures; same readings as DOS.
+11:00276	-	drawing	The head-up display's tapes, sprites and colours, loaded from Macintosh pictures; same readings as DOS.
+11:00322	-	drawing	Order of drawing on the head-up display; with key V a wider display with a frame is used (M21).
+11:0054A	-	mac-only	Mouse control: a small cross on the head-up display shows how far the stick is pushed (M25).
+11:005BE	-	mac-only	Contact and hit messages scroll along the bottom of the head-up display, up to five waiting (M19).
+11:0078A	-	drawing	The head-up display's tapes, sprites and colours, loaded from Macintosh pictures; same readings as DOS.
+11:0087C	-	drawing	The attitude indicator and the pitch ladder. Same pitch, bank and conditions as DOS.
+11:00A20	-	drawing	The attitude indicator and the pitch ladder. Same pitch, bank and conditions as DOS.
+11:00F68	-	drawing	The head-up display's tapes, sprites and colours, loaded from Macintosh pictures; same readings as DOS.
+11:0107E	-	drawing	The head-up display's tapes, sprites and colours, loaded from Macintosh pictures; same readings as DOS.
+11:011DC	-	drawing	The head-up display's tapes, sprites and colours, loaded from Macintosh pictures; same readings as DOS.
+11:012E2	-	drawing	The head-up display's tapes, sprites and colours, loaded from Macintosh pictures; same readings as DOS.
+11:01388	-	drawing	The head-up display's tapes, sprites and colours, loaded from Macintosh pictures; same readings as DOS.
+11:013AC	VGAME:011A8 map_draw_frame	drawing	The moving map.
+11:013F4	VGAME:011FE map_walk	drawing	The moving map.
+11:015D0	VGAME:01360 map_cell_bounds	drawing	The moving map.
+11:0165E	VGAME:013B9 map_project	drawing	The moving map.
+11:016A6	VGAME:013F1 map_object	drawing	The moving map.
+11:0172E	VGAME:0BAA2 init_models	system	Sets up the 3-D models from the resource file.
+11:017C2	VGAME:0BB0D draw_model_in_view	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+11:018F2	VGAME:0BC5F camimage_place_near_effect	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+11:01994	VGAME:0BCEF camera_image	drawing	The camera picture on the right screen, for the Macintosh's size. Same distances and zooms.
+11:023E2	VGAME:0C436 scene_word	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+11:02416	-	drawing	Turns the camera picture into infra-red greys.
+11:02458	VGAME:0C4BA camimage_aircraft_glint	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+11:02594	VGAME:0C5B2 camimage_near_effects	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+11:02694	VGAME:0D826 set_view_and_sky	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+11:026F2	VGAME:0D87C scene_finish_walk	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+11:0273E	-	drawing	The picture's size, centre and scale.
+11:02810	-	drawing	The picture's size, centre and scale.
+11:0286C	VGAME:0D9E7 set_scene_origin	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+11:0288C	VGAME:0D9FE compose_defer_model	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+11:029D6	VGAME:0DB3C scene_defer_object	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+11:02AEA	VGAME:0DC46 compose_walk	drawing	Draws the sorted objects. Same choice of parts for the player's jet.
+11:02FAC	VGAME:0DFA9 matrix_build	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+11:03178	VGAME:0E123 orientation_build	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+11:0335A	VGAME:0E289 transpose_matrix	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+11:033A8	-	drawing	Chooses the model file.
+11:033E2	VGAME:0E2B6 compose_emit_object	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+11:03504	-	drawing	The picture's size, centre and scale.
+11:03630	VGAME:0E3BF camera_transform	drawing	The test for whether an object is in view, for the Macintosh's taller picture.
+11:03A02	-	drawing	Size and place of the head-up display, normal or wide (M21).
+11:03A4E	-	drawing	Size and place of the head-up display, normal or wide (M21).
+11:03B36	VGAME:079BE panel_frame	drawing	The head-up display. Same conditions, figures and markers; lamps blink by themselves; the hit flash is the one of 12:064D0.
+11:0494C	VGAME:081E8 mfd_left_select	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+11:049F0	VGAME:0825D display_select	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+11:04B0A	-	mac-only	Developer's read-out page: speed factor, frame rate and timer. Not proven that play can reach it.
+11:04D46	VGAME:083E9 keys_display_refresh	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+11:04DA0	VGAME:08435 cockpit_layout	same	The map's zoom steps are the same; the page is larger on the Macintosh.
+11:04DF0	VGAME:08462 map_redraw	same	The map's zoom steps are the same; the page is larger on the Macintosh.
+11:04FF8	VGAME:08575 map_zoom_in	same	The map's zoom steps are the same; the page is larger on the Macintosh.
+11:05054	VGAME:085B3 map_zoom_out	same	The map's zoom steps are the same; the page is larger on the Macintosh.
+11:050AE	-	drawing	Map positions, clipped lines and pen colour.
+11:050DC	-	drawing	Map positions, clipped lines and pen colour.
+11:05108	VGAME:08625 map_plot	drawing	Marks, arcs and lines on the map.
+11:051E6	VGAME:086CA map_to_screen	drawing	Marks, arcs and lines on the map.
+11:0524E	-	drawing	Map positions, clipped lines and pen colour.
+11:052BA	VGAME:08719 map_overlay_arc	drawing	Marks, arcs and lines on the map.
+11:05364	VGAME:087C1 map_line_projected	drawing	Marks, arcs and lines on the map.
+11:053D2	-	drawing	Map positions, clipped lines and pen colour.
+11:0540A	-	drawing	Map positions, clipped lines and pen colour.
+11:05442	-	drawing	Map positions, clipped lines and pen colour.
+11:05452	VGAME:08880 map_marker	drawing	Marks, arcs and lines on the map.
+11:05476	-	unused	Empty; it was a developer's trace.
+11:0551A	VGAME:08A4F cockpit_message	differs	Two kinds of message instead of one (M19).
+11:05566	VGAME:08A67 weapon_effectiveness	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+11:055A4	-	drawing	Loads, draws and frees the explosion, smoke and map symbols.
+11:05BBA	-	drawing	Loads, draws and frees the explosion, smoke and map symbols.
+11:05CDA	-	drawing	Loads, draws and frees the explosion, smoke and map symbols.
+11:05D32	-	drawing	Loads, draws and frees the explosion, smoke and map symbols.
+11:05D78	-	drawing	Loads, draws and frees the explosion, smoke and map symbols.
+11:05DBE	VGAME:004E6 scene_walk	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+11:061DA	-	drawing	A position in the units of one map level.
+11:06222	VGAME:00871 scene_cell_index	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+12:00004	VGAME:00986 mode_setup	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+12:00030	VGAME:009A0 load_table_pair	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+12:00158	VGAME:00B05 load_tile_objects	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+12:002F0	VGAME:00C38 load_terrain	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+12:003F0	VGAME:00CDD message_and_key	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+12:00416	VGAME:00CF3 copy_from_dot	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+12:00442	-	system	Finds the screen colour nearest to each of the 16 fixed instrument colours.
+12:004B6	-	system	Finds the screen colour nearest to each of the 16 fixed instrument colours.
+12:00540	VGAME:0890E display_line	drawing	Writes one line on an instrument page.
+12:005F4	VGAME:08A90 navigation_grid	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+12:00C42	VGAME:08ED6 navgrid_project	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+12:00D54	VGAME:08F71 navigation_display	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+12:010D8	VGAME:09216 map_overlay_route	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+12:01178	VGAME:0927F nav_bar	drawing	The fuel bar on the waypoint page.
+12:01226	VGAME:092CD nav_time	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+12:012BA	VGAME:09335 panel_deadline	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+12:0136E	VGAME:093B2 clock_field	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+12:013C2	VGAME:093E9 armament_panel_refresh	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+12:014D2	-	drawing	Restores and refreshes the map picture.
+12:014FE	-	drawing	Restores and refreshes the map picture.
+12:0152A	VGAME:09515 objectives_panel	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+12:01AFC	VGAME:0971A panel_ils	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+12:01D04	VGAME:00D14 nearest_object_lookup	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+12:01FA8	VGAME:00F3D scene_set_override	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+12:02060	VGAME:00FBD scene_override	same	The table of prepared head-up lamp overrides has wider entries; the rule is the same.
+12:020F2	VGAME:01007 scene_cell_obstacle	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+12:0233E	VGAME:01EB0 flight_input	differs	Every flight formula is the same (stick, autopilot, turbulence, ejection, fuel, thrust, lift, stall, landing limits, trailing camera). Different: [ and ] turn the chase camera (M16), blackout at 8 G (M17), a ThrustMaster throttle is read directly (M18); DOS also sends the airspeed to the sound driver (M6).
+12:03720	VGAME:11954 mat3_mul	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+12:039AE	VGAME:02CB9 angles_from_matrix	differs	Same calculation, plus limits: a heading jump of more than 45 degrees in one step and a bank jump of more than 165 degrees are refused and the matrix is rebuilt (M22); exact zero cases handled separately.
+12:03D64	VGAME:02E5E matrix_from_angles	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+12:03D96	VGAME:02E7F ratio15	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+12:03E06	VGAME:02ED9 asin	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+12:03E82	VGAME:02F4A rnd_scaled	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+12:03E9A	VGAME:02F5B isqrt	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+12:03EE6	VGAME:02F9D frame_compose	differs	Same cameras and distances. The chase camera adds the turn from [ and ] (M16); outside views have a second message line (M19); the full front view has no dark strip at the bottom.
+12:04A0A	VGAME:00264 V_264	system	Pause: waits for the pause keys to be let go, then for any key; engine sound restarted.
+12:04A9E	VGAME:003CE scene_dispatch	drawing	Draws one 3-D picture. No wait for the picture timer and no slow-computer switch.
+12:04BE0	VGAME:004C7 timing_wait	same	Waits in Macintosh ticks (1/60 s).
+12:04C06	-	drawing	Sets up, loads or releases the cockpit pictures and drawing surfaces.
+12:04D26	-	drawing	Turns showing of finished pictures on or off.
+12:04D36	-	drawing	Turns showing of finished pictures on or off.
+12:04D44	-	mac-only	F1 again: takes the cockpit away or brings it back (M1).
+12:04D96	-	mac-only	Opening wipe with sound 144h at the first picture; short fades when the view changes (M20).
+12:04EDC	-	mac-only	Opening wipe with sound 144h at the first picture; short fades when the view changes (M20).
+12:04F32	-	mac-only	Opening wipe with sound 144h at the first picture; short fades when the view changes (M20).
+12:04F8A	-	drawing	Puts the finished picture on the screen.
+12:053EE	-	drawing	Sets up, loads or releases the cockpit pictures and drawing surfaces.
+12:0541E	-	system	Reports that there is no memory for the drawing surface.
+12:054BA	-	drawing	Sets up, loads or releases the cockpit pictures and drawing surfaces.
+12:0566E	-	drawing	Sets up, loads or releases the cockpit pictures and drawing surfaces.
+12:058AA	-	mac-only	Switches the flight between 640 x 480 and 512 x 384 (key S or menu) (M4).
+12:05DB0	-	drawing	Sets up, loads or releases the cockpit pictures and drawing surfaces.
+12:05F40	VGAME:01450 horizon_bands	drawing	The sixteen sky and ground bands at the horizon.
+12:0640E	-	unused	Empty loops with no effect.
+12:0645A	-	unused	Empty loops with no effect.
+12:064BA	-	unused	Sets one drawing value; nothing calls it.
+12:064D0	-	mac-only	The hit flash: sound 145h and the whole screen red for half the given ticks (M10).
+12:06574	-	drawing	Clipped lines.
+12:065AE	-	drawing	Clipped lines.
+12:0664A	VGAME:115EF panel_readout_outline	drawing	Outline boxes on the instruments.
+12:0670C	VGAME:1167B panel_box	drawing	Outline boxes on the instruments.
+12:06806	-	drawing	Fills one instrument screen with a colour.
+12:06852	-	system	The quit question as a Macintosh dialog.
+12:0687A	-	drawing	Fire and exhaust colour cycling on the finished picture.
+12:0694E	-	drawing	Builds the colours again and reloads the head-up display pictures.
+12:06962	-	unused	Empty routines.
+12:0696A	-	unused	Empty routines.
+12:06972	-	unused	Empty routines.
+12:06A78	-	drawing	The balance bars beside the weapon picture.
+12:06BA6	VGAME:1184D panel_symbol	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+12:06C12	VGAME:1189D panel_blit	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+12:06C88	VGAME:11901 camimage_scale	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+12:06CD4	VGAME:0C67A clamp3	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+12:06D0A	VGAME:0C699 clamp	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+12:06D36	VGAME:0C6B3 dist	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+12:06D90	VGAME:0C702 bearing	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+12:06EDC	VGAME:0C818 vsin	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+12:06EFA	VGAME:0C831 vcos	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+12:06F14	VGAME:0C845 key_sign_extend	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+12:06F46	VGAME:0C863 sign16	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+12:06F64	VGAME:0C880 clock_from	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+12:06F7A	VGAME:0C88C rnd_times	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+12:06F90	-	system	Tests one firing key in the Macintosh key map.
+12:06FC2	-	drawing	Fonts and text on instruments and the head-up display.
+12:070EE	-	drawing	Fonts and text on instruments and the head-up display.
+12:07146	-	drawing	Fonts and text on instruments and the head-up display.
+12:071DE	-	drawing	Fonts and text on instruments and the head-up display.
+12:072EA	VGAME:0898F panel_text2	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+12:07362	-	drawing	Fonts and text on instruments and the head-up display.
+12:07388	-	drawing	Fonts and text on instruments and the head-up display.
+12:073AC	-	drawing	Fonts and text on instruments and the head-up display.
+13:00004	VGAME:0CD04 key_eject	differs	M1 M2 M3 M4 M5: the key table. DOS spreads it over 55 arms (C8E6-D3F8).
+13:01184	VGAME:0D3F9 sound_request	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+13:011BE	VGAME:0D41F engine_sound	differs	M6: the engine sound is a loop that stops with the engine, at sound level 0, or after an ejection.
+13:01238	VGAME:0D441 frame_rates	differs	M7: up to 60 steps a second; DOS stops at 15.
+13:012CC	VGAME:0D4A5 detail_table	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+13:0133A	VGAME:0D4F5 normal_time_rate	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+13:0135E	VGAME:0D50A waypoint_from_target	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+13:01396	-	same	The flight's main loop; DOS runs it from the start-up code of VGAME.
+13:013C0	-	same	The flight's main loop; DOS runs it from the start-up code of VGAME.
+13:01436	-	system	Sets every flight variable (DOS gets them from a freshly loaded program), opens and closes the window, fonts and pictures.
+13:01526	-	system	Sets every flight variable (DOS gets them from a freshly loaded program), opens and closes the window, fonts and pictures.
+13:01694	-	system	Sets every flight variable (DOS gets them from a freshly loaded program), opens and closes the window, fonts and pictures.
+13:01742	VGAME:05852 air_traffic	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+13:02A24	VGAME:063F2 traffic_lock_and_fire	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+13:02F04	VGAME:066F8 ai_activate	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+13:03152	VGAME:05046 ground_defences	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+13:03534	VGAME:0528D ground_site_engage	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+13:039F4	VGAME:05582 detect_evaluate	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+13:03B76	VGAME:056A9 tracked_warning	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+13:03B98	VGAME:056BB ai_alert_area	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+13:03C54	VGAME:05737 ai_engage_target	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+13:03E2E	VGAME:0683E projectiles	differs	M8: the infra-red warning lamp stays lit; DOS flashes it. The rest is the same.
+13:04D66	VGAME:07243 seeker	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+13:04E3E	VGAME:072D8 ai_destroy	differs	M9: the "primary target destroyed" speech also after an air target.
+13:04FBA	VGAME:073C8 target_damage	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+13:05224	VGAME:07594 frame_objective_mark	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+13:052EC	VGAME:0761A aircraft_damage	differs	M10: the hit flash also shows with the training switch on; the hit sound is made elsewhere.
+13:05340	VGAME:07663 release_store	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+13:05760	VGAME:078FD scene_obstacle_probe	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+13:0578E	VGAME:0792E ground_impact_eligible	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+13:057FA	VGAME:03ADA frame_update	differs	M11 M12: a hill counts in the outside views too; two landing messages by chance. Frame timing is the Mac's own (M7).
+13:06722	VGAME:0450A keys_and_signature	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+13:06828	-	drawing	Draws the three countermeasure counts.
+13:06870	VGAME:0462E release_count	differs	M13: a click when nothing is left to release.
+13:06A06	VGAME:04738 effect_timers	differs	M14: chaff and flares stop working when their time is up (DOS defect D110).
+13:06A86	VGAME:04777 frame_projectiles	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+13:06C82	VGAME:048B8 frame_trail	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+13:06D46	VGAME:04958 free_fall	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+13:06D74	VGAME:04973 mission_cockpit_setup	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+13:06E20	VGAME:049F9 alt_chain_reset	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+13:06E76	VGAME:04A42 flight_end	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+13:06EFA	VGAME:04ABA eventlog_add	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+13:06FC4	VGAME:04B03 cockpit_target_name	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+13:07098	VGAME:04B8F objective_place	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+13:0713C	VGAME:04BEC mission_load	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+13:071DE	VGAME:04C73 objective_kinds	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+13:072FC	VGAME:04D45 mission_save	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+13:07326	VGAME:04D5D mission_transfer	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+13:0743A	START:0588D write_block	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+13:07454	VGAME:04E4B deadline_from_clock	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+13:07468	VGAME:04E5F frame_palette_cycle	differs	M15: the slow dusk colour change leaves out one of the DOS game's four colour groups.
+13:07510	VGAME:04F2B approach_cue	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+13:075E6	VGAME:04FD8 frame_lamp_timers	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+13:07672	VGAME:05021 set_element	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.

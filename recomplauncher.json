@@ -18,7 +18,7 @@
     },
     {
       "id": "mac",
-      "label": "Optional: your Macintosh copy of F-117A (its StuffIt archive, or a folder holding it or an unpacked copy), for the Mac version's recorded sounds, music and speech.",
+      "label": "Optional: your Macintosh copy of F-117A (its StuffIt archive, or a folder holding it or an unpacked copy), for the Mac version's recorded sounds, music and speech, and its flight graphics.",
       "role": "other",
       "optional": true,
       "formats": [
@@ -148,6 +148,30 @@
       "when": {
         "presentation": "remastered",
         "remaster-view": "wide"
+      }
+    },
+    {
+      "id": "macpalette",
+      "label": "Mac night colours",
+      "help": "Fly with the Macintosh version's darker nights, dusks and dawns. No Macintosh files are needed.",
+      "choices": [
+        { "label": "On", "set": { "mac-palette": "yes" } },
+        { "label": "Off", "set": { "mac-palette": "no" } }
+      ],
+      "defaults": {
+        "mac-palette": "yes"
+      }
+    },
+    {
+      "id": "macgraphics",
+      "label": "Mac graphics",
+      "help": "Fly with the Macintosh version's cockpit, instruments and head-up display. Needs your own Macintosh copy.",
+      "choices": [
+        { "label": "On", "set": { "mac-graphics": "yes" } },
+        { "label": "Off", "set": { "mac-graphics": "no" } }
+      ],
+      "defaults": {
+        "mac-graphics": "no"
       }
     },
     {

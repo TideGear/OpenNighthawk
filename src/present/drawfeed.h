@@ -51,6 +51,7 @@ typedef struct {
     int            presented;     /* the frame being collected has presented */
     int            just_flushed;  /* R53: open frame was closed early during a blocking stall; allow next on_compose */
     uint64_t       presented_at;  /* clock of the last D 44 present in the open frame */
+    uint64_t       left_at;       /* clock at which the game itself put a whole picture on the display (the quit question), 0 from the next present on */
     int            want_seed;     /* dump the pages at the next phase */
     uint64_t       closed, dropped;
     int            rerun;         /* snapshot the machine at each frame's view composition */
@@ -99,7 +100,8 @@ typedef struct {
     uint64_t       gen;           /* step A: a number no other publication of this slot shares */
     uint8_t        picture[64000];
     uint8_t       *picture_hi;    /* and the fine picture it left */
-    uint8_t       *picture_tag;   /* diagnostic: that picture's origin plane (diagtag.h), or NULL */
+    uint8_t       *picture_tag;   /* that picture's origin plane (diagtag.h), or NULL */
+    sky_bands      sky;           /* and its sky and ground stripes */
     uint64_t       seq, end;
     int            ok;            /* exact, and no page dump inside */
     interp_pairing *pair;         /* this step paired with the one before it, or NULL */
@@ -183,6 +185,7 @@ typedef struct {
     const uint8_t *picture_hi;     /* the newest published step's fine picture */
     uint8_t       *inter_hi;       /* an in-between frame's */
     const uint8_t *shown_hi;       /* what the last render put in place of the scan, or NULL */
+    const uint64_t *left_at;       /* the feed's left_at, set by the host: while it is not 0 the game shows a picture of its own (R147) */
     int            shown_copy;     /* the last render's picture is a rerun copy's (the collector's frame belongs to it) */
     /* diagnostic (F117_PRESENT_DIAG, diagtag.h): the origin plane of what was shown, or NULL, and
      * what the last render showed (a PLAN_ kind, t, the logic frames it drew from) */
@@ -268,6 +271,9 @@ void drawlive_collector_stop(drawlive *r);
 
 /* drawlive_collect then drawlive_publish: the single-threaded form. */
 int drawlive_update(drawlive *r, drawfeed *f);
+
+/* The sky and ground stripes of the fine picture shown (shown_hi), or NULL. */
+const sky_bands *drawlive_shown_sky(const drawlive *r);
 
 /* The published older and newer steps, or NULL. */
 void drawlive_steps(const drawlive *r, const drawlive_step **older, const drawlive_step **newer);

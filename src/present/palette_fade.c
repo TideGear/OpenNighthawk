@@ -1,5 +1,6 @@
 /* palette_fade.c - the dusk fade (R113): see palette_fade.h. */
 #include "palette_fade.h"
+#include "mac_palette.h"
 
 #include "tls.h"
 
@@ -27,6 +28,9 @@ typedef struct {
     uint8_t rgb[768];       /* the faded colour, eight bits a channel */
     uint8_t alt_on[256];    /* the band has just stepped: a picture drawn from a copy still holding the value before the step */
     uint8_t alt[768];       /* (the render copy runs behind the live machine) gets the colour the lead has arrived at too */
+    uint8_t mac_on[256];    /* the Macintosh's colours (R144): the entry has them, for the DOS value of the band's current step, */
+    uint8_t mac_six[3][768];        /* the one before and the one after (pictures drawn from a copy a little behind or ahead), */
+    uint8_t mac_rgb[3][768];        /* eight bits a channel */
 } fade_pub;
 static fade_pub g_pub[4];
 static volatile int g_cur = -1;     /* the published one, -1: none */
@@ -64,9 +68,49 @@ static uint8_t expand(uint8_t v) { return (uint8_t)(v << 2 | v >> 4); }
 
 static void publish_none(void) { g_cur = -1; }
 
+/* The Macintosh's colours (R144) for the entries that have them, over whatever the fade filled in for the DOS colours.
+ * `lead`: they move toward the next step as the DOS ones do; without it they step with the game. */
+static int fill_mac(fade_pub *p, const uint8_t *ds, int lead, const unsigned prog[4], const unsigned span[4], unsigned now)
+{
+    mac_palette_state st;
+    mac_palette_read(ds, &st);
+    int steps[4], any = 0;
+    for (int b = MAC_BAND_60; b <= MAC_BAND_COCKPIT; b++) steps[b] = mac_palette_steps(&st, b);
+    memset(p->mac_on, 0, sizeof p->mac_on);
+    for (unsigned k = 0x60; k < 256; k++) {
+        const int b = mac_palette_band(k);
+        if (steps[b] < 0 || (b == MAC_BAND_COCKPIT && st.cockpit)) continue;      /* the cockpit's eight greens are the same in both */
+        const int fb = b == MAC_BAND_COCKPIT ? 1 : b + 1, n = steps[b];           /* the fade's band numbers, 1 to 3 */
+        const int just = lead && g_seen_step[fb] && now - g_stepped_at[fb] <= 1u;
+        uint8_t was[3], is[3], next[3];
+        mac_palette_at(&st, k, n > 0 ? n - 1 : 0, was);
+        mac_palette_at(&st, k, n, is);
+        mac_palette_at(&st, k, st.stepping ? n + 1 : n, next);
+        mac_palette_dos_at(&st, k, n, &p->mac_six[0][k * 3]);
+        mac_palette_dos_at(&st, k, n > 0 ? n - 1 : 0, &p->mac_six[1][k * 3]);
+        mac_palette_dos_at(&st, k, st.stepping ? n + 1 : n, &p->mac_six[2][k * 3]);
+        for (int c = 0; c < 3; c++) {
+            const int from = mac_palette_expand(is[c]), to = mac_palette_expand(next[c]);
+            int v = from;
+            if (lead && to != from) {
+                const int num = (to - from) * (int)prog[fb] * 2, den = 2 * (int)span[fb];
+                v = from + (num + (num >= 0 ? (int)span[fb] : -(int)span[fb])) / den;
+            }
+            p->mac_rgb[0][k * 3 + c] = (uint8_t)v;
+            p->mac_rgb[1][k * 3 + c] = just ? (uint8_t)from : mac_palette_expand(was[c]);     /* the lead had arrived there */
+            p->mac_rgb[2][k * 3 + c] = (uint8_t)to;
+        }
+        p->mac_on[k] = 1;
+        any = 1;
+    }
+    return any;
+}
+
 void palette_fade_update(const palette_fade_in *in)
 {
-    if (!palette_fade_enabled() || !in || !in->in_flight || !in->dac6 || !in->work || !in->target) {
+    const int fade = in && in->fade && palette_fade_enabled();
+    const uint8_t *mac = in && in->mac_ds && mac_palette_enabled() ? in->mac_ds : NULL;
+    if ((!fade && !mac) || !in->in_flight || !in->dac6 || !in->work || !in->target) {
         g_have_prev = 0;
         memset(g_seen_step, 0, sizeof g_seen_step);
         publish_none();
@@ -88,7 +132,7 @@ void palette_fade_update(const palette_fade_in *in)
     }
     memcpy(g_prev_work, in->work, 768);
     g_have_prev = 1;
-    if (!in->cycling) { publish_none(); return; }
+    if (!in->cycling && !mac) { publish_none(); return; }
     /* How far each band is between its last step and its next: the next step is the first of its seconds from now on,
      * unless it has already happened this second. */
     unsigned prog[4], span[4];
@@ -107,7 +151,7 @@ void palette_fade_update(const palette_fade_in *in)
         p->on[k] = 0;
         p->alt_on[k] = 0;
         const int b = band_of(k);
-        if (b < 0) continue;
+        if (b < 0 || !fade || !in->cycling) continue;
         if (b == 1 && k >= 0x98 && in->cockpit) continue;          /* stepped but not sent while the cockpit is shown */
         const uint8_t *d = &in->dac6[k * 3], *w = &in->work[k * 3], *t = &in->target[k * 3];
         /* Just stepped (this second or the last): a picture still drawn with the value before the step shows the colour
@@ -147,6 +191,8 @@ void palette_fade_update(const palette_fade_in *in)
         p->on[k] = 1;
         any = 1;
     }
+    if (mac) any |= fill_mac(p, mac, fade && in->cycling, prog, span, now);
+    else memset(p->mac_on, 0, sizeof p->mac_on);
     if (!any) { publish_none(); return; }
     g_cur = slot;
 }
@@ -158,6 +204,12 @@ uint32_t palette_fade_colour(const uint8_t *dac6, unsigned index)
     if (cur >= 0) {
         const fade_pub *p = &g_pub[cur];
         const unsigned k = index & 255;
+        if (p->mac_on[k])
+            for (int j = 0; j < 3; j++)
+                if (!memcmp(&p->mac_six[j][k * 3], d, 3)) {
+                    const uint8_t *c = &p->mac_rgb[j][k * 3];
+                    return 0xFF000000u | (uint32_t)c[0] << 16 | (uint32_t)c[1] << 8 | c[2];
+                }
         if (p->on[k] && (!memcmp(&p->target[k * 3], d, 3) || (p->alt_on[k] && !memcmp(&p->alt[k * 3], d, 3))))
             return 0xFF000000u | (uint32_t)p->rgb[k * 3] << 16 | (uint32_t)p->rgb[k * 3 + 1] << 8 | p->rgb[k * 3 + 2];
     }
