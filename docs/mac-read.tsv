@@ -174,9 +174,9 @@ address	dos_twin	verdict	notes
 03:031B0	-	system	Scroll bars and scrolling lists.
 03:0329C	-	system	Start of the program: asks the Macintosh what it has (sound, screen, colours) and complains about unsuitable ones.
 03:0358A	-	system	Asks whether a system call exists.
-03:0361A	-	mac-only	Sound effects: each is a recorded sound from the program's resources; four can play at once beside the engine (M32).
-03:036E4	-	mac-only	Sound effects: each is a recorded sound from the program's resources; four can play at once beside the engine (M32).
-03:037C4	-	mac-only	Sound effects: each is a recorded sound from the program's resources; four can play at once beside the engine (M32).
+03:0361A	-	mac-only	Sound effects: each is a recorded sound from the program's resources; four can play at once beside the engine.
+03:036E4	-	mac-only	Sound effects: each is a recorded sound from the program's resources; four can play at once beside the engine.
+03:037C4	-	mac-only	Sound effects: each is a recorded sound from the program's resources; four can play at once beside the engine.
 03:039A8	-	mac-only	The engine loop: its start-up sound, the loop, stopping it (M6).
 03:03C6E	-	mac-only	The engine loop: its start-up sound, the loop, stopping it (M6).
 03:03C8A	-	mac-only	The engine loop: its start-up sound, the loop, stopping it (M6).
@@ -450,9 +450,9 @@ address	dos_twin	verdict	notes
 05:02398	-	system	Reads the keyboard map and keeps a list of 25 keys. After the end of a flight only Escape and Space count.
 05:023FA	-	system	The Macintosh program's start: opens the window, then office, flight and debriefing in turn, as DOS's launcher does.
 05:02598	-	unused	Empty.
-05:025A0	-	system	Opens the resource files.
-05:0262E	-	system	Opens the resource files.
-05:0265C	-	system	Opens the resource files.
+05:025A0	-	system	Builds the menu bar (M31).
+05:0262E	-	system	Builds the menu bar (M31).
+05:0265C	-	system	Builds the menu bar (M31).
 05:02680	START:05BF0 world_options	same	The transfer request (theatre, tension, mission kind). Same limits: without security clearance only Libya and training; with the realistic flight model no air missions.
 05:02EA2	-	system	Decides which clicks an office page takes.
 05:03156	-	drawing	Parts of the transfer request page.
@@ -725,7 +725,7 @@ address	dos_twin	verdict	notes
 11:03B36	VGAME:079BE panel_frame	drawing	The head-up display. Same conditions, figures and markers; lamps blink by themselves; the hit flash is the one of 12:064D0.
 11:0494C	VGAME:081E8 mfd_left_select	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
 11:049F0	VGAME:0825D display_select	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
-11:04B0A	-	mac-only	Developer's read-out page: speed factor, frame rate and timer. Not proven that play can reach it.
+11:04B0A	-	mac-only	Developer's read-out page: speed factor, frame rate and timer. No key opens it in 2.1.0; Command-1 does from 2.3.0 on.
 11:04D46	VGAME:083E9 keys_display_refresh	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
 11:04DA0	VGAME:08435 cockpit_layout	same	The map's zoom steps are the same; the page is larger on the Macintosh.
 11:04DF0	VGAME:08462 map_redraw	same	The map's zoom steps are the same; the page is larger on the Macintosh.
@@ -844,7 +844,7 @@ address	dos_twin	verdict	notes
 12:07362	-	drawing	Fonts and text on instruments and the head-up display.
 12:07388	-	drawing	Fonts and text on instruments and the head-up display.
 12:073AC	-	drawing	Fonts and text on instruments and the head-up display.
-13:00004	VGAME:0CD04 key_eject	differs	M1 M2 M3 M4 M5: the key table. DOS spreads it over 55 arms (C8E6-D3F8).
+13:00004	VGAME:0CD04 key_eject	differs	M1 M2 M3 M4 M5 (every key code run through the table): the key table. DOS spreads it over 55 arms (C8E6-D3F8).
 13:01184	VGAME:0D3F9 sound_request	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
 13:011BE	VGAME:0D41F engine_sound	differs	M6: the engine sound is a loop that stops with the engine, at sound level 0, or after an ejection.
 13:01238	VGAME:0D441 frame_rates	differs	M7: up to 60 steps a second; DOS stops at 15.
@@ -865,7 +865,7 @@ address	dos_twin	verdict	notes
 13:03B76	VGAME:056A9 tracked_warning	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
 13:03B98	VGAME:056BB ai_alert_area	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
 13:03C54	VGAME:05737 ai_engage_target	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
-13:03E2E	VGAME:0683E projectiles	differs	M8: the infra-red warning lamp stays lit; DOS flashes it. The rest is the same.
+13:03E2E	VGAME:0683E projectiles	same	Same rules; the lamp flashes by its own timer (M8 withdrawn).
 13:04D66	VGAME:07243 seeker	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
 13:04E3E	VGAME:072D8 ai_destroy	differs	M9: the "primary target destroyed" speech also after an air target.
 13:04FBA	VGAME:073C8 target_damage	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
@@ -874,7 +874,7 @@ address	dos_twin	verdict	notes
 13:05340	VGAME:07663 release_store	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
 13:05760	VGAME:078FD scene_obstacle_probe	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
 13:0578E	VGAME:0792E ground_impact_eligible	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
-13:057FA	VGAME:03ADA frame_update	differs	M11 M12: a hill counts in the outside views too; two landing messages by chance. Frame timing is the Mac's own (M7).
+13:057FA	VGAME:03ADA frame_update	differs	M11 M12: in the outside views a camera inside a hill counts as the jet; two landing messages by chance. Frame timing is the Mac's own (M7).
 13:06722	VGAME:0450A keys_and_signature	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
 13:06828	-	drawing	Draws the three countermeasure counts.
 13:06870	VGAME:0462E release_count	differs	M13: a click when nothing is left to release.

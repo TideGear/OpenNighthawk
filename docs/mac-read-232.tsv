@@ -1,0 +1,1005 @@
+# Mac 2.3.2 program compared with 2.1.0 (docs/mac-audit.md#the-232-update). address = CODE resource:offset. verdict: same / compiler (only the compiler's work differs) / changed / new / gone. 2.1.0 against DOS: mac-read.tsv
+address_232	address_210	verdict	notes
+01:00004	01:00004	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+01:00060	01:00060	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+01:000C8	01:000C8	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+01:000F4	01:000F4	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+01:00118	01:00118	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+01:00194	01:00194	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+01:001B8	01:001B8	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+01:0026E	01:0026E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+01:00272	01:00272	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+01:00276	01:00276	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+01:00284	01:00284	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+01:002A8	01:002A8	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+01:00322	01:00322	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+01:00342	01:00342	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+01:00364	01:00364	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+01:00384	01:00384	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+01:003A6	01:003A6	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+01:003BA	01:003BA	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+01:003C6	01:003C6	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+01:003D4	01:003D4	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+01:003E4	01:003E4	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+01:003F4	01:003F4	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+01:00412	01:00412	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+01:0043A	01:0043A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+01:004AA	01:004AA	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+02:00004	02:02ED2	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+02:000E0	02:02FBE	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+02:00426	02:03384	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+02:00534	02:03490	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+02:00572	02:034D2	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+02:00604	02:03564	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+02:0072E	02:03694	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+02:00756	04:0050C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+02:00758	02:036C6	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+02:008B8	02:03828	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+02:01BA0	02:04B10	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+02:01BB2	02:04B22	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+02:01C52	02:04BDC	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+02:01CD8	02:04C7C	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+02:01D76	02:04D46	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+02:01DC2	02:04D98	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+02:01E94	02:04EDC	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+02:01EEE	02:04F36	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+02:02256	02:05436	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+02:02396	02:05582	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+02:023C8	02:055B6	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+02:0253A	02:05728	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+02:02582	02:05770	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+02:0261E	02:0580C	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+02:02B0E	02:05D8C	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+02:02C94	02:05F38	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+02:02CE6	02:05F8A	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+02:02D1C	02:05FC2	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+02:02D86	02:0602C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+02:02E60	02:0610C	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+02:03054	02:0630E	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+02:03380	02:065F6	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+02:033C4	02:0663A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+02:034EE	02:06764	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+02:0363C	02:068B2	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+02:038CA	02:06B2A	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+02:03A18	02:06CE2	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+02:03A6C	02:06D3A	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+02:03AEC	02:06DD6	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+02:03B76	02:06E60	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+02:03BD0	02:06EBA	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+02:03C1C	02:06F00	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+02:03C7A	02:06F64	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+02:03C9E	02:06F8E	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+02:03F0C	02:07206	changed	The menu bar gained the speed menu and the key-repeat menu.
+02:04122	02:07378	changed	Ticks the new menus.
+02:04360	-	new	Key help (Command-H): stops the sound, shows three pictures (resources 500 to 502) one after another, then puts the flight back.
+02:0461A	-	new	Waits for a key or the mouse button between the help pictures.
+02:04674	02:07502	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+02:04966	02:077F4	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+02:0499A	02:0782C	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+02:04A52	02:078E0	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+02:04B10	02:079BC	compiler	The same routine as in 2.1.0, compiled differently (paired by hand).
+02:04BCE	02:07A62	compiler	The same routine as in 2.1.0, compiled differently (paired by hand).
+03:00004	03:00004	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+03:00060	03:00060	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+03:000AE	03:000AE	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:000E4	03:000E4	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:00192	03:0018E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:001A0	03:0019C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:001E2	03:001DE	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:0023C	03:00238	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:00252	03:0024E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:00278	03:00274	compiler	The same routine as in 2.1.0, compiled differently (paired by hand).
+03:002DE	03:002DA	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:00316	03:00312	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:00376	03:00372	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:003B4	03:003B0	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:00402	03:003FE	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:0046E	03:00466	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+03:004FA	03:004F4	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:00556	03:00550	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:00574	03:0056E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:005D4	03:005CA	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:0063A	03:0062C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:006E0	03:006D6	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:0075A	03:00750	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:007A2	03:00798	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:007D4	03:007CA	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+03:00876	03:0086C	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+03:00A70	03:00A66	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:00AB8	03:00AAE	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+03:00C7C	03:00C72	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:00CF8	03:00CEE	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+03:00ED0	03:00EC6	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:00F28	03:00F1E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:00FD4	03:00FCA	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:01052	03:01048	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:010BA	03:010B0	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:01144	03:0113A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:01186	03:0117C	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+03:01272	03:01254	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:01360	03:0133E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:01398	03:01376	compiler	The same routine as in 2.1.0, compiled differently (paired by hand).
+03:013BC	03:0139A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:01404	03:013E2	compiler	The same routine as in 2.1.0, compiled differently (paired by hand).
+03:01438	03:01416	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:01474	03:01452	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:014B2	03:01490	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:014F0	03:014CE	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:0151C	03:014FA	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:0154C	03:0152A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:01578	03:01556	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:015A0	03:0157E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:015C6	03:015A4	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:015CE	03:015B2	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:01602	03:015E6	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:01644	03:01628	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+03:01688	03:0166E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:016E6	03:016CC	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:01712	08:016A0	compiler	First half of 2.1.0 8:016A0 (text conversion).
+03:01798	08:018A2	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+03:019A6	08:01AB2	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+03:01BFE	08:01D0C	compiler	Waits for a click or a key on an office page; one test more by the compiler, with nothing behind it.
+03:02148	08:021EE	changed	Waits for a click or a key on an office page; also looks after the sound channels meanwhile.
+03:025BC	-	new	Macintosh system or compiler library helper; no game rule.
+03:025CA	08:0267C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:02668	08:0271E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:026A0	03:016F8	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:026B8	-	new	Macintosh system or compiler library helper; no game rule.
+03:026C0	03:01724	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:026D2	03:01736	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:026F2	03:01756	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:02808	03:0186C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:02898	03:018FC	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:0290E	03:01972	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+03:031F4	-	new	Macintosh system or compiler library helper; no game rule.
+03:0322C	03:02276	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:03318	03:02362	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:03326	03:02370	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:034E6	03:02526	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:0368E	03:026D6	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+03:03886	03:028CE	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:03954	03:0299C	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+03:039F8	03:02A40	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:03A34	03:02A7C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:03A54	03:02A9C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:03A88	03:02AD0	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+03:03B94	03:02BD0	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+03:03C38	03:02C76	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:03C8A	03:02CC8	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:03CD0	03:02D0E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:03D62	03:02DA0	compiler	The same routine as in 2.1.0, compiled differently (paired by hand).
+03:03E28	03:02E56	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:03EA8	03:02ED6	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:03ECE	03:02EFC	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+03:03F94	03:02FC2	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:03FBA	03:02FE8	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:04044	03:03072	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:0406A	03:03098	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:04090	03:030BE	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:0411A	03:03148	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:04182	03:031B0	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:0426A	03:0329C	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+03:04546	03:0358A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:045D6	03:0361A	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+03:04698	-	new	The rewritten sound part (2.1.0 3:036E4-03C8A): five channels as before, one for the engine and four for effects.
+03:046E2	-	new	The rewritten sound part (2.1.0 3:036E4-03C8A): five channels as before, one for the engine and four for effects.
+03:04826	-	new	The rewritten sound part (2.1.0 3:036E4-03C8A): five channels as before, one for the engine and four for effects.
+03:049D2	-	new	The rewritten sound part (2.1.0 3:036E4-03C8A): five channels as before, one for the engine and four for effects.
+03:04B0A	-	new	The rewritten sound part (2.1.0 3:036E4-03C8A): five channels as before, one for the engine and four for effects.
+03:04B5C	03:03D16	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:04BF2	03:03DA8	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:04C0E	03:03DC4	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:04C26	03:03DDC	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:04C3E	03:03DF4	compiler	The same routine as in 2.1.0, compiled differently (paired by hand).
+03:04CD6	03:03E8A	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+03:04F24	03:040C4	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:0524A	03:043EA	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+03:05338	03:044D8	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:05496	03:0462A	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+03:05532	03:046C6	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:05588	03:0471C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:05608	03:0479C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:0569A	03:0482E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:056B8	03:0484C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:056CE	03:04862	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:05718	03:048AC	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:05768	03:048FC	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:0586A	03:049FE	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:058CC	03:04A60	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:05918	03:04AAC	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:05988	03:04B1C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:05A18	03:04BAC	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:05A3C	03:04BD0	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:05AAC	03:04C3C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:05B92	03:04D24	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:05CC4	03:04E3A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:05CD8	03:04E4E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:05D16	03:04E8C	compiler	The same routine as in 2.1.0, compiled differently (paired by hand).
+03:05D58	03:04ECE	compiler	The same routine as in 2.1.0, compiled differently (paired by hand).
+03:05D72	03:04EE8	compiler	The same routine as in 2.1.0, compiled differently (paired by hand).
+03:05DD4	03:04F4A	compiler	The same routine as in 2.1.0, compiled differently (paired by hand).
+03:05E0C	03:04F82	compiler	The same routine as in 2.1.0, compiled differently (paired by hand).
+03:05E38	03:04FAE	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:05E8C	03:05002	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:05EE0	03:05052	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+03:05F42	03:050B4	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:05F62	03:050DA	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:05F8C	03:05104	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:05FFE	03:05176	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:06062	03:051DA	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:060AA	03:05828	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:060B2	03:0522A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:06136	03:052AE	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:0619A	03:05312	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:061E8	03:05360	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:0622A	03:053A2	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:0629A	03:05412	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:063DA	03:05552	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:0642E	03:055A6	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:06466	03:055DE	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:0653C	03:056B4	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:065D4	03:0574C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:06650	03:057C8	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:0666E	03:057E6	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:0668E	03:05806	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+03:066B0	03:05222	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:00004	04:00004	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:00040	04:00040	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:000C0	04:000C0	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:001C6	04:001C6	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:001DC	04:001DC	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:00290	04:00290	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:002AA	04:002AA	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:002C4	04:002C4	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:002F2	04:002F2	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:00328	04:00328	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:00374	04:00374	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:003F4	04:003F4	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:00418	04:00418	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:0043A	04:0043A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:0044A	04:0044A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:00454	04:00454	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:00460	04:00460	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:0046C	04:0046C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:0050C	-	new	Macintosh system or compiler library helper; no game rule.
+04:0050E	04:0050E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:00518	04:00518	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:00520	04:00520	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:00528	04:00528	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:0058A	04:0058A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:0062E	04:0062E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:00670	04:00670	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:006BE	04:006BE	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:006E4	04:006E4	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:006F4	04:006F4	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:00760	04:00760	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:00796	04:00796	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:007D0	04:007D0	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:007FA	04:007FA	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:00820	04:00820	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:00860	04:00860	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:008C0	04:008C0	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:0093E	04:0093E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:00964	04:00964	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:00978	04:00978	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:009C8	04:009C8	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:009FC	04:009FC	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:00A74	04:00A74	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:00B1E	04:00B1E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:00C3E	04:00C3E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:00DB8	04:00DB8	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:00E14	04:00E14	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:00E32	04:00E32	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:00E7E	04:00E7E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:00F26	04:00F26	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:0105C	04:0105C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:010CE	04:010CE	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:0110E	04:0110E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:01146	04:01146	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:01250	04:01250	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:0125E	04:0125E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:0130C	04:0130C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:01390	04:01390	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:01414	04:01414	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:0144A	04:0144A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:0146E	04:0146E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:014DE	04:014DE	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:014F8	04:014F8	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:015B6	04:015B6	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:01614	04:01614	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:01682	04:01682	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:016AA	04:016AA	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:016F4	04:016F4	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:0173A	04:0173A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:01742	04:01742	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:01856	04:01856	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:018DE	04:018DE	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:018E2	04:018E2	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:019DC	04:019DC	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:019FE	04:019FE	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:01A3E	04:01A3E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:01AB8	04:01AB8	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:01AF0	04:01AF0	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:01B34	04:01B34	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:01BE6	04:01BE6	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:01C50	04:01C50	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:01CEA	04:01CEA	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:01EE2	04:01EE2	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:01F6A	04:01F6A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:01FAE	04:01FAE	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:02012	04:02012	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:02062	04:02062	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:021EE	04:021EE	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:0220A	04:0220A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:02226	04:02226	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:02242	04:02242	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:0225E	04:0225E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:0227A	04:0227A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:02296	04:02296	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:022B2	04:022B2	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:022CE	04:022CE	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:022EA	04:022EA	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:02306	04:02306	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:02322	04:02322	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:02348	04:02348	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:02370	04:02370	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:023A8	04:023A8	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:023F2	04:023F2	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:02434	04:02434	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:0245A	04:0245A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:024DE	04:024DE	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:024F8	04:024F8	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:0257A	04:0257A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:0269A	04:0269A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:026E2	04:026E2	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:02708	04:02708	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:02862	04:02862	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:02936	04:02936	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:0297A	04:0297A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:02AB4	04:02AB4	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:02B24	04:02B24	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:02B3C	04:02B3C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:02B58	04:02B58	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:02B80	04:02B80	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:02BB0	04:02BB0	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:02D02	04:02D02	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:02D70	04:02D70	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:02DCE	04:02DCE	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:02E02	04:02E02	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:02E36	04:02E36	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:02E5C	04:02E5C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:02E8C	04:02E8C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:02EA4	04:02EA4	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:02EB8	04:02EB8	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:02ED0	04:02ED0	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:02EE8	04:02EE8	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:02EFC	04:02EFC	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:02F14	04:02F14	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:02F3A	04:02F3A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:02FC0	04:02FC0	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:03014	04:03014	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:03072	04:03072	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:0309A	04:0309A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:030C2	04:030C2	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:030EA	04:030EA	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:03112	04:03112	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:0313A	04:0313A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:03162	04:03162	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:03188	04:03188	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:031D0	04:031D0	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:03200	04:03200	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:03228	04:03228	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:03250	04:03250	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:03278	04:03278	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:0330C	04:0330C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:03466	04:03466	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:034F6	04:034F6	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:035E2	04:035E2	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:035E8	04:035E8	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:036AC	04:036AC	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:036B0	04:036B0	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:037D4	04:037D4	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:037DE	04:037DE	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:0380E	04:0380E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:038CA	04:038CA	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:038D2	04:038D2	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:03932	04:03932	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:03996	04:03996	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:039C4	04:039C4	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:03B48	04:03B48	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:03B84	04:03B84	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:03BAE	04:03BAE	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:03C1C	04:03C1C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:03C8A	04:03C8A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:03D40	04:03D40	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:03D6C	04:03D6C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:03DDA	04:03DDA	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:03E2E	04:03E2E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:03EEE	04:03EEE	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:03F84	04:03F84	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:0401A	04:0401A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:0408A	04:0408A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:0425A	04:0425A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:042B4	04:042B4	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:0430C	04:0430C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:04336	04:04336	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:0438C	04:0438C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:043E8	04:043E8	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:04402	04:04402	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:04422	04:04422	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:0442A	04:0442A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:0444A	04:0444A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:04468	04:04468	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:04480	04:04480	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:04D50	04:04D50	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:04E7C	04:04E7C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:04E9E	04:04E9E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:04EB0	04:04EB0	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:0576C	04:0576C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:05814	04:05814	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:05834	04:05834	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:0584A	04:0584A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:0586E	04:0586E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:0592E	04:0592E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:05976	04:05976	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:059D4	04:059D4	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:059E6	04:059E6	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:05A20	04:05A20	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:05A48	04:05A48	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:05A6A	04:05A6A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:05A8C	04:05A8C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:05AC4	04:05AC4	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:05ACE	04:05ACE	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:05AE6	04:05AE6	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:05B22	04:05B22	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:05B3A	04:05B3A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:05B5E	04:05B5E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:05B76	04:05B76	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:05B90	04:05B90	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:05BAA	04:05BAA	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:05BBA	04:05BBA	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:05BD0	04:05BD0	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:05BEE	04:05BEE	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:05C06	04:05C06	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:05C20	04:05C20	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:05C3C	04:05C3C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:05C52	04:05C52	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:05C6E	04:05C6E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:05C8C	04:05C8C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:05CCA	04:05CCA	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:05CD8	04:05CD8	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:05CE0	04:05CE0	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:05D54	04:05D54	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:05D92	04:05D92	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:05DB0	04:05DB0	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:05DD2	04:05DD2	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:05DE8	04:05DE8	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:05DF2	04:05DF2	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:05E14	04:05E14	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:060A0	04:060A0	compiler	A branch table.
+04:06112	04:06112	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:06212	04:06212	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:062A0	04:062A0	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+04:062C4	04:062C4	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+05:00004	05:00004	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+05:00398	05:003A2	compiler	The same routine as in 2.1.0, compiled differently (paired by hand).
+05:0044A	05:00442	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+05:00C92	05:00CD4	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+05:0114C	05:01180	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+05:01328	05:0135A	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+05:014AE	05:01522	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+05:0163C	05:016E4	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+05:017B8	05:0187A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+05:0183C	05:01910	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+05:0191E	05:019F2	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+05:01C9C	05:01CD0	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+05:01CE4	05:01D16	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+05:01F1A	05:01F4C	compiler	The same routine as in 2.1.0, compiled differently (paired by hand).
+05:01F3E	05:01F6E	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+05:01FAE	05:01FDE	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+05:01FB0	05:01FE6	changed	Key repeat follows the new setting instead of a fixed time.
+05:02224	05:0226A	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+05:02356	05:02398	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+05:023B8	05:023FA	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+05:02554	05:02598	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+05:0255C	05:025A0	changed	Builds the menu bar: one more menu than 2.1.0.
+05:02602	05:0262E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+05:02630	05:0265C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+05:02654	05:02680	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+05:02E7E	05:02EA2	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+05:0319A	05:03156	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+05:03396	05:03330	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+05:034F0	05:03492	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+05:035DC	05:0357E	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+05:03698	05:0363A	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+05:03730	05:036D2	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+05:03844	05:037E8	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+05:0387A	05:0381E	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+05:042A4	05:04248	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+05:0451A	05:044C2	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+05:04732	05:046C4	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+05:04AE6	05:04A10	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+05:04C26	05:04B24	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+05:051CC	05:050CA	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+05:052CC	05:051CA	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+05:05308	05:05206	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+05:053B8	05:052BC	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+05:054DC	05:05400	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+05:055A2	05:054C6	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+05:05700	05:05624	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+05:0571E	05:05642	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+05:05760	05:05684	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+05:0576A	05:05694	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+05:057EC	05:0570A	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+05:05C18	05:05B34	compiler	The same routine as in 2.1.0, compiled differently (paired by hand).
+05:05C3C	05:05B56	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+05:05DDC	05:05CF6	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+05:05E4E	05:05D6E	changed	Shows a film page; also looks after the sound channels while it runs. No game rule.
+05:061D4	05:060FA	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+07:00004	07:00004	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+07:00170	07:00170	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+07:0017E	07:0017E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+07:00196	07:00196	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+07:00630	07:00638	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+07:0063A	07:00642	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+07:007FC	07:00808	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+07:00A00	07:00A22	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+07:00CCC	07:00CF6	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+07:00EEC	-	new	A branch table or a few words of data, not a routine.
+07:00F06	07:00F36	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+07:01364	07:013C0	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+07:01484	07:014E0	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+07:014E2	07:0153E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+07:01506	07:01562	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+07:01530	07:0158C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+07:01606	07:01662	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+07:01720	07:01780	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+07:01928	07:01988	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+07:01980	07:019E4	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+07:01B06	07:01B6A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+07:01B3A	07:01BA4	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+07:01B52	07:01BBC	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+07:01CDA	07:01D4E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+07:01DD8	07:01E34	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+07:0259A	07:025DA	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+07:026D8	07:02718	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+07:02914	07:02954	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+07:0292C	07:0296C	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+07:02CF0	07:02D30	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+07:02FEE	07:03034	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+07:0324C	07:032AA	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+07:033D6	07:03434	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+07:03496	07:034F2	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+07:036FA	07:0375C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+07:0381C	07:0387E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+07:03826	07:03888	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+07:03986	07:039E8	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+07:0399E	07:03A00	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+07:03C7A	07:03CDC	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+07:03E8E	07:03EF4	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+07:03E98	07:03EFE	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+07:04618	07:0468E	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+07:04CBA	-	new	A branch table or a few words of data, not a routine.
+07:04CEC	07:04E00	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+07:04E24	07:04F38	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+07:04E3C	07:04F50	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+07:04F74	07:05088	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+08:00004	02:00004	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+08:006BA	02:006BA	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+08:006C4	02:006C4	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+08:00CD6	02:00CE2	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+08:00E14	02:00E20	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+08:00E9A	02:00EC4	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+08:010A4	02:010CE	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+08:012F6	02:01332	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+08:01432	02:0146E	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+08:0163A	02:01676	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+08:01692	02:016D2	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+08:0178C	02:017CC	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+08:01976	02:019BC	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+08:01B92	02:01BD8	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+08:01C06	02:01C4C	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+08:01EAC	-	new	Films: MicroProse replaced the player with a newer one; same films, no game rule.
+08:01EBE	02:01F14	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+08:02028	02:02084	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+08:02170	02:021CC	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+08:0269C	02:026EA	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+08:027CE	02:02820	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+08:028B2	02:02904	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+08:029AA	02:02A0C	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+08:02AE6	02:02B48	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+08:02E4C	08:00004	changed	Films: MicroProse replaced the player with a newer one; same films, no game rule.
+08:02F5C	08:00108	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+08:02F92	08:00144	changed	Films: MicroProse replaced the player with a newer one; same films, no game rule.
+08:031DA	-	new	Films: MicroProse replaced the player with a newer one; same films, no game rule.
+08:03342	-	new	Films: MicroProse replaced the player with a newer one; same films, no game rule.
+08:0335C	-	new	Films: MicroProse replaced the player with a newer one; same films, no game rule.
+08:0368C	-	new	Films: MicroProse replaced the player with a newer one; same films, no game rule.
+08:03822	08:0084C	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+08:038AE	08:008DA	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+08:03A04	08:00A4E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+08:03A0C	08:00A46	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+08:03A14	08:00A3E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+08:03A1C	08:00A36	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+08:03A24	08:01026	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+08:03B26	-	new	Films: MicroProse replaced the player with a newer one; same films, no game rule.
+08:03C2A	-	new	Films: MicroProse replaced the player with a newer one; same films, no game rule.
+08:03E28	08:0049E	changed	Films: MicroProse replaced the player with a newer one; same films, no game rule.
+08:03FD8	-	new	Films: MicroProse replaced the player with a newer one; same films, no game rule.
+08:040E0	08:00AFA	changed	Films: MicroProse replaced the player with a newer one; same films, no game rule.
+08:04296	08:00D06	changed	Films: MicroProse replaced the player with a newer one; same films, no game rule.
+08:04328	08:00D78	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+08:04348	08:00D9A	changed	Films: MicroProse replaced the player with a newer one; same films, no game rule.
+08:043AC	08:00E34	changed	Films: MicroProse replaced the player with a newer one; same films, no game rule.
+08:0445A	08:00F50	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+08:04486	08:00F80	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+08:044A6	08:00FA0	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+08:044D6	08:00FD0	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+08:044F6	08:01126	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+08:04512	08:01142	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+08:0452C	08:0115C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+08:04554	08:01184	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+08:04696	08:012C6	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+08:048C6	08:014F6	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+08:048E6	08:01516	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+08:04928	08:01558	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+08:0494A	08:0157A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+08:0496C	08:0159C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+08:04A2A	08:0165A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+08:04A70	08:016A0	compiler	Second half of 2.1.0 8:016A0 (text conversion); the first half is now 3:01712.
+09:00004	09:00004	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:000D2	09:000D2	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:000F6	09:000F6	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:00124	09:00124	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:001EE	09:001EE	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:0020C	09:0020C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:00210	09:00210	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:00254	09:00254	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:00272	09:00272	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:0030A	09:0030A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:003EA	09:003EA	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:004B4	09:004B4	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:00502	09:00502	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:00564	09:00564	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:005B6	09:005B6	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:00626	09:0062C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:006F0	09:006F6	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:007BA	09:007C0	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:00884	09:0088A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:008D6	09:008DC	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:00972	09:00978	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:00A62	09:00A68	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:00ABC	09:00AC2	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:00BEE	09:00BF4	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:00C94	09:00C9A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:00CD0	09:00CD6	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:00D20	09:00D26	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:00D34	09:00D3A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:00D96	09:00D9C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:00E16	09:00E1C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:00F08	09:00F0E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:00FEA	09:00FF0	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:0101A	09:01020	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:0113A	09:01140	changed	The stack mistake of D10 is corrected (011C4-011CA).
+09:01232	09:01238	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:013A4	09:013AA	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:01418	09:0141E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:01450	09:01456	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:01480	09:01486	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:015F6	09:015FC	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:01658	09:0165E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:0167E	09:01684	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:016BE	09:016C4	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:01798	09:0179E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:01846	09:0184C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:018BC	09:018C2	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:019BC	09:019C2	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:019C8	09:019CE	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:01A4A	09:01A50	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:01AA2	09:01AA8	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:01C42	09:01C48	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:01CE2	09:01CE8	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:01E30	09:01E36	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:01E5A	09:01E60	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:01EDE	09:01EE4	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:01EF8	09:01EFE	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+09:020F2	09:02132	compiler	Reads the DOS model files; the same steps, compiled differently.
+09:0253C	09:0260C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:0261E	09:026EA	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:02630	09:026FC	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:02704	09:027D0	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+09:0293A	09:02A00	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:02966	09:02A2C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:0298A	09:02A50	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:029A6	09:02A6C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:029F4	09:02ABA	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:02A42	09:02B08	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:02A66	09:02B2C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:02AFA	09:02BC0	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:02BE6	09:02CAC	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:02DCC	09:02E92	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:02DE6	09:02EAC	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:02FE8	09:030AE	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+09:0329C	09:0334E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:032C8	09:0337A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:0348C	09:0353E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:034BE	09:03570	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:034CA	09:0357C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+09:034E0	09:03592	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+10:00004	10:00004	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+10:0006C	10:0006C	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+10:0088E	10:009B4	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+10:025D4	10:02974	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+10:026A6	10:02A48	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+10:026F2	10:02A9A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+10:02830	10:02C00	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+10:0290C	10:02CE4	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+10:02A34	10:02E18	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+10:02B14	10:02EF8	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+10:02CEE	10:030D4	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+10:02D80	10:03166	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+10:02F30	10:0331C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+10:02F8C	10:0337A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+10:02FE2	10:033D2	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+10:03050	10:03440	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+10:03104	10:034FE	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+10:03134	10:03530	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+10:03160	10:0355C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+10:031B2	10:035AE	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+10:031E6	10:035E6	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+10:03290	10:0369A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+10:032DA	10:036E4	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+10:03318	10:03722	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+10:03392	10:0379E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:00004	11:00004	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+11:0026A	11:00276	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:0030C	11:00322	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:0052E	11:0054A	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+11:00596	11:005BE	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:00762	11:0078A	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+11:0082A	11:0087C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:009B8	11:00A20	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+11:00F58	11:00F68	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:0106E	11:0107E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:011CC	11:011DC	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:012D2	11:012E2	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:01378	11:01388	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:01396	11:013AC	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:013DE	11:013F4	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:015BA	11:015D0	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:01648	11:0165E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:01690	11:016A6	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:01718	11:0172E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:017A6	11:017C2	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:018D2	11:018F2	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:01974	11:01994	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+11:02338	11:023E2	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:0236C	11:02416	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:023A8	11:02458	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+11:024B6	11:02594	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+11:02590	11:02694	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:025EE	11:026F2	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:02632	11:0273E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:02704	11:02810	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:0275E	11:0286C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:0277E	11:0288C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:028BA	11:029D6	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+11:029D0	11:02AEA	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+11:02E56	11:02F7A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:0305A	11:03178	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:0323C	11:0335A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:03284	11:033A8	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:032BE	11:033E2	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:033E0	11:03504	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+11:034FC	-	new	A branch table or a few words of data, not a routine.
+11:0350A	11:03630	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+11:038D4	11:03A02	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:0391C	11:03A4E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:03A04	11:03B36	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+11:047BA	11:0494C	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:0485E	11:049F0	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:0497A	11:04B0A	changed	The read-out page can now be opened (Command-1) and also shows the speed, key repeat, sensitivity and detail settings.
+11:04D4A	11:04D46	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:04DA4	11:04DA0	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:04DEE	11:04DF0	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+11:04FCC	11:04FF8	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:05022	11:05054	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:05076	11:050AE	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:050A4	11:050DC	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:050D0	11:05108	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:051A4	11:051E6	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:05204	11:0524E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:0526A	11:052BA	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:05310	11:05364	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:0537E	11:053D2	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:053B6	11:0540A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:053EE	11:05442	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:053FE	11:05452	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:05422	11:05476	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:054C6	11:0551A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:05512	11:05566	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:05550	11:055A4	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+11:05B4A	11:05BBA	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+11:05C4A	11:05CDA	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:05CA2	11:05D32	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:05CE8	11:05D78	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:05D2E	11:05DBE	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:0614A	11:061DA	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+11:06192	11:06222	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:00004	12:00004	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:0002C	12:00030	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:00156	12:00158	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+12:00314	12:002F0	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+12:00414	12:003F0	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:0043A	12:00416	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:0046C	12:00442	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:004FA	12:004B6	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:00584	12:00540	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:00638	12:005F4	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+12:00BDE	12:00C42	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:00CE8	12:00D54	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+12:01060	12:010D8	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+12:010E8	12:01178	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:01196	12:01226	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+12:0122A	12:012BA	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+12:012DE	12:0136E	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+12:01332	12:013C2	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+12:0143A	12:014D2	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:01464	12:014FE	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:0148E	12:0152A	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+12:01A26	-	new	A branch table or a few words of data, not a routine.
+12:01A3A	12:01AFC	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+12:01C38	12:01D04	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+12:01ED4	12:01FA8	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:01F88	12:02060	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+12:01FF0	12:020F2	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+12:0220C	12:0233E	changed	Keypad 0 scales the joystick too, except at Realistic, where it scales the keyboard only. The window-size change is handled here now. The flight formulas are the same.
+12:036B6	12:03720	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+12:03996	12:039AE	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:03D46	12:03D64	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:03D76	12:03D96	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:03DD6	12:03E06	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+12:03E4E	12:03E82	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:03E66	12:03E9A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:03EB2	12:03EE6	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+12:0490C	12:04A0A	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+12:049A0	12:04A9E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:04AE2	12:04BE0	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:04B08	12:04C06	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:04C28	12:04D26	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:04C32	12:04D36	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:04C3A	12:04D44	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:04C86	12:04D96	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+12:04DCC	12:04EDC	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:04E22	12:04F32	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:04E7A	12:04F8A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:052D2	12:053EE	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:052FC	12:0541E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:05398	12:054BA	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+12:05546	12:0566E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:05782	12:058AA	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+12:05C8E	12:05DB0	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:05E20	12:05F40	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+12:06402	12:0640E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:06450	12:0645A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:064B2	12:064BA	compiler	The same routine as in 2.1.0, compiled differently (paired by hand).
+12:064C2	12:064D0	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:0656C	12:06574	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+12:065A6	12:065AE	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+12:06642	12:0664A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:06704	12:0670C	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+12:067D2	12:06806	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:0681E	12:06852	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:06840	12:0687A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:0690E	12:0694E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:0691C	12:06962	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:06924	12:0696A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:0692C	12:06972	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+12:06A32	12:06A78	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:06B60	12:06BA6	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:06BCC	12:06C12	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:06C42	12:06C88	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:06C8E	12:06CD4	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:06CC4	12:06D0A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:06CF0	12:06D36	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:06D4A	12:06D90	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:06E8A	12:06EDC	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:06EA8	12:06EFA	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:06EC2	12:06F14	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+12:06EEA	12:06F46	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:06F08	12:06F64	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:06F1A	12:06F7A	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:06F30	12:06F90	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:06F62	12:06FC2	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+12:07084	12:070EE	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+12:070CC	12:07146	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+12:07168	12:071DE	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+12:07250	12:072EA	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:072C8	12:07362	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:072EE	12:07388	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+12:07312	12:073AC	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+13:00004	13:00004	changed	Four new Command keys: H key help, 1 read-out page, 2 key repeat, 3 speed. Keypad 0 also remembers its setting while the speed is not Realistic. Window size (S) moved to 12:0220C. Every other key as in 2.1.0.
+13:01274	13:01146	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+13:012EC	13:011BE	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+13:01360	13:01238	changed	The frame rate is limited to 60 only at the Realistic speed; the wait above 60 is gone (it could never happen).
+13:013CA	13:012CC	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+13:01438	13:0133A	changed	Leaving fast time changes the rate only at the Realistic speed.
+13:0145E	13:0135E	compiler	The same routine as in 2.1.0, compiled differently (paired by hand).
+13:01494	13:01396	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+13:014B8	13:013C0	changed	The flight loop also looks after the sound channels once a picture (3:049D2), instead of only stopping the engine sound.
+13:0151E	13:01436	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+13:0160E	13:01526	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+13:01778	13:01694	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+13:01820	13:01742	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+13:024EA	13:02A24	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+13:0292E	13:02F04	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+13:02AF0	13:03152	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+13:02E6C	13:03534	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+13:03266	13:039F4	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+13:033D0	13:03B76	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+13:033EE	13:03B98	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+13:03494	13:03C54	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+13:03614	13:03E2E	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+13:041EA	13:04D66	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+13:042AC	13:04E3E	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+13:043E8	13:04FBA	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+13:04618	13:05224	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+13:046DC	13:052EC	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+13:0472A	13:05340	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+13:04ABE	13:05760	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+13:04AEC	13:0578E	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+13:04B52	13:057FA	changed	The frame rate is measured only at the Realistic speed. Otherwise the same rules, landing and crash tests included.
+13:05964	13:06722	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+13:05A64	13:06828	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+13:05AA6	13:06870	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+13:05C1C	13:06A06	compiler	Same clocks; one address is reached another way.
+13:05C70	13:06A86	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+13:05E12	13:06C82	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+13:05EB6	13:06D46	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+13:05EDE	13:06D74	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+13:05F84	13:06E20	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+13:05FD2	13:06E76	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+13:06056	13:06EFA	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+13:060EE	13:06FC4	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+13:061B2	13:07098	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+13:06242	13:0713C	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+13:062D4	13:071DE	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+13:063CC	13:072FC	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+13:063F6	13:07326	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+13:06508	-	new	Macintosh system or compiler library helper; no game rule.
+13:06522	-	new	A branch table or a few words of data, not a routine.
+13:06530	13:07468	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+13:065D2	13:07510	compiler	Same number of tests; text positions, screen-buffer addresses or the way an address is worked out differ (compared by program).
+13:06694	13:075E6	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+13:0671A	13:07672	same	Same calls, tests, numbers and variables as 2.1.0 (compared by program).
+-	02:01F02	gone	A branch table or a few words of data.
+-	02:036BE	gone	An empty or uncalled routine.
+-	02:07362	gone	A branch table or a few words of data.
+-	03:01716	gone	An empty or uncalled routine.
+-	03:0223E	gone	A branch table or a few words of data.
+-	03:036E4	gone	The old sound part; see 3:046E2 to 3:04B0A.
+-	03:037C4	gone	The old sound part; see 3:046E2 to 3:04B0A.
+-	03:039A8	gone	The old sound part; see 3:046E2 to 3:04B0A.
+-	03:03C6E	gone	The old sound part; see 3:046E2 to 3:04B0A.
+-	03:03C8A	gone	The old sound part; see 3:046E2 to 3:04B0A.
+-	03:03D06	gone	An empty or uncalled routine.
+-	03:03D0E	gone	An empty or uncalled routine.
+-	07:04DCE	gone	A branch table or a few words of data.
+-	08:0035E	gone	The old film player.
+-	08:003A4	gone	The old film player.
+-	08:00484	gone	The old film player.
+-	08:00638	gone	The old film player.
+-	08:00652	gone	The old film player.
+-	08:006CC	gone	The old film player.
+-	08:0076E	gone	The old film player.
+-	08:00A56	gone	The old film player.
+-	08:00A9E	gone	The old film player.
+-	08:00C20	gone	The old film player.
+-	08:00CC0	gone	The old film player.
+-	08:00FF0	gone	The old film player.
+-	08:0266E	gone	A branch table or a few words of data.
+-	10:02972	gone	A branch table or a few words of data.
+-	11:03628	gone	A branch table or a few words of data.
+-	12:01AE2	gone	A branch table or a few words of data.
+-	13:0743A	gone	Joined into its caller.
+-	13:07454	gone	Joined into its caller.
