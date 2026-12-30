@@ -24,7 +24,7 @@ Test build of 30 Dec in `ONTests`. Tests: `tmp/r142/live.py [CASE]` (R142), `tmp
 - Release scripts: `tmp/release1229/` (`round.sh A`, `roundc.sh`; [launchers](docs/setup-release-review.md)).
 - Owner list: `D:/F117A-Scratch-Files/F-117A fixes explained.md` (`tmp/fixdoc/mk.py`).
 - Mission robots in `tmp/diff/`: `fly.py` (whole mission), `troops.py` (SA-14), `strip.py` (secret airstrip). Robot taps: 70 ms or more.
-Next free: D201, R152, M46. D200 (due west read as east) is open: ask the owner. `F117_POKE` takes one clock; find the data segment of the flight first (`d192.py`). Tools: `tmp/r131/`: `ring.sh NAME EL DIST CHUTE,GEAR,BAY` (the jet from all sides), `mshot.sh` (a picture from any place), `audit.py`, `sev.py`, `order.py` (the model search). `mshot.sh` replays with fixes off unless `FIXARGS` says otherwise.
+Next free: D203, R164, M46. D200 (due west read as east) is open: ask the owner. `F117_POKE` takes one clock; find the data segment of the flight first (`d192.py`). Tools: `tmp/r131/`: `ring.sh NAME EL DIST CHUTE,GEAR,BAY` (the jet from all sides), `mshot.sh` (a picture from any place), `audit.py`, `sev.py`, `order.py` (the model search). `mshot.sh` replays with fixes off unless `FIXARGS` says otherwise.
 A log without a fix list means none. Before/after in replays: `--fix none` replays with the log's own fixes, `--replay-fixes cli` with all. Left alone: questions 7, 12, D171, D179, weapon ratings, Mainstay range. Fix plan: `docs/fix-plan.md`.
 Sound page: https://claude.ai/artifact/2ZSHxzfWZtAuooCU7LwH4o
 Each fix group: regenerate, build, staged checks, gate, docs, push, CI, ONTests. Traps: one hook per address; a fix inside a matched routine needs `fix_inside` (`tests/test_fix_guards.py`);

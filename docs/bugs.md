@@ -172,6 +172,8 @@ in the entry. Smaller findings that never got a number are in the plan's [Left a
 | [D198](#d198-four-theatres-are-paid-with-numbers-from-another-table) | Confirmed | END | The Middle East, Desert Storm, Cuba and Korea have no reward number of their own: their scores are multiplied by numbers for the mission type, so Korea pays less than the Persian Gulf. Vietnam pays no more than easy Libya | `--fix D198` |
 | [D199](#d199-a-wreck-has-white-walls-in-the-macintosh-graphics) | Confirmed: Mac only | Macintosh | With Macintosh graphics the standing walls of a destroyed building in Central Europe are bright white; the DOS game draws them black | `--fix D199` |
 | [D200](#d200-due-west-is-read-as-due-east) | Confirmed in play | VGAME | Turning through exactly due west, the jet sometimes shows and flies due east for one step, and now and then it stays turned round | open: the owner decides |
+| [D201](#d201-key-west-is-missing-from-the-moving-map) | Confirmed | VGAME | On the moving map the land of Key West has the colour of the sea; only its two grey towns and the shallow water round it show | open: the owner decides |
+| [D202](#d202-a-mig-29-hunting-you-rolls-over-and-over) | Confirmed (staged) | VGAME | A MiG-29 that searches for you where you were last seen, or at a decoy, rolls over and over, always to the right | open: the owner decides |
 | [SA-14](#sa-14-infantry-missiles-never-fire) | Confirmed (staged) | VGAME | Enemy troops never fire their SA-14 missiles at you: nothing calls the finished routine | `--fix SA14` |
 | [Q7](#q7-zoomed-view-distance-uses-the-view-limit) | Confirmed (staged) | VGAME | Zoomed views use the frustum limit instead of object distance for detail and far clipping | `--fix Q7` |
 | [Q11](#q11-retired-far-model-positions-wrap-into-the-nearby-scene) | Retired (1 Nov 2026) | VGAME | Model range checks keep the low word of 32-bit offsets. Our fix used a wrong constant and hid every other aircraft and missile. Only the parachute shows the fault, and D162 will repair that | left alone |
@@ -1715,6 +1717,33 @@ still unchecked. The second compares every one with the [Mac code](gameplay-audi
   a full circle within a quarter of a second. The outside views were not looked at in these modes.
 - **The Macintosh** asks for the zero first (`12:039AE`-`03BF0`) and also refuses such jumps ([M22](mac-audit.md#rules-that-differ)), so MicroProse corrected it there.
 - **Fix.** None yet; the owner decides.
+
+### D201. Key West is missing from the moving map
+
+- **What happens.** Flying home to Key West (Cuba), the moving map shows a bright blue ring of shallow water, two grey town blocks and the base's red mark, but no land:
+  inside the ring the map has the colour of the open sea. Out of the window the island is there, dark green with its lights.
+- **Evidence.** Seen in a player's video (30 December 2026) and drawn again by the original code with the jet moved there, at map zooms 2 to 4. Cuba and Florida are green in the same pictures.
+- **Why.** Models name their colours by a number that a table turns into what is painted. The view has three such tables (`DS:7F90`, `8190`, `8390`), the map its own (`DS:7D90`).
+  Land is number 32h: "leave the ground as it is" in the view, colour 4 (green) on the map. The island (Cuba's model 0) uses number 22h, which in the view turns the sea back into ground
+  (`FE7F`), but which the map's table paints in colour 2 (`FF02`), the very colour of the sea, 31h.
+- **How often.** Once: of the large scenery (levels 3 and 4) of all nine theatres only this model uses 22h.
+- **A fix** would be one word: `[7DD4]` = `FF04`.
+
+### D202. A MiG-29 hunting you rolls over and over
+
+- **What happens.** A MiG-29 keeps rolling to the right, one turn in about 13 seconds, for minutes on end, with nobody near it.
+- **Evidence.** Seen by the owner in a player's video (30 December 2026): a MiG-29 44 km behind the jet, not shot at, climbing steeply and rolling. The original routine
+  `5852`, run alone from a captured flight (no player near, 6 minutes a run), with the enemy alarmed and aircraft within 24 km of the place where the player was last seen: MiG-29s
+  made up to 12 turns at 15 steps a second and up to 18 at 10 steps, all to the right. MiG-23 and F-14 records made up to 3 and 9, the MiG-25 fewer than 2. On patrol, with no
+  alarm, 36 MiG-29s over 10 minutes made none.
+- **Where they hunt.** An alarmed aircraft flies to the place where you were last seen (`[B2CC]`, `[B786]`) or, while a decoy is out (`[39E0]`), to the decoy (`63B4`-`63E7`). Within 400h map units
+  (16 km) of it it starts its dogfight manoeuvres (`5C06`), whether or not you are there.
+- **Why it rolls.** Beyond 90 degrees of bank it is told to level out (`5D1A`-`5D33`), and the change is held to the type's limit by `C67A`. That routine
+  takes a value of -90 degrees or less for one that has wrapped round and answers with the upper limit (`C68F`-`C692`), so an aircraft banked past 90 degrees to the right is
+  turned further right, through upside down, instead of back. To the left it works. It needs a bank past 90 degrees: the MiG-29's limit is 112, among the highest; the others get there only by pulling over the top.
+- **Seen step by step.** Bank 45E6h, wanted 0, change asked -45E6h, change given +500h, and so on to 7FFFh and round.
+- **The same helper** gives the fuel bar its wrong full reading ([D143](#d143-the-fuel-bar-is-full-when-fuel-is-nearly-gone)).
+- **A fix** would hold this one change with an ordinary limit. It would make MiG-29s fly a little better in a dogfight.
 
 ### SA-14. Infantry missiles never fire
 
