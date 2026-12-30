@@ -17,7 +17,7 @@ $ProgressPreference = 'SilentlyContinue'
 . (Join-Path $PSScriptRoot 'setup-paths.ps1')
 $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $destination = (Assert-F117OutputPath -Path $Work -GameDirectory $Data)
-if ($destination -eq $repo -or $destination.StartsWith($repo + '\', [StringComparison]::OrdinalIgnoreCase)) {
+if (Test-F117InSource $destination) {
     throw 'Choose a work folder outside the source folder.'
 }
 if (Test-Path -LiteralPath $destination) { throw 'Choose a new, unused work folder for a clean build.' }

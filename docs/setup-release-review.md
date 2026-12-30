@@ -80,6 +80,9 @@ Launcher installs (27 December): Quiver Launcher runs `prepare.cmd` from `recomp
 the step's `options`, so it never passes `-AcceptLicences`, and setup used to stop there. Setup now shows the same
 terms in a Yes/No window (No is the default button; half an hour without an answer stops). RecompLauncher still
 passes the player's agreement and sees no window.
+It builds in the temporary folder that RecompLauncher makes in the game's folder and empties after every run
+(`.recomplauncher-tmp`), the one place inside the package where build files may go; when that path is too long for
+the build, and for every other launcher, in `%LOCALAPPDATA%\OpenNighthawk\launcher-work`.
 
 Decomp Buddy (27 December) unpacks the ZIP and leaves `setup.cmd` to the player. Its Play button starts only an
 `.exe` or `.bat` from that folder, and it cannot start a `.bat` when the folder's name has a space, which its

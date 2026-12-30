@@ -20,10 +20,10 @@ $ProgressPreference = 'SilentlyContinue'     # Windows PowerShell's download pro
 . (Join-Path $PSScriptRoot 'setup-mac.ps1')
 . (Join-Path $PSScriptRoot 'setup-library.ps1')
 if (-not $Work) { $Work = Join-Path $env:LOCALAPPDATA 'OpenNighthawk/setup-work' }
+$global:F117LauncherInstall = [bool]$LauncherInstall
 $Work = Assert-F117OutputPath -Path $Work -GameDirectory $Data
 if ($ShortcutPath) { $ShortcutPath = Assert-F117OutputPath -Path $ShortcutPath -GameDirectory $Data }
 if ($InstallDir) { $InstallDir = Assert-F117OutputPath -Path $InstallDir -GameDirectory $Data -LauncherInstall:$LauncherInstall }
-$global:F117LauncherInstall = [bool]$LauncherInstall
 if ($Library) { $Library = Assert-F117OutputPath -Path $Library -GameDirectory $Data -LauncherInstall:$LauncherInstall }
 
 Confirm-F117Licences -Compiler $Compiler -Accept:$AcceptLicences
