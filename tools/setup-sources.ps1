@@ -8,8 +8,7 @@ function Initialize-F117SourceDependencies {
     )
     $ErrorActionPreference = 'Stop'
     $root = (Assert-F117OutputPath -Path $Destination)
-    $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..')).TrimEnd('\')
-    if ($root -eq $repo -or $root.StartsWith($repo + '\',[StringComparison]::OrdinalIgnoreCase)) {
+    if (Test-F117InSource $root) {
         throw 'Dependency sources must be outside the repository.'
     }
     if (Test-Path -LiteralPath $root) { throw 'Choose a new dependency-source folder.' }

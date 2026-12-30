@@ -71,6 +71,7 @@
         "os": [
           "windows"
         ],
+        "required": true,
         "license": {
           "name": "OpenNighthawk build-tool licences",
           "url": "https://github.com/TideGear/OpenNighthawk/blob/master/docs/provenance.md"

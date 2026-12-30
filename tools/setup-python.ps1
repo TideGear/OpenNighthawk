@@ -8,8 +8,7 @@ function Initialize-F117Python {
     )
     $ErrorActionPreference = 'Stop'
     $destinationPath = (Assert-F117OutputPath -Path $Destination)
-    $repoPath = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..')).TrimEnd('\')
-    if ($destinationPath -eq $repoPath -or $destinationPath.StartsWith($repoPath + '\',[StringComparison]::OrdinalIgnoreCase)) {
+    if (Test-F117InSource $destinationPath) {
         throw 'Python runtime must be outside the source folder.'
     }
     if (Test-Path -LiteralPath $destinationPath) { throw 'Choose a new Python runtime folder.' }
