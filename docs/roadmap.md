@@ -984,7 +984,7 @@ this project did not build. Not scored by `tools/progress.py` (owner, 15 Oct 202
       needed) and [the cockpit, instruments and head-up display](mac-graphics.md) (off by default, drawn by the player's own
       Macintosh copy) in all three presentations. The owner wants the flight only: the briefing, the hangar and the other screens
       stay DOS (29 Dec). The game's logic stays DOS's in every mode. Merged 30 Dec, not released yet. Not scored.
-- [ ] **The Macintosh program compared with DOS, routine by routine** (owner, 29 Dec 2026, R151): [the audit](mac-audit.md), 457 of 898
+- [ ] **The Macintosh program compared with DOS, routine by routine** (owner, 29 Dec 2026, R151): [the audit](mac-audit.md), all 898
       routines done, 28 differences listed. The owner then picks which, if any, become options. Not scored.
 - [ ] **Planned: realistic lighting, after the PixelWings mod** (owner, 9 Nov 2026; promoted from "Maybe" to the Phase 3 to-do list by the owner, 10 Nov 2026; not started, not scored yet).
       The community mod "F-117A - Cockpit & Palette Mod 1.1" by PixelWings

@@ -1,8 +1,10 @@
 # The Macintosh game compared with the DOS game
 
 A reading of every routine in the Macintosh 2.1.0 program next to its DOS counterpart, asked for by the owner on 29 December 2026.
-**Unfinished: 457 of 898 routines are compared** (state of 30 December 2026, 00:07). One row per routine: [mac-read.tsv](mac-read.tsv);
-rows marked `to do` are not compared yet. The goal text said 865 routines; the program has 898.
+**All 898 routines are read and recorded** (state of 30 December 2026), one row each in [mac-read.tsv](mac-read.tsv). The goal text said 865 routines; the program has 898.
+**Still unfinished:** the assembly checks, the data tables and the 2.3.2 update (see "Still to do").
+
+Corrected on 30 December: M1 and M21 were listed as Macintosh features that DOS lacks. DOS has both in another form, so they moved to "Rules that differ".
 
 Nothing found here is built. The owner decides what, if anything, becomes an option.
 
@@ -27,9 +29,7 @@ How sure:
 | No. | What the player notices | Macintosh | DOS | How sure | Reached |
 |---|---|---|---|---|---|
 | M17 | The screen fades to black at 8 G and comes back below it. Built for *Macintosh graphics* (R144) | `12:02D50`-`02DEE` | `25CA`, nothing there | Proven | Yes |
-| M1 | F1 pressed again takes the cockpit away for a full view, and brings it back | `13:00712`, `12:04D44` | `CBDE` only selects the view | Read | Yes |
-| M16 | In the chase view, holding `[` or `]` turns the camera around the jet | `12:0233E`, `12:03EE6` | `2F9D` has no such term | Read | Yes |
-| M21 | Key V switches to a wider head-up display with a frame (356 instead of 222 points); it also widens the lock circle | `11:03A4E`, `11:00322` | None found; DOS key C (`294B`) still to be compared | Read | Yes |
+| M16 | In Slot View (Shift+F1), holding `[` or `]` swings the camera around the jet. On DOS those two keys zoom the tracking camera instead; both games zoom the outside views with Z and X | `12:02474`-`024BC`, `12:03EE6` | `2F9D`, view `87h`: heading only, no such term; `8575`, `85B3` zoom | Keys proven; the camera's turn read | Yes |
 | M19 | Contacts and hits scroll along the bottom of the head-up display, up to five waiting, apart from the main messages; outside views show them on a second line | `11:0551A`, `11:005BE` | One place for all messages | Read | Yes |
 | M7 | Up to 60 steps a second | `13:01238` | 15 | Read | Yes |
 | M27 | Six short films: opening (two), start, landing, retirement after 99 missions, and one more; office pages with sounds | `8:00144`, `5:05D6E`, `7:02718`, `7:03A00` | Still pictures and small animations | Read | Yes |
@@ -42,11 +42,15 @@ How sure:
 | M20 | An opening wipe with a sound at the first picture; short fades when the view changes | `12:04D96`, `12:04F32` | Direct cut | Read | Yes |
 | M3 | Command-N in training steps through four states from day to night | `13:00004` | Alt+N only on and off | Read | Yes |
 | M28 | A pilot file of the DOS size (802 bytes) is accepted and its numbers turned round | `5:052BC` | | Read; not tried with a real file | Only with such a file |
+| M29 | On the arming page, clicking the weapon that is already in a bay empties the bay | `5:00F82`-`01002` | START `0963` loads it again | Proven | Yes |
+| M31 | Pausing brings up a menu bar: small or large window, keyboard, ThrustMaster, Gravis MouseStick or mouse, four detail levels, sound level, engine sound. DOS offers detail and sound by key and the stick before the flight; it has no window size | `2:06F8E`, `2:07206`, `MENU` 129-133 | No menu in flight | Read | Yes |
+| M32 | Up to four sound effects play at once, beside the engine's loop | `3:037C4`, `3:039A8` | Not compared yet: how many the DOS sound drivers mix | Read | Yes |
 
 ## What DOS has and the Macintosh lacks
 
 | No. | What the player notices | DOS | Macintosh | How sure |
 |---|---|---|---|---|
+| M30 | The wide-angle view, key C: about 120 degrees instead of 60 (`[294B]`). The Macintosh still has the drawing code, but its only writes to that switch clear it or put the old value back | `1EB0` (key `2E63h`) | cleared at `13:05888`; `12:04724`-`04798`, `11:01E36`-`023D2` | Proven for direct writes; a write through a pointer is not ruled out |
 | M4 | Alt+W, Alt+H, Alt+C (cockpit height), and Home and End on the waypoint page (mission clock 60 seconds back or on). The Macintosh still has the code for Home and End, but its key numbers never reach it | `34A`, `466E` and the key arms | `13:00EA6` | Read |
 | M6 | The engine's sound follows the airspeed. On the Macintosh it is one loop that stops with the engine, at sound level 0, or after an ejection | `D41F` | `13:011BE` | Read |
 | M8 | The infra-red warning lamp flashes; on the Macintosh it stays lit | `683E` | `13:03E2E` | Read |
@@ -63,20 +67,19 @@ How sure:
 | M10 | The hit flash (whole screen red for half a second) and its sound also come with the training switch on | `13:052EC`-`052FA`, `12:064D0` | `761A`, only when the jet can be hurt | Proven |
 | M11 | Flying into a hill also counts in outside views. DOS ignores it there (our fix D125) | `13:057FA` | `42E5` | Not proven: assembly still to be checked |
 | M15 | The slow dusk colour change leaves out one of DOS's four colour groups | `13:07468` | `4E5F` | Read |
+| M1 | The full front view without the head-up display: F1 pressed again, or `/` with Shift. DOS has the same view on Shift+`/` only, and F1 only goes back to the cockpit | `13:00712`, `12:04D44` | `CBE7` (view `44h`), `CBDE` | Proven |
+| M21 | The head-up display is narrower: 222 of 640 points (35%), or 356 (56%) with a frame after key V. On DOS it is 223 of 320 (70%), and 121 (38%) in the wide-angle view | `11:03A4E`, `11:00322`, key V `12:0233E` | clip box in `1058:0A2C` | Read |
 | M2 | The look keys are laid out differently: `,` left, `.` right, M behind, `/` front | `13:00004` | M left, `,` right, `.` behind, `/` front | Read |
 | M5 | The autopilot key works only in the air | `13:00004` | `CB77`, no such test | Read |
 
-Not differences: random numbers come from the Macintosh's own generator (`9:01EE4`), and waits count 1/60-second ticks.
+Not differences: START also stores a start position 1,800 units further back at land bases (`4239`), but nothing reads it; both flight programs set the position themselves (`4BEC`, `13:0713C`). Random numbers come from the Macintosh's own generator (`9:01EE4`), and waits count 1/60-second ticks.
 A page with SpeedFactor and FrameRate exists (`11:04B0A`); no way to reach it was found, and that is not proven.
 
 ## Still to do
 
-1. **Routines not compared yet:** resource 1 (10), 2 (73: device input, cockpit instruments, screen brightness), 3 (156: Macintosh pictures, windows and sound),
-   4 (190: mostly the compiler's library) and twelve of resource 5. Those twelve have been read but not compared with START: the aircraft quiz (`00004`),
-   the arming page (`00442`, `00CD4`, `01180`, `0135A`, `01522`, `016E4`), the pilot board (`0381E`), the front end's order (`05684`, `05694`, `0570A`) and the difficulty number (`05CF6`, DOS START `02BA`).
-2. **Assembly checks** for every "Read" and "Not proven" row above, and what M4, M21 and the read-out page need.
-3. **Data tables:** aircraft, weapons, stores, turn rates, detection and G limits, DOS against the Macintosh's starting data. Only the scoring numbers are done.
-4. **To confirm:** the in-flight menu bar (File, Edit, Options, four detail levels, sound choices), the closest map zoom covering twice the area,
+1. **Assembly checks** for every "Read" and "Not proven" row above, and what M4, M21 and the read-out page need.
+2. **Data tables:** aircraft, weapons, stores, turn rates, detection and G limits, DOS against the Macintosh's starting data. Only the scoring numbers are done.
+3. **To confirm:** the closest map zoom covering twice the area,
    and the fixes named in the 2.1 release notes.
-5. **The 2.3.2 update:** list what it changed and compare that in the same way. Known so far: [other versions](other-versions.md#macintosh-210-and-232-1994).
-6. A summary for the owner: what a player would notice most, and which differences might be worth offering as options.
+4. **The 2.3.2 update:** list what it changed and compare that in the same way. Known so far: [other versions](other-versions.md#macintosh-210-and-232-1994).
+5. A summary for the owner: what a player would notice most, and which differences might be worth offering as options.

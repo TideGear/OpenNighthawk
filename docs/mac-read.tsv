@@ -1,442 +1,442 @@
 # Mac 2.1 program, every routine compared with the DOS game (docs/mac-audit.md). address = CODE resource:offset. verdict: same / differs (see the note) / mac-only / drawing (Macintosh drawing of the same screen) / system (Macintosh system work) / library (compiler run-time) / unused (empty, or nothing calls it) / to do (not compared yet).
 address	dos_twin	verdict	notes
-01:00014	-	to do	Not compared yet.
-01:002A8	-	to do	Not compared yet.
-01:002BC	-	to do	Not compared yet.
-01:002D0	-	to do	Not compared yet.
-01:002EC	-	to do	Not compared yet.
-01:00322	-	to do	Not compared yet.
-01:00342	-	to do	Not compared yet.
-01:00364	-	to do	Not compared yet.
-01:00384	-	to do	Not compared yet.
-01:004AA	-	to do	Not compared yet.
-02:00004	-	to do	Not compared yet.
-02:006BA	-	to do	Not compared yet.
-02:006C4	-	to do	Not compared yet.
-02:00CE2	-	to do	Not compared yet.
-02:00E20	-	to do	Not compared yet.
-02:00EC4	-	to do	Not compared yet.
-02:010CE	-	to do	Not compared yet.
-02:01332	-	to do	Not compared yet.
-02:0146E	-	to do	Not compared yet.
-02:01676	-	to do	Not compared yet.
-02:016D2	-	to do	Not compared yet.
-02:017CC	-	to do	Not compared yet.
-02:019BC	-	to do	Not compared yet.
-02:01BD8	-	to do	Not compared yet.
-02:01C4C	-	to do	Not compared yet.
-02:01F14	-	to do	Not compared yet.
-02:02084	-	to do	Not compared yet.
-02:021CC	-	to do	Not compared yet.
-02:026EA	-	to do	Not compared yet.
-02:02820	-	to do	Not compared yet.
-02:02904	-	to do	Not compared yet.
-02:02A0C	-	to do	Not compared yet.
-02:02B48	-	to do	Not compared yet.
-02:02ED2	-	to do	Not compared yet.
-02:02FBE	-	to do	Not compared yet.
-02:03384	-	to do	Not compared yet.
-02:03490	-	to do	Not compared yet.
-02:034D2	-	to do	Not compared yet.
-02:03564	-	to do	Not compared yet.
-02:03694	-	to do	Not compared yet.
-02:036BE	-	to do	Not compared yet.
-02:036C6	-	to do	Not compared yet.
-02:03828	-	to do	Not compared yet.
-02:04B22	-	to do	Not compared yet.
-02:04BDC	-	to do	Not compared yet.
-02:04C7C	-	to do	Not compared yet.
-02:04D46	-	to do	Not compared yet.
-02:04D98	-	to do	Not compared yet.
-02:04EDC	-	to do	Not compared yet.
-02:04F36	-	to do	Not compared yet.
-02:05436	-	to do	Not compared yet.
-02:05582	-	to do	Not compared yet.
-02:055B6	-	to do	Not compared yet.
-02:05770	-	to do	Not compared yet.
-02:0580C	-	to do	Not compared yet.
-02:05D8C	-	to do	Not compared yet.
-02:05F38	-	to do	Not compared yet.
-02:05F8A	-	to do	Not compared yet.
-02:05FC2	-	to do	Not compared yet.
-02:0602C	-	to do	Not compared yet.
-02:0610C	-	to do	Not compared yet.
-02:0630E	-	to do	Not compared yet.
-02:065F6	-	to do	Not compared yet.
-02:0663A	-	to do	Not compared yet.
-02:06764	-	to do	Not compared yet.
-02:068B2	-	to do	Not compared yet.
-02:06B2A	-	to do	Not compared yet.
-02:06CE2	-	to do	Not compared yet.
-02:06D3A	-	to do	Not compared yet.
-02:06DD6	-	to do	Not compared yet.
-02:06E60	-	to do	Not compared yet.
-02:06EBA	-	to do	Not compared yet.
-02:06F00	-	to do	Not compared yet.
-02:06F64	-	to do	Not compared yet.
-02:06F8E	-	to do	Not compared yet.
-02:07206	-	to do	Not compared yet.
-02:07378	-	to do	Not compared yet.
-02:07502	-	to do	Not compared yet.
-02:077F4	-	to do	Not compared yet.
-02:0782C	-	to do	Not compared yet.
-02:078E0	-	to do	Not compared yet.
-02:079BC	-	to do	Not compared yet.
-02:07A62	-	to do	Not compared yet.
-03:00004	-	to do	Not compared yet.
-03:00060	-	to do	Not compared yet.
-03:000AE	-	to do	Not compared yet.
-03:000E4	-	to do	Not compared yet.
-03:0018E	-	to do	Not compared yet.
-03:0019C	-	to do	Not compared yet.
-03:001DE	-	to do	Not compared yet.
-03:00238	-	to do	Not compared yet.
-03:0024E	-	to do	Not compared yet.
-03:00274	-	to do	Not compared yet.
-03:002DA	-	to do	Not compared yet.
-03:00312	-	to do	Not compared yet.
-03:00372	-	to do	Not compared yet.
-03:003B0	-	to do	Not compared yet.
-03:003FE	-	to do	Not compared yet.
-03:00466	-	to do	Not compared yet.
-03:004F4	-	to do	Not compared yet.
-03:00550	-	to do	Not compared yet.
-03:0056E	-	to do	Not compared yet.
-03:005CA	-	to do	Not compared yet.
-03:0062C	-	to do	Not compared yet.
-03:006D6	-	to do	Not compared yet.
-03:00750	-	to do	Not compared yet.
-03:00798	-	to do	Not compared yet.
-03:007CA	-	to do	Not compared yet.
-03:0086C	-	to do	Not compared yet.
-03:00A66	-	to do	Not compared yet.
-03:00AAE	-	to do	Not compared yet.
-03:00CEE	-	to do	Not compared yet.
-03:00EC6	-	to do	Not compared yet.
-03:00F1E	-	to do	Not compared yet.
-03:00FCA	-	to do	Not compared yet.
-03:01048	-	to do	Not compared yet.
-03:010B0	-	to do	Not compared yet.
-03:0113A	-	to do	Not compared yet.
-03:0117C	-	to do	Not compared yet.
-03:01254	-	to do	Not compared yet.
-03:0133E	-	to do	Not compared yet.
-03:01376	-	to do	Not compared yet.
-03:0139A	-	to do	Not compared yet.
-03:013E2	-	to do	Not compared yet.
-03:01416	-	to do	Not compared yet.
-03:01452	-	to do	Not compared yet.
-03:01490	-	to do	Not compared yet.
-03:014CE	-	to do	Not compared yet.
-03:014FA	-	to do	Not compared yet.
-03:0152A	-	to do	Not compared yet.
-03:01556	-	to do	Not compared yet.
-03:0157E	-	to do	Not compared yet.
-03:015A4	-	to do	Not compared yet.
-03:015B2	-	to do	Not compared yet.
-03:015E6	-	to do	Not compared yet.
-03:01628	-	to do	Not compared yet.
-03:0166E	-	to do	Not compared yet.
-03:016CC	-	to do	Not compared yet.
-03:016F8	-	to do	Not compared yet.
-03:01716	-	to do	Not compared yet.
-03:01724	-	to do	Not compared yet.
-03:01736	-	to do	Not compared yet.
-03:01756	-	to do	Not compared yet.
-03:0186C	-	to do	Not compared yet.
-03:018FC	-	to do	Not compared yet.
-03:01972	-	to do	Not compared yet.
-03:02276	-	to do	Not compared yet.
-03:02362	-	to do	Not compared yet.
-03:02370	-	to do	Not compared yet.
-03:02526	-	to do	Not compared yet.
-03:026D6	-	to do	Not compared yet.
-03:028CE	-	to do	Not compared yet.
-03:0299C	-	to do	Not compared yet.
-03:02A40	-	to do	Not compared yet.
-03:02A7C	-	to do	Not compared yet.
-03:02A9C	-	to do	Not compared yet.
-03:02AD0	-	to do	Not compared yet.
-03:02BD0	-	to do	Not compared yet.
-03:02C76	-	to do	Not compared yet.
-03:02CC8	-	to do	Not compared yet.
-03:02D0E	-	to do	Not compared yet.
-03:02DA0	-	to do	Not compared yet.
-03:02E56	-	to do	Not compared yet.
-03:02ED6	-	to do	Not compared yet.
-03:02EFC	-	to do	Not compared yet.
-03:02FC2	-	to do	Not compared yet.
-03:02FE8	-	to do	Not compared yet.
-03:03072	-	to do	Not compared yet.
-03:03098	-	to do	Not compared yet.
-03:030BE	-	to do	Not compared yet.
-03:03148	-	to do	Not compared yet.
-03:031B0	-	to do	Not compared yet.
-03:0329C	-	to do	Not compared yet.
-03:0358A	-	to do	Not compared yet.
-03:0361A	-	to do	Not compared yet.
-03:036E4	-	to do	Not compared yet.
-03:037C4	-	to do	Not compared yet.
-03:039A8	-	to do	Not compared yet.
-03:03C6E	-	to do	Not compared yet.
-03:03C8A	-	to do	Not compared yet.
-03:03D06	-	to do	Not compared yet.
-03:03D0E	-	to do	Not compared yet.
-03:03D16	-	to do	Not compared yet.
-03:03DA8	-	to do	Not compared yet.
-03:03DC4	-	to do	Not compared yet.
-03:03DDC	-	to do	Not compared yet.
-03:03DF4	-	to do	Not compared yet.
-03:03E8A	-	to do	Not compared yet.
-03:040C4	-	to do	Not compared yet.
-03:043EA	-	to do	Not compared yet.
-03:044D8	-	to do	Not compared yet.
-03:0462A	-	to do	Not compared yet.
-03:046C6	-	to do	Not compared yet.
-03:0471C	-	to do	Not compared yet.
-03:0479C	-	to do	Not compared yet.
-03:0482E	-	to do	Not compared yet.
-03:0484C	-	to do	Not compared yet.
-03:04862	-	to do	Not compared yet.
-03:048AC	-	to do	Not compared yet.
-03:048FC	-	to do	Not compared yet.
-03:049FE	-	to do	Not compared yet.
-03:04A60	-	to do	Not compared yet.
-03:04AAC	-	to do	Not compared yet.
-03:04B1C	-	to do	Not compared yet.
-03:04BAC	-	to do	Not compared yet.
-03:04BD0	-	to do	Not compared yet.
-03:04C3C	-	to do	Not compared yet.
-03:04D24	-	to do	Not compared yet.
-03:04E3A	-	to do	Not compared yet.
-03:04E4E	-	to do	Not compared yet.
-03:04E8C	-	to do	Not compared yet.
-03:04ECE	-	to do	Not compared yet.
-03:04EE8	-	to do	Not compared yet.
-03:04F4A	-	to do	Not compared yet.
-03:04F82	-	to do	Not compared yet.
-03:04FAE	-	to do	Not compared yet.
-03:05002	-	to do	Not compared yet.
-03:05052	-	to do	Not compared yet.
-03:050B4	-	to do	Not compared yet.
-03:050DA	-	to do	Not compared yet.
-03:05104	-	to do	Not compared yet.
-03:05176	-	to do	Not compared yet.
-03:051DA	-	to do	Not compared yet.
-03:05222	-	to do	Not compared yet.
-03:0522A	-	to do	Not compared yet.
-03:052AE	-	to do	Not compared yet.
-03:05312	-	to do	Not compared yet.
-03:05360	-	to do	Not compared yet.
-03:053A2	-	to do	Not compared yet.
-03:05412	-	to do	Not compared yet.
-03:05552	-	to do	Not compared yet.
-03:055A6	-	to do	Not compared yet.
-03:055DE	-	to do	Not compared yet.
-03:056B4	-	to do	Not compared yet.
-03:0574C	-	to do	Not compared yet.
-03:057C8	-	to do	Not compared yet.
-03:057E6	-	to do	Not compared yet.
-03:05806	-	to do	Not compared yet.
-03:05828	-	to do	Not compared yet.
-04:00004	-	to do	Not compared yet.
-04:00040	-	to do	Not compared yet.
-04:000C0	-	to do	Not compared yet.
-04:001C6	-	to do	Not compared yet.
-04:001DC	-	to do	Not compared yet.
-04:00290	-	to do	Not compared yet.
-04:002AA	-	to do	Not compared yet.
-04:002C4	-	to do	Not compared yet.
-04:002F2	-	to do	Not compared yet.
-04:00328	-	to do	Not compared yet.
-04:00374	-	to do	Not compared yet.
-04:003F4	-	to do	Not compared yet.
-04:00418	-	to do	Not compared yet.
-04:0043A	-	to do	Not compared yet.
-04:0044A	-	to do	Not compared yet.
-04:00454	-	to do	Not compared yet.
-04:00460	-	to do	Not compared yet.
-04:0046C	-	to do	Not compared yet.
-04:0050C	-	to do	Not compared yet.
-04:00528	-	to do	Not compared yet.
-04:0058A	-	to do	Not compared yet.
-04:0062E	-	to do	Not compared yet.
-04:00670	-	to do	Not compared yet.
-04:006BE	-	to do	Not compared yet.
-04:006F4	-	to do	Not compared yet.
-04:00760	-	to do	Not compared yet.
-04:00796	-	to do	Not compared yet.
-04:007D0	-	to do	Not compared yet.
-04:007FA	-	to do	Not compared yet.
-04:00820	-	to do	Not compared yet.
-04:00860	-	to do	Not compared yet.
-04:008C0	-	to do	Not compared yet.
-04:0093E	-	to do	Not compared yet.
-04:00964	-	to do	Not compared yet.
-04:00978	-	to do	Not compared yet.
-04:009C8	-	to do	Not compared yet.
-04:009FC	-	to do	Not compared yet.
-04:00B1E	-	to do	Not compared yet.
-04:00C3E	-	to do	Not compared yet.
-04:00E32	-	to do	Not compared yet.
-04:00E7E	-	to do	Not compared yet.
-04:00F26	-	to do	Not compared yet.
-04:0105C	-	to do	Not compared yet.
-04:010CE	-	to do	Not compared yet.
-04:01146	-	to do	Not compared yet.
-04:0125E	-	to do	Not compared yet.
-04:0130C	-	to do	Not compared yet.
-04:01390	-	to do	Not compared yet.
-04:01414	-	to do	Not compared yet.
-04:0144A	-	to do	Not compared yet.
-04:0146E	-	to do	Not compared yet.
-04:015B6	-	to do	Not compared yet.
-04:01614	-	to do	Not compared yet.
-04:01682	-	to do	Not compared yet.
-04:016AA	-	to do	Not compared yet.
-04:016F4	-	to do	Not compared yet.
-04:01742	-	to do	Not compared yet.
-04:01856	-	to do	Not compared yet.
-04:018DE	-	to do	Not compared yet.
-04:018E2	-	to do	Not compared yet.
-04:019FE	-	to do	Not compared yet.
-04:01A3E	-	to do	Not compared yet.
-04:01AB8	-	to do	Not compared yet.
-04:01AF0	-	to do	Not compared yet.
-04:01B34	-	to do	Not compared yet.
-04:01BE6	-	to do	Not compared yet.
-04:01CEA	-	to do	Not compared yet.
-04:02012	-	to do	Not compared yet.
-04:02062	-	to do	Not compared yet.
-04:021EE	-	to do	Not compared yet.
-04:0220A	-	to do	Not compared yet.
-04:02226	-	to do	Not compared yet.
-04:02242	-	to do	Not compared yet.
-04:0225E	-	to do	Not compared yet.
-04:0227A	-	to do	Not compared yet.
-04:02296	-	to do	Not compared yet.
-04:022B2	-	to do	Not compared yet.
-04:022CE	-	to do	Not compared yet.
-04:022EA	-	to do	Not compared yet.
-04:02306	-	to do	Not compared yet.
-04:02322	-	to do	Not compared yet.
-04:02348	-	to do	Not compared yet.
-04:02370	-	to do	Not compared yet.
-04:023A8	-	to do	Not compared yet.
-04:023F2	-	to do	Not compared yet.
-04:02434	-	to do	Not compared yet.
-04:0245A	-	to do	Not compared yet.
-04:024DE	-	to do	Not compared yet.
-04:024F8	-	to do	Not compared yet.
-04:0257A	-	to do	Not compared yet.
-04:0269A	-	to do	Not compared yet.
-04:026E2	-	to do	Not compared yet.
-04:02708	-	to do	Not compared yet.
-04:02862	-	to do	Not compared yet.
-04:02936	-	to do	Not compared yet.
-04:0297A	-	to do	Not compared yet.
-04:02AB4	-	to do	Not compared yet.
-04:02B24	-	to do	Not compared yet.
-04:02B3C	-	to do	Not compared yet.
-04:02B58	-	to do	Not compared yet.
-04:02B80	-	to do	Not compared yet.
-04:02BB0	-	to do	Not compared yet.
-04:02D02	-	to do	Not compared yet.
-04:02D70	-	to do	Not compared yet.
-04:02DCE	-	to do	Not compared yet.
-04:02E02	-	to do	Not compared yet.
-04:02E8C	-	to do	Not compared yet.
-04:02EA4	-	to do	Not compared yet.
-04:02EB8	-	to do	Not compared yet.
-04:02ED0	-	to do	Not compared yet.
-04:02EE8	-	to do	Not compared yet.
-04:02EFC	-	to do	Not compared yet.
-04:02F14	-	to do	Not compared yet.
-04:02F3A	-	to do	Not compared yet.
-04:02FC0	-	to do	Not compared yet.
-04:03014	-	to do	Not compared yet.
-04:03072	-	to do	Not compared yet.
-04:0309A	-	to do	Not compared yet.
-04:030C2	-	to do	Not compared yet.
-04:030EA	-	to do	Not compared yet.
-04:03112	-	to do	Not compared yet.
-04:0313A	-	to do	Not compared yet.
-04:03162	-	to do	Not compared yet.
-04:03188	-	to do	Not compared yet.
-04:031D0	-	to do	Not compared yet.
-04:03200	-	to do	Not compared yet.
-04:03228	-	to do	Not compared yet.
-04:03250	-	to do	Not compared yet.
-04:03278	-	to do	Not compared yet.
-04:035E8	-	to do	Not compared yet.
-04:036B0	-	to do	Not compared yet.
-04:037DE	-	to do	Not compared yet.
-04:0380E	-	to do	Not compared yet.
-04:038D2	-	to do	Not compared yet.
-04:03936	-	to do	Not compared yet.
-04:0399A	-	to do	Not compared yet.
-04:039C4	-	to do	Not compared yet.
-04:03B84	-	to do	Not compared yet.
-04:03BAE	-	to do	Not compared yet.
-04:03C1C	-	to do	Not compared yet.
-04:03C8A	-	to do	Not compared yet.
-04:03D6C	-	to do	Not compared yet.
-04:03DDA	-	to do	Not compared yet.
-04:0408A	-	to do	Not compared yet.
-04:04264	-	to do	Not compared yet.
-04:0430C	-	to do	Not compared yet.
-04:04336	-	to do	Not compared yet.
-04:0438C	-	to do	Not compared yet.
-04:043EA	-	to do	Not compared yet.
-04:04402	-	to do	Not compared yet.
-04:04468	-	to do	Not compared yet.
-04:04480	-	to do	Not compared yet.
-04:04E7C	-	to do	Not compared yet.
-04:04E9E	-	to do	Not compared yet.
-04:04EB0	-	to do	Not compared yet.
-04:05814	-	to do	Not compared yet.
-04:0584A	-	to do	Not compared yet.
-04:0586E	-	to do	Not compared yet.
-04:0592E	-	to do	Not compared yet.
-04:05976	-	to do	Not compared yet.
-04:059E6	-	to do	Not compared yet.
-04:05A20	-	to do	Not compared yet.
-04:05A48	-	to do	Not compared yet.
-04:05A6A	-	to do	Not compared yet.
-04:05A8C	-	to do	Not compared yet.
-04:05AC4	-	to do	Not compared yet.
-04:05ACE	-	to do	Not compared yet.
-04:05AE6	-	to do	Not compared yet.
-04:05B22	-	to do	Not compared yet.
-04:05B3A	-	to do	Not compared yet.
-04:05B5E	-	to do	Not compared yet.
-04:05B76	-	to do	Not compared yet.
-04:05B90	-	to do	Not compared yet.
-04:05BAA	-	to do	Not compared yet.
-04:05BBA	-	to do	Not compared yet.
-04:05BEE	-	to do	Not compared yet.
-04:05CCA	-	to do	Not compared yet.
-04:05CD8	-	to do	Not compared yet.
-04:05CE0	-	to do	Not compared yet.
-04:05D54	-	to do	Not compared yet.
-04:05D92	-	to do	Not compared yet.
-04:05DB0	-	to do	Not compared yet.
-04:05DD2	-	to do	Not compared yet.
-04:05DE8	-	to do	Not compared yet.
-04:05DF2	-	to do	Not compared yet.
-04:05E14	-	to do	Not compared yet.
-04:06112	-	to do	Not compared yet.
-04:06212	-	to do	Not compared yet.
-04:062A0	-	to do	Not compared yet.
-04:062C4	-	to do	Not compared yet.
-05:00004	-	to do	Not compared yet.
+01:00014	-	library	The Macintosh compiler's start-up, branch tables, long multiply and divide, and segment loader.
+01:002A8	-	library	The Macintosh compiler's start-up, branch tables, long multiply and divide, and segment loader.
+01:002BC	-	library	The Macintosh compiler's start-up, branch tables, long multiply and divide, and segment loader.
+01:002D0	-	library	The Macintosh compiler's start-up, branch tables, long multiply and divide, and segment loader.
+01:002EC	-	library	The Macintosh compiler's start-up, branch tables, long multiply and divide, and segment loader.
+01:00322	-	library	The Macintosh compiler's start-up, branch tables, long multiply and divide, and segment loader.
+01:00342	-	library	The Macintosh compiler's start-up, branch tables, long multiply and divide, and segment loader.
+01:00364	-	library	The Macintosh compiler's start-up, branch tables, long multiply and divide, and segment loader.
+01:00384	-	library	The Macintosh compiler's start-up, branch tables, long multiply and divide, and segment loader.
+01:004AA	-	library	The Macintosh compiler's start-up, branch tables, long multiply and divide, and segment loader.
+02:00004	-	same	The briefing room's loop: same pages in the same order.
+02:006BA	-	system	Filters mouse clicks.
+02:006C4	-	drawing	The orders sheet; it can be scrolled with keys.
+02:00CE2	-	drawing	Drawing of the briefing pages.
+02:00E20	-	drawing	The date on the orders sheet.
+02:00EC4	-	drawing	Drawing of the briefing pages.
+02:010CE	-	same	Briefing map (sites, marks, objective text, route legs, labels, flight plan, troops, radar rings, pop-up): same rules, drawn larger.
+02:01332	-	drawing	The hint texts of the briefing pages.
+02:0146E	-	drawing	Drawing of the briefing pages.
+02:01676	-	drawing	Drawing of the briefing pages.
+02:016D2	-	drawing	Drawing of the briefing pages.
+02:017CC	-	same	Briefing map (sites, marks, objective text, route legs, labels, flight plan, troops, radar rings, pop-up): same rules, drawn larger.
+02:019BC	-	drawing	Drawing of the briefing pages.
+02:01BD8	-	drawing	Drawing of the briefing pages.
+02:01C4C	-	same	Briefing map (sites, marks, objective text, route legs, labels, flight plan, troops, radar rings, pop-up): same rules, drawn larger.
+02:01F14	-	same	Briefing map (sites, marks, objective text, route legs, labels, flight plan, troops, radar rings, pop-up): same rules, drawn larger.
+02:02084	-	same	Briefing map (sites, marks, objective text, route legs, labels, flight plan, troops, radar rings, pop-up): same rules, drawn larger.
+02:021CC	-	same	Briefing map (sites, marks, objective text, route legs, labels, flight plan, troops, radar rings, pop-up): same rules, drawn larger.
+02:026EA	-	drawing	Drawing of the briefing pages.
+02:02820	-	same	Briefing map (sites, marks, objective text, route legs, labels, flight plan, troops, radar rings, pop-up): same rules, drawn larger.
+02:02904	-	same	Briefing map (sites, marks, objective text, route legs, labels, flight plan, troops, radar rings, pop-up): same rules, drawn larger.
+02:02A0C	-	drawing	Drawing of the briefing pages.
+02:02B48	-	same	Briefing map (sites, marks, objective text, route legs, labels, flight plan, troops, radar rings, pop-up): same rules, drawn larger.
+02:02ED2	-	same	Cockpit lamps and number read-outs: same values, drawn larger.
+02:02FBE	-	same	Cockpit lamps and number read-outs: same values, drawn larger.
+02:03384	-	same	Cockpit lamps and number read-outs: same values, drawn larger.
+02:03490	-	same	Cockpit lamps and number read-outs: same values, drawn larger.
+02:034D2	-	same	Cockpit lamps and number read-outs: same values, drawn larger.
+02:03564	-	same	Cockpit lamps and number read-outs: same values, drawn larger.
+02:03694	-	same	Cockpit lamps and number read-outs: same values, drawn larger.
+02:036BE	-	unused	Empty.
+02:036C6	-	same	Mission set-up before the generator.
+02:03828	START:04239 mission_generate	same	The mission generator, compared in full: same rules, same Cuba exception, same tables. START also stores a start position 708h further back at land bases, but nothing reads it (START D326, one reference) and the flight program sets the position itself (4BEC), so nothing differs in play.
+02:04B22	-	same	Helpers of the mission generator and the theatre data: same rules and numbers.
+02:04BDC	-	same	Helpers of the mission generator and the theatre data: same rules and numbers.
+02:04C7C	-	same	Helpers of the mission generator and the theatre data: same rules and numbers.
+02:04D46	-	same	Helpers of the mission generator and the theatre data: same rules and numbers.
+02:04D98	-	same	Helpers of the mission generator and the theatre data: same rules and numbers.
+02:04EDC	-	same	Helpers of the mission generator and the theatre data: same rules and numbers.
+02:04F36	-	system	Read the theatre files from Macintosh resources and turn the byte order round.
+02:05436	-	same	Helpers of the mission generator and the theatre data: same rules and numbers.
+02:05582	-	same	Helpers of the mission generator and the theatre data: same rules and numbers.
+02:055B6	-	same	Helpers of the mission generator and the theatre data: same rules and numbers.
+02:05770	-	same	Helpers of the mission generator and the theatre data: same rules and numbers.
+02:0580C	-	drawing	The Macintosh's colours for day and night (docs/mac-graphics.md).
+02:05D8C	-	drawing	The Macintosh's colours for day and night (docs/mac-graphics.md).
+02:05F38	-	drawing	The Macintosh's colours for day and night (docs/mac-graphics.md).
+02:05F8A	-	drawing	The Macintosh's colours for day and night (docs/mac-graphics.md).
+02:05FC2	-	drawing	The Macintosh's colours for day and night (docs/mac-graphics.md).
+02:0602C	-	drawing	The Macintosh's colours for day and night (docs/mac-graphics.md).
+02:0610C	-	same	Helpers of the mission generator and the theatre data: same rules and numbers.
+02:0630E	-	same	Helpers of the mission generator and the theatre data: same rules and numbers.
+02:065F6	-	same	Helpers of the mission generator and the theatre data: same rules and numbers.
+02:0663A	-	same	Helpers of the mission generator and the theatre data: same rules and numbers.
+02:06764	-	system	Read the theatre files from Macintosh resources and turn the byte order round.
+02:068B2	-	system	Read the theatre files from Macintosh resources and turn the byte order round.
+02:06B2A	-	system	Screen brightness through the monitor's gamma table: keeps the monitor's own table, scales it by a percentage, puts it back. Used by the blackout (M17) and by fades (M20).
+02:06CE2	-	system	Screen brightness through the monitor's gamma table: keeps the monitor's own table, scales it by a percentage, puts it back. Used by the blackout (M17) and by fades (M20).
+02:06D3A	-	system	Screen brightness through the monitor's gamma table: keeps the monitor's own table, scales it by a percentage, puts it back. Used by the blackout (M17) and by fades (M20).
+02:06DD6	-	system	Screen brightness through the monitor's gamma table: keeps the monitor's own table, scales it by a percentage, puts it back. Used by the blackout (M17) and by fades (M20).
+02:06E60	-	system	Screen brightness through the monitor's gamma table: keeps the monitor's own table, scales it by a percentage, puts it back. Used by the blackout (M17) and by fades (M20).
+02:06EBA	-	system	Screen brightness through the monitor's gamma table: keeps the monitor's own table, scales it by a percentage, puts it back. Used by the blackout (M17) and by fades (M20).
+02:06F00	-	system	Hide and show the menu bar.
+02:06F64	-	system	Hide and show the menu bar.
+02:06F8E	-	mac-only	Pause with the menu bar (M31): screen size, stick or mouse, detail level, sound level.
+02:07206	-	mac-only	Pause with the menu bar (M31): screen size, stick or mouse, detail level, sound level.
+02:07378	-	mac-only	Pause with the menu bar (M31): screen size, stick or mouse, detail level, sound level.
+02:07502	-	system	Reads the chosen control: keyboard, mouse (M25), ThrustMaster (M18) or another stick; the range is learnt while flying.
+02:077F4	-	system	Reads the chosen control: keyboard, mouse (M25), ThrustMaster (M18) or another stick; the range is learnt while flying.
+02:0782C	-	system	Reads the chosen control: keyboard, mouse (M25), ThrustMaster (M18) or another stick; the range is learnt while flying.
+02:078E0	-	system	Reads the chosen control: keyboard, mouse (M25), ThrustMaster (M18) or another stick; the range is learnt while flying.
+02:079BC	-	system	Save and load the stick's learnt range.
+02:07A62	-	system	Save and load the stick's learnt range.
+03:00004	-	drawing	Macintosh colour tables and palettes.
+03:00060	-	drawing	Macintosh colour tables and palettes.
+03:000AE	-	drawing	Macintosh colour tables and palettes.
+03:000E4	-	drawing	Macintosh colour tables and palettes.
+03:0018E	-	drawing	Macintosh colour tables and palettes.
+03:0019C	-	drawing	Macintosh colour tables and palettes.
+03:001DE	-	drawing	Macintosh colour tables and palettes.
+03:00238	-	drawing	Macintosh colour tables and palettes.
+03:0024E	-	drawing	Macintosh colour tables and palettes.
+03:00274	-	drawing	Macintosh colour tables and palettes.
+03:002DA	-	drawing	Macintosh colour tables and palettes.
+03:00312	-	drawing	Macintosh colour tables and palettes.
+03:00372	-	drawing	Macintosh colour tables and palettes.
+03:003B0	-	drawing	Macintosh colour tables and palettes.
+03:003FE	-	drawing	Macintosh colour tables and palettes.
+03:00466	-	drawing	Macintosh colour tables and palettes.
+03:004F4	-	drawing	Fades a palette in or out over a number of steps.
+03:00550	-	drawing	Fades a palette in or out over a number of steps.
+03:0056E	-	drawing	Fades a palette in or out over a number of steps.
+03:005CA	-	drawing	Fades a palette in or out over a number of steps.
+03:0062C	-	drawing	Fades a palette in or out over a number of steps.
+03:006D6	-	system	Dialog boxes, lists, file choosers and message boxes.
+03:00750	-	system	Dialog boxes, lists, file choosers and message boxes.
+03:00798	-	system	Dialog boxes, lists, file choosers and message boxes.
+03:007CA	-	system	Dialog boxes, lists, file choosers and message boxes.
+03:0086C	-	system	Dialog boxes, lists, file choosers and message boxes.
+03:00A66	-	system	Dialog boxes, lists, file choosers and message boxes.
+03:00AAE	-	system	Dialog boxes, lists, file choosers and message boxes.
+03:00CEE	-	system	Dialog boxes, lists, file choosers and message boxes.
+03:00EC6	-	system	Dialog boxes, lists, file choosers and message boxes.
+03:00F1E	-	system	Dialog boxes, lists, file choosers and message boxes.
+03:00FCA	-	system	Dialog boxes, lists, file choosers and message boxes.
+03:01048	-	system	Dialog boxes, lists, file choosers and message boxes.
+03:010B0	-	system	Dialog boxes, lists, file choosers and message boxes.
+03:0113A	-	system	Dialog boxes, lists, file choosers and message boxes.
+03:0117C	-	system	Dialog boxes, lists, file choosers and message boxes.
+03:01254	-	system	Dialog boxes, lists, file choosers and message boxes.
+03:0133E	-	system	Dialog boxes, lists, file choosers and message boxes.
+03:01376	-	system	Files: open, create, read, write, close, delete, position.
+03:0139A	-	system	Files: open, create, read, write, close, delete, position.
+03:013E2	-	system	Files: open, create, read, write, close, delete, position.
+03:01416	-	system	Files: open, create, read, write, close, delete, position.
+03:01452	-	system	Files: open, create, read, write, close, delete, position.
+03:01490	-	system	Files: open, create, read, write, close, delete, position.
+03:014CE	-	system	Files: open, create, read, write, close, delete, position.
+03:014FA	-	system	Files: open, create, read, write, close, delete, position.
+03:0152A	-	system	Files: open, create, read, write, close, delete, position.
+03:01556	-	system	Files: open, create, read, write, close, delete, position.
+03:0157E	-	system	Files: open, create, read, write, close, delete, position.
+03:015A4	-	system	Events, keys and mouse clicks; waits.
+03:015B2	-	system	Events, keys and mouse clicks; waits.
+03:015E6	-	system	Events, keys and mouse clicks; waits.
+03:01628	-	system	Events, keys and mouse clicks; waits.
+03:0166E	-	system	Events, keys and mouse clicks; waits.
+03:016CC	-	system	Events, keys and mouse clicks; waits.
+03:016F8	-	mac-only	The player for the Macintosh short films: pictures, text, fades, dissolves and sounds on a time line (M27).
+03:01716	-	mac-only	The player for the Macintosh short films: pictures, text, fades, dissolves and sounds on a time line (M27).
+03:01724	-	mac-only	The player for the Macintosh short films: pictures, text, fades, dissolves and sounds on a time line (M27).
+03:01736	-	mac-only	The player for the Macintosh short films: pictures, text, fades, dissolves and sounds on a time line (M27).
+03:01756	-	mac-only	The player for the Macintosh short films: pictures, text, fades, dissolves and sounds on a time line (M27).
+03:0186C	-	mac-only	The player for the Macintosh short films: pictures, text, fades, dissolves and sounds on a time line (M27).
+03:018FC	-	mac-only	The player for the Macintosh short films: pictures, text, fades, dissolves and sounds on a time line (M27).
+03:01972	-	mac-only	The player for the Macintosh short films: pictures, text, fades, dissolves and sounds on a time line (M27).
+03:02276	-	mac-only	The player for the Macintosh short films: pictures, text, fades, dissolves and sounds on a time line (M27).
+03:02362	-	mac-only	The player for the Macintosh short films: pictures, text, fades, dissolves and sounds on a time line (M27).
+03:02370	-	mac-only	The player for the Macintosh short films: pictures, text, fades, dissolves and sounds on a time line (M27).
+03:02526	-	drawing	Loads packed pictures, off-screen drawing surfaces, copying to the screen.
+03:026D6	-	drawing	Loads packed pictures, off-screen drawing surfaces, copying to the screen.
+03:028CE	-	drawing	Loads packed pictures, off-screen drawing surfaces, copying to the screen.
+03:0299C	-	drawing	Loads packed pictures, off-screen drawing surfaces, copying to the screen.
+03:02A40	-	drawing	Loads packed pictures, off-screen drawing surfaces, copying to the screen.
+03:02A7C	-	drawing	Loads packed pictures, off-screen drawing surfaces, copying to the screen.
+03:02A9C	-	drawing	Loads packed pictures, off-screen drawing surfaces, copying to the screen.
+03:02AD0	-	drawing	Loads packed pictures, off-screen drawing surfaces, copying to the screen.
+03:02BD0	-	drawing	Loads packed pictures, off-screen drawing surfaces, copying to the screen.
+03:02C76	-	drawing	Loads packed pictures, off-screen drawing surfaces, copying to the screen.
+03:02CC8	-	drawing	Loads packed pictures, off-screen drawing surfaces, copying to the screen.
+03:02D0E	-	drawing	Loads packed pictures, off-screen drawing surfaces, copying to the screen.
+03:02DA0	-	drawing	Loads packed pictures, off-screen drawing surfaces, copying to the screen.
+03:02E56	-	drawing	Loads packed pictures, off-screen drawing surfaces, copying to the screen.
+03:02ED6	-	drawing	Loads packed pictures, off-screen drawing surfaces, copying to the screen.
+03:02EFC	-	system	Scroll bars and scrolling lists.
+03:02FC2	-	system	Scroll bars and scrolling lists.
+03:02FE8	-	system	Scroll bars and scrolling lists.
+03:03072	-	system	Scroll bars and scrolling lists.
+03:03098	-	system	Scroll bars and scrolling lists.
+03:030BE	-	system	Scroll bars and scrolling lists.
+03:03148	-	system	Scroll bars and scrolling lists.
+03:031B0	-	system	Scroll bars and scrolling lists.
+03:0329C	-	system	Start of the program: asks the Macintosh what it has (sound, screen, colours) and complains about unsuitable ones.
+03:0358A	-	system	Asks whether a system call exists.
+03:0361A	-	mac-only	Sound effects: each is a recorded sound from the program's resources; four can play at once beside the engine (M32).
+03:036E4	-	mac-only	Sound effects: each is a recorded sound from the program's resources; four can play at once beside the engine (M32).
+03:037C4	-	mac-only	Sound effects: each is a recorded sound from the program's resources; four can play at once beside the engine (M32).
+03:039A8	-	mac-only	The engine loop: its start-up sound, the loop, stopping it (M6).
+03:03C6E	-	mac-only	The engine loop: its start-up sound, the loop, stopping it (M6).
+03:03C8A	-	mac-only	The engine loop: its start-up sound, the loop, stopping it (M6).
+03:03D06	-	unused	Empty.
+03:03D0E	-	unused	Empty.
+03:03D16	-	system	Joins two text blocks.
+03:03DA8	-	drawing	Sprites: made from a picture, drawn at any size, zoomed in and out.
+03:03DC4	-	drawing	Sprites: made from a picture, drawn at any size, zoomed in and out.
+03:03DDC	-	drawing	Sprites: made from a picture, drawn at any size, zoomed in and out.
+03:03DF4	-	drawing	Sprites: made from a picture, drawn at any size, zoomed in and out.
+03:03E8A	-	drawing	Sprites: made from a picture, drawn at any size, zoomed in and out.
+03:040C4	-	drawing	Sprites: made from a picture, drawn at any size, zoomed in and out.
+03:043EA	-	drawing	Sprites: made from a picture, drawn at any size, zoomed in and out.
+03:044D8	-	drawing	Sprites: made from a picture, drawn at any size, zoomed in and out.
+03:0462A	-	drawing	Text: width, shortening, columns, alignment, shadow, styled blocks.
+03:046C6	-	drawing	Text: width, shortening, columns, alignment, shadow, styled blocks.
+03:0471C	-	drawing	Text: width, shortening, columns, alignment, shadow, styled blocks.
+03:0479C	-	drawing	Text: width, shortening, columns, alignment, shadow, styled blocks.
+03:0482E	-	drawing	Text: width, shortening, columns, alignment, shadow, styled blocks.
+03:0484C	-	drawing	Text: width, shortening, columns, alignment, shadow, styled blocks.
+03:04862	-	drawing	Text: width, shortening, columns, alignment, shadow, styled blocks.
+03:048AC	-	drawing	Text: width, shortening, columns, alignment, shadow, styled blocks.
+03:048FC	-	drawing	Text: width, shortening, columns, alignment, shadow, styled blocks.
+03:049FE	-	drawing	Text: width, shortening, columns, alignment, shadow, styled blocks.
+03:04A60	-	drawing	Text: width, shortening, columns, alignment, shadow, styled blocks.
+03:04AAC	-	drawing	Text: width, shortening, columns, alignment, shadow, styled blocks.
+03:04B1C	-	drawing	Text: width, shortening, columns, alignment, shadow, styled blocks.
+03:04BAC	-	drawing	Text: width, shortening, columns, alignment, shadow, styled blocks.
+03:04BD0	-	drawing	Text: width, shortening, columns, alignment, shadow, styled blocks.
+03:04C3C	-	drawing	Text: width, shortening, columns, alignment, shadow, styled blocks.
+03:04D24	-	drawing	Text: width, shortening, columns, alignment, shadow, styled blocks.
+03:04E3A	-	system	Text and rectangle helpers.
+03:04E4E	-	system	Text and rectangle helpers.
+03:04E8C	-	system	Text and rectangle helpers.
+03:04ECE	-	system	Text and rectangle helpers.
+03:04EE8	-	system	Text and rectangle helpers.
+03:04F4A	-	system	Text and rectangle helpers.
+03:04F82	-	system	Text and rectangle helpers.
+03:04FAE	-	system	Text and rectangle helpers.
+03:05002	-	system	Text and rectangle helpers.
+03:05052	-	drawing	A box with a raised edge.
+03:050B4	-	system	Random numbers: started from the clock; a number below N.
+03:050DA	-	system	Random numbers: started from the clock; a number below N.
+03:05104	-	system	Windows: opening, centring, activating, scrolling, moving, growing.
+03:05176	-	system	Windows: opening, centring, activating, scrolling, moving, growing.
+03:051DA	-	system	Windows: opening, centring, activating, scrolling, moving, growing.
+03:05222	-	unused	Empty.
+03:0522A	-	system	Windows: opening, centring, activating, scrolling, moving, growing.
+03:052AE	-	system	Windows: opening, centring, activating, scrolling, moving, growing.
+03:05312	-	system	Windows: opening, centring, activating, scrolling, moving, growing.
+03:05360	-	system	Windows: opening, centring, activating, scrolling, moving, growing.
+03:053A2	-	system	Windows: opening, centring, activating, scrolling, moving, growing.
+03:05412	-	system	Windows: opening, centring, activating, scrolling, moving, growing.
+03:05552	-	system	Windows: opening, centring, activating, scrolling, moving, growing.
+03:055A6	-	system	Windows: opening, centring, activating, scrolling, moving, growing.
+03:055DE	-	system	Windows: opening, centring, activating, scrolling, moving, growing.
+03:056B4	-	system	Windows: opening, centring, activating, scrolling, moving, growing.
+03:0574C	-	system	Windows: opening, centring, activating, scrolling, moving, growing.
+03:057C8	-	system	Windows: opening, centring, activating, scrolling, moving, growing.
+03:057E6	-	system	Windows: opening, centring, activating, scrolling, moving, growing.
+03:05806	-	system	Windows: opening, centring, activating, scrolling, moving, growing.
+03:05828	-	unused	Empty.
+04:00004	-	library	Compiler library (THINK C): memory, absolute value, division.
+04:00040	-	library	Compiler library (THINK C): memory, absolute value, division.
+04:000C0	-	library	Compiler library (THINK C): memory, absolute value, division.
+04:001C6	-	library	Compiler library (THINK C): memory, absolute value, division.
+04:001DC	-	library	Compiler library (THINK C): memory, absolute value, division.
+04:00290	-	library	Compiler library (THINK C): memory, absolute value, division.
+04:002AA	-	library	Compiler library (THINK C): memory, absolute value, division.
+04:002C4	-	library	Compiler library (THINK C): memory, absolute value, division.
+04:002F2	-	library	Compiler library (THINK C): memory, absolute value, division.
+04:00328	-	library	Compiler library: leaving the program.
+04:00374	-	library	Compiler library: leaving the program.
+04:003F4	-	library	Compiler library: leaving the program.
+04:00418	-	library	Compiler library: leaving the program.
+04:0043A	-	library	Compiler library: leaving the program.
+04:0044A	-	library	Compiler library: leaving the program.
+04:00454	-	library	Compiler library: leaving the program.
+04:00460	-	library	Compiler library: leaving the program.
+04:0046C	-	library	Compiler library: leaving the program.
+04:0050C	-	library	Compiler library: leaving the program.
+04:00528	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:0058A	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:0062E	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:00670	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:006BE	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:006F4	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:00760	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:00796	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:007D0	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:007FA	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:00820	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:00860	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:008C0	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:0093E	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:00964	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:00978	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:009C8	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:009FC	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:00B1E	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:00C3E	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:00E32	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:00E7E	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:00F26	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:0105C	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:010CE	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:01146	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:0125E	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:0130C	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:01390	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:01414	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:0144A	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:0146E	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:015B6	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:01614	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:01682	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:016AA	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:016F4	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:01742	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:01856	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:018DE	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:018E2	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:019FE	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:01A3E	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:01AB8	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:01AF0	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:01B34	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:01BE6	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:01CEA	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:02012	-	library	Compiler library: buffered files and the text console. Nothing in the game opens a console.
+04:02062	-	library	Compiler library: printing from the console; character classes and upper and lower case.
+04:021EE	-	library	Compiler library: printing from the console; character classes and upper and lower case.
+04:0220A	-	library	Compiler library: printing from the console; character classes and upper and lower case.
+04:02226	-	library	Compiler library: printing from the console; character classes and upper and lower case.
+04:02242	-	library	Compiler library: printing from the console; character classes and upper and lower case.
+04:0225E	-	library	Compiler library: printing from the console; character classes and upper and lower case.
+04:0227A	-	library	Compiler library: printing from the console; character classes and upper and lower case.
+04:02296	-	library	Compiler library: printing from the console; character classes and upper and lower case.
+04:022B2	-	library	Compiler library: printing from the console; character classes and upper and lower case.
+04:022CE	-	library	Compiler library: printing from the console; character classes and upper and lower case.
+04:022EA	-	library	Compiler library: printing from the console; character classes and upper and lower case.
+04:02306	-	library	Compiler library: printing from the console; character classes and upper and lower case.
+04:02322	-	library	Compiler library: printing from the console; character classes and upper and lower case.
+04:02348	-	library	Compiler library: printing from the console; character classes and upper and lower case.
+04:02370	-	library	Compiler library: files.
+04:023A8	-	library	Compiler library: files.
+04:023F2	-	library	Compiler library: files.
+04:02434	-	library	Compiler library: files.
+04:0245A	-	library	Compiler library: files.
+04:024DE	-	library	Compiler library: files.
+04:024F8	-	library	Compiler library: files.
+04:0257A	-	library	Compiler library: files.
+04:0269A	-	library	Compiler library: files.
+04:026E2	-	library	Compiler library: files.
+04:02708	-	library	Compiler library: files.
+04:02862	-	library	Compiler library: files.
+04:02936	-	library	Compiler library: files.
+04:0297A	-	library	Compiler library: files.
+04:02AB4	-	library	Compiler library: files.
+04:02B24	-	library	Compiler library: files.
+04:02B3C	-	library	Compiler library: files.
+04:02B58	-	library	Compiler library: files.
+04:02B80	-	library	Compiler library: files.
+04:02BB0	-	library	Compiler library: files.
+04:02D02	-	library	Compiler library: files.
+04:02D70	-	library	Compiler library: files.
+04:02DCE	-	library	Compiler library: files.
+04:02E02	-	library	Compiler library: files.
+04:02E8C	-	library	Compiler library: files.
+04:02EA4	-	library	Compiler library: files.
+04:02EB8	-	library	Compiler library: files.
+04:02ED0	-	library	Compiler library: files.
+04:02EE8	-	library	Compiler library: files.
+04:02EFC	-	library	Compiler library: files.
+04:02F14	-	library	Compiler library: files.
+04:02F3A	-	library	Compiler library: files.
+04:02FC0	-	library	Compiler library: files.
+04:03014	-	library	Compiler library: files.
+04:03072	-	library	Compiler library: floating-point mathematics through the Macintosh SANE package.
+04:0309A	-	library	Compiler library: floating-point mathematics through the Macintosh SANE package.
+04:030C2	-	library	Compiler library: floating-point mathematics through the Macintosh SANE package.
+04:030EA	-	library	Compiler library: floating-point mathematics through the Macintosh SANE package.
+04:03112	-	library	Compiler library: floating-point mathematics through the Macintosh SANE package.
+04:0313A	-	library	Compiler library: floating-point mathematics through the Macintosh SANE package.
+04:03162	-	library	Compiler library: floating-point mathematics through the Macintosh SANE package.
+04:03188	-	library	Compiler library: floating-point mathematics through the Macintosh SANE package.
+04:031D0	-	library	Compiler library: floating-point mathematics through the Macintosh SANE package.
+04:03200	-	library	Compiler library: floating-point mathematics through the Macintosh SANE package.
+04:03228	-	library	Compiler library: floating-point mathematics through the Macintosh SANE package.
+04:03250	-	library	Compiler library: floating-point mathematics through the Macintosh SANE package.
+04:03278	-	library	Compiler library: floating-point mathematics through the Macintosh SANE package.
+04:035E8	-	library	Compiler library: floating-point mathematics through the Macintosh SANE package.
+04:036B0	-	library	Compiler library: floating-point mathematics through the Macintosh SANE package.
+04:037DE	-	library	Compiler library: floating-point mathematics through the Macintosh SANE package.
+04:0380E	-	library	Compiler library: floating-point mathematics through the Macintosh SANE package.
+04:038D2	-	library	Compiler library: floating-point mathematics through the Macintosh SANE package.
+04:03936	-	library	Compiler library: floating-point mathematics through the Macintosh SANE package.
+04:0399A	-	library	Compiler library: floating-point mathematics through the Macintosh SANE package.
+04:039C4	-	library	Compiler library: floating-point mathematics through the Macintosh SANE package.
+04:03B84	-	library	Compiler library: floating-point mathematics through the Macintosh SANE package.
+04:03BAE	-	library	Compiler library: floating-point mathematics through the Macintosh SANE package.
+04:03C1C	-	library	Compiler library: floating-point mathematics through the Macintosh SANE package.
+04:03C8A	-	library	Compiler library: floating-point mathematics through the Macintosh SANE package.
+04:03D6C	-	library	Compiler library: floating-point mathematics through the Macintosh SANE package.
+04:03DDA	-	library	Compiler library: floating-point mathematics through the Macintosh SANE package.
+04:0408A	-	library	Compiler library: floating-point mathematics through the Macintosh SANE package.
+04:04264	-	library	Compiler library: floating-point mathematics through the Macintosh SANE package.
+04:0430C	-	library	Compiler library: floating-point mathematics through the Macintosh SANE package.
+04:04336	-	library	Compiler library: floating-point mathematics through the Macintosh SANE package.
+04:0438C	-	library	Compiler library: floating-point mathematics through the Macintosh SANE package.
+04:043EA	-	library	Compiler library: copying and filling memory.
+04:04402	-	library	Compiler library: copying and filling memory.
+04:04468	-	library	Compiler library: copying and filling memory.
+04:04480	-	library	Compiler library: formatted printing.
+04:04E7C	-	library	Compiler library: random numbers.
+04:04E9E	-	library	Compiler library: random numbers.
+04:04EB0	-	library	Compiler library: formatted reading.
+04:05814	-	library	Compiler library: formatted reading.
+04:0584A	-	library	Compiler library: formatted reading.
+04:0586E	-	library	Compiler library: formatted reading.
+04:0592E	-	library	Compiler library: formatted reading.
+04:05976	-	library	Compiler library: signals, text input from memory, text copying and length.
+04:059E6	-	library	Compiler library: signals, text input from memory, text copying and length.
+04:05A20	-	library	Compiler library: signals, text input from memory, text copying and length.
+04:05A48	-	library	Compiler library: signals, text input from memory, text copying and length.
+04:05A6A	-	library	Compiler library: signals, text input from memory, text copying and length.
+04:05A8C	-	library	Compiler library: signals, text input from memory, text copying and length.
+04:05AC4	-	library	Compiler library: signals, text input from memory, text copying and length.
+04:05ACE	-	library	Compiler library: signals, text input from memory, text copying and length.
+04:05AE6	-	library	Compiler library: signals, text input from memory, text copying and length.
+04:05B22	-	library	Compiler library: signals, text input from memory, text copying and length.
+04:05B3A	-	library	Compiler library: signals, text input from memory, text copying and length.
+04:05B5E	-	library	Compiler library: signals, text input from memory, text copying and length.
+04:05B76	-	library	Compiler library: signals, text input from memory, text copying and length.
+04:05B90	-	library	Compiler library: signals, text input from memory, text copying and length.
+04:05BAA	-	library	Compiler library: signals, text input from memory, text copying and length.
+04:05BBA	-	library	Compiler library: signals, text input from memory, text copying and length.
+04:05BEE	-	library	Compiler library: signals, text input from memory, text copying and length.
+04:05CCA	-	library	Compiler library: signals, text input from memory, text copying and length.
+04:05CD8	-	library	Compiler library: clock, date and time.
+04:05CE0	-	library	Compiler library: clock, date and time.
+04:05D54	-	library	Compiler library: clock, date and time.
+04:05D92	-	library	Compiler library: clock, date and time.
+04:05DB0	-	library	Compiler library: clock, date and time.
+04:05DD2	-	library	Compiler library: clock, date and time.
+04:05DE8	-	library	Compiler library: clock, date and time.
+04:05DF2	-	library	Compiler library: clock, date and time.
+04:05E14	-	library	Compiler library: clock, date and time.
+04:06112	-	library	Compiler library: clock, date and time.
+04:06212	-	library	Compiler library: clock, date and time.
+04:062A0	-	library	Compiler library: clock, date and time.
+04:062C4	-	library	Compiler library: clock, date and time.
+05:00004	START:00703 quiz_ask_and_judge	same	The aircraft quiz: one of 20 pictures, 18 names with two wrong ones left out, one try; a wrong answer lowers the clearance.
 05:003A2	-	system	Decides which clicks an office page takes.
-05:00442	-	to do	Not compared yet.
-05:00CD4	-	to do	Not compared yet.
-05:01180	-	to do	Not compared yet.
-05:0135A	-	to do	Not compared yet.
-05:01522	-	to do	Not compared yet.
-05:016E4	-	to do	Not compared yet.
+05:00442	START:00963 arms_screen_loop	same	The arming page. Same bays (two with the realistic model), same reset without a mission, same refusal when the special container is loaded.
+05:00CD4	START:00963 arms_screen_loop	differs	M29: a click on the weapon that is already in the bay empties the bay. On DOS it loads it again. The rounds per weapon (Macintosh EFCEA, START DS:1EC6) are identical.
+05:01180	-	drawing	Parts of the arming page.
+05:0135A	-	drawing	Parts of the arming page.
+05:01522	-	drawing	Parts of the arming page.
+05:016E4	-	drawing	Parts of the arming page.
 05:0187A	START:00E23 weapon_shortage	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
 05:01910	START:00E96 draw_load_caption	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
 05:019F2	-	drawing	Loads and frees the pictures of a page.
@@ -462,7 +462,7 @@ address	dos_twin	verdict	notes
 05:0363A	-	drawing	Parts of the transfer request page.
 05:036D2	-	drawing	Loads and frees the pictures of a page.
 05:037E8	-	drawing	Loads and frees the pictures of a page.
-05:0381E	-	to do	Not compared yet.
+05:0381E	START:0623E roster_event_loop	same	The pilot board: same refusal of dead and retired pilots, same loss of the planned mission on a change, same values for a new pilot (DOS edit_pilot_name 6AB3).
 05:04248	-	drawing	Parts of the pilot board and of the ready room page.
 05:044C2	-	drawing	Parts of the pilot board and of the ready room page.
 05:046C4	START:06D07 roster_settle_and_save	same	Takes the clicks of the pilot page. The rule in it is DOS's: with the realistic flight model an air mission becomes a strike mission.
@@ -476,12 +476,12 @@ address	dos_twin	verdict	notes
 05:054C6	-	system	Reads and writes the file "F117a Roster" in DOS byte order; a file of 322h bytes, the DOS size, is accepted too (M28).
 05:05624	-	system	Reads and writes the file "F117a Roster" in DOS byte order; a file of 322h bytes, the DOS size, is accepted too (M28).
 05:05642	-	system	Reads and writes the file "F117a Roster" in DOS byte order; a file of 322h bytes, the DOS size, is accepted too (M28).
-05:05684	-	to do	Not compared yet.
-05:05694	-	to do	Not compared yet.
-05:0570A	-	to do	Not compared yet.
+05:05684	-	system	Clears the flag for a planned mission.
+05:05694	START:00010 frontend_main	same	The order of the front end and the values handed to the flight.
+05:0570A	START:0020F frontend_menu	same	The ready room: the same five choices, and the pilot board first for a new or dead pilot.
 05:05B34	-	system	Decides which clicks an office page takes.
 05:05B56	-	drawing	Parts of the pilot board and of the ready room page.
-05:05CF6	-	to do	Not compared yet.
+05:05CF6	START:002BA home_risk	same	The difficulty number 0 to 10: same formula and same 22 numbers (START DS:0054, Macintosh EEFB2).
 05:05D6E	-	mac-only	M27: the opening with two films and twelve credit pictures.
 05:060FA	-	system	Joins recorded words into one radio message.
 07:00004	-	drawing	The crash picture; its text follows the same cause number 0 to 6.
@@ -681,7 +681,7 @@ address	dos_twin	verdict	notes
 10:0379E	-	system	Looks for a joystick on the Apple desktop bus.
 11:00004	-	drawing	The head-up display's tapes, sprites and colours, loaded from Macintosh pictures; same readings as DOS.
 11:00276	-	drawing	The head-up display's tapes, sprites and colours, loaded from Macintosh pictures; same readings as DOS.
-11:00322	-	drawing	Order of drawing on the head-up display; with key V a wider display with a frame is used (M21).
+11:00322	-	drawing	Order of drawing on the head-up display; with key V a wider display with a frame is used (M21: still narrower than on DOS).
 11:0054A	-	mac-only	Mouse control: a small cross on the head-up display shows how far the stick is pushed (M25).
 11:005BE	-	mac-only	Contact and hit messages scroll along the bottom of the head-up display, up to five waiting (M19).
 11:0078A	-	drawing	The head-up display's tapes, sprites and colours, loaded from Macintosh pictures; same readings as DOS.
@@ -779,7 +779,7 @@ address	dos_twin	verdict	notes
 12:01FA8	VGAME:00F3D scene_set_override	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
 12:02060	VGAME:00FBD scene_override	same	The table of prepared head-up lamp overrides has wider entries; the rule is the same.
 12:020F2	VGAME:01007 scene_cell_obstacle	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
-12:0233E	VGAME:01EB0 flight_input	differs	Every flight formula is the same (stick, autopilot, turbulence, ejection, fuel, thrust, lift, stall, landing limits, trailing camera). Different: [ and ] turn the chase camera (M16), blackout at 8 G (M17), a ThrustMaster throttle is read directly (M18); DOS also sends the airspeed to the sound driver (M6).
+12:0233E	VGAME:01EB0 flight_input	differs	Every flight formula is the same (stick, autopilot, turbulence, ejection, fuel, thrust, lift, stall, landing limits, trailing camera). Different: [ and ] swing the Slot View camera (M16), blackout at 8 G (M17), a ThrustMaster throttle is read directly (M18); DOS also sends the airspeed to the sound driver (M6).
 12:03720	VGAME:11954 mat3_mul	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
 12:039AE	VGAME:02CB9 angles_from_matrix	differs	Same calculation, plus limits: a heading jump of more than 45 degrees in one step and a bank jump of more than 165 degrees are refused and the matrix is rebuilt (M22); exact zero cases handled separately.
 12:03D64	VGAME:02E5E matrix_from_angles	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
@@ -787,14 +787,14 @@ address	dos_twin	verdict	notes
 12:03E06	VGAME:02ED9 asin	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
 12:03E82	VGAME:02F4A rnd_scaled	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
 12:03E9A	VGAME:02F5B isqrt	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
-12:03EE6	VGAME:02F9D frame_compose	differs	Same cameras and distances. The chase camera adds the turn from [ and ] (M16); outside views have a second message line (M19); the full front view has no dark strip at the bottom.
+12:03EE6	VGAME:02F9D frame_compose	differs	Same cameras and distances. Slot View adds the turn from [ and ] (M16); outside views have a second message line (M19); the full front view has no dark strip at the bottom.
 12:04A0A	VGAME:00264 V_264	system	Pause: waits for the pause keys to be let go, then for any key; engine sound restarted.
 12:04A9E	VGAME:003CE scene_dispatch	drawing	Draws one 3-D picture. No wait for the picture timer and no slow-computer switch.
 12:04BE0	VGAME:004C7 timing_wait	same	Waits in Macintosh ticks (1/60 s).
 12:04C06	-	drawing	Sets up, loads or releases the cockpit pictures and drawing surfaces.
 12:04D26	-	drawing	Turns showing of finished pictures on or off.
 12:04D36	-	drawing	Turns showing of finished pictures on or off.
-12:04D44	-	mac-only	F1 again: takes the cockpit away or brings it back (M1).
+12:04D44	VGAME:0CBE7 key_view_44	differs	F1 again goes to the full front view and back (M1); DOS has that view on Shift+/ only.
 12:04D96	-	mac-only	Opening wipe with sound 144h at the first picture; short fades when the view changes (M20).
 12:04EDC	-	mac-only	Opening wipe with sound 144h at the first picture; short fades when the view changes (M20).
 12:04F32	-	mac-only	Opening wipe with sound 144h at the first picture; short fades when the view changes (M20).
