@@ -69,3 +69,21 @@ If the program ever stops, the DOS graphics return and a line on the console say
   world left out every other pixel was the same as with it. The native loops give the same 5,628 pictures as the plain interpreter.
 - **Remastered.** Staged smoke and blasts at two distances land within about a pixel of where the Macintosh's own picture has them,
   at the same size. With the option off its pictures are byte for byte what they were.
+
+## Speed at 4K
+
+Remastered at 3840x2160 with *Maximum* view distance on the owner's PC, 29 December 2026, hidden window, an earlier build of the branch (before the fire colours and the blackout in Remastered). Each pair is DOS graphics / Macintosh graphics.
+
+| Flight | Held to 60 pictures a second | Late pictures | Free-running average |
+|---|---|---|---|
+| runway | 60.01 / 60.02 | 0 / 0 | 122 / 110 |
+| busy | 60.00 / 60.00 | 0 / 0 | 85 / 80 |
+| long2 | 60.00 / 60.01 | 0 / 0 | 108 / 103 |
+| airair | 59.20 / 59.21 | 296 / 265, while the PC was in use | 78 / 75 |
+| late | not run | | 115 / 109 |
+| long1 | not run | | 122 / 119 |
+| secret | not run | | 120 / 116 |
+| today | not run | | 118 / 106 |
+
+The Macintosh graphics cost 3 to 10%. **Still open:** `airair` again with the final build while the PC is idle, the runway's opening second, and one visible
+full-screen run (the owner's word is needed right before it). Until then 4K/60 with the Macintosh graphics is likely, not proven, for the heaviest flight.
