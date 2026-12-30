@@ -10,7 +10,7 @@ address	dos_twin	verdict	notes
 01:00364	-	library	The Macintosh compiler's start-up, branch tables, long multiply and divide, and segment loader.
 01:00384	-	library	The Macintosh compiler's start-up, branch tables, long multiply and divide, and segment loader.
 01:004AA	-	library	The Macintosh compiler's start-up, branch tables, long multiply and divide, and segment loader.
-02:00004	-	same	The briefing room's loop: same pages in the same order; buttons for the radar range and for declining, which DOS has on keys (M36).
+02:00004	-	same	The briefing room's loop: same pages in the same order; the radar range is switched by clicking, on DOS with the space bar (M36).
 02:006BA	-	system	Filters mouse clicks.
 02:006C4	-	drawing	The orders sheet; it can be scrolled with keys.
 02:00CE2	-	drawing	Drawing of the briefing pages.
