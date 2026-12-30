@@ -13,7 +13,8 @@ Nothing found here is built. The owner decides what, if anything, becomes an opt
 The Macintosh game is the same C source compiled for another computer. These parts were compared and follow the same rules: air combat,
 enemy behaviour, missiles, damage, objectives, landing, mission loading and saving, waypoints, instrument landing, the flight formulas, the 3-D engine, the map,
 target choice, photographs, scoring, awards, promotion, the debriefing, the transfer request and the pilots' settings.
-The 109 numbers behind scoring and awards (END `DS:0DB6`-`0E8F`, Macintosh `FFFF4E9A`) are identical.
+The 109 numbers behind scoring and awards (END `DS:0DB6`-`0E8F`, Macintosh `FFFF4E9A`) are identical. So are the flight's tables of 29 aircraft and 19 of its 20 weapon loads (the last has another name, `Bay` for `20 mm`),
+the turn rates and the loads per bay, and 39 of 40 missiles and 21 of 22 radars: only the SA-12 differs (M33).
 
 The differences are below, the ones a player would notice most first in each table.
 
@@ -62,6 +63,7 @@ How sure:
 |---|---|---|---|---|
 | M24 | The lock circle is about half the size: 40 of 640 points around the centre (50 with the wide display) against 48 of 320. Locking is harder | `10:01258`-`012A6` | `9EFA` | Numbers proven; the picture's scale (`12:04698`) is still to be confirmed |
 | M23 | Your own cannon rounds are marked and never count as hits on you. On DOS any round in the four slots after the counter counts as enemy fire, so your own could | `10:009B4` | `9EFA` | Not proven: the DOS side is read only, never seen in play |
+| M33 | The SA-12 reaches further in flight: 150 km instead of 125, and its radar sees 290 km at quality 6 instead of 250 km at quality 5. MicroProse corrected the same mismatch on the Macintosh that our fix D177 corrects | data `FFFEF406` (radar 5), `FFFEF8DA` (missile 6) | DS `2EC0`, `3394`; START `1B14` has the right numbers | Proven |
 | M14 | Used-up chaff and flares stop working, and all their clocks run on. We fixed this for DOS as D110; on the Macintosh a running decoy still holds the others | `13:06A06`-`06A84` | D110 | Proven |
 | M22 | A heading jump over 45 degrees or a bank jump over 165 degrees within one step is refused | `12:03BF0`-`03C6C` | `2CB9`, no limits | Proven in the code; not proven that DOS ever makes such a jump in play |
 | M10 | The hit flash (whole screen red for half a second) and its sound also come with the training switch on | `13:052EC`-`052FA`, `12:064D0` | `761A`, only when the jet can be hurt | Proven |
@@ -78,7 +80,7 @@ A page with SpeedFactor and FrameRate exists (`11:04B0A`); no way to reach it wa
 ## Still to do
 
 1. **Assembly checks** for every "Read" and "Not proven" row above, and what M4, M21 and the read-out page need.
-2. **Data tables:** aircraft, weapons, stores, turn rates, detection and G limits, DOS against the Macintosh's starting data. Only the scoring numbers are done.
+2. **Data tables:** the G limits are left; aircraft, missiles, radars, weapon loads, turn rates and scoring are done.
 3. **To confirm:** the closest map zoom covering twice the area,
    and the fixes named in the 2.1 release notes.
 4. **The 2.3.2 update:** list what it changed and compare that in the same way. Known so far: [other versions](other-versions.md#macintosh-210-and-232-1994).
