@@ -1015,6 +1015,10 @@ this project did not build. Not scored by `tools/progress.py` (owner, 15 Oct 202
       and twilight/night sky gradient) driven by the mission's actual date, time of day, and theatre latitude/longitude
       (relying on Q18's date-rollover fix so campaign dates stay valid), combined with an open-source night-sky generator
       or ephemeris library (permissive licence, code-only provenance). Make this opt-in for Remastered.
+      **The sun, and one style for sun and moon** (owner, 29 Dec 2026). The plan now covers both.
+      Their positions, the moon's phase and the moments of rising and setting come from the mission's date, time and theatre, as above.
+      Their look is the game's: a flat disc (the moon lit only over its phase) in colours of the game's own palette for that
+      time of day, with no glare, halo or photographic texture. Clouds, mountains and everything else in front hide them.
       Draw the sky behind the existing clouds in Libya, the Persian Gulf and the Middle East.
       These are scenery plates at 8,192 and 10,240 scene units. Their E4h and E8h colours
       already fade with the palette. Avoid darkening them twice or adding duplicate cloud cover.
