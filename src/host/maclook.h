@@ -51,6 +51,14 @@ void maclook_colours(const maclook_shot *s, const uint8_t *dac6, const uint8_t *
  * without their stripes (sky_smooth.h), for Enhanced. */
 void maclook_fill(const maclook_shot *s, const uint8_t *dac6, const uint8_t *ds, uint64_t clock, uint64_t ips, int smooth, uint32_t *out);
 
+/* For Remastered, whose own world is under it: the picture with 0 where the world shows through (drawn without MAC_OWN_WORLD).
+ * Returns 1 while the screen is red after a hit: then the world under it is mixed half and half with MAC_FLASH_RGB. maclook_lay does both
+ * for a finished w x h picture, the Macintosh's from column x0 to x1; the display's texture has it from the graphics card (main.c). */
+int maclook_over(const maclook_shot *s, const uint8_t *dac6, const uint8_t *ds, uint64_t clock, uint64_t ips, uint32_t *out);
+void maclook_lay(const uint32_t *over, int red, uint32_t *px, int w, int h, int x0, int x1);
+/* The program's smoke and blasts for our own world, or NULL while its files are not loaded. */
+const rerun_pictures *maclook_effects(void);
+
 /* Enhanced and Remastered: asks for the picture of a plan (drawlive_plan_interp), from the snapshots of its steps. The ticket, or -1
  * when it has no snapshot or no job is free. */
 int maclook_ask_plan(const drawlive *r, const drawlive_plan *p, unsigned how, uint64_t ips);

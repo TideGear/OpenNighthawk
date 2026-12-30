@@ -429,7 +429,10 @@ static SDL_Texture *g_wshow;             /* the wide texture to draw this time: 
 static int g_gpu_present;                /* the renderer is a GPU renderer and the compositor is on its device */
 static int g_gpu_tex_fresh;              /* the picture composed this time is in a wrapped texture */
 static int gpu_tex_mode(void);           /* 0 the readback path, 1 texture only, 2 texture and readback into g_wpix */
-#define WIDE_IS(t) ((t) == g_wtex || (t) == g_gtex[0] || (t) == g_gtex[1])
+static SDL_Texture *g_mtex, *g_otex;     /* Remastered with the Macintosh graphics: the picture with its cockpit laid over it, and that cockpit (640 x 480) */
+static int g_mac_shown = -1;             /* Enhanced and Remastered: the Macintosh picture on the screen (maclook.h), as its ticket */
+static int g_mac_under;                  /* the picture composed this time is a world for the Macintosh's cockpit (remaster_live_done_mac) */
+#define WIDE_IS(t) ((t) == g_wtex || (t) == g_gtex[0] || (t) == g_gtex[1] || ((t) && (t) == g_mtex))
 
 static int own_size_on(void);
 /* Where the wide picture goes in the window: all of it, or with own_size_on a 4:3 box in the middle of a window that is not wider than 4:3 (or with --remaster-view 4:3). Whole
@@ -460,6 +463,17 @@ static int wide_width(void)
     if (a < 4.0 / 3.0 + 0.04) return 0;
     const int wide_w = (int)(200.0 * g_scale * a * 1.2 + 0.5) & ~1;
     return wide_w < 320 * g_scale || wide_w > 16384 ? 0 : wide_w;
+}
+
+/* Remastered with the Macintosh graphics (R144): our own world, seen through its camera, under its cockpit and head-up display. The copies made from now on are. */
+static void mac_world_apply(void)
+{
+    static int was;
+    const int on = g_remaster && g_rerun && maclook_on() && wide_width() > 0;
+    if (on == was) return;
+    was = on;
+    rerun_set_pictures(on ? maclook_effects() : NULL);
+    remaster_live_set_mac_camera(on);
 }
 
 /* The Remastered scene at the display's own size (R107; until 16 December 2026 an option, `remaster-resolution`, stretched by default). The game's pixels are 1.2 times as tall as wide, so step 9 draws 3840 x 1800 and the display stretched it to
@@ -592,6 +606,7 @@ static int gpu_compose_finish_cb(const uint8_t *src, const uint8_t *tag, const u
     else gpu_compose_set_rows(g_gpu, 0, 0, 0, 0);
     gpu_compose_set_strokes(g_gpu, src == g_live.shown_hi && g_live.shown_strokes ? g_live.sink.s : NULL, src == g_live.shown_hi ? g_live.shown_strokes : 0);   /* GPU step A: the HUD strokes */
     cockpit_ext_pic ext;
+    if (remaster_live_whole_is(src)) { gpu_compose_set_canvas_picture(g_gpu); gpu_compose_set_rows(g_gpu, 0x656C6F6877ull, g_ww, 0, 0); }                        /* a world shown whole: always the same empty picture */
     if (cockpit_ext_is(src, &ext)) { gpu_compose_set_canvas_picture(g_gpu); gpu_compose_set_rows(g_gpu, ext.key, ext.w, ext.y0, ext.y1); }                 /* a cockpit side view extended to the canvas */
     const int ok = gpu_compose_finish(g_gpu, src, tag, dac, tex && !both ? NULL : wide_out);
     if (ok && (tex || (check && wide_out))) g_gpu_tex_fresh = 1;
@@ -707,6 +722,7 @@ static const uint8_t *remaster_apply_ex(const uint8_t *hi, const uint8_t *dac, i
     }
     g_remaster_src = src;
     g_wide_filled = 0;
+    g_mac_under = 0;
     int ww = ww_given;
     if (ww_given < 0) {
         ww = wide_width();
@@ -716,6 +732,7 @@ static const uint8_t *remaster_apply_ex(const uint8_t *hi, const uint8_t *dac, i
     const uint64_t t0 = SDL_GetPerformanceCounter();
     const int composed = remaster_live_compose(src, &H.m, g_scale, hi, g_live.shown_tag, dac, g_rbuf, g_rrgb, g_rmask, ww, ww ? g_wpix : NULL);
     g_wide_filled = composed && ww;
+    g_mac_under = g_wide_filled && remaster_live_done_mac(src);
     if (getenv("F117_REMASTER_TIMING")) {               /* diagnostic: where a Remastered picture's milliseconds go (stderr, every 120th) */
         static double sum; static unsigned n;
         sum += (double)(SDL_GetPerformanceCounter() - t0) * 1000.0 / (double)SDL_GetPerformanceFrequency();
@@ -738,18 +755,73 @@ static void remaster_true_colour(uint32_t *pixels, size_t count)
         if (g_rmask[i]) pixels[i] = g_rrgb[i];
 }
 
+/* The Macintosh's cockpit over the world composed with this picture: as pixels, and over g_wpix or the texture that is shown. */
+static struct { uint32_t px[MACLOOK_W * MACLOOK_H]; int on, red; } g_over;
+static uint16_t g_vgame_ds;
+static void over_take(void)
+{
+    const maclook_shot *mac = g_mac_under ? maclook_wait(g_mac_shown, 0) : NULL;
+    g_over.on = mac != NULL;
+    if (!mac) return;
+    const uint8_t *ds = H.m.mem + ((uint32_t)g_vgame_ds << 4);
+    g_over.red = maclook_over(mac, H.frame.dac, ds, H.m.cpu.icount, H.m.ips, g_over.px);
+    uint32_t c[256], effect[18];
+    maclook_colours(mac, H.frame.dac, ds, c);
+    memcpy(effect, c + 0x50, 16 * sizeof *c);
+    effect[16] = c[0x4B]; effect[17] = c[0x3C];              /* the tracers' pens (12:06F4E) */
+    remaster_live_set_mac_colours(effect);
+}
+static void over_pixels(uint32_t *px)
+{
+    const int side = (int)((long long)(g_ww - 320 * g_scale) * g_rw / (2 * g_ww));
+    if (g_over.on) maclook_lay(g_over.px, g_over.red, px, g_rw, g_wh, side, g_rw - side);
+}
+static void over_texture(SDL_Renderer *ren)
+{
+    if (!g_over.on) return;
+    float w = 0, h = 0;
+    if (g_mtex) SDL_GetTextureSize(g_mtex, &w, &h);
+    if ((int)w != g_rw || (int)h != g_wh) {
+        if (g_mtex) SDL_DestroyTexture(g_mtex);
+        g_mtex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_TARGET, g_rw, g_wh);
+    }
+    if (!g_otex && (g_otex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, MACLOOK_W, MACLOOK_H)) != NULL) {
+        SDL_SetTextureScaleMode(g_otex, SDL_SCALEMODE_PIXELART);
+        SDL_SetTextureBlendMode(g_otex, SDL_BLENDMODE_BLEND_PREMULTIPLIED);
+    }
+    if (!g_mtex || !g_otex || !SDL_SetRenderTarget(ren, g_mtex)) return;
+    SDL_SetTextureBlendMode(g_wshow, SDL_BLENDMODE_NONE);
+    SDL_SetTextureBlendMode(g_mtex, SDL_BLENDMODE_NONE);
+    SDL_RenderTexture(ren, g_wshow, NULL, NULL);
+    if (g_over.red) {
+        SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
+        SDL_SetRenderDrawColor(ren, MAC_FLASH_RGB >> 16, MAC_FLASH_RGB >> 8 & 255, MAC_FLASH_RGB & 255, 128);
+        SDL_RenderFillRect(ren, NULL);
+        SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);
+    }
+    SDL_UpdateTexture(g_otex, NULL, g_over.px, MACLOOK_W * 4);
+    const float across = 320.0f * (float)g_scale * (float)g_rw / (float)g_ww;
+    const SDL_FRect at = { ((float)g_rw - across) / 2, 0, across, (float)g_wh };
+    SDL_RenderTexture(ren, g_otex, NULL, &at);
+    SDL_SetRenderTarget(ren, NULL);
+    g_wshow = g_mtex;
+}
+
 /* The wide picture composed with this picture, in the texture; 0 when there is none (the window is not wide, or nothing was composed). */
 static int wide_make(SDL_Renderer *ren, int aspect)
 {
-    (void)ren; (void)aspect;
+    (void)aspect;
     if (!g_wide_filled || !g_wtex || !g_wpix) return 0;
+    over_take();
     if (g_gpu_tex_fresh && g_gtex[0] && g_gtex[1]) {                         /* drawn straight from the compositor's texture */
         g_gpu_tex_fresh = 0;
-        if (gpu_tex_mode() == 2 && !getenv("F117_GPU_PRESENT_CHECK")) gpu_compose_read_target(g_gpu, g_wpix);
+        if (gpu_tex_mode() == 2 && !getenv("F117_GPU_PRESENT_CHECK")) { gpu_compose_read_target(g_gpu, g_wpix); over_pixels(g_wpix); }
         g_wshow = g_gtex[gpu_compose_last_written(g_gpu)];
+        over_texture(ren);
         return 1;
     }
     g_gpu_tex_fresh = 0;
+    over_pixels(g_wpix);
     SDL_UpdateTexture(g_wtex, NULL, g_wpix, g_rw * 4);
     g_wshow = g_wtex;
     return 1;
@@ -1218,7 +1290,6 @@ static void upload_due(SDL_Texture *t, const uint32_t *px, int *w, int *h)
     *w = *h = 0;
 }
 static const uint8_t *g_fine;         /* the finer picture to show, or NULL */
-static int g_mac_shown = -1;          /* Enhanced: the Macintosh picture on the screen (maclook.h), as its ticket */
 static FILE *g_present_log;           /* --present-log */
 #define TIMING_BUF (32u << 20)        /* the timing files stay in memory until the run ends: a write to a busy hard disk (15 to 480 ms seen) would be measured as a hitch of the game (R101) */
 
@@ -4694,12 +4765,13 @@ int main(int argc, char **argv)
         window_keep_over_taskbar(win, fullscreen);
         /* A bounded integration script uses ordinary SDL keys, never guest edits.
          * Comma-separated SDL key names; Open means the normal menu shortcut. Pad:b:INDEX:VALUE and Pad:a:INDEX:VALUE set a button or
-         * an axis of the first virtual device (F117_VJOY); State:NAME prints what is open. */
+         * an axis of the first virtual device (F117_VJOY); State:NAME prints what is open; At:CLOCK waits for that moment, MacGraphics:1 or 0. */
         {
             static char *script, *next;
             static int loaded, frame;
             if(!loaded) {loaded=1;const char *e=getenv("F117_SETTINGS_SCRIPT");if(e)script=next=SDL_strdup(e);}
-            if(next && *next && ++frame>=5) {
+            if(next && !strncmp(next,"At:",3) && H.m.cpu.icount < strtoull(next+3,NULL,0)) {}                         /* At:CLOCK waits for the machine's clock */
+            else if(next && *next && ++frame>=5) {
                 char key[300];size_t len=strcspn(next,",");
                 if(len<sizeof key && !strncmp(next,"Shot:",5)) snprintf(g_script_shot,sizeof g_script_shot,"%.*s",(int)len-5,next+5);   /* the window as it is, menus and all: Shot:FILE.bmp */
                 else if(!strncmp(next,"Pad:",4)) {
@@ -4710,6 +4782,7 @@ int main(int argc, char **argv)
                         SDL_UpdateJoysticks();
                     }
                 }
+                else if(!strncmp(next,"MacGraphics:",12)) mac_graphics_set(next[12]=='1');            /* as the setting does; for a replay, where the menu does not open */
                 else if(!strncmp(next,"State:",6)) {
                     int defs;settings_defs(&defs);                       /* row: the action rows count from 0, the settings below it */
                     fprintf(stderr,"[menu-state] %.*s settings=%d page=%d row=%d waiting=%d keys=%d wait=%d manual=%d strip=%d pad=%d paused=%d swallow=%d scanlines=%d fullscreen=%d\n",
@@ -5752,6 +5825,7 @@ int main(int argc, char **argv)
                 uint64_t bt0 = g_loop_timing ? SDL_GetTicksNS() : 0, bt1;
                 fresh = H.frame;
                 if (H.m.ips && !H.frame.text) drawfeed_flush_stale(&g_feed, H.m.cpu.icount, H.m.ips / 8);
+                mac_world_apply();
                 if (g_live.thread) drawlive_collector_kick(&g_live, 1); else drawlive_collect(&g_live, &g_feed);
                 if (g_loop_timing) { bt1 = SDL_GetTicksNS(); g_bt[0] += bt1 - bt0; bt0 = bt1; }
                 if (g_pwx.overlap_copy && g_pw.busy && !seek_target) copy_ahead_start(&fresh, frames != NULL);
@@ -6225,7 +6299,9 @@ int main(int argc, char **argv)
                     g_pw.planned_ns = g_ca2.used ? g_ca2.used_planned_ns : g_ca.used ? g_ca.planned_ns : early_ns;
                     g_pw.copy_ns = g_ca2.used ? (Uint64)(g_ca2.used_ms * 1e6) : g_ca.used ? (Uint64)(g_ca.ms * 1e6) : early_copy_ns;
                     g_pw.plan_clock = H.m.cpu.icount;
-                    g_pw.mac = !g_remaster && maclook_on() ? maclook_ask_plan(&g_live, &plan, MAC_OWN_WORLD, H.m.ips) + 1 : 0;
+                    /* the Macintosh graphics: in Remastered for a copy that was made for them, without the world */
+                    g_pw.mac = (g_remaster ? plan.rerun_ready && remaster_live_done_mac(g_rlive_copy) : maclook_on())
+                             ? maclook_ask_plan(&g_live, &plan, g_remaster ? 0 : MAC_OWN_WORLD, H.m.ips) + 1 : 0;
                     g_pw.frame = g_ca2.used ? g_ca2.used_frame : g_ca.used ? g_ca.frame : fresh;   /* the copy ahead's plan was made from the previous pass's frame (10 Dec: its palette, at a fade, changed 1 picture in 901) */
                     g_ca.used = 0;
                     g_ca2.used = 0;
@@ -6469,6 +6545,7 @@ int main(int argc, char **argv)
                 SDL_LockMutex(g_gpu_lock);
                 gpu_compose_read_target(g_gpu, g_wpix);
                 SDL_UnlockMutex(g_gpu_lock);
+                if (show == g_mtex) over_pixels(g_wpix);
             }
             const uint32_t *px = crt_view(WIDE_IS(show) ? g_wpix : show == tex_fine ? fine_pixels : pixels, w, h);
             static uint32_t *shake_px; static size_t shake_n;

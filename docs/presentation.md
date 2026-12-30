@@ -616,7 +616,7 @@ same since R145, after its picture is finished and still made of colour numbers 
   Remastered does. A water pixel has the very number the stripe at its place would have as water.
 - The Macintosh picture has no tags: its sky and ground are found by number too, without the cockpit's two displays. The stripes'
   corners are read from the Macintosh program as it paints them (`mac_flight_stripes`).
-- Original keeps the stripes. So do the cockpit's camera pictures and the two lowest detail levels, in Remastered too.
+- Original keeps the stripes. So do the cockpit's camera pictures and the detail levels below 3, in Remastered too.
 
 At 4K a picture that is all sky costs 4.5 ms on one thread, against 2.1 ms before, and one without sky 1.1 ms; four threads share
 it. `F117_SKY_SMOOTH=0` shows the stripes again, for comparing.

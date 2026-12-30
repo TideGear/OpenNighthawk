@@ -2208,9 +2208,26 @@ static void wide_puff_overlay(machine_t *m, uint16_t ds, int sx, int sy, int siz
  * dw x dh in game pixels, each source pixel dw/sw x dh/sh (the game's blitter scales by whole pixels with Bresenham steps; here the same source pixels are
  * spread evenly, so the sprite moves and grows smoothly picture by picture). Runs of one colour in a source row are one rectangle; colour 0 is transparent;
  * rows are kept inside the 3D clip window as the blitter's own clip does. */
+static const rerun_pictures *volatile g_pictures;       /* the Macintosh's (rerun_set_pictures), or NULL */
+void rerun_set_pictures(const rerun_pictures *p) { g_pictures = p; }
+static const rerun_picture *own_picture(uint16_t table, unsigned kind)
+{
+    const rerun_pictures *p = g_pictures;
+    return !p ? NULL : table == 0x9208 ? kind < 8 ? &p->smoke[kind] : NULL : kind < 16 ? &p->blast[kind] : NULL;
+}
 static void wide_sprite_fine(machine_t *m, uint16_t ds, double x0, double y0, double dw, double dh, unsigned kind, uint16_t table, unsigned kinds, int layer)
 {
     if (!g_collector.overlay_rect || dw <= 0.0 || dh <= 0.0 || dw > 400.0 || kind >= kinds) return;
+    const rerun_picture *o = own_picture(table, kind);
+    if (o) {
+        for (int j = 0; j < o->h; j++)
+            for (int i = 0, e; i < o->w; i = e) {
+                const uint8_t *q = o->px + (size_t)j * o->w;
+                for (e = i + 1; e < o->w && q[e] == q[i]; e++) {}
+                if (q[i]) g_collector.overlay_rect(g_collector.user, x0 + i * dw / o->w, y0 + j * dh / o->h, (e - i) * dw / o->w, dh / o->h, 0xFF00u | q[i], 0, layer);
+            }
+        return;
+    }
     const uint16_t seg = rd16(m->mem, ds, (uint16_t)(table + 2 + kind * 4)), off = rd16(m->mem, ds, (uint16_t)(table + kind * 4));
     const uint32_t base = (((uint32_t)seg << 4) + off) & 0xFFFFF;
     const int sw = (int)(m->mem[base] | m->mem[(base + 1) & 0xFFFFF] << 8), sh = (int)(m->mem[(base + 2) & 0xFFFFF] | m->mem[(base + 3) & 0xFFFFF] << 8);
@@ -2234,6 +2251,8 @@ static void wide_sprite_fine(machine_t *m, uint16_t ds, double x0, double y0, do
 /* R113 (owner 18 Dec: true blend for the impact blast and the smoke puffs). A sprite's pixels as a grid (colour 0 transparent), read as wide_sprite_fine reads them. */
 static int sprite_grid(machine_t *m, uint16_t ds, uint16_t table, unsigned kind, uint8_t *g, int *pw, int *ph)
 {
+    const rerun_picture *o = own_picture(table, kind);
+    if (o) { memcpy(g, o->px, (size_t)o->w * o->h); *pw = o->w; *ph = o->h; return 1; }
     const uint16_t seg = rd16(m->mem, ds, (uint16_t)(table + 2 + kind * 4)), off = rd16(m->mem, ds, (uint16_t)(table + kind * 4));
     const uint32_t base = (((uint32_t)seg << 4) + off) & 0xFFFFF;
     const int sw = (int)(m->mem[base] | m->mem[(base + 1) & 0xFFFFF] << 8), sh = (int)(m->mem[(base + 2) & 0xFFFFF] | m->mem[(base + 3) & 0xFFFFF] << 8);
@@ -2279,6 +2298,7 @@ static void blend_sprite_fine(machine_t *m, uint16_t ds, double x0, double y0, d
     uint8_t *ga = (uint8_t *)malloc(2 * 65536 + 2 * 514 * sizeof(double));
     if (!ga) return;
     uint8_t *gb = ga + 65536;
+    const int rows = g_pictures == NULL;            /* kept to the rows of the game's window; the Macintosh's cockpit has a taller one, and covers what is below it */
     double *ex = (double *)(gb + 65536), *ey = ex + 514;
     int wa, ha, wb, hb;
     if (sprite_grid(m, ds, table, ka, ga, &wa, &ha) && sprite_grid(m, ds, table, kb, gb, &wb, &hb)) {
@@ -2296,10 +2316,10 @@ static void blend_sprite_fine(machine_t *m, uint16_t ds, double x0, double y0, d
                 if (!last && na == ca && nb == cb) continue;               /* the run goes on */
                 const double rx = x0 + ex[run] * dw, rw = (ex[q + 1] - ex[run]) * dw, ry = y0 + ey[r] * dh, rh = (ey[r + 1] - ey[r]) * dh;
                 if (ca && cb) {
-                    g_collector.overlay_rect(g_collector.user, rx, ry, rw, rh, 0xFF00u | ca, 1, layer);
-                    if (cb != ca) g_collector.overlay_rect(g_collector.user, rx, ry, rw, rh, 0xFF00u | cb | a << 16, 1, layer);
-                } else if (ca) g_collector.overlay_rect(g_collector.user, rx, ry, rw, rh, 0xFF00u | ca | (255u - a) << 16, 1, layer);
-                else if (cb) g_collector.overlay_rect(g_collector.user, rx, ry, rw, rh, 0xFF00u | cb | a << 16, 1, layer);
+                    g_collector.overlay_rect(g_collector.user, rx, ry, rw, rh, 0xFF00u | ca, rows, layer);
+                    if (cb != ca) g_collector.overlay_rect(g_collector.user, rx, ry, rw, rh, 0xFF00u | cb | a << 16, rows, layer);
+                } else if (ca) g_collector.overlay_rect(g_collector.user, rx, ry, rw, rh, 0xFF00u | ca | (255u - a) << 16, rows, layer);
+                else if (cb) g_collector.overlay_rect(g_collector.user, rx, ry, rw, rh, 0xFF00u | cb | a << 16, rows, layer);
                 run = q + 1;
             }
         }
@@ -2308,6 +2328,13 @@ static void blend_sprite_fine(machine_t *m, uint16_t ds, double x0, double y0, d
 }
 static unsigned wide_sprite_mode_colour(machine_t *m, uint16_t ds, uint16_t table, unsigned kind)
 {
+    const rerun_picture *o = own_picture(table, kind);
+    if (o) {
+        unsigned n[256] = { 0 }, best = 0;
+        for (int i = 0; i < o->w * o->h; i++) n[o->px[i]]++;
+        for (unsigned c = 1; c < 256; c++) if (n[c] > n[best] || !best) best = c;
+        return best;
+    }
     const uint16_t seg = rd16(m->mem, ds, (uint16_t)(table + 2 + kind * 4)), off = rd16(m->mem, ds, (uint16_t)(table + kind * 4));
     const uint32_t base = (((uint32_t)seg << 4) + off) & 0xFFFFF;
     const int sw = (int)(m->mem[base] | m->mem[(base + 1) & 0xFFFFF] << 8), sh = (int)(m->mem[(base + 2) & 0xFFFFF] | m->mem[(base + 3) & 0xFFFFF] << 8);
@@ -2340,7 +2367,7 @@ static void wide_puff_far(machine_t *m, uint16_t ds, int64_t z, int64_t x, int64
     if (plog < 0) { const char *e = getenv("F117_WIDE_DOTS_LOG"); plog = e && e[0] == '3'; }
     if (plog) fprintf(stderr, "[wide-puff-far] clock %llu x %lld y %d depth %.0f size %.3f kind %u colour %u\n", (unsigned long long)m->cpu.icount, (long long)px, py, depth, size, kind, c);
     {   const double fx = (double)x * 256.0 / (double)z + 160.0, fy = (double)y * 256.0 / (double)z * 0.75 + (double)(py - (q - (int16_t)(q >> 2)));   /* exact projection, as for the wreck dot */
-    g_collector.overlay_rect(g_collector.user, fx - size / 2, fy - size / 2, size, size, 0xFF00u | c, 1, -(int)(-z > 2147483647 ? 2147483647 : -z));   /* true depth (-z', not |[DEBE]| = -z' >> 3): the original depth-sorts puffs with the other deferred objects */ }
+    g_collector.overlay_rect(g_collector.user, fx - size / 2, fy - size / 2, size, size, 0xFF00u | c, g_pictures == NULL, -(int)(-z > 2147483647 ? 2147483647 : -z));   /* true depth (-z', not |[DEBE]| = -z' >> 3): the original depth-sorts puffs with the other deferred objects */ }
 }
 
 /* The view's eye, as the game's projections take it: the aircraft ([BA3C]:[BA3E], [C056]:[C058], [2DF4]) in the cockpit views, the camera ([B2B4]:[B2B6], [B77E]:[B780],
@@ -2846,7 +2873,7 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
             if (ret == 0xA203) { g_tracer_tail.valid = on; g_tracer_tail.x = fx; g_tracer_tail.y = fy; return; }
             if (on && g_tracer_tail.valid) {
                 const int idx = (int16_t)rd16(m->mem, ss, (uint16_t)(m->cpu.r[R_BP] - 0x24)), players = (int16_t)rd16(m->mem, ds, 0xB198);
-                const unsigned colour = 0xFF00u | (idx < players ? 0x0Du : 0x29u);
+                const unsigned colour = 0xFF00u | (g_pictures ? idx % 5 ? 0x3Cu : 0x4Bu : idx < players ? 0x0Du : 0x29u);    /* (the Macintosh: every fifth one is red, 10:00C00) */
                 g_collector.overlay_line(g_collector.user, fx, fy, g_tracer_tail.x, g_tracer_tail.y, colour);
             }
             g_tracer_tail.valid = 0;
@@ -2854,7 +2881,7 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
             return;
         }
     }
-    if (ret == 0x9F49 && !(view & 0x80) && g_collector.overlay_line) {
+    if (ret == 0x9F49 && !(view & 0x80) && g_collector.overlay_line && !g_pictures) {
         static int precise = -1; if (precise < 0) { const char *e = getenv("F117_WIDE_BOX_PRECISE"); precise = !(e && atoi(e) == 0); }
         const int slot = (int16_t)rd16(m->mem, ss, (uint16_t)(m->cpu.r[R_BP] - 0x24));
         if (precise && slot >= 0 && slot < 12) {
@@ -2930,7 +2957,9 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
                  * the next age would wrap the picture to 0), u the frames gone of those sixteen plus the copy's part of the next */
                 const unsigned kind = (unsigned)((age & 14) >> 1) & 7u, knext = (unsigned)(((age | 1) + 1) & 14) >> 1;
                 const double u = age < 0 ? 0.0 : ((age & 1) + (((rd16(m->mem, ds, 0x3D8E) - 1u) & 7u) + g_nudge_t) / 8.0) / 2.0;
-                blend_sprite_fine(m, ds, fx - 0.5 - size / 2.0, fy - 0.5 - t / 2.0, size, t, kind, knext > kind ? knext : kind, u, 0x9208, 8, -(int)(-g_fine_z / 2.0 > 2147483647.0 ? 2147483647.0 : -g_fine_z / 2.0));
+                const rerun_picture *o = own_picture(0x9208, kind);
+                if (o) blend_sprite_fine(m, ds, fx - 0.5 + o->x * size, fy - 0.5 + o->y * size, o->dw * size, o->dh * size, kind, knext > kind ? knext : kind, u, 0x9208, 8, -(int)(-g_fine_z / 2.0 > 2147483647.0 ? 2147483647.0 : -g_fine_z / 2.0));
+                else blend_sprite_fine(m, ds, fx - 0.5 - size / 2.0, fy - 0.5 - t / 2.0, size, t, kind, knext > kind ? knext : kind, u, 0x9208, 8, -(int)(-g_fine_z / 2.0 > 2147483647.0 ? 2147483647.0 : -g_fine_z / 2.0));
                 point_behind_eye(m, ds, ss, sp);
                 return;
             }
@@ -2941,7 +2970,9 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
                 const double t = size * 0.75;
                 /* R113: the next pass shows phase + 1 unless the blast ends there (|clock| 1 is its last picture); the copy is g_nudge_t of the way to it */
                 const int next = abs(clock) > 1 && phase + 1 < 16 ? phase + 1 : phase;
-                if (clock != 0 && phase >= 0 && phase < 16) blend_sprite_fine(m, ds, fx - 0.5 - size / 2.0, fy - 0.5 - t / 2.0, size, t, (unsigned)phase, (unsigned)next, g_nudge_t, 0x91B8, 16, 0);
+                const rerun_picture *o = own_picture(0x91B8, (unsigned)phase);
+                if (o && clock != 0 && phase >= 0) blend_sprite_fine(m, ds, fx - 0.5 + o->x * size, fy - 0.5 + o->y * size, o->dw * size, o->dh * size, (unsigned)phase, (unsigned)next, g_nudge_t, 0x91B8, 16, 0);
+                else if (clock != 0 && phase >= 0 && phase < 16) blend_sprite_fine(m, ds, fx - 0.5 - size / 2.0, fy - 0.5 - t / 2.0, size, t, (unsigned)phase, (unsigned)next, g_nudge_t, 0x91B8, 16, 0);
                 point_behind_eye(m, ds, ss, sp);
                 return;
             }
@@ -3376,6 +3407,8 @@ static void stage_puffs(machine_t *m)
         wr16(m->mem, ds, 0x9D3C, cycle ? (uint16_t)(k < 16 ? 16 - k : 0) : 0x000C);
     }
 }
+
+void rerun_stage_effects(machine_t *m) { stage_puffs(m); }
 
 static F117_TLS int g_probe_label_k = -1, g_probe_marker_k = -1;   /* F117_RING_PROBE=1 (diagnostic): hooks at B4F5 (marker label) and B171 (lock marker) */
 /* R124: the game keeps at most 50 deferred objects ([49F4] pointers at 4E6C to 22-byte records at 4A20, the farthest first), and a full list

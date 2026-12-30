@@ -20,7 +20,8 @@ void mac_state_take(mac_state *s, const uint8_t *mem, uint16_t segment);    /* f
 
 enum {
     MAC_OWN_WORLD = 1,      /* the program draws the 3-D world too; without it the world is left out: its pixels are MAC_CLEAR */
-    MAC_CLEAR = 0x01        /* a colour number nothing of the program's flight pictures uses (01h to 0Eh are black in its table) */
+    MAC_CLEAR = 0x0D        /* a colour number the program neither draws nor recolours from: text goes in as 01h and its art as
+                             * 01h to 0Bh, and 03:02D0E then turns every such pixel of the rectangle into the wanted colour */
 };
 
 /* The resource forks of the program, its art and its worlds, in that order. NULL and `error` on failure. */
@@ -52,6 +53,11 @@ static const struct { short x0, y0, x1, y1; } MAC_DISPLAYS[2] = { { 248, 270, 39
 /* The picture: 640 x 480 colour numbers and the 256 colours for them. */
 const uint8_t *mac_flight_picture(const mac_flight *f, int *row);
 void mac_flight_colours(mac_flight *f, uint8_t rgb[256][3]);
+/* A picture of smoke (0 to 7) or of a blast (0 to 15), as the program cut it from its art (11:055A4): w x h colour numbers of its own
+ * 50h to 5Fh, 0 where one sees through, its corner x, y from the point it stands for, and how many of its pixels make one when the
+ * effect is one pixel across (11:05D32, 11:05CDA). 0 when there is no such picture. */
+typedef struct { int w, h, x, y, per; uint8_t px[96 * 96]; } mac_effect;
+int mac_flight_effect(mac_flight *f, int blast, unsigned n, mac_effect *out);
 mac_host *mac_flight_host(mac_flight *f);
 
 #endif

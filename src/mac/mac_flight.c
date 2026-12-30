@@ -31,7 +31,7 @@ struct mac_flight {
     uint16_t kept[KEPT];                            /* the messages' counters as this step's first picture left them (COUNTERS) */
     uint8_t shown[KEPT];                            /* and which of the two standing messages it showed */
     uint32_t chance[2];                             /* the random numbers' seed before and after this step's first picture */
-    uint16_t scene_code[9];                         /* 12:04B9C, the three calls that draw the world, as loaded */
+    uint16_t scene_code[9], over_code[6];           /* as loaded: 12:04B9C, the three calls that draw the world, and the two that paint over it */
     uint16_t message_code;                          /* 11:0551A, as loaded */
 };
 
@@ -462,6 +462,10 @@ mac_flight *mac_flight_open(const uint8_t *const fork[MAC_FILES], const size_t s
     m68k_w16(&h->cpu, mac_code(12, 0x064D2), 0x4E75);
     m68k_w16(&h->cpu, mac_code(12, 0x060A6), TRAP_SKY);
     m68k_w16(&h->cpu, mac_code(12, 0x062D2), TRAP_GROUND);
+    for (unsigned k = 0; k < 3; k++) {
+        f->over_code[k] = (uint16_t)m68k_r16(&h->cpu, mac_code(10, 0x00A9C + 2 * k));
+        f->over_code[3 + k] = (uint16_t)m68k_r16(&h->cpu, mac_code(10, 0x00C3C + 2 * k));
+    }
     for (unsigned k = 0; k < 9; k++) f->scene_code[k] = (uint16_t)m68k_r16(&h->cpu, mac_code(12, 0x04B9C + 2 * k));
     f->names = 0x700000;                                                    /* between the heap and the stack (mac_host.c) */
     h->hook = own_call;
@@ -487,6 +491,34 @@ static void world(mac_flight *f, int own)
     f->own_world = own;
     static const uint16_t without[9] = { 0x4E71, 0x4E71, 0x4E71, 0, 0, 0, TRAP_SCENE, 0x4E71, 0x4E71 };   /* 0: as it is (the objects: 10:0006C) */
     for (unsigned k = 0; k < 9; k++) m68k_w16(&f->h->cpu, mac_code(12, 0x04B9C + 2 * k), own || !without[k] ? f->scene_code[k] : without[k]);
+    /* the blast and the tracers, which are painted over the finished world: they belong to it (two calls of three words each) */
+    static const uint32_t OVER[2] = { 0x00A9C, 0x00C3C };
+    for (unsigned k = 0; k < 6; k++) m68k_w16(&f->h->cpu, mac_code(10, OVER[k / 3] + 2 * (k % 3)), own ? f->over_code[k] : 0x4E71);
+}
+
+int mac_flight_effect(mac_flight *f, int blast, unsigned n, mac_effect *out)
+{
+    m68k *c = &f->h->cpu;
+    const uint32_t handle = n < (blast ? 16u : 8u) ? mac_g32(f->h, (blast ? G(B096) : G(B076)) + 4 * n) : 0;
+    if (!handle) return 0;
+    uint32_t p = m68k_r32(c, handle);
+    #define WORD(at_) ((int16_t)m68k_r16(c, p + (at_)))
+    const int top = WORD(8), high = WORD(12) - top;                         /* the rows that have something in them */
+    out->w = WORD(6) - WORD(2); out->h = high; out->x = WORD(16); out->y = WORD(18) + top; out->per = blast ? 40 : 25;
+    #undef WORD
+    if (out->w < 1 || out->w > 96 || high < 1 || high > 96) return 0;
+    const unsigned clear = m68k_r8(c, p + 20);
+    memset(out->px, 0, sizeof out->px);
+    p += 21;
+    for (int y = 0; y < high; y++) {
+        const unsigned skip = m68k_r16(c, p), count = m68k_r16(c, p + 2);
+        for (unsigned k = 0; k < count && skip + k < (unsigned)out->w; k++) {
+            const unsigned v = m68k_r8(c, p + 4 + k);
+            if (v != clear) out->px[(unsigned)(y * out->w) + skip + k] = (uint8_t)v;
+        }
+        p += 4 + count;
+    }
+    return 1;
 }
 
 int mac_flight_draw(mac_flight *f, const mac_state *s, unsigned how)
