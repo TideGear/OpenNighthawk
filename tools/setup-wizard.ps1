@@ -144,6 +144,10 @@ try {
         # keeps_copy (recomplauncher.json): a rerun for a new release without the player's copy builds from the library's copy of it.
         if (-not $Data -and (Test-Path -LiteralPath (Join-Path $InstallDir 'library\dos\VGAME.EXE'))) { $Data = Join-Path $InstallDir 'library\dos' }
         if (-not $Data) { throw 'Select the folder holding VGAME.EXE in Easy Setup.' }
+        # RecompLauncher's temporary folder for this run, inside the game's folder and emptied afterwards, unless the build's longest path
+        # (133 characters below the work folder) would pass Windows' 259 there. Any other launcher: as before.
+        $temp = Join-Path $repo '.recomplauncher-tmp'
+        if (-not $Work -and "$env:TEMP".TrimEnd('\') -ieq $temp -and $temp.Length -le 120) { $Work = Join-Path $temp 'work' }
         if (-not $Work) { $Work = Join-Path $env:LOCALAPPDATA 'OpenNighthawk\launcher-work' }
     }
     Say 'OpenNighthawk Setup Wizard' 'Cyan'
