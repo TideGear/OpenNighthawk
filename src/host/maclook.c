@@ -60,7 +60,7 @@ static int main_loop(void *u)
                 const uint8_t *p = mac_flight_picture(g.flight, &row);
                 for (int y = 0; y < MACLOOK_H; y++) memcpy(t->px + (size_t)y * MACLOOK_W, p + (size_t)y * (size_t)row, MACLOOK_W);
                 mac_flight_colours(g.flight, t->rgb);
-                t->flash = mac_flight_flash(g.flight);
+                t->flash = mac_flight_flash(g.flight); t->dark = mac_flight_dark(g.flight);
                 const mac_stripes *e = mac_flight_stripes(g.flight);
                 t->sky.valid = e->drawn; t->sky.ox = t->sky.oy = 0; t->sky.xmax = e->w - 1; t->sky.ymax = e->h - 1;
                 t->sky.fine.n = BAND_QUADS;
@@ -211,8 +211,7 @@ void maclook_free(int n)
 void maclook_colours(const maclook_shot *s, const uint8_t *dac6, const uint8_t *ds, uint32_t out[256])
 {
     /* How bright the screen is now: the cockpit's colours (10h to 4Fh) against what the game wants them to be (its working
-     * palette at DS:104A). The game fades the whole screen through the palette: at the end of a flight, and when the pilot
-     * blacks out. */
+     * palette at DS:104A). The game fades the whole screen through the palette at the end of a flight. */
     unsigned is = 0, wanted = 0;
     for (unsigned k = 0x10 * 3; ds && k < 0x50 * 3; k++) { is += dac6[k]; wanted += ds[0x104A + k] & 0x3F; }
     /* (a hair darker is a time-of-day step on its way to the screen, not a fade) */
@@ -226,6 +225,12 @@ void maclook_colours(const maclook_shot *s, const uint8_t *dac6, const uint8_t *
 
 /* The red screen after a hit: half a second from the first picture that asks for it, as long as the program holds it. */
 static uint32_t reddened(uint32_t c) { return 0xFF000000u | (((c & 0xFEFEFEu) + (MAC_FLASH_RGB & 0xFEFEFEu)) >> 1); }
+static uint32_t darkened(uint32_t c, int dark)          /* as the program turns the screen down (2:06D98): what is left of 100, rounded down */
+{
+    const uint32_t left = (uint32_t)(100 - dark);
+    return 0xFF000000u | (c >> 16 & 255) * left / 100 << 16 | (c >> 8 & 255) * left / 100 << 8 | (c & 255) * left / 100;
+}
+static uint32_t washed(uint32_t c, maclook_wash w) { if (w.red) c = reddened(c); return w.dark ? darkened(c, w.dark) : c; }
 static int red_now(const maclook_shot *s, uint64_t clock, uint64_t ips)
 {
     if (s->flash && !g.was_red) g.red_from = clock + 1;
@@ -234,13 +239,19 @@ static int red_now(const maclook_shot *s, uint64_t clock, uint64_t ips)
     g.red_from = 0;
     return 0;
 }
+static maclook_wash wash_now(const maclook_shot *s, uint64_t clock, uint64_t ips)
+{
+    const maclook_wash w = { red_now(s, clock, ips), s->dark };
+    return w;
+}
 
 void maclook_fill(const maclook_shot *s, const uint8_t *dac6, const uint8_t *ds, uint64_t clock, uint64_t ips, int smooth, uint32_t *out)
 {
     static sky_smooth sky;
     uint32_t c[256];
     maclook_colours(s, dac6, ds, c);
-    if (red_now(s, clock, ips)) for (int k = 0; k < 256; k++) c[k] = reddened(c[k]);
+    const maclook_wash wash = wash_now(s, clock, ips);
+    for (int k = 0; k < 256; k++) c[k] = washed(c[k], wash);
     if (smooth && sky_smooth_make(&sky, &s->sky, c, 1, 1)) {
         for (int y = 0; y < MACLOOK_H; y++) sky_smooth_row(&sky, y, s->px + (size_t)y * MACLOOK_W, NULL, c, out + (size_t)y * MACLOOK_W, MACLOOK_W);
         for (int k = 0; k < 2 && !s->view; k++)
@@ -251,19 +262,19 @@ void maclook_fill(const maclook_shot *s, const uint8_t *dac6, const uint8_t *ds,
     for (size_t k = 0; k < (size_t)MACLOOK_W * MACLOOK_H; k++) out[k] = c[s->px[k]];
 }
 
-int maclook_over(const maclook_shot *s, const uint8_t *dac6, const uint8_t *ds, uint64_t clock, uint64_t ips, uint32_t *out)
+maclook_wash maclook_over(const maclook_shot *s, const uint8_t *dac6, const uint8_t *ds, uint64_t clock, uint64_t ips, uint32_t *out)
 {
     uint32_t c[256];
     maclook_colours(s, dac6, ds, c);
-    const int red = red_now(s, clock, ips);
-    if (red) for (int k = 0; k < 256; k++) c[k] = reddened(c[k]);
+    const maclook_wash wash = wash_now(s, clock, ips);
+    for (int k = 0; k < 256; k++) c[k] = washed(c[k], wash);
     c[MAC_CLEAR] = 0;
     for (size_t k = 0; k < (size_t)MACLOOK_W * MACLOOK_H; k++) out[k] = c[s->px[k]];
-    return red;
+    return wash;
 }
 
 /* Each pixel of the big picture is the mean of what lies under it: up to four of the small one's when that is the coarser. */
-void maclook_lay(const uint32_t *over, int red, uint32_t *px, int w, int h, int x0, int x1)
+void maclook_lay(const uint32_t *over, maclook_wash wash, uint32_t *px, int w, int h, int x0, int x1)
 {
     typedef struct { int from, n; double first, last; } span;
     if (x1 <= x0 || h < 1) return;
@@ -282,7 +293,7 @@ void maclook_lay(const uint32_t *over, int red, uint32_t *px, int w, int h, int 
     }
     for (int y = 0; y < h; y++) {
         uint32_t *row = px + (size_t)y * w;
-        if (red) for (int x = 0; x < w; x++) row[x] = reddened(row[x]);
+        if (wash.red || wash.dark) for (int x = 0; x < w; x++) row[x] = washed(row[x], wash);
         for (int x = x0 < 0 ? 0 : x0; x < x1 && x < w; x++) {
             const span *a = &sx[x - x0], *b = &sy[y];
             const uint32_t *p = over + (size_t)b->from * MACLOOK_W + a->from;

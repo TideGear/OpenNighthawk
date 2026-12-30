@@ -66,10 +66,10 @@ void remaster_live_set_gpu_begun(remaster_live *r, int begun);
 /* Terrain dots: how many coarser levels beyond its own ring an object's dark dots are drawn (0 the original's reach .. 3 the whole map). */
 /* The Macintosh graphics (R144): the copies' scenes are seen through the Macintosh's camera and composed without the game's picture (its cockpit, head-up display and
  * text), for the Macintosh's to be laid over them. done_mac: the frame a compose would use is such a one; whole_is: is this the (empty) picture under such a scene. The
- * colours are 0xFFRRGGBB: the Macintosh's 50h to 5Fh, for its smoke and blasts, and the tracers' two, 4Bh and 3Ch. */
+ * colours are 0xFFRRGGBB: the Macintosh's 50h to 5Fh, for its smoke and blasts, the tracers' two, 4Bh and 3Ch, and the fires', 0Fh. */
 void remaster_live_set_mac_camera(int on);
 int remaster_live_done_mac(const remaster_live *r);
-void remaster_live_set_mac_colours(const uint32_t c[18]);
+void remaster_live_set_mac_colours(const uint32_t c[19]);
 int remaster_live_whole_is(const uint8_t *src);
 void remaster_live_set_dot_levels(int levels);
 void remaster_live_set_far_light_size(int perspective);   /* Far light size (R35): 0 Original, 1 Perspective */

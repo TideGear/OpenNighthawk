@@ -266,9 +266,10 @@ static scene_camera camera_of(const int origin[3], double ux, double uy, double 
     return c;
 }
 /* What the Macintosh's effects are painted with: its own colours 50h to 5Fh, and its tracers' pens, 4Bh and 3Ch. Nothing in the world has
- * these numbers: a model's materials are 00h to 0Fh, 13h, and 60h up with their shades, and the game's own effects are not drawn then. */
-static uint32_t g_mac_colour[18];
-void remaster_live_set_mac_colours(const uint32_t c[18]) { memcpy(g_mac_colour, c, sizeof g_mac_colour); }
+ * these numbers: a model's materials are 00h to 0Fh, 13h, and 60h up with their shades, and the game's own effects are not drawn then. The
+ * last is the flickering colour of fires and exhausts, number 0Dh of the models: the Macintosh's 0Fh. */
+static uint32_t g_mac_colour[19];
+void remaster_live_set_mac_colours(const uint32_t c[19]) { memcpy(g_mac_colour, c, sizeof g_mac_colour); }
 /* The picture under a scene that is shown whole (the Macintosh's cockpit comes over it later): w x h pixels, every one the scene's. */
 static struct { uint8_t *src, *tag; int w, h; } g_whole;
 static int whole_picture(int w, int h)
@@ -472,7 +473,8 @@ void remaster_live_ignore_palette_override(int on) { g_override_ignored = on; }
 static uint32_t dac_colour(const machine_t *m, unsigned index)
 {
     const uint8_t *ov = g_override_ignored ? NULL : g_palette_thread ? g_palette_thread : g_palette_override;
-    if (g_mac_camera && g_mac_colour[0] && ((index >= 0x50 && index < 0x60) || index == 0x4B || index == 0x3C)) return g_mac_colour[index >= 0x50 ? index - 0x50 : index == 0x4B ? 16 : 17];
+    if (g_mac_camera && g_mac_colour[0] && ((index >= 0x50 && index < 0x60) || index == 0x4B || index == 0x3C || index == 0x0D))
+        return g_mac_colour[index >= 0x50 ? index - 0x50 : index == 0x4B ? 16 : index == 0x3C ? 17 : 18];
     return palette_fade_colour(ov ? ov : m->dac, index);    /* the dusk fade's colour while the entry fades, else v << 2 | v >> 4 */
 }
 

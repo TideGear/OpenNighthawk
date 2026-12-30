@@ -46,6 +46,9 @@ enum { MAC_FLASH_RGB = 0xD20000 };
  * when the picture has none (no world, or a low detail level, which has one colour each). */
 typedef struct { int drawn, w, h; struct { int colour, x[4], y[4]; } q[32]; } mac_stripes;
 const mac_stripes *mac_flight_stripes(const mac_flight *f);
+/* How dark the whole screen is, 0 to 100 of 100: the pilot blacks out at 8 G. The colours do not have it (the program turns the screen's
+ * own brightness down). */
+int mac_flight_dark(const mac_flight *f);
 
 /* The glass of the cockpit's two displays in the forward view (view word 0): columns and rows, first and last. The map and the
  * cameras use the stripes' colour numbers too. */

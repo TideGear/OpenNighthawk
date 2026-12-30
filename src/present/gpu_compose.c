@@ -2879,6 +2879,8 @@ void gpu_compose_set_canvas_picture(gpu_compose *g)
     if (g) GS(g)->canvas_picture = 1;
 }
 
+static volatile uint32_t g_late_colour;
+void gpu_compose_set_late_colour(uint32_t colour) { g_late_colour = colour; }
 int gpu_compose_finish(gpu_compose *g, const uint8_t *src, const uint8_t *tag, const uint8_t *dac, uint32_t *wide_out)
 {
     if (!g) return 0;
@@ -2940,8 +2942,9 @@ int gpu_compose_finish(gpu_compose *g, const uint8_t *src, const uint8_t *tag, c
         palette_fade_expand8(dac, m + off_dac);      /* eight bits a channel: the dusk fade's colours, else v << 2 | v >> 4 (the shaders read them as they are) */
         if (late_palette) {
             const uint8_t *flash = dac + 3 * 0x0D;
+            const uint32_t own = g_late_colour;
             memset(m + off_pal, 0, 256);
-            for (int i = 0; i < 3; i++) m[off_pal + i] = (uint8_t)(flash[2 - i] << 2 | flash[2 - i] >> 4);
+            for (int i = 0; i < 3; i++) m[off_pal + i] = own ? (uint8_t)(own >> 8 * i) : (uint8_t)(flash[2 - i] << 2 | flash[2 - i] >> 4);
             m[off_pal + 3] = 255;
         }
         SDL_UnmapGPUTransferBuffer(g->dev, GS(g)->up2);

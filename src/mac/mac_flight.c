@@ -31,6 +31,7 @@ struct mac_flight {
     uint16_t kept[KEPT];                            /* the messages' counters as this step's first picture left them (COUNTERS) */
     uint8_t shown[KEPT];                            /* and which of the two standing messages it showed */
     uint32_t chance[2];                             /* the random numbers' seed before and after this step's first picture */
+    uint16_t fire;                      /* the fire's colour in this step's pictures (EC40) */
     uint16_t scene_code[9], over_code[6];           /* as loaded: 12:04B9C, the three calls that draw the world, and the two that paint over it */
     uint16_t message_code;                          /* 11:0551A, as loaded */
     uint16_t zero[4];                               /* the models' colour number 0 in the four tables, as loaded */
@@ -183,6 +184,16 @@ static int stretch(mac_flight *f, int segment, uint32_t from, uint32_t to)
     return m68k_run(c, mac_code(segment, to), 100000000u);
 }
 static uint32_t local16(mac_flight *f, int at) { return m68k_r16(&f->h->cpu, (uint32_t)(FRAME_AT + at)); }
+
+/* The pilot's sight: from 8 G on the program darkens the whole screen by 5 of 100 a step, under it the light returns by 10 (12:02D50, in
+ * the routine that works the G out, which is this game's business here). CB6A is how dark it is. */
+static int sight(mac_flight *f, int steps)
+{
+    if (steps > 20) steps = 20;                         /* black, or clear again */
+    while (steps-- > 0) if (!stretch(f, 12, 0x02D50, 0x02DEE)) return 0;
+    return 1;
+}
+int mac_flight_dark(const mac_flight *f) { return (int)mac_g16(f->h, G(CB6A)); }
 
 static uint32_t mix(uint32_t h, uint32_t v) { return (h ^ v) * 16777619u; }
 static uint32_t mix_words(const mac_flight *f, uint32_t h, unsigned at, unsigned n) { while (n--) { h = mix(h, d16(f, at)); at += 2; } return h; }
@@ -551,9 +562,10 @@ int mac_flight_draw(mac_flight *f, const mac_state *s, unsigned how)
     if (f->started && infrared != d16(f, 0x43E0) && !run(f, 2, 0x02FBE, "ww", (uint32_t)FLIR, d16(f, 0x43E0) ? 1u : 2u)) return 0;     /* 13:00A94: the key */
     if (new_step || !f->started) copy_names(f);
     if (f->started && skipped && !pass_steps(f, skipped)) return 0;
+    if (f->started && new_step && !sight(f, skipped + 1)) return 0;
     if (!f->started) {
         if (!run(f, 12, 0x00030, "") || !run(f, 11, 0x005BE, "w", 1u)) return 0;    /* no message of the flight before is left (13:01580) */
-        mac_p16(h, G(E6F0), 0); mac_p16(h, G(E6F2), 0); mac_p16(h, G(EAC2), 0);
+        mac_p16(h, G(E6F0), 0); mac_p16(h, G(E6F2), 0); mac_p16(h, G(EAC2), 0); mac_p16(h, G(CB6A), 0);
         memset(f->kept, 0, sizeof f->kept); memset(f->shown, 0, sizeof f->shown); memset(f->message, 0, sizeof f->message);
         f->message_time = 0;
     }
@@ -568,7 +580,7 @@ int mac_flight_draw(mac_flight *f, const mac_state *s, unsigned how)
     if (view != 0x8C) mac_p16(h, G(EBF8), 0);                               /* the last view of a flight stays until the next flight */
     world(f, (how & MAC_OWN_WORLD) != 0);
     black_zero(f, (how & MAC_BLACK_ZERO) != 0);
-    if ((new_step && !messages(f)) || !run(f, 12, 0x0687A, "")) return 0;
+    if (new_step && (!messages(f) || !run(f, 12, 0x0687A, ""))) return 0;       /* the second: the fire's next colour */
     const int cockpit = mac_g16(h, G(B8E4)) != 0;
     if (cockpit && (!lamps(f) || !digits(f) || !left_display(f, new_step) || !right_display(f, new_step))) return 0;
     f->cockpit = cockpit;
@@ -582,10 +594,12 @@ int mac_flight_draw(mac_flight *f, const mac_state *s, unsigned how)
     uint32_t counters[KEPT];
     for (unsigned k = 0; k < KEPT; k++) counters[k] = mac_g16(h, COUNTERS[k]);
     const uint32_t seed = mac_g32(h, SEED);
+    if (new_step) f->fire = (uint16_t)mac_g16(h, G(EC40));                  /* the screen's routine moves the fire's colour on as well */
     for (int again = 0; again < 3; again++) {
         const unsigned shown = mac_g16(h, G(EBF2)), size = mac_g16(h, G(EBF4));
         for (unsigned k = 0; k < KEPT; k++) mac_p16(h, COUNTERS[k], counters[k]);
         mac_p32(h, SEED, seed);
+        mac_p16(h, G(EC40), f->fire);
         mac_p16(h, G(CD18), d16(f, 0x9D3C)); mac_p16(h, G(CD1E), d16(f, 0x992E));       /* a blast: its frame moves on while it is drawn (10:00AB0) */
         if (!run(f, 12, 0x03EE6, "")) return 0;
         if (mac_g16(h, G(B8E4)) && !run(f, 11, 0x03B36, "")) return 0;

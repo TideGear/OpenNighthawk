@@ -6,10 +6,10 @@ code, so neither is a reference for behaviour, but both carry assets and evidenc
 the owner's own copies in `references/`, which is git-ignored; nothing extracted from them is ever
 committed.
 
-**Read, not measured.** Everything below is read from code and data files. Nothing is measured:
-the project has no 68k emulator. If a Mac oracle is ever needed it would start from Snow (open
-source, MIT; emulates the Mac II with its colour cards; needs the owner's Mac II ROM), with MAME as
-a second reference.
+**Read, not measured.** Everything below is read from code and data files, with one exception: since R144 (29 December 2026) the
+drawing code of Macintosh 2.1.0 runs in the game ([mac-graphics.md](mac-graphics.md)), on a small 68020 interpreter. The rest of that
+program does not run here. If a full Mac oracle is ever needed it would start from Snow (open source, MIT; emulates the Mac II with its
+colour cards; needs the owner's Mac II ROM), with MAME as a second reference.
 
 **Sources.** Most of the format and asset work is the author's earlier private project (the Reimp,
 see [provenance.md](provenance.md)): `docs/formats/cvpc.md`, `docs/re/10-sound.md` and
@@ -83,7 +83,7 @@ D110 to D166 against the 2.3.2 code: [gameplay-audit.md](gameplay-audit.md#mac-2
   29 December 2026: [the Macintosh night colours](presentation.md#the-macintosh-night-colours).
 - **Flight graphics.** The Macintosh's own cockpit, instruments and head-up display can be flown with, drawn by the player's own copy:
   [the Macintosh graphics](mac-graphics.md).
-- **Blacking out.** While the load factor is at its limit of 8 G, 2.3.2 fades the whole screen to black, 5% a picture, and back
+- **Blacking out.** While the load factor is at its limit of 8 G, 2.1.0 and 2.3.2 fade the whole screen to black, 5% a picture, and back
   at 10% a picture below it (`CODE 12:02D50`-`02DEE`). The DOS routine (`VGAME 25CA`) has nothing there.
 - **Sound.** 33 `snd ` resources in `F117a Sound` (1.1 MB, 8-bit mono, 7.4-11.1 kHz, named),
   decoded to WAV in the private folder: 20 effects (304-320, and 323-325 for the bay door, hangar

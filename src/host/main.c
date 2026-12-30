@@ -477,6 +477,7 @@ static void mac_world_apply(void)
     was = on;
     rerun_set_pictures(on ? maclook_effects() : NULL);
     remaster_live_set_mac_camera(on);
+    if (!on) gpu_compose_set_late_colour(0);
 }
 
 /* The Remastered scene at the display's own size (R107; until 16 December 2026 an option, `remaster-resolution`, stretched by default). The game's pixels are 1.2 times as tall as wide, so step 9 draws 3840 x 1800 and the display stretched it to
@@ -759,7 +760,7 @@ static void remaster_true_colour(uint32_t *pixels, size_t count)
 }
 
 /* The Macintosh's cockpit over the world composed with this picture: as pixels, and over g_wpix or the texture that is shown. */
-static struct { uint32_t px[MACLOOK_W * MACLOOK_H]; int on, red; } g_over;
+static struct { uint32_t px[MACLOOK_W * MACLOOK_H]; int on; maclook_wash wash; } g_over;
 static uint16_t g_vgame_ds;
 static void over_take(void)
 {
@@ -767,17 +768,19 @@ static void over_take(void)
     g_over.on = mac != NULL;
     if (!mac) return;
     const uint8_t *ds = H.m.mem + ((uint32_t)g_vgame_ds << 4);
-    g_over.red = maclook_over(mac, H.frame.dac, ds, H.m.cpu.icount, H.m.ips, g_over.px);
-    uint32_t c[256], effect[18];
+    g_over.wash = maclook_over(mac, H.frame.dac, ds, H.m.cpu.icount, H.m.ips, g_over.px);
+    uint32_t c[256], effect[19];
     maclook_colours(mac, H.frame.dac, ds, c);
     memcpy(effect, c + 0x50, 16 * sizeof *c);
     effect[16] = c[0x4B]; effect[17] = c[0x3C];              /* the tracers' pens (12:06F4E) */
+    effect[18] = c[0x0F];                                    /* fires and exhausts (12:0687A) */
     remaster_live_set_mac_colours(effect);
+    gpu_compose_set_late_colour(effect[18]);
 }
 static void over_pixels(uint32_t *px)
 {
     const int side = (int)((long long)(g_ww - 320 * g_scale) * g_rw / (2 * g_ww));
-    if (g_over.on) maclook_lay(g_over.px, g_over.red, px, g_rw, g_wh, side, g_rw - side);
+    if (g_over.on) maclook_lay(g_over.px, g_over.wash, px, g_rw, g_wh, side, g_rw - side);
 }
 static void over_texture(SDL_Renderer *ren)
 {
@@ -796,10 +799,16 @@ static void over_texture(SDL_Renderer *ren)
     SDL_SetTextureBlendMode(g_wshow, SDL_BLENDMODE_NONE);
     SDL_SetTextureBlendMode(g_mtex, SDL_BLENDMODE_NONE);
     SDL_RenderTexture(ren, g_wshow, NULL, NULL);
-    if (g_over.red) {
+    if (g_over.wash.red || g_over.wash.dark) {
         SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
-        SDL_SetRenderDrawColor(ren, MAC_FLASH_RGB >> 16, MAC_FLASH_RGB >> 8 & 255, MAC_FLASH_RGB & 255, 128);
-        SDL_RenderFillRect(ren, NULL);
+        if (g_over.wash.red) {
+            SDL_SetRenderDrawColor(ren, MAC_FLASH_RGB >> 16, MAC_FLASH_RGB >> 8 & 255, MAC_FLASH_RGB & 255, 128);
+            SDL_RenderFillRect(ren, NULL);
+        }
+        if (g_over.wash.dark) {
+            SDL_SetRenderDrawColor(ren, 0, 0, 0, (Uint8)((g_over.wash.dark * 255 + 50) / 100));
+            SDL_RenderFillRect(ren, NULL);
+        }
         SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_NONE);
     }
     SDL_UpdateTexture(g_otex, NULL, g_over.px, MACLOOK_W * 4);
