@@ -20,6 +20,7 @@ void mac_state_take(mac_state *s, const uint8_t *mem, uint16_t segment);    /* f
 
 enum {
     MAC_OWN_WORLD = 1,      /* the program draws the 3-D world too; without it the world is left out: its pixels are MAC_CLEAR */
+    MAC_BLACK_ZERO = 2,     /* fix D199: colour number 0 of the models is black, as in the DOS release, not the Macintosh's white */
     MAC_CLEAR = 0x0D        /* a colour number the program neither draws nor recolours from: text goes in as 01h and its art as
                              * 01h to 0Bh, and 03:02D0E then turns every such pixel of the rectangle into the wanted colour */
 };

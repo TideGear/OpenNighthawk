@@ -271,6 +271,8 @@ static uint32_t bcd(m68k *c, uint32_t a, uint32_t b, int add)
     return (uint32_t)r & 0xFF;
 }
 
+static void unknown(m68k *c, unsigned op) { m68k_fail(c, "instruction %04X at %06X", op, (unsigned)(c->pc - 2)); }
+
 static void bitfield(m68k *c, unsigned op)
 {
     const unsigned w = next16(c), kind = op >> 8 & 7;
@@ -300,8 +302,7 @@ static void bitfield(m68k *c, unsigned op)
     case 0: return;                                                         /* bftst */
     case 1: c->d[r] = f; return;                                            /* bfextu */
     case 3: c->d[r] = f >> (width - 1) & 1 ? f | ~mask : f; return;         /* bfexts */
-    case 5: { unsigned i = 0; while (i < width && !(f >> (width - 1 - i) & 1)) i++;
-              c->d[r] = (w & 0x800 ? c->d[w >> 6 & 7] : (uint32_t)(w >> 6 & 31)) + i; return; }     /* bfffo */
+    case 5: unknown(c, op); return;                                         /* bfffo: the program has none */
     case 2: put = ~f & mask; break;                                         /* bfchg */
     case 4: put = 0; break;                                                 /* bfclr */
     case 6: put = mask; break;                                              /* bfset */
@@ -318,7 +319,6 @@ static void bitfield(m68k *c, unsigned op)
     }
 }
 
-static void unknown(m68k *c, unsigned op) { m68k_fail(c, "instruction %04X at %06X", op, (unsigned)(c->pc - 2)); }
 
 static void movem(m68k *c, unsigned op)
 {

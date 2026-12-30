@@ -1,6 +1,7 @@
 # The library: one folder holding the copies of everything OpenNighthawk takes from the player's own files (owner, 30 Oct and 16 Dec 2026).
 #   library\dos          the DOS game's files, copied from the GOG or Steam install and checked against tools/verify_install.py
 #   library\mac-sounds   the Mac release's recordings as WAV files, made from the player's Mac copy (setup-mac.ps1)
+#   library\mac-graphics the three files of the Mac release 2.1 that Mac graphics are drawn with (setup-mac.ps1, src/host/maclook.h)
 #   library\mt32-roms    the MT-32 ROM files, recognised by SHA-1 (docs/mt32-roms.md)
 #   library\manual       the game's manual, Manual.pdf, for the Manual tab of the game's menu (src/host/manualview.c)
 # After setup the game and its build read only the library; the original install is not read again. Every part but the DOS game is optional.
@@ -18,7 +19,7 @@ $script:F117Mt32Control = @('b083518fffb7f66b03c23b7eb4f868e62dc5a987','a553481f
 $script:F117Mt32Pcm = @('f6b1eebc4b2d200ec6d3d21d51325d5b48c60252','289cc298ad532b702461bfc738009d9ebe8025ea')
 
 function Get-F117LibraryParts([Parameter(Mandatory=$true)][string]$Library) {
-    [pscustomobject]@{ Dos = Join-Path $Library 'dos'; Mac = Join-Path $Library 'mac-sounds'; Mt32 = Join-Path $Library 'mt32-roms'; Manual = Join-Path $Library 'manual' }
+    [pscustomobject]@{ Dos = Join-Path $Library 'dos'; Mac = Join-Path $Library 'mac-sounds'; MacGraphics = Join-Path $Library 'mac-graphics'; Mt32 = Join-Path $Library 'mt32-roms'; Manual = Join-Path $Library 'manual' }
 }
 
 # Replace a library part with a freshly filled folder: built beside it, then swapped in, so a failure leaves the old copy as it was.
@@ -121,16 +122,18 @@ function Get-F117LibraryReport([Parameter(Mandatory=$true)][string]$Library) {
         $h = @(Get-ChildItem -LiteralPath $parts.Mt32 -File | ForEach-Object { (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA1).Hash.ToLowerInvariant() })
         $mt32 = @($h | Where-Object { $_ -in $script:F117Mt32Control }).Count -and @($h | Where-Object { $_ -in $script:F117Mt32Pcm }).Count
     }
+    $macGraphics = -not @('program.rsrc','art.rsrc','worlds.rsrc' | Where-Object { -not (Test-Path -LiteralPath (Join-Path $parts.MacGraphics $_)) }).Count
     $manual = (Test-Path -LiteralPath $parts.Manual) -and @(Get-ChildItem -LiteralPath $parts.Manual -File -Filter '*.pdf').Count
     @(
         [pscustomobject]@{ Part = 'DOS game'; Present = [bool]$dos; Text = $(if ($dos) { 'present: the game plays from this copy' } else { 'MISSING: the game cannot start without it' }) }
         [pscustomobject]@{ Part = 'Mac sounds'; Present = [bool]$mac; Text = $(if ($mac) { "present: $mac recordings" } else { 'not present: the DOS sound plays instead (AdLib, or Roland with the ROMs); no Mac-only sounds' }) }
         [pscustomobject]@{ Part = 'MT-32 ROMs'; Present = [bool]$mt32; Text = $(if ($mt32) { 'present: Roland music through Munt' } else { 'not present: no Roland music unless a real MT-32 is connected; AdLib music plays instead' }) }
         [pscustomobject]@{ Part = 'Manual'; Present = [bool]$manual; Text = $(if ($manual) { 'present: read it in the game, in the menu''s Manual tab' } else { 'not present: the menu''s Manual tab stays empty' }) }
+        [pscustomobject]@{ Part = 'Mac graphics'; Present = [bool]$macGraphics; Text = $(if ($macGraphics) { 'present: turn on Mac graphics in the game''s Display settings' } else { 'not present: the setting Mac graphics changes nothing' }) }
     )
 }
 
-# The settings that point the game at the library: data always, mt32-roms and mac-sounds when present. Relative to f117a.ini when $Relative
+# The settings that point the game at the library: data always, mt32-roms, mac-sounds and mac-graphics-files when present. Relative to f117a.ini when $Relative
 # (a portable install, which may be moved), else absolute.
 function Get-F117LibrarySettings([Parameter(Mandatory=$true)][string]$Library,[string]$InstallDir,[switch]$Relative) {
     $parts = Get-F117LibraryParts $Library
@@ -140,5 +143,6 @@ function Get-F117LibrarySettings([Parameter(Mandatory=$true)][string]$Library,[s
     if ($report[0].Present) { $s['data'] = & $name $parts.Dos }
     if ($report[1].Present) { $s['mac-sounds'] = & $name $parts.Mac }
     if ($report[2].Present) { $s['mt32-roms'] = & $name $parts.Mt32 }
+    if ($report[4].Present) { $s['mac-graphics-files'] = & $name $parts.MacGraphics }
     return $s
 }

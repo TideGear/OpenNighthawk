@@ -33,7 +33,7 @@ about an unknown program, or something goes wrong, see the [setup guide](docs/se
 
 - **The original game.** Switch the fixes off and it behaves as the DOS version did, bugs included. That is
   [checked by machine](docs/architecture.md#verification-why-11-is-a-claim-with-evidence), instruction by instruction, not judged by eye.
-- **118 fixes, on by default**, each with its own switch: missiles that could not hurt you on a fast PC, speech that
+- **119 fixes, on by default**, each with its own switch: missiles that could not hurt you on a fast PC, speech that
   hung the game, supply drops that never earned credit, secret airstrips missing outside the Persian Gulf, and more.
   [Every bug we know of](docs/bugs.md#summary) is listed, fixed or not.
 - **The right speed on any PC.** The original ran faster on faster machines.
@@ -41,7 +41,8 @@ about an unknown program, or something goes wrong, see the [setup guide](docs/se
   see through them. Setup asks which you want. [How it works](docs/terrain-masking.md).
 - **Three looks:** *Original* (the exact 1991 picture), *Enhanced* (the same picture, sharper and smoother) and
   *Remastered* (the world redrawn in widescreen, with scenery far into the distance). CRT effects and RetroArch
-  shaders work on all three. [Compare them](docs/pictures.md).
+  shaders work on all three. [Compare them](docs/pictures.md). Fly with the Macintosh version's darker nights (the
+  default), or with its whole cockpit from your own Mac copy ([Mac graphics](docs/mac-graphics.md)).
 - **Sound:** AdLib and PC speaker; Roland MT-32 music with [your own ROMs](docs/mt32-roms.md); the Macintosh
   version's recorded sounds from your own Mac copy.
 - **Controls:** remap any key; gamepads, joysticks, throttles and pedals. A gamepad alone is enough to play.

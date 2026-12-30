@@ -1,6 +1,7 @@
 /* maclook.c - see maclook.h. */
 #include "maclook.h"
 #include "palette_fade.h"
+#include "fixes.h"
 
 #include <SDL3/SDL.h>
 #include <stdio.h>
@@ -160,7 +161,7 @@ void maclook_ask(int n, unsigned how, uint32_t ticks, unsigned part, uint64_t cl
     t->cockpit = (ds[0x368C] | ds[0x368D]) != 0;
     t->clock = clock;
     t->flash = 0;
-    g.job[n].how = how; g.job[n].ticks = ticks; g.job[n].part = part;
+    g.job[n].how = how | (fixes_is_on("D199") ? MAC_BLACK_ZERO : 0u); g.job[n].ticks = ticks; g.job[n].part = part;
     SDL_LockMutex(g.lock);
     g.job[n].state = WAITING;
     g.line[(g.first + g.count++) % MACLOOK_JOBS] = n;

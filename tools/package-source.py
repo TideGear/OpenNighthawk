@@ -22,7 +22,7 @@ GAME_NAMES = {
 }
 REQUIRED_SOURCE_FILES = {
     'README.md', 'LICENSE', 'CMakeLists.txt', 'setup.cmd', 'tools/verify_install.py', 'recompiler/recomp.py',
-    'prepare.cmd', 'tools/setup.ps1', 'tools/setup-wizard.ps1', 'tools/setup-mac.ps1', 'tools/mac_sounds.py',
+    'prepare.cmd', 'tools/setup.ps1', 'tools/setup-wizard.ps1', 'tools/setup-mac.ps1', 'tools/mac_sounds.py', 'tools/mac_graphics.py',
     'tools/uninstall.ps1', 'tools/uninstall.cmd', 'tools/setup-library.ps1', 'tools/library.ps1', 'tools/library.cmd',
     'tools/play.ps1', 'tools/launcher-starter.ps1', 'tools/source-version.txt',
 }

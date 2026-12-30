@@ -555,6 +555,13 @@ int main(void)
             if (settings_text_lines(settings_action_help(a), 46) > 5) { printf("help of action %d takes %d lines: %s\n", a, settings_text_lines(settings_action_help(a), 46), settings_action_help(a)); bad++; }
         for (int t = 0; t < SETTINGS_TEXTS; t++)
             if (settings_text_lines(settings_description(settings_text_key(t)), 46) > 5) { printf("help of folder %s is too long\n", settings_text_key(t)); bad++; }
+        const int mac = find("mac-graphics");                 /* its help says when the Macintosh files are missing */
+        settings_load(&s, "mac-graphics = yes\n");
+        CHECK(mac >= 0 && !strcmp(settings_row_help(&s, mac), settings_description("mac-graphics")));
+        settings_set_mac_files(&s, 0);
+        CHECK(strstr(settings_row_help(&s, mac), "missing") && settings_text_lines(settings_row_help(&s, mac), 46) <= 5);
+        settings_set_mac_files(&s, 1);
+        CHECK(!strcmp(settings_row_help(&s, mac), settings_description("mac-graphics")));
         CHECK(bad == 0);
     }
     {   /* terrain masking: on the main page, realistic by default, two choices, applied after a restart */

@@ -33,6 +33,7 @@ struct mac_flight {
     uint32_t chance[2];                             /* the random numbers' seed before and after this step's first picture */
     uint16_t scene_code[9], over_code[6];           /* as loaded: 12:04B9C, the three calls that draw the world, and the two that paint over it */
     uint16_t message_code;                          /* 11:0551A, as loaded */
+    uint16_t zero[4];                               /* the models' colour number 0 in the four tables, as loaded */
 };
 
 static unsigned d8(const mac_flight *f, unsigned at) { return f->s->ds[at & 0xFFFF]; }
@@ -426,6 +427,15 @@ static void own_call(mac_host *h, unsigned op)
     for (int y = 0; p && y < high; y++) memset(p + (size_t)y * (size_t)row, MAC_CLEAR, (size_t)w);
 }
 
+/* D199. The models' colour numbers go through a table (EE46 for surfaces, 9:01D76; for lines EE46, F246, F046 or EC46, 9:01D96). It turns
+ * number 0, the DOS release's black, into 0 of the screen's colours, which on a Macintosh is always white; its black is 255. The word's high
+ * byte is 0, not FFh: a plain colour that the shading by light (9:00582) leaves alone, as it leaves 0. */
+static const uint32_t COLOURS[4] = { G(EE46), G(F246), G(F046), G(EC46) };
+static void black_zero(mac_flight *f, int on)
+{
+    for (unsigned k = 0; k < 4; k++) mac_p16(f->h, COLOURS[k], on ? 0x00FFu : f->zero[k]);
+}
+
 mac_flight *mac_flight_open(const uint8_t *const fork[MAC_FILES], const size_t size[MAC_FILES], char *error, size_t room)
 {
     mac_flight *f = calloc(1, sizeof *f);
@@ -467,6 +477,7 @@ mac_flight *mac_flight_open(const uint8_t *const fork[MAC_FILES], const size_t s
         f->over_code[3 + k] = (uint16_t)m68k_r16(&h->cpu, mac_code(10, 0x00C3C + 2 * k));
     }
     for (unsigned k = 0; k < 9; k++) f->scene_code[k] = (uint16_t)m68k_r16(&h->cpu, mac_code(12, 0x04B9C + 2 * k));
+    for (unsigned k = 0; k < 4; k++) f->zero[k] = (uint16_t)mac_g16(h, COLOURS[k]);
     f->names = 0x700000;                                                    /* between the heap and the stack (mac_host.c) */
     h->hook = own_call;
     h->user = f;
@@ -556,6 +567,7 @@ int mac_flight_draw(mac_flight *f, const mac_state *s, unsigned how)
     mac_p16(h, G(EBDC), view >= 0x44);
     if (view != 0x8C) mac_p16(h, G(EBF8), 0);                               /* the last view of a flight stays until the next flight */
     world(f, (how & MAC_OWN_WORLD) != 0);
+    black_zero(f, (how & MAC_BLACK_ZERO) != 0);
     if ((new_step && !messages(f)) || !run(f, 12, 0x0687A, "")) return 0;
     const int cockpit = mac_g16(h, G(B8E4)) != 0;
     if (cockpit && (!lamps(f) || !digits(f) || !left_display(f, new_step) || !right_display(f, new_step))) return 0;

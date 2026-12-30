@@ -241,6 +241,9 @@ static char g_shot_note_buf[160];
 static unsigned g_shot_now;
 static uint64_t g_shot_note_until;
 static const char *g_shot_note;
+/* Mac graphics chosen without its files: said on the screen when the game starts and when the setting is switched on, whatever Screenshot note says. */
+static const char MAC_FILES_NOTE[] = "Mac graphics: its files are missing (see Settings, Display)";
+static void mac_files_note(void) { g_shot_note = MAC_FILES_NOTE; g_shot_note_until = SDL_GetTicks() + 8000; }
 /* A screenshot is written by its own thread: compressing a 4K PNG on the main thread held the game for about a quarter of a second.
  * The thread gets its own copy of the picture; one save runs at a time (a second shot waits for the first, so names stay unique). */
 static struct { SDL_Thread *thread; SDL_AtomicInt done; SDL_Surface *sf; char path[1000], name[200], err[200]; int bmp, ok; } g_shot_job;
@@ -1421,6 +1424,7 @@ static void mac_graphics_set(int on)
 {
     if (on == maclook_wanted()) return;
     maclook_enable(on);
+    if (on && !maclook_available()) mac_files_note();
     if (!g_replay && maclook_available()) {
         if (!on) maclook_original_stop();
         observe_set(on ? maclook_original_observer(H.mem) : NULL);
@@ -4414,6 +4418,7 @@ int main(int argc, char **argv)
     if (g_replay) {
         drawfeed_init(&g_feed, H.mem);
         drawlive_init(&g_live);
+        g_live.left_at = &g_feed.left_at;
         g_live.interp = g_replay == 2;
         g_live.extrapolate = g_age;
         if (g_scale) drawlive_set_scale(&g_live, g_scale);
@@ -4425,6 +4430,7 @@ int main(int argc, char **argv)
         char note[1400] = "";
         if (!maclook_load(mac_files_path, note, sizeof note)) fprintf(stderr, "--mac-graphics-files: %s\n", note);
     }
+    if (maclook_wanted() && !maclook_available()) { fprintf(stderr, "[mac-graphics] no Macintosh files: showing the DOS graphics\n"); if (!replay) mac_files_note(); }
     if (!g_replay && maclook_on()) observe_set(maclook_original_observer(H.mem));
     /* A replay brings its own speed and boot time; a recording writes ours. */
     if (replay) g_setup_sound = 0;                  /* a replay brings its own inputs, SETUP's answers included */
@@ -5141,6 +5147,7 @@ int main(int argc, char **argv)
                         settings_set_live(&g_set, "mac-palette", mac_palette_enabled());
                         settings_mark_saved(&g_set, "mac-graphics", maclook_wanted() ? "yes" : "no");
                         settings_set_live(&g_set, "mac-graphics", maclook_wanted());
+                        settings_set_mac_files(&g_set, maclook_available());
                         if (mac_files_path) settings_mark_folder_saved(&g_set, "mac-graphics-files", mac_files_path);
                         settings_mark_saved(&g_set, "model-detail", g_detail_choice);
                         settings_mark_saved(&g_set, "far-light-size", g_far_light_choice);
@@ -6706,7 +6713,7 @@ int main(int argc, char **argv)
             SDL_UpdateTexture(tex_menu, NULL, menu_pixels, 640 * 4);
             SDL_RenderTexture(ren, tex_menu, NULL, &dst);
         }
-        if (g_shot_note_on && g_shot_note && SDL_GetTicks() < g_shot_note_until && tex_menu) {
+        if ((g_shot_note_on || g_shot_note == MAC_FILES_NOTE) && g_shot_note && SDL_GetTicks() < g_shot_note_until && tex_menu) {
             memset(menu_pixels, 0, sizeof menu_pixels);
             draw_note(menu_pixels, g_shot_note);
             SDL_UpdateTexture(tex_menu, NULL, menu_pixels, 640 * 4);

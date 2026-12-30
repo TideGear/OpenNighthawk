@@ -979,15 +979,11 @@ this project did not build. Not scored by `tools/progress.py` (owner, 15 Oct 202
       need hardware or a person this project does not have; the testable parts
       stay in Stages 3 and 4 and are measured here (long flights, constrained
       cores as a labelled proxy, playback-clock tuning). Not scored.
-- [ ] **Planned: Macintosh-version graphics and improvements in OpenNighthawk** (owner, 24 Oct 2026; promoted from "Maybe" to the Phase 3 to-do list by the owner, 10 Nov 2026: the cockpit and the other Mac graphics).
-      Anything the 1994 Mac port adds that is worth offering, read at run time from the player's own Mac
-      copy and never shipped: its 640x480 and 512x384 art (cockpit, maps, screens), its scrolled-tape HUD
-      as a HUD style, its digitised effects, music and word-by-word speech (beyond the planned sound-board
-      column), and its other presentation changes. The game's logic stays DOS's in every mode; Mac-only
-      behaviour is a switchable option at most. What is known: [other-versions.md](other-versions.md).
-      An oracle to verify Mac behaviour, if one is needed, would start from Snow (open source, MIT,
-      emulates the Mac II with its colour cards) with MAME as a second reference; it needs the owner's
-      Mac II ROM. Not scored.
+- [ ] **The Macintosh version's graphics in flight** (owner, 24 Oct and 10 Nov 2026; asked for on 29 Dec, R144). Built on the
+      branch `mac-look`: [the night colours](presentation.md#the-macintosh-night-colours) (on by default, no Macintosh files
+      needed) and [the cockpit, instruments and head-up display](mac-graphics.md) (off by default, drawn by the player's own
+      Macintosh copy) in all three presentations. The owner wants the flight only: the briefing, the hangar and the other screens
+      stay DOS (29 Dec). The game's logic stays DOS's in every mode. Left: the gate and the merge. Not scored.
 - [ ] **Planned: realistic lighting, after the PixelWings mod** (owner, 9 Nov 2026; promoted from "Maybe" to the Phase 3 to-do list by the owner, 10 Nov 2026; not started, not scored yet).
       The community mod "F-117A - Cockpit & Palette Mod 1.1" by PixelWings
       ([page](https://pixelwings.org/f117.dir/f117a.htm); write-up:

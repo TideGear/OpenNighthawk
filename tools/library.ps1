@@ -1,6 +1,7 @@
 # Add to or refresh OpenNighthawk's library after setup (setup-library.ps1): run library.cmd in the install folder.
 #   library.cmd                         shows what the library holds and what each missing part costs
-#   library.cmd -MacSource PATH         imports the Mac sounds from your Mac copy (a .sit archive, a folder holding it, or an unpacked copy)
+#   library.cmd -MacSource PATH         imports the Mac sounds and graphics files from your Mac copy (a .sit archive, a folder holding it, or an
+#                                       unpacked copy)
 #   library.cmd -Mt32Roms FOLDER        copies the MT-32 ROM files and turns on Roland music through Munt
 #   library.cmd -Game FOLDER            copies the DOS game again from a GOG or Steam install (checked like setup's copy), and its
 #                                       manual if the library has none
@@ -41,9 +42,9 @@ try {
         if (-not $Manual -and -not (Test-Path -LiteralPath (Join-Path (Get-F117LibraryParts $Library).Manual 'Manual.pdf'))) { $Manual = Find-F117Manual $Game }
     }
     if ($MacSource) {
-        $out = (Get-F117LibraryParts $Library).Mac
-        $n = Import-F117MacSounds -Source $MacSource -Python $python -Work $work -Out $out -ArchiveFolder $ArchiveFolder
-        Write-Host "Mac sounds imported: $n recordings." -ForegroundColor Cyan
+        $to = Get-F117LibraryParts $Library
+        $mac = Import-F117MacCopy -Source $MacSource -Python $python -Work $work -SoundsOut $to.Mac -GraphicsOut $to.MacGraphics -ArchiveFolder $ArchiveFolder
+        foreach ($line in Get-F117MacCopyText $mac) { Write-Host "$line" -ForegroundColor Cyan }
         $changed = $true
     }
     if ($Manual) {

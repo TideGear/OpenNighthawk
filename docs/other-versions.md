@@ -81,6 +81,8 @@ D110 to D166 against the 2.3.2 code: [gameplay-audit.md](gameplay-audit.md#mac-2
 - **Flight colours.** The day, dusk and night tables and the theatre colours are the DOS game's, byte for byte, but 2.3.2 halves
   most of the dusk and night ones when it starts (`CODE 2:0580C`), so its nights are darker (60% of the DOS brightness over all the colours). Our default since
   29 December 2026: [the Macintosh night colours](presentation.md#the-macintosh-night-colours).
+- **Flight graphics.** The Macintosh's own cockpit, instruments and head-up display can be flown with, drawn by the player's own copy:
+  [the Macintosh graphics](mac-graphics.md).
 - **Blacking out.** While the load factor is at its limit of 8 G, 2.3.2 fades the whole screen to black, 5% a picture, and back
   at 10% a picture below it (`CODE 12:02D50`-`02DEE`). The DOS routine (`VGAME 25CA`) has nothing there.
 - **Sound.** 33 `snd ` resources in `F117a Sound` (1.1 MB, 8-bit mono, 7.4-11.1 kHz, named),

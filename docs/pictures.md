@@ -11,6 +11,7 @@ picture. The game's own logic is the same under all three.
 | Scenery | as far as the original draws it | as far as the original draws it | up to the whole map (*Draw distance*) |
 | The original's drawing faults | kept | kept (jittering roads and coasts, objects drawn in the wrong order) | corrected |
 | Night, dusk and dawn | the Macintosh version's darker colours; *Mac night colours* off gives the DOS game's | the same | the same |
+| *Mac graphics* (off by default, [needs your own Macintosh copy](mac-graphics.md)) | the Macintosh's complete picture, 640 x 480 | the same, smooth in motion, with the smooth sky | the Macintosh's cockpit and head-up display over our own 3-D world |
 | Status | the verified picture | experimental | experimental |
 
 The cockpit artwork, HUD text and maps keep the original's look in all three.
