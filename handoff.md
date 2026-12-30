@@ -12,10 +12,10 @@ Keep [owner issues](docs/owner-issues.md) until the owner approves closure. **Ph
 - Fixes D195 to D198. Six differences stay, by the owner's choice ([left alone](docs/fix-plan.md#left-alone)).
 - Private lists: `D:/F117A-Scratch-Files/ONManualCheck/` (never commit). Edit the sources in `tmp/errata/`, then `val.py` and `build.py`.
 
-**Macintosh graphics (R144 to R149, D199): done, branch `mac-look` (`D:/f117-wt/mac`), **not merged**: read `private/step6/mac1229b.txt`; on GATE-PASS merge, else fix and gate again, not released.** Night colours on by default, in-flight graphics off ([how](docs/mac-graphics.md)). The next release needs a new OK.
+**Macintosh graphics (R144 to R149, D199): done and merged into master (gate `mac1229b` GATE-PASS), not released.** Night colours on by default, in-flight graphics off ([how](docs/mac-graphics.md)). The next release needs a new OK.
 **Macintosh audit (R151): paused at 457 of 898 routines.** [Findings M1 to M28](docs/mac-audit.md) with what is left, [ledger](docs/mac-read.tsv). To go on: `D:/F117A-Scratch-Files/tmp/r144/audit/README.txt`. Owner's rules: build none of the differences, list them and ask; do not match the Macintosh code; no Macintosh code, art or text in the repo; no subagents. End with a plain summary for the owner.
 **4K/60 with Macintosh graphics: not fully answered.** Three of four flights hold 60 with no late picture; 3 to 10% slower ([figures](docs/mac-graphics.md#speed-at-4k)). Left: `airair` while the PC is idle (`tmp/r144/fps/bench.py OUT real airair`, set its `EXE` to the final build), the runway's opening second, one visible run (ask right before it), the final table.
-Tests: `tmp/r142/live.py [CASE]` (R142), `tmp/r144/`; daylight replay `tmp/r144/st/day.sh`.
+Test build of 30 Dec in `ONTests`. Tests: `tmp/r142/live.py [CASE]` (R142), `tmp/r144/`; daylight replay `tmp/r144/st/day.sh`.
 
 **[Manual search](docs/settings.md#the-manual) R137:** keep `private/manual-text/review/` and follow its README; older OCR scripts lose corrections.
 

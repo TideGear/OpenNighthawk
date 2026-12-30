@@ -979,11 +979,11 @@ this project did not build. Not scored by `tools/progress.py` (owner, 15 Oct 202
       need hardware or a person this project does not have; the testable parts
       stay in Stages 3 and 4 and are measured here (long flights, constrained
       cores as a labelled proxy, playback-clock tuning). Not scored.
-- [ ] **The Macintosh version's graphics in flight** (owner, 24 Oct and 10 Nov 2026; asked for on 29 Dec, R144). Built on the
-      branch `mac-look`: [the night colours](presentation.md#the-macintosh-night-colours) (on by default, no Macintosh files
+- [x] **The Macintosh version's graphics in flight** (owner, 24 Oct and 10 Nov 2026; asked for on 29 Dec, R144). Done:
+      [the night colours](presentation.md#the-macintosh-night-colours) (on by default, no Macintosh files
       needed) and [the cockpit, instruments and head-up display](mac-graphics.md) (off by default, drawn by the player's own
       Macintosh copy) in all three presentations. The owner wants the flight only: the briefing, the hangar and the other screens
-      stay DOS (29 Dec). The game's logic stays DOS's in every mode. Left: the gate and the merge. Not scored.
+      stay DOS (29 Dec). The game's logic stays DOS's in every mode. Merged 30 Dec, not released yet. Not scored.
 - [ ] **The Macintosh program compared with DOS, routine by routine** (owner, 29 Dec 2026, R151): [the audit](mac-audit.md), 457 of 898
       routines done, 28 differences listed. The owner then picks which, if any, become options. Not scored.
 - [ ] **Planned: realistic lighting, after the PixelWings mod** (owner, 9 Nov 2026; promoted from "Maybe" to the Phase 3 to-do list by the owner, 10 Nov 2026; not started, not scored yet).
