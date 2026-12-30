@@ -10,7 +10,7 @@ address	dos_twin	verdict	notes
 01:00364	-	library	The Macintosh compiler's start-up, branch tables, long multiply and divide, and segment loader.
 01:00384	-	library	The Macintosh compiler's start-up, branch tables, long multiply and divide, and segment loader.
 01:004AA	-	library	The Macintosh compiler's start-up, branch tables, long multiply and divide, and segment loader.
-02:00004	-	same	The briefing room's loop: same pages in the same order.
+02:00004	-	same	The briefing room's loop: same pages in the same order; buttons for the radar range and for declining, which DOS has on keys (M36).
 02:006BA	-	system	Filters mouse clicks.
 02:006C4	-	drawing	The orders sheet; it can be scrolled with keys.
 02:00CE2	-	drawing	Drawing of the briefing pages.
@@ -30,11 +30,11 @@ address	dos_twin	verdict	notes
 02:021CC	-	same	Briefing map (sites, marks, objective text, route legs, labels, flight plan, troops, radar rings, pop-up): same rules, drawn larger.
 02:026EA	-	drawing	Drawing of the briefing pages.
 02:02820	-	same	Briefing map (sites, marks, objective text, route legs, labels, flight plan, troops, radar rings, pop-up): same rules, drawn larger.
-02:02904	-	same	Briefing map (sites, marks, objective text, route legs, labels, flight plan, troops, radar rings, pop-up): same rules, drawn larger.
+02:02904	START:0183A site_rings	same	The radar rings: same rules; the page has buttons for effective and maximum range, DOS the space bar (M36).
 02:02A0C	-	drawing	Drawing of the briefing pages.
 02:02B48	-	same	Briefing map (sites, marks, objective text, route legs, labels, flight plan, troops, radar rings, pop-up): same rules, drawn larger.
 02:02ED2	-	same	Cockpit lamps and number read-outs: same values, drawn larger.
-02:02FBE	-	same	Cockpit lamps and number read-outs: same values, drawn larger.
+02:02FBE	-	same	The lamps, drawn larger. Flashing lamps change every quarter second, on DOS every step.
 02:03384	-	same	Cockpit lamps and number read-outs: same values, drawn larger.
 02:03490	-	same	Cockpit lamps and number read-outs: same values, drawn larger.
 02:034D2	-	same	Cockpit lamps and number read-outs: same values, drawn larger.
@@ -657,13 +657,13 @@ address	dos_twin	verdict	notes
 10:00004	-	drawing	A test text on the map screen; draws only.
 10:0006C	VGAME:0983E moving_objects	same	The order of the drawing and the automatic target choice are the same.
 10:009B4	VGAME:09EFA display_pass	differs	Lock circle about half the DOS size (M24); your own cannon rounds are marked so that they can never count as hits on yourself (M23). Rounds, hits, photographs, range texts and radio beacons follow the same rules.
-10:02974	VGAME:0B0C2 panel_projected_diamond	drawing	Head-up and camera symbols, drawn larger. Same conditions.
+10:02974	VGAME:0B0C2 panel_projected_diamond	drawing	Head-up and camera symbols, drawn larger. Same conditions; the names beside the markers are pushed back inside the display.
 10:02A48	VGAME:0B13C camera_view_caption	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
-10:02A9A	VGAME:0B171 weapon_lock_marker	drawing	Head-up and camera symbols, drawn larger. Same conditions.
-10:02C00	VGAME:0B27E seeker_lamp_cross	drawing	Head-up and camera symbols, drawn larger. Same conditions.
-10:02CE4	VGAME:0B33A seeker_lamp_bracket	drawing	Head-up and camera symbols, drawn larger. Same conditions.
-10:02E18	VGAME:0B435 panel_seeker_lamp	drawing	Head-up and camera symbols, drawn larger. Same conditions.
-10:02EF8	VGAME:0B4F5 panel_marker_label	drawing	Head-up and camera symbols, drawn larger. Same conditions.
+10:02A9A	VGAME:0B171 weapon_lock_marker	drawing	Head-up and camera symbols, drawn larger. Same conditions; the names beside the markers are pushed back inside the display.
+10:02C00	VGAME:0B27E seeker_lamp_cross	drawing	Head-up and camera symbols, drawn larger. Same conditions; the names beside the markers are pushed back inside the display.
+10:02CE4	VGAME:0B33A seeker_lamp_bracket	drawing	Head-up and camera symbols, drawn larger. Same conditions; the names beside the markers are pushed back inside the display.
+10:02E18	VGAME:0B435 panel_seeker_lamp	drawing	Head-up and camera symbols, drawn larger. Same conditions; the names beside the markers are pushed back inside the display.
+10:02EF8	VGAME:0B4F5 panel_marker_label	drawing	Head-up and camera symbols, drawn larger. Same conditions; the names beside the markers are pushed back inside the display.
 10:030D4	VGAME:0B577 recon_range_text	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
 10:03166	VGAME:0B5DC camera_effect_point	drawing	Where a point falls on the picture, for the Macintosh's picture size.
 10:0331C	VGAME:0B792 camera_body_axis	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
@@ -685,10 +685,10 @@ address	dos_twin	verdict	notes
 11:0054A	-	mac-only	Mouse control: a small cross on the head-up display shows how far the stick is pushed (M25).
 11:005BE	-	mac-only	Contact and hit messages scroll along the bottom of the head-up display, up to five waiting (M19).
 11:0078A	-	drawing	The head-up display's tapes, sprites and colours, loaded from Macintosh pictures; same readings as DOS.
-11:0087C	-	drawing	The attitude indicator and the pitch ladder. Same pitch, bank and conditions as DOS.
-11:00A20	-	drawing	The attitude indicator and the pitch ladder. Same pitch, bank and conditions as DOS.
-11:00F68	-	drawing	The head-up display's tapes, sprites and colours, loaded from Macintosh pictures; same readings as DOS.
-11:0107E	-	drawing	The head-up display's tapes, sprites and colours, loaded from Macintosh pictures; same readings as DOS.
+11:0087C	-	differs	The attitude indicator and the pitch ladder. The ladder has a line every 5 degrees and other limits (M40).
+11:00A20	-	differs	The attitude indicator and the pitch ladder. The ladder has a line every 5 degrees and other limits (M40).
+11:00F68	-	drawing	The speed and altitude scales. Same readings; DOS also prints both as numbers beside them (M37).
+11:0107E	-	drawing	The speed and altitude scales. Same readings; DOS also prints both as numbers beside them (M37).
 11:011DC	-	drawing	The head-up display's tapes, sprites and colours, loaded from Macintosh pictures; same readings as DOS.
 11:012E2	-	drawing	The head-up display's tapes, sprites and colours, loaded from Macintosh pictures; same readings as DOS.
 11:01388	-	drawing	The head-up display's tapes, sprites and colours, loaded from Macintosh pictures; same readings as DOS.
@@ -712,7 +712,7 @@ address	dos_twin	verdict	notes
 11:0286C	VGAME:0D9E7 set_scene_origin	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
 11:0288C	VGAME:0D9FE compose_defer_model	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
 11:029D6	VGAME:0DB3C scene_defer_object	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
-11:02AEA	VGAME:0DC46 compose_walk	drawing	Draws the sorted objects. Same choice of parts for the player's jet.
+11:02AEA	VGAME:0DC46 compose_walk	differs	Draws the sorted objects. Same choice of parts for the player's jet, but the landing parachute never appears (M39).
 11:02FAC	VGAME:0DFA9 matrix_build	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
 11:03178	VGAME:0E123 orientation_build	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
 11:0335A	VGAME:0E289 transpose_matrix	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
@@ -722,7 +722,7 @@ address	dos_twin	verdict	notes
 11:03630	VGAME:0E3BF camera_transform	drawing	The test for whether an object is in view, for the Macintosh's taller picture.
 11:03A02	-	drawing	Size and place of the head-up display, normal or wide (M21).
 11:03A4E	-	drawing	Size and place of the head-up display, normal or wide (M21).
-11:03B36	VGAME:079BE panel_frame	drawing	The head-up display. Same conditions, figures and markers; lamps blink by themselves; the hit flash is the one of 12:064D0.
+11:03B36	VGAME:079BE panel_frame	differs	The head-up display. Same conditions and markers; no numbers beside the scales in full mode (M37); lamps blink by themselves; the hit flash is the one of 12:064D0.
 11:0494C	VGAME:081E8 mfd_left_select	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
 11:049F0	VGAME:0825D display_select	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
 11:04B0A	-	mac-only	Developer's read-out page: speed factor, frame rate and timer. No key opens it in 2.1.0; Command-1 does from 2.3.0 on.
@@ -765,7 +765,7 @@ address	dos_twin	verdict	notes
 12:005F4	VGAME:08A90 navigation_grid	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
 12:00C42	VGAME:08ED6 navgrid_project	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
 12:00D54	VGAME:08F71 navigation_display	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
-12:010D8	VGAME:09216 map_overlay_route	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
+12:010D8	VGAME:09216 map_overlay_route	drawing	The route on the map. Same legs; the colours change leg by leg, on DOS only the first leg is white.
 12:01178	VGAME:0927F nav_bar	drawing	The fuel bar on the waypoint page.
 12:01226	VGAME:092CD nav_time	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
 12:012BA	VGAME:09335 panel_deadline	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
@@ -787,7 +787,7 @@ address	dos_twin	verdict	notes
 12:03E06	VGAME:02ED9 asin	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
 12:03E82	VGAME:02F4A rnd_scaled	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
 12:03E9A	VGAME:02F5B isqrt	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
-12:03EE6	VGAME:02F9D frame_compose	differs	Same cameras and distances. Slot View adds the turn from [ and ] (M16); outside views have a second message line (M19); the full front view has no dark strip at the bottom.
+12:03EE6	VGAME:02F9D frame_compose	differs	Same cameras and distances. Slot View adds the turn from [ and ] (M16); outside views have a second message line (M19); the full front view has no dark strip at the bottom (M26); the left-hand view has no altitude number (M38).
 12:04A0A	VGAME:00264 V_264	system	Pause: waits for the pause keys to be let go, then for any key; engine sound restarted.
 12:04A9E	VGAME:003CE scene_dispatch	drawing	Draws one 3-D picture. No wait for the picture timer and no slow-computer switch.
 12:04BE0	VGAME:004C7 timing_wait	same	Waits in Macintosh ticks (1/60 s).
@@ -865,7 +865,7 @@ address	dos_twin	verdict	notes
 13:03B76	VGAME:056A9 tracked_warning	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
 13:03B98	VGAME:056BB ai_alert_area	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
 13:03C54	VGAME:05737 ai_engage_target	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
-13:03E2E	VGAME:0683E projectiles	same	Same rules; the lamp flashes by its own timer (M8 withdrawn).
+13:03E2E	VGAME:0683E projectiles	differs	Same rules, except that the infra-red warning lamp stays lit instead of flashing (M8).
 13:04D66	VGAME:07243 seeker	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
 13:04E3E	VGAME:072D8 ai_destroy	differs	M9: the "primary target destroyed" speech also after an air target.
 13:04FBA	VGAME:073C8 target_damage	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.

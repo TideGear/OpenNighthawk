@@ -5,6 +5,7 @@ A reading of every routine in the Macintosh 2.1.0 program next to its DOS counte
 The 2.3.2 update is compared with 2.1.0 in the same way: one row for each of its 972 routines in [mac-read-232.tsv](mac-read-232.tsv), summary [below](#the-232-update).
 
 Corrected on 30 December: M1, M21 and M32 were listed as Macintosh features that DOS lacks. DOS has all three in another form, so M1 and M21 moved to "Rules that differ" and M32 to "Not differences".
+Checked again the same day, because the owner asked how sure this audit is: M8 had been withdrawn wrongly and is back, and M36 to M40 were missing. All six concern displays or controls, none a rule of the fight. [What was tested again, and what is still thin](#how-sure-the-audit-is).
 
 Nothing found here is built. The owner decides what, if anything, becomes an option.
 
@@ -16,7 +17,7 @@ target choice, photographs, scoring, awards, promotion, the debriefing, the tran
 The 109 numbers behind scoring and awards (END `DS:0DB6`-`0E8F`, Macintosh `FFFF4E9A`) are identical. So are the flight's tables of 29 aircraft and 19 of its 20 weapon loads (the last has another name, `Bay` for `20 mm`),
 the turn rates and the loads per bay, and 39 of 40 missiles and 21 of 22 radars: only the SA-12 differs (M33).
 
-The differences are below, the ones a player would notice most first in each table.
+The differences are below, roughly in the order a player would notice them.
 
 How sure:
 - **Proven**: read in the Macintosh's assembly as well as in the C that Ghidra made from it, and in the DOS code.
@@ -53,6 +54,9 @@ How sure:
 | M4 | Alt+W, Alt+H, Alt+C (cockpit height), and Home and End on the waypoint page (mission clock 60 seconds back or on). The Macintosh still has the code for Home and End, but they wait for the PC's key numbers (4700h, 4F00h), which its keyboard routine cannot make (`5:022E0`) | `34A`, `466E` and the key arms | `13:00EA6` | Proven |
 | M6 | The engine's sound follows the airspeed. On the Macintosh it is one loop that stops with the engine, at sound level 0, or after an ejection | `D41F` | `13:011BE` | Proven |
 | M26 | A dark strip at the bottom of the full front view; the Macintosh shows the picture there | `2F9D`, view `44h`: fills a shape with colour 5 | `12:047A0`-`047CA`: nothing for that view | Proven |
+| M37 | Speed and altitude as numbers beside the scales, in the head-up display's full mode, which is the one a flight starts in. The Macintosh shows the moving scales alone | `79BE`; seen in DOS pictures | `11:0433E` leaves both numbers out while the mode word `E6F8` is 0; scales `11:00F68`, `11:0107E` | Proven |
+| M38 | A working red altitude number on the left console, in the left-hand view (Shift+M) | end of `79BE`; seen in DOS pictures | `12:03EE6` draws nothing after the scene in that view, and no other routine writes the altitude there | Proven |
+| M39 | The landing parachute, drawn behind the jet while it rolls with the brakes on. The Macintosh has the same test, but on a word that nothing ever sets (`CC83`; its brake key sets `E608`), so the parachute never appears. 2.3.2 has the same fault. *Macintosh graphics* in our game run on the DOS rules and do show it | `DC46`, bit 8 of `[9B34]` | `11:02C62`; 2.3.2 `11:02B48` | Proven in the code; a write through a pointer is not ruled out; not seen in play |
 
 ## Rules that differ
 
@@ -72,12 +76,35 @@ How sure:
 | M5 | The autopilot key works only in the air | `13:0068A`-`00696` | `CB77`, no such test | Proven |
 | M34 | Three DOS faults are corrected: after 256 destroyed objects a search that finds nothing is taken for a find (Q3), a zoomed view leaves out objects too early ([Q7](bugs.md#q7-zoomed-view-distance-uses-the-view-limit)), and the cannon asks about the wrong ground object ([Q12](bugs.md#q12-the-cannons-ground-test-reads-a-stale-stack-word)). Our fixes do the same | `12:020EC`, `11:03994`-`039DE`, `10:00F2C` | `0FBD`, `E513`, `A153` | Proven |
 | M35 | On the moving map, the page has more points at the same scale, so it shows more ground at every zoom step, about twice the area in our pictures; the widest step is left out | `11:05014`-`05078`, `050AE` | `8575`, `85B3`, `85F1` | Proven; the factor is measured, not calculated |
+| M8 | The warning lamp for an infra-red missile stays lit; on DOS it flashes, as the radar lamp does in both games and as the manual says of both (page 26). 2.3.2 is the same | `13:0435E`-`04368`: state 1, plain on, no flash test; radar lamp `13:04374` | `6A61`-`6A75` tests bit 2 of `[3D8E]`; radar lamp `6A7D` | Proven |
+| M40 | The pitch ladder has a line every 5 degrees; on DOS every 10. In the air and ground modes it goes away below 25 degrees of pitch; on DOS below 22.5 less half the bank | `11:00A28`-`00A62` and on | `1058:04B6` on; end of `1EB0` | Proven; the DOS spacing is also seen in pictures |
+| M36 | Buttons on the office pages for what DOS has on a key only: radar range on the briefing map (*Eff* and *Max Radar Range*; the space bar on DOS, manual page 35), *Decline Mission*, *Exit Debriefing*, *Erase Pilot* | `2:00004`, `2:02904` | START `0FA3`, `183A` | Proven |
 
-Not differences: M8, withdrawn on 30 December (the infra-red warning lamp was said to stay lit on the Macintosh; its lamp routine flashes state 3 by itself, every quarter of a second, `2:02FBE`). START also stores a start position 1,800 units further back at land bases (`4239`), but nothing reads it; both flight programs set the position themselves (`4BEC`, `13:0713C`). Random numbers come from the Macintosh's own generator (`9:01EE4`), and waits count 1/60-second ticks.
+Small things in the drawing, without an effect on play: warning lamps that flash change every quarter second on the Macintosh and every step on DOS (`2:02FBE`); the camera's cross and its caption change every two steps instead of every step; on the map DOS draws the first leg of the route white and the rest in one colour, the Macintosh changes between two colours leg by leg (`12:010D8`, `9216`); the names beside the markers are pushed back inside the Macintosh's display (`10:02EF8`).
+
+Not differences: START stores a start position 1,800 units further back at land bases (`4239`), but nothing reads it; both flight programs set the position themselves (`4BEC`, `13:0713C`). Random numbers come from the Macintosh's own generator (`9:01EE4`), and waits count 1/60-second ticks.
 M32, withdrawn too: the Macintosh plays up to four effects at once beside the engine (`3:037C4`); the AdLib driver has six voice records for effects and one for the engine (ASOUND `190A`-`19BE`), and some effects take several of them.
 A read-out page with SpeedFactor and FrameRate exists (`11:04B0A`), but no key opens it in 2.1.0: the only call that asks for it (`13:06704`) first tests that it is already open. 2.3.0 gave it a key.
 
 MicroProse's notes for 2.1.0 name three changes: the keyboard is read once a step instead of by an interrupt, a crash in the opening pages is gone, and pause was repaired. DOS has none of those faults, so there is nothing to carry over.
+
+## How sure the audit is
+
+The owner asked this on 30 December. The ledger was therefore tested, and it did not hold everywhere: 253 rows were marked "drawing", and those had been compared less strictly than the rules.
+
+Tested again:
+- **Numbers.** Every number in the 167 pairs of the same routine, all large numbers, and the tables behind scoring.
+- **Conditions.** For 167 pairs marked "same", 14 marked "differs" and 76 marked "drawing", a script lists every game variable that only one side reads and every bit test whose number differs. It was tried on a known case first (M8) and finds it. Each hit was then read in both programs.
+- **The in-flight drawing.** The display, the ladder, the scales, the markers, the map, the camera, the sorted objects and the lamps were read again side by side.
+- **Texts**, in both directions.
+
+That gave M8, M36 to M40 and the small things above. No new difference in a rule of the flight, the enemies, the missiles, the damage or the scoring came out.
+
+Still thin:
+- **Office, briefing and debriefing pages.** Their rules (choices, orders, scoring, awards, transfers, saving) were compared; how the pages are drawn was read on the Macintosh side but not line by line against START and END.
+- **The 3-D engine's inner routines** (resource 9) were compared by their structure.
+- **One direction.** The ledger goes from each Macintosh routine to DOS. What only DOS has was looked for by variables, keys and texts, not with a row for every DOS routine.
+- **Nothing was played on a Macintosh.** The films (M27), the camera in a hill (M11), the refused jump (M22), a DOS pilot file (M28), the parachute (M39) and 60 steps (M7) are read, not seen.
 
 ## The 2.3.2 update
 
