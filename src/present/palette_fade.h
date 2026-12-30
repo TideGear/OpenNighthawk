@@ -12,6 +12,9 @@
  * shown lies between two the game shows. Anything else (flashes, the blinking entry 0Dh, mission start, menus, an
  * entry the screen does not show as the working palette has it) is shown as drawn.
  *
+ * The Macintosh version's darker nights (R144, mac_palette.h) are worked out here too, for the entries it changes: they
+ * lead to its next step in the same way, and Original shows them stepping.
+ *
  * The game's palette and every index match stay six-bit; only the colours put on the screen read the faded ones, and
  * only for a palette whose entry still holds the value the fade was worked out from. */
 #ifndef F117_PALETTE_FADE_H
@@ -29,9 +32,11 @@ typedef struct {
     const uint8_t *work;        /* the game's working palette, DS:104A */
     const uint8_t *target;      /* the table it steps toward: DS:164A, or DS:1C4A when [368A] is set */
     unsigned seconds;           /* DS:9912 */
-    int in_flight;              /* VGAME running, Enhanced or Remastered */
+    int in_flight;              /* VGAME running, a graphics picture */
     int cycling;                /* [43DC] is 0 */
     int cockpit;                /* [368C] is not 0 */
+    int fade;                   /* Enhanced or Remastered: the colours lead to the next step; Original keeps the steps */
+    const uint8_t *mac_ds;      /* the program's data segment, for the Macintosh's colours (mac_palette.h); NULL: the DOS ones */
 } palette_fade_in;
 void palette_fade_update(const palette_fade_in *in);
 

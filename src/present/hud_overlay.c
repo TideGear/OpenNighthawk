@@ -1,5 +1,6 @@
 /* hud_overlay.c - see hud_overlay.h. */
 #include "hud_overlay.h"
+#include "palette_fade.h"
 
 #include "diagtag.h"
 #include "hud_cover.h"
@@ -336,7 +337,7 @@ void hud_overlay_map_marker_outline(double game_pixels) { g_marker_outline = gam
  * black is entry 0 whenever entry 0 is black, as before the setting. Worked out on the main thread when the palette or the colour changes;
  * the replay reads one int. */
 static uint32_t g_outline_rgb;
-static uint8_t g_outline_pal[768];
+static uint8_t g_outline_pal[768];       /* eight bits a channel, as shown (palette_fade.h) */
 static int g_outline_have_pal;
 static volatile int g_outline_index;
 static void outline_pick(void)
@@ -347,7 +348,7 @@ static void outline_pick(void)
     int at = 0;
     for (int i = 0; i < 256; i++) {
         const uint8_t *p = &g_outline_pal[i * 3];
-        const int dr = (p[0] << 2 | p[0] >> 4) - r, dg = (p[1] << 2 | p[1] >> 4) - g, db = (p[2] << 2 | p[2] >> 4) - b;
+        const int dr = p[0] - r, dg = p[1] - g, db = p[2] - b;
         const long e = 2L * dr * dr + 4L * dg * dg + 3L * db * db;
         if (best < 0 || e < best) { best = e; at = i; }
     }
@@ -356,8 +357,11 @@ static void outline_pick(void)
 void hud_overlay_map_marker_outline_colour(uint32_t rgb) { g_outline_rgb = rgb & 0xFFFFFFu; outline_pick(); }
 void hud_overlay_note_palette(const uint8_t *dac)
 {
-    if (!dac || (g_outline_have_pal && !memcmp(g_outline_pal, dac, sizeof g_outline_pal))) return;
-    memcpy(g_outline_pal, dac, sizeof g_outline_pal);
+    if (!dac) return;
+    uint8_t shown[768];
+    palette_fade_expand8(dac, shown);
+    if (g_outline_have_pal && !memcmp(g_outline_pal, shown, sizeof g_outline_pal)) return;
+    memcpy(g_outline_pal, shown, sizeof g_outline_pal);
     g_outline_have_pal = 1;
     outline_pick();
 }

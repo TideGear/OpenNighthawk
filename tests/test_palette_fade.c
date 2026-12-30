@@ -12,7 +12,7 @@ static uint8_t dac[768], work[768], target[768];
 
 static void update(unsigned seconds, int cycling, int cockpit)
 {
-    palette_fade_in in = { dac, work, target, seconds, 1, cycling, cockpit };
+    palette_fade_in in = { dac, work, target, seconds, 1, cycling, cockpit, 1, NULL };
     palette_fade_update(&in);
 }
 
@@ -73,7 +73,7 @@ int main(void)
     /* not cycling ([43DC]), out of flight, or turned off: nothing fades */
     update(173, 0, 0);
     CHECK(red(palette_fade_colour(dac, 0x70)) == ex(dac[0x70 * 3]));
-    palette_fade_in out = { dac, work, target, 174, 0, 1, 0 };
+    palette_fade_in out = { dac, work, target, 174, 0, 1, 0, 1, NULL };
     palette_fade_update(&out);
     CHECK(red(palette_fade_colour(dac, 0x70)) == ex(dac[0x70 * 3]));
     palette_fade_enable(0);

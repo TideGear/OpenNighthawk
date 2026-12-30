@@ -56,6 +56,7 @@
 #include "remaster_live.h"
 #include "cockpit_ext.h"
 #include "palette_fade.h"
+#include "mac_palette.h"
 #include "tls.h"
 #include "remaster_scene.h"
 #include "gpu_compose.h"
@@ -3917,6 +3918,10 @@ int main(int argc, char **argv)
             if (strcmp(v, "yes") && strcmp(v, "no")) { fprintf(stderr, "--extended-cockpit takes yes or no\n"); return 2; }
             g_ext_cockpit = !strcmp(v, "yes"); i++;
         }
+        else if (!strcmp(a, "--mac-palette") && v) {                   /* the Macintosh version's darker nights (R144) */
+            if (strcmp(v, "yes") && strcmp(v, "no")) { fprintf(stderr, "--mac-palette takes yes or no\n"); return 2; }
+            mac_palette_enable(!strcmp(v, "yes")); i++;
+        }
         else if (!strcmp(a, "--model-detail") && v) {                  /* Remastered: full (every model at its finest version) or original (by distance) */
             if (strcmp(v, "full") && strcmp(v, "original")) { fprintf(stderr, "--model-detail takes full or original\n"); return 2; }
             g_detail_choice = v; remaster_scene_set_full_detail(!strcmp(v, "full")); i++;
@@ -3990,7 +3995,7 @@ int main(int argc, char **argv)
                 "             [--exit-after CLOCKS] [--opl dbopl|nuked] [--speaker realsound|pwm] [--adlib-speech dac|dac-levels|opl]\n"
                 "             [--audio-queue-log FILE]\n"
                 "             [--presentation original|enhanced|remastered] [--fixes original|recommended|custom] [--sound ask|adlib|roland|speaker] [--watch latest|SESSION] [--seek SECONDS]\n"
-                "             [--draw-distance maximum|far|near|original|N] [--dot-distance original|near|far|maximum] [--far-light-size original|perspective] [--map-marker triangle|original] [--map-marker-size N] [--map-marker-angle N] [--map-marker-outline N] [--pick-order exact|fast] [--remaster-view wide|4:3] [--extended-cockpit yes|no] [--model-detail full|original]\n"
+                "             [--draw-distance maximum|far|near|original|N] [--dot-distance original|near|far|maximum] [--far-light-size original|perspective] [--map-marker triangle|original] [--map-marker-size N] [--map-marker-angle N] [--map-marker-outline N] [--pick-order exact|fast] [--remaster-view wide|4:3] [--extended-cockpit yes|no] [--mac-palette yes|no] [--model-detail full|original]\n"
                 "             [--crt] [--crt-scanlines 0|25|50|75|100] [--crt-lines 200|240|400|480] [--crt-beam sharp|soft|bloom]\n"
                 "             [--crt-mask] [--crt-mask-type aperture|slot|shadow] [--crt-brightness 100|115|130|145] [--crt-glow] [--crt-curve off|subtle|medium] [--shader PRESET.slangp] [--shader-lines N (default 400, 0 = full picture)] [--shader-pictures all|original] [--shader-params \"name=value;...\"]\n"
                 "             [--colourblind off|protanopia|deuteranopia|tritanopia] [--subtitles]\n"
@@ -5019,6 +5024,8 @@ int main(int argc, char **argv)
                         settings_mark_saved(&g_set, "remaster-view", g_view_choice);
                         settings_mark_saved(&g_set, "extended-cockpit", g_ext_cockpit ? "yes" : "no");
                         settings_set_live(&g_set, "extended-cockpit", g_ext_cockpit);
+                        settings_mark_saved(&g_set, "mac-palette", mac_palette_enabled() ? "yes" : "no");
+                        settings_set_live(&g_set, "mac-palette", mac_palette_enabled());
                         settings_mark_saved(&g_set, "model-detail", g_detail_choice);
                         settings_mark_saved(&g_set, "far-light-size", g_far_light_choice);
                         settings_mark_saved(&g_set, "map-marker-size", g_marker_size_choice);
@@ -5142,6 +5149,7 @@ int main(int argc, char **argv)
                                 if (!strcmp(d[i].key, "pick-order")) { rerun_set_pick_order(!strcmp(settings_value(&g_set, i), "fast")); g_pick_choice = d[i].choices[g_set.value[i]]; }
                                 if (!strcmp(d[i].key, "remaster-view")) g_view_choice = d[i].choices[g_set.value[i]];
                                 if (!strcmp(d[i].key, "extended-cockpit")) { g_ext_cockpit = !strcmp(settings_value(&g_set, i), "yes"); ext_cockpit_apply(); }
+                                if (!strcmp(d[i].key, "mac-palette")) mac_palette_enable(!strcmp(settings_value(&g_set, i), "yes"));
                                 if (!strcmp(d[i].key, "model-detail")) { g_detail_choice = d[i].choices[g_set.value[i]]; remaster_scene_set_full_detail(!strcmp(g_detail_choice, "full")); }
                                 if (!strcmp(d[i].key, "far-light-size")) { g_far_light_choice = d[i].choices[g_set.value[i]]; remaster_live_set_far_light_size(!strcmp(g_far_light_choice, "perspective")); }
                                 if (!strcmp(d[i].key, "map-marker-size")) { g_marker_size_choice = d[i].choices[g_set.value[i]]; hud_overlay_map_marker_size(atoi(settings_value(&g_set, i))); }
@@ -5635,13 +5643,16 @@ int main(int argc, char **argv)
                     #undef WPUT
                 }
             }
-            {   /* F117_DUMP_RAM=CLOCK:FILE (diagnostic): the machine's 1 MB of memory once, when the clock reaches CLOCK */
-                static const char *spec; static int init; static uint64_t at;
-                if (!init) { init = 1; spec = getenv("F117_DUMP_RAM"); if (spec) at = strtoull(spec, NULL, 0); }
+            {   /* F117_DUMP_RAM=CLOCK:FILE (diagnostic): the machine's 1 MB of memory once, when the clock reaches CLOCK; CLOCK+EVERY:FILE writes FILE-<millions of clocks>.ram again and again */
+                static const char *spec; static int init; static uint64_t at, every;
+                if (!init) { init = 1; spec = getenv("F117_DUMP_RAM"); if (spec) { char *e; at = strtoull(spec, &e, 0); if (*e == '+') every = strtoull(e + 1, NULL, 0); } }
                 if (spec && at && H.m.cpu.icount >= at) {
-                    at = 0;
+                    char name[600];
                     const char *colon = strchr(spec, ':');
-                    FILE *df = colon ? fopen(colon + 1, "wb") : NULL;
+                    if (every) snprintf(name, sizeof name, "%s-%05llu.ram", colon ? colon + 1 : "", (unsigned long long)(at / 1000000));
+                    else snprintf(name, sizeof name, "%s", colon ? colon + 1 : "");
+                    at = every ? at + every : 0;
+                    FILE *df = colon ? fopen(name, "wb") : NULL;
                     if (df) { fwrite(H.m.mem, 1, 0x100000, df); fclose(df); fprintf(stderr, "memory dumped at clock %llu\n", (unsigned long long)H.m.cpu.icount); }
                 }
             }
@@ -5660,8 +5671,9 @@ int main(int argc, char **argv)
         memcpy(g_bt_pass0, g_bt, sizeof g_bt);
         if (!H.have_frame) present_capture(&H.m, &H.frame);
         hud_overlay_note_palette(H.frame.dac);      /* R104: the map outline's nearest colour */
-        /* R113 dusk fade: the live palette, before anything this pass composes with it; Enhanced and Remastered, in flight */
-        {   palette_fade_in fi = { H.m.dac, NULL, NULL, 0, g_replay == 2 && g_vgame_ds && !H.frame.text, 0, 0 };
+        /* R113 dusk fade: the live palette, before anything this pass composes with it; Enhanced and Remastered, in flight.
+         * R144: with it the Macintosh's darker nights, in every presentation. */
+        {   palette_fade_in fi = { H.m.dac, NULL, NULL, 0, g_vgame_ds && !H.frame.text, 0, 0, g_replay == 2, NULL };
             if (fi.in_flight) {
                 const uint32_t ds = (uint32_t)g_vgame_ds << 4;
                 const uint8_t *mem = H.m.mem;
@@ -5671,7 +5683,8 @@ int main(int argc, char **argv)
                 fi.seconds = (unsigned)(vgame_peek8(0x9912) | vgame_peek8(0x9913) << 8);
                 fi.cycling = !(vgame_peek8(0x43DC) | vgame_peek8(0x43DD));
                 fi.cockpit = (vgame_peek8(0x368C) | vgame_peek8(0x368D)) != 0;
-                if (ds + 0x1C4A + 768 > 0x100000u) fi.in_flight = 0;
+                if (ds + 0x10000u > 0x100000u) fi.in_flight = 0;
+                else fi.mac_ds = mem + ds;
             }
             palette_fade_update(&fi);
         }

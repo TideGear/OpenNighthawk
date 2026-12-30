@@ -270,7 +270,7 @@ try {
         if ($Presentation) { $settings['presentation'] = $Presentation }
         if ($RemasterView) { $settings['remaster-view'] = $RemasterView }
         if ($DrawDistance) { $settings['draw-distance'] = $DrawDistance }
-        if ($PlayStyle -eq 'original') { $settings['fixes'] = 'original' }
+        if ($PlayStyle -eq 'original') { $settings['fixes'] = 'original'; $settings['mac-palette'] = 'no' }
         if (-not $keep) { $settings['era-pc'] = '486DX-33' }   # a new install has chosen: no one-time offer in the game
         if ($TerrainMasking) { $settings['terrain-masking'] = $TerrainMasking }
         elseif (-not $keep) { $settings['terrain-masking'] = $(if ($PlayStyle -eq 'original') { 'original' } else { 'realistic' }) }
@@ -320,7 +320,7 @@ try {
             Write-F117Heading 'How do you want to play?'
             $f = Ask-Pick 'How do you want to play?' @('Recommended - smooth, steady play with the original''s bugs fixed',
                 'Original - the 1991 game as it was, bugs and all, at the pace of the best PC of its day') 0
-            if ($f -eq 1) { $settings['fixes'] = 'original' }
+            if ($f -eq 1) { $settings['fixes'] = 'original'; $settings['mac-palette'] = 'no' }     # the 1991 game's own night colours too
             $settings['era-pc'] = '486DX-33'
             Write-F117Text 'This only sets the starting point. Press the ` key (left of 1) at any time in the game to open the settings: switch between these, pick which fixes to use, choose the PC the game runs on, and set the picture and sound the way you like.'
         }

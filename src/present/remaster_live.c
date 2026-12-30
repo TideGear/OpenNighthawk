@@ -684,8 +684,10 @@ static int is_span_tag(uint8_t tag) { return tag == DT_SPANPOLY_FINE || tag == D
 
 /* The nearest of the 256 palette entries (six-bit channels) to an 0xAARRGGBB colour, with a small cache. */
 /* The cache is keyed by the palette's contents (a hash of its 768 bytes, made when a worker starts its share), not its address: the same
- * buffer holds a different palette every few pictures, and a stale answer would depend on what was asked before. */
+ * buffer holds a different palette every few pictures, and a stale answer would depend on what was asked before. The entries are compared as they
+ * are shown (palette_fade.h: the dusk fade, the Macintosh's nights), since the colour asked for is one that is shown. */
 static F117_TLS const uint8_t *g_np_dac;
+static F117_TLS uint8_t g_np_rgb[768];
 static F117_TLS uint64_t g_np_key;
 static void nearest_reset(void) { g_np_dac = NULL; }
 static uint8_t nearest_index(const uint8_t *dac, uint32_t c)
@@ -693,7 +695,8 @@ static uint8_t nearest_index(const uint8_t *dac, uint32_t c)
     static F117_TLS struct { uint32_t colour; uint8_t index; uint8_t valid; uint64_t palette; } cache[4096];
     if (g_np_dac != dac) {
         uint64_t h = 1469598103934665603ull;
-        for (int i = 0; i < 768; i++) h = (h ^ dac[i]) * 1099511628211ull;
+        palette_fade_expand8(dac, g_np_rgb);
+        for (int i = 0; i < 768; i++) h = (h ^ g_np_rgb[i]) * 1099511628211ull;
         g_np_key = h | 1;
         g_np_dac = dac;
     }
@@ -703,7 +706,7 @@ static uint8_t nearest_index(const uint8_t *dac, uint32_t c)
     unsigned best = 0;
     long bestd = -1;
     for (unsigned i = 0; i < 256; i++) {
-        const int r = dac[i * 3] << 2 | dac[i * 3] >> 4, g = dac[i * 3 + 1] << 2 | dac[i * 3 + 1] >> 4, b = dac[i * 3 + 2] << 2 | dac[i * 3 + 2] >> 4;
+        const int r = g_np_rgb[i * 3], g = g_np_rgb[i * 3 + 1], b = g_np_rgb[i * 3 + 2];
         const long d = (long)(r - cr) * (r - cr) + (long)(g - cg) * (g - cg) + (long)(b - cb) * (b - cb);
         if (bestd < 0 || d < bestd) { bestd = d; best = i; }
     }
@@ -842,8 +845,9 @@ static void replace_part(void *arg, int part)
                             /* the original's line pixel must be this line's colour (the doors' yellow beside the doors' yellow, a
                              * light beside its light), or a line the original hides would show */
                             const unsigned oc = src[ni];
-                            const int dr = (int)(dac[oc * 3] << 2) - (int)(ls >> 16 & 255), dg = (int)(dac[oc * 3 + 1] << 2) - (int)(ls >> 8 & 255),
-                                      db = (int)(dac[oc * 3 + 2] << 2) - (int)(ls & 255);
+                            const uint32_t os = palette_fade_colour(dac, oc) & 0xFCFCFCu;       /* as it is shown, like the line's */
+                            const int dr = (int)(os >> 16) - (int)(ls >> 16 & 255), dg = (int)(os >> 8 & 255) - (int)(ls >> 8 & 255),
+                                      db = (int)(os & 255) - (int)(ls & 255);
                             if (abs(dr) + abs(dg) + abs(db) < 96) { near_line = 1; break; }
                         }
                     if (near_line) col = ls;
@@ -901,8 +905,9 @@ static uint32_t own_scene_colour(const own_job *j, long ti, int gx, int gy)
             const long ni = (long)yy * j->w + xx;
             if (j->tag[ni] != DT_OUTLINE_FINE && j->tag[ni] != DT_OUTLINE_COARSE) continue;
             const unsigned oc = j->src[ni];
-            const int dr = (int)(j->dac[oc * 3] << 2) - (int)(ls >> 16 & 255), dg = (int)(j->dac[oc * 3 + 1] << 2) - (int)(ls >> 8 & 255),
-                      db = (int)(j->dac[oc * 3 + 2] << 2) - (int)(ls & 255);
+            const uint32_t os = palette_fade_colour(j->dac, oc) & 0xFCFCFCu;      /* as it is shown, like the line's */
+            const int dr = (int)(os >> 16) - (int)(ls >> 16 & 255), dg = (int)(os >> 8 & 255) - (int)(ls >> 8 & 255),
+                      db = (int)(os & 255) - (int)(ls & 255);
             if (abs(dr) + abs(dg) + abs(db) < 96) return ls;
         }
     return col;

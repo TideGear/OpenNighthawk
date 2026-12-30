@@ -1,6 +1,7 @@
 /* present.c - turning the emulated VGA's state into pixels. */
 #include "present.h"
 #include "font8x16.h"
+#include "palette_fade.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -29,14 +30,8 @@ void present_capture(const machine_t *m, present_frame *f)
     f->start = (uint16_t)(vga_start_address(m) * 4u);
 }
 
-static uint32_t dac_rgb(const uint8_t *dac, unsigned i)
-{
-    const uint8_t *p = &dac[i * 3];
-    uint32_t r = (uint32_t)((p[0] << 2) | (p[0] >> 4));
-    uint32_t g = (uint32_t)((p[1] << 2) | (p[1] >> 4));
-    uint32_t b = (uint32_t)((p[2] << 2) | (p[2] >> 4));
-    return 0xFF000000u | (r << 16) | (g << 8) | b;
-}
+/* v << 2 | v >> 4 a channel, or in flight the Macintosh's colour for the entry (R144, mac_palette.h) */
+static uint32_t dac_rgb(const uint8_t *dac, unsigned i) { return palette_fade_colour(dac, i); }
 
 int present_graphics_cleared(const present_frame *f)
 {

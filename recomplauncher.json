@@ -150,6 +150,18 @@
       }
     },
     {
+      "id": "macpalette",
+      "label": "Mac night colours",
+      "help": "Fly with the Macintosh version's darker nights, dusks and dawns. No Macintosh files are needed.",
+      "choices": [
+        { "label": "On", "set": { "mac-palette": "yes" } },
+        { "label": "Off", "set": { "mac-palette": "no" } }
+      ],
+      "defaults": {
+        "mac-palette": "yes"
+      }
+    },
+    {
       "id": "distance",
       "label": "Draw distance",
       "help": "Draw scenery farther away in Remastered mode, at a higher rendering cost.",

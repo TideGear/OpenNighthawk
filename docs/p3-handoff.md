@@ -36,7 +36,7 @@ Cockpit & Palette mod (owner, 9 Nov 2026; [roadmap.md](roadmap.md), "Planned: re
 
 ## Tools and diagnostics
 
-`F117_WINDOW=WxH` (a wide window under the dummy driver), `F117_PRESENT_SHOTS=PREFIX` with `_FROM`, `_COUNT`, `_STEP`, `F117_DUMP_RAM=CLOCK:FILE`, `F117_LOOP_TIMING=1` (where each 2 seconds of wall time went),
+`F117_WINDOW=WxH` (a wide window under the dummy driver), `F117_PRESENT_SHOTS=PREFIX` with `_FROM`, `_COUNT`, `_STEP`, `F117_DUMP_RAM=CLOCK[+EVERY]:FILE`, `F117_LOOP_TIMING=1` (where each 2 seconds of wall time went),
 `F117_PROFILE=1` (the render copy by stretch), `F117_REMASTER_PROBE=X,Y`, `F117_REMASTER_KEPT=2`, `F117_REMASTER_COPYCHECK=N`, `F117_MODEL_LOG=MODEL,CLOCK`, `F117_HUD_ORDER`, `F117_SOUND_LOG=1`,
 `F117_MENU_AUTOTEST=1` with `F117_MENU_SHOT=FILE.ppm`, `--replay-fixes cli`, `tools/fix_audit.py`, `tools/verify_flights.py` (with `docs/flight-reference.json`), `tools/audit_routes.py`. Renderer timing and the two
 speed guards are in [../tools/renderer_bench/README.md](../tools/renderer_bench/README.md).

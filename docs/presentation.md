@@ -1040,6 +1040,26 @@ requests that reach geometry agree with original-byte execution, as do 2,330 cam
 205 reachable detail variants in controlled fixtures. Material commands are decoded but not rendered; pose
 preparation is not independent. Evidence: `D:/f117-gate/present-v2/scene`.
 
+## The Macintosh night colours
+
+`--mac-palette yes` (the default; *Mac night colours* in the menu; `F117_MAC_PALETTE=0` in the environment turns it off and the gate
+pins it off) shows the flight in the colours of the Macintosh version, in all three presentations. R144, 29 December 2026.
+
+- **What the Macintosh does.** Its three time-of-day tables (day, dusk, night) and its theatre colours are the DOS game's, byte for
+  byte. Before use, its set-up (2.3.2, `CODE 2:0580C`) halves most of the dusk and night ones: `value * 50 / 100` on the six-bit
+  value, for entries 50h-97h and F0h-FFh and for the theatre rows 70h-7Fh and A0h-AFh (the latter not in theatre kind 2,
+  `[0D47]`). The day table stays. Both step from one table to the next exactly as in DOS
+  ([day and night](#day-and-night)). Averaged over the colours that change, a night settles at 60% of the DOS brightness; a day mission
+  begins its dawn at 60 to 96% (06:00 to 08:08) and ends in the same full daylight.
+- **What we do.** `src/present/mac_palette.c` works from the player's own DOS tables; no Macintosh file is needed. It finds how many steps each band has taken
+  and gives the Macintosh's colour after as many. Only the colours put on the screen change: the machine, its palette and every
+  comparison of palette entries stay as they are. Values go out as `v << 2` (the Macintosh's scaling, so white is 252 of 255).
+- **What keeps the DOS colours.** Entries 00h-4Fh (the DOS cockpit's own art, which the Macintosh replaced), 50h-5Fh (the
+  explosions: full brightness in both), flashes, menus, and any palette that is on neither path.
+- **Proof.** `tools/mac_palette_check.py` runs the Macintosh program's own 68000 code in an emulator, for both times of day, all theatre kinds, every
+  start time and into the night, and compares entries 60h-FFh: 2,448,000 colours in 102 flights, 0 differ. It needs the
+  owner's copy, so CI runs `test_mac_palette` (made-up tables) instead.
+
 ## Extended cockpit: the side views in a wide window
 
 Remastered only (Original and Enhanced are 4:3). `--extended-cockpit yes|no` (`extended-cockpit` in the menu and `f117a.ini`;
