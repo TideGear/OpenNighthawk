@@ -469,12 +469,11 @@ static long fill_triangle_logic_p(remaster_target *t, sv a, sv b, sv c, int op, 
             } else if (t->index && t->palette && t->index[i] != REMASTER_NO_INDEX) {
                 const unsigned ni = op == REMASTER_AND ? (t->index[i] & value) : (t->index[i] | value);
                 const unsigned old_index = t->index[i];
-                if (op == REMASTER_OR && value == 0x80 && old_index >= 0x70 && old_index <= 0x7F) {
-                    const unsigned prev = old_index > 0x70 ? old_index - 1 : old_index;
-                    const unsigned next = old_index < 0x7F ? old_index + 1 : old_index;
-                    t->color[i] = band_palette_sea(t->color[i], old_index,
-                        t->palette[prev], t->palette[old_index], t->palette[next],
-                        t->palette[prev | 0x80], t->palette[ni & 255], t->palette[next | 0x80]);
+                if (band_palette_moves(old_index, ni & 255)) {
+                    const unsigned to = ni & 255, down = (old_index & 15) != 0, up = (old_index & 15) != 15;
+                    if (to != old_index) t->color[i] = band_palette_move(t->color[i], old_index,
+                        t->palette[old_index - down], t->palette[old_index], t->palette[old_index + up],
+                        t->palette[to - down], t->palette[to], t->palette[to + up]);
                 } else t->color[i] = t->palette[ni & 255];
                 t->index[i] = (uint16_t)(ni & 255);
                 if (t->inv_z[i] <= 0.0f) t->inv_z[i] = 1e-15f;     /* as above */

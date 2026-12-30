@@ -648,7 +648,6 @@ static int add_polygon(clist *l, const gpu_trace_rec *r, int w, int h)
         s[i].iz = (r->inv_depth_scale > 0.0 ? r->inv_depth_scale : 1.0) / c[i].z;
     }
     uint32_t kind = r->kind == REMASTER_T_LOGIC ? (uint32_t)r->op + 1u : 0u;
-    if (kind == 2 && r->value == 0x80) kind = 6;
     const uint32_t cv = r->kind == REMASTER_T_LOGIC ? r->value : r->color;
     for (int i = 1; i + 1 < m; i++) if (!c_add(l, cv, r->paint_index, r->paint_owner, kind, s[0], s[i], s[i + 1], w, h)) return 0;
     return 1;
@@ -1894,8 +1893,9 @@ static inline int hw_emit_poly(hw_build_ctx *x, hw_chunk *ck, const gpu_compose_
     if (r_kind == REMASTER_T_LOGIC) {
         idx = r_value & 255u;
         if (r_op == REMASTER_STIPPLE) { sk = HK_STIP; own = 2 | (r_value >> 8 & 255u) << 16; col0 = in->palette[r_value & 255]; }   /* bits 16..23: R113 opacity (hw.hlsl) */
-        else if (r_op == REMASTER_OR) { sk = HK_OR; own = 1 | (r_value == 0x80 ? 4u : 0u); }
-        else { sk = HK_AND; own = 1; }
+        /* own bit 2: a fill that can move the ground's stripes to a water's colours (band_palette_moves) */
+        else if (r_op == REMASTER_OR) { sk = HK_OR; own = 1 | ((r_value & 0x0F) == 0 ? 4u : 0u); }
+        else { sk = HK_AND; own = 1 | ((r_value & 0x6F) == 0x6F ? 4u : 0u); }
     }
     if (sk != *cur) {
         if (nv0 > *curfirst && !hw_seg_push(&ck->seg, *curfirst, nv0 - *curfirst, *cur)) { ck->fail = 1; return 0; }

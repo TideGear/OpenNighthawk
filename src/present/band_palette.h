@@ -6,6 +6,7 @@
 #define BP_UINT uint
 #define BP_FN
 #else
+#include <stdbool.h>
 #include <stdint.h>
 #define BP_UINT uint32_t
 #define BP_FN static inline
@@ -38,15 +39,24 @@ BP_FN BP_UINT band_palette_map(BP_UINT colour, BP_UINT lo, BP_UINT hi,
     }
     return result;
 }
-BP_FN BP_UINT band_palette_sea(BP_UINT colour, BP_UINT index,
-    BP_UINT prev, BP_UINT own, BP_UINT next,
-    BP_UINT sea_prev, BP_UINT sea_own, BP_UINT sea_next)
+/* Water is painted by moving the colours of the ground's stripes, 70h-7Fh, to another set of sixteen: F0h-FFh (OR 80h, deep), 60h-6Fh
+ * (AND EFh, shallow), E0h-EFh (both). A pixel whose number moves between these sets keeps its place between two stripes (R36 for the
+ * deep water, R148 for the others and for one fill over another). */
+BP_FN bool band_palette_moves(BP_UINT from, BP_UINT to)
 {
-    BP_UINT lo = index == 0x70u ? own : band_palette_mean(prev, own);
-    BP_UINT hi = index == 0x7Fu ? own : band_palette_mean(own, next);
-    BP_UINT sea_lo = index == 0x70u ? sea_own : band_palette_mean(sea_prev, sea_own);
-    BP_UINT sea_hi = index == 0x7Fu ? sea_own : band_palette_mean(sea_own, sea_next);
-    return band_palette_map(colour, lo, hi, sea_lo, sea_hi);
+    return (from & to & 0x60u) == 0x60u && ((from ^ to) & 0x0Fu) == 0u;
+}
+/* The colour after the move: prev, own and next are the old set's colours around number `index`, to_prev, to_own and to_next the new one's. */
+BP_FN BP_UINT band_palette_move(BP_UINT colour, BP_UINT index,
+    BP_UINT prev, BP_UINT own, BP_UINT next,
+    BP_UINT to_prev, BP_UINT to_own, BP_UINT to_next)
+{
+    BP_UINT n = index & 15u;
+    BP_UINT lo = n == 0u ? own : band_palette_mean(prev, own);
+    BP_UINT hi = n == 15u ? own : band_palette_mean(own, next);
+    BP_UINT to_lo = n == 0u ? to_own : band_palette_mean(to_prev, to_own);
+    BP_UINT to_hi = n == 15u ? to_own : band_palette_mean(to_own, to_next);
+    return band_palette_map(colour, lo, hi, to_lo, to_hi);
 }
 #undef BP_UINT
 #undef BP_FN

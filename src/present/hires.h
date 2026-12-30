@@ -24,6 +24,7 @@
 
 #include "drawlist.h"
 #include "band_state.h"
+#include "sky_smooth.h"
 
 #include <stdint.h>
 
@@ -73,6 +74,7 @@ typedef struct {
     } poly;
     struct { int have, n, colour, state, art; double x[32], y[32], dx[32], dy[32]; } span_poly;   /* a 'U' waiting for its span fill;
                                                                        state: its corners are the band state's fine ones */
+    sky_bands sky;                    /* the main view's stripes as last painted, for their smooth colours (sky_smooth.h) */
     band_cover band;                  /* the sky and ground band pass being followed (band_state.h), at N > 1 */
     int seen_fill;
     int fill_colour;

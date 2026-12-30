@@ -1579,11 +1579,19 @@ typedef struct {
     SDL_Semaphore *go, *done;
     const uint32_t *pal;
     const uint8_t *src;
+    const uint8_t *tag;                       /* the picture's origin plane, when g_sky is on */
     uint32_t *dst;
-    size_t from, to;
+    size_t from, to, width;
     int quit;
 } pal_helper;
 static pal_helper g_pal[PAL_HELPERS];
+static sky_smooth g_sky;                      /* the smooth sky, ground and sea of the picture being turned into colours (R145) */
+
+static void pal_rows(const uint32_t *pal, const uint8_t *src, const uint8_t *tag, uint32_t *dst, size_t from, size_t to, size_t width)
+{
+    if (!tag) { for (size_t k = from; k < to; k++) dst[k] = pal[src[k]]; return; }
+    for (size_t k = from; k + width <= to; k += width) sky_smooth_row(&g_sky, (int)(k / width), src + k, tag + k, pal, dst + k, (int)width);
+}
 
 static int pal_helper_main(void *u)
 {
@@ -1591,7 +1599,7 @@ static int pal_helper_main(void *u)
     for (;;) {
         SDL_WaitSemaphore(p->go);
         if (p->quit) break;
-        for (size_t k = p->from; k < p->to; k++) p->dst[k] = p->pal[p->src[k]];
+        pal_rows(p->pal, p->src, p->tag, p->dst, p->from, p->to, p->width);
         SDL_SignalSemaphore(p->done);
     }
     return 0;
@@ -1666,6 +1674,13 @@ static void par_run_copy(void (*fn)(void *, int), void *arg, int parts) { par_ru
 static void par_run_pair(void (*fn)(void *, int), void *arg, int parts) { par_run_on(g_ppar, fn, arg, parts); }
 static void par_run_blend(void (*fn)(void *, int), void *arg, int parts) { par_run_on(g_bpar, fn, arg, parts); }
 
+static int smooth_sky(void)                    /* diagnostic: F117_SKY_SMOOTH=0 leaves the stripes flat */
+{
+    static int on = -1;
+    if (on < 0) { const char *e = getenv("F117_SKY_SMOOTH"); on = !e || atoi(e) != 0; }
+    return on;
+}
+
 /* The fine picture through the frame's palette, in bands on the helpers. */
 static void convert_fine(const uint8_t *dac, const uint8_t *src, uint32_t *dst, size_t n)
 {
@@ -1673,18 +1688,19 @@ static void convert_fine(const uint8_t *dac, const uint8_t *src, uint32_t *dst, 
     for (int k = 0; k < 256; k++) {
         pal[k] = palette_fade_colour(dac, (unsigned)k);   /* the dusk fade's colour while the entry fades, else v << 2 | v >> 4 */
     }
-    const size_t band = n / (PAL_HELPERS + 1);
+    /* Enhanced: the stripes of the sky, the ground and the sea run into each other as Remastered's do (sky_smooth.h) */
+    const size_t width = (size_t)320 * (g_scale < 1 ? 1 : g_scale), rows = n / width;
+    const uint8_t *tag = smooth_sky() && !g_remaster && g_live.shown_tag && src == g_live.shown_hi &&
+                         sky_smooth_make(&g_sky, drawlive_shown_sky(&g_live), pal, g_scale, g_scale) ? g_live.shown_tag : NULL;
+    const size_t band = rows / (PAL_HELPERS + 1) * width;
     for (int h = 0; h < PAL_HELPERS; h++) {
         pal_helper *p = &g_pal[h];
         const size_t from = band * (size_t)h, to = band * (size_t)(h + 1);
-        if (!p->thread) {                                    /* no helper: this band is done here */
-            for (size_t k = from; k < to; k++) dst[k] = pal[src[k]];
-            continue;
-        }
-        p->pal = pal; p->src = src; p->dst = dst; p->from = from; p->to = to;
+        if (!p->thread) { pal_rows(pal, src, tag, dst, from, to, width); continue; }       /* no helper: this band is done here */
+        p->pal = pal; p->src = src; p->tag = tag; p->dst = dst; p->from = from; p->to = to; p->width = width;
         SDL_SignalSemaphore(p->go);
     }
-    for (size_t k = band * PAL_HELPERS; k < n; k++) dst[k] = pal[src[k]];
+    pal_rows(pal, src, tag, dst, band * PAL_HELPERS, n, width);
     for (int h = 0; h < PAL_HELPERS; h++)
         if (g_pal[h].thread) SDL_WaitSemaphore(g_pal[h].done);
 }
@@ -3893,11 +3909,11 @@ int main(int argc, char **argv)
             /* the re-release's presentation setting (docs/roadmap.md, Phase 3): shorthand for the --present
              * options, which a later one still refines; Remastered needs its own renderer */
             if (!strcmp(v, "original")) { g_replay = g_rerun = g_scale = g_fit_scale = g_remaster = 0; }
-            else if (!strcmp(v, "enhanced")) { g_remaster = 0; g_replay = 2; g_rerun = 1; g_fit_scale = 1; }
-            else if (!strcmp(v, "remastered")) {                 /* the Enhanced picture with the 3D view redrawn (remaster_live.h) */
-                g_replay = 2; g_rerun = 1; g_fit_scale = 1; g_remaster = 1;
+            else if (!strcmp(v, "enhanced") || !strcmp(v, "remastered")) {
+                g_replay = 2; g_rerun = 1; g_fit_scale = 1;
+                g_remaster = v[0] == 'r';                         /* the Enhanced picture with the 3D view redrawn (remaster_live.h) */
 #ifdef _WIN32
-                _putenv_s("F117_PRESENT_DIAG", "1");              /* the origin planes say which pixels are the 3D view */
+                _putenv_s("F117_PRESENT_DIAG", "1");              /* the origin planes say which pixels are the 3D view, or its sky (sky_smooth.h) */
 #else
                 setenv("F117_PRESENT_DIAG", "1", 0);
 #endif
@@ -6277,7 +6293,7 @@ int main(int argc, char **argv)
             else if (got && !flight_clear) mac = maclook_wait(g_mac_shown, 0);
         }
         if (mac) {
-            maclook_fill(mac, H.frame.dac, H.m.mem + ((uint32_t)g_vgame_ds << 4), H.m.cpu.icount, H.m.ips, pixels);
+            maclook_fill(mac, H.frame.dac, H.m.mem + ((uint32_t)g_vgame_ds << 4), H.m.cpu.icount, H.m.ips, g_rerun && smooth_sky(), pixels);
             w = MACLOOK_W; h = MACLOOK_H;
             g_due_tex.w = w; g_due_tex.h = h;
             if (!g_rashader) upload_due(tex, pixels, &g_due_tex.w, &g_due_tex.h);

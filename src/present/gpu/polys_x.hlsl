@@ -97,10 +97,9 @@ void main(uint3 gid : SV_GroupID, uint3 id : SV_DispatchThreadID)
                 if (d <= 0.0) d = 1e-15;
             } else if (idx != 0xFFFFu) {
                 const uint ni = (kind == 1 ? (idx & value) : (idx | value)) & 255u;
-                if (kind == 6 && idx >= 0x70u && idx <= 0x7Fu) {
-                    const uint prev = idx > 0x70u ? idx - 1u : idx;
-                    const uint next = idx < 0x7Fu ? idx + 1u : idx;
-                    col = band_palette_sea(col, idx, pal[prev], pal[idx], pal[next], pal[prev | 0x80u], pal[ni], pal[next | 0x80u]);
+                if (band_palette_moves(idx, ni)) {
+                    const uint down = (idx & 15u) != 0u ? 1u : 0u, up = (idx & 15u) != 15u ? 1u : 0u;
+                    if (ni != idx) col = band_palette_move(col, idx, pal[idx - down], pal[idx], pal[idx + up], pal[ni - down], pal[ni], pal[ni + up]);
                 } else col = pal[ni];
                 idx = ni;
                 if (d <= 0.0) d = 1e-15;

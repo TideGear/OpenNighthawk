@@ -16,6 +16,7 @@ typedef struct maclook_shot {
     uint8_t rgb[256][3];                    /* the program's own colours for them */
     int flash;                              /* the jet has just been hit (mac_flight_flash) */
     int own_world;                          /* the world is in the picture; else its pixels are MAC_CLEAR */
+    sky_bands sky;                          /* the sky's and the ground's stripes in it */
     int cockpit;                            /* the view has the cockpit: [368C] */
     unsigned view;                          /* the view word [C0A6] */
     uint64_t clock;                         /* the caller's: what the picture was asked for at */
@@ -46,8 +47,9 @@ void maclook_free(int ticket);
 void maclook_colours(const maclook_shot *s, const uint8_t *dac6, const uint8_t *ds, uint32_t out[256]);
 
 /* The whole picture in those colours. A hit turns the Macintosh's screen red; here the red is mixed half and half with the
- * picture for half a second, once a hit, and never flickers. clock and ips: the machine's. */
-void maclook_fill(const maclook_shot *s, const uint8_t *dac6, const uint8_t *ds, uint64_t clock, uint64_t ips, uint32_t *out);
+ * picture for half a second, once a hit, and never flickers. clock and ips: the machine's. smooth: the sky, the ground and the sea
+ * without their stripes (sky_smooth.h), for Enhanced. */
+void maclook_fill(const maclook_shot *s, const uint8_t *dac6, const uint8_t *ds, uint64_t clock, uint64_t ips, int smooth, uint32_t *out);
 
 /* Enhanced and Remastered: asks for the picture of a plan (drawlive_plan_interp), from the snapshots of its steps. The ticket, or -1
  * when it has no snapshot or no job is free. */

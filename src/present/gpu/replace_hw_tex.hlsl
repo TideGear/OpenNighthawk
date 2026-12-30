@@ -47,11 +47,11 @@ float4 resolve_px(int2 q)
     const uint ni = (uint)(a.x + 0.5) | ((uint)(a.y + 0.5) << 1) | ((uint)(a.z + 0.5) << 2) | ((uint)(a.w + 0.5) << 3)
                   | ((uint)(b.x + 0.5) << 4) | ((uint)(b.y + 0.5) << 5) | ((uint)(b.z + 0.5) << 6) | ((uint)(b.w + 0.5) << 7);
     if (f.r < 0.5) return c;
-    if (f.b > 0.1 && f.b < 0.3 && ni >= 0xF0u) {
-        const uint old = ni - 0x80u;
-        const uint prev = old > 0x70u ? old - 1u : old, next = old < 0x7Fu ? old + 1u : old;
+    if (f.b > 0.1 && (ni & 0x60u) == 0x60u) {                   // water (band_palette_moves): the pixel was a stripe of the ground, 0x70..0x7F, before the fills
+        const uint old = 0x70u | (ni & 15u);
+        const uint down = (ni & 15u) != 0u ? 1u : 0u, up = (ni & 15u) != 15u ? 1u : 0u;
         const uint colour = pack(float4(c.z, c.y, c.x, 1.0));
-        const uint r = band_palette_sea(colour, old, pal(prev), pal(old), pal(next), pal(prev | 0x80u), pal(ni), pal(next | 0x80u));
+        const uint r = band_palette_move(colour, old, pal(old - down), pal(old), pal(old + up), pal(ni - down), pal(ni), pal(ni + up));
         return unpack(r);
     }
     return tpal.Load(int3(ni, 0, 0));

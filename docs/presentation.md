@@ -603,6 +603,24 @@ bus or guest memory change under both timing profiles. 10 band-live checks pass.
 horizon-height second differences fall from RMS about 3.3 to 0.4 fine pixels; strike, all band edges 3.67 to 1.26
 (these include logic-step changes and camera acceleration). Evidence: `D:/f117-gate/present-v2/band-finish`.
 
+## The smooth sky in Enhanced
+
+The game paints the sky and the ground as sixteen flat stripes each. Water is ground recoloured: OR 80h makes 70h-7Fh into
+F0h-FFh (deep), AND EFh makes it 60h-6Fh (shallow), both make E0h-EFh. Remastered shades all of them: the edge between two
+stripes takes the mean of their colours and the colour runs evenly across each (`band_palette.h` for the water). Enhanced does the
+same since R145, after its picture is finished and still made of colour numbers (`sky_smooth.c`):
+
+- The stripes' edges are parallel, so one table over the distance from the horizon gives every colour. It is built for each
+  picture from the stripes that picture was drawn with (`sky_bands`, kept with every step and in-between picture).
+- A sky or ground pixel is one the stripes themselves left, by its origin tag; Enhanced therefore keeps the tag plane, as
+  Remastered does. A water pixel has the very number the stripe at its place would have as water.
+- The Macintosh picture has no tags: its sky and ground are found by number too, without the cockpit's two displays. The stripes'
+  corners are read from the Macintosh program as it paints them (`mac_flight_stripes`).
+- Original keeps the stripes. So do the cockpit's camera pictures and the two lowest detail levels, in Remastered too.
+
+At 4K a picture that is all sky costs 4.5 ms on one thread, against 2.1 ms before, and one without sky 1.1 ms; four threads share
+it. `F117_SKY_SMOOTH=0` shows the stripes again, for comparing.
+
 ## Stage 3: interpolation between logic frames
 
 This is the `--present interp` mode, and the fallback when a `rerun` copy fails. `tools/interp_frame.py LOG`

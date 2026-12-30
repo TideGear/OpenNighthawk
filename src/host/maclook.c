@@ -58,6 +58,14 @@ static int main_loop(void *u)
                 for (int y = 0; y < MACLOOK_H; y++) memcpy(t->px + (size_t)y * MACLOOK_W, p + (size_t)y * (size_t)row, MACLOOK_W);
                 mac_flight_colours(g.flight, t->rgb);
                 t->flash = mac_flight_flash(g.flight);
+                const mac_stripes *e = mac_flight_stripes(g.flight);
+                t->sky.valid = e->drawn; t->sky.ox = t->sky.oy = 0; t->sky.xmax = e->w - 1; t->sky.ymax = e->h - 1;
+                t->sky.fine.n = BAND_QUADS;
+                for (int k = 0; e->drawn && k < BAND_QUADS; k++) {
+                    band_fquad *f = &t->sky.fine.q[k];
+                    f->valid = 1; f->colour = (uint8_t)e->q[k].colour;
+                    for (int j = 0; j < 4; j++) { f->x[j] = e->q[k].x[j]; f->y[j] = e->q[k].y[j]; }
+                }
             } else fprintf(stderr, "[mac-graphics] the Macintosh program stopped (%s); showing the DOS graphics\n", mac_flight_error(g.flight));
         }
         SDL_LockMutex(g.lock);
@@ -198,9 +206,10 @@ void maclook_colours(const maclook_shot *s, const uint8_t *dac6, const uint8_t *
     }
 }
 
-void maclook_fill(const maclook_shot *s, const uint8_t *dac6, const uint8_t *ds, uint64_t clock, uint64_t ips, uint32_t *out)
+void maclook_fill(const maclook_shot *s, const uint8_t *dac6, const uint8_t *ds, uint64_t clock, uint64_t ips, int smooth, uint32_t *out)
 {
     static uint64_t red_from; static int was;
+    static sky_smooth sky;
     uint32_t c[256];
     maclook_colours(s, dac6, ds, c);
     if (s->flash && !was) red_from = clock + 1;
@@ -208,6 +217,13 @@ void maclook_fill(const maclook_shot *s, const uint8_t *dac6, const uint8_t *ds,
     if (red_from && clock + 1 >= red_from && clock + 1 - red_from < ips / 2) {
         for (int k = 0; k < 256; k++) c[k] = 0xFF000000u | (((c[k] & 0xFEFEFEu) + (MAC_FLASH_RGB & 0xFEFEFEu)) >> 1);
     } else red_from = 0;
+    if (smooth && sky_smooth_make(&sky, &s->sky, c, 1, 1)) {
+        for (int y = 0; y < MACLOOK_H; y++) sky_smooth_row(&sky, y, s->px + (size_t)y * MACLOOK_W, NULL, c, out + (size_t)y * MACLOOK_W, MACLOOK_W);
+        for (int k = 0; k < 2 && !s->view; k++)
+            for (int y = MAC_DISPLAYS[k].y0; y <= MAC_DISPLAYS[k].y1; y++)
+                for (int x = MAC_DISPLAYS[k].x0; x <= MAC_DISPLAYS[k].x1; x++) out[y * MACLOOK_W + x] = c[s->px[y * MACLOOK_W + x]];
+        return;
+    }
     for (size_t k = 0; k < (size_t)MACLOOK_W * MACLOOK_H; k++) out[k] = c[s->px[k]];
 }
 

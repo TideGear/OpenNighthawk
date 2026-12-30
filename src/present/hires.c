@@ -826,6 +826,10 @@ static void refill_band_polygon(hires *h, drawlist *d, const int32_t *v, int n)
     page->suppress = 1;
     h->suppressed = (int)(page - d->page);
     h->band.painted++;
+    if (h->band.xmax == 319 && !h->sky.valid) {
+        h->sky.valid = 1; h->sky.ox = ox; h->sky.oy = oy; h->sky.xmax = h->band.xmax; h->sky.ymax = h->band.ymax;
+        h->sky.fine = h->band.fine;
+    }
 }
 
 int hires_guard(const uint8_t *coarse, uint8_t *fine, int n, uint64_t *flat, uint64_t *agree)
@@ -987,6 +991,7 @@ void hires_record(hires *h, drawlist *d, char kind, const int32_t *v, int n)
     case 'o':                                         /* the band pass's state: its 'U' records follow */
         h->band.active = 0;
         if (h->n > 1 && band_state_enabled()) band_cover_begin(&h->band, v, n, 1);
+        if (h->band.active && h->band.xmax == 319) h->sky.valid = 0;
         break;
     case 'U':
         h->span_poly.have = h->span_poly.state = 0;

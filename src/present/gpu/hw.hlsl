@@ -1,5 +1,5 @@
 // The hardware-rasterised composite (gpu_compose.c, F117_HW_RASTER; docs/gpu-compositor.md "hardware path"): the sea's logic fills as blend MIN/MAX on bit planes, then a resolve pass.
-// Targets: 0 colour (bytes B,G,R,A of the CPU's 0xAARRGGBB), 1 bits 0..3 of the palette index, 2 bits 4..7, 3 flags (r valid, g touched by a logic fill, b OR 0x80 count x 0.2 or 1.0 for a stroke, a drawn after the bands).
+// Targets: 0 colour (bytes B,G,R,A of the CPU's 0xAARRGGBB), 1 bits 0..3 of the palette index, 2 bits 4..7, 3 flags (r valid, g touched by a logic fill, b 0.2 for each fill that can turn ground into water or 1.0 for a stroke, a drawn after the bands).
 struct PackedIn { float2 p : TEXCOORD0; float d : TEXCOORD1; uint c : TEXCOORD2; uint own : TEXCOORD3; uint tag : TEXCOORD4; };      // hw_vtx in hw_vertex.h, which says how it is packed
 struct VIn { float2 p; float d; float4 c; uint idx; uint own; uint tag; };
 struct VOut { float4 pos : SV_Position; float4 c : TEXCOORD0; nointerpolation uint idx : TEXCOORD1; nointerpolation uint own : TEXCOORD2; nointerpolation uint tag : TEXCOORD3; };
@@ -210,11 +210,11 @@ float4 rps(RV i) : SV_Target0
     const uint ni = (uint)(a.x + 0.5) | ((uint)(a.y + 0.5) << 1) | ((uint)(a.z + 0.5) << 2) | ((uint)(a.w + 0.5) << 3)
                   | ((uint)(b.x + 0.5) << 4) | ((uint)(b.y + 0.5) << 5) | ((uint)(b.z + 0.5) << 6) | ((uint)(b.w + 0.5) << 7);
     if (f.r < 0.5) return c;                      // no index there: nothing to look up
-    if (f.b > 0.1 && f.b < 0.3 && ni >= 0xF0u) {                // the sea's smoothing (band_palette_sea): the pixel was a band index 0x70..0x7F before the OR 0x80
-        const uint old = ni - 0x80u;
-        const uint prev = old > 0x70u ? old - 1u : old, next = old < 0x7Fu ? old + 1u : old;
+    if (f.b > 0.1 && (ni & 0x60u) == 0x60u) {                   // water (band_palette_moves): the pixel was a stripe of the ground, 0x70..0x7F, before the fills
+        const uint old = 0x70u | (ni & 15u);
+        const uint down = (ni & 15u) != 0u ? 1u : 0u, up = (ni & 15u) != 15u ? 1u : 0u;
         const uint colour = pack(float4(c.z, c.y, c.x, 1.0));
-        const uint r = band_palette_sea(colour, old, pal(prev), pal(old), pal(next), pal(prev | 0x80u), pal(ni), pal(next | 0x80u));
+        const uint r = band_palette_move(colour, old, pal(old - down), pal(old), pal(old + up), pal(ni - down), pal(ni), pal(ni + up));
         return unpack(r);
     }
     return tpal.Load(int3(ni, 0, 0));
