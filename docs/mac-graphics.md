@@ -72,18 +72,17 @@ If the program ever stops, the DOS graphics return and a line on the console say
 
 ## Speed at 4K
 
-Remastered at 3840x2160 with *Maximum* view distance on the owner's PC, 29 December 2026, hidden window, an earlier build of the branch (before the fire colours and the blackout in Remastered). Each pair is DOS graphics / Macintosh graphics.
+Remastered at 3840x2160 with *Maximum* view distance on the owner's PC (Ryzen 9 7950X, 60 Hz display), 30 December 2026, full screen, PC idle, sound sent nowhere.
+Each pair is DOS graphics / Macintosh graphics.
 
-| Flight | Held to 60 pictures a second | Late pictures | Free-running average |
-|---|---|---|---|
-| runway | 60.01 / 60.02 | 0 / 0 | 122 / 110 |
-| busy | 60.00 / 60.00 | 0 / 0 | 85 / 80 |
-| long2 | 60.00 / 60.01 | 0 / 0 | 108 / 103 |
-| airair | 59.20 / 59.21 | 296 / 265, while the PC was in use | 78 / 75 |
-| late | not run | | 115 / 109 |
-| long1 | not run | | 122 / 119 |
-| secret | not run | | 120 / 116 |
-| today | not run | | 118 / 106 |
+| Flight | Pictures a second | Slowest interval, ms | Later than 20.8 ms | Free-running average (29 December, hidden) |
+|---|---|---|---|---|
+| runway | 60.00 / 60.00 | 29.8 / 30.0, as the flight opens | 1 / 1 | 122 / 110 |
+| busy | 60.00 / 60.00 | 16.9 / 17.1 | 0 / 0 | 85 / 80 |
+| long2 | 60.00 / 60.00 | 16.9 / 17.1 | 0 / 0 | 108 / 103 |
+| airair | 60.00 / 60.00 | 18.4 / 18.2 | 0 / 0 | 78 / 75 |
+| late, long1, secret, today | not run | | | 115 / 109, 122 / 119, 120 / 116, 118 / 106 |
 
-The Macintosh graphics cost 3 to 10%. **Still open:** `airair` again with the final build while the PC is idle, the runway's opening second, and one visible
-full-screen run (the owner's word is needed right before it). Until then 4K/60 with the Macintosh graphics is likely, not proven, for the heaviest flight.
+The Macintosh graphics cost 3 to 10%. In the heaviest six seconds of `airair` 1.3 ms of each 16.7 are left with them and 3.8 with the DOS graphics,
+so a slower PC will drop below 60 there first. Before [the copy beside a late picture](gpu-compositor.md#copy-beside-a-late-picture) of the same day that
+flight held 59.98 with the DOS graphics and 59.16 with the Macintosh's: 47 to 50 for 14 seconds.
