@@ -13,7 +13,7 @@ Keep [owner issues](docs/owner-issues.md) until the owner approves closure. **Ph
 - Private lists: `D:/F117A-Scratch-Files/ONManualCheck/` (never commit). Edit the sources in `tmp/errata/`, then `val.py` and `build.py`.
 
 **Macintosh graphics (R144 to R149, D199): done and merged into master (gate `mac1229b` GATE-PASS), not released.** Night colours on by default, in-flight graphics off ([how](docs/mac-graphics.md)). The next release needs a new OK.
-**Macintosh audit (R151): done.** [Findings M1 to M41, U1 to U7](docs/mac-audit.md), [still thin](docs/mac-audit.md#how-sure-the-audit-is), ledgers for [2.1.0](docs/mac-read.tsv) and [2.3.2](docs/mac-read-232.tsv). The owner picks what becomes an option; build none unasked, do not match the Macintosh code, no Macintosh code, art or text in the repo. Tools: `D:/F117A-Scratch-Files/tmp/r144/audit/README.txt`.
+**Macintosh audit (R151): read; deeper check under way (owner, 30 Dec 13:20).** [Findings M1 to M45, U1 to U7](docs/mac-audit.md), [still thin](docs/mac-audit.md#how-sure-the-audit-is), ledgers for [2.1.0](docs/mac-read.tsv) and [2.3.2](docs/mac-read-232.tsv). The owner picks what becomes an option; build none unasked, do not match the Macintosh code, no Macintosh code, art or text in the repo. Tools: `D:/F117A-Scratch-Files/tmp/r144/audit/README.txt`.
 **4K/60 with Macintosh graphics: yes.** Full screen, four flights at 60.00 with DOS and Macintosh graphics, 1.3 ms to spare at the worst moment ([figures](docs/mac-graphics.md#speed-at-4k)), after [a scheduling fix](docs/gpu-compositor.md#copy-beside-a-late-picture).
 Test build of 30 Dec in `ONTests`. Tests: `tmp/r142/live.py [CASE]` (R142), `tmp/r144/`; daylight replay `tmp/r144/st/day.sh`.
 
@@ -24,7 +24,7 @@ Test build of 30 Dec in `ONTests`. Tests: `tmp/r142/live.py [CASE]` (R142), `tmp
 - Release scripts: `tmp/release1229/` (`round.sh A`, `roundc.sh`; [launchers](docs/setup-release-review.md)).
 - Owner list: `D:/F117A-Scratch-Files/F-117A fixes explained.md` (`tmp/fixdoc/mk.py`).
 - Mission robots in `tmp/diff/`: `fly.py` (whole mission), `troops.py` (SA-14), `strip.py` (secret airstrip). Robot taps: 70 ms or more.
-Next free: D200, R152. `F117_POKE` takes one clock; find the data segment of the flight first (`d192.py`). Tools: `tmp/r131/`: `ring.sh NAME EL DIST CHUTE,GEAR,BAY` (the jet from all sides), `mshot.sh` (a picture from any place), `audit.py`, `sev.py`, `order.py` (the model search). `mshot.sh` replays with fixes off unless `FIXARGS` says otherwise.
+Next free: D201, R152, M46. D200 (due west read as east) is open: ask the owner. `F117_POKE` takes one clock; find the data segment of the flight first (`d192.py`). Tools: `tmp/r131/`: `ring.sh NAME EL DIST CHUTE,GEAR,BAY` (the jet from all sides), `mshot.sh` (a picture from any place), `audit.py`, `sev.py`, `order.py` (the model search). `mshot.sh` replays with fixes off unless `FIXARGS` says otherwise.
 A log without a fix list means none. Before/after in replays: `--fix none` replays with the log's own fixes, `--replay-fixes cli` with all. Left alone: questions 7, 12, D171, D179, weapon ratings, Mainstay range. Fix plan: `docs/fix-plan.md`.
 Sound page: https://claude.ai/artifact/2ZSHxzfWZtAuooCU7LwH4o
 Each fix group: regenerate, build, staged checks, gate, docs, push, CI, ONTests. Traps: one hook per address; a fix inside a matched routine needs `fix_inside` (`tests/test_fix_guards.py`);

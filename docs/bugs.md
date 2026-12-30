@@ -171,6 +171,7 @@ in the entry. Smaller findings that never got a number are in the plan's [Left a
 | [D197](#d197-fourteen-towns-are-misspelled-on-the-maps) | Confirmed | START + .WLD | Fourteen towns are misspelled on the maps, in the orders and in the debriefing, such as Stupsk for Slupsk and Pnom Penh for Phnom Penh | `--fix D197` |
 | [D198](#d198-four-theatres-are-paid-with-numbers-from-another-table) | Confirmed | END | The Middle East, Desert Storm, Cuba and Korea have no reward number of their own: their scores are multiplied by numbers for the mission type, so Korea pays less than the Persian Gulf. Vietnam pays no more than easy Libya | `--fix D198` |
 | [D199](#d199-a-wreck-has-white-walls-in-the-macintosh-graphics) | Confirmed: Mac only | Macintosh | With Macintosh graphics the standing walls of a destroyed building in Central Europe are bright white; the DOS game draws them black | `--fix D199` |
+| [D200](#d200-due-west-is-read-as-due-east) | Confirmed in play | VGAME | Turning through exactly due west, the jet sometimes shows and flies due east for one step, and now and then it stays turned round | open: the owner decides |
 | [SA-14](#sa-14-infantry-missiles-never-fire) | Confirmed (staged) | VGAME | Enemy troops never fire their SA-14 missiles at you: nothing calls the finished routine | `--fix SA14` |
 | [Q7](#q7-zoomed-view-distance-uses-the-view-limit) | Confirmed (staged) | VGAME | Zoomed views use the frustum limit instead of object distance for detail and far clipping | `--fix Q7` |
 | [Q11](#q11-retired-far-model-positions-wrap-into-the-nearby-scene) | Retired (1 Nov 2026) | VGAME | Model range checks keep the low word of 32-bit offsets. Our fix used a wrong constant and hid every other aircraft and missile. Only the parachute shows the fault, and D162 will repair that | left alone |
@@ -1692,6 +1693,28 @@ still unchecked. The second compares every one with the [Mac code](gameplay-audi
 - **Fix.** `--fix D199`, on by default (owner, 29 December 2026: "Ok, make it an optional fix that defaults to on, right?"): number 0 becomes
   the Macintosh's plain black (`00FF`, which its shading by light leaves alone) in the four tables. Nothing in the DOS program changes, and without Macintosh graphics there is nothing to see. Remastered
   paints its own world, where the walls were always black; there it only matters in the cockpit's camera picture.
+
+### D200. Due west is read as due east
+
+- **What happens.** While you turn through west, the compass sometimes shows east for one step (an eighth of a second), and in that step
+  the jet moves back east by one step's distance. Mostly it then flies on as before. In about one case of eight it does not: the jet has
+  turned right round, the world ahead is another one, and you fly east.
+- **Evidence.** VGAME `2CB9` turns the jet's rotation matrix into heading, pitch and bank. The arc routines give an angle between north and
+  south on the east side only; `2D43`-`2D51` turns it over to the west when the east-west part `[2D98]` is negative and the north-south part
+  `[2DA4]` is above zero, and another test covers `[2DA4]` below zero. When `[2DA4]` is exactly 0 neither test applies, and C000h (west)
+  stays 4000h (east). `1EB0` then moves the jet by the sine and cosine of that heading. The matrix is still right, so the next step
+  is right again. But after every eighth turn of the matrix (`2C87`) the game makes it anew from the three angles; when that falls into the same
+  step, the wrong heading becomes the real one.
+- **How often.** Flown on 30 December 2026 in the running game, with nothing changed in it and the arrow keys as the only control: 22 flights, 873 passes through west. 15 times the heading
+  was wrong for one step and twice the jet stayed turned round. One step each: heading 269.8, **90.0**, 270.2 degrees; position +73h east instead of -73h; the target's range 18.0, **18.1**, 18.0 km.
+  Turned round for good: 270.2, **90.0**, 89.8, 89.7 degrees and on. The routine alone, started from 63 turning states of the recorded flights with every heading near west, gives
+  7% of the passes on average and 19% at most; it depends on how fast you turn and pitch.
+- **The bank has the same gap.** A bank of exactly 90 degrees to the left reads as 90 to the right (`[2D9C]` = 0 and `[2D9A]` below zero, `2D92`-`2DCB`).
+  Seen by running the routine, not in play.
+- **Enhanced and Remastered.** They draw pictures between the steps and follow the wrong heading out and back: in Enhanced the compass runs through
+  a full circle within a quarter of a second. The outside views were not looked at in these modes.
+- **The Macintosh** asks for the zero first (`12:039AE`-`03BF0`) and also refuses such jumps ([M22](mac-audit.md#rules-that-differ)), so MicroProse corrected it there.
+- **Fix.** None yet; the owner decides.
 
 ### SA-14. Infantry missiles never fire
 

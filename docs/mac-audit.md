@@ -7,6 +7,8 @@ The 2.3.2 update is compared with 2.1.0 in the same way: one row for each of its
 Corrected on 30 December: M1, M21 and M32 were listed as Macintosh features that DOS lacks. DOS has all three in another form, so M1 and M21 moved to "Rules that differ" and M32 to "Not differences".
 Checked again the same day, because the owner asked how sure this audit is: M8 had been withdrawn wrongly and is back, and M36 to M41 were missing. All seven concern displays or controls, none a rule of the fight. [What was tested again, and what is still thin](#how-sure-the-audit-is).
 
+A second, deeper check of the same day ran the rules of both games side by side ([how](#how-sure-the-audit-is)). It corrected M1, M4, the first M5 and M22, gave the second M5 its own number (M42) and added M43 to M45.
+
 Nothing found here is built. The owner decides what, if anything, becomes an option.
 
 ## Result so far
@@ -30,13 +32,13 @@ How sure:
 | No. | What the player notices | Macintosh | DOS | How sure | Reached |
 |---|---|---|---|---|---|
 | M17 | The screen fades to black at 8 G and comes back below it. Built for *Macintosh graphics* (R144) | `12:02D50`-`02DEE` | `25CA`, nothing there | Proven | Yes |
-| M16 | In Slot View (Shift+F1), holding `[` or `]` swings the camera around the jet. On DOS those two keys zoom the tracking camera instead; both games zoom the outside views with Z and X | `12:02474`-`024BC`, `12:03EE6` | `2F9D`, view `87h`: heading only, no such term; `8575`, `85B3` zoom | Proven (`12:0414E`) | Yes |
+| M16 | In Slot View (Shift+F1), holding `[` or `]` swings the camera around the jet. On DOS those two keys zoom the tracking camera, which the Macintosh does with Shift and the same keys; both games zoom the outside views with Z and X | `12:02474`-`024BC`, `12:03EE6` | `2F9D`, view `87h`: heading only, no such term; `8575`, `85B3` zoom | Proven (`12:0414E`) | Yes |
 | M19 | Contacts and hits scroll along the bottom of the head-up display, up to five waiting, apart from the main messages; outside views show them on a second line | `11:0551A`, `11:005BE` | One place for all messages | Proven | Yes |
 | M7 | Up to 60 steps a second. Only the limit was raised; the rules were not adapted to it ([below](#m7-what-60-steps-would-do)) | `13:01238` | 15 (`D441`) | Proven | Not on the Macs of 1994: MicroProse's 2.3.2 notes give peaks of 6 (LC III) and 15 to 20 (Quadra 800) |
 | M27 | Short films: two in the opening, one at the take-off and one at the landing (land bases only), one at the retirement after 99 missions; office pages with sounds | `8:00144`, called from `5:05E9A`, `05F28`, `01F18`; `7:0290A`, `03C92` | Still pictures and small animations | Proven in the code; not watched | Yes |
 | M18 | The ThrustMaster throttle sets the thrust directly from 0 to 100% | `12:02416`-`0246E` | Keys only | Proven | With that hardware |
 | M25 | Mouse flying, with a small cross that shows how far the stick is pushed. MicroProse's own notes call it a very difficult undertaking | `11:0054A` | No mouse in flight | Proven | Yes, from the menu bar |
-| M5 | Sounds for the gear and bay doors and for a refused release; waypoints moved with Shift and the keypad; keypad 0 steps through three keyboard sensitivities | `13:0035E`, `003B2`, `053A8`, `053F0`; `00D28`-`00EA6`; `0047A` | `C8E6`-`D3F8` | Proven | Yes |
+| M5 | Sounds for the gear and bay doors and for a refused release. (Moving waypoints with Shift and the keypad, and three keyboard sensitivities, were listed here too; DOS has both, the second on Insert) | `13:0035E`, `003B2`, `053A8`, `053F0` | `C8E6`-`D3F8` | Proven | Yes |
 | M13 | A click when no countermeasure is left | `13:06870` | Silent (`462E`) | Proven | Yes |
 | M12 | Two spoken landing messages, chosen by chance | `13:06340`-`063A2` | One (`2Bh`) | Proven | Yes |
 | M9 | "Primary target" is spoken 4 seconds after shooting down the main air target too | `13:04F04`-`04F12` | `72D8` sets no speech | Proven | Yes |
@@ -51,7 +53,7 @@ How sure:
 | No. | What the player notices | DOS | Macintosh | How sure |
 |---|---|---|---|---|
 | M30 | The wide-angle view, key C: about 120 degrees instead of 60 (`[294B]`). The Macintosh still has the drawing code, but its only writes to that switch clear it or put the old value back | `1EB0` (key `2E63h`) | cleared at `13:05888`; `12:04724`-`04798`, `11:01E36`-`023D2` | Proven for direct writes; a write through a pointer is not ruled out |
-| M4 | Alt+W, Alt+H, Alt+C (cockpit height), and Home and End on the waypoint page (mission clock 60 seconds back or on). The Macintosh still has the code for Home and End, but they wait for the PC's key numbers (4700h, 4F00h), which its keyboard routine cannot make (`5:022E0`) | `34A`, `466E` and the key arms | `13:00EA6` | Proven |
+| M4 | Alt+W, Alt+H, Alt+C (cockpit height), Alt+F (the frame rate), and Home and End on the waypoint page (mission clock 60 seconds back or on). The Macintosh still has the code for Alt+F, Home and End, but it waits for the PC's key numbers (2100h, 4700h, 4F00h), which its keyboard routine cannot make (`5:022E0`) | `34A`, `466E` and the key arms | `13:00EA6` | Proven |
 | M6 | The engine's sound follows the airspeed. On the Macintosh it is one loop that stops with the engine, at sound level 0, or after an ejection | `D41F` | `13:011BE` | Proven |
 | M26 | A dark strip at the bottom of the full front view; the Macintosh shows the picture there | `2F9D`, view `44h`: fills a shape with colour 5 | `12:047A0`-`047CA`: nothing for that view | Proven |
 | M37 | Speed and altitude as numbers beside the scales, in the head-up display's full mode, which is the one a flight starts in. The Macintosh shows the moving scales alone | `79BE`; seen in DOS pictures | `11:0433E` leaves both numbers out while the mode word `E6F8` is 0; scales `11:00F68`, `11:0107E` | Proven |
@@ -66,14 +68,17 @@ How sure:
 | M23 | Your own cannon rounds are marked and never count as hits on you. Both games keep your rounds in the first slots, twice the frame rate in number, and enemy rounds in the four after them. When the frame rate falls, some of your rounds in the air stand in the enemy's slots; DOS then takes one that is still close to the jet for a hit on you | `10:009B4` | `9EFA` | Proven in both codes; never seen in play on DOS, where it needs a fall of the frame rate in the very step after firing |
 | M33 | The SA-12 reaches further in flight: 150 km instead of 125, and its radar sees 290 km at quality 6 instead of 250 km at quality 5. MicroProse corrected the same mismatch on the Macintosh that our fix D177 corrects | data `FFFEF406` (radar 5), `FFFEF8DA` (missile 6) | DS `2EC0`, `3394`; START `1B14` has the right numbers | Proven |
 | M14 | Used-up chaff and flares stop working, and all their clocks run on. We fixed this for DOS as D110; on the Macintosh a running decoy still holds the others | `13:06A06`-`06A84` | D110 | Proven |
-| M22 | A heading jump over 45 degrees or a bank jump over 165 degrees within one step is refused | `12:03BF0`-`03C6C` | `2CB9`, no limits | Proven in the code; not proven that DOS ever makes such a jump in play |
+| M22 | Flying exactly due west. DOS then reads the heading as due east, and a bank of exactly 90 degrees to the left as 90 to the right; for that step the jet also moves east, and now and then it stays turned round ([D200](bugs.md#d200-due-west-is-read-as-due-east)). The Macintosh asks for the zero case first, and refuses a heading jump over 45 degrees or a bank jump over 165 within one step as well | `12:039AE`-`03BF0`, `03BF0`-`03C6C` | `2CB9`: `2D48`-`2DCB` | Proven, seen in the running DOS game |
 | M10 | The hit flash (whole screen red for half a second) and its sound also come with the training switch on | `13:052EC`-`052FA`, `12:064D0` | `761A`, only when the jet can be hurt | Proven |
 | M11 | In outside views the Macintosh still asks whether the eye is inside a hill, and the eye is then the camera: a camera in a hill crashes the jet or throws it 500 feet up. DOS leaves the question out in those views, so hills cannot be hit there (our fix D125 asks it for the jet) | `12:0478E`, `13:063B4`-`063F8` | `42E5` | Proven in the code; not seen in play |
 | M15 | The slow dusk colour change leaves out one of DOS's four colour groups, 10h to 4Fh: the cockpit's | `13:07468` | `4E5F` | Proven |
-| M1 | The full front view without the head-up display: F1 pressed again, or `/` with Shift. DOS has the same view on Shift+`/` only, and F1 only goes back to the cockpit | `13:00712`, `12:04D44` | `CBE7` (view `44h`), `CBDE` | Proven |
+| M1 | The full front view, without the instruments. On the Macintosh F1 changes between it and the cockpit, and `/`, with or without Shift, comes back to whichever of the two is on. On DOS Shift+`/` chooses the full view and F1 the cockpit | `13:00712`, `0074C`, `12:04D44` | `CBE7` (view `44h`), `CBDE` | Proven, both run |
 | M21 | The head-up display is narrower: 222 of 640 points (35%), or 356 (56%) with a frame after key V. On DOS it is 223 of 320 (70%), and 121 (38%) in the wide-angle view | `11:03A4E`, `11:00322`, key V `12:0233E` | clip box in `1058:0A2C` | Proven |
 | M2 | The look keys are laid out differently: `,` left, `.` right, M behind, `/` front | `13:00784`-`007A0`, key codes 2Bh, 2Ch, 2Eh, 2Fh | M left, `,` right, `.` behind, `/` front | Proven |
-| M5 | The autopilot key works only in the air | `13:0068A`-`00696` | `CB77`, no such test | Proven |
+| M42 | The autopilot key works only in the air | `13:0068A`-`00696` | `CB77`, no such test | Proven |
+| M43 | Full stick with the arrow keys (127 instead of 90). On DOS a second tap in the same direction within a quarter of a second; on the Macintosh holding the key longer than two thirds of a second. The DOS manual's key list has it as "max stick movement: fast double press of the key" | `5:02014`-`02046` | `113FD`-`1141E` | Proven |
+| M44 | Cannon shells fly further. DOS allows 16 of your rounds in the air and the Macintosh 32, one for every half step, so at 15 steps a second a shell reaches about 3.5 km on DOS and 6.6 km on the Macintosh. Up to 8 steps a second there is no difference | `13:01238` | `D441` | Proven for the numbers; the distances are calculated |
+| M45 | After an ejection only Return and Escape do anything; on DOS most keys still work, and only the view is fixed | `5:023D4`-`023F2` | `450A` | Proven |
 | M34 | Three DOS faults are corrected: after 256 destroyed objects a search that finds nothing is taken for a find (Q3), a zoomed view leaves out objects too early ([Q7](bugs.md#q7-zoomed-view-distance-uses-the-view-limit)), and the cannon asks about the wrong ground object ([Q12](bugs.md#q12-the-cannons-ground-test-reads-a-stale-stack-word)). Our fixes do the same | `12:020EC`, `11:03994`-`039DE`, `10:00F2C` | `0FBD`, `E513`, `A153` | Proven |
 | M35 | On the moving map, the page has more points at the same scale, so it shows more ground at every zoom step, about twice the area in our pictures; the widest step is left out | `11:05014`-`05078`, `050AE` | `8575`, `85B3`, `85F1` | Proven; the factor is measured, not calculated |
 | M8 | The warning lamp for an infra-red missile stays lit; on DOS it flashes, as the radar lamp does in both games and as the manual says of both (page 26). 2.3.2 is the same | `13:0435E`-`04368`: state 1, plain on, no flash test; radar lamp `13:04374` | `6A61`-`6A75` tests bit 2 of `[3D8E]`; radar lamp `6A7D` | Proven |
@@ -81,7 +86,7 @@ How sure:
 | M41 | The radar and missile rings on the briefing map are too small for the map: they cover 71% of the true range from west to east and 79% from north to south, so a planned route can look safe and is not. The map was enlarged, the rings were not enlarged with it. On DOS they are right (64 units to a kilometre, 146 and 195 units to a point). 2.3.2 has the same fault | `2:02A0C`-`02A62`: radius in points = km / 2 on a map drawn 1.6 and 1.92 times as large; 2.3.2 `8:029AA` | START `2E50`, `183A` | Proven |
 | M36 | Three things to click with the mouse where DOS has a key or no separate step: *Eff Radar Range* and *Max Radar Range* on the briefing map (the space bar on DOS, manual page 35), *Erase Pilot* on the pilot board (the Delete or Backspace key on DOS), and *Edit Pilot* (on DOS choosing a pilot opens the skill form at once). *Decline Mission* and *Exit Debriefing*, named here at first, can be clicked in both games | `2:00004`, `5:04A10`, `5:0381E` | START `0FA3`, `623E`, box tables DS `6D1E`, `704E`; END `03D9`, box table DS `50B5` | Proven |
 
-Small things in the drawing, without an effect on play: warning lamps that flash change every quarter second on the Macintosh and every step on DOS (`2:02FBE`); the camera's cross and its caption change every two steps instead of every step; on the map DOS draws the first leg of the route white and the rest in one colour, the Macintosh changes between two colours leg by leg (`12:010D8`, `9216`); the names beside the markers are pushed back inside the Macintosh's display (`10:02EF8`).
+Small things, without an effect on play: page keys pressed outside the cockpit view are remembered on the Macintosh and ignored on DOS (`11:049F0`; `825D` tests `[368C]`); warning lamps that flash change every quarter second on the Macintosh and every step on DOS (`2:02FBE`); the camera's cross and its caption change every two steps instead of every step; on the map DOS draws the first leg of the route white and the rest in one colour, the Macintosh changes between two colours leg by leg (`12:010D8`, `9216`); the names beside the markers are pushed back inside the Macintosh's display (`10:02EF8`).
 
 Not differences: START stores a start position 1,800 units further back at land bases (`4239`), but nothing reads it; both flight programs set the position themselves (`4BEC`, `13:0713C`). Random numbers come from the Macintosh's own generator (`9:01EE4`), and waits count 1/60-second ticks.
 M32, withdrawn too: the Macintosh plays up to four effects at once beside the engine (`3:037C4`); the AdLib driver has six voice records for effects and one for the engine (ASOUND `190A`-`19BE`), and some effects take several of them.
@@ -102,10 +107,18 @@ Tested again:
 
 That gave M8, M36 to M41 and the small things above. The Macintosh also has two known DOS faults: the orders test the wrong base ([Q13b](bugs.md#q13b-the-written-orders-test-the-wrong-bases-record), `2:00938`-`00950`) and the roster check masks the first pilot ten times ([Q23](bugs.md#q23-the-roster-fix-up-masks-one-record-ten-times), `5:0521E`). No new difference in a rule of the flight, the enemies, the missiles, the damage or the scoring came out.
 
+### Both games run side by side
+
+The owner then asked for a deeper audit. Until then the rules had been compared by reading. Now a test program runs the same routine of both games, the Macintosh's 68020 code and the DOS code, from the
+same starting state, taken from 14 recorded flights, and compares every variable afterwards. A second test changes the starting states by chance, within the values each variable really takes, about a thousand times for each routine.
+The keys were compared the same way: each one pressed in both games from 18 situations (views, pages, on the ground, after an ejection and so on).
+
+It gave the corrections and additions named at the top, and it found M22 and M33 again without being told of them. What it cannot see: drawing, sound, and a rule that needs a state none of the 14 flights came near.
+
 Still thin:
 - **The 3-D engine's inner routines** (resource 9) were compared by their structure.
 - **One direction.** The ledger goes from each Macintosh routine to DOS. What only DOS has was looked for by variables, keys and texts, not with a row for every DOS routine.
-- **Nothing was played on a Macintosh.** The films (M27), the camera in a hill (M11), the refused jump (M22), a DOS pilot file (M28), the parachute (M39) and 60 steps (M7) are read, not seen.
+- **Nothing was played on a Macintosh.** The films (M27), the camera in a hill (M11), a DOS pilot file (M28), the parachute (M39) and 60 steps (M7) are read, not seen.
 
 ## The 2.3.2 update
 
@@ -150,4 +163,4 @@ A list for the owner to choose from; none is built.
 | M25, flying with the mouse | No joystick needed | MicroProse itself calls it very difficult |
 | U1, faster speeds | Shortens long approaches | The game has fast time already, and MicroProse warned of worse enemy flying |
 
-Not suggested: M10 (a flash without damage), M11 (camera in a hill crashes the jet), M22, M23 and M24 (they make the game harder or hide something).
+Not suggested: M10 (a flash without damage), M11 (camera in a hill crashes the jet), M23 and M24 (they make the game harder or hide something).

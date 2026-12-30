@@ -443,11 +443,11 @@ address	dos_twin	verdict	notes
 05:01CD0	-	drawing	Loads and frees the pictures of a page.
 05:01D16	START:0038C launch_prompt	drawing	The question before the flight; the start is a film or a picture (M27).
 05:01F4C	-	system	Decides which clicks an office page takes.
-05:01F6E	-	system	Reads the keyboard map and keeps a list of 25 keys. After the end of a flight only Escape and Space count.
+05:01F6E	-	system	Keyboard: clears and fills the list of 25 keys; the key numbers of the PC from the Macintosh's.
 05:01FDE	-	unused	Empty.
-05:01FE6	-	system	Reads the keyboard map and keeps a list of 25 keys. After the end of a flight only Escape and Space count.
-05:022E0	-	system	Reads the keyboard map and keeps a list of 25 keys. After the end of a flight only Escape and Space count.
-05:02398	-	system	Reads the keyboard map and keeps a list of 25 keys. After the end of a flight only Escape and Space count.
+05:01FE6	-	differs	M43: reads the keyboard map; an arrow key held for more than 28h ticks gives full stick (127). DOS (VGAME 11322-1141E) gives it for a second tap within 5 ticks.
+05:022E0	-	system	Keyboard: clears and fills the list of 25 keys; the key numbers of the PC from the Macintosh's.
+05:02398	-	differs	M45: hands over the next key; after an ejection only Return and Escape pass, after the end of a flight only Escape and Space.
 05:023FA	-	system	The Macintosh program's start: opens the window, then office, flight and debriefing in turn, as DOS's launcher does.
 05:02598	-	unused	Empty.
 05:025A0	-	system	Builds the menu bar (M31).
@@ -781,7 +781,7 @@ address	dos_twin	verdict	notes
 12:020F2	VGAME:01007 scene_cell_obstacle	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
 12:0233E	VGAME:01EB0 flight_input	differs	Every flight formula is the same (stick, autopilot, turbulence, ejection, fuel, thrust, lift, stall, landing limits, trailing camera). Different: [ and ] swing the Slot View camera (M16), blackout at 8 G (M17), a ThrustMaster throttle is read directly (M18); DOS also sends the airspeed to the sound driver (M6).
 12:03720	VGAME:11954 mat3_mul	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
-12:039AE	VGAME:02CB9 angles_from_matrix	differs	Same calculation, plus limits: a heading jump of more than 45 degrees in one step and a bank jump of more than 165 degrees are refused and the matrix is rebuilt (M22); exact zero cases handled separately.
+12:039AE	VGAME:02CB9 angles_from_matrix	differs	Same calculation, but exact zero cases are asked first, which repairs D200 (due west read as due east), and there are limits: a heading jump of more than 45 degrees in one step and a bank jump of more than 165 degrees are refused and the matrix is rebuilt (M22).
 12:03D64	VGAME:02E5E matrix_from_angles	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
 12:03D96	VGAME:02E7F ratio15	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
 12:03E06	VGAME:02ED9 asin	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
@@ -794,7 +794,7 @@ address	dos_twin	verdict	notes
 12:04C06	-	drawing	Sets up, loads or releases the cockpit pictures and drawing surfaces.
 12:04D26	-	drawing	Turns showing of finished pictures on or off.
 12:04D36	-	drawing	Turns showing of finished pictures on or off.
-12:04D44	VGAME:0CBE7 key_view_44	differs	F1 again goes to the full front view and back (M1); DOS has that view on Shift+/ only.
+12:04D44	VGAME:0CBE7 key_view_44	differs	F1 changes between the cockpit and the full front view (M1); DOS has a key for each (F1 and Shift+/).
 12:04D96	-	mac-only	Opening wipe with sound 144h at the first picture; short fades when the view changes (M20).
 12:04EDC	-	mac-only	Opening wipe with sound 144h at the first picture; short fades when the view changes (M20).
 12:04F32	-	mac-only	Opening wipe with sound 144h at the first picture; short fades when the view changes (M20).
@@ -844,10 +844,10 @@ address	dos_twin	verdict	notes
 12:07362	-	drawing	Fonts and text on instruments and the head-up display.
 12:07388	-	drawing	Fonts and text on instruments and the head-up display.
 12:073AC	-	drawing	Fonts and text on instruments and the head-up display.
-13:00004	VGAME:0CD04 key_eject	differs	M1 M2 M3 M4 M5 (every key code run through the table): the key table. DOS spreads it over 55 arms (C8E6-D3F8).
+13:00004	VGAME:0CD04 key_eject	differs	M1 M2 M3 M4 M5 M42 (every key code run through the table): the key table. DOS spreads it over 55 arms (C8E6-D3F8).
 13:01184	VGAME:0D3F9 sound_request	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
 13:011BE	VGAME:0D41F engine_sound	differs	M6: the engine sound is a loop that stops with the engine, at sound level 0, or after an ejection.
-13:01238	VGAME:0D441 frame_rates	differs	M7: up to 60 steps a second; DOS stops at 15.
+13:01238	VGAME:0D441 frame_rates	differs	M7: up to 60 steps a second, DOS stops at 15. M44: up to 32 rounds in the air, DOS 16.
 13:012CC	VGAME:0D4A5 detail_table	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
 13:0133A	VGAME:0D4F5 normal_time_rate	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
 13:0135E	VGAME:0D50A waypoint_from_target	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
