@@ -31,7 +31,7 @@ How sure:
 | M17 | The screen fades to black at 8 G and comes back below it. Built for *Macintosh graphics* (R144) | `12:02D50`-`02DEE` | `25CA`, nothing there | Proven | Yes |
 | M16 | In Slot View (Shift+F1), holding `[` or `]` swings the camera around the jet. On DOS those two keys zoom the tracking camera instead; both games zoom the outside views with Z and X | `12:02474`-`024BC`, `12:03EE6` | `2F9D`, view `87h`: heading only, no such term; `8575`, `85B3` zoom | Proven (`12:0414E`) | Yes |
 | M19 | Contacts and hits scroll along the bottom of the head-up display, up to five waiting, apart from the main messages; outside views show them on a second line | `11:0551A`, `11:005BE` | One place for all messages | Proven | Yes |
-| M7 | Up to 60 steps a second | `13:01238` | 15 (`D441`) | Proven | Yes |
+| M7 | Up to 60 steps a second. Only the limit was raised; the rules were not adapted to it ([below](#m7-what-60-steps-would-do)) | `13:01238` | 15 (`D441`) | Proven | Not on the Macs of 1994: MicroProse's 2.3.2 notes give peaks of 6 (LC III) and 15 to 20 (Quadra 800) |
 | M27 | Short films: two in the opening, one at the take-off and one at the landing (land bases only), one at the retirement after 99 missions; office pages with sounds | `8:00144`, called from `5:05E9A`, `05F28`, `01F18`; `7:0290A`, `03C92` | Still pictures and small animations | Proven in the code; not watched | Yes |
 | M18 | The ThrustMaster throttle sets the thrust directly from 0 to 100% | `12:02416`-`0246E` | Keys only | Proven | With that hardware |
 | M25 | Mouse flying, with a small cross that shows how far the stick is pushed. MicroProse's own notes call it a very difficult undertaking | `11:0054A` | No mouse in flight | Proven | Yes, from the menu bar |
@@ -96,6 +96,18 @@ Compared by program first: calls, tests, numbers and variables of every routine,
 | U7 | A newer film player, and the sound part rewritten; still four effects beside the engine | `8:031DA`-`03FD8`, `3:04698`-`04B0A` | Proven |
 
 DOS has none of U1 to U5; it runs on the clock of the computer as our game does. More about this version: [other versions](other-versions.md#macintosh-210-and-232-1994).
+
+## M7: what 60 steps would do
+
+Read in the assembly of 2.1.0 on 30 December 2026, not run. S is the number of steps a second. The flight and missile code divides by S in whole numbers, as DOS does, and keeps no remainders.
+
+- **Speed measure.** S = 60 / the average number of 1/60-second ticks a step, itself rounded down (`13:065C0`-`0667E`). S is therefore 60, 30, 20, 15, 12 and so on, and the game's clock runs slow when the true figure lies between two of them.
+- **Airspeed** stops changing within 16 x S internal units of its target, 27 to a knot (`12:02F7E`-`02F9C`, DOS `26FF`-`2732`): about 9 knots at S 15, 36 at S 60.
+- **Thrust** closes on the throttle by a quarter of the gap / S, plus 1 each step while below it (`12:02C16`-`02C44`, DOS `24E4`-`2503`): the 1 is worth 15 a second at S 15 and 60 at S 60.
+- **Cannon.** A shell moves 112 / S units a step (`13:06B7A`): 7 at S 15, 1 at S 60. A round costs 40 / S (`13:06B50`): nothing above S 40. The Macintosh allows 32 rounds in the air and DOS 16 (`13:01292`, `D47C`), one every second step, so a shell reaches at most 224 units on DOS at S 15 (about 3.5 km), 420 on the Macintosh at S 15 and 64 at S 60.
+- **Missiles.** Hit distance, SA-5 lifetime and acceleration: see D1PROX, D1TTL and D1ACCEL in [bugs.md](bugs.md).
+
+So the Macintosh is no model for running our game at 30 or 60 steps.
 
 ## Which differences might be worth an option
 
