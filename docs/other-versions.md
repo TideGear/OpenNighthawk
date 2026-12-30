@@ -69,6 +69,8 @@ riding, so those passages are inherited text. The number table on our p. 139 is 
 
 ## Macintosh (2.1.0 and 2.3.2, 1994)
 
+Every routine of 2.1.0 against DOS, unfinished: [the Macintosh audit](mac-audit.md).
+
 D110 to D166 against the 2.3.2 code: [gameplay-audit.md](gameplay-audit.md#mac-232-comparison).
 
 - **Files.** The owner's archives in `references/Mac Version`. `unar` (The Unarchiver's
