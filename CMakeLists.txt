@@ -31,10 +31,12 @@ if(MSVC)
   endforeach()
   string(REPLACE "/Ob1" "/Ob2" CMAKE_C_FLAGS_RELWITHDEBINFO "${CMAKE_C_FLAGS_RELWITHDEBINFO}")
 else()
-  add_compile_options(-Wall -Wextra)
+  # Never join a multiply and an add into one rounding step: processors with that instruction (Apple silicon) would draw other pixels than the rest.
+  add_compile_options(-Wall -Wextra -ffp-contract=off)
 endif()
 if(NOT WIN32)
   add_compile_definitions(_DEFAULT_SOURCE)     # C11 alone hides setenv, localtime_r and the like
+  link_libraries(m)
 endif()
 
 # ---- CPU core: the reference interpreter and the shared semantics -------

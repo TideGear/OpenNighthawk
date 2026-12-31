@@ -251,6 +251,7 @@ static SDL_GPUComputePipeline *load_pipeline(SDL_GPUDevice *dev, const char *dir
 
 static int hw_on(void);
 static int hw_init(gpu_compose *g);
+static int has_exact(const gpu_compose *g) { return g->p_bands && g->p_polys && g->p_strokes; }
 
 static gpu_compose *compose_new(SDL_GPUDevice *device, const char *shader_dir, int own)
 {
@@ -268,9 +269,14 @@ static gpu_compose *compose_new(SDL_GPUDevice *device, const char *shader_dir, i
     g->p_replace = load_pipeline(g->dev, shader_dir, "gpu_replace", 4, 4, 0, 16, 16);
     g->p_hud = load_pipeline(g->dev, shader_dir, "gpu_hud_strokes", 3, 1, 0, 16, 16);      /* optional: F117_GPU_HUD falls back without it */
     g->p_present = load_pipeline(g->dev, shader_dir, "gpu_present", 1, 0, 1, 16, 16);
-    if (!g->p_bands || !g->p_polys || !g->p_strokes || !g->p_replace) { gpu_compose_destroy(g); return NULL; }
+    if (!g->p_replace) { gpu_compose_destroy(g); return NULL; }
+    /* The three exact programs work in 64-bit numbers, which not every card has (docs/porting.md). Hardware drawing does without them. */
+    const int hw = hw_on() && hw_init(g);
+    if (!has_exact(g)) {
+        fprintf(stderr, "[gpu-compose] the exact programs are missing or refused by this device%s\n", hw ? ": hardware drawing only" : "");
+        if (!hw) { gpu_compose_destroy(g); return NULL; }
+    }
     profile_init(g);
-    if (hw_on()) hw_init(g);
     return g;
 }
 
@@ -2586,6 +2592,7 @@ int gpu_compose_begin(gpu_compose *g, const gpu_compose_in *in)
     GS(g)->begun = 0; GS(g)->hw_used = 0; GS(g)->hw_resolved = 0; GS(g)->hw_exported = 0;
     const Uint64 t_start = SDL_GetTicksNS();
     if (hw_on() && hw_begin(g, in, t_start)) return 1;
+    if (!has_exact(g)) return 0;        /* the processor draws this picture */
     if (in->raw_prims || (in->rw > 0 && in->rw != in->tw) || (in->rh > 0 && in->rh != in->h)) return 0;
     lazy_fence_wait(g);      /* the previous compose on this set may still be running on the GPU (F117_GPU_LAZY_FENCE) */
 #ifdef F117_GPU_TIMESTAMPS
