@@ -5,7 +5,8 @@
  * is the Universal CRT's own algorithm (ucrt/stdlib/qsort.cpp: median of three, a three-way partition, an insertion sort up to 8
  * elements), line for line, on 16-byte {key, index} records with the comparator inlined. The algorithm looks only at the results of
  * comparisons, so on records that compare as the picks do it moves the equal ones the same way, and the permutation is the same.
- * farsort_selfcheck runs both on tie-heavy arrays before the first use; a platform whose qsort differs keeps its qsort. */
+ * farsort_selfcheck runs both on tie-heavy arrays before the first use on Windows; a Windows runtime whose qsort differs keeps its qsort.
+ * Other systems (R163) always use this sort: their qsort orders ties in its own way, and the picture must be the one Windows draws. */
 #ifndef F117R_FARSORT_H
 #define F117R_FARSORT_H
 #include <stddef.h>
@@ -112,5 +113,15 @@ static int farsort_selfcheck(void)
             ok = farsort_check_one(sizes[i], ranges[j], 0x9E3779B97F4A7C15ull * (i * 8 + j + 1), a, b);
     free(a); free(b);
     return ok;
+}
+
+/* Whether farsort_exact orders the picks: everywhere but on a Windows runtime whose own qsort differs from it. */
+static inline int farsort_usable(void)
+{
+#ifdef _WIN32
+    return farsort_selfcheck();
+#else
+    return 1;
+#endif
 }
 #endif

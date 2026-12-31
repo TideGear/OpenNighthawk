@@ -1,0 +1,64 @@
+name: Linux build and ROM-free tests
+
+# The Linux port (docs/porting.md). The same tests as windows.yml, which holds the list of Python steps; no game files are needed.
+on:
+  push:
+    branches: [master, porting, porting-vulkan]
+    paths-ignore: ['docs/archive/**', 'handoff.md', 'README.md']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
+        with:
+          python-version: '3.12'
+      - name: Install the compiler, SDL's libraries, a software Vulkan driver and a hidden display
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang ninja-build pkg-config xvfb gdb mesa-vulkan-drivers vulkan-validationlayers \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libxkbcommon-dev \
+            libwayland-dev wayland-protocols libegl-dev libgl-dev libdrm-dev libgbm-dev libdecor-0-dev libasound2-dev libpulse-dev libpipewire-0.3-dev libudev-dev libdbus-1-dev
+          python -m pip install Pillow numpy
+      - name: Download Microsoft's shader compiler (pinned by checksum)
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/dxc.tar.gz" https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.8.2502/linux_dxc_2025_02_20.x86_64.tar.gz
+          echo "e0580d90dbf6053a783ddd8d5153285f0606e5deaad17a7a6452f03acdf88c71  $RUNNER_TEMP/dxc.tar.gz" | sha256sum -c
+          mkdir "$RUNNER_TEMP/dxc" && tar xzf "$RUNNER_TEMP/dxc.tar.gz" -C "$RUNNER_TEMP/dxc"
+      - name: Configure full interpreter build
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DF117R_GEN_DIR= -DF117R_DXC_SPIRV="$RUNNER_TEMP/dxc/bin/dxc"
+      - name: Build application, headless runner and tests
+        run: cmake --build build --parallel 4 -- -k 0
+      - name: CPU, machine and host tests
+        run: SDL_AUDIODRIVER=dummy xvfb-run -a ctest --test-dir build --output-on-failure -j4
+      - name: Vulkan's own checker finds nothing wrong with the drawing
+        if: success() || failure()
+        run: |
+          export SDL_AUDIODRIVER=dummy SDL_GPU_DRIVER=vulkan VK_INSTANCE_LAYERS=VK_LAYER_KHRONOS_validation
+          VK_LOADER_DEBUG=layer xvfb-run -a build/test_gpu_crt build 2>&1 | grep -m1 -i "insert.*VK_LAYER_KHRONOS_validation"      # the checker is really there
+          run() { name=$1; shift; env "$@" build > $name.txt 2>&1 || echo "[$name ended with $?] ERROR" >> $name.txt; cut -c1-900 $name.txt | head -40; }
+          run vk_crt xvfb-run -a build/test_gpu_crt
+          run vk_scene xvfb-run -a build/test_gpu_scene
+          run vk_exact F117_HW_RASTER=0 xvfb-run -a build/test_gpu_scene
+          ! grep -E "VUID|ERROR" vk_crt.txt vk_scene.txt vk_exact.txt > /dev/null
+      - name: Where the scene test stopped (only after a failure)
+        if: failure()
+        run: |
+          export SDL_AUDIODRIVER=dummy SDL_GPU_DRIVER=vulkan
+          xvfb-run -a gdb -batch -ex run -ex bt -ex 'info registers rip' -ex 'x/4i $pc' --args build/test_gpu_scene build 2>&1 | tail -60 || true
+      - name: Python steps of the Windows run
+        if: success() || failure()
+        run: python tools/ci_steps.py --build build --jobs 4

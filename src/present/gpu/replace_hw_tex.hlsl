@@ -3,6 +3,7 @@
 // game pixels into the final RGBA presentation texture (eliminating hw_resolve's
 // full-screen tout write/readback and non-replaced pixel work).
 // SDL3 D3D12 compute space0 order: readonly storage textures first, then readonly storage buffers.
+#include "vulkan.hlsli"
 Texture2D<float4> tcol : register(t0, space0);
 Texture2D<float4> ta : register(t1, space0);
 Texture2D<float4> tb : register(t2, space0);
@@ -12,7 +13,7 @@ StructuredBuffer<uint> tagflags : register(t5, space0);
 StructuredBuffer<uint> src : register(t6, space0);
 StructuredBuffer<uint> tag : register(t7, space0);
 StructuredBuffer<uint> dac : register(t8, space0);       // 768 eight-bit palette bytes (the host expands the six-bit DAC, with the dusk fade)
-RWTexture2D<float4> target : register(u0, space1);
+WRITTEN_PICTURE RWTexture2D<float4> target : register(u0, space1);
 
 cbuffer params : register(b0, space2)
 {
@@ -35,12 +36,12 @@ cbuffer params : register(b0, space2)
 
 uint pack(float4 c) { return (uint)(c.z * 255.0 + 0.5) | ((uint)(c.y * 255.0 + 0.5) << 8) | ((uint)(c.x * 255.0 + 0.5) << 16) | 0xFF000000u; }
 float4 unpack(uint u) { return float4(((u >> 0) & 255u), ((u >> 8) & 255u), ((u >> 16) & 255u), 255.0) / 255.0; }
-uint pal(uint i) { const float4 t = tpal.Load(int3(i, 0, 0)); return pack(float4(t.z, t.y, t.x, 1.0)); }
+uint pal(uint i) { const float4 t = tpal.Load(int3(int2(i, 0), 0)); return pack(float4(t.z, t.y, t.x, 1.0)); }
 
 float4 resolve_px(int2 q)
 {
     float4 c = tcol.Load(int3(q, 0));
-    if (c.a > 0.7 && c.a < 0.8) c = tpal.Load(int3(0x0D, 0, 0));
+    if (c.a > 0.7 && c.a < 0.8) c = tpal.Load(int3(int2(0x0D, 0), 0));
     const float4 f = tf.Load(int3(q, 0));
     if (f.g < 0.5) return c;
     const float4 a = ta.Load(int3(q, 0)), b = tb.Load(int3(q, 0));
@@ -54,7 +55,7 @@ float4 resolve_px(int2 q)
         const uint r = band_palette_move(colour, old, pal(old - down), pal(old), pal(old + up), pal(ni - down), pal(ni), pal(ni + up));
         return unpack(r);
     }
-    return tpal.Load(int3(ni, 0, 0));
+    return tpal.Load(int3(int2(ni, 0), 0));
 }
 
 uint byte_of(StructuredBuffer<uint> b, uint i) { return (b[i >> 2] >> ((i & 3u) * 8u)) & 255u; }
@@ -80,7 +81,7 @@ float3 own_size_px(uint x, uint y)
     const float2 s = clamp(at, 0.0, float2((float)(tw - 1u), (float)(h - 1u)));
     const uint2 p0 = (uint2)s, p1 = min(p0 + 1u, uint2(tw - 1u, h - 1u));
     const float2 t = s - (float2)p0;
-    const float4 f = complete != 0u ? 0.0 : tf.Load(int3(x, y, 0));
+    const float4 f = complete != 0u ? 0.0 : tf.Load(int3(int2(x, y), 0));
     float3 c = 0.0;
     float ws = 0.0;
     [unroll] for (uint k = 0u; k < 4u; k++) {

@@ -1,5 +1,6 @@
 /* test_gpu_crt.c - D3D12 GPU CRT post-process regression test: proves gpu_crt.dxil links with SDL3's tri_texture vertex shader and produces non-black scanline/curved output even when source alpha is 0. */
 #include <SDL3/SDL.h>
+#include "gpu_device.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -27,27 +28,20 @@ int main(int argc, char **argv)
     SDL_Surface *raw = NULL;
     SDL_Surface *surf = NULL;
 
-    char fallback_path[1024];
-    const char *dxil_path = (argc >= 2 && argv[1][0]) ? argv[1] : NULL;
+    const char *dir = (argc >= 2 && argv[1][0]) ? argv[1] : SDL_GetBasePath();
+    SDL_GPUShaderFormat format;
+    int no_device = 0;
 
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         fprintf(stderr, "SDL_Init skipped/failed: %s\n", SDL_GetError());
         return 77;
     }
 
-    if (!dxil_path) {
-        const char *base = SDL_GetBasePath();
-        snprintf(fallback_path, sizeof fallback_path, "%sgpu_crt.dxil", base ? base : "./");
-        dxil_path = fallback_path;
-    }
-
-    code = SDL_LoadFile(dxil_path, &code_size);
-    if (!code) FAIL("cannot load %s: %s\n", dxil_path, SDL_GetError());
-
     win = SDL_CreateWindow("test_gpu_crt", 640, 400, SDL_WINDOW_HIDDEN);
     if (!win) FAIL("SDL_CreateWindow: %s\n", SDL_GetError());
 
-    ren = SDL_CreateGPURenderer(NULL, win);
+    dev = gpu_device_for_renderer(&no_device);
+    ren = no_device ? NULL : SDL_CreateGPURenderer(dev, win);
     if (!ren) {
         fprintf(stderr, "no GPU renderer (skipped): %s\n", SDL_GetError());
         rc = 77;
@@ -55,18 +49,21 @@ int main(int argc, char **argv)
     }
 
     dev = SDL_GetGPURendererDevice(ren);
-    if (!dev || !(SDL_GetGPUShaderFormats(dev) & SDL_GPU_SHADERFORMAT_DXIL)) {
-        fprintf(stderr, "DXIL GPU shader format unavailable (skipped)\n");
+    if (!dev) {
+        fprintf(stderr, "no GPU device (skipped)\n");
         rc = 77;
         goto fail;
     }
+    code = gpu_program_load(dev, dir, "gpu_crt", &code_size, &format);
+    if (!code) FAIL("cannot load gpu_crt from %s: %s\n", dir, SDL_GetError());
+    printf("driver: %s\n", SDL_GetGPUDeviceDriver(dev));
 
     SDL_GPUShaderCreateInfo sci;
     SDL_zero(sci);
     sci.code = (const Uint8 *)code;
     sci.code_size = code_size;
-    sci.entrypoint = "main";
-    sci.format = SDL_GPU_SHADERFORMAT_DXIL;
+    sci.entrypoint = gpu_program_entry(format, "main");
+    sci.format = format;
     sci.stage = SDL_GPU_SHADERSTAGE_FRAGMENT;
     sci.num_samplers = 1;
     sci.num_uniform_buffers = 1;

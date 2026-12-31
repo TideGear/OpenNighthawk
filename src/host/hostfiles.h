@@ -7,13 +7,20 @@
  *
  * Runtime logs: when the app has no console or redirected output (started from a shortcut, Explorer or RecompLauncher),
  * what it would print goes to logs\f117a-YYYYMMDD-HHMMSS.log beside the exe, crash reports included, and only the
- * newest HOSTLOG_KEEP logs are kept. Pure name logic here (tests/test_hostfiles.c); main.c does the file work. */
+ * newest HOSTLOG_KEEP logs are kept. Pure name logic here (tests/test_couch.c); main.c does the file work. */
 #ifndef F117_HOSTFILES_H
 #define F117_HOSTFILES_H
 
 #include <stddef.h>
 
 #define HOSTLOG_KEEP 10
+
+/* Between a folder and a file's name. Elsewhere than on Windows a backslash is a letter of the name like any other (R163). */
+#ifdef _WIN32
+#define HOST_SEP "\\"
+#else
+#define HOST_SEP "/"
+#endif
 
 /* base_dir ends with a path separator (SDL_GetBasePath). out gets base_dir + "userdata\" (portable data folder). */
 void hostfiles_portable_data(char *out, size_t cap, const char *base_dir);

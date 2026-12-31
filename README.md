@@ -87,7 +87,7 @@ distrust and measure again, and what is accepted. Nothing is called done because
 when it matches the original under checks that are written down here and that you can re-run on your own copy. F-117A is
 near and dear to my heart, and I will keep supporting this game.
 
-**Where it stands** (P1 100.00%, P2v4 100.00%, P3 98.54%, All 99.63%): the translation and its proof are complete;
+**Where it stands** (P1 100.00%, P2v4 100.00%, P3 98.34%, All 99.58%): the translation and its proof are complete;
 fixes and visual improvements continue. [What is done and what is left](docs/roadmap.md) ·
 [what the figures measure](docs/progress.md)
 
@@ -100,7 +100,7 @@ fixes and visual improvements continue. [What is done and what is left](docs/roa
   [enemy detection](docs/detection-audit.md) · [other versions](docs/other-versions.md) (Macintosh, Amiga)
 - **Developers:** [building and checking](docs/building.md) · [architecture](docs/architecture.md) ·
   [roadmap](docs/roadmap.md) · [progress](docs/progress.md) · [provenance](docs/provenance.md) ·
-  [what Linux and macOS would need](docs/porting.md)
+  [the Linux and macOS port](docs/porting.md)
 
 ## Licence and legal
 

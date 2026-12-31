@@ -25,6 +25,7 @@
 #include <string.h>
 
 #include "recomp_gen.h"
+#include "portable.h"
 
 unsigned long long rc_mutant_hits;
 int rc_instruction_budget = -1;
@@ -216,7 +217,7 @@ int main(int argc, char **argv)
     unsigned long long tested = 0, declined = 0, bad = 0, total_insns = 0;
     for (unsigned mi = 0; mi < RC_NMODULES; mi++) {
         const rc_module *m = RC_MODULES[mi];
-        if (only && _stricmp(only, m->name)) continue;
+        if (only && !text_same(only, m->name)) continue;
         /* Fresh random memory around the image, for each module. */
         for (uint32_t i = 0; i < MEM_SIZE; i += 8) {
             uint64_t v = rnd();

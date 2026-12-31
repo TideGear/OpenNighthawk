@@ -7,11 +7,12 @@
 **Released 31 Dec: `v2026.12.31`** (`a0de33a5`; gate `final1231`, GitHub's checks, PC parity, five installs and 4K 60 on that build passed): R144 to R173, D199 to D218 (D207 withdrawn), all on by default but the Macintosh's in-flight graphics
 ([bugs](docs/bugs.md), [motion ledger](docs/motion-ledger.md)). That OK is used up: the next release needs a new one, and so does anything on the screen.
 **Now: the Linux and macOS port (R163), ordered 31 Dec 11:31**: [state and next steps](docs/porting.md#progress).
-1. Step 1 (threads, locks, clocks through SDL) is in `master`: gate `port1` passed on 31 Dec, every picture and state as released.
-2. Branch `porting-vulkan` (`D:/f117-wt/port4`): Vulkan and Metal programs, Linux and Mac builds on GitHub, start-up log. Windows build with Vulkan: `tmp/port/build4` (`bld4.cmd`); compare with `tmp/port/pixcmp_vk.py`. Needs a gate before master.
-3. Replays on Linux: WSL `esp32build` (owner's OK, 31 Dec; it holds their ESP32 work): only in `~/f117-port`, install nothing.
+1. The port is in `master` (31 Dec): gate `port2` passed (every picture and state as released); after it only two log texts and tests changed (short checks passed).
+   Drawing mistakes in Vulkan: NVIDIA hides what crashes Mesa, so trust GitHub's Linux run (Vulkan's own checker). Branch `porting-vulkan` (`D:/f117-wt/port4`); Windows build with Vulkan: `tmp/port/build4` (`bld4.cmd`), pictures compared with `tmp/port/vkshots.py N FLIGHTS`.
+2. **Left before the release:** Vulkan's speed at 4K (visible: ask right before); the release itself ([how](docs/building.md#making-a-release), draft notes `tmp/port/release-notes-draft.md`). Then add both systems to README (install, documentation list).
+3. Ubuntu: WSL `esp32build` (owner's OK, 31 Dec; it holds their ESP32 work): only in `~/f117-port`, install nothing. No Vulkan there.
 Linux and macOS are released **together, as experimental**, saying what was and was not tested (owner, 31 Dec). Each release needs its own OK.
-Compile check for both systems, 25 s: `py tools/port_check.py --zig D:/F117A-Scratch-Files/tmp/zig/zig-x86_64-windows-0.14.1/zig.exe --sdl build/_deps/sdl3-src/include --gen C:/Users/Tideg/f117-recomp-local/gen --jobs 4`. The released build for comparison: `tmp/port/base`.
+Compile check, 25 s: `py tools/port_check.py --zig D:/F117A-Scratch-Files/tmp/zig/zig-x86_64-windows-0.14.1/zig.exe --sdl build/_deps/sdl3-src/include --gen C:/Users/Tideg/f117-recomp-local/gen --jobs 4`. Released build: `tmp/port/base`.
 **The owner's goal of 30 Dec, 16:37** (`D:/F117A-Scratch-Files/tmp/r144/README-goal.md`): points 1 to 5 done; point 6, the Macintosh audit, is paused by the owner (`tmp/r144/audit/README.txt`): don't resume or offer it.
 Standing rules: for every bug, search for the same or a similar mistake elsewhere and note it in its row; nothing may play too fast or too slow (reference: eight pictures a second, a 486DX-33).
 Enhanced may be retired (roadmap): no new work on it alone. Said no: map arrow outline by default, hiding the Lockheed's gun sight.
@@ -25,7 +26,7 @@ Keep [owner issues](docs/owner-issues.md) until the owner approves closure. **Ph
 **Macintosh graphics (R144 to R149, D199).** Night colours on by default, in-flight graphics off ([how](docs/mac-graphics.md)).
 **Macintosh audit (R151): read, third pass written up.** [Findings M1 to M48, U1 to U7](docs/mac-audit.md), [still thin](docs/mac-audit.md#how-sure-the-audit-is), ledgers for [2.1.0](docs/mac-read.tsv) and [2.3.2](docs/mac-read-232.tsv). The owner picks what becomes an option; build none unasked, do not match the Macintosh code, no Macintosh code, art or text in the repo.
 **4K/60 with both graphics: yes**, 2.3 ms or more to spare ([figures](docs/mac-graphics.md#speed-at-4k)).
-`ONTests` has the build of 31 Dec 01:33. To turn fixes on partway through a replay: `F117_FIX_FROM=CLOCK:ID,ID`.
+To turn fixes on partway through a replay: `F117_FIX_FROM=CLOCK:ID,ID`.
 
 **[Manual search](docs/settings.md#the-manual) R137:** keep `private/manual-text/review/` and follow its README; older OCR scripts lose corrections.
 
@@ -37,7 +38,7 @@ a staged test starts at the routine's entry; Remastered repeats some game rules 
 until `tmp/rep/step.py` (one frame at a time, fix on, from the unchanged flight) shows what the fix changed. Recordings in `tools/routes` carry no fixes: pass the list, and rebuild the replay library first (`tmp/rep/mon.cmd`, full path): an old one ignored SA-14 once.
 New IDs go in `tests/test_fix_defaults.py`; `docs/bugs.md` must match `fixes.c` (`tests/test_bug_list.py`). 
 
-S8, R94, R95, R98 closed by the owner (31 Dec). HW changes need `pixcmp.py`.
+HW changes need `pixcmp.py`.
 
 **Measuring traps:** shots before "replay seek done" are inline copies; test exes need every `*.dxil`; no `start /wait`; ask before visible runs; no runs during a gate.
 

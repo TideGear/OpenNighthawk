@@ -157,9 +157,9 @@ static int sample_before(const interp_list *l, sample_t *s)
 #define MAXS 1024
 #define MAXK 96
 typedef struct { int n; double x[MAXS], y[MAXS]; unsigned char ok[MAXS]; } series_t;
-typedef struct { int cls, parity; char text[12]; } key_t;
+typedef struct { int cls, parity; char text[12]; } hud_key;
 
-static key_t g_key[MAXK];
+static hud_key g_key[MAXK];
 static int g_nkey;
 typedef struct { series_t s[MAXK]; series_t pt; series_t pan[6]; int pt_alive; pt_t pt_last; int nsamples; } track_t;
 static track_t g_new, g_old;

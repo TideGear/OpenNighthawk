@@ -1,0 +1,816 @@
+// Made by tools/make_metal.py from src/present/gpu/replace_hw_tex.hlsl (main). Do not edit.
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+struct type_StructuredBuffer_uint
+{
+    uint _m0[1];
+};
+
+struct type_params
+{
+    uint w;
+    uint h;
+    uint tw;
+    uint xoff;
+    int x0;
+    int x1;
+    int y0;
+    int y1;
+    uint complete;
+    uint rh;
+    uint rw;
+    uint pad2;
+};
+
+kernel void main0(constant type_params& params [[buffer(0)]], const device type_StructuredBuffer_uint& tagflags [[buffer(1)]], const device type_StructuredBuffer_uint& src [[buffer(2)]], const device type_StructuredBuffer_uint& tag [[buffer(3)]], const device type_StructuredBuffer_uint& dac [[buffer(4)]], texture2d<float> tcol [[texture(0)]], texture2d<float> ta [[texture(1)]], texture2d<float> tb [[texture(2)]], texture2d<float> tf [[texture(3)]], texture2d<float> tpal [[texture(4)]], texture2d<float, access::write> target [[texture(5)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]])
+{
+    do
+    {
+        bool _104;
+        if (gl_GlobalInvocationID.x < params.rw)
+        {
+            _104 = gl_GlobalInvocationID.y >= params.rh;
+        }
+        else
+        {
+            _104 = true;
+        }
+        if (_104)
+        {
+            break;
+        }
+        bool _117;
+        if (params.rh == params.h)
+        {
+            _117 = params.rw != params.tw;
+        }
+        else
+        {
+            _117 = true;
+        }
+        if (_117)
+        {
+            uint _137 = params.tw - 1u;
+            uint _139 = params.h - 1u;
+            float2 _142 = fast::clamp(float2((((float(gl_GlobalInvocationID.x) + 0.5) * float(params.tw)) / float(params.rw)) - 0.5, (((float(gl_GlobalInvocationID.y) + 0.5) * float(params.h)) / float(params.rh)) - 0.5), float2(0.0), float2(float(_137), float(_139)));
+            uint2 _143 = uint2(_142);
+            uint2 _146 = min((_143 + uint2(1u)), uint2(_137, _139));
+            float2 _148 = _142 - float2(_143);
+            float4 _161;
+            if (params.complete != 0u)
+            {
+                _161 = float4(0.0);
+            }
+            else
+            {
+                _161 = tf.read(uint2(int3(int(gl_GlobalInvocationID.x), int(gl_GlobalInvocationID.y), 0).xy), 0);
+            }
+            float3 _163;
+            float _166;
+            _163 = float3(0.0);
+            _166 = 0.0;
+            float3 _164;
+            float _167;
+            for (uint _168 = 0u; _168 < 4u; _163 = _164, _166 = _167, _168++)
+            {
+                bool _174 = (_168 & 1u) != 0u;
+                float _181;
+                if (_174)
+                {
+                    _181 = _148.x;
+                }
+                else
+                {
+                    _181 = 1.0 - _148.x;
+                }
+                bool _183 = (_168 & 2u) != 0u;
+                float _190;
+                if (_183)
+                {
+                    _190 = _148.y;
+                }
+                else
+                {
+                    _190 = 1.0 - _148.y;
+                }
+                float _191 = _181 * _190;
+                if (_191 <= 0.0)
+                {
+                    _164 = _163;
+                    _167 = _166;
+                    continue;
+                }
+                uint _200;
+                if (_174)
+                {
+                    _200 = _146.x;
+                }
+                else
+                {
+                    _200 = _143.x;
+                }
+                uint _206;
+                if (_183)
+                {
+                    _206 = _146.y;
+                }
+                else
+                {
+                    _206 = _143.y;
+                }
+                bool _216;
+                if (_200 >= params.xoff)
+                {
+                    _216 = _200 < (params.xoff + params.w);
+                }
+                else
+                {
+                    _216 = false;
+                }
+                float3 _335;
+                float _336;
+                if (_216)
+                {
+                    uint _219 = _200 - params.xoff;
+                    float _331;
+                    float3 _332;
+                    do
+                    {
+                        uint _225 = (_206 * params.w) + _219;
+                        int _226 = int(_206);
+                        bool _235;
+                        if (_226 >= params.y0)
+                        {
+                            _235 = _226 < params.y1;
+                        }
+                        else
+                        {
+                            _235 = false;
+                        }
+                        bool _242;
+                        if (_235)
+                        {
+                            _242 = int(_219) >= params.x0;
+                        }
+                        else
+                        {
+                            _242 = false;
+                        }
+                        bool _249;
+                        if (_242)
+                        {
+                            _249 = int(_219) < params.x1;
+                        }
+                        else
+                        {
+                            _249 = false;
+                        }
+                        if (_249)
+                        {
+                            uint _259 = (tag._m0[_225 >> 2u] >> (((_225 & 3u) * 8u) & 31u)) & 255u;
+                            bool _289;
+                            if ((tagflags._m0[_259] & 3u) != 0u)
+                            {
+                                bool _271;
+                                if (params.complete == 0u)
+                                {
+                                    _271 = (tagflags._m0[_259] & 6u) != 0u;
+                                }
+                                else
+                                {
+                                    _271 = true;
+                                }
+                                bool _277;
+                                if (!_271)
+                                {
+                                    _277 = _161.w > 0.5;
+                                }
+                                else
+                                {
+                                    _277 = true;
+                                }
+                                bool _288;
+                                if (!_277)
+                                {
+                                    bool _287;
+                                    if (_161.z > 0.89999997615814208984375)
+                                    {
+                                        _287 = _161.y < 0.5;
+                                    }
+                                    else
+                                    {
+                                        _287 = false;
+                                    }
+                                    _288 = _287;
+                                }
+                                else
+                                {
+                                    _288 = true;
+                                }
+                                _289 = _288;
+                            }
+                            else
+                            {
+                                _289 = false;
+                            }
+                            if (_289)
+                            {
+                                _331 = 1.0;
+                                _332 = float3(0.0);
+                                break;
+                            }
+                        }
+                        uint _300 = ((src._m0[_225 >> 2u] >> (((_225 & 3u) * 8u) & 31u)) & 255u) * 3u;
+                        uint _309 = _300 + 1u;
+                        uint _318 = _300 + 2u;
+                        _331 = 0.0;
+                        _332 = float3(float((dac._m0[_300 >> 2u] >> (((_300 & 3u) * 8u) & 31u)) & 255u), float((dac._m0[_309 >> 2u] >> (((_309 & 3u) * 8u) & 31u)) & 255u), float((dac._m0[_318 >> 2u] >> (((_318 & 3u) * 8u) & 31u)) & 255u));
+                        break;
+                    } while(false);
+                    _335 = _163 + (_332 * _191);
+                    _336 = _331;
+                }
+                else
+                {
+                    _335 = _163;
+                    _336 = 1.0;
+                }
+                _164 = _335;
+                _167 = _166 + (_191 * _336);
+            }
+            float3 _765;
+            if (_166 > 0.0)
+            {
+                float4 _758;
+                do
+                {
+                    int2 _347 = int3(int(gl_GlobalInvocationID.x), int(gl_GlobalInvocationID.y), 0).xy;
+                    float4 _349 = tcol.read(uint2(_347), 0);
+                    float _350 = _349.w;
+                    bool _355;
+                    if (_350 > 0.699999988079071044921875)
+                    {
+                        _355 = _350 < 0.800000011920928955078125;
+                    }
+                    else
+                    {
+                        _355 = false;
+                    }
+                    float4 _360;
+                    if (_355)
+                    {
+                        _360 = tpal.read(uint2(int2(13, 0)), 0);
+                    }
+                    else
+                    {
+                        _360 = _349;
+                    }
+                    float4 _362 = tf.read(uint2(_347), 0);
+                    if (_362.y < 0.5)
+                    {
+                        _758 = _360;
+                        break;
+                    }
+                    float4 _368 = ta.read(uint2(_347), 0);
+                    float4 _370 = tb.read(uint2(_347), 0);
+                    uint _408 = ((((((uint(_368.x + 0.5) | (uint(_368.y + 0.5) << 1u)) | (uint(_368.z + 0.5) << 2u)) | (uint(_368.w + 0.5) << 3u)) | (uint(_370.x + 0.5) << 4u)) | (uint(_370.y + 0.5) << 5u)) | (uint(_370.z + 0.5) << 6u)) | (uint(_370.w + 0.5) << 7u);
+                    if (_362.x < 0.5)
+                    {
+                        _758 = _360;
+                        break;
+                    }
+                    bool _419;
+                    if (_362.z > 0.100000001490116119384765625)
+                    {
+                        _419 = (_408 & 96u) == 96u;
+                    }
+                    else
+                    {
+                        _419 = false;
+                    }
+                    if (_419)
+                    {
+                        uint _422 = _408 & 15u;
+                        uint _423 = 112u | _422;
+                        uint _425 = uint(_422 != 0u);
+                        uint _427 = uint(_422 != 15u);
+                        uint _444 = ((uint((_360.x * 255.0) + 0.5) | (uint((_360.y * 255.0) + 0.5) << 8u)) | (uint((_360.z * 255.0) + 0.5) << 16u)) | 4278190080u;
+                        float4 _450 = tpal.read(uint2(int3(int(_423 - _425), 0, 0).xy), 0);
+                        uint _466 = (uint((_450.x * 255.0) + 0.5) | (uint((_450.y * 255.0) + 0.5) << 8u)) | (uint((_450.z * 255.0) + 0.5) << 16u);
+                        uint _467 = _466 | 4278190080u;
+                        float4 _472 = tpal.read(uint2(int3(int(_423), 0, 0).xy), 0);
+                        uint _488 = (uint((_472.x * 255.0) + 0.5) | (uint((_472.y * 255.0) + 0.5) << 8u)) | (uint((_472.z * 255.0) + 0.5) << 16u);
+                        uint _489 = _488 | 4278190080u;
+                        float4 _495 = tpal.read(uint2(int3(int(_423 + _427), 0, 0).xy), 0);
+                        uint _511 = (uint((_495.x * 255.0) + 0.5) | (uint((_495.y * 255.0) + 0.5) << 8u)) | (uint((_495.z * 255.0) + 0.5) << 16u);
+                        uint _512 = _511 | 4278190080u;
+                        float4 _518 = tpal.read(uint2(int3(int(_408 - _425), 0, 0).xy), 0);
+                        uint _534 = (uint((_518.x * 255.0) + 0.5) | (uint((_518.y * 255.0) + 0.5) << 8u)) | (uint((_518.z * 255.0) + 0.5) << 16u);
+                        uint _535 = _534 | 4278190080u;
+                        float4 _540 = tpal.read(uint2(int3(int(_408), 0, 0).xy), 0);
+                        uint _556 = (uint((_540.x * 255.0) + 0.5) | (uint((_540.y * 255.0) + 0.5) << 8u)) | (uint((_540.z * 255.0) + 0.5) << 16u);
+                        uint _557 = _556 | 4278190080u;
+                        float4 _563 = tpal.read(uint2(int3(int(_408 + _427), 0, 0).xy), 0);
+                        uint _579 = (uint((_563.x * 255.0) + 0.5) | (uint((_563.y * 255.0) + 0.5) << 8u)) | (uint((_563.z * 255.0) + 0.5) << 16u);
+                        uint _580 = _579 | 4278190080u;
+                        bool _581 = _422 == 0u;
+                        uint _606;
+                        if (_581)
+                        {
+                            _606 = _489;
+                        }
+                        else
+                        {
+                            _606 = ((4278190080u | (((((_467 >> 16u) & 255u) + ((_489 >> 16u) & 255u)) / 2u) << 16u)) | (((((_467 >> 8u) & 255u) + ((_489 >> 8u) & 255u)) / 2u) << 8u)) | (((_466 & 255u) + (_488 & 255u)) / 2u);
+                        }
+                        bool _607 = _422 == 15u;
+                        uint _632;
+                        if (_607)
+                        {
+                            _632 = _489;
+                        }
+                        else
+                        {
+                            _632 = ((4278190080u | (((((_489 >> 16u) & 255u) + ((_512 >> 16u) & 255u)) / 2u) << 16u)) | (((((_489 >> 8u) & 255u) + ((_512 >> 8u) & 255u)) / 2u) << 8u)) | (((_488 & 255u) + (_511 & 255u)) / 2u);
+                        }
+                        uint _657;
+                        if (_581)
+                        {
+                            _657 = _557;
+                        }
+                        else
+                        {
+                            _657 = ((4278190080u | (((((_535 >> 16u) & 255u) + ((_557 >> 16u) & 255u)) / 2u) << 16u)) | (((((_535 >> 8u) & 255u) + ((_557 >> 8u) & 255u)) / 2u) << 8u)) | (((_534 & 255u) + (_556 & 255u)) / 2u);
+                        }
+                        uint _682;
+                        if (_607)
+                        {
+                            _682 = _557;
+                        }
+                        else
+                        {
+                            _682 = ((4278190080u | (((((_557 >> 16u) & 255u) + ((_580 >> 16u) & 255u)) / 2u) << 16u)) | (((((_557 >> 8u) & 255u) + ((_580 >> 8u) & 255u)) / 2u) << 8u)) | (((_556 & 255u) + (_579 & 255u)) / 2u);
+                        }
+                        uint _742;
+                        do
+                        {
+                            int _686;
+                            int _689;
+                            _686 = 0;
+                            _689 = 0;
+                            for (int _691 = 0; _691 <= 16; )
+                            {
+                                uint _696 = uint(_691) & 31u;
+                                int _699 = int((_606 >> _696) & 255u);
+                                int _703 = int((_632 >> _696) & 255u) - _699;
+                                _686 += ((int((_444 >> _696) & 255u) - _699) * _703);
+                                _689 += (_703 * _703);
+                                _691 += 8;
+                                continue;
+                            }
+                            if (_689 == 0)
+                            {
+                                _742 = _657;
+                                break;
+                            }
+                            int _714 = (_686 < 0) ? 0 : _686;
+                            int _716 = (_714 > _689) ? _689 : _714;
+                            uint _718;
+                            _718 = 4278190080u;
+                            for (int _721 = 0; _721 <= 16; )
+                            {
+                                uint _726 = uint(_721) & 31u;
+                                _718 |= (uint((((int((_657 >> _726) & 255u) * (_689 - _716)) + (int((_682 >> _726) & 255u) * _716)) + (_689 / 2)) / _689) << _726);
+                                _721 += 8;
+                                continue;
+                            }
+                            _742 = _718;
+                            break;
+                        } while(false);
+                        _758 = float4(float(_742 & 255u), float((_742 >> 8u) & 255u), float((_742 >> 16u) & 255u), 255.0) * float4(0.0039215688593685626983642578125);
+                        break;
+                    }
+                    _758 = tpal.read(uint2(int3(int(_408), 0, 0).xy), 0);
+                    break;
+                } while(false);
+                _765 = _163 + (floor((_758.zyx * 255.0) + float3(0.5)) * _166);
+            }
+            else
+            {
+                _765 = _163;
+            }
+            target.write(float4(floor(_765 + float3(0.5)), 255.0) * float4(0.0039215688593685626983642578125), uint2(uint2(int2(int(gl_GlobalInvocationID.x), int(gl_GlobalInvocationID.y)))));
+            break;
+        }
+        bool _787;
+        if (gl_GlobalInvocationID.x >= params.xoff)
+        {
+            _787 = gl_GlobalInvocationID.x >= (params.xoff + params.w);
+        }
+        else
+        {
+            _787 = true;
+        }
+        if (_787)
+        {
+            float4 _1208;
+            do
+            {
+                int2 _797 = int3(int2(gl_GlobalInvocationID.xy), 0).xy;
+                float4 _799 = tcol.read(uint2(_797), 0);
+                float _800 = _799.w;
+                bool _805;
+                if (_800 > 0.699999988079071044921875)
+                {
+                    _805 = _800 < 0.800000011920928955078125;
+                }
+                else
+                {
+                    _805 = false;
+                }
+                float4 _810;
+                if (_805)
+                {
+                    _810 = tpal.read(uint2(int2(13, 0)), 0);
+                }
+                else
+                {
+                    _810 = _799;
+                }
+                float4 _812 = tf.read(uint2(_797), 0);
+                if (_812.y < 0.5)
+                {
+                    _1208 = _810;
+                    break;
+                }
+                float4 _818 = ta.read(uint2(_797), 0);
+                float4 _820 = tb.read(uint2(_797), 0);
+                uint _858 = ((((((uint(_818.x + 0.5) | (uint(_818.y + 0.5) << 1u)) | (uint(_818.z + 0.5) << 2u)) | (uint(_818.w + 0.5) << 3u)) | (uint(_820.x + 0.5) << 4u)) | (uint(_820.y + 0.5) << 5u)) | (uint(_820.z + 0.5) << 6u)) | (uint(_820.w + 0.5) << 7u);
+                if (_812.x < 0.5)
+                {
+                    _1208 = _810;
+                    break;
+                }
+                bool _869;
+                if (_812.z > 0.100000001490116119384765625)
+                {
+                    _869 = (_858 & 96u) == 96u;
+                }
+                else
+                {
+                    _869 = false;
+                }
+                if (_869)
+                {
+                    uint _872 = _858 & 15u;
+                    uint _873 = 112u | _872;
+                    uint _875 = uint(_872 != 0u);
+                    uint _877 = uint(_872 != 15u);
+                    uint _894 = ((uint((_810.x * 255.0) + 0.5) | (uint((_810.y * 255.0) + 0.5) << 8u)) | (uint((_810.z * 255.0) + 0.5) << 16u)) | 4278190080u;
+                    float4 _900 = tpal.read(uint2(int3(int(_873 - _875), 0, 0).xy), 0);
+                    uint _916 = (uint((_900.x * 255.0) + 0.5) | (uint((_900.y * 255.0) + 0.5) << 8u)) | (uint((_900.z * 255.0) + 0.5) << 16u);
+                    uint _917 = _916 | 4278190080u;
+                    float4 _922 = tpal.read(uint2(int3(int(_873), 0, 0).xy), 0);
+                    uint _938 = (uint((_922.x * 255.0) + 0.5) | (uint((_922.y * 255.0) + 0.5) << 8u)) | (uint((_922.z * 255.0) + 0.5) << 16u);
+                    uint _939 = _938 | 4278190080u;
+                    float4 _945 = tpal.read(uint2(int3(int(_873 + _877), 0, 0).xy), 0);
+                    uint _961 = (uint((_945.x * 255.0) + 0.5) | (uint((_945.y * 255.0) + 0.5) << 8u)) | (uint((_945.z * 255.0) + 0.5) << 16u);
+                    uint _962 = _961 | 4278190080u;
+                    float4 _968 = tpal.read(uint2(int3(int(_858 - _875), 0, 0).xy), 0);
+                    uint _984 = (uint((_968.x * 255.0) + 0.5) | (uint((_968.y * 255.0) + 0.5) << 8u)) | (uint((_968.z * 255.0) + 0.5) << 16u);
+                    uint _985 = _984 | 4278190080u;
+                    float4 _990 = tpal.read(uint2(int3(int(_858), 0, 0).xy), 0);
+                    uint _1006 = (uint((_990.x * 255.0) + 0.5) | (uint((_990.y * 255.0) + 0.5) << 8u)) | (uint((_990.z * 255.0) + 0.5) << 16u);
+                    uint _1007 = _1006 | 4278190080u;
+                    float4 _1013 = tpal.read(uint2(int3(int(_858 + _877), 0, 0).xy), 0);
+                    uint _1029 = (uint((_1013.x * 255.0) + 0.5) | (uint((_1013.y * 255.0) + 0.5) << 8u)) | (uint((_1013.z * 255.0) + 0.5) << 16u);
+                    uint _1030 = _1029 | 4278190080u;
+                    bool _1031 = _872 == 0u;
+                    uint _1056;
+                    if (_1031)
+                    {
+                        _1056 = _939;
+                    }
+                    else
+                    {
+                        _1056 = ((4278190080u | (((((_917 >> 16u) & 255u) + ((_939 >> 16u) & 255u)) / 2u) << 16u)) | (((((_917 >> 8u) & 255u) + ((_939 >> 8u) & 255u)) / 2u) << 8u)) | (((_916 & 255u) + (_938 & 255u)) / 2u);
+                    }
+                    bool _1057 = _872 == 15u;
+                    uint _1082;
+                    if (_1057)
+                    {
+                        _1082 = _939;
+                    }
+                    else
+                    {
+                        _1082 = ((4278190080u | (((((_939 >> 16u) & 255u) + ((_962 >> 16u) & 255u)) / 2u) << 16u)) | (((((_939 >> 8u) & 255u) + ((_962 >> 8u) & 255u)) / 2u) << 8u)) | (((_938 & 255u) + (_961 & 255u)) / 2u);
+                    }
+                    uint _1107;
+                    if (_1031)
+                    {
+                        _1107 = _1007;
+                    }
+                    else
+                    {
+                        _1107 = ((4278190080u | (((((_985 >> 16u) & 255u) + ((_1007 >> 16u) & 255u)) / 2u) << 16u)) | (((((_985 >> 8u) & 255u) + ((_1007 >> 8u) & 255u)) / 2u) << 8u)) | (((_984 & 255u) + (_1006 & 255u)) / 2u);
+                    }
+                    uint _1132;
+                    if (_1057)
+                    {
+                        _1132 = _1007;
+                    }
+                    else
+                    {
+                        _1132 = ((4278190080u | (((((_1007 >> 16u) & 255u) + ((_1030 >> 16u) & 255u)) / 2u) << 16u)) | (((((_1007 >> 8u) & 255u) + ((_1030 >> 8u) & 255u)) / 2u) << 8u)) | (((_1006 & 255u) + (_1029 & 255u)) / 2u);
+                    }
+                    uint _1192;
+                    do
+                    {
+                        int _1136;
+                        int _1139;
+                        _1136 = 0;
+                        _1139 = 0;
+                        for (int _1141 = 0; _1141 <= 16; )
+                        {
+                            uint _1146 = uint(_1141) & 31u;
+                            int _1149 = int((_1056 >> _1146) & 255u);
+                            int _1153 = int((_1082 >> _1146) & 255u) - _1149;
+                            _1136 += ((int((_894 >> _1146) & 255u) - _1149) * _1153);
+                            _1139 += (_1153 * _1153);
+                            _1141 += 8;
+                            continue;
+                        }
+                        if (_1139 == 0)
+                        {
+                            _1192 = _1107;
+                            break;
+                        }
+                        int _1164 = (_1136 < 0) ? 0 : _1136;
+                        int _1166 = (_1164 > _1139) ? _1139 : _1164;
+                        uint _1168;
+                        _1168 = 4278190080u;
+                        for (int _1171 = 0; _1171 <= 16; )
+                        {
+                            uint _1176 = uint(_1171) & 31u;
+                            _1168 |= (uint((((int((_1107 >> _1176) & 255u) * (_1139 - _1166)) + (int((_1132 >> _1176) & 255u) * _1166)) + (_1139 / 2)) / _1139) << _1176);
+                            _1171 += 8;
+                            continue;
+                        }
+                        _1192 = _1168;
+                        break;
+                    } while(false);
+                    _1208 = float4(float(_1192 & 255u), float((_1192 >> 8u) & 255u), float((_1192 >> 16u) & 255u), 255.0) * float4(0.0039215688593685626983642578125);
+                    break;
+                }
+                _1208 = tpal.read(uint2(int3(int(_858), 0, 0).xy), 0);
+                break;
+            } while(false);
+            target.write(float4(float(uint((_1208.z * 255.0) + 0.5)), float(uint((_1208.y * 255.0) + 0.5)), float(uint((_1208.x * 255.0) + 0.5)), 255.0) * float4(0.0039215688593685626983642578125), uint2(uint2(int2(int(gl_GlobalInvocationID.x), int(gl_GlobalInvocationID.y)))));
+            break;
+        }
+        uint _1231 = gl_GlobalInvocationID.x - params.xoff;
+        uint _1235 = (gl_GlobalInvocationID.y * params.w) + _1231;
+        int _1236 = int(gl_GlobalInvocationID.y);
+        bool _1248;
+        if (_1236 >= max(params.y0, 0))
+        {
+            _1248 = _1236 < min(params.y1, int(params.h));
+        }
+        else
+        {
+            _1248 = false;
+        }
+        bool _1256;
+        if (_1248)
+        {
+            _1256 = int(_1231) >= max(params.x0, 0);
+        }
+        else
+        {
+            _1256 = false;
+        }
+        bool _1265;
+        if (_1256)
+        {
+            _1265 = int(_1231) < min(params.x1, int(params.w));
+        }
+        else
+        {
+            _1265 = false;
+        }
+        bool _1318;
+        if (_1265)
+        {
+            uint _1275 = (tag._m0[_1235 >> 2u] >> (((_1235 & 3u) * 8u) & 31u)) & 255u;
+            bool _1280 = (tagflags._m0[_1275] & 2u) != 0u;
+            bool _1317;
+            if (((tagflags._m0[_1275] & 1u) == 0u) ? _1280 : true)
+            {
+                bool _1316;
+                if ((!((params.complete == 0u) ? _1280 : true)) ? ((tagflags._m0[_1275] & 4u) != 0u) : true)
+                {
+                    _1316 = true;
+                }
+                else
+                {
+                    float4 _1303 = tf.read(uint2(int3(int(gl_GlobalInvocationID.x), int(gl_GlobalInvocationID.y), 0).xy), 0);
+                    float _1304 = _1303.w;
+                    bool _1315;
+                    if ((isunordered(_1304, 0.5) || _1304 <= 0.5))
+                    {
+                        bool _1314;
+                        if (_1303.z > 0.89999997615814208984375)
+                        {
+                            _1314 = _1303.y < 0.5;
+                        }
+                        else
+                        {
+                            _1314 = false;
+                        }
+                        _1315 = _1314;
+                    }
+                    else
+                    {
+                        _1315 = true;
+                    }
+                    _1316 = _1315;
+                }
+                _1317 = _1316;
+            }
+            else
+            {
+                _1317 = false;
+            }
+            _1318 = _1317;
+        }
+        else
+        {
+            _1318 = false;
+        }
+        if (_1318)
+        {
+            float4 _1739;
+            do
+            {
+                int2 _1328 = int3(int2(gl_GlobalInvocationID.xy), 0).xy;
+                float4 _1330 = tcol.read(uint2(_1328), 0);
+                float _1331 = _1330.w;
+                bool _1336;
+                if (_1331 > 0.699999988079071044921875)
+                {
+                    _1336 = _1331 < 0.800000011920928955078125;
+                }
+                else
+                {
+                    _1336 = false;
+                }
+                float4 _1341;
+                if (_1336)
+                {
+                    _1341 = tpal.read(uint2(int2(13, 0)), 0);
+                }
+                else
+                {
+                    _1341 = _1330;
+                }
+                float4 _1343 = tf.read(uint2(_1328), 0);
+                if (_1343.y < 0.5)
+                {
+                    _1739 = _1341;
+                    break;
+                }
+                float4 _1349 = ta.read(uint2(_1328), 0);
+                float4 _1351 = tb.read(uint2(_1328), 0);
+                uint _1389 = ((((((uint(_1349.x + 0.5) | (uint(_1349.y + 0.5) << 1u)) | (uint(_1349.z + 0.5) << 2u)) | (uint(_1349.w + 0.5) << 3u)) | (uint(_1351.x + 0.5) << 4u)) | (uint(_1351.y + 0.5) << 5u)) | (uint(_1351.z + 0.5) << 6u)) | (uint(_1351.w + 0.5) << 7u);
+                if (_1343.x < 0.5)
+                {
+                    _1739 = _1341;
+                    break;
+                }
+                bool _1400;
+                if (_1343.z > 0.100000001490116119384765625)
+                {
+                    _1400 = (_1389 & 96u) == 96u;
+                }
+                else
+                {
+                    _1400 = false;
+                }
+                if (_1400)
+                {
+                    uint _1403 = _1389 & 15u;
+                    uint _1404 = 112u | _1403;
+                    uint _1406 = uint(_1403 != 0u);
+                    uint _1408 = uint(_1403 != 15u);
+                    uint _1425 = ((uint((_1341.x * 255.0) + 0.5) | (uint((_1341.y * 255.0) + 0.5) << 8u)) | (uint((_1341.z * 255.0) + 0.5) << 16u)) | 4278190080u;
+                    float4 _1431 = tpal.read(uint2(int3(int(_1404 - _1406), 0, 0).xy), 0);
+                    uint _1447 = (uint((_1431.x * 255.0) + 0.5) | (uint((_1431.y * 255.0) + 0.5) << 8u)) | (uint((_1431.z * 255.0) + 0.5) << 16u);
+                    uint _1448 = _1447 | 4278190080u;
+                    float4 _1453 = tpal.read(uint2(int3(int(_1404), 0, 0).xy), 0);
+                    uint _1469 = (uint((_1453.x * 255.0) + 0.5) | (uint((_1453.y * 255.0) + 0.5) << 8u)) | (uint((_1453.z * 255.0) + 0.5) << 16u);
+                    uint _1470 = _1469 | 4278190080u;
+                    float4 _1476 = tpal.read(uint2(int3(int(_1404 + _1408), 0, 0).xy), 0);
+                    uint _1492 = (uint((_1476.x * 255.0) + 0.5) | (uint((_1476.y * 255.0) + 0.5) << 8u)) | (uint((_1476.z * 255.0) + 0.5) << 16u);
+                    uint _1493 = _1492 | 4278190080u;
+                    float4 _1499 = tpal.read(uint2(int3(int(_1389 - _1406), 0, 0).xy), 0);
+                    uint _1515 = (uint((_1499.x * 255.0) + 0.5) | (uint((_1499.y * 255.0) + 0.5) << 8u)) | (uint((_1499.z * 255.0) + 0.5) << 16u);
+                    uint _1516 = _1515 | 4278190080u;
+                    float4 _1521 = tpal.read(uint2(int3(int(_1389), 0, 0).xy), 0);
+                    uint _1537 = (uint((_1521.x * 255.0) + 0.5) | (uint((_1521.y * 255.0) + 0.5) << 8u)) | (uint((_1521.z * 255.0) + 0.5) << 16u);
+                    uint _1538 = _1537 | 4278190080u;
+                    float4 _1544 = tpal.read(uint2(int3(int(_1389 + _1408), 0, 0).xy), 0);
+                    uint _1560 = (uint((_1544.x * 255.0) + 0.5) | (uint((_1544.y * 255.0) + 0.5) << 8u)) | (uint((_1544.z * 255.0) + 0.5) << 16u);
+                    uint _1561 = _1560 | 4278190080u;
+                    bool _1562 = _1403 == 0u;
+                    uint _1587;
+                    if (_1562)
+                    {
+                        _1587 = _1470;
+                    }
+                    else
+                    {
+                        _1587 = ((4278190080u | (((((_1448 >> 16u) & 255u) + ((_1470 >> 16u) & 255u)) / 2u) << 16u)) | (((((_1448 >> 8u) & 255u) + ((_1470 >> 8u) & 255u)) / 2u) << 8u)) | (((_1447 & 255u) + (_1469 & 255u)) / 2u);
+                    }
+                    bool _1588 = _1403 == 15u;
+                    uint _1613;
+                    if (_1588)
+                    {
+                        _1613 = _1470;
+                    }
+                    else
+                    {
+                        _1613 = ((4278190080u | (((((_1470 >> 16u) & 255u) + ((_1493 >> 16u) & 255u)) / 2u) << 16u)) | (((((_1470 >> 8u) & 255u) + ((_1493 >> 8u) & 255u)) / 2u) << 8u)) | (((_1469 & 255u) + (_1492 & 255u)) / 2u);
+                    }
+                    uint _1638;
+                    if (_1562)
+                    {
+                        _1638 = _1538;
+                    }
+                    else
+                    {
+                        _1638 = ((4278190080u | (((((_1516 >> 16u) & 255u) + ((_1538 >> 16u) & 255u)) / 2u) << 16u)) | (((((_1516 >> 8u) & 255u) + ((_1538 >> 8u) & 255u)) / 2u) << 8u)) | (((_1515 & 255u) + (_1537 & 255u)) / 2u);
+                    }
+                    uint _1663;
+                    if (_1588)
+                    {
+                        _1663 = _1538;
+                    }
+                    else
+                    {
+                        _1663 = ((4278190080u | (((((_1538 >> 16u) & 255u) + ((_1561 >> 16u) & 255u)) / 2u) << 16u)) | (((((_1538 >> 8u) & 255u) + ((_1561 >> 8u) & 255u)) / 2u) << 8u)) | (((_1537 & 255u) + (_1560 & 255u)) / 2u);
+                    }
+                    uint _1723;
+                    do
+                    {
+                        int _1667;
+                        int _1670;
+                        _1667 = 0;
+                        _1670 = 0;
+                        for (int _1672 = 0; _1672 <= 16; )
+                        {
+                            uint _1677 = uint(_1672) & 31u;
+                            int _1680 = int((_1587 >> _1677) & 255u);
+                            int _1684 = int((_1613 >> _1677) & 255u) - _1680;
+                            _1667 += ((int((_1425 >> _1677) & 255u) - _1680) * _1684);
+                            _1670 += (_1684 * _1684);
+                            _1672 += 8;
+                            continue;
+                        }
+                        if (_1670 == 0)
+                        {
+                            _1723 = _1638;
+                            break;
+                        }
+                        int _1695 = (_1667 < 0) ? 0 : _1667;
+                        int _1697 = (_1695 > _1670) ? _1670 : _1695;
+                        uint _1699;
+                        _1699 = 4278190080u;
+                        for (int _1702 = 0; _1702 <= 16; )
+                        {
+                            uint _1707 = uint(_1702) & 31u;
+                            _1699 |= (uint((((int((_1638 >> _1707) & 255u) * (_1670 - _1697)) + (int((_1663 >> _1707) & 255u) * _1697)) + (_1670 / 2)) / _1670) << _1707);
+                            _1702 += 8;
+                            continue;
+                        }
+                        _1723 = _1699;
+                        break;
+                    } while(false);
+                    _1739 = float4(float(_1723 & 255u), float((_1723 >> 8u) & 255u), float((_1723 >> 16u) & 255u), 255.0) * float4(0.0039215688593685626983642578125);
+                    break;
+                }
+                _1739 = tpal.read(uint2(int3(int(_1389), 0, 0).xy), 0);
+                break;
+            } while(false);
+            target.write(float4(float(uint((_1739.z * 255.0) + 0.5)), float(uint((_1739.y * 255.0) + 0.5)), float(uint((_1739.x * 255.0) + 0.5)), 255.0) * float4(0.0039215688593685626983642578125), uint2(uint2(int2(int(gl_GlobalInvocationID.x), _1236))));
+            break;
+        }
+        uint _1769 = ((src._m0[_1235 >> 2u] >> (((_1235 & 3u) * 8u) & 31u)) & 255u) * 3u;
+        uint _1778 = _1769 + 1u;
+        uint _1787 = _1769 + 2u;
+        target.write(float4(float((dac._m0[_1769 >> 2u] >> (((_1769 & 3u) * 8u) & 31u)) & 255u), float((dac._m0[_1778 >> 2u] >> (((_1778 & 3u) * 8u) & 31u)) & 255u), float((dac._m0[_1787 >> 2u] >> (((_1787 & 3u) * 8u) & 31u)) & 255u), 255.0) * float4(0.0039215688593685626983642578125), uint2(uint2(int2(int(gl_GlobalInvocationID.x), _1236))));
+        break;
+    } while(false);
+}

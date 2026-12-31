@@ -1,0 +1,55 @@
+// Made by tools/make_metal.py from src/present/gpu/hw_export.hlsl (main). Do not edit.
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+struct type_RWStructuredBuffer_uint
+{
+    uint _m0[1];
+};
+
+struct type_P
+{
+    uint tw;
+    uint h;
+    uint pad0;
+    uint pad1;
+};
+
+kernel void main0(constant type_P& P [[buffer(0)]], device type_RWStructuredBuffer_uint& colour [[buffer(1)]], device type_RWStructuredBuffer_uint& invz [[buffer(2)]], device type_RWStructuredBuffer_uint& strokez [[buffer(3)]], texture2d<float> tcol [[texture(0)]], texture2d<float> tf [[texture(1)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]])
+{
+    do
+    {
+        bool _54;
+        if (gl_GlobalInvocationID.x < P.tw)
+        {
+            _54 = gl_GlobalInvocationID.y >= P.h;
+        }
+        else
+        {
+            _54 = true;
+        }
+        if (_54)
+        {
+            break;
+        }
+        int2 _61 = int3(int(gl_GlobalInvocationID.x), int(gl_GlobalInvocationID.y), 0).xy;
+        float4 _63 = tcol.read(uint2(_61), 0);
+        float4 _65 = tf.read(uint2(_61), 0);
+        uint _67 = (gl_GlobalInvocationID.y * P.tw) + gl_GlobalInvocationID.x;
+        colour._m0[_67] = ((uint((_63.x * 255.0) + 0.5) | (uint((_63.y * 255.0) + 0.5) << 8u)) | (uint((_63.z * 255.0) + 0.5) << 16u)) | 4278190080u;
+        invz._m0[_67] = (_65.w > 0.5) ? 1065353216u : 0u;
+        bool _96;
+        if (_65.z > 0.89999997615814208984375)
+        {
+            _96 = _65.y < 0.5;
+        }
+        else
+        {
+            _96 = false;
+        }
+        strokez._m0[_67] = _96 ? 1065353216u : 0u;
+        break;
+    } while(false);
+}

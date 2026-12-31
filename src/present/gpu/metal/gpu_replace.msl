@@ -1,0 +1,145 @@
+// Made by tools/make_metal.py from src/present/gpu/replace.hlsl (main). Do not edit.
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+struct type_StructuredBuffer_uint
+{
+    uint _m0[1];
+};
+
+struct type_RWStructuredBuffer_uint
+{
+    uint _m0[1];
+};
+
+struct type_params
+{
+    uint w;
+    uint h;
+    uint tw;
+    uint xoff;
+    int x0;
+    int x1;
+    int y0;
+    int y1;
+    uint complete;
+    uint pad0;
+    uint pad1;
+    uint pad2;
+};
+
+kernel void main0(constant type_params& params [[buffer(0)]], const device type_StructuredBuffer_uint& tagflags [[buffer(1)]], const device type_StructuredBuffer_uint& src [[buffer(2)]], const device type_StructuredBuffer_uint& tag [[buffer(3)]], const device type_StructuredBuffer_uint& dac [[buffer(4)]], device type_RWStructuredBuffer_uint& colour [[buffer(5)]], device type_RWStructuredBuffer_uint& invz [[buffer(6)]], device type_RWStructuredBuffer_uint& strokez [[buffer(7)]], device type_RWStructuredBuffer_uint& outpix [[buffer(8)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]])
+{
+    do
+    {
+        bool _68;
+        if (gl_GlobalInvocationID.x < params.tw)
+        {
+            _68 = gl_GlobalInvocationID.y >= params.h;
+        }
+        else
+        {
+            _68 = true;
+        }
+        if (_68)
+        {
+            break;
+        }
+        uint _72 = (gl_GlobalInvocationID.y * params.tw) + gl_GlobalInvocationID.x;
+        uint _74 = colour._m0[_72];
+        bool _84;
+        if (gl_GlobalInvocationID.x >= params.xoff)
+        {
+            _84 = gl_GlobalInvocationID.x >= (params.xoff + params.w);
+        }
+        else
+        {
+            _84 = true;
+        }
+        if (_84)
+        {
+            outpix._m0[_72] = _74;
+            break;
+        }
+        uint _88 = gl_GlobalInvocationID.x - params.xoff;
+        uint _92 = (gl_GlobalInvocationID.y * params.w) + _88;
+        int _93 = int(gl_GlobalInvocationID.y);
+        bool _107;
+        if (_93 >= max(params.y0, 0))
+        {
+            _107 = _93 < min(params.y1, int(params.h));
+        }
+        else
+        {
+            _107 = false;
+        }
+        bool _115;
+        if (_107)
+        {
+            _115 = int(_88) >= max(params.x0, 0);
+        }
+        else
+        {
+            _115 = false;
+        }
+        bool _124;
+        if (_115)
+        {
+            _124 = int(_88) < min(params.x1, int(params.w));
+        }
+        else
+        {
+            _124 = false;
+        }
+        bool _169;
+        if (_124)
+        {
+            uint _134 = (tag._m0[_92 >> 2u] >> (((_92 & 3u) * 8u) & 31u)) & 255u;
+            bool _139 = (tagflags._m0[_134] & 2u) != 0u;
+            bool _168;
+            if (((tagflags._m0[_134] & 1u) == 0u) ? _139 : true)
+            {
+                bool _157;
+                if (!((params.complete == 0u) ? _139 : true))
+                {
+                    _157 = as_type<float>(invz._m0[_72]) > 0.0;
+                }
+                else
+                {
+                    _157 = true;
+                }
+                bool _165;
+                if (!_157)
+                {
+                    _165 = as_type<float>(strokez._m0[_72]) > 0.0;
+                }
+                else
+                {
+                    _165 = true;
+                }
+                _168 = (!_165) ? ((tagflags._m0[_134] & 4u) != 0u) : true;
+            }
+            else
+            {
+                _168 = false;
+            }
+            _169 = _168;
+        }
+        else
+        {
+            _169 = false;
+        }
+        if (_169)
+        {
+            outpix._m0[_72] = _74;
+            break;
+        }
+        uint _181 = ((src._m0[_92 >> 2u] >> (((_92 & 3u) * 8u) & 31u)) & 255u) * 3u;
+        uint _190 = _181 + 1u;
+        uint _199 = _181 + 2u;
+        outpix._m0[_72] = ((4278190080u | (((dac._m0[_181 >> 2u] >> (((_181 & 3u) * 8u) & 31u)) & 255u) << 16u)) | (((dac._m0[_190 >> 2u] >> (((_190 & 3u) * 8u) & 31u)) & 255u) << 8u)) | ((dac._m0[_199 >> 2u] >> (((_199 & 3u) * 8u) & 31u)) & 255u);
+        break;
+    } while(false);
+}

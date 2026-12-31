@@ -67,7 +67,7 @@ int main(void)
     /* portable folders */
     char p[128];
     hostfiles_portable_data(p, sizeof p, "C:\\Games\\ON\\");
-    CHECK(!strcmp(p, "C:\\Games\\ON\\userdata\\"));
+    CHECK(!strcmp(p, "C:\\Games\\ON\\userdata" HOST_SEP));
     hostfiles_portable_pictures(p, sizeof p, "C:\\Games\\ON\\");
     CHECK(!strcmp(p, "C:\\Games\\ON\\screenshots"));
 

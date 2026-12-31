@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
 """Package a committed source tree, refusing known game/build artifacts.
 
-Developer tool only: end users extract the resulting zip without Git.
+Developer tool only: end users extract the result without Git. Windows and its launchers get a .zip; for Linux and macOS (docs/linux-macos.md) the same
+checked files go into a .tar.gz, in one folder. It is no .zip so that no launcher for Windows can take it for its own.
 """
 import argparse
+import gzip
 import hashlib
+import io
 import json
 import pathlib
 import re
 import stat
 import subprocess
+import tarfile
 import tempfile
 import zipfile
 
@@ -25,6 +29,7 @@ REQUIRED_SOURCE_FILES = {
     'prepare.cmd', 'tools/setup.ps1', 'tools/setup-wizard.ps1', 'tools/setup-mac.ps1', 'tools/mac_sounds.py', 'tools/mac_graphics.py',
     'tools/uninstall.ps1', 'tools/uninstall.cmd', 'tools/setup-library.ps1', 'tools/library.ps1', 'tools/library.cmd',
     'tools/play.ps1', 'tools/launcher-starter.ps1', 'tools/source-version.txt',
+    'setup.sh', 'tools/setup_unix.py',
 }
 
 
@@ -65,6 +70,19 @@ def require_launcher_manifest(archive):
     return manifest
 
 
+def write_tar(original, candidate, folder):
+    """The archive's files as FOLDER/... in a .tar.gz that is the same at every run."""
+    with candidate.open('wb') as raw, gzip.GzipFile(filename='', mode='wb', fileobj=raw, mtime=0) as packed, tarfile.open(fileobj=packed, mode='w') as release:
+        for entry in original.infolist():
+            if entry.is_dir():
+                continue
+            info = tarfile.TarInfo(f'{folder}/{entry.filename}')
+            info.size = entry.file_size
+            info.mode = 0o755 if entry.external_attr >> 16 & 0o111 else 0o644
+            info.mtime = int(original.read('tools/source-version.txt').split()[0])
+            release.addfile(info, io.BytesIO(original.read(entry)))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--ref', default='HEAD')
@@ -76,6 +94,8 @@ def main():
     for parent in out.parents:
         if any((parent / name).is_file() for name in ('VGAME.EXE', 'F117.COM', 'F-117A/VGAME.EXE')):
             parser.error('Release output must be outside game installations')
+    if not out.name.endswith(('.zip', '.tar.gz')):
+        parser.error('The output is a .zip (Windows) or a .tar.gz (Linux and macOS)')
     if out.exists() or out.with_suffix(out.suffix + '.sha256').exists():
         parser.error('Choose an unused release output path')
     commit = subprocess.check_output(['git', 'rev-parse', '--verify', args.ref + '^{commit}'], cwd=ROOT, text=True).strip()
@@ -85,10 +105,14 @@ def main():
         candidate = pathlib.Path(scratch) / 'source.zip'
         subprocess.run(['git', 'archive', '--format=zip', '--output=' + str(source), commit], cwd=ROOT, check=True)
         count = check_archive(source)
-        with zipfile.ZipFile(source) as original, zipfile.ZipFile(candidate, 'w') as release:
-            release.comment = original.comment
-            for entry in original.infolist():
-                release.writestr(entry, original.read(entry))
+        with zipfile.ZipFile(source) as original:
+            if out.name.endswith('.tar.gz'):
+                write_tar(original, candidate, out.name[:-len('.tar.gz')])
+            else:
+                with zipfile.ZipFile(candidate, 'w') as release:
+                    release.comment = original.comment
+                    for entry in original.infolist():
+                        release.writestr(entry, original.read(entry))
         digest = hashlib.sha256(candidate.read_bytes()).hexdigest()
         candidate.rename(out)
     out.with_suffix(out.suffix + '.sha256').write_text(f'{digest}  {out.name}\ncommit {commit}\n', encoding='utf-8')

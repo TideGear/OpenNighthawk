@@ -27,7 +27,8 @@ def steps(workflow):
 
 
 def run(step, build):
-    args = step.replace("build/Release/", build.rstrip("/") + "/").split()
+    step_here = step if os.name == "nt" else re.sub(r"(build/Release/\S+)\.exe", r"\1", step)
+    args = step_here.replace("build/Release/", build.rstrip("/") + "/").split()
     env = {k: v for k, v in os.environ.items() if not k.startswith("F117_")}
     env.update(SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
     began = time.monotonic()

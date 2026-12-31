@@ -1027,7 +1027,7 @@ this project did not build. Not scored by `tools/progress.py` (owner, 15 Oct 202
       ground that no one would actually want."). Not decided, nothing removed. Original and Remastered would stay. To settle first: what a saved
       `presentation = enhanced` becomes; whether anything only Enhanced offers (the 1991 picture with smooth motion) should live on as an option of Original;
       and which code, tests, gate baselines, menu entries and documents go with it. Until it is decided, no new work on Enhanced alone.
-- [ ] **Under consideration: native Linux and macOS versions** (GitHub issue #9, R163). What it needs, in which order, and the risks: [Linux and macOS](porting.md).
+- [ ] **Native Linux and macOS versions** (GitHub issue #9, R163), experimental: built and tested by machine since 31 December, not released yet. [State](porting.md#progress), [guide for players](linux-macos.md). Left out for now: the manual's pages, RetroArch shaders, a real MIDI port and the shorter display delay.
       The owner decides whether to start.
 - [x] **Realistic terrain masking** (asked by the owner 21 Dec 2026, approved 24 Dec 16:56, not scored).
       A setting in which mountains really block radars, heat-seekers and pilots' eyes, for both sides. Setup explains it and asks,

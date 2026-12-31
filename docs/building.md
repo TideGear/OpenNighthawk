@@ -17,6 +17,12 @@ disassembly comments; Pillow and NumPy support the separate picture and sound co
 the program has only the interpreter. After a run-time change, `--parity-only` checks the existing generated build
 without translating or rebuilding. The options are in the [options reference](options.md).
 
+## On Linux and macOS
+
+`setup.sh` runs `tools/setup_unix.py`, which builds with the system's own compiler ([guide](linux-macos.md)). It downloads
+SDL, Munt and, on Linux, Microsoft's shader compiler, each checked against a pinned SHA-256. For a developer build, call
+CMake as `.github/workflows/linux.yml` and `macos.yml` do, with `-DF117R_GEN_DIR=` naming the translated game code.
+
 ## What setup does
 
 `setup.cmd` downloads its own Python, portable CMake, Ninja, shader compiler and Zig 0.14.1, each checked against a
@@ -39,7 +45,9 @@ their own PCs. Validation and limits: [setup validation](zig-setup-validation.md
 Package the tagged source with
 `py tools/package-source.py --ref TAG --out OUTSIDE_REPO\OpenNighthawk-setup-TAG-Windows-x64.zip`. The packager
 requires a valid format-1 `recomplauncher.json` at the ZIP root. RecompLauncher reruns its `prepare` step for each new
-release, rebuilding from the copy of the game in the install's library (`keeps_copy`). A source release contains no
+release, rebuilding from the copy of the game in the install's library (`keeps_copy`).
+For Linux and macOS, package the same tag a second time with `--out OUTSIDE_REPO\OpenNighthawk-setup-TAG-Linux-macOS-experimental.tar.gz`: a `.tar.gz` keeps
+`setup.sh` runnable, and no launcher for Windows takes it for its own. A source release contains no
 game data, no generated C and no prebuilt game program.
 
 ## The game files

@@ -1,8 +1,9 @@
 // GPU CRT post-process pixel shader for SDL_CreateGPURenderState (DXIL ps_6_0).
 // Runs in a single pass with zero CPU readback across Original, Enhanced, and Remastered modes.
 
-Texture2D u_texture : register(t0, space2);
-SamplerState u_sampler : register(s0, space2);
+#include "vulkan.hlsli"
+SAMPLED_PAIR(0) Texture2D u_texture : register(t0, space2);
+SAMPLED_PAIR(0) SamplerState u_sampler : register(s0, space2);
 
 cbuffer CrtParams : register(b0, space3)
 {

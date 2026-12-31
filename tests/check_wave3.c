@@ -4,6 +4,8 @@
  * and the clocks were checked in the running game (docs/bugs.md has the results). */
 #include "staged.h"
 
+static int bits_set(unsigned v) { int n = 0; for (; v; v &= v - 1u) n++; return n; }
+
 static program end_ = { "END.EXE", NULL, NULL, 0, 0x1000+0x05FA, NULL }, logo = { "MPS_LOGO.EXE", NULL, NULL, 0, 0x1000+0x0045, NULL };
 static uint32_t seed=1;
 static uint32_t rnd(void) { seed^=seed<<13; seed^=seed>>17; seed^=seed<<5; return seed; }
@@ -39,11 +41,11 @@ static void copies(void)
         prepare(&vgame,e);
         m.cpu.ip=0xE6BE; recomp_override_step(&m);                                  /* the extension empty */
         static const uint8_t key[4]={2,7,33,44};
-        for(int i=0;i<n;i++) for(int k=0;k<5;k++) put8((uint16_t)(0xB79E+5*i+k),k==4?1:(uint8_t)(key[k]+(i!=own&&k==part)));
+        for(int i=0;i<n;i++) for(int k=0;k<5;k++) put8((uint16_t)(0xB79E +5*i+k),k==4?1:(uint8_t)(key[k]+(i!=own&&k==part)));
         put(0x9932,(uint16_t)n);
         int listed=own>=0;
         if(extra&&n==30) {                                                          /* record 31 is the extension's */
-            for(int k=0;k<4;k++) put8((uint16_t)(OBJECT+0x0E+k),key[k]);
+            for(int k=0;k<4;k++) put8((uint16_t)(OBJECT+0x0E +k),key[k]);
             bp(4,OBJECT); m.cpu.ip=0x0F97; CHECK(recomp_override_step(&m)>0); listed=1;
         }
         put(0xE328,key[0]); bp(-0x0A,key[1]); bp(-0x0C,key[2]); bp(-0x0E,key[3]);
@@ -190,7 +192,7 @@ static void screens(void)
             }
             CHECK(reach(0x068E,0x06E3,0,0)==0x06E3&&count==18);
             if(on) CHECK(names==(0xFFFFFu&~(1u<<a)&~(1u<<b)));
-            missing[on]|=__popcnt(names&~(1u<<a)&~(1u<<b))!=18;
+            missing[on]|=bits_set(names&~(1u<<a)&~(1u<<b))!=18;
             same();
         }
         CHECK(!missing[1]&&missing[0]==(abs(a-b)==1&&a!=19&&b!=19));               /* with the last name left out nothing is lost */
@@ -217,7 +219,7 @@ static void clocks(void)
     }
     for(int over=0;over<12;over++) for(int time=2;time<=40;time+=4) BOTH("D135",logo) {
         clock_is((uint32_t)over); m.cpu.seg[S_CS]=0x1006;                           /* past midnight, the wait begun before it */
-        bp(-4,TABLE); bp(-2,SEG); bp(-0x30E,1); seg_write16(&m.cpu,SEG,TABLE+0x14+0x0E+4,(uint16_t)time);
+        bp(-4,TABLE); bp(-2,SEG); bp(-0x30E,1); seg_write16(&m.cpu,SEG,TABLE+0x14+0x0E +4,(uint16_t)time);
         bp(-0x30C,(uint16_t)(0xAF+time)); bp(-0x30A,0);
         CHECK(reach(0x026B,0x0280,0x026B,0)==(on?0x0280:0x026B)&&bpv(-0x30C)==(on?over:0xAF+time));
         same();
@@ -225,7 +227,7 @@ static void clocks(void)
     for(uint32_t now=0x1000;now<DAY;now+=0x1000) for(int time=2;time<=40;time+=19) for(int left=-1;left<=time;left+=left<1||left>=time-1?1:time-1-left) BOTH("D135",logo) {
         clock_is(now); m.cpu.seg[S_CS]=0x1006;                                      /* a tick between the two low bytes: read as 256 ticks ago */
         const uint32_t due=(uint32_t)(int32_t)(int16_t)(now-1)+1+(uint32_t)left; const uint16_t torn=(uint16_t)(now-0x100);
-        bp(-4,TABLE); bp(-2,SEG); bp(-0x30E,1); seg_write16(&m.cpu,SEG,TABLE+0x14+0x0E+4,(uint16_t)time);
+        bp(-4,TABLE); bp(-2,SEG); bp(-0x30E,1); seg_write16(&m.cpu,SEG,TABLE+0x14+0x0E +4,(uint16_t)time);
         bp(-0x30C,(uint16_t)due); bp(-0x30A,(uint16_t)(due>>16));
         m.cpu.r[R_AX]=torn; m.cpu.r[R_DX]=(uint16_t)(torn&0x8000?0xFFFF:0);
         const uint16_t at=reach(0x0270,0x026B,0x0280,0);
@@ -247,7 +249,7 @@ static void stick(void)
     for(int other=0;other<2;other++) for(int code=0;code<256;code++) for(int held=0;held<9;held++) BOTH("D136",vgame) {
         m.cpu.seg[S_CS]=0x1000+0x1132; m.cpu.seg[S_ES]=0x40; m.cpu.r[R_AX]=(uint16_t)(other<<8|code);
         put8(0x2CD8,(uint8_t)held); put8(0x2CD6,0x26); put8(0x2CD7,0xDA);
-        const uint8_t key=(code&0x7F)>=0x29&&(code&0x7F)<=0x51?get8((uint16_t)(0x2CDE+(code&0x7F)-0x29)):0;
+        const uint8_t key=(code&0x7F)>=0x29&&(code&0x7F)<=0x51?get8((uint16_t)(0x2CDE +(code&0x7F)-0x29)):0;
         CHECK(reach(0x00BD,0x0149,0,0)==0x0149);
         if(code&0x80) {
             const int let_go=(!other||on)&&key&&key==held;
@@ -361,7 +363,7 @@ static void second_read(void)
     /* A radar under repair: switched off (one in three) or not, then the handover. */
     for(int marks=0;marks<8;marks++) {
         BOTH("D185",start) {
-            put(0xD33C,5); bp(-0x1A,0xCBDE+32); bp(-0x16,2); put(0xCBE4+32,7); put8(0xCBE6+32,(uint8_t)(0x40|(marks&1)*8)); m.cpu.r[R_AX]=0;
+            put(0xD33C,5); bp(-0x1A,0xCBDE +32); bp(-0x16,2); put(0xCBE4+32,7); put8(0xCBE6+32,(uint8_t)(0x40|(marks&1)*8)); m.cpu.r[R_AX]=0;
             CHECK(reach(0x421A,0x4224,0x4224,0)==0x4224);
             CHECK(get(0xCBE4+32)==(on?7:0)&&get8(0xCBE6+32)==(0xC0|(marks&1)*8));
             same();
@@ -445,7 +447,7 @@ static void spelling_width(void)
             for(int i=0;i<T[t].length;i++) put8((uint16_t)(LINE+i),(uint8_t)T[t].text[i]);
             const int hyphen=T[t].text[T[t].length-1]=='-';
             bp(-0x10,(uint16_t)T[t].length); bp(-4,TEXT); bp(-0x0A,(uint16_t)(TEXT+T[t].length-hyphen)); bp(-0x0C,(uint16_t)last); bp(0x0C,0x9E);
-            m.cpu.r[R_AX]=(uint16_t)(0x9E+wide); m.cpu.r[R_SP]=0xDFFC;
+            m.cpu.r[R_AX]=(uint16_t)(0x9E +wide); m.cpu.r[R_SP]=0xDFFC;
             const int moved=on&&wide>0&&T[t].moves; char got[200];
             CHECK(reach((uint16_t)(0x383E + off),(uint16_t)(0x383B + off),(uint16_t)(0x3840+off),moved?0:2)==(moved?0x383B:0x3840)+off);
             for(int i=0;i<199;i++) got[i]=(char)get8((uint16_t)(LINE+i)); got[199]=0;
@@ -478,17 +480,17 @@ static void wrecks(void)
         for(int i=0;i<256;i++) { put8((uint16_t)(0x9F98+i),1); } for(int i=0;i<64;i++) put8((uint16_t)(0xB03C+i),1);
         for(int i=0;i<0x200;i++) { put8((uint16_t)(0x9D40+i),1); put8((uint16_t)(0x9B38+i),1); put8((uint16_t)(0x9934+i),1); }
         for(int l=0;l<5;l++) { put((uint16_t)(0x0506+2*l),(uint16_t)(l==4?8:1024>>2*l)); put((uint16_t)(0x04FA+2*l),l==level); }
-        const int slot=32*level+1; put((uint16_t)(0xE330+2*slot),TILE); put((uint16_t)(0x061E+2*slot),(uint16_t)n);
+        const int slot=32*level+1; put((uint16_t)(0xE330+2*slot),TILE); put((uint16_t)(0x061E +2*slot),(uint16_t)n);
         const int struck=how==NONE?-1:how==OTHER_OBJECT?2:lower;
         if(struck>=0) {
             put8((uint16_t)(TILE+7*struck+6),(uint8_t)(get8((uint16_t)(TILE+7*struck+6))|0x80));
             const uint8_t key[5]={(uint8_t)(level+(how==OTHER_LEVEL)),(uint8_t)struck,(uint8_t)(CELL+(how==OTHER_CELL?90:0)),CELL,(uint8_t)(how==ITSELF?MAIN:WRECK)};
             const int before=late?late>1?30:29:0;
-            for(int i=0;i<before;i++) for(int k=0;k<5;k++) put8((uint16_t)(0xB79E+5*i+k),0x7F);
+            for(int i=0;i<before;i++) for(int k=0;k<5;k++) put8((uint16_t)(0xB79E +5*i+k),0x7F);
             put(0x9932,(uint16_t)before);
-            enum { OBJECT=0xD000 }; for(int k=0;k<5;k++) put8((uint16_t)(OBJECT+0x0E+k),key[k]);
+            enum { OBJECT=0xD000 }; for(int k=0;k<5;k++) put8((uint16_t)(OBJECT+0x0E +k),key[k]);
             if(late>1) { bp(4,OBJECT); m.cpu.ip=0x0F97; CHECK(recomp_override_step(&m)>0); m.cpu.icount=1000; }
-            else { for(int k=0;k<5;k++) put8((uint16_t)(0xB79E+5*before+k),key[k]); put(0x9932,(uint16_t)(before+1)); }
+            else { for(int k=0;k<5;k++) put8((uint16_t)(0xB79E +5*before+k),key[k]); put(0x9932,(uint16_t)(before+1)); }
         }
         put(0x990E,2); put(COUNT,0); put(0x438E,0); put8(0x294B,1); put(0x49C2,1);                                     /* the camera sees everything */
         for(int i=0;i<8;i++) { put((uint16_t)(0x48E6+2*i),0x7FFF); put((uint16_t)(0x48F6+2*i),0x8000); put((uint16_t)(0xE000+2*i),0x100); } put(0xE56A,0xE000); put(0xE570,0xE000);

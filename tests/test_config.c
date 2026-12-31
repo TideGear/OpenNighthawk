@@ -1,6 +1,7 @@
 /* test_config.c - f117a.ini: keys become the options they name, ahead of the
  * command line's. */
 #include "config.h"
+#include "hostfiles.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -31,7 +32,7 @@ int main(void)
         "# the end\r\n";
     int n = config_merge(text, "C:\\Games\\f117\\", 3, argv, &v, err, sizeof err);
     const char *const want[] = { "f117a", "--data", "D:\\GOG\\F-117A",
-        "--mt32-control", "C:\\Games\\f117\\roms\\mt32_ctrl_1_07.rom", "--mt32-pcm", "C:\\ROMs\\mt32_pcm.rom",
+        "--mt32-control", "C:\\Games\\f117\\roms" HOST_SEP "mt32_ctrl_1_07.rom", "--mt32-pcm", "C:\\ROMs\\mt32_pcm.rom",
         "--fullscreen", "--fix", "D4", "--fix", "D5", CONFIG_CLI_MARK, "--scale", "4", NULL };
     CHECK(n == 15);
     CHECK(same(v, n, want));

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compiles every C and C++ source file for Linux (x86-64) and macOS (Apple silicon) on Windows with Zig, the compiler the
+"""Compiles every C and C++ source file, tests and tools included, for Linux (x86-64) and macOS (Apple silicon) on Windows with Zig, the compiler the
 setup downloads (docs/porting.md). It only compiles: no system libraries are linked and nothing is run.
 
   py tools/port_check.py --zig ZIG.EXE --sdl SDL3/include [--gen GENERATED_DIR] [--target linux|macos]
@@ -28,7 +28,7 @@ def main():
     a.gen = a.gen and os.path.abspath(a.gen)
     a.zig = os.path.abspath(a.zig) if os.path.exists(a.zig) else a.zig
 
-    files = [p for d in ("src", "third_party") for e in ("*.c", "*.cpp") for p in sorted((REPO / d).rglob(e))
+    files = [p for d in ("src", "third_party", "tests", "tools") for e in ("*.c", "*.cpp") for p in sorted((REPO / d).rglob(e))
              if p.name not in WINDOWS_ONLY]
     if a.gen:
         files += sorted(pathlib.Path(a.gen).glob("gen_*.c"))

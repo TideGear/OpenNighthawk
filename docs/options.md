@@ -155,3 +155,8 @@ Started from a console or with its output redirected, it prints there as before.
 The log names the sound device and the sound driver the game loaded, and adds a `[health]` line for any five seconds in
 which the sound ran dry or the game fell behind real time (with how many pictures were late), plus a summary at exit:
 attach it to a report about sound or speed.
+
+Each log begins with the version of the game, the system, the processor and memory, the options in use, the displays, and the
+graphics card and driver that draw the picture. These lines are written once, when the game starts, so they cost no speed. Your own
+folder is written as `~`; only a crash report on Linux and macOS names the program's folder in full. There the log is written from
+a terminal too, which then shows where it is.

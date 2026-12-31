@@ -46,6 +46,7 @@
 #include "ask.h"
 #include "couch.h"
 #include "hostfiles.h"
+#include "runlog.h"
 #include "remap.h"
 #include "keyref.h"
 #include "manualview.h"
@@ -61,9 +62,14 @@
 #include "tls.h"
 #include "remaster_scene.h"
 #include "gpu_compose.h"
+#include "gpu_device.h"
 #include "font8x16.h"
 #ifdef _WIN32
 #include <process.h>
+#else
+#include <fcntl.h>
+#include <spawn.h>
+extern char **environ;
 #endif
 #include "recomp_rt.h"
 #include "fixes.h"
@@ -252,7 +258,7 @@ static void shot_finish(int wait)
     if (g_shot_job.thread) { SDL_WaitThread(g_shot_job.thread, NULL); g_shot_job.thread = NULL; }
     SDL_DestroySurface(g_shot_job.sf);
     g_shot_job.sf = NULL;
-    fprintf(stderr, "[shot] %s%s\n", g_shot_job.ok ? "" : "could not write ", g_shot_job.path);
+    fprintf(stderr, "[shot] %s%s\n", g_shot_job.ok ? "" : "could not write ", runlog_path(g_shot_job.path));
     if (!g_shot_job.ok) fprintf(stderr, "[shot] %s\n", g_shot_job.err);
     if (g_shot_job.ok && g_shot_job.name[0]) { snprintf(g_shot_note_buf, sizeof g_shot_note_buf, "Saved %s", g_shot_job.name); g_shot_note = g_shot_note_buf; }
     else g_shot_note = g_shot_job.ok ? "Screenshot saved" : "Screenshot failed - see console";
@@ -1207,19 +1213,18 @@ static void gpu_crt_init(SDL_Renderer *ren)
 {
     if (!g_gpu_present || !ren || g_crt_gpu_state) return;
     SDL_GPUDevice *dev = SDL_GetGPURendererDevice(ren);
-    if (!dev || !(SDL_GetGPUShaderFormats(dev) & SDL_GPU_SHADERFORMAT_DXIL)) return;
+    if (!dev) return;
     const char *base = SDL_GetBasePath();
-    char path[1024];
-    snprintf(path, sizeof path, "%sgpu_crt.dxil", base ? base : "./");
     size_t sz = 0;
-    void *code = SDL_LoadFile(path, &sz);
-    if (!code) { fprintf(stderr, "[gpu-crt] cannot load %s: fallback to CPU filter\n", path); return; }
+    SDL_GPUShaderFormat format;
+    void *code = gpu_program_load(dev, base ? base : ".", "gpu_crt", &sz, &format);
+    if (!code) { fprintf(stderr, "[gpu-crt] cannot load gpu_crt beside the program (%s): fallback to CPU filter\n", runlog_path(SDL_GetError())); return; }
     SDL_GPUShaderCreateInfo sci;
     memset(&sci, 0, sizeof sci);
     sci.code = (const Uint8 *)code;
     sci.code_size = sz;
-    sci.entrypoint = "main";
-    sci.format = SDL_GPU_SHADERFORMAT_DXIL;
+    sci.entrypoint = gpu_program_entry(format, "main");
+    sci.format = format;
     sci.stage = SDL_GPU_SHADERSTAGE_FRAGMENT;
     sci.num_samplers = 1;
     sci.num_uniform_buffers = 1;
@@ -2797,7 +2802,7 @@ static const char *default_data_dir(void)
         ".", NULL };
     for (int i = 0; candidates[i]; i++) {
         char p[600];
-        snprintf(p, sizeof p, "%s\\F117.COM", candidates[i]);
+        snprintf(p, sizeof p, "%s" HOST_SEP "F117.COM", candidates[i]);
         FILE *f = fopen(p, "rb");
         if (f) { fclose(f); return candidates[i]; }
     }
@@ -2815,7 +2820,7 @@ static int find_mt32_roms(const char *dir, const char **ctrl, const char **pcm, 
     const char *files[256];
     int n = 0;
     const size_t dl = strlen(dir);
-    const char *sep = dl && (dir[dl - 1] == '\\' || dir[dl - 1] == '/') ? "" : "\\";
+    const char *sep = dl && (dir[dl - 1] == '\\' || dir[dl - 1] == '/') ? "" : HOST_SEP;
     for (int i = 0; i < count && n < 256; i++) {
         snprintf(paths[n], sizeof paths[n], "%s%s%s", dir, sep, names[i]);
         SDL_PathInfo info;
@@ -3069,8 +3074,27 @@ static int restart_game(char **orig_argv, const char *extra1, const char *extra2
     for(int i=0;i<m;i++)free(q[i]);free(q);
     return ok;
 #else
-    (void)orig_argv; (void)extra1; (void)extra2;
-    return 0;
+    int n = 0;
+    while (orig_argv[n]) n++;
+    char **q = (char **)calloc((size_t)n + 3, sizeof *q);
+    if (!q) return 0;
+    memcpy(q, orig_argv, (size_t)n * sizeof *q);
+    if (extra1) q[n++] = (char *)extra1;
+    if (extra2) q[n++] = (char *)extra2;
+    if (getenv("F117_SETTINGS_SCRIPT")) { set_env("F117_SETTINGS_SCRIPT", ""); set_env("F117_SETTINGS_CHILD", "1"); }
+    posix_spawn_file_actions_t fa;
+    posix_spawn_file_actions_init(&fa);
+    if (runlog_is_own()) {                          /* the output goes to our own log: the new game then opens a log of its own */
+        posix_spawn_file_actions_addopen(&fa, 1, "/dev/null", O_WRONLY, 0);
+        posix_spawn_file_actions_addopen(&fa, 2, "/dev/null", O_WRONLY, 0);
+    }
+    pid_t child = 0;
+    const int rc = posix_spawnp(&child, q[0], &fa, NULL, q, environ);
+    posix_spawn_file_actions_destroy(&fa);
+    free(q);
+    if (rc) fprintf(stderr, "restart: %s\n", strerror(rc));
+    if (getenv("F117_SETTINGS_TRACE")) fprintf(stderr, "[settings-restart] pid %ld\n", rc ? 0L : (long)child);
+    return !rc;
 #endif
 }
 
@@ -3372,9 +3396,9 @@ static void default_data_folder(char *out, size_t cap)
         if (SDL_GetPathInfo(old_dir, &info) && info.type == SDL_PATHTYPE_DIRECTORY && !SDL_GetPathInfo(new_dir, &info)) {
             if (SDL_RenamePath(old_dir, new_dir)) {
                 SDL_RemovePath(old_parent);         /* only succeeds when it is empty */
-                fprintf(stderr, "Moved the saved pilots and recorded flights from %s to %s\n", old_dir, new_dir);
+                fprintf(stderr, "Moved the saved pilots and recorded flights from %s to %s\n", runlog_path(old_dir), runlog_path(new_dir));
             } else {
-                fprintf(stderr, "Could not move %s to %s (%s); a new data folder is started there\n", old_dir, new_dir, SDL_GetError());
+                fprintf(stderr, "Could not move %s to %s (%s); a new data folder is started there\n", runlog_path(old_dir), runlog_path(new_dir), SDL_GetError());
             }
         }
         SDL_CreateDirectory(new_dir);
@@ -3419,7 +3443,7 @@ static LONG WINAPI crash_trace_filter(EXCEPTION_POINTERS *ep)
         const int have = from && from(proc, (DWORD64)(uintptr_t)frames[i], &disp, sym);
         const int haveline = have && line && line(proc, (DWORD64)(uintptr_t)frames[i], &ld, &il);
         fprintf(stderr, "[crash]   #%u %p %s%s", (unsigned)i, frames[i], have ? sym->Name : "?", haveline ? " " : "");
-        if (haveline) fprintf(stderr, "%s:%lu", il.FileName, (unsigned long)il.LineNumber);
+        if (haveline) fprintf(stderr, "%s:%lu", runlog_path(il.FileName), (unsigned long)il.LineNumber);
         fprintf(stderr, "\n");
     }
     fflush(stderr);
@@ -3464,7 +3488,8 @@ static void runtime_log_open(int argc, char **argv)
     if (freopen(path, "a", stdout)) setvbuf(stdout, NULL, _IONBF, 0);
     fprintf(stderr, "OpenNighthawk runtime log, started %04d-%02d-%02d %02d:%02d:%02d%s\ncommand line:", t.wYear, t.wMonth, t.wDay,
             t.wHour, t.wMinute, t.wSecond, g_portable ? " (portable)" : "");
-    for (int i = 0; i < argc; i++) fprintf(stderr, " %s", argv[i]);
+    char text[1200];
+    for (int i = 0; i < argc; i++) fprintf(stderr, " %s", runlog_private(text, sizeof text, argv[i], getenv("USERPROFILE")));
     fputc('\n', stderr);
 }
 #endif
@@ -3679,6 +3704,9 @@ int main(int argc, char **argv)
 #ifdef _WIN32
     runtime_log_open(argc, argv);
     SetUnhandledExceptionFilter(crash_trace_filter);    /* a crash leaves its fault and stack in the output (the runtime log) */
+#else
+    runlog_open(g_base_dir, argc, argv);
+    runlog_crash_handler();
 #endif
     g_settings_child=getenv("F117_SETTINGS_CHILD")!=NULL;
     const char *data = NULL, *save = NULL, *log_path = NULL;
@@ -3742,6 +3770,8 @@ int main(int argc, char **argv)
             argc = n;
             argv = merged;
         }
+        runlog_system(stderr, g_base_dir);
+        runlog_options(stderr, argc, argv);
     }
     /* Normal play enables all fixes, including the timing/balance options.
      * Recorded sessions keep their
@@ -3898,7 +3928,7 @@ int main(int argc, char **argv)
         }
         else if (!strcmp(a, "--adlib-effects")) g_adlib_effects = 1;
         else if (!strcmp(a, "--no-adlib-effects")) g_adlib_effects = 0;
-        else if (!strcmp(a, "--mac-sounds") && v) { mac_sounds_path=v;g_mac = macsound_load(v, AUDIO_RATE); if (!g_mac) fprintf(stderr, "--mac-sounds: no NNN.wav recordings in %s\n", v); i++; }
+        else if (!strcmp(a, "--mac-sounds") && v) { mac_sounds_path=v;g_mac = macsound_load(v, AUDIO_RATE); if (!g_mac) fprintf(stderr, "--mac-sounds: no NNN.wav recordings in %s\n", runlog_path(v)); i++; }
         else if (!strcmp(a, "--music-source") && v) { g_source[SP_MUSIC] = parse_source_option(a, v); i++; }
         else if (!strcmp(a, "--sound-source") && v) { g_source[SP_SOUND] = parse_source_option(a, v); i++; }
         else if (!strcmp(a, "--remap") && v) {
@@ -4207,11 +4237,11 @@ int main(int argc, char **argv)
                       "(MT-32 control 1.04-1.07 or 2.03-2.07, CM-32L), whatever the files are called."
                     : "Roland through Munt needs your MT-32 ROMs: set mt32-roms to the folder holding them.%s",
                     mt32_roms ? mt32_roms : "");
-                fprintf(stderr, "%s\n", msg);
+                fprintf(stderr, "%s\n", runlog_path(msg));
                 SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "F-117A", msg, NULL);
                 return 2;
             }
-            fprintf(stderr, "Roland: Munt with %s (%s, %s)\n", what, ctrl, pcm);
+            fprintf(stderr, "Roland: Munt with %s (%s, %s)\n", what, runlog_path(ctrl), runlog_path(pcm));
             mt32_control = ctrl; mt32_pcm = pcm;
         }
     }
@@ -4246,6 +4276,9 @@ int main(int argc, char **argv)
         snprintf(save_buf, sizeof save_buf, "%ssave", base);
         save = save_buf;
     }
+#ifndef _WIN32
+    SDL_CreateDirectory(save);          /* "save/../sessions" is found only while "save" exists; Windows works such a path out by its name alone */
+#endif
     snprintf(g_shots_dir, sizeof g_shots_dir, "%s/../screenshots", save);
     /* --watch latest|SESSION: replay a recorded flight (sessions/session-<time>/ beside the save folder) from
      * a scratch copy of the save it started with, so the player's own saves are never touched. */
@@ -4269,7 +4302,7 @@ int main(int argc, char **argv)
         snprintf(watch_log, sizeof watch_log, "%s/%s/input.log", sessions, name);
         FILE *lf = name[0] ? fopen(watch_log, "rb") : NULL;
         if (!lf) {
-            fprintf(stderr, "No recorded flight to watch (%s)\n", name[0] ? watch_log : sessions);
+            fprintf(stderr, "No recorded flight to watch (%s)\n", runlog_path(name[0] ? watch_log : sessions));
             SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "F-117A", "There is no recorded flight to watch yet.", NULL);
         } else {
             fclose(lf);
@@ -4325,7 +4358,9 @@ int main(int argc, char **argv)
                              (getenv("F117_HIDDEN_WINDOW") ? SDL_WINDOW_HIDDEN : 0);   /* diagnostic: a real renderer (GPU) without showing a window, for timing */
     if (gpu_present_wanted()) {                /* piece 3: SDL's own GPU renderer, shared with the GPU compositor and CRT post-process */
         win = SDL_CreateWindow("F-117A Nighthawk Stealth Fighter 2.0", win_w, win_h, win_flags);
-        ren = win ? SDL_CreateGPURenderer(NULL, win) : NULL;
+        int no_device = 0;
+        SDL_GPUDevice *own = win ? gpu_device_for_renderer(&no_device) : NULL;      /* Vulkan: our own device, with what the programs need; it lives as long as the program */
+        ren = win && !no_device ? SDL_CreateGPURenderer(own, win) : NULL;
         if (win && !ren) { fprintf(stderr, "[gpu-present] no GPU renderer (%s): the ordinary renderer is used\n", SDL_GetError()); SDL_DestroyWindow(win); win = NULL; }
         else if (ren) { g_gpu_present = 1; gpu_crt_init(ren); shader_init(ren); }
     }
@@ -4335,6 +4370,7 @@ int main(int argc, char **argv)
         return 1;
     }
     window_take_foreground(win);
+    runlog_display(stderr, win, ren);
     SDL_SetRenderVSync(ren, (getenv("F117_NO_VSYNC") || !g_vsync_opt) ? 0 : 1);   /* F117_NO_VSYNC=1 or --vsync no: with vsync the GPU renderer blocks in its draw calls for the next swapchain image, which the work-per-frame column counts */
     g_ren = ren; g_aspect_on = aspect;
     if (g_fit_scale) {
@@ -4399,14 +4435,14 @@ int main(int argc, char **argv)
             char before[FIXES_TEXT], after[FIXES_TEXT];
             fixes_enabled(before, sizeof before);
             if (!fixes_enable_list(ids)) {
-                fprintf(stderr, "%s names an unknown fix: %s\n", replay, ids);
+                fprintf(stderr, "%s names an unknown fix: %s\n", runlog_path(replay), ids);
                 SDL_Quit(); return 2;
             }
             fixes_enabled(after, sizeof after);
             /* a replay runs the fixes its log records so that it reproduces the session; --fix and --fixes only add to them */
             if (cli_fix_flags && strcmp(before, after))
                 fprintf(stderr, "replay fixes: %s records [%s], which are on whatever --fix/--fixes say; "
-                        "--replay-fixes cli runs only the command line's set\n", replay, ids);
+                        "--replay-fixes cli runs only the command line's set\n", runlog_path(replay), ids);
         }
     }
     H.audio = audio_create_backend(ips, opl_backend);
@@ -4431,7 +4467,7 @@ int main(int argc, char **argv)
         audio_set_speech_dac(g_side_audio, speech_dac);
         if (dfile && g_side_audio) g_side = sidecar_new_adlib(dfile, (size_t)dlen, side_opl, NULL);
         free(dfile);
-        if (!g_side) { fprintf(stderr, "--adlib-effects: could not start the AdLib driver from %s\n", path); audio_destroy(g_side_audio); g_side_audio = NULL; }
+        if (!g_side) { fprintf(stderr, "--adlib-effects: could not start the AdLib driver from %s\n", runlog_path(path)); audio_destroy(g_side_audio); g_side_audio = NULL; }
     }
     if (mt32_control) {
         char error[256];
@@ -4488,7 +4524,7 @@ int main(int argc, char **argv)
     }
     if (mac_files_path) {
         char note[1400] = "";
-        if (!maclook_load(mac_files_path, note, sizeof note)) fprintf(stderr, "--mac-graphics-files: %s\n", note);
+        if (!maclook_load(mac_files_path, note, sizeof note)) fprintf(stderr, "--mac-graphics-files: %s\n", runlog_path(note));
     }
     if (maclook_wanted() && !maclook_available()) { fprintf(stderr, "[mac-graphics] no Macintosh files: showing the DOS graphics\n"); if (!replay) mac_files_note(); }
     if (!g_replay && maclook_on()) observe_set(maclook_original_observer(H.mem));
@@ -6949,7 +6985,11 @@ int main(int argc, char **argv)
         if (H.roland_unheard == 1) {
             H.roland_unheard = 2;
             static const char *msg = "Roland music has no output: in f117a.ini set roland = munt and mt32-roms to "
-                                     "the folder with your MT-32 ROMs, or roland = windows (Windows MIDI)";
+                                     "the folder with your MT-32 ROMs"
+#ifdef _WIN32
+                                     ", or roland = windows (Windows MIDI)"
+#endif
+                                     ;
             fputs(msg, stderr);
             fputc(10, stderr);
             SDL_SetWindowTitle(win, "F-117A - no Roland output: set roland in f117a.ini");

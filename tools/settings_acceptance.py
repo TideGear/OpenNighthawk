@@ -160,7 +160,8 @@ def run(app, data, session, out, timeout=45):
             require(all(values.get(k)==v for k,v in DEFAULTS.items()),"reset did not persist every default")
             require(not any(k in values for k in ("fix","remap","pad-keys")),"reset left custom bindings or fixes")
             require(values.get("data")==str(data) and values.get("mt32-roms")=="kept-rom-folder","reset removed resource folders")
-            require("--fix none" not in log,"reset restart retained a conflicting fixes override")
+            restarted=[l for l in log.splitlines() if not l.startswith(("[options]","command line:"))]      # these name the first start's own options
+            require(not any("--fix none" in l for l in restarted),"reset restart retained a conflicting fixes override")
             defaults=dict(re.findall(r"\[settings-default-fix\] (\w+)=(\d)",log))
             listed=subprocess.run([str(app),"--no-config","--list-fixes"],env=env,capture_output=True,text=True,timeout=timeout).stdout
             known=set(re.findall(r"^(\w+)\s+(?:on|off)\s",listed,re.M))-{"TERRAIN"}      # a setting with a row of its own
