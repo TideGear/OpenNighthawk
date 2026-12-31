@@ -87,8 +87,16 @@ int main(void)
             remaster_live_exec(r, m, 0);
             remaster_live_exec(r, m, 1);
         }
-        CHECK(remaster_live_prims(r) == 4);
-        CHECK(!remaster_live_end_hold(r)); /* never publish the camera MFD */
+        /* The live machine still collects the camera's models. A copy leaves them out since 30 Dec 2026 (R153): the display's picture is the game's own
+         * drawing, and this pass is neither staged nor published, so nothing could read them. */
+        CHECK(remaster_live_prims(r) == (mode ? 0u : 4u));
+        /* A copy may end here since R167 (30 Dec 2026): the view was staged when the display's pass began. What it hands over is the view, never the display. */
+        CHECK(remaster_live_end_hold(r) == (mode == 2));
+        if (mode == 2) {
+            remaster_live_commit(r);
+            CHECK(remaster_live_done_prims(r) == 2);
+            CHECK(!remaster_live_end_hold(r)); /* handed over once */
+        }
         put(stack, 0x102, 0x1000, 2);
         remaster_live_exec(r, m, 2); /* finish the MFD */
         remaster_live_commit(r);

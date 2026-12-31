@@ -7,11 +7,11 @@
 **The owner's goal of 30 Dec, 16:37** (text, answers, state: `D:/F117A-Scratch-Files/tmp/r144/README-goal.md`), in this order: 1 picture fixes into master; 2 smooth instruments; 3 rounding audit; 4 game bugs; 5 answers; 6 deeper Macintosh audit; then the usual tests, solid 4K 60 with room to spare (the screen may be used; say so first), hitches fixed without loss, and **one release** (authorized for this goal, 17:45).
 Standing rule: for every bug, search for the same or a similar mistake elsewhere; note it in its row.
 **Stopped here on the owner's word, 30 Dec 21:30.** 2 to 5 are done in the code and written up (R152 to R169, D200 to D204, all on by default; [motion ledger](docs/motion-ledger.md); [Linux and macOS](docs/porting.md)), on branch `fine-camera`, **not in master**; `build/` holds that branch's program. Next, in this order:
-1. **The gate failed** (`r152gate`, 30 Dec 20:13) on one test, `presentation_remaster_live`, `tests/test_remaster_live.c` line 90; everything else in it passed. Cause (read, not yet tried): the copy skips the right display's models since `cd7b6096` (`remaster_live.c`, `r->camera_mfd && r->replay_copy`); the test still expects them. Make sure nothing reads them, correct the test, run a **full gate again**.
-2. Put right two comments and their table texts in `matched.c`: view 42h (`M`) is **left**, 43h (`<`) **right** (`2F9D`).
-3. After GATE-PASS: before/after pictures for the owner, hidden 4K cost, merge, push, CI, ONTests; visible 4K 60; release.
+1. **The gate failed** (`r152gate`, 30 Dec 20:13) on one test, `presentation_remaster_live`; everything else in it passed. The test still expected two things changed on purpose: the copy leaves out the right display's models (nothing reads them), and may end during its pass (R167). Corrected 30 Dec 21:55. **Full gate again:** `private/step6/r153gate.txt`.
+2. After GATE-PASS: before/after pictures for the owner, hidden 4K cost, merge, push, CI, ONTests; visible 4K 60; release.
+3. **R170, approved 30 Dec 21:37:** the last four things glide too ([ledger](docs/motion-ledger.md)), Remastered only.
 4. Point 6: what is left stands in `tmp/r144/audit/README.txt` (eight rows to read again, the 3-D engine with numbers).
-**Ask the owner:** the four things that could still glide ([ledger](docs/motion-ledger.md#not-decided)); D205, D206, D207; Macintosh options; start Linux? Enhanced may be retired (roadmap): no new work on it alone. Said no: map arrow outline by default, hiding the Lockheed's gun sight.
+**Ask the owner:** D205, D206, D207 (explained 30 Dec 21:40; my advice: fix D206, leave D207, look for D205 in play); Macintosh options, **after the audit is finished**; start Linux? Enhanced may be retired (roadmap): no new work on it alone. Said no: map arrow outline by default, hiding the Lockheed's gun sight.
 
 Keep [owner issues](docs/owner-issues.md) until the owner approves closure. **Phase 2 is complete** (`docs/p2v4-failures.tsv`); a fixture-only matched byte needs a reason in `docs/reference-reviewed.tsv`.
 
@@ -27,7 +27,7 @@ Keep [owner issues](docs/owner-issues.md) until the owner approves closure. **Ph
 **[Manual search](docs/settings.md#the-manual) R137:** keep `private/manual-text/review/` and follow its README; older OCR scripts lose corrections.
 
 - Memory 48 GB incl. swap. Keep C: above 10 GB free (7 GB on 30 Dec: the page file is 30 GB until a restart). One setup build. Gate 3 CPU/4 GPU, `D:/F117A-Scratch-Files/gates/NAME/mem.txt`. Check `out.txt` for dead guards. Retry only proven exhaustion.
-Next free: D208, R170, M49. `F117_POKE=CLOCK:@OFFSET:HEX` writes into the flight's data. Scratch tools and the eight test flights: [list](docs/repeated-processes.md#scratch-tools-and-robots).
+Next free: D208, R171, M49. `F117_POKE=CLOCK:@OFFSET:HEX` writes into the flight's data. Scratch tools and the eight test flights: [list](docs/repeated-processes.md#scratch-tools-and-robots).
 A log without a fix list means none. Before/after in replays: `--fix none` replays with the log's own fixes, `--replay-fixes cli` with all. Left alone: questions 7, 12, D171, D179, weapon ratings, Mainstay range. Fix plan: `docs/fix-plan.md`.
 Each fix group: regenerate, build, staged checks, gate, docs, push, CI, ONTests. Traps: one hook per address; a fix inside a matched routine needs `fix_inside` (`tests/test_fix_guards.py`);
 a staged test starts at the routine's entry; Remastered repeats some game rules itself (`rerun.c`, `hud_state.c`), so check a drawing fix there too; a flight that changes is never "just drift"

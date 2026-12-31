@@ -74471,7 +74471,7 @@ static int vgame_key_view_41(machine_t *m)
 #undef XB
 
 /* VGAME CBF9: one key's arm of the flight key dispatcher (keys_dispatch, entered at
- * C8CA, which has built its frame): < (333Ch), which the research notes read as the view to the left.
+ * C8CA, which has built its frame): < (333Ch), the view to the right (2F9D composes view 43h at the heading plus 4000h).
  * The code itself only stores a number: the view word [C0A6] (bit 7 set selects the outside
  * views) is set to 43h, for the camera cells in the dispatcher's tail and the view compose
  * to act on. The arm then jumps to the dispatcher's common exit at C8FA, which stays the
@@ -74490,7 +74490,7 @@ static int vgame_key_view_43(machine_t *m)
 #undef XB
 
 /* VGAME CC02: one key's arm of the flight key dispatcher (keys_dispatch, entered at
- * C8CA, which has built its frame): M (324Dh), which the research notes read as the view to the right.
+ * C8CA, which has built its frame): M (324Dh), the view to the left (2F9D, 30D0: the heading less 4000h).
  * The code itself only stores a number: the view word [C0A6] (bit 7 set selects the outside
  * views) is set to 42h, for the camera cells in the dispatcher's tail and the view compose
  * to act on. The arm then jumps to the dispatcher's common exit at C8FA, which stays the
@@ -122749,8 +122749,8 @@ static const recomp_override MATCHED[] = {
     { "matched", "VGAME.EXE", VGAME_47304, 0x0000, 0xCC19, vgame_key_camera_angle_right, "key dispatcher arm: , (332Ch), the camera view angle 4000h (right) for the shared tail CC25", 1 },
     { "matched", "VGAME.EXE", VGAME_47304, 0x0000, 0xCC12, vgame_key_camera_angle_forward, "key dispatcher arm: / (352Fh), the camera view angle 0000h (forward) for the shared tail CC25", 1 },
     { "matched", "VGAME.EXE", VGAME_47304, 0x0000, 0xCC0B, vgame_key_camera_angle_left, "key dispatcher arm: m (326Dh), the camera view angle C000h (left) for the shared tail CC25", 1 },
-    { "matched", "VGAME.EXE", VGAME_47304, 0x0000, 0xCC02, vgame_key_view_42, "key dispatcher arm: M: the view to the right, the view word [C0A6] = 42h", 1 },
-    { "matched", "VGAME.EXE", VGAME_47304, 0x0000, 0xCBF9, vgame_key_view_43, "key dispatcher arm: <: the view to the left, the view word [C0A6] = 43h", 1 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x0000, 0xCC02, vgame_key_view_42, "key dispatcher arm: M: the view to the left, the view word [C0A6] = 42h", 1 },
+    { "matched", "VGAME.EXE", VGAME_47304, 0x0000, 0xCBF9, vgame_key_view_43, "key dispatcher arm: <: the view to the right, the view word [C0A6] = 43h", 1 },
     { "matched", "VGAME.EXE", VGAME_47304, 0x0000, 0xCBF0, vgame_key_view_41, "key dispatcher arm: >: the view to the rear, the view word [C0A6] = 41h", 1 },
     { "matched", "VGAME.EXE", VGAME_47304, 0x0000, 0xCBE7, vgame_key_view_44, "key dispatcher arm: ?: the view ahead, the view word [C0A6] = 44h", 1 },
     { "matched", "VGAME.EXE", VGAME_47304, 0x0000, 0xCBDE, vgame_key_view_front, "key dispatcher arm: F1: the forward view, the view word [C0A6] = 00h", 1 },

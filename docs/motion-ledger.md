@@ -29,7 +29,6 @@ MIPS, 30 December 2026. Macintosh graphics use the same places.
 | Blast | glides, 0.13; its picture is blended | the same | 58 places |
 | Wreck's black dot | glides, 0.2, at the step 0.4 | the same | 178 places, staged (no recording has a far one) |
 | **Gun tracers** | follow the view (0.12); **their own flight steps** | the same | 251 places: at the step 2 in the middle, 13 at the 95% mark |
-| Landing cue posts | glide with the scenery | not drawn | read in the code (`D6DD`) |
 | Blinking lights, burning wrecks' flicker | step | step | the game's design; owner, 17 December: "the blinking lights stay stepped" |
 | A new model for a damaged or opened thing | steps | steps | the game's design |
 
@@ -45,6 +44,7 @@ MIPS, 30 December 2026. Macintosh graphics use the same places.
 | ILS needles | glide | `hud_motion.py`: 11 pixels a step before |
 | Numbers and texts, outside views' text line | step | the game's design |
 | Size of the detection ring, lock hexagon and beacon pulse | **steps** (their places glide) | read in the code |
+| Posts beside the display, and the landing light on them | fixed places; the light changes with the game | read in the code (`D6DD`; until 30 December 21:40 this page said wrongly that they glide with the scenery) |
 | Lock and missile cues that blink | step | the game's design |
 
 ## The displays and the panel
@@ -59,18 +59,20 @@ MIPS, 30 December 2026. Macintosh graphics use the same places.
 | Right display: texts, range, bearing | step | the game's design |
 | Attitude ball | glides | `hud_motion.py` |
 | Radar and heat bars (EGR, EAR, EMV), fuel, thrust, counters | step | the game's design |
-| Warning lamps, the seeker's cross and bracket | on or off, fixed places | read in the code (`B27E`, `B33A`) |
+| Warning lamps | on or off, fixed places | read in the code |
+| The seeker's cross and square bracket | fixed places; while the seeker searches, their **size steps** through six and seven sizes | read in the code (`B27E`, `B33A`; this page first said they only go on and off) |
 
 ## Changes of view
 
 A change of view, of TAC and MAP, or of the target shows no half-drawn and no blank picture: 46 key presses, 1,130 pictures each, in six
 ways of drawing (R166, R167).
 
-## Not decided
+## To be built: the last four
 
-These step although they could glide. They are the owner's choice:
+These step although they could glide. The owner wants all four to glide (30 December 2026, 21:37; R170):
 
 1. gun tracers' own flight;
-2. the size of the detection ring, lock hexagon and beacon pulse;
+2. the size of the detection ring, lock hexagon and beacon pulse, and of the seeker's cross and square bracket on the panel (the same kind of mark, found while
+   re-reading this list);
 3. smoke and fire in the right display's picture;
 4. the moving map (it would scroll under a fixed arrow, or the arrow keeps moving as now).
