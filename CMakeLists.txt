@@ -506,16 +506,18 @@ if(F117R_BUILD_TESTS)
   target_link_libraries(test_mouse PRIVATE f117present f117recomp_none)
   add_test(NAME software_mouse_cursor COMMAND test_mouse)
 
+  # The machine and the runtime call each other; a linker that reads each library once has to go over them again.
+  set(f117r_machine_alone "$<LINK_GROUP:RESCAN,f117recomp_none,f117machine,f117cpu>")
   add_executable(test_video_ports tests/test_video_ports.c)
-  target_link_libraries(test_video_ports PRIVATE f117recomp_none)
+  target_link_libraries(test_video_ports PRIVATE ${f117r_machine_alone})
   add_test(NAME vga_dac_ports COMMAND test_video_ports)
 
   add_executable(test_scanout tests/test_scanout.c)
-  target_link_libraries(test_scanout PRIVATE f117present f117recomp_none)
+  target_link_libraries(test_scanout PRIVATE f117present ${f117r_machine_alone})
   add_test(NAME vga_scanout COMMAND test_scanout)
 
   add_executable(test_pit_timing tests/test_pit_timing.c)
-  target_link_libraries(test_pit_timing PRIVATE f117recomp_none)
+  target_link_libraries(test_pit_timing PRIVATE ${f117r_machine_alone})
   add_test(NAME pit_control_irq_deadline COMMAND test_pit_timing)
 
   # The Stage 1 replay against an observer log's page dumps (a log is needed:

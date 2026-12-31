@@ -4246,6 +4246,9 @@ int main(int argc, char **argv)
         snprintf(save_buf, sizeof save_buf, "%ssave", base);
         save = save_buf;
     }
+#ifndef _WIN32
+    SDL_CreateDirectory(save);          /* "save/../sessions" is found only while "save" exists; Windows works such a path out by its name alone */
+#endif
     snprintf(g_shots_dir, sizeof g_shots_dir, "%s/../screenshots", save);
     /* --watch latest|SESSION: replay a recorded flight (sessions/session-<time>/ beside the save folder) from
      * a scratch copy of the save it started with, so the player's own saves are never touched. */
