@@ -61,14 +61,6 @@ static int main_loop(void *u)
                 for (int y = 0; y < MACLOOK_H; y++) memcpy(t->px + (size_t)y * MACLOOK_W, p + (size_t)y * (size_t)row, MACLOOK_W);
                 mac_flight_colours(g.flight, t->rgb);
                 t->flash = mac_flight_flash(g.flight); t->dark = mac_flight_dark(g.flight);
-                const mac_stripes *e = mac_flight_stripes(g.flight);
-                t->sky.valid = e->drawn; t->sky.ox = t->sky.oy = 0; t->sky.xmax = e->w - 1; t->sky.ymax = e->h - 1;
-                t->sky.fine.n = BAND_QUADS;
-                for (int k = 0; e->drawn && k < BAND_QUADS; k++) {
-                    band_fquad *f = &t->sky.fine.q[k];
-                    f->valid = 1; f->colour = (uint8_t)e->q[k].colour;
-                    for (int j = 0; j < 4; j++) { f->x[j] = e->q[k].x[j]; f->y[j] = e->q[k].y[j]; }
-                }
             } else fprintf(stderr, "[mac-graphics] the Macintosh program stopped (%s); showing the DOS graphics\n", mac_flight_error(g.flight));
         }
         SDL_LockMutex(g.lock);
@@ -245,20 +237,12 @@ static maclook_wash wash_now(const maclook_shot *s, uint64_t clock, uint64_t ips
     return w;
 }
 
-void maclook_fill(const maclook_shot *s, const uint8_t *dac6, const uint8_t *ds, uint64_t clock, uint64_t ips, int smooth, uint32_t *out)
+void maclook_fill(const maclook_shot *s, const uint8_t *dac6, const uint8_t *ds, uint64_t clock, uint64_t ips, uint32_t *out)
 {
-    static sky_smooth sky;
     uint32_t c[256];
     maclook_colours(s, dac6, ds, c);
     const maclook_wash wash = wash_now(s, clock, ips);
     for (int k = 0; k < 256; k++) c[k] = washed(c[k], wash);
-    if (smooth && sky_smooth_make(&sky, &s->sky, c, 1, 1)) {
-        for (int y = 0; y < MACLOOK_H; y++) sky_smooth_row(&sky, y, s->px + (size_t)y * MACLOOK_W, NULL, c, out + (size_t)y * MACLOOK_W, MACLOOK_W);
-        for (int k = 0; k < 2 && !s->view; k++)
-            for (int y = MAC_DISPLAYS[k].y0; y <= MAC_DISPLAYS[k].y1; y++)
-                for (int x = MAC_DISPLAYS[k].x0; x <= MAC_DISPLAYS[k].x1; x++) out[y * MACLOOK_W + x] = c[s->px[y * MACLOOK_W + x]];
-        return;
-    }
     for (size_t k = 0; k < (size_t)MACLOOK_W * MACLOOK_H; k++) out[k] = c[s->px[k]];
 }
 
@@ -317,7 +301,7 @@ void maclook_lay(const uint32_t *over, maclook_wash wash, uint32_t *px, int w, i
     free(sx);
 }
 
-int maclook_ask_plan(const drawlive *r, const drawlive_plan *p, unsigned how, uint64_t ips)
+int maclook_ask_plan(const drawlive *r, const drawlive_plan *p, uint64_t ips)
 {
     if (p->kind == PLAN_NONE || !ips) return -1;
     const drawlive_step *a = p->sa >= 0 ? &r->step[p->sa] : NULL, *b = p->sb >= 0 ? &r->step[p->sb] : NULL;
@@ -338,7 +322,7 @@ int maclook_ask_plan(const drawlive *r, const drawlive_plan *p, unsigned how, ui
     if (stage < 0) stage = getenv("F117_STAGE_PUFFS") || getenv("F117_STAGE_BLAST");            /* the same as in a copy of the game's own state */
     if (stage) { static machine_t m; m = from->snap.m; m.mem = s->ds; m.cpu.seg[S_DS] = 0; rerun_stage_effects(&m); }
     const int part = (int)(t * 256);
-    maclook_ask(n, how, (uint32_t)(clock * 60 / ips), (unsigned)(part > 255 ? 255 : part), clock);
+    maclook_ask(n, 0, (uint32_t)(clock * 60 / ips), (unsigned)(part > 255 ? 255 : part), clock);
     return n;
 }
 

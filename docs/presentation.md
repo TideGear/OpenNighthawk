@@ -39,8 +39,8 @@ measurements so far and the guards are in [gpu-compositor.md](gpu-compositor.md)
   ([decisions](#decisions-that-constrain-the-work); status in [gpu-compositor.md](gpu-compositor.md) and [../handoff.md](../handoff.md)).
 - **4K.** `--present-scale 9` gives a 2880 x 1800 picture that, shown 4:3, fills 2,160 lines (the menu shows `9x, 2160p`; the wide view adds the sides, 3840 x 1800 in all; the 3-D scene is drawn at 3840 x 2160). Picture detail `auto` picks it on a 2160-line display;
   the preset file `f117a.4k.ini` was removed on 6 November 2026 (setup and the menu cover fullscreen, the presentation and the scale).
-- **One setting.** The app's `--presentation original|enhanced|remastered` (`presentation =` in `f117a.ini`) chooses for you (`remastered` is the row above):
-  `original` is `--present scan` (the default); `enhanced` is `--present rerun` with `--present-scale` taken from the
+- **One setting.** The app's `--presentation original|remastered` (`presentation =` in `f117a.ini`) chooses for you (`remastered` is the row above):
+  `original` is `--present scan` (the default); `remastered` takes `--present-scale` from the
   display's height (height / 240, 1 to 16: 2,160 lines give 9, 1,440 give 6, 1,080 give 4). A later `--present...`
   option refines either.
 
@@ -100,10 +100,9 @@ a copy, and is checked for exactly that ([below](#the-rerun-mode-in-between-pict
   Remastered's (next item).
 - **Do not extend the draw distance (owner, 15 October 2026)** in the original renderer; a longer draw distance is
   Remastered's.
-- **Three presentation settings (owner, 24 October 2026).** *Original* is the validated default picture (320x200 at
-  the original rate, nearest-neighbour 4:3); *Enhanced* is the finer 4:3 redraw with in-between pictures at 60+ fps
-  (the modes on this page), which keeps the original's jitter and whole-object sort; both are built
-  (`--presentation`, [above](#in-short)). *Remastered*, built and experimental, is a new renderer: widescreen with a widened
+- **Two presentation settings (owner, 24 October 2026; Enhanced retired by the owner on 31 December).** *Original* is the validated default picture (320x200 at
+  the original rate, nearest-neighbour 4:3). *Enhanced* was the finer 4:3 redraw with in-between pictures
+  (the modes on this page, still reached with `--present rerun`), which keeps the original's jitter and whole-object sort. *Remastered*, built and experimental, is a new renderer: widescreen with a widened
   field of view, a longer draw distance, depth-correct drawing instead of the original's whole-object sort, and no
   road or coastline jitter. Presentation never feeds the simulation. Details and the other re-release features:
   [roadmap.md](roadmap.md), "Re-release features".
@@ -133,7 +132,7 @@ without its dashes (`present = rerun`).
 
 | Setting | Effect |
 |---|---|
-| `--presentation original\|enhanced\|remastered` | app only: `scan`, `rerun` at the display height's scale, or the Remastered renderer ([in short](#in-short)) |
+| `--presentation original\|remastered` | app only: `scan`, or the Remastered renderer at the display height's scale ([in short](#in-short)) |
 | `--present scan` | the scanned-out picture, the original at every scale (default) |
 | `--present replay` | the replayed display, one logic frame at a time ([live path](#the-live-path-feed-replay-pacing-and-picture-age)) |
 | `--present interp` | in-between pictures by moving paired primitives ([Stage 3](#stage-3-interpolation-between-logic-frames)), drawn on a worker thread in the app |
@@ -471,7 +470,7 @@ visible coastline motion. Evidence: `D:/f117-gate/present-v2/world-lines`.
 
 ## The state-driven HUD
 
-**This section is about `--present replay` and `--present interp`.** Enhanced and Remastered make their pictures between the steps by running the game's own drawing code on a copy, so
+**This section is about `--present replay` and `--present interp`.** `--present rerun` and Remastered make their pictures between the steps by running the game's own drawing code on a copy, so
 there only what the copy's state moves can glide (`nudge` in `src/present/rerun.c`): the heading and altitude scales, the pitch ladder, the map arrow and the attitude ball. In Remastered the rest
 glides too since 30 December 2026 (R155 in [owner-issues.md](owner-issues.md); `F117_GLIDE_INSTRUMENTS=0` turns it off): the copy works out the exact place of each symbol and the HUD's overlay draws it
 there. What glides and what does not, view by view: [motion-ledger.md](motion-ledger.md). Measure with `tools/hud_motion.py` and `tools/scene_motion.py`.
@@ -608,24 +607,6 @@ bus or guest memory change under both timing profiles. 10 band-live checks pass.
 horizon-height second differences fall from RMS about 3.3 to 0.4 fine pixels; strike, all band edges 3.67 to 1.26
 (these include logic-step changes and camera acceleration). Evidence: `D:/f117-gate/present-v2/band-finish`.
 
-## The smooth sky in Enhanced
-
-The game paints the sky and the ground as sixteen flat stripes each. Water is ground recoloured: OR 80h makes 70h-7Fh into
-F0h-FFh (deep), AND EFh makes it 60h-6Fh (shallow), both make E0h-EFh. Remastered shades all of them: the edge between two
-stripes takes the mean of their colours and the colour runs evenly across each (`band_palette.h` for the water). Enhanced does the
-same since R145, after its picture is finished and still made of colour numbers (`sky_smooth.c`):
-
-- The stripes' edges are parallel, so one table over the distance from the horizon gives every colour. It is built for each
-  picture from the stripes that picture was drawn with (`sky_bands`, kept with every step and in-between picture).
-- A sky or ground pixel is one the stripes themselves left, by its origin tag; Enhanced therefore keeps the tag plane, as
-  Remastered does. A water pixel has the very number the stripe at its place would have as water.
-- The Macintosh picture has no tags: its sky and ground are found by number too, without the cockpit's two displays. The stripes'
-  corners are read from the Macintosh program as it paints them (`mac_flight_stripes`).
-- Original keeps the stripes. So do the cockpit's camera pictures and the detail levels below 3, in Remastered too.
-
-At 4K a picture that is all sky costs 4.5 ms on one thread, against 2.1 ms before, and one without sky 1.1 ms; four threads share
-it. `F117_SKY_SMOOTH=0` shows the stripes again, for comparing.
-
 ## Stage 3: interpolation between logic frames
 
 This is the `--present interp` mode, and the fallback when a `rerun` copy fails. `tools/interp_frame.py LOG`
@@ -733,7 +714,7 @@ unmodified drawing code.
 - The time of day (R113, 20 December 2026): in flight the game steps one band of its working palette (DS:104A) one unit
   toward the day or night table (164A, or 1C4A with [368A]) and sends it to the screen, on a fixed clock (VGAME 4E5F,
   seconds DS:9912: band 10h-4Fh at 64 modulo 128, 60h-9Fh at 16, A0h-CFh at 32, D0h-FFh at 48 modulo 64; none while
-  [43DC] is set), changing about a quarter of the picture at once. Enhanced and Remastered lead each step: between two
+  [43DC] is set), changing about a quarter of the picture at once. `--present rerun` and Remastered lead each step: between two
   steps of a band its colours move from the screen's to what the next step will give, arriving as the game steps, so
   nothing jumps and every colour lies between two the game shows. Entries the screen does not show as the working
   palette has them (flashes, 0Dh, 98h-9Fh while the cockpit cuts them, mission start, menus) stay as drawn, and every
@@ -1085,7 +1066,7 @@ pins it off) shows the flight in the colours of the Macintosh version, in all th
 
 ## Extended cockpit: the side views in a wide window
 
-Remastered only (Original and Enhanced are 4:3). `--extended-cockpit yes|no` (`extended-cockpit` in the menu and `f117a.ini`;
+Remastered only (Original is 4:3). `--extended-cockpit yes|no` (`extended-cockpit` in the menu and `f117a.ini`;
 default yes; applied at once). The views to the left, right and rear are drawn over `256LEFT.PIC`, `256RIGHT.PIC` and
 `256REAR.PIC`, 320 columns each, so in a wide window the cockpit ended at the 4:3 picture's sides. The owner drew the columns
 beyond: 194 on one side of the left and right views, 126 on each side of the rear one.

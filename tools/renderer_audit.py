@@ -82,7 +82,8 @@ def run(exe, ini, flight, mode, clock, out, scale, full_replay=False, skip_compo
     if mode == "original":
         args += ["--presentation", "original"]
     elif mode == "enhanced" and comparison == "enhanced":
-        args += ["--presentation", "enhanced"]
+        args += ["--present", "rerun"]           # the game's own fine picture, what the Enhanced look showed until it was retired (R175)
+        env["F117_PRESENT_DIAG"] = "1"
     else:
         args += ["--presentation", "remastered", "--draw-distance", distance, "--dot-distance", "original",
                  "--model-detail", "original", "--far-light-size", "original", "--remaster-view", view]

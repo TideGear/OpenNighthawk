@@ -39,9 +39,8 @@ about an unknown program, or something goes wrong, see the [setup guide](docs/se
 - **The right speed on any PC.** The original ran faster on faster machines.
 - **Terrain masking.** Mountains and hills hide you from radar, and your targets from you. The original let everyone
   see through them. Setup asks which you want. [How it works](docs/terrain-masking.md).
-- **Three looks:** *Original* (the exact 1991 picture), *Enhanced* (the same picture, sharper and smoother) and
-  *Remastered* (the world redrawn in widescreen, with scenery far into the distance). CRT effects and RetroArch
-  shaders work on all three. [Compare them](docs/pictures.md). Fly with the Macintosh version's darker nights (the
+- **Two looks:** *Original* (the exact 1991 picture) and *Remastered* (the world redrawn in widescreen, with smooth
+  motion and scenery far into the distance). CRT effects and RetroArch shaders work on both. [Compare them](docs/pictures.md). Fly with the Macintosh version's darker nights (the
   default), or with its whole cockpit from your own Mac copy ([Mac graphics](docs/mac-graphics.md)).
 - **Sound:** AdLib and PC speaker; Roland MT-32 music with [your own ROMs](docs/mt32-roms.md); the Macintosh
   version's recorded sounds from your own Mac copy.
@@ -67,8 +66,8 @@ settings file and portable mode are in the [options reference](docs/options.md).
 
 ## Known limits
 
-- *Enhanced* and *Remastered* are experimental: you may see objects appear at the edge of the view, or drawn in the
-  wrong order. They never change the game itself.
+- *Remastered* is experimental: you may see objects appear at the edge of the view, or drawn in the wrong order. It
+  never changes the game itself.
 - *Remastered* needs a Direct3D 12 graphics card to be fast. On the author's PC (Ryzen 9 7950X, RTX 3060) it holds 60 pictures a second
   at 4K. More than 60 is possible but experimental.
 - Windows only.

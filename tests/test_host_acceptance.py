@@ -170,7 +170,7 @@ class ImageVerdicts(unittest.TestCase):
 class InputVerdicts(unittest.TestCase):
     def test_restart_requires_a_fresh_process_and_completed_setup(self):
         log="\n".join(["[settings-restart] pid 1234",
-            "[settings-start] child=1 sound=3 presentation=enhanced ips=60000000",
+            "[settings-start] child=1 sound=3 presentation=remastered ips=60000000",
             "[settings-autoanswer] child=1 N 3",
             "[settings-module] child=1 MPS_LOGO.EXE clock=2001240",
             "[settings-exit] child=1 rc=0"])

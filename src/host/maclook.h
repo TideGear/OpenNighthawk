@@ -17,7 +17,6 @@ typedef struct maclook_shot {
     int flash;                              /* the jet has just been hit (mac_flight_flash) */
     int dark;                               /* of 100, how dark the screen is: the pilot blacks out at 8 G (mac_flight_dark) */
     int own_world;                          /* the world is in the picture; else its pixels are MAC_CLEAR */
-    sky_bands sky;                          /* the sky's and the ground's stripes in it */
     int cockpit;                            /* the view has the cockpit: [368C] */
     unsigned view;                          /* the view word [C0A6] */
     uint64_t clock;                         /* the caller's: what the picture was asked for at */
@@ -51,9 +50,8 @@ void maclook_colours(const maclook_shot *s, const uint8_t *dac6, const uint8_t *
 typedef struct maclook_wash { int red, dark; } maclook_wash;
 
 /* The whole picture in those colours, with the wash. A hit turns the Macintosh's screen red; here the red is mixed half and half with the
- * picture for half a second, once a hit, and never flickers. clock and ips: the machine's. smooth: the sky, the ground and the sea
- * without their stripes (sky_smooth.h), for Enhanced. */
-void maclook_fill(const maclook_shot *s, const uint8_t *dac6, const uint8_t *ds, uint64_t clock, uint64_t ips, int smooth, uint32_t *out);
+ * picture for half a second, once a hit, and never flickers. clock and ips: the machine's. */
+void maclook_fill(const maclook_shot *s, const uint8_t *dac6, const uint8_t *ds, uint64_t clock, uint64_t ips, uint32_t *out);
 
 /* For Remastered, whose own world is under it: the picture with 0 where the world shows through (drawn without MAC_OWN_WORLD).
  * Returns the wash, for the world under it: red mixes it half and half with MAC_FLASH_RGB. maclook_lay does both
@@ -63,9 +61,9 @@ void maclook_lay(const uint32_t *over, maclook_wash wash, uint32_t *px, int w, i
 /* The program's smoke and blasts for our own world, or NULL while its files are not loaded. */
 const rerun_pictures *maclook_effects(void);
 
-/* Enhanced and Remastered: asks for the picture of a plan (drawlive_plan_interp), from the snapshots of its steps. The ticket, or -1
+/* Remastered: asks for the picture of a plan (drawlive_plan_interp), without the world, from the snapshots of its steps. The ticket, or -1
  * when it has no snapshot or no job is free. */
-int maclook_ask_plan(const drawlive *r, const drawlive_plan *p, unsigned how, uint64_t ips);
+int maclook_ask_plan(const drawlive *r, const drawlive_plan *p, uint64_t ips);
 
 /* Original: one picture a game step, asked for as the game starts to draw it and shown when the game shows its own. The
  * observer to install while this is wanted (it only reads), and the picture for the screen as it is now: NULL while the

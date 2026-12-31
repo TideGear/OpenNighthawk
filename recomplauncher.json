@@ -106,10 +106,9 @@
     {
       "id": "picture",
       "label": "Presentation",
-      "help": "Original keeps the DOS picture. Enhanced and Remastered add display-rate frames between simulation steps.",
+      "help": "Original is the DOS picture. Remastered rebuilds the 3D view at your screen's resolution, with smooth motion.",
       "choices": [
         { "label": "Original", "set": { "presentation": "original" } },
-        { "label": "Enhanced", "set": { "presentation": "enhanced" } },
         { "label": "Remastered", "set": { "presentation": "remastered" } }
       ],
       "defaults": {

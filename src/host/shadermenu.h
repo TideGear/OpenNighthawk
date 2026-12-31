@@ -27,7 +27,7 @@ typedef struct shadermenu {
     int cursor, top;
     char preset[SM_PATH];               /* the preset in use ("" = none) */
     char status[160];                   /* what the host last learned: "12 passes" or why it would not load */
-    int use_all;                        /* 1: every picture (Original, Enhanced, Remastered); 0: the Original picture only */
+    int use_all;                        /* 1: every picture (Original, Remastered); 0: the Original picture only */
     int lines;                          /* a taller picture is box-filtered down to this many lines first; 0 = the full picture */
     int nparams, pcap;
     sm_param *p;

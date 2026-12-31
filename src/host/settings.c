@@ -8,7 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-static const char *const C_PRESENTATION[] = { "original", "enhanced", "remastered", NULL };
+static const char *const C_PRESENTATION[] = { "original", "remastered", NULL };
 static const char *const C_FIXES[] = { "original", "recommended", "custom", NULL };
 /* R115 (owner, 18 Dec 2026): the PC of the era sets the pace while no fix holds it (D1REAL off): a clock of this machine tuned to 86Box's
  * processor on the parked jet (docs/speed-sweep.md, "Era PC clocks"); Modern leaves the Advanced machine clock in charge. */
@@ -196,7 +196,7 @@ static int changed(const settings_state *s,int i)
 const char *settings_description(const char *key)
 {
     static const struct { const char *key, *text; } help[] = {
-        { "presentation", "Original preserves the DOS picture. Enhanced adds finer drawing. Remastered rebuilds the 3D view." },
+        { "presentation", "Original is the DOS picture. Remastered rebuilds the 3D view at your screen's resolution, with smooth motion." },
         { "fixes", "Original disables repairs. Recommended enables them. Custom uses your choices in Choose fixes." },
         { "terrain-masking", "Realistic: mountains and hills block the view, for both sides. Hide behind them from radars, pilots and missiles; you cannot lock or photograph through them either. Original: everyone sees through them, as in 1991." },
         { "scale", "Sets the starting window size. Picture detail controls how finely the world is drawn." },
@@ -490,6 +490,7 @@ void settings_load(settings_state *s, const char *ini_text)
             for (char *p = v; *p; p++) if (*p >= 'A' && *p <= 'Z') *p = (char)(*p - 'A' + 'a');
             if (DEFS[i].choices == C_YESNO && (!strcmp(v, "true") || !strcmp(v, "on") || !strcmp(v, "1"))) snprintf(v, sizeof v, "yes");
             if (DEFS[i].choices == C_YESNO && (!strcmp(v, "false") || !strcmp(v, "off") || !strcmp(v, "0"))) snprintf(v, sizeof v, "no");
+            if (DEFS[i].choices == C_PRESENTATION && !strcmp(v, "enhanced")) snprintf(v, sizeof v, "remastered");      /* retired on 31 Dec 2026 (R175) */
             at = index_of(&DEFS[i], v);
         }
         s->value[i] = s->saved[i] = at >= 0 ? at : DEFS[i].def;
@@ -812,7 +813,7 @@ static const char *action_help(int action)
         "Groups the DOS driver, music and effects sources, Roland output and sound emulation options.",
         "Restores defaults and key mappings; Sound becomes Ask. Game and sound folders stay. Save applies; Close cancels.",
         "Returns to the main settings list, keeping your pending selections.",
-        "Presentation (Original, Enhanced, Remastered), window size, fullscreen, picture detail and the Remastered view.",
+        "Presentation (Original, Remastered), window size, fullscreen, picture detail and the Remastered view.",
         "Joysticks, throttles, pedals and gamepads: the stick, fire buttons, throttle lever and switches.",
         "Move the stick to the right. Any axis of any connected device can be the stick's left and right.",
         "Pull the stick back toward you. Any axis of any connected device can be the stick's forward and back.",

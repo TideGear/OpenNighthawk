@@ -41,18 +41,9 @@ const char *mac_flight_error(const mac_flight *f);
 int mac_flight_flash(const mac_flight *f);
 enum { MAC_FLASH_RGB = 0xD20000 };
 
-/* The sixteen stripes of the sky and the sixteen of the ground (12:05F40) as they were painted in the picture just drawn, each from
- * the horizon outward: corners 0 and 1 on the edge nearer the horizon, 3 and 2 on the other, in the picture's pixels. drawn is 0
- * when the picture has none (no world, or a low detail level, which has one colour each). */
-typedef struct { int drawn, w, h; struct { int colour, x[4], y[4]; } q[32]; } mac_stripes;
-const mac_stripes *mac_flight_stripes(const mac_flight *f);
 /* How dark the whole screen is, 0 to 100 of 100: the pilot blacks out at 8 G. The colours do not have it (the program turns the screen's
  * own brightness down). */
 int mac_flight_dark(const mac_flight *f);
-
-/* The glass of the cockpit's two displays in the forward view (view word 0): columns and rows, first and last. The map and the
- * cameras use the stripes' colour numbers too. */
-static const struct { short x0, y0, x1, y1; } MAC_DISPLAYS[2] = { { 248, 270, 390, 415 }, { 428, 299, 525, 399 } };
 
 /* The picture: 640 x 480 colour numbers and the 256 colours for them. */
 const uint8_t *mac_flight_picture(const mac_flight *f, int *row);

@@ -1,22 +1,23 @@
-# The three looks: Original, Enhanced and Remastered
+# The two looks: Original and Remastered
 
 Choose in setup, or later in the menu (the `` ` `` key): *Presentation* on the Display page. The choice changes only the
-picture. The game's own logic is the same under all three.
+picture. The game's own logic is the same under both.
 
-| | Original | Enhanced | Remastered |
-|---|---|---|---|
-| What it is | the picture the 1991 game drew, 320 x 200, pixel for pixel | the same picture, redrawn finer (up to 4K) | the 3-D world redrawn by this project's own renderer |
-| Movement | a new picture when the game draws one (about fifteen a second) | pictures in between, at your display's refresh rate | the same, and smoother: gear, weapon doors, smoke, explosions and dusk move in every picture |
-| Shape | 4:3 | 4:3 | fills a wide window, or 4:3 if you prefer |
-| Scenery | as far as the original draws it | as far as the original draws it | up to the whole map (*Draw distance*) |
-| The original's drawing faults | kept | kept (jittering roads and coasts, objects drawn in the wrong order) | corrected |
-| Night, dusk and dawn | the Macintosh version's darker colours; *Mac night colours* off gives the DOS game's | the same | the same |
-| *Mac graphics* (off by default, [needs your own Macintosh copy](mac-graphics.md)) | the Macintosh's complete picture, 640 x 480 | the same, smooth in motion, with the smooth sky | the Macintosh's cockpit and head-up display over our own 3-D world |
-| Status | the verified picture | experimental | experimental |
+| | Original | Remastered |
+|---|---|---|
+| What it is | the picture the 1991 game drew, 320 x 200, pixel for pixel | the 3-D world redrawn by this project's own renderer |
+| Movement | a new picture when the game draws one (about fifteen a second) | pictures in between, at your display's refresh rate: everything glides, gear, weapon doors, smoke, explosions and dusk too |
+| Shape | 4:3 | fills a wide window, or 4:3 if you prefer |
+| Scenery | as far as the original draws it | up to the whole map (*Draw distance*) |
+| The original's drawing faults | kept (jittering roads and coasts, objects drawn in the wrong order) | corrected |
+| Night, dusk and dawn | the Macintosh version's darker colours; *Mac night colours* off gives the DOS game's | the same |
+| *Mac graphics* (off by default, [needs your own Macintosh copy](mac-graphics.md)) | the Macintosh's complete picture, 640 x 480 | the Macintosh's cockpit and head-up display over our own 3-D world |
+| Status | the verified picture | experimental |
 
-The cockpit artwork, HUD text and maps keep the original's look in all three.
+The cockpit artwork, HUD text and maps keep the original's look in both. A third look, *Enhanced*, was retired on 31 December 2026; settings that
+still ask for it get Remastered.
 
-**If something looks wrong** in Enhanced or Remastered (objects appearing at the edge of the view, wrong depth), please
+**If something looks wrong** in Remastered (objects appearing at the edge of the view, wrong depth), please
 [report it](https://github.com/TideGear/OpenNighthawk/issues); Tab takes a screenshot.
 
 ## Getting the best picture
@@ -38,7 +39,7 @@ The cockpit artwork, HUD text and maps keep the original's look in all three.
 ## CRT looks
 
 *Picture filters* in the menu has a built-in CRT look (scanlines, phosphor mask, glow, curved glass) and can load RetroArch's
-shader presets (`.slangp`, for example CRT-Royale), with a slider for every value a preset offers. They work with all three looks. The
+shader presets (`.slangp`, for example CRT-Royale), with a slider for every value a preset offers. They work with both looks. The
 presets are not included: point the menu at RetroArch's shaders folder, or at libretro's *slang-shaders*.
 
 ## Finer control
@@ -48,7 +49,7 @@ the [options reference](options.md#picture). Three modes sit below the presentat
 
 - `--present replay --present-scale N` is the *sharp mode*: the original's own drawing commands redrawn N times finer, with no
   pictures in between. It is verified. Scale 9 fills a 4K screen's 2160 lines at 4:3.
-- `--present rerun` is what Enhanced uses: pictures in between, one step of the game behind, drawn by the original's own
+- `--present rerun` is what Remastered builds on: pictures in between, one step of the game behind, drawn by the original's own
   drawing code on a throwaway copy of the machine.
 - `--present interp` is an older experiment, replaced by `rerun`.
 

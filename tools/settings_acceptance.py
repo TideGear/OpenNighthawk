@@ -37,7 +37,7 @@ def ini_values(text):
 
 def check_restart(log):
     require(re.search(r"\[settings-restart\] pid [1-9]\d*",log), "a fresh process was not started")
-    require("[settings-start] child=1 sound=3 presentation=enhanced" in log,
+    require("[settings-start] child=1 sound=3 presentation=remastered" in log,
             "saved presentation or active sound was lost across restart")
     require("[settings-autoanswer] child=1 N 3" in log, "fresh SETUP did not receive its normal answers")
     require("[settings-module] child=1 MPS_LOGO.EXE" in log, "fresh process did not progress past SETUP")
@@ -175,7 +175,7 @@ def run(app, data, session, out, timeout=45):
         elif name=="pad-restart":
             require(any(line.startswith(f"{app} --config ") for line in log.splitlines()),"Restart the game did not start the game again")
             require(config.read_text()==text,"Restart the game changed the settings file")
-        elif name=="fresh restart":require(values.get("sound")=="roland" and values.get("presentation")=="enhanced","restart choices were not persisted")
+        elif name=="fresh restart":require(values.get("sound")=="roland" and values.get("presentation")=="remastered","restart choices were not persisted")
         if shot_state=="keys-tab":
             with Image.open(folder/"menu.ppm") as im:
                 picture=im.convert("RGB");picture.save(folder/"menu.png")

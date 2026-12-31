@@ -868,7 +868,7 @@ static void close_frame(drawlive *r, drawfeed *f, const drawfeed_frame *fr)
     const double c1 = probe_ms();
     memcpy(s->picture, disp->b, 64000);
     const double c2 = probe_ms();
-    if (r->scale) { take_fine(r, disp, s->picture_hi, s->picture_tag); s->sky = r->hr->sky; }
+    if (r->scale) take_fine(r, disp, s->picture_hi, s->picture_tag);
     const double c3 = probe_ms();
     s->seq = fr->seq;
     s->end = fr->end;
@@ -1078,14 +1078,6 @@ int drawlive_update(drawlive *r, drawfeed *f)
         taken += more;
     } while (more && drawfeed_oldest(f));
     return taken;
-}
-
-const sky_bands *drawlive_shown_sky(const drawlive *r)
-{
-    if (!r->scale || !r->shown_hi) return NULL;
-    if (r->shown_hi == r->inter_hi) return &r->scratch_hr->sky;         /* an in-between picture: drawn with this state */
-    for (int k = 0; k < DRAWLIVE_POOL; k++) if (r->step[k].picture_hi == r->shown_hi) return &r->step[k].sky;
-    return NULL;
 }
 
 void drawlive_steps(const drawlive *r, const drawlive_step **older, const drawlive_step **newer)
