@@ -15,6 +15,13 @@
 
 #define HOSTLOG_KEEP 10
 
+/* Between a folder and a file's name. Elsewhere than on Windows a backslash is a letter of the name like any other (R163). */
+#ifdef _WIN32
+#define HOST_SEP "\\"
+#else
+#define HOST_SEP "/"
+#endif
+
 /* base_dir ends with a path separator (SDL_GetBasePath). out gets base_dir + "userdata\" (portable data folder). */
 void hostfiles_portable_data(char *out, size_t cap, const char *base_dir);
 /* out gets base_dir + "screenshots" (portable screenshots folder, no trailing separator). */

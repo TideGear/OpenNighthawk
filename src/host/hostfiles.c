@@ -7,7 +7,7 @@
 
 void hostfiles_portable_data(char *out, size_t cap, const char *base_dir)
 {
-    snprintf(out, cap, "%suserdata\\", base_dir ? base_dir : "");
+    snprintf(out, cap, "%suserdata" HOST_SEP, base_dir ? base_dir : "");
 }
 
 void hostfiles_portable_pictures(char *out, size_t cap, const char *base_dir)

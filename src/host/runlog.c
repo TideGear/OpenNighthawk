@@ -163,7 +163,10 @@ void runlog_options(FILE *f, int argc, char **argv)
     char text[1200];
     fprintf(f, "[options]");
     for (int i = 1; i < argc; i++)
-        if (!strcmp(argv[i], CONFIG_CLI_MARK)) { if (i + 1 < argc) fprintf(f, " | command line:"); }
+        if (!strcmp(argv[i], "--fix") && i + 1 < argc) {               /* the settings file's many fixes as one list */
+            fprintf(f, " --fix %s", argv[++i]);
+            while (i + 2 < argc && !strcmp(argv[i + 1], "--fix")) { fprintf(f, ",%s", argv[i + 2]); i += 2; }
+        } else if (!strcmp(argv[i], CONFIG_CLI_MARK)) { if (i + 1 < argc) fprintf(f, " | command line:"); }
         else fprintf(f, strchr(argv[i], ' ') ? " \"%s\"" : " %s", runlog_private(text, sizeof text, argv[i], home_folder()));
     fputc('\n', f);
 }

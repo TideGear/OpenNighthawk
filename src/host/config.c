@@ -1,5 +1,6 @@
 /* config.c - f117a.ini (see config.h). */
 #include "config.h"
+#include "hostfiles.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -158,9 +159,12 @@ int config_merge(const char *text, const char *dir, int argc, char **argv,
             if (value) {
                 memcpy(value, dir, dl);
                 size_t at = dl;
-                if (dl && dir[dl - 1] != '\\' && dir[dl - 1] != '/') value[at++] = '\\';
+                if (dl && dir[dl - 1] != '\\' && dir[dl - 1] != '/') value[at++] = HOST_SEP[0];
                 memcpy(value + at, va, vl);
                 value[at + vl] = 0;
+#ifndef _WIN32
+                for (char *c = value + at; *c; c++) if (*c == '\\') *c = '/';      /* a file written on Windows, or after its examples */
+#endif
             }
         } else value = dup_n(va, (size_t)(vb - va));
         if (!push(&v, &n, &cap, dup_n(opt, strlen(opt))) || !push(&v, &n, &cap, value))

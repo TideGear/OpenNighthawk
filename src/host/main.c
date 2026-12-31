@@ -2798,7 +2798,7 @@ static const char *default_data_dir(void)
         ".", NULL };
     for (int i = 0; candidates[i]; i++) {
         char p[600];
-        snprintf(p, sizeof p, "%s\\F117.COM", candidates[i]);
+        snprintf(p, sizeof p, "%s" HOST_SEP "F117.COM", candidates[i]);
         FILE *f = fopen(p, "rb");
         if (f) { fclose(f); return candidates[i]; }
     }
@@ -2816,7 +2816,7 @@ static int find_mt32_roms(const char *dir, const char **ctrl, const char **pcm, 
     const char *files[256];
     int n = 0;
     const size_t dl = strlen(dir);
-    const char *sep = dl && (dir[dl - 1] == '\\' || dir[dl - 1] == '/') ? "" : "\\";
+    const char *sep = dl && (dir[dl - 1] == '\\' || dir[dl - 1] == '/') ? "" : HOST_SEP;
     for (int i = 0; i < count && n < 256; i++) {
         snprintf(paths[n], sizeof paths[n], "%s%s%s", dir, sep, names[i]);
         SDL_PathInfo info;

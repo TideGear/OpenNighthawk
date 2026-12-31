@@ -517,8 +517,8 @@ if(F117R_BUILD_TESTS)
   add_test(NAME software_mouse_cursor COMMAND test_mouse)
 
   # The machine and the runtime call each other; a linker that reads each library once has to go over them again.
-  if(APPLE)
-    set(f117r_machine_alone f117recomp_none f117machine f117cpu)       # its linker always does, and has no such option
+  if(APPLE OR WIN32)
+    set(f117r_machine_alone f117recomp_none f117machine f117cpu)       # their linkers always do, and have no such option
   else()
     set(f117r_machine_alone "$<LINK_GROUP:RESCAN,f117recomp_none,f117machine,f117cpu>")
   endif()
