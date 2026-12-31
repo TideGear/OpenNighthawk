@@ -258,7 +258,7 @@ static void shot_finish(int wait)
     if (g_shot_job.thread) { SDL_WaitThread(g_shot_job.thread, NULL); g_shot_job.thread = NULL; }
     SDL_DestroySurface(g_shot_job.sf);
     g_shot_job.sf = NULL;
-    fprintf(stderr, "[shot] %s%s\n", g_shot_job.ok ? "" : "could not write ", g_shot_job.path);
+    fprintf(stderr, "[shot] %s%s\n", g_shot_job.ok ? "" : "could not write ", runlog_path(g_shot_job.path));
     if (!g_shot_job.ok) fprintf(stderr, "[shot] %s\n", g_shot_job.err);
     if (g_shot_job.ok && g_shot_job.name[0]) { snprintf(g_shot_note_buf, sizeof g_shot_note_buf, "Saved %s", g_shot_job.name); g_shot_note = g_shot_note_buf; }
     else g_shot_note = g_shot_job.ok ? "Screenshot saved" : "Screenshot failed - see console";
@@ -3396,9 +3396,9 @@ static void default_data_folder(char *out, size_t cap)
         if (SDL_GetPathInfo(old_dir, &info) && info.type == SDL_PATHTYPE_DIRECTORY && !SDL_GetPathInfo(new_dir, &info)) {
             if (SDL_RenamePath(old_dir, new_dir)) {
                 SDL_RemovePath(old_parent);         /* only succeeds when it is empty */
-                fprintf(stderr, "Moved the saved pilots and recorded flights from %s to %s\n", old_dir, new_dir);
+                fprintf(stderr, "Moved the saved pilots and recorded flights from %s to %s\n", runlog_path(old_dir), runlog_path(new_dir));
             } else {
-                fprintf(stderr, "Could not move %s to %s (%s); a new data folder is started there\n", old_dir, new_dir, SDL_GetError());
+                fprintf(stderr, "Could not move %s to %s (%s); a new data folder is started there\n", runlog_path(old_dir), runlog_path(new_dir), SDL_GetError());
             }
         }
         SDL_CreateDirectory(new_dir);
@@ -3443,7 +3443,7 @@ static LONG WINAPI crash_trace_filter(EXCEPTION_POINTERS *ep)
         const int have = from && from(proc, (DWORD64)(uintptr_t)frames[i], &disp, sym);
         const int haveline = have && line && line(proc, (DWORD64)(uintptr_t)frames[i], &ld, &il);
         fprintf(stderr, "[crash]   #%u %p %s%s", (unsigned)i, frames[i], have ? sym->Name : "?", haveline ? " " : "");
-        if (haveline) fprintf(stderr, "%s:%lu", il.FileName, (unsigned long)il.LineNumber);
+        if (haveline) fprintf(stderr, "%s:%lu", runlog_path(il.FileName), (unsigned long)il.LineNumber);
         fprintf(stderr, "\n");
     }
     fflush(stderr);
@@ -3928,7 +3928,7 @@ int main(int argc, char **argv)
         }
         else if (!strcmp(a, "--adlib-effects")) g_adlib_effects = 1;
         else if (!strcmp(a, "--no-adlib-effects")) g_adlib_effects = 0;
-        else if (!strcmp(a, "--mac-sounds") && v) { mac_sounds_path=v;g_mac = macsound_load(v, AUDIO_RATE); if (!g_mac) fprintf(stderr, "--mac-sounds: no NNN.wav recordings in %s\n", v); i++; }
+        else if (!strcmp(a, "--mac-sounds") && v) { mac_sounds_path=v;g_mac = macsound_load(v, AUDIO_RATE); if (!g_mac) fprintf(stderr, "--mac-sounds: no NNN.wav recordings in %s\n", runlog_path(v)); i++; }
         else if (!strcmp(a, "--music-source") && v) { g_source[SP_MUSIC] = parse_source_option(a, v); i++; }
         else if (!strcmp(a, "--sound-source") && v) { g_source[SP_SOUND] = parse_source_option(a, v); i++; }
         else if (!strcmp(a, "--remap") && v) {
@@ -4237,11 +4237,11 @@ int main(int argc, char **argv)
                       "(MT-32 control 1.04-1.07 or 2.03-2.07, CM-32L), whatever the files are called."
                     : "Roland through Munt needs your MT-32 ROMs: set mt32-roms to the folder holding them.%s",
                     mt32_roms ? mt32_roms : "");
-                fprintf(stderr, "%s\n", msg);
+                fprintf(stderr, "%s\n", runlog_path(msg));
                 SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "F-117A", msg, NULL);
                 return 2;
             }
-            fprintf(stderr, "Roland: Munt with %s (%s, %s)\n", what, ctrl, pcm);
+            fprintf(stderr, "Roland: Munt with %s (%s, %s)\n", what, runlog_path(ctrl), runlog_path(pcm));
             mt32_control = ctrl; mt32_pcm = pcm;
         }
     }
@@ -4302,7 +4302,7 @@ int main(int argc, char **argv)
         snprintf(watch_log, sizeof watch_log, "%s/%s/input.log", sessions, name);
         FILE *lf = name[0] ? fopen(watch_log, "rb") : NULL;
         if (!lf) {
-            fprintf(stderr, "No recorded flight to watch (%s)\n", name[0] ? watch_log : sessions);
+            fprintf(stderr, "No recorded flight to watch (%s)\n", runlog_path(name[0] ? watch_log : sessions));
             SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "F-117A", "There is no recorded flight to watch yet.", NULL);
         } else {
             fclose(lf);
@@ -4435,14 +4435,14 @@ int main(int argc, char **argv)
             char before[FIXES_TEXT], after[FIXES_TEXT];
             fixes_enabled(before, sizeof before);
             if (!fixes_enable_list(ids)) {
-                fprintf(stderr, "%s names an unknown fix: %s\n", replay, ids);
+                fprintf(stderr, "%s names an unknown fix: %s\n", runlog_path(replay), ids);
                 SDL_Quit(); return 2;
             }
             fixes_enabled(after, sizeof after);
             /* a replay runs the fixes its log records so that it reproduces the session; --fix and --fixes only add to them */
             if (cli_fix_flags && strcmp(before, after))
                 fprintf(stderr, "replay fixes: %s records [%s], which are on whatever --fix/--fixes say; "
-                        "--replay-fixes cli runs only the command line's set\n", replay, ids);
+                        "--replay-fixes cli runs only the command line's set\n", runlog_path(replay), ids);
         }
     }
     H.audio = audio_create_backend(ips, opl_backend);
@@ -4467,7 +4467,7 @@ int main(int argc, char **argv)
         audio_set_speech_dac(g_side_audio, speech_dac);
         if (dfile && g_side_audio) g_side = sidecar_new_adlib(dfile, (size_t)dlen, side_opl, NULL);
         free(dfile);
-        if (!g_side) { fprintf(stderr, "--adlib-effects: could not start the AdLib driver from %s\n", path); audio_destroy(g_side_audio); g_side_audio = NULL; }
+        if (!g_side) { fprintf(stderr, "--adlib-effects: could not start the AdLib driver from %s\n", runlog_path(path)); audio_destroy(g_side_audio); g_side_audio = NULL; }
     }
     if (mt32_control) {
         char error[256];
@@ -4524,7 +4524,7 @@ int main(int argc, char **argv)
     }
     if (mac_files_path) {
         char note[1400] = "";
-        if (!maclook_load(mac_files_path, note, sizeof note)) fprintf(stderr, "--mac-graphics-files: %s\n", note);
+        if (!maclook_load(mac_files_path, note, sizeof note)) fprintf(stderr, "--mac-graphics-files: %s\n", runlog_path(note));
     }
     if (maclook_wanted() && !maclook_available()) { fprintf(stderr, "[mac-graphics] no Macintosh files: showing the DOS graphics\n"); if (!replay) mac_files_note(); }
     if (!g_replay && maclook_on()) observe_set(maclook_original_observer(H.mem));

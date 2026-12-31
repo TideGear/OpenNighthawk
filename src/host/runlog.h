@@ -12,6 +12,9 @@
 /* Text with every mention of the player's own folder shortened to ~. home may be NULL. Returns out. */
 char *runlog_private(char *out, size_t cap, const char *text, const char *home);
 
+/* The same for a file name printed in a message: good until this thread's fourth call after it. */
+const char *runlog_path(const char *path);
+
 /* The game's version, the system, the processor and the memory. base_dir holds source-version.txt when setup built the game. */
 void runlog_system(FILE *f, const char *base_dir);
 /* The options in use: the settings file's, then the command line's (config_merge's list). */

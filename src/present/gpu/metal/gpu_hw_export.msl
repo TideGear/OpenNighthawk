@@ -21,28 +21,29 @@ kernel void main0(constant type_P& P [[buffer(0)]], device type_RWStructuredBuff
 {
     do
     {
-        bool _56;
+        bool _54;
         if (gl_GlobalInvocationID.x < P.tw)
         {
-            _56 = gl_GlobalInvocationID.y >= P.h;
+            _54 = gl_GlobalInvocationID.y >= P.h;
         }
         else
         {
-            _56 = true;
+            _54 = true;
         }
-        if (_56)
+        if (_54)
         {
             break;
         }
-        float4 _61 = tcol.read(uint2(gl_GlobalInvocationID.xy));
-        float4 _63 = tf.read(uint2(gl_GlobalInvocationID.xy));
+        int2 _61 = int3(int(gl_GlobalInvocationID.x), int(gl_GlobalInvocationID.y), 0).xy;
+        float4 _63 = tcol.read(uint2(_61), 0);
+        float4 _65 = tf.read(uint2(_61), 0);
         uint _67 = (gl_GlobalInvocationID.y * P.tw) + gl_GlobalInvocationID.x;
-        colour._m0[_67] = ((uint((_61.x * 255.0) + 0.5) | (uint((_61.y * 255.0) + 0.5) << 8u)) | (uint((_61.z * 255.0) + 0.5) << 16u)) | 4278190080u;
-        invz._m0[_67] = (_63.w > 0.5) ? 1065353216u : 0u;
+        colour._m0[_67] = ((uint((_63.x * 255.0) + 0.5) | (uint((_63.y * 255.0) + 0.5) << 8u)) | (uint((_63.z * 255.0) + 0.5) << 16u)) | 4278190080u;
+        invz._m0[_67] = (_65.w > 0.5) ? 1065353216u : 0u;
         bool _96;
-        if (_63.z > 0.89999997615814208984375)
+        if (_65.z > 0.89999997615814208984375)
         {
-            _96 = _63.y < 0.5;
+            _96 = _65.y < 0.5;
         }
         else
         {

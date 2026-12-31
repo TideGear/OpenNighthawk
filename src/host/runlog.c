@@ -7,6 +7,7 @@
 
 #include "config.h"
 #include "hostfiles.h"
+#include "tls.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -55,6 +56,13 @@ static const char *home_folder(void)
 #else
     return getenv("HOME");
 #endif
+}
+
+const char *runlog_path(const char *path)
+{
+    static F117_TLS char text[4][1200];
+    static F117_TLS unsigned at;
+    return runlog_private(text[at++ & 3], sizeof text[0], path ? path : "", home_folder());
 }
 
 /* The first line of a small file (or, with a key, what follows the key on its line), without quotes. 0: not there. */

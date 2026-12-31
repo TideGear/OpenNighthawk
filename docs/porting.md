@@ -11,7 +11,7 @@ The owner's decisions of that day: Linux and macOS are released together, labell
 | 2. The program without a window on Linux | **Done, 31 December.** Built with the game's own code on Ubuntu 24.04, `f117run` replayed the eight test flights in full: 912 of 912 checkpoints of the machine and every saved file are the Windows version's |
 | 3. The Original look on Linux | **Partly.** The whole game runs without a window: Remastered drawn by the processor is the same to the last dot (301 of 301 pictures at 960 x 720), and Roland music starts. A real window, sound and controllers have not been tried |
 | 4. Vulkan for Enhanced and Remastered | **Runs, 31 December,** on the branch `porting-vulkan`. See [below](#step-4-where-it-stands) |
-| 5. Setup and tests on GitHub | **Tests done:** every push builds the game on Ubuntu 24.04 and on macOS 15 (Apple silicon) and runs the tests that need no game files; both pass them all. The setup is not started |
+| 5. Setup and tests on GitHub | **Written.** Every push builds the game on Ubuntu 24.04 and on macOS 15 (Apple silicon) and runs the tests that need no game files. `setup.sh` ([guide](linux-macos.md)) went through on Ubuntu in about four minutes, and the installed game starts without a window; the settings test, a real restart included, passes there. On a Mac the setup has not run |
 | 6. Manual, RetroArch shaders, display delay | not started |
 | 7. macOS | **Begun:** the game builds and passes the tests on GitHub's Mac, where the CRT program also ran through Metal. The Metal programs are in the repository (`tools/make_metal.py`). Nothing with the game's own files has run on a Mac |
 
@@ -21,7 +21,8 @@ ordered the same way on every system. The log starts with the system, processor,
 ### Step 4: where it stands
 
 - All 20 programs the game loads build as SPIR-V, with the bindings SDL expects; the Direct3D files are byte for byte the same as before. Four sources needed a Vulkan form (`src/present/gpu/vulkan.hlsli`):
-  the pictures a compute program reads or writes, and the CRT effect's picture with its sampler.
+  the pictures a compute program writes, and the CRT effect's picture with its sampler. The pictures one *reads* stay plain textures: declaring them as storage images, as we first did, is not what SDL binds.
+  NVIDIA's driver let that pass; Mesa's software driver crashed. GitHub's Linux run now has Vulkan's own checker look at the drawing at every push.
 - `src/present/gpu_device.c` opens the device and picks `.dxil` or `.spv` to fit. Windows keeps Direct3D 12; `SDL_GPU_DRIVER=vulkan` chooses Vulkan there, for the comparison. SDL 3.4.8 needs no
   change: its Vulkan options take the 64-bit whole numbers and doubles.
 - Only `bands_x`, `polys_x` and `strokes_x` need those. Hardware drawing, the default, now starts without them, so a card without doubles can use it. That fallback, and the one to drawing by the processor when there is no Vulkan, are still to be tried.

@@ -44,12 +44,17 @@ jobs:
         run: cmake --build build --parallel 4 -- -k 0
       - name: CPU, machine and host tests
         run: SDL_AUDIODRIVER=dummy xvfb-run -a ctest --test-dir build --output-on-failure -j4
+      - name: Vulkan's own checker finds nothing wrong with the drawing
+        if: success() || failure()
+        run: |
+          export SDL_AUDIODRIVER=dummy SDL_GPU_DRIVER=vulkan VK_INSTANCE_LAYERS=VK_LAYER_KHRONOS_validation
+          for t in test_gpu_crt test_gpu_scene; do xvfb-run -a build/$t build > $t.txt 2>&1 || echo "[$t ended with $?] ERROR" >> $t.txt; cut -c1-900 $t.txt | head -60; done
+          ! grep -E "VUID|ERROR" test_gpu_crt.txt test_gpu_scene.txt > /dev/null
       - name: Where the scene test stopped (only after a failure)
         if: failure()
         run: |
           export SDL_AUDIODRIVER=dummy SDL_GPU_DRIVER=vulkan
           xvfb-run -a gdb -batch -ex run -ex bt -ex 'info registers rip' -ex 'x/4i $pc' --args build/test_gpu_scene build 2>&1 | tail -60 || true
-          VK_INSTANCE_LAYERS=VK_LAYER_KHRONOS_validation xvfb-run -a build/test_gpu_scene build 2>&1 | cut -c1-900 | head -80 || true
       - name: Python steps of the Windows run
         if: success() || failure()
         run: python tools/ci_steps.py --build build --jobs 4

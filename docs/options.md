@@ -158,5 +158,5 @@ attach it to a report about sound or speed.
 
 Each log begins with the version of the game, the system, the processor and memory, the options in use, the displays, and the
 graphics card and driver that draw the picture. These lines are written once, when the game starts, so they cost no speed. Your own
-folder is written as `~` in the options and the command line. On Linux and macOS the log is written from a terminal too, which then
-shows where it is.
+folder is written as `~`; only a crash report on Linux and macOS names the program's folder in full. There the log is written from
+a terminal too, which then shows where it is.

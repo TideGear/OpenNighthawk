@@ -1,5 +1,6 @@
 /* RetroArch shader presets through librashader (see rashader.h). */
 #include "rashader.h"
+#include "runlog.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -231,7 +232,7 @@ rashader *rashader_open(SDL_Renderer *ren, const char *preset_path, char *why, s
         }
     uint32_t passes = 0;
     if (!L.libra.d3d12_filter_chain_get_active_pass_count(&s->chain, &passes)) s->passes = (int)passes;
-    fprintf(stderr, "[shader] loaded %s: %d pass(es), %d parameters, compiled in %.0f ms (%s)\n", preset_path, s->passes, s->nparams,
+    fprintf(stderr, "[shader] loaded %s: %d pass(es), %d parameters, compiled in %.0f ms (%s)\n", runlog_path(preset_path), s->passes, s->nparams,
             (double)(SDL_GetTicksNS() - t0) / 1e6, L.why);
     snprintf(why, why_n, "%d passes", s->passes);
     return s;
