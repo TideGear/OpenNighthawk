@@ -491,6 +491,7 @@ static void init_primitive(remaster_prim *p, const emit_ctx *x, const scene_mate
     p->owner = x->serial << 12 | (c->face & 0xFFFu);
     p->flat = 0;
     p->inv_depth_scale = 0.0; p->shrink = 0;
+    p->thin = 0;
     p->plate = 0;
     if (c->kind == SCENE_POLYGON) for (unsigned i = 0; i < x->nplates && x->plate[i] <= c->offset; i++) if (x->plate[i] == c->offset) p->plate = 1;
 }

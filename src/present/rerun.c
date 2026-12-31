@@ -1,6 +1,7 @@
 /* rerun.c - see rerun.h. */
 #include "rerun.h"
 #include "remaster_live.h"
+#include "remaster_eval.h"
 #include "remaster_scene.h"
 #include "drawlist.h"
 #include "map_marks.h"
@@ -3470,7 +3471,22 @@ static void point_behind_eye(machine_t *m, uint16_t ds, uint16_t ss, uint16_t sp
     wr16(m->mem, ss, (uint16_t)(sp + 6), (uint16_t)(rd16(m->mem, ds, 0x2DF4) + (uint16_t)((ca + oa) * 32)));
 }
 
-static F117_TLS struct { int valid; double x, y; } g_tracer_tail;
+static F117_TLS struct { int valid; double x, y, z; } g_tracer_tail;
+/* R174 (owner, 31 Dec 2026): how thick a round's streak is, in 255ths of a game pixel, 0 for a whole one. The original draws every streak one pixel thick, near or far: it had nothing thinner.
+ * So a round four seconds away looked as big as one that leaves the gun. A whole pixel up to NEAR map units (15.6 m each), from there on as perspective has it, never under LEAST of one, so
+ * that fire at you stays easy to see. depth: map units from the eye. It follows Far light size (remaster_far_width). F117_TRACER_SIZE=NEAR,LEAST tries others; 0 turns it off. */
+static unsigned tracer_width(double depth)
+{
+    static double whole = -1.0, least = 0.25;
+    if (whole < 0.0) {
+        const char *e = getenv("F117_TRACER_SIZE");
+        char *end;
+        double w = e ? strtod(e, &end) : 64.0;
+        if (e && *end == ',') least = strtod(end + 1, NULL);
+        whole = w > 0.0 ? w : 0.0;
+    }
+    return remaster_round_width(depth, whole, least);
+}
 
 /* R61 diagnostic: connect each projected HUD point to the original line
  * records and their guest call frames, without changing the copy or adding
@@ -3827,11 +3843,11 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
             const int on = fine_screen_point_at(m, ds, (int32_t)((uint32_t)(uint16_t)x << 5), (int32_t)((uint32_t)(uint16_t)y << 5), alt, round < 20 ? g_round_part[round] : none, 0, zoom, &fx, &fy, NULL);
             fx -= fine_half_pixel(); fy -= fine_half_pixel();   /* R102: at the exact point, as the models are drawn */
             if (on) place_note(ret == 0xA203 ? 't' : 'h', round, fx, fy, 0.0);
-            if (ret == 0xA203) { g_tracer_tail.valid = on; g_tracer_tail.x = fx; g_tracer_tail.y = fy; return; }
+            if (ret == 0xA203) { g_tracer_tail.valid = on; g_tracer_tail.x = fx; g_tracer_tail.y = fy; g_tracer_tail.z = g_fine_z; return; }
             if (on && g_tracer_tail.valid) {
                 const int idx = (int16_t)rd16(m->mem, ss, (uint16_t)(m->cpu.r[R_BP] - 0x24)), players = (int16_t)rd16(m->mem, ds, 0xB198);
                 const unsigned colour = 0xFF00u | (g_pictures ? idx % 5 ? 0x3Cu : 0x4Bu : idx < players ? 0x0Du : 0x29u);    /* (the Macintosh: every fifth one is red, 10:00C00) */
-                g_collector.overlay_line(g_collector.user, fx, fy, g_tracer_tail.x, g_tracer_tail.y, colour);
+                g_collector.overlay_line(g_collector.user, fx, fy, g_tracer_tail.x, g_tracer_tail.y, colour | tracer_width(-(g_fine_z + g_tracer_tail.z) / 4.0) << 24);      /* the middle; g_fine_z counts half units */
             }
             g_tracer_tail.valid = 0;
             point_behind_eye(m, ds, ss, sp);
