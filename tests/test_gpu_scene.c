@@ -125,7 +125,7 @@ int main(int argc, char **argv)
     memset(&in, 0, sizeof in);
     in.recs = g_rec; in.nrec = g_n; in.palette = palette; in.w = W; in.h = H; in.tw = W; in.x1 = W; in.y1 = 360; in.complete = 1;
     in.src = src; in.tag = tag; in.dac = dac; in.tagflags = flags;
-    if (!gpu_compose_run(g, &in, out)) { fprintf(stderr, "the drawing code declined the scene\n"); return 1; }
+    if (!gpu_compose_run(g, &in, out)) { fprintf(stderr, "the drawing code declined the scene (SDL: %s)\n", SDL_GetError()); return 1; }
 
     int bad = compare(out, print, "read back");
     const char *shot = argc > 3 ? argv[3] : NULL;
@@ -137,7 +137,7 @@ int main(int argc, char **argv)
         if (!gpu_compose_make_targets(g, W, H)) { fprintf(stderr, "no pictures to show can be made\n"); return 1; }
         for (int k = 0; k < 2; k++) {
             memset(out, 0, sizeof out);
-            if (!gpu_compose_run(g, &in, NULL) || !gpu_compose_read_target(g, out)) { fprintf(stderr, "the drawing code declined the scene on its way to the screen\n"); return 1; }
+            if (!gpu_compose_run(g, &in, NULL) || !gpu_compose_read_target(g, out)) { fprintf(stderr, "the drawing code declined the scene on its way to the screen (SDL: %s)\n", SDL_GetError()); return 1; }
             bad += compare(out, 0, "as shown");
         }
     }
