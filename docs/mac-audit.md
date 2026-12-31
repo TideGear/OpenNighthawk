@@ -105,7 +105,7 @@ Tested again:
 - **The office pages**, line by line against START and END: launch question, ready room, pilot board, transfer request, arming page, briefing map and orders, crash, capture and rescue pages, mission replay, awards page and closing remark.
 - **Texts**, in both directions.
 
-That gave M8, M36 to M41 and the small things above. The Macintosh also has two known DOS faults: the orders test the wrong base ([Q13b](bugs.md#q13b-the-written-orders-test-the-wrong-bases-record), `2:00938`-`00950`) and the roster check masks the first pilot ten times ([Q23](bugs.md#q23-the-roster-fix-up-masks-one-record-ten-times), `5:0521E`). No new difference in a rule of the flight, the enemies, the missiles, the damage or the scoring came out.
+That gave M8, M36 to M41 and the small things above. The Macintosh also has four known DOS faults: the orders test the wrong base ([Q13b](bugs.md#q13b-the-written-orders-test-the-wrong-bases-record), `2:00938`-`00950`) the roster check masks the first pilot ten times ([Q23](bugs.md#q23-the-roster-fix-up-masks-one-record-ten-times), `5:0521E`), and other aircraft turn the wrong way for a goal behind their left wing and roll over and over past a bank of 90 degrees ([D203](bugs.md#d203-aircraft-turn-right-for-a-goal-on-their-left), [D202](bugs.md#d202-a-mig-29-hunting-you-rolls-over-and-over): the limiter `12:06CD4` with the calls at `13:0202A`, `020B2`, `020F8`). No new difference in a rule of the flight, the enemies, the missiles, the damage or the scoring came out.
 
 ### Both games run side by side
 

@@ -471,6 +471,11 @@ visible coastline motion. Evidence: `D:/f117-gate/present-v2/world-lines`.
 
 ## The state-driven HUD
 
+**This section is about `--present replay` and `--present interp`.** Enhanced and Remastered make their pictures between the steps by running the game's own drawing code on a copy, so
+there only what the copy's state moves can glide (`nudge` in `src/present/rerun.c`): the heading and altitude scales, the pitch ladder, the map arrow and the attitude ball. In Remastered the rest
+glides too since 30 December 2026 (R155 in [owner-issues.md](owner-issues.md); `F117_GLIDE_INSTRUMENTS=0` turns it off): the copy works out the exact place of each symbol and the HUD's overlay draws it
+there. What glides and what does not, view by view: [motion-ledger.md](motion-ledger.md). Measure with `tools/hud_motion.py` and `tools/scene_motion.py`.
+
 At N > 1 the HUD is drawn from the game's state at fine-pixel precision, and the state is interpolated between logic
 steps. The original rounds every HUD item to whole cells before it calls the library (the ladder's rungs by up to 5
 cells), so a picture built from its calls jitters at 4K however it is interpolated. N = 1 is unchanged: the original's
@@ -1135,8 +1140,8 @@ These are correctness checks; they do not establish physical refresh or the look
   the owner has no convenient way to test above 60 Hz.
 - **`interp`.** Batch pairing covers 86-99% of painted polygons in six of the seven study windows (30% in the night
   take-off roll), but unpaired shapes switch and wrongly paired ones deform; pairing is frozen.
-- **Things that are not smooth** (explosions, tracers, discrete HUD readouts, a cut between views) are left alone:
-  held, or switched on the logic frame.
+- **Things that are not smooth** in `interp` (explosions, tracers, discrete HUD readouts, a cut between views) are left
+  alone: held, or switched on the logic frame. Remastered is another matter: [motion-ledger.md](motion-ledger.md).
 - **The wall.** If the original's rasteriser depends on state not in the draw list (a clip window held in a register,
   a dither phase), the replay misses pixels; that says what else to record, not that the method fails.
 - **Remaining geometry fallbacks.** One extreme clipping-arithmetic case (air-to-air), polygons whose geometry does

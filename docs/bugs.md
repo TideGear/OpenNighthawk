@@ -9,7 +9,7 @@ recompiled code is the original's machine code translated instruction for
 instruction, so it does what the original did, defects included. That is
 what 1:1 parity means. Fixes are switchable patches layered on top (see
 [How a fix attaches](#how-a-fix-attaches)). The app's normal play enables all
-119 fixes (121 registered including the `QUIZ` and `TERRAIN` options, Q11, D6, D8 and D189 retired), including the D1REAL timing and D1PROX
+124 fixes (126 registered including the `QUIZ` and `TERRAIN` options, Q11, D6, D8 and D189 retired), including the D1REAL timing and D1PROX
 balance choices (owner's decision, 17 October 2026). In the app,
 `--fixes original` turns them all off and `--fixes recommended` restores the
 set; `--fix none` clears it and a following `--fix ID` selects a subset;
@@ -171,10 +171,14 @@ in the entry. Smaller findings that never got a number are in the plan's [Left a
 | [D197](#d197-fourteen-towns-are-misspelled-on-the-maps) | Confirmed | START + .WLD | Fourteen towns are misspelled on the maps, in the orders and in the debriefing, such as Stupsk for Slupsk and Pnom Penh for Phnom Penh | `--fix D197` |
 | [D198](#d198-four-theatres-are-paid-with-numbers-from-another-table) | Confirmed | END | The Middle East, Desert Storm, Cuba and Korea have no reward number of their own: their scores are multiplied by numbers for the mission type, so Korea pays less than the Persian Gulf. Vietnam pays no more than easy Libya | `--fix D198` |
 | [D199](#d199-a-wreck-has-white-walls-in-the-macintosh-graphics) | Confirmed: Mac only | Macintosh | With Macintosh graphics the standing walls of a destroyed building in Central Europe are bright white; the DOS game draws them black | `--fix D199` |
-| [D200](#d200-due-west-is-read-as-due-east) | Confirmed in play | VGAME | Turning through exactly due west, the jet sometimes shows and flies due east for one step, and now and then it stays turned round | open: the owner decides |
-| [D201](#d201-key-west-is-missing-from-the-moving-map) | Confirmed | VGAME | On the moving map the land of Key West has the colour of the sea; only its two grey towns and the shallow water round it show | open: the owner decides |
-| [D202](#d202-a-mig-29-hunting-you-rolls-over-and-over) | Confirmed (staged) | VGAME | A MiG-29 that searches for you where you were last seen, or at a decoy, rolls over and over, always to the right | open: the owner decides |
-| [D203](#d203-aircraft-turn-right-for-a-goal-on-their-left) | Confirmed (staged) | VGAME | Any other aircraft whose goal lies more than 45 degrees to its left turns right instead, up to 300 degrees round | open: the owner decides |
+| [D200](#d200-due-west-is-read-as-due-east) | Confirmed in play | VGAME | Turning through exactly due west, the jet sometimes shows and flies due east for one step, and now and then it stays turned round | `--fix D200` |
+| [D201](#d201-key-west-is-missing-from-the-moving-map) | Confirmed | VGAME | On the moving map the land of Key West has the colour of the sea; only its two grey towns and the shallow water round it show | `--fix D201` |
+| [D202](#d202-a-mig-29-hunting-you-rolls-over-and-over) | Confirmed in play | VGAME | A MiG-29 that searches for you where you were last seen, or at a decoy, rolls over and over, always to the right | `--fix D202` |
+| [D203](#d203-aircraft-turn-right-for-a-goal-on-their-left) | Confirmed in play | VGAME | Any other aircraft whose goal lies more than 45 degrees to its left turns right instead, up to 300 degrees round | `--fix D203` |
+| [D204](#d204-radar-dishes-turn-by-the-picture-not-by-time) | Confirmed | VGAME | A radar dish turns by a fixed step for every picture, so it spins faster on a faster machine, and faster still with the map or the target camera on | `--fix D204` |
+| [D205](#d205-straight-up-or-down-the-jet-can-turn-to-another-direction) | Confirmed (routine alone) | VGAME | Within about a degree of straight up or straight down, the jet's direction can change by 10 to 180 degrees | open: the owner decides |
+| [D206](#d206-a-shot-down-aircraft-falls-by-the-picture-not-by-time) | Confirmed by reading | VGAME | The wreck of an aircraft you shot down falls by a fixed step for every picture, so faster on a faster machine | open: the owner decides |
+| [D207](#d207-on-a-slow-machine-the-autopilot-rocks-the-wings) | Confirmed (recorded flight) | VGAME | On a slow machine and at high speed the autopilot never settles: the wings rock 4 to 6 degrees at every step | open: the owner decides |
 | [SA-14](#sa-14-infantry-missiles-never-fire) | Confirmed (staged) | VGAME | Enemy troops never fire their SA-14 missiles at you: nothing calls the finished routine | `--fix SA14` |
 | [Q7](#q7-zoomed-view-distance-uses-the-view-limit) | Confirmed (staged) | VGAME | Zoomed views use the frustum limit instead of object distance for detail and far clipping | `--fix Q7` |
 | [Q11](#q11-retired-far-model-positions-wrap-into-the-nearby-scene) | Retired (1 Nov 2026) | VGAME | Model range checks keep the low word of 32-bit offsets. Our fix used a wrong constant and hid every other aircraft and missile. Only the parachute shows the fault, and D162 will repair that | left alone |
@@ -1717,8 +1721,13 @@ still unchecked. The second compares every one with the [Mac code](gameplay-audi
 - **Enhanced and Remastered.** They draw pictures between the steps and follow the wrong heading out and back: in Enhanced the compass runs through
   a full circle within a quarter of a second. The outside views were not looked at in these modes.
 - **The Macintosh** asks for the zero first (`12:039AE`-`03BF0`) and also refuses such jumps ([M22](mac-audit.md#rules-that-differ)), so MicroProse corrected it there.
-- **Not yet searched:** other quadrant tests with the same missing zero (users of the bearing routine `C702` and of the arc routines).
-- **Fix.** None yet; the owner decides.
+- **Searched for the same mistake (30 Dec 2026, by reading).** The missing zero test is in `2CB9` only, three times: the heading, the bank, and the heading when the jet points straight up or down.
+  The game's other routines that turn two sides into an angle, VGAME `C702` and START `5743`, ask for the zero first. A fourth, `1452:0063`, is used only by `1452:04D9`, which nothing calls.
+- **Fixed on 30 December 2026** with `--fix D200`, on by default (owner). At `2E1F`, where all ways through `2CB9` meet, a heading or a bank whose part is exactly 0 on the left side is turned over,
+  as the Macintosh does. The third place, the jet straight up or down, is left alone: both versions use the same rule there, and it is wrong in more ways than this one
+  ([D205](#d205-straight-up-or-down-the-jet-can-turn-to-another-direction)).
+- **Checked in the running game.** Thirteen of the recorded flights again: without the fix 17 wrong headings in 586 passes through west, with it none in 386.
+  (The passes are fewer because a flight that is no longer turned round goes elsewhere, and its recorded keys then no longer fit.)
 
 ### D201. Key West is missing from the moving map
 
@@ -1728,9 +1737,11 @@ still unchecked. The second compares every one with the [Mac code](gameplay-audi
 - **Why.** Models name their colours by a number that a table turns into what is painted. The view has three such tables (`DS:7F90`, `8190`, `8390`), the map its own (`DS:7D90`).
   Land is number 32h: "leave the ground as it is" in the view, colour 4 (green) on the map. The island (Cuba's model 0) uses number 22h, which in the view turns the sea back into ground
   (`FE7F`), but which the map's table paints in colour 2 (`FF02`), the very colour of the sea, 31h.
-- **How often.** Once: of the large scenery (levels 3 and 4) of all nine theatres only this model uses 22h.
-- **Not yet searched:** the small scenery (levels 1 and 2), and other numbers the map's table paints wrongly.
-- **A fix** would be one word: `[7DD4]` = `FF04`.
+- **How often.** Once: only this model uses 22h, in one place (map position 304, 464 km).
+- **Searched for the same mistake (30 Dec 2026).** Every scenery model of all nine theatres, at all four levels, was checked for colours that are land in the view and sea on the map. This island is the only one.
+  The table itself is right for the sister number 26h, used at North Cape and in the Persian Gulf: the map paints it like the land it stands for (`FF06`). So 22h is a slip, not a rule.
+- **Fixed on 30 December 2026** with `--fix D201`, on by default (owner): one word, `[7DD4]` = `FF04`, set as the flight program starts (`0030`).
+  Checked in the player's own recording: at the same moment of the flight home (18:47:16) the island under the jet is sea blue without the fix and green with it; nothing else in the picture changes.
 
 ### D202. A MiG-29 hunting you rolls over and over
 
@@ -1747,7 +1758,10 @@ still unchecked. The second compares every one with the [Mac code](gameplay-audi
 - **Seen step by step.** Bank 45E6h, wanted 0, change asked -45E6h, change given +500h, and so on to 7FFFh and round.
 - **The same helper** gives the fuel bar its wrong full reading ([D143](#d143-the-fuel-bar-is-full-when-fuel-is-nearly-gone)) and sends aircraft the wrong way round
   ([D203](#d203-aircraft-turn-right-for-a-goal-on-their-left), with the list of every place that uses it).
-- **A fix** would hold this one change with an ordinary limit. It would make MiG-29s fly a little better in a dogfight.
+- **Fixed on 30 December 2026** with `--fix D202`, on by default (owner). At `5DC6` the change towards level, or towards a bank to the right, is held by an ordinary limit. It is reckoned without
+  wrapping, so an aircraft always rolls back through level and never on through upside down.
+- **Checked in the player's own recording.** It was replayed twice, the second time with the fix switched on a minute before the MiG-29 starts to roll. Without it the MiG makes four rolling spells of 1.5, 3.3, 2.0 and 1.0 turns within
+  four and a half minutes; with it none.
 
 ### D203. Aircraft turn right for a goal on their left
 
@@ -1755,7 +1769,10 @@ still unchecked. The second compares every one with the [Mac code](gameplay-audi
   302 degrees to the right, which takes 40 seconds; with the goal 50 degrees to the right it needs 9. Up to 45 degrees both sides work.
 - **Evidence.** Found on 30 December 2026 while looking for more places with D202's mistake. The original routine `5852`, run alone from a captured flight at 15 steps a second, on patrol
   towards a field, goals from 150 degrees left to 150 right. MiG-23, MiG-25, MiG-29 and F-14, all flying level, turned right for every goal of 50 degrees or more to the left.
-  Already banked slightly left, the MiG-29 and the Su-27 turned left correctly for 50, 60 and 80 degrees, but not for 100 and 150; the MiG-23 was wrong every time. Not yet watched in a whole flight.
+  Already banked slightly left, the MiG-29 and the Su-27 turned left correctly for 50, 60 and 80 degrees, but not for 100 and 150; the MiG-23 was wrong every time.
+- **In whole flights.** Every computer-flown aircraft was watched at every step of 13 recorded flights, with nothing changed in the game. With the goal 50 to 170 degrees on the left they turned right for
+  933 seconds and left for 72; with the goal on the right, right for 2,827 and left for 20. In a player's own flight of 34 minutes: right for 117 seconds, left for none. (Fighters that are told to
+  hold in a circle, `5D63`, because enough others are already on you, always circle to the right. That is a rule, not this fault, and is not counted.)
 - **Why.** The limiter `C67A` answers a value of -90 degrees or less with the upper limit instead of the lower. The turn passes through it three times: the heading error, held to 45 degrees
   (`5D47`, wrong from 90 degrees left); twice that as the bank wanted, held to the type's limit (`5D9E`: exactly -90 from 45 degrees left on, wrong for every type whose limit is
   67 degrees or less); and the change of bank (`5DC6`, wrong for the others unless they are banked left already).
@@ -1764,7 +1781,48 @@ still unchecked. The second compares every one with the [Mac code](gameplay-audi
 - **Every place that uses `C67A`** (52 calls) was read, not run: only `5852` (this, and D202) and the fuel bar (D143) can hand it a value of -90 degrees (-16384) or less in a way that shows. The throttle, needles, bars,
   ammunition and sounds stay far from it. For the map's centre (`84B4`, `84F5`) the odd rule is right: there such a value really is a large one that wrapped. The four calls that steer missiles
   (`6AE4`, `6AFF`, `6BA9`, `6BC3`) look safe because a weapon steers only while its target is near its nose.
-- **A fix** would use the ordinary limiter `C699` or its like at these three calls. It would make enemy aircraft clearly more dangerous, so it is the owner's choice.
+- **Fixed on 30 December 2026** with `--fix D203`, on by default (owner): the heading error (`5D47`), the bank wanted (`5D9E`) and the change to a bank on the left (`5DC3`) are held by an ordinary limit.
+  In the player's flight the turns to the wrong side fell from 117 seconds to none. In the 13 flights: from 933 to 46 seconds, the moments in which an aircraft rolls from one side to the other, and wrong turns of more than four seconds from 83 to none.
+- **How much harder is it?** Twenty missions were flown twice by pilots that steer by what they see, with every other default fix on. Ten air-to-air missions: the jet was lost in all 20 flights, after 1,197 seconds
+  on average without D200 to D204 and 1,126 with them. Ten strike missions: it survived all 20. So fighters come a little sooner; the balance is much the same.
+
+### D204. Radar dishes turn by the picture, not by time
+
+- **What happens.** A turning radar dish moves on by a fixed angle, 33.75 degrees, for every picture the game draws. On a 386DX-33 (5.5 pictures a second) that is 31 turns a minute, on a 486DX-33 45, at our
+  15 pictures 84. A player who has the game on a 386 noticed it (30 December 2026).
+- **Why.** VGAME `D87C` ends the drawing of a scene and adds `[4ED0]` (6) times 400h to one dish angle, `[C07A]`, and 9/8 of that to the other, `[C078]`. Nothing divides it by the picture rate `[368E]`.
+  The view is not its only caller: a redraw of the moving map (`11A8`) and the target camera in the right display (`BCEF`, three places) end their scenes there too, and each gives the dishes one more step.
+- **Only for the eye.** The dish's angle is used for drawing; detection does not read it.
+- **Fixed on 30 December 2026** with `--fix D204`, on by default (owner: "yes, tie it to realtime"): 45 turns a minute whatever the machine does, the speed of a 486DX-33. That is the step for eight pictures a second, the rate
+  [D127](#d127-stalls-depend-on-the-frame-rate) uses, and only the view turns the dishes. Checked at every rate from 3 to 60 pictures a second: exactly eight steps a second.
+- **Searched for the same mistake (30 Dec 2026).** Every counter that VGAME advances by itself (893 places in the decompiled text) was listed, and the ones with a fixed step were read. Almost all count pictures on purpose
+  and are set from the picture rate, or belong to keys and drawing. Left over: the falling wreck ([D206](#d206-a-shot-down-aircraft-falls-by-the-picture-not-by-time)), and the pause of 40 pictures before the sound key works again
+  (`[2E0E]`, 2.7 seconds here, 5 at eight pictures), too small to matter.
+
+### D205. Straight up or down, the jet can turn to another direction
+
+- **What happens.** When the nose passes within about one degree of straight up or straight down, the jet may come out pointing another way: usually 10 to 30 degrees off, in the worst case half a turn.
+- **Evidence.** The original routines alone (`2E5E`, which makes the jet's matrix from its angles, and `2CB9`, which reads them back), 210 attitudes for each pitch. At 88.6 degrees and below the attitude survives to
+  within 1.3 degrees. At 89.3 and 89.7 it is off by 10 degrees in the middle case and 37 at most, at 89.9 by 28 and 98, at exactly 90 by up to 175, and straight down almost always by half a turn. Not looked for in play.
+- **Why.** Near the vertical the heading and the bank are read from numbers that are almost 0, and with the pitch's cosine exactly 0 (`2D92`'s other branch, from `[2D96]`) the quarter is chosen by the bank's words, which say nothing
+  about it. Above 80 degrees the matrix is made anew from the angles at every step (`[2DFB]`), so the error stays.
+- **The Macintosh** has the same rule (`12:03C76`). Found on 30 December 2026 while fixing [D200](#d200-due-west-is-read-as-due-east).
+- **Fix.** None yet; the owner decides.
+
+### D206. A shot-down aircraft falls by the picture, not by time
+
+- **What happens.** The burning wreck of an aircraft you shot down falls 24 height units a picture once it is falling, whatever the rate: at our 15 pictures a second nearly twice as fast as at eight.
+- **Evidence.** Read, not flown: VGAME `4958` takes 12 from the falling speed `[B782]` until it is below -16, then adds it to the height `[C62E]` once a picture. Found on 30 December 2026 while looking for more of
+  [D204](#d204-radar-dishes-turn-by-the-picture-not-by-time). Only for the eye: nothing but the drawing (`983E`) reads that height.
+- **Fix.** None yet; the owner decides.
+
+### D207. On a slow machine the autopilot rocks the wings
+
+- **What happens.** The autopilot sets the stick from the difference between the bank it wants and the bank it has, divided by 64 (`2269`-`2280`), and the stick then works for a whole step. With few steps a second and
+  much speed one step turns the jet twice as far as it should, the next one back again, and so on.
+- **Evidence.** In a recorded flight at 9 MIPS, 567 knots, the bank went 397, -291, 396, -291 (65,536 is a full turn) for 28 steps with the frame rate word at 13, and 633, -486 for 42 steps at 8. At our usual 15 steps it
+  settles: 898 steps of autopilot in csig1001's flight, none of them rocking. Found on 30 December 2026 while looking for a rolling jet to measure ([motion-ledger.md](motion-ledger.md)).
+- **Fix.** None yet; the owner decides. It only shows when a slower machine is chosen on purpose.
 
 ### SA-14. Infantry missiles never fire
 
@@ -1922,6 +1980,11 @@ Staged checks: `tests/check_wave3.c`, group second_read, off and on in both engi
 | D197 | START `7D71` | The names of the map just read, and the table of their addresses | `check_wave3` towns: the nine maps' own names, indexed by the game's own loop: only the fourteen change, every other name keeps its number, nothing after them is written, and the game's loop makes the same table from the corrected names; also with no room to spare. Six flights (Central Europe, North Cape and Vietnam, with and without the fix): every name on the map read in START, VGAME and END, right in all three; the orders in flight show Komarno and Brno |
 | D198 | END `354B` | The five newer theatres' numbers replace the one just read | `check_wave3` scoring: nine theatres, four kinds of mission and totals of either sign, through both multiplications: the first four theatres are unchanged and the five others get their own number. Nine real debriefings of one recorded mission, one for each theatre: 243, 303, 365, 396, 335, 335, 335, 303 and 365 points; without the fix the last five were 243, 243, 273, 243 and 273, and the first four were the same |
 | D199 | none: the Macintosh program's tables, set before each picture (`src/mac/mac_flight.c`) | Number 0 becomes 255 | 2,814 saved states of 27 flights, nine theatres, each drawn with and without the fix: the picture changes in the seven that show this wreck close by, 65,441 pixels, every one from white to black; the other 2,807 are the same to the pixel |
+| D200 | VGAME `2E1F` | A heading or bank of exactly a quarter turn left gets its sign | `check_wave3` directions: 64 headings, three pitches, six banks: right within 2.8 degrees everywhere (the game's own arcs are that rough at a steep pitch); without the fix wrong at exactly those quarters. Thirteen flights: 17 wrong headings in 586 passes, then 0 in 386 |
+| D201 | VGAME `7DD4`, at `0030` | One colour of the map's table | `check_wave3`: only that word changes. The player's flight home to Key West, before and after |
+| D202 | VGAME `5DC6` | The change of bank towards level or right | `check_wave3`: 23 heading errors, 18 banks, three limits, every edge value, against the original limiter written out in C. The player's MiG-29 from the same moment |
+| D203 | VGAME `5D47`, `5D9E`, `5DC3` | The heading error, the bank wanted, the change to a bank on the left | the same states; 13 recorded flights and the player's, every aircraft at every step; 40 missions by self-steering pilots |
+| D204 | VGAME `D888` | Eight steps a second for the view, none for the map and the right display | `check_wave3`: every rate from 3 to 60, three callers; the dish angle over the player's flight |
 
 ### D36. Later MT-32s play no engine sound (reported)
 

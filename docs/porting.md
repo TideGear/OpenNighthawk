@@ -1,0 +1,73 @@
+# Linux and macOS: what a native version needs
+
+A report for [issue #9](https://github.com/TideGear/OpenNighthawk/issues/9) (R163), 30 December 2026. Nothing here is built; the checks below only compile.
+
+**In short.** The game itself is already portable. What ties OpenNighthawk to Windows is a thin layer: the graphics card programs are built for Direct3D 12 only, a few hundred
+lines call Windows directly, and the setup is written for Windows. No part has to be rewritten from nothing. Linux first, macOS second, is the recommended order.
+Until then, a computer with Linux should be able to run the Windows program through Wine or Proton; nobody has tested that for us yet.
+
+## What was checked
+
+Every source file was compiled for Linux (x86-64) and macOS (Apple silicon) with Zig 0.14.1, the compiler the setup already downloads. No file was changed for it.
+
+| Part | Files | Linux | macOS |
+|---|---:|---:|---:|
+| Our own source (`src/`, without `matched.c`) | 78 | 72 compile | 73 compile |
+| `matched.c` (the game's own routines in C) and the recompiled game code | 77 | 77 compile | 76 compile |
+| Graphics card programs, translated to Vulkan's format (SPIR-V, Microsoft's public `dxc`) | 25 | 25 translate | see below |
+
+The files that fail need about 15 lines changed: `_putenv_s`, `_stricmp`, `setenv`, `localtime_r`, one Windows counter type and one block of variables that only the Windows branch
+declares (`remaster_live.c`), one Direct3D timing tool (`gpu_timestamps.cpp`, for measuring only), one C++ file that
+merely wants the C++ compiler, and, on macOS, three names in `matched.c` that Apple's own headers use too.
+**Compiling is not running:** the table does not show the parts below, where the file has a Windows branch and a weaker one for everything else.
+
+## What ties the game to Windows
+
+| Part | Now | On Linux and macOS | Size |
+|---|---|---|---|
+| The game, the emulated PC, all fixes, options and menus, sound, controllers, the Macintosh's graphics code | plain C and SDL3 | as it is | none |
+| Looking for the game's files | both branches exist (`dos_files.c`) | upper and lower case matter there; to be tested with a real install | small |
+| The renderer's threads and locks (`rerun.c`, `remaster_live.c`) | Windows locks, counters, events and fibers | the other branch has **no locks**, so two threads can meet in the scenery list; SDL3 has all that is needed | medium |
+| The renderer's clocks (`rerun.c`, `drawfeed.c`, `remaster_live.c`) | Windows' fine timer | the other branch returns processor time or 0; one SDL call replaces all three | small |
+| The helper that records the scene on a second thread, and the fast drawing path's lists | Windows branch only | the same code with SDL's threads | medium |
+| Graphics card programs | built as DXIL, for Direct3D 12 | SPIR-V files for Vulkan, Metal files for macOS, and the choice between them where the device is opened (`gpu_compose.c`, `main.c`) | medium |
+| Low display delay | a change of ours inside SDL's Direct3D 12 part | Vulkan and Metal need their own measurement and perhaps their own change | medium |
+| RetroArch shaders (`rashader.c`) | through Direct3D 12 | librashader has a Vulkan and a Metal side; until then the menu says they are Windows-only | medium |
+| The manual in the game (`pdfdoc.c`) | Windows' own PDF reader | needs a PDF library, or the page pictures made at setup; until then the tab says it can only be shown on Windows. The text search does not depend on it | medium |
+| A real Roland or MIDI port | Windows' MIDI calls | Munt (built in) works everywhere; a real port needs ALSA or CoreMIDI | small, optional |
+| Full screen tidying, crash report, process priority, saved-pilot move | Windows only | not needed, or the desktop does it | small |
+| Setup | `setup.cmd` and 23 scripts, about 2,000 lines, PowerShell | a new script in Python or shell; the steps stay the same: check the game, build the recompiler's output, compile, check | large |
+| Tests on GitHub | Windows only | a Linux and a macOS run of the same tests that need no game files | small |
+
+## Risks
+
+1. **The drawing must stay exact and fast.** The renderer was measured and tuned on Direct3D 12 with an NVIDIA card. Vulkan drivers from AMD, Intel and Mesa, and Apple's, will
+   show faults that we cannot see here. This is the largest unknown.
+2. **Two programs use double precision** (`bands.hlsl`, `strokes_x.hlsl`). Metal has none. `strokes_x` is in use, so macOS needs a rewritten one; `bands.hlsl` is only a checker. Vulkan is fine
+   where the card has it; SDL asks for the feature if told to.
+3. **Different processors round differently.** The game's own arithmetic is whole numbers and will not change. The renderer's, on Apple silicon, may join a multiply and an add into one step: harmless
+   for the picture, but our tests compare exact values, so that joining has to be switched off (`-ffp-contract=off`).
+4. **Nobody here has the machines.** The project is tested on one Windows computer. A port needs one or two people with Linux and with a Mac who test each step.
+5. **Every later change costs more**, since each release has to be tested on two or three systems.
+6. **macOS** wants programs signed, or the player has to allow them by hand. As each player builds their own copy, this may not matter; to be tried.
+
+## Order of work
+
+Each step is useful by itself, and Windows keeps working all the way.
+
+1. **One set of threads, locks and clocks**, through SDL, for all systems. The full Windows test run must give identical pictures. This also removes the most code that only Windows runs.
+2. **The program without a window** (`f117run`) on Linux: starts, plays a recorded flight and must reach the same machine state as on Windows, step by step. This proves the game logic.
+3. **The Original look on Linux:** window, sound, controllers, saved pilots.
+4. **Vulkan for Enhanced and Remastered:** SPIR-V files built beside the Direct3D ones. SDL can already use Vulkan on Windows, so most of this can be done and compared here, picture by picture, before a
+   Linux computer is needed.
+5. **A setup for Linux** and a Linux run of the tests on GitHub.
+6. **The manual, RetroArch shaders and display delay on Linux.**
+7. **macOS:** Metal files, the one program rewritten without double precision, the setup, a test computer.
+
+## Recommendation
+
+- **Do steps 1 and 4 first, on Windows.** They need no other computer, they are proven with the tests we have, and they decide whether a port is realistic.
+- **Then Linux** (steps 2, 3, 5, 6), if someone with a Linux computer agrees to test. The Steam Deck would come with it.
+- **macOS last**, and only with a tester who has a Mac.
+- Not a separate version: one source, so that no system falls behind.
+- Meanwhile, ask whether the Windows program runs under Proton. If it does, Linux players can play now.

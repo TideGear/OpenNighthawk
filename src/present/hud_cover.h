@@ -68,6 +68,8 @@ typedef struct {
     uint16_t  pcover_seg;         /* the page the panel's fine items were drawn on */
     hud_map   map;                /* the map arrow's state ('m'), while map_valid */
     int       map_valid;
+    struct { int what, left; int32_t v[12]; } glide;     /* the exact place for the next record (hud_overlay.h, GLIDE_RECORD), good for `left` records */
+    struct { int have, x, y, dx, dy; } box;            /* the last box round a target: the game's whole point and the exact one beyond it, in 256ths */
     int       marks;              /* the map record draws moving marks, including the arrow */
     struct { int32_t seg; int colour; double x, y, hdg; } tri[2];   /* R104: the triangle last drawn on each display page (colour 0: none), drawn again over the legs drawn straight onto it */
     /* what the HUD did, for reports */

@@ -138,9 +138,12 @@ typedef struct {
      * stale can now be made exactly as native would): the picks not flagged keep their results. NULL: the host has none. */
     int  (*native_rebatch)(void *user, machine_t *m, const rerun_native *spec, const unsigned char *elig, size_t n, unsigned char *took);
     int (*end_hold)(void *user);  /* finish an already drawn main view without starting another */
+    int (*end_cut)(void *user);   /* R167: as end_hold, after the present, before the game changes the view or a display */
+    void (*place)(void *user, char what, unsigned id, double x, double y, double size);   /* diagnostic (F117_SCENE_MOTION_LOG): where an overlay is drawn, in the game's pixels. NULL: not wanted */
     void (*mfd_pose)(void *user, machine_t *m);   /* R153: a model of the right display's picture has its place ready (120A:0317). NULL: the host leaves it as the game rounded it */
 } rerun_collector;
 void rerun_set_collector(const rerun_collector *c);   /* NULL clears it */
+int rerun_clean_cuts(void);   /* a step that loads a new cockpit's picture gives whole pictures, never a half-drawn page (R167; Remastered only) */
 /* The Macintosh's pictures of smoke (8) and blasts (16) instead of the game's in the copies' scenes, with its tracers' colours and
  * without the weapon box (its head-up display has one): NULL, the game's. px: w x h colour numbers, 0 where one sees through. x, y: from
  * the point to the picture's corner, and dw, dh: its size, all four in the game's pixels for an effect one game pixel across. */
@@ -169,6 +172,7 @@ int rerun_air_hold_take(int *id, int *unit);  /* the aircraft model just chosen 
 void rerun_air_hold_cancel(int id);   /* the model is big enough: its held dot is not drawn */
 void rerun_air_hold_centre(int id, double x, double y);   /* the model's drawn centre, game pixels: the held dot glides onto it */
 int rerun_air_hold_would_cull(int id, machine_t *m);   /* the model was drawn only because the copy lifted the far limits (R102): not to be shown */
+void rerun_main_view(const machine_t *m);          /* the view's picture begins: its matrix is kept for the far dots, which are drawn later */
 void rerun_air_held_release(const machine_t *m);   /* the HUD pass: held dots not cancelled become far dots (call before rerun_flush_overlays) */
 int rerun_far_darken(void);   /* while the copy's far scenery has the game place a pick: that pick's darkening byte by its true depth (R47); else -1 */
 

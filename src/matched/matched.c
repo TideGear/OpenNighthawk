@@ -14752,6 +14752,7 @@ static int euler_angle(machine_t *m, uint16_t o, uint16_t s_at, uint16_t k_at, u
 static int vgame_angles_from_matrix(machine_t *m)
 {
     cpu_t *c = &m->cpu;
+    if (fix_inside(c, 0x2CBA, 0x2E5E)) return 0;
     if (!room(c, 5)) return 0;
     x86_enter(c, 2, 0);
     c->r[R_AX] = (uint16_t)alu_sub(c, 0, ds_get(c, 0x2D9E), 1, 0);
@@ -17356,6 +17357,7 @@ static int vgame_sound_request(machine_t *m)
 static int vgame_scene_finish_walk(machine_t *m)
 {
     cpu_t *c = &m->cpu;
+    if (fix_inside(c, 0xD87D, 0xD8AF)) return 0;
     if (!room(c, 2)) return 0;
     x86_enter(c, 6, 0);
     c->icount++;

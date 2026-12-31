@@ -4,12 +4,12 @@
 
 **Limit 10,000 characters** (`py tools/progress.py --title`). Replace in place.
 
-**Order of work (owner, 30 Dec):** 1. csig1001's report and the owner's findings in their video; 2. issue #9, cross-platform (R163); 3. the Macintosh audit, deeper (R151). Standing rule: for every bug, search for the same or a similar mistake elsewhere; write the result in its row.
-**At step 1.** The renderer work is on branch `fine-camera` (`cd7b6096`, pushed), **not gated, not in master**; `build/` holds that branch's program: rebuild before testing master. Next:
-- Measure the right display (R153) with `tools/scene_motion.py`, find R165 (1.3-pixel hop), finish the checks in R164, look at 4K cost, full gate, merge, ONTests.
-- R154 (TAC/MAP flicker): not reproduced; wants csig1001's recording. R159: the blast's place, Original against Remastered. R162: list every drawn thing as gliding, stepping or rounded. `docs/presentation.md` 476-560 says wrongly that some HUD parts glide (R155 is right).
-- Commands, builds, what is done: `tmp/r144/README-csig.txt`; the audit's remaining steps: `tmp/r144/audit/README.txt`.
-**Ask the owner:** fix D200 (due west), D201 (Key West on the map), D202 (rolling MiG-29), D203 (aircraft turn the wrong way; makes enemies stronger)? Smooth gun sight, flight path marker, airspeed scale, bars, TAC and ILS (R155)? Map arrow outline on by default (R158)? Gun sight hidden on the Lockheed (R157)? Radar speed tied to real time (R156)? Not yet told: R164, D203, the picture `ONShots/due-west-turns-the-jet-round-20261230.png`.
+**The owner's goal of 30 Dec, 16:37** (text, answers and state: `D:/F117A-Scratch-Files/tmp/r144/README-goal.md`), in this order: 1 picture fixes into master; 2 smooth instruments; 3 rounding audit; 4 game bugs; 5 answers; 6 deeper Macintosh audit; then the usual tests, solid 4K 60 with room to spare (the screen may be used for it; say so first), hitches fixed without loss, and **one release** (authorized for this goal, 17:45).
+Standing rule: for every bug, search for the same or a similar mistake elsewhere; write the result in its row.
+**State:** 2 to 5 are done in the code and written up (R152 to R168, D200 to D204, all on by default; [motion ledger](docs/motion-ledger.md); [Linux and macOS](docs/porting.md)). All of it is on branch `fine-camera`, **not gated, not in master**; `build/` holds that branch's program. Left:
+- Point 1: Macintosh graphics and the processor's drawing with the new places, "switches off = old picture", new baselines, full gate, merge, CI, ONTests.
+- Point 6: the steps in `tmp/r144/audit/README.txt`.
+**Ask the owner:** the four things that could still glide ([ledger](docs/motion-ledger.md#not-decided)); D205, D206, D207; Macintosh options; start Linux? Enhanced may be retired (roadmap): no new work on it alone. Said no: map arrow outline by default, hiding the Lockheed's gun sight.
 
 Keep [owner issues](docs/owner-issues.md) until the owner approves closure. **Phase 2 is complete** (`docs/p2v4-failures.tsv`); a fixture-only matched byte needs a reason in `docs/reference-reviewed.tsv`.
 
@@ -27,7 +27,7 @@ Test build of 30 Dec in `ONTests` (without `fine-camera`).
 
 - Memory 48 GB incl. swap. Keep C: above 10 GB free. One setup build. Gate 3 CPU/4 GPU, `D:/F117A-Scratch-Files/gates/NAME/mem.txt`. Check `out.txt` for dead guards. Retry only proven exhaustion.
 - Owner list: `D:/F117A-Scratch-Files/F-117A fixes explained.md` (`tmp/fixdoc/mk.py`).
-Next free: D204, R166, M46. `F117_POKE` takes one clock; find the data segment of the flight first (`d192.py`). Scratch tools: [list](docs/repeated-processes.md#scratch-tools-and-robots).
+Next free: D208, R169, M46. `F117_POKE=CLOCK:@OFFSET:HEX` writes into the flight's data. Scratch tools: [list](docs/repeated-processes.md#scratch-tools-and-robots).
 A log without a fix list means none. Before/after in replays: `--fix none` replays with the log's own fixes, `--replay-fixes cli` with all. Left alone: questions 7, 12, D171, D179, weapon ratings, Mainstay range. Fix plan: `docs/fix-plan.md`.
 Each fix group: regenerate, build, staged checks, gate, docs, push, CI, ONTests. Traps: one hook per address; a fix inside a matched routine needs `fix_inside` (`tests/test_fix_guards.py`);
 a staged test starts at the routine's entry; Remastered repeats some game rules itself (`rerun.c`, `hud_state.c`), so check a drawing fix there too; a flight that changes is never "just drift"
@@ -67,7 +67,7 @@ Scoring decisions with dates are in [docs/progress.md](docs/progress.md); this i
 - **Rendering glitches are fixed only where Remastered needs it** (24 Dec): Original and Enhanced keep the original's drawing, faults included. A fault in shared data or logic that shows in every look: ask first.
 - **Phase 3 features are off or inert unless asked for:** `--crt`, `--subtitles`, `--sound`, `--remap`, `pad-*`, `--watch` and the
   settings menu (Ctrl+Alt+S) change nothing in the game's logic.
-- **Normal play:** 15 Hz / 60 MIPS, all 119 normal-play fixes on. `--fix QUIZ` adds the opt-in. Parity uses `--fix none`.
+- **Normal play:** 15 Hz / 60 MIPS, all 124 normal-play fixes on. `--fix QUIZ` adds the opt-in. Parity uses `--fix none`.
 - **Keep checks intact.** Parallelise independent work. Batch 30–50 routines per gate and keep proof agents out during gates.
 - **No screen takeover, no sound:** emulators run headless, silent and hidden; ask before anything visible.
 - **Fixes to accepted bodies are re-proved and gated before they are committed as accepted.**

@@ -555,6 +555,55 @@ static void towns(void)
     now_on=1; CHECK(found==28);                                                          /* fourteen, in both engines */
 }
 
+/* D200 to D204, from a player's report (30 December 2026). */
+static int apart(uint16_t a,uint16_t b) { return abs((int16_t)(a-b)); }
+static int held(int v,int low,int high) { return v<low?low:v>high?high:v; }
+static int odd(int v,int low,int high) { return v>high?high:v>=low?v:v<=-0x4000?high:low; }       /* VGAME C67A */
+static void directions(void)
+{
+    static const uint16_t bank[]={0x0040,0x4000,0xC000,0x2A00,0x9000,0xE000};
+    unsigned wrong=0;
+    for(int h=0;h<0x10000;h+=0x400) for(int p=-0x3800;p<=0x3800;p+=0x3800) for(int k=0;k<6;k++) {
+        const double T=6.283185307179586/65536; const uint16_t b=(uint16_t)(bank[k]+(k==0?h:0));
+        const double cp=cos(p*T)*32767; const int s=(int)lrint(cp*sin(h*T)),c=(int)lrint(cp*cos(h*T)),bs=(int)lrint(cp*sin(b*T)),bc=(int)lrint(cp*cos(b*T));
+        BOTH("D200",vgame) {
+            put(0x2D98,(uint16_t)s); put(0x2DA4,(uint16_t)c); put(0x2D9A,(uint16_t)bs); put(0x2D9C,(uint16_t)bc); put(0x2D9E,(uint16_t)-(int)lrint(32767*sin(p*T)));
+            CHECK(near_call(0x2CB9,0,NULL)==0xFF00);
+            const int west=!on&&!c&&s<0,left=!on&&!bc&&bs<0; wrong+=west+left;
+            CHECK(apart(get(0x2DEE),(uint16_t)(west?-h:h))<0x200); CHECK(apart(get(0x2DF2),(uint16_t)(left?-b:b))<0x200);       /* the game's own arcs are up to 2.4 degrees off at this pitch */ CHECK(apart(get(0x2DF0),(uint16_t)p)<0x100);
+            same();
+        }
+    }
+    CHECK(wrong>=20);
+    BOTH("D201",vgame) {
+        uint8_t *was=malloc(MEM_SIZE); memcpy(was,m.mem,MEM_SIZE); m.cpu.ip=0x0030; recomp_override_step(&m);
+        CHECK(get(0x7DD4)==(on?0xFF04:0xFF02)); memcpy(was+phys(ds,0x7DD4),m.mem+phys(ds,0x7DD4),2); CHECK(!memcmp(was,m.mem,MEM_SIZE)); free(was); runs++;
+    }
+    /* 5D35 to 5DCC: the heading error held, twice that the bank wanted, held to the type's limit, and the change of bank, held to a sixteenth of it. */
+    static const int errs[]={-0x8000,-0x7000,-0x5555,-0x4001,-0x4000,-0x3FFF,-0x3000,-0x2001,-0x2000,-0x1FFF,-0x1000,-0x400,-1,0,1,0x7FF,0x1800,0x2000,0x2001,0x3FFF,0x4000,0x6000,0x7FFF},
+                     rolls[]={-0x8000,-0x7123,-0x5000,-0x4001,-0x4000,-0x3000,-0x1234,-0x200,0,0x100,0x2468,0x3000,0x3FFF,0x4001,0x45E6,0x5000,0x6789,0x7FFF};
+    for(int id=0;id<2;id++) for(unsigned i=0;i<sizeof errs/sizeof *errs;i++) for(unsigned j=0;j<sizeof rolls/sizeof *rolls;j++) for(int limit=3;limit<8;limit+=2)
+        BOTH(id?"D203":"D202",vgame) {
+            const int err=errs[i],roll=rolls[j];
+            const uint16_t plane=3*0x24; const int turn=on&&id,back=on&&!id;
+            put((uint16_t)(plane-0x3E86),0x1234); put((uint16_t)(plane-0x3E82),(uint16_t)roll); put(0x9520,2); put((uint16_t)(0x300A+2*32),(uint16_t)limit);
+            bp(-0x0C,(uint16_t)(0x1234+err)); bp(-0x22,3); bp(-0x1C,3);
+            CHECK(reach(0x5D35,0x5DCC,0x5DCC,0)==0x5DCC);
+            const int e=turn?held(err,-0x2000,0x2000):odd(err,-0x2000,0x2000), top=(int16_t)(limit<<12);
+            const int want=turn?held(2*e,-top,top):odd(2*e,-top,top), step=limit<<8;
+            const int change=(want<0?turn:back)?held(want-roll,-step,step):odd((int16_t)(want-roll),-step,step);
+            CHECK((int16_t)bpv(-0x34)==want); CHECK((int16_t)m.cpu.r[R_AX]==change);
+            same();
+        }
+    for(int rate=3;rate<=60;rate++) for(int from=0;from<3;from++) BOTH("D204",vgame) {
+        const uint16_t caller=from==0?0x04AB:from==1?0x11F9:0xC26C; const int view=from==0;
+        put(0x4ED0,6); put(0x368E,(uint16_t)rate); bp(2,caller);
+        for(int k=0;k<rate;k++) { put(0x3D8E,(uint16_t)(1000*rate+k)); CHECK(reach(0xD888,0xD8A2,0xD8A2,0)==0xD8A2); }
+        CHECK(get(0xC07A)==(uint16_t)(on?view*8*0x1800:rate*0x1800)); CHECK(get(0xC078)==(uint16_t)(on?view*8*0x1B00:rate*0x1B00));
+        same();
+    }
+}
+
 int main(int argc,char **argv)
 {
     if(argc!=2&&argc!=3) { fprintf(stderr,"usage: check_wave3 DIR_WITH_THE_GAME [one group]\n"); return 2; }
@@ -563,7 +612,7 @@ int main(int argc,char **argv)
     folder_=argv[1]; program *all[]={&vgame,&start,&end_,&logo};
     for(int i=0;i<4;i++) { char path[600]; snprintf(path,sizeof path,"%s/%s",argv[1],all[i]->name); if(!load(all[i],path)) { fprintf(stderr,"%s?\n",path); return 2; } }
     cpu_init(&m.cpu,m.mem); recomp_init(&m); matched_runner=run;
-    struct { const char *name; void (*test)(void); } T[]={{"copies",copies},{"roster",roster},{"scoring",scoring},{"awards",awards},{"screens",screens},{"clocks",clocks},{"stick",stick},{"troops",troops},{"second_read",second_read},{"spelling",spelling},{"spelling_width",spelling_width},{"towns",towns},{"wrecks",wrecks}};
+    struct { const char *name; void (*test)(void); } T[]={{"copies",copies},{"roster",roster},{"scoring",scoring},{"awards",awards},{"screens",screens},{"clocks",clocks},{"stick",stick},{"troops",troops},{"second_read",second_read},{"spelling",spelling},{"spelling_width",spelling_width},{"towns",towns},{"wrecks",wrecks},{"directions",directions}};
     for(unsigned i=0;i<sizeof T/sizeof T[0];i++) { if(argc==3&&strcmp(argv[2],T[i].name)) continue; const int f=failures; const unsigned r=runs; T[i].test(); printf("%s: %u runs, %d failures\n",T[i].name,runs-r,failures-f); fflush(stdout); }
     recomp_shutdown(&m);
     printf("wave 3: %u staged runs, both engines; %d failures\n",runs,failures);

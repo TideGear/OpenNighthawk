@@ -15,6 +15,13 @@
  * picture replaces, which it ran with the fine mirror off), 0 to let the replay handle it as usual. */
 int hud_overlay_hook(drawlist *d, char kind, const int32_t *v, int n);
 
+/* An exact place for the next record (R155, Remastered's copies only; rerun.c glide_exec), in 256ths of an old pixel: GLIDE_LINE x0 y0 x1 y1 and the window left, right,
+ * top, bottom in whole pixels; or how far the next picture ('S'), the next text ('T') or the next four lines (a box) stand from the game's whole-pixel place.
+ * Word 9: the line's second end, or the text, belongs to the box just drawn round the game's point (words 10, 11): it takes the place that box was given. */
+#define GLIDE_RECORD 'g'
+#define GLIDE_WORDS 12
+enum { GLIDE_NONE, GLIDE_LINE, GLIDE_PICTURE, GLIDE_TEXT, GLIDE_BOX };
+
 /* The origin tags the state-driven HUD gives the diagnostic plane (diagtag.h's own enum is left alone). */
 enum { DT_HUD_STATE_LINE = 240, DT_HUD_STATE_TEXT = 241 };
 #define HUD_STATS 18

@@ -53,7 +53,7 @@ static const struct { uint16_t dos; uint16_t n; uint32_t mac; } WORDS[] = {
     { 0xB838,  1, E(F3F6) },
     { 0x3664, 22, G(B8BC) },                        /* damage, fuel, chaff/flare/decoy, weapons, ... night, cockpit on, step rate */
     { 0x3D8A,  1, G(E706) }, { 0x3D8E, 1, G(C910) },
-    { 0x3D90, 14, G(B8E8) },                        /* targets, radar sweep, view distance, time compression */
+    { 0x3D90, 13, G(B8E8) },                        /* targets, radar sweep, view distance, time compression */
     { 0x39D8, 24, E(FF50) },                        /* chaff, flares and the decoy in the air */
     { 0x3A08, 64, E(FF80) },                        /* smoke */
     { 0x40CA,  1, G(C918) }, { 0x40B0, 1, G(C5F2) },

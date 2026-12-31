@@ -33,7 +33,7 @@ about an unknown program, or something goes wrong, see the [setup guide](docs/se
 
 - **The original game.** Switch the fixes off and it behaves as the DOS version did, bugs included. That is
   [checked by machine](docs/architecture.md#verification-why-11-is-a-claim-with-evidence), instruction by instruction, not judged by eye.
-- **119 fixes, on by default**, each with its own switch: missiles that could not hurt you on a fast PC, speech that
+- **124 fixes, on by default**, each with its own switch: missiles that could not hurt you on a fast PC, speech that
   hung the game, supply drops that never earned credit, secret airstrips missing outside the Persian Gulf, and more.
   [Every bug we know of](docs/bugs.md#summary) is listed, fixed or not.
 - **The right speed on any PC.** The original ran faster on faster machines.
@@ -99,7 +99,8 @@ fixes and visual improvements continue. [What is done and what is left](docs/roa
   [what was left alone](docs/fix-plan.md#left-alone) · [terrain masking](docs/terrain-masking.md) ·
   [enemy detection](docs/detection-audit.md) · [other versions](docs/other-versions.md) (Macintosh, Amiga)
 - **Developers:** [building and checking](docs/building.md) · [architecture](docs/architecture.md) ·
-  [roadmap](docs/roadmap.md) · [progress](docs/progress.md) · [provenance](docs/provenance.md)
+  [roadmap](docs/roadmap.md) · [progress](docs/progress.md) · [provenance](docs/provenance.md) ·
+  [what Linux and macOS would need](docs/porting.md)
 
 ## Licence and legal
 

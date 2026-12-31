@@ -4,6 +4,8 @@
 #include "remaster_scene.h"
 #include "drawlist.h"
 #include "map_marks.h"
+#include "hud_overlay.h"
+#include "hud_state.h"
 #include "tls.h"
 #include "farsort.h"
 extern unsigned g_decl[6];     /* remaster_live.c: why the native batch declined a pick (diagnostic) */
@@ -89,7 +91,7 @@ static void draw_log_begin(uint64_t clock, double t)
 }
 static void draw_log(char kind, const int32_t *v, int n)
 {
-    if (!strchr("NTSCWLHpm", kind)) return;
+    if (!strchr("NTSCWLHpmg", kind)) return;                             /* g: the exact place of the record after it (R155) */
     const uint16_t ss = g_copy.cpu.seg[S_SS], sp = g_copy.cpu.r[R_SP];
     uint16_t bp = g_copy.cpu.r[R_BP];
     fprintf(g_draw_log, "%c %04X:%04X", kind, rd16(g_copy.mem, ss, (uint16_t)(sp + 2)), rd16(g_copy.mem, ss, sp));
@@ -111,10 +113,12 @@ static void draw_log_view(void)
 #undef L32
 }
 
+static void displays_now(uint64_t icount);
 static void append(char kind, uint64_t icount, const int32_t *v, int n)
 {
     if (!g_out || g_done) return;
     if (kind == 'P' && g_out->presented) { g_done = 1; return; }
+    if (kind == 'D' && n >= 1 && v[0] == 44 && !g_out->presented) displays_now(icount);
     if (kind == 'Z' || kind == 'Y' || kind == 'J' || kind == 'I') return;   /* as drawfeed's steps keep them; P marks the phase */
     const size_t need = g_out->nvals + 4 + (size_t)n;
     if (need > g_out->cvals) {
@@ -148,8 +152,40 @@ static unsigned marker_audit_prim(uint64_t icount, char kind, const int32_t *v, 
 static int marker_audit_on(void);
 static const machine_t *rerun_marker_copy_machine(void);
 static F117_TLS machine_t g_copy;
+/* The cockpit's two displays, as they stand at the present (R167, Remastered's copies only). The game draws both on the work page and copies them to the screen at the
+ * start of the next step (2F9D), so what a copy draws at its own place between two steps was never seen: the displays stood still for a step, and after a switch to the
+ * TAC the screen stayed empty for one. The copy shows them with its own picture instead: the same two blits, just before the present. The left one only while it is the
+ * TAC ([DF06] 1; the map is on the work page since the step before, its marks drawn by map_marks.c), the right one once its camera has drawn (BCEF, g_mfd_drawn).
+ * F117_CLEAN_CUTS=0: as before. */
+enum { DISPLAY_W = 77, DISPLAY_H = 60 };
+static F117_TLS struct { int seen; int32_t from, to; } g_display[2];
+static F117_TLS int g_mfd_drawn;
+static void display_copy_seen(const int32_t *v, int n)
+{
+    if (n >= 10 && v[0] == 1 && v[3] == 0 && v[2] == 110 && v[5] == 110 && v[1] == v[4] && v[6] == DISPLAY_W && v[7] == DISPLAY_H && (v[1] == 74 || v[1] == 169)) {
+        const int k = v[1] == 169;
+        g_display[k].seen = 1; g_display[k].from = v[8]; g_display[k].to = v[9];
+    }
+}
+static void displays_now(uint64_t icount)
+{
+    if (!rerun_clean_cuts()) return;
+    const uint8_t *mem = g_copy.mem;
+    const uint32_t ds = (uint32_t)g_copy.cpu.seg[S_DS] << 4;
+    static F117_TLS int32_t v[10 + DISPLAY_W * DISPLAY_H];
+    for (int k = 0; k < 2; k++) {
+        if (!g_display[k].seen || !(k ? g_mfd_drawn : (mem[(ds + 0xDF06) & 0xFFFFF] | mem[(ds + 0xDF07) & 0xFFFFF] << 8) == 1)) continue;
+        const int x = k ? 169 : 74;
+        const int32_t head[10] = { 1, x, 110, 0, x, 110, DISPLAY_W, DISPLAY_H, g_display[k].from, g_display[k].to };
+        memcpy(v, head, sizeof head);
+        for (int y = 0; y < DISPLAY_H; y++) for (int i = 0; i < DISPLAY_W; i++) v[10 + y * DISPLAY_W + i] = mem[(((uint32_t)head[8] << 4) + 320u * (110 + y) + x + i) & 0xFFFFF];
+        append('C', icount, v, 10 + DISPLAY_W * DISPLAY_H);
+    }
+}
+
 static int map_prim(uint64_t icount, char kind, const int32_t *v, int n)      /* the cockpit map's marks (map_marks.h) */
 {
+    if (kind == 'C') display_copy_seen(v, n);
     int32_t mark[8];
     const int is = kind == 'C' || kind == 'N' ? map_marks_copy_prim(&g_copy, kind, v, n, mark) : 0;
     if (is == 1) append(kind, icount, mark, 8);
@@ -195,6 +231,11 @@ static F117_TLS void     *g_fix_after;
 static F117_TLS machine_t g_before;
 static F117_TLS uint8_t *g_before_mem;
 static F117_TLS int g_blocked;
+int rerun_clean_cuts(void)          /* R167: whole pictures at a view change, in Remastered (the collector is set for its copies only); F117_CLEAN_CUTS=0: as before */
+{
+    static int on = -1; if (on < 0) { const char *e = getenv("F117_CLEAN_CUTS"); on = !(e && atoi(e) == 0); }
+    return on && g_collector.overlay_rect != NULL;
+}
 
 void (*rerun_note_to)(const char *text);
 void rerun_note(const char *fmt, ...)
@@ -210,6 +251,24 @@ void rerun_note(const char *fmt, ...)
 
 /* No DOS operation, including a chained call to its native stub, may touch
  * the host from a speculative draw. BIOS/device operations use the copy. */
+static int clean_cut(machine_t *m)   /* 1: the copy ends here, with the picture it has presented */
+{
+    if (!rerun_clean_cuts() || !g_out || !g_out->presented || g_done || !g_collector.end_cut || !g_collector.end_cut(g_collector.user)) return 0;
+    g_done = 1;
+    m->exited = 1;
+    m->cpu.stop_at = 0;
+    return 1;
+}
+/* What the game does after the present to change the view or a display belongs to the next picture, not to this one: the copy ends at the door. 2F9D (the next step's
+ * picture) clears the page for another view and loads its cockpit; 81E8 and 825D (the left and the right display's mode) change the buttons' lights a step before the
+ * display itself. */
+static int clean_cut_exec(machine_t *m)
+{
+    if (m->cpu.ip != 0x2F9D && m->cpu.ip != 0x81E8 && m->cpu.ip != 0x825D) return 0;
+    const uint16_t ds = m->cpu.seg[S_DS], to = rd16(m->mem, m->cpu.seg[S_SS], (uint16_t)(m->cpu.r[R_SP] + 2));
+    if (m->cpu.ip == 0x2F9D ? rd16(m->mem, ds, 0xC0A6) != rd16(m->mem, ds, 0x2E7A) : rd16(m->mem, ds, 0x368C) && to != rd16(m->mem, ds, m->cpu.ip == 0x81E8 ? 0xDF06 : 0xE008)) clean_cut(m);
+    return 1;
+}
 static int copy_int(cpu_t *c, uint8_t vec)
 {
     if (vec == 0x21 || vec == 0xE3 || vec == 0x20) {
@@ -217,6 +276,8 @@ static int copy_int(cpu_t *c, uint8_t vec)
          * services use only the copy's memory and emulated time. */
         const unsigned ah = c->r[R_AX] >> 8;
         if (vec != 0x20 && (ah == 0x0B || ah == 0x2C)) return dos_int_hook(c, vec);
+        /* R167: a view change opens the new cockpit's picture at the start of the next step. The copy's own picture is finished by then: that is its end, not a failure. */
+        if (machine_of(c) == &g_copy && clean_cut(machine_of(c))) return 1;
         static int reports;
         if (reports++ < 4) rerun_note("[rerun] blocked DOS vector %02X AX %04X at %04X:%04X\n", vec, c->r[R_AX], c->op_cs, c->op_ip);
         if (machine_of(c) == &g_copy) g_blocked = 1;
@@ -379,6 +440,9 @@ static F117_TLS struct { int valid; int32_t x, y; int16_t z; double f[3]; } g_fl
 /* What the rounding to whole scene units took from each thing the copy moved (R152): exact less written, in x, the walk's north (0x00100000 - [C056] for the jet, the
  * records' own y for the rest) and height. The chase view's remembered place has its own. Zero for a thing the copy did not move. */
 static F117_TLS double g_own_frac[3], g_air_frac[64][3];
+/* A smoke puff rises 4 units a step and drifts north by its height / 512 whole map units (32 scene units each) a step (frame_trail, VGAME 48B8): what the copy's part of a
+ * step adds to the place in the table, in scene units; x never changes. Zero for a slot that takes a new puff in this step, and for a copy not moved. */
+static F117_TLS double g_puff_part[16][3];
 static void nudge_projectile(uint8_t *dst, uint16_t ds, uint16_t at,
                              const uint8_t *a, uint16_t ads, const uint8_t *b, uint16_t bds, double t)
 {
@@ -435,6 +499,35 @@ static double puff_age(const machine_t *m, uint16_t ds, int age)
     return a > 4.0 ? 4.0 : a;
 }
 static double puff_scale(double age) { return 0.5 + 0.125 * age; }   /* 1/2 at age 0 to all of it at 4, an eighth an age: the game's table f[] */
+
+/* ---- the instruments between two steps (R155, owner 30 Dec 2026; Remastered only) ----
+ * The heading and altitude scales and the pitch ladder glide because the copy's heading, height and attitude are moved; the airspeed scale, the bars, the flight path
+ * marker and the gun sight read words of their own, which stood still from step to step. They are moved here: raw airspeed [B07E] and whole knots [B194] (= [B07E] / 27),
+ * command speed [E474] (the stall bar's other half), vertical speed [E586], the flight path marker's height [98F6] and, while the same target is followed in the same
+ * mode ([E32A] 1, [3D92]), the gun sight's place [E572], [E57C] in sixteenths of an old pixel, kept exactly in g_sight. The TAC and the ILS need no word moved: their
+ * lines and symbols are placed exactly at the call (glide_exec). F117_GLIDE_INSTRUMENTS=0 leaves all of it stepping. */
+static int glide_on(void)
+{
+    static int on = -1; if (on < 0) { const char *e = getenv("F117_GLIDE_INSTRUMENTS"); on = !(e && atoi(e) == 0); }
+    return on && g_collector.overlay_rect != NULL;                   /* the collector is set for Remastered's copies only */
+}
+static F117_TLS struct { int valid; double x, y; } g_sight;
+static void nudge_instruments(uint8_t *dst, uint16_t ds, const uint8_t *amem, const uint8_t *bmem, uint16_t bds, double t)
+{
+    g_sight.valid = 0;
+    if (!glide_on()) return;
+    static const uint16_t shown[] = { 0xB07E, 0xE474, 0xE586, 0x98F6 };
+    for (unsigned k = 0; k < sizeof shown / sizeof *shown; k++) nudge16(dst, ds, amem, bmem, bds, shown[k], t);
+    if (rd16(amem, ds, 0xB194) == rd16(amem, ds, 0xB07E) / 27u && rd16(bmem, bds, 0xB194) == rd16(bmem, bds, 0xB07E) / 27u)
+        wr16(dst, ds, 0xB194, (uint16_t)(rd16(dst, ds, 0xB07E) / 27u));
+    else nudge16(dst, ds, amem, bmem, bds, 0xB194, t);
+    if (rd16(amem, ds, 0xE32A) == 1 && rd16(bmem, bds, 0xE32A) == 1 && rd16(amem, ds, 0x3D92) == rd16(bmem, bds, 0x3D92)) {
+        const uint16_t x = rd16(amem, ds, 0xE572), y = rd16(amem, ds, 0xE57C);
+        g_sight.x = (int16_t)x + sdiff(x, rd16(bmem, bds, 0xE572)) * t; g_sight.y = (int16_t)y + sdiff(y, rd16(bmem, bds, 0xE57C)) * t;
+        g_sight.valid = 1;
+        nudge16(dst, ds, amem, bmem, bds, 0xE572, t); nudge16(dst, ds, amem, bmem, bds, 0xE57C, t);
+    }
+}
 
 static void nudge(uint8_t *dst, uint16_t ds, const uint8_t *amem, const uint8_t *bmem, uint16_t bds, double t)
 {
@@ -507,6 +600,13 @@ static void nudge(uint8_t *dst, uint16_t ds, const uint8_t *amem, const uint8_t 
             wr16(dst, ds, 0xC62E, (uint16_t)g_flare_exact.z);
         }
     }
+    if (!g_nudge_quiet) for (unsigned i = 0; i < 16; i++) {
+        const uint16_t at = (uint16_t)(0x3A08 + 8 * i), x = rd16(amem, ds, at);
+        const int north = sdiff(rd16(amem, ds, (uint16_t)(at + 2)), rd16(bmem, bds, (uint16_t)(at + 2))), up = sdiff(rd16(amem, ds, (uint16_t)(at + 4)), rd16(bmem, bds, (uint16_t)(at + 4)));
+        const int same = x != 0 && rd16(bmem, bds, at) == x && up == 4 && abs(north) <= 64;      /* the slot's own puff, a step on */
+        g_puff_part[i][1] = same ? north * 32 * t : 0.0; g_puff_part[i][2] = same ? up * t : 0.0;
+    }
+    if (!g_nudge_quiet) nudge_instruments(dst, ds, amem, bmem, bds, t);
 }
 
 /* The flight's data segment between two steps, for a drawing that needs the state alone (the Macintosh graphics, mac_flight.h): what
@@ -563,7 +663,7 @@ void rerun_model_frac(const machine_t *m, unsigned ret, unsigned bp, double f[3]
         const unsigned at = rd16(m->mem, ss, (uint16_t)(bp - 0x12));
         if (at % 0x1C == 0 && at / 0x1C < RERUN_PROJECTILE_COUNT && g_proj_exact[at / 0x1C].valid) g = g_proj_exact[at / 0x1C].f;
     } else if (ret == 0x9E46) { if (g_flare_exact.valid) g = g_flare_exact.f; }
-    else if (ret == 0x9EB8 || ret == 0x9EF4) g = g_own_frac;          /* the player's jet, its shadow */
+    else if (ret == 0x9EB8 || ret == 0x9EF4 || ret == 0x9897) g = g_own_frac;      /* the player's jet, its shadow; the jet in view 8Bh, placed before everything else */
     if (!g) return;
     f[0] = g[0]; f[1] = walk_sense() * g[1]; f[2] = ret == 0x9CA8 || ret == 0x9EF4 ? 0.0 : g[2];     /* a shadow lies on the ground */
 }
@@ -778,6 +878,125 @@ static void mfd_exact(machine_t *m)
     g_camera_count.place++;
 }
 
+/* ---- the TAC's, the ILS's and the gun sight's exact places (R155) ----
+ * These are drawn by the game's own calls at whole old pixels (12 at 4K). At each call the copy works the place out exactly by the game's formula and hands it on in a
+ * GLIDE_RECORD just before the call's own record; the picture draws that one there (hud_overlay.c). The game's own calls and values stay as they are.
+ *   8ED6  a map point on the TAC: 112 + X, 152 - Y after turning by the heading, 2^(7 - [40B0]) map units a pixel; called for the grid's line ends, the aircraft, the
+ *         weapons, the ground objects, the jet and the decoys, told apart by the address it returns to;
+ *   114A:0070 a clipped line (the TAC's grid and the weapons' tails), 114A:01DB the box round a target, 114A:03AD a symbol, 114A:03FD a picture (the gun sight, from 7E0B);
+ *   87FD and 898F a line and a text of the ILS (971A). */
+static F117_TLS struct { double x, y; } g_tac[2];                    /* the last two points of 8ED6: [1] the newer */
+static F117_TLS double g_ils_x;
+static double camera_turn(double a);
+static void glide_label(const machine_t *m, int tx, int ty);
+static void glide_bomb_line(const machine_t *m, uint16_t ds, uint16_t ss, uint16_t sp);
+static void glide_bomb_bracket(const machine_t *m, uint16_t ds, int k);
+static void glide_line(uint64_t icount, double x0, double y0, double x1, double y1, int left, int right, int top, int bottom)
+{
+    const int32_t v[GLIDE_WORDS] = { GLIDE_LINE, (int32_t)lround(x0 * 256.0), (int32_t)lround(y0 * 256.0), (int32_t)lround(x1 * 256.0), (int32_t)lround(y1 * 256.0), left, right, top, bottom };
+    append(GLIDE_RECORD, icount, v, GLIDE_WORDS);
+}
+static void glide_shift(uint64_t icount, int what, double dx, double dy)
+{
+    if (fabs(dx) > 16.0 || fabs(dy) > 16.0) return;                  /* not the point it was taken for: the game's place (which is worked out from the jet's place at the step, up to several pixels back) */
+    const int32_t v[GLIDE_WORDS] = { what, (int32_t)lround(dx * 256.0), (int32_t)lround(dy * 256.0) };
+    append(GLIDE_RECORD, icount, v, GLIDE_WORDS);
+}
+static void tac_point(const machine_t *m)
+{
+    const cpu_t *c = &m->cpu;
+    const uint16_t ss = c->seg[S_SS], ds = c->seg[S_DS], sp = c->r[R_SP], ret = rd16(m->mem, ss, sp), ax = rd16(m->mem, ss, (uint16_t)(sp + 2)), ay = rd16(m->mem, ss, (uint16_t)(sp + 4));
+    const unsigned i = rd16(m->mem, ss, (uint16_t)(c->r[R_BP] - 0x0E));
+    const uint16_t jx = rd16(m->mem, ds, 0xC0D0), jy = rd16(m->mem, ds, 0xC0DE);
+    double own[3], ux = 0.0, uy = 0.0;                                /* what the point is beyond its whole map unit */
+    camera_own(m, ds, own);
+    if (ret == 0x8BF2 && i < 64) {
+        const uint16_t at = (uint16_t)(0xC16A + 0x24 * i);
+        ux = ((double)(int32_t)rd32(m->mem, ds, (uint16_t)(at + 0x08)) + g_air_frac[i][0]) / 32.0 - ax;
+        uy = ((double)(int32_t)rd32(m->mem, ds, (uint16_t)(at + 0x0C)) + g_air_frac[i][1]) / 32.0 - ay;
+    } else if (ret == 0x8D2D && i < RERUN_PROJECTILE_COUNT && g_proj_exact[i].valid) {
+        ux = (g_proj_exact[i].x + g_proj_exact[i].f[0]) / 32.0 - ax; uy = (g_proj_exact[i].y + g_proj_exact[i].f[1]) / 32.0 - ay;
+    } else if (ret == 0x8E46) { ux = own[0] / 32.0 - ax; uy = own[1] / 32.0 - ay; }
+    if (fabs(ux) > 64.0 || fabs(uy) > 64.0) ux = uy = 0.0;           /* the jet's own word [C0D0] stands still through a step */
+    const double s = 1.0 / (double)(1 << ((7 - rd16(m->mem, ds, 0x40B0)) & 31)), h = camera_turn(rd16(m->mem, ds, 0x2DEE));
+    const double x = ((int16_t)(uint16_t)(ax - jx) + ux - (own[0] / 32.0 - jx)) * s, y = ((int16_t)(uint16_t)(jy - ay) - uy + (own[1] / 32.0 - jy)) * s;
+    g_tac[0] = g_tac[1];
+    g_tac[1].x = 112.0 + cos(h) * x - sin(h) * y;
+    g_tac[1].y = 152.0 - (sin(h) * x + cos(h) * y);
+}
+static int glide_exec(machine_t *m)                                  /* 1: the address was one of these */
+{
+    const cpu_t *c = &m->cpu;
+    const uint16_t ss = c->seg[S_SS], ds = c->seg[S_DS], sp = c->r[R_SP], ret = rd16(m->mem, ss, sp), bp = c->r[R_BP];
+    static int log = -1; if (log < 0) log = getenv("F117_GLIDE_LOG") != NULL;      /* diagnostic: each exact place beside the game's */
+#define ARG(k) ((int16_t)rd16(m->mem, ss, (uint16_t)(sp + (k))))
+    const int tx = (int16_t)rd16(m->mem, ds, 0x4A10), ty = (int16_t)rd16(m->mem, ds, 0x4A18);      /* 8ED6's own answer */
+    const double dx = g_tac[1].x - tx, dy = g_tac[1].y - ty;
+    switch (c->ip) {
+    case 0x8ED6: tac_point(m); return 1;
+    case 0x0070:
+        if (ret == 0x8B5A || ret == 0x8BBD) {                         /* far calls return five bytes on: 8B55, 8BB8 are the calls */
+            if (log) fprintf(stderr, "[glide] grid %d %d %d %d exactly %.2f %.2f %.2f %.2f\n", ARG(4), ARG(6), ARG(8), ARG(10), g_tac[0].x, g_tac[0].y, g_tac[1].x, g_tac[1].y);
+            glide_line(c->icount, g_tac[0].x, g_tac[0].y, g_tac[1].x, g_tac[1].y, ARG(12), ARG(14), ARG(16), ARG(18));
+        } else if (ret == 0x8D09) {
+            const double a = camera_turn(rd16(m->mem, ss, (uint16_t)(bp - 4))), len = rd16(m->mem, ss, (uint16_t)(bp - 0x12));
+            if (log) fprintf(stderr, "[glide] weapon %d %d %d %d exactly %.2f %.2f %.2f %.2f\n", ARG(4), ARG(6), ARG(8), ARG(10), g_tac[1].x, g_tac[1].y, g_tac[1].x - len * sin(a), g_tac[1].y + len * cos(a));
+            if (fabs(dx) < 16.0 && fabs(dy) < 16.0)
+                glide_line(c->icount, g_tac[1].x, g_tac[1].y, g_tac[1].x - len * sin(a), g_tac[1].y + len * cos(a), ARG(12), ARG(14), ARG(16), ARG(18));
+        } else if (ret == 0x8868 && rd16(m->mem, ss, (uint16_t)(sp + 30)) == 0xAE40) glide_bomb_line(m, ds, ss, sp);      /* through 881F, the HUD's clipped line */
+        return 1;
+    case 0x0006:
+        if (ret == 0xAF45 || ret == 0xAF59 || ret == 0xAF74) glide_bomb_bracket(m, ds, ret == 0xAF45 ? 0 : ret == 0xAF59 ? 1 : 2);
+        return 1;
+    case 0x01DB:
+        if (ret == 0x8C1D || ret == 0x8C44 || ret == 0x8DA6 || ret == 0x8DCA) {
+            if (log) fprintf(stderr, "[glide] box %04X at %d %d exactly %.2f %.2f\n", ret, tx, ty, g_tac[1].x, g_tac[1].y);
+            glide_shift(c->icount, GLIDE_BOX, dx, dy);
+        }
+        return 1;
+    case 0x03AD:
+        if (ret >= 0x8A90 && ret < 0x8ED6) {
+            if (log) fprintf(stderr, "[glide] symbol %04X at %d %d exactly %.2f %.2f\n", ret, tx, ty, g_tac[1].x, g_tac[1].y);
+            glide_shift(c->icount, GLIDE_PICTURE, dx, dy);
+        }
+        return 1;
+    case 0x03FD:
+        if (ret == 0x7E10 && g_sight.valid) {
+            const double unit = (double)(1 << ((m->mem[(((uint32_t)ds << 4) + 0x294B) & 0xFFFFF] + 4) & 31)), x = 0x9F + g_sight.x / unit - 6.0, y = 0x34 + g_sight.y / unit - 5.0;
+            if (log) fprintf(stderr, "[glide] sight %d %d exactly %.2f %.2f\n", ARG(4), ARG(6), x, y);
+            glide_shift(c->icount, GLIDE_PICTURE, x - ARG(4), y - ARG(6));
+        }
+        return 1;
+    case 0x87FD:
+        if (ret == 0x97C1 || (ret > 0x97C1 && ret < 0x983E)) {        /* the ILS: the needle across, then the one up and down (971A's rules, unrounded) */
+            const uint16_t at = (uint16_t)(0xB2D0 + 16 * rd16(m->mem, ds, 0xE00C)); double own[3];
+            camera_own(m, ds, own);
+            const double x = rd16(m->mem, ds, at) - own[0] / 32.0, y = rd16(m->mem, ds, (uint16_t)(at + 2)) - own[1] / 32.0;
+            if (ret == 0x97C1) {
+                double a = fmod(hud_bearing_f(x, (y < 0 ? -fabs(x) : fabs(x)) - y) - rd16(m->mem, ds, 0x2DEE), 65536.0);
+                if (a >= 32768.0) a -= 65536.0; else if (a < -32768.0) a += 65536.0;
+                g_ils_x = 159.0 + a / 256.0;
+                if (g_ils_x < 139.0) g_ils_x = 139.0; else if (g_ils_x > 181.0) g_ils_x = 181.0;
+                if (log) fprintf(stderr, "[glide] ILS across %d exactly %.2f\n", ARG(2), g_ils_x);
+                if (fabs(g_ils_x - ARG(2)) < 8.0) glide_line(c->icount, g_ils_x, ARG(4), g_ils_x, ARG(8), 0, 319, 0, 199); else g_ils_x = ARG(2);
+            } else {
+                const int ship = m->mem[(((uint32_t)ds << 4) + ((at + 7) & 0xFFFF)) & 0xFFFFF] & 2;
+                double u = ship ? (own[2] - 128.0) / 128.0 - (fabs(y) - 24.0) / 32.0 : own[2] / 128.0 - (fabs(y) - 56.0) / 64.0;
+                u = 56.0 + (u < -16.0 ? -16.0 : u > 16.0 ? 16.0 : u);
+                if (log) fprintf(stderr, "[glide] ILS height %d exactly %.2f\n", ARG(4), u);
+                if (fabs(u - ARG(4)) < 8.0) glide_line(c->icount, ARG(2), u, ARG(6), u, 0, 319, 0, 199);
+            }
+        }
+        return 1;
+    case 0x898F:
+        if (ret == 0x97D8) glide_shift(c->icount, GLIDE_TEXT, g_ils_x - 6.0 - ARG(4), 0.0);
+        else if (ret == 0xB575) glide_label(m, tx, ty);               /* the name under a detected ground site (B4F5): with its box */
+        return 1;
+    default: return 0;
+    }
+#undef ARG
+}
+
 rerun_projectile_key rerun_projectile_read(const uint8_t *mem, uint16_t ds, unsigned slot)
 {
     const uint16_t at = (uint16_t)(0x3C3A + 0x1C * slot);
@@ -923,7 +1142,7 @@ int rerun_draw_projectiles(const rerun_snap *a, const rerun_snap *b, double t,
     copy.pic_imr = 0xFF;
     copy.irq0_next = ~0ull;
     g_eye_frac[0] = g_eye_frac[1] = g_eye_frac[2] = 0; g_nudge_t = 0; remaster_scene_set_morph(-1.0, -1.0);
-    memset(g_own_frac, 0, sizeof g_own_frac); memset(g_air_frac, 0, sizeof g_air_frac); memset(g_chase_frac, 0, sizeof g_chase_frac); g_flare_exact.valid = 0;
+    memset(g_own_frac, 0, sizeof g_own_frac); memset(g_air_frac, 0, sizeof g_air_frac); memset(g_chase_frac, 0, sizeof g_chase_frac); memset(g_puff_part, 0, sizeof g_puff_part); g_flare_exact.valid = 0;
     memset(g_mfd_frac, 0, sizeof g_mfd_frac); g_mfd_reach = -1.0;
     if (b && b->valid && t > 0)
         nudge(mem, ds, a->mem, b->mem, b->m.cpu.seg[S_DS], t > 1 ? 1 : t);
@@ -2675,23 +2894,20 @@ static unsigned wide_sprite_mode_colour(machine_t *m, uint16_t ds, uint16_t tabl
     for (unsigned c = 1; c < 256; c++) if (count[c] > bc) { bc = count[c]; best = c; }
     return best;
 }
-static void wide_puff_far(machine_t *m, uint16_t ds, int64_t z, int64_t x, int64_t y, int age, unsigned kind, int zoom)
+static void place_note(char what, unsigned id, double x, double y, double size);
+static void wide_puff_far(machine_t *m, uint16_t ds, double fx, double fy, double z, int age, unsigned kind)
 {
     if (!g_collector.overlay_rect || z >= 0 || kind >= 8) return;
-    const double depth = -(double)(z >> 3);                         /* |[DEBE]| >= 256 here */
+    const double depth = -(z - 3.5) / 8.0;                          /* |[DEBE]| >= 256 here */
     const double size = 256.0 / depth * puff_scale(puff_age(m, ds, age));
-    const int64_t px = (x * 256) / z + 0xA0;
-    const int16_t q = (int16_t)((y * 256) / z);
-    int py = q - (int16_t)(q >> 2);
-    py += rd16(m->mem, ds, 0x368C) ? (zoom ? 0x3C : 0x34) : 0x64;
-    if (px < -4000 || px > 4000 || py < -4000 || py > 4000) return;
+    if (fx < -4000 || fx > 4000 || fy < -4000 || fy > 4000) return;
     const unsigned c = wide_sprite_mode_colour(m, ds, 0x9208, kind);
     if (!c) return;
     static int plog = -1;
     if (plog < 0) { const char *e = getenv("F117_WIDE_DOTS_LOG"); plog = e && e[0] == '3'; }
-    if (plog) fprintf(stderr, "[wide-puff-far] clock %llu x %lld y %d depth %.0f size %.3f kind %u colour %u\n", (unsigned long long)m->cpu.icount, (long long)px, py, depth, size, kind, c);
-    {   const double fx = (double)x * 256.0 / (double)z + 160.0, fy = (double)y * 256.0 / (double)z * 0.75 + (double)(py - (q - (int16_t)(q >> 2)));   /* exact projection, as for the wreck dot */
-    g_collector.overlay_rect(g_collector.user, fx - size / 2, fy - size / 2, size, size, 0xFF00u | c, g_pictures == NULL, -(int)(-z > 2147483647 ? 2147483647 : -z));   /* true depth (-z', not |[DEBE]| = -z' >> 3): the original depth-sorts puffs with the other deferred objects */ }
+    if (plog) fprintf(stderr, "[wide-puff-far] clock %llu x %.2f y %.2f depth %.0f size %.3f kind %u colour %u\n", (unsigned long long)m->cpu.icount, fx, fy, depth, size, kind, c);
+    place_note('S', m->cpu.r[R_SI], fx, fy, size);
+    g_collector.overlay_rect(g_collector.user, fx - size / 2, fy - size / 2, size, size, 0xFF00u | c, g_pictures == NULL, -(int)(-z > 2147483647.0 ? 2147483647.0 : -z));   /* true depth (-z', not |[DEBE]| = -z' >> 3): the original depth-sorts puffs with the other deferred objects */
 }
 
 /* The view's eye, as the game's projections take it: the aircraft ([BA3C]:[BA3E], [C056]:[C058], [2DF4]) in the cockpit views, the camera ([B2B4]:[B2B6], [B77E]:[B780],
@@ -2769,6 +2985,7 @@ static int wreck_game_draws(machine_t *m, uint16_t ds, uint16_t ss)
         if (dl) fprintf(stderr, "[wreck-calc] rx %d ry %d rz %d sc %d | bp %d bx %d cx %d | hi %d %d %d lod %u | xlim %d up %d metric %d 48E6 %d near %d\n", (int)rx, (int)ry, (int)rz, sc, bp, bx, cx, hi[0], hi[1], hi[2], lod, xlim, up, metric, (int)(int16_t)rd16(m->mem, ds, 0x48E6), (int)(int16_t)rd16(m->mem, ds, (uint16_t)(0x48F6 + lod2))); }
     return !(metric > (int16_t)rd16(m->mem, ds, 0x48E6));
 }
+static int fine_screen_point_at(const machine_t *m, uint16_t ds, int32_t X, int32_t Y, int Z, const double part[3], int wrap, unsigned zoom, double *fx, double *fy, double v_out[3]);
 static void wide_wreck(machine_t *m, uint16_t ds, uint16_t ss, const int32_t comp[3], int zoom)
 {
     static int on = -1;                             /* on by default; F117_WIDE_WRECK=0 draws no dot (the game's own picture) */
@@ -2790,8 +3007,15 @@ static void wide_wreck(machine_t *m, uint16_t ds, uint16_t ss, const int32_t com
     const double depth = -(double)comp[2], w = depth > 8191.0 ? 8191.0 / depth : 1.0;       /* the one far-size rule */
     {   /* centred on the exact projection (the routine's arithmetic without its integer truncation): the original draws a model at its true sub-pixel place, and with a
      * depth test a dot on the rounded pixel can fall under the horizon's ground, which the true point is above (seen at depth 4,000, 12 Nov) */
-    const double fx = (double)comp[0] * 256.0 / (double)comp[2] + 160.0, fq = (double)comp[1] * 256.0 / (double)comp[2];
-    const double fy = fq * 0.75 + (rows ? (zoom ? 0x3C : 0x34) : 0x64);
+    double fx = (double)comp[0] * 256.0 / (double)comp[2] + 160.0;
+    double fy = (double)comp[1] * 256.0 / (double)comp[2] * 0.75 + (rows ? (zoom ? 0x3C : 0x34) : 0x64);
+    /* comp comes from whole map units, a game pixel or more near the eye: the wreck's own place between the two steps, from the exact eye (R162) */
+    static const double none[3] = { 0, 0, 0 };
+    double px, py;
+    const int fine = g_flare_exact.valid ? fine_screen_point_at(m, ds, g_flare_exact.x, g_flare_exact.y, g_flare_exact.z, g_flare_exact.f, 0, (unsigned)zoom, &px, &py, NULL)
+                                         : fine_screen_point_at(m, ds, (int32_t)((uint32_t)rd16(m->mem, ds, 0xC0D2) << 5), (int32_t)((uint32_t)rd16(m->mem, ds, 0xC0E4) << 5), (int16_t)rd16(m->mem, ds, 0xC62E), none, 0, (unsigned)zoom, &px, &py, NULL);
+    if (fine) { fx = px - 0.5; fy = py - 0.5; }
+    place_note('w', 0, fx, fy, w);
     g_collector.overlay_rect(g_collector.user, fx - w / 2, fy - w / 2, w, w, 0xFF00u, 0, -(int)(depth < 1.0 ? 1.0 : depth));   /* at its true depth: the original draws the wreck as a depth-tested model */   /* palette index 0: the wreck's pixels in the original are black */ }
 }
 
@@ -2854,6 +3078,18 @@ static double weapon_box_map_offset(uint32_t delta)
 /* A point in scene units (1/32 map unit; X, Y 32-bit, Z the height word) to fine game-screen coordinates, as BB0D places a model: relative to the view
  * origin x [BA3C/BA3E], y 0x00100000 - [C056/C058], height [2DF4], through the picture's view matrix 7B28 (as the far dots), no integer divisions,
  * halved on the zoomed view. Returns 1 with *fx, *fy when the point is in front of the eye. (The flat-overlay audit, 27 Nov: the weapon box, tracers.) */
+static F117_TLS struct { double part[3]; int wrap; } g_fine_point;      /* the point's own part of a unit (fine_screen_point_at), and whether the offsets wrap as B5DC's do (the weapon box, R83) */
+/* The view's own matrix [7B28], kept as its picture begins (remaster_live.c, the routine at 1450h). The far dots wait for the first deferred model or the HUD pass
+ * (rerun_flush_overlays); when the view has no deferred model, the next one belongs to the right display's camera, whose matrix is in [7B28] by then, and every distant
+ * aircraft and weapon stood where that camera would show it (R162, 30 Dec: a missile's dot 47 old pixels above the missile). */
+static F117_TLS struct { const machine_t *m; int16_t w[9]; } g_main_view;
+void rerun_main_view(const machine_t *m)
+{
+    const uint16_t ds = m->cpu.seg[S_DS];
+    g_main_view.m = m;
+    for (unsigned k = 0; k < 9; k++) g_main_view.w[k] = (int16_t)rd16(m->mem, ds, (uint16_t)(0x7B28 + 2 * k));
+}
+static F117_TLS const int16_t *g_fine_view;                          /* not NULL: this matrix, for the far dots */
 static F117_TLS double g_fine_z;   /* the last fine_screen_point's view-space depth (the units of the game's own z', [DEBE] = z' >> 3) */
 static int fine_screen_point_camera(const machine_t *m, uint16_t ds, int32_t X, int32_t Y, int Z, unsigned zoom,
                                     const int16_t camera[9], double *fx, double *fy, double v_out[3])
@@ -2865,14 +3101,16 @@ static int fine_screen_point_camera(const machine_t *m, uint16_t ds, int32_t X, 
     if (camera) { ox = (uint32_t)rd16(m->mem, ds, 0xBA3C) | (uint32_t)rd16(m->mem, ds, 0xBA3E) << 16; oy = (uint32_t)rd16(m->mem, ds, 0xC056) | (uint32_t)rd16(m->mem, ds, 0xC058) << 16; eye_h = rd16(m->mem, ds, 0x2DF4); }
     else view_eye(m, ds, &ox, &oy, &eye_h);
     const double none[3] = { 0, 0, 0 }, *part = !camera && m == &g_copy ? g_eye_frac : none;      /* R152: the copy's camera, exactly */
-    const double v[3] = { ((double)(int32_t)(ox - (uint32_t)X) + part[0]) / 32.0, ((double)(int16_t)((uint16_t)Z - eye_h) - part[2]) / 32.0,
-                          ((double)(int32_t)((uint32_t)Y + oy - 0x00100000u) - part[1]) / 32.0 };
+    const double *own = g_fine_point.part;
+    const uint32_t ex = ox - (uint32_t)X, ey = (uint32_t)Y + oy - 0x00100000u;
+    const double v[3] = { (g_fine_point.wrap ? weapon_box_map_offset(ex) : (double)(int32_t)ex / 32.0) + (part[0] - own[0]) / 32.0, ((double)(int16_t)((uint16_t)Z - eye_h) - part[2] + own[2]) / 32.0,
+                          (g_fine_point.wrap ? weapon_box_map_offset(ey) : (double)(int32_t)ey / 32.0) - (part[1] - own[1]) / 32.0 };
     if (v_out) { v_out[0] = v[0]; v_out[1] = v[1]; v_out[2] = v[2]; }
     double comp[3];
     for (int a = 0; a < 3; a++) {
         comp[a] = 0;
         for (int c = 0; c < 3; c++) {
-            const double w = camera ? camera[3 * c + a] : (int16_t)rd16(m->mem, ds, (uint16_t)(0x7B28 + 2 * (3 * c + a)));
+            const double w = camera ? camera[3 * c + a] : g_fine_view ? g_fine_view[3 * c + a] : (int16_t)rd16(m->mem, ds, (uint16_t)(0x7B28 + 2 * (3 * c + a)));
             comp[a] += 2.0 * w * (a == 1 ? 4.0 / 3.0 : 1.0) * (c == 0 ? 1.0 : -1.0) * v[c] / 16384.0;
         }
     }
@@ -2910,6 +3148,20 @@ static int fine_screen_point(const machine_t *m, uint16_t ds, int32_t X, int32_t
     *fx += 0.5;
     *fy += 0.5;
     return 1;
+}
+
+/* The same for a point that has a part of a unit of its own, as a moving thing has between two steps. */
+static int fine_screen_point_at(const machine_t *m, uint16_t ds, int32_t X, int32_t Y, int Z, const double part[3], int wrap, unsigned zoom, double *fx, double *fy, double v_out[3])
+{
+    memcpy(g_fine_point.part, part, sizeof g_fine_point.part); g_fine_point.wrap = wrap;
+    const int front = fine_screen_point(m, ds, X, Y, Z, zoom, fx, fy, v_out);
+    memset(&g_fine_point, 0, sizeof g_fine_point);
+    return front;
+}
+/* F117_SCENE_MOTION_LOG: where an overlay's middle is drawn: s smoke, S far smoke, e the blast, w the wreck's dot, t and h a tracer's ends, b the weapon's box, a an aircraft's dot, p a weapon's */
+static void place_note(char what, unsigned id, double x, double y, double size)
+{
+    if (g_collector.place) g_collector.place(g_collector.user, what, id, x, y, size);
 }
 
 /* Move a B5DC call's point (x, y, alt words at SP+2/4/6) 64 units behind the eye, so the game reports it off and draws nothing for it (render copy only). */
@@ -3042,6 +3294,72 @@ void rerun_hud_marker_view(const machine_t *m)
 {
     marker_view_capture(&g_marker_live, m);
 }
+/* ---- the bomb aiming symbols (R155: 9EFA, section 10) ----
+ * Where a free-fall bomb would hit, the game works out in whole numbers: the angle of its fall (B96C), 32 times its sine in whole steps plus one (SI at the call), the
+ * distance ahead and the point itself in whole map units. From one picture to the next that moves the mark by whole old pixels. Here is the same formula without the
+ * rounding, except for the sine's whole steps: they move the mark by up to an eighth of the distance, the pilot aims by it, and so it stays where the game has it. The
+ * point 128 units ahead of a target, where the diamond stands (B0C2, from A4BE, AE8D and AFE9), was rounded the same way. Both in map units, y as the call passes it. */
+static F117_TLS struct { int valid; double x, y; } g_impact;
+static int bomb_aim_point(const machine_t *m, uint16_t ds, unsigned ret, uint16_t x, uint16_t y, double *ex, double *ey)
+{
+    const double h = camera_turn(rd16(m->mem, ds, 0x2DEE));
+    if (ret == 0xADDF) {
+        g_impact.valid = 0;
+        const double alt = (int16_t)rd16(m->mem, ds, 0x2DF4), pitch = fabs((double)(int16_t)rd16(m->mem, ds, 0x2DF0));
+        const int sine = (int16_t)m->cpu.r[R_SI];
+        if (alt < 0 || sine <= 0) return 0;
+        const double rel = camera_turn((16384.0 - pitch) * 4096.0 / (alt + 4096.0) - 16384.0), fall = alt * cos(rel) / sine;
+        double own[3];
+        camera_own(m, ds, own);
+        *ex = own[0] / 32.0 + sin(h) * fall; *ey = own[1] / 32.0 - cos(h) * fall;
+    } else {
+        const int unit = (int16_t)rd16(m->mem, ds, 0x3D94);
+        if (unit < 0) return 0;
+        const uint16_t at = (uint16_t)(0xB2D0 + 16 * unit);
+        *ex = rd16(m->mem, ds, at) + 128.0 * sin(h); *ey = rd16(m->mem, ds, (uint16_t)(at + 2)) - 128.0 * cos(h);
+    }
+    const double dx = fabs(*ex - (int16_t)x), dy = fabs(*ey - (int16_t)y), most = ret == 0xADDF ? 64.0 : 2.5;      /* the mark's own is reckoned from the jet's place at the step */
+    if (getenv("F117_GLIDE_LOG")) fprintf(stderr, "[glide] %s %d %d exactly %.2f %.2f\n", ret == 0xADDF ? "bomb mark" : "point ahead", (int16_t)x, (int16_t)y, *ex, *ey);
+    if (dx > most || dy > most) return 0;                            /* not the point it was taken for: the game's */
+    if (ret == 0xADDF) { g_impact.valid = 1; g_impact.x = *ex; g_impact.y = *ey; }
+    return 1;
+}
+static double hud_path_row(const machine_t *m, uint16_t ds)          /* the flight path marker's row (7BD8), unrounded */
+{
+    return (m->mem[(((uint32_t)ds << 4) + 0x294B) & 0xFFFFF] ? 0x3C : 0x34) + (int16_t)rd16(m->mem, ds, 0x98F6) / 64.0;
+}
+static void glide_bomb_line(const machine_t *m, uint16_t ds, uint16_t ss, uint16_t sp)      /* AE3D: from the flight path marker to the bomb's mark, or to the window's lower edge */
+{
+    const marker_projection *p = &g_marker_audit;
+    const int gx = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 36)), gy = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 38));
+    const double row = hud_path_row(m, ds);
+    double x = gx, y = gy;
+    int box = 0;
+    if (p->machine == m && p->caller == 0xADDF && p->front && fabs(p->x - gx) < 64.0 && fabs(p->y - gy) < 64.0) { x = p->x - 0.5; y = p->y - 0.5; box = 1; }   /* a box's lines have their own half pixel */
+    else if (gy == 0x5A) x = 160.0 + sin(camera_turn(rd16(m->mem, ds, 0x2DF2))) * (90.0 - row) * 4.0 / 3.0;
+    if (fabs(x - gx) > 64.0) return;
+    int32_t v[GLIDE_WORDS] = { GLIDE_LINE, 160 * 256, (int32_t)lround(row * 256.0), (int32_t)lround(x * 256.0), (int32_t)lround(y * 256.0),
+                               (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 12)), (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 14)), (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 16)),
+                               (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 18)), box, gx, gy };
+    append(GLIDE_RECORD, m->cpu.icount, v, GLIDE_WORDS);
+    if (getenv("F117_GLIDE_LOG")) fprintf(stderr, "[glide] bomb line to %d %d exactly %.2f %.2f\n", gx, gy, x, y);
+}
+static void glide_bomb_bracket(const machine_t *m, uint16_t ds, int k)      /* AF40, AF54, AF6F: the bracket's left, right and upper line; half its width is an eighth of the distance */
+{
+    const int unit = (int16_t)rd16(m->mem, ds, 0x3D94), half = (int16_t)rd16(m->mem, ds, 0xDEBE);
+    if (unit < 0) return;
+    const uint16_t at = (uint16_t)(0xB2D0 + 16 * unit);
+    const double tx = rd16(m->mem, ds, at), ty = rd16(m->mem, ds, (uint16_t)(at + 2)), most = m->mem[(((uint32_t)ds << 4) + 0x294B) & 0xFFFFF] ? 0x3A : 0x40;
+    double own[3];
+    camera_own(m, ds, own);
+    double w = (g_impact.valid ? camera_dist(g_impact.x - tx, g_impact.y - ty) : camera_dist(own[0] / 32.0 - tx, own[1] / 32.0 - ty)) / 8.0;      /* a free-fall bomb's mark, or the jet */
+    if (w > most) w = most;
+    if (fabs(w - half) > 4.0) return;
+    if (k == 0 && getenv("F117_GLIDE_LOG")) fprintf(stderr, "[glide] bracket %d exactly %.2f\n", half, w);
+    if (k == 0) glide_line(m->cpu.icount, 159.0 - w, 33.0, 159.0 - w, 30.0, 0, 319, 0, 199);
+    else if (k == 1) glide_line(m->cpu.icount, 160.0 + w, 33.0, 160.0 + w, 30.0, 0, 319, 0, 199);
+    else glide_line(m->cpu.icount, 159.0 - w, 30.0, 160.0 + w, 30.0, 0, 319, 0, 199);
+}
 static void marker_projection_capture(marker_projection *p, const machine_t *m, unsigned ret)
 {
     p->machine = m; p->caller = marker_caller(ret) ? ret : 0; p->x = p->y = 0.0; p->front = 0;
@@ -3070,6 +3388,10 @@ static void marker_projection_capture(marker_projection *p, const machine_t *m, 
             }
         }
     }
+    if ((ret == 0xADDF || ret == 0xAE8D || ret == 0xAFE9 || ret == 0xA4BE) && m == &g_copy && glide_on()) {
+        double ex, ey;
+        if (bomb_aim_point(m, ds, ret, x, y, &ex, &ey)) { world_x = (int32_t)lround(ex * 32.0); world_y = (int32_t)lround(ey * 32.0); }
+    }
     /* Each caller keeps its own target namespace. The beacon ring uses
      * the frame's active objective, which may differ from GROUND_TARGET. */
     int16_t ground_target = -1;
@@ -3090,6 +3412,18 @@ static void marker_projection_capture(marker_projection *p, const machine_t *m, 
     p->world[2] = z;
     if (p->have_view && p->view_machine == m && rd16(m->mem, ds, 0xC0A6) == 0)
         p->front = fine_screen_point_camera(m, ds, world_x, world_y, z, zoom, p->camera, &p->x, &p->y, NULL);
+}
+/* The name of a marked place (B575, a text centred under the point [4A10], [4A18]) stands where its box does: the box's own fractional point, as its lines carry
+ * it. The game's whole point goes with the record, so that the picture can take the box's final place when it has drawn that box (hud_overlay.c). */
+static void glide_label(const machine_t *m, int tx, int ty)
+{
+    const marker_projection *p = &g_marker_audit;
+    if (p->machine != m || !p->caller || !p->front || !isfinite(p->x) || !isfinite(p->y)) return;
+    const double dx = p->x - tx, dy = p->y - ty;                     /* in a fast roll many pixels: the game projects with the step's own attitude, the box with the picture's */
+    if (fabs(dx) > 64.0 || fabs(dy) > 64.0) return;
+    const int32_t v[GLIDE_WORDS] = { GLIDE_TEXT, (int32_t)lround(dx * 256.0), (int32_t)lround(dy * 256.0), 0, 0, 0, 0, 0, 0, 1, tx, ty };
+    append(GLIDE_RECORD, m->cpu.icount, v, GLIDE_WORDS);
+    if (getenv("F117_GLIDE_LOG")) fprintf(stderr, "[glide] label at %d %d exactly %.2f %.2f\n", tx, ty, p->x, p->y);
 }
 void rerun_hud_marker_project(const machine_t *m)
 {
@@ -3195,6 +3529,7 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
             double fx, fy;
             const int on = fine_screen_point(m, ds, (int32_t)((uint32_t)(uint16_t)x << 5), (int32_t)((uint32_t)(uint16_t)y << 5), alt, zoom, &fx, &fy, NULL);
             fx -= fine_half_pixel(); fy -= fine_half_pixel();   /* R102: at the exact point, as the models are drawn */
+            if (on) place_note(ret == 0xA203 ? 't' : 'h', (unsigned)(uint16_t)rd16(m->mem, ss, (uint16_t)(m->cpu.r[R_BP] - 0x24)), fx, fy, 0.0);
             if (ret == 0xA203) { g_tracer_tail.valid = on; g_tracer_tail.x = fx; g_tracer_tail.y = fy; return; }
             if (on && g_tracer_tail.valid) {
                 const int idx = (int16_t)rd16(m->mem, ss, (uint16_t)(m->cpu.r[R_BP] - 0x24)), players = (int16_t)rd16(m->mem, ds, 0xB198);
@@ -3216,22 +3551,14 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
              * camera (C0D0/C0DE, as B5DC uses) are up to a unit off, which at a few units' range moves the box tens of pixels (the 27 Nov sheet). */
             int32_t X = (int32_t)((uint32_t)(uint16_t)x << 5), Y = (int32_t)((uint32_t)(uint16_t)y << 5); int Z = alt;
             if (slot < RERUN_PROJECTILE_COUNT && g_proj_exact[slot].valid) { X = g_proj_exact[slot].x; Y = g_proj_exact[slot].y; Z = g_proj_exact[slot].z; }
-            const int32_t ox = (int32_t)((uint32_t)rd16(m->mem, ds, 0xBA3C) | ((uint32_t)rd16(m->mem, ds, 0xBA3E) << 16));
-            const int32_t oy = (int32_t)((uint32_t)rd16(m->mem, ds, 0xC056) | ((uint32_t)rd16(m->mem, ds, 0xC058) << 16));
-            const double v[3] = { weapon_box_map_offset((uint32_t)ox - (uint32_t)X),
-                                  (double)(int16_t)((uint16_t)Z - rd16(m->mem, ds, 0x2DF4)) / 32.0,
-                                  weapon_box_map_offset((uint32_t)Y + (uint32_t)oy - 0x00100000u) };
-            double M[3][3];
-            for (int c = 0; c < 3; c++) for (int a = 0; a < 3; a++) {
-                const double w = (int16_t)rd16(m->mem, ds, (uint16_t)(0x7B28 + 2 * (3 * c + a)));
-                M[c][a] = 2.0 * w * (a == 1 ? 4.0 / 3.0 : 1.0) * (c == 0 ? 1.0 : -1.0);
-            }
-            double comp[3];
-            for (int a = 0; a < 3; a++) { comp[a] = 0; for (int c = 0; c < 3; c++) comp[a] += M[c][a] * v[c] / 16384.0; }
-            if (zoom) { comp[0] /= 2.0; comp[1] /= 2.0; }
+            /* R162: with the weapon's and the eye's parts of a unit, and not halved a second time in the compact cockpit (the matrix 7B28 holds that already: the same
+             * mistake as the tracers' of 18 Dec, which had been left here) */
+            static const double none[3] = { 0, 0, 0 };
             const int rows = rd16(m->mem, ds, 0x368C) != 0;
-            if (comp[2] < 0.0 && rows) {
-                const double fx = comp[0] * 256.0 / comp[2] + 160.0 + 0.5 - fine_half_pixel(), fy = comp[1] * 256.0 / comp[2] * 0.75 + (zoom ? 0x3C : 0x34) + 0.5 - fine_half_pixel();
+            double fx, fy;
+            if (fine_screen_point_at(m, ds, X, Y, Z, slot < RERUN_PROJECTILE_COUNT && g_proj_exact[slot].valid ? g_proj_exact[slot].f : none, 1, zoom, &fx, &fy, NULL) && rows) {
+                fx -= fine_half_pixel(); fy -= fine_half_pixel();
+                place_note('b', (unsigned)slot, fx, fy, 0.0);
                 const double size = zoom ? 3.0 : 6.0, hh = zoom ? 3.0 : 5.0;
                 const double cx0 = zoom ? 99.0 : 48.0, cx1 = zoom ? 221.0 : 272.0, cy0 = zoom ? 30.0 : 15.0, cy1 = 91.0;
                 const double L = fx - size, R = fx + size, T = fy - hh, B = fy + hh;
@@ -3269,7 +3596,10 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
          * 10h - |clock| (A2C3); here [DEBE] from the fine depth, not truncated (below). */
         const int16_t x = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 2)), y = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 4)), alt = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 6));
         double fx, fy;
-        const int front = fine_screen_point(m, ds, (int32_t)((uint32_t)(uint16_t)x << 5), (int32_t)((uint32_t)(uint16_t)y << 5), alt, zoom, &fx, &fy, NULL);
+        static const double still[3] = { 0, 0, 0 };
+        const unsigned slot = m->cpu.r[R_SI] >> 3;
+        const int front = fine_screen_point_at(m, ds, (int32_t)((uint32_t)(uint16_t)x << 5), (int32_t)((uint32_t)(uint16_t)y << 5), alt,
+                                               ret == 0x9A04 && slot < 16 && m == &g_copy ? g_puff_part[slot] : still, 0, zoom, &fx, &fy, NULL);
         /* fine_screen_point's depth is twice the game's z' (measured: ratio 1.9 to 2.05), and [DEBE] = z' >> 3, an arithmetic shift that rounds
          * towards minus infinity: the middle of its interval, (z' - 3.5) / 8, keeps the sizes continuous and equal to the game's on average */
         const double debe = (g_fine_z / 2.0 - 3.5) / 8.0;
@@ -3283,8 +3613,16 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
                 const unsigned kind = (unsigned)((age & 14) >> 1) & 7u, knext = (unsigned)(((age | 1) + 1) & 14) >> 1;
                 const double u = age < 0 ? 0.0 : ((age & 1) + (((rd16(m->mem, ds, 0x3D8E) - 1u) & 7u) + g_nudge_t) / 8.0) / 2.0;
                 const rerun_picture *o = own_picture(0x9208, kind);
+                place_note('s', si, fx - 0.5, fy - 0.5, size);
                 if (o) blend_sprite_fine(m, ds, fx - 0.5 + o->x * size, fy - 0.5 + o->y * size, o->dw * size, o->dh * size, kind, knext > kind ? knext : kind, u, 0x9208, 8, -(int)(-g_fine_z / 2.0 > 2147483647.0 ? 2147483647.0 : -g_fine_z / 2.0));
                 else blend_sprite_fine(m, ds, fx - 0.5 - size / 2.0, fy - 0.5 - t / 2.0, size, t, kind, knext > kind ? knext : kind, u, 0x9208, 8, -(int)(-g_fine_z / 2.0 > 2147483647.0 ? 2147483647.0 : -g_fine_z / 2.0));
+                point_behind_eye(m, ds, ss, sp);
+                return;
+            }
+            if (ret == 0x9A04) {                    /* past the game's cut: true size, one screen pixel at least (R44 item 3 follow-up) */
+                static int far_on = -1; if (far_on < 0) { const char *e = getenv("F117_WIDE_PUFFS"); far_on = !(e && e[0] == '0'); }
+                const int age = (int16_t)rd16(m->mem, ds, (uint16_t)(m->cpu.r[R_SI] + 0x3A0E));
+                if (far_on) wide_puff_far(m, ds, fx - 0.5, fy - 0.5, g_fine_z / 2.0, age, (unsigned)((age & 14) >> 1) & 7u);
                 point_behind_eye(m, ds, ss, sp);
                 return;
             }
@@ -3296,6 +3634,7 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
                 /* R113: the next pass shows phase + 1 unless the blast ends there (|clock| 1 is its last picture); the copy is g_nudge_t of the way to it */
                 const int next = abs(clock) > 1 && phase + 1 < 16 ? phase + 1 : phase;
                 const rerun_picture *o = own_picture(0x91B8, (unsigned)phase);
+                place_note('e', 0, fx - 0.5, fy - 0.5, size);
                 if (o && clock != 0 && phase >= 0) blend_sprite_fine(m, ds, fx - 0.5 + o->x * size, fy - 0.5 + o->y * size, o->dw * size, o->dh * size, (unsigned)phase, (unsigned)next, g_nudge_t, 0x91B8, 16, 0);
                 else if (clock != 0 && phase >= 0 && phase < 16) blend_sprite_fine(m, ds, fx - 0.5 - size / 2.0, fy - 0.5 - t / 2.0, size, t, (unsigned)phase, (unsigned)next, g_nudge_t, 0x91B8, 16, 0);
                 point_behind_eye(m, ds, ss, sp);
@@ -3375,9 +3714,6 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
             int py = q - (int16_t)(q >> 2);
             py += rd16(m->mem, ds, 0x368C) ? (zoom ? 0x3C : 0x34) : 0x64;
             wide_puff_overlay(m, ds, (int)px, py, size, (unsigned)((rd16(m->mem, ds, (uint16_t)(si + 0x3A0E)) & 14) >> 1) & 7u, 0x9208, 8, -(int)(comp[2] < -1 ? -comp[2] : 1), !(px >= 0 && px <= 0x13F && py >= 0 && py <= (rd16(m->mem, ds, 0x368C) ? 0x60 : 0xC7)));
-        } else if (puffs_on && comp[2] < 0 && (comp[2] >> 3) <= -256) {          /* past the game's cut: true size, one screen pixel at least (R44 item 3 follow-up) */
-            const uint16_t si = m->cpu.r[R_SI];
-            wide_puff_far(m, ds, comp[2], comp[0], comp[1], (int16_t)rd16(m->mem, ds, (uint16_t)(si + 0x3A0E)), ((rd16(m->mem, ds, (uint16_t)(si + 0x3A0E)) & 14) >> 1) & 7u, zoom);
         }
         return;
     }
@@ -3533,8 +3869,9 @@ static void far_air_project(machine_t *m, int i, int range, const int16_t *pt, u
      * negated. The far dots use that for the picture's own moment. */
     {
         for (int c = 0; c < 3; c++) for (int a = 0; a < 3; a++) {
-            const double w = (int16_t)rd16(m->mem, ds, (uint16_t)(0x7B28 + 2 * (3 * c + a)));
+            const double w = g_main_view.m == m ? g_main_view.w[3 * c + a] : (int16_t)rd16(m->mem, ds, (uint16_t)(0x7B28 + 2 * (3 * c + a)));
             double b = 2.0 * w * (a == 1 ? 4.0 / 3.0 : 1.0) * (c == 0 ? 1.0 : -1.0);
+            if (a == 2 && m->mem[(((uint32_t)ds << 4) + 0x294B) & 0xFFFFF]) b /= 2.0;      /* the compact cockpit's matrix has this column doubled; across and down are halved below (R162: the doubled one ran into the limit here) */
             b = b > 32767.0 ? 32767.0 : b < -32768.0 ? -32768.0 : b;
             M[c][a] = (int16_t)lround(b);
         }
@@ -3594,6 +3931,14 @@ static void far_air_project(machine_t *m, int i, int range, const int16_t *pt, u
              * test uses, which are those divided by 32 and rounded down (long2 13.883 G: x 925,038 / 32 = 28,907.4, the word 28,907): the dot stepped by a whole
              * unit, about a game pixel at the swap depth, and sat half a unit short of the model on average. */
             static int precise = -1; if (precise < 0) { const char *e = getenv("F117_FAR_AIR_PRECISE"); precise = !(e && atoi(e) == 0); }
+            const int slot = -1 - i;                                  /* a weapon's dot: from its exact place, when the copy has one */
+            if (precise && fine && pt && slot >= 0 && slot < RERUN_PROJECTILE_COUNT && g_proj_exact[slot].valid && m == &g_copy &&
+                abs((g_proj_exact[slot].x >> 5) - x) < 3 && abs((g_proj_exact[slot].y >> 5) - y) < 3) {
+                double ox, oy;
+                g_fine_view = g_main_view.m == m ? g_main_view.w : NULL;
+                if (fine_screen_point_at(m, ds, g_proj_exact[slot].x, g_proj_exact[slot].y, g_proj_exact[slot].z, g_proj_exact[slot].f, 0, (unsigned)zoom, &ox, &oy, NULL)) { px = ox - 0.5; py = oy - 0.5; precise_ok = 1; }
+                g_fine_view = NULL;
+            }
             if (precise && fine && !pt && i >= 0) {
                 const int outside = (m->mem[(((uint32_t)ds << 4) + 0xC0A6) & 0xFFFFF] & 0x80) != 0;
                 const int32_t ax = (int32_t)((uint32_t)rd16(m->mem, ds, (uint16_t)(rec + 10)) << 16 | rd16(m->mem, ds, (uint16_t)(rec + 8)));
@@ -3602,13 +3947,17 @@ static void far_air_project(machine_t *m, int i, int range, const int16_t *pt, u
                 const int32_t ey = (int32_t)((uint32_t)rd16(m->mem, ds, outside ? 0xB780 : 0xC058) << 16 | rd16(m->mem, ds, outside ? 0xB77E : 0xC056));
                 const double ea = outside ? (double)(int16_t)rd16(m->mem, ds, 0xB788) : (double)(int16_t)rd16(m->mem, ds, 0x2DF4);
                 const double model_alt = (double)alt - (outside ? 0.0 : 16.0);   /* the model's height: 16 below the record's outside the outside views (matched.c 34992) */
-                const double vd[3] = { (double)(int32_t)((uint32_t)ex - (uint32_t)ax) / 32.0, (model_alt - ea) / 32.0,
-                                       (double)(int32_t)((uint32_t)ay + (uint32_t)ey - 0x00100000u) / 32.0 };
+                static const double none[3] = { 0, 0, 0 };
+                const int now = m == &g_copy;                         /* R162: the parts of a unit that rounding dropped, the eye's and the aircraft's, as the model has them */
+                const double *fe = now ? g_eye_frac : none, *fa = now && i < 64 ? g_air_frac[i] : none;
+                const double vd[3] = { ((double)(int32_t)((uint32_t)ex - (uint32_t)ax) + fe[0] - fa[0]) / 32.0, (model_alt - ea - fe[2] + fa[2]) / 32.0,
+                                       ((double)(int32_t)((uint32_t)ay + (uint32_t)ey - 0x00100000u) - fe[1] + fa[1]) / 32.0 };
                 double cd[3];
                 for (int a = 0; a < 3; a++) { cd[a] = 0.0; for (int c = 0; c < 3; c++) cd[a] += (double)M[c][a] * vd[c] / 16384.0; }
                 if (zoom) { cd[0] /= 2.0; cd[1] /= 2.0; }
-                /* the two agree to the coarse words' rounding, or the precise words are not what they are taken for: then the coarse result stands */
-                if (cd[2] < 0.0 && fabs(vd[0] - v[0]) < 2.0 && fabs(vd[2] - v[2]) < 2.0 && fabs(vd[1] - v[1]) < 2.0) {
+                /* the two agree to the coarse words' rounding and the way the jet goes in a step (its word [C0D0] stands still until the next; with a limit of two units, until
+                 * 30 Dec, the dot hopped back a whole old pixel at the end of a step, R162), or the precise words are not what they are taken for: then the coarse result stands */
+                if (cd[2] < 0.0 && fabs(vd[0] - v[0]) < 64.0 && fabs(vd[2] - v[2]) < 64.0 && fabs(vd[1] - v[1]) < 2.0) {
                     px = cd[0] * 256.0 / cd[2] + 160.0;
                     py = cd[1] * 256.0 / cd[2] * 0.75 + (rows ? (zoom ? 0x3C : 0x34) : 0x64);
                     precise_ok = 1;
@@ -3622,6 +3971,7 @@ static void far_air_project(machine_t *m, int i, int range, const int16_t *pt, u
         {   static int fl2 = -1; if (fl2 < 0) fl2 = getenv("F117_AIR_REC_LOG") != NULL;
             if (fl2 && g_glide_tw > 0.0) fprintf(stderr, "[air-glide] clock %llu unit %d weight %.3f target %.3f,%.3f dot %.3f,%.3f\n", (unsigned long long)m->cpu.icount, i, g_glide_tw, g_glide_tx, g_glide_ty, fx, fy); }
         g_glide_tw = 0.0;
+        place_note(i < 0 ? 'p' : 'a', i < 0 ? (unsigned)(-1 - i) : (unsigned)i, fx, fy, w);
         if (g_npend < 160) {
             g_pend[g_npend].x = fx - w / 2;
             g_pend[g_npend].y = fy - w / 2;
@@ -3815,6 +4165,7 @@ static int wide_air_exec(void *user, machine_t *m, unsigned k)
     if (m->cpu.ip == 0xC702) { camera_bearing(m); return 0; }
     if (m->cpu.ip == 0xDFA9) { camera_exact(m); return 0; }
     if (m->cpu.ip == 0x03AB) return turn_exact(m);
+    if (clean_cut_exec(m) || glide_exec(m)) return 0;
     if (m->cpu.ip == 0x0317) { if (g_collector.mfd_pose) g_collector.mfd_pose(g_collector.user, m); return 0; }
     if ((int)k == g_probe_label_k || (int)k == g_probe_marker_k) {   /* log the arguments (cdecl: [sp+2..] after the return address) */
         const uint16_t ds = m->cpu.seg[S_DS], ss = m->cpu.seg[S_SS], sp = m->cpu.r[R_SP];
@@ -3833,7 +4184,7 @@ static int wide_air_exec(void *user, machine_t *m, unsigned k)
     if ((int)k == g_walk_k) {
         /* VGAME BCEF's camera MFD uses the guest terrain walk, as the
          * cockpit receives its image from the original drawing pass. */
-        if (rd16(m->mem, m->cpu.seg[S_SS], m->cpu.r[R_SP]) == 0xC254) { mfd_exact(m); defer_begin(m, 0); return 0; }
+        if (rd16(m->mem, m->cpu.seg[S_SS], m->cpu.r[R_SP]) == 0xC254) { g_mfd_drawn = 1; mfd_exact(m); defer_begin(m, 0); return 0; }
         if (!g_walk_busy) defer_begin(m, 1);
         g_walk_calls++;
         g_npend = 0;                                /* a frame's pending far overlays never carry over */
@@ -3908,7 +4259,7 @@ static int wide_air_exec(void *user, machine_t *m, unsigned k)
     if (!g_air_done) {
         g_air_done = 1;
         g_dot_prev.valid = 0;                    /* the margin dots' check never spans two frames */
-        g_marker_audit.caller = 0;
+        g_marker_audit.caller = 0; g_impact.valid = 0;
         /* Row a of the matrix is the words at B082 + 2a, B088 + 2a and B08E + 2a (a = 0 x', 1 y', 2 z'). The x row is divided by the width
          * factor three times over (the cone; the test is on the centre), and all three rows by the reach: the aircraft's size indicator [DEBE]
          * is z' >> 3 and the game draws a model only
@@ -4239,9 +4590,9 @@ int rerun_begin(const rerun_snap *a, const rerun_snap *b, double t, rerun_list *
     const uint16_t ds = s->cpu.seg[S_DS];
     for (int i = 0; i < RERUN_PROJECTILE_COUNT; i++) g_proj_exact[i].valid = 0;   /* only a reposed copy has exact positions */
     g_eye_frac[0] = g_eye_frac[1] = g_eye_frac[2] = 0; g_nudge_t = 0; remaster_scene_set_morph(-1.0, -1.0);
-    memset(g_own_frac, 0, sizeof g_own_frac); memset(g_air_frac, 0, sizeof g_air_frac); memset(g_chase_frac, 0, sizeof g_chase_frac); g_flare_exact.valid = 0;
+    memset(g_own_frac, 0, sizeof g_own_frac); memset(g_air_frac, 0, sizeof g_air_frac); memset(g_chase_frac, 0, sizeof g_chase_frac); memset(g_puff_part, 0, sizeof g_puff_part); g_flare_exact.valid = 0;
     g_shown_clock = a->m.cpu.icount; g_shown_t = b && b->valid ? t : 0.0;
-    memset(g_mfd_frac, 0, sizeof g_mfd_frac); g_mfd_reach = -1.0;
+    memset(g_mfd_frac, 0, sizeof g_mfd_frac); g_mfd_reach = -1.0; g_mfd_drawn = 0; g_display[0].seen = g_display[1].seen = 0;
     if (b && b->valid && t > 0) nudge(g_copy_mem, ds, a->mem, b->mem, b->m.cpu.seg[S_DS], t > 1 ? 1 : t);
     {   /* F117_TURN_VIEW=N (diagnostic, the turned-view reference, docs/wide-margin-audit.md): the copy's pilot turned by N units of the game's angle
          * (65536 = 360 degrees) before the frame is drawn. The forward view's heading is [2DEE] (matched.c, compose_forward: [E478] = [2DEE], the view
@@ -4390,6 +4741,19 @@ int rerun_begin(const rerun_snap *a, const rerun_snap *b, double t, rerun_list *
                 s->exec_hook[s->exec_hook_n].ip = 0x03AB;
                 s->exec_hook_n++;
             }
+            if (g_walk_k >= 0 && glide_on() && s->exec_hook_n + 8 <= EXEC_HOOKS_MAX) {      /* R155: the instruments' exact places */
+                static const struct { uint16_t seg, ip; } at[8] = { { 0, 0x8ED6 }, { 0, 0x87FD }, { 0, 0x898F }, { 0x114A, 0x0070 }, { 0x114A, 0x01DB }, { 0x114A, 0x03AD }, { 0x114A, 0x03FD },
+                                                                      { 0x114A, 0x0006 } };
+                for (int q = 0; q < 8; q++) {
+                    s->exec_hook[s->exec_hook_n].cs = (uint16_t)(s->exec_hook[g_walk_k].cs + at[q].seg);
+                    s->exec_hook[s->exec_hook_n].ip = at[q].ip;
+                    s->exec_hook_n++;
+                }
+            }
+            if (g_walk_k >= 0 && rerun_clean_cuts() && s->exec_hook_n + 3 <= EXEC_HOOKS_MAX) {      /* R167: a view or a display is about to change */
+                static const uint16_t at[3] = { 0x2F9D, 0x81E8, 0x825D };
+                for (int q = 0; q < 3; q++) { s->exec_hook[s->exec_hook_n].cs = s->exec_hook[g_walk_k].cs; s->exec_hook[s->exec_hook_n].ip = at[q]; s->exec_hook_n++; }
+            }
             {   static int warned;                                  /* a hook that did not fit is a picture that silently lacks something: say so */
                 const int want_air = !getenv("F117_WIDE_NO_AIR"), want_probe = getenv("F117_WIDE_AIR_PROBE") != NULL;
                 int watch = 0;                                      /* VGAME's draw watch present: the hooks belong to this program */
@@ -4459,7 +4823,7 @@ static int rerun_step_run(uint64_t budget_ns)
     g_out = out;
     if (!g_job.began) {
         g_job.began = 1;
-        g_marker_audit.caller = 0;
+        g_marker_audit.caller = 0; g_impact.valid = 0;
         g_marker_audit.machine = NULL;
         g_done = 0;
         g_blocked = 0;
@@ -4585,6 +4949,11 @@ static int rerun_step_run(uint64_t budget_ns)
         at += 4 + (size_t)p[1];
     }
     g_job.ok = out->presented && g_done && !g_blocked;
+    if (!g_job.ok) {   /* F117_COPY_FAIL_LOG=1 (diagnostic, R166): each picture whose copy gave nothing, and why; the host then shows the game's own scene without the far scenery */
+        static int on = -1; if (on < 0) on = getenv("F117_COPY_FAIL_LOG") != NULL;
+        if (on) fprintf(stderr, "[copy-fail] from clock %llu, %llu instructions of %llu: presented %d, closed %d, blocked %d, stopped at %04X:%04X, view %02X\n", (unsigned long long)g_job.a_icount,
+                        (unsigned long long)out->insn, (unsigned long long)(limit - start), out->presented, g_done, g_blocked, s->cpu.seg[S_CS], s->cpu.ip, rd16(s->mem, s->cpu.seg[S_DS], 0xC0A6));
+    }
     g_job.running = 0;
     acc_post += walk_ms() - te0;
     if (tdiag && ++njobs % 10 == 0) fprintf(stderr, "[rerun-step] %u copies: machine run %.2f ms, collector end + post %.2f ms (end alone %.2f), longest single slice %.2f ms\n", njobs, acc_run / njobs, acc_post / njobs, acc_end / njobs, worst_run);

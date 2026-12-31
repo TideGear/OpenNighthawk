@@ -2,21 +2,26 @@
 
 LOG is written by F117_COPY_DRAW_LOG (src/present/rerun.c): the records each in-between picture's copy drew, with the
 return addresses of who drew them. Per caller: in how many step pairs its values changed from one step to the next, and
-in how many of those they also changed between the pictures inside the step. "jumps" never changes inside a step."""
+in how many of those they also changed between the pictures inside the step. "jumps" never changes inside a step.
+A record that Remastered draws at an exact place (R155) has that place, in 256ths of an old pixel, after its own values."""
 import collections
 import sys
 
 
 def read(path):
-    copies, cur = [], None
+    copies, cur, exact = [], None, ()
     for line in open(path):
         f = line.split()
         if f[0] == 'copy':
             cur = (int(f[1]), float(f[2]), collections.defaultdict(list))
             copies.append(cur)
-        elif cur and f[0] != 'B':
+            exact = ()
+        elif cur and f[0] == 'g':
+            exact = tuple(map(int, f[2:]))
+        elif cur and f[0] not in 'BV':
             chain = f[1].split(',')
-            cur[2][f[0] + ' ' + ','.join(chain[:4])].append(tuple(map(int, f[2:])))
+            cur[2][f[0] + ' ' + ','.join(chain[:4])].append(tuple(map(int, f[2:])) + exact)
+            exact = ()
     return copies
 
 

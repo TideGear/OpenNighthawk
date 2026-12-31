@@ -510,9 +510,82 @@ static void draw_map_marks(drawlist *d, char kind, const int32_t *v, int n)
     }
 }
 
+/* The record a GLIDE_RECORD announced, drawn at its exact place: 1 when done (the game's own is then run without the fine picture), 0 when it is not the one meant
+ * or cannot be drawn finely. */
+static int draw_glide(drawlist *d, char kind, const int32_t *v, int n)
+{
+    hud_ov *o = &d->hud;
+    const int N = d->n, what = o->glide.what;
+    const int32_t *g = o->glide.v;
+    if (kind == 'K') return 0;                                         /* a line's colour comes between */
+    if (kind != (what == GLIDE_PICTURE ? 'S' : what == GLIDE_TEXT ? 'T' : 'N')) return 0;
+    if (--o->glide.left <= 0) o->glide.what = GLIDE_NONE;
+    drawlist_page *p = drawlist_page_of(d, (uint16_t)(kind == 'N' ? (n >= 7 ? v[5] : d->seg) : (n >= 2 ? v[1] : 0)));
+    if (!p || !p->hi || p->n != N) return 0;
+    canvas c = { p, 320 * N, 200 * N, N, DT_HUD_STATE_LINE };
+    if (kind == 'S') {
+        if (n < 14) return 0;
+        const int32_t *blk = v + 2;
+        const int w = (int16_t)blk[6], h = (int16_t)blk[7];
+        if (w <= 0 || h <= 0 || n - 14 != w * h || w * h > HUD_ART_MAX) return 0;
+        uint8_t px[HUD_ART_MAX];
+        for (int k = 0; k < w * h; k++) px[k] = (uint8_t)v[14 + k];
+        c.tag = DT_HUD_STATE_TEXT;
+        draw_art(&c, px, w, h, (int)floor(((int16_t)blk[4] + g[1] / 256.0) * N + 0.5), (int)floor(((int16_t)blk[5] + g[2] / 256.0) * N + 0.5), (int16_t)blk[10] * N,
+                 (int16_t)blk[8] * N, ((int16_t)blk[11] + 1) * N, ((int16_t)blk[9] + 1) * N);
+        return 1;
+    }
+    if (kind == 'T') {
+        if (n < 14 || v[13] <= 0 || v[13] > HUD_TEXT_MAX || 14 + v[13] > n || v[8] < 0 || v[8] >= HUD_FONTS || !o->font[v[8]].valid) return 0;
+        hud_fprim f;
+        memset(&f, 0, sizeof f);
+        f.type = HF_TEXT; f.entry = (uint8_t)v[0]; f.ntext = (uint8_t)v[13];
+        for (int k = 0; k < 11; k++) f.blk[k] = (uint16_t)v[2 + k];
+        for (int k = 0; k < v[13]; k++) f.text[k] = (uint8_t)v[14 + k];
+        f.x0 = ((int16_t)f.blk[4] + g[1] / 256.0) * N; f.y0 = ((int16_t)f.blk[5] + g[2] / 256.0) * N;
+        c.tag = DT_HUD_STATE_TEXT;
+        draw_text(&c, &f, &o->font[f.blk[6]]);
+        return 1;
+    }
+    if (n < 4 || d->colour < 0) return 0;
+    const int org = (n >= 7 ? v[6] : d->origin) & 0xFFFF, ox = org % 320, oy = org / 320;      /* as drawlist.c's own 'N' */
+    const double sx[2] = { (int16_t)v[0] + ox, (int16_t)v[2] + ox }, sy[2] = { (int16_t)v[1] + oy, (int16_t)v[3] + oy };
+    double x0, y0, x1, y1;
+    int cl = 0, ct = 0, cr = c.W, cb = c.H;
+    if (what == GLIDE_LINE) {
+        x0 = g[1] / 256.0; y0 = g[2] / 256.0; x1 = g[3] / 256.0; y1 = g[4] / 256.0;
+        const double dx = x1 - x0, dy = y1 - y0, len = sqrt(dx * dx + dy * dy), near_by = g[9] ? 64.0 : 6.0;      /* a line to a projected point: the game's end stands where the step's attitude puts it */
+        for (int k = 0; k < 2; k++)                                    /* the game's line, clipped, must lie along it */
+            if (len > 0.5 ? fabs((sx[k] - x0) * dy - (sy[k] - y0) * dx) > near_by * len : fabs(sx[k] - x0) + fabs(sy[k] - y0) > 5.0) return 0;
+        cl = g[5] * N; cr = (g[6] + 1) * N; ct = g[7] * N; cb = (g[8] + 1) * N;
+    } else { x0 = sx[0] + g[1] / 256.0; x1 = sx[1] + g[1] / 256.0; y0 = sy[0] + g[2] / 256.0; y1 = sy[1] + g[2] / 256.0; }
+    thick_line(&c, (x0 + 0.5) * N, (y0 + 0.5) * N, (x1 + 0.5) * N, (y1 + 0.5) * N, d->line_width ? d->line_width : N, d->colour, cl, ct, cr, cb);
+    return 1;
+}
+
 int hud_overlay_hook(drawlist *d, char kind, const int32_t *v, int n)
 {
     hud_ov *o = &d->hud;
+    if (kind == GLIDE_RECORD) {
+        o->glide.what = GLIDE_NONE;
+        if (n == GLIDE_WORDS && d->n > 1 && hud_overlay_enabled()) {
+            memcpy(o->glide.v, v, sizeof o->glide.v);
+            o->glide.what = v[0]; o->glide.left = v[0] == GLIDE_BOX ? 4 : 1;
+            if (v[9] && o->box.have && o->box.x == v[10] && o->box.y == v[11]) {
+                if (v[0] == GLIDE_TEXT) { o->glide.v[1] = o->box.dx; o->glide.v[2] = o->box.dy; }
+                else if (v[0] == GLIDE_LINE) { o->glide.v[3] = v[10] * 256 + o->box.dx - 128; o->glide.v[4] = v[11] * 256 + o->box.dy - 128; }
+            }
+        }
+        return 1;
+    }
+    if (kind == 'P') o->glide.what = GLIDE_NONE;
+    if (kind == 'P') o->box.have = 0;
+    if (kind == 'N' && n >= 17 && v[7] && (v[16] & 2)) {               /* a box round a target at its fractional point: its name, drawn next, stands with it */
+        o->box.have = 1; o->box.x = v[10]; o->box.y = v[11];
+        o->box.dx = (int32_t)(v[8] - v[10] * 65536) / 256; o->box.dy = (int32_t)(v[9] - v[11] * 65536) / 256;
+    }
+    if (kind == 'T' && o->glide.what == GLIDE_TEXT) hud_fonts_note(o, v, n);
+    if (o->glide.what && draw_glide(d, kind, v, n)) { run_without_fine(d, kind, v, n); return 1; }
     const int marks = g_map_triangle && d->n > 1 && hud_overlay_enabled();
     if (marks && kind == MAP_MARKS_RECORD) { o->marks = 1; draw_map_marks(d, kind, v, n); return 1; }
     if (marks && kind == MAP_ARCS_RECORD) { draw_map_marks(d, kind, v, n); return 1; }

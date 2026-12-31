@@ -1503,6 +1503,88 @@ static int fix_d177r_radars(machine_t *m)
     return SET_TABLE_WORDS(m, w);
 }
 
+/* D200. 0x2CB9 turns the jet's matrix into angles. Each angle comes out between north and south on one side only (an arc sine or cosine of sizes) and is
+ * put in its quadrant by the signs of two words, s and k: s below 0 with k above 0 turns it over (0x2D51, 0x2DCB, 0x2E1B), s below 0 with k below 0 is
+ * handled before, but nobody asks for k exactly 0. Then a quarter turn left (C000h) stays a quarter turn right (4000h): flying due west the jet is
+ * turned to due east. Done here, at the common end 0x2E1F, for the heading and the bank, as the Macintosh does (12:03A62, 03B6C). With the jet straight
+ * up or down ([bp-2], the pitch's cosine, 0) the heading comes from other words by a rule both versions share: left alone. VGAME C702 and START 5743
+ * ask for the zero themselves. */
+static int fix_d200_quarter(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if (!bp_read16(c, -2)) return 0;
+    if (!ds_read16(c, 0x2DA4) && (int16_t)ds_read16(c, 0x2D98) < 0) ds_write16(c, 0x2DEE, (uint16_t)-ds_read16(c, 0x2DEE));
+    if (!ds_read16(c, 0x2D9C) && (int16_t)ds_read16(c, 0x2D9A) < 0) ds_write16(c, 0x2DF2, (uint16_t)-ds_read16(c, 0x2DF2));
+    return 0;
+}
+
+/* D201. The moving map's colour table (DS:7D90) paints Key West's own colour
+ * 22h as sea (2). It is land: 4, as its sister 26h and every other land. */
+static int fix_d201_island(machine_t *m)
+{
+    static const table_word w[] = { { 0x7DD4, 0xFF02, 0xFF04 } };
+    return SET_TABLE_WORDS(m, w);
+}
+
+/* D202, D203. The helper 0xC67A holds a value between two limits, but takes
+ * anything at or below -90 degrees (-4000h) for one that has wrapped and
+ * answers with the upper limit. 0x5852 steers every computer-flown aircraft
+ * through it three times: the heading error (0x5D47), the bank wanted
+ * (0x5D9E) and the change of bank (0x5DC6). So a goal far to the left turned
+ * them right (D203), and one banked past 90 degrees to the right was rolled
+ * on round instead of back (D202). Here with an ordinary limit. The change of
+ * bank is the difference of two banks and may pass half a turn: it is
+ * reckoned without wrapping, so the roll always goes through level. */
+static uint16_t within(int value, int low, int high) { return (uint16_t)(value < low ? low : value > high ? high : value); }
+static int limited(cpu_t *c, int value, uint16_t back)      /* at a call of 0xC67A: value, low, high pushed; the caller drops them */
+{
+    const uint16_t ss = c->seg[S_SS], sp = c->r[R_SP];
+    c->r[R_AX] = within(value, (int16_t)seg_read16(c, ss, (uint16_t)(sp + 2)), (int16_t)seg_read16(c, ss, (uint16_t)(sp + 4)));
+    return go_on_at(c, back);
+}
+static int fix_d203_heading(machine_t *m) { cpu_t *c = &m->cpu; return limited(c, (int16_t)seg_read16(c, c->seg[S_SS], c->r[R_SP]), 0x5D4A); }
+static int fix_d203_bank(machine_t *m)    { cpu_t *c = &m->cpu; return limited(c, (int16_t)seg_read16(c, c->seg[S_SS], c->r[R_SP]), 0x5DA1); }
+static int bank_change(cpu_t *c, uint16_t plane) { return (int16_t)bp_read16(c, -0x34) - (int16_t)ds_read16(c, (uint16_t)(plane - 0x3E82)); }
+static int fix_d203_roll(machine_t *m)           /* 0x5DC3: the change is in AX, not pushed yet; only for a bank to the left (the rest is D202's) */
+{
+    cpu_t *c = &m->cpu;
+    if ((int16_t)bp_read16(c, -0x34) >= 0) return 0;
+    c->r[R_SI] = c->r[R_BX];
+    cpu_push16(c, c->r[R_AX]);
+    return limited(c, bank_change(c, c->r[R_SI]), 0x5DC9);
+}
+static int fix_d202_roll(machine_t *m)           /* 0x5DC6: the same, on the way to level or to a bank to the right */
+{
+    cpu_t *c = &m->cpu;
+    return (int16_t)bp_read16(c, -0x34) < 0 ? 0 : limited(c, bank_change(c, c->r[R_SI]), 0x5DC9);
+}
+
+/* D204. 0xD87C ends the drawing of a scene and turns the two radar dishes'
+ * angles by a fixed step: [4ED0] (6) x 400h to [C07A], 9/8 of that to [C078].
+ * It counted pictures, so a faster machine turned them faster (84 turns a
+ * minute at our 15 pictures a second, 24 to 45 on machines of the time), and
+ * the map's redraw and the right display's camera, which end their scenes here
+ * too, each gave another step. Now 45 turns a minute whatever the machine
+ * does (owner, 30 December 2026; a 486DX-33 did that, 7.9 pictures a second):
+ * the step for eight pictures a second over the game's own rate [368E], from
+ * the picture counter [3D8E] so that no part is lost, and in the view only. */
+static uint16_t dish_step(cpu_t *c, uint32_t step)
+{
+    const uint32_t rate = ds_read16(c, 0x368E), n = ds_read16(c, 0x3D8E);
+    if (!rate) return (uint16_t)step;
+    return (uint16_t)((step * 8u * (n % rate + 1)) / rate - (step * 8u * (n % rate)) / rate);
+}
+static int fix_d204_dish(machine_t *m)           /* 0xD888 */
+{
+    cpu_t *c = &m->cpu;
+    if (bp_read16(c, 2) == 0x04AB) {
+        const uint32_t step = (uint32_t)ds_read16(c, 0x4ED0) << 10;
+        ds_write16(c, 0xC07A, (uint16_t)(ds_read16(c, 0xC07A) + dish_step(c, step)));
+        ds_write16(c, 0xC078, (uint16_t)(ds_read16(c, 0xC078) + dish_step(c, step + step / 8)));
+    }
+    return go_on_at(c, 0xD8A2);
+}
+
 /* D195. Damage bit 20h (fuel leak, 0x2530) drives cockpit lamp 0Fh (0x83E9),
  * whose descriptor at DS:3F8Ah (3F30h + 0Fh * 6) names panel element 9 (FIRE,
  * 24, 127) instead of element 10 (FUEL, defined at DS:4780h as 44, 127, 18x8
@@ -2786,6 +2868,13 @@ static const recomp_override OVERRIDES[] = {
     { "D177", "START.EXE", START_47304, 0x0000, 0x0010, fix_d177_start, "the SA-N-4's and SA-N-7's radars in the briefing" },
     { "D177R", "VGAME.EXE", VGAME_47304, 0x0000, 0x0024, fix_d177r_radars, "radars for the Tu-95 and the F-14 target" },
     { "D195", "VGAME.EXE", VGAME_47304, 0x0000, 0x0027, fix_d195_fuel_lamp, "the fuel-leak damage lamp lights FUEL instead of FIRE" },
+    { "D200", "VGAME.EXE", VGAME_47304, 0x0000, 0x2E1F, fix_d200_quarter, "a quarter turn left is not taken for one to the right" },
+    { "D201", "VGAME.EXE", VGAME_47304, 0x0000, 0x0030, fix_d201_island, "Key West's colour on the moving map is land" },
+    { "D202", "VGAME.EXE", VGAME_47304, 0x0000, 0x5DC6, fix_d202_roll, "the change of bank keeps its sign" },
+    { "D203", "VGAME.EXE", VGAME_47304, 0x0000, 0x5D47, fix_d203_heading, "the heading error keeps its sign" },
+    { "D203", "VGAME.EXE", VGAME_47304, 0x0000, 0x5D9E, fix_d203_bank, "the bank wanted keeps its sign" },
+    { "D203", "VGAME.EXE", VGAME_47304, 0x0000, 0x5DC3, fix_d203_roll, "the change to a bank to the left keeps its sign" },
+    { "D204", "VGAME.EXE", VGAME_47304, 0x0000, 0xD888, fix_d204_dish, "the radar dishes turn by time, not by picture" },
     { "D196", "VGAME.EXE", VGAME_47304, 0x0000, 0x002D, fix_d196_vgame, "Fireye in flight, and the stored names AGM-84A and ISCB-1" },
     { "D196", "START.EXE", START_47304, 0x0000, 0x0013, fix_d196_start, "AGM-65D Maverick in the armoury" },
     { "D196", "END.EXE", END_47304, 0x0000, 0x0010, fix_d196_end, "AGM-65D Maverick in the debriefing" },
@@ -2961,6 +3050,11 @@ static const struct { const char *id, *what; } FIXES[] = {
     { "D196", "weapon names are spelled right: AGM-65D Maverick in the armoury and debriefing, and Fireye in flight" },
     { "D197", "fourteen misspelled towns are corrected on the maps and in the orders, such as Slupsk, Poznan, Neuburg, Sodankyla and Phnom Penh" },
     { "D198", "missions in Vietnam, the Middle East, Desert Storm, Cuba and Korea score more, as their danger deserves" },
+    { "D200", "turning through due west no longer turns the jet round to due east for a moment, or for good" },
+    { "D201", "the moving map shows the land of Key West instead of open sea" },
+    { "D202", "a MiG-29 searching for you no longer rolls over and over" },
+    { "D203", "other aircraft turn left for a goal on their left, instead of the long way round to the right; enemy fighters find you sooner" },
+    { "D204", "radar dishes turn at the same speed on any PC, 45 turns a minute" },
     { "D199", "with Macintosh graphics, a wreck in Central Europe has black walls as in the DOS game, not white ones" },
     { "D119", "Home and End no longer move the mission clock while the navigation display is up" },
     { "D120", "the autopilot follows the waypoints in every view and with the small HUD" },

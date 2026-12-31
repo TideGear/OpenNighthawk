@@ -949,6 +949,7 @@ static void s2_warmup(void)
 }
 static void copy_begin(void *user) { (void)user; if (COLL()) remaster_live_copy_begin(COLL()); }
 static int copy_end_hold(void *user) { (void)user; return remaster_live_end_hold(COLL()); }
+static int copy_end_cut(void *user) { (void)user; return remaster_live_end_cut(COLL()); }
 static int copy_exec(void *user, machine_t *m, unsigned index)
 {
     (void)user;
@@ -1022,6 +1023,7 @@ static void copy_far_air_dot(void *user, double x, double y, double size, int de
     if (COLL()) remaster_live_far_air_dot(COLL(), x, y, size, depth, unit, colour_word);
 }
 
+static void copy_place(void *user, char what, unsigned id, double x, double y, double size) { (void)user; remaster_live_place(what, id, x, y, size); }
 static int mac_effects(void)         /* the effects come from the Mac recordings (the policy, as for any effect) */
 {
     return g_mac && sp_choose(SP_SOUND, SP_BIT(SP_MAC) | SP_BIT(SP_ROLAND) | SP_BIT(SP_ADLIB) | SP_BIT(SP_SPEAKER), g_source[SP_SOUND]) == SP_MAC;
@@ -1503,6 +1505,26 @@ static int present_setup_main(void *u)
     return 0;
 }
 static uint64_t g_frame_ips;          /* guest clocks in one host frame */
+
+/* R167: eight colours, 98h to 9Fh, belong to the cockpit's picture when one is up and to the jet in the views from outside (1039:0000 / 009D / 00B7). The picture
+ * is a step or two older than the machine whose palette it is shown with, so after a change of view the last pictures of the old view had the new one's colours (the jet
+ * light green for four pictures before the cockpit came back). They get the eight as they stood at the end of the step they are drawn from, which is the start of the next
+ * one; with no next one, its own start's, unless that step itself changes the view ([C0A6] is the view asked for, [2E7A] the one up). [368C] says whether a cockpit is up;
+ * the game sets it before the colours. */
+static void view_colours(present_frame *f, const drawlive_plan *plan)
+{
+    static int on = -1; if (on < 0) { const char *e = getenv("F117_CLEAN_CUTS"); on = !(e && atoi(e) == 0); }      /* (rerun_clean_cuts answers during a copy only) */
+    if (!on || !g_remaster || !g_vgame_ds || f->text || plan->kind < PLAN_OLDER) return;
+    const int next = plan->kind != PLAN_NEWER && plan->sb >= 0 && plan->sb < DRAWLIVE_POOL && plan->sb != plan->sa && g_live.step[plan->sb].have_compose &&
+                     g_live.step[plan->sb].snap.valid && g_live.step[plan->sb].snap.mem;
+    const int slot = plan->kind == PLAN_NEWER || next ? plan->sb : plan->sa;
+    if (slot < 0 || slot >= DRAWLIVE_POOL) return;
+    const drawlive_step *s = &g_live.step[slot];
+    if (!s->have_compose || !s->snap.valid || !s->snap.mem) return;
+    const uint8_t *was = s->snap.mem + (((uint32_t)g_vgame_ds << 4) & 0xFFFFF), *now = H.m.mem + (((uint32_t)g_vgame_ds << 4) & 0xFFFFF);
+    if (!memcmp(was + 0x368C, now + 0x368C, 2) || (!next && memcmp(was + 0x2E7A, was + 0xC0A6, 2))) return;
+    memcpy(f->dac + 3 * 0x98, s->snap.m.dac_display + 3 * 0x98, 3 * 8);
+}
 
 /* Plan once per displayed picture. A late worker can yield back to the game
  * loop while this copy is running. Its snapshot and palette remain paired. */
@@ -3145,7 +3167,9 @@ static void app_module_load(void *user, machine_t *m, const char *name, const ui
                     m->exec_hook[g_marker_hook].ip = 0xB5DC;
                 } else fprintf(stderr, "[marker] no slot for the read-only projection watch\n");
             }
-            static const rerun_collector coll = { copy_begin, copy_exec, NULL, NULL, copy_native, copy_placement_return, copy_native_batch, copy_native_commit, copy_overlay_dot, copy_overlay_rect, copy_overlay_line, copy_native_commit_range, copy_far_air_dot, copy_native_rebatch, copy_end_hold, copy_mfd_pose };
+            static const rerun_collector coll = { copy_begin, copy_exec, NULL, NULL, copy_native, copy_placement_return, copy_native_batch, copy_native_commit, copy_overlay_dot, copy_overlay_rect, copy_overlay_line, copy_native_commit_range, copy_far_air_dot, copy_native_rebatch, copy_end_hold, copy_end_cut, NULL, copy_mfd_pose };
+            static rerun_collector coll_places;
+            if (remaster_live_places_wanted()) { coll_places = coll; coll_places.place = copy_place; }
             if (g_rlive && !g_rlive_copy) {                 /* the copies' collector: the same watched entries (the snapshot keeps the table) */
                 g_rlive_copy = remaster_live_new(960, 720);
                 if (getenv("F117_STAGE2")) g_s2.scene = remaster_live_new(960, 720);   /* Stage 2: the sliced scene copies' own instance (not deferred: its done frame is cloned at once) */
@@ -3156,7 +3180,7 @@ static void app_module_load(void *user, machine_t *m, const char *name, const ui
                 if (g_rlive_copy && g_pwx.thread && !getenv("F117_BLEND_CHECK"))
                     for (int k = 0; k < 3; k++) if (g_rlive_copies[k]) remaster_live_set_deferred(g_rlive_copies[k], 1);
             }
-            if (g_rlive_copy) rerun_set_collector(&coll);
+            if (g_rlive_copy) rerun_set_collector(coll_places.place ? &coll_places : &coll);
             g_hk_door = g_hk_empty = g_hk_pause = g_hk_engine = ~0u; g_pause_open = 0; g_door_done = 0;
             if (g_mac) {                                    /* the Mac-only moments (g_mac_only, read at each one): watched, never taken */
                 static const uint16_t ip[4] = { 0x1BCE, 0x462E, 0x3A4E, 0xD41F };
@@ -5738,7 +5762,8 @@ int main(int argc, char **argv)
                     pat = 0;
                     const char *q = strchr(pk, ':');
                     while (q) {
-                        const unsigned long long addr = strtoull(q + 1, NULL, 16);
+                        const int seg_ds = q[1] == '@';                /* @OFFSET: in the flight's data segment */
+                        const unsigned long long addr = strtoull(q + 1 + seg_ds, NULL, 16) + (seg_ds ? (unsigned long long)g_vgame_ds << 4 : 0);
                         const char *hex = strchr(q + 1, ':');
                         if (!hex) break;
                         unsigned long long k = 0;
@@ -5827,6 +5852,24 @@ int main(int argc, char **argv)
                     at = every ? at + every : 0;
                     FILE *df = colon ? fopen(name, "wb") : NULL;
                     if (df) { fwrite(H.m.mem, 1, 0x100000, df); fclose(df); fprintf(stderr, "memory dumped at clock %llu\n", (unsigned long long)H.m.cpu.icount); }
+                }
+            }
+            {   /* F117_FIX_FROM=CLOCK:ID[,ID...] (diagnostic): these fixes switched on when a replay reaches CLOCK, so a flight can be compared from the same moment with and without them */
+                static const char *spec; static int init;
+                if (!init) { init = 1; spec = getenv("F117_FIX_FROM"); }
+                if (spec && H.m.cpu.icount >= strtoull(spec, NULL, 0)) {
+                    char id[32];
+                    for (const char *p = strchr(spec, ':'); p; p = strchr(p + 1, ',')) if (sscanf(p + 1, "%31[A-Za-z0-9]", id) == 1) fprintf(stderr, "fix %s %s at clock %llu\n", id, fixes_enable(id, 1) ? "on" : "unknown", (unsigned long long)H.m.cpu.icount);
+                    spec = NULL;
+                }
+            }
+            {   /* F117_STEP_LOG=FILE (diagnostic): at every step of a flight ([3D8E]) the clock and VGAME's words 2D00h to 3FFFh and 9900h to E5FFh, 24,584 bytes a step: the jet, all aircraft, missiles */
+                static FILE *sf; static int init; static uint16_t last;
+                if (!init) { const char *e = getenv("F117_STEP_LOG"); init = 1; sf = e && *e ? fopen(e, "wb") : NULL; }
+                if (sf && g_vgame_ds && vgame_peek16(0x3D8E) != last) {
+                    const uint8_t *ds = H.m.mem + ((uint32_t)g_vgame_ds << 4);
+                    last = vgame_peek16(0x3D8E);
+                    fwrite(&H.m.cpu.icount, 8, 1, sf); fwrite(ds + 0x2D00, 1, 0x1300, sf); fwrite(ds + 0x9900, 1, 0x4D00, sf);
                 }
             }
             if (H.audio_failed || (exit_after && H.m.cpu.icount >= exit_after)) running = 0;
@@ -6367,6 +6410,7 @@ int main(int argc, char **argv)
                     g_pw.mac = (g_remaster ? plan.rerun_ready && remaster_live_done_mac(g_rlive_copy) : maclook_on())
                              ? maclook_ask_plan(&g_live, &plan, g_remaster ? 0 : MAC_OWN_WORLD, H.m.ips) + 1 : 0;
                     g_pw.frame = g_ca2.used ? g_ca2.used_frame : g_ca.used ? g_ca.frame : fresh;   /* the copy ahead's plan was made from the previous pass's frame (10 Dec: its palette, at a fade, changed 1 picture in 901) */
+                    view_colours(&g_pw.frame, &plan);
                     g_ca.used = 0;
                     g_ca2.used = 0;
                     g_pw.rl = g_rlive_copy;
@@ -6788,8 +6832,8 @@ int main(int argc, char **argv)
             if (!shown_init) { shown_init = 1; const char *e = getenv("F117_SHOWN_LOG"), *f = getenv("F117_SHOWN_FROM"); if (e && *e) shown_log = fopen(e, "w"); if (f) shown_from = strtoull(f, NULL, 10); }
             if (shown_log && H.m.cpu.icount >= shown_from) {
                 SDL_Surface *raw = SDL_RenderReadPixels(ren, NULL), *sf = raw ? SDL_ConvertSurface(raw, SDL_PIXELFORMAT_XRGB8888) : NULL;
-                fprintf(shown_log, "%llu %.3f %s %dx%d at %.1f,%.1f,%.1f,%.1f got %d kind %d t %.3f %llu-%llu", (unsigned long long)H.m.cpu.icount, (double)SDL_GetTicksNS() / 1e6,
-                        WIDE_IS(show) ? "wide" : show == tex_fine ? "fine" : "vga", w, h, dstv.x, dstv.y, dstv.w, dstv.h, got, (int)g_live.diag_kind, g_live.diag_t,
+                fprintf(shown_log, "%llu %.3f %s %dx%d at %.1f,%.1f,%.1f,%.1f got %d kind %d%s t %.3f %llu-%llu", (unsigned long long)H.m.cpu.icount, (double)SDL_GetTicksNS() / 1e6,
+                        WIDE_IS(show) ? "wide" : show == tex_fine ? "fine" : "vga", w, h, dstv.x, dstv.y, dstv.w, dstv.h, got, (int)g_live.diag_kind, g_live.shown_copy ? "c" : "-", g_live.diag_t,
                         (unsigned long long)g_live.diag_older, (unsigned long long)g_live.diag_newer);
                 if (sf) for (int by = 0; by < 9; by++) for (int bx = 0; bx < 16; bx++) {
                     uint64_t sum = 0, n = 0;

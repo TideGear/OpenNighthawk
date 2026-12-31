@@ -190,11 +190,9 @@ struct remaster_live {
     unsigned pending_projectile;
     int pending_air, pending_air_id, pending_air_unit;   /* R102: the aircraft's depth, held dot and unit when this is an aircraft's model (rerun_air_hold_take), else 0 */
     unsigned air_frame, air_model_frame[64];   /* R102: frames counted at each reset; the frame each unit last showed its model (the latch) */
-    struct { uint16_t model; int depth, id, unit; } air_place[32];   /* R102: the aircraft models the loop placed this frame (BB0D's model argument), their depths and held dots */
-    unsigned nair;
     projectile_scene frame_projectiles, staged_projectiles, done_projectiles;
     remaster_far_buf far_buf, staged_far, done_far;
-    struct { uint16_t bank, model; int16_t position[3]; uint8_t projectile; double inv_depth, camera_offset[3]; int shrink, terrain; } units[UNITS_MAX];
+    struct { uint16_t bank, model; int16_t position[3]; uint8_t projectile; double inv_depth, camera_offset[3]; int shrink, terrain; int air_depth, air_id, air_unit; } units[UNITS_MAX];   /* air_...: an aircraft the loop placed (BB0D): its depth, held dot and unit (R102) */
     /* Templates for natively drawn static terrain objects: the game's pose state (DS:7B28 .. 7DA0) as it stood for one terrain object of a model
      * this frame; a later object of the same model patches only what depends on its place (remaster_live_native). */
     struct { uint16_t bank, model; int parts; uint8_t bytes[TEMPLATE_LEN]; } tmpl[96];
@@ -227,7 +225,7 @@ struct remaster_live {
     struct { uint16_t model; unsigned seen, match, differ, behind_mine, behind_game, off1, off8, farther; } check[256];
     unsigned nchecks;
     int32_t band_rec[BAND_REC_FINE];  /* the sky and ground band pass's starting state (band_state.h), for the frame in progress */
-    int have_band, camera_mfd;
+    int have_band, camera_mfd, map_pass;      /* camera_mfd, map_pass: the pass being drawn is the right display's camera or the moving map, not the view */
     double mfd_axis; int16_t mfd_at[3];   /* R153: the right display's target stands on its camera's axis: how far away exactly (0: none), and its place as the game rounds it */
     int16_t cam_rec[12]; int have_cam;   /* the frame in progress: its view matrix and attitude (first model request) */
     remaster_frame done;                /* the last completed frame, with its band state, origin and window, for compositing */
@@ -334,8 +332,8 @@ void remaster_live_copy_begin(remaster_live *r)
     r->far_buf.nvtx = 0; r->far_buf.ninst = 0;
     memset(&r->frame_projectiles, 0, sizeof r->frame_projectiles);
     r->pending = 0;
-    r->nunits = 0; r->nair = 0;
-    r->have_band = 0; r->camera_mfd = 0; r->have_cam = 0; r->mfd_axis = 0.0;
+    r->nunits = 0;
+    r->have_band = 0; r->camera_mfd = r->map_pass = 0; r->have_cam = 0; r->mfd_axis = 0.0;
     if (r->deferred) {              /* the done frame stays as the worker has it; the copy's result is staged and committed later */
         r->have_staged = 0; r->staged.n = 0; r->copy_open = 1;
         r->staged_hud_set = 0;
@@ -365,7 +363,18 @@ static void stage_frame(remaster_live *r)
 
 int remaster_live_end_hold(remaster_live *r)
 {
-    if (!r || !r->deferred || !r->copy_open || r->camera_mfd || !r->frame.n || r->hud_at < 0 || !r->have_band) return 0;
+    if (!r || !r->deferred || !r->copy_open) return 0;
+    if (r->camera_mfd || r->map_pass) return r->have_staged;      /* the view's own pass is over and was staged when this one began */
+    if (!r->frame.n || r->hud_at < 0 || !r->have_band) return 0;
+    stage_frame(r);
+    return r->have_staged;
+}
+
+int remaster_live_end_cut(remaster_live *r)
+{
+    if (!r || !r->deferred || !r->copy_open) return 0;
+    if (r->camera_mfd || r->map_pass) return r->have_staged;
+    if (!r->frame.n || !r->have_band) return 0;
     stage_frame(r);
     return r->have_staged;
 }
@@ -2061,20 +2070,21 @@ static void model_camera_correction(machine_t *m, const double camera_offset[3],
 /* F117_SCENE_MOTION_LOG=FILE (diagnostic, tools/scene_motion.py): where every copy really draws each thing, so what glides, steps and shakes can be told apart: under
  * "copy CLOCK T" (the step's clock, the place between the two steps) a line "p MODEL FACE ITEM NTH X Y Z SCALE" for the first corner of each primitive of the main scene
  * after "v VIEW HEADING PITCH ROLL" and the view matrix's nine words, and "m MODEL X Y HEIGHT T0 T1 T2" for each model of the right display's
- * picture (its place, then its translation in camera space). F117_SCENE_MOTION_FROM bounds it; at most 400 copies. */
+ * picture (its place, then its translation in camera space), and "o WHAT ID X Y SIZE" for each overlay (rerun.c place_note). F117_SCENE_MOTION_FROM bounds it; at most 400 copies. F117_SCENE_MOTION_ONLY=o: the overlays alone, of the whole flight. */
+static int motion_only(void) { static int v = -1; if (v < 0) { const char *e = getenv("F117_SCENE_MOTION_ONLY"); v = e && *e == 'o'; } return v; }
 static FILE *motion_log(void)
 {
     static FILE *f; static int on = -1; static unsigned long long from, last_clock; static double last_t = -1.0; static unsigned copies;
     if (on < 0) { const char *e = getenv("F117_SCENE_MOTION_LOG"), *a = getenv("F117_SCENE_MOTION_FROM"); if (a) from = strtoull(a, NULL, 0); f = e && *e ? fopen(e, "w") : NULL; on = f != NULL; }
     if (!on) return NULL;
     unsigned long long clock; double t; rerun_copy_place(&clock, &t);
-    if (clock < from || copies >= 400) { if (copies >= 400) fflush(f); return NULL; }
+    if (clock < from || (copies >= 400 && !motion_only())) { if (copies >= 400) fflush(f); return NULL; }
     if (clock != last_clock || t != last_t) { last_clock = clock; last_t = t; copies++; fprintf(f, "copy %llu %.5f\n", clock, t); }
     return f;
 }
 static void motion_scene(const remaster_frame *fr, const machine_t *m)
 {
-    FILE *f = motion_log();
+    FILE *f = motion_only() ? NULL : motion_log();
     if (!f) return;
     const uint16_t ds = m->cpu.seg[S_DS];
     fprintf(f, "v %02X %u %u %u", peek16(m, ds, 0xC0A6) & 0xFFu, peek16(m, ds, 0x2DEE), peek16(m, ds, 0x2DF0), peek16(m, ds, 0x2DF2));
@@ -2090,6 +2100,12 @@ static void motion_scene(const remaster_frame *fr, const machine_t *m)
         if (o != object) { object = o; if (nth[md] < 255) nth[md]++; }
         if (p->v[0].z > 0x10000) fprintf(f, "p %u %u %u %u %d %d %d %g\n", md, p->face, p->mesh_item, nth[md], p->v[0].x, p->v[0].y, p->v[0].z, p->inv_depth_scale);
     }
+}
+int remaster_live_places_wanted(void) { return getenv("F117_SCENE_MOTION_LOG") != NULL; }
+void remaster_live_place(char what, unsigned id, double x, double y, double size)
+{
+    FILE *f = motion_log();
+    if (f) fprintf(f, "o %c %u %.5f %.5f %.5f\n", what, id, x, y, size);
 }
 /* R153: the right display's camera picture is the game's own drawing, on the fine grid (hires.c) but from places in whole units: the ground against its camera, and the
  * target, which stands on the camera's axis. Its models get here (120A:0317, the translation [7CD2] just made from the place and the view's basis [7B28]) and take what
@@ -2112,7 +2128,7 @@ void remaster_live_mfd_pose(remaster_live *r, machine_t *m)
         for (int k = 0; k < 3; k++) t[k] = (int32_t)((uint32_t)t[k] + (uint32_t)add[k]);
     }
     for (int k = 0; k < 3; k++) { poke16(m, ds, (uint16_t)(0x7CD2 + 4 * k), (uint16_t)t[k]); poke16(m, ds, (uint16_t)(0x7CD4 + 4 * k), (uint16_t)((uint32_t)t[k] >> 16)); }
-    FILE *f = motion_log();
+    FILE *f = motion_only() ? NULL : motion_log();
     if (f) fprintf(f, "m %u %d %d %d %d %d %d\n", (unsigned)r->model, r->position[0], r->position[1], r->position[2], t[0], t[1], t[2]);
 }
 
@@ -3252,8 +3268,6 @@ int remaster_live_exec(remaster_live *r, machine_t *m, unsigned k)
         r->window[3] = (int16_t)peek16(m, m->cpu.seg[S_DS], 0x8600);
         for (int i = 0; i < 3; i++) r->position[i] = (int16_t)peek16(m, ss, (uint16_t)(sp + 6 + 2 * i));
         r->pending_air = 0; r->pending_air_id = 0; r->pending_air_unit = -1;
-        for (unsigned a = 0; a < r->nair; a++)              /* R102: an aircraft's model: the first placement of this model not yet drawn */
-            if (r->air_place[a].model == r->model && r->air_place[a].id > 0) { r->pending_air = r->air_place[a].depth; r->pending_air_id = r->air_place[a].id; r->pending_air_unit = r->air_place[a].unit; r->air_place[a].id = 0; break; }
         r->pending_inv_depth = 1.0;
         r->pending_shrink = 0;
         r->pending_terrain = 0;
@@ -3273,6 +3287,9 @@ int remaster_live_exec(remaster_live *r, machine_t *m, unsigned k)
                 r->pending_shrink = r->units[u - 1].shrink;
                 r->pending_terrain = r->units[u - 1].terrain;
                 r->pending_projectile = r->units[u - 1].projectile;
+                if (r->units[u - 1].air_id > 0) {           /* R102: an aircraft's model. By its place (R162): by the model's number alone two aircraft of one type side by side took each other's dot */
+                    r->pending_air = r->units[u - 1].air_depth; r->pending_air_id = r->units[u - 1].air_id; r->pending_air_unit = r->units[u - 1].air_unit; r->units[u - 1].air_id = 0;
+                }
                 memcpy(r->pending_camera_offset, r->units[u - 1].camera_offset, sizeof r->pending_camera_offset);
                 r->pending_found = 1;
                 break;
@@ -3388,15 +3405,15 @@ int remaster_live_exec(remaster_live *r, machine_t *m, unsigned k)
             r->units[u].terrain = peek16(m, ss, sp) == 0x06A6 || peek16(m, ss, sp) == 0x075E;
             memset(r->units[u].camera_offset, 0, sizeof r->units[u].camera_offset);
             const unsigned caller = peek16(m, ss, sp);
-            r->units[u].projectile = 0;
+            r->units[u].projectile = 0; r->units[u].air_id = 0;
             if (caller == 0xBC59 && peek16(m, ss, (uint16_t)(m->cpu.r[R_BP] + 2)) == 0x9B11) {   /* BB0D from the aircraft loop: the aircraft's own model (9B0E; 9CA5 is its shadow) */
                 int id = 0, unit = -1;
                 const int depth = rerun_air_hold_take(&id, &unit);
-                if (id > 0 && r->nair < 32) { r->air_place[r->nair].model = peek16(m, ss, (uint16_t)(m->cpu.r[R_BP] + 4)); r->air_place[r->nair].depth = depth; r->air_place[r->nair].id = id; r->air_place[r->nair].unit = unit; r->nair++; }
+                if (id > 0) { r->units[u].air_depth = depth; r->units[u].air_id = id; r->units[u].air_unit = unit; }
             }
             {   static int alog = -1; if (alog < 0) alog = getenv("F117_AIR_SWAP_LOG") != NULL;
                 if (alog && caller == 0xBC59 && peek16(m, ss, (uint16_t)(m->cpu.r[R_BP] + 2)) == 0x9B11) {
-                    fprintf(stderr, "[air-swap] clock %llu place model %u, %u aircraft placed; bank %04X model %u at %d %d %d shift %d; levels", (unsigned long long)m->cpu.icount, peek16(m, ss, (uint16_t)(m->cpu.r[R_BP] + 4)), r->nair,
+                    fprintf(stderr, "[air-swap] clock %llu place model %u, unit %d; bank %04X model %u at %d %d %d shift %d; levels", (unsigned long long)m->cpu.icount, peek16(m, ss, (uint16_t)(m->cpu.r[R_BP] + 4)), r->units[u].air_id > 0 ? r->units[u].air_unit : -1,
                             (unsigned)r->units[u].bank, (unsigned)r->units[u].model, r->units[u].position[0], r->units[u].position[1], r->units[u].position[2], shift);
                     const uint8_t *bk = m->mem + ((uint32_t)r->units[u].bank << 4);
                     if (((uint32_t)r->units[u].bank << 4) + SCENE_SEGMENT <= 0x100000 && r->units[u].model < (unsigned)(bk[0] | bk[1] << 8)) {
@@ -3485,8 +3502,8 @@ int remaster_live_exec(remaster_live *r, machine_t *m, unsigned k)
     } else if (k == 2) {                                    /* the per-frame draw routine: the last frame is complete */
         rerun_prof_mark(1);
         clip_audit(&r->frame, m->cpu.icount);
-        if (r->replay_copy && !r->camera_mfd && r->frame.n > 50) motion_scene(&r->frame, m);
-        r->nunits = 0; r->nair = 0; r->air_frame++;
+        if (r->replay_copy && !r->camera_mfd && !r->map_pass && r->frame.n > 50) motion_scene(&r->frame, m);
+        r->nunits = 0; r->air_frame++;
         {   static int diag = -1;
             if (diag < 0) diag = getenv("F117_HUD_ORDER") != NULL;
             if (diag) fprintf(stderr, "[hud-order] clock %llu: %zu primitives, HUD pass after %ld\n", (unsigned long long)m->cpu.icount, r->frame.n, r->hud_at);
@@ -3542,9 +3559,10 @@ int remaster_live_exec(remaster_live *r, machine_t *m, unsigned k)
                 fprintf(stderr, "[frame-hash] clock %llu prims %zu hash %016llx complete %d fields %llx %llx %llx %llx %llx %llx\n", (unsigned long long)m->cpu.icount, r->frame.n, (unsigned long long)h, r->frame_complete, (unsigned long long)hf[0], (unsigned long long)hf[1], (unsigned long long)hf[2], (unsigned long long)hf[3], (unsigned long long)hf[4], (unsigned long long)hf[5]);
             }
         }
-        if (!r->camera_mfd && r->deferred) {    /* the completed frame is staged: the main thread commits it when the worker is idle */
+        if (r->camera_mfd || r->map_pass) {      /* not the view: the view's own frame stays */
+        } else if (r->deferred) {               /* the completed frame is staged: the main thread commits it when the worker is idle */
             stage_frame(r);
-        } else if (!r->camera_mfd) {            /* the completed frame becomes the one a composite uses */
+        } else {                                /* the completed frame becomes the one a composite uses */
             remaster_frame tmp = r->done; r->done = r->frame; r->frame = tmp;
             memcpy(r->done_band, r->band_rec, sizeof r->done_band);
             r->done_have_band = r->have_band; r->have_done = r->done.n > 0;
@@ -3561,6 +3579,11 @@ int remaster_live_exec(remaster_live *r, machine_t *m, unsigned k)
             /* VGAME BCEF draws the camera MFD into [4070] and blits it into the cockpit.
              * Keep its guest drawing in the picture layer and publish only the main scene. */
             r->camera_mfd = view && view == peek16(m, ds, 0x4070); r->mfd_axis = 0.0;
+            /* R166: the moving map's redraw (11A8, into the block [4058]) begins with the same routine. Its scene holds nothing (map tiles are left out),
+             * and taken for the view's it blew out every light and building for a step at each redraw: TAC to MAP, zoom, the jet leaving the map's window. */
+            static int map_apart = -1; if (map_apart < 0) { const char *e = getenv("F117_MAP_PASS"); map_apart = !(e && atoi(e) == 0); }      /* F117_MAP_PASS=0: as before */
+            r->map_pass = map_apart && view && view == peek16(m, ds, 0x4058);
+            if (!r->camera_mfd && !r->map_pass) rerun_main_view(m);
             int n = 0;
             r->band_rec[n++] = BAND_REC_VERSION;
             r->band_rec[n++] = view;

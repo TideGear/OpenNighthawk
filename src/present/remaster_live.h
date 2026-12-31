@@ -33,6 +33,7 @@ void remaster_live_copy_begin(remaster_live *r);
 void remaster_live_set_deferred(remaster_live *r, int on);   /* a copy stages its frame; remaster_live_commit makes it the done frame (worker mode) */
 void remaster_live_commit(remaster_live *r);
 int remaster_live_end_hold(remaster_live *r);
+int remaster_live_end_cut(remaster_live *r);   /* R167: the picture is presented and the game is about to change the view: the frame is whole, with or without a HUD pass */
 unsigned long long remaster_live_done_fingerprint(const remaster_live *r);   /* F117_COPY_FP */
 void remaster_live_done_dump(const remaster_live *r, FILE *f);               /* F117_COPY_DUMP */
 
@@ -95,6 +96,8 @@ void remaster_live_native_commit_range(remaster_live *r, machine_t *m, size_t k0
 void remaster_live_overlay_dot(remaster_live *r, double x, double y, unsigned colour_word);
 /* A w x h block of the game's pixels (a square polygon), the same way; clip_rows keeps only the rows inside the game's 3D clip window (r->window). */
 void remaster_live_overlay_rect(remaster_live *r, double x, double y, double w, double h, unsigned colour_word, int clip_rows, int layer);
+void remaster_live_place(char what, unsigned id, double x, double y, double size);   /* F117_SCENE_MOTION_LOG: an overlay's place, "o WHAT ID X Y SIZE" */
+int remaster_live_places_wanted(void);
 void remaster_live_far_air_dot(remaster_live *r, double x, double y, double size, int depth, unsigned unit, unsigned colour_word);
 /* A line primitive of one game pixel's width between two points of the game's 320 x 200 screen, in front of the scene. */
 void remaster_live_overlay_line(remaster_live *r, double x0, double y0, double x1, double y1, unsigned colour_word);

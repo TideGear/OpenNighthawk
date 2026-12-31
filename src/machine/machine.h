@@ -212,7 +212,7 @@ struct machine {
  * (aircraft, scenery, projectiles, the deferred list's two, the exact camera's two, the right display's one, the exact turns' one) without
  * consuming live slots. */
 #define EXEC_HOOKS_LIVE_MAX 12   /* 8 until 16 Dec 2026: the hybrid sound's four Mac-only moments (main.c) */
-#define EXEC_HOOKS_MAX (EXEC_HOOKS_LIVE_MAX + 10)
+#define EXEC_HOOKS_MAX (EXEC_HOOKS_LIVE_MAX + 20)
     uint8_t  exec_hook_n;
     struct { uint16_t cs, ip; } exec_hook[EXEC_HOOKS_MAX];
     uint16_t trap_cs, trap_ip, trap_sp;

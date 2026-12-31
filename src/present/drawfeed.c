@@ -550,10 +550,11 @@ static int run_copy_to(drawlive *r, const drawlive_step *a, const drawlive_step 
     }
     /* After a crash the game waits on a black screen and closes no more steps: the plan stays at the last two steps and t = 1, where the copy meets that wait,
      * runs to its limit (up to 28 ms) and gives nothing. The same steps at the same t give nothing again, so ask only once. */
-    static F117_TLS struct { uint64_t a, b; double t; } none;
-    if (b && none.b && none.a == a->end && none.b == b->end && none.t == t) return 0;
+    static F117_TLS struct { uint64_t a, b; double t; int blocked; } none;
+    if (b && none.b && none.a == a->end && none.b == b->end && (none.blocked || none.t == t)) return 0;      /* (blocked: the step itself meets a disk read, at any t) */
+    const uint64_t blocked = out->blocked;
     if (!rerun_draw(&a->snap, b && b->have_compose ? &b->snap : NULL, t, out, r->check) || out->first < 0) {
-        if (b) { none.a = a->end; none.b = b->end; none.t = t; }
+        if (b) { none.a = a->end; none.b = b->end; none.t = t; none.blocked = rerun_clean_cuts() && out->blocked != blocked; }
         return 0;
     }
     r->rerun_insn += out->insn;
@@ -602,6 +603,11 @@ void drawlive_prepare_rerun_to(drawlive *r, drawlive_plan *plan, rerun_list *out
     const int ia = plan->sa >= 0 ? plan->sa : (r->smooth ? r->im : r->ia), ib = plan->sb >= 0 ? plan->sb : r->ib;
     if (ia < 0 || ib < 0) return;
     plan->rerun_ready = run_copy_to(r, &r->step[ia], &r->step[ib], plan->t, out);
+    if (!plan->rerun_ready && rerun_clean_cuts() && ia != ib && r->step[ib].have_compose && run_copy_to(r, &r->step[ib], NULL, 0, out)) {
+        /* R167: the older step loads a new cockpit's picture from the disk, which a copy may not do, so nothing can be drawn between the two steps. The newer one, as it
+         * begins, is the first whole picture of the new view: it is shown until its own interval starts, instead of the half-drawn page (the window black or without its lights). */
+        plan->sa = plan->sb = ib; plan->t = 0; plan->rerun_ready = 1;
+    }
 }
 void drawlive_prepare_rerun(drawlive *r, drawlive_plan *plan)
 {
