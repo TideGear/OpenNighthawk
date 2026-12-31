@@ -55,17 +55,24 @@ int main(void)
     double d;
     CHECK(remaster_project(0x01000000 / 10, 0x01000000, &d) && fabs(d - 25.6) < 0.01);
     CHECK(!remaster_project(1, -1, &d));
-    /* the exact and sub-pixel forms agree to within a pixel across both ranges */
-    srand(3);
+    /* The exact and sub-pixel forms agree across both ranges, to the pixel the division drops and what the original loses by
+     * dividing by a rounded-down depth: at most one part in the divisor. The numbers are this test's own (rand differs by system). */
+    uint64_t s = 0x9E3779B97F4A7C15ull;
+    int near_n = 0, mid_n = 0;
     for (int i = 0; i < 20000; i++) {
-        const int32_t z = (int32_t)(rand() % 0x10000000) + 0x10000;
-        const int32_t v = (int32_t)((rand() & 0x3FFFFFF) - 0x1FFFFFF);
+        s ^= s << 13; s ^= s >> 7; s ^= s << 17;
+        const int32_t z = (int32_t)((s >> 32) % (i & 1 ? 0x1000000 - 0x10000 : 0x10000000)) + 0x10000;
+        const int32_t v = (int32_t)(s & 0x3FFFFFF) - 0x1FFFFFF;
         double f;
         if (!remaster_project(v, z, &f)) continue;
         if (fabs(f) > 30000) continue;
         if (!remaster_pixel_exact(v, z, &p)) continue;
-        CHECK(fabs((double)p - f) <= 1.5);
+        const int near = remaster_range(z) == REMASTER_NEAR;
+        const double divisor = near ? z >> 16 : z >> 9;
+        CHECK(fabs((double)p - f) <= 1.0 + (fabs(f) + 2.0) / divisor);
+        if (near) near_n++; else mid_n++;
     }
+    CHECK(near_n > 1000 && mid_n > 1000);
     /* a real flight's vertex records, when given */
     const char *log = getenv("F117_VERTEX_LOG");
     if (log) {

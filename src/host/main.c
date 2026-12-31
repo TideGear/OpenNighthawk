@@ -46,6 +46,7 @@
 #include "ask.h"
 #include "couch.h"
 #include "hostfiles.h"
+#include "runlog.h"
 #include "remap.h"
 #include "keyref.h"
 #include "manualview.h"
@@ -3464,7 +3465,8 @@ static void runtime_log_open(int argc, char **argv)
     if (freopen(path, "a", stdout)) setvbuf(stdout, NULL, _IONBF, 0);
     fprintf(stderr, "OpenNighthawk runtime log, started %04d-%02d-%02d %02d:%02d:%02d%s\ncommand line:", t.wYear, t.wMonth, t.wDay,
             t.wHour, t.wMinute, t.wSecond, g_portable ? " (portable)" : "");
-    for (int i = 0; i < argc; i++) fprintf(stderr, " %s", argv[i]);
+    char text[1200];
+    for (int i = 0; i < argc; i++) fprintf(stderr, " %s", runlog_private(text, sizeof text, argv[i], getenv("USERPROFILE")));
     fputc('\n', stderr);
 }
 #endif
@@ -3679,6 +3681,9 @@ int main(int argc, char **argv)
 #ifdef _WIN32
     runtime_log_open(argc, argv);
     SetUnhandledExceptionFilter(crash_trace_filter);    /* a crash leaves its fault and stack in the output (the runtime log) */
+#else
+    runlog_open(g_base_dir, argc, argv);
+    runlog_crash_handler();
 #endif
     g_settings_child=getenv("F117_SETTINGS_CHILD")!=NULL;
     const char *data = NULL, *save = NULL, *log_path = NULL;
@@ -3742,6 +3747,8 @@ int main(int argc, char **argv)
             argc = n;
             argv = merged;
         }
+        runlog_system(stderr, g_base_dir);
+        runlog_options(stderr, argc, argv);
     }
     /* Normal play enables all fixes, including the timing/balance options.
      * Recorded sessions keep their
@@ -4340,6 +4347,7 @@ int main(int argc, char **argv)
         return 1;
     }
     window_take_foreground(win);
+    runlog_display(stderr, win, ren);
     SDL_SetRenderVSync(ren, (getenv("F117_NO_VSYNC") || !g_vsync_opt) ? 0 : 1);   /* F117_NO_VSYNC=1 or --vsync no: with vsync the GPU renderer blocks in its draw calls for the next swapchain image, which the work-per-frame column counts */
     g_ren = ren; g_aspect_on = aspect;
     if (g_fit_scale) {

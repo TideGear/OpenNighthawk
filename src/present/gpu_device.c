@@ -46,8 +46,12 @@ SDL_GPUDevice *gpu_device_open(void)
 {
     if (!gpu_device_vulkan()) return SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_DXIL, false, NULL);
     SDL_GPUDevice *dev = open_vulkan(1, 1);
-    if (!dev) dev = open_vulkan(1, 0);                          /* some cards have no doubles: hardware drawing does not need them */
-    if (!dev) dev = open_vulkan(0, 0);
+    if (dev) return dev;
+    dev = open_vulkan(1, 0);                                    /* some cards have no doubles: hardware drawing does not need them */
+    if (dev) { fprintf(stderr, "[gpu] this card has no 64-bit fractions: hardware drawing only\n"); return dev; }
+    dev = open_vulkan(0, 0);
+    if (dev) fprintf(stderr, "[gpu] this card has no 64-bit numbers: hardware drawing only\n");
+    else fprintf(stderr, "[gpu] Vulkan does not work here: %s\n", SDL_GetError());
     return dev;
 }
 

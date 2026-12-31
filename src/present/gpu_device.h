@@ -1,6 +1,6 @@
 /* gpu_device.h - the graphics card's device and its programs, one place for every system (docs/porting.md).
  *
- * The programs (src/present/gpu/*.hlsl) are built twice from the same source: DXIL for Direct3D 12 and SPIR-V for Vulkan. Which of the two a file is
+ * The programs (the .hlsl files of src/present/gpu) are built twice from the same source: DXIL for Direct3D 12 and SPIR-V for Vulkan. Which of the two a file is
  * loaded from follows from the device. Windows uses Direct3D 12, every other system Vulkan. SDL's own SDL_GPU_DRIVER=vulkan chooses Vulkan on
  * Windows too, where a build with the SPIR-V programs beside it has them (F117R_SPIRV): that is how the two are compared picture by picture. */
 #ifndef F117R_GPU_DEVICE_H

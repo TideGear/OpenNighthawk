@@ -20,6 +20,10 @@
  * (random data can send a loop a long way) is counted, not compared; so is
  * one the matched routine declines. Build with -DF117R_GEN_DIR.
  */
+#ifndef _WIN32
+#define _GNU_SOURCE 1              /* nanosleep beside -std=c11 */
+#define _DARWIN_C_SOURCE 1
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -6130,13 +6134,25 @@ static int check_io_rules(void)
 
 /* F117_LOCKSTEP_WATCHDOG=N (diagnostic): when no state of the routine under test has finished for N seconds, print where the
  * machine is (state, CS:IP, clock, limits, runner depth) and exit 3. A hung state otherwise looks like a slow gate. */
+#ifdef _WIN32
 #include <process.h>
 __declspec(dllimport) void __stdcall Sleep(unsigned long ms);
+#define WATCHDOG_CALL unsigned __stdcall
+#define watchdog_start() _beginthreadex(NULL, 0, watchdog_main, NULL, 0, NULL)
+#else
+#include <pthread.h>
+#include <time.h>
+#include <unistd.h>
+static void Sleep(unsigned long ms) { const struct timespec t = { (time_t)(ms / 1000), (long)(ms % 1000) * 1000000L }; nanosleep(&t, NULL); }
+#define WATCHDOG_CALL void *
+static pthread_t g_wd_thread;
+#define watchdog_start() pthread_create(&g_wd_thread, NULL, watchdog_main, NULL)
+#endif
 static volatile int g_wd_state = -1;
 static volatile unsigned g_wd_ip, g_wd_seg;
 static volatile const char *g_wd_module;
 static unsigned g_wd_seconds;
-static unsigned __stdcall watchdog_main(void *unused)
+static WATCHDOG_CALL watchdog_main(void *unused)
 {
     (void)unused;
     int last = -2, same = 0;
@@ -63669,7 +63685,7 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--shard") && i + 1 < argc && sscanf(argv[++i], "%u/%u", &shard, &shards) == 2 && shard < shards) {}
         else { fprintf(stderr, "usage: func_lockstep [--states N] [--seed S] [--verbose] [--only MODULE:IP,...] [--shard K/N] [--load-base S]\n"); return 2; }
     }
-    { const char *wd = getenv("F117_LOCKSTEP_WATCHDOG"); if (wd && atoi(wd) > 0) { g_wd_seconds = (unsigned)atoi(wd); _beginthreadex(NULL, 0, watchdog_main, NULL, 0, NULL); } }
+    { const char *wd = getenv("F117_LOCKSTEP_WATCHDOG"); if (wd && atoi(wd) > 0) { g_wd_seconds = (unsigned)atoi(wd); watchdog_start(); } }
     if (!fixture_base_valid(forced_base)) {
         fprintf(stderr, "load base outside fixture code arena (use 0 or 0x0400..0x0800); higher memory is reserved for fixture RAM\n");
         return 2;

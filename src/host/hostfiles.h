@@ -7,7 +7,7 @@
  *
  * Runtime logs: when the app has no console or redirected output (started from a shortcut, Explorer or RecompLauncher),
  * what it would print goes to logs\f117a-YYYYMMDD-HHMMSS.log beside the exe, crash reports included, and only the
- * newest HOSTLOG_KEEP logs are kept. Pure name logic here (tests/test_hostfiles.c); main.c does the file work. */
+ * newest HOSTLOG_KEEP logs are kept. Pure name logic here (tests/test_couch.c); main.c does the file work. */
 #ifndef F117_HOSTFILES_H
 #define F117_HOSTFILES_H
 

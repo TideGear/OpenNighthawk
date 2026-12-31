@@ -2127,7 +2127,7 @@ static int far_sort_exact_on(size_t n)
     /* The exact order, fast (R101): the platform qsort's own algorithm on compact records (farsort.h), checked against the platform's qsort before its first use.
      * F117_PICK_QSORT=1 keeps the qsort call itself (to compare the two). */
     static int exact = -1;
-    if (exact < 0) { const char *e = getenv("F117_PICK_QSORT"); exact = !(e && atoi(e)) && farsort_selfcheck(); }
+    if (exact < 0) { const char *e = getenv("F117_PICK_QSORT"); exact = !(e && atoi(e)) && farsort_usable(); }
     return !g_pick_fast && !g_order_own && n <= 0x7FFFFFFF && exact;
 }
 /* The picks in the exact order; perm (if not NULL) gets each sorted place's index before the sort. 0: not done (no memory), the picks untouched. */
