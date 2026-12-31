@@ -6,8 +6,20 @@ A report for [issue #9](https://github.com/TideGear/OpenNighthawk/issues/9) (R16
 
 | Step | State |
 |---|---|
-| 1. One set of threads, locks and clocks | **Written, 31 December.** The renderer asks for them through one table (`src/present/hostsync.h`), which the game fills with SDL's (`src/host/sdlsync.c`). A program without a window needs no SDL: it leaves the table empty and runs on one thread. The only Windows call left in the renderer's threading is a fiber, for the sliced scene copy of an opt-in drawing path. All 159 source files, with the game code, compile for Linux and macOS (`tools/port_check.py`). The pictures are the released version's (401 of 401 at Maximum distance, and with the opt-in thread options) |
-| 2 to 7 | not started |
+| 1. One set of threads, locks and clocks | **Written, 31 December.** The renderer asks for them through one table (`src/present/hostsync.h`), which the game fills with SDL's (`src/host/sdlsync.c`). A program without a window needs no SDL: it leaves the table empty and runs on one thread. The only Windows call left in the renderer's threading is a fiber, for the sliced scene copy of an opt-in drawing path. All 159 source files, with the game code, compile for Linux and macOS (`tools/port_check.py`). The pictures are the released version's (401 of 401 at Maximum distance, and with the opt-in thread options). **The full test run is still to do:** it was stopped after 6 of about 35 minutes; what had finished was identical (9 sets of 901 pictures, processor and graphics card, and the machine state) |
+| 4. Vulkan for Enhanced and Remastered | **Begun, 31 December,** on the branch `porting-vulkan`; compiles, **never run**. See [below](#step-4-where-it-stands) |
+| 2, 3, 5, 6, 7 | not started |
+
+### Step 4: where it stands
+
+- All 20 programs the game loads build as SPIR-V, with the bindings SDL expects; the Direct3D files are byte for byte the same as before. Four sources needed a Vulkan form (`src/present/gpu/vulkan.hlsli`):
+  the pictures a compute program reads or writes, and the CRT effect's picture with its sampler.
+- `src/present/gpu_device.c` opens the device and picks `.dxil` or `.spv` to fit. Windows keeps Direct3D 12; `SDL_GPU_DRIVER=vulkan` chooses Vulkan there, for the comparison. SDL 3.4.8 needs no
+  change: its Vulkan options take the 64-bit whole numbers and doubles.
+- Only `bands_x`, `polys_x` and `strokes_x` need those. Hardware drawing, the default, does not, so a card without doubles could still use it; the compositor today refuses to start if one of the three is missing.
+- `CMakeLists.txt` has `F117R_SPIRV` (on except on Windows) and `F117R_DXC_SPIRV`, the path of Microsoft's public `dxc`; the Windows SDK's cannot write SPIR-V. Not configured or built yet.
+- Next: the CRT test on both systems, the full build with `F117R_SPIRV=ON`, then the checksum guards and `pixcmp.py` with Vulkan against Direct3D.
+- RetroArch shaders and the short display delay stay Direct3D 12 only for now.
 
 **In short.** The game itself is already portable. What ties OpenNighthawk to Windows is a thin layer: the graphics card programs are built for Direct3D 12 only, a few hundred
 lines call Windows directly, and the setup is written for Windows. No part has to be rewritten from nothing. Linux first, macOS second, is the recommended order.
