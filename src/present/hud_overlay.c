@@ -446,17 +446,17 @@ static int draw_map_arrow(drawlist *d, const int32_t *v, int n)
 /* Cockpit map warning marks from VGAME 8719h: joined segments (caller 87BDh)
  * draw as smooth high-resolution strokes clipped to the map window, while
  * unjoined pulses (caller 8746h, join == 0) remain individual dots. */
-static void draw_map_arc(const canvas *c, const int32_t *q, int width, int cl, int ct, int cr, int cb)
+static void draw_map_arc(const canvas *c, const int32_t *q, int width, int cl, int ct, int cr, int cb, double px, double py)
 {
     const int blend = q[MM_KIND] == MAP_ARC_BLEND && q[MM_R] > 0;
     const double w = blend ? q[MM_R] / 65536.0 : 0.0;
     const double ax0 = q[MM_X0], ay0 = q[MM_Y0], ax1 = q[MM_X1], ay1 = q[MM_Y1];
     const double bx0 = blend ? (q[MM_CX] & 511) : ax0, by0 = blend ? (q[MM_CX] >> 9) : ay0;
     const double bx1 = blend ? (q[MM_CY] & 511) : ax1, by1 = blend ? (q[MM_CY] >> 9) : ay1;
-    const double x0 = (ax0 + (bx0 - ax0) * w + 0.5) * c->n;
-    const double y0 = (ay0 + (by0 - ay0) * w + 0.5) * c->n;
-    const double x1 = (ax1 + (bx1 - ax1) * w + 0.5) * c->n;
-    const double y1 = (ay1 + (by1 - ay1) * w + 0.5) * c->n;
+    const double x0 = (ax0 + (bx0 - ax0) * w + 0.5 + px) * c->n;
+    const double y0 = (ay0 + (by0 - ay0) * w + 0.5 + py) * c->n;
+    const double x1 = (ax1 + (bx1 - ax1) * w + 0.5 + px) * c->n;
+    const double y1 = (ay1 + (by1 - ay1) * w + 0.5 + py) * c->n;
     if ((q[MM_KEY] >> 12) == 0x8746 || (x0 == x1 && y0 == y1)) {
         const double h = width / 2.0;
         fill_rect(c, x0 - h, y0 - h, x0 + h, y0 + h, q[MM_COLOUR], cl, ct, cr, cb);
@@ -474,10 +474,11 @@ static void draw_map_marks(drawlist *d, char kind, const int32_t *v, int n)
     if (!p || !p->hi || p->n != d->n) return;
     const int N = d->n, cl = MAP_LEFT * N, ct = MAP_TOP * N, cr = MAP_RIGHT * N, cb = MAP_BOTTOM * N;
     canvas c = { p, 320 * N, 200 * N, N, DT_HUD_STATE_TEXT };
+    const double px = v[MW_PX] / 65536.0, py = v[MW_PY] / 65536.0;
     for (int k = 0; k < v[MW_COUNT]; k++) {
         const int32_t *q = v + MW_HEAD + MM_N * k;
         if (q[MM_KIND] == MAP_ARC || q[MM_KIND] == MAP_ARC_BLEND) {
-            draw_map_arc(&c, q, d->line_width ? d->line_width : N, cl, ct, cr, cb);
+            draw_map_arc(&c, q, d->line_width ? d->line_width : N, cl, ct, cr, cb, px, py);
             continue;
         }
         double x0, y0, x1, y1;
@@ -485,11 +486,12 @@ static void draw_map_marks(drawlist *d, char kind, const int32_t *v, int n)
         if (q[MM_KIND] == MAP_DOT) {
             const double side = q[MM_X1];
             if (q[MM_Y1]) { x0 = floor(x0) + 0.5; y0 = floor(0x8B + floor((y0 - 0x8B) / 0.75) * 0.75) + 0.5; }
+            x0 += px; y0 += py;
             fill_rect(&c, (x0 - 0.5) * N, (y0 - 0.5) * N, (x0 - 0.5 + side) * N, (y0 - 0.5 + side) * N, q[MM_COLOUR], cl, ct, cr, cb);
             continue;
         }
         map_marks_screen(v, q[MM_X1] / 256.0, q[MM_Y1] / 256.0, &x1, &y1);
-        thick_line(&c, x0 * N, y0 * N, x1 * N, y1 * N, d->line_width ? d->line_width : N, q[MM_COLOUR], cl, ct, cr, cb);
+        thick_line(&c, (x0 + px) * N, (y0 + py) * N, (x1 + px) * N, (y1 + py) * N, d->line_width ? d->line_width : N, q[MM_COLOUR], cl, ct, cr, cb);
     }
     /* R104 (owner 11 Dec): the triangle stays on top. The legs and arcs of an arcs record are drawn straight onto the display, over the map
      * the page already shows, whose triangle they crossed (the route's white first leg broke its outline): that triangle is drawn again after them. */
@@ -505,6 +507,7 @@ static void draw_map_marks(drawlist *d, char kind, const int32_t *v, int n)
     if (v[MW_COLOUR]) {
         double x, y;
         map_marks_screen(v, v[MW_X] / 256.0, v[MW_Y] / 256.0, &x, &y);
+        x += px; y += py;
         draw_map_triangle(&c, x, y, v[MW_HDG] / 256.0, v[MW_COLOUR]);
         o->tri[slot].x = x; o->tri[slot].y = y; o->tri[slot].hdg = v[MW_HDG] / 256.0;
     }
@@ -512,16 +515,76 @@ static void draw_map_marks(drawlist *d, char kind, const int32_t *v, int n)
 
 /* The record a GLIDE_RECORD announced, drawn at its exact place: 1 when done (the game's own is then run without the fine picture), 0 when it is not the one meant
  * or cannot be drawn finely. */
+/* A scaled picture (graphics entry 22, drawlist.c scaled_sprite: the smoke and flames in the right display) at a fractional place and size: every source pixel gets its even
+ * share of the box, kept to the block's window. The cells of either picture, the game's or this one, are marked as fine geometry, so the flat guard leaves them alone. */
+static int draw_glide_sprite(drawlist_page *p, int N, const int32_t *g, const int32_t *v, int n)
+{
+    if (n < 22 || (int16_t)v[15] <= 0 || (int16_t)v[16] <= 0 || v[19] <= 0 || v[20] <= 0 || v[21] <= 0 || v[21] > n - 22) return 0;
+    const int32_t *blk = v + 2, *data = v + 22;
+    const int sw = v[19], sh = v[20], left = (int16_t)blk[9], top = (int16_t)blk[7], right = (int16_t)blk[10] + 1, bottom = (int16_t)blk[8] + 1, W = 320 * N;
+    if (left < 0 || top < 0 || right > 320 || bottom > 200 || g[3] <= 0 || g[4] <= 0) return 0;
+    const double x0 = (left + g[1] / 256.0) * N, y0 = (top + g[2] / 256.0) * N, pw = g[3] / 256.0 * N / sw, ph = g[4] / 256.0 * N / sh;
+    int32_t at = 0;
+    for (int j = 0; j < sh && at + 4 <= v[21]; j++) {
+        const int len = (data[at] & 255) | (data[at + 1] & 255) << 8, lead = (data[at + 2] & 255) | (data[at + 3] & 255) << 8;
+        if (at + 4 + len > v[21]) break;
+        int r0 = (int)ceil(y0 + j * ph - 0.5), r1 = (int)ceil(y0 + (j + 1) * ph - 0.5);
+        if (r0 < top * N) r0 = top * N;
+        if (r1 > bottom * N) r1 = bottom * N;
+        for (int i = 0; i < len && lead + i < sw && r1 > r0; i++) {
+            const uint8_t c = (uint8_t)data[at + 4 + i];
+            if (!c) continue;
+            int c0 = (int)ceil(x0 + (lead + i) * pw - 0.5), c1 = (int)ceil(x0 + (lead + i + 1) * pw - 0.5);
+            if (c0 < left * N) c0 = left * N;
+            if (c1 > right * N) c1 = right * N;
+            for (int y = r0; y < r1 && c1 > c0; y++) {
+                memset(p->hi + (size_t)y * W + c0, c, (size_t)(c1 - c0));
+                if (p->tag) memset(p->tag + (size_t)y * W + c0, DT_SPRITE_RLE, (size_t)(c1 - c0));
+            }
+        }
+        at += 4 + len;
+    }
+    const int gx = left + (int16_t)v[13], gy = top + (int16_t)v[14];
+    int cx0 = (int)floor(x0 / N), cx1 = (int)ceil(x0 / N + g[3] / 256.0), cy0 = (int)floor(y0 / N), cy1 = (int)ceil(y0 / N + g[4] / 256.0);
+    if (gx < cx0) cx0 = gx; if (gx + (int16_t)v[15] > cx1) cx1 = gx + (int16_t)v[15];
+    if (gy < cy0) cy0 = gy; if (gy + (int16_t)v[16] > cy1) cy1 = gy + (int16_t)v[16];
+    for (int y = cy0 < top ? top : cy0; y < cy1 && y < bottom; y++)
+        for (int x = cx0 < left ? left : cx0; x < cx1 && x < right; x++) { const unsigned a = (unsigned)(y * 320 + x); p->strokes[a >> 3] |= (uint8_t)(1u << (a & 7)); }
+    return 1;
+}
+/* The moving map between two centres (R170): the window just shown is moved by up to half an old pixel, its edge filling what comes free. */
+static void move_map(drawlist *d, const int32_t *g, const int32_t *v)
+{
+    drawlist_page *p = drawlist_page_of(d, (uint16_t)v[9]);
+    const int N = d->n, W = 320 * N, left = v[4] * N, top = v[5] * N, w = v[6] * N, h = v[7] * N;
+    const int sx = (int)lround(g[1] / 256.0 * N), sy = (int)lround(g[2] / 256.0 * N);
+    if (!p || !p->hi || p->n != N || (!sx && !sy) || abs(sx) >= w || abs(sy) >= h || v[4] < 0 || v[5] < 0 || v[4] + v[6] > 320 || v[5] + v[7] > 200) return;
+    for (int which = 0; which < 2; which++) {
+        uint8_t *at = which ? p->tag : p->hi;
+        if (!at) continue;
+        for (int k = 0; k < h; k++) {
+            const int y = sy > 0 ? h - 1 - k : k;
+            int from = y - sy; if (from < 0) from = 0; if (from >= h) from = h - 1;
+            uint8_t *to = at + (size_t)(top + y) * W + left;
+            const uint8_t *src = at + (size_t)(top + from) * W + left;
+            const uint8_t first = src[0], end = src[w - 1];
+            memmove(to + (sx > 0 ? sx : 0), src + (sx < 0 ? -sx : 0), (size_t)(w - abs(sx)));
+            if (sx > 0) memset(to, first, (size_t)sx); else if (sx < 0) memset(to + w + sx, end, (size_t)-sx);
+        }
+    }
+    for (int y = v[5]; y < v[5] + v[7]; y++) for (int x = v[4]; x < v[4] + v[6]; x++) { const unsigned a = (unsigned)(y * 320 + x); p->strokes[a >> 3] |= (uint8_t)(1u << (a & 7)); }
+}
 static int draw_glide(drawlist *d, char kind, const int32_t *v, int n)
 {
     hud_ov *o = &d->hud;
     const int N = d->n, what = o->glide.what;
     const int32_t *g = o->glide.v;
     if (kind == 'K') return 0;                                         /* a line's colour comes between */
-    if (kind != (what == GLIDE_PICTURE ? 'S' : what == GLIDE_TEXT ? 'T' : 'N')) return 0;
+    if (kind != (what == GLIDE_PICTURE ? 'S' : what == GLIDE_TEXT ? 'T' : what == GLIDE_SPRITE ? 'W' : 'N')) return 0;
     if (--o->glide.left <= 0) o->glide.what = GLIDE_NONE;
     drawlist_page *p = drawlist_page_of(d, (uint16_t)(kind == 'N' ? (n >= 7 ? v[5] : d->seg) : (n >= 2 ? v[1] : 0)));
     if (!p || !p->hi || p->n != N) return 0;
+    if (kind == 'W') return draw_glide_sprite(p, N, g, v, n);
     canvas c = { p, 320 * N, 200 * N, N, DT_HUD_STATE_LINE };
     if (kind == 'S') {
         if (n < 14) return 0;
@@ -579,6 +642,10 @@ int hud_overlay_hook(drawlist *d, char kind, const int32_t *v, int n)
         return 1;
     }
     if (kind == 'P') o->glide.what = GLIDE_NONE;
+    if (o->glide.what == GLIDE_MAP) {
+        o->glide.what = GLIDE_NONE;
+        if (kind == 'C' && n >= 10) { drawlist_record_plain(d, kind, v, n); move_map(d, o->glide.v, v); return 1; }
+    }
     if (kind == 'P') o->box.have = 0;
     if (kind == 'N' && n >= 17 && v[7] && (v[16] & 2)) {               /* a box round a target at its fractional point: its name, drawn next, stands with it */
         o->box.have = 1; o->box.x = v[10]; o->box.y = v[11];

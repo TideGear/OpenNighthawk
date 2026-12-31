@@ -1,5 +1,6 @@
 /* mac_flight.c - see mac_flight.h. */
 #include "mac_flight.h"
+int fixes_blink(uint16_t pictures, uint16_t rate);    /* fixes.c, D209 */
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -284,8 +285,15 @@ static int left_display(mac_flight *f, int new_step)
     if (!stretch(f, 13, 0x05ADA, 0x05B38)) return 0;                        /* the map, moved along when the jet nears its edge; the route */
     const uint32_t x = local16(f, -6), y = local16(f, -8);
     c->a[6] = FRAME_AT;
-    if ((int16_t)d16(f, 0x3D98) > 0 && (int16_t)d16(f, 0xC09C) > 1 && !stretch(f, 13, 0x03386, 0x03526)) return 0;
-    const int blink = d16(f, 0x3D8E) & 1;
+    if ((int16_t)d16(f, 0x3D98) > 0 && (int16_t)d16(f, 0xC09C) > 1) {       /* who has detected you: the size of the arc, then the mark, which is lit on odd counts of B8F0 (D209: by time) */
+        if (!stretch(f, 13, 0x03386, 0x033E8)) return 0;
+        const uint32_t count = mac_g16(h, G(B8F0));
+        mac_p16(h, G(B8F0), (uint32_t)fixes_blink((uint16_t)d16(f, 0x3D98), (uint16_t)d16(f, 0x368E)));
+        const int drawn = stretch(f, 13, 0x033E8, 0x03526);
+        mac_p16(h, G(B8F0), count);
+        if (!drawn) return 0;
+    }
+    const int blink = fixes_blink((uint16_t)d16(f, 0x3D8E), (uint16_t)d16(f, 0x368E));
     const uint32_t enemy = m68k_r8(c, mac_at(G(CC52))), bright = m68k_r8(c, mac_at(G(CC5D))), shot = m68k_r8(c, mac_at(G(CC4F)));
     for (unsigned n = 0; n < d16(f, 0xDEFC) && n < 30; n++) {
         const uint32_t at = G(2518) + 0x24 * n;

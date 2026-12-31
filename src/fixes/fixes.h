@@ -14,7 +14,7 @@
 /* Room for the fixes and for the list of their ids as text (session logs, the
  * .fixset file, the menu, the INI). fixes.c refuses to compile past FIXES_MAX;
  * an id has at most 7 characters. */
-#define FIXES_MAX 128
+#define FIXES_MAX 160
 #define FIXES_TEXT (FIXES_MAX * 10)
 
 /* Register every fix (off). Safe to call more than once. */
@@ -26,6 +26,7 @@ void fixes_list(FILE *f);
 int fixes_default_enabled(const char *id);
 /* Whether one fix is on (host-side fixes such as D107 ask). */
 int fixes_is_on(const char *id);
+int fixes_blink(uint16_t pictures, uint16_t rate);   /* D209: is what blinks on? From the picture counter [3D8E] and the pictures a second [368E]. */
 /* The fixes now on, space-separated ("" for the original). */
 void fixes_enabled(char *out, size_t n);
 /* Switch on each fix a recorded session names; 0 if one is unknown. */

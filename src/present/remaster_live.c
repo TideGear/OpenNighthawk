@@ -3445,6 +3445,7 @@ int remaster_live_exec(remaster_live *r, machine_t *m, unsigned k)
             } else if (caller == 0xBCED && r->camera_mfd) {               /* BC5F: a fire or a blast in the right display's picture, in scene units from its camera */
                 double frac[3]; rerun_mfd_frac(frac);
                 r->units[u].camera_offset[0] = -frac[0]; r->units[u].camera_offset[1] = -frac[2]; r->units[u].camera_offset[2] = frac[1];
+                rerun_mfd_puff(m, r->units[u].camera_offset);
             } else if ((caller == 0xC2B6 || caller == 0xC1D6) && r->camera_mfd) {     /* BCEF: the target itself, (distance / 16 + 400) * 4 units along the line of sight, halved per step of its zoom */
                 const uint16_t bp = m->cpu.r[R_BP];
                 const unsigned zoom = peek16(m, ss, (uint16_t)(bp + 0x14));

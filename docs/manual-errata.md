@@ -75,9 +75,9 @@ background notes that do not affect play are omitted.
   there should read `1,000'-1,500'`.
 - **AIR target box size and cannon sight lookback — PDF 45, 70, 90 (pp. 43, 68, 88).** Weapon effectiveness scales the
   tracking box only in `GND` mode; in `AIR` mode the box size is constant. Without a locked target within 12 frames,
-  the cannon sight shows where rounds fired about **1 second** ago would pass, not 6 seconds ago (at 15 fps cannon
-  shells travel for 1.92 seconds, reaching about 3.5 km; slower 1991 PCs reached farther because shell lifetime is
-  counted in frames).
+  the cannon sight shows where rounds fired about **1 second** ago would pass, not 6 seconds ago. Cannon shells fly
+  for 4 seconds, about 7 km, as on a 1991 PC; in the original game a faster PC cuts that short, to half at 15 pictures
+  a second (corrected by fix `D211`).
 - **Too low for a safe bomb release — PDF 72, 74 (pp. 70, 72).** Only the ranging bar flashes; the flightpath guide does not.
 - **What flashes on the maps — PDF 178 (p. 176).** Your objectives flash on the **satellite map**, not on the tactical
   display. Your own aircraft is a small steady white arrow, not a flashing dot.

@@ -25,6 +25,37 @@ extern unsigned g_decl[6];     /* remaster_live.c: why the native batch declined
 
 static int air_reach(void);   /* the aircraft reach, following Draw distance (below rerun_set_distance) */
 
+/* R170 (owner, 30 Dec 2026): when the arrow reaches the edge of the moving map, the game draws the map again round a point ahead of the jet (3D11, 8462), and arrow, land and marks
+ * jump by up to half the window. Remastered lets the map slide there in half a second. What the steps' own state says is all it needs: the centre [40B2], [40B4] is another one at
+ * the same zoom ([40AE]), with the map on ([DF06] 0) in the cockpit ([368C]) in both steps. The copies of the steps that follow draw the map between (map_slide_set). */
+/* What is left of a way of (dx, dy) after u of its steps: it starts and ends slowly. */
+static void map_slide_left(double dx, double dy, int steps, double u, double *x, double *y)
+{
+    const double e = steps > 0 && u < steps ? u / steps : 1.0, left = 1.0 - e * e * (3.0 - 2.0 * e);
+    *x = dx * left; *y = dy * left;
+}
+static void map_slide_take(rerun_snap *s, const machine_t *m)
+{
+    static struct { int valid, on; uint16_t x, y, zoom, step; uint64_t clock; } last;
+    static struct { double dx, dy; uint16_t at; int steps; } slide;
+    const uint8_t *ds = m->mem + (((uint32_t)m->cpu.seg[S_DS] << 4) & 0xFFFFF);
+#define W(at_) ((uint16_t)(ds[at_] | ds[(at_) + 1] << 8))
+    if ((size_t)(ds - m->mem) + 0x10000 > MEM_SIZE) { last.valid = 0; memset(&s->slide, 0, sizeof s->slide); return; }
+    const uint16_t x = W(0x40B2), y = W(0x40B4), zoom = W(0x40AE), step = W(0x3D8E), rate = W(0x368E);
+    const int on = W(0x368C) != 0 && W(0xDF06) == 0 && zoom <= 9;
+#undef W
+    if (!last.valid || m->cpu.icount < last.clock || (uint16_t)(step - last.step) > 2 || !on || !last.on || zoom != last.zoom) slide.steps = 0;
+    else if (x != last.x || y != last.y) {
+        double dx, dy;
+        map_slide_left(slide.dx, slide.dy, slide.steps, (uint16_t)(step - slide.at), &dx, &dy);
+        slide.dx = dx + (int16_t)(uint16_t)(last.x - x); slide.dy = dy + (int16_t)(uint16_t)(last.y - y);
+        const double cell = (double)(1 << (10 - zoom));            /* a new centre is at most a window away; the training flight's jump across the map is not a way to slide */
+        slide.at = step; slide.steps = rate < 4 || fabs(slide.dx) > 80.0 * cell || fabs(slide.dy) * 0.75 > 62.0 * cell ? 0 : (rate + 1) / 2;
+    } else if ((uint16_t)(step - slide.at) >= slide.steps) slide.steps = 0;
+    last.valid = 1; last.on = on; last.x = x; last.y = y; last.zoom = zoom; last.step = step; last.clock = m->cpu.icount;
+    s->slide.dx = slide.dx; s->slide.dy = slide.dy; s->slide.at = slide.at; s->slide.steps = slide.steps;
+}
+
 void rerun_snap_take(rerun_snap *s, const machine_t *m)
 {
     if (!s->mem) s->mem = (uint8_t *)malloc(MEM_SIZE);
@@ -35,6 +66,7 @@ void rerun_snap_take(rerun_snap *s, const machine_t *m)
     fixes_pending_save(s->fix_pending);
     s->held = 0;
     s->valid = 1;
+    map_slide_take(s, m);
 }
 
 void rerun_snap_free(rerun_snap *s)
@@ -52,6 +84,10 @@ void rerun_snap_swap(rerun_snap *a, rerun_snap *b)
     void *fix_pending = a->fix_pending; a->fix_pending = b->fix_pending; b->fix_pending = fix_pending;
     const int valid = a->valid; a->valid = b->valid; b->valid = valid;
     const int held = a->held; a->held = b->held; b->held = held;
+    double *p[2][2] = { { &a->slide.dx, &b->slide.dx }, { &a->slide.dy, &b->slide.dy } };
+    for (int k = 0; k < 2; k++) { const double keep = *p[k][0]; *p[k][0] = *p[k][1]; *p[k][1] = keep; }
+    const uint16_t at = a->slide.at; a->slide.at = b->slide.at; b->slide.at = at;
+    const int steps = a->slide.steps; a->slide.steps = b->slide.steps; b->slide.steps = steps;
 }
 
 void rerun_list_free(rerun_list *l)
@@ -159,6 +195,7 @@ static F117_TLS machine_t g_copy;
  * F117_CLEAN_CUTS=0: as before. */
 enum { DISPLAY_W = 77, DISPLAY_H = 60 };
 static F117_TLS struct { int seen; int32_t from, to; } g_display[2];
+static F117_TLS struct { int on, calling, drawn; uint16_t x, y; double px, py; } g_slide;      /* the map between two centres (map_slide_set): the whole map unit it is drawn round, and what the picture then moves by, in old pixels */
 static F117_TLS int g_mfd_drawn;
 static void display_copy_seen(const int32_t *v, int n)
 {
@@ -174,12 +211,21 @@ static void displays_now(uint64_t icount)
     const uint32_t ds = (uint32_t)g_copy.cpu.seg[S_DS] << 4;
     static F117_TLS int32_t v[10 + DISPLAY_W * DISPLAY_H];
     for (int k = 0; k < 2; k++) {
-        if (!g_display[k].seen || !(k ? g_mfd_drawn : (mem[(ds + 0xDF06) & 0xFFFFF] | mem[(ds + 0xDF07) & 0xFFFFF] << 8) == 1)) continue;
+        const int slide = !k && g_slide.drawn;                       /* the map on its way to a new centre: the land this copy has drawn, then the steps' marks */
+        if (!g_display[k].seen || !(k ? g_mfd_drawn : slide || (mem[(ds + 0xDF06) & 0xFFFFF] | mem[(ds + 0xDF07) & 0xFFFFF] << 8) == 1)) continue;
         const int x = k ? 169 : 74;
         const int32_t head[10] = { 1, x, 110, 0, x, 110, DISPLAY_W, DISPLAY_H, g_display[k].from, g_display[k].to };
         memcpy(v, head, sizeof head);
         for (int y = 0; y < DISPLAY_H; y++) for (int i = 0; i < DISPLAY_W; i++) v[10 + y * DISPLAY_W + i] = mem[(((uint32_t)head[8] << 4) + 320u * (110 + y) + x + i) & 0xFFFFF];
+        if (slide) {
+            const int32_t g[GLIDE_WORDS] = { GLIDE_MAP, (int32_t)lround(g_slide.px * 256.0), (int32_t)lround(g_slide.py * 256.0) };
+            append(GLIDE_RECORD, icount, g, GLIDE_WORDS);
+        }
         append('C', icount, v, 10 + DISPLAY_W * DISPLAY_H);
+        if (slide) {
+            append(MAP_MARKS_RECORD, icount, NULL, 0);
+            append(MAP_ARCS_RECORD, icount, NULL, 0);
+        }
     }
 }
 
@@ -265,6 +311,7 @@ static int clean_cut(machine_t *m)   /* 1: the copy ends here, with the picture 
 static int clean_cut_exec(machine_t *m)
 {
     if (m->cpu.ip != 0x2F9D && m->cpu.ip != 0x81E8 && m->cpu.ip != 0x825D) return 0;
+    if (m->cpu.ip == 0x2F9D && g_slide.calling) { m->cpu.r[R_SP] = (uint16_t)(m->cpu.r[R_SP] + 4); g_slide.calling = 0; return 1; }      /* back from map_slide_begin's call: its two words go */
     const uint16_t ds = m->cpu.seg[S_DS], to = rd16(m->mem, m->cpu.seg[S_SS], (uint16_t)(m->cpu.r[R_SP] + 2));
     if (m->cpu.ip == 0x2F9D ? rd16(m->mem, ds, 0xC0A6) != rd16(m->mem, ds, 0x2E7A) : rd16(m->mem, ds, 0x368C) && to != rd16(m->mem, ds, m->cpu.ip == 0x81E8 ? 0xDF06 : 0xE008)) clean_cut(m);
     return 1;
@@ -490,12 +537,33 @@ static F117_TLS double g_nudge_t;
  * frame count goes up), and its size is 1/2, 5/8, 3/4, 7/8 and then all of 256 / |[DEBE]| for ages 0 to 4. The age as a continuous number: the frames since the
  * last ageing ((counter - 1) & 7 after the step) and the copy's part of the next, in eighths, so the size grows through each stage instead of jumping at its
  * start; the game's own size at each ageing frame. F117_PUFF_GROW=0: the game's stages. */
+/* With D208 (fixes.c) smoke and explosions count eighths of a second, not pictures: `gone` of them have passed after the step the copy starts from, `per` go by in a step.
+ * 1 when the fix is at work. */
+static int effect_time(const uint8_t *mem, uint16_t ds, double *gone, double *per)
+{
+    const unsigned rate = rd16(mem, ds, 0x368E), n = rd16(mem, ds, 0x3D8E);
+    if (!rate || rate == 8 || !fixes_is_on("D208")) { *gone = n & 15; *per = 1.0; return 0; }
+    *gone = 8.0 * (n % (16u * rate)) / rate; *per = 8.0 / rate;
+    return 1;
+}
+/* How much of the way to its next ageing a puff is. Over a burning target every eighth count ages it. Behind a burning aircraft every second does: then the newest puff, [3A88],
+ * is alive and new. Smoke that is only left over grows no older. (Without D208 every eighth picture, as before.) */
+static double puff_part(const machine_t *m, uint16_t ds)
+{
+    double gone, per;
+    if (!effect_time(m->mem, ds, &gone, &per)) return (((rd16(m->mem, ds, 0x3D8E) - 1u) & 7u) + g_nudge_t) / 8.0;
+    const int column = rd16(m->mem, ds, 0x3D96) != 0xFFFF;
+    const uint16_t last = (uint16_t)(0x3A08 + 8 * (rd16(m->mem, ds, 0x3A88) & 15));
+    if (!column && (!rd16(m->mem, ds, last) || rd16(m->mem, ds, (uint16_t)(last + 6)))) return 0.0;
+    const double every = column ? 8.0 : 2.0, part = (fmod(gone + 15.0, every) + per * g_nudge_t) / every;
+    return part > 1.0 ? 1.0 : part;
+}
 static double puff_age(const machine_t *m, uint16_t ds, int age)
 {
     static int on = -1; if (on < 0) { const char *e = getenv("F117_PUFF_GROW"); on = !(e && atoi(e) == 0); }
     if (age < 0) return 0.0;
     if (!on || age >= 4) return age > 4 ? 4.0 : (double)age;
-    const double a = age + (((rd16(m->mem, ds, 0x3D8E) - 1u) & 7u) + g_nudge_t) / 8.0;
+    const double a = age + puff_part(m, ds);
     return a > 4.0 ? 4.0 : a;
 }
 static double puff_scale(double age) { return 0.5 + 0.125 * age; }   /* 1/2 at age 0 to all of it at 4, an eighth an age: the game's table f[] */
@@ -512,6 +580,190 @@ static int glide_on(void)
     return on && g_collector.overlay_rect != NULL;                   /* the collector is set for Remastered's copies only */
 }
 static F117_TLS struct { int valid; double x, y; } g_sight;
+/* R170 (owner, 30 Dec 2026: these glide too). A cannon round flies on by its own speed (E480, a step's worth in map units, height in scene units) from where the last step left
+ * it (E47A): t of a step on for the copy, in scene units, added where its two ends are projected. Its record is left alone, so the copy's hit tests see what the game saw.
+ * F117_GLIDE_EFFECTS=0 leaves the rounds, the sizes of the lock and detection marks, the right display's smoke and the map stepping. */
+static int glide_effects(void)
+{
+    static int on = -1; if (on < 0) { const char *e = getenv("F117_GLIDE_EFFECTS"); on = !(e && atoi(e) == 0); }
+    return on && g_collector.overlay_rect != NULL;
+}
+/* The map on its way to a new centre (map_slide_take): where it is for this copy. The land is drawn a whole number of old pixels from the new centre, so it keeps its shape, and the
+ * picture is moved by the rest; the marks are the steps' own, moved by the whole way that is left. */
+static void map_slide_set(const rerun_snap *a, const rerun_snap *b, double t, rerun_list *out)
+{
+    memset(&g_slide, 0, sizeof g_slide);
+    out->slide = 0;
+    if (!a->slide.steps || !glide_effects() || !rerun_clean_cuts()) return;
+    const uint16_t ds = a->m.cpu.seg[S_DS], step = rd16(a->mem, ds, 0x3D8E), zoom = rd16(a->mem, ds, 0x40AE);
+    const double part = b && b->valid && t > 0 && rd16(b->mem, b->m.cpu.seg[S_DS], 0x3D8E) != step ? t : 0.0;
+    double dx, dy;
+    map_slide_left(a->slide.dx, a->slide.dy, a->slide.steps, (uint16_t)(step - a->slide.at) + part, &dx, &dy);
+    if (zoom > 9 || (dx == 0.0 && dy == 0.0)) return;
+    const double cell = (double)(1 << (10 - zoom)), nx = floor(dx / cell + 0.5), ny = floor(dy * 0.75 / cell + 0.5);
+    const int wx = (int)floor(nx * cell + 0.5), wy = (int)floor(ny * cell / 0.75 + 0.5);
+    g_slide.on = 1;
+    g_slide.x = (uint16_t)(rd16(a->mem, ds, 0x40B2) + wx); g_slide.y = (uint16_t)(rd16(a->mem, ds, 0x40B4) + wy);
+    g_slide.px = (wx - dx) / cell; g_slide.py = (wy - dy) * 0.75 / cell;
+    out->slide = 1; out->slide_px = (int32_t)lround(-dx / cell * 65536.0); out->slide_py = (int32_t)lround(-dy * 0.75 / cell * 65536.0);
+    if (getenv("F117_GLIDE_LOG")) fprintf(stderr, "[glide] map clock %llu t %.2f: %.2f %.2f cells to go, drawn round %u %u, moved %.3f %.3f\n", (unsigned long long)a->m.cpu.icount, part, dx / cell, dy * 0.75 / cell, g_slide.x, g_slide.y, g_slide.px, g_slide.py);
+}
+/* The land for this copy is drawn first, by the game's own routine (8462), as in the step in which it draws the map again: before the view's composition, which then shows it. */
+static void map_slide_begin(machine_t *s)
+{
+    cpu_t *c = &s->cpu;
+    if (!g_slide.on || c->ip != 0x2F9D) { g_slide.on = 0; return; }
+    const uint16_t ds = c->seg[S_DS];
+    cpu_push16(c, rd16(s->mem, ds, 0xC0DE)); cpu_push16(c, rd16(s->mem, ds, 0xC0D0)); cpu_push16(c, 0x2F9D);
+    c->ip = 0x8462;
+    g_slide.calling = 1;
+}
+static int map_slide_exec(machine_t *m)                              /* 1: the address was one of these */
+{
+    cpu_t *c = &m->cpu;
+    if (c->ip != 0x86CA && c->ip != 0x11A8) return 0;
+    const uint16_t ss = c->seg[S_SS], ds = c->seg[S_DS], sp = c->r[R_SP], ret = rd16(m->mem, ss, sp);
+    if (c->ip == 0x86CA && ret == 0x3CFD && glide_effects()) {
+        /* The next step's test whether the arrow is in the window, after this copy's picture: it may not draw the map again. That would not be seen, and new land can want a file
+         * from the disk, which would end the copy without a picture. So the arrow counts as inside. */
+        const unsigned shift = (10u - rd16(m->mem, ds, 0x40AE)) & 15u;
+        const uint16_t px = rd16(m->mem, ss, (uint16_t)(sp + 2)), py = rd16(m->mem, ss, (uint16_t)(sp + 4));
+        const int x = ((int16_t)(uint16_t)(px - rd16(m->mem, ds, 0x40B2)) >> shift) + 0x70, y = (((int16_t)(uint16_t)(py - rd16(m->mem, ds, 0x40B4)) >> shift) * 3 >> 2) + 0x8B;
+        if (x <= (int16_t)rd16(m->mem, ds, 0xDEC0) || x >= (int16_t)rd16(m->mem, ds, 0xE32E) - 1 || y <= (int16_t)rd16(m->mem, ds, 0xDEC2) || y >= (int16_t)rd16(m->mem, ds, 0xE470) - 1) {
+            wr16(m->mem, ds, 0x40B2, px); wr16(m->mem, ds, 0x40B4, py);
+        }
+    } else if (c->ip == 0x11A8 && ret == 0x8524 && g_slide.calling) {   /* the land: 11A8(block, x / 2, 4000h - y / 2, 9 - zoom), after 8462 has worked out its own centre */
+        wr16(m->mem, ds, 0x40B2, g_slide.x); wr16(m->mem, ds, 0x40B4, g_slide.y);
+        wr16(m->mem, ss, (uint16_t)(sp + 4), (uint16_t)((int16_t)g_slide.x / 2)); wr16(m->mem, ss, (uint16_t)(sp + 6), (uint16_t)(0x4000 - (int16_t)g_slide.y / 2));
+        g_slide.drawn = 1;
+    }
+    return 1;
+}
+static F117_TLS double g_round_part[20][3];
+static void glide_line(uint64_t icount, double x0, double y0, double x1, double y1, int left, int right, int top, int bottom);
+static void nudge_rounds(uint16_t ds, const uint8_t *amem, const uint8_t *bmem, uint16_t bds, double t)
+{
+    memset(g_round_part, 0, sizeof g_round_part);
+    if (!glide_effects()) return;
+    for (unsigned i = 0; i < 20; i++) {
+        const uint16_t at = (uint16_t)(0xE47A + 12 * i);
+        int moved = 0;
+        for (unsigned k = 0; k < 12; k += 2) moved |= rd16(amem, ds, (uint16_t)(at + k)) != rd16(bmem, bds, (uint16_t)(at + k));
+        if (!moved || !rd16(amem, ds, at)) continue;                 /* no round here, or the game stands still */
+        for (unsigned k = 0; k < 3; k++) g_round_part[i][k] = t * (int16_t)rd16(amem, ds, (uint16_t)(at + 6 + 2 * k)) * (k < 2 ? 32.0 : 1.0);
+    }
+}
+/* The marks that grow with the picture counter (R170): the ring round a new detection has [368E] - [3D98] for its size, the beacon's [3D8E] mod [368E]; both grow by one each
+ * picture and start again. (B4F5, B171: a hexagon, half as wide as its size, three quarters as high; half of it on the small display.) What the copy's part of a step adds to
+ * the four end words of the side being drawn, whose clipping call returns to `clipret`. */
+static void marker_growth(const machine_t *m, uint16_t ds, unsigned source, unsigned clipret, const int raw[4], int32_t more[4])
+{
+    static const struct { uint16_t ret; int8_t end[4]; } SIDE[6] = {   /* x and y of both ends in eighths of the size */
+        { 0xB228, { 0, -6, 8, -3 } }, { 0xB239, { 8, -3, 8, 3 } }, { 0xB249, { 8, 3, 0, 6 } }, { 0xB259, { 0, 6, -8, 3 } }, { 0xB267, { -8, 3, -8, -3 } }, { 0xB277, { -8, -3, 0, -6 } } };
+    memset(more, 0, 4 * sizeof *more);
+    if (!glide_effects() || (source != 0xA4ED && source != 0xAD26 && source != 0xB00B)) return;
+    const int rate = rd16(m->mem, ds, 0x368E), compact = m->mem[(((uint32_t)ds << 4) + 0x294B) & 0xFFFFF] != 0;
+    if (rate <= 0) return;
+    const int whole = source == 0xB00B ? (int16_t)rd16(m->mem, ds, 0x3D8E) % rate : rate - (int16_t)rd16(m->mem, ds, 0x3D98);
+    const double size = (whole + g_nudge_t) / (compact ? 2.0 : 1.0);
+    const int centre[2] = { (int16_t)rd16(m->mem, ds, 0x4A10), (int16_t)rd16(m->mem, ds, 0x4A18) };
+    if (whole < 0 || whole > 256) return;
+    for (unsigned i = 0; i < 6; i++) if (SIDE[i].ret == clipret) {
+        for (unsigned k = 0; k < 4; k++) {
+            const double add = centre[k & 1] + SIDE[i].end[k] * size / 8.0 - raw[k];
+            if (fabs(add) > 2.5) { memset(more, 0, 4 * sizeof *more); return; }      /* not the mark it was taken for: as the game drew it */
+            more[k] = (int32_t)lround(add * 65536.0);
+        }
+        if (getenv("F117_GLIDE_LOG")) fprintf(stderr, "[glide] ring %04X size %d exactly %.2f\n", source, compact ? whole / 2 : whole, size);
+        return;
+    }
+}
+/* The seeker's cross and bracket on the right display (B27E, B33A) open by the stages below, one for every count of D208's clock, and start again: between two of them the
+ * copy opens on, past the last one too. 87FD draws each line; `ret` says which. */
+static void glide_seeker(const machine_t *m, uint16_t ds, uint16_t ss, uint16_t ret, uint16_t bp)
+{
+    const int cross = ret <= 0xB338, count = cross ? 6 : 7, i = (int16_t)rd16(m->mem, ds, 0x430E);
+    if (!glide_effects() || !rd16(m->mem, ss, (uint16_t)(bp + 4))) return;           /* it opens only while it pulses */
+    const uint16_t table = cross ? 0x4310 : 0x4320;
+    const int shown = (int16_t)rd16(m->mem, ss, (uint16_t)(bp - (cross ? 2 : 12))), before = (i + count - 1) % count;
+    double gone, per;
+    effect_time(m->mem, ds, &gone, &per);
+    /* the call has already counted on (B2C2, B380: by none, one or more), so the stage is the one with the size it took */
+    int stage = -1;
+    for (int k = 0; k < count && stage < 0; k++) { const int at = (before + 1 + k) % count; if ((int16_t)rd16(m->mem, ds, (uint16_t)(table + 2 * at)) == shown) stage = at; }
+    if (stage < 0) return;
+    const double u = fmin(stage + gone - floor(gone) + per * g_nudge_t, count);
+    const int from = u >= count - 1 ? count - 2 : (int)floor(u);
+    const int a = (int16_t)rd16(m->mem, ds, (uint16_t)(table + 2 * from)), b = (int16_t)rd16(m->mem, ds, (uint16_t)(table + 2 * from + 2));
+    const double w = a + (b - a) * (u - from), h = 0.75 * w;
+    if (fabs(w - shown) > 6.0) return;
+    if (getenv("F117_GLIDE_LOG")) fprintf(stderr, "[glide] seeker %04X %d exactly %.2f\n", ret, shown, w);
+    const double xl = fmax(207.0 - w, 169.0), xr = fmin(207.0 + w, 245.0), yt = fmax(140.0 - h, 110.0), yb = fmin(140.0 + h, 169.0);
+    double x0 = 207.0, y0 = 140.0, x1 = 207.0, y1 = 140.0;
+    switch (ret) {
+    case 0xB2EA: x0 -= w + 7; x1 -= w + 1; break;
+    case 0xB304: x0 += w + 1; x1 += w + 7; break;
+    case 0xB31E: y0 -= w + 7; y1 -= w + 1; break;
+    case 0xB338: y0 += w + 1; y1 += w + 7; break;
+    case 0xB3FD: x0 = x1 = xl; y0 = yt; y1 = yb; break;
+    case 0xB40F: y0 = y1 = yb; x0 = xl; x1 = xr; break;
+    case 0xB421: x0 = x1 = xr; y0 = yb; y1 = yt; break;
+    default:     y0 = y1 = yt; x0 = xr; x1 = xl; break;
+    }
+    glide_line(m->cpu.icount, x0, y0, x1, y1, 0, 319, 0, 199);
+}
+/* Smoke and flames in the right display's picture (R170). The game places them as points (C5B2 by BC5F, C4BA) and draws each as a scaled picture round the whole pixel its point falls
+ * on, a puff as wide as 512 / |[DEBE]| times its age's part (B7E6: the depth from the jet in eights of map units). The exact depth is worked out as B7E6 is called, the puff's own
+ * part of a step goes into its place (remaster_live.c), and when it is drawn (1B2E, from DF74) the point just turned ([7CD2]) gives the exact place. */
+static void camera_own(const machine_t *m, uint16_t ds, double p[3]);
+static F117_TLS struct { int valid; uint16_t at[3]; double size; } g_mfd_puff[16];
+static void mfd_puff_size(const machine_t *m)                       /* B7E6 called from C5ED: SI is the slot's offset, the jet's place in whole map units comes after the puff's */
+{
+    const cpu_t *c = &m->cpu;
+    const uint16_t ss = c->seg[S_SS], ds = c->seg[S_DS], sp = c->r[R_SP];
+    const unsigned slot = c->r[R_SI] / 8u;
+    if (rd16(m->mem, ss, sp) != 0xC5F0 || c->r[R_SI] % 8u || slot >= 16) return;
+    double own[3], d[3];
+    camera_own(m, ds, own);
+    own[0] /= 32.0; own[1] /= 32.0;
+    for (unsigned k = 0; k < 3; k++) {
+        const uint16_t puff = rd16(m->mem, ss, (uint16_t)(sp + 2 + 2 * k)), eye = rd16(m->mem, ss, (uint16_t)(sp + 8 + 2 * k));
+        const double part = own[k] - floor(own[k] / 65536.0) * 65536.0 - eye;
+        d[k] = (double)(int16_t)(uint16_t)(k < 2 ? eye - puff : puff - eye) + (fabs(part) < (k < 2 ? 2.0 : 64.0) ? (k < 2 ? part : -part) : 0.0) + (k < 2 ? -g_puff_part[slot][k] / 32.0 : g_puff_part[slot][k]);
+    }
+    const double z = 2.0 * (d[0] * (int16_t)rd16(m->mem, ds, 0x49C2) + d[2] / 32.0 * (int16_t)rd16(m->mem, ds, 0x49C8) - d[1] * (int16_t)rd16(m->mem, ds, 0x49CE)) / 65536.0;
+    const double size = 512.0 * puff_scale(puff_age(m, ds, (int16_t)rd16(m->mem, ds, (uint16_t)(0x3A0E + 8 * slot)))) / fabs((z - 3.5) / 8.0);
+    g_mfd_puff[slot].valid = 0; g_mfd_puff[slot].size = size < 4.0 ? 4.0 : size > 255.0 ? 255.0 : size;
+}
+void rerun_mfd_puff(const machine_t *m, double offset[3])
+{
+    const cpu_t *c = &m->cpu;
+    const uint16_t ss = c->seg[S_SS], ds = c->seg[S_DS], sp = c->r[R_SP];
+    const unsigned slot = c->r[R_SI] / 8u;
+    if (!glide_effects() || rd16(m->mem, ss, (uint16_t)(c->r[R_BP] + 2)) != 0xC668 || c->r[R_SI] % 8u || slot >= 16) return;
+    offset[0] += g_puff_part[slot][0]; offset[1] += g_puff_part[slot][2]; offset[2] -= g_puff_part[slot][1];
+    static const uint16_t from[3] = { 0x49AC, 0x49AE, 0x49B0 };
+    for (unsigned k = 0; k < 3; k++) g_mfd_puff[slot].at[k] = (uint16_t)(rd16(m->mem, ss, (uint16_t)(sp + 10 + 2 * k)) - rd16(m->mem, ds, from[k]));
+    g_mfd_puff[slot].valid = 1;
+}
+static void glide_smoke(const machine_t *m)                          /* 1B2E(x, y, size, picture), from DF74 */
+{
+    const cpu_t *c = &m->cpu;
+    const uint16_t ss = c->seg[S_SS], ds = c->seg[S_DS], sp = c->r[R_SP];
+    if (!glide_effects() || rd16(m->mem, ss, sp) != 0xDF77) return;
+    const int gx = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 2)), gy = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 4)), gs = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 6));
+    const int32_t t[3] = { (int32_t)rd32(m->mem, ds, 0x7CD2), (int32_t)rd32(m->mem, ds, 0x7CD6), (int32_t)rd32(m->mem, ds, 0x7CDA) };
+    if (!t[2] || gs <= 0) return;
+    double size = gs;
+    if (rd16(m->mem, ds, 0x4986) == 0x25)
+        for (unsigned i = 0; i < 16; i++)
+            if (g_mfd_puff[i].valid && g_mfd_puff[i].at[0] == rd16(m->mem, ds, 0x4994) && g_mfd_puff[i].at[1] == rd16(m->mem, ds, 0x4996) && g_mfd_puff[i].at[2] == rd16(m->mem, ds, 0x4998)) { size = g_mfd_puff[i].size; break; }
+    const double x = 256.0 * t[0] / t[2] + (int16_t)rd16(m->mem, ds, 0x8602) - 0xA9, y = 256.0 * t[1] / t[2] + (int16_t)rd16(m->mem, ds, 0x8604) - 0x6E;
+    if (getenv("F117_GLIDE_LOG")) fprintf(stderr, "[glide] smoke %d %d size %d exactly %.2f %.2f size %.2f model %02X turned %d %d %d\n", gx, gy, gs, x, y, size, rd16(m->mem, ds, 0x4986), t[0], t[1], t[2]);
+    if (fabs(x - gx) > 3.0 || fabs(y - gy) > 3.0 || fabs(size - gs) > 4.0 + gs / 4.0) return;      /* not the point it was taken for: as the game drew it */
+    const int32_t v[GLIDE_WORDS] = { GLIDE_SPRITE, (int32_t)lround((x - 0.5 - size / 2.0) * 256.0), (int32_t)lround((y - 0.5 - size * 0.375) * 256.0), (int32_t)lround(size * 256.0), (int32_t)lround(size * 192.0) };
+    append(GLIDE_RECORD, c->icount, v, GLIDE_WORDS);
+}
 static void nudge_instruments(uint8_t *dst, uint16_t ds, const uint8_t *amem, const uint8_t *bmem, uint16_t bds, double t)
 {
     g_sight.valid = 0;
@@ -529,10 +781,40 @@ static void nudge_instruments(uint8_t *dst, uint16_t ds, const uint8_t *amem, co
     }
 }
 
-static void nudge(uint8_t *dst, uint16_t ds, const uint8_t *amem, const uint8_t *bmem, uint16_t bds, double t)
+/* With D210 (fixes.c) the gear and the bay doors change by a stage in an eighth of a second, not in a step. How far they are t of the way from a to b: every stage takes the eighth
+ * of a second after the clock's count that began it, so they start and stop without a jump. -1: standing still (the copy's own stage is right). */
+static double stage_of(const rerun_snap *a, const rerun_snap *b, int gear, double t)
 {
+    const uint16_t ds = a->m.cpu.seg[S_DS], at = gear ? 0xC09E : 0x9908;
+    const int rate = rd16(a->mem, ds, 0x368E), n = rd16(a->mem, ds, 0x3D8E), sa = (int16_t)rd16(a->mem, ds, at);
+    const int sb = b && b->valid && t > 0 ? (int16_t)rd16(b->mem, b->m.cpu.seg[S_DS], at) : sa;
+    const machine_stage *last = &a->m.fix_stage[gear];
+    const double now = 8.0 * (n % rate + t) / rate;
+    const int next = 8 * (n % rate) / rate + 1;                      /* the clock's next count: where a step between a and b falls */
+    double v = sa;
+    if (sa != sb && now >= next) v = sa + (sb - sa) * (now - next);
+    else {
+        const uint16_t since = (uint16_t)(n - last->at);             /* 1: the last step was made just before a */
+        if (last->set && since >= 1 && since <= rate) {
+            const double gone = 8.0 * (last->at % rate + since + t) / rate - 8 * (last->at % rate + 1) / rate;
+            if (gone >= 0.0 && gone < 1.0) v = last->from + (sa - last->from) * gone;
+        }
+    }
+    return v == sa ? -1.0 : v == floor(v) ? v + 1e-6 : v;            /* a whole number would show the copy's own stage */
+}
+static int stages_by_time(const rerun_snap *a) { return rd16(a->mem, a->m.cpu.seg[S_DS], 0x368E) > 8 && fixes_is_on("D210"); }
+static void set_stages(const rerun_snap *a, const rerun_snap *b, double t)
+{
+    double gear = -1.0, bay = -1.0;
+    if (stages_by_time(a)) { gear = stage_of(a, b, 1, t); bay = stage_of(a, b, 0, t); }
+    remaster_scene_set_morph(gear >= 0.0 ? gear - 1.0 : -1.0, bay);
+}
+
+static void nudge(uint8_t *dst, uint16_t ds, const rerun_snap *sa, const rerun_snap *sb, uint16_t bds, double t)
+{
+    const uint8_t *amem = sa->mem, *bmem = sb->mem;
     for (int i = 0; i < RERUN_PROJECTILE_COUNT; i++) g_proj_exact[i].valid = 0;
-    g_nudge_t = t;
+    g_nudge_t = rd16(amem, ds, 0x3D8E) != rd16(bmem, bds, 0x3D8E) ? t : 0.0;      /* the game stands still: nothing grows */
     {   /* the gear's and bay doors' stages between the two steps (remaster_scene.c, morph_apply); -1 where they do not change */
         const int ga = (int16_t)rd16(amem, ds, 0xC09E), gb = (int16_t)rd16(bmem, bds, 0xC09E);
         int ba = (int16_t)rd16(amem, ds, 0x9908), bb = (int16_t)rd16(bmem, bds, 0x9908);
@@ -543,7 +825,8 @@ static void nudge(uint8_t *dst, uint16_t ds, const uint8_t *amem, const uint8_t 
             ba = cyc[rd16(amem, ds, 0x3D8E) & 15]; bb = cyc[rd16(bmem, bds, 0x3D8E) & 15];
             wr16(dst, ds, 0x9908, (uint16_t)ba);   /* the copy is step a's: its own stage (b's made the stepped pictures a step early) */
         }
-        if (!g_nudge_quiet) remaster_scene_set_morph(ga != gb ? (ga - 1) + t * (gb - ga) : -1.0, ba != bb ? ba + t * (bb - ba) : -1.0);
+        if (!g_nudge_quiet && stages_by_time(sa) && !stage_bay) set_stages(sa, sb, t);
+        else if (!g_nudge_quiet) remaster_scene_set_morph(ga != gb ? (ga - 1) + t * (gb - ga) : -1.0, ba != bb ? ba + t * (bb - ba) : -1.0);
     }
     {   static int on = -1; if (on < 0) { const char *e = getenv("F117_EYE_FRAC"); on = !(e && atoi(e) == 0); }   /* F117_EYE_FRAC=0: whole units, as before */
         if (on) {
@@ -557,6 +840,7 @@ static void nudge(uint8_t *dst, uint16_t ds, const uint8_t *amem, const uint8_t 
         if (nlog) fprintf(stderr, "[nudge] t %.3f eye a %08X b %08X -> %08X | %08X %08X -> %08X frame a %u b %u\n", t, rd32(amem, ds, 0xBA3C), rd32(bmem, bds, 0xBA3C), ex,
                           rd32(amem, ds, 0xC056), rd32(bmem, bds, 0xC056), ey, rd16(amem, ds, 0x3D8E), rd16(bmem, bds, 0x3D8E)); }
     nudge_chase(dst, ds, amem, bmem, bds, t);
+    if (!g_nudge_quiet) nudge_rounds(ds, amem, bmem, bds, t);
     static const uint16_t own[] = { 0x2DEE, 0x2DF0, 0x2DF2, 0x2DF4, 0x2DF6 };
     for (int k = 0; k < 5; k++) nudge16(dst, ds, amem, bmem, bds, own[k], t);
     /* R108 (owner, 17 Dec: the radar on the tower still turns at the old rate): the scene's two animation angles, words 15 and 16 of the object settings
@@ -603,6 +887,13 @@ static void nudge(uint8_t *dst, uint16_t ds, const uint8_t *amem, const uint8_t 
     if (!g_nudge_quiet) for (unsigned i = 0; i < 16; i++) {
         const uint16_t at = (uint16_t)(0x3A08 + 8 * i), x = rd16(amem, ds, at);
         const int north = sdiff(rd16(amem, ds, (uint16_t)(at + 2)), rd16(bmem, bds, (uint16_t)(at + 2))), up = sdiff(rd16(amem, ds, (uint16_t)(at + 4)), rd16(bmem, bds, (uint16_t)(at + 4)));
+        double gone, per;
+        if (effect_time(amem, ds, &gone, &per)) {                                                  /* D208: 4 units and height / 512 for every count, the parts of one kept apart by the fix */
+            const int same = x != 0 && rd16(bmem, bds, at) == x && fabs(up - 4.0 * per) < 1.0 && abs(north) <= 64;
+            const double rise = 4.0 * gone, drift = (double)((int16_t)rd16(amem, ds, (uint16_t)(at + 4)) >> 9);
+            g_puff_part[i][1] = same ? 32.0 * drift * (gone - floor(gone) + per * t) : 0.0; g_puff_part[i][2] = same ? rise - floor(rise) + 4.0 * per * t : 0.0;
+            continue;
+        }
         const int same = x != 0 && rd16(bmem, bds, at) == x && up == 4 && abs(north) <= 64;      /* the slot's own puff, a step on */
         g_puff_part[i][1] = same ? north * 32 * t : 0.0; g_puff_part[i][2] = same ? up * t : 0.0;
     }
@@ -623,7 +914,7 @@ void rerun_state_between(const rerun_snap *a, const rerun_snap *b, double t, uin
     memcpy(keep.proj, g_proj_exact, sizeof keep.proj); memcpy(keep.flare, &g_flare_exact, sizeof keep.flare);
     uint8_t *dst = (uint8_t *)((uintptr_t)seg - ((uintptr_t)ds << 4));
     g_nudge_quiet = 1;
-    nudge(dst, ds, a->mem, b->mem, bds, t);
+    nudge(dst, ds, a, b, bds, t);
     g_nudge_quiet = 0;
     static const uint16_t shown[] = { 0xB07E, 0xB194, 0xE586, 0x98F6 };
     for (unsigned k = 0; k < sizeof shown / sizeof *shown; k++) nudge16(dst, ds, a->mem, b->mem, bds, shown[k], t);
@@ -934,6 +1225,8 @@ static int glide_exec(machine_t *m)                                  /* 1: the a
     const double dx = g_tac[1].x - tx, dy = g_tac[1].y - ty;
     switch (c->ip) {
     case 0x8ED6: tac_point(m); return 1;
+    case 0xB7E6: mfd_puff_size(m); return 1;
+    case 0x1B2E: glide_smoke(m); return 1;
     case 0x0070:
         if (ret == 0x8B5A || ret == 0x8BBD) {                         /* far calls return five bytes on: 8B55, 8BB8 are the calls */
             if (log) fprintf(stderr, "[glide] grid %d %d %d %d exactly %.2f %.2f %.2f %.2f\n", ARG(4), ARG(6), ARG(8), ARG(10), g_tac[0].x, g_tac[0].y, g_tac[1].x, g_tac[1].y);
@@ -986,7 +1279,7 @@ static int glide_exec(machine_t *m)                                  /* 1: the a
                 if (log) fprintf(stderr, "[glide] ILS height %d exactly %.2f\n", ARG(4), u);
                 if (fabs(u - ARG(4)) < 8.0) glide_line(c->icount, ARG(2), u, ARG(6), u, 0, 319, 0, 199);
             }
-        }
+        } else if (ret == 0xB2EA || ret == 0xB304 || ret == 0xB31E || ret == 0xB338 || ret == 0xB3FD || ret == 0xB40F || ret == 0xB421 || ret == 0xB433) glide_seeker(m, ds, ss, ret, bp);
         return 1;
     case 0x898F:
         if (ret == 0x97D8) glide_shift(c->icount, GLIDE_TEXT, g_ils_x - 6.0 - ARG(4), 0.0);
@@ -1141,11 +1434,11 @@ int rerun_draw_projectiles(const rerun_snap *a, const rerun_snap *b, double t,
     /* the pass draws a model; the sound driver's timer interrupt took about 90% of its 221,000 instructions (sampled 26 Nov: segments 291E and 087B), and nothing it does is drawn */
     copy.pic_imr = 0xFF;
     copy.irq0_next = ~0ull;
-    g_eye_frac[0] = g_eye_frac[1] = g_eye_frac[2] = 0; g_nudge_t = 0; remaster_scene_set_morph(-1.0, -1.0);
-    memset(g_own_frac, 0, sizeof g_own_frac); memset(g_air_frac, 0, sizeof g_air_frac); memset(g_chase_frac, 0, sizeof g_chase_frac); memset(g_puff_part, 0, sizeof g_puff_part); g_flare_exact.valid = 0;
+    g_eye_frac[0] = g_eye_frac[1] = g_eye_frac[2] = 0; g_nudge_t = 0; set_stages(a, NULL, 0.0);
+    memset(g_own_frac, 0, sizeof g_own_frac); memset(g_air_frac, 0, sizeof g_air_frac); memset(g_chase_frac, 0, sizeof g_chase_frac); memset(g_puff_part, 0, sizeof g_puff_part); memset(g_round_part, 0, sizeof g_round_part); g_flare_exact.valid = 0;
     memset(g_mfd_frac, 0, sizeof g_mfd_frac); g_mfd_reach = -1.0;
     if (b && b->valid && t > 0)
-        nudge(mem, ds, a->mem, b->mem, b->m.cpu.seg[S_DS], t > 1 ? 1 : t);
+        nudge(mem, ds, a, b, b->m.cpu.seg[S_DS], t > 1 ? 1 : t);
     for (unsigned slot = 0; slot < RERUN_PROJECTILE_COUNT; slot++) {
         const uint16_t at = (uint16_t)(0x3C3A + 0x1C * slot);
         g_proj_exact[slot].valid = 0;
@@ -3447,6 +3740,8 @@ int rerun_hud_marker_record(const machine_t *m, const int32_t line[7], int32_t o
     out[16] = (m->mem[(((uint32_t)ds << 4) + 0x294B) & 0xFFFFF] != 0) |
               (front ? 2 : 0) | (int32_t)(p->target_key << 2);
     memcpy(out + INTERP_MARKER_WORLD, p->world, sizeof p->world);
+    if (m == &g_copy) marker_growth(m, ds, source, clipret, raw, out + INTERP_MARKER_GROWTH);
+    else memset(out + INTERP_MARKER_GROWTH, 0, 4 * sizeof *out);
     return 1;
 }
 static unsigned marker_audit_prim(uint64_t icount, char kind, const int32_t *v, int n)
@@ -3527,9 +3822,11 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
         if (tracer_precise()) {
             const int16_t x = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 2)), y = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 4)), alt = (int16_t)rd16(m->mem, ss, (uint16_t)(sp + 6));
             double fx, fy;
-            const int on = fine_screen_point(m, ds, (int32_t)((uint32_t)(uint16_t)x << 5), (int32_t)((uint32_t)(uint16_t)y << 5), alt, zoom, &fx, &fy, NULL);
+            const unsigned round = rd16(m->mem, ss, (uint16_t)(m->cpu.r[R_BP] - 0x24));
+            static const double none[3] = { 0, 0, 0 };
+            const int on = fine_screen_point_at(m, ds, (int32_t)((uint32_t)(uint16_t)x << 5), (int32_t)((uint32_t)(uint16_t)y << 5), alt, round < 20 ? g_round_part[round] : none, 0, zoom, &fx, &fy, NULL);
             fx -= fine_half_pixel(); fy -= fine_half_pixel();   /* R102: at the exact point, as the models are drawn */
-            if (on) place_note(ret == 0xA203 ? 't' : 'h', (unsigned)(uint16_t)rd16(m->mem, ss, (uint16_t)(m->cpu.r[R_BP] - 0x24)), fx, fy, 0.0);
+            if (on) place_note(ret == 0xA203 ? 't' : 'h', round, fx, fy, 0.0);
             if (ret == 0xA203) { g_tracer_tail.valid = on; g_tracer_tail.x = fx; g_tracer_tail.y = fy; return; }
             if (on && g_tracer_tail.valid) {
                 const int idx = (int16_t)rd16(m->mem, ss, (uint16_t)(m->cpu.r[R_BP] - 0x24)), players = (int16_t)rd16(m->mem, ds, 0xB198);
@@ -3611,7 +3908,7 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
                 /* R113: the picture (age & 14) >> 1 holds two ages of eight frames; across them it gives way to the next one (none after the last, 7, or when
                  * the next age would wrap the picture to 0), u the frames gone of those sixteen plus the copy's part of the next */
                 const unsigned kind = (unsigned)((age & 14) >> 1) & 7u, knext = (unsigned)(((age | 1) + 1) & 14) >> 1;
-                const double u = age < 0 ? 0.0 : ((age & 1) + (((rd16(m->mem, ds, 0x3D8E) - 1u) & 7u) + g_nudge_t) / 8.0) / 2.0;
+                const double u = age < 0 ? 0.0 : ((age & 1) + puff_part(m, ds)) / 2.0;
                 const rerun_picture *o = own_picture(0x9208, kind);
                 place_note('s', si, fx - 0.5, fy - 0.5, size);
                 if (o) blend_sprite_fine(m, ds, fx - 0.5 + o->x * size, fy - 0.5 + o->y * size, o->dw * size, o->dh * size, kind, knext > kind ? knext : kind, u, 0x9208, 8, -(int)(-g_fine_z / 2.0 > 2147483647.0 ? 2147483647.0 : -g_fine_z / 2.0));
@@ -3627,16 +3924,21 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
                 return;
             }
             if (ret == 0xA298) {
-                const int clock = (int16_t)rd16(m->mem, ds, 0x9D3C), phase = 0x10 - abs(clock);
-                double size = 256.0 / -debe;
+                const int clock = (int16_t)rd16(m->mem, ds, 0x9D3C);
+                int phase = 0x10 - abs(clock);
+                double size = 256.0 / -debe, onward = g_nudge_t, gone, per;
+                if (effect_time(m->mem, ds, &gone, &per) && clock != 0 && phase >= 0) {      /* D208: the clock counts eighths of a second; the picture lies between two of them */
+                    const double at = phase + gone - floor(gone) + per * g_nudge_t;
+                    phase = at < 15.0 ? (int)at : 15; onward = at < 15.0 ? at - phase : 0.0;
+                }
                 if (rd16(m->mem, ds, 0xC0DC) == 0) size *= 2.0;
                 const double t = size * 0.75;
                 /* R113: the next pass shows phase + 1 unless the blast ends there (|clock| 1 is its last picture); the copy is g_nudge_t of the way to it */
-                const int next = abs(clock) > 1 && phase + 1 < 16 ? phase + 1 : phase;
+                const int next = 16 - abs(clock) < 15 && phase + 1 < 16 ? phase + 1 : phase;
                 const rerun_picture *o = own_picture(0x91B8, (unsigned)phase);
                 place_note('e', 0, fx - 0.5, fy - 0.5, size);
-                if (o && clock != 0 && phase >= 0) blend_sprite_fine(m, ds, fx - 0.5 + o->x * size, fy - 0.5 + o->y * size, o->dw * size, o->dh * size, (unsigned)phase, (unsigned)next, g_nudge_t, 0x91B8, 16, 0);
-                else if (clock != 0 && phase >= 0 && phase < 16) blend_sprite_fine(m, ds, fx - 0.5 - size / 2.0, fy - 0.5 - t / 2.0, size, t, (unsigned)phase, (unsigned)next, g_nudge_t, 0x91B8, 16, 0);
+                if (o && clock != 0 && phase >= 0) blend_sprite_fine(m, ds, fx - 0.5 + o->x * size, fy - 0.5 + o->y * size, o->dw * size, o->dh * size, (unsigned)phase, (unsigned)next, onward, 0x91B8, 16, 0);
+                else if (clock != 0 && phase >= 0 && phase < 16) blend_sprite_fine(m, ds, fx - 0.5 - size / 2.0, fy - 0.5 - t / 2.0, size, t, (unsigned)phase, (unsigned)next, onward, 0x91B8, 16, 0);
                 point_behind_eye(m, ds, ss, sp);
                 return;
             }
@@ -4165,7 +4467,7 @@ static int wide_air_exec(void *user, machine_t *m, unsigned k)
     if (m->cpu.ip == 0xC702) { camera_bearing(m); return 0; }
     if (m->cpu.ip == 0xDFA9) { camera_exact(m); return 0; }
     if (m->cpu.ip == 0x03AB) return turn_exact(m);
-    if (clean_cut_exec(m) || glide_exec(m)) return 0;
+    if (clean_cut_exec(m) || map_slide_exec(m) || glide_exec(m)) return 0;
     if (m->cpu.ip == 0x0317) { if (g_collector.mfd_pose) g_collector.mfd_pose(g_collector.user, m); return 0; }
     if ((int)k == g_probe_label_k || (int)k == g_probe_marker_k) {   /* log the arguments (cdecl: [sp+2..] after the return address) */
         const uint16_t ds = m->cpu.seg[S_DS], ss = m->cpu.seg[S_SS], sp = m->cpu.r[R_SP];
@@ -4589,11 +4891,12 @@ int rerun_begin(const rerun_snap *a, const rerun_snap *b, double t, rerun_list *
     draw_log_begin(a->m.cpu.icount, b && b->valid ? t : 0.0);
     const uint16_t ds = s->cpu.seg[S_DS];
     for (int i = 0; i < RERUN_PROJECTILE_COUNT; i++) g_proj_exact[i].valid = 0;   /* only a reposed copy has exact positions */
-    g_eye_frac[0] = g_eye_frac[1] = g_eye_frac[2] = 0; g_nudge_t = 0; remaster_scene_set_morph(-1.0, -1.0);
-    memset(g_own_frac, 0, sizeof g_own_frac); memset(g_air_frac, 0, sizeof g_air_frac); memset(g_chase_frac, 0, sizeof g_chase_frac); memset(g_puff_part, 0, sizeof g_puff_part); g_flare_exact.valid = 0;
+    g_eye_frac[0] = g_eye_frac[1] = g_eye_frac[2] = 0; g_nudge_t = 0; set_stages(a, NULL, 0.0);
+    memset(g_own_frac, 0, sizeof g_own_frac); memset(g_air_frac, 0, sizeof g_air_frac); memset(g_chase_frac, 0, sizeof g_chase_frac); memset(g_puff_part, 0, sizeof g_puff_part); memset(g_round_part, 0, sizeof g_round_part); g_flare_exact.valid = 0;
     g_shown_clock = a->m.cpu.icount; g_shown_t = b && b->valid ? t : 0.0;
     memset(g_mfd_frac, 0, sizeof g_mfd_frac); g_mfd_reach = -1.0; g_mfd_drawn = 0; g_display[0].seen = g_display[1].seen = 0;
-    if (b && b->valid && t > 0) nudge(g_copy_mem, ds, a->mem, b->mem, b->m.cpu.seg[S_DS], t > 1 ? 1 : t);
+    map_slide_set(a, b, t > 1 ? 1 : t, out);
+    if (b && b->valid && t > 0) nudge(g_copy_mem, ds, a, b, b->m.cpu.seg[S_DS], t > 1 ? 1 : t);
     {   /* F117_TURN_VIEW=N (diagnostic, the turned-view reference, docs/wide-margin-audit.md): the copy's pilot turned by N units of the game's angle
          * (65536 = 360 degrees) before the frame is drawn. The forward view's heading is [2DEE] (matched.c, compose_forward: [E478] = [2DEE], the view
          * matrix is built from it), so the copy draws the same world from a heading turned by N; the game's own 4:3 picture of the turned view is the
@@ -4741,14 +5044,18 @@ int rerun_begin(const rerun_snap *a, const rerun_snap *b, double t, rerun_list *
                 s->exec_hook[s->exec_hook_n].ip = 0x03AB;
                 s->exec_hook_n++;
             }
-            if (g_walk_k >= 0 && glide_on() && s->exec_hook_n + 8 <= EXEC_HOOKS_MAX) {      /* R155: the instruments' exact places */
-                static const struct { uint16_t seg, ip; } at[8] = { { 0, 0x8ED6 }, { 0, 0x87FD }, { 0, 0x898F }, { 0x114A, 0x0070 }, { 0x114A, 0x01DB }, { 0x114A, 0x03AD }, { 0x114A, 0x03FD },
-                                                                      { 0x114A, 0x0006 } };
-                for (int q = 0; q < 8; q++) {
+            if (g_walk_k >= 0 && glide_on() && s->exec_hook_n + 10 <= EXEC_HOOKS_MAX) {      /* R155: the instruments' exact places */
+                static const struct { uint16_t seg, ip; } at[10] = { { 0, 0x8ED6 }, { 0, 0x87FD }, { 0, 0x898F }, { 0x114A, 0x0070 }, { 0x114A, 0x01DB }, { 0x114A, 0x03AD }, { 0x114A, 0x03FD },
+                                                                      { 0x114A, 0x0006 }, { 0, 0xB7E6 }, { 0, 0x1B2E } };
+                for (int q = 0; q < 10; q++) {
                     s->exec_hook[s->exec_hook_n].cs = (uint16_t)(s->exec_hook[g_walk_k].cs + at[q].seg);
                     s->exec_hook[s->exec_hook_n].ip = at[q].ip;
                     s->exec_hook_n++;
                 }
+            }
+            if (g_walk_k >= 0 && glide_effects() && s->exec_hook_n + 2 <= EXEC_HOOKS_MAX) {      /* R170: the map drawn round a centre of its own */
+                static const uint16_t at[2] = { 0x86CA, 0x11A8 };
+                for (int q = 0; q < 2; q++) { s->exec_hook[s->exec_hook_n].cs = s->exec_hook[g_walk_k].cs; s->exec_hook[s->exec_hook_n].ip = at[q]; s->exec_hook_n++; }
             }
             if (g_walk_k >= 0 && rerun_clean_cuts() && s->exec_hook_n + 3 <= EXEC_HOOKS_MAX) {      /* R167: a view or a display is about to change */
                 static const uint16_t at[3] = { 0x2F9D, 0x81E8, 0x825D };
@@ -4772,6 +5079,7 @@ int rerun_begin(const rerun_snap *a, const rerun_snap *b, double t, rerun_list *
         g_job.marker_next_exec = s->hooks.exec;
         s->hooks.exec = marker_copy_exec;
     }
+    map_slide_begin(s);
     /* the copy's own observer and fixes state, made now from the real ones and the snapshot's, so no snapshot is read after this */
     if (!g_cpend && !(g_cpend = malloc(observe_pending_size()))) return 0;
     if (!g_cfix && !(g_cfix = malloc(fixes_pending_size()))) return 0;

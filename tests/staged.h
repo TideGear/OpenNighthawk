@@ -21,7 +21,7 @@ typedef struct { const char *name; const rc_module *mod; uint8_t *file; size_t l
 static program vgame = { "VGAME.EXE", NULL, NULL, 0, 0x1000+0x1E42, NULL }, start = { "START.EXE", NULL, NULL, 0, 0x1000+0x0A95, NULL };
 static uint16_t ds;
 static uint8_t *saved;
-static uint64_t took[64]; static int step_;                  /* the interpreter's clock for each step of a case */
+static uint64_t took[4096]; static int step_;                  /* the interpreter's clock for each step of a case */
 
 static int run(machine_t *mm)
 {

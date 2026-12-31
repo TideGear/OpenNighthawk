@@ -2,6 +2,7 @@
  * 1058:0016 written from the disassembly, validated on 288 captured passes) in C; the FINE half is
  * closedform.py's formulas without their truncations. */
 #include "hud_state.h"
+#include "../fixes/fixes.h"
 #include "tls.h"
 
 #include <math.h>
@@ -1342,7 +1343,7 @@ int hud_panel_exact(const uint8_t *ds0, const hud_panel *pn, int N, hud_exact_li
     /* the tracking cross */
     g_item = PI_CROSS;
     if (MB(d, 0x9B35) & 2) {
-        const int on = MW(d, 0xB2B8) == 0 ? 1 : (MB(d, 0x3D8E) & 1);
+        const int on = MW(d, 0xB2B8) == 0 ? 1 : fixes_blink((uint16_t)MW(d, 0x3D8E), (uint16_t)MW(d, 0x368E));
         if (on) {
             p_pen(&c, pc);
             p_line(&c, 0x9C, 0x55, 0xA4, 0x55, 0x9C, 0x55, 0xA4, 0x55);
@@ -1363,7 +1364,7 @@ int hud_panel_exact(const uint8_t *ds0, const hud_panel *pn, int N, hud_exact_li
         p_line(&c, 0xF7, 0x34, 0xF7, y, 0xF7, 0x34, 0xF7, dclamp(52.0 - pn->c_vs / 16.0, 20.0, 81.0));
         /* the sink marker, blinking */
         g_item = PI_SINK;
-        if (!(MB(d, 0x9B34) & 1) && (MB(d, 0x3D8E) & 1) && pn->far40 != 0 && MSW(d, 0xE586) < 0) {
+        if (!(MB(d, 0x9B34) & 1) && fixes_blink((uint16_t)MW(d, 0x3D8E), (uint16_t)MW(d, 0x368E)) && pn->far40 != 0 && MSW(d, 0xE586) < 0) {
             const int q = (MB(d, 0xB2D0 + 16 * MW(d, 0xE00C) + 7) & 2) ? 0x100 : 0x80;
             const int sy = ((q / pn->far40) >> 4) + 0x34;
             p_pen(&c, pc);

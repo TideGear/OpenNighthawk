@@ -22,8 +22,9 @@ enum { MAP_DOT, MAP_LEG, MAP_ARC, MAP_ARC_BLEND };
  * 9 bits, y above it), and R is its weight in 1/65536. */
 enum { MM_KIND, MM_KEY, MM_COLOUR, MM_X0, MM_Y0, MM_X1, MM_Y1, MM_CX, MM_CY, MM_R, MM_N };
 /* The display's segment, the map's origin and zoom, the player's marker (colour 0 when there is none; place and
- * heading in 1/256 of a unit), the number of marks, the marks. */
-enum { MW_SEG, MW_OX, MW_OY, MW_ZOOM, MW_COLOUR, MW_X, MW_Y, MW_HDG, MW_COUNT, MW_HEAD };
+ * heading in 1/256 of a unit), the number of marks, how far all of it stands from its place in 1/65536 of a screen cell
+ * (R170: a copy that shows the map on its way to a new centre; else 0), the marks. */
+enum { MW_SEG, MW_OX, MW_OY, MW_ZOOM, MW_COLOUR, MW_X, MW_Y, MW_HDG, MW_COUNT, MW_PX, MW_PY, MW_HEAD };
 enum { MAP_MARKS_RECORD = 'w', MAP_ARCS_RECORD = 'u' };
 enum { MAP_LEFT = 74, MAP_TOP = 110, MAP_RIGHT = 151, MAP_BOTTOM = 170 };
 #define MAP_MARKS_MAX 96

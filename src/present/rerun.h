@@ -22,6 +22,7 @@ typedef struct {
     void     *fix_pending;   /* the fixes' host state at the same moment */
     int       valid;
     int       held;          /* drawfeed closed this presented frame during a blocking wait */
+    struct { double dx, dy; uint16_t at; int steps; } slide;     /* the moving map on its way to a new centre (R170, rerun.c map_slide_take): what is left of it at step `at`, in map units; 0 steps: none */
 } rerun_snap;
 
 typedef struct {
@@ -49,6 +50,8 @@ typedef struct {
     int         nrec, crec;
     int         presented;    /* the copy reached graphics entry 44 */
     int         first;        /* the first record after the copy's first frame phase (VGAME 1450), or -1 */
+    int         slide;        /* the copy shows the moving map on its way to a new centre: its marks stand slide_px, slide_py further, in 1/65536 of an old pixel */
+    int32_t     slide_px, slide_py;
     uint64_t    insn;         /* instructions the copy ran */
     uint64_t    checks, changed, blocked; /* cumulative isolation diagnostics */
 } rerun_list;
@@ -180,6 +183,7 @@ int rerun_far_darken(void);   /* while the copy's far scenery has the game place
  * Returns its B5DC caller, or zero for unrelated/fixed HUD geometry.
  * raw receives the unclipped endpoints, clipret the clipping call's return. */
 unsigned rerun_hud_line_source(const machine_t *m, int raw[4], unsigned *clipret);
+void rerun_mfd_puff(const machine_t *m, double offset[3]);  /* R170: a puff of smoke is being placed for the right display: its own part of a unit is added */
 int rerun_hud_markers_precise(void);
 void rerun_hud_marker_view(const machine_t *m); /* read-only 1450 watch, after scene-camera setup */
 void rerun_hud_marker_project(const machine_t *m); /* read-only live B5DC watch */
@@ -187,7 +191,8 @@ void rerun_hud_marker_project(const machine_t *m); /* read-only live B5DC watch 
  * 7 source, 8/9 projected centre in 16.16, 10/11 original integer centre,
  * 12..15 original unclipped endpoints, 16 compact bit 0 / in-front bit 1 /
  * caller-specific target index plus one above bit 1 (zero when unknown).
- * 17..19 hold the guest projection point in scene units.
+ * 17..19 hold the guest projection point in scene units, 20..23 what a mark that
+ * grows adds to its four endpoint words between two steps, in 16.16 (R170).
  * Live and speculative projection contexts remain separate across slices. */
 int rerun_hud_marker_record(const machine_t *m, const int32_t line[7], int32_t out[INTERP_MARKER_WORDS]);
 

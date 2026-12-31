@@ -18,6 +18,9 @@ REVIEWED = {
     ("D136", "st4_pop_ds_retf"),                # POP DS and RETF at 006A; the keyboard handler starts after it
     ("D148", "end_transition_record"),          # its own code ends at 254E
     ("D119", "vgame_key_bay_doors_and_tail"),   # runs for the bay-door key only; its Home and End arms are never taken
+    ("D209", "vgame_key_toggle_height_hold"), ("D210", "vgame_key_toggle_height_hold"),   # the tail D172 to D3F8 is not in this arm
+    ("D209", "vgame_key_arm_select"), ("D210", "vgame_key_arm_select"),                   # nor in this one
+    ("D208", "vgame_ai_engage_target"),         # its own code ends at 5851
     ("Q19", "st4_start_map_marks"),             # returns at 1AB5; the 42 there is a limit for the longest way
     ("D154", "asound_117_command_085f_data_by_bx_bits_2_3"),   # five instructions, to 086C
     ("D177", "vgame_open_file_handle"), ("D177R", "vgame_open_file_handle"),   # 0020h there is an open mode, no address

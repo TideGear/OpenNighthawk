@@ -91,12 +91,39 @@ static void static_hold_and_flush(void)
     drawfeed_free(&feed);
 }
 
+/* R172: the game draws its moving map again before the view's composition: the frame that is open by then still gets its snapshot. */
+static void map_first(void)
+{
+    static uint8_t mem[0x110000];
+    static drawfeed feed;
+    const int32_t d44[5] = { 44, 64000, 0xA000, 0xA000, 0 };
+    for (int map = 0; map < 2; map++) {
+        memset(&m, 0, sizeof m);
+        m.mem = mem;
+        drawfeed_init(&feed, mem);
+        drawfeed_set_rerun(&feed);
+        feed.obs.frame_phase(feed.obs.user, 1000000);
+        feed.obs.prim(feed.obs.user, 1001000, 'D', d44, 5);
+        feed.obs.frame_phase(feed.obs.user, 2000000);        /* the map's scene, before the composition */
+        CHECK(feed.count == 1 && !feed.presented);
+        feed.frame[feed.open].map_only = map;                /* (what the machine's state says in the game) */
+        m.cpu.icount = 2100000;
+        feed.obs.compose(feed.obs.user, &m);
+        CHECK(feed.frame[feed.open].have_compose == map && !feed.have_next_snap);
+        feed.obs.frame_phase(feed.obs.user, 2200000);        /* the view's scene: the same frame */
+        CHECK(feed.count == 1 && feed.frame[feed.open].phases == 2 && feed.frame[feed.open].have_compose == map && !feed.frame[feed.open].map_only);
+        CHECK(!map || feed.frame[feed.open].snap.m.cpu.icount == 2100000);
+        drawfeed_free(&feed);
+    }
+}
+
 int main(void)
 {
     startup(1);
     startup(0);  /* copy unavailable: draw-list fallback uses the same clock */
     static_hold_and_flush();
+    map_first();
     if (failures) return 1;
-    puts("playback clock: startup, copy fallback, and static stall hold OK");
+    puts("playback clock: startup, copy fallback, static stall hold, and a map drawn before the view OK");
     return 0;
 }

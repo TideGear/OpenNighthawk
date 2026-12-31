@@ -38,6 +38,8 @@ typedef struct {
      * phase, so at the end of the frame before) */
     rerun_snap snap;
     int      have_compose;
+    int      map_only;            /* R172: so far it holds nothing but the game drawing its moving map again (Remastered): the view's composition is still to come */
+    int      map_first;           /* R172: ... and came: the view's scene is its second phase */
 } drawfeed_frame;
 
 typedef struct {
@@ -103,6 +105,7 @@ typedef struct {
     uint8_t       *picture_tag;   /* that picture's origin plane (diagtag.h), or NULL */
     sky_bands      sky;           /* and its sky and ground stripes */
     uint64_t       seq, end;
+    int            map_first;     /* R172: the game drew its moving map again in this step, before the view */
     int            ok;            /* exact, and no page dump inside */
     interp_pairing *pair;         /* this step paired with the one before it, or NULL */
     rerun_snap     snap;          /* rerun: the machine at the view composition that draws the step */
@@ -150,7 +153,7 @@ typedef struct {
     size_t *held_at; int *held_ord, nheld, cheld;   /* R54: the run of light records not yet fed to the snapshot list (positions in the frame's records) */
     uint64_t pending_seq;
     size_t pending_at;
-    int pending_active;
+    int pending_active, pending_phases;
     int      shown;               /* picture holds a replayed frame */
     const uint8_t *picture;       /* the newest published step's picture */
     uint8_t  blank[64000];        /* what picture holds before any step is published */

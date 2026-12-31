@@ -68,7 +68,7 @@ typedef struct {
     uint32_t eye[2];
     int height, compact, valid;
 } interp_marker_view;
-enum { INTERP_MARKER_WORLD = 17, INTERP_MARKER_WORDS = 20 };
+enum { INTERP_MARKER_WORLD = 17, INTERP_MARKER_GROWTH = 20, INTERP_MARKER_WORDS = 24 };
 void interp_project_markers(interp_list *list, const interp_marker_view *view);
 int interp_inbetween(const interp_frame *a, const interp_frame *b, const interp_pairing *p, double t,
                      interp_list *out, int *skel_b, uint64_t *stats);

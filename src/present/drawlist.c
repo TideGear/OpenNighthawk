@@ -1112,8 +1112,10 @@ void drawlist_record_plain(drawlist *d, char kind, const int32_t *v, int n)
             if (marker && !suppress && (v[16] & 2)) {
                 const int compact = v[16] & 1, scale = p->n;
                 const double dx = v[8] / 65536.0 - v[10], dy = v[9] / 65536.0 - v[11];
-                drawlist_stroke(p, (v[12] + dx) * scale, (v[13] + dy) * scale,
-                                (v[14] + dx) * scale, (v[15] + dy) * scale,
+                double more[4] = { 0, 0, 0, 0 };              /* a mark that grows, between two steps (R170) */
+                if (n >= 24) for (int k = 0; k < 4; k++) more[k] = v[20 + k] / 65536.0;
+                drawlist_stroke(p, (v[12] + more[0] + dx) * scale, (v[13] + more[1] + dy) * scale,
+                                (v[14] + more[2] + dx) * scale, (v[15] + more[3] + dy) * scale,
                                 d->line_width ? d->line_width : scale, d->colour,
                                 (compact ? 99 : 48) * scale, (compact ? 30 : 15) * scale,
                                 (compact ? 221 : 272) * scale, 91 * scale);

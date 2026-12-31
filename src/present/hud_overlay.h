@@ -20,7 +20,7 @@ int hud_overlay_hook(drawlist *d, char kind, const int32_t *v, int n);
  * Word 9: the line's second end, or the text, belongs to the box just drawn round the game's point (words 10, 11): it takes the place that box was given. */
 #define GLIDE_RECORD 'g'
 #define GLIDE_WORDS 12
-enum { GLIDE_NONE, GLIDE_LINE, GLIDE_PICTURE, GLIDE_TEXT, GLIDE_BOX };
+enum { GLIDE_NONE, GLIDE_LINE, GLIDE_PICTURE, GLIDE_TEXT, GLIDE_BOX, GLIDE_SPRITE, GLIDE_MAP };      /* GLIDE_SPRITE: the scaled picture's ('W') left, top, width and height */
 
 /* The origin tags the state-driven HUD gives the diagnostic plane (diagtag.h's own enum is left alone). */
 enum { DT_HUD_STATE_LINE = 240, DT_HUD_STATE_TEXT = 241 };

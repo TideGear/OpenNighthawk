@@ -176,7 +176,7 @@ const char *manual_note(const manual_state *s)
         {  58, "The Overseas Long Tour ribbon is awarded at 10 missions, not 15. Combat Readiness is a ribbon awarded for completing a training mission." },
         {  63, "Speed never tears off the flaps or landing gear; extending them only reduces airspeed." },
         {  68, "ILS bars appear within 40 km, and at 500-1,000 feet the glide slope is met 5-9 km out. Step 4 is skipped in the numbering, and four VVI ticks are about 7,700 ft/min -- follow the approach arrow instead." },
-        {  70, "The gunsight looks back about 1 second (not 6), and cannon shells reach about 3.5 km at 15 fps. Missiles do not fall 300-400 feet: they leave about 15 feet below you and fly at once." },
+        {  70, "The gunsight looks back about 1 second (not 6), and cannon shells fly for 4 seconds, about 7 km. Missiles do not fall 300-400 feet: they leave about 15 feet below you and fly at once." },
         {  71, "Weapon release is refused above 67.5 degrees of bank, but after release the game does not limit your pitch or roll while a laser bomb falls." },
         {  72, "ISC BB-1 is a misprint for ISCB-1, as on PDF 36. The danger zone around your own bomb depends on the enemy's skill: none on Green, about 3,000 feet on Elite. Only the ranging bar flashes when you are too low, and you need not keep the underside towards the target." },
         {  73, "The danger zone around your own bomb depends on the enemy's skill: none on Green, about 3,000 feet on Elite." },

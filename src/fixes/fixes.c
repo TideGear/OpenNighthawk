@@ -1383,9 +1383,10 @@ static int fix_d172_next_base(machine_t *m)
 /* D117. An enemy round goes into slot (frame >> 2) & 3 on the first of four
  * frames (0x5B4E), but 0x5876 empties that slot on all four, so it lives for
  * one frame. Empty it on the first only, before a new round goes in. */
+static int fixes_enemy_round_due(cpu_t *c);      /* below, with D211: fired by time, the first picture is another one */
 static int fix_d117_keep_round(machine_t *m)
 {
-    return ds_read16(&m->cpu, 0x3D8E) & 3 ? go_on_at(&m->cpu, 0x588C) : 0;
+    return fixes_enemy_round_due(&m->cpu) ? 0 : go_on_at(&m->cpu, 0x588C);
 }
 
 /* D117, the other half. The rounds now live long enough to come down, and the
@@ -1584,6 +1585,379 @@ static int fix_d204_dish(machine_t *m)           /* 0xD888 */
     }
     return go_on_at(c, 0xD8A2);
 }
+
+/* D205. Near straight up or down 0x2CB9 reads the heading and the bank from
+ * numbers close to 0 and picks the quarter by signs that say little there, and
+ * above 80 degrees the matrix is made anew from the angles at every step
+ * ([2DFB]), so what is wrong stays. The jet turned by 10 to 30 degrees in one
+ * step, at the worst by half a turn. Here, at 0x2E34 (after D200's place),
+ * above 80 degrees only: the heading from its own two numbers, the pitch from
+ * three instead of one, and the bank from the whole matrix under that heading,
+ * so the angles make the same matrix again however near the vertical it is.
+ * With both of the heading's numbers 0 the bank is 0 and the heading carries
+ * the whole turn, as the game itself has it there.
+ *
+ * With the attitude right, another rule stood in the way. 0x259D lets the
+ * pilot pull only what 8 G leaves over after the G of a level turn at this
+ * bank (table 0x2D14), whatever the pitch: nothing at all from 84 to 96
+ * degrees. Straight up or down the bank says only which way the wings point,
+ * so a loop that went by the vertical at such a bank stopped there: the jet
+ * hung on its nose with the stick held back until it hit the ground (the wrong
+ * angles used to shake it loose after a step or two). A level turn's G holds
+ * the weight, and less of it lies across the jet the steeper it flies, so at
+ * 0x25BB, above 80 degrees, its share goes down with the cosine of the pitch,
+ * from all of it at 80 degrees to none straight up or down. */
+static uint16_t direction(int64_t s, int64_t k)  /* the angle with s as its sine and k as its cosine, in whole numbers (CORDIC); 10000h is a full turn */
+{
+    static const int32_t ARC[] = { 536870912, 316933406, 167458907, 85004756, 42667331, 21354465, 10679838, 5340245, 2670163, 1335087,
+                                   667544, 333772, 166886, 83443, 41722, 20861, 10430, 5215 };      /* arc tangent of 2^-i; 2^32 is a full turn */
+    uint32_t angle = 0;
+    s *= 1 << 20; k *= 1 << 20;
+    if (k < 0) { s = -s; k = -k; angle = 0x80000000u; }
+    for (int i = 0; i < 18; i++) {
+        const int64_t part = (int64_t)1 << i, sx = s / part, kx = k / part;
+        if (s >= 0) { k += sx; s -= kx; angle += (uint32_t)ARC[i]; } else { k -= sx; s += kx; angle -= (uint32_t)ARC[i]; }
+    }
+    return (uint16_t)((angle + 0x8000u) >> 16);
+}
+static int64_t level_part(cpu_t *c, int64_t r[9])        /* the jet's matrix [2D94], and sixteen times the cosine of its pitch: the length of the heading's two numbers */
+{
+    int64_t level = 0;
+    for (int i = 0; i < 9; i++) r[i] = (int16_t)ds_read16(c, (uint16_t)(0x2D94 + 2 * i));
+    for (int64_t b = 1 << 20; b; b >>= 1) if ((level + b) * (level + b) <= 256 * (r[2] * r[2] + r[8] * r[8])) level += b;
+    return level;
+}
+static int fix_d205_pull(machine_t *m)           /* 0x25BB: AX is the level turn's G, sixteen to one */
+{
+    cpu_t *c = &m->cpu;
+    int64_t r[9];
+    if (abs((int16_t)ds_read16(c, 0x2DF0)) <= 0x38E3) return 0;
+    const int64_t level = level_part(c, r), most = 16 * 5690;                    /* the cosine of 80 degrees */
+    if (level < most) c->r[R_AX] = (uint16_t)(c->r[R_AX] * level / most);
+    return 0;
+}
+static int fix_d205_vertical(machine_t *m)       /* 0x2E34 */
+{
+    cpu_t *c = &m->cpu;
+    int64_t r[9];
+    if (abs((int16_t)ds_read16(c, 0x2DF0)) <= 0x38E3) return 0;
+    const int64_t level = level_part(c, r);
+    ds_write16(c, 0x2DF0, direction(-16 * r[5], level));
+    if (!level) { ds_write16(c, 0x2DEE, direction(-r[6], r[0])); ds_write16(c, 0x2DF2, 0); return 0; }
+    ds_write16(c, 0x2DEE, direction(r[2], r[8]));
+    ds_write16(c, 0x2DF2, direction(r[2] * r[7] - r[8] * r[1], r[8] * r[0] - r[2] * r[6]));
+    return 0;
+}
+
+/* D206, D208, D209. What moves or changes by a fixed step for every picture,
+ * tied to time at the speed it has at eight pictures a second, a 486DX-33's, as
+ * for D204 (owner, 30 December 2026: "I don't want anything playing too fast or
+ * too slow"). The clock below counts eighths of a second from the picture
+ * counter [3D8E] and the game's own rate [368E]; it repeats after 16 seconds,
+ * a whole number of the eights and twos the smoke counts in. At eight pictures
+ * a second every fix here leaves the original's code alone. */
+static uint32_t effect_clock(cpu_t *c, uint32_t pictures)
+{
+    const uint32_t rate = ds_read16(c, 0x368E);
+    return 8u * (ds_read16(c, 0x3D8E) % (16u * rate) + pictures) / rate;
+}
+static int effects_as_they_are(cpu_t *c) { const uint16_t rate = ds_read16(c, 0x368E); return rate == 0 || rate == 8; }
+static uint16_t effect_steps(cpu_t *c) { return (uint16_t)(effect_clock(c, 1) - effect_clock(c, 0)); }
+
+/* D206. 0x4958 lets the wreck of a shot-down aircraft rise and fall: the speed
+ * [B782] goes down by 12 to -16, then the height [C62E] moves by it. */
+static int fix_d206_fall(machine_t *m)           /* 0x4958 */
+{
+    cpu_t *c = &m->cpu;
+    if (effects_as_they_are(c) || (int16_t)ds_read16(c, 0xC62E) <= 0) return 0;
+    const int rate = ds_read16(c, 0x368E);
+    int height = (int16_t)ds_read16(c, 0xC62E), speed = (int16_t)ds_read16(c, 0xB782);
+    for (int at = 8 * (ds_read16(c, 0x3D8E) % rate), left = 8; left;) {         /* in parts of an eighth of a second: rate of them make one */
+        const int in = at % rate, part = left < rate - in ? left : rate - in;
+        if (!in && speed > -16) speed -= 12;
+        height += speed * (in + part) / rate - speed * in / rate;
+        at += part; left -= part;
+    }
+    ds_write16(c, 0xB782, (uint16_t)speed);
+    ds_write16(c, 0xC62E, (uint16_t)height);
+    return go_on_at(c, 0x4972);
+}
+
+/* D208. Sixteen puffs of smoke at 3A08 (east, north, height, age). 0x48B8, over
+ * a burning target: every puff rises by 4 and drifts, and every eighth step a
+ * new one starts and the others grow older. In 0x5852 a burning aircraft leaves
+ * one every second step (0x5EBB), and without a burning target one goes out
+ * every second step (0x5858). [3A88] is the last puff's number; nothing else
+ * reads it, so it says here which one is next, whatever the rate does. */
+#define PUFF(i, field) ((uint16_t)(0x3A08 + 8 * ((i) & 15) + (field)))
+static void new_puff(cpu_t *c, uint16_t slot, uint16_t east, uint16_t north, uint16_t height)
+{
+    ds_write16(c, PUFF(slot, 0), east); ds_write16(c, PUFF(slot, 2), north); ds_write16(c, PUFF(slot, 4), height); ds_write16(c, PUFF(slot, 6), 0);
+    for (uint16_t i = 0; i < 16; i++)
+        if (i != (slot & 15) && ds_read16(c, PUFF(i, 0))) ds_write16(c, PUFF(i, 6), (uint16_t)(ds_read16(c, PUFF(i, 6)) + 1));
+}
+static int fix_d208_column(machine_t *m)         /* 0x48B8 */
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t target = ds_read16(c, 0x3D96);
+    if (effects_as_they_are(c) || target == 0xFFFF) return 0;
+    const uint32_t rate = ds_read16(c, 0x368E), n = ds_read16(c, 0x3D8E) % (16u * rate);
+    const uint16_t up = (uint16_t)(32 * (n + 1) / rate - 32 * n / rate);         /* 32 a second, a little in every picture */
+    for (uint16_t i = 0; i < 16; i++) ds_write16(c, PUFF(i, 4), (uint16_t)(ds_read16(c, PUFF(i, 4)) + up));
+    for (uint32_t t = effect_clock(c, 0), end = effect_clock(c, 1); t < end; t++) {
+        for (uint16_t i = 0; i < 16; i++) {
+            const uint16_t height = ds_read16(c, PUFF(i, 4));
+            ds_write16(c, PUFF(i, 2), (uint16_t)(ds_read16(c, PUFF(i, 2)) + (height >> 9 | (height & 0x8000 ? 0xFF80 : 0))));
+        }
+        if (t & 7) continue;
+        const uint16_t slot = (uint16_t)((ds_read16(c, 0x3A88) + 1) & 15), at = (uint16_t)(0xB2D0 + 16 * target);
+        new_puff(c, slot, ds_read16(c, at), ds_read16(c, (uint16_t)(at + 2)),
+                 (uint16_t)(0x40 + 32 * (n + 1) / rate - 4 * (t + 1)));      /* where it is at the end of this picture */
+        ds_write16(c, 0x3A88, slot);
+    }
+    return go_on_at(c, 0x4957);
+}
+static uint16_t even_steps(cpu_t *c) { return (uint16_t)((effect_clock(c, 1) + 1) / 2 - (effect_clock(c, 0) + 1) / 2); }
+static int fix_d208_out(machine_t *m)            /* 0x5858 */
+{
+    cpu_t *c = &m->cpu;
+    if (effects_as_they_are(c)) return 0;
+    if (ds_read16(c, 0x3D96) == 0xFFFF) for (uint16_t n = even_steps(c); n; n--) {
+        const uint16_t slot = (uint16_t)((ds_read16(c, 0x3A88) + 1) & 15);
+        ds_write16(c, PUFF(slot, 0), 0); ds_write16(c, 0x3A88, slot);
+    }
+    return go_on_at(c, 0x5876);
+}
+static int fix_d208_trail(machine_t *m)          /* 0x5EBB: BX is the aircraft's place in its table */
+{
+    cpu_t *c = &m->cpu;
+    if (effects_as_they_are(c)) return 0;
+    const uint16_t n = even_steps(c), plane = c->r[R_BX];
+    if (ds_read16(c, 0x3D96) != 0xFFFF) ds_write16(c, 0x3A88, (uint16_t)((ds_read16(c, 0x3A88) + n) & 15));      /* 0x5858 has done it otherwise */
+    for (uint16_t k = n; k; k--)
+        new_puff(c, (uint16_t)(ds_read16(c, 0x3A88) - k + 1), ds_read16(c, (uint16_t)(plane - 0x3E94)), ds_read16(c, (uint16_t)(plane - 0x3E92)), ds_read16(c, (uint16_t)(plane - 0x3E90)));
+    return go_on_at(c, 0x5F20);
+}
+static int fix_d208_blast(machine_t *m)          /* 0xA2E3: AX is 1 towards 0 for an explosion's clock [9D3C], which runs for 16 steps */
+{
+    cpu_t *c = &m->cpu;
+    if (effects_as_they_are(c)) return 0;
+    const int left = abs((int16_t)ds_read16(c, 0x9D3C)), n = effect_steps(c);
+    c->r[R_AX] = (uint16_t)((int16_t)c->r[R_AX] * (n < left ? n : left));
+    return 0;
+}
+static int fix_d208_flame(machine_t *m)          /* 0xC4D0, 0xC5A4: the picture of a flame in the right display's camera */
+{
+    cpu_t *c = &m->cpu;
+    if (effects_as_they_are(c)) return 0;
+    const uint16_t at = (uint16_t)(c->r[R_BX] + 0x3A8E);
+    ds_write16(c, at, (uint16_t)(ds_read16(c, at) + effect_steps(c)));
+    return go_on_at(c, (uint16_t)(c->ip + 4));
+}
+static int fix_d208_pulse(machine_t *m)          /* 0xB2C2, 0xB380: the size of the seeker's cross (six) and bracket (seven) */
+{
+    cpu_t *c = &m->cpu;
+    if (effects_as_they_are(c)) return 0;
+    const int cross = c->ip == 0xB2C2;
+    ds_write16(c, 0x430E, (uint16_t)((ds_read16(c, 0x430E) + effect_steps(c)) % (cross ? 6 : 7)));
+    return go_on_at(c, cross ? 0xB2D3 : 0xB391);
+}
+
+/* D209. What blinks looks at the lowest bit of the picture counter, so it goes
+ * on and off with every picture: 15 times a second here, 8 on a 486DX-33. Above
+ * eight pictures a second it now changes eight times a second; below, once a
+ * picture is all there is. Fourteen places: the stall warning, the marks of the
+ * head-up display, the camera's messages, contacts on the displays and the
+ * lamps of the gear and the bay doors. (Six more places are below.)
+ * The mark on the map where a radar has detected you looks at the lowest bit
+ * of the second's countdown [3D98] instead: the same rule with that number. */
+int fixes_blink(uint16_t pictures, uint16_t rate)
+{
+    return rate <= 8 || !fixes_is_on("D209") ? pictures & 1 : (int)(8u * (pictures % (16u * rate)) / rate & 1);
+}
+static int fix_d209_test(machine_t *m)           /* test byte [3D8E], 1 */
+{
+    cpu_t *c = &m->cpu;
+    if (ds_read16(c, 0x368E) <= 8) return 0;
+    alu_logic(c, (uint32_t)fixes_blink(ds_read16(c, 0x3D8E), ds_read16(c, 0x368E)), 0);
+    return go_on_at(c, (uint16_t)(c->ip + 5));
+}
+static int fix_d209_load(machine_t *m)           /* mov al, [3D8E] or [3D98], with "and ax, 1" next */
+{
+    cpu_t *c = &m->cpu;
+    if (ds_read16(c, 0x368E) <= 8) return 0;
+    const uint16_t counter = c->ip == 0x51F2 || c->ip == 0x523D ? 0x3D98 : 0x3D8E;
+    c->r[R_AX] = (uint16_t)((c->r[R_AX] & 0xFF00) | fixes_blink(ds_read16(c, counter), ds_read16(c, 0x368E)));
+    return go_on_at(c, (uint16_t)(c->ip + 3));
+}
+
+/* D210. What counts pictures to take its time, by the clock above: the stages of
+ * the bay doors (0 to 2) and the landing gear (0 to 3), one each picture; the
+ * seat that carries the pilot out; and four short waits that count down once a
+ * picture: the camera's shutter [4222], the change of target [B2BA], the next
+ * release of a weapon [43EC] and a key's repeat [2E0E]. */
+static int fix_d210_stage(machine_t *m)          /* 0xD356, 0xD374: bay doors [9908]; 0xD3B1, 0xD3C5: gear [C09E] */
+{
+    cpu_t *c = &m->cpu;
+    if (effects_as_they_are(c)) return 0;
+    const int gear = c->ip >= 0xD3B1, more = c->ip == 0xD356 || c->ip == 0xD3B1, last = gear ? 3 : 2, steps = effect_steps(c);
+    const uint16_t at = gear ? 0xC09E : 0x9908;
+    const int from = (int16_t)ds_read16(c, at), to = more ? (from + steps > last ? last : from + steps) : (from < steps ? 0 : from - steps);
+    if (steps) { m->fix_stage[gear].from = (int16_t)from; m->fix_stage[gear].at = ds_read16(c, 0x3D8E); m->fix_stage[gear].set = 1; }
+    ds_write16(c, at, (uint16_t)to);
+    return go_on_at(c, (uint16_t)(c->ip + 4));
+}
+static int seat_steps(cpu_t *c)                  /* eighths of a second that begin in this picture */
+{
+    const int rate = ds_read16(c, 0x368E), at = 8 * (ds_read16(c, 0x3D8E) % rate);
+    return (at + 8 + rate - 1) / rate - (at + rate - 1) / rate;
+}
+static int fix_d210_seat(machine_t *m)           /* 0x23DC: [C09A] counts, and the seat's height [DEF6] gets 32 less the count, between -12 and 16 */
+{
+    cpu_t *c = &m->cpu;
+    if (effects_as_they_are(c)) return 0;
+    const int rate = ds_read16(c, 0x368E);
+    int count = (int16_t)ds_read16(c, 0xC09A), rise = 0;
+    for (int at = 8 * (ds_read16(c, 0x3D8E) % rate), left = 8; left;) {
+        const int in = at % rate, part = left < rate - in ? left : rate - in;
+        if (!in) count++;
+        const int speed = 32 - count > 16 ? 16 : 32 - count < -12 ? -12 : 32 - count;
+        rise += speed * (in + part) / rate - speed * in / rate;
+        at += part; left -= part;
+    }
+    ds_write16(c, 0xC09A, (uint16_t)count);
+    c->r[R_AX] = (uint16_t)rise;
+    return go_on_at(c, 0x2400);
+}
+static int fix_d210_wreck(machine_t *m)          /* 0x2463: the empty jet blows up once, in one of the four pictures of counts 16 to 19 */
+{
+    cpu_t *c = &m->cpu;
+    if (effects_as_they_are(c)) return 0;
+    const int count = (int16_t)ds_read16(c, 0xC09A);
+    return go_on_at(c, count >= 17 && count - seat_steps(c) < 17 ? 0x246C : 0x24BD);
+}
+static int fix_d210_wait(machine_t *m)           /* 0xA5F3, 0x98A1, 0xD186, 0x1FA2: dec word [n], when it is more than 0 */
+{
+    cpu_t *c = &m->cpu;
+    if (effects_as_they_are(c)) return 0;
+    const uint16_t at = seg_read16(c, c->seg[S_CS], (uint16_t)(c->ip + 2));
+    const int left = (int16_t)ds_read16(c, at), steps = effect_steps(c);
+    const int to = at == 0x4222 && left == 4 && steps ? 3 : left < steps ? 0 : left - steps;       /* the picture is judged at 3: never go past it */
+    ds_write16(c, at, (uint16_t)to);
+    return go_on_at(c, (uint16_t)(c->ip + 4));
+}
+static int fix_d210_judge(machine_t *m)          /* 0xA7B2: at 3 the picture just taken is judged; once, however long the shutter stays there */
+{
+    cpu_t *c = &m->cpu;
+    if (effects_as_they_are(c) || ds_read16(c, 0x4222) != 3 || effect_steps(c)) return 0;
+    return go_on_at(c, 0xAAAA);
+}
+
+/* D211. Your cannon fires a round in every second picture and an enemy's one in
+ * every fourth: 7.5 and 3.75 a second at fifteen pictures, 4 and 2 on a
+ * 486DX-33. The places for your rounds stop at 16 ([B198] = twice the pictures a
+ * second, at most 16), so above eight pictures a second the oldest round was
+ * also overwritten before its four seconds were over: at fifteen after 2.1, half
+ * the cannon's reach. A round costs 40 / pictures a second, cut to a whole number:
+ * 5 at eight (20 a second), 2 at fifteen (15 a second); here always 5. */
+static int due(cpu_t *c, uint32_t every) { return (effect_clock(c, 1) + every - 1) / every != (effect_clock(c, 0) + every - 1) / every; }
+static int faster(cpu_t *c) { return ds_read16(c, 0x368E) > 8; }
+static int fix_d211_round(machine_t *m) { return faster(&m->cpu) ? go_on_at(&m->cpu, due(&m->cpu, 2) ? 0x47C8 : 0x48B5) : 0; }        /* 0x47BE */
+static int fix_d211_place(machine_t *m)          /* 0x47D6: the picture counter's half, which picks the round's place */
+{
+    cpu_t *c = &m->cpu;
+    if (!faster(c)) return 0;
+    c->r[R_AX] = (uint16_t)((effect_clock(c, 0) + 1) / 2);
+    return go_on_at(c, 0x47DB);
+}
+static int fix_d211_used(machine_t *m)           /* 0x4806: -40 over the pictures a second */
+{
+    if (!faster(&m->cpu)) return 0;
+    m->cpu.r[R_AX] = (uint16_t)-5;
+    return go_on_at(&m->cpu, 0x480E);
+}
+static int fix_d211_near(machine_t *m)           /* 0x9F5E: how close a round must pass to an aircraft, 17Ah / sqrt(4 (S + 2)); that made up for the number of rounds, which is now the one of S = 8 */
+{
+    if (!faster(&m->cpu)) return 0;
+    m->cpu.r[R_AX] = 8;
+    return go_on_at(&m->cpu, 0x9F61);
+}
+static uint16_t enemy_place(cpu_t *c) { return (uint16_t)((effect_clock(c, 1) + 127) % 128 / 4 & 3); }
+static int fix_d211_enemy(machine_t *m) { return faster(&m->cpu) ? go_on_at(&m->cpu, due(&m->cpu, 4) ? 0x5B55 : 0x5B80) : 0; }        /* 0x5B4E */
+static int fix_d211_enemy_place(machine_t *m)    /* 0x5B83, and 0x5879 where the place is emptied first */
+{
+    cpu_t *c = &m->cpu;
+    if (!faster(c)) return 0;
+    c->r[R_AX] = enemy_place(c);
+    return go_on_at(c, c->ip == 0x5B83 ? 0x5B8C : 0x587F);
+}
+static int fixes_enemy_round_due(cpu_t *c) { return faster(c) && fixes_is_on("D211") ? due(c, 4) : !(ds_read16(c, 0x3D8E) & 3); }
+
+/* D212. Every 128th picture an aircraft may take off from the nearest field
+ * (0x4023), 1,024 pictures long the same radars rest (0x50DA): 8.5 and 68
+ * seconds at fifteen pictures a second, 16 and 128 on a 486DX-33. An aircraft
+ * taking off raises its nose at 21 degrees a second instead of 11 (0x5DEA). */
+static int fix_d212_field(machine_t *m)          /* 0x4023 */
+{
+    cpu_t *c = &m->cpu;
+    if (effects_as_they_are(c)) return 0;
+    return go_on_at(c, ds_read16(c, 0x3D8E) % (16u * ds_read16(c, 0x368E)) ? 0x4096 : 0x402A);
+}
+static int fix_d212_which(machine_t *m)          /* 0x4038: every second time the other of two aircraft */
+{
+    cpu_t *c = &m->cpu;
+    if (effects_as_they_are(c)) return 0;
+    return go_on_at(c, ds_read16(c, 0x3D8E) / (16u * ds_read16(c, 0x368E)) & 1 ? 0x403F : 0x4045);
+}
+static int fix_d212_climb(machine_t *m)          /* 0x5DEA: an aircraft that has just left the ground raises its nose by 100h (1.4 degrees) in every picture */
+{
+    cpu_t *c = &m->cpu;
+    if (effects_as_they_are(c)) return 0;
+    const uint16_t nose = (uint16_t)(c->r[R_BX] - 0x3E84);
+    ds_write16(c, nose, (uint16_t)(ds_read16(c, nose) + 0x800 / ds_read16(c, 0x368E)));
+    return go_on_at(c, 0x5DEF);
+}
+static int fix_d212_radars(machine_t *m)         /* 0x50DA */
+{
+    cpu_t *c = &m->cpu;
+    if (effects_as_they_are(c)) return 0;
+    c->r[R_AX] = (uint16_t)(ds_read16(c, 0x3D8E) / (128u * ds_read16(c, 0x368E)));
+    return go_on_at(c, 0x50E0);
+}
+
+/* D213. Your own missile gains a unit of speed in every second picture until it
+ * has its full speed (0x6943). D1ACCEL does the same for the enemy's. */
+static int fix_d213_gain(machine_t *m)           /* 0x6943 */
+{
+    cpu_t *c = &m->cpu;
+    if (effects_as_they_are(c)) return 0;
+    return go_on_at(c, due(c, 2) ? 0x694A : 0x6955);
+}
+
+/* D214. Turbulence, the lowered gear and damage push the jet by chance, anew in
+ * every picture (0x2332). Above eight pictures a second a push now stays for an
+ * eighth of a second, so the shaking is as fast and as strong as at eight. */
+static int fix_d214_push(machine_t *m)           /* 0x2332 */
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t n = ds_read16(c, 0x3D8E), last = m->fix_push.at;
+    if (!faster(c)) return 0;
+    m->fix_push.at = n;
+    if (effect_steps(c) || (uint16_t)(n - last) != 1) return 0;
+    ds_write16(c, 0xDEB6, (uint16_t)(ds_read16(c, 0xDEB6) + m->fix_push.roll));
+    ds_write16(c, 0xE472, (uint16_t)(ds_read16(c, 0xE472) + m->fix_push.pull));
+    return go_on_at(c, 0x2355);
+}
+static int fix_d214_roll(machine_t *m) { m->fix_push.roll = m->cpu.r[R_AX]; return 0; }      /* 0x2340 */
+static int fix_d214_pull(machine_t *m) { m->fix_push.pull = m->cpu.r[R_AX]; return 0; }      /* 0x2351 */
+static int fix_d209_second(machine_t *m)         /* 0x6A67, 0x6A7D: test byte [3D8E], 2 */
+{
+    cpu_t *c = &m->cpu;
+    if (!faster(c)) return 0;
+    alu_logic(c, fixes_is_on("D209") ? effect_clock(c, 0) >> 1 & 1 : 0, 0);
+    return go_on_at(c, (uint16_t)(c->ip + 5));
+}
+static int fix_d209_beep(machine_t *m) { return faster(&m->cpu) ? go_on_at(&m->cpu, due(&m->cpu, 4) ? 0x6A94 : 0x6AAD) : 0; }         /* 0x6A8D: the missile warning, every fourth picture */
 
 /* D195. Damage bit 20h (fuel leak, 0x2530) drives cockpit lamp 0Fh (0x83E9),
  * whose descriptor at DS:3F8Ah (3F30h + 0Fh * 6) names panel element 9 (FIRE,
@@ -2875,6 +3249,65 @@ static const recomp_override OVERRIDES[] = {
     { "D203", "VGAME.EXE", VGAME_47304, 0x0000, 0x5D9E, fix_d203_bank, "the bank wanted keeps its sign" },
     { "D203", "VGAME.EXE", VGAME_47304, 0x0000, 0x5DC3, fix_d203_roll, "the change to a bank to the left keeps its sign" },
     { "D204", "VGAME.EXE", VGAME_47304, 0x0000, 0xD888, fix_d204_dish, "the radar dishes turn by time, not by picture" },
+    { "D205", "VGAME.EXE", VGAME_47304, 0x0000, 0x2E34, fix_d205_vertical, "near the vertical the angles make the same attitude again" },
+    { "D205", "VGAME.EXE", VGAME_47304, 0x0000, 0x25BB, fix_d205_pull, "near the vertical the bank does not hold the stick" },
+    { "D206", "VGAME.EXE", VGAME_47304, 0x0000, 0x4958, fix_d206_fall, "a shot-down aircraft falls by time, not by picture" },
+    { "D208", "VGAME.EXE", VGAME_47304, 0x0000, 0x48B8, fix_d208_column, "the smoke over a burning target, by time" },
+    { "D208", "VGAME.EXE", VGAME_47304, 0x0000, 0x5858, fix_d208_out, "old smoke goes out, by time" },
+    { "D208", "VGAME.EXE", VGAME_47304, 0x0000, 0x5EBB, fix_d208_trail, "the smoke behind a burning aircraft, by time" },
+    { "D208", "VGAME.EXE", VGAME_47304, 0x0000, 0xA2E3, fix_d208_blast, "an explosion, by time" },
+    { "D208", "VGAME.EXE", VGAME_47304, 0x0000, 0xC4D0, fix_d208_flame, "a flame in the target camera, by time" },
+    { "D208", "VGAME.EXE", VGAME_47304, 0x0000, 0xC5A4, fix_d208_flame, "a flame in the target camera, by time" },
+    { "D208", "VGAME.EXE", VGAME_47304, 0x0000, 0xB2C2, fix_d208_pulse, "the pulse of the seeker's cross, by time" },
+    { "D208", "VGAME.EXE", VGAME_47304, 0x0000, 0xB380, fix_d208_pulse, "the pulse of the seeker's bracket, by time" },
+    { "D209", "VGAME.EXE", VGAME_47304, 0x0000, 0x7AAC, fix_d209_load, "the stall warning blinks by time" },
+    { "D209", "VGAME.EXE", VGAME_47304, 0x0000, 0x7ABF, fix_d209_load, "the stall warning blinks by time" },
+    { "D209", "VGAME.EXE", VGAME_47304, 0x0000, 0x7AD2, fix_d209_load, "the stall warning blinks by time" },
+    { "D209", "VGAME.EXE", VGAME_47304, 0x0000, 0x7C87, fix_d209_load, "the tracking cross blinks by time" },
+    { "D209", "VGAME.EXE", VGAME_47304, 0x0000, 0x51F2, fix_d209_load, "the radar that has detected you blinks on the map by time" },
+    { "D209", "VGAME.EXE", VGAME_47304, 0x0000, 0x523D, fix_d209_load, "the aircraft that has detected you blinks on the map by time" },
+    { "D209", "VGAME.EXE", VGAME_47304, 0x0000, 0x7C21, fix_d209_test, "a mark on the head-up display blinks by time" },
+    { "D209", "VGAME.EXE", VGAME_47304, 0x0000, 0x7D40, fix_d209_test, "the sink marker blinks by time" },
+    { "D209", "VGAME.EXE", VGAME_47304, 0x0000, 0xA798, fix_d209_test, "the camera message blinks by time" },
+    { "D209", "VGAME.EXE", VGAME_47304, 0x0000, 0xA87E, fix_d209_test, "the camera message blinks by time" },
+    { "D209", "VGAME.EXE", VGAME_47304, 0x0000, 0xAA45, fix_d209_test, "a mark on a display blinks by time" },
+    { "D209", "VGAME.EXE", VGAME_47304, 0x0000, 0xACA8, fix_d209_test, "a mark on a display blinks by time" },
+    { "D209", "VGAME.EXE", VGAME_47304, 0x0000, 0xAF26, fix_d209_test, "a mark on a display blinks by time" },
+    { "D209", "VGAME.EXE", VGAME_47304, 0x0000, 0xB493, fix_d209_test, "the seeker blinks by time" },
+    { "D209", "VGAME.EXE", VGAME_47304, 0x0000, 0xD37F, fix_d209_test, "the bay door lamp blinks by time" },
+    { "D209", "VGAME.EXE", VGAME_47304, 0x0000, 0xD3D8, fix_d209_test, "the gear lamp blinks by time" },
+    { "D209", "VGAME.EXE", VGAME_47304, 0x0000, 0x6245, fix_d209_test, "an aircraft near you blinks on the display by time" },
+    { "D209", "VGAME.EXE", VGAME_47304, 0x0000, 0x706A, fix_d209_test, "a missile near you blinks on the display by time" },
+    { "D209", "VGAME.EXE", VGAME_47304, 0x0000, 0x686C, fix_d209_test, "the missile lamp blinks by time" },
+    { "D209", "VGAME.EXE", VGAME_47304, 0x0000, 0x6A67, fix_d209_second, "the infrared lamp blinks by time" },
+    { "D209", "VGAME.EXE", VGAME_47304, 0x0000, 0x6A7D, fix_d209_second, "the radar lamp blinks by time" },
+    { "D209", "VGAME.EXE", VGAME_47304, 0x0000, 0x6A8D, fix_d209_beep, "the missile warning sounds by time" },
+    { "D210", "VGAME.EXE", VGAME_47304, 0x0000, 0xD356, fix_d210_stage, "the bay doors open by time" },
+    { "D210", "VGAME.EXE", VGAME_47304, 0x0000, 0xD374, fix_d210_stage, "the bay doors close by time" },
+    { "D210", "VGAME.EXE", VGAME_47304, 0x0000, 0xD3B1, fix_d210_stage, "the gear comes down by time" },
+    { "D210", "VGAME.EXE", VGAME_47304, 0x0000, 0xD3C5, fix_d210_stage, "the gear goes up by time" },
+    { "D210", "VGAME.EXE", VGAME_47304, 0x0000, 0x23DC, fix_d210_seat, "the ejection seat rises and falls by time" },
+    { "D210", "VGAME.EXE", VGAME_47304, 0x0000, 0x2463, fix_d210_wreck, "the empty jet blows up once" },
+    { "D210", "VGAME.EXE", VGAME_47304, 0x0000, 0xA5F3, fix_d210_wait, "the camera's shutter, by time" },
+    { "D210", "VGAME.EXE", VGAME_47304, 0x0000, 0xA7B2, fix_d210_judge, "a picture is judged once" },
+    { "D210", "VGAME.EXE", VGAME_47304, 0x0000, 0x98A1, fix_d210_wait, "the wait after a change of target, by time" },
+    { "D210", "VGAME.EXE", VGAME_47304, 0x0000, 0xD186, fix_d210_wait, "the wait between two releases, by time" },
+    { "D210", "VGAME.EXE", VGAME_47304, 0x0000, 0x1FA2, fix_d210_wait, "a key's wait, by time" },
+    { "D211", "VGAME.EXE", VGAME_47304, 0x0000, 0x47BE, fix_d211_round, "your cannon fires four rounds a second" },
+    { "D211", "VGAME.EXE", VGAME_47304, 0x0000, 0x47D6, fix_d211_place, "sixteen places for four seconds of rounds" },
+    { "D211", "VGAME.EXE", VGAME_47304, 0x0000, 0x4806, fix_d211_used, "the ammunition of one round" },
+    { "D211", "VGAME.EXE", VGAME_47304, 0x0000, 0x9F5E, fix_d211_near, "how close a round must pass goes with four rounds a second" },
+    { "D211", "VGAME.EXE", VGAME_47304, 0x0000, 0x5B4E, fix_d211_enemy, "an enemy cannon fires two rounds a second" },
+    { "D211", "VGAME.EXE", VGAME_47304, 0x0000, 0x5B83, fix_d211_enemy_place, "the place of an enemy round" },
+    { "D211", "VGAME.EXE", VGAME_47304, 0x0000, 0x5879, fix_d211_enemy_place, "the place of an enemy round" },
+    { "D212", "VGAME.EXE", VGAME_47304, 0x0000, 0x4023, fix_d212_field, "a take-off from the nearest field, by time" },
+    { "D212", "VGAME.EXE", VGAME_47304, 0x0000, 0x4038, fix_d212_which, "which aircraft takes off, by time" },
+    { "D212", "VGAME.EXE", VGAME_47304, 0x0000, 0x50DA, fix_d212_radars, "which radars rest, by time" },
+    { "D212", "VGAME.EXE", VGAME_47304, 0x0000, 0x5DEA, fix_d212_climb, "an aircraft taking off raises its nose by time" },
+    { "D213", "VGAME.EXE", VGAME_47304, 0x0000, 0x6943, fix_d213_gain, "your missiles gain speed by time" },
+    { "D214", "VGAME.EXE", VGAME_47304, 0x0000, 0x2332, fix_d214_push, "a push of turbulence lasts an eighth of a second" },
+    { "D214", "VGAME.EXE", VGAME_47304, 0x0000, 0x2340, fix_d214_roll, "the push to the side" },
+    { "D214", "VGAME.EXE", VGAME_47304, 0x0000, 0x2351, fix_d214_pull, "the push up or down" },
     { "D196", "VGAME.EXE", VGAME_47304, 0x0000, 0x002D, fix_d196_vgame, "Fireye in flight, and the stored names AGM-84A and ISCB-1" },
     { "D196", "START.EXE", START_47304, 0x0000, 0x0013, fix_d196_start, "AGM-65D Maverick in the armoury" },
     { "D196", "END.EXE", END_47304, 0x0000, 0x0010, fix_d196_end, "AGM-65D Maverick in the debriefing" },
@@ -3055,6 +3488,15 @@ static const struct { const char *id, *what; } FIXES[] = {
     { "D202", "a MiG-29 searching for you no longer rolls over and over" },
     { "D203", "other aircraft turn left for a goal on their left, instead of the long way round to the right; enemy fighters find you sooner" },
     { "D204", "radar dishes turn at the same speed on any PC, 45 turns a minute" },
+    { "D205", "flying straight up or straight down no longer turns the jet to another direction" },
+    { "D206", "the wreck of an aircraft you shot down falls at the same speed on any PC" },
+    { "D208", "smoke, flames, explosions and the pulse of the lock marks run at the same speed on any PC" },
+    { "D209", "warning lamps, blinking marks and the missile warning keep the same speed on any PC" },
+    { "D210", "landing gear, bay doors, the ejection, the camera and the pause between two releases take as long on any PC" },
+    { "D211", "your cannon and the enemy's fire as many rounds a second on any PC, and your rounds reach as far" },
+    { "D212", "aircraft take off from nearby fields, and radars take turns resting, as often on any PC" },
+    { "D213", "your own missiles gain speed equally fast on any PC" },
+    { "D214", "turbulence and damage shake the jet equally fast on any PC" },
     { "D199", "with Macintosh graphics, a wreck in Central Europe has black walls as in the DOS game, not white ones" },
     { "D119", "Home and End no longer move the mission clock while the navigation display is up" },
     { "D120", "the autopilot follows the waypoints in every view and with the small HUD" },

@@ -26969,6 +26969,7 @@ leave_:                                                           /* 0C677 */
 static int vgame_camimage_aircraft_glint(machine_t *m)
 {
     cpu_t *c = &m->cpu;
+    if (fix_inside(c, 0xC4BB, 0xC5B2)) return 0;
     if (!room(c, 4)) return 0;
     x86_enter(c, 8, 0);
     cpu_push16(c, c->r[R_SI]);
@@ -31299,6 +31300,7 @@ static int vg4_seeker_lamp_start(machine_t *m, uint16_t frame, uint16_t ret_ip, 
 static int vgame_seeker_lamp_cross(machine_t *m)
 {
     cpu_t *c = &m->cpu;
+    if (fix_inside(c, 0xB27F, 0xB33A)) return 0;
     if (!room(c, 9)) return 0;
     int drawn;
     vg4_seeker_lamp_start(m, 8, 0xB29F, 24, &drawn);
@@ -31385,6 +31387,7 @@ static int vg4_clamp_call(machine_t *m, uint16_t ret_ip, unsigned next, uint16_t
 static int vgame_seeker_lamp_bracket(machine_t *m)
 {
     cpu_t *c = &m->cpu;
+    if (fix_inside(c, 0xB33B, 0xB434)) return 0;
     if (!room(c, 9)) return 0;
     int drawn;
     vg4_seeker_lamp_start(m, 0x0E, 0xB35B, 27, &drawn);
@@ -60966,6 +60969,7 @@ static int vgame_key_bay_doors_and_tail(machine_t *m)
 #define KREC() do { c->r[R_BX]=ds_get(c,0xE574);c->seg[S_ES]=ds_get(c,0xE576); \
     alu_logic(c,(uint32_t)mem_read8(c,phys(c->seg[S_ES],(uint16_t)(c->r[R_BX]+0x72)))&1,0); } while(0)
     if(!room(c,2))return 0;
+    if (fix_inside(c, 0xD173, 0xD2CB) || fix_inside(c, 0xD2DA, 0xD3F9)) return 0;
     KB(2,0xC9AE);KTEST(0x3664,0x10);if(x86_cond(c,5))goto bay_refused;
     KB(3,0xC9B5);KOPB(6,0xE58A,1);KPUSH(0x1F);
     KFAR(0xC98A,0xC98F);
