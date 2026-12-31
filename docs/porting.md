@@ -1,6 +1,6 @@
 # Linux and macOS: what a native version needs
 
-A report for [issue #9](https://github.com/TideGear/OpenNighthawk/issues/9) (R163), 30 December 2026. The owner ordered the work on 31 December; step 1 is in `master`, the rest is on the branch `porting-vulkan`.
+A report for [issue #9](https://github.com/TideGear/OpenNighthawk/issues/9) (R163), 30 December 2026. The owner ordered the work on 31 December; the result is in `master` since that day.
 The owner's decisions of that day: Linux and macOS are released together, labelled experimental, with what was and was not tested written down. They need not wait for testers.
 
 ## Progress
@@ -10,7 +10,7 @@ The owner's decisions of that day: Linux and macOS are released together, labell
 | 1. One set of threads, locks and clocks | **Done, 31 December;** in `master`. The renderer asks for them through one table (`src/present/hostsync.h`), which the game fills with SDL's (`src/host/sdlsync.c`). A program without a window needs no SDL: it leaves the table empty and runs on one thread. The only Windows call left in the renderer's threading is a fiber, for the sliced scene copy of an opt-in drawing path. All 159 source files, with the game code, compile for Linux and macOS (`tools/port_check.py`). The pictures are the released version's (401 of 401 at Maximum distance, and with the opt-in thread options). The full Windows test run passed: every checked picture and every machine state is the released version's |
 | 2. The program without a window on Linux | **Done, 31 December.** Built with the game's own code on Ubuntu 24.04, `f117run` replayed the eight test flights in full: 912 of 912 checkpoints of the machine and every saved file are the Windows version's |
 | 3. The Original look on Linux | **Partly.** The whole game runs without a window: Remastered drawn by the processor is the same to the last dot (301 of 301 pictures at 960 x 720), and Roland music starts. A real window, sound and controllers have not been tried |
-| 4. Vulkan for Enhanced and Remastered | **Runs, 31 December,** on the branch `porting-vulkan`. See [below](#step-4-where-it-stands) |
+| 4. Vulkan for Enhanced and Remastered | **Runs, 31 December.** The full Windows test run passed with it: Direct3D 12 draws as before. See [below](#step-4-where-it-stands) |
 | 5. Setup and tests on GitHub | **Written.** Every push builds the game on Ubuntu 24.04 and on macOS 15 (Apple silicon) and runs the tests that need no game files. `setup.sh` ([guide](linux-macos.md)) went through on Ubuntu in about four minutes, and the installed game starts without a window; the settings test, a real restart included, passes there. On a Mac the setup has not run |
 | 6. Manual, RetroArch shaders, display delay | not started |
 | 7. macOS | **Begun:** the game builds and passes the tests on GitHub's Mac, where the CRT program and a small made-up scene (`tests/test_gpu_scene.c`) are drawn through Metal as Direct3D 12 draws them. The Metal programs are in the repository (`tools/make_metal.py`). Nothing with the game's own files has run on a Mac |
