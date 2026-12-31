@@ -66,6 +66,10 @@
 #include "font8x16.h"
 #ifdef _WIN32
 #include <process.h>
+#else
+#include <fcntl.h>
+#include <spawn.h>
+extern char **environ;
 #endif
 #include "recomp_rt.h"
 #include "fixes.h"
@@ -3070,8 +3074,27 @@ static int restart_game(char **orig_argv, const char *extra1, const char *extra2
     for(int i=0;i<m;i++)free(q[i]);free(q);
     return ok;
 #else
-    (void)orig_argv; (void)extra1; (void)extra2;
-    return 0;
+    int n = 0;
+    while (orig_argv[n]) n++;
+    char **q = (char **)calloc((size_t)n + 3, sizeof *q);
+    if (!q) return 0;
+    memcpy(q, orig_argv, (size_t)n * sizeof *q);
+    if (extra1) q[n++] = (char *)extra1;
+    if (extra2) q[n++] = (char *)extra2;
+    if (getenv("F117_SETTINGS_SCRIPT")) { set_env("F117_SETTINGS_SCRIPT", ""); set_env("F117_SETTINGS_CHILD", "1"); }
+    posix_spawn_file_actions_t fa;
+    posix_spawn_file_actions_init(&fa);
+    if (runlog_is_own()) {                          /* the output goes to our own log: the new game then opens a log of its own */
+        posix_spawn_file_actions_addopen(&fa, 1, "/dev/null", O_WRONLY, 0);
+        posix_spawn_file_actions_addopen(&fa, 2, "/dev/null", O_WRONLY, 0);
+    }
+    pid_t child = 0;
+    const int rc = posix_spawnp(&child, q[0], &fa, NULL, q, environ);
+    posix_spawn_file_actions_destroy(&fa);
+    free(q);
+    if (rc) fprintf(stderr, "restart: %s\n", strerror(rc));
+    if (getenv("F117_SETTINGS_TRACE")) fprintf(stderr, "[settings-restart] pid %ld\n", rc ? 0L : (long)child);
+    return !rc;
 #endif
 }
 
@@ -6962,7 +6985,11 @@ int main(int argc, char **argv)
         if (H.roland_unheard == 1) {
             H.roland_unheard = 2;
             static const char *msg = "Roland music has no output: in f117a.ini set roland = munt and mt32-roms to "
-                                     "the folder with your MT-32 ROMs, or roland = windows (Windows MIDI)";
+                                     "the folder with your MT-32 ROMs"
+#ifdef _WIN32
+                                     ", or roland = windows (Windows MIDI)"
+#endif
+                                     ;
             fputs(msg, stderr);
             fputc(10, stderr);
             SDL_SetWindowTitle(win, "F-117A - no Roland output: set roland in f117a.ini");

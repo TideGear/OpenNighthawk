@@ -17,6 +17,12 @@ disassembly comments; Pillow and NumPy support the separate picture and sound co
 the program has only the interpreter. After a run-time change, `--parity-only` checks the existing generated build
 without translating or rebuilding. The options are in the [options reference](options.md).
 
+## On Linux and macOS
+
+`setup.sh` runs `tools/setup_unix.py`, which builds with the system's own compiler ([guide](linux-macos.md)). It downloads
+SDL, Munt and, on Linux, Microsoft's shader compiler, each checked against a pinned SHA-256. For a developer build, call
+CMake as `.github/workflows/linux.yml` and `macos.yml` do, with `-DF117R_GEN_DIR=` naming the translated game code.
+
 ## What setup does
 
 `setup.cmd` downloads its own Python, portable CMake, Ninja, shader compiler and Zig 0.14.1, each checked against a

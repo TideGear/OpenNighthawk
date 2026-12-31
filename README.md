@@ -93,14 +93,14 @@ fixes and visual improvements continue. [What is done and what is left](docs/roa
 
 ## Documentation
 
-- **Playing:** [setup](docs/setup-user-guide.md) · [settings and the manual](docs/settings.md) · [the three looks](docs/pictures.md) ·
+- **Playing:** [setup](docs/setup-user-guide.md) · [Linux and macOS](docs/linux-macos.md) (experimental) · [settings and the manual](docs/settings.md) · [the three looks](docs/pictures.md) ·
   [controllers](docs/controllers.md) · [MT-32 ROMs](docs/mt32-roms.md) · [all options](docs/options.md)
 - **The game:** [every known bug](docs/bugs.md#summary) · [manual errata](docs/manual-errata.md) · [what each fix changes](docs/fix-plan.md) and
   [what was left alone](docs/fix-plan.md#left-alone) · [terrain masking](docs/terrain-masking.md) ·
   [enemy detection](docs/detection-audit.md) · [other versions](docs/other-versions.md) (Macintosh, Amiga)
 - **Developers:** [building and checking](docs/building.md) · [architecture](docs/architecture.md) ·
   [roadmap](docs/roadmap.md) · [progress](docs/progress.md) · [provenance](docs/provenance.md) ·
-  [what Linux and macOS would need](docs/porting.md)
+  [the Linux and macOS port](docs/porting.md)
 
 ## Licence and legal
 

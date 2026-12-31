@@ -25,6 +25,7 @@ REQUIRED_SOURCE_FILES = {
     'prepare.cmd', 'tools/setup.ps1', 'tools/setup-wizard.ps1', 'tools/setup-mac.ps1', 'tools/mac_sounds.py', 'tools/mac_graphics.py',
     'tools/uninstall.ps1', 'tools/uninstall.cmd', 'tools/setup-library.ps1', 'tools/library.ps1', 'tools/library.cmd',
     'tools/play.ps1', 'tools/launcher-starter.ps1', 'tools/source-version.txt',
+    'setup.sh', 'tools/setup_unix.py',
 }
 
 

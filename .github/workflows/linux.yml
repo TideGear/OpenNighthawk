@@ -29,7 +29,7 @@ jobs:
       - name: Install the compiler, SDL's libraries, a software Vulkan driver and a hidden display
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang ninja-build pkg-config xvfb mesa-vulkan-drivers \
+          sudo apt-get install -y --no-install-recommends clang ninja-build pkg-config xvfb gdb mesa-vulkan-drivers vulkan-validationlayers \
             libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libxkbcommon-dev \
             libwayland-dev wayland-protocols libegl-dev libgl-dev libdrm-dev libgbm-dev libdecor-0-dev libasound2-dev libpulse-dev libpipewire-0.3-dev libudev-dev libdbus-1-dev
           python -m pip install Pillow numpy
@@ -44,6 +44,12 @@ jobs:
         run: cmake --build build --parallel 4 -- -k 0
       - name: CPU, machine and host tests
         run: SDL_AUDIODRIVER=dummy xvfb-run -a ctest --test-dir build --output-on-failure -j4
+      - name: Where the scene test stopped (only after a failure)
+        if: failure()
+        run: |
+          export SDL_AUDIODRIVER=dummy SDL_GPU_DRIVER=vulkan
+          xvfb-run -a gdb -batch -ex run -ex bt -ex 'info registers rip' -ex 'x/4i $pc' --args build/test_gpu_scene build 2>&1 | tail -60 || true
+          VK_INSTANCE_LAYERS=VK_LAYER_KHRONOS_validation xvfb-run -a build/test_gpu_scene build 2>&1 | cut -c1-900 | head -80 || true
       - name: Python steps of the Windows run
         if: success() || failure()
         run: python tools/ci_steps.py --build build --jobs 4

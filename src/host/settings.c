@@ -21,7 +21,15 @@ static const char *const C_SPEAKER[] = { "realsound", "pwm", NULL };
 static const char *const C_TIMING[] = { "dosbox", "386", NULL };
 static const char *const C_SOUND[] = { "ask", "adlib", "roland", "speaker", NULL };
 static const char *const C_SOURCE[] = { "default", "mac", "dos", NULL };      /* the hybrid sound policy: the Mac recordings where there are any, or only the DOS drivers */
+#ifdef _WIN32
 static const char *const C_ROLAND[] = { "munt", "windows", "off", NULL };
+#define ROLAND_OFF_AT 2
+#define ROLAND_HELP "Munt plays MT-32 music using your ROMs. Windows sends MIDI to a device. Off disables Roland output."
+#else
+static const char *const C_ROLAND[] = { "munt", "off", NULL };      /* no MIDI output on other systems */
+#define ROLAND_OFF_AT 1
+#define ROLAND_HELP "Munt plays MT-32 music using your ROMs. Off disables Roland output."
+#endif
 static const char *const C_HZ[] = { "8", "15", NULL };
 static const char *const C_OPL[] = { "dbopl", "nuked", NULL };
 static const char *const C_SPEECH[] = { "dac", "dac-levels", "opl", NULL };
@@ -131,7 +139,7 @@ static const setting_def DEFS[] = {
     { "sound",        "Sound driver",     C_SOUND,        0, 0 },
     { "music-source", "Music from",       C_SOURCE,       0, 0 },
     { "sound-source", "Effects from",     C_SOURCE,       0, 0 },
-    { "roland",       "Roland output",    C_ROLAND,       2, 0 },
+    { "roland",       "Roland output",    C_ROLAND,       ROLAND_OFF_AT, 0 },
     { "adlib-effects", "AdLib effects",   C_YESNO,        1, 0 },     /* on unless the file says no: the default with Roland */
     { "sim-hz",       "Game steps a sec", C_HZ,           1, 0 },
     { "opl",          "AdLib emulation",  C_OPL,          0, 0 },
@@ -220,7 +228,7 @@ const char *settings_description(const char *key)
         { "sound-source", "Selects the source of effects and speech. Mac recordings need the Mac sounds imported by the setup wizard from your own Mac copy." },
         { "mac-only-sounds", "Adds Mac sounds where DOS is silent: the hangar door as a flight opens, countermeasures empty, the pause opening and closing, and the transfer's approval stamp. Only when effects come from the Mac." },
         { "mac-engine", "Plays the Mac's recorded engine (start, running, stop) instead of the DOS engine. Its pitch does not follow the airspeed as the DOS engine does. Only when effects come from the Mac." },
-        { "roland", "Munt plays MT-32 music using your ROMs. Windows sends MIDI to a device. Off disables Roland output." },
+        { "roland", ROLAND_HELP },
         { "adlib-effects", "Plays AdLib effects beside Roland music, using a separate copy of the original AdLib driver." },
         { "sim-hz", "Override: simulation updates per second with real-time fixes on. Changes the game's update cadence, not the monitor refresh rate." },
         { "master-volume", "Adjust overall game volume from 0 (mute) to 100 (original DOSBox level). Changes take effect immediately." },

@@ -321,6 +321,12 @@ if(F117R_BUILD_APP)
     file(COPY ${f117r_metal} DESTINATION ${CMAKE_CURRENT_BINARY_DIR})
     add_custom_command(TARGET f117a POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different ${f117r_metal} $<TARGET_FILE_DIR:f117a>)
   endif()
+  # The installed program finds its libraries beside itself (tools/setup_unix.py).
+  if(APPLE)
+    set_target_properties(f117a PROPERTIES BUILD_RPATH "@loader_path")
+  elseif(NOT WIN32)
+    set_target_properties(f117a PROPERTIES BUILD_RPATH "$ORIGIN")
+  endif()
   add_custom_command(TARGET f117a POST_BUILD COMMAND ${CMAKE_COMMAND} -E
     copy_if_different ${CMAKE_CURRENT_SOURCE_DIR}/f117a.example.ini $<TARGET_FILE_DIR:f117a>)
   if(F117R_GEN_DIR)

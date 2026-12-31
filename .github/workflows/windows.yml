@@ -166,6 +166,8 @@ jobs:
         run: python tests/test_mac_graphics.py
       - name: Accept normal player roster changes during setup verification
         run: python tests/test_verify_install_roster.py
+      - name: Setup for Linux and macOS
+        run: python tests/test_setup_unix.py
       - name: Phase 2 census classification regressions
         run: python tests/test_census_classify.py
       - name: Encoded static-code review validator

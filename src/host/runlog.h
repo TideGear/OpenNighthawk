@@ -24,6 +24,7 @@ void runlog_display(FILE *f, SDL_Window *win, SDL_Renderer *ren);
  * newest HOSTLOG_KEEP kept. And a crash writes its signal and where it happened there. */
 void runlog_open(const char *base_dir, int argc, char **argv);
 void runlog_crash_handler(void);
+int runlog_is_own(void);                 /* the output goes to the log that runlog_open made */
 #endif
 
 #endif

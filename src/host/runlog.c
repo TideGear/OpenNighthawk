@@ -204,6 +204,9 @@ void runlog_display(FILE *f, SDL_Window *win, SDL_Renderer *ren)
 }
 
 #ifndef _WIN32
+static int g_own_log;
+int runlog_is_own(void) { return g_own_log; }
+
 void runlog_open(const char *base_dir, int argc, char **argv)
 {
     struct stat st;
@@ -232,6 +235,7 @@ void runlog_open(const char *base_dir, int argc, char **argv)
     fclose(test);
     if (terminal) fprintf(stderr, "OpenNighthawk writes its log to %s\n", path);
     if (!freopen(path, "a", stderr)) return;
+    g_own_log = 1;
     setvbuf(stderr, NULL, _IONBF, 0);                               /* a crash report must reach the file */
     if (freopen(path, "a", stdout)) setvbuf(stdout, NULL, _IONBF, 0);
     fprintf(stderr, "OpenNighthawk runtime log, started %04d-%02d-%02d %02d:%02d:%02d\ncommand line:", t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
