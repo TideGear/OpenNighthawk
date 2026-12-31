@@ -2,13 +2,19 @@
 
 ## Current state, 31 December 2026 (read first)
 
-**Limit 10,000 characters** (`py tools/progress.py --title`). Replace in place.
+**Limit 10,000 characters**. Replace in place.
 
 **Released 31 Dec: `v2026.12.31`** (`a0de33a5`; gate `final1231`, GitHub's checks, PC parity, five installs and 4K 60 on that build passed): R144 to R173, D199 to D218 (D207 withdrawn), all on by default but the Macintosh's in-flight graphics
-([bugs](docs/bugs.md), [motion ledger](docs/motion-ledger.md), [Linux and macOS](docs/porting.md)). That OK is used up: the next release needs a new one, and so does anything on the screen.
-**The owner's goal of 30 Dec, 16:37** (`D:/F117A-Scratch-Files/tmp/r144/README-goal.md`): points 1 to 5 done; point 6, the Macintosh audit, is paused by the owner (`tmp/r144/audit/README.txt`): offer it once, don't resume unasked.
+([bugs](docs/bugs.md), [motion ledger](docs/motion-ledger.md)). That OK is used up: the next release needs a new one, and so does anything on the screen.
+**Now: the Linux and macOS port (R163), ordered 31 Dec 11:31**: [state and next steps](docs/porting.md#progress).
+1. Step 1 (threads, locks, clocks through SDL) is in `master`: gate `port1` passed on 31 Dec, every picture and state as released.
+2. Branch `porting-vulkan` (`D:/f117-wt/port4`): Vulkan and Metal programs, Linux and Mac builds on GitHub, start-up log. Windows build with Vulkan: `tmp/port/build4` (`bld4.cmd`); compare with `tmp/port/pixcmp_vk.py`. Needs a gate before master.
+3. Replays on Linux: WSL `esp32build` (owner's OK, 31 Dec; it holds their ESP32 work): only in `~/f117-port`, install nothing.
+Linux and macOS are released **together, as experimental**, saying what was and was not tested (owner, 31 Dec). Each release needs its own OK.
+Compile check for both systems, 25 s: `py tools/port_check.py --zig D:/F117A-Scratch-Files/tmp/zig/zig-x86_64-windows-0.14.1/zig.exe --sdl build/_deps/sdl3-src/include --gen C:/Users/Tideg/f117-recomp-local/gen --jobs 4`. The released build for comparison: `tmp/port/base`.
+**The owner's goal of 30 Dec, 16:37** (`D:/F117A-Scratch-Files/tmp/r144/README-goal.md`): points 1 to 5 done; point 6, the Macintosh audit, is paused by the owner (`tmp/r144/audit/README.txt`): don't resume or offer it.
 Standing rules: for every bug, search for the same or a similar mistake elsewhere and note it in its row; nothing may play too fast or too slow (reference: eight pictures a second, a 486DX-33).
-**Ask the owner:** post `tmp/release1231/csig.md` on issue #7? Macintosh options, after the audit; start Linux? Enhanced may be retired (roadmap): no new work on it alone. Said no: map arrow outline by default, hiding the Lockheed's gun sight.
+Enhanced may be retired (roadmap): no new work on it alone. Said no: map arrow outline by default, hiding the Lockheed's gun sight.
 
 Keep [owner issues](docs/owner-issues.md) until the owner approves closure. **Phase 2 is complete** (`docs/p2v4-failures.tsv`); a fixture-only matched byte needs a reason in `docs/reference-reviewed.tsv`.
 
@@ -23,15 +29,15 @@ Keep [owner issues](docs/owner-issues.md) until the owner approves closure. **Ph
 
 **[Manual search](docs/settings.md#the-manual) R137:** keep `private/manual-text/review/` and follow its README; older OCR scripts lose corrections.
 
-- Memory 48 GB incl. swap. Keep C: above 10 GB free (7 GB on 30 Dec: the page file is 30 GB until a restart). One setup build. Gate 3 CPU/4 GPU, `D:/F117A-Scratch-Files/gates/NAME/mem.txt`. Check `out.txt` for dead guards. Retry only proven exhaustion.
+- Keep C: above 10 GB free. One setup build. Gate 3 CPU/4 GPU, `D:/F117A-Scratch-Files/gates/NAME/mem.txt`. Check `out.txt` for dead guards. Retry only proven exhaustion.
 Next free: D219, R174, M49. `F117_POKE=CLOCK:@OFFSET:HEX` writes into the flight's data. Scratch tools and the eight test flights: [list](docs/repeated-processes.md#scratch-tools-and-robots).
-A log without a fix list means none. Before/after in replays: `--fix none` replays with the log's own fixes, `--replay-fixes cli` with all. Left alone: questions 7, 12, D171, D179, weapon ratings, Mainstay range. Fix plan: `docs/fix-plan.md`.
+A log without a fix list means none. Before/after in replays: `--fix none` replays with the log's own fixes, `--replay-fixes cli` with all. Left alone: questions 7, 12, D171, D179, weapon ratings, Mainstay range.
 Each fix group: regenerate, build, staged checks, gate, docs, push, CI, ONTests. Traps: one hook per address; a fix inside a matched routine needs `fix_inside` (`tests/test_fix_guards.py`);
 a staged test starts at the routine's entry; Remastered repeats some game rules itself (`rerun.c`, `hud_state.c`), so check a drawing fix there too; a flight that changes is never "just drift"
 until `tmp/rep/step.py` (one frame at a time, fix on, from the unchanged flight) shows what the fix changed. Recordings in `tools/routes` carry no fixes: pass the list, and rebuild the replay library first (`tmp/rep/mon.cmd`, full path): an old one ignored SA-14 once.
-New IDs go in `tests/test_fix_defaults.py`; `docs/bugs.md` must match `fixes.c` (`tests/test_bug_list.py`). Records: `private/detection1222/`.
+New IDs go in `tests/test_fix_defaults.py`; `docs/bugs.md` must match `fixes.c` (`tests/test_bug_list.py`). 
 
-**Open for the owner:** S8 (sound balance, `ONTests/ON-mac.bat`), R94, R95, R98. HW changes need `pixcmp.py`.
+S8, R94, R95, R98 closed by the owner (31 Dec). HW changes need `pixcmp.py`.
 
 **Measuring traps:** shots before "replay seek done" are inline copies; test exes need every `*.dxil`; no `start /wait`; ask before visible runs; no runs during a gate.
 
