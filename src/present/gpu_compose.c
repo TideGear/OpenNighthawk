@@ -1625,6 +1625,7 @@ static int hw_init(gpu_compose *g)
             if (ground_obj_vs) SDL_ReleaseGPUShader(d, ground_obj_vs);
             if (edge_ps) SDL_ReleaseGPUShader(d, edge_ps);
             if (point_ps) SDL_ReleaseGPUShader(d, point_ps);
+            SDL_ReleaseGPUShader(d, vs); SDL_ReleaseGPUShader(d, ps); SDL_ReleaseGPUShader(d, rvs); SDL_ReleaseGPUShader(d, rps);
             fprintf(stderr, "[hw-raster] pipeline %d refused: %s\n", pk, SDL_GetError());
             return 0;
         }
@@ -1674,6 +1675,7 @@ static int hw_init(gpu_compose *g)
             SDL_ReleaseGPUShader(d, far_vs);
         }
     }
+    SDL_ReleaseGPUShader(d, vs); SDL_ReleaseGPUShader(d, ps);
     {
         SDL_GPUColorTargetDescription ct = hw_target(FC, HB_OVR);
         SDL_GPUGraphicsPipelineCreateInfo pi; memset(&pi, 0, sizeof pi);
@@ -1681,6 +1683,7 @@ static int hw_init(gpu_compose *g)
         pi.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL; pi.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE; pi.multisample_state.sample_count = SDL_GPU_SAMPLECOUNT_1;
         pi.target_info.color_target_descriptions = &ct; pi.target_info.num_color_targets = 1;
         g->hw.rpipe = SDL_CreateGPUGraphicsPipeline(d, &pi);
+        SDL_ReleaseGPUShader(d, rvs); SDL_ReleaseGPUShader(d, rps);
         if (!g->hw.rpipe) { fprintf(stderr, "[hw-raster] resolve pipeline refused: %s\n", SDL_GetError()); return 0; }
     }
     SDL_GPUSamplerCreateInfo si; memset(&si, 0, sizeof si); si.min_filter = si.mag_filter = SDL_GPU_FILTER_NEAREST; si.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_NEAREST;
