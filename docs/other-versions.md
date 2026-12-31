@@ -62,7 +62,9 @@ compared byte by byte. Scripts: `private/detection1222/versions/`.
   [D5](bugs.md#d5-supply-drops-never-award-credit).
 - END, SETUP, the three sound drivers, speech and the world files of 473.03 are byte-identical to ours. START differs only in the three bytes that GOG and Steam use to switch off the quiz.
 
-**Not decoded:** which objects the changed mission files move or add (KU.WLD has one more entry in 473.02), and the MT-32 music data.
+- **Kuwait (473.02).** `KU.WLD` got one more entry, the enemy air base at Kuwait City, and three squares of the map in `KU.3DG` changed: two show the air bases at Riyadh and Kuwait City, one has other hills. The Macintosh has the new entry with 473.01's map ([M47](mac-audit.md#what-dos-has-and-the-macintosh-lacks)).
+
+**Not decoded:** what the 12 bytes less in `LB.WLD` change, and the MT-32 music data.
 
 **The F-19 manual (1988)** is the parent of ours. It says the same about first- and second-generation infrared missiles, shoulder-launched missiles over troops and beam
 riding, so those passages are inherited text. The number table on our p. 139 is not: F-19 used letter grades.

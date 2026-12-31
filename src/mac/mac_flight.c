@@ -226,6 +226,12 @@ static int load_theatre(mac_flight *f, int theatre)
     if (models) mac_handle_free(f->h, models);
     if (!stretch(f, 11, 0x01756, 0x0178E)) return 0;                        /* the third set of models is the theatre's own */
     for (unsigned k = 0; k < 0x40; k++) mac_p8(f->h, G(DE5A) + k, m68k_r8(&f->h->cpu, mac_at(G(BF58) + 0x40u * (unsigned)theatre + k)));   /* 13:01436 */
+    /* Which piece of ground lies in which square is taken from the game that is being played. The two games' world files are the same
+     * but for three squares of Kuwait: there the Macintosh has the map of the first DOS release (473.01), which leaves out the air bases
+     * at Riyadh and Kuwait City. 473.02 put them in, and the rules land, take off and are shot at there (docs/mac-audit.md, M47). */
+    static const struct { uint16_t dos, n; uint32_t mac; } SQUARES[] = { { 0x9F98, 256, G(DE9A) }, { 0x9D40, 512, G(DF9A) }, { 0x9B38, 512, G(E19A) }, { 0x9934, 512, G(E39A) } };
+    for (unsigned r = 0; r < sizeof SQUARES / sizeof *SQUARES; r++)
+        for (unsigned k = 0; k < SQUARES[r].n; k++) mac_p8(f->h, SQUARES[r].mac + k, d8(f, SQUARES[r].dos + k));
     f->theatre = theatre;
     f->started = 0;
     return 1;

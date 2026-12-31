@@ -4,30 +4,30 @@
 
 **Limit 10,000 characters** (`py tools/progress.py --title`). Replace in place.
 
-**The owner's goal of 30 Dec, 16:37** (text, answers and state: `D:/F117A-Scratch-Files/tmp/r144/README-goal.md`), in this order: 1 picture fixes into master; 2 smooth instruments; 3 rounding audit; 4 game bugs; 5 answers; 6 deeper Macintosh audit; then the usual tests, solid 4K 60 with room to spare (the screen may be used for it; say so first), hitches fixed without loss, and **one release** (authorized for this goal, 17:45).
-Standing rule: for every bug, search for the same or a similar mistake elsewhere; write the result in its row.
-**State:** 2 to 5 are done in the code and written up (R152 to R168, D200 to D204, all on by default; [motion ledger](docs/motion-ledger.md); [Linux and macOS](docs/porting.md)). All of it is on branch `fine-camera`, **not gated, not in master**; `build/` holds that branch's program. Left:
-- Point 1: Macintosh graphics and the processor's drawing with the new places, "switches off = old picture", new baselines, full gate, merge, CI, ONTests.
-- Point 6: the steps in `tmp/r144/audit/README.txt`.
+**The owner's goal of 30 Dec, 16:37** (text, answers, state: `D:/F117A-Scratch-Files/tmp/r144/README-goal.md`), in this order: 1 picture fixes into master; 2 smooth instruments; 3 rounding audit; 4 game bugs; 5 answers; 6 deeper Macintosh audit; then the usual tests, solid 4K 60 with room to spare (the screen may be used; say so first), hitches fixed without loss, and **one release** (authorized for this goal, 17:45).
+Standing rule: for every bug, search for the same or a similar mistake elsewhere; note it in its row.
+**Stopped here on the owner's word, 30 Dec 21:30.** 2 to 5 are done in the code and written up (R152 to R169, D200 to D204, all on by default; [motion ledger](docs/motion-ledger.md); [Linux and macOS](docs/porting.md)), on branch `fine-camera`, **not in master**; `build/` holds that branch's program. Next, in this order:
+1. **The gate failed** (`r152gate`, 30 Dec 20:13) on one test, `presentation_remaster_live`, `tests/test_remaster_live.c` line 90; everything else in it passed. Cause (read, not yet tried): the copy skips the right display's models since `cd7b6096` (`remaster_live.c`, `r->camera_mfd && r->replay_copy`); the test still expects them. Make sure nothing reads them, correct the test, run a **full gate again**.
+2. Put right two comments and their table texts in `matched.c`: view 42h (`M`) is **left**, 43h (`<`) **right** (`2F9D`).
+3. After GATE-PASS: before/after pictures for the owner, hidden 4K cost, merge, push, CI, ONTests; visible 4K 60; release.
+4. Point 6: what is left stands in `tmp/r144/audit/README.txt` (eight rows to read again, the 3-D engine with numbers).
 **Ask the owner:** the four things that could still glide ([ledger](docs/motion-ledger.md#not-decided)); D205, D206, D207; Macintosh options; start Linux? Enhanced may be retired (roadmap): no new work on it alone. Said no: map arrow outline by default, hiding the Lockheed's gun sight.
 
 Keep [owner issues](docs/owner-issues.md) until the owner approves closure. **Phase 2 is complete** (`docs/p2v4-failures.tsv`); a fixture-only matched byte needs a reason in `docs/reference-reviewed.tsv`.
 
 **Released** `v2026.12.29` (`b594a442`: gamepad tabs, *Restart the game*, credits). [4K/120 plan](docs/r101-120-plan.md) awaits a 120 Hz display.
 
-**Manual errata, R138 to R140: released.** [The list](docs/manual-errata.md) and `NOTES` in `src/host/manual.c`: change both together. The player's PDF is never changed.
-- Fixes D195 to D198. Six differences stay, by the owner's choice ([left alone](docs/fix-plan.md#left-alone)).
+**Manual errata:** [the list](docs/manual-errata.md) and `NOTES` in `src/host/manual.c`: change both together. The player's PDF is never changed. Six differences stay, by the owner's choice ([left alone](docs/fix-plan.md#left-alone)).
 
-**Macintosh graphics (R144 to R149, D199): done and merged into master (gate `mac1229b` GATE-PASS), not released.** Night colours on by default, in-flight graphics off ([how](docs/mac-graphics.md)). The next release needs a new OK.
-**Macintosh audit (R151): read; deeper check under way (owner, 30 Dec 13:20).** [Findings M1 to M45, U1 to U7](docs/mac-audit.md), [still thin](docs/mac-audit.md#how-sure-the-audit-is), ledgers for [2.1.0](docs/mac-read.tsv) and [2.3.2](docs/mac-read-232.tsv). The owner picks what becomes an option; build none unasked, do not match the Macintosh code, no Macintosh code, art or text in the repo.
-**4K/60 with Macintosh graphics: yes.** Full screen, four flights at 60.00 with DOS and Macintosh graphics, 1.3 ms to spare ([figures](docs/mac-graphics.md#speed-at-4k)).
-Test build of 30 Dec in `ONTests` (without `fine-camera`).
+**Macintosh graphics (R144 to R149, D199): in master, not released.** Night colours on by default, in-flight graphics off ([how](docs/mac-graphics.md)).
+**Macintosh audit (R151): read, third pass written up.** [Findings M1 to M48, U1 to U7](docs/mac-audit.md), [still thin](docs/mac-audit.md#how-sure-the-audit-is), ledgers for [2.1.0](docs/mac-read.tsv) and [2.3.2](docs/mac-read-232.tsv). The owner picks what becomes an option; build none unasked, do not match the Macintosh code, no Macintosh code, art or text in the repo.
+**4K/60 with Macintosh graphics: yes**, before `fine-camera`, 1.3 ms to spare ([figures](docs/mac-graphics.md#speed-at-4k)).
+`ONTests` has the build of 30 Dec 03:03, without `fine-camera`.
 
 **[Manual search](docs/settings.md#the-manual) R137:** keep `private/manual-text/review/` and follow its README; older OCR scripts lose corrections.
 
-- Memory 48 GB incl. swap. Keep C: above 10 GB free. One setup build. Gate 3 CPU/4 GPU, `D:/F117A-Scratch-Files/gates/NAME/mem.txt`. Check `out.txt` for dead guards. Retry only proven exhaustion.
-- Owner list: `D:/F117A-Scratch-Files/F-117A fixes explained.md` (`tmp/fixdoc/mk.py`).
-Next free: D208, R169, M46. `F117_POKE=CLOCK:@OFFSET:HEX` writes into the flight's data. Scratch tools: [list](docs/repeated-processes.md#scratch-tools-and-robots).
+- Memory 48 GB incl. swap. Keep C: above 10 GB free (7 GB on 30 Dec: the page file is 30 GB until a restart). One setup build. Gate 3 CPU/4 GPU, `D:/F117A-Scratch-Files/gates/NAME/mem.txt`. Check `out.txt` for dead guards. Retry only proven exhaustion.
+Next free: D208, R170, M49. `F117_POKE=CLOCK:@OFFSET:HEX` writes into the flight's data. Scratch tools and the eight test flights: [list](docs/repeated-processes.md#scratch-tools-and-robots).
 A log without a fix list means none. Before/after in replays: `--fix none` replays with the log's own fixes, `--replay-fixes cli` with all. Left alone: questions 7, 12, D171, D179, weapon ratings, Mainstay range. Fix plan: `docs/fix-plan.md`.
 Each fix group: regenerate, build, staged checks, gate, docs, push, CI, ONTests. Traps: one hook per address; a fix inside a matched routine needs `fix_inside` (`tests/test_fix_guards.py`);
 a staged test starts at the routine's entry; Remastered repeats some game rules itself (`rerun.c`, `hud_state.c`), so check a drawing fix there too; a flight that changes is never "just drift"
@@ -38,7 +38,7 @@ New IDs go in `tests/test_fix_defaults.py`; `docs/bugs.md` must match `fixes.c` 
 
 **Measuring traps:** shots before "replay seek done" are inline copies; test exes need every `*.dxil`; no `start /wait`; ask before visible runs; no runs during a gate.
 
-**Baselines.** `dd47aec12ff0547b` is the required hash at 4.8 G (`guards.sh statehash`). Gate: `private/step6/gate.sh NAME` (25 min). Adding a fix override changes generated code: regenerate (`D:/F117A-Scratch-Files/r108/regen.py`) before building.
+**Baselines.** `dd47aec12ff0547b` is the required hash at 4.8 G (`guards.sh statehash`). Gate: `private/step6/gate.sh NAME` (25 min), against baselines r168; with the seven new switches off the build equals r148. Adding a fix override changes generated code: regenerate (`D:/F117A-Scratch-Files/r108/regen.py`) before building.
 Run bash scripts with `C:/Program Files/Git/bin/bash.exe` (never WSL). Temp files: `D:/F117A-Scratch-Files/tmp` (owner).
 
 **Hardware drawing is the default**; `F117_HW_RASTER=0` turns it off and the guards pin it off (exact compositor).
@@ -47,20 +47,17 @@ sound setup, and take the Original's picture before blaming Remastered: `D:/F117
 
 **Staging a view:** key records in a copy of `input.log` (Shift+F2: `K <clock> 2A`...), or `F117_POKE=CLOCK:ADDR:HEX,ADDR:HEX`.
 
-The eight test flights: [list](docs/repeated-processes.md#scratch-tools-and-robots).
-
 ## Build and run
 
-- `.\tools\build.cmd` from PowerShell. Set `F117_HIDDEN_WINDOW=1 SDL_AUDIODRIVER=dummy` for silent hidden game and GPU checks. The GPU gate uses SDL's normal video driver. Python is `py`.
-- Write patch scripts to a file; encode output before opening the destination.
+- `.\tools\build.cmd` from PowerShell. Set `F117_HIDDEN_WINDOW=1 SDL_AUDIODRIVER=dummy` for silent hidden game and GPU checks. The GPU gate uses SDL's normal video driver. Python is `py`. Patch scripts: a file; encode before opening the destination.
 - A worktree needs `tools\build.cmd "-DF117R_GEN_DIR=C:/Users/Tideg/f117-recomp-local/gen"`, or the lockstep tests are not registered.
 - A matched routine sharing an entry with a drawing observer records before it declines (`tests/test_observe_order.py`).
 - Worktrees under `D:/f117-wt`, `rescue/*` branches and stashes are kept until the owner agrees to delete them. Never push `rescue/*`:
-  some carry private overrides and the repository is public.
+  some carry private overrides (`setup-main-0010`, `mission-generation-4239`: never merge wholesale) and the repository is public.
 
 ## Owner decisions in force
 
-Scoring decisions with dates are in [docs/progress.md](docs/progress.md); this is what governs daily work.
+Scoring decisions: [docs/progress.md](docs/progress.md).
 
 - **Parity target is the original on its own hardware, not DOSBox**; gameplay and logic parity outrank rendering.
   Keep all original graphics; no vector replacements.
@@ -74,14 +71,10 @@ Scoring decisions with dates are in [docs/progress.md](docs/progress.md); this i
 
 ## Traps
 
-For matching work (writing bodies, lockstep, batches), read the end of [docs/repeated-processes.md](docs/repeated-processes.md#matching-work-workflow-and-traps) first.
+For matching work read [this](docs/repeated-processes.md#matching-work-workflow-and-traps) first.
 
 - **R44:** `transport-and-screen-edge` fails under load and passes alone. The gate runs host acceptance alone.
-
-Tools and shells:
 - PowerShell `*>` writes UTF-16 logs. Use PowerShell for `tasklist` filters.
-
-Presentation:
 - Never force `F117R_OBSERVE_PAGES=1` on live presentation. `drawfeed`/`rerun` changes need the full gate plus
   `presentation_check.py --mode rerun`; app-only changes use `present_light_check.py` with `--app-session`.
 
@@ -92,7 +85,6 @@ Presentation:
 - Generated code `C:/Users/Tideg/f117-recomp-local/gen` (never committed); coverage and route outputs beside it.
 - Proofs, gates and evidence: `D:/f117-gate/` (`p2-*` proofs, `p2-batch-*-accept` gates, `kit/`, `accept-kit/`,
   `kit-libs/`, `census.tsv`, `checklist-full-20261026/`, `bn-budget/`).
-- Never merge the worktrees `setup-main-0010` and `mission-generation-4239` wholesale (private /Od overrides).
 
 ## Standing practice
 
@@ -101,6 +93,5 @@ Presentation:
   `ctest -R "host_|remaster|presentation"` for the quick set. Unfiltered `ctest` starts the machine gates.
 - **Commit and push together**, each verified step; commit titles start with the `progress.py --title` line.
   Stage files by name; never stage the owner's `4k60.bat` or `original-fixed.bat`.
-- **Public repo, code only:** no game data, generated C, raw captures or private-project references
-  ([docs/provenance.md](docs/provenance.md)).
-- Long commands (over about 30 s) run in the background.
+- **Public repo, code only:** no game data, generated C or raw captures ([provenance](docs/provenance.md)).
+- Commands over about 30 s run in the background.

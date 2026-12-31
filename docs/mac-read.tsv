@@ -650,10 +650,10 @@ address	dos_twin	verdict	notes
 09:02CAC	-	system	Builds number tables (sine, division) at the start.
 09:02EAC	-	system	Builds number tables (sine, division) at the start.
 09:0337A	-	system	Builds number tables (sine, division) at the start.
-09:0355E	-	same	Fixed-point multiply, long multiply, cosine and sine.
-09:03570	-	same	Fixed-point multiply, long multiply, cosine and sine.
-09:0357C	-	same	Fixed-point multiply, long multiply, cosine and sine.
-09:03592	-	same	Fixed-point multiply, long multiply, cosine and sine.
+09:0355E	-	same	Fixed-point multiply and long multiply.
+09:03570	-	same	Fixed-point multiply and long multiply.
+09:0357C	-	differs	Sine and cosine for the picture and the jet's attitude: 16,384 steps a turn, on DOS 8,192 (M46).
+09:03592	-	differs	Sine and cosine for the picture and the jet's attitude: 16,384 steps a turn, on DOS 8,192 (M46).
 10:00004	-	drawing	A test text on the map screen; draws only.
 10:0006C	VGAME:0983E moving_objects	same	The order of the drawing and the automatic target choice are the same.
 10:009B4	VGAME:09EFA display_pass	differs	Lock circle about half the DOS size (M24); your own cannon rounds are marked so that they can never count as hits on yourself (M23). Rounds, hits, photographs, range texts and radio beacons follow the same rules.
@@ -700,7 +700,7 @@ address	dos_twin	verdict	notes
 11:0172E	VGAME:0BAA2 init_models	system	Sets up the 3-D models from the resource file.
 11:017C2	VGAME:0BB0D draw_model_in_view	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
 11:018F2	VGAME:0BC5F camimage_place_near_effect	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
-11:01994	VGAME:0BCEF camera_image	drawing	The camera picture on the right screen, for the Macintosh's size. Same distances and zooms.
+11:01994	VGAME:0BCEF camera_image	differs	The camera picture on the right screen, for the Macintosh's size. Same distance and zoom tables, but an aircraft is drawn at half the size (M48).
 11:023E2	VGAME:0C436 scene_word	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
 11:02416	-	drawing	Turns the camera picture into infra-red greys.
 11:02458	VGAME:0C4BA camimage_aircraft_glint	same	Same rules and numbers; only the compiler, screen positions and Macintosh calls differ.
