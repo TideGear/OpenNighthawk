@@ -241,7 +241,7 @@ static SDL_GPUComputePipeline *load_pipeline(SDL_GPUDevice *dev, const char *dir
     if (!code) return NULL;
     SDL_GPUComputePipelineCreateInfo ci;
     memset(&ci, 0, sizeof ci);
-    ci.code = (const Uint8 *)code; ci.code_size = size; ci.entrypoint = "main"; ci.format = format;
+    ci.code = (const Uint8 *)code; ci.code_size = size; ci.entrypoint = gpu_program_entry(format, "main"); ci.format = format;
     ci.num_readonly_storage_buffers = ro; ci.num_readwrite_storage_buffers = rw; ci.num_readwrite_storage_textures = rw_tex; ci.num_uniform_buffers = 1;
     ci.threadcount_x = tx; ci.threadcount_y = ty; ci.threadcount_z = 1;
     SDL_GPUComputePipeline *p = SDL_CreateGPUComputePipeline(dev, &ci);
@@ -1474,7 +1474,7 @@ static SDL_GPUShader *hw_shader(SDL_GPUDevice *d, const char *dir, const char *n
     size_t sz = 0; SDL_GPUShaderFormat format; void *code = gpu_program_load(d, dir, name, &sz, &format);
     if (!code) return NULL;
     SDL_GPUShaderCreateInfo ci; memset(&ci, 0, sizeof ci);
-    ci.code = (const Uint8 *)code; ci.code_size = sz; ci.entrypoint = entry; ci.format = format; ci.stage = st; if (st == SDL_GPU_SHADERSTAGE_VERTEX) ci.num_uniform_buffers = samplers;
+    ci.code = (const Uint8 *)code; ci.code_size = sz; ci.entrypoint = gpu_program_entry(format, entry); ci.format = format; ci.stage = st; if (st == SDL_GPU_SHADERSTAGE_VERTEX) ci.num_uniform_buffers = samplers;
     else ci.num_samplers = samplers;
     SDL_GPUShader *s = SDL_CreateGPUShader(d, &ci);
     SDL_free(code);
@@ -1517,7 +1517,7 @@ static int hw_init(gpu_compose *g)
     size_t sz = 0; SDL_GPUShaderFormat format; void *code = gpu_program_load(d, dir, "gpu_hw_export", &sz, &format);
     if (code) {
         SDL_GPUComputePipelineCreateInfo ci; memset(&ci, 0, sizeof ci);
-        ci.code = (const Uint8 *)code; ci.code_size = sz; ci.entrypoint = "main"; ci.format = format;
+        ci.code = (const Uint8 *)code; ci.code_size = sz; ci.entrypoint = gpu_program_entry(format, "main"); ci.format = format;
         ci.num_readonly_storage_textures = 2; ci.num_readwrite_storage_buffers = 3; ci.num_uniform_buffers = 1; ci.threadcount_x = 16; ci.threadcount_y = 16; ci.threadcount_z = 1;
         g->hw.pexport = SDL_CreateGPUComputePipeline(d, &ci);
         SDL_free(code);
@@ -1526,7 +1526,7 @@ static int hw_init(gpu_compose *g)
     code = gpu_program_load(d, dir, "gpu_replace_hw_tex", &sz, &format);
     if (code) {
         SDL_GPUComputePipelineCreateInfo ci; memset(&ci, 0, sizeof ci);
-        ci.code = (const Uint8 *)code; ci.code_size = sz; ci.entrypoint = "main"; ci.format = format;
+        ci.code = (const Uint8 *)code; ci.code_size = sz; ci.entrypoint = gpu_program_entry(format, "main"); ci.format = format;
         ci.num_readonly_storage_textures = 5; ci.num_readonly_storage_buffers = 4; ci.num_readwrite_storage_textures = 1; ci.num_uniform_buffers = 1;
         ci.threadcount_x = 16; ci.threadcount_y = 16; ci.threadcount_z = 1;
         g->hw.preplace_tex = SDL_CreateGPUComputePipeline(d, &ci);

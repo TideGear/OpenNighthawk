@@ -7,7 +7,7 @@
 int gpu_device_vulkan(void)
 {
     const char *name = SDL_GetHint(SDL_HINT_GPU_DRIVER);        /* also the environment variable SDL_GPU_DRIVER */
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__APPLE__)
     return name && !SDL_strcasecmp(name, "vulkan");
 #else
     return !name || !SDL_strcasecmp(name, "vulkan");
@@ -44,7 +44,7 @@ static SDL_GPUDevice *open_vulkan(int int64, int float64)
 
 SDL_GPUDevice *gpu_device_open(void)
 {
-    if (!gpu_device_vulkan()) return SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_DXIL, false, NULL);
+    if (!gpu_device_vulkan()) return SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_DXIL | SDL_GPU_SHADERFORMAT_MSL, false, NULL);
     SDL_GPUDevice *dev = open_vulkan(1, 1);
     if (dev) return dev;
     dev = open_vulkan(1, 0);                                    /* some cards have no doubles: hardware drawing does not need them */
@@ -66,9 +66,14 @@ SDL_GPUDevice *gpu_device_for_renderer(int *failed)
 
 void *gpu_program_load(SDL_GPUDevice *dev, const char *dir, const char *name, size_t *size, SDL_GPUShaderFormat *format)
 {
-    const int dxil = (SDL_GetGPUShaderFormats(dev) & SDL_GPU_SHADERFORMAT_DXIL) != 0;
+    const SDL_GPUShaderFormat takes = SDL_GetGPUShaderFormats(dev);
+    *format = takes & SDL_GPU_SHADERFORMAT_DXIL ? SDL_GPU_SHADERFORMAT_DXIL : takes & SDL_GPU_SHADERFORMAT_MSL ? SDL_GPU_SHADERFORMAT_MSL : SDL_GPU_SHADERFORMAT_SPIRV;
     char path[1024];
-    snprintf(path, sizeof path, "%s/%s.%s", dir ? dir : ".", name, dxil ? "dxil" : "spv");
-    *format = dxil ? SDL_GPU_SHADERFORMAT_DXIL : SDL_GPU_SHADERFORMAT_SPIRV;
+    snprintf(path, sizeof path, "%s/%s.%s", dir ? dir : ".", name, *format == SDL_GPU_SHADERFORMAT_DXIL ? "dxil" : *format == SDL_GPU_SHADERFORMAT_MSL ? "msl" : "spv");
     return SDL_LoadFile(path, size);
+}
+
+const char *gpu_program_entry(SDL_GPUShaderFormat format, const char *entry)
+{
+    return format == SDL_GPU_SHADERFORMAT_MSL && !strcmp(entry, "main") ? "main0" : entry;
 }

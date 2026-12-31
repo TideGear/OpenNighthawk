@@ -1,0 +1,213 @@
+// Made by tools/make_metal.py from src/present/gpu/hud_strokes.hlsl (main). Do not edit.
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+struct Stroke
+{
+    float ax;
+    float ay;
+    float bx;
+    float by;
+    float _half;
+    int cl;
+    int ct;
+    int cr;
+    int cb;
+    uint col;
+    int x0;
+    int y0;
+    int bw;
+    int bh;
+    int pad0;
+    int pad1;
+};
+
+struct type_StructuredBuffer_Stroke
+{
+    Stroke _m0[1];
+};
+
+struct type_StructuredBuffer_uint
+{
+    uint _m0[1];
+};
+
+struct type_RWStructuredBuffer_uint
+{
+    uint _m0[1];
+};
+
+struct type_params
+{
+    uint w;
+    uint h;
+    uint tw;
+    uint xoff;
+    uint cover0;
+    uint cover1;
+    uint cover2;
+    uint cover3;
+};
+
+kernel void main0(constant type_params& params [[buffer(0)]], const device type_StructuredBuffer_Stroke& st [[buffer(1)]], const device type_StructuredBuffer_uint& dac [[buffer(2)]], const device type_StructuredBuffer_uint& tag [[buffer(3)]], device type_RWStructuredBuffer_uint& outpix [[buffer(4)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]])
+{
+    do
+    {
+        int _98 = int(gl_GlobalInvocationID.x);
+        bool _106;
+        if (_98 < st._m0[gl_GlobalInvocationID.z].bw)
+        {
+            _106 = int(gl_GlobalInvocationID.y) >= st._m0[gl_GlobalInvocationID.z].bh;
+        }
+        else
+        {
+            _106 = true;
+        }
+        if (_106)
+        {
+            break;
+        }
+        int _109 = st._m0[gl_GlobalInvocationID.z].x0 + _98;
+        int _113 = st._m0[gl_GlobalInvocationID.z].y0 + int(gl_GlobalInvocationID.y);
+        bool _118;
+        if (_109 >= 0)
+        {
+            _118 = _113 < 0;
+        }
+        else
+        {
+            _118 = true;
+        }
+        bool _126;
+        if (!_118)
+        {
+            _126 = _109 >= int(params.w);
+        }
+        else
+        {
+            _126 = true;
+        }
+        bool _134;
+        if (!_126)
+        {
+            _134 = _113 >= int(params.h);
+        }
+        else
+        {
+            _134 = true;
+        }
+        if (_134)
+        {
+            break;
+        }
+        float _138 = float(_113) + 0.5;
+        float _139 = st._m0[gl_GlobalInvocationID.z].bx - st._m0[gl_GlobalInvocationID.z].ax;
+        float _140 = st._m0[gl_GlobalInvocationID.z].by - st._m0[gl_GlobalInvocationID.z].ay;
+        float _169;
+        float _170;
+        if (abs(_140) < 9.9999999600419720025001879548654e-13)
+        {
+            float _146 = st._m0[gl_GlobalInvocationID.z].ay - st._m0[gl_GlobalInvocationID.z]._half;
+            bool _152;
+            if ((isunordered(_138, _146) || _138 >= _146))
+            {
+                _152 = _138 >= (st._m0[gl_GlobalInvocationID.z].ay + st._m0[gl_GlobalInvocationID.z]._half);
+            }
+            else
+            {
+                _152 = true;
+            }
+            if (_152)
+            {
+                break;
+            }
+            _169 = 1.0;
+            _170 = 0.0;
+        }
+        else
+        {
+            float _157 = ((_138 - st._m0[gl_GlobalInvocationID.z]._half) - st._m0[gl_GlobalInvocationID.z].ay) / _140;
+            float _160 = ((_138 + st._m0[gl_GlobalInvocationID.z]._half) - st._m0[gl_GlobalInvocationID.z].ay) / _140;
+            bool _161 = _157 > _160;
+            float _164 = precise::max(_161 ? _160 : _157, 0.0);
+            float _165 = precise::min(_161 ? _157 : _160, 1.0);
+            if (_164 > _165)
+            {
+                break;
+            }
+            _169 = _165;
+            _170 = _164;
+        }
+        float _175 = precise::max(float(st._m0[gl_GlobalInvocationID.z].cl), (st._m0[gl_GlobalInvocationID.z].ax + (_139 * _170)) - st._m0[gl_GlobalInvocationID.z]._half);
+        float _180 = precise::min(float(st._m0[gl_GlobalInvocationID.z].cr), (st._m0[gl_GlobalInvocationID.z].ax + (_139 * _169)) + st._m0[gl_GlobalInvocationID.z]._half);
+        if (_175 >= _180)
+        {
+            break;
+        }
+        bool _194;
+        if (_109 >= int(ceil(_175 - 0.5)))
+        {
+            _194 = _109 >= int(ceil(_180 - 0.5));
+        }
+        else
+        {
+            _194 = true;
+        }
+        if (_194)
+        {
+            break;
+        }
+        uint _197 = uint(_113);
+        uint _201 = uint(_109);
+        uint _202 = (_197 * params.w) + _201;
+        uint _209 = tag._m0[_202 >> 2u] >> (((_202 & 3u) * 8u) & 31u);
+        uint _210 = _209 & 255u;
+        uint _233;
+        if (_210 < 32u)
+        {
+            _233 = params.cover0;
+        }
+        else
+        {
+            uint _232;
+            if (_210 < 64u)
+            {
+                _232 = params.cover1;
+            }
+            else
+            {
+                uint _231;
+                if (_210 < 96u)
+                {
+                    _231 = params.cover2;
+                }
+                else
+                {
+                    _231 = params.cover3;
+                }
+                _232 = _231;
+            }
+            _233 = _232;
+        }
+        bool _241;
+        if (_210 < 128u)
+        {
+            _241 = ((_233 >> (_209 & 31u)) & 1u) != 0u;
+        }
+        else
+        {
+            _241 = false;
+        }
+        if (_241)
+        {
+            break;
+        }
+        uint _245 = (st._m0[gl_GlobalInvocationID.z].col & 255u) * 3u;
+        uint _254 = _245 + 1u;
+        uint _263 = _245 + 2u;
+        outpix._m0[((_197 * params.tw) + _201) + params.xoff] = ((4278190080u | (((dac._m0[_245 >> 2u] >> (((_245 & 3u) * 8u) & 31u)) & 255u) << 16u)) | (((dac._m0[_254 >> 2u] >> (((_254 & 3u) * 8u) & 31u)) & 255u) << 8u)) | ((dac._m0[_263 >> 2u] >> (((_263 & 3u) * 8u) & 31u)) & 255u);
+        break;
+    } while(false);
+}

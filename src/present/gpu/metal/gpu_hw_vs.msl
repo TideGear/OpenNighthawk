@@ -1,0 +1,124 @@
+// Made by tools/make_metal.py from src/present/gpu/hw.hlsl (vs). Do not edit.
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+struct vs_out
+{
+    float4 out_var_TEXCOORD0 [[user(locn0)]];
+    uint out_var_TEXCOORD1 [[user(locn1)]];
+    uint out_var_TEXCOORD2 [[user(locn2)]];
+    uint out_var_TEXCOORD3 [[user(locn3)]];
+    float4 gl_Position [[position]];
+};
+
+struct vs_in
+{
+    float2 in_var_TEXCOORD0 [[attribute(0)]];
+    float in_var_TEXCOORD1 [[attribute(1)]];
+    uint in_var_TEXCOORD2 [[attribute(2)]];
+    uint in_var_TEXCOORD3 [[attribute(3)]];
+    uint in_var_TEXCOORD4 [[attribute(4)]];
+};
+
+vertex vs_out vs(vs_in in [[stage_in]])
+{
+    vs_out out = {};
+    bool _61;
+    if (in.in_var_TEXCOORD1 < 0.0)
+    {
+        _61 = in.in_var_TEXCOORD4 >= 3758096384u;
+    }
+    else
+    {
+        _61 = false;
+    }
+    float _133;
+    float4 _134;
+    uint _135;
+    uint _136;
+    if (_61)
+    {
+        uint _66 = in.in_var_TEXCOORD2 & 268435455u;
+        uint _72;
+        if (_66 != 0u)
+        {
+            _72 = _66 + 805306368u;
+        }
+        else
+        {
+            _72 = 0u;
+        }
+        uint _77 = (in.in_var_TEXCOORD2 >> 28u) | ((in.in_var_TEXCOORD3 & 16777215u) << 4u);
+        uint _83;
+        if (_77 != 0u)
+        {
+            _83 = _77 + 805306368u;
+        }
+        else
+        {
+            _83 = 0u;
+        }
+        uint _88 = (in.in_var_TEXCOORD3 >> 24u) | ((in.in_var_TEXCOORD4 & 1048575u) << 8u);
+        uint _94;
+        if (_88 != 0u)
+        {
+            _94 = _88 + 805306368u;
+        }
+        else
+        {
+            _94 = 0u;
+        }
+        uint _98 = (in.in_var_TEXCOORD4 >> 20u) & 511u;
+        _133 = -in.in_var_TEXCOORD1;
+        _134 = float4(as_type<float>(_72), as_type<float>(_83), as_type<float>(_94), 1.0);
+        _135 = (_98 == 256u) ? 65535u : _98;
+        _136 = 0u;
+    }
+    else
+    {
+        bool _102 = (in.in_var_TEXCOORD3 & 512u) != 0u;
+        float4 _130;
+        uint _131;
+        if (_102)
+        {
+            _130 = float4(as_type<float>(in.in_var_TEXCOORD2), as_type<float>(in.in_var_TEXCOORD4), 0.0, 1.0);
+            _131 = 0u;
+        }
+        else
+        {
+            uint _129;
+            if ((in.in_var_TEXCOORD3 & 256u) != 0u)
+            {
+                _129 = 65535u;
+            }
+            else
+            {
+                _129 = in.in_var_TEXCOORD2 >> 24u;
+            }
+            _130 = float4(float3(float((in.in_var_TEXCOORD2 >> 16u) & 255u), float((in.in_var_TEXCOORD2 >> 8u) & 255u), float(in.in_var_TEXCOORD2 & 255u)) * float3(0.0039215688593685626983642578125), 1.0);
+            _131 = _129;
+        }
+        _133 = in.in_var_TEXCOORD1;
+        _134 = _130;
+        _135 = _131;
+        _136 = _102 ? 0u : in.in_var_TEXCOORD4;
+    }
+    uint _137 = _61 ? 48u : in.in_var_TEXCOORD3;
+    float _143;
+    if ((_137 & 3u) == 2u)
+    {
+        _143 = _133 * 1.00010001659393310546875;
+    }
+    else
+    {
+        _143 = _133;
+    }
+    out.gl_Position = float4(in.in_var_TEXCOORD0, _143, 1.0);
+    out.out_var_TEXCOORD0 = _134;
+    out.out_var_TEXCOORD1 = _135;
+    out.out_var_TEXCOORD2 = _137;
+    out.out_var_TEXCOORD3 = _136;
+    return out;
+}

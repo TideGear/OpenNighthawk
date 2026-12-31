@@ -1,0 +1,17 @@
+// Made by tools/make_metal.py from src/present/gpu/hw.hlsl (rvs). Do not edit.
+#include <metal_stdlib>
+#include <simd/simd.h>
+
+using namespace metal;
+
+struct rvs_out
+{
+    float4 gl_Position [[position]];
+};
+
+vertex rvs_out rvs(uint gl_VertexIndex [[vertex_id]])
+{
+    rvs_out out = {};
+    out.gl_Position = float4((float2(float((gl_VertexIndex << 1u) & 2u), float(gl_VertexIndex & 2u)) * float2(2.0, -2.0)) + float2(-1.0, 1.0), 0.0, 1.0);
+    return out;
+}

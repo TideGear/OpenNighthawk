@@ -1219,7 +1219,7 @@ static void gpu_crt_init(SDL_Renderer *ren)
     memset(&sci, 0, sizeof sci);
     sci.code = (const Uint8 *)code;
     sci.code_size = sz;
-    sci.entrypoint = "main";
+    sci.entrypoint = gpu_program_entry(format, "main");
     sci.format = format;
     sci.stage = SDL_GPU_SHADERSTAGE_FRAGMENT;
     sci.num_samplers = 1;

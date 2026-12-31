@@ -19,8 +19,6 @@ jobs:
   linux:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    # While the port is young a failure must not mark the run as failed (GitHub sends an e-mail for each). Take this out once it passes.
-    continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:

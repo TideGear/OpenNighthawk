@@ -62,7 +62,7 @@ int main(int argc, char **argv)
     SDL_zero(sci);
     sci.code = (const Uint8 *)code;
     sci.code_size = code_size;
-    sci.entrypoint = "main";
+    sci.entrypoint = gpu_program_entry(format, "main");
     sci.format = format;
     sci.stage = SDL_GPU_SHADERSTAGE_FRAGMENT;
     sci.num_samplers = 1;

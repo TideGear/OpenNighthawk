@@ -170,6 +170,8 @@ jobs:
         run: python tests/test_census_classify.py
       - name: Encoded static-code review validator
         run: python tests/test_encoded_code.py
+      - name: Metal programs are made from the present sources
+        run: python tools/make_metal.py --check
   zig-clang:
     # Setup, and so RecompLauncher, builds with Zig's clang. It rejects code that MSVC only warns about: v2026.12.07-2 failed to
     # install on observe.c because clang 16 and later make an implicit function declaration an error. Build the application the
