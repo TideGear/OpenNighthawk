@@ -4,21 +4,19 @@
 
 **Limit 10,000 characters** (`py tools/progress.py --title`). Replace in place.
 
-**The owner's goal of 30 Dec, 16:37** (text, answers, state: `D:/F117A-Scratch-Files/tmp/r144/README-goal.md`). Standing rule: for every bug, search for the same or a similar mistake elsewhere; note it in its row.
-**Order agreed 30 Dec 21:46 to 22:10:** fix what was approved, nothing may play too fast or too slow; then no hitches at 4K 60 with room to spare (**the screen may be used without asking**, 23:54); then **one release**.
-**In master since 31 Dec, gated (`final1231`):** R152 to R173, D200 to D218 (D207 withdrawn), all on by default ([bugs](docs/bugs.md), [motion ledger](docs/motion-ledger.md), [Linux and macOS](docs/porting.md)). 4K 60 measured on that build: 12 visible flights, 23 minutes, nothing late in flight. Next, in this order:
-1. GitHub's checks, build to `ONTests`.
-2. Release `v2026.12.31` (`tmp/release1231`: PC parity, ZIP, `round.sh A`, `roundc.sh`, `notes.md`; `csig.md` is a draft, post it only with an OK).
-3. Report in plain words, with the changed rules (D209, D211, D212, D216 to D218). Then offer once to resume the Macintosh audit (paused; `tmp/r144/audit/README.txt`).
-**Ask the owner:** Macintosh options, after the audit; start Linux? Enhanced may be retired (roadmap): no new work on it alone. Said no: map arrow outline by default, hiding the Lockheed's gun sight.
+**Released 31 Dec: `v2026.12.31`** (`a0de33a5`; gate `final1231`, GitHub's checks, PC parity, five installs and 4K 60 on that build passed): R144 to R173, D199 to D218 (D207 withdrawn), all on by default but the Macintosh's in-flight graphics
+([bugs](docs/bugs.md), [motion ledger](docs/motion-ledger.md), [Linux and macOS](docs/porting.md)). That OK is used up: the next release needs a new one, and so does anything on the screen.
+**The owner's goal of 30 Dec, 16:37** (`D:/F117A-Scratch-Files/tmp/r144/README-goal.md`): points 1 to 5 done; point 6, the Macintosh audit, is paused by the owner (`tmp/r144/audit/README.txt`): offer it once, don't resume unasked.
+Standing rules: for every bug, search for the same or a similar mistake elsewhere and note it in its row; nothing may play too fast or too slow (reference: eight pictures a second, a 486DX-33).
+**Ask the owner:** post `tmp/release1231/csig.md` on issue #7? Macintosh options, after the audit; start Linux? Enhanced may be retired (roadmap): no new work on it alone. Said no: map arrow outline by default, hiding the Lockheed's gun sight.
 
 Keep [owner issues](docs/owner-issues.md) until the owner approves closure. **Phase 2 is complete** (`docs/p2v4-failures.tsv`); a fixture-only matched byte needs a reason in `docs/reference-reviewed.tsv`.
 
-**Released** `v2026.12.29` (`b594a442`: gamepad tabs, *Restart the game*, credits). [4K/120 plan](docs/r101-120-plan.md) awaits a 120 Hz display.
+[4K/120 plan](docs/r101-120-plan.md) awaits a 120 Hz display.
 
 **Manual errata:** [the list](docs/manual-errata.md) and `NOTES` in `src/host/manual.c`: change both together. The player's PDF is never changed. Six differences stay, by the owner's choice ([left alone](docs/fix-plan.md#left-alone)).
 
-**Macintosh graphics (R144 to R149, D199): in master, not released.** Night colours on by default, in-flight graphics off ([how](docs/mac-graphics.md)).
+**Macintosh graphics (R144 to R149, D199).** Night colours on by default, in-flight graphics off ([how](docs/mac-graphics.md)).
 **Macintosh audit (R151): read, third pass written up.** [Findings M1 to M48, U1 to U7](docs/mac-audit.md), [still thin](docs/mac-audit.md#how-sure-the-audit-is), ledgers for [2.1.0](docs/mac-read.tsv) and [2.3.2](docs/mac-read-232.tsv). The owner picks what becomes an option; build none unasked, do not match the Macintosh code, no Macintosh code, art or text in the repo.
 **4K/60 with both graphics: yes**, 2.3 ms or more to spare ([figures](docs/mac-graphics.md#speed-at-4k)).
 `ONTests` has the build of 31 Dec 01:33. To turn fixes on partway through a replay: `F117_FIX_FROM=CLOCK:ID,ID`.
@@ -65,7 +63,7 @@ Scoring decisions: [docs/progress.md](docs/progress.md).
   settings menu (Ctrl+Alt+S) change nothing in the game's logic.
 - **Normal play:** 15 Hz / 60 MIPS, all 137 normal-play fixes on. `--fix QUIZ` adds the opt-in. Parity uses `--fix none`.
 - **Keep checks intact.** Parallelise independent work. Batch 30–50 routines per gate and keep proof agents out during gates.
-- **No screen takeover, no sound:** emulators run headless, silent and hidden; ask before anything visible (free for this goal's 4K check).
+- **No screen takeover, no sound:** emulators run headless, silent and hidden; ask before anything visible.
 - **Fixes to accepted bodies are re-proved and gated before they are committed as accepted.**
 
 ## Traps

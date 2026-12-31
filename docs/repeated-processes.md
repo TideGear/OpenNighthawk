@@ -1265,7 +1265,8 @@ run while a gate does.
 Moved here from the handoff on 30 December 2026. Paths are below `D:/F117A-Scratch-Files/`.
 
 - 4K runs: hidden rehearsal `tmp/drift/reh27.py`, fix lists in `sets.json`; then `hitch1219/hitch27.py`, `table27.py`.
-- Release scripts: `tmp/release1229/` (`round.sh A`, `roundc.sh`; [launchers](setup-release-review.md)).
+- Release scripts: `tmp/release1231/` (`round.sh A`, `roundc.sh` for the update, `roundd.sh` for Decomp Buddy, first install and update; `maclib.sh`, the Mac import afterwards; [launchers](setup-release-review.md)). A Decomp Buddy test
+  writes the *OpenNighthawk* entry of Windows' apps list: remove it afterwards (the one of 29 Dec stayed and made the next test find an old install). `bplay.py` keeps the game out of the player's own profile.
 - Mission robots in `tmp/diff/`: `fly.py` (whole mission), `troops.py` (SA-14), `strip.py` (secret airstrip). Robot taps: 70 ms or more.
 - Tools: `tmp/r131/`: `ring.sh NAME EL DIST CHUTE,GEAR,BAY` (the jet from all sides), `mshot.sh` (a picture from any place), `audit.py`, `sev.py`, `order.py` (the model search). `mshot.sh` replays with fixes off unless `FIXARGS` says otherwise.
 - Manual errata: private lists in `ONManualCheck/` (never commit). Edit the sources in `tmp/errata/`, then `val.py` and `build.py`.
