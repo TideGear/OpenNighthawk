@@ -157,7 +157,18 @@ void runlog_system(FILE *f, const char *base_dir)
         const time_t t = (time_t)when;
         const struct tm *g = gmtime(&t);
         fprintf(f, "[system] OpenNighthawk source of %04d-%02d-%02d, commit %.12s\n", g ? g->tm_year + 1900 : 0, g ? g->tm_mon + 1 : 0, g ? g->tm_mday : 0, id);
-    } else fprintf(f, "[system] OpenNighthawk, compiled %s\n", __DATE__);
+    } else {                                                        /* a developer's build: its file's date (__DATE__ is an error to Zig, which setup uses) */
+        SDL_PathInfo info;
+        SDL_DateTime d;
+#ifdef _WIN32
+        snprintf(path, sizeof path, "%sf117a.exe", base_dir ? base_dir : "");
+#else
+        snprintf(path, sizeof path, "%sf117a", base_dir ? base_dir : "");
+#endif
+        if (SDL_GetPathInfo(path, &info) && SDL_TimeToDateTime(info.modify_time, &d, true))
+            fprintf(f, "[system] OpenNighthawk, built %04d-%02d-%02d %02d:%02d without a version\n", d.year, d.month, d.day, d.hour, d.minute);
+        else fprintf(f, "[system] OpenNighthawk, built without a version\n");
+    }
     system_name(text, sizeof text);
     fprintf(f, "[system] %s\n", text);
     processor_name(text, sizeof text);

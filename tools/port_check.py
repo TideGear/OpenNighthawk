@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Compiles every C and C++ source file, tests and tools included, for Linux (x86-64) and macOS (Apple silicon) on Windows with Zig, the compiler the
-setup downloads (docs/porting.md). It only compiles: no system libraries are linked and nothing is run.
+"""Compiles every C and C++ source file, tests and tools included, for Linux (x86-64), macOS (Apple silicon) and Windows with Zig, the compiler the
+setup downloads (docs/porting.md). Windows is in it because players build with Zig while the developer's own build uses Visual Studio, which takes code
+that Zig refuses: on 31 December 2026 a __DATE__ in the log would have stopped every install. It only compiles: no system libraries are linked and nothing is run.
 
-  py tools/port_check.py --zig ZIG.EXE --sdl SDL3/include [--gen GENERATED_DIR] [--target linux|macos]
+  py tools/port_check.py --zig ZIG.EXE --sdl SDL3/include [--gen GENERATED_DIR] [--target linux|macos|windows]
 
 --gen adds the recompiled game code. Exit code 1 when a file fails. Files that belong to Windows (WINDOWS_ONLY) are left out.
 matched.c and the game code are read and checked but not turned into machine code (that takes minutes and finds nothing more).
@@ -10,7 +11,7 @@ matched.c and the game code are read and checked but not turned into machine cod
 import argparse, concurrent.futures, os, pathlib, subprocess, sys, tempfile
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
-TARGETS = {"linux": "x86_64-linux-gnu", "macos": "aarch64-macos"}
+TARGETS = {"linux": "x86_64-linux-gnu", "macos": "aarch64-macos", "windows": "x86_64-windows-gnu"}
 WINDOWS_ONLY = {"gpu_timestamps.cpp"}          # Direct3D 12's own timers, a measuring tool that is off in every build for players
 INCLUDES = ["src/cpu", "src/machine", "src/recomp", "src/fixes", "src/matched", "src/host", "src/present", "src/mac",
             "third_party/dosbox-dbopl", "third_party/nuked-opl3", "third_party"]
@@ -39,7 +40,7 @@ def main():
             k, target, path = job
             cpp = path.suffix == ".cpp"
             light = path.name == "matched.c" or path.name.startswith("gen_")
-            cmd = [a.zig, "c++" if cpp else "cc", "-target", TARGETS[target], "-std=c++17" if cpp else "-std=c11", "-O0", "-w",
+            cmd = [a.zig, "c++" if cpp else "cc", "-target", TARGETS[target], "-std=c++17" if cpp else "-std=c11", "-O0", "-Wno-everything", "-Werror=date-time",
                    "-D_DEFAULT_SOURCE", "-ferror-limit=50"]
             cmd += ["-fsyntax-only"] if light else ["-c", "-o", str(pathlib.Path(tmp) / f"{k}.o")]
             cmd += [f"-I{REPO / i}" for i in INCLUDES] + [f"-I{a.sdl}"] + ([f"-I{a.gen}"] if a.gen else []) + [str(path)]
