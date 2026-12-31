@@ -827,7 +827,7 @@ Each is fixed; the named regressions keep the failing seed or case.
     airborne clocks run at real time. The original's key-poll timing still
     limits exact whole-flight determinism across speeds.
 - [x] **60+ fps and 4K presentation.** Optional and off by default
-      (`--presentation enhanced`, or `--present replay|interp|rerun` with
+      (`--present replay|interp|rerun` with
       `--present-scale N`; `presentation =` / `present =` in f117a.ini). Design, measurements and history:
       [presentation.md](presentation.md). Rules: the original's logic tick and
       control timing are unchanged; its bitmap text, sprites and artwork are
@@ -897,10 +897,10 @@ Each is fixed; the named regressions keep the failing seed or case.
       [sound-board.md](sound-board.md) (every sound through each driver, with the Macintosh recordings as a fourth
       column, deciding hybrid sound's split; the source policy and Mac recording player are on master).
       *Two settings instead of preset modes.* **Presentation:** Original (320x200, original rate, nearest-neighbour 4:3, the validated
-      default picture), Enhanced (the finer 4:3 redraw with in-between frames at 60+ fps; the final linear stretch is a setting with a
+      default picture), Enhanced (retired on 31 December 2026, R175; the finer 4:3 redraw with in-between frames at 60+ fps; the final linear stretch is a setting with a
       sharp option; the original's road and coastline jitter stays) or Remastered (below). **Fixes:** Original (473.04, every fix off),
       Recommended (every fix: the final patch, the fan-community patches, credited, and OpenNighthawk's own) or Custom. Any presentation
-      combines with any fix set; the shipped default is Enhanced with Recommended. Everything but Remastered stays 4:3.
+      combines with any fix set; the shipped default was Enhanced with Recommended, and is Remastered now. Everything but Remastered stays 4:3.
       *Remastered* (built in the app and experimental; design in [remastered-design.md](remastered-design.md), state in [../handoff.md](../handoff.md); credit today per `py tools/progress.py`: widescreen 82%, depth-correct drawing 70%, longer draw distance 25%, interpolation 60%, no jitter not started, the owner's approval 0%): widescreen with a widened field of view, a longer draw distance, depth-correct drawing (the original sorts whole
       objects, so a far hangar's edge can be drawn over a nearer hangar until the camera is closer; owner's screenshots, 24 Oct) and no
       road or coastline jitter.
@@ -921,7 +921,7 @@ Each is fixed; the named regressions keep the failing seed or case.
 
 ## Possible future work (decided against for now, not scored)
 
-Things the owner decided not to do for the Original and Enhanced presentations (the original renderer). They are not scored by `tools/progress.py`
+Things the owner decided not to do for the Original presentation (the original renderer). They are not scored by `tools/progress.py`
 (owner, 17 Oct 2026) and stay here as ideas that may be taken up later, as with
 Phase 4. The decisions and their reasons are in
 [presentation.md](presentation.md) ("Stop improving primitive pairing", "The
@@ -961,7 +961,7 @@ this project did not build. Not scored by `tools/progress.py` (owner, 15 Oct 202
       checked by measurement, by capturing the scene once per game step instead of running parallel copies: [gpu-compositor.md](gpu-compositor.md), last section.)
 - [x] **Coastline transitions:** the coastline's topology transitions are an
       issue of the original game itself (the owner, 17 Oct 2026; its jitter
-      shows in the GOG DOSBox release too). Not planned for Original or Enhanced;
+      shows in the GOG DOSBox release too). Not planned for Original;
       Remastered's new renderer replaces it (Phase 3, "no road or coastline
       jitter", done). Closed by the owner, 8 Dec 2026.
 

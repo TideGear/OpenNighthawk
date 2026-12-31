@@ -1212,7 +1212,7 @@ int drawlive_render(drawlive *r, const drawlive_plan *plan, present_frame *f)
             return 1;
         }
         if (plan->stage2 && !plan->extrapolate) {        /* the picture layer (the HUD), then the scene: the blend the host staged */
-            {   /* The picture layer at this picture's own time (17 November 2026): the two steps' draw lists interpolated and drawn, as the Enhanced path does, with no machine copy.
+            {   /* The picture layer at this picture's own time (17 November 2026): the two steps' draw lists interpolated and drawn, as --present interp does, with no machine copy.
                  * The nearer step's finished picture moved the HUD's horizon bar and pitch ladder at the game's 15 steps a second while the world under them moved every picture. */
                 if (b->pair && a->parsed && b->parsed) {
                     int sb;

@@ -1,7 +1,7 @@
 # Remastered presentation (design)
 
 How the Remastered renderer works and why. The state of the work is in [../handoff.md](../handoff.md), speed and the graphics card in [gpu-compositor.md](gpu-compositor.md), draw distance in
-[scenery-distance.md](scenery-distance.md), and the Original and Enhanced presentations in [presentation.md](presentation.md). The dated findings, stage logs and early speed baselines
+[scenery-distance.md](scenery-distance.md), and the Original presentation in [presentation.md](presentation.md). The dated findings, stage logs and early speed baselines
 (`remaster-performance.md`) that used to be here are in git: `git log -- docs/remastered-design.md docs/remaster-performance.md`.
 
 ## What exists
@@ -37,14 +37,14 @@ with its own rasteriser (R3-R4), so resolution and frame rate belong to it, not 
 - **Latency.** The simulation's input handling is untouched, so control timing is the original's. The picture is
   another matter: interpolating between the two latest steps shows step N while step N+1 is being computed, so
   the display runs up to one step behind (about 66 ms at 15 steps a second, 33 ms in 2x compression), as
-  Enhanced's `--present-age interp` does now. Remastered offers the same choice as a setting: interpolate
+  `--present-age interp` does now. Remastered offers the same choice as a setting: interpolate
   (smooth, that delay) or extrapolate (project the camera and objects forward from their last velocity: no added
   delay, but it can overshoot on a sudden change such as a stick reversal or a hit; `--present-age extrapolate`
   today). The default is the owner's choice once both can be seen in the cockpit.
 
 ## Rules that make it safe
 
-- **Simulation untouched.** A route run under Original, Enhanced and Remastered must give identical simulation
+- **Simulation untouched.** A route run under Original and Remastered must give identical simulation
   state on every logic frame (the roadmap's rule). The check hashes the guest's data segment per frame under
   each presentation, as the existing gates do for the other two.
 - **Observer only.** Remastered reads machine memory through the same snapshot path as `rerun` and never writes
@@ -200,4 +200,4 @@ pose, computer-flown aircraft and weapons), so collecting the model requests in 
 
 **Step 4, final (1 Nov 2026, night).** The hook at the cull's entry described above was replaced by a data change, because the cull is reached by direct calls in compiled code that a hook misses (it fired for the terrain cells, never for the objects): in the copy only, the eight side-allowance words at `[E56A]` are raised to 18,000. The sector re-walk was removed (no measurable effect). On the owner's flight, hangars now stay until they leave the window (four abrupt drops in 90 pictures before, none after); cost: draw data +3.3%, scene composite unchanged. The draw distance (R9) is a different limit and is still untested on a scene with distant objects.
 
-**Not changed by this plan:** the Enhanced and original presentations, the live machine's timing, recordings and replays.
+**Not changed by this plan:** the Original presentation, the live machine's timing, recordings and replays.

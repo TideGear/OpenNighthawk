@@ -171,7 +171,7 @@ One setting, **Terrain masking**, with two choices:
 | Original | The game's own grid, unchanged |
 | Realistic | A mountain between you and a radar, a heat-seeker or an enemy pilot blocks its view, for both sides |
 
-It would work the same in the Original, Enhanced and Remastered pictures, and be stored in recordings, so that replays stay exact.
+It would work the same in the Original and Remastered pictures, and be stored in recordings, so that replays stay exact.
 
 ### Rules
 

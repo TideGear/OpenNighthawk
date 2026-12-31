@@ -4206,7 +4206,7 @@ int main(int argc, char **argv)
     joymap_finish(&g_jm);                                                 /* joy-keys from before the gamepad defaults get them */
     hud_overlay_map_triangle(g_remaster && strcmp(g_marker_choice, "original"));
     if(getenv("F117_SETTINGS_TRACE"))fprintf(stderr,"[settings-start] child=%d sound=%c presentation=%s ips=%llu\n",
-        g_settings_child,g_setup_sound ? g_setup_sound : '?',g_remaster ? "remastered" : g_replay==2 ? "enhanced" : "original",(unsigned long long)ips);
+        g_settings_child,g_setup_sound ? g_setup_sound : '?',g_remaster ? "remastered" : g_replay==2 ? "rerun" : "original",(unsigned long long)ips);
     /* --roland and --mt32-roms: the simple form of the Roland options */
     if (roland == ROLAND_WINDOWS) {
         mt32_control = mt32_pcm = NULL;
@@ -4363,7 +4363,7 @@ int main(int argc, char **argv)
     SDL_SetRenderVSync(ren, (getenv("F117_NO_VSYNC") || !g_vsync_opt) ? 0 : 1);   /* F117_NO_VSYNC=1 or --vsync no: with vsync the GPU renderer blocks in its draw calls for the next swapchain image, which the work-per-frame column counts */
     g_ren = ren; g_aspect_on = aspect;
     if (g_fit_scale) {
-        /* Enhanced: as fine as the display's height allows at 4:3 (2160 lines: 9, 1440: 6, 1080: 4) */
+        /* as fine as the display's height allows at 4:3 (2160 lines: 9, 1440: 6, 1080: 4) */
         const SDL_DisplayMode *mode = SDL_GetDesktopDisplayMode(SDL_GetDisplayForWindow(win));
         g_scale = mode ? mode->h / 240 : 4;
         if (g_scale < 1) g_scale = 1;
@@ -5149,7 +5149,7 @@ int main(int argc, char **argv)
                             settings_mark_saved(&g_set, source_keys[k], b);
                             settings_set_live(&g_set, source_keys[k], g_source_volume[k]);
                         }
-                        settings_mark_saved(&g_set, "presentation", g_remaster ? "remastered" : g_replay == 2 ? "enhanced" : "original");
+                        settings_mark_saved(&g_set, "presentation", g_remaster ? "remastered" : "original");
                         settings_mark_saved(&g_set,"fixes",fix_choice);
                         settings_mark_saved(&g_set, "terrain-masking", fixes_is_on("TERRAIN") ? "realistic" : "original");
                         if (g_era_pc) settings_mark_saved(&g_set, "era-pc", g_era_pc);
@@ -5899,7 +5899,7 @@ int main(int argc, char **argv)
         memcpy(g_bt_pass0, g_bt, sizeof g_bt);
         if (!H.have_frame) present_capture(&H.m, &H.frame);
         hud_overlay_note_palette(H.frame.dac);      /* R104: the map outline's nearest colour */
-        /* R113 dusk fade: the live palette, before anything this pass composes with it; Enhanced and Remastered, in flight.
+        /* R113 dusk fade: the live palette, before anything this pass composes with it; Remastered, in flight.
          * R144: with it the Macintosh's darker nights, in every presentation. */
         {   palette_fade_in fi = { H.m.dac, NULL, NULL, 0, g_vgame_ds && !H.frame.text, 0, 0, g_replay == 2, NULL };
             if (fi.in_flight) {
@@ -6686,7 +6686,7 @@ int main(int argc, char **argv)
         g_shader_used = 0;
         if (g_setup_hide && !g_set.open) {
             /* SETUP is being answered for the player: its text and calibration screens are not shown */
-        } else if (g_rashader && (g_shader_all || (!WIDE_IS(show) && show != tex_fine)) &&   /* Enhanced and Remastered unless the player chose Original only */
+        } else if (g_rashader && (g_shader_all || (!WIDE_IS(show) && show != tex_fine)) &&   /* Remastered too, unless the player chose Original only */
                    (shader_tex = WIDE_IS(show) ? ((g_gpu && gpu_tex_mode() == 1)
                                                       ? rashader_frame_gpu(g_rashader, show, w, h, (int)SDL_lroundf(dstv.w), (int)SDL_lroundf(dstv.h))
                                                       : rashader_frame(g_rashader, g_wpix, w, h, (int)SDL_lroundf(dstv.w), (int)SDL_lroundf(dstv.h)))

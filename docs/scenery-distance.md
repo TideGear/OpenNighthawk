@@ -1,7 +1,7 @@
 # Scenery distance
 
 Remastered draws far scenery farther than the original, with an adjustable reach. It happens only in the Remastered render copy
-(`src/present/rerun.c`, `remaster_live.c`): the game's logic, the live machine and `matched.c` are untouched, and Original and Enhanced keep
+(`src/present/rerun.c`, `remaster_live.c`): the game's logic, the live machine and `matched.c` are untouched, and Original keeps
 the game's own reach. The setting is **Draw distance** in the settings menu (Near, Far, Maximum, Original), applied at once;
 `--draw-distance` and `draw-distance =` in `f117a.ini` take the same names or a number of world units. Default: Original (the game's own reach); earlier notes below that say Near is the default describe 3 November.
 
