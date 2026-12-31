@@ -44,7 +44,7 @@ All others: `sh setup.sh --help`. Run setup again, with the same folder, to upda
 | The picture, drawn by the processor | two flights without a window, 602 pictures: the same as on Windows, dot for dot | not tested |
 | The picture, drawn by the graphics card | a small made-up scene, at every change. With the real game, Vulkan was compared on Windows only: a few hundred of 8.3 million dots differ by one step of 255 | a small made-up scene, at every change |
 | A real window, sound, controllers, full screen | not tested | not tested |
-| Speed | not tested | not tested |
+| Speed | not tested on Linux. On Windows, with Vulkan: 60 pictures a second at 4K, four flights, on an RTX 3060 | not tested |
 
 The Linux version was tested on x86-64 processors only; on others setup builds a game whose 3D pictures the processor draws. For Remastered's drawing by the graphics card it needs a Vulkan driver; without one the
 processor draws, which is slower.

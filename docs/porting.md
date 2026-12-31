@@ -28,7 +28,9 @@ ordered the same way on every system. The log starts with the system, processor,
 - Only `bands_x`, `polys_x` and `strokes_x` need those. Hardware drawing, the default, now starts without them, so a card without doubles can use it. Both fallbacks were tried: without the three programs the picture is the same, and without Vulkan the processor draws, with a line in the log.
 - `CMakeLists.txt` has `F117R_SPIRV` (on for Linux) and `F117R_DXC_SPIRV`, the path of Microsoft's public `dxc`; the Windows SDK's cannot write SPIR-V.
 - **Compared at 3840 x 2160 on one NVIDIA card, Vulkan against Direct3D 12:** in the exact mode the same to the last dot. With hardware drawing, 340 to 610 of 8.3 million dots differ, each by one step of 255 (four flights, 12 pictures).
-- Not measured yet: the speed at 4K.
+- **Speed at 4K** (31 December, on Windows, RTX 3060, visible full screen, Maximum distance): Vulkan held 60.0 pictures a second with none late on the display in `late`, `runway`, `long2` and `busy`, six
+  minutes in all. The graphics card needs 4.0 to 5.2 ms of each 16.7, about 0.7 more than Direct3D 12 (`late`: 4.7 against 4.0). Vulkan shows each picture one refresh later, 49 ms after it is handed over instead of 33:
+  our change to SDL that keeps only one picture waiting (`tools/sdl-one-frame.inc`) is for Direct3D 12. On Linux the display and its driver decide too, so nothing was measured for it.
 - RetroArch shaders and the short display delay stay Direct3D 12 only for now.
 
 **In short.** The game itself is already portable. What ties OpenNighthawk to Windows is a thin layer: the graphics card programs are built for Direct3D 12 only, a few hundred
