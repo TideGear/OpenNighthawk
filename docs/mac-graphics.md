@@ -86,7 +86,9 @@ The build with all fixes to D218 and all smoothing. `long1` and `secret` run wit
 | long1 | 149 | 60.00 / not run | 0 | 12.6 | 14.0 | 122 / 119 |
 | secret | 164 | 60.00 / not run | 0 | 11.5 | 14.4 | 120 / 116 |
 
-No picture came late in 23 minutes. The graphics card needs 3 to 5 ms of each 16.7. Once, in `runway` with the Macintosh graphics, the game handed a picture
+No picture came late in 23 minutes. Nor in csig1001's own flight, timed the same day with the DOS graphics (its 108 seconds with every outside view and most of its TAC and MAP switching, 6,480 pictures):
+60.00 a second, 9.3 ms in the middle, 13.5 at most. It flew with the fixes it was recorded with, because the later ones change the flight; the new smoothing was on.
+The graphics card needs 3 to 5 ms of each 16.7. Once, in `runway` with the Macintosh graphics, the game handed a picture
 over late (35 ms); the pictures waiting in line covered it. After the end of `airair` the display showed one black picture twice, before the next screen.
 
 Running free, the Macintosh graphics cost 3 to 10%. A slower PC will drop below 60 in `airair` or `busy` first. Before
