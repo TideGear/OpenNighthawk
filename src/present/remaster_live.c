@@ -2059,8 +2059,9 @@ static void model_camera_correction(machine_t *m, const double camera_offset[3],
 }
 
 /* F117_SCENE_MOTION_LOG=FILE (diagnostic, tools/scene_motion.py): where every copy really draws each thing, so what glides, steps and shakes can be told apart: under
- * "copy CLOCK T" (the step's clock, the place between the two steps) a line "p MODEL FACE ITEM NTH X Y Z" for the first corner of each primitive of the main scene
- * and "m MODEL X Y HEIGHT T0 T1 T2" for each model of the right display's picture (its place, then its translation in camera space). F117_SCENE_MOTION_FROM bounds it; at most 400 copies. */
+ * "copy CLOCK T" (the step's clock, the place between the two steps) a line "p MODEL FACE ITEM NTH X Y Z SCALE" for the first corner of each primitive of the main scene
+ * after "v VIEW HEADING PITCH ROLL" and the view matrix's nine words, and "m MODEL X Y HEIGHT T0 T1 T2" for each model of the right display's
+ * picture (its place, then its translation in camera space). F117_SCENE_MOTION_FROM bounds it; at most 400 copies. */
 static FILE *motion_log(void)
 {
     static FILE *f; static int on = -1; static unsigned long long from, last_clock; static double last_t = -1.0; static unsigned copies;
@@ -2071,10 +2072,14 @@ static FILE *motion_log(void)
     if (clock != last_clock || t != last_t) { last_clock = clock; last_t = t; copies++; fprintf(f, "copy %llu %.5f\n", clock, t); }
     return f;
 }
-static void motion_scene(const remaster_frame *fr)
+static void motion_scene(const remaster_frame *fr, const machine_t *m)
 {
     FILE *f = motion_log();
     if (!f) return;
+    const uint16_t ds = m->cpu.seg[S_DS];
+    fprintf(f, "v %02X %u %u %u", peek16(m, ds, 0xC0A6) & 0xFFu, peek16(m, ds, 0x2DEE), peek16(m, ds, 0x2DF0), peek16(m, ds, 0x2DF2));
+    for (int i = 0; i < 9; i++) fprintf(f, " %d", (int16_t)peek16(m, ds, (uint16_t)(0x49BE + 2 * i)));
+    fputc(10, f);
     static F117_TLS uint8_t nth[1024];
     memset(nth, 0, sizeof nth);
     uint32_t object = ~0u;
@@ -2098,7 +2103,8 @@ void remaster_live_mfd_pose(remaster_live *r, machine_t *m)
     double unit[3] = { 0, 0, 0 };                                      /* a unit along each of the view's axes */
     for (int k = 0; k < 9; k++) { const double w = (int16_t)peek16(m, ds, (uint16_t)(0x7B28 + 2 * k)); unit[k % 3] += w * w; }
     for (int k = 0; k < 3; k++) unit[k] = sqrt(unit[k]);
-    if (r->mfd_axis > 0.0 && !memcmp(r->position, r->mfd_at, sizeof r->mfd_at) &&
+    if (!rerun_mfd_exact()) { /* only logged */
+    } else if (r->mfd_axis > 0.0 && !memcmp(r->position, r->mfd_at, sizeof r->mfd_at) &&
         fabs((double)t[0]) <= 4.0 * unit[0] && fabs((double)t[1]) <= 4.0 * unit[1] && fabs(fabs((double)t[2]) - r->mfd_axis * unit[2]) <= 8.0 * unit[2]) {
         t[0] = t[1] = 0; t[2] = (int32_t)llround(t[2] < 0 ? -r->mfd_axis * unit[2] : r->mfd_axis * unit[2]);
     } else {
@@ -3479,7 +3485,7 @@ int remaster_live_exec(remaster_live *r, machine_t *m, unsigned k)
     } else if (k == 2) {                                    /* the per-frame draw routine: the last frame is complete */
         rerun_prof_mark(1);
         clip_audit(&r->frame, m->cpu.icount);
-        if (r->replay_copy && !r->camera_mfd && r->frame.n > 50) motion_scene(&r->frame);
+        if (r->replay_copy && !r->camera_mfd && r->frame.n > 50) motion_scene(&r->frame, m);
         r->nunits = 0; r->nair = 0; r->air_frame++;
         {   static int diag = -1;
             if (diag < 0) diag = getenv("F117_HUD_ORDER") != NULL;

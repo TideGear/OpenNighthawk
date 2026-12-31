@@ -568,6 +568,33 @@ void rerun_model_frac(const machine_t *m, unsigned ret, unsigned bp, double f[3]
     f[0] = g[0]; f[1] = walk_sense() * g[1]; f[2] = ret == 0x9CA8 || ret == 0x9EF4 ? 0.0 : g[2];     /* a shadow lies on the ground */
 }
 static double camera_turn(double a) { return a * (3.14159265358979323846 / 32768.0); }
+/* R165: the game's 3-D code turns the view and every model by 1452:03AB, whose sines come from a table with one entry for every eight angle units and nothing between
+ * (1452:0006, 1452:0033): 65536 / 8 directions to the turn, 2.4 pixels apart at 4K, so all scenery went from one to the next in hops while the horizon, the dots and the
+ * head-up display (1056A, which goes between its entries) turned smoothly. Remastered's copies take the exact sines: the same matrix, to the nearest word. Quarter turns
+ * are exact in the table already and stay the game's own (level_piece_matrix knows unturned pieces by them). F117_TURN_EXACT=0 leaves the table's. */
+static int turn_exact_on(void)
+{
+    static int on = -1; if (on < 0) { const char *e = getenv("F117_TURN_EXACT"); on = !(e && atoi(e) == 0); }
+    return on;
+}
+static int turn_exact(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t ss = c->seg[S_SS], ds = c->seg[S_DS], sp = c->r[R_SP], out = rd16(m->mem, ss, (uint16_t)(sp + 0x0A));
+    uint16_t a[3];
+    double s[3], k[3];
+    for (int i = 0; i < 3; i++) a[i] = rd16(m->mem, ss, (uint16_t)(sp + 4 + 2 * i));
+    if (!turn_exact_on() || !((a[0] | a[1] | a[2]) & 0x3FFF)) return 0;
+    for (int i = 0; i < 3; i++) { s[i] = sin(camera_turn(a[i])); k[i] = cos(camera_turn(a[i])); }
+    const double r[9] = { k[2] * k[0] - s[2] * s[1] * s[0], s[2] * k[0] + k[2] * s[1] * s[0], -k[1] * s[0], -s[2] * k[1], k[2] * k[1], s[1],
+                          k[2] * s[0] + s[2] * s[1] * k[0], s[2] * s[0] - k[2] * s[1] * k[0], k[1] * k[0] };
+    for (int i = 0; i < 9; i++) wr16(m->mem, ds, (uint16_t)(out + 2 * i), (uint16_t)(int16_t)lround(32767.0 * r[i]));
+    static const uint16_t at[3] = { 0x919C, 0x91A0, 0x91A4 };           /* each sine and its cosine, as the routine leaves them */
+    for (int i = 0; i < 3; i++) { wr16(m->mem, ds, at[i], (uint16_t)(int16_t)lround(32767.0 * s[i])); wr16(m->mem, ds, (uint16_t)(at[i] + 2), (uint16_t)(int16_t)lround(32767.0 * k[i])); }
+    c->r[R_BX] = rd16(m->mem, ds, 0x91A2); c->r[R_DX] = rd16(m->mem, ds, (uint16_t)(out + 0x10)); c->r[R_AX] = 0;
+    c->icount += 200;                                                   /* about what the routine takes */
+    return 1;                                                           /* taken: the machine returns to the caller */
+}
 /* C702 without its roundings: the angle of (x, y), 65536 to the turn, 0 along +y and 4000h along +x, by the game's own approximation (up to half a degree off, so the
  * view keeps the game's composition). That one is 77 too large at the diagonals, where the two halves of a quadrant meet 154 apart (the view hopped there): taken off
  * over the last tenth. */
@@ -712,6 +739,7 @@ static int mfd_exact_on(void)
     static int on = -1; if (on < 0) { const char *e = getenv("F117_MFD_EXACT"); on = !(e && atoi(e) == 0) && camera_exact_on(); }
     return on;
 }
+int rerun_mfd_exact(void) { return mfd_exact_on(); }
 static void mfd_exact(machine_t *m)
 {
     const cpu_t *c = &m->cpu;
@@ -820,6 +848,7 @@ static int projectile_copy_exec(void *user, machine_t *m, unsigned hook)
     }
     cpu_t *c = &m->cpu;
     if (c->ip == 0xBB0D) return projectile_exact_exec(m);
+    if (c->ip == 0x03AB) return turn_exact(m);
     {   /* The projectile loop's placement test (B5DC, called from 9D86 and returning to 9D89) decides whether a slot is on
          * screen ([4A10] is FFFFh when not) and whether it is a model or a dot ([DEBE] above -32). The scene copies make
          * that call with the view matrix the Remastered view uses (wide_air_exec: every row divided by the reach,
@@ -943,6 +972,7 @@ int rerun_draw_projectiles(const rerun_snap *a, const rerun_snap *b, double t,
     copy.exec_hook[copy.exec_hook_n].cs = cs;
     copy.exec_hook[copy.exec_hook_n++].ip = 0x9D89;
     if (copy.exec_hook_n < EXEC_HOOKS_MAX) { copy.exec_hook[copy.exec_hook_n].cs = cs; copy.exec_hook[copy.exec_hook_n++].ip = 0xBB0D; }
+    if (copy.exec_hook_n < EXEC_HOOKS_MAX && turn_exact_on()) { copy.exec_hook[copy.exec_hook_n].cs = (uint16_t)(cs + 0x1452); copy.exec_hook[copy.exec_hook_n++].ip = 0x03AB; }
     copy.hooks.exec = projectile_copy_exec;
     copy.hooks.user = scene;
     remaster_live_copy_begin(scene);
@@ -3784,7 +3814,8 @@ static int wide_air_exec(void *user, machine_t *m, unsigned k)
     if (m->cpu.ip == 0xDC46) { defer_draw(m); return 0; }
     if (m->cpu.ip == 0xC702) { camera_bearing(m); return 0; }
     if (m->cpu.ip == 0xDFA9) { camera_exact(m); return 0; }
-    if (m->cpu.ip == 0x0317) { remaster_live_mfd_pose((remaster_live *)user, m); return 0; }
+    if (m->cpu.ip == 0x03AB) return turn_exact(m);
+    if (m->cpu.ip == 0x0317) { if (g_collector.mfd_pose) g_collector.mfd_pose(g_collector.user, m); return 0; }
     if ((int)k == g_probe_label_k || (int)k == g_probe_marker_k) {   /* log the arguments (cdecl: [sp+2..] after the return address) */
         const uint16_t ds = m->cpu.seg[S_DS], ss = m->cpu.seg[S_SS], sp = m->cpu.r[R_SP];
         if ((int)k == g_probe_label_k)
@@ -4349,9 +4380,14 @@ int rerun_begin(const rerun_snap *a, const rerun_snap *b, double t, rerun_list *
                     s->exec_hook_n++;
                 }
             }
-            if (g_walk_k >= 0 && g_collector.overlay_rect && mfd_exact_on() && s->exec_hook_n < EXEC_HOOKS_MAX) {      /* R153: the right display's models, as their place is ready (120A:0317) */
+            if (g_walk_k >= 0 && g_collector.mfd_pose && (mfd_exact_on() || getenv("F117_SCENE_MOTION_LOG")) && s->exec_hook_n < EXEC_HOOKS_MAX) {      /* R153: the right display's models, as their place is ready (120A:0317) */
                 s->exec_hook[s->exec_hook_n].cs = (uint16_t)(s->exec_hook[g_walk_k].cs + 0x120A);
                 s->exec_hook[s->exec_hook_n].ip = 0x0317;
+                s->exec_hook_n++;
+            }
+            if (g_walk_k >= 0 && g_collector.overlay_rect && turn_exact_on() && s->exec_hook_n < EXEC_HOOKS_MAX) {      /* R165: the exact turns (1452:03AB) */
+                s->exec_hook[s->exec_hook_n].cs = (uint16_t)(s->exec_hook[g_walk_k].cs + 0x1452);
+                s->exec_hook[s->exec_hook_n].ip = 0x03AB;
                 s->exec_hook_n++;
             }
             {   static int warned;                                  /* a hook that did not fit is a picture that silently lacks something: say so */

@@ -138,6 +138,7 @@ typedef struct {
      * stale can now be made exactly as native would): the picks not flagged keep their results. NULL: the host has none. */
     int  (*native_rebatch)(void *user, machine_t *m, const rerun_native *spec, const unsigned char *elig, size_t n, unsigned char *took);
     int (*end_hold)(void *user);  /* finish an already drawn main view without starting another */
+    void (*mfd_pose)(void *user, machine_t *m);   /* R153: a model of the right display's picture has its place ready (120A:0317). NULL: the host leaves it as the game rounded it */
 } rerun_collector;
 void rerun_set_collector(const rerun_collector *c);   /* NULL clears it */
 /* The Macintosh's pictures of smoke (8) and blasts (16) instead of the game's in the copies' scenes, with its tracers' colours and
@@ -158,6 +159,7 @@ void rerun_prof_mark(int label);
 /* The scale difference, in bits (2 per ring), between the unit the object being placed is drawn in and its own ring's: the renderer shrinks its model by that much. */
 int rerun_scale_shift(void);
 void rerun_eye_frac(double frac[3]);   /* R108: this copy's camera, exact less written: x, y as the walk counts it ([C056], [B77E]), height (zero when not moved) */
+int rerun_mfd_exact(void);
 void rerun_mfd_frac(double frac[3]);   /* R153: the same for the camera of the right display's picture */
 double rerun_mfd_reach(void);          /* that camera's exact distance to its target in map units; negative when it is not known */
 void rerun_copy_place(unsigned long long *clock, double *t);   /* the copy being made: its step's clock and its place between the two steps */
