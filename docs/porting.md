@@ -1,12 +1,13 @@
 # Linux and macOS: what a native version needs
 
-A report for [issue #9](https://github.com/TideGear/OpenNighthawk/issues/9) (R163), 30 December 2026. The owner ordered the work on 31 December; it is done on the branch `porting`.
+A report for [issue #9](https://github.com/TideGear/OpenNighthawk/issues/9) (R163), 30 December 2026. The owner ordered the work on 31 December; step 1 is in `master`, the rest is on the branch `porting-vulkan`.
+The owner's decisions of that day: Linux and macOS are released together, labelled experimental, with what was and was not tested written down. They need not wait for testers.
 
 ## Progress
 
 | Step | State |
 |---|---|
-| 1. One set of threads, locks and clocks | **Written, 31 December.** The renderer asks for them through one table (`src/present/hostsync.h`), which the game fills with SDL's (`src/host/sdlsync.c`). A program without a window needs no SDL: it leaves the table empty and runs on one thread. The only Windows call left in the renderer's threading is a fiber, for the sliced scene copy of an opt-in drawing path. All 159 source files, with the game code, compile for Linux and macOS (`tools/port_check.py`). The pictures are the released version's (401 of 401 at Maximum distance, and with the opt-in thread options). **The full test run is still to do:** it was stopped after 6 of about 35 minutes; what had finished was identical (9 sets of 901 pictures, processor and graphics card, and the machine state) |
+| 1. One set of threads, locks and clocks | **Done, 31 December;** in `master`. The renderer asks for them through one table (`src/present/hostsync.h`), which the game fills with SDL's (`src/host/sdlsync.c`). A program without a window needs no SDL: it leaves the table empty and runs on one thread. The only Windows call left in the renderer's threading is a fiber, for the sliced scene copy of an opt-in drawing path. All 159 source files, with the game code, compile for Linux and macOS (`tools/port_check.py`). The pictures are the released version's (401 of 401 at Maximum distance, and with the opt-in thread options). The full Windows test run passed: every checked picture and every machine state is the released version's |
 | 4. Vulkan for Enhanced and Remastered | **Begun, 31 December,** on the branch `porting-vulkan`; compiles, **never run**. See [below](#step-4-where-it-stands) |
 | 2, 3, 5, 6, 7 | not started |
 
