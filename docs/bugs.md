@@ -174,6 +174,7 @@ in the entry. Smaller findings that never got a number are in the plan's [Left a
 | [D200](#d200-due-west-is-read-as-due-east) | Confirmed in play | VGAME | Turning through exactly due west, the jet sometimes shows and flies due east for one step, and now and then it stays turned round | open: the owner decides |
 | [D201](#d201-key-west-is-missing-from-the-moving-map) | Confirmed | VGAME | On the moving map the land of Key West has the colour of the sea; only its two grey towns and the shallow water round it show | open: the owner decides |
 | [D202](#d202-a-mig-29-hunting-you-rolls-over-and-over) | Confirmed (staged) | VGAME | A MiG-29 that searches for you where you were last seen, or at a decoy, rolls over and over, always to the right | open: the owner decides |
+| [D203](#d203-aircraft-turn-right-for-a-goal-on-their-left) | Confirmed (staged) | VGAME | Any other aircraft whose goal lies more than 45 degrees to its left turns right instead, up to 300 degrees round | open: the owner decides |
 | [SA-14](#sa-14-infantry-missiles-never-fire) | Confirmed (staged) | VGAME | Enemy troops never fire their SA-14 missiles at you: nothing calls the finished routine | `--fix SA14` |
 | [Q7](#q7-zoomed-view-distance-uses-the-view-limit) | Confirmed (staged) | VGAME | Zoomed views use the frustum limit instead of object distance for detail and far clipping | `--fix Q7` |
 | [Q11](#q11-retired-far-model-positions-wrap-into-the-nearby-scene) | Retired (1 Nov 2026) | VGAME | Model range checks keep the low word of 32-bit offsets. Our fix used a wrong constant and hid every other aircraft and missile. Only the parachute shows the fault, and D162 will repair that | left alone |
@@ -1716,6 +1717,7 @@ still unchecked. The second compares every one with the [Mac code](gameplay-audi
 - **Enhanced and Remastered.** They draw pictures between the steps and follow the wrong heading out and back: in Enhanced the compass runs through
   a full circle within a quarter of a second. The outside views were not looked at in these modes.
 - **The Macintosh** asks for the zero first (`12:039AE`-`03BF0`) and also refuses such jumps ([M22](mac-audit.md#rules-that-differ)), so MicroProse corrected it there.
+- **Not yet searched:** other quadrant tests with the same missing zero (users of the bearing routine `C702` and of the arc routines).
 - **Fix.** None yet; the owner decides.
 
 ### D201. Key West is missing from the moving map
@@ -1727,6 +1729,7 @@ still unchecked. The second compares every one with the [Mac code](gameplay-audi
   Land is number 32h: "leave the ground as it is" in the view, colour 4 (green) on the map. The island (Cuba's model 0) uses number 22h, which in the view turns the sea back into ground
   (`FE7F`), but which the map's table paints in colour 2 (`FF02`), the very colour of the sea, 31h.
 - **How often.** Once: of the large scenery (levels 3 and 4) of all nine theatres only this model uses 22h.
+- **Not yet searched:** the small scenery (levels 1 and 2), and other numbers the map's table paints wrongly.
 - **A fix** would be one word: `[7DD4]` = `FF04`.
 
 ### D202. A MiG-29 hunting you rolls over and over
@@ -1742,8 +1745,26 @@ still unchecked. The second compares every one with the [Mac code](gameplay-audi
   takes a value of -90 degrees or less for one that has wrapped round and answers with the upper limit (`C68F`-`C692`), so an aircraft banked past 90 degrees to the right is
   turned further right, through upside down, instead of back. To the left it works. It needs a bank past 90 degrees: the MiG-29's limit is 112, among the highest; the others get there only by pulling over the top.
 - **Seen step by step.** Bank 45E6h, wanted 0, change asked -45E6h, change given +500h, and so on to 7FFFh and round.
-- **The same helper** gives the fuel bar its wrong full reading ([D143](#d143-the-fuel-bar-is-full-when-fuel-is-nearly-gone)).
+- **The same helper** gives the fuel bar its wrong full reading ([D143](#d143-the-fuel-bar-is-full-when-fuel-is-nearly-gone)) and sends aircraft the wrong way round
+  ([D203](#d203-aircraft-turn-right-for-a-goal-on-their-left), with the list of every place that uses it).
 - **A fix** would hold this one change with an ordinary limit. It would make MiG-29s fly a little better in a dogfight.
+
+### D203. Aircraft turn right for a goal on their left
+
+- **What happens.** An aircraft that should turn left by more than 45 degrees turns right instead and goes the long way round. A MiG-23 with its goal 50 degrees to the left turns
+  302 degrees to the right, which takes 40 seconds; with the goal 50 degrees to the right it needs 9. Up to 45 degrees both sides work.
+- **Evidence.** Found on 30 December 2026 while looking for more places with D202's mistake. The original routine `5852`, run alone from a captured flight at 15 steps a second, on patrol
+  towards a field, goals from 150 degrees left to 150 right. MiG-23, MiG-25, MiG-29 and F-14, all flying level, turned right for every goal of 50 degrees or more to the left.
+  Already banked slightly left, the MiG-29 and the Su-27 turned left correctly for 50, 60 and 80 degrees, but not for 100 and 150; the MiG-23 was wrong every time. Not yet watched in a whole flight.
+- **Why.** The limiter `C67A` answers a value of -90 degrees or less with the upper limit instead of the lower. The turn passes through it three times: the heading error, held to 45 degrees
+  (`5D47`, wrong from 90 degrees left); twice that as the bank wanted, held to the type's limit (`5D9E`: exactly -90 from 45 degrees left on, wrong for every type whose limit is
+  67 degrees or less); and the change of bank (`5DC6`, wrong for the others unless they are banked left already).
+- **Where it matters.** Patrols and hunters farther than 400h map units (16 km) from their goal steer this way. Inside that distance the dogfight table decides, and its left turns of 90 degrees of bank
+  (35 of 192 entries) pass through `5D9E` and `5DC6` too.
+- **Every place that uses `C67A`** (52 calls) was read, not run: only `5852` (this, and D202) and the fuel bar (D143) can hand it a value of -90 degrees (-16384) or less in a way that shows. The throttle, needles, bars,
+  ammunition and sounds stay far from it. For the map's centre (`84B4`, `84F5`) the odd rule is right: there such a value really is a large one that wrapped. The four calls that steer missiles
+  (`6AE4`, `6AFF`, `6BA9`, `6BC3`) look safe because a weapon steers only while its target is near its nose.
+- **A fix** would use the ordinary limiter `C699` or its like at these three calls. It would make enemy aircraft clearly more dangerous, so it is the owner's choice.
 
 ### SA-14. Infantry missiles never fire
 

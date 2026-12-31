@@ -4,29 +4,31 @@
 
 **Limit 10,000 characters** (`py tools/progress.py --title`). Replace in place.
 
+**Order of work (owner, 30 Dec):** 1. csig1001's report and the owner's findings in their video; 2. issue #9, cross-platform (R163); 3. the Macintosh audit, deeper (R151). Standing rule: for every bug, search for the same or a similar mistake elsewhere; write the result in its row.
+**At step 1.** The renderer work is on branch `fine-camera` (`cd7b6096`, pushed), **not gated, not in master**; `build/` holds that branch's program: rebuild before testing master. Next:
+- Measure the right display (R153) with `tools/scene_motion.py`, find R165 (1.3-pixel hop), finish the checks in R164, look at 4K cost, full gate, merge, ONTests.
+- R154 (TAC/MAP flicker): not reproduced; wants csig1001's recording. R159: the blast's place, Original against Remastered. R162: list every drawn thing as gliding, stepping or rounded. `docs/presentation.md` 476-560 says wrongly that some HUD parts glide (R155 is right).
+- Commands, builds, what is done: `tmp/r144/README-csig.txt`; the audit's remaining steps: `tmp/r144/audit/README.txt`.
+**Ask the owner:** fix D200 (due west), D201 (Key West on the map), D202 (rolling MiG-29), D203 (aircraft turn the wrong way; makes enemies stronger)? Smooth gun sight, flight path marker, airspeed scale, bars, TAC and ILS (R155)? Map arrow outline on by default (R158)? Gun sight hidden on the Lockheed (R157)? Radar speed tied to real time (R156)? Not yet told: R164, D203, the picture `ONShots/due-west-turns-the-jet-round-20261230.png`.
+
 Keep [owner issues](docs/owner-issues.md) until the owner approves closure. **Phase 2 is complete** (`docs/p2v4-failures.tsv`); a fixture-only matched byte needs a reason in `docs/reference-reviewed.tsv`.
 
 **Released** `v2026.12.29` (`b594a442`: gamepad tabs, *Restart the game*, credits). [4K/120 plan](docs/r101-120-plan.md) awaits a 120 Hz display.
 
 **Manual errata, R138 to R140: released.** [The list](docs/manual-errata.md) and `NOTES` in `src/host/manual.c`: change both together. The player's PDF is never changed.
 - Fixes D195 to D198. Six differences stay, by the owner's choice ([left alone](docs/fix-plan.md#left-alone)).
-- Private lists: `D:/F117A-Scratch-Files/ONManualCheck/` (never commit). Edit the sources in `tmp/errata/`, then `val.py` and `build.py`.
 
 **Macintosh graphics (R144 to R149, D199): done and merged into master (gate `mac1229b` GATE-PASS), not released.** Night colours on by default, in-flight graphics off ([how](docs/mac-graphics.md)). The next release needs a new OK.
-**Macintosh audit (R151): read; deeper check under way (owner, 30 Dec 13:20).** [Findings M1 to M45, U1 to U7](docs/mac-audit.md), [still thin](docs/mac-audit.md#how-sure-the-audit-is), ledgers for [2.1.0](docs/mac-read.tsv) and [2.3.2](docs/mac-read-232.tsv). The owner picks what becomes an option; build none unasked, do not match the Macintosh code, no Macintosh code, art or text in the repo. Tools: `D:/F117A-Scratch-Files/tmp/r144/audit/README.txt`.
-**4K/60 with Macintosh graphics: yes.** Full screen, four flights at 60.00 with DOS and Macintosh graphics, 1.3 ms to spare at the worst moment ([figures](docs/mac-graphics.md#speed-at-4k)), after [a scheduling fix](docs/gpu-compositor.md#copy-beside-a-late-picture).
-Test build of 30 Dec in `ONTests`. Tests: `tmp/r142/live.py [CASE]` (R142), `tmp/r144/`; daylight replay `tmp/r144/st/day.sh`.
+**Macintosh audit (R151): read; deeper check under way (owner, 30 Dec 13:20).** [Findings M1 to M45, U1 to U7](docs/mac-audit.md), [still thin](docs/mac-audit.md#how-sure-the-audit-is), ledgers for [2.1.0](docs/mac-read.tsv) and [2.3.2](docs/mac-read-232.tsv). The owner picks what becomes an option; build none unasked, do not match the Macintosh code, no Macintosh code, art or text in the repo.
+**4K/60 with Macintosh graphics: yes.** Full screen, four flights at 60.00 with DOS and Macintosh graphics, 1.3 ms to spare ([figures](docs/mac-graphics.md#speed-at-4k)).
+Test build of 30 Dec in `ONTests` (without `fine-camera`).
 
 **[Manual search](docs/settings.md#the-manual) R137:** keep `private/manual-text/review/` and follow its README; older OCR scripts lose corrections.
 
-- 4K runs: hidden rehearsal `tmp/drift/reh27.py`, fix lists in `sets.json`; then `hitch1219/hitch27.py`, `table27.py`.
 - Memory 48 GB incl. swap. Keep C: above 10 GB free. One setup build. Gate 3 CPU/4 GPU, `D:/F117A-Scratch-Files/gates/NAME/mem.txt`. Check `out.txt` for dead guards. Retry only proven exhaustion.
-- Release scripts: `tmp/release1229/` (`round.sh A`, `roundc.sh`; [launchers](docs/setup-release-review.md)).
 - Owner list: `D:/F117A-Scratch-Files/F-117A fixes explained.md` (`tmp/fixdoc/mk.py`).
-- Mission robots in `tmp/diff/`: `fly.py` (whole mission), `troops.py` (SA-14), `strip.py` (secret airstrip). Robot taps: 70 ms or more.
-Next free: D203, R164, M46. D200 (due west read as east) is open: ask the owner. `F117_POKE` takes one clock; find the data segment of the flight first (`d192.py`). Tools: `tmp/r131/`: `ring.sh NAME EL DIST CHUTE,GEAR,BAY` (the jet from all sides), `mshot.sh` (a picture from any place), `audit.py`, `sev.py`, `order.py` (the model search). `mshot.sh` replays with fixes off unless `FIXARGS` says otherwise.
+Next free: D204, R166, M46. `F117_POKE` takes one clock; find the data segment of the flight first (`d192.py`). Scratch tools: [list](docs/repeated-processes.md#scratch-tools-and-robots).
 A log without a fix list means none. Before/after in replays: `--fix none` replays with the log's own fixes, `--replay-fixes cli` with all. Left alone: questions 7, 12, D171, D179, weapon ratings, Mainstay range. Fix plan: `docs/fix-plan.md`.
-Sound page: https://claude.ai/artifact/2ZSHxzfWZtAuooCU7LwH4o
 Each fix group: regenerate, build, staged checks, gate, docs, push, CI, ONTests. Traps: one hook per address; a fix inside a matched routine needs `fix_inside` (`tests/test_fix_guards.py`);
 a staged test starts at the routine's entry; Remastered repeats some game rules itself (`rerun.c`, `hud_state.c`), so check a drawing fix there too; a flight that changes is never "just drift"
 until `tmp/rep/step.py` (one frame at a time, fix on, from the unchanged flight) shows what the fix changed. Recordings in `tools/routes` carry no fixes: pass the list, and rebuild the replay library first (`tmp/rep/mon.cmd`, full path): an old one ignored SA-14 once.
@@ -45,18 +47,7 @@ sound setup, and take the Original's picture before blaming Remastered: `D:/F117
 
 **Staging a view:** key records in a copy of `input.log` (Shift+F2: `K <clock> 2A`...), or `F117_POKE=CLOCK:ADDR:HEX,ADDR:HEX`.
 
-**The eight test flights** (`private/partb/flicker/scan.sh` has clocks; `proftime8.py` has seeks and ends):
-
-| Name | Recording |
-|---|---|
-| late | `session-20261108-211031` |
-| runway | `session-20261103-154444` |
-| long1 | `session-20261107-223638` |
-| long2 | `session-20261110-125342` |
-| busy | `session-20261015-203305` |
-| airair | `D:/F117A-Scratch-Files/route-sessions/airair_type7` |
-| secret | `D:/F117A-Scratch-Files/route-sessions/secret_airstrip_return` |
-| today | `session-20261203-103228` |
+The eight test flights: [list](docs/repeated-processes.md#scratch-tools-and-robots).
 
 ## Build and run
 
@@ -97,7 +88,7 @@ Presentation:
 ## Where things are
 
 - Game install `D:/GOG/F-117A`: never mounted or written; copy per run that needs state.
-- In `C:/Users/Tideg/f117-recomp-local`: `sound-board` (clips, renderer), `roms` (MT-32). Sound page: https://claude.ai/artifact/F1L8R5uFN1BPhf4aiuCfFK.
+- In `C:/Users/Tideg/f117-recomp-local`: `sound-board` (clips, renderer), `roms` (MT-32). Sound pages: https://claude.ai/artifact/F1L8R5uFN1BPhf4aiuCfFK, https://claude.ai/artifact/2ZSHxzfWZtAuooCU7LwH4o.
 - Generated code `C:/Users/Tideg/f117-recomp-local/gen` (never committed); coverage and route outputs beside it.
 - Proofs, gates and evidence: `D:/f117-gate/` (`p2-*` proofs, `p2-batch-*-accept` gates, `kit/`, `accept-kit/`,
   `kit-libs/`, `census.tsv`, `checklist-full-20261026/`, `bn-budget/`).

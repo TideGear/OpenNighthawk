@@ -1259,3 +1259,27 @@ run while a gate does.
 - `kit.py checkpoints` takes the route from `finish_all.py DIR:ROUTE`; a routine no `full_cycle` capture reaches fails with
   0 calls: find its route in `route-cover-20261020b` first. `integrate_many.py` needs `private-verdict.json`, which only
   `finish_all.py` writes.
+
+## Scratch tools and robots
+
+Moved here from the handoff on 30 December 2026. Paths are below `D:/F117A-Scratch-Files/`.
+
+- 4K runs: hidden rehearsal `tmp/drift/reh27.py`, fix lists in `sets.json`; then `hitch1219/hitch27.py`, `table27.py`.
+- Release scripts: `tmp/release1229/` (`round.sh A`, `roundc.sh`; [launchers](setup-release-review.md)).
+- Mission robots in `tmp/diff/`: `fly.py` (whole mission), `troops.py` (SA-14), `strip.py` (secret airstrip). Robot taps: 70 ms or more.
+- Tools: `tmp/r131/`: `ring.sh NAME EL DIST CHUTE,GEAR,BAY` (the jet from all sides), `mshot.sh` (a picture from any place), `audit.py`, `sev.py`, `order.py` (the model search). `mshot.sh` replays with fixes off unless `FIXARGS` says otherwise.
+- Manual errata: private lists in `ONManualCheck/` (never commit). Edit the sources in `tmp/errata/`, then `val.py` and `build.py`.
+- Tests: `tmp/r142/live.py [CASE]` (R142), `tmp/r144/`; daylight replay `tmp/r144/st/day.sh`.
+
+**The eight test flights** (`private/partb/flicker/scan.sh` has clocks; `proftime8.py` has seeks and ends):
+
+| Name | Recording |
+|---|---|
+| late | `session-20261108-211031` |
+| runway | `session-20261103-154444` |
+| long1 | `session-20261107-223638` |
+| long2 | `session-20261110-125342` |
+| busy | `session-20261015-203305` |
+| airair | `D:/F117A-Scratch-Files/route-sessions/airair_type7` |
+| secret | `D:/F117A-Scratch-Files/route-sessions/secret_airstrip_return` |
+| today | `session-20261203-103228` |
