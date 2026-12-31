@@ -1,7 +1,8 @@
 /* test_gpu_scene.c - the whole drawing code on this computer's graphics card, with a small made-up scene (no game files; docs/porting.md).
  *
  * Every program is loaded and every pipeline made, then a sky, a ground, crossing blocks, a see-through fill, lines and lights are drawn and the game's
- * own picture is laid over them. The result is compared with Direct3D 12's (EXPECT: the mean colour of 16 x 10 parts of the picture), so that Vulkan and
+ * own picture is laid over them. That is done twice: read back from the drawing code's buffers, and the way the game shows it, into the picture handed to SDL's
+ * renderer (other programs). With F117_HW_RASTER=0 the three exact 64-bit programs draw instead. The result is compared with Direct3D 12's (EXPECT: the mean colour of 16 x 10 parts of the picture), so that Vulkan and
  * Metal are held to the same picture. --print writes the table. Exit 77: no usable graphics card. */
 #include "gpu_compose.h"
 #include "gpu_device.h"
@@ -37,6 +38,33 @@ static void quad(remaster_target *t, int x0, int y0, int x1, int y1, int32_t za,
     const remaster_v3 v[4] = { at(x0, y0, za), at(x1, y0, zb), at(x1, y1, zb), at(x0, y1, za) };
     t->paint_index = (uint16_t)index; t->paint_owner = owner;
     remaster_polygon(t, v, 4, color);
+}
+
+/* The mean colours of the 16 x 10 parts against the table; the number of parts too far from it. */
+static int compare(const uint32_t *out, int print, const char *what)
+{
+    int worst = 0, bad = 0;
+    if (print) puts("static const uint32_t EXPECT[BY][BX] = {");
+    for (int by = 0; by < BY; by++) {
+        if (print) printf("    {");
+        for (int bx = 0; bx < BX; bx++) {
+            unsigned long sum[3] = { 0, 0, 0 };
+            const int bw = W / BX, bh = H / BY;
+            for (int y = by * bh; y < (by + 1) * bh; y++) for (int x = bx * bw; x < (bx + 1) * bw; x++) for (int c = 0; c < 3; c++) sum[c] += out[y * W + x] >> (16 - 8 * c) & 255;
+            uint32_t mean = 0;
+            for (int c = 0; c < 3; c++) {
+                const int m = (int)((sum[c] + (unsigned long)(bw * bh) / 2) / (unsigned long)(bw * bh)), d = abs(m - (int)(EXPECT[by][bx] >> (16 - 8 * c) & 255));
+                mean = mean << 8 | (uint32_t)m;
+                if (d > worst) worst = d;
+                if (d > TOLERANCE) bad++;
+            }
+            if (print) printf(" 0x%06X%s", (unsigned)mean, bx + 1 < BX ? "," : " }");
+            else if (bad && bad < 8) fprintf(stderr, "%s, part %d,%d: %06X, expected %06X\n", what, bx, by, (unsigned)mean, (unsigned)EXPECT[by][bx]);
+        }
+        if (print) puts(by + 1 < BY ? "," : "\n};");
+    }
+    if (!print) printf("%s: the mean colours differ by %d of 255 at most\n", what, worst);
+    return bad;
 }
 
 int main(int argc, char **argv)
@@ -97,34 +125,21 @@ int main(int argc, char **argv)
     in.src = src; in.tag = tag; in.dac = dac; in.tagflags = flags;
     if (!gpu_compose_run(g, &in, out)) { fprintf(stderr, "the drawing code declined the scene\n"); return 1; }
 
-    int worst = 0, bad = 0;
-    if (print) puts("static const uint32_t EXPECT[BY][BX] = {");
-    for (int by = 0; by < BY; by++) {
-        if (print) printf("    {");
-        for (int bx = 0; bx < BX; bx++) {
-            unsigned long sum[3] = { 0, 0, 0 };
-            const int bw = W / BX, bh = H / BY;
-            for (int y = by * bh; y < (by + 1) * bh; y++) for (int x = bx * bw; x < (bx + 1) * bw; x++) for (int c = 0; c < 3; c++) sum[c] += out[y * W + x] >> (16 - 8 * c) & 255;
-            uint32_t mean = 0;
-            for (int c = 0; c < 3; c++) {
-                const int m = (int)((sum[c] + (unsigned long)(bw * bh) / 2) / (unsigned long)(bw * bh)), d = abs(m - (int)(EXPECT[by][bx] >> (16 - 8 * c) & 255));
-                mean = mean << 8 | (uint32_t)m;
-                if (d > worst) worst = d;
-                if (d > TOLERANCE) bad++;
-            }
-            if (print) printf(" 0x%06X%s", (unsigned)mean, bx + 1 < BX ? "," : " }");
-            else if (bad && bad < 8) fprintf(stderr, "part %d,%d: %06X, expected %06X\n", bx, by, (unsigned)mean, (unsigned)EXPECT[by][bx]);
-        }
-        if (print) puts(by + 1 < BY ? "," : "\n};");
-    }
+    int bad = compare(out, print, "read back");
     const char *shot = argc > 3 ? argv[3] : NULL;
     if (shot) {
         SDL_Surface *s = SDL_CreateSurfaceFrom(W, H, SDL_PIXELFORMAT_XRGB8888, out, W * 4);
         if (s) { SDL_SaveBMP(s, shot); SDL_DestroySurface(s); }
     }
+    if (!print) {                                                       /* the game's way: into the picture shown, twice, so that both are written */
+        if (!gpu_compose_make_targets(g, W, H)) { fprintf(stderr, "no pictures to show can be made\n"); return 1; }
+        for (int k = 0; k < 2; k++) {
+            memset(out, 0, sizeof out);
+            if (!gpu_compose_run(g, &in, NULL) || !gpu_compose_read_target(g, out)) { fprintf(stderr, "the drawing code declined the scene on its way to the screen\n"); return 1; }
+            bad += compare(out, 0, "as shown");
+        }
+    }
     gpu_compose_destroy(g);
     SDL_DestroyGPUDevice(dev);
-    if (print) return 0;
-    printf("the mean colours differ by %d of 255 at most\n", worst);
-    return bad != 0;
+    return !print && bad != 0;
 }

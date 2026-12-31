@@ -1218,7 +1218,7 @@ static void gpu_crt_init(SDL_Renderer *ren)
     size_t sz = 0;
     SDL_GPUShaderFormat format;
     void *code = gpu_program_load(dev, base ? base : ".", "gpu_crt", &sz, &format);
-    if (!code) { fprintf(stderr, "[gpu-crt] cannot load gpu_crt beside the program (%s): fallback to CPU filter\n", SDL_GetError()); return; }
+    if (!code) { fprintf(stderr, "[gpu-crt] cannot load gpu_crt beside the program (%s): fallback to CPU filter\n", runlog_path(SDL_GetError())); return; }
     SDL_GPUShaderCreateInfo sci;
     memset(&sci, 0, sizeof sci);
     sci.code = (const Uint8 *)code;

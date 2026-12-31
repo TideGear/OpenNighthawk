@@ -41,12 +41,12 @@ All others: `sh setup.sh --help`. Run setup again, with the same folder, to upda
 |---|---|---|
 | Builds, and passes the tests that need no game files | yes, at every change | yes, at every change |
 | The game's logic with the real game files | eight recorded flights end in exactly the Windows version's state | not tested |
-| The picture, drawn by the processor | the same as on Windows, dot for dot | not tested |
-| The picture, drawn by the graphics card | Vulkan compared on Windows only: a few hundred of 8.3 million dots differ by one step of 255 | a small test scene, through Metal |
+| The picture, drawn by the processor | two flights without a window, 602 pictures: the same as on Windows, dot for dot | not tested |
+| The picture, drawn by the graphics card | a small made-up scene, at every change. With the real game, Vulkan was compared on Windows only: a few hundred of 8.3 million dots differ by one step of 255 | a small made-up scene, at every change |
 | A real window, sound, controllers, full screen | not tested | not tested |
 | Speed | not tested | not tested |
 
-Linux needs an x86-64 processor. For Remastered's drawing by the graphics card it needs a Vulkan driver; without one the
+The Linux version was tested on x86-64 processors only; on others setup builds a game whose 3D pictures the processor draws. For Remastered's drawing by the graphics card it needs a Vulkan driver; without one the
 processor draws, which is slower.
 
 ## What is missing compared with Windows

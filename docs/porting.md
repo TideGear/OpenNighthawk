@@ -13,19 +13,19 @@ The owner's decisions of that day: Linux and macOS are released together, labell
 | 4. Vulkan for Enhanced and Remastered | **Runs, 31 December,** on the branch `porting-vulkan`. See [below](#step-4-where-it-stands) |
 | 5. Setup and tests on GitHub | **Written.** Every push builds the game on Ubuntu 24.04 and on macOS 15 (Apple silicon) and runs the tests that need no game files. `setup.sh` ([guide](linux-macos.md)) went through on Ubuntu in about four minutes, and the installed game starts without a window; the settings test, a real restart included, passes there. On a Mac the setup has not run |
 | 6. Manual, RetroArch shaders, display delay | not started |
-| 7. macOS | **Begun:** the game builds and passes the tests on GitHub's Mac, where the CRT program also ran through Metal. The Metal programs are in the repository (`tools/make_metal.py`). Nothing with the game's own files has run on a Mac |
+| 7. macOS | **Begun:** the game builds and passes the tests on GitHub's Mac, where the CRT program and a small made-up scene (`tests/test_gpu_scene.c`) are drawn through Metal as Direct3D 12 draws them. The Metal programs are in the repository (`tools/make_metal.py`). Nothing with the game's own files has run on a Mac |
 
 What had to change for Linux, besides building: file names were joined with a backslash in three places (the ROM folder, relative paths in `f117a.ini`, the portable data folder); and far scenery at equal distances is now
 ordered the same way on every system. The log starts with the system, processor, displays, graphics card and driver ([logs](options.md#logs)).
 
 ### Step 4: where it stands
 
-- All 20 programs the game loads build as SPIR-V, with the bindings SDL expects; the Direct3D files are byte for byte the same as before. Four sources needed a Vulkan form (`src/present/gpu/vulkan.hlsli`):
+- All 20 programs the game loads build as SPIR-V, with the bindings SDL expects; the Direct3D files are byte for byte the same as before. Three sources need a Vulkan form (`src/present/gpu/vulkan.hlsli`):
   the pictures a compute program writes, and the CRT effect's picture with its sampler. The pictures one *reads* stay plain textures: declaring them as storage images, as we first did, is not what SDL binds.
   NVIDIA's driver let that pass; Mesa's software driver crashed. GitHub's Linux run now has Vulkan's own checker look at the drawing at every push.
 - `src/present/gpu_device.c` opens the device and picks `.dxil` or `.spv` to fit. Windows keeps Direct3D 12; `SDL_GPU_DRIVER=vulkan` chooses Vulkan there, for the comparison. SDL 3.4.8 needs no
   change: its Vulkan options take the 64-bit whole numbers and doubles.
-- Only `bands_x`, `polys_x` and `strokes_x` need those. Hardware drawing, the default, now starts without them, so a card without doubles can use it. That fallback, and the one to drawing by the processor when there is no Vulkan, are still to be tried.
+- Only `bands_x`, `polys_x` and `strokes_x` need those. Hardware drawing, the default, now starts without them, so a card without doubles can use it. Both fallbacks were tried: without the three programs the picture is the same, and without Vulkan the processor draws, with a line in the log.
 - `CMakeLists.txt` has `F117R_SPIRV` (on for Linux) and `F117R_DXC_SPIRV`, the path of Microsoft's public `dxc`; the Windows SDK's cannot write SPIR-V.
 - **Compared at 3840 x 2160 on one NVIDIA card, Vulkan against Direct3D 12:** in the exact mode the same to the last dot. With hardware drawing, 340 to 610 of 8.3 million dots differ, each by one step of 255 (four flights, 12 pictures).
 - Not measured yet: the speed at 4K.

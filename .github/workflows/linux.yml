@@ -48,8 +48,12 @@ jobs:
         if: success() || failure()
         run: |
           export SDL_AUDIODRIVER=dummy SDL_GPU_DRIVER=vulkan VK_INSTANCE_LAYERS=VK_LAYER_KHRONOS_validation
-          for t in test_gpu_crt test_gpu_scene; do xvfb-run -a build/$t build > $t.txt 2>&1 || echo "[$t ended with $?] ERROR" >> $t.txt; cut -c1-900 $t.txt | head -60; done
-          ! grep -E "VUID|ERROR" test_gpu_crt.txt test_gpu_scene.txt > /dev/null
+          VK_LOADER_DEBUG=layer xvfb-run -a build/test_gpu_crt build 2>&1 | grep -m1 -i "insert.*VK_LAYER_KHRONOS_validation"      # the checker is really there
+          run() { name=$1; shift; env "$@" build > $name.txt 2>&1 || echo "[$name ended with $?] ERROR" >> $name.txt; cut -c1-900 $name.txt | head -40; }
+          run vk_crt xvfb-run -a build/test_gpu_crt
+          run vk_scene xvfb-run -a build/test_gpu_scene
+          run vk_exact F117_HW_RASTER=0 xvfb-run -a build/test_gpu_scene
+          ! grep -E "VUID|ERROR" vk_crt.txt vk_scene.txt vk_exact.txt > /dev/null
       - name: Where the scene test stopped (only after a failure)
         if: failure()
         run: |

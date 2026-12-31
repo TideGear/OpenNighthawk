@@ -88,8 +88,12 @@ def fetch(item, folder, archives):
     if archives:
         shutil.copyfile(Path(archives) / name, file)
     else:
-        with urllib.request.urlopen(url) as r, file.open('wb') as f:
-            shutil.copyfileobj(r, f)
+        try:
+            with urllib.request.urlopen(url) as r, file.open('wb') as f:
+                shutil.copyfileobj(r, f)
+        except OSError as e:                                # urllib's errors are OSErrors
+            hint = ' On a Mac with Python from python.org, run its "Install Certificates.command" first.' if MAC and 'CERTIFICATE' in str(e) else ''
+            raise Stop(f'{name} could not be downloaded from {url} ({e}).{hint}')
     if hashlib.sha256(file.read_bytes()).hexdigest() != want:
         raise Stop(f'The download of {name} is not the expected file. Setup stopped.')
     if name.endswith('.zip'):

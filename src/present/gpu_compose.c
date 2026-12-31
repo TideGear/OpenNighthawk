@@ -1507,7 +1507,7 @@ static int hw_init(gpu_compose *g)
     SDL_GPUShader *vs = hw_shader(d, dir, "gpu_hw_vs", SDL_GPU_SHADERSTAGE_VERTEX, "vs", 0), *ps = hw_shader(d, dir, "gpu_hw_ps", SDL_GPU_SHADERSTAGE_FRAGMENT, "ps", 0);
     SDL_GPUShader *rvs = hw_shader(d, dir, "gpu_hw_rvs", SDL_GPU_SHADERSTAGE_VERTEX, "rvs", 0), *rps = hw_shader(d, dir, "gpu_hw_rps", SDL_GPU_SHADERSTAGE_FRAGMENT, "rps", 5);
     SDL_GPUShader *ground_vs = hw_ground_ties() ? hw_shader(d, dir, "gpu_hw_ground_vs", SDL_GPU_SHADERSTAGE_VERTEX, "ground_vs", 0) : NULL;
-    if (!vs || !ps || !rvs || !rps) { fprintf(stderr, "[hw-raster] shaders missing in %s: the compute path is used\n", dir); return 0; }
+    if (!vs || !ps || !rvs || !rps) { fprintf(stderr, "[hw-raster] shaders missing beside the program: the compute path is used\n"); return 0; }
     SDL_GPUShader *under_vs = hw_ground_ties() ? hw_shader(d, dir, "gpu_hw_under_vs", SDL_GPU_SHADERSTAGE_VERTEX, "under_vs", 0) : NULL;
     SDL_GPUShader *ground_obj_vs = hw_ground_ties() ? hw_shader(d, dir, "gpu_hw_ground_obj_vs", SDL_GPU_SHADERSTAGE_VERTEX, "ground_obj_vs", 0) : NULL;
     SDL_GPUShader *edge_ps = hw_stroke_depth() ? hw_shader(d, dir, "gpu_hw_edge_ps", SDL_GPU_SHADERSTAGE_FRAGMENT, "edge_ps", 0) : NULL;
