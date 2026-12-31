@@ -3477,7 +3477,7 @@ static F117_TLS struct { int valid; double x, y, z; } g_tracer_tail;
  * on as perspective has it, never under LEAST of one, so that fire at you stays easy to see. depth: map units from the eye. It follows Far light size (remaster_far_width). F117_TRACER_SIZE=NEAR,LEAST tries others; 0 turns it off. */
 static unsigned tracer_width(double depth)
 {
-    static double whole = -1.0, least = 0.25;
+    static double whole = -1.0, least = 0.35;
     if (whole < 0.0) {
         const char *e = getenv("F117_TRACER_SIZE");
         char *end = NULL;
