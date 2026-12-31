@@ -45,7 +45,9 @@ their own PCs. Validation and limits: [setup validation](zig-setup-validation.md
 Package the tagged source with
 `py tools/package-source.py --ref TAG --out OUTSIDE_REPO\OpenNighthawk-setup-TAG-Windows-x64.zip`. The packager
 requires a valid format-1 `recomplauncher.json` at the ZIP root. RecompLauncher reruns its `prepare` step for each new
-release, rebuilding from the copy of the game in the install's library (`keeps_copy`). A source release contains no
+release, rebuilding from the copy of the game in the install's library (`keeps_copy`).
+For Linux and macOS, package the same tag a second time with `--out OUTSIDE_REPO\OpenNighthawk-setup-TAG-Linux-macOS-experimental.tar.gz`: a `.tar.gz` keeps
+`setup.sh` runnable, and no launcher for Windows takes it for its own. A source release contains no
 game data, no generated C and no prebuilt game program.
 
 ## The game files

@@ -9,7 +9,7 @@ use the normal [setup](setup-user-guide.md).
 You need your own copy of the game, bought from GOG or Steam: a folder with `VGAME.EXE` in it. If the game is installed
 in Steam, setup finds it. Otherwise copy the folder from a Windows computer.
 
-1. Unpack the OpenNighthawk source archive.
+1. Unpack `OpenNighthawk-setup-…-Linux-macOS-experimental.tar.gz` from the [releases page](https://github.com/TideGear/OpenNighthawk/releases).
 2. Open a terminal in its folder and type
 
    ```sh

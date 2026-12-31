@@ -2,7 +2,7 @@
  *
  * Every program is loaded and every pipeline made, then a sky, a ground, crossing blocks, a see-through fill, lines and lights are drawn and the game's
  * own picture is laid over them. That is done twice: read back from the drawing code's buffers, and the way the game shows it, into the picture handed to SDL's
- * renderer (other programs). With F117_HW_RASTER=0 the three exact 64-bit programs draw instead. The result is compared with Direct3D 12's (EXPECT: the mean colour of 16 x 10 parts of the picture), so that Vulkan and
+ * renderer (other programs). With F117_HW_RASTER=0 the three exact 64-bit programs draw instead, with a table of their own. The result is compared with Direct3D 12's (EXPECT: the mean colour of 16 x 10 parts of the picture), so that Vulkan and
  * Metal are held to the same picture. --print writes the table. Exit 77: no usable graphics card. */
 #include "gpu_compose.h"
 #include "gpu_device.h"
@@ -43,6 +43,8 @@ static void quad(remaster_target *t, int x0, int y0, int x1, int y1, int32_t za,
 /* The mean colours of the 16 x 10 parts against the table; the number of parts too far from it. */
 static int compare(const uint32_t *out, int print, const char *what)
 {
+    const char *hw = getenv("F117_HW_RASTER");
+    const uint32_t (*expect)[BX] = hw && !atoi(hw) ? EXPECT_EXACT : EXPECT;
     int worst = 0, bad = 0;
     if (print) puts("static const uint32_t EXPECT[BY][BX] = {");
     for (int by = 0; by < BY; by++) {
@@ -53,13 +55,13 @@ static int compare(const uint32_t *out, int print, const char *what)
             for (int y = by * bh; y < (by + 1) * bh; y++) for (int x = bx * bw; x < (bx + 1) * bw; x++) for (int c = 0; c < 3; c++) sum[c] += out[y * W + x] >> (16 - 8 * c) & 255;
             uint32_t mean = 0;
             for (int c = 0; c < 3; c++) {
-                const int m = (int)((sum[c] + (unsigned long)(bw * bh) / 2) / (unsigned long)(bw * bh)), d = abs(m - (int)(EXPECT[by][bx] >> (16 - 8 * c) & 255));
+                const int m = (int)((sum[c] + (unsigned long)(bw * bh) / 2) / (unsigned long)(bw * bh)), d = abs(m - (int)(expect[by][bx] >> (16 - 8 * c) & 255));
                 mean = mean << 8 | (uint32_t)m;
                 if (d > worst) worst = d;
                 if (d > TOLERANCE) bad++;
             }
             if (print) printf(" 0x%06X%s", (unsigned)mean, bx + 1 < BX ? "," : " }");
-            else if (bad && bad < 8) fprintf(stderr, "%s, part %d,%d: %06X, expected %06X\n", what, bx, by, (unsigned)mean, (unsigned)EXPECT[by][bx]);
+            else if (bad && bad < 8) fprintf(stderr, "%s, part %d,%d: %06X, expected %06X\n", what, bx, by, (unsigned)mean, (unsigned)expect[by][bx]);
         }
         if (print) puts(by + 1 < BY ? "," : "\n};");
     }

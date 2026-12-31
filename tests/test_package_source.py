@@ -4,6 +4,7 @@ import importlib.util
 import json
 import pathlib
 import sys
+import tarfile
 import tempfile
 import zipfile
 
@@ -66,7 +67,26 @@ def test_version_stamp_must_be_filled_in():
             raise AssertionError('A package without its version stamp was accepted')
 
 
+def test_tar_for_linux_and_macos():
+    with tempfile.TemporaryDirectory() as temp:
+        temp = pathlib.Path(temp)
+        with zipfile.ZipFile(temp / 'in.zip', 'w') as archive:
+            for name, mode, data in (('setup.sh', 0o755, b'#!/bin/sh\n'), ('README.md', 0o644, b'text\n'), (STAMP, 0o644, b'1798363200 ' + b'0' * 40 + b'\n')):
+                entry = zipfile.ZipInfo(name)
+                entry.external_attr = (0o100000 | mode) << 16
+                archive.writestr(entry, data)
+        for name in ('a.tar.gz', 'b.tar.gz'):
+            with zipfile.ZipFile(temp / 'in.zip') as original:
+                package_source.write_tar(original, temp / name, 'OpenNighthawk')
+        assert (temp / 'a.tar.gz').read_bytes() == (temp / 'b.tar.gz').read_bytes()
+        with tarfile.open(temp / 'a.tar.gz') as archive:
+            files = {m.name: (m.mode, archive.extractfile(m).read()) for m in archive}
+        assert files['OpenNighthawk/setup.sh'] == (0o755, b'#!/bin/sh\n')
+        assert files['OpenNighthawk/README.md'] == (0o644, b'text\n') and len(files) == 3
+
+
 if __name__ == '__main__':
+    test_tar_for_linux_and_macos()
     test_root_manifest_is_required_and_valid()
     test_invalid_manifest_is_rejected()
     test_version_stamp_must_be_filled_in()
