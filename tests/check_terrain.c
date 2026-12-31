@@ -43,7 +43,7 @@ static void theatre(int t)
     size_t at=12; const uint8_t *points=l+12; for(int r=0;r<5;r++) points+=2*word(l+2+2*r);
     uint16_t to=0x5000;
     for(int r=0;r<5;r++) for(int i=0;i<word(l+2+2*r);i++,at+=2) {
-        const int n=word(l+at); put((uint16_t)(0x061E+2*(32*r+i)),(uint16_t)n); put((uint16_t)(0xE330+2*(32*r+i)),to);
+        const int n=word(l+at); put((uint16_t)(0x061E +2*(32*r+i)),(uint16_t)n); put((uint16_t)(0xE330+2*(32*r+i)),to);
         for(int k=0;k<n;k++,points+=8) for(int b=0;b<7;b++) put8(to++,points[b]);
     }
     CHECK(to<0x9000&&(size_t)(points-l)==lists[t].n);
@@ -129,7 +129,7 @@ static void eyes(void)
         static const uint16_t radars_[]={0,0xFFFF,5}; const uint16_t slot=(uint16_t)(1+i_%11);
         fixes_enable("D170",d170);
         jet_at(l->jx,l->jy,l->jz); put(0x3D8A,(uint16_t)emv); put(0x368A,0); bp(4,slot); bp(-0x14,radars_[radar]); bp(-0x1C,radar==2?20:0); bp(-0x10,0x7FFF);
-        put((uint16_t)(0xC16C+36*slot),l->x); put((uint16_t)(0xC16E+36*slot),l->y); put((uint16_t)(0xC170+36*slot),(uint16_t)l->z);
+        put((uint16_t)(0xC16C+36*slot),l->x); put((uint16_t)(0xC16E +36*slot),l->y); put((uint16_t)(0xC170+36*slot),(uint16_t)l->z);
         const int near_=distance(l->x,l->y,l->jx,l->jy)>>6<8, sum=emv+(radar==2?20:0)>100;
         const int plain=sum&&(radar==2||!d170||near_), sees=plain&&!(on&&radar<2&&l->hidden);
         CHECK(reach(0x6504,0x6513,0x66CD,0)==(sees?0x6513:0x66CD)); same();
@@ -165,7 +165,7 @@ static void seekers(void)
         CASE(l) {
             const uint16_t slot=(uint16_t)(i_%8), kind=get((uint16_t)(0x33A0+18*type)), range=(uint16_t)distance(l->x,l->y,l->jx,l->jy), at=(uint16_t)(28*slot);
             jet_at(l->jx,l->jy,l->jz); put(0x39E0,(uint16_t)(decoy?40:0));
-            put((uint16_t)(0x3C3A+at),l->x); put((uint16_t)(0x3C3C+at),l->y); put((uint16_t)(0x3C3E+at),(uint16_t)l->z); put((uint16_t)(0x3C42+at),0x5678);
+            put((uint16_t)(0x3C3A+at),l->x); put((uint16_t)(0x3C3C+at),l->y); put((uint16_t)(0x3C3E +at),(uint16_t)l->z); put((uint16_t)(0x3C42+at),0x5678);
             bp(-0x12,type); bp(-0x1E,slot); bp(-0x10,range); bp(-6,(uint16_t)sees); bp(-8,0x1234); bp(-0x24,kind);
             CHECK(reach(0x7139,0x71C8,0x71C8,0)==0x71C8);
             const int own=(int16_t)kind<=0||type==21||range<=0x200, lose=on&&l->hidden&&sees&&!decoy&&own;
@@ -180,8 +180,8 @@ static void own_side(void)
 {
     EACH(l) for(int sees=0;sees<2;sees++) CASE(l) {
         const uint16_t slot=9,air=(uint16_t)(1+i_%11);
-        put(0x3C3A+28*slot,l->x); put(0x3C3C+28*slot,l->y); put(0x3C3E+28*slot,(uint16_t)l->z);
-        put((uint16_t)(0xC16C+36*air),l->jx); put((uint16_t)(0xC16E+36*air),l->jy); put((uint16_t)(0xC170+36*air),(uint16_t)l->jz);
+        put(0x3C3A+28*slot,l->x); put(0x3C3C+28*slot,l->y); put(0x3C3E +28*slot,(uint16_t)l->z);
+        put((uint16_t)(0xC16C+36*air),l->jx); put((uint16_t)(0xC16E +36*air),l->jy); put((uint16_t)(0xC170+36*air),(uint16_t)l->jz);
         bp(-0x1E,slot); bp(-0x22,air); bp(-4,(uint16_t)sees); bp(-0x10,900); put(0x9524,100);
         const int keeps=sees&&!(on&&l->hidden);
         CHECK(reach(0x68F7,keeps?0x68FD:0x6923,0,0)==(keeps?0x68FD:0x6923)); same();
@@ -219,7 +219,7 @@ static void own_side(void)
     EACH(l) CASE(l) {
         const uint16_t air=(uint16_t)(1+i_%11);
         jet_at(l->x,l->y,l->z); put(0x3D92,(uint16_t)(air|(i_%2?0x80:0)));
-        put((uint16_t)(0xC16C+36*air),l->jx); put((uint16_t)(0xC16E+36*air),l->jy); put((uint16_t)(0xC170+36*air),(uint16_t)l->jz);
+        put((uint16_t)(0xC16C+36*air),l->jx); put((uint16_t)(0xC16E +36*air),l->jy); put((uint16_t)(0xC170+36*air),(uint16_t)l->jz);
         bp(-8,0); bp(-0x0C,0); bp(-0x20,0x17); m.cpu.r[R_CX]=5; m.cpu.r[R_BX]=0x17*18;
         const int locks=!(on&&l->hidden);
         CHECK(reach(0xAB4D,0xAB67,0xAB67,0)==0xAB67); CHECK(get(0xE588)==locks&&bpv(-8)==locks); same();
@@ -241,7 +241,7 @@ static void camera(void)
             for(int e=ENGINE_INTERP;e<=ENGINE_RECOMP;e++) {
                 now_id="TERRAIN"; now_on=on; fixes_enable("all",0); fixes_enable("TERRAIN",on); prepare(&vgame,e); theatre(l->map);
                 jet_at(P[p].air?l->x:l->jx,P[p].air?l->y:l->jy,P[p].air?l->z:l->jz); bp(-0x34,5);
-                put(0xB2D0+16*5,l->x); put(0xB2D2+16*5,l->y); put(0xC16C+36*5,l->jx); put(0xC16E+36*5,l->jy); put(0xC170+36*5,(uint16_t)l->jz);
+                put(0xB2D0+16*5,l->x); put(0xB2D2+16*5,l->y); put(0xC16C+36*5,l->jx); put(0xC16E +36*5,l->jy); put(0xC170+36*5,(uint16_t)l->jz);
                 for(uint16_t at=0x010B;at<0x0260;at+=5) put8(at,0xCB);        /* the graphics driver's entries: each returns at once */
                 put(0x43E0,(uint16_t)(i_%2)); put8(0x294B,3); put(0xDF00,0x1234); put(0x3D94,5); m.cpu.r[R_AX]=5;
                 if(!on||!l->hidden) {                                                   /* to where the drawing starts, 46 words deeper */

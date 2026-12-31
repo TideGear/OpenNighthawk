@@ -161,7 +161,7 @@ static void displays(void)
         same();
     }
     for(int32_t left=0;left<=10000;left+=2000) for(uint32_t burn=0;burn<0x10000;burn+=977) BOTH("D143",vgame) {
-        bp(-6,(uint16_t)left); bp(-0x12,2); bp(-0xE+4,(uint16_t)burn);
+        bp(-6,(uint16_t)left); bp(-0x12,2); bp(-0xE +4,(uint16_t)burn);
         CHECK(reach(0x91E5,0x91F0,0x91F0,0)==0x91F0);
         CHECK(bpv(-6)==(on?(uint32_t)left>burn?(uint16_t)(left-burn):0:(uint16_t)(left-burn)));
         same();

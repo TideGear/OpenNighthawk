@@ -41,7 +41,7 @@ jobs:
       - name: Configure full interpreter build
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DF117R_GEN_DIR= -DF117R_DXC_SPIRV="$RUNNER_TEMP/dxc/bin/dxc"
       - name: Build application, headless runner and tests
-        run: cmake --build build --parallel 3
+        run: cmake --build build --parallel 4 -- -k 0
       - name: CPU, machine and host tests
         run: SDL_AUDIODRIVER=dummy xvfb-run -a ctest --test-dir build --output-on-failure -j4
       - name: Python steps of the Windows run
