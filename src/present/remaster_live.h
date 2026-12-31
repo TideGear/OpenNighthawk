@@ -39,6 +39,8 @@ void remaster_live_done_dump(const remaster_live *r, FILE *f);               /* 
 /* The machine reached exec_hook[base + k]; k counts from the first entry armed here. Always returns 0 (never takes a
  * call). */
 int remaster_live_exec(remaster_live *r, machine_t *m, unsigned k);
+/* R153: called as a model of the right display's camera picture is placed (120A:0317): what rounding took from the place is put back. */
+void remaster_live_mfd_pose(remaster_live *r, machine_t *m);
 
 /* While set (on the calling thread), remaster_live_compose reads colours from this 768-byte six-bit palette instead of the machine's: the composite can then
  * run on another thread than the machine's, with the palette of the frame it belongs to. NULL: the machine's. */

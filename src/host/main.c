@@ -6776,6 +6776,27 @@ int main(int argc, char **argv)
         const uint64_t lt_pr0 = SDL_GetTicksNS();
         g_cost_ns = lt_pr0 - g_iter_ns;                         /* everything this iteration did before presenting: the machine, the picture, the upload */
         const uint64_t wm_cyc = work_meter_on && got ? thread_cycles() - g_iter_cyc : 0;
+        {   /* F117_SHOWN_LOG=FILE (diagnostic, tools/shown_flicker.py): what the window is about to show, one line a picture: the clock, which picture it is, its plan, and the
+             * mean brightness of 16 x 9 fields of the finished window (every filter included), so a flash that no captured picture has can be found. F117_SHOWN_FROM: the first clock. */
+            static FILE *shown_log; static int shown_init; static uint64_t shown_from;
+            if (!shown_init) { shown_init = 1; const char *e = getenv("F117_SHOWN_LOG"), *f = getenv("F117_SHOWN_FROM"); if (e && *e) shown_log = fopen(e, "w"); if (f) shown_from = strtoull(f, NULL, 10); }
+            if (shown_log && H.m.cpu.icount >= shown_from) {
+                SDL_Surface *raw = SDL_RenderReadPixels(ren, NULL), *sf = raw ? SDL_ConvertSurface(raw, SDL_PIXELFORMAT_XRGB8888) : NULL;
+                fprintf(shown_log, "%llu %.3f %s %dx%d at %.1f,%.1f,%.1f,%.1f got %d kind %d t %.3f %llu-%llu", (unsigned long long)H.m.cpu.icount, (double)SDL_GetTicksNS() / 1e6,
+                        WIDE_IS(show) ? "wide" : show == tex_fine ? "fine" : "vga", w, h, dstv.x, dstv.y, dstv.w, dstv.h, got, (int)g_live.diag_kind, g_live.diag_t,
+                        (unsigned long long)g_live.diag_older, (unsigned long long)g_live.diag_newer);
+                if (sf) for (int by = 0; by < 9; by++) for (int bx = 0; bx < 16; bx++) {
+                    uint64_t sum = 0, n = 0;
+                    for (int y = by * sf->h / 9; y < (by + 1) * sf->h / 9; y += 2) {
+                        const uint32_t *px = (const uint32_t *)((const uint8_t *)sf->pixels + (size_t)y * sf->pitch);
+                        for (int x = bx * sf->w / 16; x < (bx + 1) * sf->w / 16; x += 3) { const uint32_t q = px[x]; sum += (q >> 16 & 255) + (q >> 8 & 255) + (q & 255); n++; }
+                    }
+                    fprintf(shown_log, " %.2f", n ? (double)sum / (3.0 * (double)n) : 0.0);
+                }
+                fprintf(shown_log, "\n");
+                SDL_DestroySurface(sf); SDL_DestroySurface(raw);
+            }
+        }
         if (g_script_shot[0]) { SDL_Surface *sf = SDL_RenderReadPixels(ren, NULL); if (sf) { SDL_SaveBMP(sf, g_script_shot); SDL_DestroySurface(sf); } g_script_shot[0] = 0; }
         SDL_RenderPresent(ren);
         returned_ns = SDL_GetTicksNS();

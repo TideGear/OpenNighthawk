@@ -157,7 +157,11 @@ void rerun_flush_overlays(const machine_t *m);   /* m: the machine whose frame i
 void rerun_prof_mark(int label);
 /* The scale difference, in bits (2 per ring), between the unit the object being placed is drawn in and its own ring's: the renderer shrinks its model by that much. */
 int rerun_scale_shift(void);
-void rerun_eye_frac(double frac[3]);   /* R108: this copy's eye, exact less written: x, the walk's north, height (zero when not moved) */
+void rerun_eye_frac(double frac[3]);   /* R108: this copy's camera, exact less written: x, y as the walk counts it ([C056], [B77E]), height (zero when not moved) */
+void rerun_mfd_frac(double frac[3]);   /* R153: the same for the camera of the right display's picture */
+double rerun_mfd_reach(void);          /* that camera's exact distance to its target in map units; negative when it is not known */
+void rerun_copy_place(unsigned long long *clock, double *t);   /* the copy being made: its step's clock and its place between the two steps */
+void rerun_model_frac(const machine_t *m, unsigned ret, unsigned bp, double f[3]);   /* R152: the same for a model BB0D places (ret: who called it, bp: its frame) */
 int rerun_air_swap(void);       /* F117_AIR_SWAP: an aircraft the loop draws as a model is a dot until its model is big enough to see (R102); 0 off */
 int rerun_air_hold_take(int *id, int *unit);  /* the aircraft model just chosen by the loop: its depth (z', the units of the game's [DEBE] << 3); *id its held dot (0 none), *unit its unit. Clears them */
 void rerun_air_hold_cancel(int id);   /* the model is big enough: its held dot is not drawn */
