@@ -3,6 +3,10 @@
 #include "rerun.h"
 #include "observe.h"
 #include "timing386.h"
+#include "portable.h"
+#ifdef F117R_TEST_THREADS
+#include "sdlsync.h"
+#endif
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -16,7 +20,7 @@ static int sounds;
 static void speaker(void *u, uint64_t clock) { (void)u; (void)clock; sounds++; }
 static const machine_t *g_coll_real;
 static int g_coll_begin, g_coll_end, g_coll_exec, g_coll_wrong;
-#ifdef _WIN32
+#ifdef F117R_TEST_THREADS
 static int copy_thread_started;
 static void observe_copy_thread_start(void) { copy_thread_started = 1; }
 #endif
@@ -233,11 +237,12 @@ int main(void)
         rerun_draw(&snap, NULL, 0, &list, 1);
         CHECK(g_coll_begin == 1 && g_coll_end == 1 && g_coll_exec == 1 && !g_coll_wrong);
         CHECK(!list.changed && !memcmp(&m, &before, sizeof m) && !memcmp(memory, saved, MEM_SIZE));
-#ifdef _WIN32
+#ifdef F117R_TEST_THREADS
         /* With precise HUD markers enabled, the copy's exec-hook wrapper
          * must still reach the collector when the job moves to its worker. */
         CHECK(rerun_hud_markers_precise());
-        CHECK(_putenv_s("F117_COPY_THREAD", "1") == 0);
+        CHECK(sdlsync_install());
+        set_env("F117_COPY_THREAD", "1");
         rerun_set_thread_init(observe_copy_thread_start);
         g_coll_begin = g_coll_end = g_coll_exec = g_coll_wrong = 0;
         CHECK(rerun_begin(&snap, NULL, 0, &list, 1));
@@ -254,11 +259,7 @@ int main(void)
     /* The extra terrain call must forward the camera longs as well as the
      * angles. A tiny guest callee exposes both the added and original call,
      * including a stack that wraps at 64 KiB. The real machine stays intact. */
-#ifdef _WIN32
-    _putenv_s("F117_WIDE_VIEW","180");_putenv_s("F117_WIDE_SCENERY","3");_putenv_s("F117_FAR_WALKER","1");   /* this test drives the extra terrain walks (the legacy path); the native far scenery is checked against the game by F117_NATIVE_CHECK */
-#else
-    setenv("F117_WIDE_VIEW","180",1);setenv("F117_WIDE_SCENERY","3",1);setenv("F117_FAR_WALKER","1",1);
-#endif
+    set_env("F117_WIDE_VIEW","180");set_env("F117_WIDE_SCENERY","3");set_env("F117_FAR_WALKER","1");   /* this test drives the extra terrain walks (the legacy path); the native far scenery is checked against the game by F117_NATIVE_CHECK */
     rerun_set_wide(180);
     for(int variant=0;variant<4;variant++) {
         const int wrap=variant&1, populated_off=variant>>1;

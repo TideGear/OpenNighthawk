@@ -7,6 +7,7 @@
 #include "drawlist.h"
 #include "diagtag.h"
 #include "tls.h"
+#include "atom.h"
 
 #define STROKE_WORDS 24     /* words of one stroke record (strokes_x.hlsl: the same stride) */
 #include "exact.h"
@@ -509,11 +510,7 @@ static int g_cyc_on;
 static unsigned long long g_cyc[6], g_cnt[6];
 /* Part B (13 November 2026): the counters run only with F117_CLASSIFY_COUNTERS set (g_cyc_on, read once a picture in gpu_compose_begin). They used to run on
  * every polygon, stroke and vertex on every classify thread: locked adds on the same few cache lines, which kept the classify from scaling past about 8 threads. */
-#if defined(_MSC_VER)
-#define CADD(a, i, v) do { if (g_cyc_on) _InterlockedExchangeAdd64((volatile __int64 *)&(a)[i], (__int64)(v)); } while (0)
-#else
-#define CADD(a, i, v) do { if (g_cyc_on) (a)[i] += (v); } while (0)
-#endif
+#define CADD(a, i, v) do { if (g_cyc_on) atom_add64(&(a)[i], (v)); } while (0)
 /* read once per picture in gpu_compose_begin (the classify loop can run on several threads) */
 static int g_q_check, g_plane_check;
 /* The plane setup as it was before ex_llround and ex_pow2 (llround and ldexp), for F117_BIN_CHECK=1 to compare the depth-only setup with. */

@@ -72,6 +72,8 @@
 #include "host_clock.h"
 #include "runhealth.h"
 #include "bgwrite.h"
+#include "portable.h"
+#include "sdlsync.h"
 #include "rashader.h"
 #include "config.h"
 #include "mt32.h"
@@ -136,18 +138,6 @@ static void replay_trace_out(cpu_t *cpu, uint16_t port, uint32_t value, int widt
 /* --present replay */
 static int g_loop_timing;                 /* F117_LOOP_TIMING */
 static uint64_t g_bt[6], g_bt_pass0[6];                /* F117_LOOP_TIMING: the build's steps (collect, wait for the worker, apply the picture, publish and plan, the copy, other) */
-static int co_entry(void *arg);
-static void *co_mutex_new(void) { return SDL_CreateMutex(); }
-static void co_lock(void *m) { SDL_LockMutex((SDL_Mutex *)m); }
-static void co_unlock(void *m) { SDL_UnlockMutex((SDL_Mutex *)m); }
-static void *co_cond_new(void) { return SDL_CreateCondition(); }
-static void co_wait(void *c, void *m, int ms) { SDL_WaitConditionTimeout((SDL_Condition *)c, (SDL_Mutex *)m, ms); }
-static void co_broadcast(void *c) { SDL_BroadcastCondition((SDL_Condition *)c); }
-typedef struct { int (*fn)(void *); void *arg; } co_boot;
-static int co_entry(void *p) { co_boot b = *(co_boot *)p; free(p); return b.fn(b.arg); }
-static void *co_spawn(int (*fn)(void *), void *arg) { co_boot *b = (co_boot *)malloc(sizeof *b); if (!b) return NULL; b->fn = fn; b->arg = arg; return SDL_CreateThread(co_entry, "collector", b); }
-static void co_join(void *t) { SDL_WaitThread((SDL_Thread *)t, NULL); }
-static const drawlive_sync_ops g_collector_ops = { co_mutex_new, co_lock, co_unlock, co_cond_new, co_wait, co_broadcast, co_spawn, co_join };
 static double g_ph[8];   /* F117_SLOW_FRAME_TRACE: this iteration's copy-block phases in ms: slice, job done, begin, pairing, blend, block total, commit_rerun, live_commit */
 static uint64_t g_iter_run_ns, g_iter_collect_ns;   /* this loop iteration's machine step, and the draw-feed collection inside it (F117_SLOW_FRAME_TRACE) */
 static uint64_t g_sf_t[4];   /* F117_SLOW_FRAME_TRACE: this pass's step end, build start and end, upload end */
@@ -3070,7 +3060,7 @@ static int restart_game(char **orig_argv, const char *extra1, const char *extra2
     int ok=1;
     for(int i=0;i<m;i++) if(!q[i])ok=0;
     if(ok) {
-        if(getenv("F117_SETTINGS_SCRIPT")) {_putenv_s("F117_SETTINGS_SCRIPT","");_putenv_s("F117_SETTINGS_CHILD","1");}
+        if(getenv("F117_SETTINGS_SCRIPT")) {set_env("F117_SETTINGS_SCRIPT","");set_env("F117_SETTINGS_CHILD","1");}
         const intptr_t child=_spawnvp(_P_NOWAIT,orig_argv[0],(const char *const *)q);
         ok=child!=-1;
         if(getenv("F117_SETTINGS_TRACE"))fprintf(stderr,"[settings-restart] pid %lu\n",ok ? (unsigned long)GetProcessId((HANDLE)child) : 0ul);
@@ -3677,6 +3667,7 @@ static void window_keep_over_taskbar(SDL_Window *w, int fullscreen)
 
 int main(int argc, char **argv)
 {
+    sdlsync_install();            /* before anything can use the presentation library's threads or clock */
     {   /* the exe's folder; portable.txt there keeps the data in it (hostfiles.h) */
         const char *b = SDL_GetBasePath();
         snprintf(g_base_dir, sizeof g_base_dir, "%s", b ? b : "");
@@ -4012,8 +4003,8 @@ int main(int argc, char **argv)
              * instructions a second (--ips); GOG DOSBox ran 9 million (--ips 9000000), at which a
              * parked jet draws 11.6 frames a second (docs/bugs.md D1). 386: the 386DX/33 profile,
              * the pace of a 1991 PC (src/cpu/timing386.h) */
-            if (!strcmp(v, "386")) { _putenv_s("F117R_TIMING", "386"); ips = MACHINE_386_IPS; }
-            else if (!strcmp(v,"dosbox")) _putenv_s("F117R_TIMING","");
+            if (!strcmp(v, "386")) { set_env("F117R_TIMING", "386"); ips = MACHINE_386_IPS; }
+            else if (!strcmp(v,"dosbox")) set_env("F117R_TIMING","");
             else { fprintf(stderr, "--timing takes dosbox or 386\n"); return 2; }
             i++;
         }
@@ -4060,11 +4051,7 @@ int main(int argc, char **argv)
             else if (!strcmp(v, "enhanced") || !strcmp(v, "remastered")) {
                 g_replay = 2; g_rerun = 1; g_fit_scale = 1;
                 g_remaster = v[0] == 'r';                         /* the Enhanced picture with the 3D view redrawn (remaster_live.h) */
-#ifdef _WIN32
-                _putenv_s("F117_PRESENT_DIAG", "1");              /* the origin planes say which pixels are the 3D view, or its sky (sky_smooth.h) */
-#else
-                setenv("F117_PRESENT_DIAG", "1", 0);
-#endif
+                set_env("F117_PRESENT_DIAG", "1");              /* the origin planes say which pixels are the 3D view, or its sky (sky_smooth.h) */
             }
             else { fprintf(stderr, "--presentation takes original, enhanced or remastered\n"); return 2; }
             i++;
@@ -4709,7 +4696,7 @@ int main(int argc, char **argv)
                 const char *sync_env = getenv("F117_COLLECT_SYNC");      /* diagnostic: 0 times a fixed-rate replay with the helper running free, as in play (its pictures then depend on timing) */
                 const int sync = sync_env ? atoi(sync_env) != 0 : getenv("F117_REPLAY_FIXED_CADENCE") != NULL ||
                                  getenv("F117_REPLAY_FIXED_HZ") != NULL;
-                if (drawlive_collector_start(&g_live, &g_feed, sync, &g_collector_ops)) fprintf(stderr, "[collector] on%s: closed frames are replayed on a helper thread\n", sync ? " (synchronised)" : "");
+                if (drawlive_collector_start(&g_live, &g_feed, sync)) fprintf(stderr, "[collector] on%s: closed frames are replayed on a helper thread\n", sync ? " (synchronised)" : "");
             }
             if (g_pwx.thread) g_live.defer_release = 1;   /* the oldest step is released after the loop has waited for the worker */
             for (int k = 0; k < PAL_HELPERS; k++) {

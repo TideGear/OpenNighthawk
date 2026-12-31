@@ -21,6 +21,7 @@
 #include "hud_overlay.h"
 #include "band_state.h"
 
+#include "portable.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -152,7 +153,7 @@ int main(int argc, char **argv)
     }
     if (!path || g_n < 2 || g_n > 12) { fprintf(stderr, "usage: test_band_live LOG [N 2..12] [--old] [--dump PREFIX PAIR T]\n"); return 2; }
     if (old) band_state_enable(0);
-    _putenv_s("F117_PRESENT_DIAG", "x");                   /* the origin plane, to see what drew where */
+    set_env("F117_PRESENT_DIAG", "x");                   /* the origin plane, to see what drew where */
     FILE *f = fopen(path, "r");
     if (!f) { printf("SKIP: cannot read %s\n", path); return 77; }
     char *buf = NULL;

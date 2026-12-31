@@ -3,29 +3,15 @@
 
 #include "diagtag.h"
 #include "tls.h"
+#include "hostsync.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#ifdef _WIN32
-#include <windows.h>
-#endif
 
 /* F117_COLLECT_PROBE (diagnostic): where drawlive_collect's time goes, printed every 600 closed frames. */
-static double probe_ms(void)
-{
-#ifdef _WIN32
-    static LARGE_INTEGER freq; LARGE_INTEGER now;
-    if (!freq.QuadPart) QueryPerformanceFrequency(&freq);
-    QueryPerformanceCounter(&now);
-    return (double)now.QuadPart * 1000.0 / (double)freq.QuadPart;
-#else
-    return 0.0;
-#endif
-}
+static double probe_ms(void) { return hostsync_ms(); }
 static double g_pc_memcmp, g_pc_start, g_pc_picture, g_pc_fine, g_pc_snap, g_pc_keep, g_pc_pair, g_pc_n;
 static double g_probe_replay, g_probe_close, g_probe_open; static unsigned g_probe_n, g_probe_calls;
-
-static const drawlive_sync_ops *g_ops;   /* the host's lock, condition and thread calls (drawlive_collector_start) */
 
 /* a frame with no present closes after this many phases all the same */
 #define MAX_PHASES 8
@@ -81,7 +67,7 @@ static void close_open_frame(drawfeed *f, uint64_t icount)
     flush_map_arcs(f, icount);
     fr->end = icount;
     memcpy(fr->display, f->mem + 0xA0000, sizeof fr->display);
-    if (f->lk) g_ops->lock(f->lk);
+    if (f->lk) g_hostsync->lock(f->lk);
     f->closed++;
     if (f->count == DRAWFEED_FRAMES - 1) {         /* nobody took the oldest: drop it */
         f->head = (f->head + 1) % DRAWFEED_FRAMES;
@@ -91,7 +77,7 @@ static void close_open_frame(drawfeed *f, uint64_t icount)
     }
     f->count++;
     f->open = (f->open + 1) % DRAWFEED_FRAMES;
-    if (f->lk) g_ops->unlock(f->lk);
+    if (f->lk) g_hostsync->unlock(f->lk);
     begin(f, icount);
 }
 
@@ -226,12 +212,12 @@ const drawfeed_frame *drawfeed_oldest(const drawfeed *f)
 
 void drawfeed_pop(drawfeed *f)
 {
-    if (f->lk) g_ops->lock(f->lk);
+    if (f->lk) g_hostsync->lock(f->lk);
     if (f->count) {
         f->head = (f->head + 1) % DRAWFEED_FRAMES;
         f->count--;
     }
-    if (f->lk) g_ops->unlock(f->lk);
+    if (f->lk) g_hostsync->unlock(f->lk);
 }
 
 void drawfeed_reseed(drawfeed *f)
@@ -835,9 +821,9 @@ static int free_step(const drawlive *r)
 }
 
 /* The collector thread's lock (drawlive_collector_start): no-ops when there is none. */
-static void qlock(const drawlive *r) { if (r->lk) g_ops->lock(r->lk); }
-static void qunlock(const drawlive *r) { if (r->lk) g_ops->unlock(r->lk); }
-static void qwake(const drawlive *r) { if (r->cv) g_ops->broadcast(r->cv); }
+static void qlock(const drawlive *r) { if (r->lk) g_hostsync->lock(r->lk); }
+static void qunlock(const drawlive *r) { if (r->lk) g_hostsync->unlock(r->lk); }
+static void qwake(const drawlive *r) { if (r->cv) g_hostsync->broadcast(r->cv); }
 
 /* A frame closes into a step when the replay equals its display; the step is
  * queued for drawlive_publish, with its pairing against the step kept before. */
@@ -958,41 +944,40 @@ static int collector_main(void *p)
     drawlive *r = (drawlive *)p;
     drawfeed *f = r->hfeed;
     void *lk = r->lk, *cv = r->cv;
-    g_ops->lock(lk);
+    g_hostsync->lock(lk);
     while (r->hrun) {
         if (!(f->count > 0 && free_step(r) >= 0 && r->nqueue < DRAWLIVE_QUEUE - 1)) {   /* nothing closed, or waiting for a publish to free a step */
             r->hblocked = f->count > 0;
             r->hbusy = 0;
-            g_ops->broadcast(cv);
-            g_ops->wait(cv, lk, 2);
+            g_hostsync->broadcast(cv);
+            g_hostsync->wait(cv, lk, 2);
             continue;
         }
         r->hblocked = 0;
         r->hbusy = 1;
         take_frame(f, &r->hwork);
-        g_ops->unlock(lk);
+        g_hostsync->unlock(lk);
         replay_available(r, &r->hwork);
         close_frame(r, f, &r->hwork);
         r->next_seq = r->hwork.seq + 1;
         r->pending_active = 0;
-        g_ops->lock(lk);
+        g_hostsync->lock(lk);
         r->hbusy = 0;
-        g_ops->broadcast(cv);
+        g_hostsync->broadcast(cv);
     }
-    g_ops->unlock(lk);
+    g_hostsync->unlock(lk);
     return 0;
 }
 
-int drawlive_collector_start(drawlive *r, drawfeed *f, int sync, const drawlive_sync_ops *ops)
+int drawlive_collector_start(drawlive *r, drawfeed *f, int sync)
 {
-    if (r->thread || r->check || !ops) return 0;
-    g_ops = ops;
-    r->lk = ops->mutex_new();
-    r->cv = ops->cond_new();
+    if (r->thread || r->check || !g_hostsync) return 0;
+    r->lk = g_hostsync->mutex_new();
+    r->cv = g_hostsync->cond_new();
     if (!r->lk || !r->cv) return 0;
     f->lk = r->lk;
     r->hfeed = f; r->hrun = 1; r->hsync = sync;
-    r->thread = ops->spawn(collector_main, r);
+    r->thread = g_hostsync->spawn(collector_main, r, "collector", 0);
     if (!r->thread) { r->hrun = 0; f->lk = NULL; return 0; }
     return 1;
 }
@@ -1002,22 +987,22 @@ void drawlive_collector_kick(drawlive *r, int wait)
 {
     if (!r->thread) return;
     void *lk = r->lk;
-    g_ops->lock(lk);
+    g_hostsync->lock(lk);
     r->hblocked = 0;
-    g_ops->broadcast(r->cv);
+    g_hostsync->broadcast(r->cv);
     if (r->hsync && wait)
-        while (r->hrun && (r->hbusy || (r->hfeed->count > 0 && !r->hblocked))) g_ops->wait(r->cv, lk, 5);
-    g_ops->unlock(lk);
+        while (r->hrun && (r->hbusy || (r->hfeed->count > 0 && !r->hblocked))) g_hostsync->wait(r->cv, lk, 5);
+    g_hostsync->unlock(lk);
 }
 
 void drawlive_collector_stop(drawlive *r)
 {
     if (!r->thread) return;
-    g_ops->lock(r->lk);
+    g_hostsync->lock(r->lk);
     r->hrun = 0;
-    g_ops->broadcast(r->cv);
-    g_ops->unlock(r->lk);
-    g_ops->join(r->thread);
+    g_hostsync->broadcast(r->cv);
+    g_hostsync->unlock(r->lk);
+    g_hostsync->join(r->thread);
     r->thread = NULL;
     r->hfeed->lk = NULL;
 }

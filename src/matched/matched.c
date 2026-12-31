@@ -29,6 +29,10 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
+/* The DOS programs' own signal numbers are named below; Apple's <stdlib.h> brings macros of these names. */
+#undef SIGABRT
+#undef SIGFPE
+#undef SIGINT
 
 /* File hashes (FNV-1a 64) of the launcher, graphics library and sound drivers: the matched table keys an entry by module name and
    hash. Defined here, not in matched.h: an edit to matched.h moves the interpreter key of the gate. */

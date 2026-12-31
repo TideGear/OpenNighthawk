@@ -7,6 +7,7 @@
 #include "hud_overlay.h"
 #include "hud_state.h"
 #include "tls.h"
+#include "hostsync.h"
 #include "farsort.h"
 extern unsigned g_decl[6];     /* remaster_live.c: why the native batch declined a pick (diagnostic) */
 #include "observe.h"
@@ -20,7 +21,7 @@ extern unsigned g_decl[6];     /* remaster_live.c: why the native batch declined
 #include <string.h>
 #include <time.h>
 #ifdef _WIN32
-#include <windows.h>
+#include <windows.h>          /* only for the sliced copy's fiber, below */
 #endif
 
 static int air_reach(void);   /* the aircraft reach, following Draw distance (below rerun_set_distance) */
@@ -1592,18 +1593,7 @@ static F117_TLS int g_walk_k = -1;               /* the copy's own exec-hook ind
  * live machine's model hook see the copy's placement as its own, so the live game skipped drawing a model's faces (remaster_live_exec pops the return:
  * less work, ahead in the same clocks, a different screen and machine hash; the copy thread's parity race, slice 307, 24 Nov). */
 F117_TLS static int g_walk_busy;
-static double walk_ms(void)
-{
-#ifdef _WIN32
-    static LARGE_INTEGER freq;
-    LARGE_INTEGER now;
-    if (!freq.QuadPart) QueryPerformanceFrequency(&freq);
-    QueryPerformanceCounter(&now);
-    return (double)now.QuadPart * 1000.0 / (double)freq.QuadPart;
-#else
-    return (double)clock() * 1000.0 / CLOCKS_PER_SEC;
-#endif
-}
+static double walk_ms(void) { return hostsync_ms(); }
 static int g_distance = 0;                           /* the Near setting: far scenery one scale coarser (4 times the reach). Far (20000) is two, Maximum (1 << 22) three: the whole map */
 void rerun_set_distance(int units) { g_distance = units < 0 ? 0 : units > (1 << 26) ? (1 << 26) : units; }
 
@@ -1864,9 +1854,6 @@ static int walk_second(machine_t *m)
  * all) are left to it. The copy only: the live machine is never touched. */
 typedef struct { int32_t x, y, z; int16_t cx, cy; uint8_t ring, type, entry; int8_t on; } far_inst;       /* on: the entry of its tile it stands on (D192), or -1 */
 static far_inst *g_inst; static size_t g_ninst, g_cap_inst; static uint64_t g_world_key;
-#ifdef _WIN32
-static SRWLOCK g_inst_lock = SRWLOCK_INIT;
-#endif
 /* The objects are listed cell by cell (row-major per ring), so a window of cells is a few runs of the list: cell_first[ring][row * side + column] is where a cell's
  * objects start, with one more entry at the end. */
 static uint32_t *g_cell_first[5]; static int g_cell_lo[5], g_cell_side[5];
@@ -2474,20 +2461,15 @@ static int far_scenery_body(machine_t *m)
     uint16_t arguments[8];
     for (int i = 0; i < 8; i++) arguments[i] = rd16(m->mem, ss, (uint16_t)(c->r[R_SP] + 2 + 2 * i));
     const uint64_t key = world_key(m, ds);
-#ifdef _WIN32
-    AcquireSRWLockShared(&g_inst_lock);
+    hostsync_read(g_sync_world);
     if (key != g_world_key || !g_ninst) {
-        ReleaseSRWLockShared(&g_inst_lock);
-        AcquireSRWLockExclusive(&g_inst_lock);
+        hostsync_rw_unlock(g_sync_world);
+        hostsync_write(g_sync_world);
         if (key != g_world_key || !g_ninst) { world_build(m, ds); g_world_key = key; }
-        ReleaseSRWLockExclusive(&g_inst_lock);
-        AcquireSRWLockShared(&g_inst_lock);
+        hostsync_rw_unlock(g_sync_world);
+        hostsync_read(g_sync_world);
     }
-    if (!g_ninst) { ReleaseSRWLockShared(&g_inst_lock); return 0; }
-#else
-    if (key != g_world_key || !g_ninst) { world_build(m, ds); g_world_key = key; }
-    if (!g_ninst) return 0;
-#endif
+    if (!g_ninst) { hostsync_rw_unlock(g_sync_world); return 0; }
     const uint32_t eye_long[3] = { arguments[2] | (uint32_t)arguments[3] << 16, arguments[4] | (uint32_t)arguments[5] << 16, arguments[6] | (uint32_t)arguments[7] << 16 };
     double eye_part[3]; eye_frac_walk(eye_part);
     int64_t eye_l[5][3];                                                    /* the eye in each level's units, 810's rounding */
@@ -2584,9 +2566,7 @@ static int far_scenery_body(machine_t *m)
                 if (r2) rows = r2;
                 if (b2) { memset(b2 + rows_cap, 0, (nc - rows_cap) * sizeof *b2); bufs = b2; }
                 if (!r2 || !b2) {
-#ifdef _WIN32
-                    ReleaseSRWLockShared(&g_inst_lock);
-#endif
+                    hostsync_rw_unlock(g_sync_world);
                     return 0;
                 }
                 rows_cap = nc;
@@ -2606,9 +2586,7 @@ static int far_scenery_body(machine_t *m)
         size_t total = 0;
         for (int j = 0; j < nrows; j++) {
             if (bufs[j].fail) {
-#ifdef _WIN32
-                ReleaseSRWLockShared(&g_inst_lock);
-#endif
+                hostsync_rw_unlock(g_sync_world);
                 return 0;
             }
             total += bufs[j].n;
@@ -2619,9 +2597,7 @@ static int far_scenery_body(machine_t *m)
             far_pick *q = (far_pick *)realloc(picks, nc * sizeof *picks);
             if (!q) {
                 pick_cap = npick = 0;
-#ifdef _WIN32
-                ReleaseSRWLockShared(&g_inst_lock);
-#endif
+                hostsync_rw_unlock(g_sync_world);
                 return 0;
             }
             picks = q; pick_cap = nc;
@@ -2631,9 +2607,7 @@ static int far_scenery_body(machine_t *m)
             npick += bufs[j].n; tr_seen += bufs[j].seen; tr_culled += bufs[j].culled; tr_deep += bufs[j].deep;
         }
     }
-#ifdef _WIN32
-    ReleaseSRWLockShared(&g_inst_lock);
-#endif
+    hostsync_rw_unlock(g_sync_world);
     far_yield();       /* a sliced copy can give the display loop its turn between the far scenery's phases too (choosing, sort, the batch were one stretch of 7 to 8 ms that no slice budget could split) */
     /* R101 step 4 (F117_FAR_SORT_OVERLAP, default on, 0 off): when the helpers will place the picks (the batch below), the calling thread sorts them as its own share of
      * that batch while the helpers place them unsorted (each pick is made alone, whatever its place), and the results are put in the sorted order after; the commits,
@@ -4744,33 +4718,27 @@ static F117_TLS void *g_fiber, *g_main_fiber;
 static F117_TLS int g_in_fiber, g_fiber_done;
 static F117_TLS double g_deadline_ms = 1e300;
 static F117_TLS int g_fiber_failed;
+#endif
 /* F117_COPY_THREAD=1 (Part B, off by default): a Stage 2 scene copy runs on a thread of its own (rerun_step_scene), start to finish, while the display loop carries on; the loop only
  * polls for the end. The thread has its own observer and fixes state (thread-local), and parks at the copy's yield points while the runtime changes its program table (a module load or
  * an override switch: recomp_set_quiesce), when the job in flight is marked stale and its result is dropped. */
-static volatile LONG g_q_flag, g_q_parked, g_thr_done, g_thr_started, g_stale;
-static HANDLE g_thr_go, g_thr_fin, g_thr_h;
-static DWORD g_thr_id;
+static atom_int g_q_flag, g_q_parked, g_thr_done, g_stale;
+static int g_thr_started;                    /* the main thread's own */
+static void *g_thr_go, *g_thr_fin, *g_thr_h;
+static F117_TLS int g_on_copy_thread;
 static void (*g_thr_init)(void);
 static int g_thr_mode = -1;
-#endif
-void rerun_set_thread_init(void (*fn)(void))
-{
-#ifdef _WIN32
-    g_thr_init = fn;
-#else
-    (void)fn;
-#endif
-}
+void rerun_set_thread_init(void (*fn)(void)) { g_thr_init = fn; }
 static void rerun_yield_point(void)
 {
 #ifdef _WIN32
     if (g_in_fiber && walk_ms() >= g_deadline_ms) SwitchToFiber(g_main_fiber);
-    if (g_q_flag && GetCurrentThreadId() == g_thr_id) {      /* the runtime is changing its program table: wait here until it is done */
-        InterlockedExchange(&g_q_parked, 1);
-        while (g_q_flag) Sleep(0);
-        InterlockedExchange(&g_q_parked, 0);
-    }
 #endif
+    if (g_on_copy_thread && atom_get(&g_q_flag)) {      /* the runtime is changing its program table: wait here until it is done */
+        atom_set(&g_q_parked, 1);
+        while (atom_get(&g_q_flag)) g_hostsync->nap();
+        atom_set(&g_q_parked, 0);
+    }
 }
 static F117_TLS machine_t *g_run_machine;
 static F117_TLS uint64_t g_run_limit;
@@ -5120,9 +5088,7 @@ int rerun_begin(const rerun_snap *a, const rerun_snap *b, double t, rerun_list *
     fixes_pending_restore(g_fix_pending);
     g_job.out = out; g_job.check = check; g_job.real_machine = real_machine; g_job.a_icount = a->m.cpu.icount;
     g_job.start = s->cpu.icount; g_job.limit = g_job.start + (s->ips / 4 > 4000000ull ? s->ips / 4 : 4000000ull);
-#ifdef _WIN32
-    g_stale = 0;
-#endif
+    atom_set(&g_stale, 0);
     g_job.running = 1; g_job.began = 0; g_job.ok = 0;
     return 1;
 }
@@ -5130,9 +5096,7 @@ int rerun_begin(const rerun_snap *a, const rerun_snap *b, double t, rerun_list *
 /* Runs the copy for about budget_ns of wall time (~0: to the end). 0: still running; 1: finished (rerun_job_ok says whether the list is good). */
 int rerun_job_ok(void)
 {
-#ifdef _WIN32
-    if (g_stale) return 0;                       /* the program table changed while the copy ran: its picture belongs to the old one */
-#endif
+    if (atom_get(&g_stale)) return 0;            /* the program table changed while the copy ran: its picture belongs to the old one */
     return g_job.ok;
 }
 
@@ -5296,17 +5260,16 @@ static int rerun_step_run(uint64_t budget_ns)
 
 int rerun_step(uint64_t budget_ns) { return rerun_step_run(budget_ns); }
 
-#ifdef _WIN32
 static void rerun_quiesce_request(void)
 {
-    if (!g_thr_h || !g_thr_started || g_thr_done) return;       /* no job in flight on the thread */
-    g_stale = 1;
-    InterlockedExchange(&g_q_flag, 1);
-    const DWORD t0 = GetTickCount();
-    while (!g_q_parked && !g_thr_done && GetTickCount() - t0 < 5000) Sleep(0);
-    if (!g_q_parked && !g_thr_done) fprintf(stderr, "[rerun] the copy thread did not park within 5 s; going on\n");
+    if (!g_thr_h || !g_thr_started || atom_get(&g_thr_done)) return;       /* no job in flight on the thread */
+    atom_set(&g_stale, 1);
+    atom_set(&g_q_flag, 1);
+    const double t0 = hostsync_ms();
+    while (!atom_get(&g_q_parked) && !atom_get(&g_thr_done) && hostsync_ms() - t0 < 5000.0) g_hostsync->nap();
+    if (!atom_get(&g_q_parked) && !atom_get(&g_thr_done)) fprintf(stderr, "[rerun] the copy thread did not park within 5 s; going on\n");
 }
-static void rerun_quiesce_release(void) { InterlockedExchange(&g_q_flag, 0); }
+static void rerun_quiesce_release(void) { atom_set(&g_q_flag, 0); }
 static struct {
     machine_t copy, before;
     uint8_t *copy_mem, *before_mem;
@@ -5319,12 +5282,13 @@ static struct {
     uint64_t job_start, job_limit, job_a_icount;
     int (*job_marker_next_exec)(void *, machine_t *, unsigned);
 } g_thr_ctx;
-static DWORD WINAPI copy_thread_main(LPVOID u)
+static int copy_thread_main(void *u)
 {
     (void)u;
+    g_on_copy_thread = 1;
     if (g_thr_init) g_thr_init();
     for (;;) {
-        WaitForSingleObject(g_thr_go, INFINITE);
+        g_hostsync->sem_wait(g_thr_go);
         g_copy = g_thr_ctx.copy; g_copy.cpu.user = &g_copy; g_before = g_thr_ctx.before;
         g_copy_mem = g_thr_ctx.copy_mem; g_before_mem = g_thr_ctx.before_mem;
         g_pending = g_thr_ctx.pending; g_fix_pending = g_thr_ctx.fix_pending; g_fix_after = g_thr_ctx.fix_after;
@@ -5339,24 +5303,22 @@ static DWORD WINAPI copy_thread_main(LPVOID u)
         rerun_step_run(~0ull);
         g_thr_ctx.done = g_done; g_thr_ctx.blocked = g_blocked;
         g_thr_ctx.job_running = g_job.running; g_thr_ctx.job_began = g_job.began; g_thr_ctx.job_ok = g_job.ok;
-        InterlockedExchange(&g_thr_done, 1);
-        SetEvent(g_thr_fin);
+        atom_set(&g_thr_done, 1);
+        g_hostsync->sem_post(g_thr_fin);
     }
-    return 0;
 }
-#endif
 
 /* A Stage 2 scene copy: the sliced step of the display loop, or (F117_COPY_THREAD=1) the whole job on the copy thread, polled. Budget ~0: wait for the end. 0 running, 1 finished. */
 int rerun_step_scene(uint64_t budget_ns)
 {
-#ifdef _WIN32
+    if (g_thr_mode < 0 && !g_hostsync) g_thr_mode = 0;      /* one thread only */
     if (g_thr_mode < 0) { const char *e = getenv("F117_COPY_THREAD"); g_thr_mode = e ? atoi(e) : 0; }   /* 1: polled; 2: the loop waits for the end (a deterministic comparison with the sliced copy) */
     if (g_thr_mode == 2) budget_ns = ~0ull;
     if (g_thr_mode) {
         if (!g_thr_h) {
-            g_thr_go = CreateEventA(NULL, FALSE, FALSE, NULL);
-            g_thr_fin = CreateEventA(NULL, TRUE, FALSE, NULL);
-            if (g_thr_go && g_thr_fin) g_thr_h = CreateThread(NULL, 64u << 20, copy_thread_main, NULL, 0x00010000u /* STACK_SIZE_PARAM_IS_A_RESERVATION */, &g_thr_id);
+            g_thr_go = g_hostsync->sem_new();
+            g_thr_fin = g_hostsync->sem_new();
+            if (g_thr_go && g_thr_fin) g_thr_h = g_hostsync->spawn(copy_thread_main, NULL, "scene-copy", (size_t)64 << 20);
             if (!g_thr_h) { g_thr_mode = 0; fprintf(stderr, "[rerun] the copy thread could not be made: the sliced copy stays\n"); }
             else recomp_set_quiesce(rerun_quiesce_request, rerun_quiesce_release);
         }
@@ -5374,17 +5336,16 @@ int rerun_step_scene(uint64_t budget_ns)
                 g_thr_ctx.job_out = g_job.out; g_thr_ctx.job_real_machine = g_job.real_machine;
                 g_thr_ctx.job_start = g_job.start; g_thr_ctx.job_limit = g_job.limit; g_thr_ctx.job_a_icount = g_job.a_icount;
                 g_thr_ctx.job_marker_next_exec = g_job.marker_next_exec; g_thr_ctx.end_at_present = g_end_at_present;
-                g_thr_started = 1; g_thr_done = 0; ResetEvent(g_thr_fin); SetEvent(g_thr_go);
+                g_thr_started = 1; atom_set(&g_thr_done, 0); g_hostsync->sem_post(g_thr_go);
             }
-            if (budget_ns == ~0ull) WaitForSingleObject(g_thr_fin, INFINITE);
-            if (!g_thr_done) return 0;
+            if (budget_ns != ~0ull && !atom_get(&g_thr_done)) return 0;
+            g_hostsync->sem_wait(g_thr_fin);
             g_done = g_thr_ctx.done; g_blocked = g_thr_ctx.blocked;
             g_job.running = g_thr_ctx.job_running; g_job.began = g_thr_ctx.job_began; g_job.ok = g_thr_ctx.job_ok;
             g_thr_started = 0;
             return 1;
         }
     }
-#endif
     return rerun_step_run(budget_ns);
 }
 

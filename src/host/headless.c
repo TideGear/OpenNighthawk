@@ -62,6 +62,7 @@
 uint16_t dos_current_psp(const machine_t *m);
 #include "hud_overlay.h"
 
+#include "portable.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -141,7 +142,7 @@ static void on_load(void *user, machine_t *m, const char *name, const uint8_t *f
     if (kind == MODLOAD_OVERLAY) return;
     for (int k = 0; k < g_ncmd; k++) {
         script_cmd *c = &g_cmd[k];
-        if (!c->done && c->prog[0] && !_stricmp(c->prog, name))
+        if (!c->done && c->prog[0] && text_same(c->prog, name))
             schedule(m, c, m->cpu.icount + c->after);
     }
 }
@@ -665,7 +666,7 @@ int main(int argc, char **argv)
         else if (!strcmp(a, "--timing") && v) {
             /* 386: the 386DX/33 profile, the clock in its cycles (src/cpu/timing386.h) */
             if (strcmp(v, "386")) { fprintf(stderr, "--timing takes 386\n"); return 2; }
-            _putenv_s("F117R_TIMING", "386");
+            set_env("F117R_TIMING", "386");
             ips = MACHINE_386_IPS;
             i++;
         }

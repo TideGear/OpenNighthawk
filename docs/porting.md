@@ -1,12 +1,19 @@
 # Linux and macOS: what a native version needs
 
-A report for [issue #9](https://github.com/TideGear/OpenNighthawk/issues/9) (R163), 30 December 2026. Nothing here is built; the checks below only compile.
+A report for [issue #9](https://github.com/TideGear/OpenNighthawk/issues/9) (R163), 30 December 2026. The owner ordered the work on 31 December; it is done on the branch `porting`.
+
+## Progress
+
+| Step | State |
+|---|---|
+| 1. One set of threads, locks and clocks | **Written, 31 December.** The renderer asks for them through one table (`src/present/hostsync.h`), which the game fills with SDL's (`src/host/sdlsync.c`). A program without a window needs no SDL: it leaves the table empty and runs on one thread. The only Windows call left in the renderer's threading is a fiber, for the sliced scene copy of an opt-in drawing path. All 159 source files, with the game code, compile for Linux and macOS (`tools/port_check.py`). The pictures are the released version's (401 of 401 at Maximum distance, and with the opt-in thread options) |
+| 2 to 7 | not started |
 
 **In short.** The game itself is already portable. What ties OpenNighthawk to Windows is a thin layer: the graphics card programs are built for Direct3D 12 only, a few hundred
 lines call Windows directly, and the setup is written for Windows. No part has to be rewritten from nothing. Linux first, macOS second, is the recommended order.
 Until then, a computer with Linux should be able to run the Windows program through Wine or Proton; nobody has tested that for us yet.
 
-## What was checked
+## What was checked before the work began
 
 Every source file was compiled for Linux (x86-64) and macOS (Apple silicon) with Zig 0.14.1, the compiler the setup already downloads. No file was changed for it.
 

@@ -13,6 +13,7 @@
 #include "cockpit_ext.h"
 #include "remaster_project.h"
 #include "tls.h"
+#include "hostsync.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -39,9 +40,6 @@ struct remaster_frame_copy {
     uint32_t eye[2]; int height, forward;
     projectile_scene projectiles;
 };
-#ifdef _WIN32
-#include <windows.h>
-#endif
 
 /* How many coarser levels beyond its own ring an object's dark dots are still drawn: 0 the original's reach, 3 the whole map (the Terrain dots setting). -1: not set yet. */
 static volatile int g_dot_levels = -1;
@@ -138,18 +136,7 @@ static size_t s2_grow_cap(size_t n)
 }
 
 /* Milliseconds from an arbitrary start, for F117_REMASTER_TIMING. */
-static double now_ms(void)
-{
-#ifdef _WIN32
-    static LARGE_INTEGER f;
-    LARGE_INTEGER c;
-    if (!f.QuadPart) QueryPerformanceFrequency(&f);
-    QueryPerformanceCounter(&c);
-    return (double)c.QuadPart * 1000.0 / (double)f.QuadPart;
-#else
-    return 0.0;
-#endif
-}
+static double now_ms(void) { return hostsync_ms(); }
 
 /* the watched entries, as {segment relative to the load segment, offset}: k = 0 the model request, 1 model_faces (VGAME
  * 120A:0C76, the faces of a model that is visible: run after the pose is fully prepared, so the part matrices, planes and
@@ -1034,15 +1021,13 @@ static int scene_is_complete(const remaster_live *r)
  * target state reset for each (scene_rows_part), so neither reads state the other leaves. The recorder's state (the hook, the record buffer, the flags) is thread-local.
  * F117_RECORD_CHECK=1 records both ways every picture and compares the records byte for byte. One caller at a time (the helper's
  * job is shared). F117_RECORD_SPANS=1 passes the two consecutive spans directly to the compositor. */
-#ifdef _WIN32
-static SRWLOCK g_rec_lock = SRWLOCK_INIT;
 static struct {
-    HANDLE th, go, done;
+    void *th, *go, *done;
     const scene_job *sj;
     const uint8_t *palette;
     gpu_trace_rec *recs;
     size_t n, cap;
-    int quit, failed, borrow_buffer, track_depth;
+    int failed, borrow_buffer, track_depth;
     double max_inv_z;
 } g_rec;
 static F117_TLS gpu_trace_rec *g_line_recs;
@@ -1059,9 +1044,9 @@ static F117_TLS rec_chunk g_par_chunks[REC_CHUNKS];
 static F117_TLS gpu_trace_span g_par_spans[1 + 2 * REC_CHUNKS];
 
 static struct {
-    HANDLE th[REC_CHUNKS - 1], go, done;
-    int nworkers, quit;
-    LONG next;
+    void *go, *done;
+    int nworkers;
+    atom_int next;
     const remaster_frame *fr;
     const uint32_t *palette;
     rec_chunk *chunks;
@@ -1185,36 +1170,28 @@ static void rec_par_job(int k)
     }
 }
 
-static DWORD WINAPI rec_par_thread_main(LPVOID u)
+static int rec_par_thread_main(void *u)
 {
     (void)u;
     for (;;) {
-        WaitForSingleObject(g_rec_par.go, INFINITE);
-        if (g_rec_par.quit) break;
-        LONG j;
-        while ((j = InterlockedIncrement(&g_rec_par.next) - 1) < REC_CHUNKS) rec_par_job((int)j);
-        ReleaseSemaphore(g_rec_par.done, 1, NULL);
+        g_hostsync->sem_wait(g_rec_par.go);
+        int j;
+        while ((j = (int)atom_next(&g_rec_par.next) - 1) < REC_CHUNKS) rec_par_job(j);
+        g_hostsync->sem_post(g_rec_par.done);
     }
-    return 0;
 }
 
 static int rec_par_ready(void)
 {
     if (g_rec_par.nworkers > 0) return 1;
     if (g_rec_par.go) return 0;
-    SYSTEM_INFO si;
-    GetSystemInfo(&si);
-    int nw = (int)(si.dwNumberOfProcessors / 2) - 1;
+    int nw = g_hostsync->cores() / 2 - 1;
     if (nw > REC_CHUNKS - 1) nw = REC_CHUNKS - 1;
     if (nw < 1) nw = 1;
-    g_rec_par.go = CreateSemaphoreA(NULL, 0, REC_CHUNKS, NULL);
-    g_rec_par.done = CreateSemaphoreA(NULL, 0, REC_CHUNKS, NULL);
+    g_rec_par.go = g_hostsync->sem_new();
+    g_rec_par.done = g_hostsync->sem_new();
     if (!g_rec_par.go || !g_rec_par.done) return 0;
-    for (int i = 0; i < nw; i++) {
-        g_rec_par.th[i] = CreateThread(NULL, 0, rec_par_thread_main, NULL, 0, NULL);
-        if (!g_rec_par.th[i]) break;
-        g_rec_par.nworkers++;
-    }
+    while (g_rec_par.nworkers < nw && g_hostsync->spawn(rec_par_thread_main, NULL, "record-part", 0)) g_rec_par.nworkers++;
     return g_rec_par.nworkers > 0;
 }
 
@@ -1227,10 +1204,10 @@ static int rec_parallel_on(void)
 
 void remaster_live_warmup(void)
 {
-    if (!rec_parallel_on()) return;
-    AcquireSRWLockExclusive(&g_rec_lock);
+    if (!rec_parallel_on() || !g_hostsync) return;
+    g_hostsync->lock(g_sync_record);
     rec_par_ready();
-    ReleaseSRWLockExclusive(&g_rec_lock);
+    g_hostsync->unlock(g_sync_record);
     for (int k = 0; k < REC_CHUNKS; k++) {
         if (!g_par_chunks[k].poly) {
             gpu_trace_rec *p = (gpu_trace_rec *)malloc(4096 * sizeof *p);
@@ -1268,25 +1245,25 @@ static void rec_run_lines(void)
         g_trace_cap = saved_cap;
     }
 }
-static DWORD WINAPI rec_thread_main(LPVOID u)
+static int rec_thread_main(void *u)
 {
     (void)u;
     for (;;) {
-        WaitForSingleObject(g_rec.go, INFINITE);
-        if (g_rec.quit) break;
+        g_hostsync->sem_wait(g_rec.go);
         rec_run_lines();
-        ReleaseSemaphore(g_rec.done, 1, NULL);
+        g_hostsync->sem_post(g_rec.done);
     }
-    return 0;
 }
 static int rec_split_ready(void)
 {
     if (g_rec.th) return 1;
-    g_rec.go = CreateSemaphoreA(NULL, 0, 1, NULL); g_rec.done = CreateSemaphoreA(NULL, 0, 1, NULL);
-    if (g_rec.go && g_rec.done) g_rec.th = CreateThread(NULL, 0, rec_thread_main, NULL, 0, NULL);
+    if (g_rec.go) return 0;
+    g_rec.go = g_hostsync->sem_new(); g_rec.done = g_hostsync->sem_new();
+    if (g_rec.go && g_rec.done) g_rec.th = g_hostsync->spawn(rec_thread_main, NULL, "record-lines", 0);
     return g_rec.th != NULL;
 }
-#endif
+static int rec_try(void) { return g_hostsync && g_hostsync->try_lock(g_sync_record); }      /* the helpers, when nobody else has them */
+static void rec_leave(void) { g_hostsync->unlock(g_sync_record); }
 
 /* The caller owns both spans until its next recording. Diagnostic serial checks keep the contiguous representation. */
 static size_t record_scene(scene_job *sj, const gpu_trace_rec **line_recs)
@@ -1295,10 +1272,9 @@ static size_t record_scene(scene_job *sj, const gpu_trace_rec **line_recs)
     g_track_depth = !(depth && *depth == '0');
     g_depth = (record_depth){ 0 };
     *line_recs = NULL;
-#ifdef _WIN32
     static F117_TLS int mode = -1;      /* 1 split, 2 split and checked against serial */
     if (mode < 0) mode = getenv("F117_RECORD_CHECK") ? 2 : 1;
-    const int have_helper = TryAcquireSRWLockExclusive(&g_rec_lock);
+    const int have_helper = rec_try();
     if (have_helper && rec_split_ready()) {
         const char *spans = getenv("F117_RECORD_SPANS");
         g_rec.borrow_buffer = mode == 1 && !(spans && *spans == '0');
@@ -1308,14 +1284,14 @@ static size_t record_scene(scene_job *sj, const gpu_trace_rec **line_recs)
         g_rec.recs = g_rec.borrow_buffer ? g_line_recs : NULL;
         g_rec.cap = g_rec.borrow_buffer ? g_line_cap : 0;
         g_rec.n = 0; g_rec.failed = 0;
-        ReleaseSemaphore(g_rec.go, 1, NULL);
+        g_hostsync->sem_post(g_rec.go);
         g_trace_n = 0; g_record_failed = 0; g_record_only = 1; remaster_trace_hook = gpu_trace_hook;
         static int rsplit = -1; if (rsplit < 0) rsplit = getenv("F117_RECORD_TIME") != NULL;   /* diagnostic: this thread's share of the recording, the wait for the other thread, the merge */
         const double r0 = rsplit ? now_ms() : 0.0;
         scene_job a = *sj; a.stage = 1; run_parts(scene_rows_part, &a, 1);
         remaster_trace_hook = NULL; g_record_only = 0;
         const double r1 = rsplit ? now_ms() : 0.0;
-        WaitForSingleObject(g_rec.done, INFINITE);
+        g_hostsync->sem_wait(g_rec.done);
         if (rsplit) { static double sa, sw; static unsigned k; sa += r1 - r0; sw += now_ms() - r1;
             if (++k % 120 == 0) { fprintf(stderr, "[record-time] this thread %.2f ms, then waited %.2f ms for the other (mean of 120, %zu records)\n", sa / 120, sw / 120, g_trace_n + g_rec.n); sa = sw = 0; } }
         if (g_rec.failed) g_record_failed = 1;
@@ -1325,7 +1301,7 @@ static size_t record_scene(scene_job *sj, const gpu_trace_rec **line_recs)
             g_line_cap = g_rec.cap;
             *line_recs = g_rec.n ? g_line_recs : NULL;
             const size_t line_count = g_rec.n;
-            ReleaseSRWLockExclusive(&g_rec_lock);
+            rec_leave();
             return line_count;
         }
         if (!g_record_failed && g_rec.n) {
@@ -1352,18 +1328,14 @@ static size_t record_scene(scene_job *sj, const gpu_trace_rec **line_recs)
                 free(saved);
             }
         }
-        ReleaseSRWLockExclusive(&g_rec_lock);
+        rec_leave();
         return 0;
     }
-    if (have_helper) ReleaseSRWLockExclusive(&g_rec_lock);
-#endif
+    if (have_helper) rec_leave();
     g_trace_n = 0; g_record_failed = 0; g_record_only = 1; remaster_trace_hook = gpu_trace_hook;
     run_parts(scene_rows_part, sj, 1);
     return 0;
 }
-#ifndef _WIN32
-void remaster_live_warmup(void) {}
-#endif
 
 static F117_TLS double g_last_record_ms, g_last_record_n;
 void remaster_live_last_record(double *ms, double *records) { *ms = g_last_record_ms; *records = g_last_record_n; }
@@ -1395,7 +1367,6 @@ static int gpu_prepare(remaster_live *r, const machine_t *m, int n, int w, int h
     const gpu_trace_rec *line_recs = NULL;
     size_t line_count = 0, record_count = 0, poly_count = 0;
     uint32_t nspans = 0;
-#ifdef _WIN32
     const char *lines_env = getenv("F117_LINES");
     const char *spans_env = getenv("F117_RECORD_SPANS");
     const char *hw_env = getenv("F117_HW_RASTER");
@@ -1438,7 +1409,7 @@ static int gpu_prepare(remaster_live *r, const machine_t *m, int n, int w, int h
             nraw_prims = (uint32_t)r->done.n;
             goto rec_done;
         }
-        if (TryAcquireSRWLockExclusive(&g_rec_lock)) {
+        if (rec_try()) {
         if (rec_par_ready()) {
             const char *depth = getenv("F117_RECORD_DEPTH_BOUND");
             g_track_depth = !(depth && *depth == '0');
@@ -1457,11 +1428,11 @@ static int gpu_prepare(remaster_live *r, const machine_t *m, int n, int w, int h
             g_rec_par.track_depth = g_track_depth;
             g_rec_par.late_palette = late_palette;
             g_rec_par.next = 0;
-            ReleaseSemaphore(g_rec_par.go, g_rec_par.nworkers, NULL);
-            LONG j;
-            while ((j = InterlockedIncrement(&g_rec_par.next) - 1) < REC_CHUNKS) rec_par_job((int)j);
-            for (int wi = 0; wi < g_rec_par.nworkers; wi++) WaitForSingleObject(g_rec_par.done, INFINITE);
-            ReleaseSRWLockExclusive(&g_rec_lock);
+            for (int wi = 0; wi < g_rec_par.nworkers; wi++) g_hostsync->sem_post(g_rec_par.go);
+            int j;
+            while ((j = (int)atom_next(&g_rec_par.next) - 1) < REC_CHUNKS) rec_par_job(j);
+            for (int wi = 0; wi < g_rec_par.nworkers; wi++) g_hostsync->sem_wait(g_rec_par.done);
+            rec_leave();
             uint32_t base = 0;
             if (g_trace_n) { g_par_spans[nspans++] = (gpu_trace_span){ g_trace_recs, (uint32_t)g_trace_n, base }; base += (uint32_t)g_trace_n; }
             for (int k = 0; k < REC_CHUNKS; k++) {
@@ -1483,10 +1454,9 @@ static int gpu_prepare(remaster_live *r, const machine_t *m, int n, int w, int h
             record_count = base;
             goto rec_done;
         }
-        ReleaseSRWLockExclusive(&g_rec_lock);
+        rec_leave();
         }
     }
-#endif
     line_count = record_scene(&sj, &line_recs);
     poly_count = g_trace_n;
     record_count = g_trace_n + line_count;
@@ -4297,7 +4267,7 @@ void remaster_live_set_batch_parts(int parts) { g_nat_parts = parts > 16 ? 16 : 
 static F117_TLS nat_rec *g_nrec; static F117_TLS size_t g_nrec_cap;
 /* decline reasons (diagnostic): 0 bank range, 1 no template, 2 template parts<0, 3 matrix differs, 4 light differs, 5 refused */
 unsigned g_decl[6];
-typedef struct { remaster_live *r; const machine_t *m; const rerun_native *spec; const unsigned char *elig; size_t n; int parts; int refresh_matrix, range_cull; size_t ds_at; volatile LONG next; int append; void (*first)(void *); void *first_arg; nat_worker *nw; nat_rec *nrec; const far_tmpl_table *ftmpl; } nat_job;
+typedef struct { remaster_live *r; const machine_t *m; const rerun_native *spec; const unsigned char *elig; size_t n; int parts; int refresh_matrix, range_cull; size_t ds_at; atom_int next; int append; void (*first)(void *); void *first_arg; nat_worker *nw; nat_rec *nrec; const far_tmpl_table *ftmpl; } nat_job;
 #define NAT_CHUNK 16          /* picks a helper takes at a time: the picks are sorted farthest first, so the last ones (the nearest, finest models) cost far more; equal blocks left the last helper working alone */
 
 static uint16_t nld16(const uint8_t *ds, unsigned off) { return (uint16_t)(ds[off] | ds[off + 1] << 8); }
@@ -4329,7 +4299,7 @@ static void nat_part(void *vj, int part)
     for (int i = 0; i < 4; i++) w->corr[i].valid = 0;
     if (part == 0 && j->first) j->first(j->first_arg);      /* the caller's own work first (the far scenery's sort); the helpers take the picks meanwhile */
     uint8_t *dsp = w->ds + TEMPLATE_AT;
-    for (size_t c0; (c0 = (size_t)(InterlockedIncrement(&j->next) - 1) * NAT_CHUNK) < j->n; ) {
+    for (size_t c0; (c0 = (size_t)(atom_next(&j->next) - 1) * NAT_CHUNK) < j->n; ) {
     const size_t k1 = c0 + NAT_CHUNK < j->n ? c0 + NAT_CHUNK : j->n;
     for (size_t k = c0; k < k1; k++) {
         nat_rec *rc = &j->nrec[k];

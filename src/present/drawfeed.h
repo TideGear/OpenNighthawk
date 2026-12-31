@@ -258,17 +258,7 @@ void drawlive_commit_rerun_from(drawlive *r, const drawlive_plan *plan, rerun_li
  * thread's step frame, the sub-pixel builder) and the close run on a helper thread. The host calls drawlive_collector_kick in place of
  * drawlive_collect, drawlive_publish and the release calls as before (they take the lock). sync: kick waits until every closed frame
  * has been taken (or the thread is blocked for a free step), so the results do not depend on timing (the replays and gates). */
-typedef struct {                  /* the host's portable calls (SDL), so this library needs no SDL headers */
-    void *(*mutex_new)(void);
-    void  (*lock)(void *);
-    void  (*unlock)(void *);
-    void *(*cond_new)(void);
-    void  (*wait)(void *cond, void *mutex, int ms);
-    void  (*broadcast)(void *cond);
-    void *(*spawn)(int (*fn)(void *), void *arg);
-    void  (*join)(void *thread);
-} drawlive_sync_ops;
-int drawlive_collector_start(drawlive *r, drawfeed *f, int sync, const drawlive_sync_ops *ops);
+int drawlive_collector_start(drawlive *r, drawfeed *f, int sync);       /* 0 without the host's threads (hostsync.h) */
 void drawlive_collector_kick(drawlive *r, int wait);
 void drawlive_collector_stop(drawlive *r);
 

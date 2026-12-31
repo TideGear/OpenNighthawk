@@ -33,6 +33,9 @@ if(MSVC)
 else()
   add_compile_options(-Wall -Wextra)
 endif()
+if(NOT WIN32)
+  add_compile_definitions(_DEFAULT_SOURCE)     # C11 alone hides setenv, localtime_r and the like
+endif()
 
 # ---- CPU core: the reference interpreter and the shared semantics -------
 add_library(f117cpu STATIC src/cpu/cpu.c src/cpu/timing386.c)
@@ -48,7 +51,7 @@ target_link_libraries(f117machine PUBLIC f117cpu)
 
 # ---- Presentation shared by the window and the headless runner -----------
 add_library(f117present STATIC src/host/present.c src/host/keys.c src/host/inputlog.c
-  src/present/drawlist.c src/present/drawfeed.c src/present/interp.c src/present/hires.c src/present/nearclip.c src/present/hud_state.c src/present/hud_cover.c src/present/hud_overlay.c src/present/map_marks.c src/present/band_state.c src/present/scene_mesh.c src/present/rerun.c
+  src/present/drawlist.c src/present/drawfeed.c src/present/interp.c src/present/hires.c src/present/nearclip.c src/present/hud_state.c src/present/hud_cover.c src/present/hud_overlay.c src/present/map_marks.c src/present/band_state.c src/present/scene_mesh.c src/present/rerun.c src/present/hostsync.c
   src/present/remaster_scene.c src/present/remaster_raster.c src/present/remaster_project.c src/present/remaster_live.c src/present/palette_fade.c src/present/mac_palette.c src/present/sky_smooth.c src/present/cockpit_ext.c)
 target_include_directories(f117present PUBLIC src/host src/present src/matched)
 target_link_libraries(f117present PUBLIC f117machine)
@@ -170,7 +173,7 @@ if(F117R_BUILD_APP)
   add_executable(audio_render tools/audio_render.c src/host/audio.c src/host/speaker.c)
   f117r_audio_target(audio_render)
 
-  set(F117R_APP_SOURCES src/host/main.c src/host/audio.c src/host/speaker.c src/host/config.c src/host/settings.c src/host/shadermenu.c src/host/crt.c src/host/colourblind.c src/host/controls.c src/host/joymap.c src/host/couch.c src/host/ask.c src/host/hostfiles.c src/host/remap.c src/host/keyref.c src/host/manual.c src/host/manualview.c src/host/pdfdoc.c src/host/pdfoutline.c src/host/inflate.c src/host/manualtext.c src/host/manualtext_data.c src/host/subtitles.c src/host/soundpolicy.c src/host/macsound.c src/host/sidecar.c src/host/rashader.c src/present/gpu_compose.c src/host/maclook.c)
+  set(F117R_APP_SOURCES src/host/main.c src/host/sdlsync.c src/host/audio.c src/host/speaker.c src/host/config.c src/host/settings.c src/host/shadermenu.c src/host/crt.c src/host/colourblind.c src/host/controls.c src/host/joymap.c src/host/couch.c src/host/ask.c src/host/hostfiles.c src/host/remap.c src/host/keyref.c src/host/manual.c src/host/manualview.c src/host/pdfdoc.c src/host/pdfoutline.c src/host/inflate.c src/host/manualtext.c src/host/manualtext_data.c src/host/subtitles.c src/host/soundpolicy.c src/host/macsound.c src/host/sidecar.c src/host/rashader.c src/present/gpu_compose.c src/host/maclook.c)
   add_executable(f117a WIN32 ${F117R_APP_SOURCES})
   if(F117_GPU_TIMESTAMPS)
     enable_language(CXX)
@@ -550,6 +553,14 @@ if(F117R_BUILD_TESTS)
   add_test(NAME presentation_band_observer COMMAND test_band_observer)
   add_executable(test_rerun tests/test_rerun.c)
   target_link_libraries(test_rerun PRIVATE f117present f117recomp_none)
+  if(F117R_BUILD_APP)       # with SDL's threads the scene copy's own thread is tested too
+    target_sources(test_rerun PRIVATE src/host/sdlsync.c)
+    target_link_libraries(test_rerun PRIVATE SDL3::SDL3)
+    target_compile_definitions(test_rerun PRIVATE F117R_TEST_THREADS)
+    add_executable(test_hostsync tests/test_hostsync.c src/host/sdlsync.c)
+    target_link_libraries(test_hostsync PRIVATE f117present f117recomp_none SDL3::SDL3)
+    add_test(NAME host_threads_and_locks COMMAND test_hostsync)
+  endif()
   add_test(NAME presentation_rerun_isolation COMMAND test_rerun)
   add_executable(test_drawlive_clock tests/test_drawlive_clock.c)
   target_link_libraries(test_drawlive_clock PRIVATE f117present f117recomp_none)
