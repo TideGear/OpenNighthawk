@@ -7,7 +7,7 @@
 **The owner's goal of 30 Dec, 16:37** (text, answers, state: `D:/F117A-Scratch-Files/tmp/r144/README-goal.md`). Standing rule: for every bug, search for the same or a similar mistake elsewhere; note it in its row.
 **Order agreed 30 Dec 21:46 to 22:10:** fix what was approved, nothing may play too fast or too slow; then no hitches at 4K 60 with room to spare (**the screen may be used without asking**, 23:54); then **one release**.
 **Done in the code, on branch `fine-camera`, not in master:** R152 to R173, D200 to D218 (D207 withdrawn), all on by default ([bugs](docs/bugs.md), [motion ledger](docs/motion-ledger.md), [Linux and macOS](docs/porting.md)). `r153gate` passed for `e5333bdc`; everything after it needs the next gate. Next, in this order:
-1. 4K 60 on the final build, visible, 12 runs (`hitch1219/hitch31.py`; the build before D215 to D218 passed: 23 minutes, nothing late).
+1. Done: 4K 60 on the final build, visible, 12 runs (`hitch1219/hitch32.py`): 23 minutes, nothing late.
 2. Full gate, baselines r172 (all switches off = r148).
 3. Merge, push, CI, build to `ONTests`.
 4. Release: a fresh install of the finished package, an update from 29 Dec's version, notes with the Macintosh night colours on top and csig1001 named.
@@ -22,7 +22,7 @@ Keep [owner issues](docs/owner-issues.md) until the owner approves closure. **Ph
 
 **Macintosh graphics (R144 to R149, D199): in master, not released.** Night colours on by default, in-flight graphics off ([how](docs/mac-graphics.md)).
 **Macintosh audit (R151): read, third pass written up.** [Findings M1 to M48, U1 to U7](docs/mac-audit.md), [still thin](docs/mac-audit.md#how-sure-the-audit-is), ledgers for [2.1.0](docs/mac-read.tsv) and [2.3.2](docs/mac-read-232.tsv). The owner picks what becomes an option; build none unasked, do not match the Macintosh code, no Macintosh code, art or text in the repo.
-**4K/60 with both graphics: yes**, 2.4 ms or more to spare ([figures](docs/mac-graphics.md#speed-at-4k)).
+**4K/60 with both graphics: yes**, 2.3 ms or more to spare ([figures](docs/mac-graphics.md#speed-at-4k)).
 `ONTests` has the build of 30 Dec 03:03, without `fine-camera`. To turn fixes on partway through a replay: `F117_FIX_FROM=CLOCK:ID,ID`.
 
 **[Manual search](docs/settings.md#the-manual) R137:** keep `private/manual-text/review/` and follow its README; older OCR scripts lose corrections.

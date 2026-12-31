@@ -73,21 +73,21 @@ If the program ever stops, the DOS graphics return and a line on the console say
 ## Speed at 4K
 
 Remastered at 3840x2160 with *Maximum* view distance on the owner's PC (Ryzen 9 7950X, 60 Hz display), 31 December 2026, full screen, PC idle, sound sent nowhere.
-All fixes and smoothing of branch `fine-camera` on. Each pair is DOS graphics / Macintosh graphics; each flight from one second after its first picture.
+The build with all fixes to D218 and all smoothing. `long1` and `secret` run without those that change the recorded flight; the other six have all. Each pair is DOS graphics / Macintosh graphics; each flight from one second after its first picture.
 
 | Flight | Seconds | Pictures a second | Late on the display | One picture's work in the middle, ms | At most, of 16.7 ms | Free-running average (29 December, hidden) |
 |---|---|---|---|---|---|---|
-| airair | 151 | 60.00 / 60.00 | 0 / 0 | 9.3 / 8.7 | 13.9 / 13.4 | 78 / 75 |
-| busy | 149 | 60.00 / 60.00 | 0 / 0 | 11.6 / 11.2 | 13.5 / 13.0 | 85 / 80 |
-| long2 | 79 | 60.00 / 60.00 | 0 / 0 | 10.5 / 10.3 | 12.1 / 11.4 | 108 / 103 |
-| runway | 56 | 60.00 / 60.00 | 0 / 0 | 11.3 / 10.8 | 12.8 / 12.1 | 122 / 110 |
-| late | 71 | 60.00 / not run | 0 | 11.7 | 13.1 | 115 / 109 |
-| today | 132 | 60.00 / not run | 0 | 10.5 | 12.3 | 118 / 106 |
+| airair | 151 | 60.00 / 60.00 | 0 / 0 | 9.4 / 8.7 | 13.9 / 13.4 | 78 / 75 |
+| busy | 149 | 60.00 / 60.00 | 0 / 0 | 11.6 / 11.1 | 13.6 / 12.7 | 85 / 80 |
+| long2 | 79 | 60.00 / 60.00 | 0 / 0 | 10.7 / 10.0 | 12.0 / 11.4 | 108 / 103 |
+| runway | 56 | 60.00 / 60.00 | 0 / 0 | 11.3 / 10.6 | 12.8 / 12.2 | 122 / 110 |
+| late | 71 | 60.00 / not run | 0 | 11.6 | 13.0 | 115 / 109 |
+| today | 132 | 60.00 / not run | 0 | 10.3 | 11.9 | 118 / 106 |
 | long1 | 149 | 60.00 / not run | 0 | 12.6 | 14.0 | 122 / 119 |
-| secret | 164 | 60.00 / not run | 0 | 11.7 | 14.3 | 120 / 116 |
+| secret | 164 | 60.00 / not run | 0 | 11.5 | 14.4 | 120 / 116 |
 
-No picture came late in 23 minutes. The graphics card needs 3 to 5 ms of each 16.7. Twice, with the Macintosh graphics, the game handed a picture over late
-(37 and 20 ms, once each in `airair` and `busy`); the pictures waiting in line covered it, and the display never repeated one.
+No picture came late in 23 minutes. The graphics card needs 3 to 5 ms of each 16.7. Once, in `runway` with the Macintosh graphics, the game handed a picture
+over late (35 ms); the pictures waiting in line covered it. After the end of `airair` the display showed one black picture twice, before the next screen.
 
 Running free, the Macintosh graphics cost 3 to 10%. A slower PC will drop below 60 in `airair` or `busy` first. Before
 [the copy beside a late picture](gpu-compositor.md#copy-beside-a-late-picture) of 30 December `airair` held 59.98 with the DOS graphics and 59.16 with the

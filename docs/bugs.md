@@ -1937,7 +1937,8 @@ still unchecked. The second compares every one with the [Mac code](gameplay-audi
 - **In a real flight** (the 16 December session), map units a second and degrees beside the heading: an SA-5 108 and 3.6, with the fix 111 and 0.7; a Harpoon at 11 units of speed 33.5 and 3.3, now 43.1 and 1.5.
 - **Why not the speed in the name.** Your jet moves true to scale: 27/16 feet a second for a knot (`2A5B`; exact is 1.688), a map unit being 32 feet. Missiles use 2 feet a second for a knot, so most are faster than their name says:
   900 knots would be 47 map units a second. The flight times are worked out with the same 2, so the 486DX-33's speeds are what the game was built with (owner asked, 31 Dec 01:36).
-- **Seen on the way, not checked:** a missile launched from the ground gets its flight time from its starting speed, 1 (`5500` to `551B`), so 16 seconds for every unit of range, and hardly ever runs out.
+- **Not touched:** a missile launched from the ground gets its flight time from its starting speed, 1 (`5500` to `551B`), so 16 seconds for every unit of range, the same on any machine. Known from
+  [D1TTL](#d1ttl-long-lived-sa-5-missiles-cannot-cause-proximity-damage).
 - **Searched for the same mistake:** with D208.
 
 ### SA-14. Infantry missiles never fire
