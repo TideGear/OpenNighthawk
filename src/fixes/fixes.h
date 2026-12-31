@@ -26,6 +26,8 @@ void fixes_list(FILE *f);
 int fixes_default_enabled(const char *id);
 /* Whether one fix is on (host-side fixes such as D107 ask). */
 int fixes_is_on(const char *id);
+int fixes_round_at(int step_time, int rate);         /* D211: the nearest whole number to step_time / rate */
+void fixes_missile_left(const machine_t *m, unsigned slot, uint16_t x, uint16_t y, double left[2]);     /* D218: what a missile's whole place leaves over, in map units */
 int fixes_blink(uint16_t pictures, uint16_t rate);   /* D209: is what blinks on? From the picture counter [3D8E] and the pictures a second [368E]. */
 /* The fixes now on, space-separated ("" for the original). */
 void fixes_enabled(char *out, size_t n);

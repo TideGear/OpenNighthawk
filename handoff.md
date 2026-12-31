@@ -6,12 +6,12 @@
 
 **The owner's goal of 30 Dec, 16:37** (text, answers, state: `D:/F117A-Scratch-Files/tmp/r144/README-goal.md`). Standing rule: for every bug, search for the same or a similar mistake elsewhere; note it in its row.
 **Order agreed 30 Dec 21:46 to 22:10:** fix what was approved, nothing may play too fast or too slow; then no hitches at 4K 60 with room to spare (**the screen may be used without asking**, 23:54); then **one release**.
-**Done in the code, on branch `fine-camera`, not in master:** R152 to R173, D200 to D214 (D207 withdrawn), all on by default ([bugs](docs/bugs.md), [motion ledger](docs/motion-ledger.md), [Linux and macOS](docs/porting.md)). `r153gate` passed for `e5333bdc`; everything after it needs the next gate. Next, in this order:
-1. Full gate, baselines r172 (all switches off = r148).
-2. 4K 60: hidden cost, then visible runs; hitches fixed without loss.
+**Done in the code, on branch `fine-camera`, not in master:** R152 to R173, D200 to D218 (D207 withdrawn), all on by default ([bugs](docs/bugs.md), [motion ledger](docs/motion-ledger.md), [Linux and macOS](docs/porting.md)). `r153gate` passed for `e5333bdc`; everything after it needs the next gate. Next, in this order:
+1. 4K 60 on the final build, visible, 12 runs (`hitch1219/hitch31.py`; the build before D215 to D218 passed: 23 minutes, nothing late).
+2. Full gate, baselines r172 (all switches off = r148).
 3. Merge, push, CI, build to `ONTests`.
 4. Release: a fresh install of the finished package, an update from 29 Dec's version, notes with the Macintosh night colours on top and csig1001 named.
-5. Report in plain words, with the changed rules (D209, D211, D212). Then offer once to resume the Macintosh audit (paused; `tmp/r144/audit/README.txt`).
+5. Report in plain words, with the changed rules (D209, D211, D212, D216 to D218). Then offer once to resume the Macintosh audit (paused; `tmp/r144/audit/README.txt`).
 **Ask the owner:** Macintosh options, after the audit; start Linux? Enhanced may be retired (roadmap): no new work on it alone. Said no: map arrow outline by default, hiding the Lockheed's gun sight.
 
 Keep [owner issues](docs/owner-issues.md) until the owner approves closure. **Phase 2 is complete** (`docs/p2v4-failures.tsv`); a fixture-only matched byte needs a reason in `docs/reference-reviewed.tsv`.
@@ -22,13 +22,13 @@ Keep [owner issues](docs/owner-issues.md) until the owner approves closure. **Ph
 
 **Macintosh graphics (R144 to R149, D199): in master, not released.** Night colours on by default, in-flight graphics off ([how](docs/mac-graphics.md)).
 **Macintosh audit (R151): read, third pass written up.** [Findings M1 to M48, U1 to U7](docs/mac-audit.md), [still thin](docs/mac-audit.md#how-sure-the-audit-is), ledgers for [2.1.0](docs/mac-read.tsv) and [2.3.2](docs/mac-read-232.tsv). The owner picks what becomes an option; build none unasked, do not match the Macintosh code, no Macintosh code, art or text in the repo.
-**4K/60 with Macintosh graphics: yes**, before `fine-camera`, 1.3 ms to spare ([figures](docs/mac-graphics.md#speed-at-4k)).
+**4K/60 with both graphics: yes**, 2.4 ms or more to spare ([figures](docs/mac-graphics.md#speed-at-4k)).
 `ONTests` has the build of 30 Dec 03:03, without `fine-camera`. To turn fixes on partway through a replay: `F117_FIX_FROM=CLOCK:ID,ID`.
 
 **[Manual search](docs/settings.md#the-manual) R137:** keep `private/manual-text/review/` and follow its README; older OCR scripts lose corrections.
 
 - Memory 48 GB incl. swap. Keep C: above 10 GB free (7 GB on 30 Dec: the page file is 30 GB until a restart). One setup build. Gate 3 CPU/4 GPU, `D:/F117A-Scratch-Files/gates/NAME/mem.txt`. Check `out.txt` for dead guards. Retry only proven exhaustion.
-Next free: D215, R174, M49. `F117_POKE=CLOCK:@OFFSET:HEX` writes into the flight's data. Scratch tools and the eight test flights: [list](docs/repeated-processes.md#scratch-tools-and-robots).
+Next free: D219, R174, M49. `F117_POKE=CLOCK:@OFFSET:HEX` writes into the flight's data. Scratch tools and the eight test flights: [list](docs/repeated-processes.md#scratch-tools-and-robots).
 A log without a fix list means none. Before/after in replays: `--fix none` replays with the log's own fixes, `--replay-fixes cli` with all. Left alone: questions 7, 12, D171, D179, weapon ratings, Mainstay range. Fix plan: `docs/fix-plan.md`.
 Each fix group: regenerate, build, staged checks, gate, docs, push, CI, ONTests. Traps: one hook per address; a fix inside a matched routine needs `fix_inside` (`tests/test_fix_guards.py`);
 a staged test starts at the routine's entry; Remastered repeats some game rules itself (`rerun.c`, `hud_state.c`), so check a drawing fix there too; a flight that changes is never "just drift"
@@ -65,7 +65,7 @@ Scoring decisions: [docs/progress.md](docs/progress.md).
 - **Rendering glitches are fixed only where Remastered needs it** (24 Dec): Original and Enhanced keep the original's drawing, faults included. A fault in shared data or logic that shows in every look: ask first.
 - **Phase 3 features are off or inert unless asked for:** `--crt`, `--subtitles`, `--sound`, `--remap`, `pad-*`, `--watch` and the
   settings menu (Ctrl+Alt+S) change nothing in the game's logic.
-- **Normal play:** 15 Hz / 60 MIPS, all 133 normal-play fixes on. `--fix QUIZ` adds the opt-in. Parity uses `--fix none`.
+- **Normal play:** 15 Hz / 60 MIPS, all 137 normal-play fixes on. `--fix QUIZ` adds the opt-in. Parity uses `--fix none`.
 - **Keep checks intact.** Parallelise independent work. Batch 30–50 routines per gate and keep proof agents out during gates.
 - **No screen takeover, no sound:** emulators run headless, silent and hidden; ask before anything visible (free for this goal's 4K check).
 - **Fixes to accepted bodies are re-proved and gated before they are committed as accepted.**

@@ -70,4 +70,4 @@ ways of drawing (R166, R167). The view no longer stands still for two steps when
 ## What still steps
 
 Only what the game means to step: numbers and texts, lamps and blinking marks, a changed model, the bars of the panel, and with Macintosh graphics the map when it moves
-to a new place. How fast all that goes is tied to time, not to the number of pictures ([D208 to D214](bugs.md#d208-smoke-explosions-and-flames-run-by-the-picture)).
+to a new place. How fast all that goes is tied to time, not to the number of pictures ([D208 to D218](bugs.md#d208-smoke-explosions-and-flames-run-by-the-picture)).

@@ -1882,6 +1882,26 @@ static int fix_d211_near(machine_t *m)           /* 0x9F5E: how close a round mu
     m->cpu.r[R_AX] = 8;
     return go_on_at(&m->cpu, 0x9F61);
 }
+/* How far a round flies in a picture is 112 / pictures a second, an enemy's 224: 14 and 28 map units at eight, but 7 and 14 at fifteen, 105 and 210 a second,
+ * and so short a step points 2 degrees wrong where 14 points 1. Now a round always has the step of eight pictures a second, and this picture's part of it. */
+static int part_of_step(cpu_t *c, int step)
+{
+    const int rate = ds_read16(c, 0x368E), at = 8 * (ds_read16(c, 0x3D8E) % rate);
+    return fixes_round_at(step * (at + 8), rate) - fixes_round_at(step * at, rate);
+}
+int fixes_round_at(int step_time, int rate) { const int n = 2 * step_time + rate, d = 2 * rate; return n >= 0 ? n / d : -((d - 1 - n) / d); }     /* the nearest whole number to step_time / rate */
+static int fix_d211_fly(machine_t *m)            /* 0x4798: place += velocity, for east, south and height */
+{
+    cpu_t *c = &m->cpu;
+    if (!faster(c)) return 0;
+    for (int k = 0; k < 6; k += 2) {
+        const uint16_t at = (uint16_t)(c->r[R_BX] - 0x1B86 + k);
+        ds_write16(c, at, (uint16_t)(ds_read16(c, at) + part_of_step(c, (int16_t)ds_read16(c, (uint16_t)(at + 6)))));
+    }
+    return go_on_at(c, 0x47B0);
+}
+static int fix_d211_speed(machine_t *m) { if (!faster(&m->cpu)) return 0; m->cpu.r[R_AX] = 14; return go_on_at(&m->cpu, 0x482D); }       /* 0x4825 */
+static int fix_d211_enemy_speed(machine_t *m) { if (!faster(&m->cpu)) return 0; m->cpu.r[R_AX] = 28; return go_on_at(&m->cpu, 0x5B9D); } /* 0x5B95 */
 static uint16_t enemy_place(cpu_t *c) { return (uint16_t)((effect_clock(c, 1) + 127) % 128 / 4 & 3); }
 static int fix_d211_enemy(machine_t *m) { return faster(&m->cpu) ? go_on_at(&m->cpu, due(&m->cpu, 4) ? 0x5B55 : 0x5B80) : 0; }        /* 0x5B4E */
 static int fix_d211_enemy_place(machine_t *m)    /* 0x5B83, and 0x5879 where the place is emptied first */
@@ -1950,6 +1970,108 @@ static int fix_d214_push(machine_t *m)           /* 0x2332 */
 }
 static int fix_d214_roll(machine_t *m) { m->fix_push.roll = m->cpu.r[R_AX]; return 0; }      /* 0x2340 */
 static int fix_d214_pull(machine_t *m) { m->fix_push.pull = m->cpu.r[R_AX]; return 0; }      /* 0x2351 */
+
+/* D215. The ring round something just detected and the beacon's ring grow by one
+ * in every picture for a second: to 15 at fifteen pictures a second, to 8 on a
+ * 486DX-33. Now they grow by eight a second. */
+static int fix_d215_ring(machine_t *m)           /* 0xA4F0, 0xAD29: mov ax, [368E]; sub ax, [3D98] */
+{
+    cpu_t *c = &m->cpu;
+    if (effects_as_they_are(c)) return 0;
+    const int rate = ds_read16(c, 0x368E);
+    c->r[R_AX] = (uint16_t)(8 * (rate - (int16_t)ds_read16(c, 0x3D98)) / rate);
+    return go_on_at(c, (uint16_t)(c->ip + 7));
+}
+static int fix_d215_beacon(machine_t *m)         /* 0xB00E: [3D8E] mod [368E] */
+{
+    cpu_t *c = &m->cpu;
+    if (effects_as_they_are(c)) return 0;
+    const int rate = ds_read16(c, 0x368E);
+    c->r[R_DX] = (uint16_t)(8 * (ds_read16(c, 0x3D8E) % rate) / rate);
+    return go_on_at(c, 0xB016);
+}
+
+/* D216. The engine nears the throttle by a quarter of what is missing in a
+ * second, cut to a whole percent in every picture, and by one percent more in
+ * every picture (0x24E4): from nothing to full thrust in 7.2 seconds on a
+ * 486DX-33, in 5.3 at fifteen pictures a second. */
+static int fix_d216_thrust(machine_t *m)         /* 0x24E4 */
+{
+    cpu_t *c = &m->cpu;
+    if (effects_as_they_are(c)) return 0;
+    const int throttle = (int16_t)ds_read16(c, 0x2E0A);
+    int thrust = (int16_t)ds_read16(c, 0xB19C);
+    for (int n = effect_steps(c); n > 0; n--) {
+        thrust += (throttle - thrust) / 4 / 8;
+        if (throttle > thrust) thrust++;
+    }
+    if (thrust > throttle) thrust = throttle;
+    ds_write16(c, 0xB19C, (uint16_t)thrust);
+    c->r[R_AX] = (uint16_t)thrust; c->r[R_CX] = 4;
+    return go_on_at(c, 0x2519);
+}
+
+/* D217. An aircraft gains 40 units of speed a second (0x5E09): 40 / pictures a
+ * second, cut to a whole number, in every picture: 30 a second at fifteen. */
+static int fix_d217_gain(machine_t *m)           /* 0x5E09 */
+{
+    cpu_t *c = &m->cpu;
+    if (effects_as_they_are(c)) return 0;
+    const int rate = ds_read16(c, 0x368E), at = ds_read16(c, 0x3D8E) % rate;
+    c->r[R_AX] = (uint16_t)(40 * (at + 1) / rate - 40 * at / rate);
+    return go_on_at(c, 0x5E11);
+}
+
+/* D218. A missile or bomb moves by whole map units in every picture: 4 x speed /
+ * pictures a second, cut, then its part to the east and to the south, each to
+ * the nearest (0x6C63). At fifteen pictures a second a missile of 900 knots
+ * covers 46 units a second instead of 56, and flies up to 12 degrees beside its
+ * heading instead of 5. Now the step is the one of eight pictures a second, and
+ * what a picture leaves over is kept for the next (machine_t.fix_missile). */
+static int fix_d218_step(machine_t *m)           /* 0x6C63: shl ax, 2; cdq; idiv [368E] */
+{
+    cpu_t *c = &m->cpu;
+    if (effects_as_they_are(c)) return 0;
+    c->r[R_AX] = (uint16_t)((int16_t)(uint16_t)(c->r[R_AX] << 2) / 8);
+    return go_on_at(c, 0x6C6B);
+}
+static int missile_part(cpu_t *c, int32_t *left, int step)
+{
+    const int rate = ds_read16(c, 0x368E);
+    const int32_t all = *left + fixes_round_at(8 * 65536 * step, rate);
+    const int whole = fixes_round_at(all, 65536);
+    *left = all - 65536 * whole;
+    return whole;
+}
+static int fix_d218_east(machine_t *m)           /* 0x6C78: add [si+3C3A], ax */
+{
+    cpu_t *c = &m->cpu;
+    const unsigned slot = c->r[R_SI] / 0x1C;
+    if (effects_as_they_are(c) || slot >= 12) return 0;
+    machine_missile *s = &m->fix_missile[slot];
+    const uint16_t x = ds_read16(c, (uint16_t)(c->r[R_SI] + 0x3C3A)), y = ds_read16(c, (uint16_t)(c->r[R_SI] + 0x3C3C));
+    if (s->x != x || s->y != y) s->left[0] = s->left[1] = 0;         /* another missile, or its first picture */
+    c->r[R_AX] = (uint16_t)missile_part(c, &s->left[0], (int16_t)c->r[R_AX]);
+    s->x = (uint16_t)(x + c->r[R_AX]); s->y = y;
+    return 0;
+}
+static int fix_d218_south(machine_t *m)          /* 0x6C88: sub [si+3C3C], ax */
+{
+    cpu_t *c = &m->cpu;
+    const unsigned slot = c->r[R_SI] / 0x1C;
+    if (effects_as_they_are(c) || slot >= 12) return 0;
+    machine_missile *s = &m->fix_missile[slot];
+    c->r[R_AX] = (uint16_t)-missile_part(c, &s->left[1], -(int16_t)c->r[R_AX]);
+    s->y = (uint16_t)(s->y - c->r[R_AX]);
+    return 0;
+}
+void fixes_missile_left(const machine_t *m, unsigned slot, uint16_t x, uint16_t y, double left[2])
+{
+    left[0] = left[1] = 0;
+    if (slot >= 12 || !fix_on("D218") || m->fix_missile[slot].x != x || m->fix_missile[slot].y != y) return;
+    for (int k = 0; k < 2; k++) left[k] = m->fix_missile[slot].left[k] / 65536.0;
+}
+
 static int fix_d209_second(machine_t *m)         /* 0x6A67, 0x6A7D: test byte [3D8E], 2 */
 {
     cpu_t *c = &m->cpu;
@@ -3300,6 +3422,9 @@ static const recomp_override OVERRIDES[] = {
     { "D211", "VGAME.EXE", VGAME_47304, 0x0000, 0x5B4E, fix_d211_enemy, "an enemy cannon fires two rounds a second" },
     { "D211", "VGAME.EXE", VGAME_47304, 0x0000, 0x5B83, fix_d211_enemy_place, "the place of an enemy round" },
     { "D211", "VGAME.EXE", VGAME_47304, 0x0000, 0x5879, fix_d211_enemy_place, "the place of an enemy round" },
+    { "D211", "VGAME.EXE", VGAME_47304, 0x0000, 0x4798, fix_d211_fly, "a round flies by time" },
+    { "D211", "VGAME.EXE", VGAME_47304, 0x0000, 0x4825, fix_d211_speed, "the speed of your round" },
+    { "D211", "VGAME.EXE", VGAME_47304, 0x0000, 0x5B95, fix_d211_enemy_speed, "the speed of an enemy's round" },
     { "D212", "VGAME.EXE", VGAME_47304, 0x0000, 0x4023, fix_d212_field, "a take-off from the nearest field, by time" },
     { "D212", "VGAME.EXE", VGAME_47304, 0x0000, 0x4038, fix_d212_which, "which aircraft takes off, by time" },
     { "D212", "VGAME.EXE", VGAME_47304, 0x0000, 0x50DA, fix_d212_radars, "which radars rest, by time" },
@@ -3308,6 +3433,14 @@ static const recomp_override OVERRIDES[] = {
     { "D214", "VGAME.EXE", VGAME_47304, 0x0000, 0x2332, fix_d214_push, "a push of turbulence lasts an eighth of a second" },
     { "D214", "VGAME.EXE", VGAME_47304, 0x0000, 0x2340, fix_d214_roll, "the push to the side" },
     { "D214", "VGAME.EXE", VGAME_47304, 0x0000, 0x2351, fix_d214_pull, "the push up or down" },
+    { "D215", "VGAME.EXE", VGAME_47304, 0x0000, 0xA4F0, fix_d215_ring, "the ring round a site just detected grows by time" },
+    { "D215", "VGAME.EXE", VGAME_47304, 0x0000, 0xAD29, fix_d215_ring, "the ring round an aircraft just detected grows by time" },
+    { "D215", "VGAME.EXE", VGAME_47304, 0x0000, 0xB00E, fix_d215_beacon, "the beacon's ring grows by time" },
+    { "D216", "VGAME.EXE", VGAME_47304, 0x0000, 0x24E4, fix_d216_thrust, "the engine follows the throttle by time" },
+    { "D217", "VGAME.EXE", VGAME_47304, 0x0000, 0x5E09, fix_d217_gain, "an aircraft gains 40 units of speed a second" },
+    { "D218", "VGAME.EXE", VGAME_47304, 0x0000, 0x6C63, fix_d218_step, "a missile's step is the one of eight pictures a second" },
+    { "D218", "VGAME.EXE", VGAME_47304, 0x0000, 0x6C78, fix_d218_east, "this picture's part of it, to the east" },
+    { "D218", "VGAME.EXE", VGAME_47304, 0x0000, 0x6C88, fix_d218_south, "this picture's part of it, to the south" },
     { "D196", "VGAME.EXE", VGAME_47304, 0x0000, 0x002D, fix_d196_vgame, "Fireye in flight, and the stored names AGM-84A and ISCB-1" },
     { "D196", "START.EXE", START_47304, 0x0000, 0x0013, fix_d196_start, "AGM-65D Maverick in the armoury" },
     { "D196", "END.EXE", END_47304, 0x0000, 0x0010, fix_d196_end, "AGM-65D Maverick in the debriefing" },
@@ -3493,10 +3626,14 @@ static const struct { const char *id, *what; } FIXES[] = {
     { "D208", "smoke, flames, explosions and the pulse of the lock marks run at the same speed on any PC" },
     { "D209", "warning lamps, blinking marks and the missile warning keep the same speed on any PC" },
     { "D210", "landing gear, bay doors, the ejection, the camera and the pause between two releases take as long on any PC" },
-    { "D211", "your cannon and the enemy's fire as many rounds a second on any PC, and your rounds reach as far" },
+    { "D211", "your cannon and the enemy's fire as many rounds a second on any PC, and the rounds fly as fast and as far" },
     { "D212", "aircraft take off from nearby fields, and radars take turns resting, as often on any PC" },
     { "D213", "your own missiles gain speed equally fast on any PC" },
     { "D214", "turbulence and damage shake the jet equally fast on any PC" },
+    { "D215", "the ring round something just detected and the beacon's ring grow to the same size on any PC" },
+    { "D216", "the engine takes as long to follow the throttle on any PC" },
+    { "D217", "other aircraft gain speed equally fast on any PC" },
+    { "D218", "missiles and bombs fly equally fast and straight on any PC" },
     { "D199", "with Macintosh graphics, a wreck in Central Europe has black walls as in the DOS game, not white ones" },
     { "D119", "Home and End no longer move the mission clock while the navigation display is up" },
     { "D120", "the autopilot follows the waypoints in every view and with the small HUD" },

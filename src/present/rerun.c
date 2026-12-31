@@ -490,9 +490,21 @@ static F117_TLS double g_own_frac[3], g_air_frac[64][3];
 /* A smoke puff rises 4 units a step and drifts north by its height / 512 whole map units (32 scene units each) a step (frame_trail, VGAME 48B8): what the copy's part of a
  * step adds to the place in the table, in scene units; x never changes. Zero for a slot that takes a new puff in this step, and for a copy not moved. */
 static F117_TLS double g_puff_part[16][3];
-static void nudge_projectile(uint8_t *dst, uint16_t ds, uint16_t at,
+static void nudge_projectile(uint8_t *dst, uint16_t ds, uint16_t at, const machine_t *ma, const machine_t *mb,
                              const uint8_t *a, uint16_t ads, const uint8_t *b, uint16_t bds, double t)
 {
+    /* With D218 (fixes.c) a missile keeps what its whole map units leave over: its exact place is the record's plus that. All zero without it. */
+    const unsigned slot = (at - 0x3C3Au) / 0x1C;
+    const uint16_t xa = rd16(a, ads, at), ya = rd16(a, ads, (uint16_t)(at + 2)), za = rd16(a, ads, (uint16_t)(at + 4));
+    double la[2], lb[2];
+    fixes_missile_left(ma, slot, xa, ya, la);
+    if (rd16(a, ads, (uint16_t)(at + 0x0E)) && (la[0] != 0.0 || la[1] != 0.0) && slot < RERUN_PROJECTILE_COUNT) {    /* gone in the next step: it waits at its exact place */
+        const double x = 32.0 * la[0], y = 32.0 * la[1];
+        g_proj_exact[slot].valid = 1;
+        g_proj_exact[slot].x = (int32_t)((uint32_t)xa << 5) + (int32_t)floor(x + 0.5); g_proj_exact[slot].f[0] = x - floor(x + 0.5);
+        g_proj_exact[slot].y = (int32_t)((uint32_t)ya << 5) + (int32_t)floor(y + 0.5); g_proj_exact[slot].f[1] = y - floor(y + 0.5);
+        g_proj_exact[slot].z = (int16_t)za; g_proj_exact[slot].f[2] = 0.0;
+    }
     if (!rd16(a, ads, (uint16_t)(at + 0x0E)) || !rd16(b, bds, (uint16_t)(at + 0x0E)) ||
         rd16(a, ads, (uint16_t)(at + 0x10)) != rd16(b, bds, (uint16_t)(at + 0x10))) return;
     for (int k = 0; k < 3; k++) {
@@ -501,9 +513,7 @@ static void nudge_projectile(uint8_t *dst, uint16_t ds, uint16_t at,
         wr16(dst, ds, addr, (uint16_t)(base + lerp_i(sdiff(base, rd16(b, bds, addr)), t)));
     }
     {   /* the exact position in scene units (1/32 map unit), handed to BB0D by the copy's hook (projectile_exact_exec) */
-        const unsigned slot = (at - 0x3C3Au) / 0x1C;
         if (slot < RERUN_PROJECTILE_COUNT) {
-            const uint16_t xa = rd16(a, ads, at), ya = rd16(a, ads, (uint16_t)(at + 2)), za = rd16(a, ads, (uint16_t)(at + 4));
             g_proj_exact[slot].valid = 1;
             g_proj_exact[slot].x = (int32_t)((uint32_t)xa << 5) + lerp_i((int32_t)sdiff(xa, rd16(b, bds, at)) * 32, t);
             g_proj_exact[slot].y = (int32_t)((uint32_t)ya << 5) + lerp_i((int32_t)sdiff(ya, rd16(b, bds, (uint16_t)(at + 2))) * 32, t);
@@ -511,6 +521,15 @@ static void nudge_projectile(uint8_t *dst, uint16_t ds, uint16_t at,
             g_proj_exact[slot].f[0] = frac_of((int32_t)sdiff(xa, rd16(b, bds, at)) * 32, t);
             g_proj_exact[slot].f[1] = frac_of((int32_t)sdiff(ya, rd16(b, bds, (uint16_t)(at + 2))) * 32, t);
             g_proj_exact[slot].f[2] = frac_of(sdiff(za, rd16(b, bds, (uint16_t)(at + 4))), t);
+            fixes_missile_left(mb, slot, rd16(b, bds, at), rd16(b, bds, (uint16_t)(at + 2)), lb);
+            if (la[0] != 0.0 || la[1] != 0.0 || lb[0] != 0.0 || lb[1] != 0.0) {
+                const double x = 32.0 * (la[0] + t * (sdiff(xa, rd16(b, bds, at)) + lb[0] - la[0]));
+                const double y = 32.0 * (la[1] + t * (sdiff(ya, rd16(b, bds, (uint16_t)(at + 2))) + lb[1] - la[1]));
+                g_proj_exact[slot].x = (int32_t)((uint32_t)xa << 5) + (int32_t)floor(x + 0.5); g_proj_exact[slot].f[0] = x - floor(x + 0.5);
+                g_proj_exact[slot].y = (int32_t)((uint32_t)ya << 5) + (int32_t)floor(y + 0.5); g_proj_exact[slot].f[1] = y - floor(y + 0.5);
+                wr16(dst, ds, at, (uint16_t)(xa + (int32_t)floor(x / 32.0 + 0.5)));
+                wr16(dst, ds, (uint16_t)(at + 2), (uint16_t)(ya + (int32_t)floor(y / 32.0 + 0.5)));
+            }
         }
     }
     nudge_att(dst, ds, a, ads, b, bds, (uint16_t)(at + 8), (uint16_t)(at + 10), (uint16_t)(at + 12), t);
@@ -645,16 +664,23 @@ static void nudge_rounds(uint16_t ds, const uint8_t *amem, const uint8_t *bmem, 
 {
     memset(g_round_part, 0, sizeof g_round_part);
     if (!glide_effects()) return;
+    /* With D211 (fixes.c) a round's velocity is that of an eighth of a second and a picture adds its part of it, to the nearest whole unit: `phase` pictures of the second
+     * have added theirs, and what the rounding left over is added here. */
+    const int rate = rd16(amem, ds, 0x368E), timed = rate > 8 && fixes_is_on("D211"), phase = timed ? rd16(amem, ds, 0x3D8E) % rate : 0;
     for (unsigned i = 0; i < 20; i++) {
         const uint16_t at = (uint16_t)(0xE47A + 12 * i);
         int moved = 0;
         for (unsigned k = 0; k < 12; k += 2) moved |= rd16(amem, ds, (uint16_t)(at + k)) != rd16(bmem, bds, (uint16_t)(at + k));
-        if (!moved || !rd16(amem, ds, at)) continue;                 /* no round here, or the game stands still */
-        for (unsigned k = 0; k < 3; k++) g_round_part[i][k] = t * (int16_t)rd16(amem, ds, (uint16_t)(at + 6 + 2 * k)) * (k < 2 ? 32.0 : 1.0);
+        if (!rd16(amem, ds, at) || (!moved && !timed)) continue;     /* no round here, or the game stands still */
+        for (unsigned k = 0; k < 3; k++) {
+            const int step = (int16_t)rd16(amem, ds, (uint16_t)(at + 6 + 2 * k));
+            const double left = timed ? 8.0 * step * phase / rate - fixes_round_at(8 * step * phase, rate) : 0.0;
+            g_round_part[i][k] = (left + (moved ? t * step * (timed ? 8.0 / rate : 1.0) : 0.0)) * (k < 2 ? 32.0 : 1.0);
+        }
     }
 }
 /* The marks that grow with the picture counter (R170): the ring round a new detection has [368E] - [3D98] for its size, the beacon's [3D8E] mod [368E]; both grow by one each
- * picture and start again. (B4F5, B171: a hexagon, half as wide as its size, three quarters as high; half of it on the small display.) What the copy's part of a step adds to
+ * picture (with D215 by eight a second) and start again. (B4F5, B171: a hexagon, half as wide as its size, three quarters as high; half of it on the small display.) What the copy's part of a step adds to
  * the four end words of the side being drawn, whose clipping call returns to `clipret`. */
 static void marker_growth(const machine_t *m, uint16_t ds, unsigned source, unsigned clipret, const int raw[4], int32_t more[4])
 {
@@ -665,7 +691,7 @@ static void marker_growth(const machine_t *m, uint16_t ds, unsigned source, unsi
     const int rate = rd16(m->mem, ds, 0x368E), compact = m->mem[(((uint32_t)ds << 4) + 0x294B) & 0xFFFFF] != 0;
     if (rate <= 0) return;
     const int whole = source == 0xB00B ? (int16_t)rd16(m->mem, ds, 0x3D8E) % rate : rate - (int16_t)rd16(m->mem, ds, 0x3D98);
-    const double size = (whole + g_nudge_t) / (compact ? 2.0 : 1.0);
+    const double size = (whole + g_nudge_t) * (fixes_is_on("D215") ? 8.0 / rate : 1.0) / (compact ? 2.0 : 1.0);       /* (D215: eight a second) */
     const int centre[2] = { (int16_t)rd16(m->mem, ds, 0x4A10), (int16_t)rd16(m->mem, ds, 0x4A18) };
     if (whole < 0 || whole > 256) return;
     for (unsigned i = 0; i < 6; i++) if (SIDE[i].ret == clipret) {
@@ -868,7 +894,7 @@ static void nudge(uint8_t *dst, uint16_t ds, const rerun_snap *sa, const rerun_s
             nudge_att(dst, ds, amem, ds, bmem, bds, (uint16_t)(at + 0x10), (uint16_t)(at + 0x12), (uint16_t)(at + 0x14), t);
         }
     for (int i = 0; i < RERUN_PROJECTILE_COUNT; i++)
-        nudge_projectile(dst, ds, (uint16_t)(0x3C3A + 0x1C * i), amem, ds, bmem, bds, t);
+        nudge_projectile(dst, ds, (uint16_t)(0x3C3A + 0x1C * i), &sa->m, &sb->m, amem, ds, bmem, bds, t);
     g_flare_exact.valid = 0;
     if ((int16_t)rd16(amem, ds, 0xC62E) > 0 && (int16_t)rd16(bmem, bds, 0xC62E) > 0) {   /* a flare alive in both steps */
         const uint16_t xa = rd16(amem, ds, 0xC0D2), ya = rd16(amem, ds, 0xC0E4), za = rd16(amem, ds, 0xC62E);
@@ -1462,7 +1488,7 @@ int rerun_draw_projectiles(const rerun_snap *a, const rerun_snap *b, double t,
                 wr16(mem, ds, addr, rd16(pose_a->mem, ads, addr));
             }
             if (pose_b && pose_b->valid)
-                nudge_projectile(mem, ds, at, pose_a->mem, ads, pose_b->mem, pose_b->m.cpu.seg[S_DS], pose_t);
+                nudge_projectile(mem, ds, at, &pose_a->m, &pose_b->m, pose_a->mem, ads, pose_b->mem, pose_b->m.cpu.seg[S_DS], pose_t);
         } else wr16(mem, ds, (uint16_t)(at + 0x0E), 0);
     }
     for (unsigned slot = 0; slot < 16; slot++)

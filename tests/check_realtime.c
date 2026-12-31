@@ -1,4 +1,4 @@
-/* The fixes that tie the game's own effects and rules to time (D205, D206, D208 to D214), one place of the shipped program at a time: fix off and on, both
+/* The fixes that tie the game's own effects and rules to time (D205, D206, D208 to D218), one place of the shipped program at a time: fix off and on, both
  * engines, at every number of pictures a second that matters. What counts pictures must reach the same state after the same time as the original does
  * at eight pictures a second, and at eight the original's code must be left alone.
  *     check_realtime DIR_WITH_THE_GAME [group] */
@@ -273,6 +273,134 @@ static void pushes(void)
     }
 }
 
+/* What moves by whole units in every picture must be after s seconds where the original has it at eight pictures a second: rounds (D211), missiles (D218). */
+static const uint16_t TURN[]={0,0x0400,0x0B00,0x1555,0x2000,0x3777,0x4000,0x5A00,0x8000,0x9C40,0xC000,0xF100},NOSE[]={0,0x0600,0x1800,0x3000,0xF800,0xD000};
+static void flight(void)
+{
+    int far_off=0,far_on=0;
+    for(int enemy=0;enemy<2;enemy++) for(unsigned h=0;h<sizeof TURN/sizeof *TURN;h++) for(unsigned p=0;p<sizeof NOSE/sizeof *NOSE;p++) {
+        int want[5][3];
+        for(unsigned ri=0;ri<=sizeof RATES/sizeof *RATES;ri++) {
+            const unsigned rate=ri?(unsigned)RATES[ri-1]:8;
+            if((ri&&rate==8)||(rate>16&&(h+p)%4)) continue;                                  /* the fast rates take long: a quarter of the directions */
+            for(unsigned from=0;from<rate;from+=rate/2+1) BOTH("D211",vgame) {
+                const int slot=enemy?17:5; const uint16_t at=(uint16_t)(0xE47A+12*slot); int start[3];
+                picture(rate,from);
+                if(enemy) {
+                    put(PLANE-0x3E86,TURN[h]); put(PLANE-0x3E84,NOSE[p]); put(PLANE-0x3E94,9000); put(PLANE-0x3E92,8000); put(PLANE-0x3E90,7000);
+                    m.cpu.r[R_SI]=PLANE; m.cpu.r[R_AX]=(uint16_t)slot; CHECK(reach(0x5B90,0x5C06,0x5C06,0)==0x5C06);
+                } else {
+                    put(0x2DEE,TURN[h]); put(0x2DF0,NOSE[p]); put(0xC0D0,9000); put(0xC0DE,8000); put(0x2DF4,7000);
+                    bp(-0xA,(uint16_t)slot); CHECK(reach(0x4825,0x489C,0x489C,0)==0x489C);
+                }
+                for(int i=0;i<3;i++) start[i]=(int16_t)get((uint16_t)(at+2*i));
+                for(int s=1;s<5;s++) {
+                    for(unsigned k=0;k<rate;k++) { picture(rate,from+(unsigned)(s-1)*rate+k); m.cpu.r[R_BX]=(uint16_t)(12*slot); CHECK(reach(0x4798,0x47B0,0x47B0,0)==0x47B0); }
+                    for(int i=0;i<3;i++) {
+                        const int gone=(int16_t)((int16_t)get((uint16_t)(at+2*i))-start[i]);
+                        if(!ri&&!on&&!from) want[s][i]=gone;
+                        const int off=apart(gone,want[s][i]); if(on&&rate>=8) { CHECK(!off); if(off>far_on) far_on=off; } else if(rate==15&&i<2&&off>far_off) far_off=off;
+                    }
+                }
+                same();
+            }
+        }
+    }
+    printf("  a round after four seconds, at fifteen pictures a second: up to %d map units from its place without the fix, %d with it\n",far_off,far_on);
+}
+static void missiles(void)
+{
+    int far_off,far_on;
+    static const int SPEED[]={3,8,14,15,19,25,37,52};
+    far_off=far_on=0;
+    for(unsigned v=0;v<sizeof SPEED/sizeof *SPEED;v++) for(unsigned h=0;h<sizeof TURN/sizeof *TURN;h++) for(unsigned p=0;p<sizeof NOSE/sizeof *NOSE;p++) {
+        int want[5][2];
+        for(unsigned ri=0;ri<=sizeof RATES/sizeof *RATES;ri++) {
+            const unsigned rate=ri?(unsigned)RATES[ri-1]:8;
+            if((ri&&rate==8)||(rate>16&&(h+p+v)%4)) continue;
+            BOTH("D218",vgame) {
+                const unsigned slot=3+7*(v&1); const uint16_t at=(uint16_t)(0x3C3A+0x1C*slot);
+                put(at,9000); put((uint16_t)(at+2),8000); put((uint16_t)(at+4),20000); put((uint16_t)(at+6),(uint16_t)SPEED[v]); put((uint16_t)(at+8),TURN[h]); put((uint16_t)(at+10),NOSE[p]); put((uint16_t)(at+14),500);
+                for(int s=1;s<5;s++) {
+                    for(unsigned k=0;k<rate;k++) { picture(rate,k); bp(-0x1E,(uint16_t)slot); CHECK(reach(0x6C50,0x6CA6,0x6CA6,0)==0x6CA6); }
+                    const int gone[2]={(int16_t)get(at)-9000,(int16_t)get((uint16_t)(at+2))-8000};
+                    for(int i=0;i<2;i++) {
+                        if(!ri&&!on) want[s][i]=gone[i];
+                        const int off=apart(gone[i],want[s][i]); if(on||rate==8) { CHECK(!off); if(off>far_on) far_on=off; } else if(rate==15&&off>far_off) far_off=off;
+                    }
+                }
+                CHECK(get((uint16_t)(at+14))==500);
+                same();
+            }
+        }
+    }
+    printf("  a missile after four seconds, at fifteen pictures a second: up to %d map units from its place without the fix, %d with it\n",far_off,far_on);
+}
+static void bombs(void)
+{
+    /* a bomb falls free: how far from where it was dropped it comes down */
+    int most_off=0,most_on=0;
+    for(int v=5;v<13;v+=2) for(int high=1000;high<16000;high+=4666) for(unsigned h=0;h<sizeof TURN/sizeof *TURN;h++) {
+        double want=0;
+        for(int ri=0;ri<2;ri++) {
+            const unsigned rate=ri?15:8;
+            BOTH("D218",vgame) {
+                const unsigned slot=2; const uint16_t at=(uint16_t)(0x3C3A+0x1C*slot); unsigned k=0;
+                put(at,9000); put((uint16_t)(at+2),8000); put((uint16_t)(at+4),(uint16_t)high); put((uint16_t)(at+6),(uint16_t)v); put((uint16_t)(at+8),TURN[h]); put((uint16_t)(at+10),0); put((uint16_t)(at+0x16),0xC000);
+                for(;k<60*rate&&(int16_t)get((uint16_t)(at+4))>0;k++) { picture(rate,k); bp(-0x1E,(uint16_t)slot); bp(-0x12,0x1E); CHECK(reach(0x6C05,0x6CA6,0x6CA6,0)==0x6CA6); }
+                CHECK(k<60*rate);
+                const double went=hypot((int16_t)get(at)-9000,(int16_t)get((uint16_t)(at+2))-8000);
+                if(!ri&&!on) want=went;
+                const int off=(int)(fabs(went-want)*32+.5);
+                if(ri&&!on&&off>most_off) most_off=off;
+                if(ri&&on&&off>most_on) most_on=off;
+                if(!ri) CHECK(!off);
+                same();
+            }
+        }
+    }
+    printf("  a free bomb, at fifteen pictures a second: comes down up to %.1f map units from where it does at eight without the fix, %.1f with it\n",most_off/32.0,most_on/32.0);
+    CHECK(most_on<most_off);
+}
+
+static void gains(void)
+{
+    static const int FROM[]={0,30,75,99},TO[]={100,80,40,5};
+    for(int f=0;f<4;f++) for(int t=0;t<4;t++) {                          /* the engine */
+        int want[9];
+        for(unsigned ri=0;ri<=sizeof RATES/sizeof *RATES;ri++) {
+            const unsigned rate=ri?(unsigned)RATES[ri-1]:8;
+            BOTH("D216",vgame) {
+                put(0xB19C,(uint16_t)FROM[f]); put(0x2E0A,(uint16_t)TO[t]);
+                for(int s=1;s<9;s++) {
+                    for(unsigned k=0;k<rate;k++) { picture(rate,(unsigned)(s-1)*rate+k); CHECK(reach(0x24E4,0x2519,0x2519,0)==0x2519); }
+                    if(!ri&&!on) want[s]=get(0xB19C);
+                    if(on||rate==8) CHECK(get(0xB19C)==want[s]); else if(rate==15&&!f&&!t&&s==5) CHECK(get(0xB19C)>=want[s]+10);
+                }
+                same();
+            }
+        }
+    }
+    EACH_RATE(rate) for(int s=1;s<5;s++) BOTH("D217",vgame) {
+        put(PLANE-0x3E7C,100);
+        for(unsigned k=0;k<rate*(unsigned)s;k++) { picture(rate,k); m.cpu.r[R_BX]=PLANE; CHECK(reach(0x5E09,0x5E15,0x5E15,0)==0x5E15); }
+        CHECK(get(PLANE-0x3E7C)==100+(on||40%rate==0?40*s:(int)(40/rate*rate)*s)); same();
+    }
+}
+
+static void marks(void)
+{
+    static const uint16_t MARK[3][2]={{0xA4F0,0xA4F7},{0xAD29,0xAD30},{0xB00E,0xB016}};
+    EACH_RATE(rate) for(int w=0;w<3;w++) BOTH("D215",vgame) {
+        for(unsigned k=0;k<rate;k++) {
+            picture(rate,5*rate+k); put(0x3D98,(uint16_t)(rate-k));
+            CHECK(reach(MARK[w][0],MARK[w][1],MARK[w][1],0)==MARK[w][1]);
+            CHECK(m.cpu.r[w==2?R_DX:R_AX]==(on?8*k/rate:k));
+        }
+        same();
+    }
+}
+
 int main(int argc,char **argv)
 {
     if(argc!=2&&argc!=3) { fprintf(stderr,"usage: check_realtime DIR_WITH_THE_GAME [one group]\n"); return 2; }
@@ -280,7 +408,7 @@ int main(int argc,char **argv)
     if(!m.mem||!saved) return 2;
     char path[600]; snprintf(path,sizeof path,"%s/%s",argv[1],vgame.name); if(!load(&vgame,path)) { fprintf(stderr,"%s?\n",path); return 2; }
     cpu_init(&m.cpu,m.mem); recomp_init(&m); matched_runner=run;
-    struct { const char *name; void (*test)(void); } T[]={{"vertical",vertical},{"fall",fall},{"smoke",smoke},{"blinks",blinks},{"waits",waits},{"guns",guns},{"near",near_miss},{"traffic",traffic},{"pushes",pushes}};
+    struct { const char *name; void (*test)(void); } T[]={{"vertical",vertical},{"fall",fall},{"smoke",smoke},{"blinks",blinks},{"waits",waits},{"guns",guns},{"near",near_miss},{"traffic",traffic},{"pushes",pushes},{"flight",flight},{"missiles",missiles},{"bombs",bombs},{"gains",gains},{"marks",marks}};
     for(unsigned i=0;i<sizeof T/sizeof T[0];i++) { if(argc==3&&strcmp(argv[2],T[i].name)) continue; const int f=failures; const unsigned r=runs; T[i].test(); printf("%s: %u runs, %d failures\n",T[i].name,runs-r,failures-f); }
     recomp_shutdown(&m);
     printf("real time: %u staged runs, both engines; %d failures\n",runs,failures);

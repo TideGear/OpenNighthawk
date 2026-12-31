@@ -9,7 +9,7 @@ recompiled code is the original's machine code translated instruction for
 instruction, so it does what the original did, defects included. That is
 what 1:1 parity means. Fixes are switchable patches layered on top (see
 [How a fix attaches](#how-a-fix-attaches)). The app's normal play enables all
-133 fixes (135 registered including the `QUIZ` and `TERRAIN` options, Q11, D6, D8 and D189 retired), including the D1REAL timing and D1PROX
+137 fixes (139 registered including the `QUIZ` and `TERRAIN` options, Q11, D6, D8 and D189 retired), including the D1REAL timing and D1PROX
 balance choices (owner's decision, 17 October 2026). In the app,
 `--fixes original` turns them all off and `--fixes recommended` restores the
 set; `--fix none` clears it and a following `--fix ID` selects a subset;
@@ -186,6 +186,10 @@ in the entry. Smaller findings that never got a number are in the plan's [Left a
 | [D212](#d212-take-offs-and-resting-radars-go-by-the-picture) | Confirmed | VGAME | How often aircraft take off from the field near you, how long radars rest, and how fast an aircraft raises its nose at take-off count pictures | `--fix D212` |
 | [D213](#d213-your-own-missiles-gain-speed-by-the-picture) | Confirmed | VGAME | Your own missiles gain a unit of speed in every second picture, so they are at full speed sooner on a faster machine | `--fix D213` |
 | [D214](#d214-turbulence-shakes-the-jet-by-the-picture) | Confirmed | VGAME | Turbulence, the lowered gear and damage push the jet anew in every picture, so it shakes faster on a faster machine | `--fix D214` |
+| [D215](#d215-the-rings-of-a-detection-and-the-beacon-grow-by-the-picture) | Confirmed | VGAME | The ring round something just detected and the beacon's ring grow by a pixel a picture, so to 15 pixels here and to 8 on a 486DX-33 | `--fix D215` |
+| [D216](#d216-the-engine-follows-the-throttle-by-the-picture) | Confirmed | VGAME | The engine reaches full thrust in 5.3 seconds here and in 7.2 on a 486DX-33 | `--fix D216` |
+| [D217](#d217-other-aircraft-gain-speed-by-a-cut-number) | Confirmed | VGAME | Other aircraft gain 30 units of speed a second here instead of 40 | `--fix D217` |
+| [D218](#d218-missiles-and-bombs-lose-what-is-cut-from-each-step) | Confirmed | VGAME | A missile or bomb loses part of every step to rounding: at 15 pictures a second a missile of 900 knots is a fifth slower than on a 486DX-33 and one of 500 knots more than a third, and they fly beside their heading | `--fix D218` |
 | [SA-14](#sa-14-infantry-missiles-never-fire) | Confirmed (staged) | VGAME | Enemy troops never fire their SA-14 missiles at you: nothing calls the finished routine | `--fix SA14` |
 | [Q7](#q7-zoomed-view-distance-uses-the-view-limit) | Confirmed (staged) | VGAME | Zoomed views use the frustum limit instead of object distance for detail and far clipping | `--fix Q7` |
 | [Q11](#q11-retired-far-model-positions-wrap-into-the-nearby-scene) | Retired (1 Nov 2026) | VGAME | Model range checks keep the low word of 32-bit offsets. Our fix used a wrong constant and hid every other aircraft and missile. Only the parachute shows the fault, and D162 will repair that | left alone |
@@ -1840,13 +1844,17 @@ still unchecked. The second compares every one with the [Mac code](gameplay-audi
 - **Why.** VGAME `48B8`, `5858`, `5EBB`, `A2E3`, `C4D0`, `C5A4`, `B2C2` and `B380` count once a picture, without the picture rate `[368E]`.
 - **Only for the eye**, except that an explosion that has not ended keeps its place busy a little longer.
 - **Fixed on 30 December 2026** with `--fix D208`, on by default (owner, as for D206; 22:10: "fix anything that should be tied to realtime"): eight steps a second, spread over the pictures. At exactly eight pictures a second this fix, and
-  D206 and D209 to D214, leave the original's code alone.
+  D206 and D209 to D218, leave the original's code alone.
 - **Searched for the same mistake, second time (30 Dec 2026).** Every place in VGAME that changes a word in memory by a constant (122), adds a register to one without the rate nearby (21) or stores a changed value back (34), and every place
   that looks at the low bits of a counter. That gave D206 and D208 to D214.
   - *Tied to time already:* the scan of the radar sites (`5111`), the enemy's decision to fire (`6275`), the enemy's bank, pitch and heading, the life of missiles, the wait of [D129](#d129-the-wait-after-parking-disappears-on-faster-machines),
     the stall warning's flash that [D1ACCEL](#d1accel-incoming-missile-acceleration-depends-on-s) covers (`7221`), and the counters `[3D90]`, `[3DBC]` to `[3DC0]`, `[39E0]`, `[40CC]`, `[43F4]`, `[9D3A]` and `[DF04]`.
   - *Left alone, no speed to be seen:* which place of a ring is next (`2B8B`, `2C18`, `30E7`), how often the jet's matrix is made anew (`2C8B`), sizes set once, and steps made by a key.
-  - *Left alone, a size and not a speed:* the ring round a detection and the beacon's pulse grow by a pixel a picture for one second, so to 15 pixels here and to eight on a 486DX-33.
+- **Searched for the same mistake, third time (31 Dec 2026).** The second search asked what *counts* pictures. The owner asked why I had left the rings and the speed of the rounds alone, and I had no good reason. So I also read
+  every place that *divides* by the pictures a second (79) and every place that changes a word from its own value (309): what is cut to a whole number in every picture loses more the more pictures there are. That gave
+  [D215](#d215-the-rings-of-a-detection-and-the-beacon-grow-by-the-picture) to [D218](#d218-missiles-and-bombs-lose-what-is-cut-from-each-step) and the speed of the rounds in [D211](#d211-the-cannons-fire-by-the-picture).
+  - *Left alone, about one part in a hundred:* your jet's own movement and that of other aircraft, cut in thirty-seconds of a map unit; a missile's climb; and what is taken from large numbers (heading, pitch, fuel).
+  - *Exact at 15 already:* an aircraft's loss of speed (`617D`, 60 a second).
 
 ### D209. What blinks, blinks by the picture
 
@@ -1872,7 +1880,9 @@ still unchecked. The second compares every one with the [Mac code](gameplay-audi
 - **Fixed on 30 December 2026** with `--fix D211`, on by default: 4 and 2 rounds a second, each of your rounds flies its four seconds, and a round counts from as far off as at eight pictures a second (about 30% farther than at 15).
   A round costs 5 units again, so holding the trigger uses 20 a second, not 15. Below eight pictures a second nothing changes.
 - **In a real flight** (the 16 December session, trigger held for six seconds): 45 rounds become 24, 7.5 a second become 4.0; each flies 4.00 seconds instead of 2.13; 90 units of ammunition become 120.
-- **Left alone, a rounding:** a round's speed is 112 divided by the pictures a second, also cut to a whole number, so at 15 it is 6% slower than at eight.
+- **The speed of a round** is 112 map units a second, an enemy's 224, but the game divides by the pictures a second, cuts to a whole number and moves the round by that in every picture (`4829`, `5B99`): 105 and 210 here. So
+  short a step also points up to 5 degrees beside your aim, not 2.6. First I called that "a rounding" and left it; since 31 December a round has the step of eight pictures a second, spread over the pictures
+  (`4798`, `4825`, `5B95`), and its streak is as long as on a 486DX-33.
 - **Searched for the same mistake:** with D208; the troops' fire ([SA-14](#sa-14-infantry-missiles-never-fire)) and the missiles' launches count seconds.
 
 ### D212. Take-offs and resting radars go by the picture
@@ -1894,6 +1904,41 @@ still unchecked. The second compares every one with the [Mac code](gameplay-audi
 - **What happens.** Turbulence, the lowered gear at speed and damage push the jet by chance, anew in every picture (`2332`): 15 small pushes a second here, eight larger-looking ones on a 486DX-33.
 - **Fixed on 30 December 2026** with `--fix D214`, on by default: above eight pictures a second a push stays for an eighth of a second, so the shaking is as fast and as strong as at eight.
 - **Searched for the same mistake:** with D208; `2332` is the only routine that pushes the jet by chance.
+
+### D215. The rings of a detection and the beacon grow by the picture
+
+- **What happens.** When something is detected a ring grows round it for a second, and the beacon's ring grows every second: by one pixel in every picture (`A4F0`, `AD29`: pictures a second less the second's countdown `[3D98]`;
+  `B00E`: the picture counter modulo the pictures a second). So to 15 pixels here and to 8 on a 486DX-33. Only for the eye: no range is behind it. The game draws the ring only while all of it fits
+  the window, so near an edge the big one vanished early. (The arc on the map, `51B5`, does show a range, and takes a second on any machine.)
+- **Fixed on 31 December 2026** with `--fix D215`, on by default: eight pixels a second on any machine. Remastered draws the sizes between.
+- **Searched for the same mistake:** with [D208](#d208-smoke-explosions-and-flames-run-by-the-picture).
+
+### D216. The engine follows the throttle by the picture
+
+- **What happens.** In every picture the engine's thrust nears the throttle by a quarter of what is missing divided by the pictures a second, cut to a whole percent, and by one percent more (`24E4` to `2516`). From nothing to full
+  thrust that takes 7.2 seconds on a 486DX-33 and 5.3 here; from 75 to 100 percent 3.1 and 1.7. Less thrust comes at once on any machine.
+- **Fixed on 31 December 2026** with `--fix D216`, on by default: the step of eight pictures a second, eight times a second.
+- **Searched for the same mistake:** with D208.
+
+### D217. Other aircraft gain speed by a cut number
+
+- **What happens.** An aircraft slower than it wants to be gains 40 units of speed a second, but `5E09` adds 40 divided by the pictures a second, cut to a whole number: 2 in every picture here, so 30 a second.
+- **Fixed on 31 December 2026** with `--fix D217`, on by default: 40 a second on any machine.
+- **Searched for the same mistake:** with D208.
+
+### D218. Missiles and bombs lose what is cut from each step
+
+- **What happens.** A missile or bomb, yours or the enemy's, moves in every picture by 4 times its speed divided by the pictures a second, cut to whole map units, and then its parts to the east and to the south are rounded again (`6C63`
+  to `6C88`). On a 486DX-33 a missile of 900 knots covers 56 map units a second, here 45; one of 1,200 knots 72 and 60; one of 500 knots (Harpoon, Penguin, when the jet is no faster) 24 and 15. The faster it is, the less is
+  lost. So short a step also points up to 12 degrees beside its heading, not 5. How long a missile flies is set in seconds at launch (`77B7`, `6661`), so a slower one also falls short: 900 knots a fifth of its reach. A free-falling
+  bomb comes down up to 83 map units short of where it does on a 486DX-33, with the fix 3.
+- **Fixed on 31 December 2026** with `--fix D218`, on by default: the step of eight pictures a second, spread over the pictures; what is left over is kept for the next picture. **So slow missiles, the enemy's too, are faster than before,
+  as fast as on a 486DX-33.** Remastered draws the exact place, so the view from behind a missile stays smooth (Harpoon and AIM-120: no difference to before).
+- **In a real flight** (the 16 December session), map units a second and degrees beside the heading: an SA-5 108 and 3.6, with the fix 111 and 0.7; a Harpoon at 11 units of speed 33.5 and 3.3, now 43.1 and 1.5.
+- **Why not the speed in the name.** Your jet moves true to scale: 27/16 feet a second for a knot (`2A5B`; exact is 1.688), a map unit being 32 feet. Missiles use 2 feet a second for a knot, so most are faster than their name says:
+  900 knots would be 47 map units a second. The flight times are worked out with the same 2, so the 486DX-33's speeds are what the game was built with (owner asked, 31 Dec 01:36).
+- **Seen on the way, not checked:** a missile launched from the ground gets its flight time from its starting speed, 1 (`5500` to `551B`), so 16 seconds for every unit of range, and hardly ever runs out.
+- **Searched for the same mistake:** with D208.
 
 ### SA-14. Infantry missiles never fire
 
@@ -2061,10 +2106,14 @@ Staged checks: `tests/check_wave3.c`, group second_read, off and on in both engi
 | D208 | VGAME `48B8`, `5858`, `5EBB`, `A2E3`, `C4D0`, `C5A4`, `B2C2`, `B380` | Eight steps a second | `check_realtime` smoke, 1,468 runs, both engines: number, age and place of the puffs, an explosion's length, the flames, the pulse |
 | D209 | VGAME `7AAC`, `7ABF`, `7AD2` (stall), `7C21`, `7C87`, `7D40` (head-up display), `51F2`, `523D` (map), `6245`, `706A`, `AA45`, `ACA8`, `AF26`, `B493` (displays and seeker), `A798`, `A87E` (camera), `D37F`, `D3D8`, `686C`, `6A67`, `6A7D` (lamps), `6A8D` (beeps) | The lowest bit of a clock of eighths of a second | `check_realtime` blinks, 968 runs: at most eight changes a second above eight pictures, untouched below |
 | D210 | VGAME `D356`, `D374`, `D3B1`, `D3C5`, `23DC`, `2463`, `A5F3`, `A7B2`, `98A1`, `D186`, `1FA2` | The counts go by the same clock | `check_realtime` waits, 2,028 runs: every length within a picture of the one at eight |
-| D211 | VGAME `47BE`, `47D6`, `4806`, `5B4E`, `5B83`, `5879`, `9F5E` | Four and two rounds a second | `check_realtime` guns, 176 runs, and near, 44: rounds, places, ammunition, the distance that counts as a hit |
+| D211 | VGAME `47BE`, `47D6`, `4806`, `5B4E`, `5B83`, `5879`, `9F5E`; `4798`, `4825`, `5B95` | Four and two rounds a second; the speed at eight pictures a second | `check_realtime` guns, 176 runs, and near, 44: rounds, places, ammunition, the distance that counts as a hit; flight, 10,080: a round's place after every second |
 | D212 | VGAME `4023`, `4038`, `50DA`, `5DEA` | 16 and 128 seconds; 11 degrees a second | `check_realtime` traffic, 1,312 runs |
 | D213 | VGAME `6943` | Every quarter of a second | `check_realtime` traffic |
 | D214 | VGAME `2332`, `2340`, `2351` | A push stays for an eighth of a second | `check_realtime` pushes, 44 runs |
+| D215 | VGAME `A4F0`, `AD29`, `B00E` | Eight pixels a second | `check_realtime` marks, 132 runs |
+| D216 | VGAME `24E4` | The step of eight pictures, eight times a second | `check_realtime` gains, 944 runs with D217: the thrust after every second |
+| D217 | VGAME `5E09` | 40 a second | `check_realtime` gains |
+| D218 | VGAME `6C63`, `6C78`, `6C88` | The step of eight pictures, spread; the rest kept in `machine_t.fix_missile` | `check_realtime` missiles, 20,160 runs, and bombs, 1,536: a missile's place after every second, where a bomb comes down |
 
 ### D36. Later MT-32s play no engine sound (reported)
 
