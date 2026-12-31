@@ -1,7 +1,8 @@
 // GPU compositor, piece 3 (docs/gpu-compositor.md): the finished wide picture (0xAARRGGBB words in a buffer) into an RGBA storage texture that the app's SDL renderer wraps and draws with
 // no readback. One thread per pixel.
+#include "vulkan.hlsli"
 StructuredBuffer<uint> pic : register(t0, space0);
-RWTexture2D<float4> target : register(u0, space1);
+WRITTEN_PICTURE RWTexture2D<float4> target : register(u0, space1);
 
 cbuffer params : register(b0, space2)
 {

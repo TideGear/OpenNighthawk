@@ -3,6 +3,7 @@
  * double at each tile's first pixel; the passes are the shaders in src/present/gpu. */
 #include "hw_vertex.h"
 #include "gpu_compose.h"
+#include "gpu_device.h"
 #include "palette_fade.h"
 #include "drawlist.h"
 #include "diagtag.h"
@@ -234,14 +235,13 @@ static int gbuf_ensure(SDL_GPUDevice *dev, gbuf *b, SDL_GPUBufferUsageFlags usag
 
 static SDL_GPUComputePipeline *load_pipeline(SDL_GPUDevice *dev, const char *dir, const char *name, Uint32 ro, Uint32 rw, Uint32 rw_tex, Uint32 tx, Uint32 ty)
 {
-    char path[1024];
-    snprintf(path, sizeof path, "%s/%s", dir, name);
     size_t size = 0;
-    void *code = SDL_LoadFile(path, &size);
+    SDL_GPUShaderFormat format;
+    void *code = gpu_program_load(dev, dir, name, &size, &format);
     if (!code) return NULL;
     SDL_GPUComputePipelineCreateInfo ci;
     memset(&ci, 0, sizeof ci);
-    ci.code = (const Uint8 *)code; ci.code_size = size; ci.entrypoint = "main"; ci.format = SDL_GPU_SHADERFORMAT_DXIL;
+    ci.code = (const Uint8 *)code; ci.code_size = size; ci.entrypoint = "main"; ci.format = format;
     ci.num_readonly_storage_buffers = ro; ci.num_readwrite_storage_buffers = rw; ci.num_readwrite_storage_textures = rw_tex; ci.num_uniform_buffers = 1;
     ci.threadcount_x = tx; ci.threadcount_y = ty; ci.threadcount_z = 1;
     SDL_GPUComputePipeline *p = SDL_CreateGPUComputePipeline(dev, &ci);
@@ -262,12 +262,12 @@ static gpu_compose *compose_new(SDL_GPUDevice *device, const char *shader_dir, i
     g->dev = device;
     g->own_device = own;
     snprintf(g->shader_dir, sizeof g->shader_dir, "%s", shader_dir ? shader_dir : ".");
-    g->p_bands = load_pipeline(g->dev, shader_dir, "gpu_bands_x.dxil", 1, 4, 0, 64, 1);
-    g->p_polys = load_pipeline(g->dev, shader_dir, "gpu_polys_x.dxil", 4, 4, 0, 16, 16);
-    g->p_strokes = load_pipeline(g->dev, shader_dir, "gpu_strokes_x.dxil", 4, 6, 0, 16, 16);
-    g->p_replace = load_pipeline(g->dev, shader_dir, "gpu_replace.dxil", 4, 4, 0, 16, 16);
-    g->p_hud = load_pipeline(g->dev, shader_dir, "gpu_hud_strokes.dxil", 3, 1, 0, 16, 16);      /* optional: F117_GPU_HUD falls back without it */
-    g->p_present = load_pipeline(g->dev, shader_dir, "gpu_present.dxil", 1, 0, 1, 16, 16);
+    g->p_bands = load_pipeline(g->dev, shader_dir, "gpu_bands_x", 1, 4, 0, 64, 1);
+    g->p_polys = load_pipeline(g->dev, shader_dir, "gpu_polys_x", 4, 4, 0, 16, 16);
+    g->p_strokes = load_pipeline(g->dev, shader_dir, "gpu_strokes_x", 4, 6, 0, 16, 16);
+    g->p_replace = load_pipeline(g->dev, shader_dir, "gpu_replace", 4, 4, 0, 16, 16);
+    g->p_hud = load_pipeline(g->dev, shader_dir, "gpu_hud_strokes", 3, 1, 0, 16, 16);      /* optional: F117_GPU_HUD falls back without it */
+    g->p_present = load_pipeline(g->dev, shader_dir, "gpu_present", 1, 0, 1, 16, 16);
     if (!g->p_bands || !g->p_polys || !g->p_strokes || !g->p_replace) { gpu_compose_destroy(g); return NULL; }
     profile_init(g);
     if (hw_on()) hw_init(g);
@@ -277,7 +277,7 @@ static gpu_compose *compose_new(SDL_GPUDevice *device, const char *shader_dir, i
 gpu_compose *gpu_compose_create(const char *shader_dir)
 {
     if (!SDL_WasInit(SDL_INIT_VIDEO) && !SDL_InitSubSystem(SDL_INIT_VIDEO)) return NULL;
-    SDL_GPUDevice *dev = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_DXIL, false, NULL);
+    SDL_GPUDevice *dev = gpu_device_open();
     if (!dev) return NULL;
     gpu_compose *g = compose_new(dev, shader_dir, 1);
     if (!g) SDL_DestroyGPUDevice(dev);
@@ -1465,11 +1465,10 @@ static int hw_square_lines(void)
 
 static SDL_GPUShader *hw_shader(SDL_GPUDevice *d, const char *dir, const char *name, SDL_GPUShaderStage st, const char *entry, Uint32 samplers)
 {
-    char path[1024]; snprintf(path, sizeof path, "%s/%s", dir, name);
-    size_t sz = 0; void *code = SDL_LoadFile(path, &sz);
+    size_t sz = 0; SDL_GPUShaderFormat format; void *code = gpu_program_load(d, dir, name, &sz, &format);
     if (!code) return NULL;
     SDL_GPUShaderCreateInfo ci; memset(&ci, 0, sizeof ci);
-    ci.code = (const Uint8 *)code; ci.code_size = sz; ci.entrypoint = entry; ci.format = SDL_GPU_SHADERFORMAT_DXIL; ci.stage = st; if (st == SDL_GPU_SHADERSTAGE_VERTEX) ci.num_uniform_buffers = samplers;
+    ci.code = (const Uint8 *)code; ci.code_size = sz; ci.entrypoint = entry; ci.format = format; ci.stage = st; if (st == SDL_GPU_SHADERSTAGE_VERTEX) ci.num_uniform_buffers = samplers;
     else ci.num_samplers = samplers;
     SDL_GPUShader *s = SDL_CreateGPUShader(d, &ci);
     SDL_free(code);
@@ -1499,31 +1498,29 @@ static int hw_init(gpu_compose *g)
     if (g->hw.tried) return g->hw.ok;
     g->hw.tried = 1;
     SDL_GPUDevice *d = g->dev; const char *dir = g->shader_dir;
-    SDL_GPUShader *vs = hw_shader(d, dir, "gpu_hw_vs.dxil", SDL_GPU_SHADERSTAGE_VERTEX, "vs", 0), *ps = hw_shader(d, dir, "gpu_hw_ps.dxil", SDL_GPU_SHADERSTAGE_FRAGMENT, "ps", 0);
-    SDL_GPUShader *rvs = hw_shader(d, dir, "gpu_hw_rvs.dxil", SDL_GPU_SHADERSTAGE_VERTEX, "rvs", 0), *rps = hw_shader(d, dir, "gpu_hw_rps.dxil", SDL_GPU_SHADERSTAGE_FRAGMENT, "rps", 5);
-    SDL_GPUShader *ground_vs = hw_ground_ties() ? hw_shader(d, dir, "gpu_hw_ground_vs.dxil", SDL_GPU_SHADERSTAGE_VERTEX, "ground_vs", 0) : NULL;
+    SDL_GPUShader *vs = hw_shader(d, dir, "gpu_hw_vs", SDL_GPU_SHADERSTAGE_VERTEX, "vs", 0), *ps = hw_shader(d, dir, "gpu_hw_ps", SDL_GPU_SHADERSTAGE_FRAGMENT, "ps", 0);
+    SDL_GPUShader *rvs = hw_shader(d, dir, "gpu_hw_rvs", SDL_GPU_SHADERSTAGE_VERTEX, "rvs", 0), *rps = hw_shader(d, dir, "gpu_hw_rps", SDL_GPU_SHADERSTAGE_FRAGMENT, "rps", 5);
+    SDL_GPUShader *ground_vs = hw_ground_ties() ? hw_shader(d, dir, "gpu_hw_ground_vs", SDL_GPU_SHADERSTAGE_VERTEX, "ground_vs", 0) : NULL;
     if (!vs || !ps || !rvs || !rps) { fprintf(stderr, "[hw-raster] shaders missing in %s: the compute path is used\n", dir); return 0; }
-    SDL_GPUShader *under_vs = hw_ground_ties() ? hw_shader(d, dir, "gpu_hw_under_vs.dxil", SDL_GPU_SHADERSTAGE_VERTEX, "under_vs", 0) : NULL;
-    SDL_GPUShader *ground_obj_vs = hw_ground_ties() ? hw_shader(d, dir, "gpu_hw_ground_obj_vs.dxil", SDL_GPU_SHADERSTAGE_VERTEX, "ground_obj_vs", 0) : NULL;
-    SDL_GPUShader *edge_ps = hw_stroke_depth() ? hw_shader(d, dir, "gpu_hw_edge_ps.dxil", SDL_GPU_SHADERSTAGE_FRAGMENT, "edge_ps", 0) : NULL;
-    SDL_GPUShader *point_ps = hw_stroke_depth() ? hw_shader(d, dir, "gpu_hw_point_ps.dxil", SDL_GPU_SHADERSTAGE_FRAGMENT, "point_ps", 3) : NULL;
+    SDL_GPUShader *under_vs = hw_ground_ties() ? hw_shader(d, dir, "gpu_hw_under_vs", SDL_GPU_SHADERSTAGE_VERTEX, "under_vs", 0) : NULL;
+    SDL_GPUShader *ground_obj_vs = hw_ground_ties() ? hw_shader(d, dir, "gpu_hw_ground_obj_vs", SDL_GPU_SHADERSTAGE_VERTEX, "ground_obj_vs", 0) : NULL;
+    SDL_GPUShader *edge_ps = hw_stroke_depth() ? hw_shader(d, dir, "gpu_hw_edge_ps", SDL_GPU_SHADERSTAGE_FRAGMENT, "edge_ps", 0) : NULL;
+    SDL_GPUShader *point_ps = hw_stroke_depth() ? hw_shader(d, dir, "gpu_hw_point_ps", SDL_GPU_SHADERSTAGE_FRAGMENT, "point_ps", 3) : NULL;
     if (hw_ground_ties() && (!ground_vs || !under_vs || !ground_obj_vs)) return 0;
     if (hw_stroke_depth() && (!edge_ps || !point_ps)) return 0;
-    char path[1024]; snprintf(path, sizeof path, "%s/gpu_hw_export.dxil", dir);
-    size_t sz = 0; void *code = SDL_LoadFile(path, &sz);
+    size_t sz = 0; SDL_GPUShaderFormat format; void *code = gpu_program_load(d, dir, "gpu_hw_export", &sz, &format);
     if (code) {
         SDL_GPUComputePipelineCreateInfo ci; memset(&ci, 0, sizeof ci);
-        ci.code = (const Uint8 *)code; ci.code_size = sz; ci.entrypoint = "main"; ci.format = SDL_GPU_SHADERFORMAT_DXIL;
+        ci.code = (const Uint8 *)code; ci.code_size = sz; ci.entrypoint = "main"; ci.format = format;
         ci.num_readonly_storage_textures = 2; ci.num_readwrite_storage_buffers = 3; ci.num_uniform_buffers = 1; ci.threadcount_x = 16; ci.threadcount_y = 16; ci.threadcount_z = 1;
         g->hw.pexport = SDL_CreateGPUComputePipeline(d, &ci);
         SDL_free(code);
     }
     if (!g->hw.pexport) { fprintf(stderr, "[hw-raster] the export shader is missing or refused: the compute path is used\n"); return 0; }
-    snprintf(path, sizeof path, "%s/gpu_replace_hw_tex.dxil", dir);
-    code = SDL_LoadFile(path, &sz);
+    code = gpu_program_load(d, dir, "gpu_replace_hw_tex", &sz, &format);
     if (code) {
         SDL_GPUComputePipelineCreateInfo ci; memset(&ci, 0, sizeof ci);
-        ci.code = (const Uint8 *)code; ci.code_size = sz; ci.entrypoint = "main"; ci.format = SDL_GPU_SHADERFORMAT_DXIL;
+        ci.code = (const Uint8 *)code; ci.code_size = sz; ci.entrypoint = "main"; ci.format = format;
         ci.num_readonly_storage_textures = 5; ci.num_readonly_storage_buffers = 4; ci.num_readwrite_storage_textures = 1; ci.num_uniform_buffers = 1;
         ci.threadcount_x = 16; ci.threadcount_y = 16; ci.threadcount_z = 1;
         g->hw.preplace_tex = SDL_CreateGPUComputePipeline(d, &ci);
@@ -1535,7 +1532,7 @@ static int hw_init(gpu_compose *g)
                                      { 4, 0, SDL_GPU_VERTEXELEMENTFORMAT_UINT, offsetof(hw_vtx, tag) } };
     const char *points = getenv("F117_HW_POINT_INSTANCES");
     SDL_GPUShader *point_vs = !(points && *points == '0') && point_ps && hw_square_lines()
-        ? hw_shader(d, dir, "gpu_hw_point_vs.dxil", SDL_GPU_SHADERSTAGE_VERTEX, "point_vs", 0) : NULL;
+        ? hw_shader(d, dir, "gpu_hw_point_vs", SDL_GPU_SHADERSTAGE_VERTEX, "point_vs", 0) : NULL;
     SDL_GPUVertexBufferDescription point_vb = { 0, sizeof(hw_point), SDL_GPU_VERTEXINPUTRATE_INSTANCE, 0 };
     SDL_GPUVertexAttribute point_at[] = { { 0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, offsetof(hw_point, x0) },
         { 1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT, offsetof(hw_point, d) },
@@ -1632,7 +1629,7 @@ static int hw_init(gpu_compose *g)
     if (edge_ps) SDL_ReleaseGPUShader(d, edge_ps);
     if (point_ps) SDL_ReleaseGPUShader(d, point_ps);
     {   /* Opt-in GPU far-scenery instancing pipeline (F117_GPU_FAR_INST=1, Step 3): reuses ps(VOut i) and 5-target depth/stencil state. */
-        SDL_GPUShader *far_vs = hw_shader(d, dir, "gpu_hw_far_vs.dxil", SDL_GPU_SHADERSTAGE_VERTEX, "far_inst_vs", 1);
+        SDL_GPUShader *far_vs = hw_shader(d, dir, "gpu_hw_far_vs", SDL_GPU_SHADERSTAGE_VERTEX, "far_inst_vs", 1);
         if (far_vs) {
             SDL_GPUColorTargetDescription ct[5];
             for (int j = 0; j < 4; j++) ct[j] = hw_target(FC, HB_OVR);

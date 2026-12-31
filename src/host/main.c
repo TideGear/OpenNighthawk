@@ -61,6 +61,7 @@
 #include "tls.h"
 #include "remaster_scene.h"
 #include "gpu_compose.h"
+#include "gpu_device.h"
 #include "font8x16.h"
 #ifdef _WIN32
 #include <process.h>
@@ -1207,19 +1208,18 @@ static void gpu_crt_init(SDL_Renderer *ren)
 {
     if (!g_gpu_present || !ren || g_crt_gpu_state) return;
     SDL_GPUDevice *dev = SDL_GetGPURendererDevice(ren);
-    if (!dev || !(SDL_GetGPUShaderFormats(dev) & SDL_GPU_SHADERFORMAT_DXIL)) return;
+    if (!dev) return;
     const char *base = SDL_GetBasePath();
-    char path[1024];
-    snprintf(path, sizeof path, "%sgpu_crt.dxil", base ? base : "./");
     size_t sz = 0;
-    void *code = SDL_LoadFile(path, &sz);
-    if (!code) { fprintf(stderr, "[gpu-crt] cannot load %s: fallback to CPU filter\n", path); return; }
+    SDL_GPUShaderFormat format;
+    void *code = gpu_program_load(dev, base ? base : ".", "gpu_crt", &sz, &format);
+    if (!code) { fprintf(stderr, "[gpu-crt] cannot load gpu_crt beside the program (%s): fallback to CPU filter\n", SDL_GetError()); return; }
     SDL_GPUShaderCreateInfo sci;
     memset(&sci, 0, sizeof sci);
     sci.code = (const Uint8 *)code;
     sci.code_size = sz;
     sci.entrypoint = "main";
-    sci.format = SDL_GPU_SHADERFORMAT_DXIL;
+    sci.format = format;
     sci.stage = SDL_GPU_SHADERSTAGE_FRAGMENT;
     sci.num_samplers = 1;
     sci.num_uniform_buffers = 1;
@@ -4325,7 +4325,9 @@ int main(int argc, char **argv)
                              (getenv("F117_HIDDEN_WINDOW") ? SDL_WINDOW_HIDDEN : 0);   /* diagnostic: a real renderer (GPU) without showing a window, for timing */
     if (gpu_present_wanted()) {                /* piece 3: SDL's own GPU renderer, shared with the GPU compositor and CRT post-process */
         win = SDL_CreateWindow("F-117A Nighthawk Stealth Fighter 2.0", win_w, win_h, win_flags);
-        ren = win ? SDL_CreateGPURenderer(NULL, win) : NULL;
+        int no_device = 0;
+        SDL_GPUDevice *own = win ? gpu_device_for_renderer(&no_device) : NULL;      /* Vulkan: our own device, with what the programs need; it lives as long as the program */
+        ren = win && !no_device ? SDL_CreateGPURenderer(own, win) : NULL;
         if (win && !ren) { fprintf(stderr, "[gpu-present] no GPU renderer (%s): the ordinary renderer is used\n", SDL_GetError()); SDL_DestroyWindow(win); win = NULL; }
         else if (ren) { g_gpu_present = 1; gpu_crt_init(ren); shader_init(ren); }
     }
