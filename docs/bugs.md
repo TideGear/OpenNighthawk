@@ -190,6 +190,8 @@ in the entry. Smaller findings that never got a number are in the plan's [Left a
 | [D216](#d216-the-engine-follows-the-throttle-by-the-picture) | Confirmed | VGAME | The engine reaches full thrust in 5.3 seconds here and in 7.2 on a 486DX-33 | `--fix D216` |
 | [D217](#d217-other-aircraft-gain-speed-by-a-cut-number) | Confirmed | VGAME | Other aircraft gain 30 units of speed a second here instead of 40 | `--fix D217` |
 | [D218](#d218-missiles-and-bombs-lose-what-is-cut-from-each-step) | Confirmed | VGAME | A missile or bomb loses part of every step to rounding: at 15 pictures a second a missile of 900 knots is a fifth slower than on a 486DX-33 and one of 500 knots more than a third, and they fly beside their heading | `--fix D218` |
+| [D219](#d219-rivers-in-two-kilometre-pieces-are-never-on-the-map) | Confirmed | VGAME | On the moving map the rivers of Cuba, Korea and Vietnam are missing wherever they are built from 2 km pieces, at every zoom | open |
+| [D220](#d220-dark-strips-between-the-pieces-of-the-map) | Confirmed | VGAME | At the two closest zooms the moving map has thin dark strips where its largest pieces meet, also across open sea | open |
 | [SA-14](#sa-14-infantry-missiles-never-fire) | Confirmed (staged) | VGAME | Enemy troops never fire their SA-14 missiles at you: nothing calls the finished routine | `--fix SA14` |
 | [Q7](#q7-zoomed-view-distance-uses-the-view-limit) | Confirmed (staged) | VGAME | Zoomed views use the frustum limit instead of object distance for detail and far clipping | `--fix Q7` |
 | [Q11](#q11-retired-far-model-positions-wrap-into-the-nearby-scene) | Retired (1 Nov 2026) | VGAME | Model range checks keep the low word of 32-bit offsets. Our fix used a wrong constant and hid every other aircraft and missile. Only the parachute shows the fault, and D162 will repair that | left alone |
@@ -1942,6 +1944,23 @@ still unchecked. The second compares every one with the [Mac code](gameplay-audi
 - **Not touched:** a missile launched from the ground gets its flight time from its starting speed, 1 (`5500` to `551B`), so 16 seconds for every unit of range, the same on any machine. Known from
   [D1TTL](#d1ttl-long-lived-sa-5-missiles-cannot-cause-proximity-damage).
 - **Searched for the same mistake:** with D208.
+
+### D219. Rivers in two-kilometre pieces are never on the map
+
+- **What happens.** In Cuba, Korea and Vietnam part of each river is made of pieces 2 km long (models 65 and 84 to 86: 197, 278 and 1,353 of them). The moving map never draws those stretches, at any zoom. Out of the window the river is there.
+- **Evidence.** Found on 31 December 2026 by comparing the map with the scenery files. At (185, 445) km in Cuba the map was drawn by the original code at all eight zooms, 2 to 9: no river. The Cuba pictures at the
+  closer zooms (6 to 9) cover such a stretch 31 times, and none shows it. In Korea and Vietnam only stretches that a longer piece (models 41 to 44, 8 km) also covers show.
+- **Why.** Such a piece has two forms: a thin line from afar and nothing from close by, because close by the finest scenery level draws the river as a broad band. The map takes the close form, and its five passes (`0CFC`: levels 4, 3, 2, then 4 and 3
+  again for what stands up) never draw the finest level.
+- **Searched for more of the same.** Of all nine theatres' models, these also have an empty close form: 32 (Cuba, Korea, Vietnam), 43 (Libya), 46 (Persian Gulf, Middle East, Kuwait) and 6 to 8 (Middle East); which of them the map should show has not been looked into.
+  Land and sea themselves are complete: 999 map pictures, 111 for each theatre at zooms 2, 4, 6 and 8, have land and sea where the files have them.
+
+### D220. Dark strips between the pieces of the map
+
+- **What happens.** At the two closest zooms thin dark strips cross the map, also over open sea: one pixel wide at zoom 8, three at zoom 9. They look like roads; the files have none there.
+- **Evidence.** Drawn by the original code itself (run byte by byte), 31 December 2026, in Cuba at (256, 256) and (384, 384) km, both ways. At (323, 256) km the one that runs west to east showed in every theatre but the Persian Gulf.
+- **Why.** The strips lie where the largest pieces, 128 km wide, meet, and have the colour of the bare ground behind them. In the files the pieces touch exactly; drawn, each comes out about 0.07 percent too small, which is less than a pixel on
+  the other zooms. Which step of the drawing loses it has not been looked into.
 
 ### SA-14. Infantry missiles never fire
 
