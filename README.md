@@ -124,7 +124,8 @@ F-117A, spend it on [the game](https://store.steampowered.com/app/328920/).
   building on Sid Meier's F-19 Stealth Fighter. **GOG** and **Steam** keep it on sale.
 - **People:** [csig1001-commits](https://github.com/csig1001-commits) for all the helpful reports and suggestions ·
   [doerrhb](https://github.com/doerrhb) for the idea of the extended cockpit · [Xarishark](https://github.com/Xarishark) for improving
-  setup in RecompLauncher · **debugcom** and **damsonn** for the secret-airstrip analysis and its fan patch ·
+  setup in RecompLauncher · [mongobonix](https://github.com/mongobonix) for finding why setup failed on Macs and Linux with their own SDL ·
+  **debugcom** and **damsonn** for the secret-airstrip analysis and its fan patch ·
   [kylofon](https://github.com/kylofon) for being nice and supportive.
 - **In the game:** **DOSBox Team** (its DBOPL AdLib synthesizer) · **Nuked OPL3** (nukeykt) · **Munt** for the MT-32 · **SDL** (Sam Lantinga
   and contributors) · **librashader** for the shaders · **GNU Unifont** for the menu's letters.
