@@ -1138,6 +1138,7 @@ static int fix_q12b_drop(machine_t *m)
 #define MISSILE(slot, field)  ((uint16_t)((field) + 28 * (slot)))   /* 28-byte records, 0-7 incoming, 8-11 the player's */
 #define DECOY(k, field)       ((uint16_t)((field) + 12 * (k)))      /* 12-byte records: 0 the decoy, 1-3 flares and chaff */
 static uint16_t bp_read16(cpu_t *c, int off) { return seg_read16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + off)); }
+static void bp_write16(cpu_t *c, int off, uint16_t v) { seg_write16(c, c->seg[S_SS], (uint16_t)(c->r[R_BP] + off), v); }
 static int go_on_at(cpu_t *c, uint16_t ip)
 {
     c->op_cs = c->seg[S_CS]; c->op_ip = c->ip;
@@ -1525,6 +1526,173 @@ static int fix_d201_island(machine_t *m)
 {
     static const table_word w[] = { { 0x7DD4, 0xFF02, 0xFF04 } };
     return SET_TABLE_WORDS(m, w);
+}
+
+/* D219, D221, D222, D224. What the moving map leaves out. 11FE walks the scenery's
+ * levels, 13F1 draws one piece of it through the model routine (120A:00CF),
+ * which takes the model's form for the distance: on the map always the first.
+ * The pieces' models are in the segment [B78C]: a table of lists of (range,
+ * form), a form with its corners, edges and faces. */
+#define ON_THE_GROUND 128        /* in the piece's own units; what flies, the clouds, is at 128 and 1024 */
+typedef struct { int corners, polygons, flat, land, low[2], high[2]; } land_form;      /* land: polygons in the colours of land and water; low, high: how far it reaches, east and south */
+static uint16_t land16(cpu_t *c, unsigned at) { return seg_read16(c, ds_read16(c, 0xB78C), (uint16_t)at); }
+static unsigned land8(cpu_t *c, unsigned at) { return land16(c, at) & 0xFF; }
+static land_form land_form_at(cpu_t *c, unsigned at)
+{
+    land_form f = { 0, 0, 1, 0, { 0, 0 }, { 0, 0 } };
+    const int parts = (int16_t)land16(c, at + 2);
+    at += 4 + 8 * (parts > 1 ? parts - 1 : 0);
+    const int corners = (int16_t)land16(c, at), faces = (int16_t)land16(c, at + 2), nfaces = abs(faces);
+    f.corners = abs(corners);
+    at += 4;
+    if (corners <= 0 || corners > 255 || nfaces > 255) return f;
+    for (int k = 0, guard = 0; k < nfaces && guard < 1024; guard++) {       /* the faces' directions, with part marks and conditions between them */
+        const unsigned word = land16(c, at);
+        if (word >> 8 == 0x80) at += 2; else if (word == 0x8100) at += 4; else { at += 10; k++; }
+    }
+    for (int k = 0; k < nfaces; k++) at += 1 + land8(c, at);
+    if (faces < 0) at += 1 + 2 * nfaces;
+    for (int k = 0, guard = 0; k < corners && guard < 1024; guard++) {
+        const unsigned word = land16(c, at);
+        if (word >= 0x8000 && word < 0x8010) { at += 2; continue; }
+        if (land16(c, at + 2)) f.flat = 0;
+        for (int axis = 0; axis < 2; axis++) {
+            const int v = (int16_t)land16(c, at + 4 * axis);
+            if (!k || v < f.low[axis]) f.low[axis] = v;
+            if (!k || v > f.high[axis]) f.high[axis] = v;
+        }
+        at += 6; k++;
+    }
+    at += 2 + 2 * land16(c, at);                                            /* the edges */
+    for (int k = 0; k < (nfaces ? nfaces : 1); k++) {
+        unsigned p = nfaces ? land16(c, at + 2 * k) : at;
+        for (int guard = 0; guard < 256; guard++) {
+            const unsigned op = land8(c, p++), n = op & 31;
+            if (op == 0xFF || (!n && !(op & 0x80))) break;
+            if (op & 0x80) { p++; continue; }
+            p += n + 1;
+            if (op & 0x60) continue;                                        /* points or lines */
+            const unsigned colour = land8(c, p - 1);
+            f.polygons++;
+            f.land += colour == 0x31 || colour == 0x32 || colour == 0x22 || colour == 0x26 || colour == 0x39 || colour == 0x01;
+        }
+    }
+    return f;
+}
+static unsigned land_forms(cpu_t *c, unsigned type) { return land16(c, 2 + 2 * (type & 0xFF)); }
+
+/* D219. Some models have nothing to show close by, as the next finer level of
+ * the scenery draws the thing itself there: two-kilometre pieces of river, and
+ * the towns of the desert theatres. The map takes that empty form, and the finer
+ * level is not on it (or not at this zoom). 1439 pushes the piece's height, 0. The
+ * model routine turns it into a distance (the product's high word, with the view
+ * matrix's [7B32], -3FFFh on the map) and takes the form for that distance: a height
+ * that reaches the first form with something in it changes nothing else, as the map
+ * looks straight down and does not make distant things smaller. */
+static int fix_d219_form(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const unsigned list = land_forms(c, bp_read16(c, 4));
+    if (land_form_at(c, land16(c, list + 2)).corners) return 0;
+    for (unsigned k = 1; k < 8 && land16(c, list + 4 * k - 4) < 0x8000; k++)
+        if (land_form_at(c, land16(c, list + 4 * k + 2)).corners > 1) {
+            const unsigned scale = (unsigned)abs((int16_t)ds_read16(c, 0x7B32));
+            const unsigned height = scale ? ((land16(c, list + 4 * k - 4) + 2u) << 16) / scale : 0x8000;
+            if (height > 0x7FFF) return 0;
+            cpu_push16(c, (uint16_t)height);
+            return go_on_at(c, 0x143B);
+        }
+    return 0;
+}
+
+/* D221. A level whose squares would be 16 pixels or less is not drawn (1248),
+ * so the wide zooms lack what only the finer one has: Key West, shallow water
+ * and small lakes. One level further down, with squares of 8 or 16 pixels, its
+ * land and water are drawn as well, and nothing else of it (127F). */
+#define MAP_SQUARE 0x950E
+static int fix_d221_level(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t pass = ds_read16(c, 0x9518), size = c->r[R_AX];
+    return (pass == 3 || pass == 2) && (size == 8 || size == 16) ? go_on_at(c, 0x1250) : 0;
+}
+static int fix_d221_piece(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    if ((int16_t)ds_read16(c, MAP_SQUARE) > 16) return 0;
+    const land_form f = land_form_at(c, land16(c, land_forms(c, ds_read16(c, (uint16_t)(ds_read16(c, 0xE476) + 6))) + 2));
+    return f.flat && f.polygons && 2 * f.land >= f.polygons ? 0 : go_on_at(c, 0x12B3);
+}
+
+/* D222. 1283 leaves out whatever is not at height 0. That keeps the clouds off
+ * the map, but also pieces of ground stored a little above it: 125 dark patches
+ * in Vietnam, and the decks of the aircraft carriers. */
+static int fix_d222_raised(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const int16_t height = (int16_t)ds_read16(c, (uint16_t)(c->r[R_BX] + 4));
+    return height > 0 && height < ON_THE_GROUND ? go_on_at(c, 0x1289) : 0;
+}
+
+/* D224. 11FE draws the pieces of the squares the window touches, but a piece may
+ * reach over the border of its own square (shallows by up to 32 km, lakes, parts of
+ * a coast), and it was gone as soon as the window lay wholly in the next square.
+ * The walk now goes one square further on each side (1273, after the bounds), and of
+ * those squares it takes only the pieces that reach into the window (1289); a square
+ * with none counts as an empty one (130E). No piece reaches further than a
+ * quarter of a square over its border. */
+static int map_square(cpu_t *c, int axis, int at)     /* the square under a place in the window, as 13B9 has it */
+{
+    const int v = (int16_t)(at - ds_read16(c, axis ? 0x0D20 : 0x0D1E)), size = (int16_t)ds_read16(c, MAP_SQUARE);
+    return ((axis ? v * 4 / 3 : v) + (int16_t)ds_read16(c, axis ? 0x9514 : 0x9512)) / size;
+}
+static int map_square_beside(cpu_t *c)                /* is the walk's square (x [bp-0Ch], y [bp-0Eh]) one the window does not touch? */
+{
+    for (int axis = 0; axis < 2; axis++) {
+        const int at = (int16_t)bp_read16(c, axis ? -0x0E : -0x0C);
+        if (at < map_square(c, axis, 0) || at > map_square(c, axis, ds_read16(c, axis ? 0x2295 : 0x2293))) return 1;
+    }
+    return 0;
+}
+static int map_piece_reaches(cpu_t *c, unsigned piece)
+{
+    const unsigned list = land_forms(c, ds_read16(c, (uint16_t)(piece + 6))), shift = ds_read16(c, 0xDEF8) & 15;
+    land_form f = land_form_at(c, land16(c, list + 2));
+    for (unsigned k = 1; !f.corners && k < 8 && land16(c, list + 4 * k - 4) < 0x8000; k++) f = land_form_at(c, land16(c, list + 4 * k + 2));      /* D219's */
+    for (int axis = 0; axis < 2; axis++) {
+        const int at = ((int16_t)bp_read16(c, axis ? -4 : -0x14) * (1 << shift)) + (int16_t)ds_read16(c, (uint16_t)(piece + 2 * axis));
+        const int low = at + (axis ? -f.high[1] : f.low[0]), high = at + (axis ? -f.low[1] : f.high[0]);      /* the piece's second axis runs the other way */
+        const int a = -(int16_t)ds_read16(c, axis ? 0x0D20 : 0x0D1E), b = a + ds_read16(c, axis ? 0x2295 : 0x2293) + 1;
+        if (high < (axis ? a * 4 / 3 - 1 : a) * (1 << shift) || low > (axis ? b * 4 / 3 + 1 : b) * (1 << shift)) return 0;
+    }
+    return 1;
+}
+static int fix_d224_further(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const int last = (int16_t)ds_read16(c, 0x9510) - 1;
+    for (int axis = 0; axis < 2; axis++) {
+        const int low = axis ? -8 : -6, high = axis ? -2 : -0x12;
+        if ((int16_t)bp_read16(c, low) > 0) bp_write16(c, low, (uint16_t)(bp_read16(c, low) - 1));
+        if ((int16_t)bp_read16(c, high) < last) bp_write16(c, high, (uint16_t)(bp_read16(c, high) + 1));
+    }
+    return 0;
+}
+static int fix_d224_square(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const unsigned row = 32u * ds_read16(c, 0xE328) + c->r[R_AX];
+    if (c->r[R_AX] == 0xFFFF || !map_square_beside(c)) return 0;
+    const unsigned pieces = ds_read16(c, (uint16_t)(2 * row + 0x061E)), at = ds_read16(c, (uint16_t)(2 * row - 0x1CD0));
+    for (unsigned k = 0; k < pieces && k < 256; k++)
+        if ((int16_t)ds_read16(c, (uint16_t)(at + 7 * k + 4)) < ON_THE_GROUND && map_piece_reaches(c, at + 7 * k)) return 0;
+    c->r[R_AX] = 0xFFFF;
+    return 0;
+}
+static int fix_d224_piece(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    return map_square_beside(c) && !map_piece_reaches(c, c->r[R_BX]) ? go_on_at(c, 0x12B3) : 0;
 }
 
 /* D202, D203. The helper 0xC67A holds a value between two limits, but takes
@@ -3366,6 +3534,13 @@ static const recomp_override OVERRIDES[] = {
     { "D195", "VGAME.EXE", VGAME_47304, 0x0000, 0x0027, fix_d195_fuel_lamp, "the fuel-leak damage lamp lights FUEL instead of FIRE" },
     { "D200", "VGAME.EXE", VGAME_47304, 0x0000, 0x2E1F, fix_d200_quarter, "a quarter turn left is not taken for one to the right" },
     { "D201", "VGAME.EXE", VGAME_47304, 0x0000, 0x0030, fix_d201_island, "Key West's colour on the moving map is land" },
+    { "D219", "VGAME.EXE", VGAME_47304, 0x0000, 0x1439, fix_d219_form, "the map takes a model's first form that shows something" },
+    { "D221", "VGAME.EXE", VGAME_47304, 0x0000, 0x1248, fix_d221_level, "one finer level on the map at every zoom" },
+    { "D221", "VGAME.EXE", VGAME_47304, 0x0000, 0x127F, fix_d221_piece, "of that level only land and water" },
+    { "D222", "VGAME.EXE", VGAME_47304, 0x0000, 0x1283, fix_d222_raised, "pieces of ground a little above it are on the map" },
+    { "D224", "VGAME.EXE", VGAME_47304, 0x0000, 0x1273, fix_d224_further, "the map's walk goes one square further on each side" },
+    { "D224", "VGAME.EXE", VGAME_47304, 0x0000, 0x1289, fix_d224_piece, "of a square beside the window only what reaches into it" },
+    { "D224", "VGAME.EXE", VGAME_47304, 0x0000, 0x130E, fix_d224_square, "a square beside the window with nothing that does is empty" },
     { "D202", "VGAME.EXE", VGAME_47304, 0x0000, 0x5DC6, fix_d202_roll, "the change of bank keeps its sign" },
     { "D203", "VGAME.EXE", VGAME_47304, 0x0000, 0x5D47, fix_d203_heading, "the heading error keeps its sign" },
     { "D203", "VGAME.EXE", VGAME_47304, 0x0000, 0x5D9E, fix_d203_bank, "the bank wanted keeps its sign" },
@@ -3577,6 +3752,15 @@ static const data_fix DATA[] = {
     /* D109. Level 3 tile 19 places patch 125h at (0,1024,1024).
      * Clear only the high byte of z in the loaded data. */
     { "D109", "ME.3DT", 3164, 2401, 0x04, 0x00 },
+    /* D223. Cuba's rivers are drawn twice: as lines in 2 km pieces (level 2)
+     * from a distance, as real water (level 1) close by. In tile 2 of level 2,
+     * used in eight squares, the last piece of the line (model 55h, straight)
+     * ends 2 km beside the next square's first: here it takes the corner
+     * (54h), as the water does. In tile 3 the southernmost piece turns back (54h at
+     * x = -1536) where the water goes on (41h at x = -512). */
+    { "D223", "CU.3DT", 2700, 1538, 0x55, 0x54 },
+    { "D223", "CU.3DT", 2700, 1549, 0xfa, 0xfe },
+    { "D223", "CU.3DT", 2700, 1554, 0x54, 0x41 },
     { "D4", "LB.WLD", 2159, 0x53A, 0x00, 0x01 },
     { "D4", "ME.WLD", 2146, 0x597, 0x00, 0x01 },
     { "D4", "NC.WLD", 2383, 0x607, 0x00, 0x01 },
@@ -3618,6 +3802,11 @@ static const struct { const char *id, *what; } FIXES[] = {
     { "D198", "missions in Vietnam, the Middle East, Desert Storm, Cuba and Korea score more, as their danger deserves" },
     { "D200", "turning through due west no longer turns the jet round to due east for a moment, or for good" },
     { "D201", "the moving map shows the land of Key West instead of open sea" },
+    { "D219", "the moving map shows every stretch of the rivers in Cuba, Korea and Vietnam, and the towns of the desert theatres" },
+    { "D221", "the moving map shows small islands, shallow water and lakes at the wide zooms too" },
+    { "D222", "the moving map shows pieces of ground that are stored a little above it, such as patches in Vietnam" },
+    { "D223", "a river in Cuba no longer breaks off for two kilometres, from the cockpit or on the map (9 places)" },
+    { "D224", "the moving map keeps showing shallow water, lakes and coasts that reach in from just outside the picture" },
     { "D202", "a MiG-29 searching for you no longer rolls over and over" },
     { "D203", "other aircraft turn left for a goal on their left, instead of the long way round to the right; enemy fighters find you sooner" },
     { "D204", "radar dishes turn at the same speed on any PC, 45 turns a minute" },

@@ -606,6 +606,104 @@ static void directions(void)
     }
 }
 
+/* D219, D221, D222: what the moving map leaves out. A bank of made-up models (the layout of the theatres' .3DG files): one form
+ * with the given corners and single-coloured triangles, lines, and height. */
+enum { BANK=0x7000 };
+static uint16_t bank_at;
+static void bank16(uint16_t v) { seg_write16(&m.cpu,BANK,bank_at,v); bank_at+=2; }
+static void bank8(uint8_t v) { mem_write8(&m.cpu,phys(BANK,bank_at),v); bank_at++; }
+static uint16_t form(int corners,int polygons,int water,int lines,int height,int shared)
+{
+    if(bank_at&1) bank_at++;
+    const uint16_t at=bank_at; const int faces=polygons+lines;
+    bank16(0); bank16(1); bank16((uint16_t)corners); bank16((uint16_t)faces);
+    for(int k=0;k<faces;k++) { if(shared&&k==1) { bank16(0x8012); bank16(0x8100); bank16(0x1234); } bank16(0); bank16(0x7FFF); bank16(0); bank16(0); bank16(0); }
+    for(int k=0;k<faces;k++) { bank8((uint8_t)(shared?2:0)); if(shared) { bank8(0); bank8(1); } }
+    for(int k=0;k<corners;k++) { if(shared&&k==1) bank16(0x8003); bank16((uint16_t)(k*100)); bank16((uint16_t)(k==corners-1?height:0)); bank16((uint16_t)(k&1?300:0)); }
+    bank16(3); for(int k=0;k<3;k++) { bank8((uint8_t)k); bank8((uint8_t)((k+1)%3)); }
+    const uint16_t table=bank_at; bank_at=(uint16_t)(bank_at+2*faces);
+    for(int k=0;k<faces;k++) {
+        seg_write16(&m.cpu,BANK,(uint16_t)(table+2*k),bank_at);
+        if(shared) { bank8(0x81); bank8(7); }                          /* an operation the scan passes over */
+        if(k<polygons) { bank8(3); bank8(0); bank8(1); bank8(2); bank8((uint8_t)(k<water?0x39:0xEC)); } else { bank8(0x41); bank8(0xFA); bank8(0); }
+        bank8(0xFF);
+    }
+    return at;
+}
+static void models(int type,int n,const uint16_t (*list)[2])            /* its list of forms: range, form */
+{
+    if(bank_at&1) bank_at++;
+    seg_write16(&m.cpu,BANK,(uint16_t)(2+2*type),bank_at);
+    for(int k=0;k<n;k++) { bank16(list[k][0]); bank16(list[k][1]); }
+}
+static void land_map(void)
+{
+    /* D219: nothing close by, then a line, a patch, a single point, or nothing at all */
+    for(int kind=0;kind<6;kind++) for(int type=0;type<0x80;type+=37) BOTH("D219",vgame) {
+        static const uint16_t near_[6]={0x0100,0x0200,0x0800,0x0100,0x0400,0x0200};
+        put(0xB78C,BANK); seg_write16(&m.cpu,BANK,0,0x80); bank_at=0x200;
+        uint16_t l[3][2]={{near_[kind],form(kind==4?4:0,kind==4,0,0,0,0)},{0x1000,0},{0x8001,0}}; int n=2; l[1][0]=0x8001;
+        if(kind==0) l[1][1]=form(2,0,0,1,0,0); else if(kind==1) l[1][1]=form(4,1,0,0,0,1); else if(kind==2) l[1][1]=form(1,0,0,1,0,0);
+        else if(kind==5) { l[1][0]=0x1000; l[1][1]=form(0,0,0,0,0,0); l[2][0]=0x8001; l[2][1]=form(2,0,0,1,0,0); n=3; } else l[1][1]=form(kind==4?2:0,0,0,kind==4,0,0);
+        models(type,n,(const uint16_t(*)[2])l); bp(4,(uint16_t)(0x4500|type)); put(0x7B32,0xC001);      /* the map's matrix, as read from the game */
+        CHECK(reach(0x1439,0x143B,0x143B,-1)==0x143B);
+        const int32_t product=(int32_t)(int16_t)get(m.cpu.r[R_SP])*(int16_t)0xC001; int depth=abs((int16_t)((uint32_t)product>>16)),taken=0;      /* as 1452:0330 and 120A:0127 */
+        while(depth>l[taken][0]) taken++;
+        CHECK(taken==(!on?0:kind==0||kind==1?1:kind==5?2:0)); CHECK(taken||!get(m.cpu.r[R_SP]));
+        same();
+    }
+    /* D221: which level is drawn at all, and what of it */
+    for(int pass=0;pass<5;pass++) for(int size=1;size<=0x1000;size*=2) BOTH("D221",vgame) {
+        put(0x9518,(uint16_t)pass); m.cpu.r[R_AX]=(uint16_t)size;
+        const int drawn=size>16||(on&&(pass==2||pass==3)&&(size==8||size==16));
+        CHECK(reach(0x1248,0x1250,0x1344,0)==(drawn?0x1250:0x1344));
+        same();
+    }
+    for(int size=8;size<=32;size*=2) for(int polygons=0;polygons<5;polygons++) for(int water=0;water<=polygons;water++) for(int lines=0;lines<2;lines++) for(int high=0;high<2;high++) for(int shared=0;shared<2;shared++)
+      BOTH("D221",vgame) {
+        enum { PIECE=0xD000 };
+        put(0xB78C,BANK); bank_at=0x200; const uint16_t l[1][2]={{0x8001,form(4,polygons,water,lines,high*24,shared)}}; models(9,1,l);
+        put(0x950E,(uint16_t)size); put(0xE476,PIECE); put(PIECE+4,0); put(PIECE+6,0x4509);
+        const int drawn=size>16||!on||(!high&&polygons&&2*water>=polygons);
+        CHECK(reach(0x127F,0x1289,0x12B3,0)==(drawn?0x1289:0x12B3));
+        same();
+      }
+    /* D222: what stands a little above the ground */
+    for(int height=-300;height<1100;height+=height<-3||height>140?50:1) BOTH("D222",vgame) {
+        enum { PIECE=0xD000 };
+        m.cpu.r[R_BX]=PIECE; put(PIECE+4,(uint16_t)height);
+        CHECK(reach(0x1283,0x1289,0x12B3,0)==(!height||(on&&height>0&&height<128)?0x1289:0x12B3));
+        same();
+    }
+}
+static void map_border(void)
+{
+    /* D224: one square further on each side, and of those only what reaches into the window. What reaches is worked out here in pixels. */
+    for(int side=4;side<=64;side*=4) for(int low=0;low<3;low++) for(int high=low;high<side;high+=1+side/5) BOTH("D224",vgame) {
+        put(0x9510,(uint16_t)side); bp(-6,(uint16_t)low); bp(-8,(uint16_t)(high/2)); bp(-0x12,(uint16_t)high); bp(-2,(uint16_t)(side-1));
+        CHECK(reach(0x1273,0x1276,0x1276,4)==0x1276);
+        CHECK(get(FRAME-6)==(on&&low?low-1:low)); CHECK(get(FRAME-8)==(on&&high/2?high/2-1:high/2)); CHECK(get(FRAME-0x12)==(on&&high<side-1?high+1:high)); CHECK(get(FRAME-2)==side-1);
+        same();
+    }
+    for(int shift=1;shift<=8;shift++) for(int where=0;where<9;where++) for(int px=(3*shift+where)%5;px<40;px+=5) for(int empty=0;empty<2;empty++) BOTH("D224",vgame) {
+        enum { PIECES=0xD000, ROW=32*3+5, W=76, H=60 }; const int place=(px/5+empty)&1;
+        const int size=0x1000>>shift, x=7,y=4, left=where%3==0?-size-px%7*size/8:where%3==1?W/2-size/2:W+px%5*size/8, top=where/3==0?-size-px%6*size/8:where/3==1?(H*4/3)/2-size/2:H*4/3+px%4*size/8;
+        /* the square's corner on the screen (the height before the squeeze to three quarters) */
+        put(0x0D1E,38); put(0x0D20,30); put(0x2293,W); put(0x2295,H); put(0x950E,(uint16_t)size); put(0xE328,3); put(0xDEF8,(uint16_t)shift);
+        put(0x9512,(uint16_t)(x*size+38-left)); put(0x9514,(uint16_t)(y*size+40-top)); bp(-0x0C,(uint16_t)x); bp(-0x0E,(uint16_t)y);
+        bp(-0x14,(uint16_t)(left+size/2-38)); bp(-4,(uint16_t)(top+size/2-40));
+        const int ox=(px*997)%4700-2350, oy=(px*1733+where*311)%4700-2350;
+        put(0xB78C,BANK); bank_at=0x200; uint16_t l[2][2]={{0x8001,form(4,1,0,0,0,0)},{0x8001,0}}; if(empty) { l[0][0]=0x100; l[1][1]=l[0][1]; l[0][1]=form(0,0,0,0,0,0); } models(9,1+empty,(const uint16_t(*)[2])l);
+        put(PIECES,(uint16_t)ox); put(PIECES+2,(uint16_t)oy); put(PIECES+4,0); put8(PIECES+6,9); put((uint16_t)(2*ROW+0x061E),1); put((uint16_t)(2*ROW-0x1CD0),PIECES);
+        const double u=1<<shift, a=left+size/2+ox/u, b=a+300/u, d=(top+size/2+oy/u)*0.75, t=d-300/u*0.75;      /* the form reaches 300 east and 300 north */
+        const int beside=left>W||left+size<=0||top>H*4/3||top+size<=0, in=b>=0&&a<=W&&d>=0&&t<=H, out=b<-2||a>W+3||d<-2||t>H+3;
+        if(beside&&!in&&!out) { same(); continue; }                     /* a hair outside: may be drawn, shows nothing */
+        if(place) { m.cpu.r[R_BX]=PIECES; CHECK(reach(0x1289,0x128C,0x12B3,0)==(on&&beside&&!in?0x12B3:0x128C)); }
+        else { m.cpu.r[R_AX]=5; CHECK(reach(0x130E,0x1311,0x1311,3)==0x1311); CHECK(m.cpu.r[R_AX]==(on&&beside&&!in?0xFFFF:5)); }
+        same();
+    }
+}
+
 int main(int argc,char **argv)
 {
     if(argc!=2&&argc!=3) { fprintf(stderr,"usage: check_wave3 DIR_WITH_THE_GAME [one group]\n"); return 2; }
@@ -614,7 +712,7 @@ int main(int argc,char **argv)
     folder_=argv[1]; program *all[]={&vgame,&start,&end_,&logo};
     for(int i=0;i<4;i++) { char path[600]; snprintf(path,sizeof path,"%s/%s",argv[1],all[i]->name); if(!load(all[i],path)) { fprintf(stderr,"%s?\n",path); return 2; } }
     cpu_init(&m.cpu,m.mem); recomp_init(&m); matched_runner=run;
-    struct { const char *name; void (*test)(void); } T[]={{"copies",copies},{"roster",roster},{"scoring",scoring},{"awards",awards},{"screens",screens},{"clocks",clocks},{"stick",stick},{"troops",troops},{"second_read",second_read},{"spelling",spelling},{"spelling_width",spelling_width},{"towns",towns},{"wrecks",wrecks},{"directions",directions}};
+    struct { const char *name; void (*test)(void); } T[]={{"copies",copies},{"roster",roster},{"scoring",scoring},{"awards",awards},{"screens",screens},{"clocks",clocks},{"stick",stick},{"troops",troops},{"second_read",second_read},{"spelling",spelling},{"spelling_width",spelling_width},{"towns",towns},{"wrecks",wrecks},{"directions",directions},{"map",land_map},{"map_border",map_border}};
     for(unsigned i=0;i<sizeof T/sizeof T[0];i++) { if(argc==3&&strcmp(argv[2],T[i].name)) continue; const int f=failures; const unsigned r=runs; T[i].test(); printf("%s: %u runs, %d failures\n",T[i].name,runs-r,failures-f); fflush(stdout); }
     recomp_shutdown(&m);
     printf("wave 3: %u staged runs, both engines; %d failures\n",runs,failures);

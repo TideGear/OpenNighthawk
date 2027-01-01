@@ -28335,6 +28335,7 @@ static int vgame_rotation_from_angles(machine_t *m)
 static int vgame_map_object(machine_t *m)
 {
     cpu_t *c = &m->cpu;
+    if (fix_inside(c, 0x13F2, 0x144F)) return 0;
     if (!room(c, 18)) return 0;
     x86_enter(c, 2, 0);
     x86_push_reg(c, R_SI);

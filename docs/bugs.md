@@ -9,7 +9,7 @@ recompiled code is the original's machine code translated instruction for
 instruction, so it does what the original did, defects included. That is
 what 1:1 parity means. Fixes are switchable patches layered on top (see
 [How a fix attaches](#how-a-fix-attaches)). The app's normal play enables all
-137 fixes (139 registered including the `QUIZ` and `TERRAIN` options, Q11, D6, D8 and D189 retired), including the D1REAL timing and D1PROX
+142 fixes (144 registered including the `QUIZ` and `TERRAIN` options, Q11, D6, D8 and D189 retired), including the D1REAL timing and D1PROX
 balance choices (owner's decision, 17 October 2026). In the app,
 `--fixes original` turns them all off and `--fixes recommended` restores the
 set; `--fix none` clears it and a following `--fix ID` selects a subset;
@@ -190,8 +190,13 @@ in the entry. Smaller findings that never got a number are in the plan's [Left a
 | [D216](#d216-the-engine-follows-the-throttle-by-the-picture) | Confirmed | VGAME | The engine reaches full thrust in 5.3 seconds here and in 7.2 on a 486DX-33 | `--fix D216` |
 | [D217](#d217-other-aircraft-gain-speed-by-a-cut-number) | Confirmed | VGAME | Other aircraft gain 30 units of speed a second here instead of 40 | `--fix D217` |
 | [D218](#d218-missiles-and-bombs-lose-what-is-cut-from-each-step) | Confirmed | VGAME | A missile or bomb loses part of every step to rounding: at 15 pictures a second a missile of 900 knots is a fifth slower than on a 486DX-33 and one of 500 knots more than a third, and they fly beside their heading | `--fix D218` |
-| [D219](#d219-rivers-in-two-kilometre-pieces-are-never-on-the-map) | Confirmed | VGAME | On the moving map the rivers of Cuba, Korea and Vietnam are missing wherever they are built from 2 km pieces, at every zoom | open |
+| [D219](#d219-what-has-no-close-form-is-never-on-the-map) | Confirmed | VGAME | The moving map never shows the 2 km pieces of river in Cuba, Korea and Vietnam, and leaves the towns of the desert theatres out at zooms 4 and 5 | `--fix D219` |
 | [D220](#d220-dark-strips-between-the-pieces-of-the-map) | Confirmed | VGAME | At the two closest zooms the moving map has thin dark strips where its largest pieces meet, also across open sea (Original only) | left alone |
+| [D221](#d221-the-wide-zooms-of-the-map-lack-islands-and-shallow-water) | Confirmed | VGAME | At its wide zooms the moving map lacks the smaller land and water: Key West with its shallows, coastal shallows everywhere, North Cape's narrow water | `--fix D221` |
+| [D222](#d222-ground-stored-a-little-high-is-not-on-the-map) | Confirmed | VGAME | The moving map leaves out 125 patches of ground in Vietnam and the decks of the aircraft carriers, which are stored slightly above the ground | `--fix D222` |
+| [D223](#d223-a-river-in-cuba-breaks-off) | Confirmed | CU.3DT | In nine places a river in Cuba breaks off for two kilometres, in the distance from the cockpit and on the map | `--fix D223` |
+| [D224](#d224-what-reaches-in-from-the-next-square-vanishes-from-the-map) | Confirmed | VGAME | On the moving map shallow water, lakes and coasts that reach over the border of their own square vanish as soon as the picture lies wholly beside that square | `--fix D224` |
+| [D225](#d225-five-mountains-in-cuba-shrink-as-you-come-near) | Confirmed | CU.3DG | Five mountains in Cuba are twice as large from beyond 4 km as from nearer | open: ask the owner |
 | [SA-14](#sa-14-infantry-missiles-never-fire) | Confirmed (staged) | VGAME | Enemy troops never fire their SA-14 missiles at you: nothing calls the finished routine | `--fix SA14` |
 | [Q7](#q7-zoomed-view-distance-uses-the-view-limit) | Confirmed (staged) | VGAME | Zoomed views use the frustum limit instead of object distance for detail and far clipping | `--fix Q7` |
 | [Q11](#q11-retired-far-model-positions-wrap-into-the-nearby-scene) | Retired (1 Nov 2026) | VGAME | Model range checks keep the low word of 32-bit offsets. Our fix used a wrong constant and hid every other aircraft and missile. Only the parachute shows the fault, and D162 will repair that | left alone |
@@ -1755,8 +1760,7 @@ still unchecked. The second compares every one with the [Mac code](gameplay-audi
   The table itself is right for the sister number 26h, used at North Cape and in the Persian Gulf: the map paints it like the land it stands for (`FF06`). So 22h is a slip, not a rule.
 - **Fixed on 30 December 2026** with `--fix D201`, on by default (owner): one word, `[7DD4]` = `FF04`, set as the flight program starts (`0030`).
   Checked in the player's own recording: at the same moment of the flight home (18:47:16) the island under the jet is sea blue without the fix and green with it; nothing else in the picture changes.
-- **At wider zooms the island is not drawn at all,** with or without the fix: only the base's red mark stands in open sea. Seen on 31 December 2026 with the jet held beside Key West:
-  two steps in, the map shows the island and its shallow ring; one step in or zoomed out, neither. The owner asked whether the two halves of my first picture showed the same place: they did, but at two zooms.
+- **At wider zooms the island was not drawn at all,** with or without this fix: see [D221](#d221-the-wide-zooms-of-the-map-lack-islands-and-shallow-water).
 
 ### D202. A MiG-29 hunting you rolls over and over
 
@@ -1945,15 +1949,19 @@ still unchecked. The second compares every one with the [Mac code](gameplay-audi
   [D1TTL](#d1ttl-long-lived-sa-5-missiles-cannot-cause-proximity-damage).
 - **Searched for the same mistake:** with D208.
 
-### D219. Rivers in two-kilometre pieces are never on the map
+### D219. What has no close form is never on the map
 
 - **What happens.** In Cuba, Korea and Vietnam part of each river is made of pieces 2 km long (models 65 and 84 to 86: 197, 278 and 1,353 of them). The moving map never draws those stretches, at any zoom. Out of the window the river is there.
-- **Evidence.** Found on 31 December 2026 by comparing the map with the scenery files. At (185, 445) km in Cuba the map was drawn by the original code at all eight zooms, 2 to 9: no river. The Cuba pictures at the
-  closer zooms (6 to 9) cover such a stretch 31 times, and none shows it. In Korea and Vietnam only stretches that a longer piece (models 41 to 44, 8 km) also covers show.
-- **Why.** Such a piece has two forms: a thin line from afar and nothing from close by, because close by the finest scenery level draws the river as a broad band. The map takes the close form, and its five passes (`0CFC`: levels 4, 3, 2, then 4 and 3
-  again for what stands up) never draw the finest level.
-- **Searched for more of the same.** Of all nine theatres' models, these also have an empty close form: 32 (Cuba, Korea, Vietnam), 43 (Libya), 46 (Persian Gulf, Middle East, Kuwait) and 6 to 8 (Middle East); which of them the map should show has not been looked into.
-  Land and sea themselves are complete: 999 map pictures, 111 for each theatre at zooms 2, 4, 6 and 8, have land and sea where the files have them.
+  In Libya, the Persian Gulf, the Middle East and Desert Storm the towns (models 43 and 46: 12, 24, 12 and 11) are missing at zooms 4 and 5, where the other theatres show theirs as grey blocks, and 17 villages of Desert Storm at zooms 6 to 9.
+- **Evidence.** Found on 31 December 2026 by comparing the map with the scenery files, in pictures drawn by the original code.
+- **Why.** Such a piece has two forms: something to see from afar and nothing from close by, because close by the next finer scenery level draws the thing itself (a broad band of water, the streets). The map takes the close form, and the
+  finer level is not on the map (the finest never is: the five passes of `0CFC` are levels 4, 3, 2, then 4 and 3 again for what stands up) or not at that zoom.
+- **Searched for more of the same.** All models of all nine theatres. One more has nothing close by, 32 in Cuba and Korea: from afar it is a single point of light, nothing the map would show. It stays out.
+- **Fixed on 31 December 2026** with `--fix D219`, on by default. `1439` hands the model routine the piece's height, always 0. For a model with nothing close by it now hands over a height that reaches the first form with something in it.
+  The map looks straight down and makes nothing smaller with distance, so the height changes nothing else. The routine multiplies the height by the map's own scale (`[7B32]`, a quarter), so the height handed over is the
+  range divided by that scale; the first version forgot this, passed its staged test and did nothing in the game, which the run over all theatres showed.
+- **The world from the cockpit** has the near water where the pieces are empty, in all three theatres; where the two did not meet is [D223](#d223-a-river-in-cuba-breaks-off). A second trace of the same empty close form is
+  under [the size class](#pieces-with-no-close-form-have-the-smallest-size-class).
 
 ### D220. Dark strips between the pieces of the map
 
@@ -1966,7 +1974,51 @@ still unchecked. The second compares every one with the [Mac code](gameplay-audi
 - **Remastered (31 December 2026, owner 16:50: "Agreed. Fix it.").** Takes back the whole number of map units every corner stands for and places it by the zoom alone (`present_ortho_exact`, `nearclip.c`), so the pieces meet at
   every zoom. Checked on ten map pictures at three crossings of such borders, zooms 3 and 5 to 9: no strip left, and all 6,000 or so corners on the files' own places. Original keeps the strips. `F117_MAP_JOIN=0` brings them back for comparing builds.
 - **Searched for the same mistake.** Nothing else draws through `08B8`: only the map (`11FE`) asks for the flat projection, and only its largest pieces at zooms 8 and 9 reach that branch. The views out of the window use the other
-  projection, which divides and keeps the fraction until then.
+  projection, which divides and keeps the fraction until then. There the same borders show a thin dark line for another reason, the rounding of each piece's own turn; seen over open sea at 384 km with the old rounding, closed in Remastered (R125).
+
+### D221. The wide zooms of the map lack islands and shallow water
+
+- **What happens.** On the moving map at zooms 2 and 3 (a flight starts at 2) Key West and its ring of shallow water are missing, as are the smaller shallows along the coasts of all nine theatres; at zooms 4 and 5 the narrow waters of North Cape
+  (992 pieces) and five lakes in Desert Storm and the Middle East. Two or more steps in they are there.
+- **Why.** The map leaves out a scenery level whose squares would be 16 pixels across or less (`1248`): zooms 2 and 3 show only the coarsest, 4 and 5 two, 6 to 9 three. That keeps small things from crowding a wide map, but large pieces of land
+  and water are stored on the finer levels too.
+- **Owner, 31 December 2026,** after pictures with every detail: keep the original's style, but land and water such as that island must be there.
+- **Fixed** with `--fix D221`, on by default: each zoom also draws one level further down (squares of 8 or 16 pixels, `1248`), and of that level only flat pieces at least half of whose areas have the colours of land and water (`127F`). Lines stay
+  out, so the wide zooms have no more rivers and roads than before. Two levels further down would not work: the squares would be 2 or 4 pixels across and positions overflow.
+- **Searched for more of the same.** What the finest level has in water, it has beside water of the coarser levels; only five ponds of 1 km in the Persian Gulf stand alone, and they stay off the map with the rest of that level.
+
+### D222. Ground stored a little high is not on the map
+
+- **What happens.** 125 patches of ground in Vietnam (model 15) and the two upper parts of each aircraft carrier are never on the moving map; the 2,289 other patches and the carriers' hulls are.
+- **Why.** `1283` leaves out every piece whose height is not 0. That keeps the clouds off the map (Libya, the Persian Gulf and the Middle East, stored at 128; ten patches of the Middle East at 1,024), but these pieces are stored at 2, 8, 32 or 64.
+- **Fixed on 31 December 2026** with `--fix D222`, on by default: only what is stored at 128 or higher counts as being in the air.
+
+### D223. A river in Cuba breaks off
+
+- **What happens.** Cuba's rivers are drawn twice: as thin lines in 2 km pieces from afar (level 2) and as broad water from near (level 1). Nine squares of 8 km use two lists whose lines do not follow the near water: in one the line ends 2 km beside the next
+  stretch, in the other its southernmost piece is turned the wrong way. In those nine places the river breaks off, from the cockpit in the distance and, with D219, on the map.
+- **Found on 31 December 2026** by following every river of every theatre from piece to piece and comparing the far line with the near water. Korea's lines follow their water everywhere; Vietnam's cut four bends but stay connected.
+- **Fixed** with `--fix D223`, on by default: three bytes of `CU.3DT` (1538, 1549, 1554) as it is loaded: two kinds of piece and one place. The line now follows the near water.
+
+### D224. What reaches in from the next square vanishes from the map
+
+- **What happens.** The map draws the pieces of the squares its picture touches (`11FE`, the bounds from `1360`). A piece may reach over the border of its own square: shallows in Cuba by up to 32 km, lakes and parts of coasts in Central Europe, Vietnam, the Middle
+  East, Desert Storm and Korea by 2 to 16 km. As soon as the picture lies wholly in the next square such a piece is gone at once, although part of it belongs in the picture. Cuba, zoom 6: with the jet at (110, 300) km only a corner of the blue shallows is left, at (97, 301) nothing.
+- **Fixed on 31 December 2026** with `--fix D224`, on by default: the walk goes one square further on each side (`1273`), and of those squares it draws only what reaches into the picture (`1289`, `130E`). No piece reaches further than a quarter of a square.
+- **The world from the cockpit** does not have this fault in Remastered, which chooses every object by itself with three squares to spare. Original looks at the nine squares round the jet.
+
+### D225. Five mountains in Cuba shrink as you come near
+
+- **What happens.** Model 4 of Cuba, a mountain used five times (at (366, 68), (430, 68), (334, 100), (46, 388) and (334, 484) km), has a close form half as wide and half as high as its far form: within 4 km it is 4 km wide and 250 m high, beyond 8 km wide and 500 m high. The map, which
+  uses close forms, shows it small.
+- **Evidence.** The theatres' model files, 31 December 2026. No other theatre's mountain does this: Vietnam's model 4 is 8 km wide in both forms. Cuba's close form is as large as that of its neighbour, model 3.
+- **Open.** Which size is meant is a guess (probably the large one), and a change would move ground that can be flown into: the owner decides.
+
+### Pieces with no close form have the smallest size class
+
+Not a numbered fault yet; found on 31 December 2026, being checked. Each model has a size class (`[0A60]`, the theatre's `.3DX` header) by which the 3D view decides whether an object whose centre is outside the picture still reaches into it (`E3BF`). For the models of
+[D219](#d219-what-has-no-close-form-is-never-on-the-map) it was made from the empty close form: class 0, radius 1, although the far form reaches 724 units (1.4 km, rivers in Cuba, Korea and Vietnam) or 362 units (2.8 km, towns in Libya, the Persian Gulf, the Middle East and Desert Storm). So
+they should vanish as soon as their middle leaves the picture. Remastered's wide picture raises the allowance for every class (`rerun.c`, 18000), its 4:3 picture does not.
 
 ### SA-14. Infantry missiles never fire
 
@@ -2080,7 +2132,7 @@ Timing of all fixes together: [frame-benchmark.md](frame-benchmark.md#the-fixes-
 
 ### How wave 3 is fixed
 
-As for wave 1. Staged checks: `tests/check_wave3.c` (groups copies, roster, scoring, awards, screens, clocks, stick) and `tests/check_drivers.c` for the sound drivers, each with the fix off, which must show the fault, and on, in both engines. The rest was run in the original programs, off and on.
+As for wave 1. Staged checks: `tests/check_wave3.c` (groups copies, roster, scoring, awards, screens, clocks, stick, map, map_border) and `tests/check_drivers.c` for the sound drivers, each with the fix off, which must show the fault, and on, in both engines. The rest was run in the original programs, off and on.
 
 | Fix | Where | What changes | Check |
 |---|---|---|---|
@@ -2126,6 +2178,11 @@ Staged checks: `tests/check_wave3.c`, group second_read, off and on in both engi
 | D199 | none: the Macintosh program's tables, set before each picture (`src/mac/mac_flight.c`) | Number 0 becomes 255 | 2,814 saved states of 27 flights, nine theatres, each drawn with and without the fix: the picture changes in the seven that show this wreck close by, 65,441 pixels, every one from white to black; the other 2,807 are the same to the pixel |
 | D200 | VGAME `2E1F` | A heading or bank of exactly a quarter turn left gets its sign | `check_wave3` directions: 64 headings, three pitches, six banks: right within 2.8 degrees everywhere (the game's own arcs are that rough at a steep pitch); without the fix wrong at exactly those quarters. Thirteen flights: 17 wrong headings in 586 passes, then 0 in 386 |
 | D201 | VGAME `7DD4`, at `0030` | One colour of the map's table | `check_wave3`: only that word changes. The player's flight home to Key West, before and after |
+| D219 | VGAME `1439` | The height handed to the model routine reaches the first form with something in it | `check_wave3` map; MAPS |
+| D221 | VGAME `1248`, `127F` | One finer level at every zoom, of which only land and water | `check_wave3` map; MAPS |
+| D222 | VGAME `1283` | A height below 128 counts as ground | `check_wave3` map; MAPS |
+| D223 | CU.3DT, bytes 1538, 1549, 1554 | Two pieces of river of another kind, one moved | Drawn from the data: the far line follows the near water in all nine places; MAPS |
+| D224 | VGAME `1273`, `1289`, `130E` | One square further on each side, of those only what reaches into the picture | `check_wave3` map_border; MAPS |
 | D202 | VGAME `5DC6` | The change of bank towards level or right | `check_wave3`: 23 heading errors, 18 banks, three limits, every edge value, against the original limiter written out in C. The player's MiG-29 from the same moment |
 | D203 | VGAME `5D47`, `5D9E`, `5DC3` | The heading error, the bank wanted, the change to a bank on the left | the same states; 13 recorded flights and the player's, every aircraft at every step; 40 missions by self-steering pilots |
 | D204 | VGAME `D888` | Eight steps a second for the view, none for the map and the right display | `check_wave3`: every rate from 3 to 60, three callers; the dish angle over the player's flight |
