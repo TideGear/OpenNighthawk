@@ -45,7 +45,7 @@ typedef struct {
     uint8_t terrain;                        /* placed by the terrain walk, so its world geometry is stationary */
     uint8_t projectile;                     /* the game's projectile slot plus one, or zero */
     uint8_t alpha;                          /* a stipple fill's opacity in 255ths (R113 true blend); 0: the original's half, exactly as before */
-    uint8_t thin;                           /* a line's width in 255ths of a game pixel, for a line that is not at its true depth in the scene (a gun tracer, R174); 0: a whole one */
+    uint16_t thin;                          /* a line's width in REMASTER_THICK_ONEths of a game pixel, for a line that is not at its true depth in the scene (a gun tracer, R174); 0: a whole one */
     uint8_t plate;                          /* a flat part drawn from both sides (a fin, a wing, a wheel, a gear door): the model has the same place filled facing the other way, so seen edge on it has no thickness at all (R132) */
 } remaster_prim;
 
@@ -56,6 +56,8 @@ static inline int remaster_extended_water_cut(const remaster_prim *p)
 {
     return p->source && p->kind == SCENE_POLYGON && p->colour_word == 0xFE6F;
 }
+
+#define REMASTER_THICK_ONE 1024             /* remaster_prim.thin of a whole game pixel; it has 15 bits */
 
 extern F117_TLS int remaster_prim_source;            /* set by the far-scenery placement while it places an object (diagnostic, F117_PRIM_HIST) */
 

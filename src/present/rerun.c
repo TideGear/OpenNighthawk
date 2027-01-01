@@ -3472,20 +3472,27 @@ static void point_behind_eye(machine_t *m, uint16_t ds, uint16_t ss, uint16_t sp
 }
 
 static F117_TLS struct { int valid; double x, y, z; } g_tracer_tail;
-/* R174 (owner, 31 Dec 2026): how thick a round's streak is, in 255ths of a game pixel, 0 for a whole one. The original draws every streak one pixel thick, near or far: it had nothing thinner.
- * So a round 2.7 km away looked as big as one that leaves the gun, and a burst became a blob. A whole pixel up to NEAR map units (15.6 m each; yours are drawn from 7 to 172 of them), from there
- * on as perspective has it, never under LEAST of one, so that fire at you stays easy to see. depth: map units from the eye. It follows Far light size (remaster_far_width). F117_TRACER_SIZE=NEAR,LEAST tries others; 0 turns it off. */
-static unsigned tracer_width(double depth)
+/* R174 (owner, 31 Dec 2026: "The size of the tracers needs to make logical sense regardless of if it's the players fire, the enemies nearby, or enemies far away"): a round's streak, from its head to
+ * its tail. The original draws every streak one pixel thick, near or far: it had nothing thinner. So a round 2.7 km away looked as big as one that leaves the gun, and a burst became a blob. Here
+ * every round has one real thickness, a game pixel seen from NEAR map units (15.6 m each; yours are drawn from 7 to 172 of them, the enemy's come from up to 330), and distance does the rest, down
+ * to one screen pixel. The streak is as long as a field, so its far end is thinner than its near end: along the screen the thickness runs in a straight line (it goes as 1 / depth, as the
+ * position does), drawn as a few pieces. d0 and d1: the two ends' distances ahead, in map units. It follows Far light size (remaster_far_width). F117_TRACER_SIZE=NEAR tries others; 0: off. */
+static void tracer_draw(double x0, double y0, double d0, double x1, double y1, double d1, unsigned colour)
 {
-    static double whole = -1.0, least = 0.35;
+    static double whole = -1.0;
     if (whole < 0.0) {
         const char *e = getenv("F117_TRACER_SIZE");
-        char *end = NULL;
-        double w = e ? strtod(e, &end) : 16.0;
-        if (e && *end == ',') least = strtod(end + 1, NULL);
+        const double w = e ? atof(e) : 16.0;
         whole = w > 0.0 ? w : 0.0;
     }
-    return remaster_round_width(depth, whole, least);
+    const double w0 = remaster_round_width(d0, whole), w1 = remaster_round_width(d1, whole);
+    int n = 1 + (int)(fabs(w1 - w0) * 8.0 / REMASTER_THICK_ONE);      /* a piece for every eighth of a pixel */
+    if (n > 24) n = 24;
+    for (int k = 0; k < n; k++) {
+        const double a = (double)k / n, b = (double)(k + 1) / n;
+        const unsigned w = (unsigned)(w0 + (w1 - w0) * (a + b) * 0.5 + 0.5);
+        g_collector.overlay_line(g_collector.user, x0 + (x1 - x0) * a, y0 + (y1 - y0) * a, x0 + (x1 - x0) * b, y0 + (y1 - y0) * b, colour | w << 17);
+    }
 }
 
 /* R61 diagnostic: connect each projected HUD point to the original line
@@ -3847,7 +3854,7 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
             if (on && g_tracer_tail.valid) {
                 const int idx = (int16_t)rd16(m->mem, ss, (uint16_t)(m->cpu.r[R_BP] - 0x24)), players = (int16_t)rd16(m->mem, ds, 0xB198);
                 const unsigned colour = 0xFF00u | (g_pictures ? idx % 5 ? 0x3Cu : 0x4Bu : idx < players ? 0x0Du : 0x29u);    /* (the Macintosh: every fifth one is red, 10:00C00) */
-                g_collector.overlay_line(g_collector.user, fx, fy, g_tracer_tail.x, g_tracer_tail.y, colour | tracer_width(-(g_fine_z + g_tracer_tail.z) / 4.0) << 24);      /* the middle; g_fine_z counts half units */
+                tracer_draw(fx, fy, -g_fine_z / 2.0, g_tracer_tail.x, g_tracer_tail.y, -g_tracer_tail.z / 2.0, colour);      /* g_fine_z counts half units */
             }
             g_tracer_tail.valid = 0;
             point_behind_eye(m, ds, ss, sp);

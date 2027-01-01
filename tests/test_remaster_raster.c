@@ -49,17 +49,19 @@ static void quad(remaster_v3 q[4], int32_t z, double half, double dx)
 /* R174: a round's streak is a whole game pixel near by, thins with distance and stops at the least width; with Far light size Original every line keeps its width. */
 static int round_widths(void)
 {
-    CHECK(remaster_round_width(0.0, 64.0, 0.25) == 0 && remaster_round_width(64.0, 64.0, 0.25) == 0);
-    CHECK(remaster_round_width(128.0, 64.0, 0.25) == 128);                 /* twice as far, half as thick */
-    CHECK(remaster_round_width(256.0, 64.0, 0.25) == 64 && remaster_round_width(100000.0, 64.0, 0.25) == 64);
-    CHECK(remaster_round_width(500.0, 0.0, 0.25) == 0);                    /* turned off */
-    unsigned last = 255;
-    for (int d = 65; d < 600; d++) { const unsigned w = remaster_round_width(d, 64.0, 0.25); CHECK(w && w <= last); last = w; }
+    CHECK(remaster_round_width(16.0, 16.0) == REMASTER_THICK_ONE);
+    CHECK(remaster_round_width(32.0, 16.0) == REMASTER_THICK_ONE / 2);     /* twice as far, half as thick */
+    CHECK(remaster_round_width(8.0, 16.0) == REMASTER_THICK_ONE * 2);      /* half as far, twice as thick */
+    CHECK(remaster_round_width(0.0, 16.0) == REMASTER_THICK_ONE * 8 && remaster_round_width(-5.0, 16.0) == REMASTER_THICK_ONE * 8);
+    CHECK(remaster_round_width(1e9, 16.0) == 1);
+    CHECK(remaster_round_width(500.0, 0.0) == 0);                          /* turned off */
+    unsigned last = REMASTER_THICK_ONE * 8;
+    for (int d = 2; d < 600; d++) { const unsigned w = remaster_round_width(d, 16.0); CHECK(w && w <= last && w < 1u << 15); last = w; }
     remaster_prim p;
     memset(&p, 0, sizeof p);
     CHECK(remaster_far_width(&p, 0, 1, 10.8, 1) == 10.8);
-    p.thin = 128;
-    CHECK(fabs(remaster_far_width(&p, 0, 1, 10.8, 1) - 5.42) < 0.01 && remaster_far_width(&p, 0, 1, 1.0, 1) == 1.0 && remaster_far_width(&p, 0, 1, 10.8, 0) == 10.8);
+    p.thin = REMASTER_THICK_ONE / 2;
+    CHECK(fabs(remaster_far_width(&p, 0, 1, 10.8, 1) - 5.4) < 0.01 && remaster_far_width(&p, 0, 1, 1.0, 1) == 1.0 /* never under a screen pixel */ && remaster_far_width(&p, 0, 1, 10.8, 0) == 10.8);
     return 0;
 }
 

@@ -7,7 +7,7 @@
 
 static inline double remaster_far_width(const remaster_prim *p, int k0, int k1, double width, int perspective)
 {
-    if (p->thin && perspective) { const double w = width * p->thin / 255.0; return w < 1.0 ? 1.0 : w; }
+    if (p->thin && perspective) { const double w = width * p->thin / (double)REMASTER_THICK_ONE; return w < 1.0 ? 1.0 : w; }
     if (!p->shrink || !perspective) return width;
     const double z = ((double)p->v[k0].z + (double)p->v[k1].z) * 0.5;
     const double reach = (double)((8191ll << 14) >> p->shrink);
@@ -16,14 +16,13 @@ static inline double remaster_far_width(const remaster_prim *p, int k0, int k1, 
     return w < 1.0 ? 1.0 : w;
 }
 
-/* R174: a gun round's streak by its distance from the eye (depth, in map units of 15.6 m): a whole game pixel up to `whole`, beyond it as perspective has it, never under `least` of one.
- * In 255ths of a game pixel; 0 is a whole one. */
-static inline unsigned remaster_round_width(double depth, double whole, double least)
+/* R174: a gun round's thickness by its distance from the eye (depth, in map units of 15.6 m). Every round has the same real size, one game pixel seen from `whole`, so nearer is thicker and
+ * farther is thinner, whoever fired it. In REMASTER_THICK_ONEths of a game pixel, at most 8 pixels (a round passing within 31 m); 0: the original's one pixel at any distance (whole 0). */
+static inline unsigned remaster_round_width(double depth, double whole)
 {
-    if (!(whole > 0.0) || !(depth > whole)) return 0;
-    const double w = whole / depth > least ? whole / depth : least;
-    if (w >= 1.0) return 0;
-    const unsigned v = (unsigned)(w * 255.0 + 0.5);
+    if (!(whole > 0.0)) return 0;
+    const double w = depth > whole / 8.0 ? whole / depth : 8.0;
+    const unsigned v = (unsigned)(w * REMASTER_THICK_ONE + 0.5);
     return v ? v : 1u;
 }
 
