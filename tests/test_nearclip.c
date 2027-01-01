@@ -59,6 +59,27 @@ int main(int argc, char **argv)
         }
     }
     CHECK(!present_ortho_project(icon,0,coarse,fine));
+    /* D220: two 128 km pieces of the map, side by side, at every zoom (shift 0Eh at the closest). Each is 1,024 units to a side of its middle;
+     * the middle goes through the camera's short "1.0" (7FFEh), the corner through that times the piece's own (7FFCh); up, 8000h and 7FFEh. The original leaves a gap at
+     * the two closest zooms; placed exactly, both edges are the same number, and it is the map's own. */
+    for (int shift = 14; shift <= 21; shift++)
+        for (int middle = -3000; middle <= 1000; middle += 37) {
+            /* the map's centre a quarter, a half or three quarters of a unit on */
+            const int part = (middle & 3) * 0x2000, place = (middle & 3);
+            const int32_t left[3] = { middle*0x7FFE + 1024*0x7FFC + part, -(middle*0x8000 + 1024*0x7FFE + part), 0 };
+            const int32_t right[3] = { (middle+2048)*0x7FFE - 1024*0x7FFC + part, -((middle+2048)*0x8000 - 1024*0x7FFE + part), 0 };
+            double l[2], r[2]; int32_t cl[2], cr[2];
+            CHECK(present_ortho_exact(left,shift,l) && present_ortho_exact(right,shift,r));
+            CHECK(l[0]==r[0] && l[1]==r[1] && l[0]==(middle+1024+place/4.0)*32768.0/(1u<<shift) && l[1]==-l[0]);
+            CHECK(present_ortho_project(left,shift,cl,fine) && present_ortho_project(right,shift,cr,fine));
+            if (shift < 16 && middle+1024 > 0) CHECK(cl[0] <= cr[0]);
+        }
+    /* A turned part's corner, between two units, keeps its place; so does one the original wrapped. */
+    const int32_t turned[3] = { 100*32768 + 4096, -(100*32768 + 4096), 0 }, wrapped[3] = { 20000*32766, 0, 0 };
+    double exact[2];
+    CHECK(present_ortho_exact(turned,17,exact) && exact[0]==25.03125 && exact[1]==-25.03125);
+    CHECK(present_ortho_exact(wrapped,14,exact) && present_ortho_project(wrapped,14,coarse,fine) && exact[0]==fine[0]);
+    CHECK(!present_ortho_exact(icon,0,exact));
     CHECK(!present_ortho_project(icon,32,coarse,fine));
     if (argc > 1) {
         FILE *cases = fopen(argv[1],"r");

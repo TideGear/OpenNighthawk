@@ -110,6 +110,23 @@ static int snapshot_fraction(const hires_snapshot *s, const hires_vertex *v, dou
     *x = fine[0] + 0.5; *y = fine[1] + 0.5; return 1;
 }
 
+/* D220: the map's corners where its files put them, so that its pieces meet (nearclip.c). F117_MAP_JOIN=0 keeps the original's, for comparing builds. */
+static int map_join_on(void)
+{
+    static int on = -1; if (on < 0) { const char *e = getenv("F117_MAP_JOIN"); on = !(e && atoi(e) == 0); }
+    return on;
+}
+
+static int snapshot_place(const hires_snapshot *s, const hires_vertex *v, double *x, double *y)
+{
+    if (!snapshot_fraction(s, v, x, y)) return 0;
+    if (!s->ortho || !map_join_on()) return 1;
+    const int32_t camera[3] = { v->x, v->y, v->z };
+    double fine[2];
+    if (!present_ortho_exact(camera, s->ortho, fine)) return 0;
+    *x = fine[0] + 0.5; *y = fine[1] + 0.5; return 1;
+}
+
 /* Only an exact, unclipped snapshot may replace a captured outline. A slot can
  * be reused, so validate the projected endpoints and origin against this L. */
 int hires_outline_points(const int32_t *g, int ng, const int32_t *l, int nl, double xy[4])
@@ -122,7 +139,7 @@ int hires_outline_points(const int32_t *g, int ng, const int32_t *l, int nl, dou
         if ((int64_t)g[at+3] + g[3] != l[1+2*end] || (int64_t)g[at+4] + g[4] != l[2+2*end]) return 0;
         const int zhi = s16(g[at+2] >> 16);
         const hires_vertex v = {1,g[at],g[at+1],g[at+2],g[at+3],g[at+4],zhi >= 0x100 ? 0 : zhi >= 1 ? 1 : 2};
-        if (!snapshot_fraction(&snap, &v, &xy[2*end], &xy[2*end+1])) return 0;
+        if (!snapshot_place(&snap, &v, &xy[2*end], &xy[2*end+1])) return 0;
         xy[2*end] += g[3] + (snap.ortho ? 0 : 0.5);
         xy[2*end+1] += g[4] + (snap.ortho ? 0 : 0.5);
     }
@@ -578,6 +595,13 @@ static void refill(hires *h, drawlist *d, drawlist_page *page)
     h->stats[tolerated ? HS_NEAR_TOLERATED : HS_GROW0 + g]++;
     const int n = h->n;
     if (n > 64) return;
+    if (n > 1 && !h->poly.nclip && h->poly.edges[0].snap.valid && h->poly.edges[0].snap.ortho && map_join_on())      /* the shape is the original's: now its corners from the files (D220) */
+        for (int k = 0; k < ne; k++) {
+            const hires_snapshot *s = &h->poly.edges[k].snap;
+            double e[4];
+            if (!snapshot_place(s, &s->a, &e[0], &e[1]) || !snapshot_place(s, &s->b, &e[2], &e[3])) continue;
+            for (int c = 0; c < 4; c++) base[k][c] = e[c] + s->origin[c & 1];
+        }
     for (int k = 0; k < ne; k++)
         for (int c = 0; c < 4; c++) fine[k][c] = base[k][c] * n;
     extents_init(&x, (const double (*)[4])fine, ne);

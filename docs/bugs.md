@@ -191,7 +191,7 @@ in the entry. Smaller findings that never got a number are in the plan's [Left a
 | [D217](#d217-other-aircraft-gain-speed-by-a-cut-number) | Confirmed | VGAME | Other aircraft gain 30 units of speed a second here instead of 40 | `--fix D217` |
 | [D218](#d218-missiles-and-bombs-lose-what-is-cut-from-each-step) | Confirmed | VGAME | A missile or bomb loses part of every step to rounding: at 15 pictures a second a missile of 900 knots is a fifth slower than on a 486DX-33 and one of 500 knots more than a third, and they fly beside their heading | `--fix D218` |
 | [D219](#d219-rivers-in-two-kilometre-pieces-are-never-on-the-map) | Confirmed | VGAME | On the moving map the rivers of Cuba, Korea and Vietnam are missing wherever they are built from 2 km pieces, at every zoom | open |
-| [D220](#d220-dark-strips-between-the-pieces-of-the-map) | Confirmed | VGAME | At the two closest zooms the moving map has thin dark strips where its largest pieces meet, also across open sea | open |
+| [D220](#d220-dark-strips-between-the-pieces-of-the-map) | Confirmed | VGAME | At the two closest zooms the moving map has thin dark strips where its largest pieces meet, also across open sea (Original only) | left alone |
 | [SA-14](#sa-14-infantry-missiles-never-fire) | Confirmed (staged) | VGAME | Enemy troops never fire their SA-14 missiles at you: nothing calls the finished routine | `--fix SA14` |
 | [Q7](#q7-zoomed-view-distance-uses-the-view-limit) | Confirmed (staged) | VGAME | Zoomed views use the frustum limit instead of object distance for detail and far clipping | `--fix Q7` |
 | [Q11](#q11-retired-far-model-positions-wrap-into-the-nearby-scene) | Retired (1 Nov 2026) | VGAME | Model range checks keep the low word of 32-bit offsets. Our fix used a wrong constant and hid every other aircraft and missile. Only the parachute shows the fault, and D162 will repair that | left alone |
@@ -1959,8 +1959,14 @@ still unchecked. The second compares every one with the [Mac code](gameplay-audi
 
 - **What happens.** At the two closest zooms thin dark strips cross the map, also over open sea: one pixel wide at zoom 8, three at zoom 9. They look like roads; the files have none there.
 - **Evidence.** Drawn by the original code itself (run byte by byte), 31 December 2026, in Cuba at (256, 256) and (384, 384) km, both ways. At (323, 256) km the one that runs west to east showed in every theatre but the Persian Gulf.
-- **Why.** The strips lie where the largest pieces, 128 km wide, meet, and have the colour of the bare ground behind them. In the files the pieces touch exactly; drawn, each comes out about 0.07 percent too small, which is less than a pixel on
-  the other zooms. Which step of the drawing loses it has not been looked into.
+- **Why.** The strips lie where the largest pieces, 128 km wide, meet, and have the colour of the bare ground behind them. In the files the pieces touch exactly; drawn, each comes out a little too small. The map's flat projection (`120A:08D6`) halves every
+  corner down to a whole number as often as the zoom asks. At the two closest zooms the scale is so large that it must double instead, and there (`08B8`) it takes the whole number first and doubles it afterwards, once
+  at zoom 8 and twice at zoom 9. So a right-hand corner that belongs at pixel 2048 comes out at 2044, a left-hand one at -2048: four pixels short, of which the fill covers one. Less than a pixel is lost on the
+  other zooms. A second, much smaller loss is the game's "1.0", which is 7FFFh: about two parts in 32,768 for each product.
+- **Remastered (31 December 2026, owner 16:50: "Agreed. Fix it.").** Takes back the whole number of map units every corner stands for and places it by the zoom alone (`present_ortho_exact`, `nearclip.c`), so the pieces meet at
+  every zoom. Checked on ten map pictures at three crossings of such borders, zooms 3 and 5 to 9: no strip left, and all 6,000 or so corners on the files' own places. Original keeps the strips. `F117_MAP_JOIN=0` brings them back for comparing builds.
+- **Searched for the same mistake.** Nothing else draws through `08B8`: only the map (`11FE`) asks for the flat projection, and only its largest pieces at zooms 8 and 9 reach that branch. The views out of the window use the other
+  projection, which divides and keeps the fraction until then.
 
 ### SA-14. Infantry missiles never fire
 

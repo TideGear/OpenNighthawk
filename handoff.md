@@ -7,9 +7,9 @@
 **Released 31 Dec: `v2026.12.31`** (`a0de33a5`; gate `final1231`, GitHub's checks, PC parity, five installs and 4K 60 on that build passed): R144 to R173, D199 to D218 (D207 withdrawn), all on by default but the Macintosh's in-flight graphics
 ([bugs](docs/bugs.md), [motion ledger](docs/motion-ledger.md)). That OK is used up: the next release needs a new one, and so does anything on the screen.
 **Now: the Linux and macOS port (R163), ordered 31 Dec 11:31**: [state and next steps](docs/porting.md#progress).
-1. The port is in `master` (31 Dec): gate `port2` passed. Vulkan at 4K: 60 pictures a second in four flights. Trust GitHub's Linux run for Vulkan mistakes (NVIDIA hides what crashes Mesa).
-2. In `master` since 31 Dec: **R174** gun rounds with one real size, on (owner: yes), **R175** Enhanced retired, gate `looks2`; **R177** setup, OneDrive Desktops (issue #10; the reply needs an OK).
-   **R176, next:** Remastered's moving map with all detail (owner, 16:35; pictures with and without roads first) and without D219, D220.
+1. The port is in `master` (31 Dec): gate `port2` passed. Vulkan at 4K: 60 pictures a second in four flights. Trust GitHub's Linux run for Vulkan mistakes (NVIDIA hides them).
+2. In `master` since 31 Dec: **R174** gun rounds with one real size, on, **R175** Enhanced retired, gate `looks2`; **R177** setup, OneDrive Desktops (issue #10; the reply needs an OK).
+   **R176, next:** Remastered's moving map with all detail (pictures sent 17:01, owner to choose), rivers too (D219). R178: its cracks (D220) closed.
 3. **Then the release** ([how](docs/building.md#making-a-release), draft notes `tmp/port/release-notes-draft.md`); add both systems to README (install, documentation list).
 4. Ubuntu: WSL `esp32build` (owner's OK, 31 Dec; it holds their ESP32 work): only in `~/f117-port`, install nothing. No Vulkan there.
 Linux and macOS are released **together, as experimental**, saying what was and was not tested (owner, 31 Dec). Each release needs its own OK.
@@ -32,12 +32,12 @@ To turn fixes on partway through a replay: `F117_FIX_FROM=CLOCK:ID,ID`.
 **[Manual search](docs/settings.md#the-manual) R137:** keep `private/manual-text/review/` and follow its README; older OCR scripts lose corrections.
 
 - Keep C: above 10 GB free. One setup build. Gate 3 CPU/4 GPU, `D:/F117A-Scratch-Files/gates/NAME/mem.txt`. Check `out.txt` for dead guards. Retry only proven exhaustion.
-Next free: D219, R178, M49. `F117_POKE=CLOCK:@OFFSET:HEX` writes into the flight's data. Scratch tools and the eight test flights: [list](docs/repeated-processes.md#scratch-tools-and-robots).
+Next free: D221, R179, M49. `F117_POKE=CLOCK:@OFFSET:HEX` writes into the flight's data. Scratch tools and the eight test flights: [list](docs/repeated-processes.md#scratch-tools-and-robots).
 A log without a fix list means none. Before/after in replays: `--fix none` replays with the log's own fixes, `--replay-fixes cli` with all. Left alone: questions 7, 12, D171, D179, weapon ratings, Mainstay range.
 Each fix group: regenerate, build, staged checks, gate, docs, push, CI, ONTests. Traps: one hook per address; a fix inside a matched routine needs `fix_inside` (`tests/test_fix_guards.py`);
 a staged test starts at the routine's entry; Remastered repeats some game rules itself (`rerun.c`, `hud_state.c`), so check a drawing fix there too; a flight that changes is never "just drift"
 until `tmp/rep/step.py` (one frame at a time, fix on, from the unchanged flight) shows what the fix changed. Recordings in `tools/routes` carry no fixes: pass the list, and rebuild the replay library first (`tmp/rep/mon.cmd`, full path): an old one ignored SA-14 once.
-New IDs go in `tests/test_fix_defaults.py`; `docs/bugs.md` must match `fixes.c` (`tests/test_bug_list.py`). 
+New IDs go in `tests/test_fix_defaults.py`; `docs/bugs.md` must match `fixes.c` (`tests/test_bug_list.py`).
 
 HW changes need `pixcmp.py`.
 

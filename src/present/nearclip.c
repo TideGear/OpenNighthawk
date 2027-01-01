@@ -1,5 +1,11 @@
 #include "nearclip.h"
+#include <math.h>
 #include <string.h>
+
+/* The map camera's "1.0" in 1.15 fixed point, across and up (measured on the map's corners, and what its products give): across 7FFFh times 7FFFh, doubled, its high word; up -7FFFh
+ * times 7FFFh, where the cut goes the other way. */
+static const double ORTHO_ONE[2] = { 32766.0, 32768.0 };
+#define ORTHO_SLACK 0.08              /* of a unit: what a model's corner, up to 1,024 units out, loses to a second such product (1/16), with room */
 
 int present_ortho_project(const int32_t camera[3], int shift,
                           int32_t coarse[2], double fine[2])
@@ -19,6 +25,24 @@ int present_ortho_project(const int32_t camera[3], int shift,
         if (bits && ((uint16_t)hi & (1u << (bits - 1)))) q++;
         coarse[k] = q;
         fine[k] = camera[k] / (double)(1u << shift);
+    }
+    return 1;
+}
+
+/* D220, in Remastered only. Each corner of the moving map is a whole number of the map's units from the next: 13F1 draws every object without a turn, and its model's corners are
+ * whole. The map's centre is a whole number of 1/64 km, a quarter of the largest pieces' unit. Two things blur that in the original. Its "1.0" is 7FFFh, so a corner comes out about
+ * two units in 32,768 short. And at the two closest zooms (shift 0Eh and
+ * 0Fh, 120A:08B8) it cuts the corner to a whole number first and only then enlarges it, by 4 or by 2, so it falls up to four pixels short, and the ground shows between the 128 km
+ * pieces. Here the quarter is taken back and placed by the zoom alone, and neighbours meet. What is further from one than the short "1.0" explains is a turned part
+ * (a ship's dish): it keeps its place, as does a corner that left the original's 16 bits. */
+int present_ortho_exact(const int32_t camera[3], int shift, double fine[2])
+{
+    int32_t coarse[2];
+    if (!present_ortho_project(camera, shift, coarse, fine)) return 0;
+    for (int k = 0; k < 2; k++) {
+        const double pixel = (double)(1u << shift), units = camera[k] / ORTHO_ONE[k], whole = floor(units * 4.0 + 0.5) / 4.0;
+        if (shift < 16 && fabs(camera[k] / pixel) >= 32768.0) continue;
+        fine[k] = fabs(units - whole) <= ORTHO_SLACK ? whole * 32768.0 / pixel : camera[k] / pixel;
     }
     return 1;
 }

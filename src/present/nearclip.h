@@ -16,4 +16,7 @@ int present_near_crossing(const int32_t front[3], const int32_t behind[3],
  * integer high-word projection; their edges can still draw on a finer grid. */
 int present_ortho_project(const int32_t camera[3], int shift,
                           int32_t coarse[2], double fine[2]);
+/* The same corner where the map's files put it (D220): the whole map unit the original lost to its 7FFFh "1.0" and, at shifts below 16, to
+ * enlarging after the cut. For drawing only; the check against the original's shape takes present_ortho_project. */
+int present_ortho_exact(const int32_t camera[3], int shift, double fine[2]);
 #endif
