@@ -197,6 +197,8 @@ in the entry. Smaller findings that never got a number are in the plan's [Left a
 | [D223](#d223-a-river-in-cuba-breaks-off) | Confirmed | CU.3DT | In nine places a river in Cuba breaks off for two kilometres, in the distance from the cockpit and on the map | `--fix D223` |
 | [D224](#d224-what-reaches-in-from-the-next-square-vanishes-from-the-map) | Confirmed | VGAME | On the moving map shallow water, lakes and coasts that reach over the border of their own square vanish as soon as the picture lies wholly beside that square | `--fix D224` |
 | [D225](#d225-five-mountains-in-cuba-shrink-as-you-come-near) | Confirmed | CU.3DG | Five mountains in Cuba are twice as large from beyond 4 km as from nearer | open: ask the owner |
+| [D226](#d226-shallow-water-turns-grey-from-some-directions) | Confirmed | VGAME | Out of the window, shallow water that reaches into the next square is grey from some directions and blue from others | open: ask the owner |
+| [D227](#d227-rivers-in-vietnam-and-korea-are-drawn-twice) | Confirmed | VN, KO scenery | Rivers in Vietnam and Korea show a straight line beside the bends: the coarse stand-in for afar stays visible near the real river | open: ask the owner |
 | [SA-14](#sa-14-infantry-missiles-never-fire) | Confirmed (staged) | VGAME | Enemy troops never fire their SA-14 missiles at you: nothing calls the finished routine | `--fix SA14` |
 | [Q7](#q7-zoomed-view-distance-uses-the-view-limit) | Confirmed (staged) | VGAME | Zoomed views use the frustum limit instead of object distance for detail and far clipping | `--fix Q7` |
 | [Q11](#q11-retired-far-model-positions-wrap-into-the-nearby-scene) | Retired (1 Nov 2026) | VGAME | Model range checks keep the low word of 32-bit offsets. Our fix used a wrong constant and hid every other aircraft and missile. Only the parachute shows the fault, and D162 will repair that | left alone |
@@ -1760,6 +1762,7 @@ still unchecked. The second compares every one with the [Mac code](gameplay-audi
   The table itself is right for the sister number 26h, used at North Cape and in the Persian Gulf: the map paints it like the land it stands for (`FF06`). So 22h is a slip, not a rule.
 - **Fixed on 30 December 2026** with `--fix D201`, on by default (owner): one word, `[7DD4]` = `FF04`, set as the flight program starts (`0030`).
   Checked in the player's own recording: at the same moment of the flight home (18:47:16) the island under the jet is sea blue without the fix and green with it; nothing else in the picture changes.
+- **One corner differs.** At the western tip a triangle 4 km wide is land on the map and shallow water from the cockpit: the files paint land over shallows there, and out of the window that leaves the shallow colour. The original does the same.
 - **At wider zooms the island was not drawn at all,** with or without this fix: see [D221](#d221-the-wide-zooms-of-the-map-lack-islands-and-shallow-water).
 
 ### D202. A MiG-29 hunting you rolls over and over
@@ -2015,6 +2018,22 @@ still unchecked. The second compares every one with the [Mac code](gameplay-audi
 - **Evidence.** The theatres' model files, 31 December 2026. Remastered draws the close form at any distance (Model detail: Full), so there they are always small. No other theatre's mountain does this: Vietnam's model 4 is 8 km wide in both forms. Cuba's close form is as large as that of its neighbour, model 3.
 - **Also:** Desert Storm's model 4, five dark patches, is a full square of 8 km from beyond 16 km and a smaller, uneven patch from nearer. That looks like a simplification on purpose.
 - **Open.** Which size is meant is a guess (probably the large one), and a change would move ground that can be flown into: the owner decides.
+
+### D226. Shallow water turns grey from some directions
+
+- **What happens.** The shallows at (128, 304) km in Cuba are a large grey patch when seen looking north or east, and blue like all other shallows when seen looking west. Both modes.
+- **Evidence.** The original program, 31 December 2026, from four sides (eyes (110, 290), (85, 302), (118, 335) and (165, 302) km); noticed by the owner on a picture ("Why is the shallow water gray?").
+- **Why.** Water recolours what is already painted: the ground's stripes 70h-7Fh become deep water by OR 80h (colour 31h, `FD80`) and shallow water by AND 6Fh (39h, `FE6F`), which gives 60h-6Fh whether or not there was sea below. That holds only if the
+  sea is painted first. These shallows belong to the square east of their sea. When that square is painted first, the sea comes second and turns 60h-6Fh into E0h-EFh, which are the greys of towns and concrete.
+- **Where.** Shallow pieces that reach over the border of their own square: 42 in Cuba, 34 in Korea, 7 in Desert Storm, 6 in Vietnam, 4 in the Middle East, none elsewhere. Only those that reach into a square with sea can turn grey; not counted one by one.
+- **Open.** A drawing fault, so by the standing rule a correction would be for Remastered only. It changes the look: the owner decides.
+
+### D227. Rivers in Vietnam and Korea are drawn twice
+
+- **What happens.** Beside a bend of the river a second, straight one runs through the land. Out of the window the original shows both; on its map only the straight one; with [D219](#d219-what-has-no-close-form-is-never-on-the-map) the map shows both too.
+- **Why.** The straight one is made of 8 km pieces (level 3, models 41 to 43), the one with bends of 2 km pieces (level 2, models 65 and 84 to 86). The broad water drawn close by (level 1) follows the bends, so that is the real river and the straight one its stand-in for afar. The game never takes the stand-in away.
+- **Evidence.** The theatres' files and pictures by the original program, 31 December 2026, in Vietnam at (108, 59) km and Korea at (44, 67) km.
+- **Open.** Where both are drawn the straight one could be left out. It changes the look: the owner decides.
 
 ### Pieces with no close form, from the cockpit
 

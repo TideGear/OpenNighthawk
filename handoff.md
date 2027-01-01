@@ -8,7 +8,7 @@
 **`master` is gated and pushed (31 Dec 20:00, gate `maps1231`)**: gun rounds with one real size (R174), Enhanced retired (R175), no strips on Remastered's map (D220, R178), the map fixes D219, D221 to D224 (R176), distant rivers and towns in Remastered (R179). The branch `map-fixes` is no longer needed.
 
 **Resume in this order:**
-1. **R176 pictures: sent 31 Dec 19:20** (ten sheets, `Desktop/ONShots/20261231-191924-map-*`; and phone-sized `20261231-210500-phone-*`, 21:10, with outlines computed from the game files: `phone.py`, `sheets.py`; scripts `tmp/r144/cu`). Waiting for the owner on: the look of the map, D225 (five mountains in Cuba half as large from near), and the reply for issue #10
+1. **R176 pictures: sent 31 Dec 19:20** (ten sheets, `Desktop/ONShots/20261231-191924-map-*`; and phone-sized `20261231-210500-phone-*`, 21:10, with outlines computed from the game files: `phone.py`, `sheets.py`; scripts `tmp/r144/cu`). Owner 21:56 went through them: mostly ok. Waiting for the owner on: D226 (grey shallows, a drawing-order fault), D227 (straight stand-in beside the real river in Vietnam and Korea), D225 (five mountains in Cuba half as large from near), and the reply for issue #10
    (`tmp/port/reply-issue10.txt`; only "Looking into it!" is there; post on their OK).
 2. Map in Remastered at 4K and wide: same pieces, and still 60 a second (needs the screen: ask).
 3. Gun rounds in the gate: done (`private/step6/guns.sh`, flight of 10 Nov, 51 pictures; it notices rounds switched off).
@@ -29,7 +29,7 @@ Keep [owner issues](docs/owner-issues.md) until the owner approves closure. **Ph
 **[Manual search](docs/settings.md#the-manual) R137:** keep `private/manual-text/review/` and follow its README; older OCR scripts lose corrections.
 
 Keep C: above 10 GB free. One setup build at a time.
-Next free: D226, R180, M49. `F117_POKE` (any theatre, any place) and `F117_FIX_FROM`: [how](docs/repeated-processes.md#presentation-checks). Scratch tools and the eight test flights: [list](docs/repeated-processes.md#scratch-tools-and-robots).
+Next free: D228, R180, M49. `F117_POKE` (any theatre, any place) and `F117_FIX_FROM`: [how](docs/repeated-processes.md#presentation-checks). Scratch tools and the eight test flights: [list](docs/repeated-processes.md#scratch-tools-and-robots).
 A log without a fix list means none. Before/after in replays: `--fix none` replays with the log's own fixes, `--replay-fixes cli` with all. Left alone: questions 7, 12, D171, D179, weapon ratings, Mainstay range.
 Each fix group: regenerate, build, staged checks, gate, docs, push, CI, ONTests. Traps: one hook per address; a fix inside a matched routine needs `fix_inside` (`tests/test_fix_guards.py`);
 a staged test starts at the routine's entry; Remastered repeats some game rules itself (`rerun.c`, `hud_state.c`), so check a drawing fix there too; a flight that changes is never "just drift"
