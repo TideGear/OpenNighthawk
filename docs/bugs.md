@@ -1753,6 +1753,8 @@ still unchecked. The second compares every one with the [Mac code](gameplay-audi
   The table itself is right for the sister number 26h, used at North Cape and in the Persian Gulf: the map paints it like the land it stands for (`FF06`). So 22h is a slip, not a rule.
 - **Fixed on 30 December 2026** with `--fix D201`, on by default (owner): one word, `[7DD4]` = `FF04`, set as the flight program starts (`0030`).
   Checked in the player's own recording: at the same moment of the flight home (18:47:16) the island under the jet is sea blue without the fix and green with it; nothing else in the picture changes.
+- **At wider zooms the island is not drawn at all,** with or without the fix: only the base's red mark stands in open sea. Seen on 31 December 2026 with the jet held beside Key West:
+  two steps in, the map shows the island and its shallow ring; one step in or zoomed out, neither. The owner asked whether the two halves of my first picture showed the same place: they did, but at two zooms.
 
 ### D202. A MiG-29 hunting you rolls over and over
 
