@@ -96,7 +96,7 @@ void main(uint3 gid : SV_GroupID, uint3 id : SV_DispatchThreadID)
                 idx = 0xFFFFu;
                 if (d <= 0.0) d = 1e-15;
             } else if (idx != 0xFFFFu) {
-                const uint ni = (kind == 1 ? (idx & value) : (idx | value)) & 255u;
+                const uint ni = kind == 1 ? (idx & value & 255u) : band_palette_or(idx, value & 255u);
                 if (band_palette_moves(idx, ni)) {
                     const uint down = (idx & 15u) != 0u ? 1u : 0u, up = (idx & 15u) != 15u ? 1u : 0u;
                     if (ni != idx) col = band_palette_move(col, idx, pal[idx - down], pal[idx], pal[idx + up], pal[ni - down], pal[ni], pal[ni + up]);

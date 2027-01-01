@@ -1,5 +1,6 @@
 /* test_remaster_raster.c - the Remastered triangle fill: depth order does not depend on draw order, the near plane clips,
  * a wider frame adds columns without moving what was drawn, and positions are sub-pixel. */
+#include "band_palette.h"
 #include "remaster_raster.h"
 #include "exact.h"
 #include "decal_faces.h"
@@ -211,6 +212,8 @@ int main(void)
         CHECK(t.index[24 * 64 + 32] == (0x7C & 0x6F) && t.color[24 * 64 + 32] == pal[0x7C & 0x6F]);   /* water: 6Ch */
         CHECK(t.color[24 * 64 + 32 + 10] == pal[0x7C] && t.index[24 * 64 + 32 + 10] == 0x7C);        /* outside the square */
         CHECK(t.inv_z[24 * 64 + 32] == z0);                      /* depth is left alone */
+        CHECK(remaster_polygon_logic(&t, r2, 4, REMASTER_OR, 0x80) > 0 && t.index[24 * 64 + 32] == (0x7C & 0x6F) && t.color[24 * 64 + 32] == pal[0x7C & 0x6F]);   /* D226: the sea over it leaves shallow water alone */
+        CHECK(band_palette_or(0x7C, 0x80) == 0xFC && band_palette_or(0xFC, 0x80) == 0xFC && band_palette_or(0xEC, 0x80) == 0xEC && band_palette_or(0x6C, 0x80) == 0x6C && band_palette_or(0x6C, 0x10) == 0x7C);
         CHECK(remaster_polygon_logic(&t, r2, 4, REMASTER_OR, 0x01) > 0 && t.index[24 * 64 + 32] == ((0x7C & 0x6F) | 0x01));
         {   const uint32_t o = t.color[24 * 64 + 34], p = pal[0x10], oc = t.color[24 * 64 + 32];  /* opacity 0 (the value's bits 8..15): the original's half */
             CHECK(remaster_polygon_logic(&t, r2, 4, REMASTER_STIPPLE, 0x10) > 0 && t.index[24 * 64 + 32] == REMASTER_NO_INDEX);

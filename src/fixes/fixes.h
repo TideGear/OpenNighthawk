@@ -42,6 +42,7 @@ void fixes_pending_drawing(void *saved);         /* the saved state is a copy's 
 /* D34's records past the game's table of destroyed objects, oldest first: level, object, cell x, cell y, type. */
 const uint8_t (*fixes_scene_records(int *n))[5];
 /* D192: which object of a map tile (n records of 7 bytes at DS:list) the entry stands on, or -1. */
+int fixes_river_standin(const machine_t *m, uint16_t bank, unsigned model, long x, long y);      /* D227: a level-3 piece (128 units to a km) that only stands in for a river of level 2 */
 int fixes_stands_on(const machine_t *m, uint16_t ds, uint16_t list, int n, int entry);
 /* machine_hooks.file_data: the data corrections of the fixes that are on. */
 void fixes_file_data(void *user, machine_t *m, const char *name, long size, long pos,

@@ -9,7 +9,7 @@ recompiled code is the original's machine code translated instruction for
 instruction, so it does what the original did, defects included. That is
 what 1:1 parity means. Fixes are switchable patches layered on top (see
 [How a fix attaches](#how-a-fix-attaches)). The app's normal play enables all
-142 fixes (144 registered including the `QUIZ` and `TERRAIN` options, Q11, D6, D8 and D189 retired), including the D1REAL timing and D1PROX
+143 fixes (145 registered including the `QUIZ` and `TERRAIN` options, Q11, D6, D8 and D189 retired), including the D1REAL timing and D1PROX
 balance choices (owner's decision, 17 October 2026). In the app,
 `--fixes original` turns them all off and `--fixes recommended` restores the
 set; `--fix none` clears it and a following `--fix ID` selects a subset;
@@ -197,8 +197,8 @@ in the entry. Smaller findings that never got a number are in the plan's [Left a
 | [D223](#d223-a-river-in-cuba-breaks-off) | Confirmed | CU.3DT | In nine places a river in Cuba breaks off for two kilometres, in the distance from the cockpit and on the map | `--fix D223` |
 | [D224](#d224-what-reaches-in-from-the-next-square-vanishes-from-the-map) | Confirmed | VGAME | On the moving map shallow water, lakes and coasts that reach over the border of their own square vanish as soon as the picture lies wholly beside that square | `--fix D224` |
 | [D225](#d225-five-mountains-in-cuba-shrink-as-you-come-near) | Confirmed | CU.3DG | Five mountains in Cuba are twice as large from beyond 4 km as from nearer | open: ask the owner |
-| [D226](#d226-shallow-water-turns-grey-from-some-directions) | Confirmed | VGAME | Out of the window, shallow water that reaches into the next square is grey from some directions and blue from others | open: ask the owner |
-| [D227](#d227-rivers-in-vietnam-and-korea-are-drawn-twice) | Confirmed | VN, KO scenery | Rivers in Vietnam and Korea show a straight line beside the bends: the coarse stand-in for afar stays visible near the real river | open: ask the owner |
+| [D226](#d226-shallow-water-turns-grey-from-some-directions) | Confirmed | VGAME | Out of the window, six patches of shallow water in Cuba are grey from some directions and blue from others | left alone in Original, corrected in Remastered |
+| [D227](#d227-rivers-are-drawn-twice) | Confirmed | scenery of seven theatres | Beside the bends of a river runs a second, straight one: the coarse stand-in for afar stays visible near the real river | `--fix D227` |
 | [SA-14](#sa-14-infantry-missiles-never-fire) | Confirmed (staged) | VGAME | Enemy troops never fire their SA-14 missiles at you: nothing calls the finished routine | `--fix SA14` |
 | [Q7](#q7-zoomed-view-distance-uses-the-view-limit) | Confirmed (staged) | VGAME | Zoomed views use the frustum limit instead of object distance for detail and far clipping | `--fix Q7` |
 | [Q11](#q11-retired-far-model-positions-wrap-into-the-nearby-scene) | Retired (1 Nov 2026) | VGAME | Model range checks keep the low word of 32-bit offsets. Our fix used a wrong constant and hid every other aircraft and missile. Only the parachute shows the fault, and D162 will repair that | left alone |
@@ -2021,19 +2021,24 @@ still unchecked. The second compares every one with the [Mac code](gameplay-audi
 
 ### D226. Shallow water turns grey from some directions
 
-- **What happens.** The shallows at (128, 304) km in Cuba are a large grey patch when seen looking north or east, and blue like all other shallows when seen looking west. Both modes.
+- **What happens.** The shallows at (128, 304) km in Cuba are a large grey patch when seen looking north or east, and blue like all other shallows when seen looking west.
 - **Evidence.** The original program, 31 December 2026, from four sides (eyes (110, 290), (85, 302), (118, 335) and (165, 302) km); noticed by the owner on a picture ("Why is the shallow water gray?").
 - **Why.** Water recolours what is already painted: the ground's stripes 70h-7Fh become deep water by OR 80h (colour 31h, `FD80`) and shallow water by AND 6Fh (39h, `FE6F`), which gives 60h-6Fh whether or not there was sea below. That holds only if the
-  sea is painted first. These shallows belong to the square east of their sea. When that square is painted first, the sea comes second and turns 60h-6Fh into E0h-EFh, which are the greys of towns and concrete.
-- **Where.** Shallow pieces that reach over the border of their own square: 42 in Cuba, 34 in Korea, 7 in Desert Storm, 6 in Vietnam, 4 in the Middle East, none elsewhere. Only those that reach into a square with sea can turn grey; not counted one by one.
-- **Open.** A drawing fault, so by the standing rule a correction would be for Remastered only. It changes the look: the owner decides.
+  sea is painted first. These shallows belong to the square beside that sea. When their square is painted first, the sea comes second and turns 60h-6Fh into E0h-EFh, which are the greys of towns and concrete.
+- **Searched for more of the same.** Every coloured-in piece of water and land of all nine theatres against every sea of another square: only Cuba has such places, six pieces of shallow water (models 7, 8 and 9) over seas of four squares. Everywhere else shallow water lies on a
+  finer level, which is painted after the sea.
+- **Remastered (owner, 31 December 2026: "Yes").** The sea leaves shallow water as it is (`band_palette_or`), on the processor and on both graphics-card paths. Original keeps the grey.
 
-### D227. Rivers in Vietnam and Korea are drawn twice
+### D227. Rivers are drawn twice
 
-- **What happens.** Beside a bend of the river a second, straight one runs through the land. Out of the window the original shows both; on its map only the straight one; with [D219](#d219-what-has-no-close-form-is-never-on-the-map) the map shows both too.
-- **Why.** The straight one is made of 8 km pieces (level 3, models 41 to 43), the one with bends of 2 km pieces (level 2, models 65 and 84 to 86). The broad water drawn close by (level 1) follows the bends, so that is the real river and the straight one its stand-in for afar. The game never takes the stand-in away.
-- **Evidence.** The theatres' files and pictures by the original program, 31 December 2026, in Vietnam at (108, 59) km and Korea at (44, 67) km.
-- **Open.** Where both are drawn the straight one could be left out. It changes the look: the owner decides.
+- **What happens.** Beside a bend of the river a second, straight one runs through the land. Out of the window the original shows both; on its map too in Central Europe, the Persian Gulf, the Middle East and Desert Storm, and only the straight one in Vietnam, Korea and Cuba, until
+  [D219](#d219-what-has-no-close-form-is-never-on-the-map) brought the other.
+- **Why.** The straight one is made of 8 km pieces (level 3), the one with bends of 2 km pieces (level 2). Where the theatre has broad water close by (level 1) it follows the bends, so that is the real river and the straight one its stand-in for afar. The game never takes the stand-in away.
+- **Searched for more of the same.** Every line of all nine theatres, followed from end to end. Straight pieces with the finer river between the same two ends: Central Europe 320, Vietnam 258, the Middle East 206, Desert Storm 169, the Persian Gulf 66, Korea 44, Cuba 2. Eight in Cuba and seven in Korea
+  have no finer river, or only half of one: they stay. Libya and North Cape have no river lines. Roads have no such copies: none of the 1,906 coarse ones has a finer road between its ends.
+- **Fixed on 31 December 2026** with `--fix D227`, on by default (owner: "Yes", and "make sure we aren't drawing the simplified rivers when we can be showing the more complex ones").
+  On the map (`128C`) the stand-ins are left out at zooms 6 to 9; at zooms 4 and 5, where the original has only them, the river with its bends takes their place through [D221](#d221-the-wide-zooms-of-the-map-lack-islands-and-shallow-water)'s extra level (`127F`). Zooms 2 and 3 show no rivers, as before.
+  In Remastered they are left out of the window view as far as the finer river is drawn: about 235 km at the Far and Maximum draw distances, 50 km at Near (`river_hidden`, `rerun.c`). Beyond that, and at the draw distance "original", they stay. The Original look keeps both out of the window.
 
 ### Pieces with no close form, from the cockpit
 
@@ -2204,6 +2209,7 @@ Staged checks: `tests/check_wave3.c`, group second_read, off and on in both engi
 | D222 | VGAME `1283` | A height below 128 counts as ground | `check_wave3` map; every piece of all nine theatres looked for in 18,891 pictures by the original program |
 | D223 | CU.3DT, bytes 1538, 1549, 1554 | Two pieces of river of another kind, one moved | Drawn from the data: the far line follows the near water in all nine places; every piece of all nine theatres looked for in 18,891 pictures by the original program |
 | D224 | VGAME `1273`, `1289`, `130E` | One square further on each side, of those only what reaches into the picture | `check_wave3` map_border; every piece of all nine theatres looked for in 18,891 pictures by the original program |
+| D227 | VGAME `128C`, and `127F` with D221 | Straight pieces of level 3 that the finer river joins are left out where that river is drawn; at zooms 4 and 5 the finer one is drawn instead | `check_wave3` river_map; the map at zooms 4 to 7 in all seven theatres, and the view in Remastered |
 | D202 | VGAME `5DC6` | The change of bank towards level or right | `check_wave3`: 23 heading errors, 18 banks, three limits, every edge value, against the original limiter written out in C. The player's MiG-29 from the same moment |
 | D203 | VGAME `5D47`, `5D9E`, `5DC3` | The heading error, the bank wanted, the change to a bank on the left | the same states; 13 recorded flights and the player's, every aircraft at every step; 40 missions by self-steering pilots |
 | D204 | VGAME `D888` | Eight steps a second for the view, none for the map and the right display | `check_wave3`: every rate from 3 to 60, three callers; the dish angle over the player's flight |

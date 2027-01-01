@@ -46,6 +46,12 @@ BP_FN bool band_palette_moves(BP_UINT from, BP_UINT to)
 {
     return (from & to & 0x60u) == 0x60u && ((from ^ to) & 0x0Fu) == 0u;
 }
+/* A pixel's number after a logic fill that sets bits. The sea (80h) leaves shallow water as it is (D226): the game would make the greys of towns of it, E0h-EFh, and did so
+ * wherever shallows reach into the next square and that square's sea is painted after them. */
+BP_FN BP_UINT band_palette_or(BP_UINT from, BP_UINT value)
+{
+    return value == 0x80u && (from & 0xF0u) == 0x60u ? from : ((from | value) & 255u);
+}
 /* The colour after the move: prev, own and next are the old set's colours around number `index`, to_prev, to_own and to_next the new one's. */
 BP_FN BP_UINT band_palette_move(BP_UINT colour, BP_UINT index,
     BP_UINT prev, BP_UINT own, BP_UINT next,

@@ -1813,7 +1813,7 @@ static inline int hw_emit_poly(hw_build_ctx *x, hw_chunk *ck, const gpu_compose_
                 const remaster_prim *raw = (const remaster_prim *)in->raw_prims;
                 for (uint32_t j = rec_idx; j-- > 0; ) {
                     const remaster_prim *q = &raw[j];
-                    if (q->kind != SCENE_POLYGON || q->n < 3 || remaster_extended_water_cut(q)) continue;
+                    if (q->kind != SCENE_POLYGON || q->n < 3) continue;
                     unsigned tmp_idx = 0;
                     if (word_style(q->colour_word, q->darken, &tmp_idx) != 0) continue;
                     if (!(x->poly_tie && q->owner != 0xFFFFF7FEu && !(x->ground_ties && (q->owner & 0x800u)))) continue;
@@ -1844,7 +1844,7 @@ static inline int hw_emit_poly(hw_build_ctx *x, hw_chunk *ck, const gpu_compose_
                 if (is_raw) {
                     const remaster_prim *q = &((const remaster_prim *)in->raw_prims)[j];
                     unsigned tmp_idx = 0;
-                    qc = q->kind == SCENE_POLYGON && q->n >= 3 && !remaster_extended_water_cut(q) && word_style(q->colour_word, q->darken, &tmp_idx) == 0 &&
+                    qc = q->kind == SCENE_POLYGON && q->n >= 3 && word_style(q->colour_word, q->darken, &tmp_idx) == 0 &&
                          q->owner != 0xFFFFF7FEu && !(x->ground_ties && (q->owner & 0x800u));
                     qo = q->owner >> 12;
                 } else {
@@ -2119,7 +2119,7 @@ static void hw_build_job(void *vc, int k)
             const remaster_prim *pr = &raw[i];
             const int is_poly = pr->kind == SCENE_POLYGON && pr->n >= 3;
             const int is_line = pr->kind == SCENE_LINES || pr->kind == SCENE_DOTS;
-            if ((!is_poly && !is_line) || remaster_extended_water_cut(pr)) continue;
+            if (!is_poly && !is_line) continue;
             uint32_t colour; unsigned idx = 0; int style = 0;
             if (has_cw && pr->colour_word == last_cw && pr->darken == last_dk) {
                 if (!last_ok) continue;

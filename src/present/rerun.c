@@ -2230,8 +2230,30 @@ typedef struct {
     choose_buf *bufs;
     int nrows, parts;
     const uint8_t (*more)[5]; int nmore;                     /* D34's records, taken on the copy's thread (they are per thread) */
+    const uint32_t *rivers_once;                             /* D227 on: the eye's two longs; else NULL */
     int wrecks_bare;                                         /* D192: what stood on a destroyed object is not drawn */
 } choose_ctx;
+
+/* D227. Is a piece of ring 3 at x, y (its ring's units) a river's straight stand-in with the river itself in the picture? The finer pieces (ring 2) are drawn up to
+ * two levels (Near) or three (Far, Maximum) coarser, to a depth of 8000 units of that level, and the river wanders up to 6 km from the 8 km piece: so wherever the piece
+ * is nearer than that less 14 km. Beyond it, and at the original draw distance, the stand-in stays. eye: the viewpoint's longs, 2048 to a km. */
+static int river_hidden(const machine_t *m, uint16_t ds, uint16_t word, int32_t x, int32_t y, const uint32_t eye[2])
+{
+    if (g_distance <= 0 || !rd16(m->mem, ds, 0x04FA + 2 * 2)) return 0;
+    const double reach = (g_distance >= 16000 ? 8000.0 * 64 : 8000.0 * 16) - 14 * 2048.0, dx = x * 16.0 - (double)(int32_t)eye[0], dy = y * 16.0 - (double)(int32_t)eye[1];
+    return dx * dx + dy * dy < reach * reach && fixes_river_standin(m, rd16(m->mem, ds, (uint16_t)(0xB78A + 2 * ((word & 0x7FFF) >> 8))), word & 0x7Fu, x, y);
+}
+/* The same for a piece the copy's own terrain walk places (at E2B6, called at 06A3): its square, tile and entry are in the walk's frame, as D192 reads them. */
+int rerun_river_hidden(const machine_t *m, uint16_t ds)
+{
+    const cpu_t *c = &m->cpu;
+    const uint16_t ss = c->seg[S_SS], sp = c->r[R_SP], bp = c->r[R_BP];
+    if (rd16(m->mem, ss, sp) != 0x06A6 || (uint16_t)(bp - sp) != 0x30 || rd16(m->mem, ds, 0xE328) != 3) return 0;
+    const uint16_t list = rd16(m->mem, ds, (uint16_t)(0xE330 + 2 * (32 * 3 + rd16(m->mem, ss, (uint16_t)(bp - 0x1E))))), piece = (uint16_t)(list + 7 * rd16(m->mem, ss, (uint16_t)(bp - 0x0C)));
+    const int cx = (int16_t)(rd16(m->mem, ss, (uint16_t)(bp - 0x16)) + rd16(m->mem, ss, (uint16_t)(bp - 2))), cy = (int16_t)(rd16(m->mem, ss, (uint16_t)(bp - 0x18)) + rd16(m->mem, ss, (uint16_t)(bp - 4)));
+    const uint32_t eye[2] = { rd16(m->mem, ss, (uint16_t)(bp + 8)) | (uint32_t)rd16(m->mem, ss, (uint16_t)(bp + 10)) << 16, rd16(m->mem, ss, (uint16_t)(bp + 12)) | (uint32_t)rd16(m->mem, ss, (uint16_t)(bp + 14)) << 16 };
+    return river_hidden(m, ds, rd16(m->mem, ss, (uint16_t)(sp + 2)), cx * 4096 + 2048 + (int16_t)rd16(m->mem, ds, piece), cy * 4096 + 2048 + (int16_t)rd16(m->mem, ds, (uint16_t)(piece + 2)), eye) && fixes_is_on("D227");
+}
 
 static void far_choose_row(const choose_ctx *cc, const choose_ring *rg, int64_t cy, choose_buf *o)
 {
@@ -2290,6 +2312,7 @@ static void far_choose_row(const choose_ctx *cc, const choose_ring *rg, int64_t 
                 w = (uint16_t)(model_by_type[type] | (same_type ? 0x8000u : 0));
                 klass = class_by_type[type];
                 resolved = 1;
+                if (r == 3 && cc->rivers_once && river_hidden(m, ds, w, f->x, f->y, cc->rivers_once)) { chosen = -1; break; }
             }
             g_cull_reason = 0;
             const int visible = (force_base && g_native_walk && f->ring == 4 && f->entry == 0) || far_cull(m, ds, ss, matrix, x, y, z, zh, klass & 7u, s);
@@ -2582,6 +2605,7 @@ static int far_scenery_body(machine_t *m)
         choose_ctx cx = { m, ds, ss, matrix, model_by_type, class_by_type, eye_l, base, extra_levels, reach, game_would, game_draws, step_lo, step_hi, own_x, own_y, rings, rows, bufs, nrows, 1, NULL, 0 };
         cx.more = fixes_scene_records(&cx.nmore);
         cx.wrecks_bare = fixes_is_on("D192");
+        cx.rivers_once = fixes_is_on("D227") ? eye_long : NULL;
         if (!serial && g_choose_par && g_choose_parts > 1 && nrows >= 8) { cx.parts = g_choose_parts; g_choose_par(far_choose_part, &cx, cx.parts); }
         else far_choose_part(&cx, 0);
         size_t total = 0;

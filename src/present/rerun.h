@@ -178,6 +178,7 @@ void rerun_air_hold_centre(int id, double x, double y);   /* the model's drawn c
 int rerun_air_hold_would_cull(int id, machine_t *m);   /* the model was drawn only because the copy lifted the far limits (R102): not to be shown */
 void rerun_main_view(const machine_t *m);          /* the view's picture begins: its matrix is kept for the far dots, which are drawn later */
 void rerun_air_held_release(const machine_t *m);   /* the HUD pass: held dots not cancelled become far dots (call before rerun_flush_overlays) */
+int rerun_river_hidden(const machine_t *m, uint16_t ds);      /* D227: is the terrain piece being placed a river's straight stand-in where the river itself is drawn? */
 int rerun_far_darken(void);   /* while the copy's far scenery has the game place a pick: that pick's darkening byte by its true depth (R47); else -1 */
 
 /* R61: identify a HUD marker line from the original clipping call's stack.

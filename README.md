@@ -33,7 +33,7 @@ about an unknown program, or something goes wrong, see the [setup guide](docs/se
 
 - **The original game.** Switch the fixes off and it behaves as the DOS version did, bugs included. That is
   [checked by machine](docs/architecture.md#verification-why-11-is-a-claim-with-evidence), instruction by instruction, not judged by eye.
-- **142 fixes, on by default**, each with its own switch: missiles that could not hurt you on a fast PC, speech that
+- **143 fixes, on by default**, each with its own switch: missiles that could not hurt you on a fast PC, speech that
   hung the game, supply drops that never earned credit, secret airstrips missing outside the Persian Gulf, and more.
   [Every bug we know of](docs/bugs.md#summary) is listed, fixed or not.
 - **The right speed on any PC.** The original ran faster on faster machines.
@@ -86,7 +86,7 @@ distrust and measure again, and what is accepted. Nothing is called done because
 when it matches the original under checks that are written down here and that you can re-run on your own copy. F-117A is
 near and dear to my heart, and I will keep supporting this game.
 
-**Where it stands** (P1 100.00%, P2v4 100.00%, P3 97.98%, All 99.49%): the translation and its proof are complete;
+**Where it stands** (P1 100.00%, P2v4 100.00%, P3 97.81%, All 99.45%): the translation and its proof are complete;
 fixes and visual improvements continue. [What is done and what is left](docs/roadmap.md) ·
 [what the figures measure](docs/progress.md)
 

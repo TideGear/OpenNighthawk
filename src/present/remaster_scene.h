@@ -49,14 +49,6 @@ typedef struct {
     uint8_t plate;                          /* a flat part drawn from both sides (a fin, a wing, a wheel, a gear door): the model has the same place filled facing the other way, so seen edge on it has no thickness at all (R132) */
 } remaster_prim;
 
-/* R106. FE6F cuts water into the land ramp. Extending that cut beyond
- * VGAME's own ring splits the coast near an airstrip. Leave this mask
- * to the game's placements, with the usual R24 ring correction. */
-static inline int remaster_extended_water_cut(const remaster_prim *p)
-{
-    return p->source && p->kind == SCENE_POLYGON && p->colour_word == 0xFE6F;
-}
-
 #define REMASTER_THICK_ONE 1024             /* remaster_prim.thin of a whole game pixel; it has 15 bits */
 
 extern F117_TLS int remaster_prim_source;            /* set by the far-scenery placement while it places an object (diagnostic, F117_PRIM_HIST) */

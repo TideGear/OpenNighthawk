@@ -636,6 +636,36 @@ static void models(int type,int n,const uint16_t (*list)[2])            /* its l
     seg_write16(&m.cpu,BANK,(uint16_t)(2+2*type),bank_at);
     for(int k=0;k<n;k++) { bank16(list[k][0]); bank16(list[k][1]); }
 }
+static uint16_t river(int colour,int corners,int faces)                 /* one line, as in the theatres' files */
+{
+    if(bank_at&1) bank_at++;
+    const uint16_t at=bank_at;
+    bank16(0); bank16(1); bank16((uint16_t)corners); bank16((uint16_t)faces);
+    if(faces) { for(int k=0;k<5;k++) bank16(0); bank8(0); }
+    for(int k=0;k<corners;k++) { bank16((uint16_t)(k*1024-512)); bank16(0); bank16((uint16_t)(k&1?512:-512)); }
+    bank16(1); bank8(0); bank8(1);
+    if(faces) bank16((uint16_t)(bank_at+2));
+    bank8(0x41); bank8((uint8_t)colour); bank8(0); bank8(0xFF);
+    return at;
+}
+/* D227: a river's straight stand-in on the map. Level, size of its squares, what the piece is, whether the finer river shows, and the place: two of Cuba's and
+ * Korea's that have no finer river (372, 180 and 44, 76 km) and others. D219 and D221 are off here: no finer river at zooms 4 and 5, nor one with an empty close form. */
+static void river_map(void)
+{
+    static const int place[][3]={{108,52,1},{372,180,0},{44,76,0},{376,180,1},{44,72,1},{508,508,1},{4,4,1}};
+    for(int level=2;level<=4;level++) for(int size=16;size<=512;size*=2) for(int kind=0;kind<6;kind++) for(int finer=0;finer<2;finer++) for(unsigned p=0;p<sizeof place/sizeof place[0];p++) BOTH("D227",vgame) {
+        enum { PIECE=0xD000 };
+        put(0xB78C,BANK); bank_at=0x200;
+        const uint16_t a[2][2]={{(uint16_t)(kind==3?0x100:0x8001),river(kind==1?0xEE:0xFA,kind==2?3:2,kind==4)},{0x8001,river(0xFA,2,0)}}; models(41,kind==3?2:1,a);
+        const uint16_t b[2][2]={{(uint16_t)(finer?0x8001:0x100),finer?river(0xFA,2,0):form(0,0,0,0,0,0)},{0x8001,river(0xFA,2,0)}}; models(65,finer?1:2,b);
+        const int x=place[p][0]*128,y=place[p][1]*128;
+        put(0xE328,(uint16_t)level); put(0x950E,(uint16_t)size); m.cpu.r[R_BX]=PIECE; put(PIECE,(uint16_t)(x%4096-2048)); put(PIECE+2,(uint16_t)(y%4096-2048)); put(PIECE+4,0); put8(PIECE+6,41);
+        bp(-0x0C,(uint16_t)(x/4096)); bp(-0x0E,(uint16_t)(y/4096));
+        const int gone=on&&level==3&&size>64&&(kind==0||kind>=4)&&finer&&place[p][2];
+        CHECK(reach(0x128C,0x128F,0x12B3,0)==(gone?0x12B3:0x128F));
+        same();
+    }
+}
 static void land_map(void)
 {
     /* D219: nothing close by, then a line, a patch, a single point, or nothing at all */
@@ -712,7 +742,7 @@ int main(int argc,char **argv)
     folder_=argv[1]; program *all[]={&vgame,&start,&end_,&logo};
     for(int i=0;i<4;i++) { char path[600]; snprintf(path,sizeof path,"%s/%s",argv[1],all[i]->name); if(!load(all[i],path)) { fprintf(stderr,"%s?\n",path); return 2; } }
     cpu_init(&m.cpu,m.mem); recomp_init(&m); matched_runner=run;
-    struct { const char *name; void (*test)(void); } T[]={{"copies",copies},{"roster",roster},{"scoring",scoring},{"awards",awards},{"screens",screens},{"clocks",clocks},{"stick",stick},{"troops",troops},{"second_read",second_read},{"spelling",spelling},{"spelling_width",spelling_width},{"towns",towns},{"wrecks",wrecks},{"directions",directions},{"map",land_map},{"map_border",map_border}};
+    struct { const char *name; void (*test)(void); } T[]={{"copies",copies},{"roster",roster},{"scoring",scoring},{"awards",awards},{"screens",screens},{"clocks",clocks},{"stick",stick},{"troops",troops},{"second_read",second_read},{"spelling",spelling},{"spelling_width",spelling_width},{"towns",towns},{"wrecks",wrecks},{"directions",directions},{"map",land_map},{"map_border",map_border},{"river_map",river_map}};
     for(unsigned i=0;i<sizeof T/sizeof T[0];i++) { if(argc==3&&strcmp(argv[2],T[i].name)) continue; const int f=failures; const unsigned r=runs; T[i].test(); printf("%s: %u runs, %d failures\n",T[i].name,runs-r,failures-f); fflush(stdout); }
     recomp_shutdown(&m);
     printf("wave 3: %u staged runs, both engines; %d failures\n",runs,failures);

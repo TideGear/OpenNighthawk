@@ -60,3 +60,14 @@ in 24 pictures of 1280x600 at most 340 of 768,000 pixels changed. The gate uses 
 eb77ecc17700e732db2bc110ae60cb0e5e96e985ee66e193078efd4e56656960  far and maximum, both folders
 d3a68319a8d65090eadfcc04ef3b1a4ece3c5ec25be03ba2bdc1ce2eef693708  near, both folders
 ```
+
+## R106 reversed: references r180, 31 December 2026
+
+Distant shallow water is drawn again ([why](../../docs/coastline-reconstruction.md)). 18 of the 901 pictures changed at each distance, and all 51 of the gun
+flight. With only the old rule put back, the same build matched the references before it (r178) on all of them. The gate uses `baseline-farair-r180` and
+`baseline-r180`; `baseline-guns` was renewed.
+
+```text
+f585c3c1067505c801422739e9988ff0fa1f925e8d8a487c523560c103fbd26a  far and maximum, both folders
+c9f82a679895894697fe2d4a08ce23e02c39d127ca60ea1e1e6f5fda4c03ba12  near, both folders
+```

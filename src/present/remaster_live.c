@@ -173,13 +173,14 @@ struct remaster_live {
     double pending_camera_offset[3];
     int pending_shrink;                       /* the bits (2 per ring) by which the object is drawn at a coarser scale than its own ring: its vertices shrink by that much about its origin */
     int pending_found;                        /* the pending request's placement was remembered (else its distance is only the default) */
+    int pending_hidden;                       /* D227: a river's stand-in, not to be drawn */
     int pending_terrain;                      /* the pending request was placed by the terrain walker: its pose may become a template */
     unsigned pending_projectile;
     int pending_air, pending_air_id, pending_air_unit;   /* R102: the aircraft's depth, held dot and unit when this is an aircraft's model (rerun_air_hold_take), else 0 */
     unsigned air_frame, air_model_frame[64];   /* R102: frames counted at each reset; the frame each unit last showed its model (the latch) */
     projectile_scene frame_projectiles, staged_projectiles, done_projectiles;
     remaster_far_buf far_buf, staged_far, done_far;
-    struct { uint16_t bank, model; int16_t position[3]; uint8_t projectile; double inv_depth, camera_offset[3]; int shrink, terrain; int air_depth, air_id, air_unit; } units[UNITS_MAX];   /* air_...: an aircraft the loop placed (BB0D): its depth, held dot and unit (R102) */
+    struct { uint16_t bank, model; int16_t position[3]; uint8_t projectile; double inv_depth, camera_offset[3]; int shrink, terrain, hidden; int air_depth, air_id, air_unit; } units[UNITS_MAX];   /* air_...: an aircraft the loop placed (BB0D): its depth, held dot and unit (R102) */
     /* Templates for natively drawn static terrain objects: the game's pose state (DS:7B28 .. 7DA0) as it stood for one terrain object of a model
      * this frame; a later object of the same model patches only what depends on its place (remaster_live_native). */
     struct { uint16_t bank, model; int parts; uint8_t bytes[TEMPLATE_LEN]; } tmpl[96];
@@ -605,7 +606,6 @@ static void draw_scene_ex(const machine_t *m, remaster_target *t, const remaster
     if (timing) timing[1] += tq2 - tq1;
     for (size_t i = 0; do1 && i < fr->n; i++) {
         const remaster_prim *p = &fr->prim[i];
-        if (remaster_extended_water_cut(p)) continue;
         t->inv_depth_scale = p->inv_depth_scale;
         /* Ground can pass directly under the camera. Clipping it at the
          * model near plane exposes the background below it in tall margins. */
@@ -1089,7 +1089,7 @@ static void rec_par_job(int k)
         const remaster_prim *pr = &fr->prim[i];
         const int is_poly = pr->kind == SCENE_POLYGON && pr->n >= 3;
         const int is_line = pr->kind == SCENE_LINES || pr->kind == SCENE_DOTS;
-        if ((!is_poly && !is_line) || remaster_extended_water_cut(pr)) continue;
+        if (!is_poly && !is_line) continue;
         uint32_t colour;
         unsigned idx = 0;
         int style = 0;
@@ -3240,7 +3240,7 @@ int remaster_live_exec(remaster_live *r, machine_t *m, unsigned k)
         r->pending_air = 0; r->pending_air_id = 0; r->pending_air_unit = -1;
         r->pending_inv_depth = 1.0;
         r->pending_shrink = 0;
-        r->pending_terrain = 0;
+        r->pending_terrain = 0; r->pending_hidden = 0;
         r->pending_projectile = 0;
         memset(r->pending_camera_offset, 0, sizeof r->pending_camera_offset);
         /* R131: DC46 draws the player's own jet with other model numbers than it was placed with (24 becomes 31 with the gear up; 33, 34 and sometimes 35 with it
@@ -3255,7 +3255,7 @@ int remaster_live_exec(remaster_live *r, machine_t *m, unsigned k)
                 !memcmp(r->units[u - 1].position, r->position, sizeof r->position)) {
                 r->pending_inv_depth = r->units[u - 1].inv_depth;
                 r->pending_shrink = r->units[u - 1].shrink;
-                r->pending_terrain = r->units[u - 1].terrain;
+                r->pending_terrain = r->units[u - 1].terrain; r->pending_hidden = r->units[u - 1].hidden;
                 r->pending_projectile = r->units[u - 1].projectile;
                 if (r->units[u - 1].air_id > 0) {           /* R102: an aircraft's model. By its place (R162): by the model's number alone two aircraft of one type side by side took each other's dot */
                     r->pending_air = r->units[u - 1].air_depth; r->pending_air_id = r->units[u - 1].air_id; r->pending_air_unit = r->units[u - 1].air_unit; r->units[u - 1].air_id = 0;
@@ -3332,6 +3332,7 @@ int remaster_live_exec(remaster_live *r, machine_t *m, unsigned k)
                  * renderer draws it from that, so the game's own face drawing is skipped (model_faces ends in a plain near RET). */
                 r->skipped++; m->cpu.ip = cpu_pop16(&m->cpu);
             }
+            if (r->pending_hidden) r->frame.n = first;           /* D227 (its template above may serve farther ones) */
             if (n < 0) r->refused++; else r->added++;
             if (n >= 0 && validate_on()) validate_model(r, m);
             {   static int want = -2;
@@ -3375,6 +3376,7 @@ int remaster_live_exec(remaster_live *r, machine_t *m, unsigned k)
             r->units[u].terrain = peek16(m, ss, sp) == 0x06A6 || peek16(m, ss, sp) == 0x075E;
             memset(r->units[u].camera_offset, 0, sizeof r->units[u].camera_offset);
             const unsigned caller = peek16(m, ss, sp);
+            r->units[u].hidden = rerun_river_hidden(m, ds);
             r->units[u].projectile = 0; r->units[u].air_id = 0;
             if (caller == 0xBC59 && peek16(m, ss, (uint16_t)(m->cpu.r[R_BP] + 2)) == 0x9B11) {   /* BB0D from the aircraft loop: the aircraft's own model (9B0E; 9CA5 is its shadow) */
                 int id = 0, unit = -1;

@@ -45,9 +45,10 @@ float4 resolve_px(int2 q)
     const float4 f = tf.Load(int3(q, 0));
     if (f.g < 0.5) return c;
     const float4 a = ta.Load(int3(q, 0)), b = tb.Load(int3(q, 0));
-    const uint ni = (uint)(a.x + 0.5) | ((uint)(a.y + 0.5) << 1) | ((uint)(a.z + 0.5) << 2) | ((uint)(a.w + 0.5) << 3)
+    uint ni = (uint)(a.x + 0.5) | ((uint)(a.y + 0.5) << 1) | ((uint)(a.z + 0.5) << 2) | ((uint)(a.w + 0.5) << 3)
                   | ((uint)(b.x + 0.5) << 4) | ((uint)(b.y + 0.5) << 5) | ((uint)(b.z + 0.5) << 6) | ((uint)(b.w + 0.5) << 7);
     if (f.r < 0.5) return c;
+    if (f.b > 0.1 && (ni & 0xF0u) == 0xE0u) ni &= 0x7Fu;         // sea over shallow water stays shallow water (band_palette_or, D226)
     if (f.b > 0.1 && (ni & 0x60u) == 0x60u) {                   // water (band_palette_moves): the pixel was a stripe of the ground, 0x70..0x7F, before the fills
         const uint old = 0x70u | (ni & 15u);
         const uint down = (ni & 15u) != 0u ? 1u : 0u, up = (ni & 15u) != 15u ? 1u : 0u;

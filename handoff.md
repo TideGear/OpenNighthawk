@@ -8,9 +8,9 @@
 **`master` is gated and pushed (31 Dec 20:00, gate `maps1231`)**: gun rounds with one real size (R174), Enhanced retired (R175), no strips on Remastered's map (D220, R178), the map fixes D219, D221 to D224 (R176), distant rivers and towns in Remastered (R179). The branch `map-fixes` is no longer needed.
 
 **Resume in this order:**
-1. **R176 pictures: sent 31 Dec 19:20** (ten sheets, `Desktop/ONShots/20261231-191924-map-*`; and phone-sized `20261231-210500-phone-*`, 21:10, with outlines computed from the game files: `phone.py`, `sheets.py`; scripts `tmp/r144/cu`). Owner 21:56 went through them: mostly ok. Waiting for the owner on: D226 (grey shallows, a drawing-order fault), D227 (straight stand-in beside the real river in Vietnam and Korea), D225 (five mountains in Cuba half as large from near), and the reply for issue #10
-   (`tmp/port/reply-issue10.txt`; only "Looking into it!" is there; post on their OK).
-2. Map in Remastered at 4K and wide: same pieces, and still 60 a second (needs the screen: ask).
+1. **Gated 31 Dec 23:53 (`water1231`) and pushed:** D226, D227, R106 reversed (it hid all distant shallow water), R180. csig1001's flight is being added to the gate (`private/step6/csig.sh`; a player's file, never commit it).
+2. **4K check on the screen** (owner's OK given; say so right before): `hitch1219/go37.sh`, ten flights, needs 45 s without input. Zero hitches and headroom: **cut the release** (owner 31 Dec 23:30: "cut a release. if there are hitches, fix them, then cut the release"). One release only.
+   The owner posts the replies to issues #9 and #10 themselves. D225 (five mountains) stays as it is.
 3. Gun rounds in the gate: done (`private/step6/guns.sh`, flight of 10 Nov, 51 pictures; it notices rounds switched off).
 4. Before each push: `tools/ci_steps.py` (rebuild `f117run` first, or `test_fix_defaults` fails), `port_check.py` for three systems; then wait for GitHub's three runs.
 5. **Release**, both new systems together, **experimental**, saying what was and was not tested ([how](docs/building.md#making-a-release), draft `tmp/port/release-notes-draft.md`, README lines: run `tmp/port/readme-linux.py`). Needs its own OK. Port: [state](docs/porting.md#progress).
@@ -38,7 +38,7 @@ New IDs go in `tests/test_fix_defaults.py`; `docs/bugs.md` must match `fixes.c` 
 
 **Measuring traps:** shots before "replay seek done" are inline copies; test exes need every `*.dxil`; no `start /wait`; ask before visible runs; no runs during a gate.
 
-**Baselines.** `dd47aec12ff0547b` is the required hash at 4.8 G (`guards.sh statehash`). Gate: `private/step6/gate.sh NAME` (25 min), against baselines r178 (D220 changed every picture with the map; with `F117_MAP_JOIN=0` the build matches r172). Adding a fix override changes generated code: regenerate (`D:/F117A-Scratch-Files/r108/regen.py`) before building.
+**Baselines.** `dd47aec12ff0547b` is the required hash at 4.8 G (`guards.sh statehash`). Gate: `private/step6/gate.sh NAME` (25 min), against baselines r180 (R106 reversed changed 18 of 901 pictures and the gun flight; with the old rule put back the build matches r178). Adding a fix override changes generated code: regenerate (`D:/F117A-Scratch-Files/r108/regen.py`) before building.
 Run bash scripts with `C:/Program Files/Git/bin/bash.exe` (never WSL).
 
 **Hardware drawing is the default** (changes need `pixcmp.py`); `F117_HW_RASTER=0` turns it off and the guards pin it off (exact compositor).
@@ -62,7 +62,7 @@ Scoring decisions: [docs/progress.md](docs/progress.md).
 - **Rendering glitches are fixed only where Remastered needs it** (24 Dec): Original keeps the original's drawing, faults included. A fault in shared data or logic that shows in every look: ask first.
 - **Phase 3 features are off or inert unless asked for:** `--crt`, `--subtitles`, `--sound`, `--remap`, `pad-*`, `--watch` and the
   settings menu (Ctrl+Alt+S) change nothing in the game's logic.
-- **Normal play:** 15 Hz / 60 MIPS, all 142 normal-play fixes on. `--fix QUIZ` adds the opt-in. Parity uses `--fix none`.
+- **Normal play:** 15 Hz / 60 MIPS, all 143 normal-play fixes on. `--fix QUIZ` adds the opt-in. Parity uses `--fix none`.
 - **Keep checks intact.** Parallelise independent work. Batch 30–50 routines per gate and keep proof agents out during gates.
 - **No screen takeover, no sound:** emulators run headless, silent and hidden; ask before anything visible.
 - **Fixes to accepted bodies are re-proved and gated before they are committed as accepted.**

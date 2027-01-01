@@ -119,7 +119,7 @@ The owner confirmed on 3 November that "the coastline seems good" (R24 in [owner
 and fast turns, including centre/margin ground joins while banked and near the
 surface, before claiming every terrain/motion case is complete.
 
-## R106, 14 December 2026
+## R106, 14 December 2026 (wrong, reversed: see the next section)
 
 Long2 at 10,820,000,000 clocks isolates an additional problem in the extended
 scenery. The matched VGAME fill selector uses FE for AND and FD for OR.
@@ -158,6 +158,20 @@ Remastered at Original draw distance. None matched before the change.
 The three captures in r106-runway14 used fixed cadence and no copy ahead.
 See the [renderer checks](../tools/renderer_bench/README.md#r106-runway-references-14-december-2026)
 for the versioned references.
+
+## R106 reversed, 31 December 2026
+
+The rule above was a mistake. It left out every `FE6F` polygon beyond the game's own nine squares, in all nine theatres. `FE6F` is shallow water: lakes,
+coastal shallows and the wide level-1 stretches of rivers (thousands of pieces in Central Europe, Vietnam, Kuwait and the Middle East).
+
+**What the spikes were.** Near Tripoli a row of 16 km pieces (model 34, level 3, at (392,264), (408,280), (424,296) and (440,304) km from the south-west
+corner) lies over the land of level 4. Where two of them meet, a step of land about 4 km long and 4 km deep stays, for example from (400,272) to (404,272).
+From 76 km and 3,900 feet such a step is a thin level line. The game's own map shows the same steps.
+
+**Why the December check missed it.** It compared with Remastered at Original draw distance, where the piece is out of range and the bare land of level 4
+shows: a block with a straight edge. The original program, its eye put 17 km from the spot, draws the water and the diagonal coast.
+
+The rule is gone from the code. In North Cape three lakes return in one view from (225,290) km at 5,000 feet.
 
 ## Checked against the map in all nine theatres, 23 December 2026
 

@@ -1616,11 +1616,14 @@ static int fix_d221_level(machine_t *m)
     const uint16_t pass = ds_read16(c, 0x9518), size = c->r[R_AX];
     return (pass == 3 || pass == 2) && (size == 8 || size == 16) ? go_on_at(c, 0x1250) : 0;
 }
+static int river_on_map(machine_t *m, unsigned model);
 static int fix_d221_piece(machine_t *m)
 {
     cpu_t *c = &m->cpu;
     if ((int16_t)ds_read16(c, MAP_SQUARE) > 16) return 0;
-    const land_form f = land_form_at(c, land16(c, land_forms(c, ds_read16(c, (uint16_t)(ds_read16(c, 0xE476) + 6))) + 2));
+    const unsigned type = ds_read16(c, (uint16_t)(ds_read16(c, 0xE476) + 6));
+    if (ds_read16(c, 0xE328) == 2 && fix_on("D227") && river_on_map(m, type)) return 0;
+    const land_form f = land_form_at(c, land16(c, land_forms(c, type) + 2));
     return f.flat && f.polygons && 2 * f.land >= f.polygons ? 0 : go_on_at(c, 0x12B3);
 }
 
@@ -1693,6 +1696,62 @@ static int fix_d224_piece(machine_t *m)
 {
     cpu_t *c = &m->cpu;
     return map_square_beside(c) && !map_piece_reaches(c, c->r[R_BX]) ? go_on_at(c, 0x12B3) : 0;
+}
+
+/* D227. Seven theatres have their rivers twice: in pieces of 8 km on level 3 of
+ * the scenery, one straight line each, to be seen from afar, and in pieces of 2 km
+ * with all the bends on level 2. The game draws both, so that a second, straight
+ * river runs beside the bends. A straight piece whose two ends the finer river
+ * joins is left out where the finer river is drawn. Fifteen have no finer river or
+ * only half of one and stay: found by following the files of all nine theatres
+ * (their middles in steps of 4 km, east and north; no other theatre has a stand-in there).
+ * At zooms 4 and 5 the map has level 3 only: there the finer river takes its place (D221's
+ * extra level). */
+static unsigned bank16(const machine_t *m, uint16_t bank, unsigned at) { return m->mem[phys(bank, (uint16_t)at)] | (unsigned)m->mem[phys(bank, (uint16_t)(at + 1))] << 8; }
+static int river_form(const machine_t *m, uint16_t bank, unsigned form)      /* one part with two corners, and one line in the rivers' colour */
+{
+    if (!form) return 0;                                                    /* nothing at this distance */
+    const unsigned faces = bank16(m, bank, form + 6);
+    if (bank16(m, bank, form + 2) != 1 || bank16(m, bank, form + 4) != 2 || faces > 1) return 0;
+    unsigned p = form + 8;
+    if (faces) { p += 10; p += 1 + (bank16(m, bank, p) & 0xFF); }
+    p += 12;                                                                /* the corners */
+    if (bank16(m, bank, p) != 1) return 0;
+    p += 4;                                                                 /* the edge */
+    if (faces) p = bank16(m, bank, p);
+    return (bank16(m, bank, p) & 0xFF) == 0x41 && (bank16(m, bank, p + 1) & 0xFF) == 0xFA;
+}
+int fixes_river_standin(const machine_t *m, uint16_t bank, unsigned model, long x, long y)     /* a piece of level 3 at x, y (128 to a km) */
+{
+    static const uint8_t ALONE[][2] = { { 83, 59 }, { 84, 63 }, { 85, 61 }, { 87, 60 }, { 91, 43 }, { 92, 47 }, { 93, 45 }, { 95, 44 },      /* Cuba */
+                                        { 2, 34 }, { 10, 58 }, { 11, 19 }, { 13, 21 }, { 18, 26 }, { 50, 90 }, { 82, 106 } };      /* Korea */
+    const unsigned list = bank16(m, bank, 2 + 2 * (model & 0x7F));
+    if (bank16(m, bank, list) < 0x8000 || !river_form(m, bank, bank16(m, bank, list + 2))) return 0;
+    for (unsigned k = 0; k < sizeof ALONE / sizeof ALONE[0]; k++)
+        if (labs(x - 512L * ALONE[k][0]) < 256 && labs(y - 512L * ALONE[k][1]) < 256) return 0;
+    return 1;
+}
+/* On the map a river of level 2 with nothing close by (model 65 in Cuba, Korea and Vietnam) shows through D219 only. */
+static int river_on_map(machine_t *m, unsigned model)
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t bank = ds_read16(c, 0xB78C);
+    const unsigned list = bank16(m, bank, 2 + 2 * (model & 0x7F));
+    return river_form(m, bank, bank16(m, bank, list + 2)) ||
+           (bank16(m, bank, list) < 0x8000 && !bank16(m, bank, bank16(m, bank, list + 2) + 4) && river_form(m, bank, bank16(m, bank, list + 6)) && fix_on("D219"));
+}
+static int fix_d227_map(machine_t *m)        /* 128C: a piece about to be drawn on the moving map */
+{
+    cpu_t *c = &m->cpu;
+    const int square = (int16_t)ds_read16(c, MAP_SQUARE);                    /* the next finer level's are a quarter: drawn when more than 16 pixels, and D221 draws 8 and 16 */
+    if (ds_read16(c, 0xE328) != 3 || square < 32 || (square <= 64 && !fix_on("D221"))) return 0;
+    const unsigned piece = c->r[R_BX];
+    const uint16_t bank = ds_read16(c, 0xB78C);
+    const unsigned list = bank16(m, bank, 2 + 2 * 65);
+    if (!fix_on("D219") && bank16(m, bank, list) < 0x8000 && !bank16(m, bank, bank16(m, bank, list + 2) + 4) && river_form(m, bank, bank16(m, bank, list + 6))) return 0;      /* the finer river is not on the map */
+    const long x = (int16_t)bp_read16(c, -0x0C) * 4096L + 2048 + (int16_t)ds_read16(c, (uint16_t)piece);
+    const long y = (int16_t)bp_read16(c, -0x0E) * 4096L + 2048 + (int16_t)ds_read16(c, (uint16_t)(piece + 2));
+    return fixes_river_standin(m, bank, ds_read16(c, (uint16_t)(piece + 6)), x, y) ? go_on_at(c, 0x12B3) : 0;
 }
 
 /* D202, D203. The helper 0xC67A holds a value between two limits, but takes
@@ -3541,6 +3600,7 @@ static const recomp_override OVERRIDES[] = {
     { "D224", "VGAME.EXE", VGAME_47304, 0x0000, 0x1273, fix_d224_further, "the map's walk goes one square further on each side" },
     { "D224", "VGAME.EXE", VGAME_47304, 0x0000, 0x1289, fix_d224_piece, "of a square beside the window only what reaches into it" },
     { "D224", "VGAME.EXE", VGAME_47304, 0x0000, 0x130E, fix_d224_square, "a square beside the window with nothing that does is empty" },
+    { "D227", "VGAME.EXE", VGAME_47304, 0x0000, 0x128C, fix_d227_map, "a river's straight stand-in is not on the map beside the river itself" },
     { "D202", "VGAME.EXE", VGAME_47304, 0x0000, 0x5DC6, fix_d202_roll, "the change of bank keeps its sign" },
     { "D203", "VGAME.EXE", VGAME_47304, 0x0000, 0x5D47, fix_d203_heading, "the heading error keeps its sign" },
     { "D203", "VGAME.EXE", VGAME_47304, 0x0000, 0x5D9E, fix_d203_bank, "the bank wanted keeps its sign" },
@@ -3807,6 +3867,7 @@ static const struct { const char *id, *what; } FIXES[] = {
     { "D222", "the moving map shows pieces of ground that are stored a little above it, such as patches in Vietnam" },
     { "D223", "a river in Cuba no longer breaks off for two kilometres, from the cockpit or on the map (9 places)" },
     { "D224", "the moving map keeps showing shallow water, lakes and coasts that reach in from just outside the picture" },
+    { "D227", "rivers no longer have a second, straight river beside their bends, on the moving map and in Remastered out of the window" },
     { "D202", "a MiG-29 searching for you no longer rolls over and over" },
     { "D203", "other aircraft turn left for a goal on their left, instead of the long way round to the right; enemy fighters find you sooner" },
     { "D204", "radar dishes turn at the same speed on any PC, 45 turns a minute" },

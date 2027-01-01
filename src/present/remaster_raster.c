@@ -467,7 +467,7 @@ static long fill_triangle_logic_p(remaster_target *t, sv a, sv b, sv c, int op, 
                 if (t->inv_z[i] <= 0.0f) t->inv_z[i] = 1e-15f;     /* drawn: a hair of depth, so a composite sees something here (the bands sit at none) */
                 written++;
             } else if (t->index && t->palette && t->index[i] != REMASTER_NO_INDEX) {
-                const unsigned ni = op == REMASTER_AND ? (t->index[i] & value) : (t->index[i] | value);
+                const unsigned ni = op == REMASTER_AND ? (t->index[i] & value) : band_palette_or(t->index[i], value & 255);
                 const unsigned old_index = t->index[i];
                 if (band_palette_moves(old_index, ni & 255)) {
                     const unsigned to = ni & 255, down = (old_index & 15) != 0, up = (old_index & 15) != 15;
