@@ -3744,7 +3744,7 @@ int fixes_default_enabled(const char *id)
  * D162 has the right sum, for the one model that needs it (docs/bugs.md, Q11).
  * D6 raised zero exposure to 4 even in mountain sectors (docs/bugs.md D6).
  * D8 let laser-guided bombs glide on level from any height; the shipped limit is the reach the manual describes (docs/bugs.md D8).
- * D189 put aircraft in front of hangars in Original and Enhanced, which keep the original's drawing (owner, 24 December 2026). */
+ * D189 put aircraft in front of hangars in the Original presentation, which keeps the original's drawing (owner, 24 December 2026). */
 static int is_retired(const char *id) { return !strcmp(id, "Q11") || !strcmp(id, "D6") || !strcmp(id, "D8") || !strcmp(id, "D189"); }
 
 void fixes_register(void)

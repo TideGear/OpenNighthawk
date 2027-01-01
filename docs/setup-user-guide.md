@@ -23,7 +23,7 @@ free space while it builds, and about 5 to 15 minutes.
    AdLib). From a copy of release 2.1 it also takes the three files that the
    [Mac graphics](mac-graphics.md) need, a setting that stays off until you turn it on. Unpacking an archive uses The Unarchiver's `unar`, downloaded and checked
    like the other tools. A failed import does not stop setup; the game uses AdLib.
-5. **Settings (optional).** Take the defaults, or choose the visuals (Original, Enhanced or
+5. **Settings (optional).** Take the defaults, or choose the visuals (Original or
    Remastered), full screen, and whether the bug fixes are on. If you choose Remastered,
    setup also asks for the **Remastered view** (wide, which fills a widescreen window with
    extra view at the sides, or standard 4:3) and the **draw distance** (Original, Near,
@@ -108,7 +108,7 @@ antivirus quarantines something, setup stops with a message rather than continui
 rather than using another installation it finds), `-InstallDir FOLDER`,
 `-NoDesktopShortcut`, `-StartMenu`, `-KeepBuildFiles`, `-Portable` (writes `portable.txt`: the install folder keeps
 its pilots, flights, screenshots and logs; see [portable mode](options.md#portable-mode)), `-Mt32Roms FOLDER`,
-`-MacSource PATH` (both copied into the library), `-Presentation original|enhanced|remastered`, `-RemasterView wide|4:3`,
+`-MacSource PATH` (both copied into the library), `-Presentation original|remastered`, `-RemasterView wide|4:3`,
 `-DrawDistance original|near|far|maximum`, `-PlayStyle recommended|original`,
 `-TerrainMasking realistic|original` (a new install gets realistic, or original with `-PlayStyle original`; kept settings that never
 chose it are left alone, and the game asks once on its first start), `-Work FOLDER` (the temporary build workspace, default

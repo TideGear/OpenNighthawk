@@ -10,7 +10,7 @@
 [CmdletBinding()]
 param([string]$Data,[string]$Work,[string]$ArchiveFolder,[ValidateSet('Zig','VisualStudio')][string]$Compiler='Zig',
       [string]$InstallDir,[switch]$NoDesktopShortcut,[switch]$StartMenu,[switch]$KeepBuildFiles,[switch]$NoSystemEntries,[switch]$Portable,[string]$MacSource,[string]$Mt32Roms,
-      [ValidateSet('original','enhanced','remastered')][string]$Presentation,[ValidateSet('wide','4:3')][string]$RemasterView,
+      [ValidateSet('original','remastered')][string]$Presentation,[ValidateSet('wide','4:3')][string]$RemasterView,
       [ValidateSet('original','near','far','maximum')][string]$DrawDistance,[ValidateSet('recommended','original')][string]$PlayStyle,[ValidateSet('realistic','original')][string]$TerrainMasking,[switch]$AcceptLicences,[switch]$LauncherProgress)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'setup-paths.ps1')
@@ -340,10 +340,9 @@ try {
             Write-F117Text 'Choose your settings now, or take the defaults. Either way you can change everything later in the game: press the ` key (left of 1) for the settings menu.'
             if (Ask-YesNo 'Choose settings now?' $false) {
                 $v = Ask-Pick 'Visuals' @('Original - the 1991 picture, pixel for pixel',
-                    'Enhanced - the original picture, smoother and sharper at higher resolutions',
                     'Remastered - the 3-D world redrawn at your screen''s resolution, widescreen, longer draw distance') 0
-                $settings['presentation'] = @('original','enhanced','remastered')[$v]
-                if ($v -eq 2) {
+                $settings['presentation'] = @('original','remastered')[$v]
+                if ($v -eq 1) {
                     $rv = Ask-Pick 'Remastered view: how much of the world the 3-D picture shows' @('Wide - fills a widescreen window with extra view at the sides (the default)',
                         'Standard 4:3 - the original game''s framing, with black bars in a widescreen window') 0
                     if ($rv -eq 1) { $settings['remaster-view'] = '4:3' }

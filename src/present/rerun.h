@@ -128,7 +128,8 @@ typedef struct {
     /* The same for a w x h block of the game's pixels at (x, y) (a run of a scaled sprite the game drew clipped at the 4:3 window's edge or dropped); clip_rows non-zero keeps
      * only the rows inside the game's 3D clip window, as the sprite blitter's own clip does. */
     void (*overlay_rect)(void *user, double x, double y, double w, double h, unsigned colour_word, int clip_rows, int layer);   /* colour_word bits 16..23: an opacity (R113), 0 solid */
-    /* A one-game-pixel-wide line from (x0, y0) to (x1, y1) in the game's pixels (a gun tracer the game skipped because an end is off its screen). */
+    /* A one-game-pixel-wide line from (x0, y0) to (x1, y1) in the game's pixels (a gun tracer the game skipped because an end is off its screen).
+     * colour_word bit 16: a head-up display's symbol, in front of every face; bits 17..31: its width in 1024ths of a game pixel (R174, REMASTER_THICK_ONE), 0 a whole one. */
     void (*overlay_line)(void *user, double x0, double y0, double x1, double y1, unsigned colour_word);
     /* The overlays' layers, in the order the original draws the flat things (later on top): 3 far dots (moving-objects pass, 983E), 2 smoke puffs (deferred, drawn by the compose walk D87C
      * after them), 1 tracers and 0 the blast (the display pass 9EFA, the last thing the frame draws; tracers before the blast). Each layer sits at its own depth, 0.2 percent apart, so a

@@ -7,15 +7,16 @@
 **Released 31 Dec: `v2026.12.31`** (`a0de33a5`; gate `final1231`, GitHub's checks, PC parity, five installs and 4K 60 on that build passed): R144 to R173, D199 to D218 (D207 withdrawn), all on by default but the Macintosh's in-flight graphics
 ([bugs](docs/bugs.md), [motion ledger](docs/motion-ledger.md)). That OK is used up: the next release needs a new one, and so does anything on the screen.
 **Now: the Linux and macOS port (R163), ordered 31 Dec 11:31**: [state and next steps](docs/porting.md#progress).
-1. The port is in `master` (31 Dec): gate `port2` passed (every picture and state as released); after it only two log texts and tests changed (short checks passed).
-   Drawing mistakes in Vulkan: NVIDIA hides what crashes Mesa, so trust GitHub's Linux run (Vulkan's own checker). Branch `porting-vulkan` (`D:/f117-wt/port4`); Windows build with Vulkan: `tmp/port/build4` (`bld4.cmd`), pictures compared with `tmp/port/vkshots.py N FLIGHTS`.
-2. **Left before the release:** Vulkan's speed at 4K (visible: ask right before); the release itself ([how](docs/building.md#making-a-release), draft notes `tmp/port/release-notes-draft.md`). Then add both systems to README (install, documentation list).
-3. Ubuntu: WSL `esp32build` (owner's OK, 31 Dec; it holds their ESP32 work): only in `~/f117-port`, install nothing. No Vulkan there.
+1. The port is in `master` (31 Dec): gate `port2` passed. Vulkan at 4K: 60 pictures a second in four flights. Trust GitHub's Linux run for Vulkan mistakes (NVIDIA hides what crashes Mesa).
+2. In `master` since 31 Dec: **R174** gun rounds with one real size, on (owner: yes), **R175** Enhanced retired, gate `looks2`; **R177** setup, OneDrive Desktops (issue #10; the reply needs an OK).
+   **R176, next:** Remastered's moving map with all detail (owner, 16:35; pictures with and without roads first) and without D219, D220.
+3. **Then the release** ([how](docs/building.md#making-a-release), draft notes `tmp/port/release-notes-draft.md`); add both systems to README (install, documentation list).
+4. Ubuntu: WSL `esp32build` (owner's OK, 31 Dec; it holds their ESP32 work): only in `~/f117-port`, install nothing. No Vulkan there.
 Linux and macOS are released **together, as experimental**, saying what was and was not tested (owner, 31 Dec). Each release needs its own OK.
-Compile check, 25 s: `py tools/port_check.py --zig D:/F117A-Scratch-Files/tmp/zig/zig-x86_64-windows-0.14.1/zig.exe --sdl build/_deps/sdl3-src/include --gen C:/Users/Tideg/f117-recomp-local/gen --jobs 4`. Released build: `tmp/port/base`.
+Players build with Zig, which refuses what MSVC takes (`__DATE__`, 31 Dec): before a push `py tools/port_check.py --target windows|linux|macos --zig D:/F117A-Scratch-Files/tmp/zig/zig-x86_64-windows-0.14.1/zig.exe --sdl build/_deps/sdl3-src/include`, then wait for GitHub's Windows run.
 **The owner's goal of 30 Dec, 16:37** (`D:/F117A-Scratch-Files/tmp/r144/README-goal.md`): points 1 to 5 done; point 6, the Macintosh audit, is paused by the owner (`tmp/r144/audit/README.txt`): don't resume or offer it.
 Standing rules: for every bug, search for the same or a similar mistake elsewhere and note it in its row; nothing may play too fast or too slow (reference: eight pictures a second, a 486DX-33).
-Enhanced may be retired (roadmap): no new work on it alone. Said no: map arrow outline by default, hiding the Lockheed's gun sight.
+Said no: map arrow outline by default, hiding the Lockheed's gun sight.
 
 Keep [owner issues](docs/owner-issues.md) until the owner approves closure. **Phase 2 is complete** (`docs/p2v4-failures.tsv`); a fixture-only matched byte needs a reason in `docs/reference-reviewed.tsv`.
 
@@ -31,7 +32,7 @@ To turn fixes on partway through a replay: `F117_FIX_FROM=CLOCK:ID,ID`.
 **[Manual search](docs/settings.md#the-manual) R137:** keep `private/manual-text/review/` and follow its README; older OCR scripts lose corrections.
 
 - Keep C: above 10 GB free. One setup build. Gate 3 CPU/4 GPU, `D:/F117A-Scratch-Files/gates/NAME/mem.txt`. Check `out.txt` for dead guards. Retry only proven exhaustion.
-Next free: D219, R174, M49. `F117_POKE=CLOCK:@OFFSET:HEX` writes into the flight's data. Scratch tools and the eight test flights: [list](docs/repeated-processes.md#scratch-tools-and-robots).
+Next free: D219, R178, M49. `F117_POKE=CLOCK:@OFFSET:HEX` writes into the flight's data. Scratch tools and the eight test flights: [list](docs/repeated-processes.md#scratch-tools-and-robots).
 A log without a fix list means none. Before/after in replays: `--fix none` replays with the log's own fixes, `--replay-fixes cli` with all. Left alone: questions 7, 12, D171, D179, weapon ratings, Mainstay range.
 Each fix group: regenerate, build, staged checks, gate, docs, push, CI, ONTests. Traps: one hook per address; a fix inside a matched routine needs `fix_inside` (`tests/test_fix_guards.py`);
 a staged test starts at the routine's entry; Remastered repeats some game rules itself (`rerun.c`, `hud_state.c`), so check a drawing fix there too; a flight that changes is never "just drift"
@@ -47,7 +48,7 @@ Run bash scripts with `C:/Program Files/Git/bin/bash.exe` (never WSL). Temp file
 
 **Hardware drawing is the default**; `F117_HW_RASTER=0` turns it off and the guards pin it off (exact compositor).
 60 Hz: no copy ahead, one frame in flight; hitches = GPU power mode. **Renderer evidence** (`docs/renderer-audit.md`): replay each flight with its own
-sound setup, and take the Original's picture before blaming Remastered: `D:/F117A-Scratch-Files/partb1203/o2.sh FLIGHT CLOCK original|enhanced|remastered TAG`.
+sound setup, and take the Original's picture before blaming Remastered: `D:/F117A-Scratch-Files/partb1203/o2.sh FLIGHT CLOCK original|enhanced|remastered TAG` (`enhanced` = `--present rerun`).
 
 **Staging a view:** key records in a copy of `input.log` (Shift+F2: `K <clock> 2A`...), or `F117_POKE=CLOCK:ADDR:HEX,ADDR:HEX`.
 
@@ -65,7 +66,7 @@ Scoring decisions: [docs/progress.md](docs/progress.md).
 
 - **Parity target is the original on its own hardware, not DOSBox**; gameplay and logic parity outrank rendering.
   Keep all original graphics; no vector replacements.
-- **Rendering glitches are fixed only where Remastered needs it** (24 Dec): Original and Enhanced keep the original's drawing, faults included. A fault in shared data or logic that shows in every look: ask first.
+- **Rendering glitches are fixed only where Remastered needs it** (24 Dec): Original keeps the original's drawing, faults included. A fault in shared data or logic that shows in every look: ask first.
 - **Phase 3 features are off or inert unless asked for:** `--crt`, `--subtitles`, `--sound`, `--remap`, `pad-*`, `--watch` and the
   settings menu (Ctrl+Alt+S) change nothing in the game's logic.
 - **Normal play:** 15 Hz / 60 MIPS, all 137 normal-play fixes on. `--fix QUIZ` adds the opt-in. Parity uses `--fix none`.

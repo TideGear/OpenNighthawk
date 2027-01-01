@@ -35,7 +35,7 @@ typedef struct {
     int in_flight;              /* VGAME running, a graphics picture */
     int cycling;                /* [43DC] is 0 */
     int cockpit;                /* [368C] is not 0 */
-    int fade;                   /* Enhanced or Remastered: the colours lead to the next step; Original keeps the steps */
+    int fade;                   /* Remastered: the colours lead to the next step; Original keeps the steps */
     const uint8_t *mac_ds;      /* the program's data segment, for the Macintosh's colours (mac_palette.h); NULL: the DOS ones */
 } palette_fade_in;
 void palette_fade_update(const palette_fade_in *in);

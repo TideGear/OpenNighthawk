@@ -2,7 +2,7 @@
 
 The owner confirmed that the moving coastline also occurs in the original
 GOG release. Remastered must fix it; preserving that visual behavior is not
-the desired result. Original and Enhanced retain their existing rendering.
+the desired result. Original retains its existing rendering.
 The separate false brown strip at the bottom of wide water margins is fixed.
 
 The shoreline should be fixed in world coordinates, with consistent land
@@ -90,7 +90,7 @@ compositor test exercises complete, failed-model and low-detail captures.
 This fixes projection/composition rather than redefining terrain topology.
 Land and water retain the authored world-space edges and use the same camera.
 No authoritative water-impact boundary has been found, and no collision or
-simulation rule has changed. Original and Enhanced retain their prior behavior.
+simulation rule has changed. Original retains its prior behavior.
 
 The installed build is SHA-256
 `A26310FF2A8DE6DB548B3E91395A05A937B699B444EA24FBBDC41B2F90A8B86E`.

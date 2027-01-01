@@ -601,7 +601,7 @@ workers remain experiments to benchmark first.
 ## Presentation checks
 
 **Pictures from any position and angle** (owner, 18 Dec): replay any recorded
-flight hidden and muted in Enhanced (the game's own drawing) or Remastered with
+flight hidden and muted with `--present rerun` (the game's own drawing) or in Remastered with
 `F117_EYE_AT=EAST,NORTH,HEIGHT,HEADING,PITCH,ROLL,VIEW`. EAST and NORTH are
 `[BA3C]` and `[C056]` in scene units (the static audits' x and y; north grows
 with `[C056]`), HEIGHT is `[2DF4]`, angles are degrees (heading 0 north, 90
@@ -623,8 +623,8 @@ the guest clock (6 minutes to 3.2 G), so add `--seek SECONDS` (flat out to
 
 **The player's jet from all round** (24 Dec 2026): `F117_CAM_AT=AZ,EL,DIST;...` puts the outside view's camera at an angle, height angle and
 distance from the jet, the next one every `F117_CAM_PERIOD` clocks from `F117_CAM_FROM`; `F117_CAM_SET=CHUTE,GEAR,BAY` sets the parachute (0, 1),
-the gear (0 up to 3 down) and the bay doors (0 to 2). Enhanced and Remastered only; the Original's picture needs the real view keys in
-the recording. Four runs side by side (Enhanced, Remastered with and without the change, exact path) of 24 angles take 15 seconds. After any
+the gear (0 up to 3 down) and the bay doors (0 to 2). `--present rerun` and Remastered only; the Original's picture needs the real view keys in
+the recording. Four runs side by side (`--present rerun`, Remastered with and without the change, exact path) of 24 angles take 15 seconds. After any
 renderer change to aircraft look at the jet and at the Original's Shift+F1 to F6 views. "Before" is `--fix none`: a recording's own list
 only ever adds fixes, and `--replay-fixes cli` uses today's. `F117_UNIT_LOG=1` prints a `LOST` line for a model drawn without its place (R131).
 Run several in parallel. Scripts: `D:/F117A-Scratch-Files/tmp/outview/run4.sh`
@@ -797,7 +797,7 @@ regeneration/raster p99 below 5 ms, with occasional roughly 100 ms upload
 stalls; uncapped numbers do not prove refresh pacing. Evidence:
 `D:/f117-gate/present-v2/band-finish`, `D:/f117-gate/present-v2/hud2`.
 
-This check is for the Enhanced presentation (`--present interp`/`rerun`). The Remastered renderer is measured by the work per frame (`cost_ns` in `--present-log`) over the runway replay, with fixed-cadence
+This check is for the game's own fine picture (`--present interp`/`rerun`). The Remastered renderer is measured by the work per frame (`cost_ns` in `--present-log`) over the runway replay, with fixed-cadence
 picture checksums and the end-of-run machine hash as guards: [gpu-compositor.md](gpu-compositor.md), last section.
 
 ## Phase 2 proofs (matched routines)

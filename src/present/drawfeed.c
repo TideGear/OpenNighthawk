@@ -868,7 +868,7 @@ static void close_frame(drawlive *r, drawfeed *f, const drawfeed_frame *fr)
     const double c1 = probe_ms();
     memcpy(s->picture, disp->b, 64000);
     const double c2 = probe_ms();
-    if (r->scale) { take_fine(r, disp, s->picture_hi, s->picture_tag); s->sky = r->hr->sky; }
+    if (r->scale) take_fine(r, disp, s->picture_hi, s->picture_tag);
     const double c3 = probe_ms();
     s->seq = fr->seq;
     s->end = fr->end;
@@ -1080,14 +1080,6 @@ int drawlive_update(drawlive *r, drawfeed *f)
     return taken;
 }
 
-const sky_bands *drawlive_shown_sky(const drawlive *r)
-{
-    if (!r->scale || !r->shown_hi) return NULL;
-    if (r->shown_hi == r->inter_hi) return &r->scratch_hr->sky;         /* an in-between picture: drawn with this state */
-    for (int k = 0; k < DRAWLIVE_POOL; k++) if (r->step[k].picture_hi == r->shown_hi) return &r->step[k].sky;
-    return NULL;
-}
-
 void drawlive_steps(const drawlive *r, const drawlive_step **older, const drawlive_step **newer)
 {
     const int prev = r->smooth ? r->im : r->ia;
@@ -1220,7 +1212,7 @@ int drawlive_render(drawlive *r, const drawlive_plan *plan, present_frame *f)
             return 1;
         }
         if (plan->stage2 && !plan->extrapolate) {        /* the picture layer (the HUD), then the scene: the blend the host staged */
-            {   /* The picture layer at this picture's own time (17 November 2026): the two steps' draw lists interpolated and drawn, as the Enhanced path does, with no machine copy.
+            {   /* The picture layer at this picture's own time (17 November 2026): the two steps' draw lists interpolated and drawn, as --present interp does, with no machine copy.
                  * The nearer step's finished picture moved the HUD's horizon bar and pitch ladder at the game's 15 steps a second while the world under them moved every picture. */
                 if (b->pair && a->parsed && b->parsed) {
                     int sb;

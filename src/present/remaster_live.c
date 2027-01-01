@@ -485,7 +485,7 @@ static uint32_t mean_colour(uint32_t a, uint32_t b)
 
 /* Draw the sky and ground bands, then the primitives of a frame, into t (w and h set). ux and uy are the target's pixels
  * per pixel of the game's 320 x 200 picture across and down: h/240 and h/200 for a picture at the 4:3 shape, N and N for the
- * picture N times finer that the Enhanced presentation keeps (320N x 200N, stretched to 4:3 later). */
+ * picture N times finer that --present rerun keeps (320N x 200N, stretched to 4:3 later). */
 static void draw_scene_ex(const machine_t *m, remaster_target *t, const remaster_frame *fr, const int32_t band_rec[],
                           int have_band, const int origin[3], const int window[4], double ux, double uy, double xoff, int wide, int stage,
                           double *timing, int *late_palette_safe);
@@ -711,7 +711,7 @@ static void draw_scene_ex(const machine_t *m, remaster_target *t, const remaster
 }
 
 
-/* Pixels the Enhanced presentation drew for the 3D view (model polygons, the sky and ground strips, and their fallbacks):
+/* Pixels the game's own fine picture (--present rerun) has for the 3D view (model polygons, the sky and ground strips, and their fallbacks):
  * the ones Remastered replaces. Strokes, text, sprites and blits (the HUD, the panels, the cockpit art) stay. */
 static int is_scene_tag(uint8_t tag) { return (tag >= DT_MODEL_SOLID && tag <= DT_SPAN_SHADE) || tag == DT_BAND_STATE; }
 /* The tags of span-rasteriser fills: the sky and ground strips, drawn from the band state (DT_BAND_STATE, band_state.h) or
@@ -3715,6 +3715,7 @@ void remaster_live_overlay_line(remaster_live *r, double x0, double y0, double x
     p->owner = 0xFFFFF7FFu;     /* serial FFFFFh, face 7FFh: no object's, and bit 11 CLEAR: with it set the rasteriser takes the polygon for ground, which never hides another object's lines, so every distant light showed through a margin puff */
     p->colour_word = (uint16_t)colour_word;
     p->colour_index = (uint8_t)(colour_word & 255);
+    p->thin = (uint16_t)(colour_word >> 17);
     /* Close models (missile / near aircraft) carry inv_depth_scale up to 64; set 128 for HUD symbols so they never clip behind a close face. */
     if (colour_word & 0x10000u) p->inv_depth_scale = 128.0;
 }

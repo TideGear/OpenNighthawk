@@ -203,7 +203,7 @@ class DefaultsTests(unittest.TestCase):
         self.assertEqual(enabled(APP, ["--fix", "none", "--fix", "Q11"], app=True), set())   # old command lines and logs still run, with no effect
         self.assertNotIn("D8", enabled(APP, [], app=True))                       # the bomb's reach is the manual's
         self.assertEqual(enabled(APP, ["--fix", "none", "--fix", "D8"], app=True), set())
-        self.assertNotIn("D189", enabled(APP, [], app=True))                     # Original and Enhanced keep the original's painting order
+        self.assertNotIn("D189", enabled(APP, [], app=True))                     # Original keeps the original's painting order
         self.assertEqual(enabled(APP, ["--fix", "none", "--fix", "D189"], app=True), set())
 
     def test_original_mode_and_custom_subset_override_normal_defaults(self):

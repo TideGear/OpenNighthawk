@@ -1,6 +1,7 @@
 /* rerun.c - see rerun.h. */
 #include "rerun.h"
 #include "remaster_live.h"
+#include "remaster_eval.h"
 #include "remaster_scene.h"
 #include "drawlist.h"
 #include "map_marks.h"
@@ -3470,7 +3471,29 @@ static void point_behind_eye(machine_t *m, uint16_t ds, uint16_t ss, uint16_t sp
     wr16(m->mem, ss, (uint16_t)(sp + 6), (uint16_t)(rd16(m->mem, ds, 0x2DF4) + (uint16_t)((ca + oa) * 32)));
 }
 
-static F117_TLS struct { int valid; double x, y; } g_tracer_tail;
+static F117_TLS struct { int valid; double x, y, z; } g_tracer_tail;
+/* R174 (owner, 31 Dec 2026: "The size of the tracers needs to make logical sense regardless of if it's the players fire, the enemies nearby, or enemies far away"): a round's streak, from its head to
+ * its tail. The original draws every streak one pixel thick, near or far: it had nothing thinner. So a round 2.7 km away looked as big as one that leaves the gun, and a burst became a blob. Here
+ * every round has one real thickness, a game pixel seen from NEAR map units (15.6 m each; yours are drawn from 7 to 172 of them, the enemy's come from up to 330), and distance does the rest, down
+ * to one screen pixel. The streak is as long as a field, so its far end is thinner than its near end: along the screen the thickness runs in a straight line (it goes as 1 / depth, as the
+ * position does), drawn as a few pieces. d0 and d1: the two ends' distances ahead, in map units. It follows Far light size (remaster_far_width). F117_TRACER_SIZE=NEAR tries others; 0: off. */
+static void tracer_draw(double x0, double y0, double d0, double x1, double y1, double d1, unsigned colour)
+{
+    static double whole = -1.0;
+    if (whole < 0.0) {
+        const char *e = getenv("F117_TRACER_SIZE");
+        const double w = e ? atof(e) : 16.0;
+        whole = w > 0.0 ? w : 0.0;
+    }
+    const double w0 = remaster_round_width(d0, whole), w1 = remaster_round_width(d1, whole);
+    int n = 1 + (int)(fabs(w1 - w0) * 8.0 / REMASTER_THICK_ONE);      /* a piece for every eighth of a pixel */
+    if (n > 24) n = 24;
+    for (int k = 0; k < n; k++) {
+        const double a = (double)k / n, b = (double)(k + 1) / n;
+        const unsigned w = (unsigned)(w0 + (w1 - w0) * (a + b) * 0.5 + 0.5);
+        g_collector.overlay_line(g_collector.user, x0 + (x1 - x0) * a, y0 + (y1 - y0) * a, x0 + (x1 - x0) * b, y0 + (y1 - y0) * b, colour | w << 17);
+    }
+}
 
 /* R61 diagnostic: connect each projected HUD point to the original line
  * records and their guest call frames, without changing the copy or adding
@@ -3826,12 +3849,12 @@ static void wide_dot_at_entry(machine_t *m, uint16_t ds, uint16_t ss, uint16_t s
             static const double none[3] = { 0, 0, 0 };
             const int on = fine_screen_point_at(m, ds, (int32_t)((uint32_t)(uint16_t)x << 5), (int32_t)((uint32_t)(uint16_t)y << 5), alt, round < 20 ? g_round_part[round] : none, 0, zoom, &fx, &fy, NULL);
             fx -= fine_half_pixel(); fy -= fine_half_pixel();   /* R102: at the exact point, as the models are drawn */
-            if (on) place_note(ret == 0xA203 ? 't' : 'h', round, fx, fy, 0.0);
-            if (ret == 0xA203) { g_tracer_tail.valid = on; g_tracer_tail.x = fx; g_tracer_tail.y = fy; return; }
+            if (on) place_note(ret == 0xA203 ? 't' : 'h', round, fx, fy, -g_fine_z / 2.0);          /* its distance ahead, in map units */
+            if (ret == 0xA203) { g_tracer_tail.valid = on; g_tracer_tail.x = fx; g_tracer_tail.y = fy; g_tracer_tail.z = g_fine_z; return; }
             if (on && g_tracer_tail.valid) {
                 const int idx = (int16_t)rd16(m->mem, ss, (uint16_t)(m->cpu.r[R_BP] - 0x24)), players = (int16_t)rd16(m->mem, ds, 0xB198);
                 const unsigned colour = 0xFF00u | (g_pictures ? idx % 5 ? 0x3Cu : 0x4Bu : idx < players ? 0x0Du : 0x29u);    /* (the Macintosh: every fifth one is red, 10:00C00) */
-                g_collector.overlay_line(g_collector.user, fx, fy, g_tracer_tail.x, g_tracer_tail.y, colour);
+                tracer_draw(fx, fy, -g_fine_z / 2.0, g_tracer_tail.x, g_tracer_tail.y, -g_tracer_tail.z / 2.0, colour);      /* g_fine_z counts half units */
             }
             g_tracer_tail.valid = 0;
             point_behind_eye(m, ds, ss, sp);
@@ -4949,7 +4972,7 @@ int rerun_begin(const rerun_snap *a, const rerun_snap *b, double t, rerun_list *
         }
         /* The hooks (far scenery past the game's reach, the far aircraft, the fine flat overlays) serve every Remastered copy, the 4:3 view included:
          * until 3 December they were installed only for a view wider than 4:3, so Remastered view 4:3 silently lost Draw distance and every fine
-         * overlay (R72 finding A4). The collector is set only for Remastered's copies (main.c), so Enhanced copies stay the game's own drawing. */
+         * overlay (R72 finding A4). The collector is set only for Remastered's copies (main.c), so --present rerun stays the game's own drawing. */
         if (pct > 100 || g_collector.overlay_rect) {
             g_air_k = -1; g_air_ret_k = -1; g_air_done = 0; g_air_pct = pct;
             if (g_air_dots < 0) { const char *e = getenv("F117_WIDE_DOTS"); g_air_dots = !(e && e[0] == '0'); }

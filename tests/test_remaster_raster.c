@@ -3,6 +3,7 @@
 #include "remaster_raster.h"
 #include "exact.h"
 #include "decal_faces.h"
+#include "remaster_eval.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -45,8 +46,28 @@ static void quad(remaster_v3 q[4], int32_t z, double half, double dx)
     q[3] = (remaster_v3){ (int32_t)((dx - half) * k), (int32_t)(half * k), z };
 }
 
+/* R174: a round's streak is a whole game pixel near by, thins with distance and stops at the least width; with Far light size Original every line keeps its width. */
+static int round_widths(void)
+{
+    CHECK(remaster_round_width(16.0, 16.0) == REMASTER_THICK_ONE);
+    CHECK(remaster_round_width(32.0, 16.0) == REMASTER_THICK_ONE / 2);     /* twice as far, half as thick */
+    CHECK(remaster_round_width(8.0, 16.0) == REMASTER_THICK_ONE * 2);      /* half as far, twice as thick */
+    CHECK(remaster_round_width(0.0, 16.0) == REMASTER_THICK_ONE * 8 && remaster_round_width(-5.0, 16.0) == REMASTER_THICK_ONE * 8);
+    CHECK(remaster_round_width(1e9, 16.0) == 1);
+    CHECK(remaster_round_width(500.0, 0.0) == 0);                          /* turned off */
+    unsigned last = REMASTER_THICK_ONE * 8;
+    for (int d = 2; d < 600; d++) { const unsigned w = remaster_round_width(d, 16.0); CHECK(w && w <= last && w < 1u << 15); last = w; }
+    remaster_prim p;
+    memset(&p, 0, sizeof p);
+    CHECK(remaster_far_width(&p, 0, 1, 10.8, 1) == 10.8);
+    p.thin = REMASTER_THICK_ONE / 2;
+    CHECK(fabs(remaster_far_width(&p, 0, 1, 10.8, 1) - 5.4) < 0.01 && remaster_far_width(&p, 0, 1, 1.0, 1) == 1.0 /* never under a screen pixel */ && remaster_far_width(&p, 0, 1, 10.8, 0) == 10.8);
+    return 0;
+}
+
 int main(void)
 {
+    if (round_widths()) return 1;
     /* The same ground directly under a two-unit-high camera must cover
      * the bottom corners at every terrain detail, including wide margins.
      * A fixed native near plane leaves holes at the coarser levels. */

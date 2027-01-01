@@ -2,7 +2,7 @@
 
 The game moves everything 15 times a second (4 to 60, by the machine speed chosen). Remastered shows pictures between two steps. This
 page lists everything it draws in flight and how it moves in those pictures, so nothing is left to memory (owner, 30 December 2026, R162
-in [owner-issues.md](owner-issues.md)). Original is untouched; Enhanced keeps the game's rounding.
+in [owner-issues.md](owner-issues.md)). Original is untouched.
 
 - **Glides**: its exact place in every picture.
 - **Steps**: changes only when the game does.

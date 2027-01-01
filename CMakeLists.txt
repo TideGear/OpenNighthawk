@@ -54,7 +54,7 @@ target_link_libraries(f117machine PUBLIC f117cpu)
 # ---- Presentation shared by the window and the headless runner -----------
 add_library(f117present STATIC src/host/present.c src/host/keys.c src/host/inputlog.c
   src/present/drawlist.c src/present/drawfeed.c src/present/interp.c src/present/hires.c src/present/nearclip.c src/present/hud_state.c src/present/hud_cover.c src/present/hud_overlay.c src/present/map_marks.c src/present/band_state.c src/present/scene_mesh.c src/present/rerun.c src/present/hostsync.c
-  src/present/remaster_scene.c src/present/remaster_raster.c src/present/remaster_project.c src/present/remaster_live.c src/present/palette_fade.c src/present/mac_palette.c src/present/sky_smooth.c src/present/cockpit_ext.c)
+  src/present/remaster_scene.c src/present/remaster_raster.c src/present/remaster_project.c src/present/remaster_live.c src/present/palette_fade.c src/present/mac_palette.c src/present/cockpit_ext.c)
 target_include_directories(f117present PUBLIC src/host src/present src/matched)
 target_link_libraries(f117present PUBLIC f117machine)
 
@@ -622,9 +622,9 @@ if(F117R_BUILD_TESTS)
   add_executable(test_mac_palette tests/test_mac_palette.c)
   target_link_libraries(test_mac_palette PRIVATE f117present f117recomp_none)
   add_test(NAME presentation_mac_palette COMMAND test_mac_palette)
-  add_executable(test_sky_smooth tests/test_sky_smooth.c)
-  target_link_libraries(test_sky_smooth PRIVATE f117present f117recomp_none)
-  add_test(NAME presentation_sky_smooth COMMAND test_sky_smooth)
+  add_executable(test_band_palette tests/test_band_palette.c)
+  target_link_libraries(test_band_palette PRIVATE f117present f117recomp_none)
+  add_test(NAME presentation_band_palette COMMAND test_band_palette)
   add_executable(test_mac_machine tests/test_mac_machine.c)
   target_link_libraries(test_mac_machine PRIVATE f117mac)
   add_test(NAME mac_processor_and_arithmetic COMMAND test_mac_machine)

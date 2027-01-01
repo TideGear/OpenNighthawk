@@ -160,12 +160,12 @@ in the entry. Smaller findings that never got a number are in the plan's [Left a
 | [D186](#d186-a-damaged-jet-stops-shaking-above-500-feet) | Confirmed | VGAME | The shaking from damage and from the gear fades out above 500 feet, except on the easiest landing setting | `--fix D186` |
 | [D187](#d187-ground-targets-raise-the-alarm-on-the-easy-levels-only) | Confirmed | VGAME | Destroying a ground target raises the alarm on Green and Regular, but not on Veteran and Elite | `--fix D187` |
 | [D188](#d188-spelling-mistakes-in-the-games-texts) | Confirmed | START, END | Eleven misspelled words and three doubled ones in the briefings, a help line and the debriefing | `--fix D188` |
-| [D189](#d189-hangars-are-painted-over-the-jet-in-front-of-them) | Confirmed | VGAME | In the outside views a hangar behind your jet is painted over it (Original and Enhanced only) | left alone |
+| [D189](#d189-hangars-are-painted-over-the-jet-in-front-of-them) | Confirmed | VGAME | In the outside views a hangar behind your jet is painted over it (Original only) | left alone |
 | [D190](#d190-the-parachutes-cable-shows-with-the-parachute-stowed) | Confirmed | STFLT.3DX | With the gear down a bar hangs behind the jet: the landing parachute's cable, drawn even when the parachute is stowed | `--fix D190` |
 | [D191](#d191-the-right-aileron-is-painted-over) | Confirmed | STFLT.3DX | From above your jet shows the left aileron only: the right wing is painted over its own | `--fix D191` |
 | [D192](#d192-the-radar-of-a-destroyed-tower-stays-in-the-air) | Confirmed (staged) | VGAME | Libya and Persian Gulf: destroy a control tower and its radar panel goes on turning in the empty air; a destroyed aircraft carrier leaves its bridge and radar behind | `--fix D192` |
-| [D193](#d193-some-models-paint-a-far-part-over-a-near-one) | Confirmed | theatre .3DX files | From some directions a control tower or another model is painted with a far part over a near one. Original and Enhanced only | left alone |
-| [D194](#d194-wrecks-are-painted-as-if-they-lay-flat) | Confirmed | theatre .WLD files | An aircraft behind a destroyed building or ship is painted over the wreck. Original and Enhanced only | left alone |
+| [D193](#d193-some-models-paint-a-far-part-over-a-near-one) | Confirmed | theatre .3DX files | From some directions a control tower or another model is painted with a far part over a near one. Original only | left alone |
+| [D194](#d194-wrecks-are-painted-as-if-they-lay-flat) | Confirmed | theatre .WLD files | An aircraft behind a destroyed building or ship is painted over the wreck. Original only | left alone |
 | [D195](#d195-a-fuel-leak-lights-the-fire-warning-lamp-instead-of-fuel) | Confirmed (staged) | VGAME | A fuel leak lights the cockpit's FIRE lamp, while the painted FUEL lamp next to it can never light | `--fix D195` |
 | [D196](#d196-four-weapon-names-are-misspelled-in-part-of-the-game) | Confirmed | START, VGAME, END | START and END print "AGM-650 Maverick" and VGAME prints "Fireeye"; VGAME also stores "AGM-86A" and "ISC B-1", but never shows them | `--fix D196` |
 | [D197](#d197-fourteen-towns-are-misspelled-on-the-maps) | Confirmed | START + .WLD | Fourteen towns are misspelled on the maps, in the orders and in the debriefing, such as Stupsk for Slupsk and Pnom Penh for Phnom Penh | `--fix D197` |
@@ -190,6 +190,8 @@ in the entry. Smaller findings that never got a number are in the plan's [Left a
 | [D216](#d216-the-engine-follows-the-throttle-by-the-picture) | Confirmed | VGAME | The engine reaches full thrust in 5.3 seconds here and in 7.2 on a 486DX-33 | `--fix D216` |
 | [D217](#d217-other-aircraft-gain-speed-by-a-cut-number) | Confirmed | VGAME | Other aircraft gain 30 units of speed a second here instead of 40 | `--fix D217` |
 | [D218](#d218-missiles-and-bombs-lose-what-is-cut-from-each-step) | Confirmed | VGAME | A missile or bomb loses part of every step to rounding: at 15 pictures a second a missile of 900 knots is a fifth slower than on a 486DX-33 and one of 500 knots more than a third, and they fly beside their heading | `--fix D218` |
+| [D219](#d219-rivers-in-two-kilometre-pieces-are-never-on-the-map) | Confirmed | VGAME | On the moving map the rivers of Cuba, Korea and Vietnam are missing wherever they are built from 2 km pieces, at every zoom | open |
+| [D220](#d220-dark-strips-between-the-pieces-of-the-map) | Confirmed | VGAME | At the two closest zooms the moving map has thin dark strips where its largest pieces meet, also across open sea | open |
 | [SA-14](#sa-14-infantry-missiles-never-fire) | Confirmed (staged) | VGAME | Enemy troops never fire their SA-14 missiles at you: nothing calls the finished routine | `--fix SA14` |
 | [Q7](#q7-zoomed-view-distance-uses-the-view-limit) | Confirmed (staged) | VGAME | Zoomed views use the frustum limit instead of object distance for detail and far clipping | `--fix Q7` |
 | [Q11](#q11-retired-far-model-positions-wrap-into-the-nearby-scene) | Retired (1 Nov 2026) | VGAME | Model range checks keep the low word of 32-bit offsets. Our fix used a wrong constant and hid every other aircraft and missile. Only the parachute shows the fault, and D162 will repair that | left alone |
@@ -1753,6 +1755,8 @@ still unchecked. The second compares every one with the [Mac code](gameplay-audi
   The table itself is right for the sister number 26h, used at North Cape and in the Persian Gulf: the map paints it like the land it stands for (`FF06`). So 22h is a slip, not a rule.
 - **Fixed on 30 December 2026** with `--fix D201`, on by default (owner): one word, `[7DD4]` = `FF04`, set as the flight program starts (`0030`).
   Checked in the player's own recording: at the same moment of the flight home (18:47:16) the island under the jet is sea blue without the fix and green with it; nothing else in the picture changes.
+- **At wider zooms the island is not drawn at all,** with or without the fix: only the base's red mark stands in open sea. Seen on 31 December 2026 with the jet held beside Key West:
+  two steps in, the map shows the island and its shallow ring; one step in or zoomed out, neither. The owner asked whether the two halves of my first picture showed the same place: they did, but at two zooms.
 
 ### D202. A MiG-29 hunting you rolls over and over
 
@@ -1940,6 +1944,23 @@ still unchecked. The second compares every one with the [Mac code](gameplay-audi
 - **Not touched:** a missile launched from the ground gets its flight time from its starting speed, 1 (`5500` to `551B`), so 16 seconds for every unit of range, the same on any machine. Known from
   [D1TTL](#d1ttl-long-lived-sa-5-missiles-cannot-cause-proximity-damage).
 - **Searched for the same mistake:** with D208.
+
+### D219. Rivers in two-kilometre pieces are never on the map
+
+- **What happens.** In Cuba, Korea and Vietnam part of each river is made of pieces 2 km long (models 65 and 84 to 86: 197, 278 and 1,353 of them). The moving map never draws those stretches, at any zoom. Out of the window the river is there.
+- **Evidence.** Found on 31 December 2026 by comparing the map with the scenery files. At (185, 445) km in Cuba the map was drawn by the original code at all eight zooms, 2 to 9: no river. The Cuba pictures at the
+  closer zooms (6 to 9) cover such a stretch 31 times, and none shows it. In Korea and Vietnam only stretches that a longer piece (models 41 to 44, 8 km) also covers show.
+- **Why.** Such a piece has two forms: a thin line from afar and nothing from close by, because close by the finest scenery level draws the river as a broad band. The map takes the close form, and its five passes (`0CFC`: levels 4, 3, 2, then 4 and 3
+  again for what stands up) never draw the finest level.
+- **Searched for more of the same.** Of all nine theatres' models, these also have an empty close form: 32 (Cuba, Korea, Vietnam), 43 (Libya), 46 (Persian Gulf, Middle East, Kuwait) and 6 to 8 (Middle East); which of them the map should show has not been looked into.
+  Land and sea themselves are complete: 999 map pictures, 111 for each theatre at zooms 2, 4, 6 and 8, have land and sea where the files have them.
+
+### D220. Dark strips between the pieces of the map
+
+- **What happens.** At the two closest zooms thin dark strips cross the map, also over open sea: one pixel wide at zoom 8, three at zoom 9. They look like roads; the files have none there.
+- **Evidence.** Drawn by the original code itself (run byte by byte), 31 December 2026, in Cuba at (256, 256) and (384, 384) km, both ways. At (323, 256) km the one that runs west to east showed in every theatre but the Persian Gulf.
+- **Why.** The strips lie where the largest pieces, 128 km wide, meet, and have the colour of the bare ground behind them. In the files the pieces touch exactly; drawn, each comes out about 0.07 percent too small, which is less than a pixel on
+  the other zooms. Which step of the drawing loses it has not been looked into.
 
 ### SA-14. Infantry missiles never fire
 

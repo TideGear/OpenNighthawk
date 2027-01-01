@@ -103,7 +103,6 @@ typedef struct {
     uint8_t        picture[64000];
     uint8_t       *picture_hi;    /* and the fine picture it left */
     uint8_t       *picture_tag;   /* that picture's origin plane (diagtag.h), or NULL */
-    sky_bands      sky;           /* and its sky and ground stripes */
     uint64_t       seq, end;
     int            map_first;     /* R172: the game drew its moving map again in this step, before the view */
     int            ok;            /* exact, and no page dump inside */
@@ -264,9 +263,6 @@ void drawlive_collector_stop(drawlive *r);
 
 /* drawlive_collect then drawlive_publish: the single-threaded form. */
 int drawlive_update(drawlive *r, drawfeed *f);
-
-/* The sky and ground stripes of the fine picture shown (shown_hi), or NULL. */
-const sky_bands *drawlive_shown_sky(const drawlive *r);
 
 /* The published older and newer steps, or NULL. */
 void drawlive_steps(const drawlive *r, const drawlive_step **older, const drawlive_step **newer);

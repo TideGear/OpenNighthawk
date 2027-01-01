@@ -56,8 +56,8 @@ int main(void)
     const char *const want_width[] = { "f117a", "--present-line-width", "2", CONFIG_CLI_MARK, NULL };
     CHECK(n == 4 && same(v, n, want_width));
     /* the re-release's two settings */
-    n = config_merge("presentation = enhanced\nfixes = original\n", NULL, 1, argv, &v, err, sizeof err);
-    const char *const want_settings[] = { "f117a", "--presentation", "enhanced", "--fixes", "original", CONFIG_CLI_MARK, NULL };
+    n = config_merge("presentation = remastered\nfixes = original\n", NULL, 1, argv, &v, err, sizeof err);
+    const char *const want_settings[] = { "f117a", "--presentation", "remastered", "--fixes", "original", CONFIG_CLI_MARK, NULL };
     CHECK(n == 6 && same(v, n, want_settings));
     /* errors name the line */
     CHECK(config_merge("data = x\nvolume = 11\n", NULL, 1, argv, &v, err, sizeof err) < 0);
@@ -91,16 +91,16 @@ int main(void)
         t = config_set("data = x", "fixes", "original");
         CHECK(t && !strcmp(t, "data = x\nfixes = original\n"));
         free(t);
-        t = config_set(NULL, "presentation", "enhanced");
-        CHECK(t && !strcmp(t, "presentation = enhanced\n"));
+        t = config_set(NULL, "presentation", "remastered");
+        CHECK(t && !strcmp(t, "presentation = remastered\n"));
         free(t);
         /* removal drops the active lines only */
         t = config_set("scale = 2\n;scale = 3\nfix = D4\n", "scale", NULL);
         CHECK(t && !strcmp(t, ";scale = 3\nfix = D4\n"));
         free(t);
         /* what config_set writes, config_merge and config_get read back */
-        t = config_set("data = D:\\GOG\n", "presentation", "enhanced");
-        CHECK(config_get(t, "presentation", val, sizeof val) && !strcmp(val, "enhanced"));
+        t = config_set("data = D:\\GOG\n", "presentation", "remastered");
+        CHECK(config_get(t, "presentation", val, sizeof val) && !strcmp(val, "remastered"));
         CHECK(config_get(t, "data", val, sizeof val) && !strcmp(val, "D:\\GOG"));
         CHECK(!config_get(t, "scale", val, sizeof val));
         n = config_merge(t, NULL, 1, argv, &v, err, sizeof err);

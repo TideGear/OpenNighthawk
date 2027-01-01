@@ -9,13 +9,12 @@ int fixes_blink(uint16_t pictures, uint16_t rate);    /* fixes.c, D209 */
 
 enum { LAMPS = 37, NO_TARGET = 8, FLIR = 0x19, NAMES = 128, NAME_ROOM = 48, CHANGED = 30, LEFT_MAP = 0, RIGHT_CAMERA = 0x13, RIGHT_ROUTE = 0x14, RIGHT_ARMS = 0x15, RIGHT_ORDERS = 0x18,
        STRIP = 0, STRIP_BUSY = 4, IN_MIDDLE, OUTSIDE, KEPT,
-       TRAP_SCENE = 0xA0F1, TRAP_FLASH, TRAP_SKY, TRAP_GROUND, FRAME_AT = 0x7F0000 };
+       TRAP_SCENE = 0xA0F1, TRAP_FLASH, FRAME_AT = 0x7F0000 };
 
 struct mac_flight {
     mac_host *h;
     const mac_state *s;                             /* the game's state for this picture */
     int flash;
-    mac_stripes stripes;
     int detail;                                     /* the detail level the distances were worked out for */
     int theatre;                                    /* the world that is loaded, -1 = none */
     int own_world;
@@ -416,34 +415,9 @@ static int pass_steps(mac_flight *f, int n)
     return 1;
 }
 
-/* The stripes' corners, which the program has just worked out and is about to paint from: four rows of seventeen words, the left and
- * the right end of each edge across, then down. The cameras' displays are painted by the same routine; the main view's is the one
- * whose centre is the middle of the window. The instruction this call stands for is MOVEQ #0,D4. */
-static void note_stripes(mac_flight *f, int ground)
-{
-    m68k *c = &f->h->cpu;
-    mac_stripes *e = &f->stripes;
-    c->d[4] = 0;
-    if (2 * mac_g16(f->h, G(CC66)) != mac_g16(f->h, G(C924))) return;
-    e->drawn = ground;
-    e->w = (int)mac_g16(f->h, G(C924));
-    e->h = (int)m68k_r16(c, mac_g32(f->h, G(C410)) + 0x10) + 2;             /* the clip window's last row, and the one below it that the ground fills */
-    const int flat = m68k_r16(c, c->a[6] - 0x8A) != 0;
-    for (int k = 0; k < 16; k++) {
-        const int q = k + 16 * ground;
-        e->q[q].colour = ground ? flat ? 0x7C : k < 2 ? 0x70 : 0x6F + k : flat ? 0x88 : 0x80 + k;
-        for (int j = 0; j < 4; j++) {
-            const uint32_t at = c->a[6] + 2 * (uint32_t)(k + (j > 1)), right = j == 1 || j == 2 ? 0x22 : 0;
-            e->q[q].x[j] = (int16_t)m68k_r16(c, at - 0x22 - right);
-            e->q[q].y[j] = (int16_t)m68k_r16(c, at - 0x66 - right);
-        }
-    }
-}
-
 /* The program's calls that are answered here. */
 static void own_call(mac_host *h, unsigned op)
 {
-    if (op == TRAP_SKY || op == TRAP_GROUND) { note_stripes(h->user, op == TRAP_GROUND); return; }
     if (op == TRAP_FLASH) { ((mac_flight *)h->user)->flash = 1; return; }
     if (op != TRAP_SCENE) { m68k_fail(&h->cpu, "call %04X is not known", op); return; }
     /* between the world and what is drawn over it (12:04BA8): leaves the world out */
@@ -495,8 +469,6 @@ mac_flight *mac_flight_open(const uint8_t *const fork[MAC_FILES], const size_t s
     m68k_w16(&h->cpu, mac_code(11, 0x0551A), 0x4E75);
     m68k_w16(&h->cpu, mac_code(12, 0x064D0), TRAP_FLASH);                   /* the red screen after a hit: noted for the caller */
     m68k_w16(&h->cpu, mac_code(12, 0x064D2), 0x4E75);
-    m68k_w16(&h->cpu, mac_code(12, 0x060A6), TRAP_SKY);
-    m68k_w16(&h->cpu, mac_code(12, 0x062D2), TRAP_GROUND);
     for (unsigned k = 0; k < 3; k++) {
         f->over_code[k] = (uint16_t)m68k_r16(&h->cpu, mac_code(10, 0x00A9C + 2 * k));
         f->over_code[3 + k] = (uint16_t)m68k_r16(&h->cpu, mac_code(10, 0x00C3C + 2 * k));
@@ -563,7 +535,6 @@ int mac_flight_draw(mac_flight *f, const mac_state *s, unsigned how)
     if (h->cpu.stop) return 0;
     f->s = s;
     f->flash = 0;
-    f->stripes.drawn = 0;
     const int theatre = s->campaign[0] | s->campaign[1] << 8;
     if (theatre != f->theatre && !load_theatre(f, theatre)) return 0;
     const int step = (int)d16(f, 0x3D8E), new_step = step != f->step, clock = (int)d16(f, 0x9912);
@@ -630,7 +601,6 @@ const char *mac_flight_error(const mac_flight *f) { return f->h->cpu.error; }
 const uint8_t *mac_flight_picture(const mac_flight *f, int *row) { int w, high; return mac_pixels(f->h, f->h->screen_port, &w, &high, row); }
 mac_host *mac_flight_host(mac_flight *f) { return f->h; }
 int mac_flight_flash(const mac_flight *f) { return f->flash; }
-const mac_stripes *mac_flight_stripes(const mac_flight *f) { return &f->stripes; }
 
 void mac_flight_colours(mac_flight *f, uint8_t rgb[256][3])
 {

@@ -35,13 +35,12 @@ If the program ever stops, the DOS graphics return and a line on the console say
 | Presentation | What it shows |
 |---|---|
 | Original | the Macintosh's complete picture, 640 x 480, once a game step |
-| Enhanced | the same at every picture of the display, from the in-between states Enhanced makes, with the smooth sky |
 | Remastered | our own 3-D world at full detail and width, seen with the Macintosh's lens, with its smoke, blasts, and the colours of its tracers, fires and exhausts, under the Macintosh's cockpit and head-up display |
 
 ## What looks different, and is the Macintosh's own
 
 - The view is 1.111 times as tall for the same width; the horizon stands at row 108 of 480 in the cockpit views, in the middle elsewhere.
-- Roads and runway markings are thinner, and the carrier's painted lines are grey instead of yellow (Original and Enhanced).
+- Roads and runway markings are thinner, and the carrier's painted lines are grey instead of yellow (Original).
 - The Macintosh keeps numbers 01h to 0Eh of its screen black. Some parts of buildings, wrecks and mountains that DOS paints grey or brown with
   them (06h, 07h, 08h) are black. DOS's flickering fire colour is another number there, and flickers red and orange.
 - One wreck in Central Europe had white walls where DOS has black ones. That is corrected ([D199](bugs.md#d199-a-wreck-has-white-walls-in-the-macintosh-graphics), on by default).

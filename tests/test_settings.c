@@ -137,7 +137,7 @@ int main(void)
 
     /* values come from the file; absent keys take the game's defaults */
     settings_load(&s, "; mine\npresentation = Enhanced\nfullscreen = true\nscale = 4\n");
-    CHECK(!strcmp(settings_value(&s, pres), "enhanced"));
+    CHECK(!strcmp(settings_value(&s, pres), "remastered"));   /* Enhanced was retired on 31 Dec 2026: an older file's choice is Remastered */
     CHECK(!strcmp(settings_value(&s, fixes), "recommended"));
     CHECK(!strcmp(settings_value(&s, full), "yes"));
     CHECK(!strcmp(settings_value(&s, scale), "4"));
@@ -147,14 +147,14 @@ int main(void)
     settings_open(&s);
     CHECK(s.open && s.cursor == n + 14);
     CHECK(settings_key_event(&s, SKEY_ENTER) && s.page == SETTINGS_VIDEO && s.cursor == pres);
-    CHECK(settings_key_event(&s, SKEY_RIGHT));                /* presentation: enhanced -> remastered -> original */
-    CHECK(!strcmp(settings_value(&s, pres), "remastered"));
+    CHECK(settings_key_event(&s, SKEY_RIGHT));                /* presentation: remastered -> original -> remastered, and back */
+    CHECK(!strcmp(settings_value(&s, pres), "original"));
     CHECK(settings_key_event(&s, SKEY_RIGHT));
+    CHECK(!strcmp(settings_value(&s, pres), "remastered"));
+    CHECK(settings_key_event(&s, SKEY_LEFT));
     CHECK(!strcmp(settings_value(&s, pres), "original"));
     CHECK(settings_key_event(&s, SKEY_LEFT));
     CHECK(!strcmp(settings_value(&s, pres), "remastered"));
-    CHECK(settings_key_event(&s, SKEY_LEFT));
-    CHECK(!strcmp(settings_value(&s, pres), "enhanced"));
     CHECK(!settings_needs_restart(&s));
     CHECK(settings_key_event(&s, SKEY_ESC) && s.page == SETTINGS_MAIN);
     CHECK(settings_key_event(&s, SKEY_UP) && s.cursor == n + SETTINGS_QUIT_ROW);   /* wraps to the last row */
@@ -289,7 +289,7 @@ int main(void)
     settings_open(&s);
     s.cursor = pres;
     settings_key_event(&s, SKEY_ENTER);                       /* Enter steps forward */
-    CHECK(!strcmp(settings_value(&s, pres), "remastered") && settings_needs_restart(&s));
+    CHECK(!strcmp(settings_value(&s, pres), "original") && settings_needs_restart(&s));
 
     /* a live setting is flagged, and does not need a restart by itself */
     s.cursor = full;
@@ -301,7 +301,7 @@ int main(void)
     char *out = settings_apply(&s, file);
     CHECK(out);
     char v[32];
-    CHECK(config_get(out, "presentation", v, sizeof v) && !strcmp(v, "remastered"));
+    CHECK(config_get(out, "presentation", v, sizeof v) && !strcmp(v, "original"));
     CHECK(config_get(out, "fullscreen", v, sizeof v) && !strcmp(v, "no"));
     CHECK(config_get(out, "scale", v, sizeof v) && !strcmp(v, "4"));
     CHECK(!config_get(out, "fixes", v, sizeof v));            /* untouched: not written */
@@ -316,7 +316,7 @@ int main(void)
     settings_open(&s);
     settings_key_event(&s, SKEY_RIGHT);
     CHECK(settings_key_event(&s, SKEY_ESC) && !s.open);
-    CHECK(!strcmp(settings_value(&s, pres), "enhanced") && !settings_needs_restart(&s));
+    CHECK(!strcmp(settings_value(&s, pres), "remastered") && !settings_needs_restart(&s));
 
     /* a live setting shows the window's state; Escape puts the window back as it was, not as the file has it */
     settings_load(&s, "fullscreen = no\n");

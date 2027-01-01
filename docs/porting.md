@@ -10,7 +10,7 @@ The owner's decisions of that day: Linux and macOS are released together, labell
 | 1. One set of threads, locks and clocks | **Done, 31 December;** in `master`. The renderer asks for them through one table (`src/present/hostsync.h`), which the game fills with SDL's (`src/host/sdlsync.c`). A program without a window needs no SDL: it leaves the table empty and runs on one thread. The only Windows call left in the renderer's threading is a fiber, for the sliced scene copy of an opt-in drawing path. All 159 source files, with the game code, compile for Linux and macOS (`tools/port_check.py`). The pictures are the released version's (401 of 401 at Maximum distance, and with the opt-in thread options). The full Windows test run passed: every checked picture and every machine state is the released version's |
 | 2. The program without a window on Linux | **Done, 31 December.** Built with the game's own code on Ubuntu 24.04, `f117run` replayed the eight test flights in full: 912 of 912 checkpoints of the machine and every saved file are the Windows version's |
 | 3. The Original look on Linux | **Partly.** The whole game runs without a window: Remastered drawn by the processor is the same to the last dot (301 of 301 pictures at 960 x 720), and Roland music starts. A real window, sound and controllers have not been tried |
-| 4. Vulkan for Enhanced and Remastered | **Runs, 31 December.** The full Windows test run passed with it: Direct3D 12 draws as before. See [below](#step-4-where-it-stands) |
+| 4. Vulkan for Remastered | **Runs, 31 December.** The full Windows test run passed with it: Direct3D 12 draws as before. See [below](#step-4-where-it-stands) |
 | 5. Setup and tests on GitHub | **Written.** Every push builds the game on Ubuntu 24.04 and on macOS 15 (Apple silicon) and runs the tests that need no game files. `setup.sh` ([guide](linux-macos.md)) went through on Ubuntu in about four minutes, and the installed game starts without a window; the settings test, a real restart included, passes there. On a Mac the setup has not run |
 | 6. Manual, RetroArch shaders, display delay | not started |
 | 7. macOS | **Begun:** the game builds and passes the tests on GitHub's Mac, where the CRT program and a small made-up scene (`tests/test_gpu_scene.c`) are drawn through Metal as Direct3D 12 draws them. The Metal programs are in the repository (`tools/make_metal.py`). Nothing with the game's own files has run on a Mac |
@@ -89,7 +89,7 @@ Each step is useful by itself, and Windows keeps working all the way.
 1. **One set of threads, locks and clocks**, through SDL, for all systems. The full Windows test run must give identical pictures. This also removes the most code that only Windows runs.
 2. **The program without a window** (`f117run`) on Linux: starts, plays a recorded flight and must reach the same machine state as on Windows, step by step. This proves the game logic.
 3. **The Original look on Linux:** window, sound, controllers, saved pilots.
-4. **Vulkan for Enhanced and Remastered:** SPIR-V files built beside the Direct3D ones. SDL can already use Vulkan on Windows, so most of this can be done and compared here, picture by picture, before a
+4. **Vulkan for Remastered:** SPIR-V files built beside the Direct3D ones. SDL can already use Vulkan on Windows, so most of this can be done and compared here, picture by picture, before a
    Linux computer is needed.
 5. **A setup for Linux** and a Linux run of the tests on GitHub.
 6. **The manual, RetroArch shaders and display delay on Linux.**

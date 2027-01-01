@@ -3,7 +3,7 @@
 **Status: built, checked and in the game (24 December 2026).** The setting is `terrain-masking = original|realistic`. The owner approved it on 24 December, 16:56 to 16:59.
 
 In the original no mountain ever hides anyone: radars, pilots and missiles look straight through the land. With **Realistic**, a mountain or hill between two sides hides each from the other.
-With **Original** nothing changes. The choice is the same in the Original, Enhanced and Remastered looks, does not depend on the *Fixes* setting, and is stored in recordings.
+With **Original** nothing changes. The choice is the same in both looks, Original and Remastered, does not depend on the *Fixes* setting, and is stored in recordings.
 
 ## The rules
 
@@ -171,7 +171,7 @@ One setting, **Terrain masking**, with two choices:
 | Original | The game's own grid, unchanged |
 | Realistic | A mountain between you and a radar, a heat-seeker or an enemy pilot blocks its view, for both sides |
 
-It would work the same in the Original, Enhanced and Remastered pictures, and be stored in recordings, so that replays stay exact.
+It would work the same in the Original and Remastered pictures, and be stored in recordings, so that replays stay exact.
 
 ### Rules
 

@@ -41,7 +41,7 @@ the synthesizer and existing reverb can decay after a change.
 
 Terrain masking (main page, 24 Dec 2026; [how it works](terrain-masking.md)) decides whether mountains and hills block the view.
 Realistic hides you from radars, pilots and missiles behind one, and them and your targets from you; Original lets everyone see
-through the land, as the 1991 game does. It is the same in Original, Enhanced and Remastered, does not depend on Fixes, and is
+through the land, as the 1991 game does. It is the same in Original and Remastered, does not depend on Fixes, and is
 applied after a restart. The key is `terrain-masking = original|realistic`. The setup wizard explains it and asks, with "on" as the
 answer to a plain Enter; scripted setup takes `-TerrainMasking original`. A settings file without the key gets the same question
 once, before the game starts, answered with the keyboard, the mouse or a gamepad; closing the window there asks again next time.

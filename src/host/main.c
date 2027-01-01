@@ -287,7 +287,7 @@ static drawfeed g_feed;
 static drawlive g_live;
 static uint64_t g_presented;          /* VGA frames shown from the replay */
 static int g_scale, g_age, g_line_width; /* optional presentation settings */
-static int g_fit_scale;               /* --presentation enhanced: --present-scale from the display's height */
+static int g_fit_scale;               /* --presentation remastered: --present-scale from the display's height */
 /* Hybrid sound, the Mac's own moments (owner 16 Dec 2026; off by default since that evening: "I'm increasingly thinking we shouldn't play
  * the mac only sounds at all, or at least have them off by default"). --mac-only-sounds (off): the Mac's recordings where DOS is silent,
  * the hangar door as a flight opens (324), countermeasures empty (307), the pause opening and closing (325), the Transfer Request's
@@ -429,7 +429,7 @@ static int g_gpu_present;                /* the renderer is a GPU renderer and t
 static int g_gpu_tex_fresh;              /* the picture composed this time is in a wrapped texture */
 static int gpu_tex_mode(void);           /* 0 the readback path, 1 texture only, 2 texture and readback into g_wpix */
 static SDL_Texture *g_mtex, *g_otex;     /* Remastered with the Macintosh graphics: the picture with its cockpit laid over it, and that cockpit (640 x 480) */
-static int g_mac_shown = -1;             /* Enhanced and Remastered: the Macintosh picture on the screen (maclook.h), as its ticket */
+static int g_mac_shown = -1;             /* Remastered: the Macintosh picture on the screen (maclook.h), as its ticket */
 static int g_mac_under;                  /* the picture composed this time is a world for the Macintosh's cockpit (remaster_live_done_mac) */
 #define WIDE_IS(t) ((t) == g_wtex || (t) == g_gtex[0] || (t) == g_gtex[1] || ((t) && (t) == g_mtex))
 
@@ -531,7 +531,7 @@ static int wide_prepare(int wide_w)
     return g_wtex && g_wpix;
 }
 
-/* The Enhanced picture's fine pixels with the 3D view replaced by the Remastered render (remaster_live_composite); the
+/* The game's own fine picture with the 3D view replaced by the Remastered render (remaster_live_composite); the
  * original fine picture when there is nothing to compose. */
 static int g_pw_done_taken;             /* the late-picture check has already taken the worker's "done" (issue #4) */
 static int g_pw_late_noted;             /* this picture has been counted late once */
@@ -1720,18 +1720,15 @@ typedef struct {
     SDL_Semaphore *go, *done;
     const uint32_t *pal;
     const uint8_t *src;
-    const uint8_t *tag;                       /* the picture's origin plane, when g_sky is on */
     uint32_t *dst;
     size_t from, to, width;
     int quit;
 } pal_helper;
 static pal_helper g_pal[PAL_HELPERS];
-static sky_smooth g_sky;                      /* the smooth sky, ground and sea of the picture being turned into colours (R145) */
 
-static void pal_rows(const uint32_t *pal, const uint8_t *src, const uint8_t *tag, uint32_t *dst, size_t from, size_t to, size_t width)
+static void pal_rows(const uint32_t *pal, const uint8_t *src, uint32_t *dst, size_t from, size_t to)
 {
-    if (!tag) { for (size_t k = from; k < to; k++) dst[k] = pal[src[k]]; return; }
-    for (size_t k = from; k + width <= to; k += width) sky_smooth_row(&g_sky, (int)(k / width), src + k, tag + k, pal, dst + k, (int)width);
+    for (size_t k = from; k < to; k++) dst[k] = pal[src[k]];
 }
 
 static int pal_helper_main(void *u)
@@ -1740,7 +1737,7 @@ static int pal_helper_main(void *u)
     for (;;) {
         SDL_WaitSemaphore(p->go);
         if (p->quit) break;
-        pal_rows(p->pal, p->src, p->tag, p->dst, p->from, p->to, p->width);
+        pal_rows(p->pal, p->src, p->dst, p->from, p->to);
         SDL_SignalSemaphore(p->done);
     }
     return 0;
@@ -1815,12 +1812,6 @@ static void par_run_copy(void (*fn)(void *, int), void *arg, int parts) { par_ru
 static void par_run_pair(void (*fn)(void *, int), void *arg, int parts) { par_run_on(g_ppar, fn, arg, parts); }
 static void par_run_blend(void (*fn)(void *, int), void *arg, int parts) { par_run_on(g_bpar, fn, arg, parts); }
 
-static int smooth_sky(void)                    /* diagnostic: F117_SKY_SMOOTH=0 leaves the stripes flat */
-{
-    static int on = -1;
-    if (on < 0) { const char *e = getenv("F117_SKY_SMOOTH"); on = !e || atoi(e) != 0; }
-    return on;
-}
 
 /* The fine picture through the frame's palette, in bands on the helpers. */
 static void convert_fine(const uint8_t *dac, const uint8_t *src, uint32_t *dst, size_t n)
@@ -1829,19 +1820,16 @@ static void convert_fine(const uint8_t *dac, const uint8_t *src, uint32_t *dst, 
     for (int k = 0; k < 256; k++) {
         pal[k] = palette_fade_colour(dac, (unsigned)k);   /* the dusk fade's colour while the entry fades, else v << 2 | v >> 4 */
     }
-    /* Enhanced: the stripes of the sky, the ground and the sea run into each other as Remastered's do (sky_smooth.h) */
     const size_t width = (size_t)320 * (g_scale < 1 ? 1 : g_scale), rows = n / width;
-    const uint8_t *tag = smooth_sky() && !g_remaster && g_live.shown_tag && src == g_live.shown_hi &&
-                         sky_smooth_make(&g_sky, drawlive_shown_sky(&g_live), pal, g_scale, g_scale) ? g_live.shown_tag : NULL;
     const size_t band = rows / (PAL_HELPERS + 1) * width;
     for (int h = 0; h < PAL_HELPERS; h++) {
         pal_helper *p = &g_pal[h];
         const size_t from = band * (size_t)h, to = band * (size_t)(h + 1);
-        if (!p->thread) { pal_rows(pal, src, tag, dst, from, to, width); continue; }       /* no helper: this band is done here */
-        p->pal = pal; p->src = src; p->tag = tag; p->dst = dst; p->from = from; p->to = to; p->width = width;
+        if (!p->thread) { pal_rows(pal, src, dst, from, to); continue; }       /* no helper: this band is done here */
+        p->pal = pal; p->src = src; p->dst = dst; p->from = from; p->to = to;
         SDL_SignalSemaphore(p->go);
     }
-    pal_rows(pal, src, tag, dst, band * PAL_HELPERS, n, width);
+    pal_rows(pal, src, dst, band * PAL_HELPERS, n);
     for (int h = 0; h < PAL_HELPERS; h++)
         if (g_pal[h].thread) SDL_WaitSemaphore(g_pal[h].done);
 }
@@ -4078,12 +4066,13 @@ int main(int argc, char **argv)
             /* the re-release's presentation setting (docs/roadmap.md, Phase 3): shorthand for the --present
              * options, which a later one still refines; Remastered needs its own renderer */
             if (!strcmp(v, "original")) { g_replay = g_rerun = g_scale = g_fit_scale = g_remaster = 0; }
-            else if (!strcmp(v, "enhanced") || !strcmp(v, "remastered")) {
+            else if (!strcmp(v, "remastered") || !strcmp(v, "enhanced")) {
+                if (v[0] == 'e') fprintf(stderr, "[options] Enhanced was retired: this is Remastered\n");      /* 31 Dec 2026 (R175); older settings files still say it */
                 g_replay = 2; g_rerun = 1; g_fit_scale = 1;
-                g_remaster = v[0] == 'r';                         /* the Enhanced picture with the 3D view redrawn (remaster_live.h) */
-                set_env("F117_PRESENT_DIAG", "1");              /* the origin planes say which pixels are the 3D view, or its sky (sky_smooth.h) */
+                g_remaster = 1;                                   /* the game's own fine picture with the 3D view redrawn (remaster_live.h) */
+                set_env("F117_PRESENT_DIAG", "1");              /* the origin planes say which pixels are the 3D view */
             }
-            else { fprintf(stderr, "--presentation takes original, enhanced or remastered\n"); return 2; }
+            else { fprintf(stderr, "--presentation takes original or remastered\n"); return 2; }
             i++;
         }
         else if (!strcmp(a, "--fixes") && v) {
@@ -4194,7 +4183,7 @@ int main(int argc, char **argv)
                 "             [--mac-only-sounds yes|no] [--mac-engine yes|no]\n"
                 "             [--exit-after CLOCKS] [--opl dbopl|nuked] [--speaker realsound|pwm] [--adlib-speech dac|dac-levels|opl]\n"
                 "             [--audio-queue-log FILE]\n"
-                "             [--presentation original|enhanced|remastered] [--fixes original|recommended|custom] [--sound ask|adlib|roland|speaker] [--watch latest|SESSION] [--seek SECONDS]\n"
+                "             [--presentation original|remastered] [--fixes original|recommended|custom] [--sound ask|adlib|roland|speaker] [--watch latest|SESSION] [--seek SECONDS]\n"
                 "             [--draw-distance maximum|far|near|original|N] [--dot-distance original|near|far|maximum] [--far-light-size original|perspective] [--map-marker triangle|original] [--map-marker-size N] [--map-marker-angle N] [--map-marker-outline N] [--pick-order exact|fast] [--remaster-view wide|4:3] [--extended-cockpit yes|no] [--mac-palette yes|no] [--model-detail full|original]\n"
                 "             [--crt] [--crt-scanlines 0|25|50|75|100] [--crt-lines 200|240|400|480] [--crt-beam sharp|soft|bloom]\n"
                 "             [--crt-mask] [--crt-mask-type aperture|slot|shadow] [--crt-brightness 100|115|130|145] [--crt-glow] [--crt-curve off|subtle|medium] [--shader PRESET.slangp] [--shader-lines N (default 400, 0 = full picture)] [--shader-pictures all|original] [--shader-params \"name=value;...\"]\n"
@@ -4217,7 +4206,7 @@ int main(int argc, char **argv)
     joymap_finish(&g_jm);                                                 /* joy-keys from before the gamepad defaults get them */
     hud_overlay_map_triangle(g_remaster && strcmp(g_marker_choice, "original"));
     if(getenv("F117_SETTINGS_TRACE"))fprintf(stderr,"[settings-start] child=%d sound=%c presentation=%s ips=%llu\n",
-        g_settings_child,g_setup_sound ? g_setup_sound : '?',g_remaster ? "remastered" : g_replay==2 ? "enhanced" : "original",(unsigned long long)ips);
+        g_settings_child,g_setup_sound ? g_setup_sound : '?',g_remaster ? "remastered" : g_replay==2 ? "rerun" : "original",(unsigned long long)ips);
     /* --roland and --mt32-roms: the simple form of the Roland options */
     if (roland == ROLAND_WINDOWS) {
         mt32_control = mt32_pcm = NULL;
@@ -4374,7 +4363,7 @@ int main(int argc, char **argv)
     SDL_SetRenderVSync(ren, (getenv("F117_NO_VSYNC") || !g_vsync_opt) ? 0 : 1);   /* F117_NO_VSYNC=1 or --vsync no: with vsync the GPU renderer blocks in its draw calls for the next swapchain image, which the work-per-frame column counts */
     g_ren = ren; g_aspect_on = aspect;
     if (g_fit_scale) {
-        /* Enhanced: as fine as the display's height allows at 4:3 (2160 lines: 9, 1440: 6, 1080: 4) */
+        /* as fine as the display's height allows at 4:3 (2160 lines: 9, 1440: 6, 1080: 4) */
         const SDL_DisplayMode *mode = SDL_GetDesktopDisplayMode(SDL_GetDisplayForWindow(win));
         g_scale = mode ? mode->h / 240 : 4;
         if (g_scale < 1) g_scale = 1;
@@ -5160,7 +5149,7 @@ int main(int argc, char **argv)
                             settings_mark_saved(&g_set, source_keys[k], b);
                             settings_set_live(&g_set, source_keys[k], g_source_volume[k]);
                         }
-                        settings_mark_saved(&g_set, "presentation", g_remaster ? "remastered" : g_replay == 2 ? "enhanced" : "original");
+                        settings_mark_saved(&g_set, "presentation", g_remaster ? "remastered" : "original");
                         settings_mark_saved(&g_set,"fixes",fix_choice);
                         settings_mark_saved(&g_set, "terrain-masking", fixes_is_on("TERRAIN") ? "realistic" : "original");
                         if (g_era_pc) settings_mark_saved(&g_set, "era-pc", g_era_pc);
@@ -5910,7 +5899,7 @@ int main(int argc, char **argv)
         memcpy(g_bt_pass0, g_bt, sizeof g_bt);
         if (!H.have_frame) present_capture(&H.m, &H.frame);
         hud_overlay_note_palette(H.frame.dac);      /* R104: the map outline's nearest colour */
-        /* R113 dusk fade: the live palette, before anything this pass composes with it; Enhanced and Remastered, in flight.
+        /* R113 dusk fade: the live palette, before anything this pass composes with it; Remastered, in flight.
          * R144: with it the Macintosh's darker nights, in every presentation. */
         {   palette_fade_in fi = { H.m.dac, NULL, NULL, 0, g_vgame_ds && !H.frame.text, 0, 0, g_replay == 2, NULL };
             if (fi.in_flight) {
@@ -6430,8 +6419,7 @@ int main(int argc, char **argv)
                     g_pw.copy_ns = g_ca2.used ? (Uint64)(g_ca2.used_ms * 1e6) : g_ca.used ? (Uint64)(g_ca.ms * 1e6) : early_copy_ns;
                     g_pw.plan_clock = H.m.cpu.icount;
                     /* the Macintosh graphics: in Remastered for a copy that was made for them, without the world */
-                    g_pw.mac = (g_remaster ? plan.rerun_ready && remaster_live_done_mac(g_rlive_copy) : maclook_on())
-                             ? maclook_ask_plan(&g_live, &plan, g_remaster ? 0 : MAC_OWN_WORLD, H.m.ips) + 1 : 0;
+                    g_pw.mac = g_remaster && plan.rerun_ready && remaster_live_done_mac(g_rlive_copy) ? maclook_ask_plan(&g_live, &plan, H.m.ips) + 1 : 0;
                     g_pw.frame = g_ca2.used ? g_ca2.used_frame : g_ca.used ? g_ca.frame : fresh;   /* the copy ahead's plan was made from the previous pass's frame (10 Dec: its palette, at a fade, changed 1 picture in 901) */
                     view_colours(&g_pw.frame, &plan);
                     g_ca.used = 0;
@@ -6494,13 +6482,10 @@ int main(int argc, char **argv)
             g_fine = NULL;
             got = 0;
         }
-        const maclook_shot *mac = NULL;                       /* the Macintosh graphics (R144): Original and Enhanced show its whole picture */
-        if (maclook_on() && !g_remaster && !H.frame.text) {
-            if (!g_replay) mac = maclook_original(&H.m, replay != NULL);
-            else if (got && !flight_clear) mac = maclook_wait(g_mac_shown, 0);
-        }
+        const maclook_shot *mac = NULL;                       /* the Macintosh graphics (R144): Original shows its whole picture */
+        if (maclook_on() && !g_replay && !H.frame.text) mac = maclook_original(&H.m, replay != NULL);
         if (mac) {
-            maclook_fill(mac, H.frame.dac, H.m.mem + ((uint32_t)g_vgame_ds << 4), H.m.cpu.icount, H.m.ips, g_rerun && smooth_sky(), pixels);
+            maclook_fill(mac, H.frame.dac, H.m.mem + ((uint32_t)g_vgame_ds << 4), H.m.cpu.icount, H.m.ips, pixels);
             w = MACLOOK_W; h = MACLOOK_H;
             g_due_tex.w = w; g_due_tex.h = h;
             if (!g_rashader) upload_due(tex, pixels, &g_due_tex.w, &g_due_tex.h);
@@ -6701,7 +6686,7 @@ int main(int argc, char **argv)
         g_shader_used = 0;
         if (g_setup_hide && !g_set.open) {
             /* SETUP is being answered for the player: its text and calibration screens are not shown */
-        } else if (g_rashader && (g_shader_all || (!WIDE_IS(show) && show != tex_fine)) &&   /* Enhanced and Remastered unless the player chose Original only */
+        } else if (g_rashader && (g_shader_all || (!WIDE_IS(show) && show != tex_fine)) &&   /* Remastered too, unless the player chose Original only */
                    (shader_tex = WIDE_IS(show) ? ((g_gpu && gpu_tex_mode() == 1)
                                                       ? rashader_frame_gpu(g_rashader, show, w, h, (int)SDL_lroundf(dstv.w), (int)SDL_lroundf(dstv.h))
                                                       : rashader_frame(g_rashader, g_wpix, w, h, (int)SDL_lroundf(dstv.w), (int)SDL_lroundf(dstv.h)))

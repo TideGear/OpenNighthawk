@@ -46,7 +46,7 @@ An option is given on the command line (`f117a.exe --fullscreen`) or, without it
 | Option | Meaning |
 |---|---|
 | `--scale N`, `--fullscreen`, `--no-aspect` | window size; fullscreen; square pixels instead of 4:3 |
-| `--presentation original\|enhanced\|remastered` | the picture as a single choice: `original` is the exact 320x200 picture, sharp, at 4:3 (the default); `enhanced` draws in-between frames at the display's refresh rate, as fine as the display's height allows at 4:3 (`--present rerun` with a matching `--present-scale`). A later `--present` option refines it. `remastered` redraws the 3-D view natively with a wide view, far scenery and smooth motion between the game's steps ([Presentation](pictures.md)); it needs the Remastered renderer. |
+| `--presentation original\|remastered` | the picture as a single choice: `original` is the exact 320x200 picture, sharp, at 4:3 (the default); `remastered` redraws the 3-D view natively with a wide view, far scenery and smooth motion between the game's steps ([Presentation](pictures.md)); it needs the Remastered renderer. |
 | `--present scan\|replay\|interp\|rerun` | the picture in flight; see [Presentation](pictures.md) |
 | `--present-scale N` | with `replay`, `interp` or `rerun`: the picture N times finer, 1-16 |
 | `--present-line-width N` | fine HUD stroke width in output pixels, 0-20; 0 (default) scales with `--present-scale`, 1 is a thin stroke; text and artwork keep their original pixels |
@@ -55,7 +55,7 @@ An option is given on the command line (`f117a.exe --fullscreen`) or, without it
 | `--draw-distance maximum\|far\|near\|original\|N` | Remastered: how far scenery is drawn; `original` keeps the game's short reach, `maximum` draws every ring to the limit of the game's arithmetic, N is in world units. Farther costs picture rate |
 | `--dot-distance original\|near\|far\|maximum` | Remastered: how far the small dark dots on plain ground are drawn (default `near`); lit points follow `--draw-distance` |
 | `--model-detail full\|original` | Remastered: `full` (default) draws every model in its most detailed version at any distance, so buildings' lights no longer pop in; `original` chooses by distance as the game does |
-| `--far-light-size original\|perspective` | Remastered: `original` draws far lights and lines one game pixel wide at any distance; `perspective` (default) shrinks those beyond the game's own reach with distance, down to one screen pixel |
+| `--far-light-size original\|perspective` | Remastered: `original` draws far lights, lines and gun rounds one game pixel wide at any distance; `perspective` (default) shrinks lights and lines beyond the game's own reach with distance, down to one screen pixel, and draws every gun round, yours or the enemy's, at one real size: one game pixel thick at 250 m, thicker when nearer, thinner when farther, down to one screen pixel |
 | `--map-marker-size N`, `--map-marker-angle N` | Remastered: your aircraft's triangle on the cockpit map: its length in per cent of the original's marker (25-400, default 100) and the angle at its nose in degrees (10-120, default 40) |
 | `--map-marker triangle\|original` | Remastered: your aircraft on the cockpit map as a smooth triangle along your heading (the default) or the original's small arrow |
 | `--map-marker-outline N` | Remastered: a dark outline round that triangle, in game pixels (0-4, default 0: none), so it stays visible on the white route line when the map is zoomed in; the triangle and outline are drawn over the route |
@@ -71,7 +71,7 @@ An option is given on the command line (`f117a.exe --fullscreen`) or, without it
 | `--vsync yes\|no`, `--low-latency yes\|no`, `--high-refresh off\|auto\|on` | pictures in step with the display (default `yes`); start the next picture's copy earlier, for more processor time (default `no`); the [high-refresh mode](pictures.md) (default `off`) |
 | `--screen-shake yes\|no` | Remastered: the jolt of the picture when your aircraft is hit, as in the original (default `yes`) |
 | `--shader PRESET.slangp`, `--shader-params "name=value;..."` | a RetroArch shader preset in place of the built-in CRT look, and its changed parameters (settings menu: Picture filters, RetroArch shader; it writes both) |
-| `--shader-lines N`, `--shader-pictures all\|original` | the preset on Enhanced and Remastered: their detailed picture is first reduced to N lines so a CRT preset's scanlines show (default 400; 240 is a softer TV look, 0 the full picture); `original` keeps the preset to the Original picture |
+| `--shader-lines N`, `--shader-pictures all\|original` | the preset on Remastered: its detailed picture is first reduced to N lines so a CRT preset's scanlines show (default 400; 240 is a softer TV look, 0 the full picture); `original` keeps the preset to the Original picture |
 
 ## Recording, replay, controls and accessibility
 
@@ -131,7 +131,7 @@ Any option except `--config`, `--no-config` and `--list-fixes` can also be
 kept in a settings file: copy `f117a.example.ini` (copied beside `f117a.exe`
 by the build) to `f117a.ini` in the same folder and edit it - one option per
 line without its dashes (`data = C:\GOG Games\F-117A`, `roland = munt`,
-`mt32-roms = C:\ROMs`, `fullscreen = yes`, `presentation = enhanced`,
+`mt32-roms = C:\ROMs`, `fullscreen = yes`, `presentation = remastered`,
 `fixes = original`).
 Fix entries apply in order: `fix = none` followed by `fix = D4, D5` selects
 only those two; leaving fix settings out keeps all fixes enabled for normal play.
