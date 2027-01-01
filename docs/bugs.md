@@ -2011,16 +2011,17 @@ still unchecked. The second compares every one with the [Mac code](gameplay-audi
 
 - **What happens.** Model 4 of Cuba, a mountain used five times (at (366, 68), (430, 68), (334, 100), (46, 388) and (334, 484) km), has a close form half as wide and half as high as its far form: within 4 km it is 4 km wide and 250 m high, beyond 8 km wide and 500 m high. The map, which
   uses close forms, shows it small.
-- **Evidence.** The theatres' model files, 31 December 2026. No other theatre's mountain does this: Vietnam's model 4 is 8 km wide in both forms. Cuba's close form is as large as that of its neighbour, model 3.
+- **Evidence.** The theatres' model files, 31 December 2026. Remastered draws the close form at any distance (Model detail: Full), so there they are always small. No other theatre's mountain does this: Vietnam's model 4 is 8 km wide in both forms. Cuba's close form is as large as that of its neighbour, model 3.
+- **Also:** Desert Storm's model 4, five dark patches, is a full square of 8 km from beyond 16 km and a smaller, uneven patch from nearer. That looks like a simplification on purpose.
 - **Open.** Which size is meant is a guess (probably the large one), and a change would move ground that can be flown into: the owner decides.
 
-### Pieces with no close form have the smallest size class
+### Pieces with no close form, from the cockpit
 
-Not a numbered fault yet; found on 31 December 2026, being checked. Each model has a size class (`[0A60]`, the theatre's `.3DX` header) by which the 3D view decides whether an object whose centre is outside the picture still reaches into it (`E3BF`). For the models of
-[D219](#d219-what-has-no-close-form-is-never-on-the-map) it was made from the empty close form: class 0, radius 1, although the far form reaches 724 units (1.4 km, rivers in Cuba, Korea and Vietnam) or 362 units (2.8 km, towns in Libya, the Persian Gulf, the Middle East and Desert Storm). So
-they should vanish as soon as their middle leaves the picture. Remastered's wide picture raises the allowance for every class (`rerun.c`, 18000), its 4:3 picture does not.
+- **Remastered** left them out at any distance, until [R179](owner-issues.md).
+- **Original, left alone.** Each model has a size class (`[0A60]`, from the theatre's `.3DX` header) by which the 3D view decides whether an object whose middle is outside the picture still reaches into it (`E3BF`). For these models it was made from the empty form: class 0, radius 1, although the
+  far form reaches 1.4 km (rivers) or 2.8 km (desert towns). So the original drops such a piece as soon as its middle leaves the picture (seen in Cuba: the river ends short of the picture's right edge). Remastered allows more room and shows it. Drawing faults are corrected in Remastered only.
 
-### SA-14. Infantry missiles never fire
+## SA-14. Infantry missiles never fire
 
 - **What happens.** VGAME `5737` launches a shoulder-fired SA-14 at you over enemy troops, at most one try every 16 seconds. Nothing calls it, in this or
   any other DOS release, so it never runs.

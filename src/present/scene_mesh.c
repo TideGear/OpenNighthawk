@@ -74,6 +74,26 @@ int scene_mesh_lod(const uint8_t *bank, uint16_t model, uint16_t depth, uint16_t
     return 0;
 }
 
+static int empty_version(const uint8_t *bank, unsigned at)
+{
+    if (at + 4 > SCENE_SEGMENT) return 0;
+    const int parts = (int16_t)peek(bank, at + 2);
+    at += 4 + 8 * (parts > 1 ? (unsigned)parts - 1 : 0);
+    return at + 2 <= SCENE_SEGMENT && !peek(bank, at);
+}
+uint16_t scene_mesh_finest(const uint8_t *bank, uint16_t model, uint16_t depth)
+{
+    if (!bank || model >= peek(bank, 0)) return 0;
+    unsigned at = peek(bank, 2u + 2u * model), from = 0;              /* from: the smallest depth of this version */
+    for (unsigned guard = 0; guard < 64 && at + 4 <= SCENE_SEGMENT; guard++, at += 4) {
+        const uint16_t range = peek(bank, at);
+        if (!empty_version(bank, peek(bank, at + 2))) return (uint16_t)from;
+        if (depth <= range) return depth;
+        from = range + 1u;
+    }
+    return 0;
+}
+
 scene_mesh *scene_mesh_decode(const uint8_t *bank, size_t size, uint16_t model, uint16_t depth, scene_error *error)
 {
     scene_error e = SCENE_INPUT;

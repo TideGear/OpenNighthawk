@@ -2,14 +2,14 @@
 
 ## Current state, 31 December 2026 (read first)
 
-**Limit 10,000 characters**. Replace in place.
+**Limit 10,000 characters**; replace in place.
 
 **Released 31 Dec: `v2026.12.31`** (`a0de33a5`; gate `final1231`, GitHub's checks, PC parity, five installs and 4K 60 on that build passed): R144 to R173, D199 to D218. That OK is used up: the next release needs a new one, and so does anything on the screen.
 **Now: the Linux and macOS port (R163), ordered 31 Dec 11:31**: [state and next steps](docs/porting.md#progress).
 1. The port is in `master`, gated. Trust GitHub's Linux run for Vulkan mistakes (NVIDIA hides them).
 2. **Local `master` is ahead of GitHub, NOT gated:** `cc4afd26` (**R174** gun rounds, **R175** Enhanced retired, D220) and the map fixes after it. Before pushing `master`: `tools/ci_steps.py`, `port_check.py`, full gate. A copy is on GitHub's branch `map-fixes`.
    **R177** (issue #10) is on GitHub; the reply was shown to the owner, post it only on their OK.
-   **R176, now** ([row](docs/owner-issues.md), working notes `D:/F117A-Scratch-Files/tmp/r144/cu/README.txt`): the map shows all it is meant to (D219, D221 to D224, built, staged and run over all theatres); left: the 3D side (size class), pictures for the owner
+   **R176, now** ([row](docs/owner-issues.md), working notes `D:/F117A-Scratch-Files/tmp/r144/cu/README.txt`): the map shows all it is meant to (D219, D221 to D224, built, staged and run over all theatres); the 3D side is R179 (fixed); left: pictures for the owner
    (original, before, after, difference, from the cockpit), the `MAPS` placeholders in `docs/bugs.md`, 4K timing, asking about D225.
    Gun rounds: baselines made with them equal the old ones, so the gate's flight may have no gunfire: check, add one that has.
 3. **Then the release** ([how](docs/building.md#making-a-release), draft notes `tmp/port/release-notes-draft.md`); add both systems to README (install, documentation list).
@@ -32,8 +32,8 @@ To turn fixes on partway through a replay: `F117_FIX_FROM=CLOCK:ID,ID`.
 
 **[Manual search](docs/settings.md#the-manual) R137:** keep `private/manual-text/review/` and follow its README; older OCR scripts lose corrections.
 
-- Keep C: above 10 GB free. One setup build. Gate 3 CPU/4 GPU, `D:/F117A-Scratch-Files/gates/NAME/mem.txt`. Check `out.txt` for dead guards. Retry only proven exhaustion.
-Next free: D226, R179, M49. `F117_POKE=CLOCK:@OFFSET:HEX[;CLOCK:...]` writes into the flight's data. Scratch tools and the eight test flights: [list](docs/repeated-processes.md#scratch-tools-and-robots).
+- Keep C: above 10 GB free. One setup build. Gate 3 CPU/4 GPU, `D:/F117A-Scratch-Files/gates/NAME/mem.txt`. 
+Next free: D226, R180, M49. `F117_POKE=CLOCK:@OFFSET:HEX[;CLOCK:...]` writes into the flight's data. Scratch tools and the eight test flights: [list](docs/repeated-processes.md#scratch-tools-and-robots).
 A log without a fix list means none. Before/after in replays: `--fix none` replays with the log's own fixes, `--replay-fixes cli` with all. Left alone: questions 7, 12, D171, D179, weapon ratings, Mainstay range.
 Each fix group: regenerate, build, staged checks, gate, docs, push, CI, ONTests. Traps: one hook per address; a fix inside a matched routine needs `fix_inside` (`tests/test_fix_guards.py`);
 a staged test starts at the routine's entry; Remastered repeats some game rules itself (`rerun.c`, `hud_state.c`), so check a drawing fix there too; a flight that changes is never "just drift"

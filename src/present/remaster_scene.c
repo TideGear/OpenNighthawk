@@ -692,7 +692,7 @@ int remaster_scene_add_at(remaster_scene *s, const uint8_t *dsp, const uint8_t *
     for (int k = 0; k < 9; k++) camera[k] = (int16_t)(dsp[0x7B28 + 2 * k] | dsp[0x7B28 + 2 * k + 1] << 8);
     uint32_t depth32 = scene_model_depth(position, camera);
     if (g_lod_shift) { depth32 <<= g_lod_shift > 16 ? 16 : g_lod_shift; if (depth32 > 32767) depth32 = 32767; g_lod_shift = 0; }
-    if (full_detail()) depth32 = 0;    /* Model detail: Full (the setting's default) draws every model at its finest version, whatever its distance (R29) */
+    if (full_detail()) depth32 = scene_mesh_finest(bank, model, (uint16_t)(depth32 > 32767 ? 32767 : depth32));    /* Model detail: Full (the setting's default) draws every model at its finest version with something in it, whatever its distance (R29, R179) */
     const uint16_t depth = (uint16_t)depth32;
     cache_entry *entry = lookup(s, bank, bank_signature_cached(s, bank), model, depth);
     if (!entry) return -1;

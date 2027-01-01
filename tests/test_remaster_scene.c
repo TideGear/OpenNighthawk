@@ -91,8 +91,31 @@ static int check_ground_height(void)
     return 0;
 }
 
+/* Model detail "full" (R29, R179): the finest version with something in it, but nothing where the game itself has the empty one. */
+static int check_finest_version(void)
+{
+    memset(bank, 0, sizeof bank);
+    put(bank, 0, 3, 2);
+    static const struct { unsigned at; int n, v[3][3]; } model[3] = {          /* range, corners, parts */
+        { 0x100, 3, { { 256, 0, 1 }, { 1024, 4, 1 }, { 32769, 2, 1 } } },      /* a piece of river: empty close by */
+        { 0x200, 2, { { 512, 8, 3 }, { 32769, 2, 1 }, { 0, 0, 0 } } },         /* an ordinary one */
+        { 0x300, 2, { { 2048, 0, 1 }, { 32769, 0, 1 }, { 0, 0, 0 } } } };      /* nothing at all */
+    unsigned body = 0x400;
+    for (int k = 0; k < 3; k++) {
+        put(bank, 2u + 2u * (unsigned)k, model[k].at, 2);
+        for (int i = 0; i < model[k].n; i++) {
+            put(bank, model[k].at + 4u * (unsigned)i, (uint32_t)model[k].v[i][0], 2); put(bank, model[k].at + 4u * (unsigned)i + 2, body, 2);
+            put(bank, body + 2, (uint32_t)model[k].v[i][2], 2); put(bank, body + 4u + 8u * (unsigned)(model[k].v[i][2] - 1), (uint32_t)model[k].v[i][1], 2);
+            body += 0x40;
+        }
+    }
+    static const unsigned want[][3] = { { 0, 0, 0 }, { 0, 256, 256 }, { 0, 257, 257 }, { 0, 1024, 257 }, { 0, 1025, 257 }, { 0, 32767, 257 }, { 1, 0, 0 }, { 1, 512, 0 }, { 1, 513, 0 }, { 1, 32767, 0 }, { 2, 100, 100 }, { 2, 5000, 5000 }, { 3, 5000, 0 } };
+    for (unsigned i = 0; i < sizeof want / sizeof want[0]; i++) CHECK(scene_mesh_finest(bank, (uint16_t)want[i][0], (uint16_t)want[i][1]) == want[i][2]);
+    return 0;
+}
 int main(void)
 {
+    CHECK(check_finest_version() == 0);
     CHECK(check_ground_height() == 0);
     /* R106 leaves the game's masks intact, including coarse sea.
      * Extra native and deferred copies must use the same rule. */
