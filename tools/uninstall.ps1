@@ -42,16 +42,17 @@ try {
 
     # Shortcuts that point into the install folder.
     $shell = New-Object -ComObject WScript.Shell
-    $places = @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs'))
+    $places = @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs')) | Where-Object { $_ }
     foreach ($place in $places) {
         foreach ($lnk in Get-ChildItem -LiteralPath $place -Filter '*.lnk' -File -ErrorAction SilentlyContinue) {
             $target = $shell.CreateShortcut($lnk.FullName).TargetPath
             if ($target -and $target.StartsWith($InstallDir + '\', [StringComparison]::OrdinalIgnoreCase)) { Remove-Item -LiteralPath $lnk.FullName -Force }
         }
     }
-    $menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'OpenNighthawk'
-    $menuLnk = Join-Path $menu 'OpenNighthawk.lnk'
-    if (Test-Path -LiteralPath $menuLnk) {
+    $programs = [Environment]::GetFolderPath('Programs')
+    $menu = if ($programs) { Join-Path $programs 'OpenNighthawk' }
+    $menuLnk = if ($menu) { Join-Path $menu 'OpenNighthawk.lnk' }
+    if ($menuLnk -and (Test-Path -LiteralPath $menuLnk)) {
         $menuTarget = $shell.CreateShortcut($menuLnk).TargetPath
         if ($menuTarget -and $menuTarget.StartsWith($InstallDir + '\', [StringComparison]::OrdinalIgnoreCase)) { Remove-Item -LiteralPath $menu -Recurse -Force }
     }

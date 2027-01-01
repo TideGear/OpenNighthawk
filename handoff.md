@@ -32,7 +32,7 @@ To turn fixes on partway through a replay: `F117_FIX_FROM=CLOCK:ID,ID`.
 **[Manual search](docs/settings.md#the-manual) R137:** keep `private/manual-text/review/` and follow its README; older OCR scripts lose corrections.
 
 - Keep C: above 10 GB free. One setup build. Gate 3 CPU/4 GPU, `D:/F117A-Scratch-Files/gates/NAME/mem.txt`. Check `out.txt` for dead guards. Retry only proven exhaustion.
-Next free: D219, R177, M49. `F117_POKE=CLOCK:@OFFSET:HEX` writes into the flight's data. Scratch tools and the eight test flights: [list](docs/repeated-processes.md#scratch-tools-and-robots).
+Next free: D219, R178, M49. `F117_POKE=CLOCK:@OFFSET:HEX` writes into the flight's data. Scratch tools and the eight test flights: [list](docs/repeated-processes.md#scratch-tools-and-robots).
 A log without a fix list means none. Before/after in replays: `--fix none` replays with the log's own fixes, `--replay-fixes cli` with all. Left alone: questions 7, 12, D171, D179, weapon ratings, Mainstay range.
 Each fix group: regenerate, build, staged checks, gate, docs, push, CI, ONTests. Traps: one hook per address; a fix inside a matched routine needs `fix_inside` (`tests/test_fix_guards.py`);
 a staged test starts at the routine's entry; Remastered repeats some game rules itself (`rerun.c`, `hud_state.c`), so check a drawing fix there too; a flight that changes is never "just drift"

@@ -400,7 +400,7 @@ try {
     $child = [Diagnostics.Process]::Start($psi)
     if ($LauncherProgress) { $childErrors = $child.StandardError.ReadToEndAsync() }
     $spin = '|/-\'; $tick = 0; $status = ''; $recent = [Collections.Generic.Queue[string]]::new()
-    $stage = ''; $stageClock = [Diagnostics.Stopwatch]::StartNew(); $progress = $null
+    $stage = ''; $stageClock = [Diagnostics.Stopwatch]::StartNew(); $progress = $null; $script:shortcutMade = $false
     $hasConsole = -not $LauncherProgress
     try { $null = [Console]::WindowWidth; if ([Console]::IsOutputRedirected) { $hasConsole = $false } } catch { $hasConsole = $false }
     function Line-Width { if ($hasConsole) { [Math]::Max(20, [Console]::WindowWidth - 1) } else { 79 } }
@@ -457,7 +457,8 @@ try {
             $stage = $line.Substring(3)
             $stageClock.Restart()
             Write-Host ("[{0:mm\:ss}] " -f $started.Elapsed) -ForegroundColor Cyan -NoNewline
-            Write-Host $stage -ForegroundColor $(if ($stage -like '*not imported*') { 'Magenta' } else { 'White' })
+            Write-Host $stage -ForegroundColor $(if ($stage -like '*not imported*' -or $stage -like 'Shortcut not made*') { 'Magenta' } else { 'White' })
+            if ($stage -like 'Shortcut: *' -and $stage -notlike '*\Uninstall OpenNighthawk.lnk') { $script:shortcutMade = $true }
             Stage-Progress $stage
         } elseif ($line -match '^\[(\d+)/(\d+)\]') {
             $progress = "compiled $($Matches[1]) of $($Matches[2]) files"
@@ -532,8 +533,9 @@ try {
     }
 
     # A desktop shortcut left by the earlier build points into the workspace being removed: drop it unless setup just replaced it.
-    $desk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'OpenNighthawk.lnk'
-    if (Test-Path -LiteralPath $desk) {
+    $desk = [Environment]::GetFolderPath('Desktop')      # empty when the account has none
+    if ($desk) { $desk = Join-Path $desk 'OpenNighthawk.lnk' }
+    if ($desk -and (Test-Path -LiteralPath $desk)) {
         $t = (New-Object -ComObject WScript.Shell).CreateShortcut($desk).TargetPath
         if ($t -and $t.StartsWith($Work + '\', [StringComparison]::OrdinalIgnoreCase)) { Remove-Item -LiteralPath $desk -Force; Log 'Removed the earlier build''s desktop shortcut.' }
     }
@@ -564,7 +566,7 @@ try {
     Write-Host ''
     Emit-Progress 1.0 'Done'
     Say ("OpenNighthawk is installed in {0} ({1:mm\:ss})." -f $InstallDir, $started.Elapsed) 'Cyan'
-    if ($NoDesktopShortcut -and -not $StartMenu) { Say ('Start it with ' + (Join-Path $InstallDir 'f117a.exe') + '. Press the ` key in the game for settings.') }
+    if (-not $script:shortcutMade) { Say ('Start it with ' + (Join-Path $InstallDir 'f117a.exe') + '. Press the ` key in the game for settings.') }
     else { Say 'Start it from the shortcut. Press the ` key in the game for settings.' }
     if (-not $LauncherProgress) { Say 'To uninstall: Windows Settings, Apps, OpenNighthawk, or double-click uninstall.cmd in the install folder.' 'Gray' }
     Say "Setup log: $logPath" 'Gray'
