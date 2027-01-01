@@ -932,3 +932,27 @@ recorder of the other programs' CPU time: Runway, Late, Long1, Long2 and Airair 
 throttling): **0 late pictures in all nine runs** (34,829 pictures timed at normal priority, longest 16.97 ms; 31,433 at the higher one, longest 17.01 ms), no game time lost. The only
 steps over 15 ms were each flight's first render copy, which builds its templates (20 to 26 ms, page faults 7,500 to 21,000), as expected. The earlier stalls' cause is not known;
 the priority change is not needed and stays a test switch.
+
+<a id="one-village-many-times"></a>
+## One village, many times (R181, 1 January 2027)
+
+Central Europe at 4K and Maximum distance ran at 36 pictures a second on the screen while nine other flights held 60. It was not new: the released build and older ones measure the same. An earlier hidden run had called it fast only because its "0 pictures late" line cannot see a steady 36.
+
+Over its villages a picture holds 47,000 to 54,000 distant objects, 876,000 primitives, 119 MB written twice and read twice. One village model makes 23,000 of the objects, each about three pixels wide. Four changes, none of which changes a pixel:
+
+| Change | Off or checked with |
+|---|---|
+| Two objects of one model and version whose faces show the same sides have the same primitives, moved by the difference of their places (32-bit sums, so exactly). Each helper draws the first of a kind and only notes the rest (`memo_find`) | `F117_FAR_MEMO=0`; `F117_FAR_MEMO_CHECK=1` draws each again and compares |
+| The frame keeps the note, not the copies; the vertex build makes each primitive as it reads it (`remaster_frame_at`). Whatever reads the whole frame calls `remaster_frame_settle` first | `F117_FAR_LAZY=0` |
+| The nearest possible depth is noted while placing instead of looked for over the whole scene; the upload buffer is filled beside the draw calls | `F117_RECORD_DEPTH_BOUND_CHECK=1` |
+| A triangle that has no pixel's centre inside it, or within 0.04 of a pixel, is not sent: more than half of them. Ground patches with something left out between them stay separate draws | `F117_HW_UNSEEN=0` |
+
+| Central Europe, 4K, Maximum | Before | After |
+|---|---|---|
+| Pictures a second on the screen; hitches in 49 s | 36.0; 1,602 | 60.0; 0 |
+| Worker, median and p99 | 16.7, 25.4 ms | 9.8, 12.1 ms |
+| Graphics card, median and p99 | 9.3, 11.7 ms | 7.9, 9.2 ms |
+| Render copy, median and p99 | 24.1, 31.6 ms | 10.6, 13.7 ms |
+| Triangles a picture | 930,000 | 429,000 |
+
+**Proof.** 6,886 hardware-drawn 4K pictures, ten flights and one flight in each of the nine theatres, old build against new: none differs. On Vulkan, 724 pictures of four flights: none differs. About 160 million objects drawn again and compared: none differs. Repeat with `pixall.py` (see [repeated processes](repeated-processes.md#presentation-checks)).

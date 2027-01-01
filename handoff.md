@@ -1,6 +1,6 @@
 # Handoff
 
-## Current state, 31 December 2026 (read first)
+## Current state, 1 January 2027 (read first)
 
 **Limit 10,000 characters**; replace in place. `tmp/` means `D:/F117A-Scratch-Files/tmp/`, the place for temporary files (owner).
 
@@ -8,12 +8,12 @@
 **`master` is gated and pushed (31 Dec 20:00, gate `maps1231`)**: gun rounds with one real size (R174), Enhanced retired (R175), no strips on Remastered's map (D220, R178), the map fixes D219, D221 to D224 (R176), distant rivers and towns in Remastered (R179). The branch `map-fixes` is no longer needed.
 
 **Resume in this order:**
-1. **Gated 31 Dec 23:53 (`water1231`) and pushed:** D226, D227, R106 reversed (it hid all distant shallow water), R180. csig1001's flight is being added to the gate (`private/step6/csig.sh`; a player's file, never commit it).
-2. **4K check on the screen** (owner's OK given; say so right before): `hitch1219/go37.sh`, ten flights, needs 45 s without input. Zero hitches and headroom: **cut the release** (owner 31 Dec 23:30: "cut a release. if there are hitches, fix them, then cut the release"). One release only.
+1. **R181, 1 Jan:** Central Europe ran at 36 pictures a second at 4K; now 60.0 on the screen, no hitch, no pixel changed ([how](docs/gpu-compositor.md#one-village-many-times)). Gate `speed0101` passed 1 Jan; it now includes csig1001's flight (`private/step6/csig.sh`; a player's file, never commit it). Before it, pushed: `e70204fe` (gate `water1231`).
+2. **4K check on the screen** on the gated build (owner's OK given; say so right before): `hitch1219/go37.sh`, ten flights, needs 45 s without input. Zero hitches and headroom: **cut the release** (owner 31 Dec 23:30). One release only.
    The owner posts the replies to issues #9 and #10 themselves. D225 (five mountains) stays as it is.
 3. Gun rounds in the gate: done (`private/step6/guns.sh`, flight of 10 Nov, 51 pictures; it notices rounds switched off).
 4. Before each push: `tools/ci_steps.py` (rebuild `f117run` first, or `test_fix_defaults` fails), `port_check.py` for three systems; then wait for GitHub's three runs.
-5. **Release**, both new systems together, **experimental**, saying what was and was not tested ([how](docs/building.md#making-a-release), draft `tmp/port/release-notes-draft.md`, README lines: run `tmp/port/readme-linux.py`). Needs its own OK. Port: [state](docs/porting.md#progress).
+5. **Release**, both new systems together, **experimental**, saying what was and was not tested ([how](docs/building.md#making-a-release), draft `tmp/port/release-notes-draft.md`, README lines: run `tmp/port/readme-linux.py`). OK given with the 4K check. Port: [state](docs/porting.md#progress).
 Ubuntu: WSL `esp32build` (owner's OK; holds their ESP32 work): only `~/f117-port`, install nothing.
 Players build with Zig, which refuses what MSVC takes (`__DATE__`, 31 Dec): before a push `py tools/port_check.py --target windows|linux|macos --zig tmp/zig/zig-x86_64-windows-0.14.1/zig.exe --sdl build/_deps/sdl3-src/include`.
 Standing rules: for every bug, search for the same or a similar mistake elsewhere and note it in its row; nothing may play too fast or too slow (reference: eight pictures a second, a 486DX-33).
@@ -29,7 +29,7 @@ Keep [owner issues](docs/owner-issues.md) until the owner approves closure. **Ph
 **[Manual search](docs/settings.md#the-manual) R137:** keep `private/manual-text/review/` and follow its README; older OCR scripts lose corrections.
 
 Keep C: above 10 GB free. One setup build at a time.
-Next free: D228, R180, M49. `F117_POKE` (any theatre, any place) and `F117_FIX_FROM`: [how](docs/repeated-processes.md#presentation-checks). Scratch tools and the eight test flights: [list](docs/repeated-processes.md#scratch-tools-and-robots).
+Next free: D228, R183, M49. `F117_POKE` (any theatre, any place) and `F117_FIX_FROM`: [how](docs/repeated-processes.md#presentation-checks). Scratch tools and the eight test flights: [list](docs/repeated-processes.md#scratch-tools-and-robots).
 A log without a fix list means none. Before/after in replays: `--fix none` replays with the log's own fixes, `--replay-fixes cli` with all. Left alone: questions 7, 12, D171, D179, weapon ratings, Mainstay range.
 Each fix group: regenerate, build, staged checks, gate, docs, push, CI, ONTests. Traps: one hook per address; a fix inside a matched routine needs `fix_inside` (`tests/test_fix_guards.py`);
 a staged test starts at the routine's entry; Remastered repeats some game rules itself (`rerun.c`, `hud_state.c`), so check a drawing fix there too; a flight that changes is never "just drift"

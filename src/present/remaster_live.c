@@ -323,13 +323,13 @@ void remaster_live_copy_begin(remaster_live *r)
     r->nunits = 0;
     r->have_band = 0; r->camera_mfd = r->map_pass = 0; r->have_cam = 0; r->mfd_axis = 0.0;
     if (r->deferred) {              /* the done frame stays as the worker has it; the copy's result is staged and committed later */
-        r->have_staged = 0; r->staged.n = 0; r->copy_open = 1;
+        r->have_staged = 0; remaster_frame_clear(&r->staged); r->copy_open = 1;
         r->staged_hud_set = 0;
         r->frame_complete = 0;
     } else {
         r->have_done = 0;
         r->frame_complete = r->done_complete = 0;
-        r->done.n = 0;
+        remaster_frame_clear(&r->done);
         r->done_hud_at = -1;
     }
     r->hud_at = -1;
@@ -388,7 +388,7 @@ void remaster_live_commit(remaster_live *r)
         if (r->staged_hud_set) { r->done_hud_at = r->staged_hud_at; r->staged_hud_set = 0; }
         r->have_staged = 0;
     } else {
-        r->done.n = 0; r->have_done = 0; r->done_complete = 0;
+        remaster_frame_clear(&r->done); r->have_done = 0; r->done_complete = 0;
     }
 }
 
@@ -1340,6 +1340,26 @@ static size_t record_scene(scene_job *sj, const gpu_trace_rec **line_recs)
 static F117_TLS double g_last_record_ms, g_last_record_n;
 void remaster_live_last_record(double *ms, double *records) { *ms = g_last_record_ms; *records = g_last_record_n; }
 static void line_series(const remaster_live *r, const machine_t *m);   /* F117_LINE_SERIES (diagnostic, R47), below */
+/* The largest inverse depth a scene's primitives can have: theirs at the near plane. The far scenery's runs were noted as they were written (commit_part). F117_RECORD_DEPTH_BOUND_CHECK=1
+ * reads them all the same and compares. */
+static double frame_near_bound(const remaster_frame *f)
+{
+    double most = 0.0; size_t i = 0;
+    for (int k = 0; k <= f->nrun; k++) {
+        const size_t to = k < f->nrun ? f->run[k].from : f->n;
+        for (; i < to; i++) { const double b = remaster_near_bound(&f->prim[i]); if (b > most) most = b; }
+        if (k < f->nrun) { if (f->run[k].bound > most) most = f->run[k].bound; i = f->run[k].to; }
+    }
+    static int check = -1; if (check < 0) check = getenv("F117_RECORD_DEPTH_BOUND_CHECK") != NULL;
+    if (check) {
+        static unsigned n, bad; double all = 0.0;
+        remaster_cursor c; remaster_cursor_at(&c, f);
+        for (size_t q = 0; q < f->n; q++) { const double b = remaster_near_bound(remaster_frame_at(&c, q)); if (b > all) all = b; }
+        n++; if (all != most) bad++;
+        if (n % 300 == 0 || (all != most && bad < 10)) fprintf(stderr, "[near-bound] %u scenes, %u with a bound other than the whole scene's (%d runs)\n", n, bad, f->nrun);
+    }
+    return most;
+}
 static int gpu_prepare(remaster_live *r, const machine_t *m, int n, int w, int h, int tw, int xoff, int complete, int late_palette,
                        gpu_compose_in *gin, uint32_t *palette)
 {
@@ -1372,7 +1392,7 @@ static int gpu_prepare(remaster_live *r, const machine_t *m, int n, int w, int h
     const char *hw_env = getenv("F117_HW_RASTER");
     const char *raw_hw_off = getenv("F117_RAW_HW_OFF");
     const int use_raw_hw = !(hw_env && *hw_env == '0') && !(raw_hw_off && *raw_hw_off == '1');
-    const remaster_prim *raw_prims = NULL;
+    const remaster_frame *raw_frame = NULL;
     uint32_t nraw_prims = 0;
     if (rec_parallel_on() && !(spans_env && *spans_env == '0') && r->done.n >= 1024 &&
         !(lines_env && !strcmp(lines_env, "old")) && !getenv("F117_FLAT_SHOW") &&
@@ -1388,27 +1408,15 @@ static int gpu_prepare(remaster_live *r, const machine_t *m, int n, int w, int h
             run_parts(scene_rows_part, &hdr, 1);
             remaster_trace_hook = NULL; g_record_only = 0;
             if (g_track_depth) {
-                int last_flat = -1; double last_scale = -1.0; double max_iz = 0.0;
-                const remaster_prim *pr = r->done.prim;
-                const size_t np = r->done.n;
-                for (size_t i = 0; i < np; i++) {
-                    if (pr[i].flat != last_flat || pr[i].inv_depth_scale != last_scale) {
-                        last_flat = pr[i].flat; last_scale = pr[i].inv_depth_scale;
-                        const int32_t nz = last_flat ? (int32_t)remaster_ground_near_z(last_scale) : 0x10000;
-                        if (nz > 0) {
-                            const double iz = (last_scale > 0.0 ? last_scale : 1.0) / nz;
-                            if (iz > max_iz) max_iz = iz;
-                        }
-                    }
-                }
-                g_depth.max_inv_z = max_iz;
+                g_depth.max_inv_z = frame_near_bound(&r->done);
             }
             poly_count = g_trace_n;
             record_count = g_trace_n;
-            raw_prims = r->done.prim;
+            raw_frame = &r->done;
             nraw_prims = (uint32_t)r->done.n;
             goto rec_done;
         }
+        remaster_frame_settle(&r->done, g_par, g_par_parts);
         if (rec_try()) {
         if (rec_par_ready()) {
             const char *depth = getenv("F117_RECORD_DEPTH_BOUND");
@@ -1457,6 +1465,7 @@ static int gpu_prepare(remaster_live *r, const machine_t *m, int n, int w, int h
         rec_leave();
         }
     }
+    remaster_frame_settle(&r->done, g_par, g_par_parts);
     line_count = record_scene(&sj, &line_recs);
     poly_count = g_trace_n;
     record_count = g_trace_n + line_count;
@@ -1487,8 +1496,8 @@ rec_done:
     gin->x0 = (int)(r->done_window[0] * n); gin->x1 = (int)((r->done_window[2] + 1) * n);
     gin->y0 = (int)(r->done_window[1] * n); gin->y1 = (int)((r->done_window[3] + 1) * n);
     gin->complete = complete || r->done_origin[2]; gin->tagflags = flags;
-    if (raw_prims && nraw_prims) {
-        gin->raw_prims = raw_prims;
+    if (raw_frame && nraw_prims) {
+        gin->raw_prims = raw_frame;
         gin->nraw_prims = nraw_prims;
         const scene_camera eye = camera_of(r->done_origin, n, n, xoff);
         gin->raw_cx = eye.cx; gin->raw_cy = eye.cy; gin->raw_sx = eye.sx; gin->raw_sy = eye.sy;
@@ -1558,6 +1567,7 @@ static void line_series(const remaster_live *r, const machine_t *m)
     static int init; static uint64_t from, until;
     if (!init) { init = 1; const char *e = getenv("F117_LINE_SERIES"); if (e) { char *p; from = strtoull(e, &p, 0); if (*p == ',') until = strtoull(p + 1, NULL, 0); } }
     if (!until || m->cpu.icount < from || m->cpu.icount >= until) return;
+    remaster_frame_settle((remaster_frame *)&r->done, NULL, 1);
     unsigned poly = 0, lines = 0, by_shrink[8] = {0}, by_source[4] = {0}, dots = 0;
     double wsum[8] = {0};              /* the far-size width factor (far_width of a 1-pixel line) summed by shrink */
     for (size_t i = 0; i < r->done.n; i++) {
@@ -1588,6 +1598,7 @@ int remaster_live_compose(remaster_live *r, const machine_t *m, int n, const uin
         static unsigned done_hist; const char *hs = done_hist >= 6 ? NULL : getenv("F117_PRIM_HIST");
         if (hs && r->done.n > 50 && m->cpu.icount >= strtoull(hs, NULL, 0)) {
             done_hist++;
+            remaster_frame_settle(&r->done, NULL, 1);
             static unsigned cnt[1024][3];
             memset(cnt, 0, sizeof cnt);
             for (size_t i = 0; i < r->done.n; i++) cnt[r->done.prim[i].model & 1023][r->done.prim[i].kind % 3]++;
@@ -1707,6 +1718,7 @@ int remaster_live_compose(remaster_live *r, const machine_t *m, int n, const uin
     t.owner = (uint32_t *)pool[5].p; t.paint_owner = 0; t.line_decal = 0;
     t.y_lo = t.y_hi = 0;
     {
+        remaster_frame_settle(&r->done, g_par, g_par_parts);
         scene_job sj = { m, t, &r->done, r->done_band, r->done_have_band, wide, parts, 0, r->done_origin, r->done_window, (double)n, (double)xoff };
         if (own) { sj.n = (double)n * dw / tw; sj.ny = (double)n * dh / h; sj.xoff = (double)xoff * dw / tw; }
         static F117_TLS decal_face_cache part_faces[REMASTER_PARTS];
@@ -3474,6 +3486,11 @@ int remaster_live_exec(remaster_live *r, machine_t *m, unsigned k)
         if (r->hud_at < 0) r->hud_at = (long)r->frame.n;
     } else if (k == 2) {                                    /* the per-frame draw routine: the last frame is complete */
         rerun_prof_mark(1);
+        {   /* the diagnostics below and in this block read the whole frame */
+            static int whole = -1;
+            if (whole < 0) whole = getenv("F117_CLIP_AUDIT") || getenv("F117_SCENE_MOTION_LOG") || getenv("F117_FRAME_HASH") || getenv("F117_FAR_WHY") || getenv("F117_BLEND_CHECK") || getenv("F117_NATIVE_CHECK");
+            if (whole) remaster_frame_settle(&r->frame, NULL, 1);
+        }
         clip_audit(&r->frame, m->cpu.icount);
         if (r->replay_copy && !r->camera_mfd && !r->map_pass && r->frame.n > 50) motion_scene(&r->frame, m);
         r->nunits = 0; r->air_frame++;
@@ -3731,6 +3748,7 @@ unsigned long long remaster_live_done_fingerprint(const remaster_live *r)
     unsigned long long h = 1469598103934665603ull;
 #define FP(x) do { const unsigned char *b_ = (const unsigned char *)&(x); for (size_t k_ = 0; k_ < sizeof(x); k_++) { h ^= b_[k_]; h *= 1099511628211ull; } } while (0)
     if (!r->have_done) return h;
+    remaster_frame_settle((remaster_frame *)&r->done, NULL, 1);
     for (size_t i = 0; i < r->done.n; i++) {
         const remaster_prim *p = &r->done.prim[i];
         FP(p->kind); FP(p->n); for (int v = 0; v < p->n && v < REMASTER_PRIM_VERTICES; v++) FP(p->v[v]);
@@ -3747,6 +3765,7 @@ unsigned long long remaster_live_done_fingerprint(const remaster_live *r)
 void remaster_live_done_dump(const remaster_live *r, FILE *f)
 {
     if (!r->have_done) return;
+    remaster_frame_settle((remaster_frame *)&r->done, NULL, 1);
     for (size_t i = 0; i < r->done.n; i++) {
         const remaster_prim *p = &r->done.prim[i];
         fprintf(f, "kind %d n %d colour %u/%u shade %u darken %u face %u model %u owner %u flat %u source %u:", (int)p->kind, (int)p->n, (unsigned)p->colour_index, (unsigned)p->colour_word,
@@ -3765,6 +3784,7 @@ void remaster_frame_copy_free(remaster_frame_copy *c) { if (c) { remaster_prim_f
 int remaster_live_done_clone(const remaster_live *r, remaster_frame_copy *out)
 {
     if (!r || !out || !r->have_done) return 0;
+    remaster_frame_settle((remaster_frame *)&r->done, NULL, 1);
     if (out->cap < r->done.n) {        /* half as much again (F117_EXACT_GROW=1: exactly the count, the first version): late in a long flight the scene grows nearly every step, and an exact growth moved the whole copy each time */
         const size_t cap = s2_grow_cap(r->done.n);
         remaster_prim *q = remaster_prim_realloc(out->prim, cap);
@@ -3787,9 +3807,10 @@ int remaster_live_done_clone(const remaster_live *r, remaster_frame_copy *out)
 int remaster_live_done_take(remaster_live *r, remaster_frame_copy *out)
 {
     if (!r || !out || !r->have_done) return 0;
+    remaster_frame_settle((remaster_frame *)&r->done, NULL, 1);
     remaster_prim *tp = out->prim; const size_t tc = out->cap;
     out->prim = r->done.prim; out->cap = r->done.cap; out->n = r->done.n;
-    r->done.prim = tp; r->done.cap = tc; r->done.n = 0; r->have_done = 0;
+    r->done.prim = tp; r->done.cap = tc; remaster_frame_clear(&r->done); r->have_done = 0;
     memcpy(out->origin, r->done_origin, sizeof out->origin);
     memcpy(out->band, r->done_band, sizeof out->band); out->have_band = r->done_have_band; memcpy(out->window, r->done_window, sizeof out->window);
     out->complete = r->done_complete; out->hud_at = r->done_hud_at;
@@ -4258,19 +4279,29 @@ void remaster_live_set_blend_parallel(void (*run)(void (*)(void *, int), void *,
  * the pose segment (taken once per batch; the template patch and its restore touch only that copy) and its own frame, for a contiguous range of the picks. The merge (commit)
  * is in pick order on the calling thread and gives every object the number the serial path would have: the scene's next number. A pick the helper cannot make exactly as
  * native would (no template yet, a stale one, the scene reader refusing) is left to the serial path, which also keeps its counters. */
-typedef struct { uint32_t first, n, serial; uint8_t part, took, incomplete, tmpl, darken; float ox, oy, oz, scale; } nat_rec;     /* took: 0 serial, 1 culled, 2 drawn, 3 GPU-instanced */
+typedef struct { uint32_t first, n, serial; uint8_t part, took, incomplete, tmpl, darken; uint32_t move[3]; float ox, oy, oz, scale; } nat_rec;     /* move: added to every vertex at the commit (the primitives are another object's, far_memo); took: 0 serial, 1 culled, 2 drawn, 3 GPU-instanced */
 typedef struct { uint32_t first_vtx[96], nvtx[96];  uint32_t n; } far_tmpl_table;
 static F117_TLS far_tmpl_table g_ftmpl;
 static int g_far_instances; /* set once before copy workers start */
 void remaster_live_far_instances(int enabled) { g_far_instances = enabled; }
-typedef struct { remaster_scene *scene; remaster_frame frame; uint8_t *ds; ring_correction corr[4]; } nat_worker;
+/* R181: the same model drawn many times under one camera. A batch draws a model at a place as its vertices turned by the camera (the same for every object of that model) plus the
+ * object's own translation, and which of its faces show follows from the sign of each face plane at the eye. So two objects of one model, version, scale and darkening whose
+ * planes have the same signs give the same primitives, moved by the difference of their translations, in the 32-bit sums they are made with. Each helper
+ * keeps the first of each kind it meets in a batch; the later ones only name it (nat_rec.first, move) and are made while the commit copies them. Central Europe draws 23,000 of one
+ * village model a picture, 876,000 primitives in all. F117_FAR_MEMO=0 turns it off; F117_FAR_MEMO_CHECK=1 draws each again and compares. */
+enum { MEMO_PLANES = 256, MEMO_MODELS = 512, MEMO_KINDS = 8192 };
+typedef struct { uint32_t gen; uint16_t t, lod, depth; int16_t nplanes; int32_t plane[MEMO_PLANES][4]; } memo_model;
+typedef struct { uint16_t t, lod; uint8_t shrink, level, darken, ground; uint64_t sign[MEMO_PLANES / 64]; } memo_key;
+typedef struct { uint32_t gen, first, n; uint32_t at[3]; memo_key key; uint8_t incomplete; } memo_kind;
+typedef struct { uint32_t gen, kinds; memo_model model[MEMO_MODELS]; memo_kind kind[MEMO_KINDS]; } far_memo;
+typedef struct { remaster_scene *scene; remaster_frame *frame; uint8_t *ds; ring_correction corr[4]; far_memo *memo; } nat_worker;
 static F117_TLS nat_worker *g_nw_tls;
 static int g_nat_parts;                  /* the batch's parts (the copy's pool, up to 16): the picks are merged in pick order, so the count does not change the output */
 void remaster_live_set_batch_parts(int parts) { g_nat_parts = parts > 16 ? 16 : parts; }
 static F117_TLS nat_rec *g_nrec; static F117_TLS size_t g_nrec_cap;
 /* decline reasons (diagnostic): 0 bank range, 1 no template, 2 template parts<0, 3 matrix differs, 4 light differs, 5 refused */
 unsigned g_decl[6];
-typedef struct { remaster_live *r; const machine_t *m; const rerun_native *spec; const unsigned char *elig; size_t n; int parts; int refresh_matrix, range_cull; size_t ds_at; atom_int next; int append; void (*first)(void *); void *first_arg; nat_worker *nw; nat_rec *nrec; const far_tmpl_table *ftmpl; } nat_job;
+typedef struct { remaster_live *r; const machine_t *m; const rerun_native *spec; const unsigned char *elig; size_t n; int parts; int refresh_matrix, range_cull; size_t ds_at; atom_int next; int append; void (*first)(void *); void *first_arg; nat_worker *nw; nat_rec *nrec; const far_tmpl_table *ftmpl; int memo; } nat_job;
 #define NAT_CHUNK 16          /* picks a helper takes at a time: the picks are sorted farthest first, so the last ones (the nearest, finest models) cost far more; equal blocks left the last helper working alone */
 
 static uint16_t nld16(const uint8_t *ds, unsigned off) { return (uint16_t)(ds[off] | ds[off + 1] << 8); }
@@ -4291,15 +4322,86 @@ static void refresh_model_matrix(uint8_t *ds)
         }
 }
 
+static void move_prim(remaster_prim *p, const uint32_t move[3])
+{
+    for (int v = 0; v < p->n; v++) {
+        p->v[v].x = (int32_t)((uint32_t)p->v[v].x + move[0]);
+        p->v[v].y = (int32_t)((uint32_t)p->v[v].y + move[1]);
+        p->v[v].z = (int32_t)((uint32_t)p->v[v].z + move[2]);
+    }
+}
+static atom_int g_memo_checked, g_memo_bad;
+static void memo_check(const nat_worker *w, const nat_rec *rc, uint32_t first, uint32_t n, const uint32_t move[3])      /* F117_FAR_MEMO_CHECK: the object drawn again against the kept one moved */
+{
+    int bad = n != rc->n;
+    for (uint32_t i = 0; i < n && !bad; i++) {
+        remaster_prim a = w->frame->prim[first + i], b = w->frame->prim[rc->first + i];
+        move_prim(&a, move);
+        a.owner &= 0xFFFu; b.owner &= 0xFFFu;
+        for (int v = a.n; v < REMASTER_PRIM_VERTICES; v++) a.v[v] = (remaster_v3){ 0, 0, 0 };
+        for (int v = b.n; v < REMASTER_PRIM_VERTICES; v++) b.v[v] = (remaster_v3){ 0, 0, 0 };
+        bad = a.kind != b.kind || a.n != b.n || memcmp(a.v, b.v, sizeof a.v) || a.inv_depth_scale != b.inv_depth_scale || a.mesh_item != b.mesh_item || a.owner != b.owner || a.colour_word != b.colour_word ||
+              a.face != b.face || a.model != b.model || a.colour_index != b.colour_index || a.shade != b.shade || a.darken != b.darken || a.flat != b.flat || a.shrink != b.shrink || a.source != b.source ||
+              a.terrain != b.terrain || a.projectile != b.projectile || a.alpha != b.alpha || a.thin != b.thin || a.plate != b.plate;
+    }
+    const int k = atom_next(&g_memo_checked), q = bad ? atom_next(&g_memo_bad) : 0;
+    if (bad && q <= 20) fprintf(stderr, "[far-memo] object differs from the kept one: %u primitives against %u\n", rc->n, n);
+    if (k % 1000000 == 0) fprintf(stderr, "[far-memo] %d million objects compared, %d differ\n", k / 1000000, atom_get(&g_memo_bad));
+}
+static int memo_near(const uint32_t t[3])            /* far from the 32-bit edge, where a sum could turn over */
+{
+    for (int i = 0; i < 3; i++) if (t[i] + 0x20000000u >= 0x40000000u) return 0;
+    return 1;
+}
+/* The kind of an object: its key and place in the table. NULL when it has none (drawn the ordinary way, and not kept). */
+static memo_kind *memo_find(far_memo *mm, remaster_scene *scene, const uint8_t *bank, const rerun_native *n, const uint8_t *dsp, unsigned t, int tparts, const uint16_t eye16[3], uint8_t darken, const uint32_t translation[3], memo_key *key, int *hit)
+{
+    *hit = 0;
+    if (!memo_near(translation)) return NULL;
+    int16_t camera[9]; uint16_t depth, lod;
+    for (int k = 0; k < 9; k++) camera[k] = (int16_t)nld16(dsp, (unsigned)(2 * k));
+    if (!remaster_scene_view_lod(bank, n->model, n->pos, camera, (unsigned)n->shrink, &depth, &lod)) return NULL;
+    memo_model *md = NULL;
+    for (unsigned h = (t * 31u + lod) % MEMO_MODELS, probe = 0; probe < 8; probe++, h = (h + 1) % MEMO_MODELS) {
+        memo_model *q = &mm->model[h];
+        if (q->gen != mm->gen) {
+            q->gen = mm->gen; q->t = (uint16_t)t; q->lod = lod;
+            q->nplanes = (int16_t)remaster_scene_view_planes(scene, bank, n->model, depth, tparts, q->plane, MEMO_PLANES);
+            md = q; break;
+        }
+        if (q->t == t && q->lod == lod) { md = q; break; }
+    }
+    if (!md || md->nplanes < 0) return NULL;
+    memset(key, 0, sizeof *key);
+    key->t = (uint16_t)t; key->lod = lod; key->shrink = (uint8_t)n->shrink; key->level = (uint8_t)n->level; key->darken = darken; key->ground = n->pos[1] == -n->eye_height;
+    const uint32_t ex = (uint32_t)(int32_t)(int16_t)eye16[0], ey = (uint32_t)(int32_t)(int16_t)eye16[1], ez = (uint32_t)(int32_t)(int16_t)eye16[2];
+    for (int k = 0; k < md->nplanes; k++) {
+        const int32_t *p = md->plane[k];
+        const uint32_t facing = (uint32_t)p[3] + (uint32_t)p[0] * ex + (uint32_t)p[1] * ey + (uint32_t)p[2] * ez;
+        key->sign[k >> 6] |= (uint64_t)(facing >> 31) << (k & 63);
+    }
+    uint64_t h = ((uint64_t)key->t << 48 | (uint64_t)key->lod << 32 | (uint32_t)key->shrink << 24 | (uint32_t)key->level << 16 | (uint32_t)key->darken << 8 | key->ground) * 0x9E3779B97F4A7C15ull;
+    for (int k = 0; k < MEMO_PLANES / 64; k++) h = (h ^ h >> 29 ^ key->sign[k]) * 0xBF58476D1CE4E5B9ull;
+    h ^= h >> 32;
+    for (unsigned at = (unsigned)(h % MEMO_KINDS), probe = 0; probe < 16; probe++, at = (at + 1) % MEMO_KINDS) {
+        memo_kind *q = &mm->kind[at];
+        if (q->gen != mm->gen) return q;
+        if (!memcmp(&q->key, key, sizeof *key)) { *hit = 1; return q; }
+    }
+    return NULL;
+}
+
 static void nat_part(void *vj, int part)
 {
     nat_job *j = (nat_job *)vj;
     nat_worker *w = &j->nw[part];
     const remaster_live *r = j->r;
     const machine_t *m = j->m;
-    if (!j->append) remaster_frame_clear(&w->frame);     /* a repeat batch adds to the frames the first one made: the picks it did not repeat still point into them */
+    if (!j->append) remaster_frame_clear(w->frame);     /* a repeat batch adds to the frames the first one made: the picks it did not repeat still point into them */
     memcpy(w->ds, m->mem + j->ds_at, SCENE_SEGMENT);
     for (int i = 0; i < 4; i++) w->corr[i].valid = 0;
+    far_memo *mm = j->memo ? w->memo : NULL;
+    if (mm && ++mm->gen == 0) { memset(mm, 0, sizeof *mm); mm->gen = 1; }
     if (part == 0 && j->first) j->first(j->first_arg);      /* the caller's own work first (the far scenery's sort); the helpers take the picks meanwhile */
     uint8_t *dsp = w->ds + TEMPLATE_AT;
     for (size_t c0; (c0 = (size_t)(atom_next(&j->next) - 1) * NAT_CHUNK) < j->n; ) {
@@ -4307,7 +4409,7 @@ static void nat_part(void *vj, int part)
     for (size_t k = c0; k < k1; k++) {
         nat_rec *rc = &j->nrec[k];
         if (j->append && !j->elig[k]) continue;
-        rc->took = 0; rc->part = (uint8_t)part; rc->first = (uint32_t)w->frame.n; rc->n = 0; rc->incomplete = 0;
+        rc->took = 0; rc->part = (uint8_t)part; rc->first = (uint32_t)w->frame->n; rc->n = 0; rc->incomplete = 0; rc->move[0] = rc->move[1] = rc->move[2] = 0;
         if (!j->elig[k]) continue;
         const rerun_native *n = &j->spec[k];
         if (((size_t)n->bank << 4) + SCENE_SEGMENT > 0x100000) { g_decl[0]++; continue; }
@@ -4347,6 +4449,7 @@ static void nat_part(void *vj, int part)
             refresh_model_matrix(w->ds);
         }
         for (int i = 0; i < 3; i++) nst16(w->ds, (unsigned)(0x7CCC + 2 * i), (uint16_t)n->pos[i]);
+        memo_kind *kind = NULL; memo_key key; uint32_t check_first = 0, check_n = 0, check_move[3] = { 0, 0, 0 }; int checking = 0;
         {
             uint16_t eye[3];
             for (int i = 0; i < 3; i++) eye[i] = (uint16_t)(0 - (uint16_t)n->pos[i]);
@@ -4361,6 +4464,20 @@ static void nat_part(void *vj, int part)
                 for (int i = 0; i < 3; i++) eye[i] = out[i];
             }
             for (int i = 0; i < 3; i++) nst16(w->ds, (unsigned)(0x7C6C + 2 * i), eye[i]);
+            if (mm && !toff && tparts <= 1) {
+                int hit = 0;
+                kind = memo_find(mm, w->scene, m->mem + ((size_t)n->bank << 4), n, dsp, t, tparts, eye, n->darken, translation, &key, &hit);
+                if (hit) {
+                    for (int i = 0; i < 3; i++) check_move[i] = translation[i] - kind->at[i];
+                    if (j->memo == 2) { checking = 1; check_first = kind->first; check_n = kind->n; kind = NULL; }
+                    else {
+                        memcpy(rc->move, check_move, sizeof rc->move);
+                        rc->first = kind->first; rc->n = kind->n; rc->incomplete = kind->incomplete; rc->took = 2;
+                        memcpy(dsp, saved, TEMPLATE_LEN);
+                        continue;
+                    }
+                }
+            }
         }
         for (int kk = 0; kk < 3; kk++) {
             const uint32_t acc = translation[kk];
@@ -4373,13 +4490,13 @@ static void nat_part(void *vj, int part)
         }
         if (toff) multi_patch(w->ds, tb, tparts, toff);
         w->ds[0x48C4] = toff && !far_fade_all() ? n->darken_game : n->darken;
-        const size_t first = w->frame.n;
+        const size_t first = w->frame->n;
         unsigned dropped[3];
         memcpy(dropped, remaster_scene_dropped, sizeof dropped);
         remaster_scene_lod_shift((unsigned)n->shrink);
-        const int added = remaster_scene_add_at(w->scene, w->ds, m->mem + ((size_t)n->bank << 4), n->model, n->pos, n->eye_height, &w->frame);
+        const int added = remaster_scene_add_at(w->scene, w->ds, m->mem + ((size_t)n->bank << 4), n->model, n->pos, n->eye_height, w->frame);
         if (added < 0) {                                  /* refused: the serial path counts it and lets the game place it */
-            rc->took = 0; w->frame.n = first; g_decl[5]++;
+            rc->took = 0; w->frame->n = first; g_decl[5]++;
             memcpy(dsp, saved, TEMPLATE_LEN); w->ds[0x48C4] = keep48c4;
             continue;
         }
@@ -4388,8 +4505,8 @@ static void nat_part(void *vj, int part)
          * planes. Only share an identical ordered list of visible faces. */
         if (rc->took == 3) {
             uint32_t v = j->ftmpl->first_vtx[t], end = v + j->ftmpl->nvtx[t];
-            for (size_t i = first; i < w->frame.n; i++) {
-                const remaster_prim *q = &w->frame.prim[i];
+            for (size_t i = first; i < w->frame->n; i++) {
+                const remaster_prim *q = &w->frame->prim[i];
                 if (q->kind != SCENE_POLYGON || (q->colour_word >> 8 & 255) == 0xFB) continue;
                 if (q->flat || q->n < 3 || v >= end || r->far_buf.vtx[v].mesh_item != q->mesh_item ||
                     (r->far_buf.vtx[v].idx_bias & 65535u) != (q->colour_word & 65535u)) { rc->took = 2; break; }
@@ -4402,18 +4519,18 @@ static void nat_part(void *vj, int part)
         }
         if (rc->took == 3 || n->shrink / 2 > g_dot_levels) {
             size_t wr = first;
-            for (size_t i = first; i < w->frame.n; i++) {
-                const remaster_prim *q = &w->frame.prim[i];
+            for (size_t i = first; i < w->frame->n; i++) {
+                const remaster_prim *q = &w->frame->prim[i];
                 uint32_t c;
                 if (rc->took == 3 && q->kind == SCENE_POLYGON) continue;
                 int dark = 0;
                 if (n->shrink / 2 > g_dot_levels && (q->kind == SCENE_DOTS || (q->kind == SCENE_LINES && q->n == 2 && !memcmp(&q->v[0], &q->v[1], sizeof q->v[0]))))
                     dark = word_colour(m, q->colour_word, q->darken, &c) && (c >> 16 & 255) < 80 && (c >> 8 & 255) < 80 && (c & 255) < 80;
-                if (!dark) w->frame.prim[wr++] = w->frame.prim[i];
+                if (!dark) w->frame->prim[wr++] = w->frame->prim[i];
             }
-            w->frame.n = wr;
+            w->frame->n = wr;
         }
-        if (rc->took == 3 || w->frame.n > first) {
+        if (rc->took == 3 || w->frame->n > first) {
             ring_correction local = {0};
             ring_correction *cached = n->level >= 1 && n->level <= 4 ? &w->corr[n->level - 1] : &local;
             if (!cached->valid || memcmp(cached->eye, n->eye, sizeof cached->eye) || memcmp(cached->eye_frac, n->eye_frac, sizeof cached->eye_frac) || memcmp(cached->matrix, dsp, sizeof cached->matrix)) {
@@ -4432,12 +4549,16 @@ static void nat_part(void *vj, int part)
                 rc->oz = (float)(((double)(int32_t)translation[2] + (double)cached->value[2]) * inv_d);
                 rc->scale = (float)(inv_d * ldexp(1.0, -(n->shrink > 0 ? n->shrink : 0)));
             }
-            if (w->frame.n > first)
-                finish_model(w->scene, &w->frame, first, n->shrink, ldexp(1.0, 2 * (4 - n->level)), cached->value, 1);
+            if (w->frame->n > first)
+                finish_model(w->scene, w->frame, first, n->shrink, ldexp(1.0, 2 * (4 - n->level)), cached->value, 1);
         }
         memcpy(dsp, saved, TEMPLATE_LEN); w->ds[0x48C4] = keep48c4;
-        rc->first = (uint32_t)first; rc->n = (uint32_t)(w->frame.n - first); rc->incomplete = (uint8_t)incomplete;
+        rc->first = (uint32_t)first; rc->n = (uint32_t)(w->frame->n - first); rc->incomplete = (uint8_t)incomplete;
         if (rc->took != 3) rc->took = 2;
+        if (kind) {
+            *kind = (memo_kind){ mm->gen, rc->first, rc->n, { translation[0], translation[1], translation[2] }, key, rc->incomplete };
+        }
+        if (checking) memo_check(w, rc, check_first, check_n, check_move);
     }
     }
 }
@@ -4476,9 +4597,11 @@ static int native_batch_impl(remaster_live *r, machine_t *m, const void *vspec, 
     const size_t ds_at = (size_t)ds << 4;
     if (ds_at + SCENE_SEGMENT > 0x100000) return 0;
     if (g_dot_levels < 0) { const char *e = getenv("F117_FAR_DARK_DOTS"); g_dot_levels = e ? (e[0] == '1' ? 3 : 0) : 1; }
-    static int refresh_matrix = -1, range_cull = -1;
+    static int refresh_matrix = -1, range_cull = -1, memo_set = -1;
     if (refresh_matrix < 0) refresh_matrix = env_default_on("F117_NATIVE_REFRESH_PART");
     if (range_cull < 0) range_cull = env_default_on("F117_NATIVE_RANGE_CULL");
+    if (memo_set < 0) memo_set = !env_default_on("F117_FAR_MEMO") ? 0 : getenv("F117_FAR_MEMO_CHECK") ? 2 : 1;
+    int memo_on = memo_set;
     if (n > g_nrec_cap) {
         nat_rec *q = (nat_rec *)realloc(g_nrec, (n + n / 2) * sizeof *q);
         if (!q) return 0;
@@ -4490,8 +4613,14 @@ static int native_batch_impl(remaster_live *r, machine_t *m, const void *vspec, 
         if (!g_nw_tls[i].scene) g_nw_tls[i].scene = remaster_scene_new();
         if (!g_nw_tls[i].ds) g_nw_tls[i].ds = (uint8_t *)malloc(SCENE_SEGMENT);
         if (!g_nw_tls[i].scene || !g_nw_tls[i].ds) return 0;
+        if (memo_on && !g_nw_tls[i].memo && !(g_nw_tls[i].memo = (far_memo *)calloc(1, sizeof(far_memo)))) memo_on = 0;
     }
-    if (!append) base_light(r, m, (uint32_t)ds_at);
+    if (!append) {
+        remaster_frame_settle(&r->frame, NULL, 1);           /* a second batch in one frame: the first one's objects are written out before its stores are used again */
+        if (!r->frame.store && !(r->frame.store = (remaster_frame *)calloc(REMASTER_STORES, sizeof *r->frame.store))) return 0;
+        for (int i = 0; i < parts; i++) { g_nw_tls[i].frame = &r->frame.store[i]; remaster_frame_clear(g_nw_tls[i].frame); }
+        base_light(r, m, (uint32_t)ds_at);
+    }
     if (!append) g_ftmpl.n = 0;
     if (g_far_instances && r->replay_copy && !append && r->ntmpl > 0) {
         nat_worker *w0 = &g_nw_tls[0];
@@ -4529,22 +4658,22 @@ static int native_batch_impl(remaster_live *r, machine_t *m, const void *vspec, 
              * Both translations must be local before the instance adds its origin. */
             memset(w0->ds + 0x7CD2, 0, 24);
             w0->ds[0x48C4] = 0;
-            remaster_frame_clear(&w0->frame);
+            remaster_frame_clear(w0->frame);
             remaster_scene_lod_shift(0);
             const int16_t zpos[3] = { 0, 0, 0 };
-            const int added = remaster_scene_add_at(w0->scene, w0->ds, m->mem + ((size_t)r->tmpl[t].bank << 4), r->tmpl[t].model, zpos, 0, &w0->frame);
+            const int added = remaster_scene_add_at(w0->scene, w0->ds, m->mem + ((size_t)r->tmpl[t].bank << 4), r->tmpl[t].model, zpos, 0, w0->frame);
             memcpy(dsp0, saved0, TEMPLATE_LEN); w0->ds[0x48C4] = keep48c4;
-            if (added < 0 || w0->frame.n == 0) continue;
+            if (added < 0 || w0->frame->n == 0) continue;
             /* Level decals require the ground pass and its separate tie rules. */
-            if (w0->frame.prim[0].flat) continue;
+            if (w0->frame->prim[0].flat) continue;
             uint32_t add_v = 0; int ok = 1;
-            for (size_t i = 0; i < w0->frame.n; i++) {
-                if (w0->frame.prim[i].kind != SCENE_POLYGON) continue;
-                if (w0->frame.prim[i].n < 3) { ok = 0; break; }
-                const unsigned high = w0->frame.prim[i].colour_word >> 8 & 255;
+            for (size_t i = 0; i < w0->frame->n; i++) {
+                if (w0->frame->prim[i].kind != SCENE_POLYGON) continue;
+                if (w0->frame->prim[i].n < 3) { ok = 0; break; }
+                const unsigned high = w0->frame->prim[i].colour_word >> 8 & 255;
                 if (high == 0xFB) continue;
                 if (high == 0xFC || high == 0xFD || high == 0xFE) { ok = 0; break; }
-                add_v += (uint32_t)(w0->frame.prim[i].n - 2) * 3u;
+                add_v += (uint32_t)(w0->frame->prim[i].n - 2) * 3u;
             }
             if (!ok || add_v == 0) continue;
             if (r->far_buf.nvtx + add_v > r->far_buf.vcap) {
@@ -4556,8 +4685,8 @@ static int native_batch_impl(remaster_live *r, machine_t *m, const void *vspec, 
             }
             const uint32_t fv = r->far_buf.nvtx;
             uint32_t face_no = 0;
-            for (size_t i = 0; i < w0->frame.n; i++) {
-                const remaster_prim *q = &w0->frame.prim[i];
+            for (size_t i = 0; i < w0->frame->n; i++) {
+                const remaster_prim *q = &w0->frame->prim[i];
                 if (q->kind != SCENE_POLYGON) continue;
                 uint32_t c = 0xFF808080u;
                 if (!word_colour(m, q->colour_word, 0, &c)) continue;
@@ -4574,7 +4703,8 @@ static int native_batch_impl(remaster_live *r, machine_t *m, const void *vspec, 
             g_ftmpl.nvtx[t] = r->far_buf.nvtx - fv;
         }
     }
-    nat_job job = { r, m, (const rerun_native *)vspec, elig, n, parts, refresh_matrix, range_cull, ds_at, 0, append, append ? NULL : g_batch_first, g_batch_first_arg, g_nw_tls, g_nrec, !append && g_ftmpl.n ? &g_ftmpl : NULL };
+    nat_job job = { r, m, (const rerun_native *)vspec, elig, n, parts, refresh_matrix, range_cull, ds_at, 0, append, append ? NULL : g_batch_first, g_batch_first_arg, g_nw_tls, g_nrec, !append && g_ftmpl.n ? &g_ftmpl : NULL, 0 };
+    job.memo = job.ftmpl ? 0 : memo_on;       /* an instance keeps its own list */
     if (!append) g_batch_first = NULL;
     g_s2_run(nat_part, &job, parts);
     for (size_t k = 0; k < n; k++) if (!append || elig[k]) took[k] = g_nrec[k].took != 0;
@@ -4618,10 +4748,11 @@ void remaster_live_native_commit(remaster_live *r, machine_t *m, size_t k)
         if (!p) return;
         f->prim = p; f->cap = cap;
     }
-    const remaster_prim *src = g_nw_tls[rc->part].frame.prim + rc->first;
+    const remaster_prim *src = g_nw_tls[rc->part].frame->prim + rc->first;
     for (uint32_t i = 0; i < rc->n; i++) {
         remaster_prim *d = &f->prim[f->n + i];
         *d = src[i];
+        move_prim(d, rc->move);
         d->owner = serial << 12 | (src[i].owner & 0xFFFu);
         d->source = 1;
     }
@@ -4630,38 +4761,22 @@ void remaster_live_native_commit(remaster_live *r, machine_t *m, size_t k)
     r->added++; r->native_drawn++;
     r->src_native_prims += rc->n; r->src_native_objs++;
 }
-/* The commit of a run of picks at once: the serial numbers and the destination offsets are taken in pick order (a prefix sum over what each pick drew), then the primitives are copied
- * into their places on the helper threads (disjoint ranges of the frame), so the frame is byte for byte what one commit after another makes. */
-typedef struct { remaster_prim *dst; const uint32_t *k; const uint32_t *serial; const size_t *off; size_t n; int parts; const nat_worker *nw; const nat_rec *nrec; } commit_job;
-static void commit_part(void *vj, int part)
-{
-    commit_job *j = (commit_job *)vj;
-    const size_t from = j->n * (size_t)part / (size_t)j->parts, to = j->n * (size_t)(part + 1) / (size_t)j->parts;
-    for (size_t q = from; q < to; q++) {
-        const nat_rec *rc = &j->nrec[j->k[q]];
-        const remaster_prim *src = j->nw[rc->part].frame.prim + rc->first;
-        remaster_prim *d = j->dst + j->off[q];
-        for (uint32_t i = 0; i < rc->n; i++) {
-            d[i] = src[i];
-            d[i].owner = j->serial[q] << 12 | (src[i].owner & 0xFFFu);
-            d[i].source = 1;
-        }
-    }
-}
-
+/* The commit of a run of picks at once: the serial numbers and the places in the frame are taken in pick order, and each object is noted with them (remaster_placed); its primitives are made
+ * where they are read, byte for byte what one commit after another writes. */
 void remaster_live_native_commit_range(remaster_live *r, machine_t *m, size_t k0, size_t k1)
 {
-    static F117_TLS uint32_t *ks, *serials; static F117_TLS size_t *offs; static F117_TLS size_t cap;
     if (k1 <= k0) return;
-    const size_t span = k1 - k0;
-    if (span > cap) {
-        free(ks); free(serials); free(offs);
-        cap = span + span / 2;
-        ks = (uint32_t *)malloc(cap * sizeof *ks); serials = (uint32_t *)malloc(cap * sizeof *serials); offs = (size_t *)malloc(cap * sizeof *offs);
-        if (!ks || !serials || !offs) { free(ks); free(serials); free(offs); ks = serials = NULL; offs = NULL; cap = 0; for (size_t k = k0; k < k1; k++) remaster_live_native_commit(r, m, k); return; }
-    }
     remaster_frame *f = &r->frame;
-    size_t n = 0, total = 0; int incomplete = 0;
+    if (f->nrun == REMASTER_RUNS) { for (size_t k = k0; k < k1; k++) remaster_live_native_commit(r, m, k); return; }
+    if (f->nplaced + (k1 - k0) > f->placed_cap) {
+        const size_t cap = f->nplaced + (k1 - k0) + (k1 - k0) / 2;
+        remaster_placed *q = (remaster_placed *)realloc(f->placed, cap * sizeof *q);
+        if (!q) { for (size_t k = k0; k < k1; k++) remaster_live_native_commit(r, m, k); return; }
+        f->placed = q; f->placed_cap = cap;
+    }
+    remaster_placed *const placed = f->placed + f->nplaced;
+    double bound = 0.0;
+    size_t n = 0, drawn = 0, total = 0; int incomplete = 0;
     uint32_t offsets[96], count = 0;
     if (g_ftmpl.n) memset(offsets, 0, g_ftmpl.n * sizeof *offsets);
     for (size_t k = k0; k < k1; k++) {
@@ -4674,9 +4789,12 @@ void remaster_live_native_commit_range(remaster_live *r, machine_t *m, size_t k0
             g_nrec[k].serial = serial;
             if (!rc->n) continue;
         }
-        ks[n] = (uint32_t)k; serials[n] = serial; offs[n] = f->n + total;
-        total += rc->n; if (rc->incomplete) incomplete = 1;
-        n++;
+        drawn++; if (rc->incomplete) incomplete = 1;
+        if (!rc->n) continue;
+        placed[n++] = (remaster_placed){ (uint32_t)total, rc->first, serial, { rc->move[0], rc->move[1], rc->move[2] }, rc->part };
+        const double b = remaster_near_bound(&g_nw_tls[rc->part].frame->prim[rc->first]);       /* one depth scale and one answer to "ground" an object */
+        if (b > bound) bound = b;
+        total += rc->n;
     }
     /* Batch within this range only. Preserve the ordering between
      * placements separated by a serial placement or a new template. */
@@ -4701,13 +4819,18 @@ void remaster_live_native_commit_range(remaster_live *r, machine_t *m, size_t k0
         if (!p) return;
         f->prim = p; f->cap = c;
     }
-    commit_job job = { f->prim, ks, serials, offs, n, 1, g_nw_tls, g_nrec };
-    if (g_s2_run && g_s2_parts > 1 && total >= 8192) { job.parts = g_s2_parts > 8 ? 8 : g_s2_parts; g_s2_run(commit_part, &job, job.parts); }
-    else commit_part(&job, 0);
+    if (total) {
+        f->run[f->nrun].from = f->n; f->run[f->nrun].to = f->n + total; f->run[f->nrun].placed = f->nplaced; f->run[f->nrun].nplaced = n;
+        f->run[f->nrun].bound = bound; f->run[f->nrun].lazy = 1; f->nrun++;
+        f->nplaced += n;
+        static int lazy = -1;
+        if (lazy < 0) lazy = env_default_on("F117_FAR_LAZY");                  /* 0: written out at once */
+        if (!lazy) remaster_frame_settle(f, g_s2_run, g_s2_parts > 8 ? 8 : g_s2_parts);
+    }
     f->n += total;
     if (incomplete) r->frame_complete = 0;
-    r->added += (unsigned)n; r->native_drawn += (unsigned)n;
-    r->src_native_prims += total; r->src_native_objs += n;
+    r->added += (unsigned)drawn; r->native_drawn += (unsigned)drawn;
+    r->src_native_prims += total; r->src_native_objs += drawn;
 }
 
 /* Whether one face of the nearer step moved in the world between the two steps beyond the camera's travel dl (its depth scale's): 1 moving, 0 still, -1 no
@@ -5148,6 +5271,7 @@ unsigned remaster_stage2_projectile_slots(const remaster_frame_copy *a, const re
 int remaster_stage2_add_projectiles(remaster_live *r, const remaster_live *pass, unsigned slots)
 {
     if (!r || !r->have_staged || !pass || !pass->frame_complete) return 0;
+    remaster_frame_settle(&r->staged, NULL, 1); remaster_frame_settle((remaster_frame *)&pass->frame, NULL, 1);
     size_t add = 0;
     unsigned drawn = 0;
     for (size_t i = 0; i < pass->frame.n; i++) {

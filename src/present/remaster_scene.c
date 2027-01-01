@@ -75,11 +75,34 @@ remaster_prim *remaster_prim_realloc(remaster_prim *p, size_t count) { return (r
 void remaster_prim_free(remaster_prim *p) { free(p); }
 #endif
 
-void remaster_frame_clear(remaster_frame *f) { f->n = 0; }
+void remaster_frame_clear(remaster_frame *f) { f->n = 0; f->nrun = 0; f->nplaced = 0; }
+
+typedef struct { remaster_frame *f; int run, parts; } settle_job;
+static void settle_part(void *arg, int part)
+{
+    const settle_job *j = (const settle_job *)arg; remaster_frame *f = j->f;
+    const size_t n = f->run[j->run].nplaced, from = n * (size_t)part / (size_t)j->parts, to = n * (size_t)(part + 1) / (size_t)j->parts, len = f->run[j->run].to - f->run[j->run].from;
+    const remaster_placed *o = f->placed + f->run[j->run].placed;
+    for (size_t q = from; q < to; q++) {
+        const size_t end = q + 1 < n ? o[q + 1].from : len;
+        for (size_t i = o[q].from; i < end; i++) remaster_placed_prim(f, &o[q], i - o[q].from, &f->prim[f->run[j->run].from + i]);
+    }
+}
+void remaster_frame_settle(remaster_frame *f, void (*run)(void (*fn)(void *, int), void *, int), int parts)
+{
+    for (int r = 0; r < f->nrun; r++) {
+        if (!f->run[r].lazy) continue;
+        settle_job j = { f, r, run && parts > 1 && f->run[r].to - f->run[r].from >= 8192 ? parts : 1 };
+        if (j.parts > 1) run(settle_part, &j, j.parts); else settle_part(&j, 0);
+        f->run[r].lazy = 0;
+    }
+}
 
 void remaster_frame_free(remaster_frame *f)
 {
     remaster_prim_free(f->prim);
+    if (f->store) { for (int k = 0; k < REMASTER_STORES; k++) remaster_frame_free(&f->store[k]); free(f->store); }
+    free(f->placed);
     memset(f, 0, sizeof *f);
 }
 
@@ -686,13 +709,40 @@ static const int16_t *level_piece_matrix(const scene_mesh *mesh, const int16_t *
     return camera;
 }
 
+static uint32_t view_depth(const uint8_t *bank, uint16_t model, const int16_t position[3], const int16_t camera[9], unsigned shift)
+{
+    uint32_t depth32 = scene_model_depth(position, camera);
+    if (shift) { depth32 <<= shift > 16 ? 16 : shift; if (depth32 > 32767) depth32 = 32767; }
+    if (full_detail()) depth32 = scene_mesh_finest(bank, model, (uint16_t)(depth32 > 32767 ? 32767 : depth32));    /* Model detail: Full (the setting's default) draws every model at its finest version with something in it, whatever its distance (R29, R179) */
+    return depth32;
+}
+int remaster_scene_view_lod(const uint8_t *bank, uint16_t model, const int16_t position[3], const int16_t camera[9], unsigned shift, uint16_t *depth, uint16_t *lod)
+{
+    *depth = (uint16_t)view_depth(bank, model, position, camera, shift);
+    return scene_mesh_lod(bank, model, *depth, lod);
+}
+int remaster_scene_view_planes(remaster_scene *s, const uint8_t *bank, uint16_t model, uint16_t depth, int tparts, int32_t (*plane)[4], int cap)
+{
+    const cache_entry *entry = lookup(s, bank, bank_signature_cached(s, bank), model, depth);
+    if (!entry) return -1;
+    const scene_mesh *mesh = entry->mesh;
+    if (mesh->nparts > 1 || (mesh->nparts == 1 && tparts != 1) || (mesh->raw_vertices & 0x8000) || mesh->nplanes > (unsigned)cap) return -1;
+    for (unsigned k = 0; k < mesh->nvertices; k++) if (mesh->vertex[k].shared || mesh->vertex[k].part) return -1;
+    if ((g_morph_value[0] >= 0.0 || g_morph_value[1] >= 0.0) && morph_table(mesh) != NULL) return -1;
+    for (unsigned k = 0; k < mesh->nplanes; k++) {
+        if (mesh->plane[k].part) return -1;
+        for (int j = 0; j < 3; j++) plane[k][j] = mesh->plane[k].normal[j];
+        plane[k][3] = mesh->plane[k].d;
+    }
+    return (int)mesh->nplanes;
+}
+
 int remaster_scene_add_at(remaster_scene *s, const uint8_t *dsp, const uint8_t *bank, uint16_t model, const int16_t position[3], int16_t eye_height, remaster_frame *f)
 {
     int16_t camera[9];
     for (int k = 0; k < 9; k++) camera[k] = (int16_t)(dsp[0x7B28 + 2 * k] | dsp[0x7B28 + 2 * k + 1] << 8);
-    uint32_t depth32 = scene_model_depth(position, camera);
-    if (g_lod_shift) { depth32 <<= g_lod_shift > 16 ? 16 : g_lod_shift; if (depth32 > 32767) depth32 = 32767; g_lod_shift = 0; }
-    if (full_detail()) depth32 = scene_mesh_finest(bank, model, (uint16_t)(depth32 > 32767 ? 32767 : depth32));    /* Model detail: Full (the setting's default) draws every model at its finest version with something in it, whatever its distance (R29, R179) */
+    const uint32_t depth32 = view_depth(bank, model, position, camera, g_lod_shift);
+    g_lod_shift = 0;
     const uint16_t depth = (uint16_t)depth32;
     cache_entry *entry = lookup(s, bank, bank_signature_cached(s, bank), model, depth);
     if (!entry) return -1;

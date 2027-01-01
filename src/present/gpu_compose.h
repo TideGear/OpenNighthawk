@@ -68,7 +68,7 @@ typedef struct {
     const gpu_far_inst *far_inst;
     uint32_t nfar_inst;
     gpu_far_proj far_proj;
-    const void *raw_prims;          /* optional remaster_prim[] for direct HW vertex build */
+    const void *raw_prims;          /* optional remaster_frame for direct HW vertex build (nraw_prims of its primitives) */
     uint32_t nraw_prims;
     double raw_cx, raw_cy, raw_sx, raw_sy, raw_line_w;
     int raw_far_light_perspective;

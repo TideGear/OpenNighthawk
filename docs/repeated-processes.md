@@ -621,6 +621,12 @@ pictured; any place in that theatre draws. A presented replay is paced to
 the guest clock (6 minutes to 3.2 G), so add `--seek SECONDS` (flat out to
 100 M before the shot): 47 s, and the same picture byte for byte (19 Dec).
 
+**Old build against new, hardware drawing** (1 Jan 2027). The gate pins hardware drawing off, so after a change to it run `private/step6/pixall.py old=DIR new=DIR`
+(folders under the scratch `tmp/`, each a whole build with its `*.dxil`): checksums of every 4K picture, hidden, on ten flights and in each of the nine theatres, about 15 minutes.
+`new=DIR,VAR=x` sets a switch for one set, `ONLY=` picks flights, `REUSE=old` keeps a finished set.
+
+**csig1001's flight** is in the gate since 1 Jan 2027 (`private/step6/csig.sh`): its end, and 551 pictures of its display and view changes by processor and graphics card. A player's recording: never commit it.
+
 **One flight, any theatre, and the map of any place** (31 Dec 2026). `F117_POKE` takes several moments, `CLOCK:ADDRESS:HEX,...;CLOCK:...`. With the recorded
 flight `a5n` (Vietnam) `1600000000:338A:0N00` sends the mission to theatre N (0 Libya, 1 Persian Gulf, 2 North Cape, 3 Central Europe, 4 Vietnam, 5 Middle East,
 6 Kuwait, 7 Cuba, 8 Korea) before its files are read. In the flight `4116000000:@BA3C:<east>,@C056:<north>,@40AE:<zoom>,@40B2:ff7f` puts the moving map at a place

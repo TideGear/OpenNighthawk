@@ -53,10 +53,68 @@ typedef struct {
 
 extern F117_TLS int remaster_prim_source;            /* set by the far-scenery placement while it places an object (diagnostic, F117_PRIM_HIST) */
 
-typedef struct {
+/* R181: an object of the far scenery in a frame: its primitives are those from first on in the frame's store[part], every vertex moved, with the object's own serial number.
+ * from: the place in the run of its first one. */
+typedef struct { uint32_t from, first, serial, move[3]; uint8_t part; } remaster_placed;
+enum { REMASTER_STORES = 16, REMASTER_RUNS = 32 };
+typedef struct remaster_frame {
     remaster_prim *prim;
     size_t n, cap;
+    /* Runs of prim the far scenery's batch made. lazy: the primitives are not written out yet (remaster_frame_at makes one from its object, remaster_frame_settle writes them
+     * all): in Central Europe they are 119 MB a picture, made from some thousands of different ones. bound: the largest remaster_near_bound in the run. Whoever writes
+     * prim anew without remaster_frame_clear sets nrun to 0. */
+    struct { size_t from, to, placed, nplaced; double bound; int lazy; } run[REMASTER_RUNS];
+    int nrun;
+    remaster_placed *placed; size_t nplaced, placed_cap;
+    struct remaster_frame *store;                /* REMASTER_STORES of them, one a helper */
 } remaster_frame;
+/* Where the last primitive was found: the next one is mostly in the same object. */
+typedef struct { const remaster_frame *f; int run; size_t k; remaster_prim made; } remaster_cursor;
+static inline remaster_cursor *remaster_cursor_at(remaster_cursor *c, const remaster_frame *f) { c->f = f; c->run = 0; c->k = 0; return c; }
+static inline void remaster_placed_prim(const remaster_frame *f, const remaster_placed *o, size_t k, remaster_prim *out)     /* primitive k of the object */
+{
+    *out = f->store[o->part].prim[o->first + k];
+    for (int v = 0; v < out->n; v++) {
+        out->v[v].x = (int32_t)((uint32_t)out->v[v].x + o->move[0]);
+        out->v[v].y = (int32_t)((uint32_t)out->v[v].y + o->move[1]);
+        out->v[v].z = (int32_t)((uint32_t)out->v[v].z + o->move[2]);
+    }
+    out->owner = o->serial << 12 | (out->owner & 0xFFFu);
+    out->source = 1;
+}
+static inline const remaster_prim *remaster_frame_find(remaster_cursor *c, size_t i)
+{
+    const remaster_frame *f = c->f;
+    for (int r = 0; r < f->nrun; r++) {
+        if (i < f->run[r].from || i >= f->run[r].to) continue;
+        if (!f->run[r].lazy) break;
+        const remaster_placed *o = f->placed + f->run[r].placed; const size_t at = i - f->run[r].from;
+        size_t lo = 0, hi = f->run[r].nplaced;              /* the last object that starts at or before it */
+        while (hi - lo > 1) { const size_t mid = (lo + hi) / 2; if (o[mid].from <= at) lo = mid; else hi = mid; }
+        c->run = r; c->k = lo;
+        remaster_placed_prim(f, &o[lo], at - o[lo].from, &c->made);
+        return &c->made;
+    }
+    return &f->prim[i];
+}
+/* Primitive i, good until the cursor's next use. */
+static inline const remaster_prim *remaster_frame_at(remaster_cursor *c, size_t i)
+{
+    const remaster_frame *f = c->f;
+    if (!f->nrun) return &f->prim[i];
+    if (c->run < f->nrun && f->run[c->run].lazy && i >= f->run[c->run].from && i < f->run[c->run].to) {
+        const size_t at = i - f->run[c->run].from; const remaster_placed *o = f->placed + f->run[c->run].placed; const size_t n = f->run[c->run].nplaced;
+        if (c->k + 1 < n && at >= o[c->k + 1].from) c->k++;
+        if (at >= o[c->k].from && (c->k + 1 >= n || at < o[c->k + 1].from)) { remaster_placed_prim(f, &o[c->k], at - o[c->k].from, &c->made); return &c->made; }
+    }
+    return remaster_frame_find(c, i);
+}
+void remaster_frame_settle(remaster_frame *f, void (*run)(void (*fn)(void *, int), void *, int), int parts);      /* writes the lazy runs out */
+static inline double remaster_near_bound(const remaster_prim *p)
+{
+    const int32_t nz = p->flat ? (int32_t)remaster_ground_near_z(p->inv_depth_scale) : 0x10000;
+    return nz > 0 ? (p->inv_depth_scale > 0.0 ? p->inv_depth_scale : 1.0) / nz : 0.0;
+}
 
 extern F117_TLS unsigned remaster_scene_dropped[3];   /* counters, for diagnostics */
 
@@ -89,6 +147,12 @@ unsigned remaster_scene_parts(const remaster_scene *s);   /* the decoded model's
 void remaster_scene_lod_shift(unsigned bits);
 /* The player's gear (setting 6, [C09E] - 1) and bay doors (setting 8, [9908]) as continuous stages for the render copy's in-between picture; -1: the game's own. */
 void remaster_scene_set_morph(double gear, double bay);
+/* For a caller that draws the same model many times under one camera (remaster_live.c, the far scenery's batch): what decides which faces remaster_scene_add_at draws.
+ * view_lod: the depth and the version of the model it would take there (0: none). view_planes: that version's face planes, the facing of plane k being
+ * the sign of d + nx * ex + ny * ey + nz * ez (32 bits, the eye in the model's own frame); returns their number, or -1 when a second drawing is not simply the first one moved
+ * (turning parts, shared vertices, a model between two gear stages). tparts: the parts the caller set up. */
+int remaster_scene_view_lod(const uint8_t *bank, uint16_t model, const int16_t position[3], const int16_t camera[9], unsigned shift, uint16_t *depth, uint16_t *lod);
+int remaster_scene_view_planes(remaster_scene *s, const uint8_t *bank, uint16_t model, uint16_t depth, int tparts, int32_t (*plane)[4], int cap);
 void remaster_scene_set_full_detail(int on);     /* Model detail: 1 Full (default, every model at its finest version), 0 Original (by distance) */
 int remaster_scene_add(remaster_scene *s, const uint8_t *mem, size_t mem_size, uint16_t ds, uint16_t bank_segment,
                        uint16_t model, const int16_t position[3], int16_t eye_height, remaster_frame *f);

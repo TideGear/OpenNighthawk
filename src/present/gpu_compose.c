@@ -49,8 +49,8 @@ typedef struct {
 typedef struct { ctri *t; size_t n, cap; } clist;
 
 typedef struct { void *p; size_t n, cap; } vec;     /* a growing array of bytes */
-#define HW_CHUNKS 16
-typedef struct { vec poly, line, info, point, seg; int fail, late_palette_unsafe, pt_x0, pt_y0, pt_x1, pt_y1, has_pt; uint32_t from, to, line_from, line_to; } hw_chunk;   /* one slice of the records' vertices, built on a setup thread (hw_begin) */
+#define HW_CHUNKS 48              /* more than threads: the nearest scenery costs several times the farthest */
+typedef struct { vec poly, line, info, point, seg; int fail, late_palette_unsafe, pt_x0, pt_y0, pt_x1, pt_y1, has_pt, cut, head_cut; uint32_t from, to, line_from, line_to; } hw_chunk;   /* one slice of the records' vertices, built on a setup thread (hw_begin) */
 
 /* The CPU setup's lists and arrays for one picture: the classified triangles, the per-chunk lists they are merged from, the decal face list and the words packed for the upload. */
 typedef struct {
@@ -1014,6 +1014,25 @@ static void setup_pool_ensure(int si)
     }
 }
 
+/* The same without the caller: the helpers start, and the caller goes on with something else until pool_finish (which takes the jobs left). One at a time. */
+static void pool_start(pool_fn fn, void *arg, int njobs)
+{
+    setup_pool_ensure(g_set_tls);
+    setup_pool *p = g_pool[g_set_tls];
+    if (!p || p->nworkers == 0) { for (int j = 0; j < njobs; j++) fn(arg, j); return; }
+    p->fn = fn; p->arg = arg; p->njobs = njobs;
+    SDL_SetAtomicInt(&p->next, 0);
+    for (int i = 0; i < p->nworkers; i++) SDL_SignalSemaphore(p->go);
+}
+static void pool_finish(void)
+{
+    setup_pool *p = g_pool[g_set_tls];
+    if (!p || p->nworkers == 0) return;
+    int j;
+    while ((j = SDL_AddAtomicInt(&p->next, 1)) < p->njobs) p->fn(p->arg, j);
+    for (int i = 0; i < p->nworkers; i++) SDL_WaitSemaphore(p->done);
+}
+
 static void pool_run(pool_fn fn, void *arg, int njobs)
 {
     setup_pool_ensure(g_set_tls);
@@ -1408,7 +1427,7 @@ static int hw_seg_push(vec *v, size_t first, size_t count, int kind)
 {
     const size_t n = v->n / sizeof(hw_seg);
     hw_seg *S = (hw_seg *)v->p;
-    if (n > 0 && kind != HK_ZRESET && S[n - 1].kind == kind && S[n - 1].first + S[n - 1].count == first) {
+    if (n > 0 && kind != HK_ZRESET && kind != HK_GROUND && S[n - 1].kind == kind && S[n - 1].first + S[n - 1].count == first) {
         S[n - 1].count += count;
         return 1;
     }
@@ -1784,6 +1803,37 @@ static int hw_band_clip(hw_band_vertex *v, int n, double w, double h)
     }
     return n;
 }
+/* R181: 1 when the triangle can colour a pixel: a pixel's centre lies in it, or within REACH of a pixel of it. The graphics card draws a pixel only when its centre is inside, and may move a corner
+ * to its own grid first (1/256 of a pixel with Direct3D, at worst 1/16 elsewhere, so 1/32 away). Over a dense town most of the 900,000 triangles of a picture are smaller than a pixel. */
+static int hw_box_seen(const double (*at)[2], int n)            /* the same for the box around n corners */
+{
+    const double REACH = 0.04;
+    double x0 = at[0][0], x1 = x0, y0 = at[0][1], y1 = y0;
+    for (int k = 1; k < n; k++) { const double x = at[k][0], y = at[k][1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (!(x0 > -32.0 && y0 > -32.0 && x1 < 65536.0 && y1 < 65536.0)) return 1;
+    return (int)(x0 - REACH - 0.5 + 64.0) + 1 <= (int)(x1 + REACH - 0.5 + 64.0) && (int)(y0 - REACH - 0.5 + 64.0) + 1 <= (int)(y1 + REACH - 0.5 + 64.0);
+}
+static int hw_tri_seen(const double a[2], const double b[2], const double c[2])
+{
+    const double REACH = 0.04;
+    double x0 = a[0] < b[0] ? a[0] : b[0], x1 = a[0] > b[0] ? a[0] : b[0], y0 = a[1] < b[1] ? a[1] : b[1], y1 = a[1] > b[1] ? a[1] : b[1];
+    if (c[0] < x0) x0 = c[0]; if (c[0] > x1) x1 = c[0]; if (c[1] < y0) y0 = c[1]; if (c[1] > y1) y1 = c[1];
+    if (!(x1 - x0 < 3.0 && y1 - y0 < 3.0 && x0 > -16.0 && y0 > -16.0 && x1 < 65536.0 && y1 < 65536.0)) return 1;
+    const int i0 = (int)(x0 - REACH - 0.5 + 64.0) - 63, i1 = (int)(x1 + REACH - 0.5 + 64.0) - 64, j0 = (int)(y0 - REACH - 0.5 + 64.0) - 63, j1 = (int)(y1 + REACH - 0.5 + 64.0) - 64;    /* the centres i + 0.5 that the box reaches */
+    if (i0 > i1 || j0 > j1) return 0;
+    const double *e[4] = { a, b, c, a };
+    const double turn = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) < 0 ? -1.0 : 1.0;
+    for (int j = j0; j <= j1; j++) for (int i = i0; i <= i1; i++) {
+        int in = 1;
+        for (int k = 0; k < 3 && in; k++) {
+            const double dx = (e[k + 1][0] - e[k][0]) * turn, dy = (e[k + 1][1] - e[k][1]) * turn;
+            if (dx * (j + 0.5 - e[k][1]) - dy * (i + 0.5 - e[k][0]) < -REACH * (fabs(dx) + fabs(dy)) - 1e-9) in = 0;
+        }
+        if (in) return 1;
+    }
+    return 0;
+}
+
 static inline int hw_emit_poly(hw_build_ctx *x, hw_chunk *ck, const gpu_compose_in *in,
                                int *cur, size_t *curfirst, uint32_t *prev_obj, unsigned *run_k,
                                const double tie_tbl[64], double inv_fw2, double inv_fh2,
@@ -1810,9 +1860,9 @@ static inline int hw_emit_poly(hw_build_ctx *x, hw_chunk *ck, const gpu_compose_
         if (*prev_obj == 0xFFFFFFFFu) {
             *run_k = 0;
             if (is_raw) {
-                const remaster_prim *raw = (const remaster_prim *)in->raw_prims;
+                remaster_cursor back; remaster_cursor_at(&back, (const remaster_frame *)in->raw_prims);
                 for (uint32_t j = rec_idx; j-- > 0; ) {
-                    const remaster_prim *q = &raw[j];
+                    const remaster_prim *q = remaster_frame_at(&back, j);
                     if (q->kind != SCENE_POLYGON || q->n < 3) continue;
                     unsigned tmp_idx = 0;
                     if (word_style(q->colour_word, q->darken, &tmp_idx) != 0) continue;
@@ -1839,10 +1889,11 @@ static inline int hw_emit_poly(hw_build_ctx *x, hw_chunk *ck, const gpu_compose_
     else if (x->poly_tie && r_kind == REMASTER_T_LOGIC && r_op == REMASTER_STIPPLE) {
         if (*prev_obj == 0xFFFFFFFFu) {
             uint32_t obj = 0xFFFFFFFFu; int n = -1;
+            remaster_cursor back; remaster_cursor_at(&back, (const remaster_frame *)in->raw_prims);
             for (uint32_t j = rec_idx; j-- > 0; ) {
                 uint32_t qo; int qc;
                 if (is_raw) {
-                    const remaster_prim *q = &((const remaster_prim *)in->raw_prims)[j];
+                    const remaster_prim *q = remaster_frame_at(&back, j);
                     unsigned tmp_idx = 0;
                     qc = q->kind == SCENE_POLYGON && q->n >= 3 && word_style(q->colour_word, q->darken, &tmp_idx) == 0 &&
                          q->owner != 0xFFFFF7FEu && !(x->ground_ties && (q->owner & 0x800u));
@@ -1900,11 +1951,26 @@ static inline int hw_emit_poly(hw_build_ctx *x, hw_chunk *ck, const gpu_compose_
         else if (r_op == REMASTER_OR) { sk = HK_OR; own = 1 | ((r_value & 0x0F) == 0 ? 4u : 0u); }
         else { sk = HK_AND; own = 1 | ((r_value & 0x6F) == 0x6F ? 4u : 0u); }
     }
-    if (sk != *cur) {
+    uint64_t unseen = 0;                    /* bit k: the triangle 0, k, k + 1 reaches no pixel's centre */
+    {
+        static int skip = -1;
+        if (skip < 0) { const char *e = getenv("F117_HW_UNSEEN"); skip = !(e && atoi(e) == 0); }       /* 0: every triangle is sent */
+        const double pw = x->fw * x->kx * 0.5, ph = x->fh * x->ky * 0.5;
+        if (skip && r_kind != REMASTER_T_SHADED && (max_x - min_x) * pw < 24.0 && (max_y - min_y) * ph < 24.0) {
+            double at[40][2]; int left = 0;
+            for (int k = 0; k < m; k++) { at[k][0] = ((double)px_[k] + 1.0) * pw; at[k][1] = (1.0 - (double)py_[k]) * ph; }
+            if (hw_box_seen(at, m)) for (int k = 1; k + 1 < m; k++) if (hw_tri_seen(at[0], at[k], at[k + 1])) left++; else unseen |= 1ull << k;
+            if (!left) { if (sk != HK_GROUND) ck->cut = 1; return 1; }
+        }
+    }
+    if (!nv0) ck->head_cut = ck->cut;
+    if (sk != *cur || (sk == HK_GROUND && ck->cut)) {           /* ground patches with something else between them stay two draws even when that something is left out */
         if (nv0 > *curfirst && !hw_seg_push(&ck->seg, *curfirst, nv0 - *curfirst, *cur)) { ck->fail = 1; return 0; }
         *cur = sk; *curfirst = nv0;
     }
-    const size_t nv_add = (size_t)(m - 2) * 3;
+    ck->cut = 0;
+    size_t nv_add = (size_t)(m - 2) * 3;
+    for (uint64_t u = unseen; u; u &= u - 1) nv_add -= 3;
     if (!vec_reserve(pv, (nv0 + nv_add) * sizeof(hw_vtx))) { ck->fail = 1; return 0; }
     hw_vtx *out = (hw_vtx *)pv->p + nv0;
     const uint32_t tag = r_kind == REMASTER_T_POLYGON ? r_paint_owner : 0u;
@@ -1922,7 +1988,7 @@ static inline int hw_emit_poly(hw_build_ctx *x, hw_chunk *ck, const gpu_compose_
         const uint32_t pc = hw_pack_colour(col0, idx), po = hw_own_index(own, idx);
         for (int k = 0; k < m; k++) pk[k] = (hw_vtx){ px_[k], py_[k], pd[k], pc, po, tag };
     }
-    for (int k = 1; k + 1 < m; k++, out += 3) { out[0] = pk[0]; out[1] = pk[k]; out[2] = pk[k + 1]; }
+    for (int k = 1; k + 1 < m; k++) { if (unseen >> k & 1) continue; out[0] = pk[0]; out[1] = pk[k]; out[2] = pk[k + 1]; out += 3; }
 #undef HNDCX
 #undef HNDCY
     return 1;
@@ -2068,7 +2134,7 @@ static void hw_build_job(void *vc, int k)
     const double fw = x->fw, fh = x->fh, inv_fw2 = 2.0 / fw, inv_fh2 = 2.0 / fh; const float DS = x->DS;
     static double tie_tbl[64]; static int tie_init;
     if (!tie_init) { for (int tk = 0; tk < 64; tk++) tie_tbl[tk] = pow(0.9999, (double)tk); tie_init = 1; }
-    vec *pv = &ck->poly; pv->n = 0; ck->line.n = 0; ck->info.n = 0; ck->point.n = 0; ck->seg.n = 0; ck->fail = 0; ck->late_palette_unsafe = 0; ck->has_pt = 0;
+    vec *pv = &ck->poly; pv->n = 0; ck->line.n = 0; ck->info.n = 0; ck->point.n = 0; ck->seg.n = 0; ck->fail = 0; ck->late_palette_unsafe = 0; ck->has_pt = 0; ck->cut = ck->head_cut = 0;
 #define HSEG(hf, hc, hk) do { if ((hc) && !hw_seg_push(&ck->seg, (hf), (hc), (hk))) { ck->fail = 1; return; } } while (0)
     int cur = HK_POLY; size_t curfirst = 0;
     uint32_t prev_obj = 0xFFFFFFFFu;        /* the object of the last polygon (hw_poly_tie) */
@@ -2108,7 +2174,7 @@ static void hw_build_job(void *vc, int k)
                 if (!hw_seg_push(&ck->seg, 0, 0, HK_FAR)) { ck->fail = 1; return; }
             }
         }
-        const remaster_prim *raw = (const remaster_prim *)in->raw_prims;
+        remaster_cursor raw; remaster_cursor_at(&raw, (const remaster_frame *)in->raw_prims);
         const double cx = in->raw_cx, cy = in->raw_cy, sx = in->raw_sx, sy = in->raw_sy, line_w = in->raw_line_w;
         const int far_persp = in->raw_far_light_perspective, late_palette = in->late_palette;
         const uint32_t *palette = in->palette;
@@ -2116,7 +2182,7 @@ static void hw_build_job(void *vc, int k)
         uint16_t last_cw = 0; uint8_t last_dk = 0;
         uint32_t last_col = 0; unsigned last_idx = 0;
         for (uint32_t i = ck->from; i < ck->to; i++) {
-            const remaster_prim *pr = &raw[i];
+            const remaster_prim *pr = remaster_frame_at(&raw, i);
             const int is_poly = pr->kind == SCENE_POLYGON && pr->n >= 3;
             const int is_line = pr->kind == SCENE_LINES || pr->kind == SCENE_DOTS;
             if (!is_poly && !is_line) continue;
@@ -2240,7 +2306,7 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
     s->hw.seg.n = 0;
     vec *vv = &s->hw.v; vv->n = 0;
     double maxiz = in->max_inv_z;
-    const int check_depth_bound = getenv("F117_RECORD_DEPTH_BOUND_CHECK") != NULL;
+    const int check_depth_bound = !in->raw_prims && getenv("F117_RECORD_DEPTH_BOUND_CHECK") != NULL;      /* built straight from the frame there are no records to scan: remaster_live.c checks the bound itself */
     if (!(maxiz > 0) || check_depth_bound) {
         double scanned = 0;
         for (uint32_t i = 0; i < in->nrec; i++) {
@@ -2301,6 +2367,7 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
         pool_run(hw_build_job, &bx, nch);
         for (int k = 0; k < nch; k++) if (s->hw.ch[k].fail || s->hw.ch[k].late_palette_unsafe) return 0;
         size_t base = 0;
+        int cut = 0;                        /* something was left out between the last polygon merged and this chunk's first */
         for (int k = 0; k < nch; k++) {
             const hw_chunk *c = &s->hw.ch[k];
             if (c->has_pt) {
@@ -2312,8 +2379,11 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
             for (int j = 0; j < cnseg; j++) {
                 hw_seg_t sg = cs[j];
                 if (sg.kind != HK_ZRESET) sg.first += base;
-                if (!hw_seg_push(&s->hw.seg, sg.first, sg.count, sg.kind)) return 0;
+                hw_seg *last = s->hw.seg.n ? (hw_seg *)s->hw.seg.p + s->hw.seg.n / sizeof(hw_seg) - 1 : NULL;
+                if (j == 0 && sg.kind == HK_GROUND && !cut && !c->head_cut && last && last->kind == HK_GROUND && last->first + last->count == sg.first) last->count += sg.count;       /* one run of ground across two chunks */
+                else if (!hw_seg_push(&s->hw.seg, sg.first, sg.count, sg.kind)) return 0;
             }
+            if (c->poly.n) cut = c->cut; else cut |= c->cut;
             cc.base[0][k] = base * sizeof(hw_vtx); base += c->poly.n / sizeof(hw_vtx);
         }
         if (!in->raw_prims && bx.far_at == in->nrec && !hw_seg_push(&s->hw.seg, 0, 0, HK_FAR)) return 0;
@@ -2398,6 +2468,8 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
         s->hw.up = SDL_CreateGPUTransferBuffer(g->dev, &ti); s->hw.upcap = s->hw.up ? ti.size : 0;
         if (!s->hw.up) return 0;
     }
+    int copying = 0;            /* the helpers are filling the upload buffer: HW_COPIED waits for them and unmaps it */
+#define HW_COPIED() do { if (copying) { pool_finish(); copying = 0; } SDL_UnmapGPUTransferBuffer(g->dev, s->hw.up); } while (0)
     Uint64 t_mapped = 0, t_copied = 0, t_acq = 0;
     const Uint64 t_ensured = SDL_GetTicksNS();
     {
@@ -2405,7 +2477,7 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
         if (!m) return 0;
         t_mapped = SDL_GetTicksNS();
         cc.m = m;
-        if (nvtx) pool_run(hw_copy_job, &cc, 4 * nch); else memset(m, 0, sizeof(hw_vtx));
+        if (nvtx) { pool_start(hw_copy_job, &cc, 4 * nch); copying = 1; } else memset(m, 0, sizeof(hw_vtx));     /* beside the draw calls below (R181) */
         t_copied = SDL_GetTicksNS();
         memcpy(m + pal_off, in->palette, 1024);
         uint32_t *fl = (uint32_t *)(m + pal_off + 1024);
@@ -2414,10 +2486,9 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
             memcpy(m + far_voff, in->far_vtx, far_vbytes);
             memcpy(m + far_ioff, in->far_inst, far_ibytes);
         }
-        SDL_UnmapGPUTransferBuffer(g->dev, s->hw.up);
     }
     SDL_GPUCommandBuffer *cb = SDL_AcquireGPUCommandBuffer(g->dev);
-    if (!cb) return 0;
+    if (!cb) { HW_COPIED(); return 0; }
     t_acq = SDL_GetTicksNS();
     profile_mark(g, cb, "hw_upload_begin");
     SDL_GPUCopyPass *cp = SDL_BeginGPUCopyPass(cb);
@@ -2450,7 +2521,7 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
                     di.store_op = di.stencil_store_op = SDL_GPU_STOREOP_STORE;
                     clear_depth = 0;
                     SDL_GPURenderPass *ep = SDL_BeginGPURenderPass(cb, &ei, 1, &di);
-                    if (!ep) { fprintf(stderr, "[hw-raster] line information pass refused: %s\n", SDL_GetError()); SDL_CancelGPUCommandBuffer(cb); return 0; }
+                    if (!ep) { fprintf(stderr, "[hw-raster] line information pass refused: %s\n", SDL_GetError()); HW_COPIED(); SDL_CancelGPUCommandBuffer(cb); return 0; }
                     if (use_sc) SDL_SetGPUScissor(ep, &pt_sc);
                     SDL_GPUBufferBinding eb = { s->hw.vb, 0 }; SDL_BindGPUVertexBuffers(ep, 0, &eb, 1);
                     for (int pass = 0; pass < 2 && info_count; pass++) {
@@ -2472,7 +2543,7 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
         SDL_GPUDepthStencilTargetInfo dti; memset(&dti, 0, sizeof dti); dti.texture = s->hw.dpt; dti.load_op = clear_depth ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD; dti.store_op = SDL_GPU_STOREOP_STORE; dti.clear_depth = 0.0f;
         dti.stencil_load_op = clear_depth ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD; dti.stencil_store_op = SDL_GPU_STOREOP_STORE; dti.clear_stencil = 0;
         { const Uint64 q = SDL_GetTicksNS(); rp = SDL_BeginGPURenderPass(cb, cti, (Uint32)ntarget, &dti); if (SDL_GetTicksNS() - q > slow_begin) { slow_begin = SDL_GetTicksNS() - q; slow_k = k; } }
-        if (!rp) { fprintf(stderr, "[hw-raster] render pass refused: %s\n", SDL_GetError()); SDL_CancelGPUCommandBuffer(cb); return 0; }
+        if (!rp) { fprintf(stderr, "[hw-raster] render pass refused: %s\n", SDL_GetError()); HW_COPIED(); SDL_CancelGPUCommandBuffer(cb); return 0; }
         first = 0; clear_depth = 0;
         }
         if (S[k].kind == HK_FAR) {
@@ -2540,7 +2611,7 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
     const Uint64 t_ras = SDL_GetTicksNS(); Uint64 t_res = 0, t_exp = 0;
     s->hw_resolved = 0;
     if (need_export) {
-        if (!hw_resolve(g, s, cb)) { SDL_CancelGPUCommandBuffer(cb); return 0; }
+        if (!hw_resolve(g, s, cb)) { HW_COPIED(); SDL_CancelGPUCommandBuffer(cb); return 0; }
         s->hw_resolved = 1;
     }
     t_res = SDL_GetTicksNS();
@@ -2550,7 +2621,7 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
         /* export into the pixel buffers the replace step reads */
         SDL_GPUStorageBufferReadWriteBinding rw[3] = { { s->colour.buf, false }, { s->invz.buf, false }, { s->strokez.buf, false } };
         SDL_GPUComputePass *c = SDL_BeginGPUComputePass(cb, NULL, 0, rw, 3);
-        if (!c) { fprintf(stderr, "[hw-raster] export pass refused: %s\n", SDL_GetError()); SDL_CancelGPUCommandBuffer(cb); return 0; }
+        if (!c) { fprintf(stderr, "[hw-raster] export pass refused: %s\n", SDL_GetError()); HW_COPIED(); SDL_CancelGPUCommandBuffer(cb); return 0; }
         SDL_BindGPUComputePipeline(c, g->hw.pexport);
         SDL_GPUTexture *rt[2] = { s->hw.tout, s->hw.pt[3] };
         SDL_BindGPUComputeStorageTextures(c, 0, rt, 2);
@@ -2563,6 +2634,8 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
     t_exp = SDL_GetTicksNS();
     if (!in->late_palette) profile_mark(g, cb, "hw_export_end");
     profile_resolve(g, cb);
+    HW_COPIED();
+#undef HW_COPIED
     const Uint64 t_prepass = SDL_GetTicksNS();
     SDL_SubmitGPUCommandBuffer(cb);
     s->params = *in; s->params.recs = NULL; s->params.line_recs = NULL; s->params.spans = NULL; s->params.nspans = 0; s->params.palette = NULL; s->params.src = NULL; s->params.tag = NULL; s->params.dac = NULL; s->params.tagflags = NULL;
