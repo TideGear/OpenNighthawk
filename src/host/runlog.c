@@ -218,6 +218,8 @@ void runlog_display(FILE *f, SDL_Window *win, SDL_Renderer *ren)
         const SDL_PropertiesID p = SDL_GetGPUDeviceProperties(dev);
         fprintf(f, " with %s on %s, driver %s %s", api ? api : "?", SDL_GetStringProperty(p, SDL_PROP_GPU_DEVICE_NAME_STRING, "?"),
                 SDL_GetStringProperty(p, SDL_PROP_GPU_DEVICE_DRIVER_NAME_STRING, ""), SDL_GetStringProperty(p, SDL_PROP_GPU_DEVICE_DRIVER_VERSION_STRING, "?"));
+        /* tools/sdl-vulkan-wait.inc and sdl-metal-wait.inc; Direct3D 12 always has its own way */
+        if (SDL_HasProperty(p, "F117.present.wait")) fprintf(f, "; %s", SDL_GetBooleanProperty(p, "F117.present.wait", false) ? "waits for each picture to be shown (short delay)" : "cannot tell when a picture is shown (longer delay)");
     }
     fputc('\n', f);
 }

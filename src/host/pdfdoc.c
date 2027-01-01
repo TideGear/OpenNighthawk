@@ -229,11 +229,214 @@ uint32_t *pdfdoc_render(pdfdoc *d, int page, int w, int h, int *got_w, int *got_
     return argb;
 }
 
+#elif defined(__APPLE__)
+/* macOS: CoreGraphics reads PDFs itself. Declared from Apple's published headers and loaded at run time, as on Windows. */
+#include <dlfcn.h>
+#include <math.h>
+typedef const void *cf;
+typedef struct { double x, y, w, h; } cg_rect;
+static struct {
+    int state;
+    cf (*url)(cf, const uint8_t *, long, unsigned char);
+    void (*release)(cf);
+    cf (*open)(cf);
+    void (*close)(cf);
+    size_t (*pages)(cf);
+    unsigned char (*unlocked)(cf);
+    cf (*page)(cf, size_t);
+    cg_rect (*box)(cf, int);
+    int (*rotation)(cf);
+    cf (*space)(void);
+    void (*space_end)(cf);
+    cf (*bitmap)(void *, size_t, size_t, size_t, size_t, cf, uint32_t);
+    void (*bitmap_end)(cf);
+    void (*white)(cf, double, double, double, double);
+    void (*fill)(cf, cg_rect);
+    void (*scale)(cf, double, double);
+    void (*move)(cf, double, double);
+    void (*turn)(cf, double);
+    void (*draw)(cf, cf);
+    void (*quality)(cf, int);
+} M;
+
+struct pdfdoc { cf doc; int pages; };
+
+static int load_system(void)
+{
+    if (M.state) return M.state > 0;
+    void *c = dlopen("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation", RTLD_NOW);
+    void *g = dlopen("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics", RTLD_NOW);
+    int all = 1;
+#define GET(f, from, symbol) all &= (*(void **)(void *)&M.f = from ? dlsym(from, symbol) : NULL) != NULL
+    GET(url, c, "CFURLCreateFromFileSystemRepresentation"); GET(release, c, "CFRelease");
+    GET(open, g, "CGPDFDocumentCreateWithURL"); GET(close, g, "CGPDFDocumentRelease"); GET(pages, g, "CGPDFDocumentGetNumberOfPages"); GET(unlocked, g, "CGPDFDocumentIsUnlocked");
+    GET(page, g, "CGPDFDocumentGetPage"); GET(box, g, "CGPDFPageGetBoxRect"); GET(rotation, g, "CGPDFPageGetRotationAngle");
+    GET(space, g, "CGColorSpaceCreateDeviceRGB"); GET(space_end, g, "CGColorSpaceRelease"); GET(bitmap, g, "CGBitmapContextCreate"); GET(bitmap_end, g, "CGContextRelease");
+    GET(white, g, "CGContextSetRGBFillColor"); GET(fill, g, "CGContextFillRect"); GET(scale, g, "CGContextScaleCTM"); GET(move, g, "CGContextTranslateCTM");
+    GET(turn, g, "CGContextRotateCTM"); GET(draw, g, "CGContextDrawPDFPage"); GET(quality, g, "CGContextSetInterpolationQuality");
+#undef GET
+    M.state = all ? 1 : -1;
+    return all;
+}
+
+pdfdoc *pdfdoc_open(const char *path, char *err, size_t errlen)
+{
+    const char *why = "macOS' PDF reader did not load, so the manual cannot be shown here.";
+    pdfdoc *d = NULL;
+    if (load_system() && (d = (pdfdoc *)calloc(1, sizeof *d)) != NULL) {
+        cf url = M.url(NULL, (const uint8_t *)path, (long)strlen(path), 0);
+        why = "The manual file could not be opened, or is not a PDF that macOS can read.";
+        if (url) { d->doc = M.open(url); M.release(url); }
+        if (d->doc && M.unlocked(d->doc)) d->pages = (int)M.pages(d->doc);
+        if (d->pages > 0) return d;
+    }
+    if (err && errlen) snprintf(err, errlen, "%s", why);
+    pdfdoc_close(d);
+    return NULL;
+}
+
+void pdfdoc_close(pdfdoc *d)
+{
+    if (!d) return;
+    if (d->doc) M.close(d->doc);
+    free(d);
+}
+
+/* A page with the part of it that is shown and its turn in quarters, clockwise. The document owns the page. */
+static cf get_page(const pdfdoc *d, int page, cg_rect *box, int *quarters)
+{
+    cf p = d && page >= 0 && page < d->pages ? M.page(d->doc, (size_t)page + 1) : NULL;
+    if (!p) return NULL;
+    *box = M.box(p, 1);                                     /* kCGPDFCropBox; the whole page when the file names none */
+    *quarters = ((M.rotation(p) / 90) % 4 + 4) % 4;
+    return box->w > 0 && box->h > 0 ? p : NULL;
+}
+
+int pdfdoc_page_size(pdfdoc *d, int page, float *w, float *h)
+{
+    cg_rect b;
+    int q;
+    if (!get_page(d, page, &b, &q)) return 0;
+    *w = (float)(q & 1 ? b.h : b.w); *h = (float)(q & 1 ? b.w : b.h);
+    return 1;
+}
+
+uint32_t *pdfdoc_render(pdfdoc *d, int page, int w, int h, int *got_w, int *got_h)
+{
+    cg_rect b;
+    int q;
+    cf p = w > 0 && h > 0 && w <= 16384 && h <= 16384 ? get_page(d, page, &b, &q) : NULL;
+    uint32_t *argb = p ? (uint32_t *)malloc((size_t)w * (size_t)h * 4) : NULL;
+    if (!argb) return NULL;
+    cf space = M.space(), c = space ? M.bitmap(argb, (size_t)w, (size_t)h, 8, (size_t)w * 4, space, 6 | 2 << 12) : NULL;   /* no alpha (skip first), 32-bit little endian: ARGB */
+    if (space) M.space_end(space);
+    if (!c) { free(argb); return NULL; }
+    const cg_rect all = { 0, 0, w, h };
+    M.white(c, 1, 1, 1, 1);
+    M.fill(c, all);
+    M.quality(c, 3);                                        /* kCGInterpolationHigh: the manual's pages are scans */
+    M.scale(c, w / (q & 1 ? b.h : b.w), h / (q & 1 ? b.w : b.h));
+    if (q == 1) M.move(c, 0, b.w); else if (q == 2) M.move(c, b.w, b.h); else if (q == 3) M.move(c, b.h, 0);
+    if (q) M.turn(c, -q * 1.57079632679489661923);
+    M.move(c, -b.x, -b.y);
+    M.draw(c, p);
+    M.bitmap_end(c);
+    for (size_t i = 0; i < (size_t)w * (size_t)h; i++) argb[i] |= 0xFF000000u;
+    *got_w = w; *got_h = h;
+    return argb;
+}
+
 #else
-struct pdfdoc { int none; };
-pdfdoc *pdfdoc_open(const char *path, char *err, size_t errlen) { (void)path; if (err && errlen) snprintf(err, errlen, "%s", "The manual can only be shown on Windows."); return NULL; }
-void pdfdoc_close(pdfdoc *d) { (void)d; }
-int pdfdoc_pages(const pdfdoc *d) { (void)d; return 0; }
-int pdfdoc_page_size(pdfdoc *d, int page, float *w, float *h) { (void)d; (void)page; (void)w; (void)h; return 0; }
-uint32_t *pdfdoc_render(pdfdoc *d, int page, int w, int h, int *got_w, int *got_h) { (void)d; (void)page; (void)w; (void)h; (void)got_w; (void)got_h; return NULL; }
+/* Linux: PDFium, the PDF reader of the Chrome browser. Setup puts its one library beside the program; a player who removes it only loses the pages. The
+ * few functions used are declared here, from its published fpdfview.h. */
+#include <dlfcn.h>
+#include <unistd.h>
+static struct {
+    void *lib;
+    void (*init)(void), (*end)(void);
+    void *(*open)(const char *, const char *);
+    void (*close)(void *);
+    int (*pages)(void *);
+    void *(*page)(void *, int);
+    void (*page_end)(void *);
+    float (*width)(void *), (*height)(void *);
+    void *(*bitmap)(int, int, int, void *, int);
+    void (*bitmap_end)(void *);
+    int (*fill)(void *, int, int, int, int, unsigned long);
+    void (*draw)(void *, void *, int, int, int, int, int, int);
+} M;
+
+struct pdfdoc { void *doc; int pages; };
+
+static int load_system(void)
+{
+    char path[1100];
+    const ssize_t n = readlink("/proc/self/exe", path, 1024);
+    char *slash;
+    if (n <= 0) return 0;
+    path[n] = 0;
+    if (!(slash = strrchr(path, '/'))) return 0;
+    strcpy(slash + 1, "libpdfium.so");
+    int all = (M.lib = dlopen(path, RTLD_NOW | RTLD_LOCAL)) != NULL;
+#define GET(f, symbol) all &= (*(void **)(void *)&M.f = M.lib ? dlsym(M.lib, symbol) : NULL) != NULL
+    GET(init, "FPDF_InitLibrary"); GET(end, "FPDF_DestroyLibrary"); GET(open, "FPDF_LoadDocument"); GET(close, "FPDF_CloseDocument"); GET(pages, "FPDF_GetPageCount");
+    GET(page, "FPDF_LoadPage"); GET(page_end, "FPDF_ClosePage"); GET(width, "FPDF_GetPageWidthF"); GET(height, "FPDF_GetPageHeightF");
+    GET(bitmap, "FPDFBitmap_CreateEx"); GET(bitmap_end, "FPDFBitmap_Destroy"); GET(fill, "FPDFBitmap_FillRect"); GET(draw, "FPDF_RenderPageBitmap");
+#undef GET
+    if (all) { M.init(); return 1; }
+    if (M.lib) dlclose(M.lib);
+    M.lib = NULL;
+    return 0;
+}
+
+pdfdoc *pdfdoc_open(const char *path, char *err, size_t errlen)
+{
+    const char *why = "libpdfium.so is not beside the game, so the manual cannot be shown. Setup installs it.";
+    pdfdoc *d = (pdfdoc *)calloc(1, sizeof *d);
+    if (d && load_system()) {
+        why = "The manual file could not be opened, or is not a PDF that PDFium can read.";
+        d->doc = M.open(path, NULL);
+        if (d->doc && (d->pages = M.pages(d->doc)) > 0) return d;
+    }
+    if (err && errlen) snprintf(err, errlen, "%s", why);
+    pdfdoc_close(d);
+    return NULL;
+}
+
+void pdfdoc_close(pdfdoc *d)
+{
+    if (!d) return;
+    if (d->doc) M.close(d->doc);
+    if (M.lib) { M.end(); dlclose(M.lib); M.lib = NULL; }   /* one document at a time: the library goes with it */
+    free(d);
+}
+
+int pdfdoc_page_size(pdfdoc *d, int page, float *w, float *h)
+{
+    void *p = d && page >= 0 && page < d->pages ? M.page(d->doc, page) : NULL;
+    if (!p) return 0;
+    *w = M.width(p); *h = M.height(p);
+    M.page_end(p);
+    return *w > 0 && *h > 0;
+}
+
+uint32_t *pdfdoc_render(pdfdoc *d, int page, int w, int h, int *got_w, int *got_h)
+{
+    void *p = d && page >= 0 && page < d->pages && w > 0 && h > 0 && w <= 16384 && h <= 16384 ? M.page(d->doc, page) : NULL;
+    uint32_t *argb = p ? (uint32_t *)malloc((size_t)w * (size_t)h * 4) : NULL;
+    void *b = argb ? M.bitmap(w, h, 3, argb, w * 4) : NULL; /* FPDFBitmap_BGRx: ARGB words with the top byte unused */
+    if (b) {
+        M.fill(b, 0, 0, w, h, 0xFFFFFFFFul);
+        M.draw(b, p, 0, 0, w, h, 0, 1);                     /* FPDF_ANNOT: with its annotations, as Windows draws it */
+        M.bitmap_end(b);
+        for (size_t i = 0; i < (size_t)w * (size_t)h; i++) argb[i] |= 0xFF000000u;
+        *got_w = w; *got_h = h;
+    } else { free(argb); argb = NULL; }
+    if (p) M.page_end(p);
+    return argb;
+}
+#endif
+
+#ifndef _WIN32
+int pdfdoc_pages(const pdfdoc *d) { return d ? d->pages : 0; }
 #endif

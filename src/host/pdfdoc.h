@@ -1,7 +1,8 @@
-/* pdfdoc.h - reading a PDF through the PDF component built into Windows 10 and 11 (Windows.Data.Pdf), for the manual viewer.
+/* pdfdoc.h - reading a PDF for the manual viewer: through the PDF component built into Windows 10 and 11 (Windows.Data.Pdf), through macOS' own
+ * (CoreGraphics), and on Linux through PDFium, whose library setup puts beside the program.
  *
- * Nothing is linked: the system DLLs are loaded when a document is first opened, so a game that never opens the manual never touches them.
- * One thread owns a document: open it, draw from it and close it on the same thread. Elsewhere than on Windows pdfdoc_open fails and says so. */
+ * Nothing is linked: the libraries are loaded when a document is first opened, so a game that never opens the manual never touches them.
+ * One thread owns a document: open it, draw from it and close it on the same thread, one document at a time. */
 #ifndef F117R_PDFDOC_H
 #define F117R_PDFDOC_H
 

@@ -44,6 +44,9 @@ def main():
                    "-D_DEFAULT_SOURCE", "-ferror-limit=50"]
             cmd += ["-fsyntax-only"] if light else ["-c", "-o", str(pathlib.Path(tmp) / f"{k}.o")]
             cmd += [f"-I{REPO / i}" for i in INCLUDES] + [f"-I{a.sdl}"] + ([f"-I{a.gen}"] if a.gen else []) + [str(path)]
+            khronos = pathlib.Path(a.sdl).parent / "src/video/khronos"
+            if path.name == "rashader.c" and target != "macos" and khronos.is_dir():      # as CMakeLists.txt does with SDL's source; the Mac's Metal part needs Apple's headers
+                cmd += ["-DF117_RASHADER_VULKAN", f"-I{khronos}"]
             r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=tmp)
             errors = [x for x in r.stderr.splitlines() if "error:" in x]
             if light and errors and all(x.endswith("error: FileNotFound") for x in errors):

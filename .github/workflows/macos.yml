@@ -37,6 +37,11 @@ jobs:
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DF117R_GEN_DIR=
       - name: Build application, headless runner and tests
         run: cmake --build build --parallel 4 -- -k 0
+      - name: librashader, as setup installs it, for the RetroArch shader test
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/librashader.zip" https://github.com/SnowflakePowered/librashader/releases/download/librashader-v0.12.0/librashader-aarch64-macos-v0.12.0-optimized.zip
+          echo "49808004a4904f6a99e0231092dcfdfe52b7b61f68430a4c9f1e165749c4c90e  $RUNNER_TEMP/librashader.zip" | shasum -a 256 -c
+          unzip -o "$RUNNER_TEMP/librashader.zip" librashader.dylib -d build
       - name: CPU, machine and host tests
         run: SDL_AUDIODRIVER=dummy ctest --test-dir build --output-on-failure -j4
       - name: Python steps of the Windows run

@@ -49,12 +49,19 @@ All others: `sh setup.sh --help`. Run setup again, with the same folder, to upda
 The Linux version was tested on x86-64 processors only; on others setup builds a game whose 3D pictures the processor draws. For Remastered's drawing by the graphics card it needs a Vulkan driver; without one the
 processor draws, which is slower.
 
-## What is missing compared with Windows
+## Compared with Windows
 
-- The manual's pages cannot be shown in the game.
-- RetroArch shaders are not available. The built-in CRT effect is.
-- Roland music comes from the built-in Munt only, not from a MIDI port.
-- The change that shortens the display's delay is made for Direct3D 12 only.
+Nothing is left out on purpose. These parts work in another way:
+
+- **The manual's pages** are drawn by macOS itself. On Linux setup downloads a small library for it, PDFium.
+- **RetroArch shaders** need the library librashader. On a Mac setup installs it. On Linux it is a package: for Debian,
+  Ubuntu and Fedora on [its author's page](https://software.opensuse.org/download.html?project=home%3Achyyran%3Alibrashader&package=librashader),
+  for others perhaps in your system's own collection. On Ubuntu 24.04 take the Debian 13 package: the one for Ubuntu is
+  older, and a preset's settings cannot be changed with it. A `librashader.so` beside the game is used first.
+- **A real MT-32** or another synthesizer on a MIDI port: `roland = port` in `f117a.ini` or the sound settings. The log
+  lists the ports; `midi = N` chooses one.
+- **The display's delay:** each picture waits until the last one is on the screen, which keeps the delay short. On Linux
+  this needs a graphics driver with `VK_KHR_present_wait`; the log says whether yours has it.
 
 ## Reporting a problem
 

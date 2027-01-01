@@ -83,6 +83,7 @@ extern char **environ;
 #include "rashader.h"
 #include "config.h"
 #include "mt32.h"
+#include "midiport.h"
 #include "drawfeed.h"
 #include "hud_overlay.h"
 #include "hud_state.h"
@@ -116,11 +117,9 @@ typedef struct {
     midi_levels     parts;
     int             roland_munt;   /* Munt plays the Roland, in our own mix */
     FILE           *record;           /* --record: every input as it is applied */
-    int             roland_out;       /* Roland MIDI goes somewhere: Munt or a Windows MIDI device */
+    int             roland_out;       /* Roland MIDI goes somewhere: Munt or a MIDI port */
     int             roland_unheard;   /* the game sent Roland MIDI with nowhere to play it */
-#ifdef _WIN32
-    HMIDIOUT        midi_out;
-#endif
+    midiport       *midi_out;         /* a real MIDI port (--roland windows or port, --midi) */
 } host_t;
 
 static host_t H;
@@ -1959,39 +1958,14 @@ static void on_vsync(void *u, uint64_t icount)
     H.have_frame = 1;
 }
 
-#ifdef _WIN32
-static void midi_send(void *user, const uint8_t *msg, size_t len)
-{
-    (void)user;
-    if (!H.midi_out) return;
-    if (msg[0] == 0xF0) {
-        MIDIHDR hdr;
-        memset(&hdr, 0, sizeof hdr);
-        hdr.lpData = (LPSTR)msg;
-        hdr.dwBufferLength = (DWORD)len;
-        if (midiOutPrepareHeader(H.midi_out, &hdr, sizeof hdr) != MMSYSERR_NOERROR) return;
-        midiOutLongMsg(H.midi_out, &hdr, sizeof hdr);
-        while (!(hdr.dwFlags & MHDR_DONE)) Sleep(0);
-        midiOutUnprepareHeader(H.midi_out, &hdr, sizeof hdr);
-        return;
-    }
-    DWORD word = msg[0];
-    if (len > 1) word |= (DWORD)msg[1] << 8;
-    if (len > 2) word |= (DWORD)msg[2] << 16;
-    midiOutShortMsg(H.midi_out, word);
-}
-#endif
-
 static void midi_output(void *u, const uint8_t *msg, size_t len)
 {
     (void)u;
     if (!audio_midi_message(H.audio, msg, len)) H.audio_failed = 1;
-#ifdef _WIN32
-    midi_send(NULL, msg, len);
-#endif
+    if (H.midi_out) midiport_send(H.midi_out, msg, len);
 }
 
-/* A Roland on the Windows MIDI port is outside our mix: only its expression can follow the slider, and only downwards. */
+/* A Roland on a MIDI port is outside our mix: only its expression can follow the slider, and only downwards. */
 static int midi_level(int kind)
 {
     const int v = g_source_volume[SP_ROLAND];
@@ -3797,9 +3771,9 @@ int main(int argc, char **argv)
         }
         if (!strcmp(a, "--roland") && v) {
             if (!strcmp(v, "munt")) roland = ROLAND_MUNT;
-            else if (!strcmp(v, "windows")) roland = ROLAND_WINDOWS;
+            else if (!strcmp(v, "windows") || !strcmp(v, "port")) roland = ROLAND_WINDOWS;       /* one meaning, two names: a MIDI port of the system */
             else if (!strcmp(v, "off")) roland = ROLAND_OFF;
-            else { fprintf(stderr, "--roland takes munt, windows or off\n"); return 2; }
+            else { fprintf(stderr, "--roland takes munt, windows (or port) or off\n"); return 2; }
             i++; continue;
         }
         if (!strcmp(a, "--mt32-roms") && v) { mt32_roms = v; i++; continue; }
@@ -4197,7 +4171,7 @@ int main(int argc, char **argv)
                 "             [--mt32-seed N] [--coverage FILE] [--replay-fixes log|cli]\n"
                 "             [--audio-dump FILE] [--present scan|replay|interp|rerun] [--present-scale N]\n"
                 "             [--present-line-width auto|0..20] [--present-age interp|extrapolate] [--present-log FILE]\n"
-                "             [--roland munt|windows|off] [--mt32-roms DIR]\n"
+                "             [--roland munt|windows|port|off] [--mt32-roms DIR]\n"
                 "             [--mt32-control FILE --mt32-pcm FILE] [--fix ID|all|none]... [--list-fixes]\n"
                 "             [--config FILE | --no-config]   (default: f117a.ini beside f117a.exe)\n");
             return 2;
@@ -4469,13 +4443,13 @@ int main(int argc, char **argv)
     }
     apply_volumes();
 
-#ifdef _WIN32
     if (midi_dev != -2) {
-        UINT id = midi_dev < 0 ? MIDI_MAPPER : (UINT)midi_dev;
-        if (midiOutOpen(&H.midi_out, id, 0, 0, CALLBACK_NULL) != MMSYSERR_NOERROR) H.midi_out = NULL;
-        else H.roland_out = 1;
+        char what[200], all[600];
+        H.midi_out = midiport_open(midi_dev, what, sizeof what);
+        if (H.midi_out) H.roland_out = 1;
+        fprintf(stderr, H.midi_out ? "Roland: MIDI to %s\n" : "Roland: no MIDI output: %s\n", what);
+        if (midiport_list(all, sizeof all)) fprintf(stderr, "MIDI ports: %s\n", all);
     }
-#endif
     midistream_init(&H.midi);
     midi_levels_init(&H.parts);
 
@@ -5164,7 +5138,7 @@ int main(int argc, char **argv)
                         settings_mark_saved(&g_set,"opl",opl_backend==AUDIO_OPL_NUKED ? "nuked" : "dbopl");
                         settings_mark_saved(&g_set,"music-source",g_source[SP_MUSIC]==SP_NONE ? "default" : g_source[SP_MUSIC]==SP_MAC ? "mac" : "dos");
                         settings_mark_saved(&g_set,"sound-source",g_source[SP_SOUND]==SP_NONE ? "default" : g_source[SP_SOUND]==SP_MAC ? "mac" : "dos");
-                        settings_mark_saved(&g_set,"roland",mt32_control ? "munt" : midi_dev!=-2 ? "windows" : "off");
+                        settings_mark_saved(&g_set,"roland",mt32_control ? "munt" : midi_dev!=-2 ? ROLAND_PORT_NAME : "off");
                         snprintf(b,sizeof b,"%u",sim_hz);settings_mark_saved(&g_set,"sim-hz",b);
                         settings_mark_saved(&g_set,"colourblind",g_colourblind==1 ? "protanopia" : g_colourblind==2 ? "deuteranopia" : g_colourblind==3 ? "tritanopia" : "off");
                         settings_mark_saved(&g_set,"present-age",g_age ? "extrapolate" : "interp");
@@ -6975,6 +6949,8 @@ int main(int argc, char **argv)
                                      "the folder with your MT-32 ROMs"
 #ifdef _WIN32
                                      ", or roland = windows (Windows MIDI)"
+#else
+                                     ", or connect a MIDI synthesizer and set roland = port"
 #endif
                                      ;
             fputs(msg, stderr);
@@ -7072,9 +7048,7 @@ int main(int argc, char **argv)
     }
     recomp_shutdown(&H.m);
     machine_shutdown(&H.m);
-#ifdef _WIN32
-    if (H.midi_out) { midiOutReset(H.midi_out); midiOutClose(H.midi_out); }
-#endif
+    midiport_close(H.midi_out);
     if (H.m.log) fclose(H.m.log);
     if (audio_queue_log) fclose(audio_queue_log);
     if (audio_dump) fclose(audio_dump);

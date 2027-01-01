@@ -128,7 +128,8 @@ F-117A, spend it on [the game](https://store.steampowered.com/app/328920/).
   **debugcom** and **damsonn** for the secret-airstrip analysis and its fan patch ·
   [kylofon](https://github.com/kylofon) for being nice and supportive.
 - **In the game:** **DOSBox Team** (its DBOPL AdLib synthesizer) · **Nuked OPL3** (nukeykt) · **Munt** for the MT-32 · **SDL** (Sam Lantinga
-  and contributors) · **librashader** for the shaders · **GNU Unifont** for the menu's letters.
+  and contributors) · **librashader** for the shaders · **PDFium** (and bblanchon's builds) for
+  the manual's pages on Linux · **GNU Unifont** for the menu's letters.
 - **Behind it:** **DOSBox**, **86Box** and **DOSBox-X** (Jonathan Campbell and contributors), the reference machines · **SingleStepTests**
   (Daniel Balsom) for the processor test vectors · **Capstone** and **Ghidra** (NSA Research Directorate and contributors) as reading aids ·
   **Tesseract** and **RapidOCR** for reading the manual's scans · **Zig**, **CMake**, **Ninja** and **Python** for setup · **The Unarchiver** for

@@ -42,6 +42,19 @@ jobs:
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DF117R_GEN_DIR= -DF117R_DXC_SPIRV="$RUNNER_TEMP/dxc/bin/dxc"
       - name: Build application, headless runner and tests
         run: cmake --build build --parallel 4 -- -k 0
+      - name: The libraries a player has, for the tests of the manual's pages, RetroArch shaders and a MIDI port
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/pdfium.tgz" https://github.com/bblanchon/pdfium-binaries/releases/download/chromium%2F8244/pdfium-linux-x64.tgz
+          echo "ad5d71bf468039425f6022ddcb1e4e30059dba4f5b72c65a22cd1f9b4d9aff44  $RUNNER_TEMP/pdfium.tgz" | sha256sum -c
+          tar xzf "$RUNNER_TEMP/pdfium.tgz" -C build --strip-components=1 lib/libpdfium.so
+          # librashader's author keeps only his newest package: when this one is gone the shader test is skipped, with a warning here
+          if curl -sSfL -o "$RUNNER_TEMP/librashader.deb" https://download.opensuse.org/repositories/home:/chyyran:/librashader/Debian_13/amd64/librashader_1771612408.4f301b1-25.1_amd64.deb; then
+            echo "81a9ac84c12d7a7bb8468f5d9a46f69c6a70f88695057978421e9d44c8e8b8b3  $RUNNER_TEMP/librashader.deb" | sha256sum -c
+            dpkg-deb -x "$RUNNER_TEMP/librashader.deb" "$RUNNER_TEMP/librashader" && cp "$RUNNER_TEMP"/librashader/usr/lib/*/librashader.so build/
+          else
+            echo "::warning::librashader's Debian package has a new name; linux.yml needs it"
+          fi
+          sudo modprobe snd-seq && sudo chmod a+rw /dev/snd/seq || echo "no MIDI on this runner: its test is skipped"
       - name: CPU, machine and host tests
         run: SDL_AUDIODRIVER=dummy xvfb-run -a ctest --test-dir build --output-on-failure -j4
       - name: Vulkan's own checker finds nothing wrong with the drawing
@@ -53,6 +66,8 @@ jobs:
           run vk_crt xvfb-run -a build/test_gpu_crt
           run vk_scene xvfb-run -a build/test_gpu_scene
           run vk_exact F117_HW_RASTER=0 xvfb-run -a build/test_gpu_scene
+          xvfb-run -a build/test_rashader tests/shader/mix3.slangp > vk_shader.txt 2>&1 || echo "[ended with $?]" >> vk_shader.txt
+          cut -c1-900 vk_shader.txt | head -40
           ! grep -E "VUID|ERROR" vk_crt.txt vk_scene.txt vk_exact.txt > /dev/null
       - name: Where the scene test stopped (only after a failure)
         if: failure()

@@ -23,13 +23,12 @@ static const char *const C_SOUND[] = { "ask", "adlib", "roland", "speaker", NULL
 static const char *const C_SOURCE[] = { "default", "mac", "dos", NULL };      /* the hybrid sound policy: the Mac recordings where there are any, or only the DOS drivers */
 #ifdef _WIN32
 static const char *const C_ROLAND[] = { "munt", "windows", "off", NULL };
-#define ROLAND_OFF_AT 2
 #define ROLAND_HELP "Munt plays MT-32 music using your ROMs. Windows sends MIDI to a device. Off disables Roland output."
 #else
-static const char *const C_ROLAND[] = { "munt", "off", NULL };      /* no MIDI output on other systems */
-#define ROLAND_OFF_AT 1
-#define ROLAND_HELP "Munt plays MT-32 music using your ROMs. Off disables Roland output."
+static const char *const C_ROLAND[] = { "munt", "port", "off", NULL };
+#define ROLAND_HELP "Munt plays MT-32 music using your ROMs. Port sends MIDI to a connected device or synthesizer. Off disables Roland output."
 #endif
+#define ROLAND_OFF_AT 2
 static const char *const C_HZ[] = { "8", "15", NULL };
 static const char *const C_OPL[] = { "dbopl", "nuked", NULL };
 static const char *const C_SPEECH[] = { "dac", "dac-levels", "opl", NULL };

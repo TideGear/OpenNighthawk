@@ -6,6 +6,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 import zipfile
@@ -92,6 +93,32 @@ class SetupUnix(unittest.TestCase):
         library = (ROOT / 'tools/setup-library.ps1').read_text(encoding='utf-8')
         for h in S.MT32_CONTROL | S.MT32_PCM:
             self.assertIn(h, library)
+
+    def test_the_optional_libraries(self):
+        """PDFium (a tar with its licences) on Linux, librashader (a zip without a folder) on a Mac: beside the game, whatever the processor."""
+        archives, install = self.dir / 'archives', self.dir / 'game'
+        archives.mkdir()
+        install.mkdir()
+        (install / 'libpdfium.so').write_bytes(b'old')
+        tar, z = io.BytesIO(), io.BytesIO()
+        with tarfile.open(fileobj=tar, mode='w:gz') as t:
+            for name in ('LICENSE', 'licenses/zlib.txt', 'lib/libpdfium.so'):
+                info = tarfile.TarInfo(name)
+                info.size = len(name)
+                t.addfile(info, io.BytesIO(name.encode()))
+        with zipfile.ZipFile(z, 'w') as f:
+            f.writestr('librashader.dylib', 'd')
+        for mac, machine, name, data, file in ((False, 'x86_64', 'p.tgz', tar, 'libpdfium.so'), (True, 'arm64', 'l.zip', z, 'librashader.dylib')):
+            (archives / name).write_bytes(data.getvalue())
+            work = self.dir / ('mac' if mac else 'linux')
+            (work / 'sources').mkdir(parents=True)
+            item = {machine: (name, '', hashlib.sha256(data.getvalue()).hexdigest(), 'inside')}
+            with mock.patch.object(S, 'MAC', mac), mock.patch.object(S, 'LIBRASHADER' if mac else 'PDFIUM', item), mock.patch.object(S.platform, 'machine', lambda: machine):
+                self.assertEqual(S.optional_library(work, install, archives), install / file)
+        self.assertEqual((install / 'libpdfium.so').read_bytes(), b'lib/libpdfium.so')
+        self.assertTrue((install / 'licences/pdfium/LICENSE').is_file() and (install / 'licences/pdfium/zlib.txt').is_file())
+        with mock.patch.object(S, 'MAC', False), mock.patch.object(S.platform, 'machine', lambda: 'riscv64'):
+            self.assertIsNone(S.optional_library(self.dir, install, archives))
 
     def test_menu_entries(self):
         install = self.dir / 'My Games' / '100% "Night"'

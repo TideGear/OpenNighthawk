@@ -24,9 +24,9 @@ An option is given on the command line (`f117a.exe --fullscreen`) or, without it
 
 | Option | Meaning |
 |---|---|
-| `--roland munt\|windows\|off` | where Roland music goes: Munt's MT-32 emulation (needs `--mt32-roms`), the Windows MIDI synthesizer (General MIDI: wrong instruments), or nowhere |
+| `--roland munt\|port\|off` | where Roland music goes: Munt's MT-32 emulation (needs `--mt32-roms`), a MIDI port of the computer for a real MT-32 (Windows' own synthesizer is General MIDI: wrong instruments; `windows` means the same as `port`), or nowhere |
 | `--mt32-roms DIR` | the folder holding your MT-32 control and PCM ROMs, recognised by content whatever they are called (see [MT-32 ROMs](mt32-roms.md)); on its own it means `--roland munt` |
-| `--midi N` | send Roland MIDI to Windows MIDI device N instead of the mapper |
+| `--midi N` | send Roland MIDI to port N of the log's `MIDI ports:` list, instead of Windows' chosen device or, on Linux and macOS, the first port |
 | `--mt32-control FILE --mt32-pcm FILE` | name the two ROM files instead of a folder |
 | `--opl dbopl\|nuked` | GOG DOSBox's OPL2 synthesizer (default), or Nuked OPL3 in OPL2 mode; both output at 44,100 Hz |
 | `--speaker realsound\|pwm` | smoothed digitised speaker speech (default), or the original PWM carrier |

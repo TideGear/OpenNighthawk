@@ -129,6 +129,11 @@ void settings_set_fix(settings_state *s, int index, const char *id, const char *
 void settings_set_flight(settings_state *s, int index, const char *name, const char *what);
 
 /* The host wrote a setting itself: show and remember it as saved (a value from that setting's choices). */
+#ifdef _WIN32
+#define ROLAND_PORT_NAME "windows"      /* what the Roland setting calls a MIDI port of the system */
+#else
+#define ROLAND_PORT_NAME "port"
+#endif
 void settings_mark_saved(settings_state *s, const char *key, const char *value);
 void settings_set_live(settings_state *s, const char *key, int choice);
 

@@ -4,7 +4,8 @@
 The counterpart of setup.ps1 and its wizard, for systems without PowerShell (docs/porting.md). The steps are the same: agree to the licences, check the
 game's files, copy them to the install's library, translate the game's code, compile, install, write f117a.ini, add an entry to the desktop's menu.
 The compiler, CMake, Ninja and the system's own libraries are the player's: setup says what is missing and how to get it, and never asks for administrator
-rights. What it downloads (SDL, Munt and, on Linux, Microsoft's shader compiler) comes from the publishers and is checked by SHA-256."""
+rights. What it downloads (SDL and Munt; on Linux Microsoft's shader compiler and PDFium; on a Mac librashader) comes from the publishers and is checked by
+SHA-256."""
 import argparse
 import hashlib
 import os
@@ -30,6 +31,14 @@ MUNT = ('munt.zip', 'https://codeload.github.com/munt/munt/zip/6e7c01fba7e1d50c8
         '596a889bf204fe522228a414127a92890ccce13e9bef431c445ac325a5ff5944', 'munt-6e7c01fba7e1d50c8fa705834889fd0eac136075')
 DXC = ('dxc.tar.gz', 'https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.8.2502/linux_dxc_2025_02_20.x86_64.tar.gz',
        'e0580d90dbf6053a783ddd8d5153285f0606e5deaad17a7a6452f03acdf88c71', 'dxc')
+# Two libraries the game loads if they are beside it: PDFium draws the manual's pages on Linux (macOS and Windows have their own way), and librashader
+# the RetroArch shaders. librashader's author has no Linux file to download, but packages for the distributions (docs/linux-macos.md).
+_PDFIUM = 'https://github.com/bblanchon/pdfium-binaries/releases/download/chromium%2F8244/'
+PDFIUM = {'x86_64': ('pdfium-linux-x64.tgz', _PDFIUM + 'pdfium-linux-x64.tgz', 'ad5d71bf468039425f6022ddcb1e4e30059dba4f5b72c65a22cd1f9b4d9aff44', 'pdfium'),
+          'aarch64': ('pdfium-linux-arm64.tgz', _PDFIUM + 'pdfium-linux-arm64.tgz', 'b9337879acbcac2d0369d7ff4b8d55a8bb6a32bfa1a77736743bcb5c2c64bfda', 'pdfium')}
+_SHADERS = 'https://github.com/SnowflakePowered/librashader/releases/download/librashader-v0.12.0/'
+LIBRASHADER = {'arm64': ('librashader.zip', _SHADERS + 'librashader-aarch64-macos-v0.12.0-optimized.zip', '49808004a4904f6a99e0231092dcfdfe52b7b61f68430a4c9f1e165749c4c90e', 'librashader'),
+               'x86_64': ('librashader.zip', _SHADERS + 'librashader-x86_64-macos-v0.12.0-optimized.zip', '8b2a50cefacf4073e8fa4757bec30242a788068c4096a580d94430688c184767', 'librashader')}
 
 # As in setup-library.ps1: the game's own file types, and the MT-32 ROMs by SHA-1.
 GAME_TYPES = {'.pic', '.pal', '.pan', '.3dg', '.3dt', '.3dx', '.wld', '.exe', '.com', '.117', '.log', '.fil', '.eps', '.ss'}
@@ -98,7 +107,7 @@ def fetch(item, folder, archives):
         raise Stop(f'The download of {name} is not the expected file. Setup stopped.')
     if name.endswith('.zip'):
         with zipfile.ZipFile(file) as z:
-            z.extractall(folder)
+            z.extractall(folder if any(n.startswith(inside + '/') for n in z.namelist()) else folder / inside)
     else:
         (folder / inside).mkdir()
         with tarfile.open(file) as t:
@@ -289,6 +298,29 @@ def build(data, work, log, archives, jobs):
     return work / 'build'
 
 
+def optional_library(work, install, archives):
+    """The manual's pages on Linux, RetroArch shaders on a Mac. The game is complete without them."""
+    machine = platform.machine().replace('AMD64', 'x86_64')
+    item = (LIBRASHADER if MAC else PDFIUM).get(machine)
+    if not item:
+        say(f'There is no {"librashader" if MAC else "PDFium"} for this processor ({machine})')
+        return None
+    say('Downloading librashader, for RetroArch shaders (12 MB)' if MAC else "Downloading PDFium, for the manual's pages (4 MB)")
+    got = fetch(item, work / 'sources', archives)
+    library = got / ('librashader.dylib' if MAC else 'lib/libpdfium.so')
+    target = install / library.name
+    target.unlink(missing_ok=True)                          # a running program keeps its old file
+    shutil.copyfile(library, target)
+    if (got / 'LICENSE').is_file():                         # PDFium's own, and those of the libraries inside it
+        licences = install / 'licences' / 'pdfium'
+        shutil.rmtree(licences, ignore_errors=True)
+        licences.mkdir(parents=True)
+        shutil.copyfile(got / 'LICENSE', licences / 'LICENSE')
+        for p in sorted((got / 'licenses').glob('*')):
+            shutil.copyfile(p, licences / p.name)
+    return target
+
+
 def install_program(built, install):
     """The program, its two libraries under the names it asks for, and the graphics card programs."""
     install.mkdir(parents=True, exist_ok=True)
@@ -359,7 +391,7 @@ def main():
     check_tools()
 
     print('Setup downloads these from their publishers, checks each one and builds with them: SDL (zlib licence), Munt (LGPL-2.1)'
-          + ('' if MAC else ' and the DirectX Shader Compiler (LLVM, MIT and Microsoft terms)') + '.\nFull texts: docs/provenance.md and each download.')
+          + (' and librashader (MPL-2.0)' if MAC else ', the DirectX Shader Compiler (LLVM, MIT and Microsoft terms) and PDFium (Apache-2.0 and others)') + '.\nFull texts: docs/provenance.md and each download.')
     if not a.accept_licences:
         if not sys.stdin.isatty():
             raise Stop('Setup needs your agreement to these licences. Run it again with --accept-licences to agree without being asked.')
@@ -413,6 +445,7 @@ def main():
         built = build(library / 'dos', work, log, a.archives, max(1, a.jobs))
     say(f'Installing to {install}')
     install_program(built, install)
+    extra('RetroArch shaders' if MAC else "The manual's pages", lambda: optional_library(work, install, a.archives))
     if a.mac_source:
         got = extra('Mac files', lambda: import_mac(a.mac_source, library, work)) or set()
         say('Mac sounds ' + ('imported' if 'mac-sounds' in got else 'not found') + ', Mac graphics files ' + ('imported' if 'mac-graphics' in got else 'not found (they need release 2.1)'))

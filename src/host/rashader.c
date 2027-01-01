@@ -4,19 +4,60 @@
 #include <stdio.h>
 #include <string.h>
 
+/* One route for each way of drawing: Direct3D 12 (Windows), Vulkan (Linux, and Windows with SDL_GPU_DRIVER=vulkan) and Metal (macOS, where this file is
+ * compiled as Objective-C). Vulkan needs the headers of the SDL that is built in (F117_RASHADER_VULKAN, CMakeLists.txt): only that SDL has the bridge. */
+#if defined(_WIN32)
+#define ROUTE_D3D12 1
+#define LIBRA_RUNTIME_D3D12
+#define LIB_NAME "librashader.dll"
+#elif defined(__APPLE__)
+#define LIB_NAME "librashader.dylib"
+#else
+#define LIB_NAME "librashader.so"
+#endif
+#if defined(F117_RASHADER_VULKAN)
+#define ROUTE_VULKAN 1
+#define LIBRA_RUNTIME_VULKAN
+#endif
+#if defined(__APPLE__) && defined(__OBJC__)
+#define ROUTE_METAL 1
+#define LIBRA_RUNTIME_METAL
+#endif
+
+/* Windows and macOS have setup's own copy. A Linux distribution's package may be older: versions 2 to 5 differ only in options added at the end. */
+#if defined(_WIN32) || defined(__APPLE__)
+#define OLDEST_API 5
+#else
+#define OLDEST_API 2
+#endif
+
+#if defined(ROUTE_D3D12) || defined(ROUTE_VULKAN) || defined(ROUTE_METAL)
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
 #define COBJMACROS
 #include <windows.h>
-#define LIBRA_RUNTIME_D3D12
+#else
+#include <dlfcn.h>
+static void *g_lib;                 /* opened by its path; the loader below asks by name only */
+static void *lib_opened(const char *name, int mode) { (void)name; (void)mode; return g_lib; }
+#define dlopen lib_opened
+#endif
 #if defined(_MSC_VER)
 #pragma warning(push, 0)        /* the loader's no-op fallbacks leave their parameters unused */
+#elif defined(__GNUC__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunused-parameter"
+#pragma GCC diagnostic ignored "-Wunused-function"
 #endif
 #include "../../third_party/librashader/librashader_ld.h"
 #if defined(_MSC_VER)
 #pragma warning(pop)
+#elif defined(__GNUC__)
+#pragma GCC diagnostic pop
 #endif
+#undef dlopen
 
+#if defined(ROUTE_D3D12)
 /* D3D12_RESOURCE_STATES values (d3d12.h): SDL keeps a sampled texture in ALL_SHADER_RESOURCE between passes;
  * librashader wants its input in PIXEL_SHADER_RESOURCE and its output in RENDER_TARGET. */
 #define ST_ALL_SHADER_RESOURCE ((unsigned)D3D12_RESOURCE_STATE_ALL_SHADER_RESOURCE)
@@ -27,22 +68,55 @@ typedef void *(*bridge_device_fn)(SDL_GPUDevice *);
 typedef void *(*bridge_list_fn)(SDL_GPUCommandBuffer *);
 typedef void *(*bridge_texture_fn)(SDL_GPUTexture *);
 typedef void (*bridge_barrier_fn)(SDL_GPUCommandBuffer *, SDL_GPUTexture *, unsigned, unsigned);
+#endif
+#if defined(ROUTE_VULKAN)
+/* tools/sdl-vulkan-bridge.inc, the device property F117.shader.vulkan */
+typedef struct {
+    void (*device)(SDL_GPUDevice *, void *out[5]);      /* physical device, instance, device, queue, vkGetInstanceProcAddr */
+    void *(*command_buffer)(SDL_GPUCommandBuffer *);
+    Uint64 (*texture)(SDL_GPUTexture *);
+    void (*target)(SDL_GPUCommandBuffer *, SDL_GPUTexture *, bool);
+} vulkan_bridge;
+#endif
+#if defined(ROUTE_METAL)
+/* tools/sdl-metal-bridge.inc, the device property F117.shader.metal */
+typedef struct {
+    void *(*queue)(SDL_GPUDevice *);
+    void *(*command_buffer)(SDL_GPUCommandBuffer *);
+    void *(*texture)(SDL_GPUTexture *);
+} metal_bridge;
+#endif
 
 static struct {
     int tried, ok;
     char why[300];
     libra_instance_t libra;
+    size_t api;                  /* what both the library and its headers here know: it reads only the options of that version */
+#if defined(ROUTE_D3D12)
     bridge_device_fn device;
     bridge_list_fn list;
     bridge_texture_fn texture;
     bridge_barrier_fn barrier;
+#endif
 } L;
 
+enum { BY_D3D12 = 1, BY_VULKAN, BY_METAL };
 #define RASHADER_LEVELS 6
 struct rashader {
     SDL_Renderer *ren;
     SDL_GPUDevice *dev;
-    libra_d3d12_filter_chain_t chain;
+    int by;                                     /* BY_... */
+#if defined(ROUTE_D3D12)
+    libra_d3d12_filter_chain_t d3d12;
+#endif
+#if defined(ROUTE_VULKAN)
+    libra_vk_filter_chain_t vk;
+    const vulkan_bridge *vkb;
+#endif
+#if defined(ROUTE_METAL)
+    libra_mtl_filter_chain_t mtl;
+    const metal_bridge *mtlb;
+#endif
     char preset[1024];
     int passes;
     int nparams;
@@ -100,6 +174,7 @@ static void libra_why(libra_error_t err, const char *what, char *why, size_t n)
     if (err) L.libra.error_free(&err);
 }
 
+#if defined(_WIN32)
 /* A DLL librashader.dll needs before it will load, and where a player gets it. */
 static const char *missing_runtime(void)
 {
@@ -121,10 +196,8 @@ static const char *missing_runtime(void)
     return NULL;
 }
 
-static int load(void)
+static int open_library(void)
 {
-    if (L.tried) return L.ok;
-    L.tried = 1;
     const char *base = SDL_GetBasePath();
     char path[1024];
     snprintf(path, sizeof path, "%slibrashader.dll", base ? base : "");
@@ -140,15 +213,45 @@ static int load(void)
         snprintf(L.why, sizeof L.why, "librashader.dll did not load (Windows error %lu)", (unsigned long)GetLastError());
         return 0;
     }
-    L.libra = librashader_load_instance();      /* finds the module just loaded, by name */
+    return 1;
+}
+#else
+/* Beside the game first, then (Linux) the one the distribution's own package installed. */
+static int open_library(void)
+{
+    const char *base = SDL_GetBasePath();
+    char path[1024];
+    snprintf(path, sizeof path, "%s" LIB_NAME, base ? base : "");
+    const int beside = SDL_GetPathInfo(path, NULL);
+    g_lib = beside ? dlopen(path, RTLD_NOW | RTLD_LOCAL) : NULL;
+#if !defined(__APPLE__)
+    static const char *const system[] = { "librashader.so", "librashader.so.2" };
+    for (int i = 0; !beside && !g_lib && i < 2; i++) g_lib = dlopen(system[i], RTLD_NOW | RTLD_LOCAL);
+#endif
+    if (g_lib) return 1;
+    if (beside) { const char *e = dlerror(); snprintf(L.why, sizeof L.why, LIB_NAME " did not load: %s", e ? e : "no reason given"); }
+    else snprintf(L.why, sizeof L.why, LIB_NAME " is not beside the game (docs/linux-macos.md says how to get it)");
+    return 0;
+}
+#endif
+
+static int load(void)
+{
+    if (L.tried) return L.ok;
+    L.tried = 1;
+    if (!open_library()) return 0;
+    L.libra = librashader_load_instance();      /* finds the library just opened */
     if (!L.libra.instance_loaded) {
-        snprintf(L.why, sizeof L.why, "librashader.dll is not a compatible version (this game needs ABI %d)", (int)LIBRASHADER_CURRENT_ABI);
+        snprintf(L.why, sizeof L.why, LIB_NAME " is not a compatible version (this game needs ABI %d)", (int)LIBRASHADER_CURRENT_ABI);
         return 0;
     }
-    if (L.libra.instance_api_version() < LIBRASHADER_CURRENT_VERSION) {
-        snprintf(L.why, sizeof L.why, "librashader.dll is too old (API %u, this game needs %d)", (unsigned)L.libra.instance_api_version(), LIBRASHADER_CURRENT_VERSION);
+    L.api = L.libra.instance_api_version();
+    if (L.api < OLDEST_API) {
+        snprintf(L.why, sizeof L.why, LIB_NAME " is too old (API %u, this game needs %d)", (unsigned)L.api, OLDEST_API);
         return 0;
     }
+    if (L.api > LIBRASHADER_CURRENT_VERSION) L.api = LIBRASHADER_CURRENT_VERSION;
+#if defined(ROUTE_D3D12)
     HMODULE sdl = GetModuleHandleA("SDL3.dll");
     if (sdl) {
         L.device = (bridge_device_fn)(void *)GetProcAddress(sdl, "F117_ShaderDevice");
@@ -160,9 +263,201 @@ static int load(void)
         snprintf(L.why, sizeof L.why, "this SDL3.dll has no shader bridge (build with the pinned SDL 3.4.8)");
         return 0;
     }
+#endif
     snprintf(L.why, sizeof L.why, "librashader ABI %llu, API %llu", (unsigned long long)L.libra.instance_abi_version(), (unsigned long long)L.libra.instance_api_version());
     L.ok = 1;
     return 1;
+}
+
+/* The five things a route does; the rest of the file is the same for all. */
+static libra_error_t chain_create(rashader *s, libra_shader_preset_t *preset)
+{
+#if defined(ROUTE_D3D12)
+    if (s->by == BY_D3D12) {
+        filter_chain_d3d12_opt_t opt;
+        memset(&opt, 0, sizeof opt);
+        opt.version = L.api;
+        opt.force_hlsl_pipeline = false;    /* DXIL through DXC, librashader's default and its widest shader support */
+        opt.frames_in_flight = 3;
+        return L.libra.d3d12_filter_chain_create(preset, (ID3D12Device *)L.device(s->dev), &opt, &s->d3d12);
+    }
+#endif
+#if defined(ROUTE_VULKAN)
+    if (s->by == BY_VULKAN) {
+        void *v[5] = { 0 };
+        s->vkb->device(s->dev, v);
+        libra_device_vk_t vk;
+        memset(&vk, 0, sizeof vk);
+        vk.physical_device = (VkPhysicalDevice)v[0]; vk.instance = (VkInstance)v[1]; vk.device = (VkDevice)v[2]; vk.queue = (VkQueue)v[3];
+        vk.entry = (PFN_vkGetInstanceProcAddr)v[4];
+        filter_chain_vk_opt_t opt;
+        memset(&opt, 0, sizeof opt);
+        opt.version = L.api;
+        opt.frames_in_flight = 3;
+        /* Deferred: a Vulkan queue takes one thread at a time and the compositor has its own, so SDL submits what the preset needs (its pictures). */
+        SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(s->dev);
+        if (!cmd) { L.libra.preset_free(preset); return NULL; }
+        libra_error_t err = L.libra.vk_filter_chain_create_deferred(preset, vk, (VkCommandBuffer)s->vkb->command_buffer(cmd), &opt, &s->vk);
+        SDL_SubmitGPUCommandBuffer(cmd);
+        SDL_WaitForGPUIdle(s->dev);
+        return err;
+    }
+#endif
+#if defined(ROUTE_METAL)
+    if (s->by == BY_METAL) {
+        filter_chain_mtl_opt_t opt;
+        memset(&opt, 0, sizeof opt);
+        opt.version = L.api;
+        return L.libra.mtl_filter_chain_create(preset, (id<MTLCommandQueue>)s->mtlb->queue(s->dev), &opt, &s->mtl);
+    }
+#endif
+    return NULL;
+}
+
+static int chain_there(const rashader *s)
+{
+#if defined(ROUTE_D3D12)
+    if (s->by == BY_D3D12) return s->d3d12 != NULL;
+#endif
+#if defined(ROUTE_VULKAN)
+    if (s->by == BY_VULKAN) return s->vk != NULL;
+#endif
+#if defined(ROUTE_METAL)
+    if (s->by == BY_METAL) return s->mtl != NULL;
+#endif
+    return 0;
+}
+
+static void chain_free(rashader *s)
+{
+    if (!chain_there(s)) return;
+#if defined(ROUTE_D3D12)
+    if (s->by == BY_D3D12) L.libra.d3d12_filter_chain_free(&s->d3d12);
+#endif
+#if defined(ROUTE_VULKAN)
+    if (s->by == BY_VULKAN) L.libra.vk_filter_chain_free(&s->vk);
+#endif
+#if defined(ROUTE_METAL)
+    if (s->by == BY_METAL) L.libra.mtl_filter_chain_free(&s->mtl);
+#endif
+}
+
+static libra_error_t chain_set_param(rashader *s, const char *name, float value)
+{
+#if defined(ROUTE_D3D12)
+    if (s->by == BY_D3D12) return L.libra.d3d12_filter_chain_set_param(&s->d3d12, name, value);
+#endif
+#if defined(ROUTE_VULKAN)
+    if (s->by == BY_VULKAN) return L.libra.vk_filter_chain_set_param(&s->vk, name, value);
+#endif
+#if defined(ROUTE_METAL)
+    if (s->by == BY_METAL) return L.libra.mtl_filter_chain_set_param(&s->mtl, name, value);
+#endif
+    (void)name; (void)value;
+    return NULL;
+}
+
+static int chain_passes(rashader *s)
+{
+    uint32_t n = 0;
+    libra_error_t err = NULL;
+#if defined(ROUTE_D3D12)
+    if (s->by == BY_D3D12) err = L.libra.d3d12_filter_chain_get_active_pass_count(&s->d3d12, &n);
+#endif
+#if defined(ROUTE_VULKAN)
+    if (s->by == BY_VULKAN) err = L.libra.vk_filter_chain_get_active_pass_count(&s->vk, &n);
+#endif
+#if defined(ROUTE_METAL)
+    if (s->by == BY_METAL) err = L.libra.mtl_filter_chain_get_active_pass_count(&s->mtl, &n);
+#endif
+    if (err) { L.libra.error_free(&err); return 0; }
+    return (int)n;
+}
+
+#define FRAME_OPTIONS(fo) do { memset(&(fo), 0, sizeof (fo)); \
+    (fo).version = L.api; (fo).frame_direction = 1; (fo).aspect_ratio = (float)out_w / (float)out_h; \
+    (fo).frametime_delta = delta; (fo).frames_per_second = delta ? 1000.0f / (float)delta : 60.0f; (fo).color_space = LIBRA_COLOR_SPACE_SDR; } while (0)
+
+/* Records the preset on `cmd`; both textures are left as SDL keeps them, ready for sampling. 0 when the bridge had no native objects. */
+static int chain_frame(rashader *s, SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *in, int in_w, int in_h, int out_w, int out_h, uint32_t delta, libra_error_t *err)
+{
+    const libra_viewport_t vp = { 0.0f, 0.0f, (uint32_t)out_w, (uint32_t)out_h };
+    (void)in_w; (void)in_h;
+#if defined(ROUTE_D3D12)
+    if (s->by == BY_D3D12) {
+        ID3D12GraphicsCommandList *list = (ID3D12GraphicsCommandList *)L.list(cmd);
+        ID3D12Resource *in_res = (ID3D12Resource *)L.texture(in), *out_res = (ID3D12Resource *)L.texture(s->out_tex);
+        if (!list || !in_res || !out_res) return 0;
+        L.barrier(cmd, in, ST_ALL_SHADER_RESOURCE, ST_PIXEL_SHADER_RESOURCE);
+        L.barrier(cmd, s->out_tex, ST_ALL_SHADER_RESOURCE, ST_RENDER_TARGET);
+        libra_image_d3d12_t in_img, out_img;
+        memset(&in_img, 0, sizeof in_img); memset(&out_img, 0, sizeof out_img);
+        in_img.image_type = LIBRA_D3D12_IMAGE_TYPE_RESOURCE; in_img.handle.resource = in_res;
+        out_img.image_type = LIBRA_D3D12_IMAGE_TYPE_RESOURCE; out_img.handle.resource = out_res;
+        frame_d3d12_opt_t fo;
+        FRAME_OPTIONS(fo);
+        *err = L.libra.d3d12_filter_chain_frame(&s->d3d12, list, s->frame_count++, in_img, out_img, &vp, NULL, &fo);
+        L.barrier(cmd, s->out_tex, ST_RENDER_TARGET, ST_ALL_SHADER_RESOURCE);
+        L.barrier(cmd, in, ST_PIXEL_SHADER_RESOURCE, ST_ALL_SHADER_RESOURCE);
+        return 1;
+    }
+#endif
+#if defined(ROUTE_VULKAN)
+    if (s->by == BY_VULKAN) {
+        VkCommandBuffer list = (VkCommandBuffer)s->vkb->command_buffer(cmd);
+        libra_image_vk_t in_img = { (VkImage)s->vkb->texture(in), VK_FORMAT_B8G8R8A8_UNORM, (uint32_t)in_w, (uint32_t)in_h };
+        libra_image_vk_t out_img = { (VkImage)s->vkb->texture(s->out_tex), VK_FORMAT_B8G8R8A8_UNORM, (uint32_t)out_w, (uint32_t)out_h };
+        if (!list || !in_img.handle || !out_img.handle) return 0;
+        s->vkb->target(cmd, s->out_tex, true);
+        frame_vk_opt_t fo;
+        FRAME_OPTIONS(fo);
+        *err = L.libra.vk_filter_chain_frame(&s->vk, list, s->frame_count++, in_img, out_img, &vp, NULL, &fo);
+        s->vkb->target(cmd, s->out_tex, false);
+        return 1;
+    }
+#endif
+#if defined(ROUTE_METAL)
+    if (s->by == BY_METAL) {
+        id<MTLCommandBuffer> list = (id<MTLCommandBuffer>)s->mtlb->command_buffer(cmd);
+        id<MTLTexture> in_img = (id<MTLTexture>)s->mtlb->texture(in), out_img = (id<MTLTexture>)s->mtlb->texture(s->out_tex);
+        if (!list || !in_img || !out_img) return 0;
+        frame_mtl_opt_t fo;
+        FRAME_OPTIONS(fo);
+        *err = L.libra.mtl_filter_chain_frame(&s->mtl, list, s->frame_count++, in_img, out_img, &vp, NULL, &fo);
+        return 1;
+    }
+#endif
+    return 0;
+}
+
+/* Which route this device takes; 0 with the reason in why. */
+static int route_of(SDL_GPUDevice *dev, const char *driver, char *why, size_t why_n)
+{
+    if (!driver) { snprintf(why, why_n, "RetroArch shaders need the graphics card, and this window is drawn without it"); return 0; }
+#if defined(ROUTE_D3D12)
+    if (!strcmp(driver, "direct3d12")) {
+        if (L.device(dev)) return BY_D3D12;
+        snprintf(why, why_n, "no Direct3D 12 device");
+        return 0;
+    }
+#endif
+#if defined(ROUTE_VULKAN)
+    if (!strcmp(driver, "vulkan")) {
+        if (SDL_GetPointerProperty(SDL_GetGPUDeviceProperties(dev), "F117.shader.vulkan", NULL)) return BY_VULKAN;
+        snprintf(why, why_n, "this SDL has no shader bridge (build with the pinned SDL 3.4.8)");
+        return 0;
+    }
+#endif
+#if defined(ROUTE_METAL)
+    if (!strcmp(driver, "metal")) {
+        if (SDL_GetPointerProperty(SDL_GetGPUDeviceProperties(dev), "F117.shader.metal", NULL)) return BY_METAL;
+        snprintf(why, why_n, "this SDL has no shader bridge (build with the pinned SDL 3.4.8)");
+        return 0;
+    }
+#endif
+    (void)dev;
+    snprintf(why, why_n, "RetroArch shaders cannot be drawn with %s", driver);
+    return 0;
 }
 
 int rashader_available(char *why, size_t why_n)
@@ -179,18 +474,20 @@ rashader *rashader_open(SDL_Renderer *ren, const char *preset_path, char *why, s
     if (!load()) { snprintf(why, why_n, "%s", L.why); return NULL; }
     SDL_GPUDevice *dev = ren ? SDL_GetGPURendererDevice(ren) : NULL;
     const char *driver = dev ? SDL_GetGPUDeviceDriver(dev) : NULL;
-    if (!driver || strcmp(driver, "direct3d12") != 0) {
-        snprintf(why, why_n, "RetroArch shaders need the Direct3D 12 GPU renderer (this window uses %s)", driver ? driver : "no GPU renderer");
-        return NULL;
-    }
-    void *d3d = L.device(dev);
-    if (!d3d) { snprintf(why, why_n, "no Direct3D 12 device"); return NULL; }
+    const int by = route_of(dev, driver, why, why_n);
+    if (!by) return NULL;
     libra_shader_preset_t preset = NULL;
     libra_error_t err = L.libra.preset_create(preset_path, &preset);
     if (err) { libra_why(err, "the preset did not load", why, why_n); return NULL; }
     rashader *s = (rashader *)SDL_calloc(1, sizeof *s);
     if (!s) { L.libra.preset_free(&preset); snprintf(why, why_n, "out of memory"); return NULL; }
-    s->ren = ren; s->dev = dev;
+    s->ren = ren; s->dev = dev; s->by = by;
+#if defined(ROUTE_VULKAN)
+    s->vkb = (const vulkan_bridge *)SDL_GetPointerProperty(SDL_GetGPUDeviceProperties(dev), "F117.shader.vulkan", NULL);
+#endif
+#if defined(ROUTE_METAL)
+    s->mtlb = (const metal_bridge *)SDL_GetPointerProperty(SDL_GetGPUDeviceProperties(dev), "F117.shader.metal", NULL);
+#endif
     s->times = SDL_getenv("F117_SHADER_TIMES") && SDL_atoi(SDL_getenv("F117_SHADER_TIMES")) > 0;
     snprintf(s->preset, sizeof s->preset, "%s", preset_path);
     libra_preset_param_list_t list;
@@ -199,23 +496,25 @@ rashader *rashader_open(SDL_Renderer *ren, const char *preset_path, char *why, s
         s->params = list.length ? (rashader_param *)SDL_calloc((size_t)list.length, sizeof *s->params) : NULL;
         for (uint64_t i = 0; s->params && i < list.length; i++) {
             const libra_preset_param_t *q = &list.parameters[i];
+            int seen = 0;       /* older versions name a parameter once for every pass that declares it */
+            for (int k = 0; k < s->nparams && !seen; k++) seen = q->name && !strcmp(s->params[k].name, q->name);
+            if (seen) continue;
             char *name = SDL_strdup(q->name ? q->name : "");
             if (!name) break;
             rashader_param *p = &s->params[s->nparams++];
             p->name = name;
             snprintf(p->desc, sizeof p->desc, "%s", q->description && q->description[0] ? q->description : p->name);
-            p->initial = p->value = q->initial; p->minimum = q->minimum; p->maximum = q->maximum; p->step = q->step;
+            p->initial = q->initial; p->minimum = q->minimum; p->maximum = q->maximum; p->step = q->step;
+            /* older versions give the shader's own start value here, not the one the preset sets */
+            libra_error_t e = L.libra.preset_get_param(&preset, name, &p->initial);
+            if (e) L.libra.error_free(&e);
+            p->value = p->initial;
         }
         L.libra.preset_free_runtime_params(list);
     }
-    filter_chain_d3d12_opt_t opt;
-    memset(&opt, 0, sizeof opt);
-    opt.version = LIBRASHADER_CURRENT_VERSION;
-    opt.force_hlsl_pipeline = false;    /* DXIL through DXC, librashader's default and its widest shader support */
-    opt.frames_in_flight = 3;
     const uint64_t t0 = SDL_GetTicksNS();
-    err = L.libra.d3d12_filter_chain_create(&preset, (ID3D12Device *)d3d, &opt, &s->chain);   /* consumes the preset */
-    if (err || !s->chain) {
+    err = chain_create(s, &preset);              /* consumes the preset */
+    if (err || !chain_there(s)) {
         libra_why(err, "the preset did not compile", why, why_n);
         for (int i = 0; i < s->nparams; i++) SDL_free(s->params[i].name);
         SDL_free(s->params);
@@ -226,14 +525,13 @@ rashader *rashader_open(SDL_Renderer *ren, const char *preset_path, char *why, s
      * light every other line of a 400-line virtual picture. Their switch starts off here; the player can still turn it on. */
     for (int i = 0; i < s->nparams; i++)
         if (!strcmp(s->params[i].name, "interlace_detect_toggle") && s->params[i].value != 0.0f &&
-            !L.libra.d3d12_filter_chain_set_param(&s->chain, s->params[i].name, 0.0f)) {
+            !chain_set_param(s, s->params[i].name, 0.0f)) {
             s->params[i].value = s->params[i].initial = 0.0f;
             fprintf(stderr, "[shader] %s turned off: the game's picture is not interlaced\n", s->params[i].name);
         }
-    uint32_t passes = 0;
-    if (!L.libra.d3d12_filter_chain_get_active_pass_count(&s->chain, &passes)) s->passes = (int)passes;
-    fprintf(stderr, "[shader] loaded %s: %d pass(es), %d parameters, compiled in %.0f ms (%s)\n", runlog_path(preset_path), s->passes, s->nparams,
-            (double)(SDL_GetTicksNS() - t0) / 1e6, L.why);
+    s->passes = chain_passes(s);
+    fprintf(stderr, "[shader] loaded %s: %d pass(es), %d parameters, compiled in %.0f ms (%s, %s)\n", runlog_path(preset_path), s->passes, s->nparams,
+            (double)(SDL_GetTicksNS() - t0) / 1e6, driver, L.why);
     snprintf(why, why_n, "%d passes", s->passes);
     return s;
 }
@@ -264,7 +562,7 @@ void rashader_close(rashader *s)
     if (!s) return;
     /* librashader's per-frame resources may still be in use by queued GPU work */
     SDL_WaitForGPUIdle(s->dev);
-    if (s->chain) L.libra.d3d12_filter_chain_free(&s->chain);
+    chain_free(s);
     drop_output(s);
     drop_input(s);
     drop_readback(s);
@@ -360,31 +658,14 @@ static SDL_GPUTexture *virtual_source(rashader *s, SDL_GPUCommandBuffer *cmd, SD
     return cur;
 }
 
-/* Run the preset on `in` (a texture of this module's, w x h) into the output; the command buffer is submitted here. */
-static SDL_Texture *run_chain(rashader *s, SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *in, int out_w, int out_h)
+/* Run the preset on `in` (a texture of this module's, in_w x in_h) into the output; the command buffer is submitted here. */
+static SDL_Texture *run_chain(rashader *s, SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *in, int in_w, int in_h, int out_w, int out_h)
 {
-    ID3D12GraphicsCommandList *list = (ID3D12GraphicsCommandList *)L.list(cmd);
-    ID3D12Resource *in_res = (ID3D12Resource *)L.texture(in), *out_res = (ID3D12Resource *)L.texture(s->out_tex);
-    L.barrier(cmd, in, ST_ALL_SHADER_RESOURCE, ST_PIXEL_SHADER_RESOURCE);
-    L.barrier(cmd, s->out_tex, ST_ALL_SHADER_RESOURCE, ST_RENDER_TARGET);
-    libra_image_d3d12_t in_img, out_img;
-    memset(&in_img, 0, sizeof in_img); memset(&out_img, 0, sizeof out_img);
-    in_img.image_type = LIBRA_D3D12_IMAGE_TYPE_RESOURCE; in_img.handle.resource = in_res;
-    out_img.image_type = LIBRA_D3D12_IMAGE_TYPE_RESOURCE; out_img.handle.resource = out_res;
-    libra_viewport_t vp = { 0.0f, 0.0f, (uint32_t)out_w, (uint32_t)out_h };
-    frame_d3d12_opt_t fo;
-    memset(&fo, 0, sizeof fo);
-    fo.version = LIBRASHADER_CURRENT_VERSION;
-    fo.frame_direction = 1;
-    fo.aspect_ratio = (float)out_w / (float)out_h;
     const uint64_t now = SDL_GetTicksNS();
-    fo.frametime_delta = s->last_ns ? (uint32_t)((now - s->last_ns) / 1000000ull) : 0;    /* milliseconds */
-    fo.frames_per_second = fo.frametime_delta ? 1000.0f / (float)fo.frametime_delta : 60.0f;
-    fo.color_space = LIBRA_COLOR_SPACE_SDR;
+    const uint32_t delta = s->last_ns ? (uint32_t)((now - s->last_ns) / 1000000ull) : 0;    /* milliseconds */
     s->last_ns = now;
-    libra_error_t err = (in_res && out_res && list) ? L.libra.d3d12_filter_chain_frame(&s->chain, list, s->frame_count++, in_img, out_img, &vp, NULL, &fo) : NULL;
-    L.barrier(cmd, s->out_tex, ST_RENDER_TARGET, ST_ALL_SHADER_RESOURCE);
-    L.barrier(cmd, in, ST_PIXEL_SHADER_RESOURCE, ST_ALL_SHADER_RESOURCE);
+    libra_error_t err = NULL;
+    const int there = chain_frame(s, cmd, in, in_w, in_h, out_w, out_h, delta, &err);
     if (s->times) {
         const uint64_t t0 = SDL_GetTicksNS();
         SDL_SubmitGPUCommandBuffer(cmd);
@@ -393,11 +674,11 @@ static SDL_Texture *run_chain(rashader *s, SDL_GPUCommandBuffer *cmd, SDL_GPUTex
         s->tm.n++; s->tm.out_w = out_w; s->tm.out_h = out_h;
         times_report(s);
     } else SDL_SubmitGPUCommandBuffer(cmd);
-    if (err || !in_res || !out_res || !list) {
+    if (err || !there) {
         if (!s->failed_logged) {
             char why[300];
             if (err) libra_why(err, "the preset's frame failed", why, sizeof why);
-            else snprintf(why, sizeof why, "the bridge returned no Direct3D 12 objects");
+            else snprintf(why, sizeof why, "the bridge returned no native objects");
             s->failed_logged = 1;
             fprintf(stderr, "[shader] %s (the plain picture is shown)\n", why);
         }
@@ -435,7 +716,7 @@ SDL_Texture *rashader_frame(rashader *s, const uint32_t *xrgb, int w, int h, int
         s->tm.in_w = w; s->tm.in_h = h; s->tm.v_w = vw; s->tm.v_h = vh;
         if (!cmd) { fail(s, "the shader's command buffer"); return NULL; }
     }
-    return run_chain(s, cmd, in, out_w, out_h);
+    return run_chain(s, cmd, in, vw, vh, out_w, out_h);
 }
 
 SDL_Texture *rashader_frame_gpu(rashader *s, SDL_Texture *picture, int w, int h, int out_w, int out_h)
@@ -474,7 +755,7 @@ SDL_Texture *rashader_frame_gpu(rashader *s, SDL_Texture *picture, int w, int h,
         s->tm.in_w = w; s->tm.in_h = h; s->tm.v_w = vw; s->tm.v_h = vh;
         if (!cmd) { fail(s, "the shader's command buffer"); return NULL; }
     }
-    return run_chain(s, cmd, in, out_w, out_h);
+    return run_chain(s, cmd, in, vw, vh, out_w, out_h);
 }
 
 void rashader_set_virtual_lines(rashader *s, int lines) { if (s) s->virt_h = lines > 0 ? lines : 0; }
@@ -488,8 +769,13 @@ int rashader_set_param(rashader *s, int i, float value)
     rashader_param *p = &s->params[i];
     if (p->maximum > p->minimum) { if (value < p->minimum) value = p->minimum; if (value > p->maximum) value = p->maximum; }
     if (value == p->value) return 0;
-    libra_error_t err = L.libra.d3d12_filter_chain_set_param(&s->chain, p->name, value);
-    if (err) { L.libra.error_free(&err); return 0; }
+    libra_error_t err = chain_set_param(s, p->name, value);
+    if (err) {
+        char why[300];
+        libra_why(err, p->name, why, sizeof why);
+        fprintf(stderr, "[shader] a parameter was not set: %s\n", why);
+        return 0;
+    }
     p->value = value;
     return 1;
 }
@@ -545,9 +831,9 @@ int rashader_read(rashader *s, const uint32_t **px, int *w, int *h)
     return 1;
 }
 
-#else   /* not Windows: librashader's Vulkan route is not wired up */
+#else   /* no way of drawing that librashader could use: an SDL that is not the one built in has no bridge */
 struct rashader { int unused; };
-int rashader_available(char *why, size_t why_n) { if (why && why_n) snprintf(why, why_n, "RetroArch shaders are Windows-only for now"); return 0; }
+int rashader_available(char *why, size_t why_n) { if (why && why_n) snprintf(why, why_n, "this build has no RetroArch shaders: it uses the system's SDL (docs/linux-macos.md)"); return 0; }
 rashader *rashader_open(SDL_Renderer *ren, const char *p, char *why, size_t n) { (void)ren; (void)p; rashader_available(why, n); return NULL; }
 void rashader_close(rashader *s) { (void)s; }
 SDL_Texture *rashader_frame(rashader *s, const uint32_t *x, int w, int h, int ow, int oh) { (void)s; (void)x; (void)w; (void)h; (void)ow; (void)oh; return NULL; }
