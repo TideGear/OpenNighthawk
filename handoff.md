@@ -4,7 +4,7 @@
 
 **Limit 10,000 characters**; replace in place. `tmp/` means `D:/F117A-Scratch-Files/tmp/`, the place for temporary files (owner).
 
-**Released 1 Jan: `v2027.01.01`**: R163 (Linux and macOS, experimental), R174 to R181, D219 to D227. Before it `v2026.12.31`. Every OK (release, screen, GitHub posts) is used up.
+**Released 1 Jan 04:24: `v2027.01.01`** (`4783e9bb`; installs tested: fresh, update, Quiver, Decomp Buddy, Ubuntu): R163 (Linux and macOS, experimental), R174 to R181, D219 to D227. Before it `v2026.12.31`. Every OK (release, screen, GitHub posts) is used up.
 **`master` is what was released**: full gate `speed0101` (1 Jan 03:05); the 4K check on the screen after it: ten flights, 60.00, no hitch.
 
 **Next:** nothing is authorised beyond this. Wait for reports on the Linux and macOS versions (issues #9, #10: the owner posts the replies).
