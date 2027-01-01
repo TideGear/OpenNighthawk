@@ -20,7 +20,7 @@ than baked in; the caller passes their offsets in `live`.
 """
 from __future__ import annotations
 
-from x86dec import (Insn, K_INVALID, S_CS, S_DS, S_ES, S_SS, SEG_NAMES)
+from x86dec import (Insn, K_INVALID, S_CS, S_DS, S_SS, SEG_NAMES)
 
 REG16 = ["R_AX", "R_CX", "R_DX", "R_BX", "R_SP", "R_BP", "R_SI", "R_DI"]
 

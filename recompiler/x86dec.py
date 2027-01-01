@@ -14,7 +14,7 @@ and 0x63-0x67 are invalid.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 S_ES, S_CS, S_SS, S_DS = 0, 1, 2, 3
 SEG_NAMES = ["S_ES", "S_CS", "S_SS", "S_DS"]
