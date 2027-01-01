@@ -13,7 +13,7 @@
 2. Map in Remastered at 4K and wide: same pieces, and still 60 a second (needs the screen: ask).
 3. Gun rounds in the gate: done (`private/step6/guns.sh`, flight of 10 Nov, 51 pictures; it notices rounds switched off).
 4. Before each push: `tools/ci_steps.py` (rebuild `f117run` first, or `test_fix_defaults` fails), `port_check.py` for three systems; then wait for GitHub's three runs.
-5. **Release**, both new systems together, **experimental**, saying what was and was not tested ([how](docs/building.md#making-a-release), draft `tmp/port/release-notes-draft.md`, README install lines). Needs its own OK. Port: [state](docs/porting.md#progress).
+5. **Release**, both new systems together, **experimental**, saying what was and was not tested ([how](docs/building.md#making-a-release), draft `tmp/port/release-notes-draft.md`, README lines: run `tmp/port/readme-linux.py`). Needs its own OK. Port: [state](docs/porting.md#progress).
 Ubuntu: WSL `esp32build` (owner's OK; holds their ESP32 work): only `~/f117-port`, install nothing.
 Players build with Zig, which refuses what MSVC takes (`__DATE__`, 31 Dec): before a push `py tools/port_check.py --target windows|linux|macos --zig tmp/zig/zig-x86_64-windows-0.14.1/zig.exe --sdl build/_deps/sdl3-src/include`.
 Standing rules: for every bug, search for the same or a similar mistake elsewhere and note it in its row; nothing may play too fast or too slow (reference: eight pictures a second, a 486DX-33).

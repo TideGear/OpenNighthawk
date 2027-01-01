@@ -86,13 +86,13 @@ distrust and measure again, and what is accepted. Nothing is called done because
 when it matches the original under checks that are written down here and that you can re-run on your own copy. F-117A is
 near and dear to my heart, and I will keep supporting this game.
 
-**Where it stands** (P1 100.00%, P2v4 100.00%, P3 98.34%, All 99.58%): the translation and its proof are complete;
+**Where it stands** (P1 100.00%, P2v4 100.00%, P3 97.98%, All 99.49%): the translation and its proof are complete;
 fixes and visual improvements continue. [What is done and what is left](docs/roadmap.md) ·
 [what the figures measure](docs/progress.md)
 
 ## Documentation
 
-- **Playing:** [setup](docs/setup-user-guide.md) · [settings and the manual](docs/settings.md) · [the three looks](docs/pictures.md) ·
+- **Playing:** [setup](docs/setup-user-guide.md) · [settings and the manual](docs/settings.md) · [the two looks](docs/pictures.md) ·
   [controllers](docs/controllers.md) · [MT-32 ROMs](docs/mt32-roms.md) · [all options](docs/options.md)
 - **The game:** [every known bug](docs/bugs.md#summary) · [manual errata](docs/manual-errata.md) · [what each fix changes](docs/fix-plan.md) and
   [what was left alone](docs/fix-plan.md#left-alone) · [terrain masking](docs/terrain-masking.md) ·
