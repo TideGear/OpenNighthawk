@@ -4,16 +4,15 @@
 
 **Limit 10,000 characters**; replace in place. `tmp/` means `D:/F117A-Scratch-Files/tmp/`, the place for temporary files (owner).
 
-**Released 31 Dec: `v2026.12.31`** (`a0de33a5`, fully checked): R144 to R173, D199 to D218. Every OK (release, screen, GitHub posts) is used up.
-**`master` is gated and pushed (31 Dec 20:00, gate `maps1231`)**: gun rounds with one real size (R174), Enhanced retired (R175), no strips on Remastered's map (D220, R178), the map fixes D219, D221 to D224 (R176), distant rivers and towns in Remastered (R179). The branch `map-fixes` is no longer needed.
+**Released 1 Jan: `v2027.01.01`**: R163 (Linux and macOS, experimental), R174 to R181, D219 to D227. Before it `v2026.12.31`. Every OK (release, screen, GitHub posts) is used up.
+**`master` is what was released**: full gate `speed0101` (1 Jan 03:05); the 4K check on the screen after it: ten flights, 60.00, no hitch.
 
-**Resume in this order:**
-1. **R181, 1 Jan:** Central Europe ran at 36 pictures a second at 4K; now 60.0 on the screen, no hitch, no pixel changed ([how](docs/gpu-compositor.md#one-village-many-times)). Gate `speed0101` passed 1 Jan; it now includes csig1001's flight (`private/step6/csig.sh`; a player's file, never commit it). Before it, pushed: `e70204fe` (gate `water1231`).
-2. **4K check on the screen** on the gated build (owner's OK given; say so right before): `hitch1219/go37.sh`, ten flights, needs 45 s without input. Zero hitches and headroom: **cut the release** (owner 31 Dec 23:30). One release only.
-   The owner posts the replies to issues #9 and #10 themselves. D225 (five mountains) stays as it is.
-3. Gun rounds in the gate: done (`private/step6/guns.sh`, flight of 10 Nov, 51 pictures; it notices rounds switched off).
-4. Before each push: `tools/ci_steps.py` (rebuild `f117run` first, or `test_fix_defaults` fails), `port_check.py` for three systems; then wait for GitHub's three runs.
-5. **Release**, both new systems together, **experimental**, saying what was and was not tested ([how](docs/building.md#making-a-release), draft `tmp/port/release-notes-draft.md`, README lines: run `tmp/port/readme-linux.py`). OK given with the 4K check. Port: [state](docs/porting.md#progress).
+**Next:** nothing is authorised beyond this. Wait for reports on the Linux and macOS versions (issues #9, #10: the owner posts the replies).
+1. Open: [R182](docs/owner-issues.md) (the processor's drawing takes 20 s a picture over Central Europe at 4K). D225 (five mountains) stays as it is.
+2. Before each push: `tools/ci_steps.py` (rebuild `f117run` first), `port_check.py` for three systems; then wait for GitHub's three runs.
+3. The gate includes csig1001's flight (`private/step6/csig.sh`) and gunfire (`guns.sh`); hardware drawing: `private/step6/pixall.py`.
+4. 4K check on the screen: `hitch1219/go37.sh`, ten flights, 45 s without input. `airair` must fly with its own fixes (none); `table33.py` says NOT A TEST when a flight does not fly.
+5. [Making a release](docs/building.md#making-a-release); scripts of the last one: `tmp/release0101/`.
 Ubuntu: WSL `esp32build` (owner's OK; holds their ESP32 work): only `~/f117-port`, install nothing.
 Players build with Zig, which refuses what MSVC takes (`__DATE__`, 31 Dec): before a push `py tools/port_check.py --target windows|linux|macos --zig tmp/zig/zig-x86_64-windows-0.14.1/zig.exe --sdl build/_deps/sdl3-src/include`.
 Standing rules: for every bug, search for the same or a similar mistake elsewhere and note it in its row; nothing may play too fast or too slow (reference: eight pictures a second, a 486DX-33).

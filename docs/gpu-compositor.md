@@ -955,4 +955,7 @@ Over its villages a picture holds 47,000 to 54,000 distant objects, 876,000 prim
 | Render copy, median and p99 | 24.1, 31.6 ms | 10.6, 13.7 ms |
 | Triangles a picture | 930,000 | 429,000 |
 
+**The whole check afterwards** (the gated build, visible full screen, 1 Jan 03:10 to 03:53, ten flights, 22 minutes counted): every flight 60.00 pictures a second, no hitch, the longest time a picture stayed up 17.0 ms. Worker p99 11.9 to 13.7 ms, graphics card p99 3.6 to 9.2 ms, of 16.7.
+One correction: `airair` needs its own fixes (none). With all of them on its recorded flight ends early: on 31 December it flew only two thirds of the counted part, and the first run of 1 January none of it. The figures above are from the run that flies all of it (13,335 pictures).
+
 **Proof.** 6,886 hardware-drawn 4K pictures, ten flights and one flight in each of the nine theatres, old build against new: none differs. On Vulkan, 724 pictures of four flights: none differs. About 160 million objects drawn again and compared: none differs. Repeat with `pixall.py` (see [repeated processes](repeated-processes.md#presentation-checks)).

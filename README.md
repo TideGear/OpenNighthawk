@@ -4,7 +4,7 @@
 
 <p><img src="docs/images/ON_Title_Composite.png" alt="OpenNighthawk title screen" height="180">&nbsp;&nbsp;<img src="docs/images/ON_In-Flight.png" alt="OpenNighthawk in flight" height="180"></p>
 
-**Play *F-117A Nighthawk Stealth Fighter 2.0* (MicroProse, 1991) as a native Windows program, without DOSBox.**
+**Play *F-117A Nighthawk Stealth Fighter 2.0* (MicroProse, 1991) as a native program, without DOSBox.**
 It is the original PC game, translated from its own machine code: the same missions and the same flying, with more
 than a hundred bug fixes and, if you want them, a widescreen picture up to 4K, mountains that hide you from radar, and
 controller support.
@@ -15,7 +15,7 @@ and is an unofficial fan project, not affiliated with Atari Interactive, MicroPr
 
 ## Install
 
-You need 64-bit Windows 10 or 11, an internet connection and about 2 GB of free disk space while it builds.
+You need 64-bit Windows 10 or 11 (or Linux or macOS, see below), an internet connection and about 2 GB of free disk space while it builds.
 
 1. Install F-117A from Steam or GOG.
 2. Install OpenNighthawk in one of two ways:
@@ -25,6 +25,9 @@ You need 64-bit Windows 10 or 11, an internet connection and about 2 GB of free 
      extract it and double-click `setup.cmd`. It finds your game and asks a few questions; after the licence question, Enter takes the usual answer.
 3. Wait 5 to 15 minutes. The game is built on your PC from your own files. Your Steam or GOG folder is never changed.
 4. Start OpenNighthawk. It asks the 1991 questions about joystick and sound first; for sound, 2 is AdLib.
+
+**Linux and macOS (experimental):** download the `Linux-macOS-experimental` archive from the same page, unpack it and type
+`sh setup.sh --data /path/to/F-117A` in its folder. [What was tested, and what it needs](docs/linux-macos.md).
 
 To update, run the new version's setup, or update in the launcher; your pilots and settings are kept. If Windows warns
 about an unknown program, or something goes wrong, see the [setup guide](docs/setup-user-guide.md).
@@ -68,9 +71,9 @@ settings file and portable mode are in the [options reference](docs/options.md).
 
 - *Remastered* is experimental: you may see objects appear at the edge of the view, or drawn in the wrong order. It
   never changes the game itself.
-- *Remastered* needs a Direct3D 12 graphics card to be fast. On the author's PC (Ryzen 9 7950X, RTX 3060) it holds 60 pictures a second
+- *Remastered* needs a Direct3D 12 graphics card to be fast (Vulkan on Linux, Metal on a Mac). On the author's PC (Ryzen 9 7950X, RTX 3060) it holds 60 pictures a second
   at 4K. More than 60 is possible but experimental.
-- Windows only.
+- The Linux and macOS versions are experimental: nobody has yet played a whole mission on a real Linux or Mac desktop.
 
 Found something wrong? [Open an issue](https://github.com/TideGear/OpenNighthawk/issues) and attach the newest file
 from the `logs` folder beside `f117a.exe`. Problems already reported are in [this list](docs/owner-issues.md).
@@ -92,7 +95,7 @@ fixes and visual improvements continue. [What is done and what is left](docs/roa
 
 ## Documentation
 
-- **Playing:** [setup](docs/setup-user-guide.md) · [settings and the manual](docs/settings.md) · [the two looks](docs/pictures.md) ·
+- **Playing:** [setup](docs/setup-user-guide.md) · [Linux and macOS](docs/linux-macos.md) · [settings and the manual](docs/settings.md) · [the two looks](docs/pictures.md) ·
   [controllers](docs/controllers.md) · [MT-32 ROMs](docs/mt32-roms.md) · [all options](docs/options.md)
 - **The game:** [every known bug](docs/bugs.md#summary) · [manual errata](docs/manual-errata.md) · [what each fix changes](docs/fix-plan.md) and
   [what was left alone](docs/fix-plan.md#left-alone) · [terrain masking](docs/terrain-masking.md) ·
