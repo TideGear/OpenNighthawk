@@ -621,6 +621,15 @@ pictured; any place in that theatre draws. A presented replay is paced to
 the guest clock (6 minutes to 3.2 G), so add `--seek SECONDS` (flat out to
 100 M before the shot): 47 s, and the same picture byte for byte (19 Dec).
 
+**One flight, any theatre, and the map of any place** (31 Dec 2026). `F117_POKE` takes several moments, `CLOCK:ADDRESS:HEX,...;CLOCK:...`. With the recorded
+flight `a5n` (Vietnam) `1600000000:338A:0N00` sends the mission to theatre N (0 Libya, 1 Persian Gulf, 2 North Cape, 3 Central Europe, 4 Vietnam, 5 Middle East,
+6 Kuwait, 7 Cuba, 8 Korea) before its files are read. In the flight `4116000000:@BA3C:<east>,@C056:<north>,@40AE:<zoom>,@40B2:ff7f` puts the moving map at a place
+(km x 2048, little-endian). With `F117_EYE_AT` (VIEW 0) one hidden run of 50 to 80 seconds shows the cockpit's view and the map of the same spot. Add
+`--draw-distance maximum`, the players' default, to the test settings. Fixes: `F117_FIX_FROM=1:D201,D219,...` from the very start, so that changed data files count too.
+
+**Another view in a replay:** put key records into a copy of `input.log`, with the game's own clock: `K <clock> 2A` and `K <clock> 3C` press Shift+F2, the same with
+`AA` and `BC` a little later let go.
+
 **The player's jet from all round** (24 Dec 2026): `F117_CAM_AT=AZ,EL,DIST;...` puts the outside view's camera at an angle, height angle and
 distance from the jet, the next one every `F117_CAM_PERIOD` clocks from `F117_CAM_FROM`; `F117_CAM_SET=CHUTE,GEAR,BAY` sets the parachute (0, 1),
 the gear (0 up to 3 down) and the bay doors (0 to 2). `--present rerun` and Remastered only; the Original's picture needs the real view keys in

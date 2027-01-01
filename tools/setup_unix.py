@@ -328,6 +328,15 @@ def menu_entry(install, base=None):
     return entry
 
 
+def extra(what, step):
+    """Run a step the finished game can do without: if it fails, say so and go on. Returns the step's result, or None."""
+    try:
+        return step()
+    except Exception as e:
+        say(f'{what}: this did not work, the rest is not affected ({e})')
+        return None
+
+
 def inside(path, folder):
     return path == folder or folder in path.parents
 
@@ -405,14 +414,15 @@ def main():
     say(f'Installing to {install}')
     install_program(built, install)
     if a.mac_source:
-        got = import_mac(a.mac_source, library, work)
+        got = extra('Mac files', lambda: import_mac(a.mac_source, library, work)) or set()
         say('Mac sounds ' + ('imported' if 'mac-sounds' in got else 'not found') + ', Mac graphics files ' + ('imported' if 'mac-graphics' in got else 'not found (they need release 2.1)'))
     write_settings(install, library)
-    if not a.no_menu_entry:
-        say(f'Menu entry: {menu_entry(install)}')
-    shutil.rmtree(work)
-    say(f'Done. Start the game with {install / "f117a"}' + ('' if a.no_menu_entry else ' or from your menu') + '.')
-    print(f'To remove OpenNighthawk, delete {install}' + ('' if a.no_menu_entry else ' and the menu entry') + '. Your pilots and recorded flights are kept elsewhere (docs/linux-macos.md).')
+    entry = None if a.no_menu_entry else extra('Menu entry', lambda: menu_entry(install))
+    if entry:
+        say(f'Menu entry: {entry}')
+    shutil.rmtree(work, ignore_errors=True)
+    say(f'Done. Start the game with {install / "f117a"}' + (' or from your menu' if entry else '') + '.')
+    print(f'To remove OpenNighthawk, delete {install}' + (' and the menu entry' if entry else '') + '. Your pilots and recorded flights are kept elsewhere (docs/linux-macos.md).')
     return 0
 
 

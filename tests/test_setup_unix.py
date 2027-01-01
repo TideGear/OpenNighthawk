@@ -102,6 +102,12 @@ class SetupUnix(unittest.TestCase):
         import plistlib
         self.assertEqual(plistlib.loads((app / 'Contents/Info.plist').read_bytes())['CFBundleExecutable'], 'OpenNighthawk')
 
+    def test_an_extra_step_may_fail(self):
+        blocked = self.dir / 'blocked'
+        blocked.write_text('a file where a folder is needed')
+        self.assertIsNone(S.extra('Menu entry', lambda: S.menu_entry(self.dir / 'games', blocked / 'applications')))
+        self.assertEqual(S.extra('Menu entry', lambda: 5), 5)
+
     def test_no_agreement_no_download(self):
         with mock.patch.object(S, 'check_tools'), mock.patch.object(S, 'fetch') as fetch, mock.patch.object(S.os, 'geteuid', lambda: 1000, create=True), \
                 mock.patch.object(sys, 'argv', ['setup']), mock.patch.object(sys, 'stdin', io.StringIO('')):
