@@ -1992,6 +1992,7 @@ still unchecked. The second compares every one with the [Mac code](gameplay-audi
 - **What happens.** 125 patches of ground in Vietnam (model 15) and the two upper parts of each aircraft carrier are never on the moving map; the 2,289 other patches and the carriers' hulls are.
 - **Why.** `1283` leaves out every piece whose height is not 0. That keeps the clouds off the map (Libya, the Persian Gulf and the Middle East, stored at 128; ten patches of the Middle East at 1,024), but these pieces are stored at 2, 8, 32 or 64.
 - **Fixed on 31 December 2026** with `--fix D222`, on by default: only what is stored at 128 or higher counts as being in the air.
+  In pictures the patches are plain to see (229, 115 km); the carriers look the same with and without the fix at zooms 6 and 7.
 
 ### D223. A river in Cuba breaks off
 

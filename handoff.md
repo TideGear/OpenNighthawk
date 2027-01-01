@@ -5,17 +5,15 @@
 **Limit 10,000 characters**; replace in place. `tmp/` means `D:/F117A-Scratch-Files/tmp/`, the place for temporary files (owner).
 
 **Released 31 Dec: `v2026.12.31`** (`a0de33a5`, fully checked): R144 to R173, D199 to D218. Every OK (release, screen, GitHub posts) is used up.
-**PAUSED 31 Dec 18:30 by the owner** (new account next). Nothing is running. GitHub's `master` is `bc9a3158`, checked there, with the Linux and macOS port in it.
+**Work goes on since 31 Dec 18:43** (new account). Gate `maps1231` started 19:25. GitHub's `master` is `bc9a3158`, checked there, with the Linux and macOS port in it.
 **Local `master` is ahead of it, NOT gated, and must not be pushed as `master` yet:** gun rounds with one real size (R174), Enhanced retired (R175), no strips on Remastered's map (D220, R178), the map fixes D219, D221 to D224 (R176),
 distant rivers and towns in Remastered (R179), optional setup steps on Linux and macOS may fail. A copy is GitHub's branch `map-fixes`: `git branch -f map-fixes; git push -f origin map-fixes` after each commit. The 40 `ci_steps.py` checks pass.
 
 **Resume in this order:**
-1. **Pictures for the owner (R176).** They want per fix: original, before, after, what changed, and the same spot from the cockpit. In `tmp/r144/cu` (read its `README.txt`), in the background:
-   `bash csall.sh 5` makes the 30 of 33 hidden pictures still missing (`spots.txt`, about 10 minutes, resumable); then per place `py owner.py OUT "TITLE" NAME "NOTE"`. Look at each sheet: if the fixed thing is not in view, move the map or the eye in `spots.txt`
-   and take its lines out of `cs.done`. Save to `Desktop/ONShots` with a time in the name and send. The message answers their "100% of all theatres checked?": all nine, 49,012 pieces, 18,891 pictures by the original program; rivers stay out at the widest zooms, as in the original.
-   Ask there, one paragraph each: D225 (five mountains in Cuba half as large from near), and the reply for issue #10 (text: `tmp/port/reply-issue10.txt`; the owner wrote only "Looking into it!" there; post it on their OK).
+1. **R176 pictures: sent 31 Dec 19:20** (ten sheets, `Desktop/ONShots/20261231-191924-map-*`; scripts `tmp/r144/cu`). Waiting for the owner on: the look of the map, D225 (five mountains in Cuba half as large from near), and the reply for issue #10
+   (`tmp/port/reply-issue10.txt`; only "Looking into it!" is there; post on their OK).
 2. Map in Remastered at 4K and wide: same pieces, and still 60 a second (needs the screen: ask).
-3. **Gun rounds in the gate:** its baselines did not change with R174, so its flight may have no gunfire. Check (`F117_TRACER_SIZE=300`), add a flight that has some.
+3. Gun rounds in the gate: done (`private/step6/guns.sh`, flight of 10 Nov, 51 pictures; it notices rounds switched off).
 4. `tools/ci_steps.py` (rebuild `f117run` first, or `test_fix_defaults` fails), `port_check.py` for three systems, full gate (R179 may rightly change pictures), push `master`, wait for GitHub's three runs.
 5. **Release**, both new systems together, **experimental**, saying what was and was not tested ([how](docs/building.md#making-a-release), draft `tmp/port/release-notes-draft.md`, README install lines). Needs its own OK. Port: [state](docs/porting.md#progress).
 Ubuntu: WSL `esp32build` (owner's OK; holds their ESP32 work): only `~/f117-port`, install nothing.
