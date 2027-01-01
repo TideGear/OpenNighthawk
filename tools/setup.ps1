@@ -22,7 +22,7 @@ $ProgressPreference = 'SilentlyContinue'     # Windows PowerShell's download pro
 if (-not $Work) { $Work = Join-Path $env:LOCALAPPDATA 'OpenNighthawk/setup-work' }
 $global:F117LauncherInstall = [bool]$LauncherInstall
 $Work = Assert-F117OutputPath -Path $Work -GameDirectory $Data
-if ($ShortcutPath) { $ShortcutPath = Assert-F117OutputPath -Path $ShortcutPath -GameDirectory $Data }
+if ($ShortcutPath) { $ShortcutPath = Assert-F117OutputPath -Path $ShortcutPath -GameDirectory $Data -AllowLinks }
 if ($InstallDir) { $InstallDir = Assert-F117OutputPath -Path $InstallDir -GameDirectory $Data -LauncherInstall:$LauncherInstall }
 if ($Library) { $Library = Assert-F117OutputPath -Path $Library -GameDirectory $Data -LauncherInstall:$LauncherInstall }
 
@@ -133,34 +133,27 @@ if ($MacSource) {
     }
 }
 
+# Windows names no folder (an empty text) when a Desktop or Start menu folder is gone: then there is nowhere to put the shortcut.
 $targets = @()
+$desktop = [Environment]::GetFolderPath('Desktop'); $programs = [Environment]::GetFolderPath('Programs')
 if ($ShortcutPath) { $targets += $ShortcutPath }
-elseif (-not $NoDesktopShortcut) { $targets += Join-Path ([Environment]::GetFolderPath('Desktop')) 'OpenNighthawk.lnk' }
-$menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'OpenNighthawk'
-if ($StartMenu -and -not $NoSystemEntries) { New-Item -ItemType Directory -Force -Path $menu | Out-Null; $targets += Join-Path $menu 'OpenNighthawk.lnk' }
-$shell = New-Object -ComObject WScript.Shell
-foreach ($target in $targets) {
-    $target = Assert-F117OutputPath -Path $target -GameDirectory $accepted
-    if ([IO.Path]::GetExtension($target) -ne '.lnk') { throw 'Shortcut path must end in .lnk.' }
-    $shortcut = $shell.CreateShortcut($target)
-    $shortcut.TargetPath = $exe
-    $shortcut.Arguments = '--data "' + $accepted + '"'
-    $shortcut.WorkingDirectory = Split-Path $exe
-    $shortcut.Save()
-    Write-Host "## Shortcut: $target"
+elseif (-not $NoDesktopShortcut) { if ($desktop) { $targets += Join-Path $desktop 'OpenNighthawk.lnk' } else { Write-Host '## Shortcut not made: this account has no Desktop folder' } }
+$menu = if ($programs) { Join-Path $programs 'OpenNighthawk' }
+$menuWanted = $StartMenu -and -not $NoSystemEntries
+if ($menuWanted) {
+    try { if (-not $menu) { throw 'this account has no Start menu folder' }; New-Item -ItemType Directory -Force -Path $menu | Out-Null; $targets += Join-Path $menu 'OpenNighthawk.lnk' }
+    catch { $menuWanted = $false; Write-Host "## Shortcut not made: Start menu ($($_.Exception.Message))" }
 }
+foreach ($target in $targets) { $null = New-F117Shortcut -Path $target -Target $exe -Arguments ('--data "' + $accepted + '"') -WorkingDirectory (Split-Path $exe) -GameDirectory $accepted }
 if ($InstallDir) {
     $uninstall = Join-Path $InstallDir 'uninstall.ps1'
     $uninstallCommand = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "' + $uninstall + '"'
-    if ($StartMenu -and -not $NoSystemEntries) {
-        $u = $shell.CreateShortcut((Join-Path $menu 'Uninstall OpenNighthawk.lnk'))
-        $u.TargetPath = 'powershell.exe'
-        $u.Arguments = '-NoProfile -ExecutionPolicy Bypass -File "' + $uninstall + '"'
-        $u.WorkingDirectory = $env:TEMP
-        $u.Save()
+    if ($menuWanted) {
+        $null = New-F117Shortcut -Path (Join-Path $menu 'Uninstall OpenNighthawk.lnk') -Target 'powershell.exe' `
+            -Arguments ('-NoProfile -ExecutionPolicy Bypass -File "' + $uninstall + '"') -WorkingDirectory $env:TEMP
     }
     # Apps & features (per user, no administrator rights): name, size and the uninstaller.
-    if (-not $NoSystemEntries) {
+    if (-not $NoSystemEntries) { try {
     $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\OpenNighthawk'
     New-Item -Path $key -Force | Out-Null
     $kb = [int]((Get-ChildItem -LiteralPath $InstallDir -Recurse -File | Measure-Object Length -Sum).Sum / 1KB)
@@ -170,7 +163,7 @@ if ($InstallDir) {
     foreach ($k in 'NoModify','NoRepair') { New-ItemProperty -Path $key -Name $k -Value 1 -PropertyType DWord -Force | Out-Null }
     New-ItemProperty -Path $key -Name 'EstimatedSize' -Value $kb -PropertyType DWord -Force | Out-Null
     Write-Host '## Listed in Windows Apps & features (uninstall from there or the Start menu)'
-    }
+    } catch { Write-Host "## Not listed in Windows Apps & features ($($_.Exception.Message)). To uninstall, run uninstall.cmd in the install folder." } }
 }
 [IO.File]::WriteAllText((Join-Path $Work '.f117-setup-complete'),$exe)
 Write-Host "## Build complete: $exe"

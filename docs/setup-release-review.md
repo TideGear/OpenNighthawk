@@ -38,7 +38,8 @@ its environment script; it does not silently install Visual Studio.
 
 `setup.ps1`, the Python/source/build-tool helpers and `build-zig.ps1` validate
 output paths before creating them. Source/game installations and paths through
-existing links/junctions are rejected. The game verifier and recompiler read the
+existing links/junctions are rejected, except for the shortcuts; a OneDrive folder is no link
+(`tools/check-setup-shortcuts.ps1`, GitHub issue #10). The game verifier and recompiler read the
 supplied install. Builds, generated code, dependencies and caches belong in Work.
 The desktop shortcut is the intended write outside Work. Windows may also write
 normal user/process caches. Developer `build.cmd` uses its separate user-profile
