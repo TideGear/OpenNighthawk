@@ -5,16 +5,14 @@
 **Limit 10,000 characters**; replace in place. `tmp/` means `D:/F117A-Scratch-Files/tmp/`, the place for temporary files (owner).
 
 **Released 31 Dec: `v2026.12.31`** (`a0de33a5`, fully checked): R144 to R173, D199 to D218. Every OK (release, screen, GitHub posts) is used up.
-**Work goes on since 31 Dec 18:43** (new account). Gate `maps1231` started 19:25. GitHub's `master` is `bc9a3158`, checked there, with the Linux and macOS port in it.
-**Local `master` is ahead of it, NOT gated, and must not be pushed as `master` yet:** gun rounds with one real size (R174), Enhanced retired (R175), no strips on Remastered's map (D220, R178), the map fixes D219, D221 to D224 (R176),
-distant rivers and towns in Remastered (R179), optional setup steps on Linux and macOS may fail. A copy is GitHub's branch `map-fixes`: `git branch -f map-fixes; git push -f origin map-fixes` after each commit. The 40 `ci_steps.py` checks pass.
+**`master` is gated and pushed (31 Dec 20:00, gate `maps1231`)**: gun rounds with one real size (R174), Enhanced retired (R175), no strips on Remastered's map (D220, R178), the map fixes D219, D221 to D224 (R176), distant rivers and towns in Remastered (R179). The branch `map-fixes` is no longer needed.
 
 **Resume in this order:**
 1. **R176 pictures: sent 31 Dec 19:20** (ten sheets, `Desktop/ONShots/20261231-191924-map-*`; scripts `tmp/r144/cu`). Waiting for the owner on: the look of the map, D225 (five mountains in Cuba half as large from near), and the reply for issue #10
    (`tmp/port/reply-issue10.txt`; only "Looking into it!" is there; post on their OK).
 2. Map in Remastered at 4K and wide: same pieces, and still 60 a second (needs the screen: ask).
 3. Gun rounds in the gate: done (`private/step6/guns.sh`, flight of 10 Nov, 51 pictures; it notices rounds switched off).
-4. `tools/ci_steps.py` (rebuild `f117run` first, or `test_fix_defaults` fails), `port_check.py` for three systems, full gate (R179 may rightly change pictures), push `master`, wait for GitHub's three runs.
+4. Before each push: `tools/ci_steps.py` (rebuild `f117run` first, or `test_fix_defaults` fails), `port_check.py` for three systems; then wait for GitHub's three runs.
 5. **Release**, both new systems together, **experimental**, saying what was and was not tested ([how](docs/building.md#making-a-release), draft `tmp/port/release-notes-draft.md`, README install lines). Needs its own OK. Port: [state](docs/porting.md#progress).
 Ubuntu: WSL `esp32build` (owner's OK; holds their ESP32 work): only `~/f117-port`, install nothing.
 Players build with Zig, which refuses what MSVC takes (`__DATE__`, 31 Dec): before a push `py tools/port_check.py --target windows|linux|macos --zig tmp/zig/zig-x86_64-windows-0.14.1/zig.exe --sdl build/_deps/sdl3-src/include`.
@@ -40,7 +38,7 @@ New IDs go in `tests/test_fix_defaults.py`; `docs/bugs.md` must match `fixes.c` 
 
 **Measuring traps:** shots before "replay seek done" are inline copies; test exes need every `*.dxil`; no `start /wait`; ask before visible runs; no runs during a gate.
 
-**Baselines.** `dd47aec12ff0547b` is the required hash at 4.8 G (`guards.sh statehash`). Gate: `private/step6/gate.sh NAME` (25 min), against baselines r172. Adding a fix override changes generated code: regenerate (`D:/F117A-Scratch-Files/r108/regen.py`) before building.
+**Baselines.** `dd47aec12ff0547b` is the required hash at 4.8 G (`guards.sh statehash`). Gate: `private/step6/gate.sh NAME` (25 min), against baselines r178 (D220 changed every picture with the map; with `F117_MAP_JOIN=0` the build matches r172). Adding a fix override changes generated code: regenerate (`D:/F117A-Scratch-Files/r108/regen.py`) before building.
 Run bash scripts with `C:/Program Files/Git/bin/bash.exe` (never WSL).
 
 **Hardware drawing is the default** (changes need `pixcmp.py`); `F117_HW_RASTER=0` turns it off and the guards pin it off (exact compositor).
