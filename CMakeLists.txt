@@ -116,7 +116,11 @@ if(F117R_BUILD_APP)
   endif()
   add_executable(dbopl_render tools/dbopl_render.c)
   target_link_libraries(dbopl_render PRIVATE dbopl)
-  find_package(SDL3 CONFIG QUIET)
+  # Setup hands over the SDL source it checked. That one is used even where the system has an SDL of its own
+  # (Homebrew's, a distribution's): another version would be built in, and setup would miss the library.
+  if(NOT FETCHCONTENT_SOURCE_DIR_SDL3)
+    find_package(SDL3 CONFIG QUIET)
+  endif()
   if(NOT SDL3_FOUND)
     include(FetchContent)
     set(SDL_SHARED ON CACHE BOOL "" FORCE)

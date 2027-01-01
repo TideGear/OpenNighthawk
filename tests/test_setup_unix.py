@@ -2,6 +2,9 @@
 import hashlib
 import importlib.util
 import io
+import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -114,6 +117,21 @@ class SetupUnix(unittest.TestCase):
             with self.assertRaises(S.Stop):
                 S.main()
             fetch.assert_not_called()
+
+    @unittest.skipUnless(shutil.which('cmake'), 'needs CMake')
+    def test_the_checked_sdl_wins_over_the_systems(self):
+        """Issue #12: the project's own lines that choose SDL, run as a script with a made-up system package."""
+        lines = (ROOT / 'CMakeLists.txt').read_text(encoding='utf-8')
+        self.assertEqual(lines.count('find_package(SDL3'), 1)
+        choice = re.search(r'(?:  if\(NOT FETCHCONTENT_SOURCE_DIR_SDL3\)\n  )?  find_package\(SDL3.*?FetchContent_MakeAvailable\(SDL3\)\n  endif\(\)\n', lines, re.S)[0]
+        (self.dir / 'SDL3Config.cmake').write_text('set(from system)\n')
+        script = self.dir / 'choice.cmake'
+        script.write_text('cmake_minimum_required(VERSION 3.24)\nmacro(FetchContent_Declare)\nendmacro()\nmacro(FetchContent_MakeAvailable)\n  set(from source)\nendmacro()\n'
+                          + choice.replace('include(FetchContent)', '') + 'message("SDL from ${from}")\n')
+        for options, expected in (([], 'system'), (['-DFETCHCONTENT_SOURCE_DIR_SDL3=' + self.dir.as_posix()], 'source')):
+            r = subprocess.run(['cmake', '-DSDL3_DIR=' + self.dir.as_posix()] + options + ['-P', str(script)], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn('SDL from ' + expected, r.stderr)
 
 
 if __name__ == '__main__':
