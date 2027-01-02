@@ -42,7 +42,7 @@ Use the [roadmap](roadmap.md) and topic records for the full inventory. Use `py 
 - Build from PowerShell with `cmd.exe /c ".\tools\build.cmd"`. Put scratch work, captures and archives in fresh folders under `D:/F117A-Scratch-Files` with isolated saves, and delete them when done. Run long jobs in the background with a watcher. Stop leftover processes only by the run's own PIDs.
 - Keep README.md up to date with every change a player or builder would notice.
 - Record verified findings in the relevant audit, update owner-visible issue status, and keep the current handoff actionable. Record builds, inputs, commands, measurements and what remains unverified. Use `py tools/progress.py --title` for commit prefixes. Stage explicit paths, verify the staged diff, preserve owner edits, and commit and push verified changes under the owner's identity without AI attribution.
-- Bring picture comparisons to the owner before changing visual defaults. Release only with explicit owner approval, packaged for RecompLauncher, Quiver Launcher and Decomp Buddy via `tools/package-source.py` with `recomplauncher.json` checked against its JSON Schema.
+- Bring picture comparisons to the owner before changing visual defaults. Release only with owner approval, packaged for RecompLauncher, Quiver Launcher and Decomp Buddy via `tools/package-source.py` with `recomplauncher.json` checked against its JSON Schema.
 
 ## Where the current facts live
 
