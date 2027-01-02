@@ -66,7 +66,7 @@ jobs:
           run vk_crt xvfb-run -a build/test_gpu_crt
           run vk_scene xvfb-run -a build/test_gpu_scene
           run vk_exact F117_HW_RASTER=0 xvfb-run -a build/test_gpu_scene
-          # librashader leaves a few small objects behind when a shader is closed (views, layouts, render passes): allowed, but not more of them after more pictures
+          # librashader leaves a few small objects behind when a shader is closed (views, layouts, render passes): allowed, but not more of them after more pictures; its old versions' view of every picture is released by rashader.c
           shader() { xvfb-run -a build/test_rashader tests/shader/mix3.slangp $1 > vk_shader$1.txt 2>&1 || echo "[ended with $?] ERROR" >> vk_shader$1.txt; }
           shader 6; shader 300
           cut -c1-900 vk_shader300.txt | head -40

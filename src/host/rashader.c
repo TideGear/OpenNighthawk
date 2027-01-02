@@ -269,6 +269,70 @@ static int load(void)
     return 1;
 }
 
+#if defined(ROUTE_VULKAN)
+/* librashader before 0.12 makes a view of its input for every picture and never releases it (found 1 January 2027 by Vulkan's checker; for Linux
+ * there is no newer package). The library finds Vulkan's calls through the entry we hand it, so the two about views pass through here: the view of
+ * an input is noted, forgotten when the library releases it itself (0.12 does, three pictures later), and released here when it is VIEW_AGE pictures old. */
+enum { VIEWS = 32, VIEW_AGE = 8 };
+static struct {
+    SDL_SpinLock lock;
+    PFN_vkGetInstanceProcAddr instance_proc;
+    PFN_vkGetDeviceProcAddr device_proc;
+    PFN_vkCreateImageView create;
+    PFN_vkDestroyImageView destroy;
+    const rashader *now;                        /* whose picture is being drawn, and its input */
+    VkImage input;
+    struct { const rashader *of; VkDevice dev; VkImageView view; size_t frame; } v[VIEWS];
+} V;
+
+static VKAPI_ATTR VkResult VKAPI_CALL view_create(VkDevice dev, const VkImageViewCreateInfo *info, const VkAllocationCallbacks *mem, VkImageView *view)
+{
+    const VkResult r = V.create(dev, info, mem, view);
+    if (r != VK_SUCCESS || mem) return r;
+    SDL_LockSpinlock(&V.lock);
+    if (V.now && info->image == V.input)
+        for (int i = 0; i < VIEWS; i++)
+            if (!V.v[i].of) { V.v[i].of = V.now; V.v[i].dev = dev; V.v[i].view = *view; V.v[i].frame = V.now->frame_count; break; }
+    SDL_UnlockSpinlock(&V.lock);
+    return r;
+}
+
+static VKAPI_ATTR void VKAPI_CALL view_destroy(VkDevice dev, VkImageView view, const VkAllocationCallbacks *mem)
+{
+    SDL_LockSpinlock(&V.lock);
+    for (int i = 0; i < VIEWS; i++) if (V.v[i].of && V.v[i].view == view && V.v[i].dev == dev) V.v[i].of = NULL;
+    SDL_UnlockSpinlock(&V.lock);
+    V.destroy(dev, view, mem);
+}
+
+static VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL view_device_proc(VkDevice dev, const char *name)
+{
+    const PFN_vkVoidFunction f = V.device_proc(dev, name);
+    if (f && !strcmp(name, "vkCreateImageView")) { V.create = (PFN_vkCreateImageView)f; return (PFN_vkVoidFunction)view_create; }
+    if (f && !strcmp(name, "vkDestroyImageView")) { V.destroy = (PFN_vkDestroyImageView)f; return (PFN_vkVoidFunction)view_destroy; }
+    return f;
+}
+
+static VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL view_instance_proc(VkInstance instance, const char *name)
+{
+    const PFN_vkVoidFunction f = V.instance_proc(instance, name);
+    if (f && !strcmp(name, "vkGetDeviceProcAddr")) { V.device_proc = (PFN_vkGetDeviceProcAddr)f; return (PFN_vkVoidFunction)view_device_proc; }
+    return f;
+}
+
+/* Releases the views this shader's library left: the old ones, or all of them once the graphics card is idle. */
+static void views_release(const rashader *s, int all)
+{
+    for (int i = 0; i < VIEWS; i++) {
+        VkImageView view = VK_NULL_HANDLE; VkDevice dev = VK_NULL_HANDLE;
+        SDL_LockSpinlock(&V.lock);
+        if (V.v[i].of == s && (all || V.v[i].frame + VIEW_AGE <= s->frame_count)) { view = V.v[i].view; dev = V.v[i].dev; V.v[i].of = NULL; }
+        SDL_UnlockSpinlock(&V.lock);
+        if (view != VK_NULL_HANDLE) V.destroy(dev, view, NULL);
+    }
+}
+#endif
+
 /* The five things a route does; the rest of the file is the same for all. */
 static libra_error_t chain_create(rashader *s, libra_shader_preset_t *preset)
 {
@@ -289,7 +353,8 @@ static libra_error_t chain_create(rashader *s, libra_shader_preset_t *preset)
         libra_device_vk_t vk;
         memset(&vk, 0, sizeof vk);
         vk.physical_device = (VkPhysicalDevice)v[0]; vk.instance = (VkInstance)v[1]; vk.device = (VkDevice)v[2]; vk.queue = (VkQueue)v[3];
-        vk.entry = (PFN_vkGetInstanceProcAddr)v[4];
+        V.instance_proc = (PFN_vkGetInstanceProcAddr)v[4];
+        vk.entry = view_instance_proc;
         filter_chain_vk_opt_t opt;
         memset(&opt, 0, sizeof opt);
         opt.version = L.api;
@@ -335,7 +400,7 @@ static void chain_free(rashader *s)
     if (s->by == BY_D3D12) L.libra.d3d12_filter_chain_free(&s->d3d12);
 #endif
 #if defined(ROUTE_VULKAN)
-    if (s->by == BY_VULKAN) L.libra.vk_filter_chain_free(&s->vk);
+    if (s->by == BY_VULKAN) { L.libra.vk_filter_chain_free(&s->vk); views_release(s, 1); }
 #endif
 #if defined(ROUTE_METAL)
     if (s->by == BY_METAL) L.libra.mtl_filter_chain_free(&s->mtl);
@@ -411,7 +476,10 @@ static int chain_frame(rashader *s, SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *i
         s->vkb->target(cmd, s->out_tex, true);
         frame_vk_opt_t fo;
         FRAME_OPTIONS(fo);
+        views_release(s, 0);
+        SDL_LockSpinlock(&V.lock); V.now = s; V.input = in_img.handle; SDL_UnlockSpinlock(&V.lock);
         *err = L.libra.vk_filter_chain_frame(&s->vk, list, s->frame_count++, in_img, out_img, &vp, NULL, &fo);
+        SDL_LockSpinlock(&V.lock); V.now = NULL; SDL_UnlockSpinlock(&V.lock);
         s->vkb->target(cmd, s->out_tex, false);
         return 1;
     }
