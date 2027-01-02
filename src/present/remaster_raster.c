@@ -60,20 +60,33 @@ static double inverse_depth(const remaster_target *t, double z)
     return (t->inv_depth_scale > 0.0 ? t->inv_depth_scale : 1.0) / z;
 }
 
+/* When a surface hides a line or a light. The line's inverse depth has to reach a part of the surface's: 0.99 on its own object, whose faces it lies on.
+ * R186, another object's surface: 0.9999, so what is behind is hidden, as faces are (fill_triangle); and for a line of the ground 1.03, so what stands on the ground covers
+ * the line unless the line is 3% in front, again as for faces. The original paints the objects one after another, the ground first, each with its own lines, and the later one
+ * covers the earlier one's lines like its faces. Before, both were 0.97: from 2.7 km the runway's far edge line, one of the original's pixels thick, was drawn over the jet
+ * and its parachute, and an object's lines showed through whatever stood less than 3% of the distance in front of it. */
+int remaster_hidden_lines(void)
+{
+    static int on = -1;
+    if (on < 0) { const char *e = getenv("F117_HIDDEN_LINES"); on = !(e && atoi(e) == 0); }
+    return on;
+}
 static int decal_hidden(const remaster_target *t, long i, float iz)
 {
-    static float tol[2] = { -1.0f, 0.0f };
+    static float tol[3] = { -1.0f, 0.0f, 0.0f };      /* its own object, another, a line of the ground */
     if (tol[0] < 0.0f) {
-        tol[0] = 0.99f; tol[1] = 0.97f;
+        tol[1] = remaster_hidden_lines() ? 0.9999f : 0.97f; tol[2] = remaster_hidden_lines() ? 1.03f : 0.97f;
+        float own = 0.99f;
         const char *e = getenv("F117_DECAL_TOL");
-        if (e) sscanf(e, "%f,%f", &tol[0], &tol[1]);
+        if (e) sscanf(e, "%f,%f,%f", &own, &tol[1], &tol[2]);
+        tol[0] = own;
     }
     const uint32_t ow = t->owner[i];
     const int same = ow >> 12 == t->paint_owner >> 12;
     const int on_ground = ow && (ow & 0x800u) && !same;
     if (same && t->line_point) return t->point_self_hidden;
     if (same && (ow & 0x800u)) return 0;   /* a level (ground) object cannot hide its own lines: the original paints them over its faces; at a grazing angle its depth steps past the 1% tolerance across a wide edge line, which speckled the runway's top (A10) */
-    return !on_ground && iz < t->inv_z[i] * (same ? tol[0] : tol[1]);
+    return !on_ground && iz < t->inv_z[i] * tol[same ? 0 : (t->paint_owner & 0x800u) && !t->line_point ? 2 : 1];
 }
 
 /* Point decorations are billboards: test their centre against their own
@@ -135,8 +148,10 @@ static int decal_stroke_hidden(const remaster_target *t, double px, double py, f
     const double cx = t->line_screen[0] + u * dx, cy = t->line_screen[1] + u * dy;
     if (cx >= 0.0 && cy >= 0.0 && cx < t->w && cy < t->h) {
         const long i = (long)(int)cy * t->w + (int)cx;
-        if (decal_hidden(t, i, sample_stroke_depth(t,px,py,iz,cx,cy))) return 1;
-        if (t->owner[i] >> 12 == t->paint_owner >> 12) return 0;
+        const int own = t->owner[i] >> 12 == t->paint_owner >> 12;
+        /* a line whose middle is behind another object keeps the half that shows beside it: painted whole, then covered (R186); a light goes as a whole (R73) */
+        if ((own || t->line_point || !remaster_hidden_lines()) && decal_hidden(t, i, sample_stroke_depth(t,px,py,iz,cx,cy))) return 1;
+        if (own) return 0;
     }
     if (ll <= 0.0) return 0;
     for (int y = -t->line_radius; y <= t->line_radius; ++y)

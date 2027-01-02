@@ -165,12 +165,16 @@ pixels are 1.2 times as tall as wide. When Picture detail is set to a step that 
 16 December 2026 this was an option, 3-D resolution (`remaster-resolution`), with a stretched picture of 200 lines a step the default (3840 x 1800
 on a 4K screen); a settings file that still has the line keeps working.
 
-Terrain dots (Remastered only, applied at once) sets how far the small dark dots that add detail to plain ground are drawn: Original keeps the game's own reach
-(default), Near, Far and Maximum draw them as far as the Draw distance setting reaches. Lit points (lights) always follow Draw distance.
+Terrain dots (Remastered only, applied at once) sets how far the small dark dots that add detail to plain ground are drawn: Original keeps the game's own reach,
+Near (default), Far and Maximum draw them as far as the Draw distance setting reaches. Lit points (lights) always follow Draw distance.
 
 Far object order (Remastered only, applied at once): Exact (default) sorts far scenery with the order every picture comparison was made against; Fast uses a cheaper sort
 (about 0.8 ms less work per frame at Maximum) that lets objects tied on distance swap places, which changes a few edge pixels in some frames.
 
 Draw distance (Remastered only, applied at once) sets how far scenery is drawn: Maximum draws every ring out to the limit of the game's own arithmetic, Far
-and Near shorten the reach of the smallest objects, and Original keeps the game's short reach. Farther costs picture rate; see
+and Near shorten the reach of the smallest objects, and Original (default) keeps the game's short reach. Farther costs picture rate; see
 [scenery-distance.md](scenery-distance.md).
+
+Without a usable graphics card the processor draws the picture, and the distance decides how long that takes. When Draw distance is Far or Maximum then, the game asks
+once whether to shorten it to Near for as long as the card cannot be used (`no-card-shorten` in `f117a.ini`). `draw-distance` itself stays as it is, so your own
+choice is back when the card works. A distance you choose in the menu without a card is kept.

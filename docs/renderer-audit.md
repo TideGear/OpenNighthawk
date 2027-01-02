@@ -246,8 +246,9 @@ the game's picture.
 | 0 (always) | `fill_triangle` | a standing object always covers ground |
 | 0.97 | `fill_triangle` | ground covers ground only where 3% nearer |
 | 1.03 | `fill_triangle`, `ground_obj_vs` | ground covers a standing object only where 3% in front |
-| 0.99 | `decal_hidden` | a line or light shows over its own object unless 1% behind |
-| 0.97 | `decal_hidden`, `point_ps`, strokes mode 0 | a line or light is hidden by another object only where 3% behind (R73) |
+| 0.99 | `decal_hidden` | a line or light shows over its own object unless 1% behind; from 1.5 km on a few lights on the far side of a building show through it (R186) |
+| 0.9999 | `decal_hidden`, `point_ps`, `line_ps`, strokes | a line or light is hidden by whatever stands in front of it (R186; 0.97 before, which let far lines through) |
+| 1.03 | `decal_hidden`, `line_ps`, strokes | a line of the ground shows over what stands on it only where 3% in front (R186), as the ground's faces do |
 | 0.95 | `sample_stroke_depth` | a line whose centre no face of its own object covers is hidden only where 5% behind (R38) |
 | 0.99 | stroke competition | a light and a line of the same object tie within 1%; the light wins |
 | `F117_DECAL_SIMPLE` (on) | strokes shader | skips the neighbourhood walk for lines (lights keep it since R73); about 216 of 8.3 million pixels |

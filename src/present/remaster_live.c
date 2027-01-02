@@ -580,7 +580,7 @@ static void draw_scene_ex(const machine_t *m, remaster_target *t, const remaster
                 for (long i = (long)remaster_row_lo(t) * t->w; i < (long)remaster_row_hi(t) * t->w; i++) t->inv_z[i] = 0.0f;   /* the bands are behind everything */
         }
     }
-    if (!cull || cull->faces_of_part == 0) {   /* F117_REMASTER_PROBE=X,Y (game pixels): every primitive of one frame (the 700th drawn) whose screen box holds that point, and
+    if (!list_faces && tile_lo == 0) {   /* F117_REMASTER_PROBE=X,Y (game pixels): every primitive of one frame (the 700th drawn) whose screen box holds that point, and
          * how many primitives the frame has, to see why Remastered draws nothing where the original drew something */
         static int calls;
         const char *probe = getenv("F117_REMASTER_PROBE");
@@ -588,7 +588,10 @@ static void draw_scene_ex(const machine_t *m, remaster_target *t, const remaster
         const char *pbox = getenv("F117_REMASTER_PROBE_BOX");     /* X0,Y0,X1,Y1: every primitive whose box overlaps this rectangle, not one point */
         const int use_box = pbox && sscanf(pbox, "%lf,%lf,%lf,%lf", &bx0, &by0, &bx1, &by1) == 4;
         if (use_box && !probe) probe = "0,0";
-        const int probe_now = ++calls == 700;
+        static int probed;
+        const char *from = getenv("F117_REMASTER_PROBE_FROM");        /* the first frame with anything in it at or after this clock, in place of the 700th */
+        const int probe_now = from ? !probed && do1 && fr->n && m->cpu.icount >= strtoull(from, NULL, 10) : ++calls == 700;
+        if (probe_now) probed = 1;
         if (do1 && probe && sscanf(probe, "%lf,%lf", &px, &py) == 2 && probe_now) {
             fprintf(stderr, "[probe] frame of %zu primitives, point %.1f,%.1f, clock %llu\n", fr->n, px, py, (unsigned long long)m->cpu.icount);
             for (size_t i = 0; i < fr->n; i++) {
@@ -2205,6 +2208,23 @@ static uint16_t moving_reach(void)
     if (reach < 0) { const char *e = getenv("F117_MOVING_REACH"); reach = e ? atoi(e) : 12; if (reach < 0 || reach > 65535) reach = 0; }
     return (uint16_t)reach;
 }
+/* The cords of a parachute are ropes, not parts of an airframe (owner, 1 Jan 2027: "a little thick"): your drag chute's six and the cable to the jet, and a shot-down pilot's
+ * eight. They are whole only as far as 4 map units (62 m), so a third as thick as an aircraft's lines beyond 187 m. F117_CORD_REACH=N tries others; 0: like the aircraft's. */
+static uint16_t cord_reach(void)
+{
+    static int reach = -1;
+    if (reach < 0) { const char *e = getenv("F117_CORD_REACH"); reach = e ? atoi(e) : 4; if (reach < 0 || reach > 65535) reach = 0; }
+    return moving_reach() ? (uint16_t)reach : 0;
+}
+static void thin_cords(const machine_t *m, unsigned bank, remaster_frame *f, size_t first)
+{
+    if (!cord_reach() || bank != peek16(m, m->cpu.seg[S_DS], 0xB78A)) return;      /* placement class 0: the jet's own models, and the pilot's parachute (9E3F) */
+    for (size_t i = first; i < f->n; i++) {
+        remaster_prim *p = &f->prim[i];
+        const unsigned face = p->owner & 0x3FFu;
+        if (p->kind == SCENE_LINES && (p->model == 35 || p->model == 11 || (p->model == 33 && (face == 0x4E || face == 0x4F)))) p->reach = cord_reach();
+    }
+}
 /* The same for the scenery (R185; owner, 11 Nov 2026: same depth, same size). A ring's lines and lights are whole as far as the original draws that ring: 256, 1024 and 4096 map units. So a
  * street light of ring 2 stayed a large square at 16 km beside a village's of ring 1, a quarter as wide. Now no light is whole beyond 128 map units (2 km: a lamp of 8 m, smaller than a jet) and no line beyond 1024 (16 km), the
  * reach of the roads' own ring, whether the game draws the object itself or we do beyond its reach (else a runway's lights shrink to a quarter at once at 16 km); a ring that ends sooner keeps its rule (0). F117_SCENERY_REACH=LIGHTS,LINES tries others; 0: as before. */
@@ -2341,7 +2361,11 @@ static void cut_covered_lines(remaster_frame *f, size_t first)
         }
         if (!nc) continue;
         double keep[COVER_MAX + 1][2]; int nk = 0;
-        const double pen = 0.5 / length;
+        double pen = 0.5 / length;
+        if (line.reach && line.reach < moving_reach()) {                                   /* a cord: the pen is thinner than the aircraft's lines, which g_pixels measures in */
+            const double thick = line.reach * 8192.0 * (line.inv_depth_scale > 0.0 ? line.inv_depth_scale : 1.0) / (((double)line.v[0].z + line.v[1].z) * 0.5) * g_pixels / 256.0;
+            if (thick < 1.0) pen *= thick;
+        }
         double from = 0.0;
         for (int c = 0; c <= nc; c++) {
             const double lo = c ? from + pen : 0.0, hi = c < nc ? cover[c][0] - pen : 1.0;
@@ -3440,6 +3464,7 @@ int remaster_live_exec(remaster_live *r, machine_t *m, unsigned k)
                 int32_t correction[3];
                 model_camera_correction(m, r->pending_camera_offset, correction);
                 finish_model(r->scene, &r->frame, first, n >= 0 ? r->pending_shrink : 0, r->pending_inv_depth, correction, r->pending_terrain);
+                if (!r->pending_terrain) thin_cords(m, r->bank, &r->frame, first);
                 if (!r->pending_terrain) { g_pixels = model_pixels(&r->frame, first, r->h); cut_covered_lines(&r->frame, first); g_pixels = 256.0; }
                 if (r->pending_air_id > 0) air_model_or_dot(r, m, first, r->pending_air, r->pending_air_id, r->pending_air_unit);
                 if (!r->pending_terrain) { g_pixels = model_pixels(&r->frame, first, r->h); keep_thin_faces(&r->frame, first); g_pixels = 256.0; }

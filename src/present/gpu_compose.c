@@ -285,7 +285,7 @@ gpu_compose *gpu_compose_create(const char *shader_dir)
     if (!SDL_WasInit(SDL_INIT_VIDEO) && !SDL_InitSubSystem(SDL_INIT_VIDEO)) return NULL;
     SDL_GPUDevice *dev = gpu_device_open();
     if (!dev) return NULL;
-    gpu_compose *g = compose_new(dev, shader_dir, 1);
+    gpu_compose *g = gpu_device_stand_in(dev) ? NULL : compose_new(dev, shader_dir, 1);
     if (!g) SDL_DestroyGPUDevice(dev);
     return g;
 }
@@ -928,6 +928,8 @@ typedef struct { gbuf *b; const void *data; Uint32 bytes; SDL_GPUBufferUsageFlag
  * submit and fence) is known; the means are printed every 120 pictures. The sum is longer than the normal run, which overlaps the passes. */
 /* F117_DECAL_SIMPLE: on by default (Remastered GPU compositor); =0 restores the exact decal rule. The strokes shader then skips the neighbourhood walk of the rule (not exact: about 216 of 8.3 million pixels
  * differ on the late flight at 4K), which cuts the strokes pass from about 11.9 to 3.0 ms. docs/gpu-compositor.md. */
+/* F117_HIDDEN_LINES=0: lines and lights show through what stands up to 3% in front of them, as before R186 (remaster_hidden_lines in remaster_raster.c) */
+static int hidden_lines_on(void) { static int on = -1; if (on < 0) { const char *e = getenv("F117_HIDDEN_LINES"); on = !(e && atoi(e) == 0); } return on; }
 static Uint32 decal_simple_on(void) { static int on = -1; if (on < 0) { const char *e = getenv("F117_DECAL_SIMPLE"); on = !(e && e[0] == '0'); } return (Uint32)on; }
 static int pass_times_on(void) { static int on = -1; if (on < 0) on = getenv("F117_GPU_PASS_TIMES") != NULL; return on; }
 static void pass_split(gpu_compose *g, SDL_GPUCommandBuffer **cb, int idx, Uint64 *mark)
@@ -1468,6 +1470,9 @@ static int hw_poly_tie(void)
 static int hw_fuse_resolve(void) { static int on = -1; if (on < 0) { const char *e = getenv("F117_FUSE_HW_RESOLVE"); on = !(e && atoi(e) == 0); } return on; }
 static int hw_edge_scissor(void) { static int on = -1; if (on < 0) { const char *e = getenv("F117_HW_EDGE_SCISSOR"); on = !(e && atoi(e) == 0); } return on; }
 
+/* The lines and the lights look up what the polygons left at a pixel, the owner and its depth (surf): they are drawn in a pass that does not draw to it. */
+static int hw_reads_surface(int kind) { return kind == HK_LINE || kind == HK_LINE_GROUND || (kind >= HK_POINT && kind < HK_N); }
+
 /* Lights against lines, as the exact compositor sorts them (strokes_x.hlsl, "stroke competition"): the nearer one shows, not the later one, or a dark ground line
  * drawn later covers the lights in front of it. The lines are drawn first; the depth, slope and object of the last and of the nearest line at each pixel go into two textures (HK_EDGE_LAST, HK_EDGE_NEAR), the
  * polygons' owner and depth into a third (surf), and the lights' pixel shader
@@ -1529,10 +1534,11 @@ static int hw_init(gpu_compose *g)
     if (!vs || !ps || !rvs || !rps) { fprintf(stderr, "[hw-raster] shaders missing beside the program: the compute path is used\n"); return 0; }
     SDL_GPUShader *under_vs = hw_ground_ties() ? hw_shader(d, dir, "gpu_hw_under_vs", SDL_GPU_SHADERSTAGE_VERTEX, "under_vs", 0) : NULL;
     SDL_GPUShader *ground_obj_vs = hw_ground_ties() ? hw_shader(d, dir, "gpu_hw_ground_obj_vs", SDL_GPU_SHADERSTAGE_VERTEX, "ground_obj_vs", 0) : NULL;
-    SDL_GPUShader *edge_ps = hw_stroke_depth() ? hw_shader(d, dir, "gpu_hw_edge_ps", SDL_GPU_SHADERSTAGE_FRAGMENT, "edge_ps", 0) : NULL;
+    SDL_GPUShader *edge_ps = hw_stroke_depth() ? hw_shader(d, dir, "gpu_hw_edge_ps", SDL_GPU_SHADERSTAGE_FRAGMENT, "edge_ps", 1) : NULL;
+    SDL_GPUShader *line_ps = hw_stroke_depth() ? hw_shader(d, dir, "gpu_hw_line_ps", SDL_GPU_SHADERSTAGE_FRAGMENT, "line_ps", 1) : NULL;
     SDL_GPUShader *point_ps = hw_stroke_depth() ? hw_shader(d, dir, "gpu_hw_point_ps", SDL_GPU_SHADERSTAGE_FRAGMENT, "point_ps", 3) : NULL;
     if (hw_ground_ties() && (!ground_vs || !under_vs || !ground_obj_vs)) return 0;
-    if (hw_stroke_depth() && (!edge_ps || !point_ps)) return 0;
+    if (hw_stroke_depth() && (!edge_ps || !line_ps || !point_ps)) return 0;
     size_t sz = 0; SDL_GPUShaderFormat format; void *code = gpu_program_load(d, dir, "gpu_hw_export", &sz, &format);
     if (code) {
         SDL_GPUComputePipelineCreateInfo ci; memset(&ci, 0, sizeof ci);
@@ -1579,7 +1585,7 @@ static int hw_init(gpu_compose *g)
         const int surface = k == HK_POLY || k == HK_DOT || k == HK_GROUND || k == HK_GROUND_TIE || k == HK_OBJ || k == HK_GROUND_OBJ;
         ct[4] = hw_target(SDL_GPU_TEXTUREFORMAT_R32G32_UINT, surface ? HB_OVR : HB_NONE);
         SDL_GPUGraphicsPipelineCreateInfo pi; memset(&pi, 0, sizeof pi);
-        pi.vertex_shader = k == HK_GROUND_TIE ? ground_vs : k == HK_UNDER ? under_vs : k == HK_GROUND_OBJ ? ground_obj_vs : vs; pi.fragment_shader = info ? edge_ps : pk >= HK_POINT ? point_ps : ps;
+        pi.vertex_shader = k == HK_GROUND_TIE ? ground_vs : k == HK_UNDER ? under_vs : k == HK_GROUND_OBJ ? ground_obj_vs : vs; pi.fragment_shader = info ? edge_ps : pk >= HK_POINT ? point_ps : line_ps && hw_reads_surface(pk) ? line_ps : ps;
         pi.vertex_input_state.vertex_buffer_descriptions = &vb; pi.vertex_input_state.num_vertex_buffers = 1; pi.vertex_input_state.vertex_attributes = at; pi.vertex_input_state.num_vertex_attributes = SDL_arraysize(at);
         pi.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
         pi.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL; pi.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE; pi.rasterizer_state.enable_depth_clip = false;
@@ -1601,7 +1607,7 @@ static int hw_init(gpu_compose *g)
             pi.depth_stencil_state.compare_mask = k == HK_LINE ? 1 : k == HK_GROUND_TIE || k == HK_UNDER || k == HK_LINE_GROUND ? 2 : (k == HK_GROUND && ground_obj_vs) || k == HK_GROUND_OBJ ? 4 : 7;
             pi.depth_stencil_state.write_mask = 7;
         }
-        pi.target_info.color_target_descriptions = ct; pi.target_info.num_color_targets = pk >= HK_POINT || !hw_stroke_depth() ? 4 : 5; pi.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT_S8_UINT; pi.target_info.has_depth_stencil_target = true;
+        pi.target_info.color_target_descriptions = ct; pi.target_info.num_color_targets = hw_reads_surface(pk) || !hw_stroke_depth() ? 4 : 5; pi.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT_S8_UINT; pi.target_info.has_depth_stencil_target = true;
         if (pk >= HK_POINT) {
             /* The lights decide in their shader (HK_POINT: no tests here). HK_EDGE_UNDER: the ground under a line is pushed to the far plane, since lines ignore it;
              * then HK_EDGE_NEAR keeps the nearest line. The scene's depth is not used after this. HK_EDGE_LAST and HK_EDGE_LAST_GROUND: tested as the lines are drawn. */
@@ -1643,12 +1649,14 @@ static int hw_init(gpu_compose *g)
             if (under_vs) SDL_ReleaseGPUShader(d, under_vs);
             if (ground_obj_vs) SDL_ReleaseGPUShader(d, ground_obj_vs);
             if (edge_ps) SDL_ReleaseGPUShader(d, edge_ps);
+            if (line_ps) SDL_ReleaseGPUShader(d, line_ps);
             if (point_ps) SDL_ReleaseGPUShader(d, point_ps);
             SDL_ReleaseGPUShader(d, vs); SDL_ReleaseGPUShader(d, ps); SDL_ReleaseGPUShader(d, rvs); SDL_ReleaseGPUShader(d, rps);
             fprintf(stderr, "[hw-raster] pipeline %d refused: %s\n", pk, SDL_GetError());
             return 0;
         }
     }
+    if (line_ps) SDL_ReleaseGPUShader(d, line_ps);
     if (ground_vs) SDL_ReleaseGPUShader(d, ground_vs);
     if (under_vs) SDL_ReleaseGPUShader(d, under_vs);
     if (ground_obj_vs) SDL_ReleaseGPUShader(d, ground_obj_vs);
@@ -2020,7 +2028,7 @@ static inline int hw_emit_line(hw_build_ctx *x, hw_chunk *ck, const gpu_compose_
     const uint32_t pi = r_paint_index;
     const int is_point = x->stroke_depth && v0.x == v1.x && v0.y == v1.y && v0.z == v1.z;
     vec *lv = is_point ? &ck->point : &ck->line;
-    uint32_t own = x->stroke_depth ? 8u | ((r_paint_owner & 0x800u) ? 64u : 0u) | (r_paint_owner & 0xFFFFF000u) : 8u;
+    uint32_t own = x->stroke_depth ? 8u | ((r_paint_owner & 0x800u) ? 64u : 0u) | (hidden_lines_on() ? 0x400u : 0u) | (r_paint_owner & 0xFFFFF000u) : 8u;
     if (in->late_palette && pi == 0x0D) own |= 128u;
     const uint32_t pc = hw_pack_colour(r_color, pi), po = hw_own_index(own, pi);
     const uint32_t centre = is_point ? ax >= 0 && ay >= 0 && ax * x->kx < 8191 && ay * x->ky < 8191 ? (uint32_t)(ax * x->kx * 8.0 + 0.5) << 16 | (uint32_t)(ay * x->ky * 8.0 + 0.5) : 0xFFFFFFFFu : 0u;      /* eighths of a pixel; all ones: off the picture */
@@ -2505,7 +2513,7 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
     profile_mark(g, cb, "hw_upload_end");
 
     const Uint64 t_cpass = SDL_GetTicksNS(); Uint64 slow_begin = 0; int slow_k = -1;
-    int first = 1, clear_depth = 1;
+    int first = 1, clear_depth = 1, targets = 0;
     SDL_GPURenderPass *rp = NULL;           /* one render pass until a depth reset (pipelines and stencil references change inside it) */
     for (int k = 0; k < nseg; k++) {
         if (S[k].kind == HK_ZRESET) { if (rp) { SDL_EndGPURenderPass(rp); rp = NULL; } clear_depth = 1; continue; }
@@ -2524,10 +2532,12 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
                     if (!ep) { fprintf(stderr, "[hw-raster] line information pass refused: %s\n", SDL_GetError()); HW_COPIED(); SDL_CancelGPUCommandBuffer(cb); return 0; }
                     if (use_sc) SDL_SetGPUScissor(ep, &pt_sc);
                     SDL_GPUBufferBinding eb = { s->hw.vb, 0 }; SDL_BindGPUVertexBuffers(ep, 0, &eb, 1);
+                    const SDL_GPUTextureSamplerBinding surf = { s->hw.surf, g->hw.smp };      /* what hides the lines (line_hidden in hw.hlsl) */
                     for (int pass = 0; pass < 2 && info_count; pass++) {
                         static const int pipe[2][2] = { { HK_EDGE_LAST, HK_EDGE_LAST_GROUND }, { HK_EDGE_UNDER, HK_EDGE_NEAR } }, ref[2][2] = { { 1, 2 }, { 2, 1 } };
                         SDL_BindGPUGraphicsPipeline(ep, g->hw.pipe[pipe[e][pass]]);
                         SDL_SetGPUStencilReference(ep, (Uint8)ref[e][pass]);
+                        SDL_BindGPUFragmentSamplers(ep, 0, &surf, 1);
                         SDL_DrawGPUPrimitives(ep, (Uint32)info_count, 1, (Uint32)info_first, 0);
                     }
                     SDL_EndGPURenderPass(ep);
@@ -2535,8 +2545,10 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
                 s->hw.edge_dirty = info_count > 0;
             }
         }
+        const int ntarget = !hw_reads_surface(S[k].kind) && hw_stroke_depth() ? 5 : 4;      /* the lines and lights read the owner texture, so they do not draw to it */
+        if (rp && ntarget != targets) { SDL_EndGPURenderPass(rp); rp = NULL; }
+        targets = ntarget;
         if (!rp) {
-        const int ntarget = S[k].kind != HK_POINT && hw_stroke_depth() ? 5 : 4;      /* the lights read the owner texture, so they do not draw to it */
         SDL_GPUColorTargetInfo cti[5]; memset(cti, 0, sizeof cti);
         cti[4].texture = s->hw.surf; cti[4].load_op = clear_depth ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD; cti[4].store_op = SDL_GPU_STOREOP_STORE;
         for (int j = 0; j < 4; j++) { cti[j].texture = s->hw.pt[j]; cti[j].load_op = first ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD; cti[j].store_op = SDL_GPU_STOREOP_STORE; }
@@ -2587,6 +2599,8 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
         }
         SDL_BindGPUGraphicsPipeline(rp, g->hw.pipe[kind]);
         SDL_SetGPUStencilReference(rp, kind == HK_GROUND ? 2 : kind == HK_POLY ? 0 : kind == HK_OBJ ? 4 : 1);
+        const SDL_GPUTextureSamplerBinding surf = { s->hw.surf, g->hw.smp };
+        if (targets == 4 && hw_stroke_depth()) SDL_BindGPUFragmentSamplers(rp, 0, &surf, 1);      /* line_ps */
         SDL_GPUBufferBinding bb = { s->hw.vb, 0 }; SDL_BindGPUVertexBuffers(rp, 0, &bb, 1);
         SDL_DrawGPUPrimitives(rp, (Uint32)S[k].count, 1, (Uint32)S[k].first, 0);
         if (kind == HK_GROUND && g->hw.pipe[HK_GROUND_OBJ]) {
@@ -2598,6 +2612,7 @@ static int hw_begin(gpu_compose *g, const gpu_compose_in *in, Uint64 t_start)
             /* a ground object never hides another object's lines (the exact compositor's decal_hidden, !on_ground): over ground the depth is not tested */
             SDL_BindGPUGraphicsPipeline(rp, g->hw.pipe[HK_LINE_GROUND]);
             SDL_SetGPUStencilReference(rp, 2);
+            if (hw_stroke_depth()) SDL_BindGPUFragmentSamplers(rp, 0, &surf, 1);
             SDL_DrawGPUPrimitives(rp, (Uint32)S[k].count, 1, (Uint32)S[k].first, 0);
         }
         if (kind == HK_GROUND) {
@@ -2898,7 +2913,7 @@ int gpu_compose_begin(gpu_compose *g, const gpu_compose_in *in)
     for (int mode = nstrokes ? 0 : 1; mode < 2; mode++) {      /* strokes: the points behind their own surface, then the pixels (always: it writes the stroke depth the replace step reads) */
         SDL_GPUStorageBufferReadWriteBinding rw[6] = { { b_colour, false }, { b_index, false }, { b_invz, false }, { b_owner, false }, { GS(g)->hid.buf, false }, { b_strokez, false } };
         SDL_GPUBuffer *ro[4] = { GS(g)->st.buf, GS(g)->se.buf, GS(g)->so.buf, GS(g)->sw.buf };
-        const Uint32 u[8] = { (Uint32)mode, (Uint32)tw, (Uint32)h, (Uint32)tilesx, nstrokes, exact_on() ? 1u : 0u, face_offset, decal_simple_on() };
+        const Uint32 u[8] = { (Uint32)mode, (Uint32)tw, (Uint32)h, (Uint32)tilesx, nstrokes, exact_on() ? 1u : 0u, face_offset, decal_simple_on() | (hidden_lines_on() ? 0u : 2u) };
         SDL_GPUComputePass *c = SDL_BeginGPUComputePass(cb, NULL, 0, rw, 6);
         SDL_BindGPUComputePipeline(c, g->p_strokes);
         SDL_BindGPUComputeStorageBuffers(c, 0, ro, 4);
@@ -3322,7 +3337,7 @@ void gpu_compose_warmup_pass(gpu_compose *g)
             if (rp) {
                 SDL_GPUBufferBinding bb = { s->hw.vb, 0 }; SDL_BindGPUVertexBuffers(rp, 0, &bb, 1);
                 for (int pk = 0; pk < HK_POINT; pk++) {
-                    if (!g->hw.pipe[pk]) continue;
+                    if (!g->hw.pipe[pk] || (ntarget == 5 && hw_reads_surface(pk))) continue;
                     SDL_BindGPUGraphicsPipeline(rp, g->hw.pipe[pk]);
                     SDL_SetGPUStencilReference(rp, pk == HK_GROUND || pk == HK_GROUND_TIE || pk == HK_UNDER || pk == HK_GROUND_OBJ || pk == HK_LINE_GROUND ? 2 : pk == HK_OBJ ? 4 : pk == HK_LINE ? 1 : 0);
                     SDL_DrawGPUPrimitives(rp, 3, 1, 0, 0);
@@ -3341,6 +3356,8 @@ void gpu_compose_warmup_pass(gpu_compose *g)
                         for (int pass = 0; pass < 2; pass++) if (g->hw.pipe[pipe[e][pass]]) {
                             SDL_BindGPUGraphicsPipeline(ep, g->hw.pipe[pipe[e][pass]]);
                             SDL_SetGPUStencilReference(ep, (Uint8)ref[e][pass]);
+                            SDL_GPUTextureSamplerBinding surf = { s->hw.surf, g->hw.smp };
+                            SDL_BindGPUFragmentSamplers(ep, 0, &surf, 1);
                             SDL_DrawGPUPrimitives(ep, 3, 1, 0, 0);
                         }
                         SDL_EndGPURenderPass(ep);
@@ -3354,6 +3371,13 @@ void gpu_compose_warmup_pass(gpu_compose *g)
                     if (pp) {
                         SDL_GPUBufferBinding pb = { s->hw.vb, 0 }; SDL_BindGPUVertexBuffers(pp, 0, &pb, 1);
                         SDL_GPUTextureSamplerBinding tb[3] = { { s->hw.edge[0], g->hw.smp }, { s->hw.edge[1], g->hw.smp }, { s->hw.surf, g->hw.smp } };
+                        static const int line[2] = { HK_LINE, HK_LINE_GROUND };
+                        for (int pass = 0; pass < 2; pass++) if (g->hw.pipe[line[pass]]) {
+                            SDL_BindGPUGraphicsPipeline(pp, g->hw.pipe[line[pass]]);
+                            SDL_SetGPUStencilReference(pp, (Uint8)(pass + 1));
+                            SDL_BindGPUFragmentSamplers(pp, 0, &tb[2], 1);
+                            SDL_DrawGPUPrimitives(pp, 3, 1, 0, 0);
+                        }
                         SDL_BindGPUGraphicsPipeline(pp, g->hw.pipe[HK_POINT]);
                         SDL_BindGPUFragmentSamplers(pp, 0, tb, 3);
                         if (g->hw.point_instances) SDL_DrawGPUPrimitives(pp, 6, 1, 0, 0);

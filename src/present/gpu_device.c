@@ -1,7 +1,9 @@
 /* gpu_device.c - see gpu_device.h. */
 #include "gpu_device.h"
+#include "stand_in.h"
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 int gpu_device_vulkan(void)
@@ -62,6 +64,14 @@ SDL_GPUDevice *gpu_device_for_renderer(int *failed)
     SDL_GPUDevice *dev = gpu_device_open();
     *failed = dev == NULL;
     return dev;
+}
+
+int gpu_device_stand_in(SDL_GPUDevice *dev)
+{
+    const char *use = getenv("F117_GPU_STAND_IN"), *name = dev ? SDL_GetStringProperty(SDL_GetGPUDeviceProperties(dev), SDL_PROP_GPU_DEVICE_NAME_STRING, NULL) : NULL;
+    if (!stand_in_name(name) || (use && atoi(use))) return 0;
+    fprintf(stderr, "[gpu] \"%s\" is no graphics card: the processor draws the picture\n", name);
+    return 1;
 }
 
 void *gpu_program_load(SDL_GPUDevice *dev, const char *dir, const char *name, size_t *size, SDL_GPUShaderFormat *format)

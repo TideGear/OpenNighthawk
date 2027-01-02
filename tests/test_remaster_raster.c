@@ -199,8 +199,40 @@ static int faces_by_row(void)
     return 0;
 }
 
+/* R186: what stands in front of a line or a light hides it. An object 14 pixels to each side of the middle; a stroke through the middle from edge to edge, `behind` times as far
+ * away, of the ground (bit 11) or of another object, as a line or as one point. Gives the colour in the middle; beside[0]: the line outside the object. */
+static uint32_t stroke_near(double behind, uint32_t owner, int point, uint32_t *beside)
+{
+    remaster_target t = make(64, 48);
+    t.owner = (uint32_t *)calloc(64 * 48, sizeof *t.owner);
+    remaster_v3 wall[4]; quad(wall, 0x04000000, 14, 0);
+    t.paint_owner = 0x1001; remaster_polygon(&t, wall, 4, RED);
+    const int32_t z = (int32_t)(0x04000000 * behind), x = (int32_t)(30.0 * z / 256.0);
+    t.paint_owner = owner; t.line_decal = 1; t.line_order = 1; t.line_bias = 1.0;
+    remaster_line(&t, (remaster_v3){ point ? 0 : -x, 0, z }, (remaster_v3){ point ? 0 : x, 0, z }, 4.0, GREEN);
+    const uint32_t middle = t.color[24 * 64 + 32];
+    /* beside the object, half the line's width from its edge (column 18): the line goes on there, without a gap */
+    if (beside) *beside = t.color[24 * 64 + 17];
+    free(t.color); free(t.inv_z); free(t.owner);
+    return middle;
+}
+static int hidden_lines(void)
+{
+    const uint32_t ground = 0x2800, other = 0x2001, own = 0x1002;
+    uint32_t beside = 0;
+    CHECK(stroke_near(1.01, ground, 0, &beside) == RED && beside == GREEN);      /* the runway's far edge behind a jet, 1% farther: it was drawn over the jet */
+    CHECK(stroke_near(0.99, ground, 0, NULL) == RED && stroke_near(0.95, ground, 0, NULL) == GREEN);      /* the near edge: what stands on the ground covers it unless it is 3% in front */
+    CHECK(stroke_near(1.01, other, 0, &beside) == RED && beside == GREEN);       /* another object's line */
+    CHECK(stroke_near(0.999, other, 0, NULL) == GREEN);
+    CHECK(stroke_near(1.01, ground, 1, NULL) == RED && stroke_near(0.999, ground, 1, NULL) == GREEN);     /* a runway light behind the jet, and one in front */
+    CHECK(stroke_near(1.01, other, 1, NULL) == RED && stroke_near(0.999, other, 1, NULL) == GREEN);
+    CHECK(stroke_near(1.005, own, 0, NULL) == GREEN && stroke_near(1.05, own, 0, NULL) == RED);           /* a marking on its own face keeps its allowance */
+    return 0;
+}
+
 int main(void)
 {
+    if (hidden_lines()) return 1;
     if (faces_by_row()) return 1;
     if (round_widths() || rows_by_division() || shared_faces()) return 1;
     /* The same ground directly under a two-unit-high camera must cover

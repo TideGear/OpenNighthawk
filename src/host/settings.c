@@ -241,7 +241,7 @@ const char *settings_description(const char *key)
         { "adlib-speech", "DAC plays the digitized speech cleanly at Sound Blaster loudness. DAC-LEVELS plays it as loud with the AdLib driver's coarse levels, which hiss. OPL keeps the original AdLib method, which is much quieter." },
         { "opl", "Chooses the AdLib synthesizer. DBOPL is faster; Nuked favors chip emulation accuracy." },
         { "no-aspect", "Stretches the original pixels without correcting their intended 4:3 display shape." },
-        { "draw-distance", "Remastered only: how far scenery is drawn. Each step draws far objects one scale coarser, four times farther, so buildings stop popping in: Near (default, almost free), Far, Maximum (whole map). Original keeps the game's reach." },
+        { "draw-distance", "Remastered only: how far scenery is drawn. Near (almost free), Far and Maximum (whole map) each reach four times farther, so buildings stop popping in. Original (default) keeps the game's reach." },
         { "pick-order", "Remastered only: the order far objects are drawn in. Exact keeps the game's own order. Fast sorts more cheaply (about 0.65 ms a frame at Maximum distance); objects at the same distance may swap, changing a few edge pixels." },
         { "model-detail", "Remastered only: Full draws every building and object in its most detailed version at any distance, so lights stop appearing suddenly as you close in (about 1 ms a frame at 4K). Original picks by distance, as the game does." },
         { "far-light-size", "Remastered only: how big far lights, lines and gun rounds look. Original keeps them one game pixel wide, so far lights become blocks; Perspective sizes them by distance." },
@@ -742,7 +742,7 @@ char *settings_apply(const settings_state *s, const char *ini_text)
     if (!text) return NULL;
     memcpy(text, ini_text ? ini_text : "", strlen(ini_text ? ini_text : "") + 1);
     if (s->reset_all) {
-        const char *keys[] = { "fix", "remap", "pad-keys", "joy-stick-x", "joy-stick-y", "joy-throttle", "joy-fire1", "joy-fire2",
+        const char *keys[] = { "fix", "no-card-shorten", "remap", "pad-keys", "joy-stick-x", "joy-stick-y", "joy-throttle", "joy-fire1", "joy-fire2",
                                "joy-keys", "joy-keys-version", "joy-switches", NULL };
         for (int i = 0; keys[i]; ++i) {
             char *next = config_set(text, keys[i], NULL);

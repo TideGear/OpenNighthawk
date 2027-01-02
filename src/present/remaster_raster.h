@@ -92,6 +92,9 @@ enum { REMASTER_FACES_OWN, REMASTER_FACES_LIST, REMASTER_FACES_READY };
 void remaster_faces_shared(void *contexts, int parts, int part, int mode);
 int remaster_face_part(uint32_t owner, int parts);
 
+/* R186: an object hides the lines and lights of whatever is behind it (on unless F117_HIDDEN_LINES=0, the rule before, for comparison) */
+int remaster_hidden_lines(void);
+
 #define REMASTER_NO_INDEX 0xFFFFu
 
 enum { REMASTER_AND, REMASTER_OR, REMASTER_STIPPLE };

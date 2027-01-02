@@ -25,11 +25,13 @@ cbuffer params : register(b0, space2)
     uint nstrokes;
     uint pad0;
     uint pad1;
-    uint pad2;
+    uint pad2;                                            // bit 0: F117_DECAL_SIMPLE, bit 1: F117_HIDDEN_LINES=0
 };
 
 // stroke words: 0 colour, 1 paint index, 2 paint owner, 3 line_point, 4 radius, 5..8 line_screen (x0 y0 x1 y1), 9 depth_dx, 10 depth_dy, 11 sa.x, 12 sa.y, 13 sa.iz
 
+// the part of another object's inverse depth a stroke has to reach to show there (decal_hidden in remaster_raster.c, R186)
+float other_part(uint po, bool line_point) { return (pad2 & 2u) != 0 ? 0.97 : (po & 0x800u) != 0 && !line_point ? 1.03 : 0.9999; }
 bool decal_hidden(uint at, float iz, uint po, bool line_point, bool self_hidden)
 {
     const uint ow = owner[at];
@@ -37,7 +39,7 @@ bool decal_hidden(uint at, float iz, uint po, bool line_point, bool self_hidden)
     const bool on_ground = ow != 0 && (ow & 0x800u) != 0 && !same;
     if (same && line_point) return self_hidden;
     if (same && (ow & 0x800u) != 0) return false;           // a level (ground) object cannot hide its own lines: the original paints them over its faces (A10)
-    return !on_ground && iz < asfloat(invz[at]) * (same ? 0.99 : 0.97);
+    return !on_ground && iz < asfloat(invz[at]) * (same ? 0.99 : other_part(po, line_point));
 }
 
 bool stroke_hidden(float px, float py, float iz, uint po, bool line_point, bool self_hidden, float4 ls, int radius)
@@ -49,8 +51,9 @@ bool stroke_hidden(float px, float py, float iz, uint po, bool line_point, bool 
     const float cx = ls.x + u * dx, cy = ls.y + u * dy;
     if (cx >= 0.0 && cy >= 0.0 && cx < (float)w && cy < (float)h) {
         const uint i = (uint)(int)cy * w + (uint)(int)cx;
-        if (decal_hidden(i, iz, po, line_point, self_hidden)) return true;
-        if ((owner[i] >> 12) == (po >> 12)) return false;
+        const bool own = (owner[i] >> 12) == (po >> 12);
+        if ((own || line_point || (pad2 & 2u) != 0) && decal_hidden(i, iz, po, line_point, self_hidden)) return true;
+        if (own) return false;
     }
     if (ll <= 0.0) return false;
     for (int y = -radius; y <= radius; ++y)

@@ -33,12 +33,14 @@ cbuffer params : register(b0, space2)
     uint nstrokes;
     uint exact;                                           // 1: integer coverage, 0: the float weights test
     uint pad1;
-    uint pad2;
+    uint pad2;                                            // bit 0: F117_DECAL_SIMPLE, bit 1: F117_HIDDEN_LINES=0
 };
 
 // stroke words (24 a stroke): 0 colour, 1 paint index, 2 paint owner, 3 line_point, 4 radius, 5..8 line_screen (x0 y0 x1 y1), 9 depth_dx, 10 depth_dy, 11 sa.x, 12 sa.y, 13 sa.iz,
 // 16..23 the segment's ends x0 y0 x1 y1 as doubles (the decal rule's nearest point is found in double precision, as the CPU does)
 
+// the part of another object's inverse depth a stroke has to reach to show there (decal_hidden in remaster_raster.c, R186)
+float other_part(uint po, bool line_point) { return (pad2 & 2u) != 0 ? 0.97 : (po & 0x800u) != 0 && !line_point ? 1.03 : 0.9999; }
 bool decal_hidden(uint at, float iz, uint po, bool line_point, bool self_hidden)
 {
     const uint ow = owner[at];
@@ -46,7 +48,7 @@ bool decal_hidden(uint at, float iz, uint po, bool line_point, bool self_hidden)
     const bool on_ground = ow != 0 && (ow & 0x800u) != 0 && !same;
     if (same && line_point) return self_hidden;
     if (same && (ow & 0x800u) != 0) return false;           // a level (ground) object cannot hide its own lines: the original paints them over its faces (A10)
-    return !on_ground && iz < asfloat(invz[at]) * (same ? 0.99 : 0.97);
+    return !on_ground && iz < asfloat(invz[at]) * (same ? 0.99 : other_part(po, line_point));
 }
 
 
@@ -105,8 +107,9 @@ bool stroke_hidden(double px, double py, float iz, uint po, bool line_point, boo
     const double cx = ls.x + u * dx, cy = ls.y + u * dy;
     if (cx >= 0.0 && cy >= 0.0 && cx < (double)w && cy < (double)h) {
         const uint i = (uint)(int)cy * w + (uint)(int)cx;
-        if (decal_hidden(i, sample_depth(px,py,iz,cx,cy,ls,ddx,ddy,po), po, line_point, self_hidden)) return true;
-        if ((owner[i] >> 12) == (po >> 12)) return false;
+        const bool own = (owner[i] >> 12) == (po >> 12);
+        if ((own || line_point || (pad2 & 2u) != 0) && decal_hidden(i, sample_depth(px,py,iz,cx,cy,ls,ddx,ddy,po), po, line_point, self_hidden)) return true;
+        if (own) return false;
     }
     if (ll <= 0.0) return false;
     for (int y = -radius; y <= radius; ++y)
@@ -140,7 +143,7 @@ void main(uint3 gid : SV_GroupID, uint3 id : SV_DispatchThreadID)
         const uint po = strokes[b + 2];
         if (own == 0 || (own & 0x800u) != 0) return;
         if ((own >> 12) != (po >> 12)) {        // the centre is behind another object: no part of the point shows beside its own object (decal_stroke_hidden)
-            if (pad2 != 0u && iz < asfloat(invz[i]) * 0.97) hidden[s] = 2u;
+            if ((pad2 & 1u) != 0u && iz < asfloat(invz[i]) * other_part(po, true)) hidden[s] = 2u;
             return;
         }
         double surface = (double)asfloat(invz[i]);
@@ -206,11 +209,11 @@ void main(uint3 gid : SV_GroupID, uint3 id : SV_DispatchThreadID)
         // decal rules against the polygon pass
         if (owner[at] == 0xFFFFF7FEu) continue;   // a far dot: the original paints it over the lines already there (remaster_raster.c)
         const bool same_here = (owner[at] >> 12) == object;
-        // F117_DECAL_SIMPLE (default on; F117_DECAL_SIMPLE=0 restores the exact rule): pad2 != 0 skips the neighbourhood walk (stroke_hidden), which is where the time went
+        // F117_DECAL_SIMPLE (default on; F117_DECAL_SIMPLE=0 restores the exact rule): pad2 bit 0 skips the neighbourhood walk (stroke_hidden), which is where the time went
         // (strokes 11.9 to 3.0 ms on the late flight at 4K); the face-cache depth stays. About 216 of 8.3 million pixels differ from the exact rule (docs/gpu-compositor.md). A point keeps the rule (hidden 2, found once per point in mode 0): without it a light behind a building showed past the building's edge.
         if (decal_hidden(at, same_here && !line_point ? sample_depth(px,py,iz,px,py,ls,ddxd,ddyd,po) : iz, po, line_point, false)) continue;
         if (!same_here && hidden[si] == 2u) continue;
-        if (!same_here && pad2 == 0u && stroke_hidden(px, py, iz, po, line_point, false, ls, (int)strokes[sb + 4], ddxd, ddyd)) continue;
+        if (!same_here && (pad2 & 1u) == 0u && stroke_hidden(px, py, iz, po, line_point, false, ls, (int)strokes[sb + 4], ddxd, ddyd)) continue;
         // stroke competition
         const float old_z = s_z;
         const uint old = old_z > 0.0 ? s_owner : 0u;

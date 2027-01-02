@@ -137,11 +137,24 @@ SamplerState sp : register(s4, space2);
 struct RV { float4 pos : SV_Position; };
 RV rvs(uint id : SV_VertexID) { RV o; float2 uv = float2((id << 1) & 2, id & 2); o.pos = float4(uv * float2(2, -2) + float2(-1, 1), 0, 1); return o; }
 
+// ---- lines: hidden by another object in front of them (decal_hidden in remaster_raster.c, R186). The polygon pass's owner and depth at the pixel; a line's depth came
+// divided by 0.97, the allowance on its own object, which the depth test keeps. Own bit 10: the rule is on; bit 6: a line of the ground, which shows over what stands on
+// the ground only where it is 3% in front. The ground itself hides no line.
+Texture2D<uint2> lsurf : register(t0, space2);
+SamplerState slsurf : register(s0, space2);
+bool line_hidden(VOut i)
+{
+    const uint2 s = lsurf.Load(int3(int2(i.pos.xy), 0));
+    if (!(i.own & 0x400u) || s.x == 0 || (s.x & 0x800u) || (s.x >> 12) == (i.own >> 12)) return false;
+    return i.pos.z * 0.97 < asfloat(s.y) * ((i.own & 64u) ? 1.03 : 0.9999);
+}
+POut line_ps(VOut i) { if (line_hidden(i)) discard; return paint(i); }
+
 // ---- lights against lines (HK_EDGE_LAST, HK_EDGE_NEAR, HK_POINT): the exact compositor's rule (strokes_x.hlsl, "stroke competition")
 // a line at a pixel: depth, its slope a pixel across and down, its object
-float4 edge_ps(VOut i) : SV_Target0 { return float4(i.pos.z, i.c.x, i.c.y, (float)(i.own >> 12)); }
+float4 edge_ps(VOut i) : SV_Target0 { if (line_hidden(i)) discard; return float4(i.pos.z, i.c.x, i.c.y, (float)(i.own >> 12)); }
 // The polygon pass's owner and depth at a pixel. A light's own object: hidden as a whole when its centre is behind that surface (point_behind_own_surface), else never;
-// a ground object never hides another object's light; any other polygon by depth. Light depths are already divided by 0.97 (the decal tolerance).
+// a ground object never hides another object's light; any other polygon by depth. Light depths are already divided by 0.97 (the allowance on its own object).
 Texture2D<uint2> tsurf : register(t2, space2);
 SamplerState ssurf : register(s2, space2);
 bool behind_own(float2 c, float z, uint object)
@@ -178,9 +191,10 @@ POut point_ps(VOut i)
     if (s.x == 0xFFFFF7FEu) discard;                                        // a far dot stays over the strokes
     if (inside && behind_own(centre, point_z, object)) discard;             // also where it spills past its own building (decal_stroke_hidden)
     if ((s.x >> 12) != object) {
-        if (!(s.x & 0x800u) && point_z < asfloat(s.y)) discard;
+        const float other_z = (i.own & 0x400u) ? point_z * (0.97 / 0.9999) : point_z;      // whatever is in front hides it, without the allowance (R186)
+        if (!(s.x & 0x800u) && other_z < asfloat(s.y)) discard;
         const uint2 m = inside ? tsurf.Load(int3(int2(centre), 0)) : s;     // and its centre must not be behind another object
-        if ((m.x >> 12) != object && !(m.x & 0x800u) && point_z < asfloat(m.y)) discard;
+        if ((m.x >> 12) != object && !(m.x & 0x800u) && other_z < asfloat(m.y)) discard;
     }
     float4 e = ta.Load(at);
     if (e.w <= (float)object) e = tcol.Load(at);

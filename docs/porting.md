@@ -12,7 +12,7 @@ The owner's decisions of that day: Linux and macOS are released together, labell
 | 3. The Original look on Linux | **Partly.** The whole game runs without a window: Remastered drawn by the processor is the same to the last dot (301 of 301 pictures at 960 x 720), and Roland music starts. A real window, sound and controllers have not been tried |
 | 4. Vulkan for Remastered | **Runs, 31 December.** The full Windows test run passed with it: Direct3D 12 draws as before. See [below](#step-4-where-it-stands) |
 | 5. Setup and tests on GitHub | **Written.** Every push builds the game on Ubuntu 24.04 and on macOS 15 (Apple silicon) and runs the tests that need no game files. `setup.sh` ([guide](linux-macos.md)) went through on Ubuntu in about four minutes, and the installed game starts without a window; the settings test, a real restart included, passes there. On a Mac the setup has not run |
-| 6. Manual, RetroArch shaders, MIDI port, display delay | **Written, 1 January 2027** (R184). On GitHub the PDF reader and the shader test pass on both systems (Linux through Vulkan, the Mac through Metal) and the MIDI test passes on the Mac; Linux runners have no MIDI. Not measured yet: how long the delay is with Vulkan and Metal. [Differences for players](linux-macos.md#compared-with-windows) |
+| 6. Manual, RetroArch shaders, MIDI port, display delay | **Written, 1 January 2027** (R184). On GitHub the PDF reader and the shader test pass on both systems (Linux through Vulkan, the Mac through Metal) and the MIDI test passes on the Mac; Linux runners have no MIDI. The delay with Vulkan, measured on Windows, is not shorter (below); with Metal it is not measured. [Differences for players](linux-macos.md#compared-with-windows) |
 | 7. macOS | **Begun:** the game builds and passes the tests on GitHub's Mac, where the CRT program and a small made-up scene (`tests/test_gpu_scene.c`) are drawn through Metal as Direct3D 12 draws them. The Metal programs are in the repository (`tools/make_metal.py`). Nothing with the game's own files has run on a Mac |
 
 What had to change for Linux, besides building: file names were joined with a backslash in three places (the ROM folder, relative paths in `f117a.ini`, the portable data folder); and far scenery at equal distances is now
@@ -23,6 +23,7 @@ ordered the same way on every system. The log starts with the system, processor,
 - All 20 programs the game loads build as SPIR-V, with the bindings SDL expects; the Direct3D files are byte for byte the same as before. Three sources need a Vulkan form (`src/present/gpu/vulkan.hlsli`):
   the pictures a compute program writes, and the CRT effect's picture with its sampler. The pictures one *reads* stay plain textures: declaring them as storage images, as we first did, is not what SDL binds.
   NVIDIA's driver let that pass; Mesa's software driver crashed. GitHub's Linux run now has Vulkan's own checker look at the drawing at every push.
+  The game itself does not draw with such a stand-in for a card any more, on no system: the processor draws (R188).
 - `src/present/gpu_device.c` opens the device and picks `.dxil` or `.spv` to fit. Windows keeps Direct3D 12; `SDL_GPU_DRIVER=vulkan` chooses Vulkan there, for the comparison. SDL 3.4.8 needs no
   change: its Vulkan options take the 64-bit whole numbers and doubles.
 - Only `bands_x`, `polys_x` and `strokes_x` need those. Hardware drawing, the default, now starts without them, so a card without doubles can use it. Both fallbacks were tried: without the three programs the picture is the same, and without Vulkan the processor draws, with a line in the log.
@@ -32,7 +33,8 @@ ordered the same way on every system. The log starts with the system, processor,
   minutes in all. The graphics card needs 4.0 to 5.2 ms of each 16.7, about 0.7 more than Direct3D 12 (`late`: 4.7 against 4.0). Vulkan shows each picture one refresh later, 49 ms after it is handed over instead of 33:
   our change to SDL that keeps only one picture waiting (`tools/sdl-one-frame.inc`) is for Direct3D 12. On Linux the display and its driver decide too, so nothing was measured for it.
 - **Since 1 January** RetroArch shaders run through Vulkan and Metal too (`src/host/rashader.c`; the way in is `tools/sdl-vulkan-bridge.inc` and `tools/sdl-metal-bridge.inc`), and each picture waits until the last one is on the screen
-  (`tools/sdl-vulkan-wait.inc`, `tools/sdl-metal-wait.inc`; `F117_SDL_TWO_FRAMES=1` turns it off). Two shaders compared on a real flight, Vulkan against Direct3D 12: at most 2 of 255 different.
+  (`tools/sdl-vulkan-wait.inc`, `tools/sdl-metal-wait.inc`; `F117_SDL_TWO_FRAMES=1` turns it off). **Measured on 1 January, 23:52** (Windows, RTX 3060, full screen at 4K, PresentMon, two runs each): from handing a picture over to
+  the screen, Direct3D 12 32.8 ms, Vulkan 49.0 ms with this wait and 49.1 without. So it gains nothing there; the cause is being looked for. Two shaders compared on a real flight, Vulkan against Direct3D 12: at most 2 of 255 different.
 
 **In short.** The game itself is already portable. What ties OpenNighthawk to Windows is a thin layer: the graphics card programs are built for Direct3D 12 only, a few hundred
 lines call Windows directly, and the setup is written for Windows. No part has to be rewritten from nothing. Linux first, macOS second, is the recommended order.
@@ -63,7 +65,7 @@ merely wants the C++ compiler, and, on macOS, three names in `matched.c` that Ap
 | The renderer's clocks (`rerun.c`, `drawfeed.c`, `remaster_live.c`) | Windows' fine timer | the other branch returns processor time or 0; one SDL call replaces all three | small |
 | The helper that records the scene on a second thread, and the fast drawing path's lists | Windows branch only | the same code with SDL's threads | medium |
 | Graphics card programs | built as DXIL, for Direct3D 12 | SPIR-V files for Vulkan, Metal files for macOS, and the choice between them where the device is opened (`gpu_compose.c`, `main.c`) | medium |
-| Low display delay | a change of ours inside SDL's Direct3D 12 part | written for Vulkan and Metal; to be measured on a screen | small |
+| Low display delay | a change of ours inside SDL's Direct3D 12 part | written for Vulkan and Metal; with Vulkan on Windows it gains nothing (1 January) | small |
 | RetroArch shaders (`rashader.c`) | through Direct3D 12, Vulkan or Metal | done; the player installs librashader | none |
 | The manual in the game (`pdfdoc.c`) | Windows' own PDF reader; PDFium on Linux; macOS's own on the Mac | done | none |
 | A real Roland or MIDI port | Windows' MIDI calls, ALSA, CoreMIDI | done; no real synthesizer tried on Linux or a Mac | none |

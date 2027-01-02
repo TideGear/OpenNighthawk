@@ -15,6 +15,8 @@ SDL_GPUDevice *gpu_device_open(void);
 /* The device to hand to SDL_CreateGPURenderer: NULL for Direct3D 12 and Metal, where SDL's renderer opens its own as it always did.
  * *failed is set when a device was needed and could not be opened. */
 SDL_GPUDevice *gpu_device_for_renderer(int *failed);
+/* 1 when the device is no card but the system's stand-in, which draws with the processor (stand_in.h): the compositor leaves it alone. F117_GPU_STAND_IN=1 (test) uses it. */
+int gpu_device_stand_in(SDL_GPUDevice *dev);
 /* Loads DIR/NAME.dxil, .spv or .msl, whichever the device takes; free it with SDL_free. NULL when it is missing. */
 void *gpu_program_load(SDL_GPUDevice *dev, const char *dir, const char *name, size_t *size, SDL_GPUShaderFormat *format);
 /* A program's starting function as that format names it: "main" is not a name Metal allows. */

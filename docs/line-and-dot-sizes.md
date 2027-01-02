@@ -14,9 +14,9 @@ pixel covers there. Comparing those real sizes tells whether things fit together
 |---|---|---|---|
 | Gun rounds, yours and the enemy's (R174) | 250 m (thicker when nearer, at most 8 pixels) | 1 m | the same |
 | **Navigation lights of aircraft**, yours too | 187 m, the side view's camera | 0.7 m | never smaller |
-| **Your drag chute**: six cords, and the cable to the jet | 187 m | 0.7 m | never smaller |
+| **Your drag chute**: six cords, and the cable to the jet | 62 m | 0.24 m | never smaller |
 | **Lines on aircraft**: probes, wing-tip rails, fin and cockpit frames of 12 other models | 187 m | 0.7 m | never smaller |
-| **A shot-down pilot's parachute**: eight cords | 187 m | 0.7 m | never smaller |
+| **A shot-down pilot's parachute**: eight cords | 62 m | 0.24 m | never smaller |
 | **Thin parts of moving models seen edge on** (fins, wings from behind, wheels: R132) | 187 m | 0.7 m | never thinner than a game pixel |
 | **The pilot's parachute as a far dot** | 2 km | 8 m, the canopy | full size to 128 km |
 | Distant aircraft, missiles and shells as dots | 4 km | 16 m | the same |
@@ -33,6 +33,7 @@ pixel covers there. Comparing those real sizes tells whether things fit together
   2 km keeps the lamps apart and smaller than a jet, and the runway still shows from 16 km. So beyond 187 m an aircraft's light is smaller than a runway light beside it.
 - **Distant dots** (16 m). An aircraft is that long; a missile is not, but its dot stands for its glowing motor and has to be seen.
 - **Roads and rivers** (62 m) are wider than masts and edges (16 m), so those two lines keep different limits.
+- **Parachute cords** (0.24 m) are ropes, so a third as thick as the lines on an airframe (owner, 1 January, 21:56: "a little thick"). No thinner: beyond 1.5 km they are one or two screen pixels at 4K anyway.
 
 **No light ever fades out** (owner, 11 November: never under one screen pixel; asked again 1 January, 19:46). At 4K the scenery's lights come down to one pixel at about 22 km and an aircraft's at about 2 km, and stay there.
 Counted in six pictures from 4 to 20 km: 4,050 separate spots of light before, 4,220 after. 19 are gone, all at the far horizon and one pixel high: it looks like the tops of lights that stand behind land.
@@ -48,16 +49,20 @@ The 11 November rule also made an aircraft's light and a ground light the same s
 
 So the smaller lights change nothing beyond 4 km. Between 2 and 4 km at night they are one screen pixel at 4K instead of 11.
 
-**To compare:** `F117_MOVING_REACH=0` (aircraft, chute, parachute) and `F117_SCENERY_REACH=0` bring the sizes of 31 December back. *Far light size* on Original keeps every line and light at one game pixel.
+**To compare:** `F117_CORD_REACH=N` sets the cords (4 map units of 15.6 m now; 6 is half as thick as a wing line, 0 the same). `F117_MOVING_REACH=0` (aircraft, chute, parachute) and `F117_SCENERY_REACH=0` bring the sizes of 31 December back. *Far light size* on Original keeps every line and light at one game pixel.
 
-## Two faults found on the way
+## Three faults found on the way
 
 1. **The pilot's parachute was drawn twice, and its far dot was too large.** The far dot is for where the game no longer draws the model. The game multiplies the distance by a scale that depends on the sign of the fall rate (`9E0F`, zero or less);
    ours asked whether the rate was zero, and it is negative all the way down. So from 0.8 to 1.6 km a black dot stood beside the parachute. Its size limit was 8,191 map units, a number that belongs to a unit 32 times smaller.
    It now takes over at 1.5 km, at the same place and size. The old staged test always set the rate the wrong way round, so it could not show this. Searched for the same mistake in the other tests of `rerun.c`: none.
 2. **Thin parts of a far jet were filled up to a whole game pixel.** A fin seen edge on became a dark square on a jet 1.5 km away. The fill now shrinks with the lines.
 
-A third, in my own first version of the new rule: a runway's lights kept their full size up to 16 km, where the game itself draws the runway, and then fell to a quarter at once.
+3. **Far lines covered what stood in front of them (R186).** Seen by the owner: 3 km away the drag chute's canopy was missing. A line was hidden by another object only where more than 3% behind it, a margin of ours from 2 November.
+   Beyond about 2.7 km the far edge of a runway is less than 3% behind a jet on it, and that edge line, one game pixel or 12 screen pixels thick, was drawn over the canopy. The same margin hid whole buildings of an airfield seen from 3 to 8 km: only their lights were left.
+   Now whatever stands in front hides a line or a light, and a line of the ground never covers what stands on the ground.
+
+A fourth, in my own first version of the new rule: a runway's lights kept their full size up to 16 km, where the game itself draws the runway, and then fell to a quarter at once.
 Found by the pictures at 4, 8, 14, 16, 17 and 20 km; they now shrink evenly with the runway.
 
 ## Is every line and dot in the list?
@@ -73,5 +78,5 @@ The first version of this audit read a line's colour as its first edge and so mi
 
 ## Where it is in the code
 
-`remaster_far_width` (`src/present/remaster_eval.h`) sizes every line and light of a model, for the processor and the graphics card alike; `moving_reach`, `scenery_reach` and `model_pixels` (`src/present/remaster_live.c`) hold the limits;
+`remaster_far_width` (`src/present/remaster_eval.h`) sizes every line and light of a model, for the processor and the graphics card alike; `moving_reach`, `cord_reach`, `scenery_reach` and `model_pixels` (`src/present/remaster_live.c`) hold the limits;
 `remaster_round_width` the gun rounds; `wide_wreck` and `far_air_project` (`src/present/rerun.c`) the far dots.

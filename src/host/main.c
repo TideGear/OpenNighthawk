@@ -63,6 +63,7 @@
 #include "remaster_scene.h"
 #include "gpu_compose.h"
 #include "gpu_device.h"
+#include "nocard.h"
 #include "font8x16.h"
 #ifdef _WIN32
 #include <process.h>
@@ -671,12 +672,14 @@ static int gpu_wanted(const char *var)
     if (render && !strcmp(render, "software")) return 0;
     return 1;
 }
+static int g_gpu_tried;                  /* Remastered has looked for a graphics card that can draw the picture */
 static void gpu_compose_start(void)
 {
+    g_gpu_tried = g_remaster;
     if (g_gpu || !gpu_wanted("F117_GPU_COMPOSE")) return;
     const char *base = SDL_GetBasePath();
     SDL_GPUDevice *rdev = g_gpu_present && g_ren ? SDL_GetGPURendererDevice(g_ren) : NULL;
-    g_gpu = rdev ? gpu_compose_create_on(rdev, base ? base : ".") : gpu_compose_create(base ? base : ".");
+    g_gpu = !rdev ? gpu_compose_create(base ? base : ".") : gpu_device_stand_in(rdev) ? NULL : gpu_compose_create_on(rdev, base ? base : ".");
     if (g_gpu_present && !rdev) fprintf(stderr, "[gpu-compose] F117_GPU_PRESENT needs the GPU renderer; the readback path is used\n");
     if (!g_gpu) { fprintf(stderr, "[gpu-compose] no usable GPU device or shaders beside the executable: the CPU compositor is used\n"); return; }
     g_gpu_lock = SDL_CreateMutex();
@@ -2954,6 +2957,30 @@ static int era_offer(SDL_Window *win, SDL_Renderer *ren, SDL_Texture *tex, int a
     return 1;
 }
 
+/* No usable graphics card, and the scenery set to reach far (nocard.h, R187): offered once, the answer saved; yes shortens the reach whenever there is no card, and
+ * draw-distance itself stays as it is, for the day the card works. 0 when the window was closed instead. */
+static int g_nocard = NOCARD_UNDECIDED;      /* --no-card-shorten / no-card-shorten in f117a.ini */
+static nocard_step nocard_due(int can_ask)
+{
+    return g_gpu_tried && g_remaster ? nocard_next(g_gpu != NULL, draw_distance_units(g_draw_choice), draw_distance_units(NOCARD_DISTANCE), g_nocard, can_ask) : NOCARD_NOTHING;
+}
+static int nocard_offer(SDL_Window *win, SDL_Renderer *ren, SDL_Texture *tex, int aspect, const char *settings_path, int ask, uint64_t clock, uint64_t step)
+{
+    if (ask) {
+        char text[600], now[24];
+        snprintf(now, sizeof now, "%s", g_draw_choice);
+        if (now[0] >= 'a' && now[0] <= 'z') now[0] -= 32;
+        snprintf(text, sizeof text, NOCARD_QUESTION, now);
+        const int answer = ask_window(win, ren, tex, aspect, NOCARD_TITLE, text, NOCARD_YES, NOCARD_NO, 1, clock, step);
+        if (answer < 0) { fprintf(stderr, "[no-card] asked: closed\n"); return 0; }
+        g_nocard = answer ? NOCARD_KEEP : NOCARD_SHORTEN;
+        joy_save(settings_path, "no-card-shorten", answer ? "no" : "yes");
+    }
+    fprintf(stderr, "[no-card] no usable graphics card: draw distance %s%s%s\n", g_draw_choice, g_nocard == NOCARD_SHORTEN ? " shortened to " NOCARD_DISTANCE : " kept", ask ? " (asked)" : "");
+    if (g_nocard == NOCARD_SHORTEN) { g_draw_choice = NOCARD_DISTANCE; rerun_set_distance(draw_distance_units(g_draw_choice)); }
+    return 1;
+}
+
 /* A save's fix set without terrain masking: that is a setting of its own and leaves nothing behind in a save. */
 static void without_terrain(char *ids)
 {
@@ -4063,6 +4090,10 @@ int main(int argc, char **argv)
             if (strcmp(v, "original") && strcmp(v, "realistic")) { fprintf(stderr, "--terrain-masking takes original or realistic\n"); return 2; }
             g_terrain = !strcmp(v, "realistic"); i++;
         }
+        else if (!strcmp(a, "--no-card-shorten") && v) {               /* without a usable graphics card, draw no farther than Near: the player's answer */
+            if (nocard_parse(v) < 0) { fprintf(stderr, "--no-card-shorten takes yes or no\n"); return 2; }
+            g_nocard = nocard_parse(v); i++;
+        }
         else if (!strcmp(a, "--pick-order") && v) {                     /* Remastered: exact (the game's order) or fast (radix sort of the far-scenery picks) */
             if (strcmp(v, "exact") && strcmp(v, "fast")) { fprintf(stderr, "--pick-order takes exact or fast\n"); return 2; }
             rerun_set_pick_order(!strcmp(v, "fast")); g_pick_choice = v; i++;
@@ -4158,7 +4189,7 @@ int main(int argc, char **argv)
                 "             [--exit-after CLOCKS] [--opl dbopl|nuked] [--speaker realsound|pwm] [--adlib-speech dac|dac-levels|opl]\n"
                 "             [--audio-queue-log FILE]\n"
                 "             [--presentation original|remastered] [--fixes original|recommended|custom] [--sound ask|adlib|roland|speaker] [--watch latest|SESSION] [--seek SECONDS]\n"
-                "             [--draw-distance maximum|far|near|original|N] [--dot-distance original|near|far|maximum] [--far-light-size original|perspective] [--map-marker triangle|original] [--map-marker-size N] [--map-marker-angle N] [--map-marker-outline N] [--pick-order exact|fast] [--remaster-view wide|4:3] [--extended-cockpit yes|no] [--mac-palette yes|no] [--model-detail full|original]\n"
+                "             [--draw-distance maximum|far|near|original|N] [--no-card-shorten yes|no] [--dot-distance original|near|far|maximum] [--far-light-size original|perspective] [--map-marker triangle|original] [--map-marker-size N] [--map-marker-angle N] [--map-marker-outline N] [--pick-order exact|fast] [--remaster-view wide|4:3] [--extended-cockpit yes|no] [--mac-palette yes|no] [--model-detail full|original]\n"
                 "             [--crt] [--crt-scanlines 0|25|50|75|100] [--crt-lines 200|240|400|480] [--crt-beam sharp|soft|bloom]\n"
                 "             [--crt-mask] [--crt-mask-type aperture|slot|shadow] [--crt-brightness 100|115|130|145] [--crt-glow] [--crt-curve off|subtle|medium] [--shader PRESET.slangp] [--shader-lines N (default 400, 0 = full picture)] [--shader-pictures all|original] [--shader-params \"name=value;...\"]\n"
                 "             [--colourblind off|protanopia|deuteranopia|tritanopia] [--subtitles]\n"
@@ -4833,6 +4864,15 @@ int main(int argc, char **argv)
         g_iter_ns = SDL_GetTicksNS(); g_iter_cyc = thread_cycles();
         { static int fg_tries; if (fg_tries < 60 && !window_is_foreground(win)) { fg_tries++; window_take_foreground(win); } else fg_tries = 60; }
         window_keep_over_taskbar(win, fullscreen);
+        {   /* nocard.h: at the first picture, or once Remastered is chosen later */
+            const nocard_step due = nocard_due(live && settings_path[0] && tex_menu && someone_to_ask());
+            if (due != NOCARD_NOTHING) {
+                const uint64_t asked = SDL_GetTicksNS();
+                copy_ahead_drain();
+                if (!nocard_offer(win, ren, tex_menu, aspect, settings_path, due == NOCARD_ASK, H.m.cpu.icount, ips / 100)) { running = 0; continue; }
+                if (!paused) paused_ns += SDL_GetTicksNS() - asked;
+            }
+        }
         /* A bounded integration script uses ordinary SDL keys, never guest edits.
          * Comma-separated SDL key names; Open means the normal menu shortcut. Pad:b:INDEX:VALUE and Pad:a:INDEX:VALUE set a button or
          * an axis of the first virtual device (F117_VJOY); State:NAME prints what is open; At:CLOCK waits for that moment, MacGraphics:1 or 0. */
@@ -5346,7 +5386,8 @@ int main(int argc, char **argv)
                                 if (!strcmp(d[i].key, "map-marker-outline-colour")) { uint32_t rgb; if (parse_rgb_hex(settings_value(&g_set, i), &rgb)) { g_marker_outline_colour_choice = settings_value(&g_set, i); hud_overlay_map_marker_outline_colour(rgb); } }
                                 if (!strcmp(d[i].key, "map-marker-angle")) { g_marker_angle_choice = d[i].choices[g_set.value[i]]; hud_overlay_map_marker_angle(atoi(settings_value(&g_set, i))); }
                                 if (!strcmp(d[i].key, "dot-distance")) { remaster_live_set_dot_levels(dot_levels(settings_value(&g_set, i))); g_dot_choice = d[i].choices[g_set.value[i]]; }
-                                if (!strcmp(d[i].key, "draw-distance")) { rerun_set_distance(draw_distance_units(settings_value(&g_set, i))); g_draw_choice = d[i].choices[g_set.value[i]]; }
+                                if (!strcmp(d[i].key, "draw-distance")) { rerun_set_distance(draw_distance_units(settings_value(&g_set, i))); g_draw_choice = d[i].choices[g_set.value[i]];
+                                                                                 if (nocard_due(1) != NOCARD_NOTHING) g_nocard = NOCARD_KEEP; }     /* chosen here without a graphics card: it stands */
                                 if (!strcmp(d[i].key, "fullscreen")) {
                                     fullscreen = !strcmp(settings_value(&g_set, i), "yes");
                                     SDL_SetWindowFullscreen(win, fullscreen);
@@ -5408,6 +5449,7 @@ int main(int argc, char **argv)
                                 free(text);
                                 free(out);
                                 if(wrote && g_set.reset_all) {remap_clear();g_npadkeys=0;}
+                                else if(wrote && g_nocard==NOCARD_KEEP && !g_gpu && draw_distance_units(g_draw_choice)>draw_distance_units(NOCARD_DISTANCE)) joy_save(settings_path,"no-card-shorten","no");
                                 int again = 0;
                                 if (wrote && restart) {                                 /* the game waits meanwhile, and its clock with it */
                                     const uint64_t asked = SDL_GetTicksNS();

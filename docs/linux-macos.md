@@ -47,7 +47,8 @@ All others: `sh setup.sh --help`. Run setup again, with the same folder, to upda
 | Speed | not tested on Linux. On Windows, with Vulkan: 60 pictures a second at 4K, four flights, on an RTX 3060 | not tested |
 
 The Linux version was tested on x86-64 processors only; on others setup builds a game whose 3D pictures the processor draws. For Remastered's drawing by the graphics card it needs a Vulkan driver; without one the
-processor draws, which is slower: choose a smaller *Draw distance* then (the distance counts, the size of the picture hardly does).
+processor draws, which is slower. The distance counts then, the size of the picture hardly does: with *Draw distance* at Far or Maximum the game asks once whether to
+shorten it to Near while there is no graphics card.
 
 ## Compared with Windows
 
@@ -60,7 +61,7 @@ Nothing is left out on purpose. These parts work in another way:
   older, and a preset's settings cannot be changed with it. A `librashader.so` beside the game is used first.
 - **A real MT-32** or another synthesizer on a MIDI port: `roland = port` in `f117a.ini` or the sound settings. The log
   lists the ports; `midi = N` chooses one.
-- **The display's delay:** each picture waits until the last one is on the screen, which keeps the delay short. On Linux
+- **The display's delay:** each picture waits until the last one is on the screen, which should keep the delay short (not measured there yet). On Linux
   this needs a graphics driver with `VK_KHR_present_wait`; the log says whether yours has it.
 
 ## Reporting a problem
