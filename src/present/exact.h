@@ -42,6 +42,27 @@ static inline int ex_covers(const ex_tri *t, int x, int y)
     return t->area > 0 ? (e0 >= 0 && e1 >= 0 && e2 >= 0) : (e0 <= 0 && e1 <= 0 && e2 <= 0);
 }
 
+/* The pixels of row y within [*xs, *xe] that ex_covers takes, found from the same three edges without asking pixel by pixel: an edge's value is K + S x in
+ * integers, so its first or last pixel is one division. The covered pixels of a row are always next to each other. Returns 0 when there is none.
+ * Needs a triangle inside the guard band (below), where nothing wraps. Checked against ex_covers in tests/test_remaster_raster.c. */
+static inline int ex_row(const ex_tri *t, int y, int *xs, int *xe)
+{
+    const long long py = (long long)y * 256 + 128, sign = t->area > 0 ? 1 : -1;
+    long long lo = *xs, hi = *xe;
+    for (int i = 0; i < 6; i += 2) {
+        const int j = (i + 2) % 6;
+        const long long dy = t->q[j + 1] - t->q[i + 1];
+        const long long k = sign * ((t->q[j] - t->q[i]) * (py - t->q[i + 1]) - dy * (128 - t->q[i])), s = sign * -dy * 256;
+        if (s == 0) { if (k < 0) return 0; continue; }
+        const long long d = s > 0 ? s : -s, f = k >= 0 ? k / d : -((d - 1 - k) / d);      /* k / d, rounded down */
+        if (s > 0) { if (-f > lo) lo = -f; }        /* covered from here on */
+        else if (f < hi) hi = f;                    /* covered up to here */
+    }
+    if (lo > hi) return 0;
+    *xs = (int)lo; *xe = (int)hi;
+    return 1;
+}
+
 #define EX_PLANES_ATTR 4
 #define EX_PLANES 4                 /* 0: inverse depth, 1 to 3: the colour channels */
 #define EX_SCALE_IZ 52

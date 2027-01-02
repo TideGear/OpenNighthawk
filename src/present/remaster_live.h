@@ -112,7 +112,7 @@ int remaster_live_composite(remaster_live *r, const machine_t *m, int n, const u
 /* rgb and mask (320n x 200n, may be NULL) receive the true colour of every replaced pixel and a 1 in mask for it; the
  * display shows those instead of the palette entry of dst, which is how a smooth gradient avoids the palette's steps. */
 
-#define REMASTER_PARTS 8
+#define REMASTER_PARTS 16
 
 /* Let the composite share a picture's rows among workers: run(fn, arg, parts) must call fn(arg, 0) to fn(arg, parts - 1), in any
  * order or at once, and return when all are done. Without it (or parts 1) everything runs on the calling thread. */

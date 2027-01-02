@@ -1330,7 +1330,7 @@ typedef struct { Uint8 *dst; const Uint8 *src; size_t n; } up_piece;
 typedef struct { up_piece *p; } up_ctx;
 static void up_job(void *vc, int k) { const up_piece *q = &((up_ctx *)vc)->p[k]; memcpy(q->dst, q->src, q->n); }
 
-/* Job 0 of the pack pool builds the decal face list (serial by nature: the chains and the dedup depend on the insertion order, so it stays one loop in triangle
+/* Job 0 of the pack pool builds the decal face list (serial by nature: the chains depend on the insertion order, so it stays one loop in triangle
  * order); the pack chunks run beside it on the other threads (14 November 2026). It reads SC(g)->polys and writes only SC(g)->faces; the chunks write only pw and stw. */
 typedef struct { gscratch *sc; uint32_t *pw, *stw; int faces, faces_async; } pack_ctx;
 static void faces_add_tri(gscratch *sc, const ctri *tr)
@@ -1339,7 +1339,7 @@ static void faces_add_tri(gscratch *sc, const ctri *tr)
     ex_tri tri; memcpy(tri.q, tr->q, sizeof tri.q); tri.area = tr->area;
     ex_planes plane = {0}; plane.ox = tr->dox; plane.oy = tr->doy;
     plane.base[0] = (uint64_t)tr->dbase; plane.px[0] = (uint64_t)tr->dpx; plane.py[0] = (uint64_t)tr->dpy;
-    df_add(&sc->faces, tr->paint_owner, &tri, &plane);
+    df_add_ex(&sc->faces, tr->paint_owner, &tri, &plane, 0);      /* R182: no search for repeats, which walked up to 540 faces for each face of a far patch of land; each triangle comes once here */
 }
 static void faces_build(gscratch *sc)
 {

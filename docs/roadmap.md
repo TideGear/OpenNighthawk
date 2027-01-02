@@ -1024,7 +1024,7 @@ this project did not build. Not scored by `tools/progress.py` (owner, 15 Oct 202
       a theatre without clouds as a control. Keep clouds visual only, with no effect on
       detection, collision or mission state.
 - [x] **Enhanced retired** (owner, 31 December 2026, R175). Original and Remastered stay; settings that still say `enhanced` get Remastered. Its smooth sky and its Macintosh path are removed. The game's own fine picture stays as `--present rerun`, a developer's option: Remastered is built on it, and `tools/renderer_audit.py` compares with it.
-- [ ] **Native Linux and macOS versions** (GitHub issue #9, R163), experimental: built and tested by machine since 31 December, released as experimental on 1 January in `v2027.01.01`; open until someone has played it on a real desktop. [State](porting.md#progress), [guide for players](linux-macos.md). Left out for now: the manual's pages, RetroArch shaders, a real MIDI port and the shorter display delay.
+- [ ] **Native Linux and macOS versions** (GitHub issue #9, R163), experimental: built and tested by machine since 31 December, released as experimental on 1 January in `v2027.01.01`; open until someone has played it on a real desktop. [State](porting.md#progress), [guide for players](linux-macos.md). Written on 1 January, not released yet: the manual's pages, RetroArch shaders, a real MIDI port and the shorter display delay.
       The owner decides whether to start.
 - [x] **Realistic terrain masking** (asked by the owner 21 Dec 2026, approved 24 Dec 16:56, not scored).
       A setting in which mountains really block radars, heat-seekers and pilots' eyes, for both sides. Setup explains it and asks,

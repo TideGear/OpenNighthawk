@@ -484,12 +484,19 @@ static uint32_t mean_colour(uint32_t a, uint32_t b)
            (((a & 255) + (b & 255)) / 2);
 }
 
+/* R182, a picture shared among workers: the rows each primitive can touch, so a row tile passes over the others, and the pass that only lists the faces
+ * (faces_of_part: the worker, -1 when drawing). NULL: everything is looked at and drawn, as with one worker. */
+typedef struct { int lo, hi; } prim_rows;
+enum { ROWS_BLOCK = 32 };      /* so many primitives in a row also have one common range (blocks, fr->n / ROWS_BLOCK + 1 of them), so most are passed over together */
+typedef struct { const prim_rows *blocks, *rows; int faces_of_part, parts; } scene_cull;
+static inline int rows_miss(prim_rows r, int lo, int hi) { return r.hi < lo || r.lo >= hi; }
+
 /* Draw the sky and ground bands, then the primitives of a frame, into t (w and h set). ux and uy are the target's pixels
  * per pixel of the game's 320 x 200 picture across and down: h/240 and h/200 for a picture at the 4:3 shape, N and N for the
  * picture N times finer that --present rerun keeps (320N x 200N, stretched to 4:3 later). */
 static void draw_scene_ex(const machine_t *m, remaster_target *t, const remaster_frame *fr, const int32_t band_rec[],
                           int have_band, const int origin[3], const int window[4], double ux, double uy, double xoff, int wide, int stage,
-                          double *timing, int *late_palette_safe);
+                          double *timing, int *late_palette_safe, const scene_cull *cull);
 
 /* xoff is the target pixel at which the game's own 320-pixel-wide picture starts, and wide asks for the world to fill the
  * target: the bands run off every side and nothing is cut at the game's clip window. stage 0 draws everything; when workers share
@@ -498,8 +505,12 @@ static void draw_scene_ex(const machine_t *m, remaster_target *t, const remaster
  * pass, 3 the ordinary line pass and the mask outside the game's window. */
 static void draw_scene_ex(const machine_t *m, remaster_target *t, const remaster_frame *fr, const int32_t band_rec[],
                           int have_band, const int origin[3], const int window[4], double ux, double uy, double xoff, int wide, int stage,
-                          double *timing, int *late_palette_safe)
+                          double *timing, int *late_palette_safe, const scene_cull *cull)
 {
+    const int list_faces = cull && cull->faces_of_part >= 0;
+    const prim_rows *rows = cull && !list_faces && !late_palette_safe ? cull->rows : NULL;
+    const prim_rows *blocks = rows ? cull->blocks : NULL;
+    const int tile_lo = remaster_row_lo(t), tile_hi = remaster_row_hi(t);
     const int do1 = stage == 0 || stage == 1, do2 = stage == 0 || stage == 2, do3 = stage == 0 || stage == 3;
     const double tq0 = timing ? now_ms() : 0.0;
     const int game[3] = { origin[0], origin[1], 0 };
@@ -513,7 +524,7 @@ static void draw_scene_ex(const machine_t *m, remaster_target *t, const remaster
     if (do1) remaster_clear(t, 0xFF000000u);
     const double tq1 = timing ? now_ms() : 0.0;
     if (timing) timing[0] += tq1 - tq0;
-    if (do1 && have_band) {                     /* the sky and ground bands, as far as anything: the game's own state model */
+    if (do1 && have_band && (!list_faces || remaster_face_part(t->paint_owner, cull->parts) == cull->faces_of_part)) {     /* the sky and ground bands, as far as anything: the game's own state model */
         band_state st;
         band_exact_list ex;
         band_fine_list fine;
@@ -564,11 +575,11 @@ static void draw_scene_ex(const machine_t *m, remaster_target *t, const remaster
                 remaster_polygon_shaded(t, v, cols, 4);
             }
             const int recorded = remaster_trace_hook && remaster_trace_hook(REMASTER_T_ZRESET, t, NULL, 0, NULL, 0, 0.0, 0, 0);   /* recorded for the GPU: nothing was drawn, nothing to zero */
-            if (!recorded)
+            if (!recorded && !list_faces)
                 for (long i = (long)remaster_row_lo(t) * t->w; i < (long)remaster_row_hi(t) * t->w; i++) t->inv_z[i] = 0.0f;   /* the bands are behind everything */
         }
     }
-    {   /* F117_REMASTER_PROBE=X,Y (game pixels): every primitive of one frame (the 700th drawn) whose screen box holds that point, and
+    if (!cull || cull->faces_of_part == 0) {   /* F117_REMASTER_PROBE=X,Y (game pixels): every primitive of one frame (the 700th drawn) whose screen box holds that point, and
          * how many primitives the frame has, to see why Remastered draws nothing where the original drew something */
         static int calls;
         const char *probe = getenv("F117_REMASTER_PROBE");
@@ -605,7 +616,12 @@ static void draw_scene_ex(const machine_t *m, remaster_target *t, const remaster
     const double tq2 = timing ? now_ms() : 0.0;
     if (timing) timing[1] += tq2 - tq1;
     for (size_t i = 0; do1 && i < fr->n; i++) {
+        if (rows) {
+            if (i % ROWS_BLOCK == 0 && rows_miss(blocks[i / ROWS_BLOCK], tile_lo, tile_hi)) { i += ROWS_BLOCK - 1; continue; }
+            if (rows_miss(rows[i], tile_lo, tile_hi)) continue;
+        }
         const remaster_prim *p = &fr->prim[i];
+        if (list_faces && (p->kind != SCENE_POLYGON || remaster_face_part(p->owner, cull->parts) != cull->faces_of_part)) continue;
         t->inv_depth_scale = p->inv_depth_scale;
         /* Ground can pass directly under the camera. Clipping it at the
          * model near plane exposes the background below it in tall margins. */
@@ -622,6 +638,7 @@ static void draw_scene_ex(const machine_t *m, remaster_target *t, const remaster
                 (style == 3 && p->kind == SCENE_POLYGON && p->n >= 3)) *late_palette_safe = 0;
         }
         const double line_w = ux > 1.0 ? ux : 1.0;                    /* one of the original's pixels, at least one of ours */
+        if (list_faces && style >= 1) continue;
         if (p->kind == SCENE_POLYGON && p->n >= 3 && style >= 1) {     /* AND, OR, stipple: combine with what is under it */
             remaster_polygon_logic(t, p->v, p->n, style == 1 ? REMASTER_AND : style == 2 ? REMASTER_OR : REMASTER_STIPPLE, idx | (unsigned)p->alpha << 8);
             continue;
@@ -666,6 +683,10 @@ static void draw_scene_ex(const machine_t *m, remaster_target *t, const remaster
             if (pass == 0) { t->color = t->line_strong; t->inv_z = t->line_tmp_z; t->line_ref_z = z0; }
             else { t->line_bias = 0.0; t->line_slope = 0.0; t->line_ref_z = NULL; t->line_decal = 0; }   /* the ordinary pass has no slope allowance */
             for (size_t i = 0; i < fr->n; i++) {
+                if (rows) {
+                    if (i % ROWS_BLOCK == 0 && rows_miss(blocks[i / ROWS_BLOCK], tile_lo, tile_hi)) { i += ROWS_BLOCK - 1; continue; }
+                    if (rows_miss(rows[i], tile_lo, tile_hi)) continue;
+                }
                 const remaster_prim *p = &fr->prim[i];
                 uint32_t colour;
                 if (p->kind != SCENE_LINES && p->kind != SCENE_DOTS) continue;
@@ -771,33 +792,85 @@ typedef struct {
     /* A worker owns its counters; only the caller combines them after all
      * stage barriers. Never update shared floating-point accumulators here. */
     double (*timing)[4];
-    int row_tile;
     decal_face_cache *faces;
     int *late_palette_safe;
+    prim_rows *rows;            /* R182, several workers: the blocks' ranges, then fr->n ranges, filled by scene_prepare_part */
+    atom_int next_tile;         /* the next row tile nobody has taken */
 } scene_job;
+
+enum { SCENE_ROW_TILE = 16 };   /* rows a worker takes at a time: small, so a busy horizon is shared by all of them */
+
+/* The rows of the target a primitive can touch, generous rather than exact (two rows of room, a stroke's whole width). */
+static prim_rows rows_of(const remaster_prim *p, double cy, double sy, double ux, double ky)
+{
+    const double near_z = p->flat ? (double)(int32_t)remaster_ground_near_z(p->inv_depth_scale) : 65536.0;
+    double lo = 1e300, hi = -1e300, room = 2.0;
+    for (int k = 0; k < p->n; k++) {
+        const int q = k + 1 < p->n ? k + 1 : 0;
+        const double y0 = p->v[k].y, z0 = p->v[k].z, y1 = p->v[q].y, z1 = p->v[q].z;
+        if (z0 >= near_z) { const double y = cy + sy * y0 / z0; lo = fmin(lo, y); hi = fmax(hi, y); }
+        if ((z0 >= near_z) != (z1 >= near_z)) {     /* the edge meets the near plane */
+            const double y = cy + sy * (y0 + (near_z - z0) / (z1 - z0) * (y1 - y0)) / near_z; lo = fmin(lo, y); hi = fmax(hi, y);
+        }
+    }
+    if (p->kind != SCENE_POLYGON) {
+        const double line_w = ux > 1.0 ? ux : 1.0;
+        double width = 0.0;
+        for (int k = 0; k < p->n; k++) width = fmax(width, far_width(p, k, p->kind == SCENE_LINES && k + 1 < p->n ? k + 1 : k, line_w * 1.5));
+        room += width * (ky > 1.0 ? ky : 1.0);
+    }
+    lo = floor(lo - room); hi = ceil(hi + room);    /* nothing in front of the eye: 1e300 to -1e300, which touches no row */
+    return (prim_rows){ lo < -1e9 ? -1000000000 : lo > 1e9 ? 1000000000 : (int)lo, hi < -1e9 ? -1000000000 : hi > 1e9 ? 1000000000 : (int)hi };
+}
+
+/* Before the first stage: a worker's share of the row ranges, and the faces of its share of the owners. */
+static void scene_prepare_part(void *arg, int part)
+{
+    const scene_job *j = (const scene_job *)arg;
+    const double uy = j->ny > 0 ? j->ny : j->n;
+    const scene_camera eye = camera_of(j->origin, j->n, uy, j->xoff);
+    const size_t n = j->fr->n, nb = n / ROWS_BLOCK + 1, from = nb * (size_t)part / (size_t)j->parts, to = nb * (size_t)(part + 1) / (size_t)j->parts;
+    prim_rows *rows = j->rows + nb;
+    for (size_t b = from; b < to; b++) {
+        prim_rows all = { 1000000000, -1000000000 };
+        for (size_t i = b * ROWS_BLOCK; i < n && i < (b + 1) * ROWS_BLOCK; i++) {
+            rows[i] = rows_of(&j->fr->prim[i], eye.cy, eye.sy, j->n, j->base.pen_ky);
+            if (rows[i].lo < all.lo) all.lo = rows[i].lo;
+            if (rows[i].hi > all.hi) all.hi = rows[i].hi;
+        }
+        j->rows[b] = all;
+    }
+    remaster_target t = j->base;
+    const scene_cull cull = { NULL, NULL, part, j->parts };
+    remaster_faces_shared(j->faces, j->parts, part, REMASTER_FACES_LIST);
+    draw_scene_ex(j->m, &t, j->fr, j->band, j->have_band, j->origin, j->window, j->n, uy, j->xoff, j->wide, 1, NULL, NULL, &cull);
+    remaster_faces_shared(NULL, 0, 0, REMASTER_FACES_OWN);
+    remaster_faces_use(NULL);
+}
 
 static void scene_rows_part(void *arg, int part)
 {
-    const scene_job *j = (const scene_job *)arg;
+    scene_job *j = (scene_job *)arg;
+    const double uy = j->ny > 0 ? j->ny : j->n;
+    double *timing = j->timing ? j->timing[part] : NULL;
     remaster_target t = j->base;
-    void *previous_faces = remaster_faces_use(j->faces ? &j->faces[part] : NULL);
-    if (j->parts > 1 && j->row_tile > 0) {
-        /* Spread the narrow, busy horizon across workers rather than leaving
-         * its lines and models in one contiguous worker band. A stage still
+    if (j->parts > 1) {
+        /* Rows are taken a few at a time by whichever worker is free, so the narrow, busy horizon is spread over all of them. A stage still
          * finishes all rows before any worker starts the next stage. */
-        for (int row = part * j->row_tile; row < t.h; row += j->parts * j->row_tile) {
+        const scene_cull cull = { j->rows, j->rows + j->fr->n / ROWS_BLOCK + 1, -1, j->parts };
+        remaster_faces_shared(j->faces, j->parts, part, REMASTER_FACES_READY);
+        for (int row; (row = (int)(atom_next(&j->next_tile) - 1) * SCENE_ROW_TILE) < t.h; ) {
             t = j->base;        /* every tile starts from the base state, as the untiled call does: a draw leaves paint_owner and the line state set,
                                  * and the sky and ground bands, which set no owner, would otherwise be recorded under the previous tile's last owner */
             t.y_lo = row;
-            t.y_hi = row + j->row_tile < t.h ? row + j->row_tile : t.h;
-            draw_scene_ex(j->m, &t, j->fr, j->band, j->have_band, j->origin, j->window, j->n, j->ny > 0 ? j->ny : j->n, j->xoff, j->wide, j->stage,
-                          j->timing ? j->timing[part] : NULL, j->late_palette_safe);
+            t.y_hi = row + SCENE_ROW_TILE < t.h ? row + SCENE_ROW_TILE : t.h;
+            draw_scene_ex(j->m, &t, j->fr, j->band, j->have_band, j->origin, j->window, j->n, uy, j->xoff, j->wide, j->stage, timing, j->late_palette_safe, &cull);
         }
-    } else {
-        if (j->parts > 1) { t.y_lo = t.h * part / j->parts; t.y_hi = t.h * (part + 1) / j->parts; }
-        draw_scene_ex(j->m, &t, j->fr, j->band, j->have_band, j->origin, j->window, j->n, j->ny > 0 ? j->ny : j->n, j->xoff, j->wide, j->stage,
-                      j->timing ? j->timing[part] : NULL, j->late_palette_safe);
+        remaster_faces_shared(NULL, 0, 0, REMASTER_FACES_OWN);
+        return;
     }
+    void *previous_faces = remaster_faces_use(j->faces ? &j->faces[part] : NULL);
+    draw_scene_ex(j->m, &t, j->fr, j->band, j->have_band, j->origin, j->window, j->n, uy, j->xoff, j->wide, j->stage, timing, j->late_palette_safe, NULL);
     remaster_faces_use(previous_faces);
 }
 
@@ -1381,7 +1454,7 @@ static int gpu_prepare(remaster_live *r, const machine_t *m, int n, int w, int h
     sj.late_palette_safe = late_palette ? &late_palette_safe : NULL;
     const int timed = getenv("F117_REMASTER_TIMING") != NULL;
     double tm[4] = { 0 };
-    sj.timing = timed ? &tm : NULL; sj.row_tile = 0;
+    sj.timing = timed ? &tm : NULL;
     const double t_prepare = timed ? now_ms() : 0.0;
     const double t_rec0 = now_ms();
     const gpu_trace_rec *line_recs = NULL;
@@ -1722,9 +1795,16 @@ int remaster_live_compose(remaster_live *r, const machine_t *m, int n, const uin
         scene_job sj = { m, t, &r->done, r->done_band, r->done_have_band, wide, parts, 0, r->done_origin, r->done_window, (double)n, (double)xoff };
         if (own) { sj.n = (double)n * dw / tw; sj.ny = (double)n * dh / h; sj.xoff = (double)xoff * dw / tw; }
         static F117_TLS decal_face_cache part_faces[REMASTER_PARTS];
-        if (decal_faces_enabled()) sj.faces = part_faces;
+        sj.faces = part_faces;
         sj.timing = timed ? worker_timing : NULL;
-        sj.row_tile = parts >= 8 && h >= 1200 ? 64 : 0;
+        static struct { prim_rows *p; size_t cap; } part_rows;
+        const size_t need_rows = r->done.n + r->done.n / ROWS_BLOCK + 1;
+        if (parts > 1 && part_rows.cap < need_rows) {
+            prim_rows *q = (prim_rows *)realloc(part_rows.p, (need_rows + need_rows / 4) * sizeof *q);
+            if (q) { part_rows.p = q; part_rows.cap = need_rows + need_rows / 4; }
+            else sj.parts = 1;                  /* no room for the row ranges: one worker draws the same picture */
+        }
+        sj.rows = part_rows.p;
         static int trace_done; const char *trace_spec = trace_done ? NULL : getenv("F117_GPU_DUMP");
         int tracing = 0;
         if (trace_spec && !own && parts == 1 && r->done.n > 50) {
@@ -1733,8 +1813,10 @@ int remaster_live_compose(remaster_live *r, const machine_t *m, int n, const uin
             const size_t min_prims = comma2 ? (size_t)strtoull(comma2 + 1, NULL, 0) : 0;
             if ((!comma || m->cpu.icount >= strtoull(comma + 1, NULL, 0)) && r->done.n >= min_prims) { tracing = 1; g_trace_n = 0; remaster_trace_hook = gpu_trace_hook; }
         }
-        if (parts > 1) for (sj.stage = 1; sj.stage <= 3; sj.stage++) run_parts(scene_rows_part, &sj, parts);       /* a barrier between the stages */
-        else run_parts(scene_rows_part, &sj, 1);
+        if (sj.parts > 1) {
+            run_parts(scene_prepare_part, &sj, parts);
+            for (sj.stage = 1; sj.stage <= 3; sj.stage++) { atom_set(&sj.next_tile, 0); run_parts(scene_rows_part, &sj, parts); }      /* a barrier between the stages */
+        } else run_parts(scene_rows_part, &sj, 1);
         if (tracing) {
             remaster_trace_hook = NULL; trace_done = 1;
             char path[1024]; const char *comma = strchr(trace_spec, ',');
@@ -5636,7 +5718,7 @@ void remaster_blend_picture_check(remaster_live *r, const machine_t *m, int n, i
         tg.inv_depth_scale = 1.0;
         const remaster_frame *fr = pass ? &bf : &r->done;
         scene_job sj = { m, tg, fr, r->done_band, r->done_have_band, 1, 1, 0, r->done_origin, r->done_window, (double)n, (double)xoff };
-        sj.timing = NULL; sj.row_tile = 0;
+        sj.timing = NULL;
         run_parts(scene_rows_part, &sj, 1);
         memcpy(pass ? col2 : col1, tg.color, px * 4);
     }

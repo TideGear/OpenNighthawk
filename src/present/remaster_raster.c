@@ -29,6 +29,31 @@ void *remaster_faces_use(void *context)
 }
 static decal_face_cache *face_cache(void) { return active_faces ? active_faces : &default_faces; }
 
+/* R182: a picture drawn by several workers keeps one list of faces, split among the workers by owner, instead of a whole list for every worker and row tile.
+ * FACES_LIST: this worker adds the faces of its share of the owners and draws nothing; FACES_READY: the lists are finished, drawing only reads them.
+ * The faces of one owner are always in one list, in drawing order, so a lookup gives what a whole list would. */
+static F117_TLS decal_face_cache *face_set;
+static F117_TLS int face_parts, face_mode, list_rows, pen_known, pen_square;
+int remaster_face_part(uint32_t owner, int parts) { return (int)(((owner * 2654435761u) >> 16) % (unsigned)parts); }
+void remaster_faces_shared(void *contexts, int parts, int part, int mode)
+{
+    if (face_mode == REMASTER_FACES_LIST && use_face_depth) df_index(active_faces, list_rows);
+    face_set = (decal_face_cache *)contexts; face_parts = parts; face_mode = contexts ? mode : REMASTER_FACES_OWN;
+    use_face_depth = face_mode != REMASTER_FACES_OWN && decal_faces_enabled();
+    pen_known = face_mode != REMASTER_FACES_OWN;
+    if (pen_known) pen_square = square_pen_enabled();
+    if (face_mode == REMASTER_FACES_LIST) { active_faces = &face_set[part]; if (use_face_depth) df_reset(active_faces); }
+}
+static const decal_face_cache *faces_of(uint32_t owner)
+{
+    return face_mode == REMASTER_FACES_READY ? &face_set[remaster_face_part(owner, face_parts)] : face_cache();
+}
+/* Nothing of a shape between these heights can touch the rows this call draws (two rows of room for rounding). */
+static int off_rows(const remaster_target *t, double ya, double yb, double yc)
+{
+    return fmax(ya, fmax(yb, yc)) < remaster_row_lo(t) - 2.0 || fmin(ya, fmin(yb, yc)) > remaster_row_hi(t) + 2.0;
+}
+
 
 static double inverse_depth(const remaster_target *t, double z)
 {
@@ -80,7 +105,8 @@ static int point_behind_own_surface(const remaster_target *t, double cx, double 
  * raster silhouette. Only the stroke's uncovered pixels need this check. */
 static float sample_stroke_depth(const remaster_target *t, double px, double py, float iz, double sx, double sy)
 {
-    decal_face_cache *cache = face_cache();
+    if (!use_face_depth) return iz;
+    const decal_face_cache *cache = faces_of(t->owner[(long)(int)sy * t->w + (int)sx]);
     if (!use_face_depth || cache->failed || !cache->words) return iz;
     const int x=(int)sx, y=(int)sy;
     const long i=(long)y*t->w+x;
@@ -126,8 +152,11 @@ static int decal_stroke_hidden(const remaster_target *t, double px, double py, f
 void remaster_clear(remaster_target *t, uint32_t color)
 {
     if (remaster_trace_hook && remaster_trace_hook(REMASTER_T_CLEAR, t, NULL, 0, NULL, color, 0.0, 0, 0)) return;
-    use_face_depth = decal_faces_enabled();
-    if (use_face_depth) df_reset(face_cache());
+    if (face_mode == REMASTER_FACES_LIST) { list_rows = t->h; return; }
+    if (face_mode == REMASTER_FACES_OWN) {
+        use_face_depth = decal_faces_enabled();
+        if (use_face_depth) df_reset(face_cache());
+    }
     const long from = (long)remaster_row_lo(t) * t->w, to = (long)remaster_row_hi(t) * t->w;
     for (long i = from; i < to; i++) { t->color[i] = color; t->inv_z[i] = 0.0f; }
     if (t->index) for (long i = from; i < to; i++) t->index[i] = REMASTER_NO_INDEX;
@@ -212,6 +241,7 @@ static float surface_slope(const remaster_target *t, int x, int y)
 
 static long fill_triangle(remaster_target *t, sv a, sv b, sv c, uint32_t color)
 {
+    if (face_mode == REMASTER_FACES_READY && off_rows(t, a.y, b.y, c.y)) return 0;
     if (exact_cov() && ex_outside(a.x, a.y, b.x, b.y, c.x, c.y)) {      /* exact mode: clip to the guard band first (exact.h) */
         const ex_vtx in[3] = { { a.x, a.y, { a.iz, 0, 0, 0 } }, { b.x, b.y, { b.iz, 0, 0, 0 } }, { c.x, c.y, { c.iz, 0, 0, 0 } } };
         ex_vtx o[16]; const int m = ex_guard_clip(in, 3, o); long w = 0;
@@ -228,8 +258,9 @@ static long fill_triangle(remaster_target *t, sv a, sv b, sv c, uint32_t color)
     if (exact) {
         const double pv[EX_PLANES][3] = { { a.iz, b.iz, c.iz }, { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 } };
         ex_planes_make(&pl, &it, pv);
-        if (use_face_depth && !t->line_order) df_add(face_cache(), t->paint_owner, &it, &pl);
+        if (use_face_depth && !t->line_order && face_mode != REMASTER_FACES_READY) df_add_ex(face_cache(), t->paint_owner, &it, &pl, face_mode == REMASTER_FACES_OWN);
     }
+    if (face_mode == REMASTER_FACES_LIST) return 0;
     const double minx = fmin(a.x, fmin(b.x, c.x)), maxx = fmax(a.x, fmax(b.x, c.x));
     const double miny = fmin(a.y, fmin(b.y, c.y)), maxy = fmax(a.y, fmax(b.y, c.y));
     int x0 = (int)floor(minx - 0.5), x1 = (int)ceil(maxx - 0.5), y0 = (int)floor(miny - 0.5), y1 = (int)ceil(maxy - 0.5);
@@ -242,16 +273,16 @@ static long fill_triangle(remaster_target *t, sv a, sv b, sv c, uint32_t color)
     long written = 0;
     for (int y = y0; y <= y1; y++) {
         int xs, xe;
-        if (exact) { xs = x0; xe = x1; }       /* the integer test decides every pixel of the box: row_span's doubles can miss a tip the snapping moved onto a pixel centre */
+        if (exact) { xs = x0; xe = x1; if (!ex_row(&it, y, &xs, &xe)) continue; }   /* exactly the pixels ex_covers takes */
         else if (!row_span(a, b, c, y + 0.5, &xs, &xe)) continue;
         if (xs < x0) xs = x0;
         if (xe > x1) xe = x1;
         for (int x = xs; x <= xe; x++) {
             const double px = x + 0.5, py = y + 0.5;
-            const double l1 = ((b.y - c.y) * (px - c.x) + (c.x - b.x) * (py - c.y)) / den;
-            const double l2 = ((c.y - a.y) * (px - c.x) + (a.x - c.x) * (py - c.y)) / den;
+            const double l1 = exact ? 0.0 : ((b.y - c.y) * (px - c.x) + (c.x - b.x) * (py - c.y)) / den;      /* the weights are the float path's only */
+            const double l2 = exact ? 0.0 : ((c.y - a.y) * (px - c.x) + (a.x - c.x) * (py - c.y)) / den;
             const double l3 = 1.0 - l1 - l2;
-            if (exact ? !itri_covers(&it, x, y) : (l1 < 0 || l2 < 0 || l3 < 0)) continue;        /* the pixel's centre is outside */
+            if (!exact && (l1 < 0 || l2 < 0 || l3 < 0)) continue;        /* the pixel's centre is outside */
             const float iz = exact ? (float)((double)(int64_t)ex_eval(&pl, 0, x, y) * EX_INV_2_52) : (float)(l1 * a.iz + l2 * b.iz + l3 * c.iz);
             float *d = &t->inv_z[(long)y * t->w + x];
             /* Something clearly nearer is already there: skip. At the same depth (within a hundredth of a percent) the later
@@ -320,6 +351,7 @@ static long fill_triangle(remaster_target *t, sv a, sv b, sv c, uint32_t color)
 
 static long fill_triangle_shaded(remaster_target *t, sv a, sv b, sv c, const double ca[3], const double cb[3], const double cc[3])
 {
+    if (face_mode == REMASTER_FACES_READY && off_rows(t, a.y, b.y, c.y)) return 0;
     if (exact_cov() && ex_outside(a.x, a.y, b.x, b.y, c.x, c.y)) {
         const ex_vtx in[3] = { { a.x, a.y, { a.iz, ca[0], ca[1], ca[2] } }, { b.x, b.y, { b.iz, cb[0], cb[1], cb[2] } }, { c.x, c.y, { c.iz, cc[0], cc[1], cc[2] } } };
         ex_vtx o[16]; const int m = ex_guard_clip(in, 3, o); long w = 0;
@@ -337,8 +369,9 @@ static long fill_triangle_shaded(remaster_target *t, sv a, sv b, sv c, const dou
     if (exact) {
         const double pv[EX_PLANES][3] = { { a.iz, b.iz, c.iz }, { ca[0], cb[0], cc[0] }, { ca[1], cb[1], cc[1] }, { ca[2], cb[2], cc[2] } };
         ex_planes_make(&pl, &it, pv);
-        if (use_face_depth && !t->line_order) df_add(face_cache(), t->paint_owner, &it, &pl);
+        if (use_face_depth && !t->line_order && face_mode != REMASTER_FACES_READY) df_add_ex(face_cache(), t->paint_owner, &it, &pl, face_mode == REMASTER_FACES_OWN);
     }
+    if (face_mode == REMASTER_FACES_LIST) return 0;
     const double minx = fmin(a.x, fmin(b.x, c.x)), maxx = fmax(a.x, fmax(b.x, c.x));
     const double miny = fmin(a.y, fmin(b.y, c.y)), maxy = fmax(a.y, fmax(b.y, c.y));
     int x0 = (int)floor(minx - 0.5), x1 = (int)ceil(maxx - 0.5), y0 = (int)floor(miny - 0.5), y1 = (int)ceil(maxy - 0.5);
@@ -357,7 +390,7 @@ static long fill_triangle_shaded(remaster_target *t, sv a, sv b, sv c, const dou
     long written = 0;
     for (int y = y0; y <= y1; y++) {
         int xs, xe;
-        if (exact) { xs = x0; xe = x1; }       /* the integer test decides every pixel of the box: row_span's doubles can miss a tip the snapping moved onto a pixel centre */
+        if (exact) { xs = x0; xe = x1; if (!ex_row(&it, y, &xs, &xe)) continue; }   /* exactly the pixels ex_covers takes */
         else if (!row_span(a, b, c, y + 0.5, &xs, &xe)) continue;
         if (xs < x0) xs = x0;
         if (xe > x1) xe = x1;
@@ -365,7 +398,7 @@ static long fill_triangle_shaded(remaster_target *t, sv a, sv b, sv c, const dou
         double l1 = a1 * (xs + 0.5 - c.x) + b1 * (py - c.y), l2 = a2 * (xs + 0.5 - c.x) + b2 * (py - c.y);
         for (int x = xs; x <= xe; x++, l1 += a1, l2 += a2) {
             const double l3 = 1.0 - l1 - l2;
-            if (exact ? !itri_covers(&it, x, y) : (l1 < 0 || l2 < 0 || l3 < 0)) continue;
+            if (!exact && (l1 < 0 || l2 < 0 || l3 < 0)) continue;
             const float iz = exact ? (float)((double)(int64_t)ex_eval(&pl, 0, x, y) * EX_INV_2_52) : (float)(c.iz + l1 * diz1 + l2 * diz2);
             float *d = &t->inv_z[(long)y * t->w + x];
             if (iz < *d * 0.9999f) continue;
@@ -444,16 +477,16 @@ static long fill_triangle_logic_p(remaster_target *t, sv a, sv b, sv c, int op, 
     long written = 0;
     for (int y = y0; y <= y1; y++) {
         int xs, xe;
-        if (exact) { xs = x0; xe = x1; }       /* the integer test decides every pixel of the box: row_span's doubles can miss a tip the snapping moved onto a pixel centre */
+        if (exact) { xs = x0; xe = x1; if (!ex_row(&it, y, &xs, &xe)) continue; }   /* exactly the pixels ex_covers takes */
         else if (!row_span(a, b, c, y + 0.5, &xs, &xe)) continue;
         if (xs < x0) xs = x0;
         if (xe > x1) xe = x1;
         for (int x = xs; x <= xe; x++) {
             const double px = x + 0.5, py = y + 0.5;
-            const double l1 = ((b.y - c.y) * (px - c.x) + (c.x - b.x) * (py - c.y)) / den;
-            const double l2 = ((c.y - a.y) * (px - c.x) + (a.x - c.x) * (py - c.y)) / den;
+            const double l1 = exact ? 0.0 : ((b.y - c.y) * (px - c.x) + (c.x - b.x) * (py - c.y)) / den;      /* the weights are the float path's only */
+            const double l2 = exact ? 0.0 : ((c.y - a.y) * (px - c.x) + (a.x - c.x) * (py - c.y)) / den;
             const double l3 = 1.0 - l1 - l2;
-            if (exact ? !itri_covers(&it, x, y) : (l1 < 0 || l2 < 0 || l3 < 0)) continue;
+            if (!exact && (l1 < 0 || l2 < 0 || l3 < 0)) continue;
             const float iz = exact ? (float)((double)(int64_t)ex_eval(&pl, 0, x, y) * EX_INV_2_52) : (float)(l1 * a.iz + l2 * b.iz + l3 * c.iz);
             const long i = (long)y * t->w + x;
             if (iz < t->inv_z[i] * 0.9999f) continue;          /* something clearly nearer covers it */
@@ -576,7 +609,7 @@ long remaster_line(remaster_target *t, remaster_v3 a, remaster_v3 b, double widt
     const double cap_z = t->line_depth_dx * ex + ddy * ey;
     const sv q0 = { sa.x + px - ex, (sa.y + py - ey) * ky, sa.iz - cap_z }, q1 = { sa.x - px - ex, (sa.y - py - ey) * ky, sa.iz - cap_z };
     const sv q2 = { sb.x - px + ex, (sb.y - py + ey) * ky, sb.iz + cap_z }, q3 = { sb.x + px + ex, (sb.y + py + ey) * ky, sb.iz + cap_z };
-    if (square_pen_enabled()) {
+    if (pen_known ? pen_square : square_pen_enabled()) {
         square_pen_point hull[16]; sv v[16];
         const int count = square_pen_hull(sa.x, sa.y, sb.x, sb.y, h, hull);
         for (int k=0;k<count;k++) {

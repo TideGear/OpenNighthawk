@@ -66,9 +66,124 @@ static int round_widths(void)
     return 0;
 }
 
+static uint32_t g_seed = 12345;
+static int rnd(int lo, int hi) { g_seed = g_seed * 1664525u + 1013904223u; return lo + (int)((g_seed >> 8) % (unsigned)(hi - lo + 1)); }
+
+/* R182: a row's covered pixels found by division are the ones the pixel test takes. */
+static int rows_by_division(void)
+{
+    long covered = 0;
+    for (int n = 0; n < 60000; n++) {
+        const int far = n % 4 == 0, r = far ? 300000 : n % 4 == 1 ? 3 : 60;
+        double v[6];
+        for (int k = 0; k < 6; k++) v[k] = n % 3 == 0 ? rnd(-r, r) + 0.5 * rnd(0, 1) : rnd(-r * 256, r * 256) / 256.0 + rnd(0, 999) / 256000.0;
+        if (n % 5 == 0) v[3] = v[1];                         /* a level edge */
+        if (n % 7 == 0) v[4] = v[0];                         /* an upright one */
+        ex_tri t;
+        if (!ex_setup(&t, v[0], v[1], v[2], v[3], v[4], v[5])) continue;
+        for (int y = -4; y < 30; y += far ? 7 : 1) {
+            int xs = -20, xe = 40;
+            const int any = ex_row(&t, y, &xs, &xe);
+            for (int x = -20; x <= 40; x++) { const int in = ex_covers(&t, x, y); covered += in; CHECK(in == (any && x >= xs && x <= xe)); }
+        }
+    }
+    CHECK(covered > 100000);
+    return 0;
+}
+
+typedef struct { remaster_v3 v[4]; uint32_t owner, colour; int line; } shape;
+static void draw_shapes(remaster_target *t, const shape *s, int n, int lines, int part, int parts)
+{
+    for (int i = 0; i < n; i++) {
+        if (s[i].line != lines || (part >= 0 && remaster_face_part(s[i].owner, parts) != part)) continue;
+        t->paint_owner = s[i].owner; t->line_decal = lines; t->line_order = lines; t->line_bias = lines ? 1.0 : 0.0;
+        if (lines) remaster_line(t, s[i].v[0], s[i].v[1], 2.5, s[i].colour);
+        else remaster_polygon(t, s[i].v, 3 + (i & 1), s[i].colour);
+    }
+    t->paint_owner = 0; t->line_decal = t->line_order = 0;
+}
+/* R182: one list of faces shared by several workers, and a few rows at a time, give the picture one worker with a list of its own gives. */
+static int shared_faces(void)
+{
+    enum { W = 96, H = 72, N = 90, PARTS = 3 };
+    long lines_seen = 0;
+    for (int round = 0; round < 60; round++) {
+        shape s[N];
+        for (int i = 0; i < N; i++) {
+            const int32_t z = rnd(0x8000, 0x200000);
+            for (int k = 0; k < 4; k++) s[i].v[k] = (remaster_v3){ (int32_t)((double)rnd(-70, 70) * z / 256), (int32_t)((double)rnd(-60, 60) * z / 256), z + rnd(-0x4000, 0x4000) };
+            s[i].owner = (uint32_t)rnd(1, 6) << 12 | (uint32_t)rnd(0, 3) | (rnd(0, 9) == 0 ? 0x800u : 0);
+            s[i].colour = 0xFF000000u | (uint32_t)rnd(1, 0xFFFFFF); s[i].line = i >= N / 2;
+        }
+        remaster_target t[2];
+        decal_face_cache one = { 0 }, set[PARTS] = { { 0 } };
+        for (int k = 0; k < 2; k++) {
+            t[k] = make(W, H);
+            t[k].owner = (uint32_t *)calloc(W * H, 4); t[k].stroke_z = (float *)calloc(W * H, 4); t[k].stroke_owner = (uint32_t *)calloc(W * H, 4);
+            t[k].stroke_aux_x = (float *)calloc(W * H, 4); t[k].stroke_aux_y = (float *)calloc(W * H, 4);
+        }
+        void *previous = remaster_faces_use(&one);
+        remaster_clear(&t[0], BG); draw_shapes(&t[0], s, N, 0, -1, 0);
+        uint32_t *polygons = (uint32_t *)malloc(W * H * 4); memcpy(polygons, t[0].color, W * H * 4);
+        draw_shapes(&t[0], s, N, 1, -1, 0);
+        remaster_faces_use(previous);
+        for (int p = 0; p < PARTS; p++) { remaster_faces_shared(set, PARTS, p, REMASTER_FACES_LIST); remaster_clear(&t[1], GREEN); draw_shapes(&t[1], s, N, 0, p, PARTS); }
+        CHECK(t[1].color[0] == BG);                          /* listing draws nothing, not even the clear */
+        remaster_faces_shared(set, PARTS, 0, REMASTER_FACES_READY);
+        for (int stage = 0; stage < 2; stage++)
+            for (int y = 0; y < H; y += 5) {
+                t[1].y_lo = y; t[1].y_hi = y + 5 < H ? y + 5 : H;
+                if (!stage) remaster_clear(&t[1], BG);
+                draw_shapes(&t[1], s, N, stage, -1, 0);
+            }
+        remaster_faces_shared(NULL, 0, 0, REMASTER_FACES_OWN); remaster_faces_use(NULL);
+        CHECK(one.count > 0 && one.count <= set[0].count + set[1].count + set[2].count);
+        CHECK(!memcmp(t[0].color, t[1].color, W * H * 4) && !memcmp(t[0].inv_z, t[1].inv_z, W * H * 4) && !memcmp(t[0].owner, t[1].owner, W * H * 4));
+        for (int i = 0; i < W * H; i++) lines_seen += t[0].color[i] != polygons[i];
+        for (int k = 0; k < 2; k++) { free(t[k].color); free(t[k].inv_z); free(t[k].owner); free(t[k].stroke_z); free(t[k].stroke_owner); free(t[k].stroke_aux_x); free(t[k].stroke_aux_y); }
+        free(polygons); df_free(&one); for (int p = 0; p < PARTS; p++) df_free(&set[p]);
+    }
+    CHECK(lines_seen > 1000);
+    return 0;
+}
+
+/* R182: the index by rows finds what the whole chain finds, also for points off the target and owners without a face. */
+static int faces_by_row(void)
+{
+    enum { ROWS = 90, FACES = 260 };
+    long inside = 0;
+    for (int round = 0; round < 12; round++) {
+        decal_face_cache c[2] = { { 0 }, { 0 } };
+        for (int k = 0; k < 2; k++) df_reset(&c[k]);
+        for (int i = 0; i < FACES; i++) {
+            const int r = i % 65 ? 9 : 400, x = rnd(-20, 120), y = rnd(-30, 120);
+            ex_tri t; ex_planes p;
+            if (!ex_setup(&t, x + rnd(0, 99) / 100.0, y + rnd(0, 99) / 100.0, x + rnd(-r, r), y + rnd(-r, r), x + rnd(-r, r), y + rnd(-r, r))) continue;
+            const double v[EX_PLANES][3] = { { rnd(1, 90) * 1e-7, rnd(1, 90) * 1e-7, rnd(1, 90) * 1e-7 } };
+            ex_planes_make(&p, &t, v);
+            for (int k = 0; k < 2; k++) df_add(&c[k], 0x5000u + (uint32_t)(i & 3), &t, &p);
+        }
+        df_index(&c[1], ROWS);
+        CHECK(c[1].indexed_rows == ROWS && c[0].indexed_rows == 0);
+        for (int n = 0; n < 6000; n++) {
+            const uint32_t owner = 0x5000u + (uint32_t)rnd(0, 4);
+            const double x = rnd(-3000, 13000) / 100.0, y = n % 50 ? rnd(-1000, 10000) / 100.0 : rnd(-10, 100);
+            const int in = df_contains(&c[0], owner, x, y);
+            CHECK(in == df_contains(&c[1], owner, x, y)); inside += in;
+            double g[4]; const float z = rnd(1, 90) * 1e-7f;
+            df_gradient(&c[0], owner, (int)x, (int)y, z, &g[0], &g[1]); df_gradient(&c[1], owner, (int)x, (int)y, z, &g[2], &g[3]);
+            CHECK(g[0] == g[2] && g[1] == g[3]);
+        }
+        for (int k = 0; k < 2; k++) df_free(&c[k]);
+    }
+    CHECK(inside > 20000 && inside < 60000);
+    return 0;
+}
+
 int main(void)
 {
-    if (round_widths()) return 1;
+    if (faces_by_row()) return 1;
+    if (round_widths() || rows_by_division() || shared_faces()) return 1;
     /* The same ground directly under a two-unit-high camera must cover
      * the bottom corners at every terrain detail, including wide margins.
      * A fixed native near plane leaves holes at the coarser levels. */

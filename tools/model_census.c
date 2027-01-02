@@ -23,7 +23,7 @@ int main(int argc, char **argv)
         memset(bank, 0, sizeof bank);
         const size_t n = fread(bank, 1, sizeof bank, f);
         fclose(f);
-        const unsigned models = (bank[0] | bank[1] << 8) / 2;   /* the file starts with its offset table */
+        const unsigned models = bank[0] | bank[1] << 8;         /* the first word is the number of models (until 1 Jan 2027 this took half of them) */
         (void)n;
         unsigned ok = 0, tried = 0, errors[8] = { 0 }, empty = 0, maxv = 0, maxp = 0, maxe = 0, maxm = 0, maxd = 0, maxpoly = 0, maxline = 0, maxdots = 0, polym = 0, polyd = 0, maxuniq = 0;
         for (unsigned model = 0; model < models; model++) {

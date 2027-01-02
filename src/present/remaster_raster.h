@@ -85,6 +85,12 @@ static inline int remaster_row_hi(const remaster_target *t) { return t->y_hi > 0
 
 /* Select a caller-owned face context for staged row work; NULL uses thread scratch. */
 void *remaster_faces_use(void *context);
+/* R182: `contexts` (an array of `parts` zeroed contexts) shared by all workers of one picture. First every worker calls with its own part and REMASTER_FACES_LIST
+ * and passes over the polygons whose owner remaster_face_part gives to it (nothing is drawn); when all are done, each draws with REMASTER_FACES_READY.
+ * NULL, 0, 0, REMASTER_FACES_OWN goes back to a list of one's own. Per thread. */
+enum { REMASTER_FACES_OWN, REMASTER_FACES_LIST, REMASTER_FACES_READY };
+void remaster_faces_shared(void *contexts, int parts, int part, int mode);
+int remaster_face_part(uint32_t owner, int parts);
 
 #define REMASTER_NO_INDEX 0xFFFFu
 

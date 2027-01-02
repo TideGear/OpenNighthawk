@@ -47,7 +47,7 @@ All others: `sh setup.sh --help`. Run setup again, with the same folder, to upda
 | Speed | not tested on Linux. On Windows, with Vulkan: 60 pictures a second at 4K, four flights, on an RTX 3060 | not tested |
 
 The Linux version was tested on x86-64 processors only; on others setup builds a game whose 3D pictures the processor draws. For Remastered's drawing by the graphics card it needs a Vulkan driver; without one the
-processor draws, which is slower.
+processor draws, which is slower: choose a smaller *Draw distance* then (the distance counts, the size of the picture hardly does).
 
 ## Compared with Windows
 

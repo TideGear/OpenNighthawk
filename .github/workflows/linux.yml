@@ -68,7 +68,7 @@ jobs:
           run vk_exact F117_HW_RASTER=0 xvfb-run -a build/test_gpu_scene
           xvfb-run -a build/test_rashader tests/shader/mix3.slangp > vk_shader.txt 2>&1 || echo "[ended with $?]" >> vk_shader.txt
           cut -c1-900 vk_shader.txt | head -40
-          ! grep -E "VUID|ERROR" vk_crt.txt vk_scene.txt vk_exact.txt > /dev/null
+          ! grep -E "VUID|ERROR|ended with" vk_crt.txt vk_scene.txt vk_exact.txt vk_shader.txt > /dev/null
       - name: Where the scene test stopped (only after a failure)
         if: failure()
         run: |

@@ -4708,6 +4708,11 @@ int main(int argc, char **argv)
                 /* Keep modest pictures on four workers; larger rasters
                  * have enough rows to benefit from a larger share. */
                 int parts = g_scale >= 6 && SDL_GetNumLogicalCPUCores() >= 16 ? 8 : 4;
+                if (!g_gpu) {          /* R182: the processor draws the scene itself: all its threads but two (the game, the sound), 4 to 16 */
+                    parts = SDL_GetNumLogicalCPUCores() - 2;
+                    if (parts < 4) parts = 4;
+                    if (parts > 1 + PAR_HELPERS) parts = 1 + PAR_HELPERS;
+                }
                 const char *threads = getenv("F117_REMASTER_THREADS");
                 if (threads) {
                     const int requested = atoi(threads);

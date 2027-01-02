@@ -7,8 +7,9 @@
 **Released 1 Jan: `v2027.01.01-2`**, the setup fix R183 (issue #12) and PR #11 (two unused imports), the game itself unchanged. **04:24: `v2027.01.01`** (`4783e9bb`; installs tested: fresh, update, Quiver, Decomp Buddy, Ubuntu): R163 (Linux and macOS, experimental), R174 to R181, D219 to D227. Before it `v2026.12.31`. Every OK (release, screen, GitHub posts) is used up.
 **`master` is what was released**: full gate `speed0101` (1 Jan 03:05); the 4K check on the screen after it: ten flights, 60.00, no hitch.
 
-**Next:** nothing is authorised beyond this. Wait for reports on the Linux and macOS versions (issues #9, #10: the owner posts the replies).
-1. Open: [R182](docs/owner-issues.md) (the processor's drawing takes 20 s a picture over Central Europe at 4K). D225 (five mountains) stays as it is.
+**In work (branch `porting-parts`, pushed to `origin/porting`, not in `master`):** R184, the four parts Linux and macOS lacked; R182, drawing without a graphics card, 20 s to 0.11 s a picture. Gate `r182` passed (1 Jan 16:46); before the merge: a Zig setup test and GitHub's runs. Not measured: the display delay with Vulkan (needs the screen; ask).
+**Awaits the owner:** [R185](docs/line-and-dot-sizes.md) (parachute's far dot, one size rule for all lights, lines on aircraft); R182 (lower the distance by itself without a graphics card?); a release.
+1. Wait for reports on the Linux and macOS versions (issues #9, #10: the owner posts the replies). D225 (five mountains) stays as it is.
 2. Before each push: `tools/ci_steps.py` (rebuild `f117run` first), `port_check.py` for three systems; then wait for GitHub's three runs.
 3. The gate includes csig1001's flight (`private/step6/csig.sh`) and gunfire (`guns.sh`); hardware drawing: `private/step6/pixall.py`.
 4. 4K check on the screen: `hitch1219/go37.sh`, ten flights, 45 s without input. `airair` must fly with its own fixes (none); `table33.py` says NOT A TEST when a flight does not fly.
@@ -28,7 +29,7 @@ Keep [owner issues](docs/owner-issues.md) until the owner approves closure. **Ph
 **[Manual search](docs/settings.md#the-manual) R137:** keep `private/manual-text/review/` and follow its README; older OCR scripts lose corrections.
 
 Keep C: above 10 GB free. One setup build at a time.
-Next free: D228, R184, M49. `F117_POKE` (any theatre, any place) and `F117_FIX_FROM`: [how](docs/repeated-processes.md#presentation-checks). Scratch tools and the eight test flights: [list](docs/repeated-processes.md#scratch-tools-and-robots).
+Next free: D228, R186, M49. `F117_POKE` (any theatre, any place) and `F117_FIX_FROM`: [how](docs/repeated-processes.md#presentation-checks). Scratch tools and the eight test flights: [list](docs/repeated-processes.md#scratch-tools-and-robots).
 A log without a fix list means none. Before/after in replays: `--fix none` replays with the log's own fixes, `--replay-fixes cli` with all. Left alone: questions 7, 12, D171, D179, weapon ratings, Mainstay range.
 Each fix group: regenerate, build, staged checks, gate, docs, push, CI, ONTests. Traps: one hook per address; a fix inside a matched routine needs `fix_inside` (`tests/test_fix_guards.py`);
 a staged test starts at the routine's entry; Remastered repeats some game rules itself (`rerun.c`, `hud_state.c`), so check a drawing fix there too; a flight that changes is never "just drift"
