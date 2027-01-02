@@ -7,8 +7,8 @@
 **Released 1 Jan: `v2027.01.01-2`**, the setup fix R183 (issue #12) and PR #11 (two unused imports), the game itself unchanged. **04:24: `v2027.01.01`** (`4783e9bb`; installs tested: fresh, update, Quiver, Decomp Buddy, Ubuntu): R163 (Linux and macOS, experimental), R174 to R181, D219 to D227. Before it `v2026.12.31`. Every OK (release, screen, GitHub posts) is used up.
 **`master` is what was released**: full gate `speed0101` (1 Jan 03:05); the 4K check on the screen after it: ten flights, 60.00, no hitch.
 
-**In `master` since 1 Jan evening, not released:** R184, the four parts Linux and macOS lacked; R182, drawing without a graphics card, 20 s to 0.11 s a picture. Gate `r182` passed (1 Jan 16:46); fresh installs on Windows and Ubuntu fly the reference flight. Not measured: the display delay with Vulkan (needs the screen; ask).
-**Awaits the owner:** [R185](docs/line-and-dot-sizes.md) (parachute's far dot, one size rule for all lights, lines on aircraft); R182 (lower the distance by itself without a graphics card?); a release.
+**In `master` since 1 Jan evening, not released:** R184, the four parts Linux and macOS lacked; R182, drawing without a graphics card, 20 s to 0.11 s a picture; [R185](docs/line-and-dot-sizes.md), lights, lines and parachute cords shrink with distance, each thing at one real size. Gate `r185` passed; fresh installs on Windows and Ubuntu fly the reference flight. Not measured: the display delay with Vulkan (needs the screen; ask).
+**Awaits the owner:** R182 (lower the distance by itself without a graphics card?); a release.
 1. Wait for reports on the Linux and macOS versions (issues #9, #10: the owner posts the replies). D225 (five mountains) stays as it is.
 2. Before each push: `tools/ci_steps.py` (rebuild `f117run` first), `port_check.py` for three systems; then wait for GitHub's three runs.
 3. The gate includes csig1001's flight (`private/step6/csig.sh`) and gunfire (`guns.sh`); hardware drawing: `private/step6/pixall.py`.

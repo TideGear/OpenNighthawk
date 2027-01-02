@@ -1,42 +1,77 @@
 # Lines and dots: which get smaller with distance
 
-Audit for the owner, 1 January 2027 (R185). It covers every line and dot that stands for something in the world. The HUD, the cockpit, the map and the TAC are flat and are left out.
+For the owner, 1 January 2027 (R185). It covers every line and dot that stands for something in the world. The HUD, the cockpit, the map and the TAC are flat and are left out.
 
-**Units.** A "game pixel" is one of the original's 320 x 200: about 11 screen pixels at 4K. Nothing is ever drawn thinner than one screen pixel. One map unit is 15.6 m.
-The **Original** look draws every line and dot one game pixel wide at any distance. The table is **Remastered** with *Far light size* on Perspective, the default.
+**Units.** A "game pixel" is one of the original's 320 x 200: about 11 screen pixels at 4K. Nothing is ever drawn thinner than one screen pixel.
+The **Original** look draws every line and dot one game pixel wide at any distance; nothing here changes it. The tables are **Remastered** with *Far light size* on Perspective, the default.
 
-| What | Full size up to | Beyond that |
+**The rule.** One game pixel covers 1/256 of the distance: 0.73 m at 187 m, 16 m at 4 km. So a line that is one game pixel wide up to some distance and shrinks beyond it has a real size: what one
+pixel covers there. Comparing those real sizes tells whether things fit together.
+
+## Everything, with the size it stands for
+
+| What | One game pixel up to | Real size beyond that | Before 1 January |
+|---|---|---|---|
+| Gun rounds, yours and the enemy's (R174) | 250 m (thicker when nearer, at most 8 pixels) | 1 m | the same |
+| **Navigation lights of aircraft**, yours too | 187 m, the side view's camera | 0.7 m | never smaller |
+| **Your drag chute**: six cords, and the cable to the jet | 187 m | 0.7 m | never smaller |
+| **Lines on aircraft**: probes, wing-tip rails, fin and cockpit frames of 12 other models | 187 m | 0.7 m | never smaller |
+| **A shot-down pilot's parachute**: eight cords | 187 m | 0.7 m | never smaller |
+| **Thin parts of moving models seen edge on** (fins, wings from behind, wheels: R132) | 187 m | 0.7 m | never thinner than a game pixel |
+| **The pilot's parachute as a far dot** | 2 km | 8 m, the canopy | full size to 128 km |
+| Distant aircraft, missiles and shells as dots | 4 km | 16 m | the same |
+| Smoke puffs, the blast | sized by distance throughout | their own | the same |
+| **Lights of the scenery**: runways, towns, buildings, ships | 2 km | 8 m | 4, 16 or 64 km by detail level |
+| Small objects' lines: masts, edges of buildings, ships, radar dishes, rigs, vehicles | 4 km | 16 m | the same |
+| The single dot a far object becomes (the same kind of point as a light) | 2 km | 8 m | 4, 16 or 64 km by detail level |
+| **Roads, rivers, runway edges, long ships, ridge lines** | 16 km | 62 m | 16 or 64 km by detail level |
+| The box round your own missile | a symbol, always 12 x 10 pixels | none | the same |
+
+**Kept larger than life on purpose:**
+
+- **Scenery lights** (8 m). Measured on one runway at 4K with limits of 4, 2 and 1 km: from 4 km away 20, 69 and 75 separate lights can be told apart; from 8 km a lamp is 6, 3 and 1 to 2 pixels wide; its real size is 16 m (almost the jet's length), 8 m and 4 m.
+  2 km keeps the lamps apart and smaller than a jet, and the runway still shows from 16 km. So beyond 187 m an aircraft's light is smaller than a runway light beside it.
+- **Distant dots** (16 m). An aircraft is that long; a missile is not, but its dot stands for its glowing motor and has to be seen.
+- **Roads and rivers** (62 m) are wider than masts and edges (16 m), so those two lines keep different limits.
+
+**No light ever fades out** (owner, 11 November: never under one screen pixel; asked again 1 January, 19:46). At 4K the scenery's lights come down to one pixel at about 22 km and an aircraft's at about 2 km, and stay there.
+Counted in six pictures from 4 to 20 km: 4,050 separate spots of light before, 4,220 after. 19 are gone, all at the far horizon and one pixel high: it looks like the tops of lights that stand behind land.
+The 11 November rule also made an aircraft's light and a ground light the same size at the same distance; the 187 m agreed on 1 January replaces that part.
+
+**How another aircraft looks as it gets farther away.** The game has three steps (`9BF6`; table `300E`: each type's near model, all but one with lights, and one far model without any):
+
+| | The original, and Remastered at Draw distance Original | Remastered at the longer distances |
 |---|---|---|
-| Your gun rounds and the enemy's (R174) | 250 m; thicker when nearer, at most 8 game pixels | smaller |
-| Distant aircraft, missiles and shells, drawn as dots | 4 km | smaller |
-| Smoke puffs, the blast | sized by distance throughout | smaller |
-| Scenery of detail level 1: lights, masts and edges of buildings, the big ships, radar dishes, oil rigs, vehicles; also the single dot a far object becomes | 4 km | smaller |
-| Scenery of detail level 2: runways with their lights, town streets and their lights, roads, rivers, long ships, hills' ridge lines | 16 km | smaller |
-| Scenery of detail level 3: the same roads, rivers and ridge lines, seen from farther away | 64 km | smaller |
-| **Navigation lights of aircraft**, yours too: red and green at the wing tips, white on the tail | as long as the aircraft is a model (others: 4 km) | never smaller |
-| **Your drag chute**: six cords, and the cable to the jet | the same | never smaller |
-| **Other lines on aircraft**: nose and refuelling probes, wing-tip rails, fin and cockpit frames of 12 models | the same | never smaller |
-| **A shot-down pilot's parachute**: eight cords | as long as it is a model, about 2 km | never smaller |
-| **The parachute's far dot** | **128 km** | smaller; **wrong, see below** |
-| Thin parts of moving models seen edge on (wheels, fins: R132) | filled up to one game pixel while the part is 2 game pixels long | thinner as the part gets shorter |
-| The box round your own missile | a symbol, always 12 x 10 game pixels | never smaller |
+| Near model with its lights | to 2 km | to 4 km |
+| Far model, no lights | 2 to 4 km | 4 to 8 km |
+| One white dot (colour 15), no lights | beyond 4 km | beyond 8 km |
 
-So nothing in the scenery changes size inside its first 4, 16 or 64 km, and no line gets thicker close by except a gun round.
+So the smaller lights change nothing beyond 4 km. Between 2 and 4 km at night they are one screen pixel at 4K instead of 11.
 
-## What stands out
+**To compare:** `F117_MOVING_REACH=0` (aircraft, chute, parachute) and `F117_SCENERY_REACH=0` bring the sizes of 31 December back. *Far light size* on Original keeps every line and light at one game pixel.
 
-1. **The parachute's far dot is a fault of ours.** Its limit is written as 8,191 in map units; the scenery's 8,191 is in units 32 times smaller. At 24 km a distant jet's dot is about 2 screen pixels at 4K and the parachute's is 11.
-   `wide_wreck` in `src/present/rerun.c` (256 instead of 8191). The same number stands in `far_air_project`, used only with *Far light size* on Original.
-2. **Two lights at the same distance can differ in size** when their objects have different detail levels: at 16 km a level 1 light is a quarter of a level 2 light. The owner asked on 11 November for one rule, "same depth, same size".
-   It was not done for levels 2 and 3, because the original draws those at full size that far.
-3. **Lights and lines on aircraft, and both parachutes' cords, stay one game pixel thick** while the aircraft itself gets smaller. At 190 m, the side view's distance, they look right. At 1.5 km a
-   wing-tip light is as large as the wing tip and the drag chute's cable covers the middle of the jet (pictures of 1 January, drag chute out, from 60 m to 6 km). The original does the same with its one-pixel lines.
+## Two faults found on the way
 
-## How it was checked
+1. **The pilot's parachute was drawn twice, and its far dot was too large.** The far dot is for where the game no longer draws the model. The game multiplies the distance by a scale that depends on the sign of the fall rate (`9E0F`, zero or less);
+   ours asked whether the rate was zero, and it is negative all the way down. So from 0.8 to 1.6 km a black dot stood beside the parachute. Its size limit was 8,191 map units, a number that belongs to a unit 32 times smaller.
+   It now takes over at 1.5 km, at the same place and size. The old staged test always set the rate the wrong way round, so it could not show this. Searched for the same mistake in the other tests of `rerun.c`: none.
+2. **Thin parts of a far jet were filled up to a whole game pixel.** A fin seen edge on became a dark square on a jet 1.5 km away. The fill now shrinks with the lines.
 
-- **The code:** `remaster_far_width` (`src/present/remaster_eval.h`) decides every line and light of a model; `remaster_round_width` the gun rounds; the overlays in `src/present/rerun.c` the rest. The graphics card and the processor use the same functions.
-- **The models:** all 989 in the eleven files, at every detail level, behind a condition or not (lights on, parachute out). No model uses the separate "dot" command: a light is a line from a point to itself.
-  **Corrected on 1 January, 17:40:** the first count read a line's colour as its first edge, so it missed every light on an aircraft and the drag chute's cords and named wrong parts. The owner's question about the drag chute showed it.
-- **Models 36 to 42** are sparks, one point each: they appear only inside the cockpit's target camera (`C4BA`, `C5B2`), on a display and not in the world.
-- **The game's own drawing routines:** outside the models it draws in the world only the gun rounds, the aircraft and weapon dots, and the smoke and blast pictures (`983F`, and the display pass from `9EFB`). Its other lines belong to the head-up display.
-- **Real flights:** every line and light counted at Maximum distance in `runway`, `late`, `long2` (2.6 million). Full size ended at 4, 16 and 64 km for levels 1, 2 and 3, as the code says. No aircraft was close enough to show its lights, and no pilot's parachute or far missile appeared: those rows rest on the code, yours on the pictures too.
+A third, in my own first version of the new rule: a runway's lights kept their full size up to 16 km, where the game itself draws the runway, and then fell to a quarter at once.
+Found by the pictures at 4, 8, 14, 16, 17 and 20 km; they now shrink evenly with the runway.
+
+## Is every line and dot in the list?
+
+Yes, checked from both ends:
+
+- **From the game:** every call of its drawing routines in `VGAME`. The line routine (`1E42:01B5`) is called from the clipper at `114A:0006` and the head-up display only. Outside the HUD and cockpit the clipper draws the aircraft dot (`9B2C`),
+  the missile dot (`9D5C`), the gun rounds (`9F94`) and the bomb symbols (`AF40` to `AF6F`, HUD). Lines of models come only from the model drawing (`1377`), and models are placed only through `E2B6`. Pictures: smoke (`1AE9`, `1B2E`) and the blast (`1A98`).
+- **From our renderer:** lines and dots are made in three places: the models (`remaster_scene.c`), the gun rounds and the missile's box (`remaster_live_overlay_line`), and the puffs, blast and far dots (`remaster_live_overlay_rect`). Each caller is in the table.
+- **The models:** all 989 in the eleven files, every detail level, behind a condition or not (lights on, parachute out). A light is a line from a point to itself. Models 36 to 42 are sparks, one point each, and appear only in the cockpit's target camera.
+
+The first version of this audit read a line's colour as its first edge and so missed every light on an aircraft and the drag chute's cords. The owner's question about the drag chute showed it.
+
+## Where it is in the code
+
+`remaster_far_width` (`src/present/remaster_eval.h`) sizes every line and light of a model, for the processor and the graphics card alike; `moving_reach`, `scenery_reach` and `model_pixels` (`src/present/remaster_live.c`) hold the limits;
+`remaster_round_width` the gun rounds; `wide_wreck` and `far_air_project` (`src/present/rerun.c`) the far dots.

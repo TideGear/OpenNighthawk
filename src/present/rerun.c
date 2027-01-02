@@ -3255,7 +3255,7 @@ static uint16_t abs_w(uint16_t v) { const uint16_t sg = (v & 0x8000) ? 0xFFFF : 
 /* The falling wreck (the call returning to 9DFD) and what the game draws of it. Every step below is read from the matched code:
  * - 9E00..9E0F (matched.c 34805): the wreck model (model 11, BB0D) is requested only when [C62E] is not zero and -256 < [DEBE] < 0, [DEBE] = z' >> 3 of the call's own B5DC;
  * - BB0D (matched.c 48553): x32 = [C0D2] << 5 and y32 = [C0E4] << 5 less the view origin ([BA3C]:[BA3E], [C056]:[C058] + 0x01000000 for y), z = [C62E] - [2DF4];
- *   all three shifted left by the scale (5 if [B782] is zero else 6, less 3, or 2 when [294B] is set; negative: arithmetic right), and the model is dropped when the low word of
+ *   all three shifted left by the scale (5 if [B782] is zero or less, else 6, less 3, or 2 when [294B] is set; negative: arithmetic right), and the model is dropped when the low word of
  *   x or y has |v| >= 7FFFh; with bit 7 of [C0A6] the origin is the camera ([B2B4]:[B2B6], [B77E]:[B780], [B788]; view_eye);
  * - E2B6 (matched.c 13347 ff.): the point (x low, -y low, z + (z != 0)) goes to E3BF, whose camera space is the matrix at 49BE/49C4/49CA (word [49CA + 2i] * y, [49C4 + 2i] * z,
  *   [49BE + 2i] * x, summed, doubled; i = 0 x, 1 y, 2 z, high words) and which culls the object when the z high word is above [48E6] or below [48F6 + 2 * class]
@@ -3269,7 +3269,7 @@ static int wreck_game_draws(machine_t *m, uint16_t ds, uint16_t ss)
     uint32_t ox, oy; uint16_t oh; view_eye(m, ds, &ox, &oy, &oh);                    /* BB0D's origin, the camera in the outside views */
     int32_t rx = (int32_t)(((uint32_t)rd16(m->mem, ds, 0xC0D2) << 5) - ox), ry = (int32_t)(((uint32_t)rd16(m->mem, ds, 0xC0E4) << 5) + oy - 0x01000000u);
     int16_t rz = (int16_t)(rd16(m->mem, ds, 0xC62E) - oh);
-    const int sc = (rd16(m->mem, ds, 0xB782) == 0 ? 5 : 6) - (zoom ? 2 : 3);
+    const int sc = ((int16_t)rd16(m->mem, ds, 0xB782) <= 0 ? 5 : 6) - (zoom ? 2 : 3);      /* 9E0F: signed, zero or less (the fall rate; it is negative all the way down) */
     if (sc > 0) { rx = (int32_t)((uint32_t)rx << sc); ry = (int32_t)((uint32_t)ry << sc); rz = (int16_t)((uint16_t)rz << sc); }
     else if (sc < 0) { rx >>= -sc; ry >>= -sc; rz = (int16_t)(rz >> -sc); }
     if (abs_w((uint16_t)rx) >= 0x7FFF || abs_w((uint16_t)ry) >= 0x7FFF) return 0;
@@ -3322,7 +3322,9 @@ static void wide_wreck(machine_t *m, uint16_t ds, uint16_t ss, const int32_t com
     if (drawn != 0) return;                         /* the game draws it (1), or this state is not modelled (-1): no dot */
     const int inside = sx >= 0 && sx <= 0x13F;
     if (sy < 0 || sy > (inside ? (rows ? 0x60 : 0xC7) : 199) || sx < -4000 || sx > 4000) return;
-    const double depth = -(double)comp[2], w = depth > 8191.0 ? 8191.0 / depth : 1.0;       /* the one far-size rule */
+    /* The parachute's own size: about 8 m, half the game pixel a far aircraft's dot is at 256 map units, so that the dot takes over where the model ends (97) without a jump. Until R185 it was one
+     * game pixel as far as 8,191, the scenery's number, which is in units 32 times smaller than these: 128 km. */
+    const double depth = -(double)comp[2], w = !remaster_live_far_light_size() ? 1.0 : fmin(128.0 / depth, 2.0);
     {   /* centred on the exact projection (the routine's arithmetic without its integer truncation): the original draws a model at its true sub-pixel place, and with a
      * depth test a dot on the rounded pixel can fall under the horizon's ground, which the true point is above (seen at depth 4,000, 12 Nov) */
     double fx = (double)comp[0] * 256.0 / (double)comp[2] + 160.0;
@@ -3333,6 +3335,8 @@ static void wide_wreck(machine_t *m, uint16_t ds, uint16_t ss, const int32_t com
     const int fine = g_flare_exact.valid ? fine_screen_point_at(m, ds, g_flare_exact.x, g_flare_exact.y, g_flare_exact.z, g_flare_exact.f, 0, (unsigned)zoom, &px, &py, NULL)
                                          : fine_screen_point_at(m, ds, (int32_t)((uint32_t)rd16(m->mem, ds, 0xC0D2) << 5), (int32_t)((uint32_t)rd16(m->mem, ds, 0xC0E4) << 5), (int16_t)rd16(m->mem, ds, 0xC62E), none, 0, (unsigned)zoom, &px, &py, NULL);
     if (fine) { fx = px - 0.5; fy = py - 0.5; }
+    const int centre = (int16_t)rd16(m->mem, ds, 0x8602);      /* the models are drawn about this column, 159; the game's dots and the HUD about 160. An aircraft's dot glides onto its model; this one stands there (R185) */
+    if (centre > 150 && centre < 170) fx += centre - 160;
     place_note('w', 0, fx, fy, w);
     g_collector.overlay_rect(g_collector.user, fx - w / 2, fy - w / 2, w, w, 0xFF00u, 0, -(int)(depth < 1.0 ? 1.0 : depth));   /* at its true depth: the original draws the wreck as a depth-tested model */   /* palette index 0: the wreck's pixels in the original are black */ }
 }

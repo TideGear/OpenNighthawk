@@ -157,7 +157,7 @@ static const setting_def DEFS[] = {
     { "draw-distance", "Draw distance",   C_DRAW,         0, 1 },     /* Remastered: how far scenery is drawn; applied at once */
     { "dot-distance", "Terrain dots",     C_DOTS,         1, 1 },
     { "model-detail", "Model detail",     C_DETAIL,       0, 1 },     /* Remastered: full (every model at its finest version) or original (by distance); applied at once */
-    { "far-light-size", "Far light size", C_FAR_LIGHT,    1, 1 },     /* Remastered: original or perspective (R35: lights and lines beyond the game's reach shrink with distance); applied at once */
+    { "far-light-size", "Far light size", C_FAR_LIGHT,    1, 1 },     /* Remastered: original or perspective (R35, R185: lights and lines shrink with distance, each from its own limit); applied at once */
     { "map-marker", "Map marker",             C_MARKER,      0, 1 },     /* Remastered: the aircraft on the moving map as a triangle or the original's arrow; applied at once */
     { "map-marker-size", "Map marker size %", C_MARK_SIZE, 2, 1 },     /* Remastered: the aircraft on the moving map; applied at once */
     { "map-marker-angle", "Map marker angle", C_MARK_ANGLE, 4, 1 },
@@ -244,7 +244,7 @@ const char *settings_description(const char *key)
         { "draw-distance", "Remastered only: how far scenery is drawn. Each step draws far objects one scale coarser, four times farther, so buildings stop popping in: Near (default, almost free), Far, Maximum (whole map). Original keeps the game's reach." },
         { "pick-order", "Remastered only: the order far objects are drawn in. Exact keeps the game's own order. Fast sorts more cheaply (about 0.65 ms a frame at Maximum distance); objects at the same distance may swap, changing a few edge pixels." },
         { "model-detail", "Remastered only: Full draws every building and object in its most detailed version at any distance, so lights stop appearing suddenly as you close in (about 1 ms a frame at 4K). Original picks by distance, as the game does." },
-        { "far-light-size", "Remastered only: how big far lights, lines and gun rounds look. Original keeps them one game pixel wide, so far lights become blocks; Perspective sizes them by distance. At Draw distance Original only gun rounds change." },
+        { "far-light-size", "Remastered only: how big far lights, lines and gun rounds look. Original keeps them one game pixel wide, so far lights become blocks; Perspective sizes them by distance." },
         { "map-marker", "Remastered only: your aircraft on the cockpit map. Triangle draws a smooth triangle along your heading; Original keeps the game's small arrow. The size, angle and outline settings apply to the triangle." },
         { "map-marker-size", "Remastered only: the size of your aircraft's triangle on the cockpit map. 100 is as long as the original's marker." },
         { "map-marker-outline", "Remastered only: a dark outline round your aircraft's triangle on the cockpit map, so it stays visible on the white route line when zoomed in. In game pixels; 0 (the default) is none." },

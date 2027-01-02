@@ -46,6 +46,7 @@ typedef struct {
     uint8_t projectile;                     /* the game's projectile slot plus one, or zero */
     uint8_t alpha;                          /* a stipple fill's opacity in 255ths (R113 true blend); 0: the original's half, exactly as before */
     uint16_t thin;                          /* a line's width in REMASTER_THICK_ONEths of a game pixel, for a line that is not at its true depth in the scene (a gun tracer, R174); 0: a whole one */
+    uint16_t reach;                         /* a line or light: drawn whole up to this distance from the eye in map units (15.6 m), smaller beyond it; 0: the scenery's rule, by its ring (R185) */
     uint8_t plate;                          /* a flat part drawn from both sides (a fin, a wing, a wheel, a gear door): the model has the same place filled facing the other way, so seen edge on it has no thickness at all (R132) */
 } remaster_prim;
 

@@ -71,3 +71,15 @@ flight. With only the old rule put back, the same build matched the references b
 f585c3c1067505c801422739e9988ff0fa1f925e8d8a487c523560c103fbd26a  far and maximum, both folders
 c9f82a679895894697fe2d4a08ce23e02c39d127ca60ea1e1e6f5fda4c03ba12  near, both folders
 ```
+
+## R185, sizes by distance: references r185, 1 January 2027
+
+Lights, lines and parachute cords have a real size and shrink beyond their own distance ([the list](../../docs/line-and-dot-sizes.md)). All 901 pictures
+changed at each distance, as did those of the gun flight and of csig1001's. With `F117_MOVING_REACH=0 F117_SCENERY_REACH=0` the build matched every
+reference before it, and the release's own 2,187 hardware-drawn 4K pictures. The gate uses `baseline-farair-r185` and `baseline-r185`; `baseline-guns`
+and the pictures of `baseline-csig` were renewed.
+
+```text
+7f85ed32cd97f86521c963439622ff402e238d1d84f8a42ea276434861d8f310  far and maximum, both folders
+bdd1bab7fd5023c1bf156052aff9cc806623fb27c232f7f3bc460737665d316c  near, both folders
+```

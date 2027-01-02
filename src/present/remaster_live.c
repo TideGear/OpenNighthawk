@@ -442,7 +442,8 @@ static int word_colour(const machine_t *m, unsigned word, unsigned darken, uint3
  * in *idx), -1 nothing drawn (FBh). Shaded colours are darkened as word_colour says. */
 /* R35: lines and dots of objects drawn beyond the original's reach shrink with distance. The original draws a terrain model only while its depth is
  * under 8191 units of its own ring (z >> 14 in the drawn level's units, then >> shrink); beyond that the width is one game pixel x reach / depth,
- * never under one screen pixel. The game's own drawing (shrink 0) and anything within reach keep the full width. The setting Far light size
+ * never under one screen pixel. Anything within reach keeps the full width. R185 added moving objects and one
+ * limit for all rings (moving_reach, scenery_reach; docs/line-and-dot-sizes.md lists every line and dot with its size). The setting Far light size
  * (remaster_live_set_far_light_size). */
 static int g_far_light_size = -1;
 void remaster_live_set_far_light_size(int perspective)
@@ -2196,6 +2197,30 @@ void remaster_live_mfd_pose(remaster_live *r, machine_t *m)
     if (f) fprintf(f, "m %u %d %d %d %d %d %d\n", (unsigned)r->model, r->position[0], r->position[1], r->position[2], t[0], t[1], t[2]);
 }
 
+/* R185 (owner, 1 Jan 2027): how far from the eye a moving object's lines and lights are drawn whole, in map units (15.6 m): 12 is 187 m, where the side view's camera stands. The original
+ * draws them one pixel thick at any distance, so at 1.5 km a wing light was as large as the wing tip and the drag chute's cable covered the jet. F117_MOVING_REACH=N tries others; 0: as before. */
+static uint16_t moving_reach(void)
+{
+    static int reach = -1;
+    if (reach < 0) { const char *e = getenv("F117_MOVING_REACH"); reach = e ? atoi(e) : 12; if (reach < 0 || reach > 65535) reach = 0; }
+    return (uint16_t)reach;
+}
+/* The same for the scenery (R185; owner, 11 Nov 2026: same depth, same size). A ring's lines and lights are whole as far as the original draws that ring: 256, 1024 and 4096 map units. So a
+ * street light of ring 2 stayed a large square at 16 km beside a village's of ring 1, a quarter as wide. Now no light is whole beyond 128 map units (2 km: a lamp of 8 m, smaller than a jet) and no line beyond 1024 (16 km), the
+ * reach of the roads' own ring, whether the game draws the object itself or we do beyond its reach (else a runway's lights shrink to a quarter at once at 16 km); a ring that ends sooner keeps its rule (0). F117_SCENERY_REACH=LIGHTS,LINES tries others; 0: as before. */
+static uint16_t scenery_reach(const remaster_prim *p, int shrink, double inv_depth)
+{
+    static int lights = -1, lines;
+    if (lights < 0) {
+        const char *e = getenv("F117_SCENERY_REACH");
+        int a = 128, b = 1024;
+        if (e && sscanf(e, "%d,%d", &a, &b) != 2) a = b = 0;
+        lines = b > 0 && b < 65536 ? b : 0; lights = a > 0 && a < 65536 ? a : 0;
+    }
+    const int light = p->kind == SCENE_DOTS || (p->n == 2 && !memcmp(&p->v[0], &p->v[1], sizeof p->v[0])), want = light ? lights : lines;
+    return want && (double)want < 16384.0 / inv_depth / (double)(1 << (shrink > 0 ? shrink : 0)) ? (uint16_t)want : 0;
+}
+
 /* A model's primitives from `first` are in the frame: shrink them about the object's origin when it was drawn at a coarser scale than its own ring
  * (the position is in the coarser units, the model's vertices are not), shift them by the ring-rounding correction, and set the inverse-depth scale. */
 static void finish_model(remaster_scene *sc, remaster_frame *f, size_t first, int shrink, double inv_depth, const int32_t correction[3], int terrain)
@@ -2217,6 +2242,7 @@ static void finish_model(remaster_scene *sc, remaster_frame *f, size_t first, in
         p->inv_depth_scale = inv_depth;
         p->shrink = (uint8_t)(shrink > 0 ? shrink : 0);
         p->terrain = terrain || p->source != 0;
+        p->reach = p->kind == SCENE_POLYGON ? 0 : p->terrain ? scenery_reach(p, shrink, inv_depth) : moving_reach();
         for (int vertex = 0; vertex < p->n; ++vertex) {
             int32_t *coordinates[3] = { &p->v[vertex].x, &p->v[vertex].y, &p->v[vertex].z };
             for (int axis = 0; axis < 3; ++axis) {
@@ -2234,13 +2260,25 @@ static void finish_model(remaster_scene *sc, remaster_frame *f, size_t first, in
  * before it, as the pen's square end reaches that far. F117_LINE_COVER=0 turns it off, F117_LINE_COVER_LOG=1 prints what is cut. */
 enum { COVER_MAX = 12 };
 
+/* What these rules and R132's below call a game pixel is the thickness of the model's lines: a whole one (256 of them to the picture's depth) as far as moving_reach, then smaller with the model,
+ * down to a screen pixel (R185: a fin seen edge on was a game pixel thick at any distance, a square block on a jet 1.5 km away). */
+static F117_TLS double g_pixels = 256.0;
+static double model_pixels(const remaster_frame *f, size_t first, int height)
+{
+    double z = 0.0, whole = 0.0;
+    const double reach = far_light_size() ? moving_reach() : 0.0;
+    for (size_t i = first; i < f->n; i++) { z += f->prim[i].v[0].z; whole += reach * 8192.0 * (f->prim[i].inv_depth_scale > 0.0 ? f->prim[i].inv_depth_scale : 1.0); }
+    if (!(whole > 0.0) || z <= whole) return 256.0;
+    return fmin(256.0 * z / whole, fmax(256.0, 256.0 * height / 200.0));
+}
+
 /* the part of the line a + s * d (game pixels, 1/z) that face p covers: 1 with its ends in out, 0 for none */
 static int line_covered_by(const remaster_prim *p, double ax, double ay, double az, double dx, double dy, double dz, double out[2])
 {
     double px[REMASTER_PRIM_VERTICES], py[REMASTER_PRIM_VERTICES], pz[REMASTER_PRIM_VERTICES], area = 0.0;
     for (int v = 0; v < p->n; v++) {
         if (p->v[v].z <= 0x10000) return 0;
-        px[v] = 256.0 * p->v[v].x / p->v[v].z; py[v] = 256.0 * p->v[v].y / p->v[v].z; pz[v] = 1.0 / p->v[v].z;
+        px[v] = g_pixels * p->v[v].x / p->v[v].z; py[v] = g_pixels * p->v[v].y / p->v[v].z; pz[v] = 1.0 / p->v[v].z;
     }
     for (int v = 0; v < p->n; v++) { const int w = v + 1 < p->n ? v + 1 : 0; area += px[v] * py[w] - px[w] * py[v]; }
     if (fabs(area) < 0.02) return 0;                                                      /* seen edge on */
@@ -2279,8 +2317,8 @@ static void cut_covered_lines(remaster_frame *f, size_t first)
     for (size_t i = first; i < f->n; i++) {
         const remaster_prim line = f->prim[i];
         if (line.kind != SCENE_LINES || line.n != 2 || line.v[0].z <= 0x10000 || line.v[1].z <= 0x10000) continue;
-        const double ax = 256.0 * line.v[0].x / line.v[0].z, ay = 256.0 * line.v[0].y / line.v[0].z, az = 1.0 / line.v[0].z;
-        const double dx = 256.0 * line.v[1].x / line.v[1].z - ax, dy = 256.0 * line.v[1].y / line.v[1].z - ay, dz = 1.0 / line.v[1].z - az, length = sqrt(dx * dx + dy * dy);
+        const double ax = g_pixels * line.v[0].x / line.v[0].z, ay = g_pixels * line.v[0].y / line.v[0].z, az = 1.0 / line.v[0].z;
+        const double dx = g_pixels * line.v[1].x / line.v[1].z - ax, dy = g_pixels * line.v[1].y / line.v[1].z - ay, dz = 1.0 / line.v[1].z - az, length = sqrt(dx * dx + dy * dy);
         if (length < 0.01) continue;                                                      /* a light: its own rule (point_behind_own_surface) */
         double cover[COVER_MAX][2]; int nc = 0;                                           /* the covered parts, in order, apart from one another */
         for (size_t k = i + 1; k < f->n && nc < COVER_MAX; k++) {
@@ -2321,8 +2359,8 @@ static void cut_covered_lines(remaster_frame *f, size_t first)
             for (int v = 0; v < 2; v++) {
                 const double s = keep[k][v], z = 1.0 / (az + dz * s);
                 if (s == (double)v) continue;                                             /* this end is the line's own */
-                q->v[v].x = (int32_t)llround((ax + dx * s) * z / 256.0);
-                q->v[v].y = (int32_t)llround((ay + dy * s) * z / 256.0);
+                q->v[v].x = (int32_t)llround((ax + dx * s) * z / g_pixels);
+                q->v[v].y = (int32_t)llround((ay + dy * s) * z / g_pixels);
                 q->v[v].z = (int32_t)llround(z);
             }
         }
@@ -2346,7 +2384,7 @@ static int measure_face(const remaster_prim *p, flat_face *m)      /* on the scr
     m->a = 0; m->length = 0.0; m->low = m->high = 0.0;
     for (int v = 0; v < p->n; v++) {
         if (p->v[v].z <= 0x10000) return 0;
-        m->x[v] = 256.0 * p->v[v].x / p->v[v].z; m->y[v] = 256.0 * p->v[v].y / p->v[v].z;
+        m->x[v] = g_pixels * p->v[v].x / p->v[v].z; m->y[v] = g_pixels * p->v[v].y / p->v[v].z;
     }
     for (int v = 0; v < p->n; v++) for (int w = v + 1; w < p->n; w++) {
         const double d = (m->x[w] - m->x[v]) * (m->x[w] - m->x[v]) + (m->y[w] - m->y[v]) * (m->y[w] - m->y[v]);
@@ -2440,7 +2478,7 @@ static void solid_gaps(const remaster_frame *f, size_t first, size_t end, size_t
         }
         if (!near_side) continue;
         for (int side = -1; side <= 1; side += 2) {
-            const double across = mid + side * reach, back = 1.0 - 2.0 / 256.0;
+            const double across = mid + side * reach, back = 1.0 - 2.0 / g_pixels;
             const double ax = m->x[m->a] + m->ux * along[v] - m->uy * across, ay = m->y[m->a] + m->uy * along[v] + m->ux * across;
             for (size_t k = first; k < end; k++) {
                 const remaster_prim *q = &f->prim[k];
@@ -2473,7 +2511,7 @@ static double width_at(const remaster_prim *face, const flat_face *m, const doub
         if (e1 > high) high = e1;
     }
     if (high <= 0.0) return 0.0;
-    const double reach = (high - low) / high * 256.0, across = right - left;
+    const double reach = (high - low) / high * g_pixels, across = right - left;
     return sqrt(reach * reach + across * across);
 }
 
@@ -2518,7 +2556,7 @@ static void keep_thin_faces(remaster_frame *f, size_t first)
             if (q->kind == SCENE_LINES ? q->n != 2 || q->v[0].x != q->v[1].x || q->v[0].y != q->v[1].y || q->v[0].z != q->v[1].z : q->kind != SCENE_DOTS) continue;
             for (int v = 0; v < (q->kind == SCENE_LINES ? 1 : q->n); v++) {
                 if (q->v[v].z <= 0x10000) continue;
-                const double lx = 256.0 * q->v[v].x / q->v[v].z - m.x[m.a], ly = 256.0 * q->v[v].y / q->v[v].z - m.y[m.a], at = lx * m.ux + ly * m.uy;
+                const double lx = g_pixels * q->v[v].x / q->v[v].z - m.x[m.a], ly = g_pixels * q->v[v].y / q->v[v].z - m.y[m.a], at = lx * m.ux + ly * m.uy;
                 if (fabs(ly * m.ux - lx * m.uy - mid) > thick * 0.5 + 0.35 || at < -0.35 || at > m.length + 0.35) continue;
                 int hidden = 0;                                    /* the body really is in front of it: left as it is */
                 for (size_t b = first; b < end && !hidden; b++) {
@@ -2560,8 +2598,8 @@ static void keep_thin_faces(remaster_frame *f, size_t first)
                     const double s = late ? to : from, across = mid + (v < 2 ? -0.5 : 0.5) * (late ? w1 : w0), inv = (start + slope * s) * 0.9999;
                     if (inv <= 0.0 || 1.0 / inv <= 0x10000 || 1.0 / inv >= INT32_MAX) { bad = 1; break; }
                     const double depth = 1.0 / inv, sx = m.x[m.a] + m.ux * s - m.uy * across, sy = m.y[m.a] + m.uy * s + m.ux * across;
-                    strip.v[v].x = (int32_t)llround(sx * depth / 256.0);
-                    strip.v[v].y = (int32_t)llround(sy * depth / 256.0);
+                    strip.v[v].x = (int32_t)llround(sx * depth / g_pixels);
+                    strip.v[v].y = (int32_t)llround(sy * depth / g_pixels);
                     strip.v[v].z = (int32_t)llround(depth);
                 }
                 if (!bad) f->prim[f->n++] = strip;
@@ -3402,9 +3440,9 @@ int remaster_live_exec(remaster_live *r, machine_t *m, unsigned k)
                 int32_t correction[3];
                 model_camera_correction(m, r->pending_camera_offset, correction);
                 finish_model(r->scene, &r->frame, first, n >= 0 ? r->pending_shrink : 0, r->pending_inv_depth, correction, r->pending_terrain);
-                if (!r->pending_terrain) cut_covered_lines(&r->frame, first);
+                if (!r->pending_terrain) { g_pixels = model_pixels(&r->frame, first, r->h); cut_covered_lines(&r->frame, first); g_pixels = 256.0; }
                 if (r->pending_air_id > 0) air_model_or_dot(r, m, first, r->pending_air, r->pending_air_id, r->pending_air_unit);
-                if (!r->pending_terrain) keep_thin_faces(&r->frame, first);
+                if (!r->pending_terrain) { g_pixels = model_pixels(&r->frame, first, r->h); keep_thin_faces(&r->frame, first); g_pixels = 256.0; }
                 if (r->pending_projectile) {
                     const unsigned slot = r->pending_projectile - 1;
                     r->frame_projectiles.key[slot] = rerun_projectile_read(m->mem, m->cpu.seg[S_DS], slot);

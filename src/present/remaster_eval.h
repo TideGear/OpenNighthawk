@@ -5,10 +5,20 @@
 #include "remaster_scene.h"
 #include "remaster_raster.h"
 
+/* How wide a line or a light is drawn: whole up to a distance, in proportion beyond it, never under one screen pixel. A moving object's (reach, R185): an aircraft's lights and probes, the drag
+ * chute's and a parachute's cords, whole as far as the side view's camera stands, so that farther off they get smaller with what they belong to. z is in the model's own units, which
+ * inv_depth_scale takes to map units: z / inv_depth_scale = 8,192 a map unit, for every object. The scenery's (reach 0): whole as far as the original draws its ring (R35). */
 static inline double remaster_far_width(const remaster_prim *p, int k0, int k1, double width, int perspective)
 {
     if (p->thin && perspective) { const double w = width * p->thin / (double)REMASTER_THICK_ONE; return w < 1.0 ? 1.0 : w; }
-    if (!p->shrink || !perspective) return width;
+    if (!perspective) return width;
+    if (p->reach) {
+        const double away = ((double)p->v[k0].z + (double)p->v[k1].z) * 0.5, whole = p->reach * 8192.0 * (p->inv_depth_scale > 0.0 ? p->inv_depth_scale : 1.0);
+        if (away <= whole) return width;
+        const double w = width * whole / away;
+        return w < 1.0 ? 1.0 : w;
+    }
+    if (!p->shrink) return width;
     const double z = ((double)p->v[k0].z + (double)p->v[k1].z) * 0.5;
     const double reach = (double)((8191ll << 14) >> p->shrink);
     if (z <= reach) return width;

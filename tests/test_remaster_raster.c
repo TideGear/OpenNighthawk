@@ -63,6 +63,25 @@ static int round_widths(void)
     CHECK(remaster_far_width(&p, 0, 1, 10.8, 1) == 10.8);
     p.thin = REMASTER_THICK_ONE / 2;
     CHECK(fabs(remaster_far_width(&p, 0, 1, 10.8, 1) - 5.4) < 0.01 && remaster_far_width(&p, 0, 1, 1.0, 1) == 1.0 /* never under a screen pixel */ && remaster_far_width(&p, 0, 1, 10.8, 0) == 10.8);
+    /* R185: a line with a reach of its own (an aircraft's lights, a parachute's cords) is whole as far as that, in map units, whatever units its model is in; then twice as far is half as wide */
+    memset(&p, 0, sizeof p);
+    p.reach = 12;
+    for (int shift = -6; shift <= 8; shift += 2) {
+        const double unit = 8192.0 * ldexp(1.0, shift);            /* of z in a map unit */
+        p.inv_depth_scale = ldexp(1.0, shift);
+        for (int d = 1; d <= 1024 && d * unit * 1.5 < INT32_MAX; d *= 2) {
+            p.v[0].z = (int32_t)(d * unit * 0.5); p.v[1].z = (int32_t)(d * unit * 1.5);       /* d away on the average */
+            const double w = remaster_far_width(&p, 0, 1, 10.8, 1), want = d <= 12 ? 10.8 : fmax(10.8 * 12.0 / d, 1.0);
+            CHECK(fabs(w - want) < 0.01);
+            CHECK(remaster_far_width(&p, 0, 1, 10.8, 0) == 10.8);          /* Far light size Original */
+        }
+    }
+    /* the scenery's own rule is the same in these units: ring 1 drawn four levels coarser is whole to 256 of them */
+    memset(&p, 0, sizeof p);
+    p.shrink = 6; p.inv_depth_scale = 1.0; p.v[0].z = p.v[1].z = 512 * 8192;
+    const double ring = remaster_far_width(&p, 0, 1, 10.8, 1);
+    p.reach = 256;
+    CHECK(fabs(ring - 5.4) < 0.01 && fabs(ring - remaster_far_width(&p, 0, 1, 10.8, 1)) < 0.01);
     return 0;
 }
 
