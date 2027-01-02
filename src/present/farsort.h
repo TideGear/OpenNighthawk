@@ -12,8 +12,9 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include "atom.h"
 
-typedef struct { uint64_t key; uint32_t idx; } farsort_rec;
+typedef struct { uint64_t key; uint32_t idx, row; } farsort_rec;      /* only key is compared; idx, and row where the picks still lie in several lists, say which one it is */
 
 /* far_pick_cmp's order: the coarser level first, then the greater squared distance: descending by key = level << 32 | distance. */
 static inline int farsort_cmp(const farsort_rec *a, const farsort_rec *b) { return a->key > b->key ? -1 : a->key < b->key ? 1 : 0; }
@@ -35,17 +36,11 @@ static void farsort_short(farsort_rec *lo, farsort_rec *hi)
     }
 }
 
-static void farsort_exact(farsort_rec *base, size_t num)
+/* One step of the sort on lo..hi, more than 8 elements: *left is the last element of the lower part (lo..left) and *right the first of the upper one (right..hi). What
+ * is left to sort lies in those two parts alone, and neither looks at the other: they can be sorted in any order, or by two threads at once. */
+static inline void farsort_split(farsort_rec *lo, farsort_rec *hi, farsort_rec **left, farsort_rec **right)
 {
-    farsort_rec *lostk[64], *histk[64];
-    int stkptr = 0;
-    if (num < 2) return;
-    farsort_rec *lo = base, *hi = base + (num - 1);
-recurse:;
-    const size_t size = (size_t)(hi - lo) + 1;
-    if (size <= 8) {
-        farsort_short(lo, hi);
-    } else {
+        const size_t size = (size_t)(hi - lo) + 1;
         farsort_rec *mid = lo + size / 2;
         if (farsort_cmp(lo, mid) > 0) farsort_swap(lo, mid);
         if (farsort_cmp(lo, hi) > 0) farsort_swap(lo, hi);
@@ -70,6 +65,22 @@ recurse:;
         if (mid >= higuy) {
             do { higuy--; } while (higuy > lo && farsort_cmp(higuy, mid) == 0);
         }
+        *left = higuy; *right = loguy;
+}
+
+static void farsort_exact(farsort_rec *base, size_t num)
+{
+    farsort_rec *lostk[64], *histk[64];
+    int stkptr = 0;
+    if (num < 2) return;
+    farsort_rec *lo = base, *hi = base + (num - 1);
+recurse:;
+    const size_t size = (size_t)(hi - lo) + 1;
+    if (size <= 8) {
+        farsort_short(lo, hi);
+    } else {
+        farsort_rec *higuy, *loguy;
+        farsort_split(lo, hi, &higuy, &loguy);
         if (higuy - lo >= hi - loguy) {
             if (lo < higuy) { lostk[stkptr] = lo; histk[stkptr] = higuy; ++stkptr; }
             if (loguy < hi) { lo = loguy; goto recurse; }
@@ -83,6 +94,51 @@ recurse:;
         lo = lostk[stkptr];
         hi = histk[stkptr];
         goto recurse;
+    }
+}
+
+/* The same sort by several threads (R192): each takes a part that waits, splits it, leaves the smaller half for the others and goes on with the larger one, until it is
+ * small. farsort_par_part runs on every thread of the pool, with the same job. The records end where farsort_exact puts them, since the two halves never touch each other. */
+enum { FARSORT_ALONE = 1500, FARSORT_WAITING = 256 };
+typedef struct { farsort_rec *lo[FARSORT_WAITING]; size_t n[FARSORT_WAITING]; int waiting; size_t left; atom_int lock; } farsort_job;      /* left: records not in their place yet */
+static inline void farsort_lock(farsort_job *j) { while (atom_swap(&j->lock, 1)) atom_pause(); }
+static inline void farsort_unlock(farsort_job *j) { atom_set(&j->lock, 0); }
+static inline void farsort_par_start(farsort_job *j, farsort_rec *base, size_t num)
+{
+    j->lock = 0; j->left = num; j->waiting = num > 0;
+    j->lo[0] = base; j->n[0] = num;
+}
+static inline void farsort_par_part(void *vj, int part)
+{
+    farsort_job *j = (farsort_job *)vj;
+    size_t placed = 0;
+    (void)part;
+    for (;;) {
+        farsort_rec *lo = NULL; size_t n = 0;
+        farsort_lock(j);
+        j->left -= placed; placed = 0;
+        const int done = !j->left;
+        if (j->waiting) { --j->waiting; lo = j->lo[j->waiting]; n = j->n[j->waiting]; }
+        farsort_unlock(j);
+        if (done) return;
+        if (!lo) { atom_pause(); continue; }
+        while (n > FARSORT_ALONE) {
+            farsort_rec *a, *b, *hi = lo + (n - 1);
+            farsort_split(lo, hi, &a, &b);
+            const size_t low = (size_t)(a - lo) + 1, high = b <= hi ? (size_t)(hi - b) + 1 : 0;
+            farsort_rec *other = low <= high ? lo : b; const size_t nother = low <= high ? low : high;
+            placed += n - low - high;                                               /* those between the halves equal the one it was split at: they are in place */
+            if (low <= high) { lo = b; n = high; } else n = low;
+            int kept = !nother;
+            if (!kept) {
+                farsort_lock(j);
+                if (j->waiting < FARSORT_WAITING) { j->lo[j->waiting] = other; j->n[j->waiting] = nother; j->waiting++; kept = 1; }
+                farsort_unlock(j);
+                if (!kept) { farsort_exact(other, nother); placed += nother; }
+            }
+        }
+        farsort_exact(lo, n);
+        placed += n;
     }
 }
 

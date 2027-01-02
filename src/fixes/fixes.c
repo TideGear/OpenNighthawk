@@ -2683,6 +2683,81 @@ static int scene_out_of_reach(cpu_t *c)
     const int32_t reach = 2 * eye[2] + own;
     return reach < 0 || abs(eye[0]) > reach + 1 || abs(eye[1]) > reach + 1;
 }
+/* The pass: every address is looked at before its instruction runs. The matched routines (proven equal to the original's) take most of the steps; what they call comes
+ * back here, and two are left to the original's instructions because something inside them is left out: 03CE, which also ends the pass, and the model's own 120A:00CF. */
+static F117_TLS struct { uint16_t cs; int mountains, left, found, matched; } scene_pass;
+static int scene_leave_out(cpu_t *c)             /* at 0689: this object need not be placed */
+{
+    return (scene_pass.mountains && !(ds_read8(c, (uint16_t)(0x960 + (ds_read8(c, (uint16_t)(ds_read16(c, 0xE476) + 6)) & 0x7F))) & 0x10)) || scene_out_of_reach(c);
+}
+static int scene_pass_run(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    while (scene_pass.left-- > 0) {
+        if (m->trap_on && c->ip == m->trap_ip && c->r[R_SP] == m->trap_sp && c->seg[S_CS] == m->trap_cs) return RUN_TRAP;
+        const uint16_t seg = (uint16_t)(c->seg[S_CS] - scene_pass.cs), ip = c->ip;
+        if (!seg) {
+            if (ip == 0x04B1) { scene_pass.found = (ds_read16(c, 0xC6B2) & 0xFF) != 0; break; }
+            if (ip == 0x04C7 || ip == 0x1450 || ip == 0x1AE9 || ip == 0x886A || (scene_pass.mountains && ip == 0x983E)) {
+                c->ip = cpu_pop16(c);
+                continue;
+            }
+            if (ip == 0x0689 && scene_leave_out(c)) { c->ip = 0x06A9; continue; }
+        } else if (seg == 0x1E42 || seg == 0x114A || (seg == 0x120A && ip == 0x0F97)) {
+            c->ip = cpu_pop16(c);
+            c->seg[S_CS] = cpu_pop16(c);
+            c->r[R_AX] = 0;
+            continue;
+        } else if (seg == 0x120A && ip == 0x0190) { c->ip = 0x019F; continue; }
+        if (scene_pass.matched && !(seg == 0 ? ip == 0x03CE : seg == 0x120A && ip == 0x00CF) && recomp_matched_step(m)) continue;
+        if (cpu_step(c)) break;
+    }
+    scene_pass.left = 0;
+    return RUN_SLICE;
+}
+static int scene_pass_start(machine_t *m, int matched)
+{
+    static const recomp_own_run own = { scene_pass_run, scene_leave_out };
+    cpu_t *c = &m->cpu;
+    const uint8_t trap = m->trap_on;
+    const recomp_own_run *outer = recomp_own;
+    scene_pass.left = 1000000; scene_pass.found = -1; scene_pass.matched = matched;
+    m->trap_on = 0;
+    c->stop_at = UINT64_MAX;                     /* nothing is due in the pass: the matched routines need not leave room */
+    recomp_own = &own;
+    scene_pass_run(m);
+    recomp_own = outer;
+    m->trap_on = trap;
+    return scene_pass.found;
+}
+/* F117_CONTACT_CHECK=1: the pass again with the original's instructions alone; the answer, all memory and the registers must be the same. */
+static F117_TLS uint8_t *scene_checked;          /* the memory the pass started from, and the one it ended with */
+static void scene_check_keep(const cpu_t *c)
+{
+    if (!scene_checked) scene_checked = malloc(2 * SCENE_MEMORY);
+    if (scene_checked) memcpy(scene_checked, c->mem, SCENE_MEMORY);
+}
+static void scene_pass_check(machine_t *m, const cpu_t *start, int found)
+{
+    static F117_TLS unsigned checked, wrong;
+    cpu_t *c = &m->cpu;
+    if (!scene_checked) return;
+    const cpu_t after = *c;
+    uint8_t *const mem = scene_checked + SCENE_MEMORY;
+    memcpy(mem, c->mem, SCENE_MEMORY);
+    memcpy(c->mem, scene_checked, SCENE_MEMORY);
+    *c = *start;
+    const int plain = scene_pass_start(m, 0);
+    const int bad = plain != found || memcmp(mem, c->mem, SCENE_MEMORY) || memcmp(after.r, c->r, sizeof c->r) || memcmp(after.seg, c->seg, sizeof c->seg) || after.ip != c->ip || after.flags != c->flags ||
+                    after.icount != c->icount;
+    if (bad && wrong++ < 10) {
+        uint32_t k = 0;
+        while (k < SCENE_MEMORY && mem[k] == c->mem[k]) k++;
+        fprintf(stderr, "[contact-check] DIFFERENT: answer %d and %d, first byte %05X, clock %llu and %llu, ip %04X and %04X, flags %04X and %04X\n", found, plain, (unsigned)k,
+                (unsigned long long)(after.icount - start->icount), (unsigned long long)(c->icount - start->icount), after.ip, c->ip, after.flags, c->flags);
+    }
+    if (++checked % 100 == 0) fprintf(stderr, "[contact-check] %u passes, %u differ\n", checked, wrong);
+}
 static int scene_contact(machine_t *m, const scene_eye *eye)
 {
     cpu_t *c = &m->cpu;
@@ -2709,29 +2784,13 @@ static int scene_contact(machine_t *m, const scene_eye *eye)
     for (int i = 0; i < 14; i++) cpu_push16(c, arg[i]);
     c->ip = 0x03CE;
     c->flags &= (uint16_t)~F_IF;
-    int found = -1;
-    for (int i = 0; i < 1000000; i++) {
-        const uint16_t seg = (uint16_t)(c->seg[S_CS] - cs), ip = c->ip;
-        if (!seg) {
-            if (ip == 0x04B1) { found = (ds_read16(c, 0xC6B2) & 0xFF) != 0; break; }
-            if (ip == 0x04C7 || ip == 0x1450 || ip == 0x1AE9 || ip == 0x886A || (eye->mountains && ip == 0x983E)) {
-                c->ip = cpu_pop16(c);
-                continue;
-            }
-            if (eye->mountains && ip == 0x0689      /* an object of the scene is about to be placed */
-                && !(ds_read8(c, (uint16_t)(0x960 + (ds_read8(c, (uint16_t)(ds_read16(c, 0xE476) + 6)) & 0x7F))) & 0x10)) {
-                c->ip = 0x06A9;
-                continue;
-            }
-            if (ip == 0x0689 && scene_out_of_reach(c)) { c->ip = 0x06A9; continue; }
-        } else if (seg == 0x1E42 || seg == 0x114A || (seg == 0x120A && ip == 0x0F97)) {
-            c->ip = cpu_pop16(c);
-            c->seg[S_CS] = cpu_pop16(c);
-            c->r[R_AX] = 0;
-            continue;
-        } else if (seg == 0x120A && ip == 0x0190) { c->ip = 0x019F; continue; }
-        if (cpu_step(c)) break;
-    }
+    scene_pass.cs = cs; scene_pass.mountains = eye->mountains;
+    static int check = -1;
+    if (check < 0) check = getenv("F117_CONTACT_CHECK") != NULL;
+    const cpu_t start = *c;
+    if (check) scene_check_keep(c);
+    const int found = scene_pass_start(m, 1);
+    if (check) scene_pass_check(m, &start, found);
     memcpy(c->mem, scene_kept, SCENE_MEMORY);
     *c = kept;
     return found;

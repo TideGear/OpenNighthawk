@@ -78,6 +78,8 @@ Measured on the late flight `session-20261108-211031`, 4K Maximum, Model detail 
 
 Skipping the face depth saves nothing and causes about two thirds of the differences; skipping the walk is where the whole saving is, and its cost is the exact depth of its same-object neighbours, which cannot be made cheaper without losing accuracy. The differences are single light dots or short light segments appearing or disappearing at a boundary (crops in `private/step6/split/crop3_*.png`). Recipes: `private/timestamp-4k/simple.sh`, `private/step6/simple_shots.sh`, `private/step6/split_run.sh`.
 
+**Since R189 (2 January 2027)** the simplified rule and hardware drawing also ask at the line's middle: beside its own object a line shows only where its middle does. Only the walk round that middle is still left out. Hardware drawing gives every corner of a line its place across and along the line (`hw_line_away` in `hw_vertex.h`), and the pixel's program finds the nearest place on the middle from that, never beyond the line's ends (`line_middle` in `hw.hlsl`). Five views of an airfield at 5120 x 2400: hardware differs from the processor in 70 to 195 pixels, the exact program with the simplified rule in 6 to 69.
+
 Checks on the default-on build of 10 Nov 18:39:59: machine hash `600306c77cb04481`; guards 901/901 at Near/Far/Maximum with `F117_DECAL_SIMPLE=0`; live GPU checks 0 differing (also with 0); CPU against GPU 4K shots 0 differing (with 0); host acceptance 12/12 with the default (alone); CTest 846/846 on the previous build, the unit tests again on this one. Not yet done: a baseline for the simplified rule's own checksums, and timings of whole frames with it on.
 
 ## Recording a late frame without replaying the renderer (`F117_SKIP_COMPOSE_BEFORE`)

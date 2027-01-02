@@ -48,7 +48,8 @@
 #define RSOUND_LOG_47304 0xB37C0EBD1ABBF62AULL
 
 
-static int default_runner(machine_t *m) { return machine_run(m, m->run_until); }
+static int default_runner(machine_t *m) { return recomp_own ? recomp_own->run(m) : machine_run(m, m->run_until); }
+#define WATCHED (g_f117_observer && !recomp_own)                  /* a fix's own stretch draws nothing (recomp_rt.h) */
 matched_runner_fn matched_runner = default_runner;
 
 /* Call original code at CS:target as a near CALL from the routine would,
@@ -150,7 +151,7 @@ static int room(const cpu_t *c, unsigned n)
  * first (recomp_override_step). */
 static int fix_inside(const cpu_t *c, uint16_t from, uint16_t to)
 {
-    return recomp_fix_placed_in(phys(c->seg[S_CS], from), phys(c->seg[S_CS], to));
+    return !recomp_own && recomp_fix_placed_in(phys(c->seg[S_CS], from), phys(c->seg[S_CS], to));
 }
 
 static void near_ret(cpu_t *c)
@@ -10352,7 +10353,7 @@ static int vgame_model_project(machine_t *m)
     }
     if (u.full || c->icount + n + 1 > c->stop_at) return undo_abort(c, &u);
     c->icount += n + 1;                                           /* the RET */
-    if (g_f117_observer && g_f117_observer->vertex) observe_vertex(m, di, bx);
+    if (WATCHED && g_f117_observer->vertex) observe_vertex(m, di, bx);
     near_ret(c);
     return 1;
 }
@@ -10609,7 +10610,7 @@ static int vgame_model_prepare_edge(machine_t *m)
     /* The original entry still executes when event room makes this matched
      * body decline. Observe before that decision so the slot never inherits
      * a previous model's vertex snapshot at an event boundary. */
-    if (g_f117_observer) observe_edge_prepared(m, c->r[R_BP], c->r[R_DI], c->r[R_BX]);
+    if (WATCHED) observe_edge_prepared(m, c->r[R_BP], c->r[R_DI], c->r[R_BX]);
     if (!room(c, 11)) return 0;
     const uint16_t di0 = c->r[R_DI], bx0 = c->r[R_BX];
     const uint16_t p0 = ds_get(c, (uint16_t)(di0 - 0x294A)), p1 = ds_get(c, (uint16_t)(bx0 - 0x294A));
@@ -27809,7 +27810,7 @@ static int vgame_model_faces(machine_t *m)
 static int vgame_model_edge_spans(machine_t *m)
 {
     cpu_t *c = &m->cpu;
-    if (g_f117_observer) observe_poly_edge(m);                   /* this placement shadows the observer's own */
+    if (WATCHED) observe_poly_edge(m);                   /* this placement shadows the observer's own */
     if (!room(c, 15)) return 0;                                  /* a culled edge's side: 5 + 3 + 2 + 4 and the CALL */
     const uint16_t si = c->r[R_SI];
     c->r[R_AX] = ds_get(c, (uint16_t)(si + 2));
@@ -27878,7 +27879,7 @@ static int vgame_model_edge_spans(machine_t *m)
 static int vgame_model_poly_finish(machine_t *m)
 {
     cpu_t *c = &m->cpu;
-    if (g_f117_observer) observe_poly_fill(m);                   /* this placement shadows the observer's own */
+    if (WATCHED) observe_poly_fill(m);                   /* this placement shadows the observer's own */
     if (!room(c, 4 + 1)) return 0;
     x86_push_reg(c, R_BP);
     c->r[R_BP] = c->r[R_SP];
@@ -28138,7 +28139,7 @@ static const vg3_model_run_t VG3_MODEL_PROBE = { 0, 0x01F5, 0x0210, 0x0235, 0x02
 static int vg3_model_run(machine_t *m, const vg3_model_run_t *t)
 {
     cpu_t *c = &m->cpu;
-    if (t->draw && g_f117_observer) observe_scene_model(m);
+    if (t->draw && WATCHED) observe_scene_model(m);
     if (!room(c, t->draw ? 27 : 25)) return 0;
     x86_push_reg(c, R_BP);
     c->r[R_BP] = c->r[R_SP];
@@ -32664,7 +32665,7 @@ static int vgame_clip_divide_fault(machine_t *m) { return vgame_raster_divide_fa
 static int vgame_polygon_fill(machine_t *m)
 {
     cpu_t *c = &m->cpu;
-    if (g_f117_observer) observe_span_polygon(m);                /* this placement shadows the observer's own */
+    if (WATCHED) observe_span_polygon(m);                /* this placement shadows the observer's own */
     if (!room(c, 8 + 1)) return 0;
     cpu_push16(c, c->r[R_BP]);
     c->r[R_BP] = c->r[R_SP];
@@ -33832,7 +33833,7 @@ static void panel_colour_ax(cpu_t *c, uint16_t address)
 static int vgame_panel_frame(machine_t *m)
 {
     cpu_t *c = &m->cpu;
-    if (g_f117_observer) observe_panel_pass(m);                 /* the panel items' state (the original path has no hook) */
+    if (WATCHED) observe_panel_pass(m);                 /* the panel items' state (the original path has no hook) */
     if (fix_inside(c, 0x79BF, 0x81E8)) return 0;
     if (!room(c, 4)) return 0;
     x86_enter(c, 0x20, 0); x86_push_reg(c, R_DI); x86_push_reg(c, R_SI); c->icount += 3;
@@ -34321,7 +34322,7 @@ static void hud_swap_ax_bytes(cpu_t *c)
 static int vgame_hud_pass(machine_t *m)
 {
     cpu_t *c = &m->cpu;
-    if (g_f117_observer) observe_hud_pass(m);                   /* the state the pass starts from (the original path has no hook) */
+    if (WATCHED) observe_hud_pass(m);                   /* the state the pass starts from (the original path has no hook) */
     if (fix_inside(c, 0x0016, 0x09D8)) return 0;
     if (!room(c, 1)) return 0;
     SM4_NEED(1, 0x0016); VG3_FAR(0x0016, 11);
@@ -36320,7 +36321,7 @@ frame_sub_passes:
     if (!(c->flags & F_ZF)) goto frame_timers;
     /* The player's arrow: one of eight headings, sprite 1xxh. */
     SM4_NEED(16, 0x3D95);
-    if (g_f117_observer) observe_map_marker(m);                  /* the arrow's state (the original path has no hook) */
+    if (WATCHED) observe_map_marker(m);                  /* the arrow's state (the original path has no hook) */
     cpu_push16(c, 0); cpu_push16(c, 4); cpu_push16(c, 4); cpu_push16(c, 4);
     c->r[R_AX] = ds_get(c, 0x2DEE); set_r8(c, R_AH, (uint8_t)alu_add(c, get_r8(c, R_AH), 0x10, 0, 0));
     c->r[R_AX] = (uint16_t)x86_shift(c, 7, c->r[R_AX], 0x0B, 1); set_r8(c, R_AL, (uint8_t)alu_logic(c, get_r8(c, R_AL) & 0x1C, 0)); set_r8(c, R_AH, 1);
@@ -38291,7 +38292,7 @@ shots_return:
 static int vgame_frame_compose(machine_t *m)
 {
     cpu_t *c = &m->cpu;
-    if (g_f117_observer) observe_frame_compose(m);                /* this placement shadows the observer's own */
+    if (WATCHED) observe_frame_compose(m);                /* this placement shadows the observer's own */
     if (!room(c, 28)) return 0;
     /*2F9D*/ x86_enter(c, 0x0018, 0); /*2FA1*/ cpu_push16(c, c->r[R_SI]); /*2FA2*/ FC_SETFRAME(-2, 0x5B);
     /*2FA7*/ c->r[R_AX] = (uint16_t)(ds_get(c, 0xBA3C)); /*2FAA*/ c->r[R_DX] = (uint16_t)(ds_get(c, 0xBA3E)); /*2FAE*/ ds_put(c, 0xDEC4, c->r[R_AX]);
@@ -44535,7 +44536,7 @@ static int vgame_horizon_bands(machine_t *m)
     const int returned_=(call_);m->run_until=until_;if(!returned_)return 1; } while(0)
 #define HFAR(at_,ret_) do { SM4_NEED(1,(at_)); HRUN(guest_call_far(m,(at_),(ret_))); } while(0)
 #define HNEAR(at_,target_,ret_,pop_) do { SM4_NEED(1,(at_)); HRUN(guest_call_pop(m,(target_),(ret_),(pop_))); } while(0)
-    if (g_f117_observer) observe_game_draw(m);                   /* this placement shadows the observer's own */
+    if (WATCHED) observe_game_draw(m);                   /* this placement shadows the observer's own */
     if(!room(c,16))return 0;
     HB(15,0x1450);
     x86_enter(c,0xA2,0);HP(R_DI);HP(R_SI);bp_put(c,FLAT_COLOUR,0);
@@ -45259,6 +45260,7 @@ entry_marked:
 type_ready:
     SB(1,0x0686);bp_put(c,ATTR,c->r[R_AX]);
 draw_entry:
+    if(recomp_own&&recomp_own->skip(c)){c->icount+=3;goto entry_next;}        /* a fix's own stretch leaves this object out: on at 06A9 */
     SB(9,0x0689);
     SP_(SBXDS(4));SP_(SBXDS(2));SP_(ds_get(c,c->r[R_BX]));SP_(0);SP_(0);SP_(0);
     c->r[R_AX]=bp_get(c,ATTR);set_r8(c,R_AH,(uint8_t)alu_op(c,1,get_r8(c,R_AH),1,0));SP_(c->r[R_AX]);
@@ -45266,7 +45268,9 @@ draw_entry:
     SB(2,0x06A1);c->r[R_BX]=cpu_pop16(c);SP_(c->r[R_AX]);
     SNEAR(0x06A3,0xE2B6,0x06A6);
     SB(4,0x06A6);
-    SSP(0x0E);ds_put(c,0xE476,(uint16_t)alu_op(c,0,SDS(0xE476),7,1));
+    SSP(0x0E);
+entry_next:
+    ds_put(c,0xE476,(uint16_t)alu_op(c,0,SDS(0xE476),7,1));
     ds_put(c,0x0504,(uint16_t)alu_inc(c,SDS(0x0504),1));bp_put(c,ENTRY,(uint16_t)alu_inc(c,bp_get(c,ENTRY),1));
 entry_test:
     SB(7,0x06B5);
@@ -111911,7 +111915,7 @@ static int vgame_1377_dispatch_thunk(machine_t *m)
     /* These placements shadow the observer's own, so the record is made before the body may decline: the original
      * then draws, and a polygon missing from the record drops the Remastered picture until the next whole frame. */
     const uint16_t entry = c->ip;
-    if (g_f117_observer) {
+    if (WATCHED) {
         if (entry == 0x004C) observe_outline_begin(m);
         else if (entry == 0x0055) observe_outline_edge(m);
         else if (entry == 0x005E) observe_fill_rows(m);

@@ -25,12 +25,13 @@ int recomp_override_add(const recomp_override *o)
     return nhooks++;
 }
 
-static recomp_override_fn hook(uint16_t ip)
+static recomp_override_fn hook_at(uint16_t seg, uint16_t ip)
 {
     for (int k = 0; k < nhooks; k++)
-        if (hooks[k].seg == 0x1E42 && hooks[k].ip == ip) return hooks[k].fn;
+        if (hooks[k].seg == seg && hooks[k].ip == ip) return hooks[k].fn;
     abort();
 }
+static recomp_override_fn hook(uint16_t ip) { return hook_at(0x1E42, ip); }
 
 static void capture(void *u, uint64_t clock, char kind, const int32_t *v, int n)
 {
@@ -173,6 +174,76 @@ static void exercise(uint16_t page, uint16_t origin, int profile, int span_rows,
     CHECK(records[1].v[2]==count && records[1].n==3+4*count);
 }
 
+/* no_pixels: the line and the span fill are told as before, and nothing follows them. */
+static void exercise_no_pixels(void)
+{
+    static const f117_observer obs = { .prim = capture, .no_pixels = 1 };
+    for (int spans=0;spans<2;spans++) {
+        setup(0xA000,0,0);
+        observe_set(&obs);
+        m.cpu.r[R_AX]=3; m.cpu.r[R_BX]=spans?0x200:2; m.cpu.r[R_CX]=101; m.cpu.r[R_DX]=4;
+        invoke(spans?0x01D3:0x01B5);
+        CHECK(nrecords==1 && records[0].kind==(spans?'Q':'N'));
+        for (unsigned i=0;i<64000;i++) memory[0xA0000+i]^=0xFF;
+        m.cpu.r[R_AX]=0x7F00;
+        invoke(0x01BA);
+        CHECK(nrecords==2 && records[1].kind=='K');
+    }
+}
+
+/* A filled polygon's rows: their bytes before and after the fill, or the rows' places alone. */
+static void exercise_fill_rows(void)
+{
+    static const f117_observer obs = { .prim = capture, .no_pixels = 1 };
+    for (int alone=0;alone<2;alone++) {
+        setup(0xA000,0,0);
+        if (alone) observe_set(&obs);
+        const uint16_t ds=m.cpu.seg[S_DS];
+        m.cpu.seg[S_ES]=0xA000; m.cpu.r[R_AX]=7;
+        word(ds,0x9160,10);                                 /* one row, 20 to 29, then the end */
+        word(ds,0x89DC + 20,20); word(ds,0x8D9E + 20,29);
+        word(ds,0x89DC + 22,0x7FFF); word(ds,0x8D9E + 22,0x8001);
+        word(ds,0x85FA,0); word(ds,0x85FE,319); word(ds,0x861C + 20,3200);
+        uint8_t old[10]; memcpy(old,memory+0xA0000+3220,10);
+        CHECK(hook_at(0x1377,0x005E)(&m)==0);
+        CHECK(nrecords==2 && records[0].kind=='R' && records[1].kind=='b');
+        CHECK(records[1].n==(alone?5:15) && records[1].v[0]==10 && records[1].v[1]==20 && records[1].v[2]==10 && records[1].v[3]==0xA000 && records[1].v[4]==3220);
+        for (int i=0;i<10 && !alone;i++) CHECK(records[1].v[5+i]==old[i]);
+        for (int i=0;i<10;i++) memory[0xA0000+3220+i]^=0xFF;
+        m.cpu.r[R_AX]=0x7F00;
+        invoke(0x01BA);
+        CHECK(nrecords==(alone?3:4) && records[nrecords-1].kind=='K');
+        if (!alone) { CHECK(records[2].kind=='a' && records[2].n==15); for (int i=0;i<10;i++) CHECK(records[2].v[5+i]==(old[i]^0xFF)); }
+    }
+}
+
+/* A line's capture kept aside and put back while another waits: its own pixels come out. */
+static void exercise_pending_capture(void)
+{
+    void *saved=malloc(observe_pending_size()), *none=malloc(observe_pending_size());
+    if (!saved || !none) abort();
+    setup(0xA000,0,0);
+    observe_pending_save(none);
+    m.cpu.r[R_AX]=3; m.cpu.r[R_BX]=2; m.cpu.r[R_CX]=101; m.cpu.r[R_DX]=4;
+    for (int y=0;y<3;y++) for (int x=0;x<99;x++) before_pixels[y*99+x]=memory[0xA0000+320*(y+2)+x+3];
+    invoke(0x01B5);
+    observe_pending_save(saved);
+    observe_pending_restore(none);                         /* nothing waits: nothing is told */
+    m.cpu.r[R_AX]=0x7F00;
+    invoke(0x01BA);
+    CHECK(nrecords==2 && records[1].kind=='K');
+    for (unsigned i=0;i<64000;i++) memory[0xA0000+i]^=0xFF;
+    m.cpu.r[R_AX]=0; m.cpu.r[R_BX]=90; m.cpu.r[R_CX]=319; m.cpu.r[R_DX]=99;
+    nrecords=0;
+    invoke(0x01B5);                                        /* another line waits ... */
+    observe_pending_restore(saved);                        /* ... and the first takes its place */
+    m.cpu.r[R_AX]=0x7F00;
+    invoke(0x01BA);
+    CHECK(nrecords==3 && records[1].kind=='n' && records[1].v[2]==3*99);
+    for (int k=0;k<3*99;k++) CHECK(records[1].v[3+4*k+3]==before_pixels[k] && records[1].v[3+4*k+2]==(before_pixels[k]^0xFF));
+    free(saved); free(none);
+}
+
 int main(int argc,char **argv)
 {
     observe_register();
@@ -193,6 +264,9 @@ int main(int argc,char **argv)
         exercise(0xA000,0,profile,220,0);
     }
     exercise_pose_pending_isolation();
+    exercise_no_pixels();
+    exercise_pending_capture();
+    exercise_fill_rows();
     if (failures) return 1;
     puts("observer rows: ordered deltas, truncation, segment/physical wrap and both timing profiles pass");
     return 0;

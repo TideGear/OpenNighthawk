@@ -27,7 +27,7 @@ typedef struct {
     double cx, cy, sx, sy, inv_depth_scale, line_bias;
     int32_t near_z, line_decal, line_order;
     uint32_t paint_owner;
-    uint16_t paint_index, pad;
+    uint16_t paint_index, up;       /* up: remaster_up_code */
 } gpu_trace_rec;
 
 

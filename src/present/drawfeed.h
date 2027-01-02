@@ -122,6 +122,7 @@ typedef struct {
     int      kind;
     double   t;                   /* PLAN_BETWEEN: where between the two steps */
     int      extrapolate;
+    double   held;                /* how far the smoothed clock would have gone past the newest step, where it was held */
     uint64_t older, newer;        /* the steps the picture comes from (a log's columns) */
     double   t_shown;
     int      rerun_ready;         /* rerun: drawlive_prepare_rerun has the copy's records for this plan */
@@ -172,7 +173,7 @@ typedef struct {
     double         play_pos, ema;
     double         ema_alpha, pull_in;   /* clock tuning: weight of a new step duration, pull towards one step behind */
     double         extra_delay;          /* Part B Stage 2: steps the smoothed playback position is held further behind (F117_STAGE2_DELAY, default 0.75 with F117_STAGE2): the step's own scene is ready before its pictures are drawn, so no picture is extrapolated; at most 1 */
-    uint64_t       play_icount, last_end;
+    uint64_t       play_icount, last_end, plan_lead;   /* plan_lead: drawlive_plan_lead's, while it plans */
     int            newest;         /* the last step kept, staged or published, -1 none */
     int            queue[DRAWLIVE_QUEUE]; /* collected steps (their index) and exact-frame failures (-1), in order */
     int            nqueue;
@@ -295,6 +296,7 @@ int drawlive_present_interp(drawlive *r, const machine_t *m, present_frame *f);
  * another publication must not be rendered. */
 int drawlive_plan_interp(drawlive *r, const machine_t *m, const present_frame *f, uint64_t icount,
                          drawlive_plan *plan);
+int drawlive_plan_lead(drawlive *r, const machine_t *m, const present_frame *f, uint64_t icount, uint64_t lead, drawlive_plan *plan);
 int drawlive_render(drawlive *r, const drawlive_plan *plan, present_frame *f);
 /* Part B Stage 2: the scene of the newest step, a copy of the newest pair at t = 1 run in slices. begin: 1 started (the snapshots are no longer needed), 0 not started (no copy possible
  * now). step: 0 while running, 1 when finished; ok: the copy presented and closed its frame. The scene arrives in the collector of rerun_set_collector (the host's choice of instance). */

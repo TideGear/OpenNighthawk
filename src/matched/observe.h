@@ -84,6 +84,11 @@ typedef struct f117_observer {
      * presentation that re-runs the original's own drawing on a copy (docs/presentation.md, "The current plan for
      * 60+ fps"). It may read and copy the machine; it must not change it. NULL: not called. */
     void (*compose)(void *user, machine_t *m);
+    /* Nonzero: without the pixels a log checks the drawing rules with: no 'n' records (what a line or a span fill changed, found by
+     * comparing the page before and after), no 'a' records (a filled row's bytes afterwards) and of a 'b' record (a row about to be
+     * filled) its five words alone. No replay and no picture reads them: a replay paints on its own page. The sky's and the ground's
+     * 64 bands alone made 2,000 pixels' worth each in every copy for a picture (R192). */
+    int no_pixels;
 } f117_observer;
 
 extern F117_TLS const f117_observer *g_f117_observer;   /* per thread: the render copy runs on its own thread with its own observer */

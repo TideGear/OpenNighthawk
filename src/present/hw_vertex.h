@@ -35,6 +35,15 @@ static inline void hw_pack_band(hw_vtx *v, float d, const float rgb[3], uint32_t
     v->tag = b >> 8 | (idx == 0xFFFFu ? 256u : idx & 255u) << 20 | HW_TAG_BAND;
 }
 
+/* R189: where a line's corner is, for the pixel shader to find the line's middle (line_middle in hw.hlsl): how far across, in sixteenths of a pixel drawn from 4000h up in the
+ * high half (never 0, never like a band), and how far along, -1 to 1 from one end to the other, in 1/4096 from 8000h up in the low half. Lines carry it in tag; so does the line
+ * information (HW_OWN_SLOPE), which then has bit 4 of own set and no slopes: both are even over the line, so the shader reads the slopes off the depth. */
+static inline uint32_t hw_line_away(double across, double along)
+{
+    const double v = across * 16.0 + 16384.5, w = along * 4096.0 + 32768.5;
+    return (uint32_t)(v < 1.0 ? 1.0 : v > 32767.0 ? 32767.0 : v) << 16 | (uint32_t)(w < 0.0 ? 0.0 : w > 65535.0 ? 65535.0 : w);
+}
+
 static inline int hw_is_band(const hw_vtx *v) { return v->d < 0.0f && v->tag >= HW_TAG_BAND; }      /* a slope this steep (beyond -2^65) cannot be */
 
 /* The outline of two equal upright squares of half width h around a and b, as indices of their corners (4 * end + (right) + 2 * (down)), in the order of

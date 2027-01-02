@@ -34,6 +34,7 @@ typedef struct { uint32_t lin; int index; } placed_override;
 
 typedef struct instance {
     const rc_module *mod;          /* NULL: a module with no translation */
+    const uint32_t *entry;         /* its entry_of table, once looked up */
     char      name[16];
     uint64_t  file_hash;
     uint16_t  base;                /* CS of the image's segment 0 */
@@ -126,6 +127,11 @@ static unsigned long long g_ov_over[MAX_OVERRIDES];   /* times it came back past
 static unsigned long long g_ov_over_by[MAX_OVERRIDES];/* by how many instructions, the first time */
 static int g_nov;
 static uint8_t g_ov_bits[MEM_SIZE / 8];   /* linear address -> an override is placed */
+/* Asked at every call the game makes (R192), so kept rather than worked out: what each entry is (by its id: see is_parity), and for an
+ * address where its first entry stands in its module's sorted list. The latter is a hint: placed_first looks, and searches if it is not so. */
+enum { OV_FIX, OV_PARITY, OV_OBSERVER };
+static uint8_t g_ov_kind[MAX_OVERRIDES];
+static uint16_t g_ov_first[MEM_SIZE];
 int recomp_overrides_live;
 
 static void count_live_overrides(void)
@@ -168,6 +174,7 @@ static void place_overrides(instance *in)
         g_ov_bits[lin >> 3] |= (uint8_t)(1u << (lin & 7));
     }
     qsort(in->ov, in->nov, sizeof in->ov[0], placed_order);
+    for (int k = in->nov - 1; k >= 0; k--) g_ov_first[in->ov[k].lin] = (uint16_t)k;
     if (in->mod && in->nov > 0) {
         const rc_module *m = in->mod;
         if (!in->refused) in->refused = (uint8_t *)calloc(m->nregions ? m->nregions : 1, 1);
@@ -199,6 +206,7 @@ int recomp_override_add(const recomp_override *o)
         return -1;
     }
     g_ov[g_nov] = *o;
+    g_ov_kind[g_nov] = (uint8_t)(!strcmp(o->id, "observe") ? OV_OBSERVER : o->matched ? OV_PARITY : OV_FIX);
     const char *off = getenv("F117R_NO_MATCHED");
     g_ov_on[g_nov] = o->matched && (!strcmp(o->id, "observe") || !(off && off[0] == '1'));
     /* F117R_MATCHED_LIMIT=N: only the first N matched routines, in table
@@ -226,13 +234,27 @@ int recomp_override_enable(const char *id, int on)
     return n;
 }
 
+/* The first entry of the module's sorted list at lin or after it. */
+static int placed_first(const instance *in, uint32_t lin)
+{
+    const int hint = lin < MEM_SIZE ? g_ov_first[lin] : 0;
+    if (hint < in->nov && in->ov[hint].lin == lin && (!hint || in->ov[hint - 1].lin < lin)) return hint;
+    int first = 0, end = in->nov;
+    while (first < end) {
+        const int mid = first + (end - first) / 2;
+        if (in->ov[mid].lin < lin) first = mid + 1;
+        else end = mid;
+    }
+    return first;
+}
+
 int recomp_fix_placed_in(uint32_t lo, uint32_t hi)
 {
     for (int i = 0; i < MAX_INST; i++) {
         const instance *in = &g_rt.inst[i];
-        if (!in->live) continue;
-        for (int k = 0; k < in->nov; k++)
-            if (!g_ov[in->ov[k].index].matched && in->ov[k].lin >= lo && in->ov[k].lin < hi) return 1;
+        if (!in->live || !in->nov || in->ov[0].lin >= hi || in->ov[in->nov - 1].lin < lo) continue;
+        for (int k = placed_first(in, lo); k < in->nov && in->ov[k].lin < hi; k++)
+            if (!g_ov[in->ov[k].index].matched) return 1;
     }
     return 0;
 }
@@ -253,7 +275,7 @@ void recomp_override_ids(char *out, size_t n)
 
 /* A parity routine is a matched routine; the observer hooks are matched too, but are not parity routines
  * (their id is "observe"). */
-static int is_parity(const recomp_override *o) { return o->matched && strcmp(o->id, "observe") != 0; }
+static int is_parity(const recomp_override *o) { return g_ov_kind[o - g_ov] == OV_PARITY; }
 
 /* Registered overrides that share a place (module, segment, offset). Two parity routines or observers
  * there, or two fixes, leave one of them silently idle, so each such pair is printed and counted unless
@@ -405,13 +427,8 @@ int recomp_override_step(machine_t *m)
     if (!in || !in->live) return 0;
     /* Find this address once, rather than scan the whole module on every
      * nested drawing call. Ties retain registry order and still check CS. */
-    int first = 0, end = in->nov;
-    while (first < end) {
-        const int mid = first + (end - first) / 2;
-        if (in->ov[mid].lin < lin) first = mid + 1;
-        else end = mid;
-    }
-    end = first;
+    const int first = placed_first(in, lin);
+    int end = first;
     while (end < in->nov && in->ov[end].lin == lin) end++;
     /* A switched-on fix takes the place of the parity routine (and any observer) at its address, whatever
      * order they were registered in: the parity routine reproduces the original, and the fix is the
@@ -432,7 +449,7 @@ int recomp_override_step(machine_t *m)
         /* Observers always leave the original instruction to the caller.
          * Do not reset timing bookkeeping or run shadow/room accounting for
          * a passive read; this also works when matched bodies are bypassed. */
-        if (!strcmp(o->id, "observe")) {
+        if (g_ov_kind[index] == OV_OBSERVER) {
             o->fn(m);
             return -1;
         }
@@ -481,6 +498,26 @@ int recomp_override_step(machine_t *m)
             g_ov_over_by[index] = past;
         g_ov_hits[index]++;
         return 1;
+    }
+    return 0;
+}
+
+F117_TLS const recomp_own_run *recomp_own;
+int recomp_matched_step(machine_t *m)
+{
+    cpu_t *c = &m->cpu;
+    const uint16_t cs = c->seg[S_CS], ip = c->ip, sp = c->r[R_SP];
+    const uint32_t lin = phys(cs, ip);
+    if (!((g_ov_bits[lin >> 3] >> (lin & 7)) & 1) || m->engine != ENGINE_RECOMP || c->t386 || g_shadow_off) return 0;
+    const instance *in = g_rt.by_para[lin >> 4];
+    if (!in || !in->live) return 0;
+    for (int k = placed_first(in, lin); k < in->nov && in->ov[k].lin == lin; k++) {
+        const recomp_override *o = &g_ov[in->ov[k].index];
+        if (!is_parity(o) || (uint16_t)(in->base + o->seg) != cs) continue;
+        const uint32_t at = lin - in->lo;      /* (the routine must still be there, as in recomp_override_step) */
+        if (in->mod && at < in->mod->size) { if (c->mem[lin] != in->mod->image[at]) return 0; }
+        else if (in->img && at < in->img_len && c->mem[lin] != in->img[at]) return 0;
+        return o->fn(m) && !(c->ip == ip && c->seg[S_CS] == cs && c->r[R_SP] == sp);
     }
     return 0;
 }
@@ -716,7 +753,8 @@ static const rc_region *region_at(machine_t *m, instance *in, uint32_t lin, uint
     if (!in || !in->live || !in->mod || lin < in->lo || lin >= in->hi) return NULL;
     const rc_module *mod = in->mod;
     const uint32_t off = lin - in->lo;
-    const uint32_t *idx = g_rt.entry_of[module_index(mod)];
+    const uint32_t *idx = in->entry;
+    if (!idx) idx = in->entry = g_rt.entry_of[module_index(mod)];
     if (!idx || !idx[off]) return NULL;
     /* The same bytes may be translated under more than one code segment
      * (seg:ip and seg+n:ip-16n alias); entries for one offset are adjacent. */

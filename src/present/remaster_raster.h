@@ -78,6 +78,7 @@ typedef struct {
     /* The pen's height for each pixel of its width (0: 1, square). Drawn at the display's own size the target has more pixels down than across for each game
      * pixel (1.2 at 4K): a line or light the original draws one game pixel wide is then that much taller than wide, as on the GPU. */
     double pen_ky;
+    int up_code;               /* which way is up in the picture (remaster_up_code; 0: straight up), for the lights at the foot of a wall */
 } remaster_target;
 
 static inline int remaster_row_lo(const remaster_target *t) { return t->y_hi > 0 ? t->y_lo : 0; }
@@ -94,6 +95,33 @@ int remaster_face_part(uint32_t owner, int parts);
 
 /* R186: an object hides the lines and lights of whatever is behind it (on unless F117_HIDDEN_LINES=0, the rule before, for comparison) */
 int remaster_hidden_lines(void);
+/* R189: how far behind its own object's surface a light or a line still shows. It lies on that surface, so rounding needs some room; 1% of the distance was 30 m at 3 km, deeper than
+ * most buildings, and what is on the far side showed through. Measured on 20 flights: a model's corners and lights sit on a grid of 1 m (the nearest detail level; 4, 16 and 62 m
+ * in the next ones), what lies on a face is within 2 steps of it and what lies on the far side 8 steps or more behind. So the room is 3 steps, never more than 1% of the distance.
+ * From where one pixel covers 2 m (6 km at 4K) it widens to that 1%, reached at twice the distance: a building is a few pixels high there, and its lights would blink. The two
+ * coarsest levels keep the 1%. F117_OWN_MARGIN=steps; 0: 1% everywhere, and the test at the light's own pixel only. */
+#define REMASTER_DEPTH_METRE 524.288                        /* z / inv_depth_scale a metre: 8192 for one of the game's map units, 15.625 m */
+double remaster_own_steps(void);
+typedef struct { float room, near_iz; } remaster_own_rule;              /* in units of 1 / inverse depth (524.288 a metre); the inverse depth up to which the room is not widened */
+static inline int remaster_own_class(double inv_depth_scale)            /* the grid's step: 1, 2 or 4 m; 0: no rule */
+{ return remaster_own_steps() > 0.0 ? inv_depth_scale >= 64.0 ? 1 : inv_depth_scale >= 32.0 ? 2 : inv_depth_scale >= 16.0 ? 3 : 0 : 0; }
+static inline remaster_own_rule remaster_own(int step_class, double sy)
+{
+    const remaster_own_rule r = { step_class ? (float)(remaster_own_steps() * 256.0 * (1 << step_class)) : 0.0f, sy > 0.0 ? (float)(1.0 / (2.0 * REMASTER_DEPTH_METRE * sy)) : 0.0f };
+    return r;
+}
+/* the part of its own surface's inverse depth it has to reach to show; own_part in strokes_x.hlsl and hw.hlsl is the same */
+static inline float remaster_own_part(remaster_own_rule r, float surface)
+{
+    if (!(r.room > 0.0f) || !(surface > 0.0f)) return 0.99f;
+    const float far_off = r.near_iz / surface - 1.0f, t = far_off < 0.0f ? 0.0f : far_off > 1.0f ? 1.0f : far_off;
+    const float room = r.room * surface, wider = (0.01f - room) * t, gone = room + wider;
+    return gone < 0.01f ? 1.0f - gone : 0.99f;
+}
+/* The world's up direction as a step to one of the 8 pixels around: camera is the view matrix's 9 words ([3 * world axis + camera axis], axis 1 up). */
+int remaster_up_code(const int16_t camera[9]);
+static inline int remaster_up_x(int code) { return code ? (code & 3) - 1 : 0; }
+static inline int remaster_up_y(int code) { return code ? (code >> 2 & 3) - 1 : -1; }
 
 #define REMASTER_NO_INDEX 0xFFFFu
 

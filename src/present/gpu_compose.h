@@ -72,6 +72,7 @@ typedef struct {
     uint32_t nraw_prims;
     double raw_cx, raw_cy, raw_sx, raw_sy, raw_line_w;
     int raw_far_light_perspective;
+    int raw_up;                     /* remaster_up_code; without raw_prims the records carry it */
 } gpu_compose_in;
 
 /* shader_dir holds gpu_bands_fast.dxil, gpu_polys.dxil, gpu_strokes.dxil, gpu_replace.dxil and gpu_present.dxil. NULL when there is no usable GPU device. */

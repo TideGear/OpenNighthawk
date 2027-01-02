@@ -12,6 +12,17 @@ int mac_palette_enabled(void)
     return g_on;
 }
 
+/* The lights keep the brightness the game gave them (R190, owner 2 Jan 2027: "a dark night shouldn't really dim lights"). Entries 92h-97h are the
+ * only ones of 60h-FFh that the two dark tables leave bright: two reds, two whites, the yellow of lit windows and doorways (96h, grey by day) and
+ * green. In all 989 models no surface and no line has 92h-95h or 97h: they are the 13,985 lamps. The Macintosh halves the whole block. */
+static int g_lights = -1;
+void mac_palette_bright_lights(int on) { g_lights = on ? 1 : 0; }
+static int lights_bright(void)
+{
+    if (g_lights < 0) { const char *e = getenv("F117_MAC_LIGHTS"); g_lights = !(e && atoi(e) == 0); }
+    return g_lights;
+}
+
 enum { T_DAY = 0x164A, T_DUSK = 0x194A, T_NIGHT = 0x1C4A };        /* the DOS base tables */
 
 static unsigned word(const uint8_t *ds, unsigned at) { return (unsigned)(ds[at] | ds[at + 1] << 8); }
@@ -48,7 +59,7 @@ void mac_palette_table(const mac_palette_state *st, const uint8_t *table, int da
 {
     /* CODE 2:05898 and 0593C: entries 50h + 00h..47h and 50h + A0h..AFh. The theatre rows are halved in their own tables
      * (05A58, 05AF0, 05BF0, 05C88) before CODE 2:05D8C copies them to rows 70h and A0h. */
-    const int half = dark && (k < 0x98 || k >= 0xF0 || (st->theatre_rows && k >= 0xA0 && k < 0xB0));
+    const int half = dark && !(k >= 0x92 && k <= 0x97 && lights_bright()) && (k < 0x98 || k >= 0xF0 || (st->theatre_rows && k >= 0xA0 && k < 0xB0));
     for (int c = 0; c < 3; c++) out[c] = (uint8_t)(half ? table[k * 3 + c] * 50 / 100 : table[k * 3 + c]);
 }
 

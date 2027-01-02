@@ -1060,7 +1060,12 @@ pins it off) shows the flight in the colours of the Macintosh version, in all th
   comparison of palette entries stay as they are. Values go out as `v << 2` (the Macintosh's scaling, so white is 252 of 255).
 - **What keeps the DOS colours.** Entries 00h-4Fh (the DOS cockpit's own art, which the Macintosh replaced), 50h-5Fh (the
   explosions: full brightness in both), flashes, menus, and any palette that is on neither path.
-- **Proof.** `tools/mac_palette_check.py` runs the Macintosh program's own 68000 code in an emulator, for both times of day, all theatre kinds, every
+- **Lamps and lit windows stay bright** (R190; owner, 2 January 2027: "a dark night shouldn't really dim lights though, right?"). The Macintosh halves them with everything else
+  (a white runway lamp is 124, 124, 88 instead of 255, 255, 182). We keep the DOS brightness for entries 92h-97h: two reds, two whites, the yellow of windows and
+  doorways (96h, grey by day) and green. They are the only entries from 60h on that are bright in both of the DOS game's dark tables. In all 989 models no surface or line uses the
+  other five, only 13,985 lights, among them the navigation lights of all 29 aircraft; the roughly 330 terrain dots have other colours and stay dark. Cockpit, head-up display, tracers, fires, explosions and
+  the dots of far aircraft were never dimmed. `F117_MAC_LIGHTS=0` dims them as the Macintosh does.
+- **Proof.** `tools/mac_palette_check.py` (which turns the exception for lamps off) runs the Macintosh program's own 68000 code in an emulator, for both times of day, all theatre kinds, every
   start time and into the night, and compares entries 60h-FFh: 2,448,000 colours in 102 flights, 0 differ. It needs the
   owner's copy, so CI runs `test_mac_palette` (made-up tables) instead.
 

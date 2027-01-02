@@ -37,18 +37,31 @@ cbuffer params : register(b0, space2)
 };
 
 // stroke words (24 a stroke): 0 colour, 1 paint index, 2 paint owner, 3 line_point, 4 radius, 5..8 line_screen (x0 y0 x1 y1), 9 depth_dx, 10 depth_dy, 11 sa.x, 12 sa.y, 13 sa.iz,
+// 14 and 15 the room behind its own surface and the inverse depth up to which it is not widened (own_part); word 3 of a point: 1 and the way up from bit 1 (remaster_up_code);
 // 16..23 the segment's ends x0 y0 x1 y1 as doubles (the decal rule's nearest point is found in double precision, as the CPU does)
 
 // the part of another object's inverse depth a stroke has to reach to show there (decal_hidden in remaster_raster.c, R186)
 float other_part(uint po, bool line_point) { return (pad2 & 2u) != 0 ? 0.97 : (po & 0x800u) != 0 && !line_point ? 1.03 : 0.9999; }
-bool decal_hidden(uint at, float iz, uint po, bool line_point, bool self_hidden)
+// R189: the part of its own surface's inverse depth a light or line has to reach to show (remaster_own_part in remaster_raster.h)
+float own_part(float surface, float room_, float near_iz)
+{
+    if (!(room_ > 0.0) || !(surface > 0.0)) return 0.99;
+    precise float far_off = near_iz / surface - 1.0;
+    const float t = far_off < 0.0 ? 0.0 : far_off > 1.0 ? 1.0 : far_off;
+    precise float room = room_ * surface;
+    precise float wider = (0.01 - room) * t;
+    precise float gone = room + wider;
+    precise float part = 1.0 - gone;
+    return gone < 0.01 ? part : 0.99;
+}
+bool decal_hidden(uint at, float iz, uint po, bool line_point, bool self_hidden, float2 own)
 {
     const uint ow = owner[at];
     const bool same = (ow >> 12) == (po >> 12);
     const bool on_ground = ow != 0 && (ow & 0x800u) != 0 && !same;
     if (same && line_point) return self_hidden;
     if (same && (ow & 0x800u) != 0) return false;           // a level (ground) object cannot hide its own lines: the original paints them over its faces (A10)
-    return !on_ground && iz < asfloat(invz[at]) * (same ? 0.99 : other_part(po, line_point));
+    return !on_ground && iz < asfloat(invz[at]) * (same ? own_part(asfloat(invz[at]), own.x, own.y) : other_part(po, line_point));
 }
 
 
@@ -83,20 +96,36 @@ double2 face_gradient(uint ow,int x,int y,float depth) {
  }
  return result;
 }
-float sample_depth(double px,double py,float iz,double sx,double sy,double4 ls,double ddx,double ddy,uint po) {
+float sample_depth(double px,double py,float iz,double sx,double sy,double4 ls,double ddx,double ddy,uint po,float2 own) {
  if(pad1==0u)return iz;
  int x=(int)sx,y=(int)sy;uint at=(uint)y*w+(uint)x;
  precise double dx=ls.z-ls.x,dy=ls.w-ls.y,ll=dx*dx+dy*dy;
  precise double u=ll>0.0?((px-ls.x)*dx+(py-ls.y)*dy)/ll:0.0;
  if(u<0.0)u=0.0;if(u>1.0)u=1.0;
  precise double cx=ls.x+u*dx,cy=ls.y+u*dy;
- if((owner[at]>>12)==(po>>12) && !face_contains(owner[at],cx,cy))return iz<asfloat(invz[at])*0.95?iz:1e20;
+ if((owner[at]>>12)==(po>>12) && !face_contains(owner[at],cx,cy)) {
+  const float part=own_part(asfloat(invz[at]),own.x,own.y);
+  precise float clear_part=1.0-5.0*(1.0-part);
+  return iz<asfloat(invz[at])*(part>0.99?clear_part:0.95)?iz:1e20;
+ }
  double2 g=face_gradient(owner[at],x,y,asfloat(invz[at]));
  precise double correction=g.x*(cx-(double)x-0.5)+g.y*(cy-(double)y-0.5);
  float center_z=iz+(float)(ddx*(cx-px)+ddy*(cy-py));
  return center_z-(float)correction;
 }
-bool stroke_hidden(double px, double py, float iz, uint po, bool line_point, bool self_hidden, double4 ls, int radius, double ddx, double ddy)
+bool middle_hidden(double px, double py, float iz, uint po, double4 ls, double ddx, double ddy, float2 rule)
+{
+    const double dx = ls.z - ls.x, dy = ls.w - ls.y;
+    const double ll = dx * dx + dy * dy;
+    double u = ll > 0.0 ? ((px - ls.x) * dx + (py - ls.y) * dy) / ll : 0.0;
+    if (u < 0.0) u = 0.0;
+    if (u > 1.0) u = 1.0;
+    const double cx = ls.x + u * dx, cy = ls.y + u * dy;
+    if (cx < 0.0 || cy < 0.0 || cx >= (double)w || cy >= (double)h) return false;
+    const uint i = (uint)(int)cy * w + (uint)(int)cx;
+    return (owner[i] >> 12) == (po >> 12) && decal_hidden(i, sample_depth(px, py, iz, cx, cy, ls, ddx, ddy, po, rule), po, false, false, rule);
+}
+bool stroke_hidden(double px, double py, float iz, uint po, bool line_point, bool self_hidden, double4 ls, int radius, double ddx, double ddy, float2 rule)
 {
     // the same double arithmetic, in the same order, as decal_stroke_hidden in remaster_raster.c
     const double dx = ls.z - ls.x, dy = ls.w - ls.y;
@@ -108,7 +137,7 @@ bool stroke_hidden(double px, double py, float iz, uint po, bool line_point, boo
     if (cx >= 0.0 && cy >= 0.0 && cx < (double)w && cy < (double)h) {
         const uint i = (uint)(int)cy * w + (uint)(int)cx;
         const bool own = (owner[i] >> 12) == (po >> 12);
-        if ((own || line_point || (pad2 & 2u) != 0) && decal_hidden(i, sample_depth(px,py,iz,cx,cy,ls,ddx,ddy,po), po, line_point, self_hidden)) return true;
+        if ((own || line_point || (pad2 & 2u) != 0) && decal_hidden(i, sample_depth(px,py,iz,cx,cy,ls,ddx,ddy,po,rule), po, line_point, self_hidden, rule)) return true;
         if (own) return false;
     }
     if (ll <= 0.0) return false;
@@ -118,9 +147,33 @@ bool stroke_hidden(double px, double py, float iz, uint po, bool line_point, boo
             if (qx < 0.0 || qy < 0.0 || qx >= (double)w || qy >= (double)h) continue;
             const uint i = (uint)(int)qy * w + (uint)(int)qx;
             const uint ow = owner[i];
-            if (ow != 0 && (ow >> 12) == (po >> 12) && decal_hidden(i, sample_depth(px,py,iz,qx,qy,ls,ddx,ddy,po), po, line_point, self_hidden)) return true;
+            if (ow != 0 && (ow >> 12) == (po >> 12) && decal_hidden(i, sample_depth(px,py,iz,qx,qy,ls,ddx,ddy,po,rule), po, line_point, self_hidden, rule)) return true;
         }
     return false;
+}
+
+// surface_at in remaster_raster.c: the face at pixel (x, y), 0 for none, and its depth followed to (cx, cy); sloped: its slope is known both ways
+uint surface_at(int x, int y, double cx, double cy, out double surface, out bool sloped)
+{
+    surface = 0.0; sloped = true;
+    if (x < 0 || y < 0 || x >= (int)w || y >= (int)h) return 0u;
+    const uint i = (uint)y * w + (uint)x;
+    const uint own = owner[i];
+    if (own == 0u || own == 0xFFFFF7FEu) return 0u;
+    surface = (double)asfloat(invz[i]);
+    for (int axis = 0; axis < 2; ++axis) {
+        double slope = 0.0; int samples = 0;
+        for (int sign = -1; sign <= 1; sign += 2) {
+            const int nx = x + (axis == 0 ? sign : 0), ny = y + (axis == 1 ? sign : 0);
+            if (nx < 0 || ny < 0 || nx >= (int)w || ny >= (int)h) continue;
+            const uint ni = (uint)ny * w + (uint)nx;
+            /* a float difference, as the CPU's (float - float) * int */
+            if (owner[ni] == own) { slope += (double)((asfloat(invz[ni]) - asfloat(invz[i])) * (float)sign); ++samples; }
+        }
+        if (samples != 0) surface += slope / (double)samples * (axis == 0 ? cx - (double)x - 0.5 : cy - (double)y - 0.5);
+        else sloped = false;
+    }
+    return own;
 }
 
 [numthreads(16, 16, 1)]
@@ -141,24 +194,22 @@ void main(uint3 gid : SV_GroupID, uint3 id : SV_DispatchThreadID)
         const uint i = (uint)y * w + (uint)x;
         const uint own = owner[i];
         const uint po = strokes[b + 2];
+        const float2 rule = float2(asfloat(strokes[b + 14]), asfloat(strokes[b + 15]));
+        double surface; bool sloped;
+        uint face = surface_at(x, y, cx, cy, surface, sloped);
+        if ((face == 0u || (face & 0x800u) != 0u) && rule.x > 0.0) {       // R189: the pixel above decides (point_behind_own_surface)
+            const uint up = strokes[b + 3] >> 1;
+            face = surface_at(x + (up != 0u ? (int)(up & 3u) - 1 : 0), y + (up != 0u ? (int)((up >> 2) & 3u) - 1 : -1), cx, cy, surface, sloped);
+            if (face != 0u && (face & 0x800u) == 0u && (face >> 12) != (po >> 12) && (pad2 & 2u) == 0u && (double)iz < surface * (double)0.9999L) { hidden[s] = 1u; return; }
+        }
+        if (face != 0u && (face & 0x800u) == 0u && (face >> 12) == (po >> 12)) {
+            const float part = sloped ? own_part((float)surface, rule.x, rule.y) : 0.99;
+            if ((double)iz < (part > 0.99 ? surface * (double)part : surface * 0.99)) { hidden[s] = 1u; return; }
+        }
         if (own == 0 || (own & 0x800u) != 0) return;
         if ((own >> 12) != (po >> 12)) {        // the centre is behind another object: no part of the point shows beside its own object (decal_stroke_hidden)
             if ((pad2 & 1u) != 0u && iz < asfloat(invz[i]) * other_part(po, true)) hidden[s] = 2u;
-            return;
         }
-        double surface = (double)asfloat(invz[i]);
-        for (int axis = 0; axis < 2; ++axis) {
-            double slope = 0.0; int samples = 0;
-            for (int sign = -1; sign <= 1; sign += 2) {
-                const int nx = x + (axis == 0 ? sign : 0), ny = y + (axis == 1 ? sign : 0);
-                if (nx < 0 || ny < 0 || nx >= (int)w || ny >= (int)h) continue;
-                const uint ni = (uint)ny * w + (uint)nx;
-                /* a float difference, as the CPU's (float - float) * int */
-                if (owner[ni] == own) { slope += (double)((asfloat(invz[ni]) - asfloat(invz[i])) * (float)sign); ++samples; }
-            }
-            if (samples != 0) surface += slope / (double)samples * (axis == 0 ? cx - (double)x - 0.5 : cy - (double)y - 0.5);
-        }
-        if ((double)iz < surface * 0.99) hidden[s] = 1u;
         return;
     }
     const uint x = id.x, y = id.y;
@@ -204,6 +255,7 @@ void main(uint3 gid : SV_GroupID, uint3 id : SV_DispatchThreadID)
         const uint object = po >> 12;
         const double4 ls = double4(asdouble(strokes[sb + 16], strokes[sb + 17]), asdouble(strokes[sb + 18], strokes[sb + 19]),
                                    asdouble(strokes[sb + 20], strokes[sb + 21]), asdouble(strokes[sb + 22], strokes[sb + 23]));
+        const float2 rule = float2(asfloat(strokes[sb + 14]), asfloat(strokes[sb + 15]));
         const float ddx = asfloat(strokes[sb + 9]), ddy = asfloat(strokes[sb + 10]);
         const double ddxd = asdouble(strokes[sb + 5], strokes[sb + 6]), ddyd = asdouble(strokes[sb + 7], strokes[sb + 8]);
         // decal rules against the polygon pass
@@ -211,9 +263,11 @@ void main(uint3 gid : SV_GroupID, uint3 id : SV_DispatchThreadID)
         const bool same_here = (owner[at] >> 12) == object;
         // F117_DECAL_SIMPLE (default on; F117_DECAL_SIMPLE=0 restores the exact rule): pad2 bit 0 skips the neighbourhood walk (stroke_hidden), which is where the time went
         // (strokes 11.9 to 3.0 ms on the late flight at 4K); the face-cache depth stays. About 216 of 8.3 million pixels differ from the exact rule (docs/gpu-compositor.md). A point keeps the rule (hidden 2, found once per point in mode 0): without it a light behind a building showed past the building's edge.
-        if (decal_hidden(at, same_here && !line_point ? sample_depth(px,py,iz,px,py,ls,ddxd,ddyd,po) : iz, po, line_point, false)) continue;
+        if (decal_hidden(at, same_here && !line_point ? sample_depth(px,py,iz,px,py,ls,ddxd,ddyd,po,rule) : iz, po, line_point, false, rule)) continue;
         if (!same_here && hidden[si] == 2u) continue;
-        if (!same_here && (pad2 & 1u) == 0u && stroke_hidden(px, py, iz, po, line_point, false, ls, (int)strokes[sb + 4], ddxd, ddyd)) continue;
+        // beside its own object a line shows only where its middle does (R189): the first step of stroke_hidden, without the walk round the middle
+        if (!same_here && (pad2 & 1u) != 0u && !line_point && rule.x > 0.0 && middle_hidden(px, py, iz, po, ls, ddxd, ddyd, rule)) continue;
+        if (!same_here && (pad2 & 1u) == 0u && stroke_hidden(px, py, iz, po, line_point, false, ls, (int)strokes[sb + 4], ddxd, ddyd, rule)) continue;
         // stroke competition
         const float old_z = s_z;
         const uint old = old_z > 0.0 ? s_owner : 0u;
@@ -226,7 +280,7 @@ void main(uint3 gid : SV_GroupID, uint3 id : SV_DispatchThreadID)
             else edge_z += (float)(ddxd * ((double)s_ax - (double)px) + ddyd * ((double)s_ay - (double)py));    // in double, then to float, as the CPU
         }
         const bool point_tie = old_z > 0.0 && object != 0u && object == (old & 0xFFFFFu) && old_point != line_point &&
-            ((po & 0x800u) != 0u || (point_z >= edge_z * 0.99 && edge_z >= point_z * 0.99));
+            ((po & 0x800u) != 0u || (point_z >= edge_z * own_part(edge_z, rule.x, rule.y) && edge_z >= point_z * own_part(point_z, rule.x, rule.y)));
         const bool pair = object != 0u && (old & 0xFFFFFu) != 0u && old_point != line_point;
         if (pair) {
             const float new_z = line_point ? point_z : edge_z;

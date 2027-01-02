@@ -15,10 +15,13 @@
 
 #include "remaster_raster.h"
 #include "scene_mesh.h"
-
 #include "tls.h"
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
+
+/* A list of fixed length is full and what follows goes a slower way (R192: a list of 32 runs was, and a picture took twice as long): said once for each place. */
+#define REMASTER_LIMIT(what) do { static int said_; if (!said_) { said_ = 1; fprintf(stderr, "[limit] %s\n", (what)); } } while (0)
 
 /* R101 step 4: 8 vertices a primitive (was 16; 240 bytes a primitive, now 136). Every face the game's models can make fits: tools/model_census.c over
  * every shipped bank (*.3DX, every model and detail level, 11 Dec) finds polygon commands of at most 6 edges and 6 distinct vertices, so a chain has at
@@ -57,15 +60,15 @@ extern F117_TLS int remaster_prim_source;            /* set by the far-scenery p
 /* R181: an object of the far scenery in a frame: its primitives are those from first on in the frame's store[part], every vertex moved, with the object's own serial number.
  * from: the place in the run of its first one. */
 typedef struct { uint32_t from, first, serial, move[3]; uint8_t part; } remaster_placed;
-enum { REMASTER_STORES = 16, REMASTER_RUNS = 32 };
+enum { REMASTER_STORES = 16 };
+typedef struct { size_t from, to, placed, nplaced; double bound; int lazy; } remaster_run;
 typedef struct remaster_frame {
     remaster_prim *prim;
     size_t n, cap;
     /* Runs of prim the far scenery's batch made. lazy: the primitives are not written out yet (remaster_frame_at makes one from its object, remaster_frame_settle writes them
      * all): in Central Europe they are 119 MB a picture, made from some thousands of different ones. bound: the largest remaster_near_bound in the run. Whoever writes
      * prim anew without remaster_frame_clear sets nrun to 0. */
-    struct { size_t from, to, placed, nplaced; double bound; int lazy; } run[REMASTER_RUNS];
-    int nrun;
+    remaster_run *run; int nrun, run_cap;        /* in the order of their places. Every object the batch leaves to the game between two others ends a run: 32 places were not enough over Central Europe's villages, and the rest were then written out one by one (R192) */
     remaster_placed *placed; size_t nplaced, placed_cap;
     struct remaster_frame *store;                /* REMASTER_STORES of them, one a helper */
 } remaster_frame;
@@ -86,9 +89,10 @@ static inline void remaster_placed_prim(const remaster_frame *f, const remaster_
 static inline const remaster_prim *remaster_frame_find(remaster_cursor *c, size_t i)
 {
     const remaster_frame *f = c->f;
-    for (int r = 0; r < f->nrun; r++) {
-        if (i < f->run[r].from || i >= f->run[r].to) continue;
-        if (!f->run[r].lazy) break;
+    int first = 0, last = f->nrun;                            /* the last run that starts at or before it */
+    while (last - first > 1) { const int mid = (first + last) / 2; if (f->run[mid].from <= i) first = mid; else last = mid; }
+    for (int r = first; r < last; r++) {
+        if (i < f->run[r].from || i >= f->run[r].to || !f->run[r].lazy) break;
         const remaster_placed *o = f->placed + f->run[r].placed; const size_t at = i - f->run[r].from;
         size_t lo = 0, hi = f->run[r].nplaced;              /* the last object that starts at or before it */
         while (hi - lo > 1) { const size_t mid = (lo + hi) / 2; if (o[mid].from <= at) lo = mid; else hi = mid; }
@@ -124,6 +128,7 @@ extern F117_TLS unsigned remaster_scene_dropped[3];   /* counters, for diagnosti
 remaster_prim *remaster_prim_realloc(remaster_prim *p, size_t count);
 void remaster_prim_free(remaster_prim *p);
 void remaster_frame_clear(remaster_frame *f);
+int remaster_frame_run_room(remaster_frame *f);           /* room for one more run; 0: no memory */
 int remaster_frame_room(remaster_frame *f, size_t more);   /* room for this many more primitives; 0: no memory */
 void remaster_frame_free(remaster_frame *f);
 
@@ -161,5 +166,6 @@ int remaster_scene_add(remaster_scene *s, const uint8_t *mem, size_t mem_size, u
 int remaster_scene_add_at(remaster_scene *s, const uint8_t *dsp, const uint8_t *bank, uint16_t model, const int16_t position[3], int16_t eye_height, remaster_frame *f);
 /* The next object number of this scene (what an add takes), for objects built on another scene and merged in order. */
 uint32_t remaster_scene_next_serial(remaster_scene *s);
+uint32_t remaster_scene_take_serials(remaster_scene *s, uint32_t n);   /* the next n numbers at once: the value before the first, so that number i (from 0) is (it + 1 + i) & 0xFFFFF */
 
 #endif

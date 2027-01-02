@@ -368,6 +368,7 @@ const f117_observer *maclook_original_observer(const uint8_t *mem)
     o.obs.frame_phase = o_phase;
     o.obs.prim = o_prim;
     o.obs.compose = o_compose;
+    o.obs.no_pixels = 1;
     return &o.obs;
 }
 

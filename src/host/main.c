@@ -64,6 +64,7 @@
 #include "gpu_compose.h"
 #include "gpu_device.h"
 #include "nocard.h"
+#include "preload.h"
 #include "font8x16.h"
 #ifdef _WIN32
 #include <process.h>
@@ -967,6 +968,12 @@ static void copy_mfd_pose(void *user, machine_t *m)
     if (COLL()) remaster_live_mfd_pose(COLL(), m);
 }
 
+static void copy_model_step(void *user, machine_t *m)
+{
+    (void)user;
+    if (COLL()) remaster_live_model_step(COLL(), m);
+}
+
 static int copy_native_batch(void *user, machine_t *m, const rerun_native *spec, const unsigned char *elig, size_t n, unsigned char *took)
 {
     (void)user;
@@ -1395,8 +1402,11 @@ static struct {
     drawlive_plan plan;
     present_frame frame;                  /* the machine's frame the plan was made from: the worker draws the copy with it (its palette), as the default pairs a plan with its own pass's frame */
     int busy, quit, ww, valid, used;
+    int ahead;                            /* the copy ahead (one frame older); without it the thread makes every copy when asked, and on time (copy_ontime_start) */
+    int ontime;                           /* the copy in flight was planned for the next pass's own clock */
+    uint64_t clock;                       /* the machine's clock when the copy in flight was planned */
     Uint64 planned_ns;
-    double ms;                            /* the last copy's own time (diagnostic) */
+    double ms;                            /* the last copy's own time */
 } g_ca;
 typedef struct {
     SDL_Thread *thread;
@@ -1553,16 +1563,49 @@ static int copy_ahead_seek_ok(uint64_t seek_target)
 /* When time is short (R101, 30 Dec). The late-picture check (issue #4) comes before the copy, so the copy waited for the worker: one after the other they fit a
  * refresh only while both are short. When the last pictures' drawing and copy together would not, the main thread makes the next picture's copy while the worker
  * still draws, as the early copy did before that check, and leaves it where the copy ahead leaves its own. At all other times the plan is made as late as before. */
-static struct { double draw_ms, copy_ms; int left, off, count; uint64_t clock; } g_tight = { .off = -1 };      /* draw_ms: the worker's, read after its "done" */
-static void tight_note(double refresh_ms)
+static struct { double draw_ms, copy_ms; int left, off, count; } g_tight = { .off = -1 };      /* draw_ms: the worker's, read after its "done" */
+/* The copy on time (R192): when the game's step and the copy together take half a refresh or more on the main thread, or the above holds, the copy is made on its own
+ * thread while the main thread presents and runs the game's step. It adds no delay: it is planned for the clock the next pass will have, where the copy ahead is
+ * planned for the clock the pass has now. All copies are made on that thread, so what it keeps between copies (model templates, sizes) is there when it is needed. */
+static struct { int mode, left; uint64_t last_clock, step; unsigned made, held, refused; } g_ontime = { .mode = -1 };      /* mode: F117_ONTIME_COPY: 0 off, 1 when time is short, 2 always */
+static void tight_note(double refresh_ms, double game_ms)
 {
     if (g_tight.off < 0) { const char *e = getenv("F117_TIGHT_COPY"); g_tight.off = e && !atoi(e); }
     if (g_tight.draw_ms + g_tight.copy_ms > refresh_ms - 3.0) g_tight.left = 60;               /* (3: the game's step, the present call, some room) */
     else if (g_tight.left) g_tight.left--;
+    if (g_tight.left || g_ontime.mode == 2 || game_ms + g_tight.copy_ms > refresh_ms * 0.5) g_ontime.left = 120;
+    else if (g_ontime.left) g_ontime.left--;
+}
+/* A copy now, on the copy's thread, waited for. */
+static void copy_now(drawlive_plan *plan)
+{
+    if (!g_ca.thread || g_ca.ahead || g_ca.busy) { drawlive_prepare_rerun(&g_live, plan); return; }
+    g_ca.plan = *plan;
+    SDL_SignalSemaphore(g_ca.go);
+    SDL_WaitSemaphore(g_ca.done);
+    *plan = g_ca.plan;
+}
+/* At the end of a pass that handed a picture to the worker. step: how far the machine's clock will have gone by the next pass. */
+static void copy_ontime_start(const present_frame *fresh, int timed, uint64_t step)
+{
+    if (!g_ontime.left || !g_ca.thread || g_ca.ahead || g_ca2.on || g_ca.busy || g_s2.scene || !g_remaster || !g_rlive || !g_rlive_copy ||
+        g_scale < 1 || g_live.check || !g_live.defer_release) return;
+    const int ww = wide_width();
+    if (ww != g_pw.ww || (ww && (!g_wtex || !g_wpix || g_ww != ww))) return;
+    drawlive_publish(&g_live);
+    if (!drawlive_plan_lead(&g_live, &H.m, fresh, H.m.cpu.icount + (g_age ? g_frame_ips : 0), step, &g_ca.plan)) { g_ontime.held++; return; }
+    g_ca.planned_ns = timed ? SDL_GetTicksNS() : 0;
+    rerun_set_wide(ww ? ww * 130 / (320 * g_scale) : 100);
+    g_ca.clock = H.m.cpu.icount;
+    g_ca.ww = ww; g_ca.valid = 1; g_ca.busy = 1; g_ca.ontime = 1;
+    if (++g_ontime.made % 300 == 0 && getenv("F117_COPY_AHEAD_LOG"))
+        fprintf(stderr, "[on-time copy] %u copies beside the game's step, %u not started (the next step was needed), %u not used; the last %.2f ms, the worker %.2f\n",
+                g_ontime.made, g_ontime.held, g_ontime.refused, g_ca.ms, g_tight.draw_ms);
+    SDL_SignalSemaphore(g_ca.go);
 }
 static void tight_copy(const present_frame *fresh, int timed)
 {
-    if (!g_tight.left || g_tight.off || g_ca.thread || g_ca2.on || g_ca.busy || g_s2.scene || !g_remaster || !g_rlive || !g_rlive_copy ||
+    if (!g_tight.left || g_tight.off || g_ca.ahead || g_ca2.on || g_ca.busy || g_s2.scene || !g_remaster || !g_rlive || !g_rlive_copy ||
         g_scale < 1 || g_live.check || !g_live.defer_release) return;
     const int ww = wide_width();
     if (ww != g_pw.ww || (ww && (!g_wtex || !g_wpix || g_ww != ww))) return;
@@ -1574,19 +1617,19 @@ static void tight_copy(const present_frame *fresh, int timed)
     g_ca.frame = *fresh;
     rerun_set_wide(ww ? ww * 130 / (320 * g_scale) : 100);
     remaster_live_ignore_palette_override(1);                   /* the worker may be composing with its frame's palette override */
-    drawlive_prepare_rerun(&g_live, &g_ca.plan);
+    copy_now(&g_ca.plan);
     remaster_live_ignore_palette_override(0);
     g_tight.copy_ms = g_ca.ms = (double)(SDL_GetTicksNS() - t0) / 1e6;
     if (++g_tight.count % 300 == 0 && getenv("F117_COPY_AHEAD_LOG"))
         fprintf(stderr, "[tight-copy] %d copies made while the worker drew; the last %.2f ms, the worker %.2f\n", g_tight.count, g_ca.ms, g_tight.draw_ms);
-    g_tight.clock = H.m.cpu.icount;
-    g_ca.ww = ww; g_ca.valid = 1; g_ca.busy = 1;
+    g_ca.clock = H.m.cpu.icount;
+    g_ca.ww = ww; g_ca.valid = 1; g_ca.busy = 1; g_ca.ontime = 0;
     SDL_SignalSemaphore(g_ca.done);
 }
 static void copy_ahead_start(const present_frame *fresh, int timed)
 {
     if (g_ca2.on) { copy_ahead2_start(fresh, timed); return; }
-    if (!g_ca.thread || g_ca.busy || g_s2.scene || !g_remaster || !g_rlive || !g_rlive_copy ||
+    if (!g_ca.ahead || g_ca.busy || g_s2.scene || !g_remaster || !g_rlive || !g_rlive_copy ||
         g_scale < 1 || g_live.check || !g_live.defer_release) return;
     const int ww = wide_width();
     if (ww != g_pw.ww || (ww && (!g_wtex || !g_wpix || g_ww != ww))) return;
@@ -1595,7 +1638,7 @@ static void copy_ahead_start(const present_frame *fresh, int timed)
     g_ca.planned_ns = timed ? SDL_GetTicksNS() : 0;
     g_ca.frame = *fresh;
     rerun_set_wide(ww ? ww * 130 / (320 * g_scale) : 100);
-    g_ca.ww = ww; g_ca.valid = 1; g_ca.busy = 1;
+    g_ca.ww = ww; g_ca.valid = 1; g_ca.busy = 1; g_ca.ontime = 0;
     SDL_SignalSemaphore(g_ca.go);
 }
 
@@ -3170,7 +3213,7 @@ static void app_module_load(void *user, machine_t *m, const char *name, const ui
                     m->exec_hook[g_marker_hook].ip = 0xB5DC;
                 } else fprintf(stderr, "[marker] no slot for the read-only projection watch\n");
             }
-            static const rerun_collector coll = { copy_begin, copy_exec, NULL, NULL, copy_native, copy_placement_return, copy_native_batch, copy_native_commit, copy_overlay_dot, copy_overlay_rect, copy_overlay_line, copy_native_commit_range, copy_far_air_dot, copy_native_rebatch, copy_end_hold, copy_end_cut, NULL, copy_mfd_pose };
+            static const rerun_collector coll = { copy_begin, copy_exec, NULL, NULL, copy_native, copy_placement_return, copy_native_batch, copy_native_commit, copy_overlay_dot, copy_overlay_rect, copy_overlay_line, copy_native_commit_range, copy_far_air_dot, copy_native_rebatch, copy_end_hold, copy_end_cut, NULL, copy_mfd_pose, copy_model_step };
             static rerun_collector coll_places;
             if (remaster_live_places_wanted()) { coll_places = coll; coll_places.place = copy_place; }
             if (g_rlive && !g_rlive_copy) {                 /* the copies' collector: the same watched entries (the snapshot keeps the table) */
@@ -4693,11 +4736,21 @@ int main(int argc, char **argv)
                 if (!g_ca2.on) {
                     g_ca.go = SDL_CreateSemaphore(0); g_ca.done = SDL_CreateSemaphore(0);
                     if (g_ca.go && g_ca.done) g_ca.thread = SDL_CreateThread(copy_ahead_main, "render-copy", NULL);
+                    g_ca.ahead = g_ca.thread != NULL;
                     if (g_ca.thread && g_pwx.overlap_copy)
                         fprintf(stderr, "[copy-ahead] planning after game advance, overlapping the previous draw\n");
                 }
                 else if (g_ca.thread)
                     fprintf(stderr, "[copy-ahead] on: the next picture's render copy runs on its own thread while the game runs; the picture shown is one frame older\n");
+            }
+            {
+                const char *e = getenv("F117_ONTIME_COPY");
+                g_ontime.mode = e ? atoi(e) : 1;
+                if (g_pwx.thread && !g_pipe && g_remaster && g_ontime.mode && !g_ca2.on && !g_ca.thread && !getenv("F117_STAGE2") && !getenv("F117_BLEND_CHECK")) {
+                    if (!g_ca.go) g_ca.go = SDL_CreateSemaphore(0);
+                    if (!g_ca.done) g_ca.done = SDL_CreateSemaphore(0);
+                    if (g_ca.go && g_ca.done) g_ca.thread = SDL_CreateThread(copy_ahead_main, "render-copy", NULL);
+                }
             }
             if (g_pwx.thread && !g_pipe && g_remaster && !(getenv("F117_PICTURE_THREAD") && atoi(getenv("F117_PICTURE_THREAD")) == 0)) {   /* R101, on by default */
                 g_pic.go = SDL_CreateSemaphore(0); g_pic.done = SDL_CreateSemaphore(0);
@@ -4860,6 +4913,8 @@ int main(int argc, char **argv)
 #endif
     { const char *e = getenv("F117_STALL_DIAG"); if (e && atof(e) > 0) { work_meter_init(); g_stall_ms = atof(e); } }
     if (bgwrite_start(&g_bgw)) { rerun_note_to = note_bg; mt32_note_to = note_bg; }
+    static preload pre;                                            /* F117_PRELOAD=0: what a flight needs comes from the disk when it is needed, as before R192 */
+    { const char *e = getenv("F117_PRELOAD"); if (!e || atoi(e)) preload_start(&pre, data); }
     while (running) {
         g_iter_ns = SDL_GetTicksNS(); g_iter_cyc = thread_cycles();
         { static int fg_tries; if (fg_tries < 60 && !window_is_foreground(win)) { fg_tries++; window_take_foreground(win); } else fg_tries = 60; }
@@ -6014,7 +6069,9 @@ int main(int argc, char **argv)
                     SDL_WaitSemaphore(g_ca.done);
                     if (frames) sync_ns += SDL_GetTicksNS() - cw0;
                     g_ca.busy = 0;
-                    if (!g_ca.thread && H.m.cpu.icount - g_tight.clock > H.m.ips / 4) g_ca.valid = 0;      /* (left over from before a break in the flight) */
+                    if (!g_ca.ahead && H.m.cpu.icount - g_ca.clock > H.m.ips / 4) g_ca.valid = 0;      /* (left over from before a break in the flight) */
+                    if (g_ca.ontime && g_ca.valid && (fresh.text || !drawlive_current(&g_live, &H.m))) { g_ca.valid = 0; g_ontime.refused++; }      /* (the game's step has left the view) */
+                    if (g_ca.ontime) g_tight.copy_ms = g_ca.ms;
                     if (g_loop_timing) { const uint64_t cw1 = SDL_GetTicksNS(); g_bt[4] += cw1 - cw0; bt0 = cw1; }   /* the wait for it counts as the copy */
                     { static double wsum, csum; static unsigned wn; wsum += (double)(SDL_GetTicksNS() - cw0) / 1e6; csum += g_ca.ms; wn++;
                       if (getenv("F117_COPY_AHEAD_LOG") && wn % 300 == 0) fprintf(stderr, "[copy-ahead] %u copies: %.2f ms each on its thread, the loop waited %.2f ms each for it\n", wn, csum / wn, wsum / wn); }
@@ -6041,7 +6098,7 @@ int main(int argc, char **argv)
                                 {
                                     remaster_live_ignore_palette_override(1);   /* the worker may be composing with its frame's palette override */
                                     const uint64_t ec0 = SDL_GetTicksNS();
-                                    drawlive_prepare_rerun(&g_live, &eplan);
+                                    copy_now(&eplan);
                                     g_tight.copy_ms = (double)(SDL_GetTicksNS() - ec0) / 1e6;
                                     if (frames) early_copy_ns = SDL_GetTicksNS() - early_ns;
                                     remaster_live_ignore_palette_override(0);
@@ -6080,7 +6137,7 @@ int main(int argc, char **argv)
                     if (!g_pw_done_taken) SDL_WaitSemaphore(g_pwx.done);
                     if (frames) sync_ns += SDL_GetTicksNS() - done_start;   /* (taken: the late-picture check above already saw it finish) */
                     g_pw_done_taken = 0; g_pw_late_noted = 0;
-                    if (H.m.ips) tight_note(1000.0 * (double)g_frame_ips / (double)H.m.ips);
+                    if (H.m.ips) tight_note(1000.0 * (double)g_frame_ips / (double)H.m.ips, (double)g_iter_run_ns / 1e6);
                     if (!g_pipe && g_pw_release_ns) runhealth_wait(&g_health, (double)(SDL_GetTicksNS() - g_pw_release_ns) / 1e6);
                     if (g_loop_timing) { bt1 = SDL_GetTicksNS(); frame_wait_ns = bt1 - bt0; g_bt[1] += frame_wait_ns; bt0 = bt1; }
                     g_pw.busy = 0;
@@ -6168,7 +6225,7 @@ int main(int argc, char **argv)
                 }
                 if (g_loop_timing) { bt1 = SDL_GetTicksNS(); g_bt[2] += bt1 - bt0; bt0 = bt1; }
                 if (!early) drawlive_publish(&g_live);   /* the worker is idle: nothing renders from the old steps (early: published before the wait) */
-                if (getenv("F117_EARLY_LOG")) fprintf(stderr, "[early] clock %llu early %d copied %d ahead %d\n", (unsigned long long)H.m.cpu.icount, early, early_copied, g_ca.thread != NULL);   /* diagnostic (R101): which path planned this pass's picture */
+                if (getenv("F117_EARLY_LOG")) fprintf(stderr, "[early] clock %llu early %d copied %d ahead %d\n", (unsigned long long)H.m.cpu.icount, early, early_copied, g_ca.ahead);   /* diagnostic (R101): which path planned this pass's picture */
                 if (g_pipe) {   /* the picture planned a frame later may still draw from the steps queued after its plan: free only what was queued before it */
                     const int keep = g_pwx.nfifo > 0 ? g_pws[g_pwx.fifo[0]].rel_mark : g_live.nrelease;
                     drawlive_release_pending_n(&g_live, keep);
@@ -6405,7 +6462,7 @@ int main(int argc, char **argv)
                             }
  if (g_pw.ww > 0 && getenv("F117_BLEND_PICTURE")) remaster_blend_picture_check(g_rlive_copy, &H.m, g_scale, g_pw.ww, ca, cb, plan.t); }
                     } else if (!early_copied)
-                    drawlive_prepare_rerun(&g_live, &plan);   /* the copy runs here, on the machine's thread (early: it ran before the wait) */
+                    copy_now(&plan);   /* the copy runs here, on the machine's thread (early: it ran before the wait) */
                     const double pc0 = (double)SDL_GetTicksNS() / 1e6;
                     if (g_ca2.used) drawlive_commit_rerun_from(&g_live, &plan, &g_ca2.rlist[g_ca2.used_buf]);
                     else drawlive_commit_rerun(&g_live, &plan);   /* its records go to the job */
@@ -6443,7 +6500,7 @@ int main(int argc, char **argv)
                     g_pw.plan_clock = H.m.cpu.icount;
                     /* the Macintosh graphics: in Remastered for a copy that was made for them, without the world */
                     g_pw.mac = g_remaster && plan.rerun_ready && remaster_live_done_mac(g_rlive_copy) ? maclook_ask_plan(&g_live, &plan, H.m.ips) + 1 : 0;
-                    g_pw.frame = g_ca2.used ? g_ca2.used_frame : g_ca.used ? g_ca.frame : fresh;   /* the copy ahead's plan was made from the previous pass's frame (10 Dec: its palette, at a fade, changed 1 picture in 901) */
+                    g_pw.frame = g_ca2.used ? g_ca2.used_frame : g_ca.used && !g_ca.ontime ? g_ca.frame : fresh;   /* (the copy on time: this pass's own frame) the copy ahead's plan was made from the previous pass's frame (10 Dec: its palette, at a fade, changed 1 picture in 901) */
                     view_colours(&g_pw.frame, &plan);
                     g_ca.used = 0;
                     g_ca2.used = 0;
@@ -6457,7 +6514,7 @@ int main(int argc, char **argv)
                     }
                     g_pw_pending = 1;
                     pw_release_a();                        /* released before the present call (pw_release) */
-                    if (g_ca.thread && getenv("F117_COPY_AHEAD_LOG")) {
+                    if (g_ca.ahead && getenv("F117_COPY_AHEAD_LOG")) {
                         static int shown;
                         if (shown < 8 && (g_ca.busy || g_s2.scene || seek_target || !g_rlive_copy || !g_live.defer_release || wide_width() != g_pw.ww)) {
                             shown++;
@@ -6466,6 +6523,12 @@ int main(int argc, char **argv)
                         }
                     }
                     if (!g_pwx.overlap_copy && copy_ahead_seek_ok(seek_target)) copy_ahead_start(&fresh, frames != NULL);
+                    {   /* how far the clock goes in a pass: one refresh, or what the last pass took where pictures come more slowly */
+                        const uint64_t gone = H.m.cpu.icount - g_ontime.last_clock;
+                        g_ontime.last_clock = H.m.cpu.icount;
+                        g_ontime.step = gone > g_frame_ips * 3 / 2 && gone < g_frame_ips * 4 ? gone : g_frame_ips * (player ? (uint64_t)replay_x4 : 4) / 4;
+                        if (!seek_target && !paused && (!replay_frame_clocks || g_ontime.mode == 2)) copy_ontime_start(&fresh, frames != NULL, g_ontime.step);
+                    }
                 }
             } else {
                 if (H.m.ips && !H.frame.text) drawfeed_flush_stale(&g_feed, H.m.cpu.icount, H.m.ips / 8);
@@ -7013,6 +7076,8 @@ int main(int argc, char **argv)
     }
     if (g_tb_checks) fprintf(stderr, "[taskbar] checked %u times while the game was full screen and in front; on top of it %u times\n", g_tb_checks, g_tb_over);
     maclook_quit();
+    preload_stop(&pre);
+    if (SDL_GetAtomicInt(&pre.rounds)) fprintf(stderr, "[preload] %.1f MB of the program, %.1f MB of the game's files; the last of %d rounds took %.0f ms\n", (double)pre.program / 1e6, (double)pre.game / 1e6, SDL_GetAtomicInt(&pre.rounds), pre.ms);
     copy_ahead_drain();
     if (g_ca.thread) { g_ca.quit = 1; SDL_SignalSemaphore(g_ca.go); SDL_WaitThread(g_ca.thread, NULL); g_ca.thread = NULL; }
     for (int s = 0; s < 2; s++) {

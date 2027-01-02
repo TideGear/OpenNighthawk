@@ -60,7 +60,7 @@ static double inverse_depth(const remaster_target *t, double z)
     return (t->inv_depth_scale > 0.0 ? t->inv_depth_scale : 1.0) / z;
 }
 
-/* When a surface hides a line or a light. The line's inverse depth has to reach a part of the surface's: 0.99 on its own object, whose faces it lies on.
+/* When a surface hides a line or a light. The line's inverse depth has to reach a part of the surface's: 0.99 on its own object, whose faces it lies on, less near by (remaster_own_part, R189).
  * R186, another object's surface: 0.9999, so what is behind is hidden, as faces are (fill_triangle); and for a line of the ground 1.03, so what stands on the ground covers
  * the line unless the line is 3% in front, again as for faces. The original paints the objects one after another, the ground first, each with its own lines, and the later one
  * covers the earlier one's lines like its faces. Before, both were 0.97: from 2.7 km the runway's far edge line, one of the original's pixels thick, was drawn over the jet
@@ -71,6 +71,20 @@ int remaster_hidden_lines(void)
     if (on < 0) { const char *e = getenv("F117_HIDDEN_LINES"); on = !(e && atoi(e) == 0); }
     return on;
 }
+double remaster_own_steps(void)
+{
+    static double steps = -1.0;
+    if (steps < 0.0) { const char *e = getenv("F117_OWN_MARGIN"); const double s = e ? atof(e) : 3.0; steps = s > 0.0 ? s : 0.0; }
+    return steps;
+}
+int remaster_up_code(const int16_t camera[9])
+{
+    const double x = camera[3], y = camera[4], l = sqrt(x * x + y * y);       /* seen from straight above or below no side is up: straight up in the picture, as good as any */
+    if (l < 1.0) return 0;
+    const int dx = x > 0.38 * l ? 1 : x < -0.38 * l ? -1 : 0, dy = y > 0.38 * l ? 1 : y < -0.38 * l ? -1 : 0;
+    return 16 | (dy + 1) << 2 | (dx + 1);
+}
+static remaster_own_rule own_rule(const remaster_target *t) { return remaster_own(remaster_own_class(t->inv_depth_scale), t->sy); }
 static int decal_hidden(const remaster_target *t, long i, float iz)
 {
     static float tol[3] = { -1.0f, 0.0f, 0.0f };      /* its own object, another, a line of the ground */
@@ -86,21 +100,25 @@ static int decal_hidden(const remaster_target *t, long i, float iz)
     const int on_ground = ow && (ow & 0x800u) && !same;
     if (same && t->line_point) return t->point_self_hidden;
     if (same && (ow & 0x800u)) return 0;   /* a level (ground) object cannot hide its own lines: the original paints them over its faces; at a grazing angle its depth steps past the 1% tolerance across a wide edge line, which speckled the runway's top (A10) */
-    return !on_ground && iz < t->inv_z[i] * tol[same ? 0 : (t->paint_owner & 0x800u) && !t->line_point ? 2 : 1];
+    if (same) {
+        const float part = remaster_own_part(own_rule(t), t->inv_z[i]);
+        return iz < t->inv_z[i] * (part > 0.99f ? part : tol[0]);
+    }
+    return !on_ground && iz < t->inv_z[i] * tol[(t->paint_owner & 0x800u) && !t->line_point ? 2 : 1];
 }
 
 /* Point decorations are billboards: test their centre against their own
  * surface, rather than clipping their footprint against a steep roof/fin.
  * Inverse depth is planar in screen space, so same-face neighbours recover
  * its value at the sub-pixel centre without increasing the depth bias. */
-static int point_behind_own_surface(const remaster_target *t, double cx, double cy, float iz)
+static uint32_t surface_at(const remaster_target *t, int x, int y, double cx, double cy, double *at, int *sloped)       /* the face's owner, 0: none; sloped: its slope is known both ways */
 {
-    if (!t->owner || cx < 0.0 || cy < 0.0 || cx >= t->w || cy >= t->h) return 0;
-    const int x = (int)cx, y = (int)cy;
+    if (x < 0 || y < 0 || x >= t->w || y >= t->h) return 0;
     const long i = (long)y * t->w + x;
     const uint32_t own = t->owner[i];
-    if (!own || (own & 0x800u) || own >> 12 != t->paint_owner >> 12) return 0;
+    if (!own || own == 0xFFFFF7FEu) return 0;
     double surface = t->inv_z[i];
+    *sloped = 1;
     for (int axis = 0; axis < 2; ++axis) {
         double slope = 0.0; int samples = 0;
         for (int sign = -1; sign <= 1; sign += 2) {
@@ -110,8 +128,31 @@ static int point_behind_own_surface(const remaster_target *t, double cx, double 
             if (t->owner[ni] == own) { slope += (t->inv_z[ni] - t->inv_z[i]) * sign; ++samples; }
         }
         if (samples) surface += slope / samples * (axis == 0 ? cx - x - 0.5 : cy - y - 0.5);
+        else *sloped = 0;
     }
-    return iz < surface * 0.99;
+    *at = surface;
+    return own;
+}
+/* R189: where the light's own pixel shows the ground before it, or nothing, the pixel above it decides. Seen from low down, a light that stands behind a building lies on that
+ * building's lower edge, and rounding put its pixel now on the wall, now on the ground before the wall: it blinked (37 of 485 lights of an airfield from 5 km, 20 behind their own
+ * building and 17 behind another). Above, not beside or below: a light on a roof's edge has the wall below it and shows. */
+static int point_behind_own_surface(const remaster_target *t, double cx, double cy, float iz)
+{
+    if (!t->owner || cx < 0.0 || cy < 0.0 || cx >= t->w || cy >= t->h) return 0;
+    const remaster_own_rule rule = own_rule(t);
+    const int x = (int)cx, y = (int)cy;
+    double surface = 0.0;
+    int sloped = 0;
+    uint32_t face = surface_at(t, x, y, cx, cy, &surface, &sloped);
+    if (!face || (face & 0x800u)) {
+        if (!(rule.room > 0.0f)) return 0;       /* the ground's own depth says nothing here: seen this flat it changes by hundreds of metres from pixel to pixel */
+        face = surface_at(t, x + remaster_up_x(t->up_code), y + remaster_up_y(t->up_code), cx, cy, &surface, &sloped);
+        if (!face || (face & 0x800u)) return 0;
+        if (face >> 12 != t->paint_owner >> 12) return remaster_hidden_lines() && iz < surface * 0.9999;       /* another building: whatever stands in front hides it (R186) */
+    }
+    if (face >> 12 != t->paint_owner >> 12) return 0;
+    const float part = sloped ? remaster_own_part(rule, (float)surface) : 0.99f;       /* a face one pixel high or wide: its depth at the light is not known to the metre */
+    return iz < surface * (part > 0.99f ? (double)part : 0.99);
 }
 
 /* A hidden line must not reappear as a fringe outside its own object's
@@ -131,7 +172,8 @@ static float sample_stroke_depth(const remaster_target *t, double px, double py,
     if((t->owner[i]>>12)==(t->paint_owner>>12) && !df_contains(cache,t->owner[i],cx,cy)) {
         /* No face of this object covers the centre point, so no plane may be continued to it (that made the teeth), but a
          * stroke clearly behind the surface here (more than 5%: a door line behind its hangar) stays hidden as before. */
-        return iz < t->inv_z[i] * 0.95f ? iz : 1e20f;
+        const float part = remaster_own_part(own_rule(t), t->inv_z[i]);      /* R189: five times the room of decal_hidden, as 5% is of 1% */
+        return iz < t->inv_z[i] * (part > 0.99f ? 1.0f - 5.0f * (1.0f - part) : 0.95f) ? iz : 1e20f;
     }
     double gx,gy;df_gradient(cache,t->owner[i],x,y,t->inv_z[i],&gx,&gy);
     const double correction=gx*(cx-x-0.5)+gy*(cy-y-0.5);
@@ -340,7 +382,7 @@ static long fill_triangle(remaster_target *t, sv a, sv b, sv c, uint32_t color)
                         edge_z += (float)(t->line_depth_dx * (t->stroke_aux_x[i] - px) + t->line_depth_dy * (t->stroke_aux_y[i] - py));
                 }
                 const int point_tie = old_z > 0.0f && object && object == (old & 0xFFFFFu) &&
-                    old_point != t->line_point && ((t->paint_owner & 0x800u) || (point_z >= edge_z * 0.99f && edge_z >= point_z * 0.99f));
+                    old_point != t->line_point && ((t->paint_owner & 0x800u) || (point_z >= edge_z * remaster_own_part(own_rule(t), edge_z) && edge_z >= point_z * remaster_own_part(own_rule(t), point_z)));
                 const int point_edge_pair = object && (old & 0xFFFFFu) && old_point != t->line_point;
                 if (point_edge_pair) {
                     const float new_z = t->line_point ? point_z : edge_z;

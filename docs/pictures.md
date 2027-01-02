@@ -10,7 +10,7 @@ picture. The game's own logic is the same under both.
 | Shape | 4:3 | fills a wide window, or 4:3 if you prefer |
 | Scenery | as far as the original draws it | up to the whole map (*Draw distance*) |
 | The original's drawing faults | kept (jittering roads and coasts, objects drawn in the wrong order) | corrected |
-| Night, dusk and dawn | the Macintosh version's darker colours; *Mac night colours* off gives the DOS game's | the same |
+| Night, dusk and dawn | the Macintosh version's darker colours, with lamps as bright as in the DOS game; *Mac night colours* off gives the DOS game's | the same |
 | *Mac graphics* (off by default, [needs your own Macintosh copy](mac-graphics.md)) | the Macintosh's complete picture, 640 x 480 | the Macintosh's cockpit and head-up display over our own 3-D world |
 | Status | the verified picture | experimental |
 

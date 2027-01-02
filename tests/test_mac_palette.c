@@ -101,7 +101,8 @@ int main(int argc, char **argv)
 {
     palette_fade_enable(1);
     mac_palette_enable(1);
-    if (argc == 3 && !strcmp(argv[1], "--model")) return model(argv[2]);
+    if (argc == 3 && !strcmp(argv[1], "--model")) { mac_palette_bright_lights(0); return model(argv[2]); }     /* as the Macintosh has them */
+    mac_palette_bright_lights(1);
 
     /* tables: a bright day, dark dusk and night, and the theatre rows */
     for (unsigned i = 0; i < 768; i++) { ds[0x164A + i] = (uint8_t)(30 + i % 30); ds[0x194A + i] = (uint8_t)(10 + i % 13); ds[0x1C4A + i] = (uint8_t)(3 + i % 9); }
@@ -124,7 +125,11 @@ int main(int argc, char **argv)
     put(0x368C, 1);
     for (unsigned t = 1; t < 64 * 40; t++) tick(t);
     show(0);
-    for (unsigned k = 0x60; k < 0x98; k++) CHECK(shown(k) == entry(0x1C4A, k, 1, 1));
+    for (unsigned k = 0x60; k < 0x98; k++) CHECK(shown(k) == entry(0x1C4A, k, k < 0x92, 1));   /* 92h-97h: lamps and lit windows, as bright as the game has them (R190) */
+    mac_palette_bright_lights(0);
+    show(0);
+    for (unsigned k = 0x60; k < 0x98; k++) CHECK(shown(k) == entry(0x1C4A, k, 1, 1));           /* and halved with the rest, as on the Macintosh */
+    mac_palette_bright_lights(1);
     CHECK(shown(0xD5) == entry(0x1C4A, 0xD5, 0, 1));
 
     /* theatre kind 2 has no rows of its own: A0h-AFh are not halved, 70h-7Fh are */

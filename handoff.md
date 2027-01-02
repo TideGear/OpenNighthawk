@@ -1,21 +1,26 @@
 # Handoff
 
-## Current state, 1 January 2027 (read first)
+## Current state, 2 January 2027, 01:50 (read first)
+
+**In work, NOT committed: R189, R190, R191** (35 changed files, all ours: keep them). A building hides its own lights and lines; the Macintosh night does not dim lamps; lines of light (hangar doors) shrink like lamps. Look approved (2 Jan 01:42). Build and unit tests passed; with the switches off every r186 reference and 3,453 hardware-drawn 4K pictures match. Since then only a comment changed. To do, in order (scripts in `tmp/`; heavy, not while the owner uses the PC):
+1. Build `all`. `bash newbaseD.sh` (7 min), then `py renew191.py`: references r191, `gate.sh`, bench README.
+2. Card time at 4K: `gputime2.py old=ref-a0c1ff3a new=r189b` (new build copied to `r189b` first; quiet PC).
+3. `port_check.py` for three systems, `ci_steps.py`, then `bash private/step6/gate.sh r191` (25 min, tree untouched).
+4. Before/after pictures (night, 4K) for the owner. This page, commit, push, GitHub's three runs, ONTests (holds `a0c1ff3a`).
+Then, if the owner has started the goal of 2 Jan 01:47 (text: the chat): 4K check on the screen, csig1001's flight too, fix any hitch, publish a release. Else ask first.
 
 **Limit 10,000 characters**; replace in place. `tmp/` means `D:/F117A-Scratch-Files/tmp/`, the place for temporary files (owner).
 
-**Released 1 Jan: `v2027.01.01-2`**, the setup fix R183 (issue #12) and PR #11 (two unused imports), the game itself unchanged. **04:24: `v2027.01.01`** (`4783e9bb`; installs tested: fresh, update, Quiver, Decomp Buddy, Ubuntu): R163 (Linux and macOS, experimental), R174 to R181, D219 to D227. Every OK (release, screen, GitHub posts) is used up.
-The release passed gate `speed0101` and the 4K check on the screen: ten flights, 60.00, no hitch.
+**Released 1 Jan: `v2027.01.01-2`**, the setup fix R183 (issue #12) and PR #11, the game unchanged. **04:24: `v2027.01.01`** (`4783e9bb`; installs tested: fresh, update, Quiver, Decomp Buddy, Ubuntu; 4K check: ten flights, 60.00, no hitch). Every OK (release, screen, GitHub posts) is used up.
 
-**In `master` since 1 Jan evening, not released:** R184, the four parts Linux and macOS lacked; R182, drawing without a graphics card, 20 s to 0.11 s a picture; [R185](docs/line-and-dot-sizes.md), lights, lines and parachute cords shrink with distance, each thing at one real size; R186, nothing far away is drawn over by a line behind it any more (the drag chute from 3 km, airfield buildings from 3 to 8 km); R187, without a usable graphics card the game offers once to shorten a Far or Maximum draw distance; R188, Remastered no longer crashes where the system has only a stand-in for a graphics card (the release does). Gate `r187` passed (1 Jan 23:51); the 4K check on the screen is due before a release. Vulkan's display delay can only be judged on a real Linux PC: on Windows the driver spoils our wait (49 ms, Direct3D 33): [porting.md](docs/porting.md).
-**Awaits the owner:** nothing on the look of R186 and the thinner cords (2 Jan 00:08: "the shots look good"). **No release until the owner asks for it** (1 Jan 22:51: "I'll let you know when").
-1. Wait for reports on the Linux and macOS versions (issues #9, #10: the owner posts the replies). D225 (five mountains) stays as it is.
-2. Before each push: `tools/ci_steps.py` (rebuild `f117run` first), `port_check.py` for three systems; then wait for GitHub's three runs.
-3. The gate includes csig1001's flight (`private/step6/csig.sh`) and gunfire (`guns.sh`); hardware drawing: `private/step6/pixall.py`.
-4. 4K check on the screen: `hitch1219/go37.sh`, ten flights, 45 s without input. `airair` must fly with its own fixes (none); `table33.py` says NOT A TEST when a flight does not fly.
-5. [Making a release](docs/building.md#making-a-release); scripts of the last one: `tmp/release0101/`.
-Ubuntu: WSL `esp32build` (owner's OK; holds their ESP32 work): only `~/f117-port`, install nothing; it is a WSL 1, where Vulkan's llvmpipe crashes by itself. A PC without a graphics driver: `tmp/sdlwarp/out/SDL3.dll` beside the game.
-Players build with Zig, which refuses what MSVC takes (`__DATE__`, 31 Dec): before a push `py tools/port_check.py --target windows|linux|macos --zig tmp/zig/zig-x86_64-windows-0.14.1/zig.exe --sdl build/_deps/sdl3-src/include`.
+**In `master` since 1 Jan evening, not released** (details in [owner issues](docs/owner-issues.md)): R182 and R184 to R188; [sizes by distance](docs/line-and-dot-sizes.md); with only a stand-in for a graphics card the release crashes, `master` does not. Gate `r187` passed (1 Jan 23:51).
+**No release until the owner asks for it** (1 Jan 22:51: "I'll let you know when").
+- Wait for reports on the Linux and macOS versions (issues #9, #10: the owner posts the replies).
+- Before each push: `tools/ci_steps.py` (rebuild `f117run` first), `port_check.py --target windows|linux|macos --zig tmp/zig/zig-x86_64-windows-0.14.1/zig.exe --sdl build/_deps/sdl3-src/include` (players build with Zig, which is stricter); then wait for GitHub's three runs.
+- The gate includes csig1001's flight (`private/step6/csig.sh`) and gunfire (`guns.sh`); hardware drawing: `private/step6/pixall.py`.
+- 4K check on the screen: `hitch1219/go37.sh`, ten flights, 45 s without input. `airair` must fly with its own fixes (none); `table33.py` says NOT A TEST when a flight does not fly.
+- [Making a release](docs/building.md#making-a-release); scripts of the last one: `tmp/release0101/`.
+Ubuntu: WSL `esp32build` (holds the owner's ESP32 work): only `~/f117-port`, install nothing; llvmpipe crashes there by itself. A PC without a graphics driver: `tmp/sdlwarp/out/SDL3.dll` beside the game.
 Standing rules: for every bug, search for the same or a similar mistake elsewhere and note it in its row; nothing may play too fast or too slow (reference: eight pictures a second, a 486DX-33).
 Said no: map arrow outline by default, hiding the Lockheed's gun sight.
 
@@ -29,11 +34,11 @@ Keep [owner issues](docs/owner-issues.md) until the owner approves closure. **Ph
 **[Manual search](docs/settings.md#the-manual) R137:** keep `private/manual-text/review/` and follow its README; older OCR scripts lose corrections.
 
 Keep C: above 10 GB free. One setup build at a time.
-Next free: D228, R189, M49. `F117_POKE` (any theatre, any place) and `F117_FIX_FROM`: [how](docs/repeated-processes.md#presentation-checks). Scratch tools and the eight test flights: [list](docs/repeated-processes.md#scratch-tools-and-robots).
+Next free: D228, R193, M49. `F117_POKE` (any theatre, any place) and `F117_FIX_FROM`: [how](docs/repeated-processes.md#presentation-checks). Scratch tools and the eight test flights: [list](docs/repeated-processes.md#scratch-tools-and-robots).
 A log without a fix list means none. Before/after in replays: `--fix none` replays with the log's own fixes, `--replay-fixes cli` with all. Left alone: questions 7, 12, D171, D179, weapon ratings, Mainstay range.
 Each fix group: regenerate, build, staged checks, gate, docs, push, CI, ONTests. Traps: one hook per address; a fix inside a matched routine needs `fix_inside` (`tests/test_fix_guards.py`);
-a staged test starts at the routine's entry; Remastered repeats some game rules itself (`rerun.c`, `hud_state.c`), so check a drawing fix there too; a flight that changes is never "just drift"
-until `tmp/rep/step.py` shows, frame by frame, what the fix changed. Recordings in `tools/routes` carry no fixes: pass the list, and rebuild the replay library first (`tmp/rep/mon.cmd`, full path): an old one ignored SA-14 once.
+a staged test starts at the routine's entry; Remastered repeats some game rules itself (`rerun.c`, `hud_state.c`), so check a drawing fix there too; a changed flight is never "just drift"
+until `tmp/rep/step.py` shows, frame by frame, what the fix changed. Recordings in `tools/routes` carry no fixes: pass the list, and rebuild the replay library first (`tmp/rep/mon.cmd`, full path): an old one misses new fixes.
 New IDs go in `tests/test_fix_defaults.py`; `docs/bugs.md` must match `fixes.c` (`tests/test_bug_list.py`).
 
 **Measuring traps:** shots before "replay seek done" are inline copies; test exes need every `*.dxil`; no `start /wait`; ask before visible runs; no runs during a gate.
@@ -41,7 +46,7 @@ New IDs go in `tests/test_fix_defaults.py`; `docs/bugs.md` must match `fixes.c` 
 **Baselines.** `dd47aec12ff0547b` is the required hash at 4.8 G (`guards.sh statehash`). Gate: `private/step6/gate.sh NAME` (25 min), against baselines r186; with `F117_HIDDEN_LINES=0 F117_CORD_REACH=0` the build matches r185 ([all renewals](tools/renderer_bench/README.md)). A changed `.hlsl` also needs `tools/make_metal.py` (dxc `tmp/zig/dxc/bin/x64`, shadercross `tmp/port/msl`). Adding a fix override changes generated code: regenerate (`D:/F117A-Scratch-Files/r108/regen.py`) before building.
 Run bash scripts with `C:/Program Files/Git/bin/bash.exe` (never WSL).
 
-**Hardware drawing is the default** (changes need `pixcmp.py`); `F117_HW_RASTER=0` turns it off and the guards pin it off (exact compositor).
+**Hardware drawing is the default** (changes need `pixcmp.py`); the guards pin it off (`F117_HW_RASTER=0`).
 60 Hz: no copy ahead, one frame in flight; hitches = GPU power mode. **Renderer evidence** (`docs/renderer-audit.md`): replay each flight with its own
 sound setup, and take the Original's picture before blaming Remastered: `D:/F117A-Scratch-Files/partb1203/o2.sh FLIGHT CLOCK original|remastered TAG`.
 

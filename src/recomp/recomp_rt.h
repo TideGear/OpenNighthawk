@@ -16,6 +16,7 @@
 #define F117R_RECOMP_RT_H
 
 #include "machine.h"
+#include "../present/tls.h"
 
 void recomp_init(machine_t *m);
 /* machine_hooks.module_load */
@@ -77,5 +78,13 @@ extern int recomp_overrides_live;
 /* At CS:IP: 1 an override ran, -1 one asked for the original instruction,
  * 0 none is placed here. */
 int  recomp_override_step(machine_t *m);
+
+/* A fix can run a stretch of the game by itself and look at every address on the way (the mountain check, scene_contact in fixes.c). While recomp_own is set,
+ * on this thread: what a matched routine calls is run by `run` instead of the machine; the scene walk (VGAME 04E6) asks `skip` before it places an object;
+ * matched routines note no drawing; and a fix placed inside a routine does not keep it from running, since the stretch is the original's code without fixes. */
+typedef struct { int (*run)(machine_t *m); int (*skip)(cpu_t *c); } recomp_own_run;
+extern F117_TLS const recomp_own_run *recomp_own;
+/* At CS:IP: 1 the matched routine placed there ran (never a fix or an observer), 0 there is none or it declined. */
+int  recomp_matched_step(machine_t *m);
 
 #endif

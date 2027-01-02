@@ -229,10 +229,50 @@ static int hidden_lines(void)
     CHECK(stroke_near(1.005, own, 0, NULL) == GREEN && stroke_near(1.05, own, 0, NULL) == RED);           /* a marking on its own face keeps its allowance */
     return 0;
 }
+/* R189: a light (point) or line of the wall's own object, `behind` metres behind the wall `far` metres away, its middle at row `row`; the wall covers rows 10 to 37 and columns 18
+ * to 45. Gives the colour at column 32 of `look`. inv: the depth scale of the model's detail level, 64 the nearest. sy: pixels a unit across, 3072 at 4K (the wall keeps its size). */
+static uint32_t own_light(double far_off, double behind, double row, int look, int point, double inv, double sy, int up)
+{
+    remaster_target t = make(64, 48);
+    t.owner = (uint32_t *)calloc(64 * 48, sizeof *t.owner);
+    t.sx = t.sy = sy; t.inv_depth_scale = inv; t.up_code = up;
+    const double unit = REMASTER_DEPTH_METRE * inv, z = far_off * unit, z2 = (far_off + behind) * unit, a = 14.0 * z / sy;
+    const remaster_v3 wall[4] = { { (int32_t)-a, (int32_t)-a, (int32_t)z }, { (int32_t)a, (int32_t)-a, (int32_t)z }, { (int32_t)a, (int32_t)a, (int32_t)z }, { (int32_t)-a, (int32_t)a, (int32_t)z } };
+    t.paint_owner = 0x1001; remaster_polygon(&t, wall, 4, RED);
+    const int32_t y = (int32_t)lround((row - 24.0) * z2 / sy), x = point ? 0 : (int32_t)(10.0 * z2 / sy), x0 = (int32_t)lround(0.3 * z2 / sy);
+    t.paint_owner = 0x1002; t.line_decal = 1; t.line_order = 1; t.line_bias = 1.0;
+    remaster_line(&t, (remaster_v3){ x0 - x, y, (int32_t)z2 }, (remaster_v3){ x0 + x, y, (int32_t)z2 }, 4.0, GREEN);
+    const uint32_t c = t.color[look * 64 + 32];
+    free(t.color); free(t.inv_z); free(t.owner);
+    return c;
+}
+static int own_surface(void)
+{
+    for (int point = 0; point < 2; point++) {
+        /* on the wall, and a grid step or two behind it from rounding: shows; on the far side of a building 20 m deep: does not, where 1% of the distance (30 m) let it through */
+        CHECK(own_light(3000, 0, 24, 24, point, 64, 3072, 0) == GREEN && own_light(3000, 2, 24, 24, point, 64, 3072, 0) == GREEN);
+        CHECK(own_light(3000, 4, 24, 24, point, 64, 3072, 0) == RED && own_light(3000, 20, 24, 24, point, 64, 3072, 0) == RED);
+        CHECK(own_light(5000, 9, 24, 24, point, 16, 3072, 0) == GREEN && own_light(5000, 20, 24, 24, point, 16, 3072, 0) == RED);      /* the next level's grid is 4 m */
+        CHECK(own_light(100, 0.5, 24, 24, point, 64, 3072, 0) == GREEN && own_light(100, 2, 24, 24, point, 64, 3072, 0) == RED);        /* near by never more than 1%, as before */
+        /* where a pixel covers 4 m and more the 1% is back, and on the coarsest levels it never left */
+        CHECK(own_light(13000, 100, 24, 24, point, 16, 3072, 0) == GREEN && own_light(13000, 200, 24, 24, point, 16, 3072, 0) == RED);
+        CHECK(own_light(3000, 20, 24, 24, point, 64, 256, 0) == GREEN && own_light(3000, 20, 24, 24, point, 4, 3072, 0) == GREEN);
+    }
+    /* a light at the foot of the far wall: its middle just below the near wall's lower edge (row 38) and just above: hidden both times; on the upper edge (row 10) the wall is below it: it shows */
+    CHECK(own_light(3000, 20, 37.6, 36, 1, 64, 3072, 0) == RED && own_light(3000, 20, 38.4, 36, 1, 64, 3072, 0) == RED);
+    CHECK(own_light(3000, 20, 9.6, 10, 1, 64, 3072, 0) == GREEN && own_light(3000, 0, 38.4, 37, 1, 64, 3072, 0) == GREEN);
+    /* flying upside down, up is down */
+    const int16_t level[9] = { 16384, 0, 0, 0, -16384, 0, 0, 0, 16384 }, over[9] = { 16384, 0, 0, 0, 16384, 0, 0, 0, 16384 }, side[9] = { 0, 0, 0, 16384, 0, 0, 0, 0, 0 };
+    const int u = remaster_up_code(level), d = remaster_up_code(over), s = remaster_up_code(side);
+    CHECK(remaster_up_x(u) == 0 && remaster_up_y(u) == -1 && remaster_up_x(d) == 0 && remaster_up_y(d) == 1 && remaster_up_x(s) == 1 && remaster_up_y(s) == 0);
+    CHECK(remaster_up_x(0) == 0 && remaster_up_y(0) == -1);
+    CHECK(own_light(3000, 20, 38.4, 36, 1, 64, 3072, d) == GREEN && own_light(3000, 20, 9.6, 10, 1, 64, 3072, d) == RED);
+    return 0;
+}
 
 int main(void)
 {
-    if (hidden_lines()) return 1;
+    if (hidden_lines() || own_surface()) return 1;
     if (faces_by_row()) return 1;
     if (round_widths() || rows_by_division() || shared_faces()) return 1;
     /* The same ground directly under a two-unit-high camera must cover

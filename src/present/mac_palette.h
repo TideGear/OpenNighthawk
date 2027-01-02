@@ -14,7 +14,10 @@
  *
  * Entries that keep the DOS colours: 00h-4Fh (the DOS cockpit's own art, which the Macintosh replaces with its own) and
  * 50h-5Fh (the explosions' colours: the Macintosh takes them from its own explosion picture, at full brightness day and
- * night, as the DOS tables have them). */
+ * night, as the DOS tables have them).
+ *
+ * One thing we do differently on purpose (R190, 2 Jan 2027): the Macintosh halves the lamps and lit windows (92h-97h) with
+ * everything else. Here they keep the DOS game's brightness, as a darker night does not dim a lamp. */
 #ifndef F117_MAC_PALETTE_H
 #define F117_MAC_PALETTE_H
 
@@ -23,6 +26,10 @@
 /* On by default; F117_MAC_PALETTE=0 or mac_palette_enable(0) turns it off. */
 void mac_palette_enable(int on);
 int mac_palette_enabled(void);
+
+/* Lamps and lit windows (92h-97h) keep the DOS game's brightness at night; on by default. F117_MAC_LIGHTS=0 or mac_palette_bright_lights(0): halved
+ * with everything else, as on the Macintosh. */
+void mac_palette_bright_lights(int on);
 
 /* The flight program's palette variables, read from its data segment. */
 typedef struct {

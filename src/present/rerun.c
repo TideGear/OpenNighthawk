@@ -266,7 +266,7 @@ static void on_phase(void *u, uint64_t icount) { (void)u; append('P', icount, NU
 /* the same records the presentation's feed asks for (drawfeed.c), without page dumps */
 static void on_copy_compose(void *u, machine_t *m);
 static const f117_observer g_copy_obs = { .user = NULL, .frame_phase = on_phase, .compose = on_copy_compose, .vertex = on_vertex, .prim = on_prim,
-                                          .sources = 1, .hud = 1, .bands = 1 };
+                                          .sources = 1, .hud = 1, .bands = 1, .no_pixels = 1 };
 static F117_TLS f117_observer g_copy_audit_obs;
 
 /* ---- the copy -------------------------------------------------------------- */
@@ -2131,6 +2131,26 @@ static int far_sort_exact_on(size_t n)
     if (exact < 0) { const char *e = getenv("F117_PICK_QSORT"); exact = !(e && atoi(e)) && farsort_usable(); }
     return !g_pick_fast && !g_order_own && n <= 0x7FFFFFFF && exact;
 }
+static void (*g_choose_par)(void (*fn)(void *, int), void *arg, int parts);
+static int g_choose_parts;
+/* The steps of the sort on the copy's pool (R192): the records made, sorted (farsort_par_part), and the picks gathered by them and copied back. */
+typedef struct { far_pick *p, *out; farsort_rec *rec; size_t n; int parts, step; farsort_job sort; } far_sort_par_job;
+static void far_sort_par_part(void *vj, int part)
+{
+    far_sort_par_job *j = (far_sort_par_job *)vj;
+    const size_t from = j->n * (size_t)part / (size_t)j->parts, to = j->n * (size_t)(part + 1) / (size_t)j->parts;
+    if (j->step == 0) for (size_t i = from; i < to; i++) { j->rec[i].key = ((uint64_t)(uint32_t)j->p[i].level << 32) | j->p[i].distance_squared; j->rec[i].idx = (uint32_t)i; }
+    else if (j->step == 1) farsort_par_part(&j->sort, part);
+    else if (j->step == 2) for (size_t i = from; i < to; i++) j->out[i] = j->p[j->rec[i].idx];
+    else memcpy(j->p + from, j->out + from, (to - from) * sizeof *j->p);
+}
+/* F117_FAR_SORT_PAR (default on, 0 off): the same order as one thread's sort. */
+static int far_sort_par_on(size_t n)
+{
+    static int on = -1;
+    if (on < 0) { const char *e = getenv("F117_FAR_SORT_PAR"); on = !(e && atoi(e) == 0); }
+    return on && g_choose_par && g_choose_parts > 1 && n >= 4096;
+}
 /* The picks in the exact order; perm (if not NULL) gets each sorted place's index before the sort. 0: not done (no memory), the picks untouched. */
 static int far_sort_exact(far_pick *p, size_t n, uint32_t *perm)
 {
@@ -2142,6 +2162,15 @@ static int far_sort_exact(far_pick *p, size_t n, uint32_t *perm)
         rcap = r2 && o2 ? nc : rcap;
     }
     if (rcap < n) return 0;
+    if (!perm && far_sort_par_on(n)) {
+        static F117_TLS far_sort_par_job j;
+        j.p = p; j.out = out; j.rec = rec; j.n = n; j.parts = g_choose_parts;
+        for (j.step = 0; j.step < 4; j.step++) {
+            if (j.step == 1) farsort_par_start(&j.sort, rec, n);
+            g_choose_par(far_sort_par_part, &j, j.parts);
+        }
+        return 1;
+    }
     for (size_t i = 0; i < n; i++) { rec[i].key = ((uint64_t)(uint32_t)p[i].level << 32) | p[i].distance_squared; rec[i].idx = (uint32_t)i; }
     farsort_exact(rec, n);
     for (size_t i = 0; i < n; i++) out[i] = p[rec[i].idx];
@@ -2229,6 +2258,7 @@ typedef struct {
     const choose_row *rows;
     choose_buf *bufs;
     int nrows, parts;
+    atom_int *next;                                          /* rows taken so far: whichever thread is free takes the next one */
     const uint8_t (*more)[5]; int nmore;                     /* D34's records, taken on the copy's thread (they are per thread) */
     const uint32_t *rivers_once;                             /* D227 on: the eye's two longs; else NULL */
     int wrecks_bare;                                         /* D192: what stood on a destroyed object is not drawn */
@@ -2386,15 +2416,14 @@ static void far_choose_row(const choose_ctx *cc, const choose_ring *rg, int64_t 
 static void far_choose_part(void *arg, int part)
 {
     const choose_ctx *cc = (const choose_ctx *)arg;
-    for (int j = part; j < cc->nrows; j += cc->parts) {
+    (void)part;
+    for (int j; (j = (int)atom_next(cc->next) - 1) < cc->nrows; ) {
         choose_buf *o = &cc->bufs[j];
         o->n = 0; o->seen = o->culled = o->deep = 0; o->fail = 0;
         far_choose_row(cc, &cc->rings[cc->rows[j].ring - 1], cc->rows[j].cy, o);
     }
 }
 
-static void (*g_choose_par)(void (*fn)(void *, int), void *arg, int parts);
-static int g_choose_parts;
 void rerun_set_parallel(void (*run)(void (*fn)(void *, int), void *arg, int parts), int parts) { g_choose_par = run; g_choose_parts = parts; }
 
 /* The far scenery's phases yield to the display loop between them (see far_scenery_body). */
@@ -2410,6 +2439,53 @@ static int far_scenery(machine_t *m)
     rerun_prof_mark(3);
     return rc;
 }
+/* The rows' lists joined and sorted in one (R192): the records point into the lists, so the picks are written once, in their sorted places, by the helpers, where they were joined by
+ * the calling thread (2.3 MB over Central Europe's 56,700, 0.35 ms), sorted into a second list and copied back. The same order: the records stand as the joined list's would and only
+ * the keys are compared. Each part also notes the models of the picks whose class byte may say "defer" (far_scenery_body clears those). */
+typedef struct { const choose_buf *bufs; const size_t *at; int nrows; far_pick *out; farsort_rec *rec; size_t n; int parts, step; uint64_t (*defer)[512]; farsort_job sort; } far_join_job;
+static void far_join_part(void *vj, int part)
+{
+    far_join_job *j = (far_join_job *)vj;
+    const size_t from = j->n * (size_t)part / (size_t)j->parts, to = j->n * (size_t)(part + 1) / (size_t)j->parts;
+    if (j->step == 0) {
+        uint64_t *defer = j->defer[part];
+        memset(defer, 0, sizeof j->defer[part]);
+        int r = 0, hi = j->nrows;
+        while (hi - r > 1) { const int mid = r + (hi - r) / 2; if (j->at[mid] <= from) r = mid; else hi = mid; }      /* at[r] <= from < at[r + 1] */
+        for (size_t i = from; i < to; r++) {
+            const far_pick *p = j->bufs[r].p;
+            const size_t end = j->at[r + 1] < to ? j->at[r + 1] : to;
+            for (size_t k = i - j->at[r]; i < end; i++, k++) {
+                j->rec[i].key = ((uint64_t)(uint32_t)p[k].level << 32) | p[k].distance_squared; j->rec[i].idx = (uint32_t)k; j->rec[i].row = (uint32_t)r;
+                if (p[k].defers && !p[k].own) defer[(p[k].model & 0x7FFF) >> 6] |= 1ull << (p[k].model & 63);
+            }
+        }
+    } else if (j->step == 1) farsort_par_part(&j->sort, part);
+    else for (size_t i = from; i < to; i++) j->out[i] = j->bufs[j->rec[i].row].p[j->rec[i].idx];
+}
+/* out: room for n picks. defer: a bit for each model word noted. 0: no memory, nothing done. */
+static int far_join_sorted(const choose_buf *bufs, int nrows, far_pick *out, size_t n, uint64_t defer[512])
+{
+    static F117_TLS farsort_rec *rec; static F117_TLS size_t rcap;
+    static F117_TLS size_t *at; static F117_TLS int acap;
+    static F117_TLS uint64_t (*per)[512]; static F117_TLS int pcap;
+    static F117_TLS far_join_job j;
+    if (rcap < n) { free(rec); rcap = n + n / 2; rec = (farsort_rec *)malloc(rcap * sizeof *rec); if (!rec) rcap = 0; }
+    if (acap < nrows + 1) { free(at); acap = nrows + 1 + nrows / 2; at = (size_t *)malloc((size_t)acap * sizeof *at); if (!at) acap = 0; }
+    if (pcap < g_choose_parts) { free(per); pcap = g_choose_parts; per = (uint64_t (*)[512])malloc((size_t)pcap * sizeof *per); if (!per) pcap = 0; }
+    if (!rcap || !acap || !pcap) return 0;
+    at[0] = 0;
+    for (int r = 0; r < nrows; r++) at[r + 1] = at[r] + bufs[r].n;
+    j.bufs = bufs; j.at = at; j.nrows = nrows; j.out = out; j.rec = rec; j.n = n; j.parts = g_choose_parts; j.defer = per;
+    for (j.step = 0; j.step < 3; j.step++) {
+        if (j.step == 1) farsort_par_start(&j.sort, rec, n);
+        g_choose_par(far_join_part, &j, j.parts);
+    }
+    memset(defer, 0, 512 * sizeof *defer);
+    for (int p = 0; p < j.parts; p++) for (int w = 0; w < 512; w++) defer[w] |= per[p][w];
+    return 1;
+}
+
 /* The batch's inputs built, and after the batch put in the sorted order, on the copy's pool (11 Dec, R101 step 4): the same bytes as the loops on one
  * thread (each place written once, from inputs no part writes), about 0.27 ms off the copy thread at airair's peak. F117_FAR_PREP_PAR=0: one thread. */
 typedef struct { const far_pick *picks; size_t n; uint16_t ds; const uint8_t *mem; const uint32_t *eye; const double *frac; rerun_native *spec; unsigned char *elig; int parts; } far_prep_job;
@@ -2558,6 +2634,9 @@ static int far_scenery_body(machine_t *m)
     static F117_TLS choose_row *rows; static F117_TLS choose_buf *bufs; static F117_TLS size_t rows_cap;
     choose_ring rings[4];
     int nrows = 0;
+    int joined = 0;                                            /* the picks are joined and sorted already (far_join_sorted); join_defer then has the models that may defer */
+    static F117_TLS uint64_t join_defer[512];
+    double join_ms = 0.0;
     for (int ring_i = 1; ring_i <= 4; ring_i++) {
         if (!enable[ring_i] || !g_cell_side[ring_i]) continue;
         /* the cells an object of this ring can be drawn from: its coarsest allowed level reaches 8000 units of that level, plus a margin for the object's own offset */
@@ -2602,7 +2681,8 @@ static int far_scenery_body(machine_t *m)
         far_cull_init();
         static int serial = -1;            /* the diagnostics that print or count while choosing keep it on one thread */
         if (serial < 0) serial = getenv("F117_FAR_WHY") != NULL || getenv("F117_CULL_WHY") != NULL || getenv("F117_NATIVE_FORCE_BASE") != NULL ? 1 : 0;
-        choose_ctx cx = { m, ds, ss, matrix, model_by_type, class_by_type, eye_l, base, extra_levels, reach, game_would, game_draws, step_lo, step_hi, own_x, own_y, rings, rows, bufs, nrows, 1, NULL, 0 };
+        atom_int taken = 0;
+        choose_ctx cx = { m, ds, ss, matrix, model_by_type, class_by_type, eye_l, base, extra_levels, reach, game_would, game_draws, step_lo, step_hi, own_x, own_y, rings, rows, bufs, nrows, 1, &taken, NULL, 0 };
         cx.more = fixes_scene_records(&cx.nmore);
         cx.wrecks_bare = fixes_is_on("D192");
         cx.rivers_once = fixes_is_on("D227") ? eye_long : NULL;
@@ -2627,8 +2707,11 @@ static int far_scenery_body(machine_t *m)
             }
             picks = q; pick_cap = nc;
         }
+        const double t0 = walk_ms();
+        joined = !serial && total <= 0x7FFFFFFF && far_sort_exact_on(total) && far_sort_par_on(total) && far_join_sorted(bufs, nrows, picks, total, join_defer);
+        if (joined) join_ms = walk_ms() - t0;
         for (int j = 0; j < nrows; j++) {
-            if (bufs[j].n) memcpy(picks + npick, bufs[j].p, bufs[j].n * sizeof *picks);
+            if (bufs[j].n && !joined) memcpy(picks + npick, bufs[j].p, bufs[j].n * sizeof *picks);
             npick += bufs[j].n; tr_seen += bufs[j].seen; tr_culled += bufs[j].culled; tr_deep += bufs[j].deep;
         }
     }
@@ -2642,7 +2725,7 @@ static int far_scenery_body(machine_t *m)
     if (par_on < 0) { const char *e = getenv("F117_FAR_PAR"); par_on = e ? atoi(e) != 0 : 1; }
     static int overlap_on = -1;
     if (overlap_on < 0) { const char *e = getenv("F117_FAR_SORT_OVERLAP"); overlap_on = !(e && atoi(e) == 0); }
-    int overlap = overlap_on && par_on && g_collector.native && g_collector.native_batch && g_collector.native_commit && npick >= 2048 && far_sort_exact_on(npick);
+    int overlap = overlap_on && par_on && g_collector.native && g_collector.native_batch && g_collector.native_commit && npick >= 2048 && far_sort_exact_on(npick) && !far_sort_par_on(npick);      /* (sorted by the whole pool first, the picks need no second order) */
     int defer_late = 0;            /* the deferral bits below cleared after the sort (in its order), not before the batch */
     if (overlap) {
         /* The bits cleared are the first 256 deferring picks' in the sorted order. Few enough: the same set in any order. More: they are cleared after the sort, which
@@ -2683,8 +2766,8 @@ static int far_scenery_body(machine_t *m)
         }
     }
     const double sort_t0 = walk_ms();
-    if (!overlap) far_sort_picks(picks, npick);
-    double sort_ms = walk_ms() - sort_t0;
+    if (!overlap && !joined) far_sort_picks(picks, npick);
+    double sort_ms = walk_ms() - sort_t0 + join_ms;
     far_yield();
     { static double acc; static unsigned nn; acc += walk_ms() - sort_t0; if (++nn % 600 == 0 && getenv("F117_SORT_PROBE")) fprintf(stderr, "[sort] %.3f ms a copy to sort %zu picks\n", acc / nn, npick); }
     {   /* F117_FAR_TRACE=FROM: one line a copy from that clock: the attitude, and what the far scenery chose */
@@ -2723,7 +2806,20 @@ static int far_scenery_body(machine_t *m)
      * banking). In the copy, while the far scenery is placed, those bits are cleared so such an object is drawn at once (the renderer orders by depth),
      * and put back after: the list the game's own frame uses is not touched. */
     struct { uint16_t at; uint8_t was; } nodefer[256]; unsigned n_nodefer = 0;
-    for (size_t k = 0; k < npick && n_nodefer < 256 && !defer_late; k++) {     /* (defer_late: below, once the picks are sorted) */
+    int by_model = joined;                                          /* from the models noted at the join: the same bytes, unless there are too many for the list and the order decides which */
+    for (unsigned w = 0; w < 512 && by_model; w++)
+        for (uint64_t bits = join_defer[w]; bits; bits &= bits - 1) {
+            unsigned b = 0; while (!(bits >> b & 1)) b++;
+            const unsigned model = w << 6 | b;
+            const uint16_t at = (uint16_t)(rd16(m->mem, ds, (uint16_t)(0x0A60 + 2 * (model >> 8))) + (model & 0x7F));
+            uint8_t *p = &m->mem[(((uint32_t)ds << 4) + at) & 0xFFFFF];
+            if (!(*p & 0x80)) continue;
+            if (n_nodefer == 256) { by_model = 0; break; }
+            nodefer[n_nodefer].at = at; nodefer[n_nodefer].was = *p; n_nodefer++;
+            *p &= 0x7F;
+        }
+    if (joined && !by_model) while (n_nodefer) { n_nodefer--; m->mem[(((uint32_t)ds << 4) + nodefer[n_nodefer].at) & 0xFFFFF] = nodefer[n_nodefer].was; }
+    for (size_t k = 0; k < npick && n_nodefer < 256 && !defer_late && !by_model; k++) {     /* (defer_late: below, once the picks are sorted) */
         if (picks[k].own || !picks[k].defers) continue;                /* own cells keep deferral, and selection already read the class bits */
         const unsigned bank_idx = (picks[k].model & 0x7FFF) >> 8, idx = picks[k].model & 0x7F;
         const uint16_t at = (uint16_t)(rd16(m->mem, ds, (uint16_t)(0x0A60 + 2 * bank_idx)) + idx);
@@ -2792,6 +2888,7 @@ static int far_scenery_body(machine_t *m)
         nodefer[n_nodefer].at = at; nodefer[n_nodefer].was = *p; n_nodefer++;
         *p &= 0x7F;
     }
+    if (n_nodefer == 256) REMASTER_LIMIT("models drawn at once");
     /* A run of picks the batch took is committed at once (the copying on the helper threads) when the next pick that is not one of them comes, or at the end:
      * the same frame, serial numbers and order as one commit after another, since nothing else adds to the frame inside a run. */
     const int use_range = g_collector.native_commit_range != NULL;
@@ -2814,7 +2911,11 @@ static int far_scenery_body(machine_t *m)
             }
             if (rcap) {
                 memset(relig, 0, npick); memset(rmade, 0, npick);
-                for (size_t k = 0; k < npick; k++) if (belig[k] && !btook[k]) rcand[ncand++] = (unsigned)k;
+                for (size_t k = 0; k < npick; k++) {
+                    uint64_t eight;
+                    if (!(k & 7) && k + 8 <= npick && (memcpy(&eight, btook + k, 8), !((eight - 0x0101010101010101ull) & ~eight & 0x8080808080808080ull))) { k += 7; continue; }      /* eight taken: nearly all are */
+                    if (belig[k] && !btook[k]) rcand[ncand++] = (unsigned)k;
+                }
                 if (ncand < 48) ncand = 0;
                 ncand0 = ncand;
             }
@@ -2910,6 +3011,7 @@ static int far_scenery_body(machine_t *m)
                         if (!made) {
                             if (!same) ncand = 0;
                             else if (nhopeless < 64) { hopeless_bank[nhopeless] = gb; hopeless_model[nhopeless] = gm; nhopeless++; }
+                            else REMASTER_LIMIT("models not tried again");
                         }
                     } else {
                         for (size_t q = cpos; q < ncand; q++) relig[rcand[q]] = 0;
@@ -4520,6 +4622,7 @@ static int wide_air_exec(void *user, machine_t *m, unsigned k)
     if (m->cpu.ip == 0x03AB) return turn_exact(m);
     if (clean_cut_exec(m) || map_slide_exec(m) || glide_exec(m)) return 0;
     if (m->cpu.ip == 0x0317) { if (g_collector.mfd_pose) g_collector.mfd_pose(g_collector.user, m); return 0; }
+    if (m->cpu.ip == 0x06B5 || m->cpu.ip == 0x0A33) { if (g_collector.model_step) g_collector.model_step(g_collector.user, m); return 0; }
     if ((int)k == g_probe_label_k || (int)k == g_probe_marker_k) {   /* log the arguments (cdecl: [sp+2..] after the return address) */
         const uint16_t ds = m->cpu.seg[S_DS], ss = m->cpu.seg[S_SS], sp = m->cpu.r[R_SP];
         if ((int)k == g_probe_label_k)
@@ -5083,6 +5186,14 @@ int rerun_begin(const rerun_snap *a, const rerun_snap *b, double t, rerun_list *
                 s->exec_hook[s->exec_hook_n].cs = (uint16_t)(s->exec_hook[g_walk_k].cs + 0x120A);
                 s->exec_hook[s->exec_hook_n].ip = 0x0317;
                 s->exec_hook_n++;
+            }
+            if (g_walk_k >= 0 && g_collector.model_step && s->exec_hook_n + 2 <= EXEC_HOOKS_MAX) {      /* R192: a hill's two steps that only its own face drawing reads */
+                static const uint16_t at[2] = { 0x06B5, 0x0A33 };
+                for (int q = 0; q < 2; q++) {
+                    s->exec_hook[s->exec_hook_n].cs = (uint16_t)(s->exec_hook[g_walk_k].cs + 0x120A);
+                    s->exec_hook[s->exec_hook_n].ip = at[q];
+                    s->exec_hook_n++;
+                }
             }
             if (g_walk_k >= 0 && g_collector.overlay_rect && turn_exact_on() && s->exec_hook_n < EXEC_HOOKS_MAX) {      /* R165: the exact turns (1452:03AB) */
                 s->exec_hook[s->exec_hook_n].cs = (uint16_t)(s->exec_hook[g_walk_k].cs + 0x1452);

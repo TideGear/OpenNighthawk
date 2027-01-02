@@ -76,6 +76,15 @@ void remaster_prim_free(remaster_prim *p) { free(p); }
 #endif
 
 void remaster_frame_clear(remaster_frame *f) { f->n = 0; f->nrun = 0; f->nplaced = 0; }
+int remaster_frame_run_room(remaster_frame *f)
+{
+    if (f->nrun < f->run_cap) return 1;
+    const int cap = f->run_cap ? f->run_cap * 2 : 64;
+    remaster_run *q = (remaster_run *)realloc(f->run, (size_t)cap * sizeof *q);
+    if (!q) return 0;
+    f->run = q; f->run_cap = cap;
+    return 1;
+}
 
 typedef struct { remaster_frame *f; int run, parts; } settle_job;
 static void settle_part(void *arg, int part)
@@ -102,7 +111,7 @@ void remaster_frame_free(remaster_frame *f)
 {
     remaster_prim_free(f->prim);
     if (f->store) { for (int k = 0; k < REMASTER_STORES; k++) remaster_frame_free(&f->store[k]); free(f->store); }
-    free(f->placed);
+    free(f->placed); free(f->run);
     memset(f, 0, sizeof *f);
 }
 
@@ -625,6 +634,7 @@ int remaster_scene_add(remaster_scene *s, const uint8_t *mem, size_t mem_size, u
 }
 
 uint32_t remaster_scene_next_serial(remaster_scene *s) { s->serial = (s->serial + 1) & 0xFFFFF; return s->serial; }
+uint32_t remaster_scene_take_serials(remaster_scene *s, uint32_t n) { const uint32_t was = s->serial; s->serial = (s->serial + n) & 0xFFFFF; return was; }
 
 /* R55: a part pose the game did not compute. The game sets up the parts of the detail level it chose by distance (120A:0317 with that level's count,
  * [7D58]); Model detail Full draws a finer level, which can have more parts (a radar's turning panel above the far version's single dot), and their

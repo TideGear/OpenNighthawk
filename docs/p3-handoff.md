@@ -28,7 +28,7 @@ Cockpit & Palette mod (owner, 9 Nov 2026; [roadmap.md](roadmap.md), "Planned: re
 ## Remastered drawing rules worth knowing (all in `src/present`)
 
 - **Depth model** (`remaster_raster.c`; the `owner` buffer is the request serial << 12 | face, bit 11 marks a ground object): lines and dots are decals on their own face (always over it; over their own object's other
-  faces unless 1% nearer; behind other objects in front of them, and a line of the ground also behind what stands on it: R186, `F117_HIDDEN_LINES=0` for the old 3%). Ground objects (every polygon level, world axis 1 up) never hide what stands on them and cover it only where 3% nearer. Diagnostics: `F117_LINES=old`
+  faces unless farther behind them than three steps of the model's grid, at most 1% (R189); behind other objects in front of them, and a line of the ground also behind what stands on it: R186, `F117_HIDDEN_LINES=0` for the old 3%). Ground objects (every polygon level, world axis 1 up) never hide what stands on them and cover it only where 3% nearer. Diagnostics: `F117_LINES=old`
   restores the old rules (50x bias), `F117_DECAL_TOL`, `F117_FLAT_AXIS`, `F117_FLAT_SHOW=1` (level polygons magenta).
 - **Aircraft visibility** (`rerun.c`, `wide_air_exec`): a cone three times the canvas; a size-aware test (`F117_AIR_RADIUS`, default 800 units, 0 turns it off) for the aircraft walk's call to `B5DC`.
 - **The original's own jitter and whole-object sort are not copied**: Remastered tests depth itself. The game's lines and lights come from projection records one logic step old, so they sit about 3 pixels from

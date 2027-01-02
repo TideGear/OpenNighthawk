@@ -45,7 +45,14 @@ struct spvUnsafeArray
     }
 };
 
-constant spvUnsafeArray<uint, 16> _61 = spvUnsafeArray<uint, 16>({ 0u, 8u, 2u, 10u, 12u, 4u, 14u, 6u, 3u, 11u, 1u, 9u, 15u, 7u, 13u, 5u });
+struct type_OwnSurface
+{
+    float own_room;
+    float own_near;
+    float2 own_up;
+};
+
+constant spvUnsafeArray<uint, 16> _69 = spvUnsafeArray<uint, 16>({ 0u, 8u, 2u, 10u, 12u, 4u, 14u, 6u, 3u, 11u, 1u, 9u, 15u, 7u, 13u, 5u });
 
 struct ps_out
 {
@@ -64,63 +71,91 @@ struct ps_in
     uint in_var_TEXCOORD3 [[user(locn3)]];
 };
 
-fragment ps_out ps(ps_in in [[stage_in]], float4 gl_FragCoord [[position]])
+fragment ps_out ps(ps_in in [[stage_in]], constant type_OwnSurface& OwnSurface [[buffer(0)]], float4 gl_FragCoord [[position]])
 {
     ps_out out = {};
-    float3 _71 = in.in_var_TEXCOORD0.xyz * 255.0;
-    uint _72 = in.in_var_TEXCOORD2 & 3u;
-    float3 _96;
+    float3 _79 = in.in_var_TEXCOORD0.xyz * 255.0;
+    uint _80 = in.in_var_TEXCOORD2 & 3u;
+    float3 _104;
     if ((in.in_var_TEXCOORD2 & 32u) != 0u)
     {
-        uint2 _78 = uint2(gl_FragCoord.xy);
-        _96 = fast::clamp(floor((_71 + float3(((float(_61[((_78.y & 3u) * 4u) + (_78.x & 3u)]) + 0.5) * 0.0625) - 0.5)) + float3(0.5)), float3(0.0), float3(255.0));
+        uint2 _86 = uint2(gl_FragCoord.xy);
+        _104 = fast::clamp(floor((_79 + float3(((float(_69[((_86.y & 3u) * 4u) + (_86.x & 3u)]) + 0.5) * 0.0625) - 0.5)) + float3(0.5)), float3(0.0), float3(255.0));
     }
     else
     {
-        _96 = _71;
+        _104 = _79;
     }
-    float _119;
-    if (_72 == 2u)
+    float _127;
+    if (_80 == 2u)
     {
-        uint _108 = (in.in_var_TEXCOORD2 >> 16u) & 255u;
-        float _115;
-        if (_108 != 0u)
+        uint _116 = (in.in_var_TEXCOORD2 >> 16u) & 255u;
+        float _123;
+        if (_116 != 0u)
         {
-            _115 = float(_108) * 0.0039215688593685626983642578125;
+            _123 = float(_116) * 0.0039215688593685626983642578125;
         }
         else
         {
-            _115 = 0.5;
+            _123 = 0.5;
         }
-        _119 = _115;
+        _127 = _123;
     }
     else
     {
-        _119 = ((in.in_var_TEXCOORD2 & 128u) != 0u) ? 0.75 : 1.0;
+        _127 = ((in.in_var_TEXCOORD2 & 128u) != 0u) ? 0.75 : 1.0;
     }
-    uint _121 = in.in_var_TEXCOORD1 & 255u;
-    float4 _169;
-    if (_72 == 0u)
+    uint _129 = in.in_var_TEXCOORD1 & 255u;
+    bool _155 = _80 == 0u;
+    float4 _177;
+    if (_155)
     {
-        _169 = float4((in.in_var_TEXCOORD1 == 65535u) ? 0.0 : 1.0, 0.0, float((in.in_var_TEXCOORD2 & 8u) != 0u), ((in.in_var_TEXCOORD2 & 16u) != 0u) ? 0.0 : 1.0);
+        _177 = float4((in.in_var_TEXCOORD1 == 65535u) ? 0.0 : 1.0, 0.0, float((in.in_var_TEXCOORD2 & 8u) != 0u), ((in.in_var_TEXCOORD2 & 16u) != 0u) ? 0.0 : 1.0);
     }
     else
     {
-        float4 _168;
-        if (_72 == 1u)
+        float4 _176;
+        if (_80 == 1u)
         {
-            _168 = float4(0.0, 1.0, ((in.in_var_TEXCOORD2 & 4u) != 0u) ? 0.199999988079071044921875 : 0.0, 0.0);
+            _176 = float4(0.0, 1.0, ((in.in_var_TEXCOORD2 & 4u) != 0u) ? 0.199999988079071044921875 : 0.0, 0.0);
         }
         else
         {
-            _168 = float4(0.0);
+            _176 = float4(0.0);
         }
-        _169 = _168;
+        _177 = _176;
     }
-    out.out_var_SV_Target0 = float4(_96.z * 0.0039215688593685626983642578125, _96.y * 0.0039215688593685626983642578125, _96.x * 0.0039215688593685626983642578125, _119);
-    out.out_var_SV_Target1 = float4(float(in.in_var_TEXCOORD1 & 1u), float((_121 >> 1u) & 1u), float((_121 >> 2u) & 1u), float((_121 >> 3u) & 1u));
-    out.out_var_SV_Target2 = float4(float((_121 >> 4u) & 1u), float((_121 >> 5u) & 1u), float((_121 >> 6u) & 1u), float((_121 >> 7u) & 1u));
-    out.out_var_SV_Target3 = _169;
-    out.out_var_SV_Target4 = uint2(in.in_var_TEXCOORD3, as_type<uint>(gl_FragCoord.z));
+    uint _182;
+    if (_155)
+    {
+        _182 = in.in_var_TEXCOORD2 >> 12u;
+    }
+    else
+    {
+        _182 = 0u;
+    }
+    bool _189;
+    if (OwnSurface.own_room > 0.0)
+    {
+        _189 = _182 != 0u;
+    }
+    else
+    {
+        _189 = false;
+    }
+    float _198;
+    if (_189)
+    {
+        _198 = gl_FragCoord.z * powr(0.99989998340606689453125, float(_182));
+    }
+    else
+    {
+        _198 = gl_FragCoord.z;
+    }
+    out.out_var_SV_Target0 = float4(_104.z * 0.0039215688593685626983642578125, _104.y * 0.0039215688593685626983642578125, _104.x * 0.0039215688593685626983642578125, _127);
+    out.out_var_SV_Target1 = float4(float(in.in_var_TEXCOORD1 & 1u), float((_129 >> 1u) & 1u), float((_129 >> 2u) & 1u), float((_129 >> 3u) & 1u));
+    out.out_var_SV_Target2 = float4(float((_129 >> 4u) & 1u), float((_129 >> 5u) & 1u), float((_129 >> 6u) & 1u), float((_129 >> 7u) & 1u));
+    out.out_var_SV_Target3 = _177;
+    out.out_var_SV_Target4 = uint2(in.in_var_TEXCOORD3, as_type<uint>(_198));
     return out;
 }

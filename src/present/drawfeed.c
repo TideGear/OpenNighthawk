@@ -194,6 +194,7 @@ void drawfeed_init(drawfeed *f, const uint8_t *mem)
     f->obs.hud = 1;                                   /* the HUD pass's state, for the state-driven HUD */
     f->obs.ident = interp_ident_enabled();           /* each model request's identity (the identity-pairing experiment) */
     f->obs.bands = 1;                                 /* the band pass's state, for the state-driven sky and ground */
+    f->obs.no_pixels = 1;
     f->want_seed = 1;
     begin(f, 0);
 }
@@ -1130,13 +1131,14 @@ static int plan_smooth(drawlive *r, uint64_t icount, drawlive_plan *plan)
     const drawlive_step *newest = &r->step[r->ib];
     const uint64_t oldest_seq = r->ia >= 0 ? r->step[r->ia].seq : r->step[r->im].seq;
     const double N = (double)newest->seq;
+    const double lead = r->plan_lead ? (double)r->plan_lead / r->ema : 0.0;      /* (a step that ends before the picture's clock is not known yet: on average that much of one) */
     if (!r->play_icount) { r->play_pos = N - 1.0 - r->extra_delay; r->play_icount = icount; }
     if (icount > r->play_icount) {
-        const double rate = 1.0 + r->pull_in * ((N - 1.0 - r->extra_delay) - r->play_pos);
+        const double rate = 1.0 + r->pull_in * ((N - 1.0 - r->extra_delay + lead) - r->play_pos);
         r->play_pos += (rate > 0.2 ? rate : 0.2) * (double)(icount - r->play_icount) / r->ema;
     }
     r->play_icount = icount;
-    if (r->play_pos > N) r->play_pos = N;
+    if (r->play_pos > N) { plan->held = r->play_pos - N; r->play_pos = N; }
     if (r->play_pos < (double)oldest_seq) r->play_pos = (double)oldest_seq;
     int lo = -1;
     for (int k = 0; k < 2; k++) {
@@ -1189,6 +1191,19 @@ int drawlive_plan_interp(drawlive *r, const machine_t *m, const present_frame *f
     else if (t == 1 || (t > 1 && !r->extrapolate)) plan->kind = PLAN_NEWER;
     else plan->kind = PLAN_BETWEEN;
     return 1;
+}
+
+/* The plan of the next pass's picture, before the machine has run to it: icount is the clock now, lead how far it will have gone. 0, with nothing changed, when the
+ * picture needs a step that has not ended yet or is not one between two steps: the next pass plans it itself. Up to an eighth of a step into the unknown one (8 ms of
+ * motion) it stands at the newest step: after a seek or longer steps the clock runs that close for about three seconds. */
+int drawlive_plan_lead(drawlive *r, const machine_t *m, const present_frame *f, uint64_t icount, uint64_t lead, drawlive_plan *plan)
+{
+    const double pos = r->play_pos; const uint64_t at = r->play_icount;
+    r->plan_lead = lead;
+    const int ok = r->smooth && drawlive_plan_interp(r, m, f, icount + lead, plan) && plan->kind == PLAN_BETWEEN && !plan->extrapolate && plan->held <= 0.125;
+    r->plan_lead = 0;
+    if (!ok) { r->play_pos = pos; r->play_icount = at; }
+    return ok;
 }
 
 int drawlive_render(drawlive *r, const drawlive_plan *plan, present_frame *f)

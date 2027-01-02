@@ -1,8 +1,80 @@
 // Made by tools/make_metal.py from src/present/gpu/hw.hlsl (edge_ps). Do not edit.
+#pragma clang diagnostic ignored "-Wmissing-prototypes"
+
 #include <metal_stdlib>
 #include <simd/simd.h>
 
 using namespace metal;
+
+template<typename T>
+[[clang::optnone]] T spvFMul(T l, T r)
+{
+    return fma(l, r, T(0));
+}
+
+template<typename T, int Cols, int Rows>
+[[clang::optnone]] vec<T, Cols> spvFMulVectorMatrix(vec<T, Rows> v, matrix<T, Cols, Rows> m)
+{
+    vec<T, Cols> res = vec<T, Cols>(0);
+    for (uint i = Rows; i > 0; --i)
+    {
+        vec<T, Cols> tmp(0);
+        for (uint j = 0; j < Cols; ++j)
+        {
+            tmp[j] = m[j][i - 1];
+        }
+        res = fma(tmp, vec<T, Cols>(v[i - 1]), res);
+    }
+    return res;
+}
+
+template<typename T, int Cols, int Rows>
+[[clang::optnone]] vec<T, Rows> spvFMulMatrixVector(matrix<T, Cols, Rows> m, vec<T, Cols> v)
+{
+    vec<T, Rows> res = vec<T, Rows>(0);
+    for (uint i = Cols; i > 0; --i)
+    {
+        res = fma(m[i - 1], vec<T, Rows>(v[i - 1]), res);
+    }
+    return res;
+}
+
+template<typename T, int LCols, int LRows, int RCols, int RRows>
+[[clang::optnone]] matrix<T, RCols, LRows> spvFMulMatrixMatrix(matrix<T, LCols, LRows> l, matrix<T, RCols, RRows> r)
+{
+    matrix<T, RCols, LRows> res;
+    for (uint i = 0; i < RCols; i++)
+    {
+        vec<T, RCols> tmp(0);
+        for (uint j = 0; j < LCols; j++)
+        {
+            tmp = fma(vec<T, RCols>(r[i][j]), l[j], tmp);
+        }
+        res[i] = tmp;
+    }
+    return res;
+}
+
+template<typename T>
+[[clang::optnone]] T spvFAdd(T l, T r)
+{
+    return fma(T(1), l, r);
+}
+
+template<typename T>
+[[clang::optnone]] T spvFSub(T l, T r)
+{
+    return fma(T(-1), r, l);
+}
+
+struct type_OwnSurface
+{
+    float own_room;
+    float own_near;
+    float2 own_up;
+};
+
+constant bool _103 = {};
 
 struct edge_ps_out
 {
@@ -12,55 +84,724 @@ struct edge_ps_out
 struct edge_ps_in
 {
     float4 in_var_TEXCOORD0 [[user(locn0)]];
+    uint in_var_TEXCOORD1 [[user(locn1)]];
     uint in_var_TEXCOORD2 [[user(locn2)]];
+    float2 in_var_TEXCOORD4 [[user(locn4)]];
 };
 
-fragment edge_ps_out edge_ps(edge_ps_in in [[stage_in]], texture2d<uint> lsurf [[texture(0)]], float4 gl_FragCoord [[position]])
+fragment edge_ps_out edge_ps(edge_ps_in in [[stage_in]], constant type_OwnSurface& OwnSurface [[buffer(0)]], texture2d<uint> lsurf [[texture(0)]], float4 gl_FragCoord [[position]])
 {
     edge_ps_out out = {};
-    bool _81;
+    uint _199;
+    float _112 = dfdx(gl_FragCoord.z);
+    float _113 = dfdy(gl_FragCoord.z);
+    bool _666;
     do
     {
-        uint4 _47 = lsurf.read(uint2(int3(int2(gl_FragCoord.xy), 0).xy), 0);
-        bool _54;
-        if ((in.in_var_TEXCOORD2 & 1024u) != 0u)
+        float2 _134;
+        float _117 = dfdx(gl_FragCoord.z);
+        float _118 = dfdy(gl_FragCoord.z);
+        float2 _163;
+        bool _164;
+        do
         {
-            _54 = _47.x == 0u;
+            float _124 = dfdx(in.in_var_TEXCOORD4.x);
+            float _125 = dfdy(in.in_var_TEXCOORD4.x);
+            float2 _126 = float2(_124, _125);
+            float _129 = dfdx(in.in_var_TEXCOORD4.y);
+            float _130 = dfdy(in.in_var_TEXCOORD4.y);
+            float2 _131 = float2(_129, _130);
+            float _132 = dot(_126, _126);
+            float _133 = dot(_131, _131);
+            _134 = gl_FragCoord.xy;
+            bool _139;
+            if ((isunordered(in.in_var_TEXCOORD4.x, 4000.0) || in.in_var_TEXCOORD4.x <= 4000.0))
+            {
+                _139 = _132 < 0.25;
+            }
+            else
+            {
+                _139 = true;
+            }
+            if (_139)
+            {
+                _163 = _134;
+                _164 = false;
+                break;
+            }
+            float2 _145 = _134 - ((_126 * in.in_var_TEXCOORD4.x) / float2(_132));
+            bool _151;
+            if (abs(in.in_var_TEXCOORD4.y) > 1.0)
+            {
+                _151 = _133 > 0.0;
+            }
+            else
+            {
+                _151 = false;
+            }
+            float2 _162;
+            if (_151)
+            {
+                _162 = _145 - ((_131 * (in.in_var_TEXCOORD4.y - float(int(sign(in.in_var_TEXCOORD4.y))))) / float2(_133));
+            }
+            else
+            {
+                _162 = _145;
+            }
+            _163 = _162;
+            _164 = true;
+            break;
+        } while(false);
+        int2 _165 = int2(_134);
+        uint4 _171 = lsurf.read(uint2(int3(_165, 0).xy), 0);
+        uint _176 = ((in.in_var_TEXCOORD2 >> 2u) & 1u) | ((in.in_var_TEXCOORD2 >> 10u) & 2u);
+        float _188;
+        if (_176 != 0u)
+        {
+            _188 = OwnSurface.own_room * float(1u << ((_176 - 1u) & 31u));
         }
         else
         {
-            _54 = true;
+            _188 = 0.0;
         }
-        bool _61;
-        if (!_54)
+        float _195;
+        if (_164)
         {
-            _61 = (_47.x & 2048u) != 0u;
-        }
-        else
-        {
-            _61 = true;
-        }
-        bool _69;
-        if (!_61)
-        {
-            _69 = (_47.x >> 12u) == (in.in_var_TEXCOORD2 >> 12u);
+            _195 = gl_FragCoord.z + dot(float2(_117, _118), _163 - _134);
         }
         else
         {
-            _69 = true;
+            _195 = gl_FragCoord.z;
         }
-        if (_69)
+        float _196 = _195 * 0.9700000286102294921875;
+        uint _197 = _171.x;
+        _199 = in.in_var_TEXCOORD2 >> 12u;
+        bool _204;
+        if ((_197 >> 12u) == _199)
         {
-            _81 = false;
+            _204 = _197 != 0u;
+        }
+        else
+        {
+            _204 = false;
+        }
+        if (_204)
+        {
+            bool _212;
+            if ((_197 & 2048u) == 0u)
+            {
+                _212 = _188 > 0.0;
+            }
+            else
+            {
+                _212 = false;
+            }
+            bool _404;
+            if (_212)
+            {
+                bool _403;
+                do
+                {
+                    float _218 = as_type<float>(_171.y);
+                    int2 _220 = int2(floor(_163));
+                    bool _264;
+                    if (_164)
+                    {
+                        bool _263;
+                        if (any(_220 != _165))
+                        {
+                            uint2 _228 = uint2(lsurf.get_width(), lsurf.get_height());
+                            int _231 = _220.x;
+                            bool _237;
+                            if (_231 >= 0)
+                            {
+                                _237 = _220.y < 0;
+                            }
+                            else
+                            {
+                                _237 = true;
+                            }
+                            bool _243;
+                            if (!_237)
+                            {
+                                _243 = _231 >= int(_228.x);
+                            }
+                            else
+                            {
+                                _243 = true;
+                            }
+                            bool _250;
+                            if (!_243)
+                            {
+                                _250 = _220.y >= int(_228.y);
+                            }
+                            else
+                            {
+                                _250 = true;
+                            }
+                            uint2 _260;
+                            if (_250)
+                            {
+                                _260 = uint2(0u);
+                            }
+                            else
+                            {
+                                _260 = lsurf.read(uint2(int3(_231, _220.y, 0).xy), 0).xy;
+                            }
+                            _263 = _260.x != _197;
+                        }
+                        else
+                        {
+                            _263 = false;
+                        }
+                        _264 = _263;
+                    }
+                    else
+                    {
+                        _264 = true;
+                    }
+                    if (_264)
+                    {
+                        float _287;
+                        do
+                        {
+                            bool _275;
+                            if (_188 > 0.0)
+                            {
+                                _275 = (isunordered(_218, 0.0) || _218 <= 0.0);
+                            }
+                            else
+                            {
+                                _275 = true;
+                            }
+                            if (_275)
+                            {
+                                _287 = 0.9900000095367431640625;
+                                break;
+                            }
+                            float _21 = spvFSub(OwnSurface.own_near / _218, 1.0);
+                            float _284;
+                            if (_21 < 0.0)
+                            {
+                                _284 = 0.0;
+                            }
+                            else
+                            {
+                                _284 = (_21 > 1.0) ? 1.0 : _21;
+                            }
+                            float _22 = spvFMul(_188, _218);
+                            float _25 = spvFAdd(_22, spvFMul(spvFSub(0.00999999977648258209228515625, _22), _284));
+                            _287 = (_25 < 0.00999999977648258209228515625) ? spvFSub(1.0, _25) : 0.9900000095367431640625;
+                            break;
+                        } while(false);
+                        _403 = _196 < (_218 * (1.0 - (5.0 * (1.0 - _287))));
+                        break;
+                    }
+                    float2 _295 = (_163 - float2(_165)) - float2(0.5);
+                    float _297;
+                    _297 = _218;
+                    float _19;
+                    bool _377;
+                    bool _378;
+                    int _299 = 0;
+                    for (;;)
+                    {
+                        if (_299 < 2)
+                        {
+                            float _305;
+                            int _308;
+                            _305 = 0.0;
+                            _308 = 0;
+                            float _306;
+                            int _309;
+                            for (int _310 = -1; _310 <= 1; _305 = _306, _308 = _309, _310 += 2)
+                            {
+                                int2 _321;
+                                if (_299 == 0)
+                                {
+                                    _321 = int2(_310, 0);
+                                }
+                                else
+                                {
+                                    _321 = int2(0, _310);
+                                }
+                                int2 _322 = _165 + _321;
+                                uint2 _324 = uint2(lsurf.get_width(), lsurf.get_height());
+                                int _327 = _322.x;
+                                bool _333;
+                                if (_327 >= 0)
+                                {
+                                    _333 = _322.y < 0;
+                                }
+                                else
+                                {
+                                    _333 = true;
+                                }
+                                bool _339;
+                                if (!_333)
+                                {
+                                    _339 = _327 >= int(_324.x);
+                                }
+                                else
+                                {
+                                    _339 = true;
+                                }
+                                bool _346;
+                                if (!_339)
+                                {
+                                    _346 = _322.y >= int(_324.y);
+                                }
+                                else
+                                {
+                                    _346 = true;
+                                }
+                                uint2 _356;
+                                if (_346)
+                                {
+                                    _356 = uint2(0u);
+                                }
+                                else
+                                {
+                                    _356 = lsurf.read(uint2(int3(_327, _322.y, 0).xy), 0).xy;
+                                }
+                                if (_356.x == _197)
+                                {
+                                    _306 = spvFAdd(_305, spvFMul(spvFSub(as_type<float>(_356.y), _218), float(_310)));
+                                    _309 = _308 + 1;
+                                }
+                                else
+                                {
+                                    _306 = _305;
+                                    _309 = _308;
+                                }
+                            }
+                            if (_308 == 0)
+                            {
+                                _377 = _196 < (_218 * 0.9900000095367431640625);
+                                _378 = true;
+                                break;
+                            }
+                            float _376;
+                            if (_299 == 0)
+                            {
+                                _376 = _295.x;
+                            }
+                            else
+                            {
+                                _376 = _295.y;
+                            }
+                            _19 = spvFAdd(_297, spvFMul(_305 / float(_308), _376));
+                            _297 = _19;
+                            _299++;
+                            continue;
+                        }
+                        else
+                        {
+                            _377 = _103;
+                            _378 = false;
+                            break;
+                        }
+                    }
+                    if (_378)
+                    {
+                        _403 = _377;
+                        break;
+                    }
+                    float _400;
+                    do
+                    {
+                        bool _388;
+                        if (_188 > 0.0)
+                        {
+                            _388 = (isunordered(_297, 0.0) || _297 <= 0.0);
+                        }
+                        else
+                        {
+                            _388 = true;
+                        }
+                        if (_388)
+                        {
+                            _400 = 0.9900000095367431640625;
+                            break;
+                        }
+                        float _28 = spvFSub(OwnSurface.own_near / _297, 1.0);
+                        float _397;
+                        if (_28 < 0.0)
+                        {
+                            _397 = 0.0;
+                        }
+                        else
+                        {
+                            _397 = (_28 > 1.0) ? 1.0 : _28;
+                        }
+                        float _29 = spvFMul(_188, _297);
+                        float _32 = spvFAdd(_29, spvFMul(spvFSub(0.00999999977648258209228515625, _29), _397));
+                        _400 = (_32 < 0.00999999977648258209228515625) ? spvFSub(1.0, _32) : 0.9900000095367431640625;
+                        break;
+                    } while(false);
+                    _403 = _196 < (_297 * _400);
+                    break;
+                } while(false);
+                _404 = _403;
+            }
+            else
+            {
+                _404 = false;
+            }
+            _666 = _404;
             break;
         }
-        _81 = (gl_FragCoord.z * 0.9700000286102294921875) < (as_type<float>(_47.y) * (((in.in_var_TEXCOORD2 & 64u) != 0u) ? 1.0299999713897705078125 : 0.99989998340606689453125));
+        bool _408;
+        if (_164)
+        {
+            _408 = _188 > 0.0;
+        }
+        else
+        {
+            _408 = false;
+        }
+        if (_408)
+        {
+            int2 _412 = int2(floor(_163));
+            uint2 _414 = uint2(lsurf.get_width(), lsurf.get_height());
+            int _417 = _412.x;
+            bool _418 = _417 >= 0;
+            bool _423;
+            if (_418)
+            {
+                _423 = _412.y < 0;
+            }
+            else
+            {
+                _423 = true;
+            }
+            bool _429;
+            if (!_423)
+            {
+                _429 = _417 >= int(_414.x);
+            }
+            else
+            {
+                _429 = true;
+            }
+            bool _436;
+            if (!_429)
+            {
+                _436 = _412.y >= int(_414.y);
+            }
+            else
+            {
+                _436 = true;
+            }
+            uint2 _446;
+            if (_436)
+            {
+                _446 = uint2(0u);
+            }
+            else
+            {
+                _446 = lsurf.read(uint2(int3(_417, _412.y, 0).xy), 0).xy;
+            }
+            bool _453;
+            if (_446.x != 0u)
+            {
+                _453 = (_446.x >> 12u) == _199;
+            }
+            else
+            {
+                _453 = false;
+            }
+            bool _458;
+            if (_453)
+            {
+                _458 = (_446.x & 2048u) == 0u;
+            }
+            else
+            {
+                _458 = false;
+            }
+            bool _643;
+            if (_458)
+            {
+                bool _642;
+                do
+                {
+                    float _464 = as_type<float>(_446.y);
+                    bool _503;
+                    if (any(_412 != _412))
+                    {
+                        uint2 _470 = uint2(lsurf.get_width(), lsurf.get_height());
+                        bool _477;
+                        if (_418)
+                        {
+                            _477 = _412.y < 0;
+                        }
+                        else
+                        {
+                            _477 = true;
+                        }
+                        bool _483;
+                        if (!_477)
+                        {
+                            _483 = _417 >= int(_470.x);
+                        }
+                        else
+                        {
+                            _483 = true;
+                        }
+                        bool _490;
+                        if (!_483)
+                        {
+                            _490 = _412.y >= int(_470.y);
+                        }
+                        else
+                        {
+                            _490 = true;
+                        }
+                        uint2 _500;
+                        if (_490)
+                        {
+                            _500 = uint2(0u);
+                        }
+                        else
+                        {
+                            _500 = lsurf.read(uint2(int3(_417, _412.y, 0).xy), 0).xy;
+                        }
+                        _503 = _500.x != _446.x;
+                    }
+                    else
+                    {
+                        _503 = false;
+                    }
+                    if (_503)
+                    {
+                        float _526;
+                        do
+                        {
+                            bool _514;
+                            if (_188 > 0.0)
+                            {
+                                _514 = (isunordered(_464, 0.0) || _464 <= 0.0);
+                            }
+                            else
+                            {
+                                _514 = true;
+                            }
+                            if (_514)
+                            {
+                                _526 = 0.9900000095367431640625;
+                                break;
+                            }
+                            float _42 = spvFSub(OwnSurface.own_near / _464, 1.0);
+                            float _523;
+                            if (_42 < 0.0)
+                            {
+                                _523 = 0.0;
+                            }
+                            else
+                            {
+                                _523 = (_42 > 1.0) ? 1.0 : _42;
+                            }
+                            float _43 = spvFMul(_188, _464);
+                            float _46 = spvFAdd(_43, spvFMul(spvFSub(0.00999999977648258209228515625, _43), _523));
+                            _526 = (_46 < 0.00999999977648258209228515625) ? spvFSub(1.0, _46) : 0.9900000095367431640625;
+                            break;
+                        } while(false);
+                        _642 = _196 < (_464 * (1.0 - (5.0 * (1.0 - _526))));
+                        break;
+                    }
+                    float2 _534 = (_163 - float2(_412)) - float2(0.5);
+                    float _536;
+                    _536 = _464;
+                    float _40;
+                    bool _616;
+                    bool _617;
+                    int _538 = 0;
+                    for (;;)
+                    {
+                        if (_538 < 2)
+                        {
+                            float _544;
+                            int _547;
+                            _544 = 0.0;
+                            _547 = 0;
+                            float _545;
+                            int _548;
+                            for (int _549 = -1; _549 <= 1; _544 = _545, _547 = _548, _549 += 2)
+                            {
+                                int2 _560;
+                                if (_538 == 0)
+                                {
+                                    _560 = int2(_549, 0);
+                                }
+                                else
+                                {
+                                    _560 = int2(0, _549);
+                                }
+                                int2 _561 = _412 + _560;
+                                uint2 _563 = uint2(lsurf.get_width(), lsurf.get_height());
+                                int _566 = _561.x;
+                                bool _572;
+                                if (_566 >= 0)
+                                {
+                                    _572 = _561.y < 0;
+                                }
+                                else
+                                {
+                                    _572 = true;
+                                }
+                                bool _578;
+                                if (!_572)
+                                {
+                                    _578 = _566 >= int(_563.x);
+                                }
+                                else
+                                {
+                                    _578 = true;
+                                }
+                                bool _585;
+                                if (!_578)
+                                {
+                                    _585 = _561.y >= int(_563.y);
+                                }
+                                else
+                                {
+                                    _585 = true;
+                                }
+                                uint2 _595;
+                                if (_585)
+                                {
+                                    _595 = uint2(0u);
+                                }
+                                else
+                                {
+                                    _595 = lsurf.read(uint2(int3(_566, _561.y, 0).xy), 0).xy;
+                                }
+                                if (_595.x == _446.x)
+                                {
+                                    _545 = spvFAdd(_544, spvFMul(spvFSub(as_type<float>(_595.y), _464), float(_549)));
+                                    _548 = _547 + 1;
+                                }
+                                else
+                                {
+                                    _545 = _544;
+                                    _548 = _547;
+                                }
+                            }
+                            if (_547 == 0)
+                            {
+                                _616 = _196 < (_464 * 0.9900000095367431640625);
+                                _617 = true;
+                                break;
+                            }
+                            float _615;
+                            if (_538 == 0)
+                            {
+                                _615 = _534.x;
+                            }
+                            else
+                            {
+                                _615 = _534.y;
+                            }
+                            _40 = spvFAdd(_536, spvFMul(_544 / float(_547), _615));
+                            _536 = _40;
+                            _538++;
+                            continue;
+                        }
+                        else
+                        {
+                            _616 = _103;
+                            _617 = false;
+                            break;
+                        }
+                    }
+                    if (_617)
+                    {
+                        _642 = _616;
+                        break;
+                    }
+                    float _639;
+                    do
+                    {
+                        bool _627;
+                        if (_188 > 0.0)
+                        {
+                            _627 = (isunordered(_536, 0.0) || _536 <= 0.0);
+                        }
+                        else
+                        {
+                            _627 = true;
+                        }
+                        if (_627)
+                        {
+                            _639 = 0.9900000095367431640625;
+                            break;
+                        }
+                        float _49 = spvFSub(OwnSurface.own_near / _536, 1.0);
+                        float _636;
+                        if (_49 < 0.0)
+                        {
+                            _636 = 0.0;
+                        }
+                        else
+                        {
+                            _636 = (_49 > 1.0) ? 1.0 : _49;
+                        }
+                        float _50 = spvFMul(_188, _536);
+                        float _53 = spvFAdd(_50, spvFMul(spvFSub(0.00999999977648258209228515625, _50), _636));
+                        _639 = (_53 < 0.00999999977648258209228515625) ? spvFSub(1.0, _53) : 0.9900000095367431640625;
+                        break;
+                    } while(false);
+                    _642 = _196 < (_536 * _639);
+                    break;
+                } while(false);
+                _643 = _642;
+            }
+            else
+            {
+                _643 = false;
+            }
+            if (_643)
+            {
+                _666 = true;
+                break;
+            }
+        }
+        bool _651;
+        if (_197 != 0u)
+        {
+            _651 = (_197 & 2048u) != 0u;
+        }
+        else
+        {
+            _651 = true;
+        }
+        if (_651)
+        {
+            _666 = false;
+            break;
+        }
+        if ((in.in_var_TEXCOORD2 & 1024u) == 0u)
+        {
+            _666 = false;
+            break;
+        }
+        _666 = (gl_FragCoord.z * 0.9700000286102294921875) < (as_type<float>(_171.y) * (((in.in_var_TEXCOORD2 & 64u) != 0u) ? 1.0299999713897705078125 : 0.99989998340606689453125));
         break;
     } while(false);
-    if (_81)
+    if (_666)
     {
         discard_fragment();
     }
-    out.out_var_SV_Target0 = float4(gl_FragCoord.z, in.in_var_TEXCOORD0.xy, float(in.in_var_TEXCOORD2 >> 12u));
+    float2 _674;
+    if (in.in_var_TEXCOORD1 != 0u)
+    {
+        _674 = float2(_112, _113);
+    }
+    else
+    {
+        _674 = in.in_var_TEXCOORD0.xy;
+    }
+    out.out_var_SV_Target0 = float4(gl_FragCoord.z, _674, float(_199));
     return out;
 }

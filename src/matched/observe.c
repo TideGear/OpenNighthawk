@@ -209,7 +209,7 @@ static void emit_row_bytes(machine_t *m, char kind)
         int n = 0;
         v[n++] = g_pend.row[k].y; v[n++] = g_pend.row[k].x0; v[n++] = g_pend.row[k].len;
         v[n++] = g_pend.es; v[n++] = g_pend.row[k].at;
-        for (unsigned i = 0; i < g_pend.row[k].len && n < 5 + 330; i++)
+        for (unsigned i = 0; i < g_pend.row[k].len && n < 5 + 330 && !o->no_pixels; i++)
             v[n++] = peek8(c, g_pend.es, (uint16_t)(g_pend.row[k].at + i));
         o->prim(o->user, c->icount, kind, v, n);
     }
@@ -539,6 +539,7 @@ static int hook_fill_rows(machine_t *m)
         g_pend.n++;
     }
     emit_row_bytes(m, 'b');
+    if (o->no_pixels) g_pend.n = 0;                           /* nothing to tell after the fill */
     return 0;
 }
 
@@ -617,13 +618,16 @@ size_t observe_pending_size(void)
     return sizeof g_pend + sizeof g_line + sizeof g_any + sizeof g_any_display + sizeof g_pose;
 }
 
+/* A capture's pixels (its last member, `before`) are copied only while it waits for its end: a copy of the machine for a picture saves and
+ * restores all this eight times, 195 KB each, and hardly ever is one waiting (R192). */
+#define BEFORE_AT(g_) ((size_t)((const uint8_t *)(g_).before - (const uint8_t *)&(g_)))
 void observe_pending_save(void *dst)
 {
     uint8_t *p = (uint8_t *)dst;
     memcpy(p, &g_pend, sizeof g_pend); p += sizeof g_pend;
-    memcpy(p, &g_line, sizeof g_line); p += sizeof g_line;
-    memcpy(p, &g_any, sizeof g_any); p += sizeof g_any;
-    memcpy(p, &g_any_display, sizeof g_any_display); p += sizeof g_any_display;
+    memcpy(p, &g_line, g_line.on ? sizeof g_line : BEFORE_AT(g_line)); p += sizeof g_line;
+    memcpy(p, &g_any, g_any.on ? sizeof g_any : BEFORE_AT(g_any)); p += sizeof g_any;
+    memcpy(p, &g_any_display, g_any_display.on ? sizeof g_any_display : BEFORE_AT(g_any_display)); p += sizeof g_any_display;
     memcpy(p, &g_pose, sizeof g_pose);
 }
 
@@ -631,9 +635,15 @@ void observe_pending_restore(const void *src)
 {
     const uint8_t *p = (const uint8_t *)src;
     memcpy(&g_pend, p, sizeof g_pend); p += sizeof g_pend;
-    memcpy(&g_line, p, sizeof g_line); p += sizeof g_line;
-    memcpy(&g_any, p, sizeof g_any); p += sizeof g_any;
-    memcpy(&g_any_display, p, sizeof g_any_display); p += sizeof g_any_display;
+    memcpy(&g_line, p, BEFORE_AT(g_line));
+    if (g_line.on) memcpy(g_line.before, p + BEFORE_AT(g_line), sizeof g_line.before);
+    p += sizeof g_line;
+    memcpy(&g_any, p, BEFORE_AT(g_any));
+    if (g_any.on) memcpy(g_any.before, p + BEFORE_AT(g_any), sizeof g_any.before);
+    p += sizeof g_any;
+    memcpy(&g_any_display, p, BEFORE_AT(g_any_display));
+    if (g_any_display.on) memcpy(g_any_display.before, p + BEFORE_AT(g_any_display), sizeof g_any_display.before);
+    p += sizeof g_any_display;
     memcpy(&g_pose, p, sizeof g_pose);
 }
 
@@ -705,11 +715,13 @@ static void line_flush(machine_t *m)
         for (unsigned x = 0; x < g_line.w; x += 64) {
             const unsigned count = g_line.w - x < 64 ? g_line.w - x : 64;
             if (!memcmp(now + x, before + x, count)) continue;
-            for (unsigned i = x; i < x + count; i++)
+            for (unsigned i = x; i < x + count; i++) {
+                if (!(i & 7) && i + 8 <= x + count && !memcmp(now + i, before + i, 8)) { i += 7; continue; }
                 if (now[i] != before[i] && n + 4 <= (int)(sizeof v / sizeof v[0])) {
                     v[n++] = (int32_t)(uint16_t)(g_line.at[y] + i); v[n++] = (int32_t)(g_line.x0 + i) | ((int32_t)(g_line.y0 + y) << 16);
                     v[n++] = now[i]; v[n++] = before[i]; changed++;
                 }
+            }
         }
     }
     v[count_at] = changed;
@@ -732,6 +744,7 @@ static int hook_lib_line(machine_t *m)
      * move them: the HUD draws some lines straight to the display) */
     const int32_t v[7] = { x0, y0, x1, y1, drv, peek16(c, drv, 0x0194), peek16(c, drv, 0x0196) };
     o->prim(o->user, c->icount, 'N', v, 7);
+    if (o->no_pixels) return 0;
     int16_t xa = x0 < x1 ? x0 : x1, xb = x0 < x1 ? x1 : x0, ya = y0 < y1 ? y0 : y1, yb = y0 < y1 ? y1 : y0;
     if (xa < 0) xa = 0;
     if (ya < 0) ya = 0;
@@ -803,7 +816,7 @@ static int hook_lib_spans(machine_t *m)
     v[n++] = peek16(c, drv, 0x0194);        /* then the page and the origin it fills at */
     v[n++] = peek16(c, drv, 0x0196);
     o->prim(o->user, c->icount, 'Q', v, n);
-    if (!rows) return 0;
+    if (!rows || o->no_pixels) return 0;
     g_line.page = peek16(c, drv, 0x0194);
     const uint16_t origin = peek16(c, drv, 0x0196);
     int16_t y0 = ya < 0 ? 0 : ya, y1 = yb > 199 ? 199 : yb;

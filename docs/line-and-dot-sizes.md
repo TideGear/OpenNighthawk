@@ -22,6 +22,7 @@ pixel covers there. Comparing those real sizes tells whether things fit together
 | Distant aircraft, missiles and shells as dots | 4 km | 16 m | the same |
 | Smoke puffs, the blast | sized by distance throughout | their own | the same |
 | **Lights of the scenery**: runways, towns, buildings, ships | 2 km | 8 m | 4, 16 or 64 km by detail level |
+| **Lines of light** on buildings (R191): what shines through the cracks of hangar doors, lit tower edges, an open tent, a refinery's flame, a parked jet's exhausts | 2 km | 8 m | 4 km, 16 m |
 | Small objects' lines: masts, edges of buildings, ships, radar dishes, rigs, vehicles | 4 km | 16 m | the same |
 | The single dot a far object becomes (the same kind of point as a light) | 2 km | 8 m | 4, 16 or 64 km by detail level |
 | **Roads, rivers, runway edges, long ships, ridge lines** | 16 km | 62 m | 16 or 64 km by detail level |
@@ -34,6 +35,14 @@ pixel covers there. Comparing those real sizes tells whether things fit together
 - **Distant dots** (16 m). An aircraft is that long; a missile is not, but its dot stands for its glowing motor and has to be seen.
 - **Roads and rivers** (62 m) are wider than masts and edges (16 m), so those two lines keep different limits.
 - **Parachute cords** (0.24 m) are ropes, so a third as thick as the lines on an airframe (owner, 1 January, 21:56: "a little thick"). No thinner: beyond 1.5 km they are one or two screen pixels at 4K anyway.
+
+**Lines of light (R191; owner, 2 January, 01:12: "we should thin and undarken those like lights. Also, audit for any other light lines in models like this").** From 3 km the light at a hangar's door was a slab half as high as the door; close up it is two thin lines,
+one along the floor and one up the middle. Every line of all 989 models was checked by its colour: of the 61 colours they use, one lights up at night, 96h, a dim grey by day and a yellow more than twice as bright at night.
+24 models have such lines: 17 hangars in all nine theatres, four terrorist camps (towers; Cuba, Middle East), two nuclear plants (roof edge; Desert Storm, Middle East) and a camp of tents (Desert Storm). Four more have lines in 0Dh, the colour that the game changes from picture
+to picture (dark red, light red, yellow) and uses for fires, exhausts and tracers: the flare stack of the oil refinery (Desert Storm 91, `PHOTO.3DX` 9) and the exhaust slit of a parked flying wing (`PHOTO.3DX` 5 and 31). The names come from the game: the last block of a theatre's `.WLD` file has a name for most
+models that can be a target (hangar, terrorist camp, nuclear plant, oil refinery); the tents, the flying wing and the plainer copies of a model have none and are judged by their shape. In the original program the refinery's line flickers
+like that by day and by night (14 pictures by day, 4 at night, 2 January). Lines that do not darken at night but are no lights: the painted stripes of carrier decks (07h, 13h), ships' wakes (39h), ships
+seen from afar (06h), pipes. Chosen by the owner from three pictures: as the lamps (2 km), not thinner (500 m). `F117_GLOW_REACH=N` sets another distance, 0 the old one.
 
 **No light ever fades out** (owner, 11 November: never under one screen pixel; asked again 1 January, 19:46). At 4K the scenery's lights come down to one pixel at about 22 km and an aircraft's at about 2 km, and stay there.
 Counted in six pictures from 4 to 20 km: 4,050 separate spots of light before, 4,220 after. 19 are gone, all at the far horizon and one pixel high: it looks like the tops of lights that stand behind land.
@@ -49,7 +58,7 @@ The 11 November rule also made an aircraft's light and a ground light the same s
 
 So the smaller lights change nothing beyond 4 km. Between 2 and 4 km at night they are one screen pixel at 4K instead of 11.
 
-**To compare:** `F117_CORD_REACH=N` sets the cords (4 map units of 15.6 m now; 6 is half as thick as a wing line, 0 the same). `F117_MOVING_REACH=0` (aircraft, chute, parachute) and `F117_SCENERY_REACH=0` bring the sizes of 31 December back. *Far light size* on Original keeps every line and light at one game pixel.
+**To compare:** `F117_CORD_REACH=N` sets the cords (4 map units of 15.6 m now; 6 is half as thick as a wing line, 0 the same). `F117_MOVING_REACH=0` (aircraft, chute, parachute) and `F117_SCENERY_REACH=0` (with `F117_GLOW_REACH=0`) bring the sizes of 31 December back. *Far light size* on Original keeps every line and light at one game pixel.
 
 ## Three faults found on the way
 

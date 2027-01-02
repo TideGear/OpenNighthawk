@@ -40,6 +40,21 @@ int main(void)
         const hw_vtx info = { 0.1f, 0.2f, -5e-7f, hw_float_bits(slope), 8u | 0xFFFFF000u | HW_OWN_SLOPE, hw_float_bits(slope) };
         if ((hw_is_band(&line) || hw_is_band(&info)) && bad++ < 10) fprintf(stderr, "a line with slope %g is taken for a band\n", slope);
     }
+    /* R189: a line corner's place across and along comes back as line_away in hw.hlsl reads it, is never 0 (none) and never a band's */
+    for (int n = 0; n < 1000000; n++) {
+        const double across = (rnd() - 0.5) * 2000.0, along = (rnd() - 0.5) * 15.9;
+        const hw_vtx line = { 0.1f, 0.2f, n % 2 ? -5e-7f : 0.5f, 0, 8u, hw_line_away(across, along) };
+        const double x = ((double)(line.tag >> 16) - 16384.0) / 16.0, y = ((double)(line.tag & 0xFFFFu) - 32768.0) / 4096.0;
+        if ((!line.tag || hw_is_band(&line) || fabs(x - across) > 1.0 / 16.0 || fabs(y - along) > 1.0 / 4096.0) && bad++ < 10)
+            fprintf(stderr, "a line's corner at %g across, %g along became %g, %g\n", across, along, x, y);
+    }
+    {
+        static const double far_off[] = { -1e9, -5000.0, 5000.0, 1e9 };
+        for (int k = 0; k < 4; k++) {
+            const hw_vtx line = { 0.1f, 0.2f, -1.0f, 0, 8u, hw_line_away(far_off[k], far_off[k]) };
+            if ((!line.tag || hw_is_band(&line)) && bad++ < 10) fprintf(stderr, "a line's corner %g off is taken for a band, or for none\n", far_off[k]);
+        }
+    }
     printf("hw_vertex: 4000000 outlines (%u hexagons) and 4000000 band colours, %u wrong\n", hexagons, bad);
     return bad != 0 || !hexagons;
 }

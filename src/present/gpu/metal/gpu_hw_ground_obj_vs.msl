@@ -10,6 +10,7 @@ struct ground_obj_vs_out
     uint out_var_TEXCOORD1 [[user(locn1)]];
     uint out_var_TEXCOORD2 [[user(locn2)]];
     uint out_var_TEXCOORD3 [[user(locn3)]];
+    float2 out_var_TEXCOORD4 [[user(locn4)]];
     float4 gl_Position [[position]];
 };
 
@@ -25,90 +26,134 @@ struct ground_obj_vs_in
 vertex ground_obj_vs_out ground_obj_vs(ground_obj_vs_in in [[stage_in]])
 {
     ground_obj_vs_out out = {};
-    bool _59;
+    bool _69;
     if (in.in_var_TEXCOORD1 < 0.0)
     {
-        _59 = in.in_var_TEXCOORD4 >= 3758096384u;
+        _69 = in.in_var_TEXCOORD4 >= 3758096384u;
     }
     else
     {
-        _59 = false;
+        _69 = false;
     }
-    float _131;
-    float4 _132;
-    uint _133;
-    uint _134;
-    if (_59)
+    float _179;
+    float4 _180;
+    uint _181;
+    uint _182;
+    float2 _183;
+    if (_69)
     {
-        uint _64 = in.in_var_TEXCOORD2 & 268435455u;
-        uint _70;
-        if (_64 != 0u)
+        uint _74 = in.in_var_TEXCOORD2 & 268435455u;
+        uint _80;
+        if (_74 != 0u)
         {
-            _70 = _64 + 805306368u;
+            _80 = _74 + 805306368u;
         }
         else
         {
-            _70 = 0u;
+            _80 = 0u;
         }
-        uint _75 = (in.in_var_TEXCOORD2 >> 28u) | ((in.in_var_TEXCOORD3 & 16777215u) << 4u);
-        uint _81;
-        if (_75 != 0u)
+        uint _85 = (in.in_var_TEXCOORD2 >> 28u) | ((in.in_var_TEXCOORD3 & 16777215u) << 4u);
+        uint _91;
+        if (_85 != 0u)
         {
-            _81 = _75 + 805306368u;
+            _91 = _85 + 805306368u;
         }
         else
         {
-            _81 = 0u;
+            _91 = 0u;
         }
-        uint _86 = (in.in_var_TEXCOORD3 >> 24u) | ((in.in_var_TEXCOORD4 & 1048575u) << 8u);
-        uint _92;
-        if (_86 != 0u)
+        uint _96 = (in.in_var_TEXCOORD3 >> 24u) | ((in.in_var_TEXCOORD4 & 1048575u) << 8u);
+        uint _102;
+        if (_96 != 0u)
         {
-            _92 = _86 + 805306368u;
+            _102 = _96 + 805306368u;
         }
         else
         {
-            _92 = 0u;
+            _102 = 0u;
         }
-        uint _96 = (in.in_var_TEXCOORD4 >> 20u) & 511u;
-        _131 = -in.in_var_TEXCOORD1;
-        _132 = float4(as_type<float>(_70), as_type<float>(_81), as_type<float>(_92), 1.0);
-        _133 = (_96 == 256u) ? 65535u : _96;
-        _134 = 0u;
+        uint _106 = (in.in_var_TEXCOORD4 >> 20u) & 511u;
+        _179 = -in.in_var_TEXCOORD1;
+        _180 = float4(as_type<float>(_80), as_type<float>(_91), as_type<float>(_102), 1.0);
+        _181 = (_106 == 256u) ? 65535u : _106;
+        _182 = 0u;
+        _183 = float2(5000.0, 0.0);
     }
     else
     {
-        bool _100 = (in.in_var_TEXCOORD3 & 512u) != 0u;
-        float4 _128;
-        uint _129;
-        if (_100)
+        bool _110 = (in.in_var_TEXCOORD3 & 512u) != 0u;
+        float4 _175;
+        uint _176;
+        float2 _177;
+        if (_110)
         {
-            _128 = float4(as_type<float>(in.in_var_TEXCOORD2), as_type<float>(in.in_var_TEXCOORD4), 0.0, 1.0);
-            _129 = 0u;
-        }
-        else
-        {
-            uint _127;
-            if ((in.in_var_TEXCOORD3 & 256u) != 0u)
+            bool _115 = (in.in_var_TEXCOORD3 & 16u) != 0u;
+            float4 _122;
+            if (_115)
             {
-                _127 = 65535u;
+                _122 = float4(0.0, 0.0, 0.0, 1.0);
             }
             else
             {
-                _127 = in.in_var_TEXCOORD2 >> 24u;
+                _122 = float4(as_type<float>(in.in_var_TEXCOORD2), as_type<float>(in.in_var_TEXCOORD4), 0.0, 1.0);
             }
-            _128 = float4(float3(float((in.in_var_TEXCOORD2 >> 16u) & 255u), float((in.in_var_TEXCOORD2 >> 8u) & 255u), float(in.in_var_TEXCOORD2 & 255u)) * float3(0.0039215688593685626983642578125), 1.0);
-            _129 = _127;
+            float2 _135;
+            if (_115)
+            {
+                _135 = float2((float(in.in_var_TEXCOORD4 >> 16u) - 16384.0) * 0.0625, (float(in.in_var_TEXCOORD4 & 65535u) - 32768.0) * 0.000244140625);
+            }
+            else
+            {
+                _135 = float2(5000.0, 0.0);
+            }
+            _175 = _122;
+            _176 = uint(_115);
+            _177 = _135;
         }
-        _131 = in.in_var_TEXCOORD1;
-        _132 = _128;
-        _133 = _129;
-        _134 = _100 ? 0u : in.in_var_TEXCOORD4;
+        else
+        {
+            bool _155;
+            if ((in.in_var_TEXCOORD3 & 8u) != 0u)
+            {
+                _155 = in.in_var_TEXCOORD4 != 0u;
+            }
+            else
+            {
+                _155 = false;
+            }
+            float2 _167;
+            if (_155)
+            {
+                _167 = float2((float(in.in_var_TEXCOORD4 >> 16u) - 16384.0) * 0.0625, (float(in.in_var_TEXCOORD4 & 65535u) - 32768.0) * 0.000244140625);
+            }
+            else
+            {
+                _167 = float2(5000.0, 0.0);
+            }
+            uint _174;
+            if ((in.in_var_TEXCOORD3 & 256u) != 0u)
+            {
+                _174 = 65535u;
+            }
+            else
+            {
+                _174 = in.in_var_TEXCOORD2 >> 24u;
+            }
+            _175 = float4(float3(float((in.in_var_TEXCOORD2 >> 16u) & 255u), float((in.in_var_TEXCOORD2 >> 8u) & 255u), float(in.in_var_TEXCOORD2 & 255u)) * float3(0.0039215688593685626983642578125), 1.0);
+            _176 = _174;
+            _177 = _167;
+        }
+        _179 = in.in_var_TEXCOORD1;
+        _180 = _175;
+        _181 = _176;
+        _182 = _110 ? 0u : in.in_var_TEXCOORD4;
+        _183 = _177;
     }
-    out.gl_Position = float4(in.in_var_TEXCOORD0, _131 * 0.97087383270263671875, 1.0);
-    out.out_var_TEXCOORD0 = _132;
-    out.out_var_TEXCOORD1 = _133;
-    out.out_var_TEXCOORD2 = _59 ? 48u : in.in_var_TEXCOORD3;
-    out.out_var_TEXCOORD3 = _134;
+    out.gl_Position = float4(in.in_var_TEXCOORD0, _179 * 0.97087383270263671875, 1.0);
+    out.out_var_TEXCOORD0 = _180;
+    out.out_var_TEXCOORD1 = _181;
+    out.out_var_TEXCOORD2 = _69 ? 48u : in.in_var_TEXCOORD3;
+    out.out_var_TEXCOORD3 = _182;
+    out.out_var_TEXCOORD4 = _183;
     return out;
 }

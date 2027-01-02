@@ -20,6 +20,11 @@
 
 #include <stdlib.h>
 #include <string.h>
+#if defined(_M_X64) || defined(__x86_64__)
+#include <emmintrin.h>
+#define F117_HOOKS_SSE2
+typedef char exec_hooks_in_fours[EXEC_HOOKS_MAX % 4 == 0 && sizeof(((machine_t *)0)->exec_hook[0]) == 4 ? 1 : -1];
+#endif
 
 #define PIT_HZ 1193182ull
 #define VGA_FRAME_DEN 25175000ull
@@ -1048,7 +1053,9 @@ static void vga_scanout(machine_t *m)
             m->scan_start = m->scan_latch;
         } else {
             unsigned first = (m->scan_part - 1u) * 16000u;
-            for (unsigned i = first; i < first + 16000u; i++)
+            const uint16_t from = (uint16_t)(m->scan_start + first);
+            if (from <= 0x10000u - 16000u) memcpy(m->scan_work + first, m->mem + 0xA0000u + from, 16000);
+            else for (unsigned i = first; i < first + 16000u; i++)
                 m->scan_work[i] = m->mem[0xA0000u + (uint16_t)(m->scan_start + i)];
             if (m->scan_part == 4) {
                 memcpy(m->scan_pixels, m->scan_work, sizeof m->scan_pixels);
@@ -1230,6 +1237,24 @@ static int spin_wait_step(machine_t *m)
     return 1;
 }
 
+/* Whether CS:IP may be one of the watched addresses (the run loops then look which). A copy for a picture between two steps watches up to
+ * 40, and this is asked at every call the game makes, so four are compared at a time (R192). The entries past the last one in use are
+ * compared along: a match there only makes the caller look. */
+static inline int exec_hook_near(const machine_t *m)
+{
+#ifdef F117_HOOKS_SSE2
+    uint32_t at; const uint16_t pair[2] = { m->cpu.seg[S_CS], m->cpu.ip };
+    memcpy(&at, pair, sizeof at);
+    const __m128i want = _mm_set1_epi32((int)at);
+    __m128i hit = _mm_setzero_si128();
+    for (unsigned k = 0; k < m->exec_hook_n; k += 4) hit = _mm_or_si128(hit, _mm_cmpeq_epi32(_mm_loadu_si128((const __m128i *)&m->exec_hook[k]), want));
+    return _mm_movemask_epi8(hit) != 0;
+#else
+    (void)m;
+    return 1;
+#endif
+}
+
 int machine_run(machine_t *m, uint64_t until)
 {
     cpu_t *c = &m->cpu;
@@ -1261,7 +1286,7 @@ int machine_run(machine_t *m, uint64_t until)
             while (c->icount < c->stop_at && !c->halted) {
                 if (m->trap_on && c->ip == m->trap_ip && c->r[R_SP] == m->trap_sp && c->seg[S_CS] == m->trap_cs)
                     return RUN_TRAP;
-                if (m->exec_hook_n) {
+                if (m->exec_hook_n && exec_hook_near(m)) {
                     unsigned taken = 0;
                     for (unsigned k = 0; k < m->exec_hook_n; k++)
                         if (c->ip == m->exec_hook[k].ip && c->seg[S_CS] == m->exec_hook[k].cs) {
@@ -1295,7 +1320,7 @@ int machine_run(machine_t *m, uint64_t until)
             while (c->icount < c->stop_at && !c->halted) {
                 if (m->trap_on && c->ip == m->trap_ip && c->r[R_SP] == m->trap_sp && c->seg[S_CS] == m->trap_cs)
                     return RUN_TRAP;
-                if (m->exec_hook_n) {
+                if (m->exec_hook_n && exec_hook_near(m)) {
                     unsigned taken = 0;
                     for (unsigned k = 0; k < m->exec_hook_n; k++)
                         if (c->ip == m->exec_hook[k].ip && c->seg[S_CS] == m->exec_hook[k].cs) {

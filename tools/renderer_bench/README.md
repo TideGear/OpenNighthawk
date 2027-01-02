@@ -72,11 +72,22 @@ f585c3c1067505c801422739e9988ff0fa1f925e8d8a487c523560c103fbd26a  far and maximu
 c9f82a679895894697fe2d4a08ce23e02c39d127ca60ea1e1e6f5fda4c03ba12  near, both folders
 ```
 
+## R189 and R191, lights behind their own building: references r191, 2 January 2027
+
+A building hides its own lights and lines (the room of 3% is now three steps of the model's grid), and lines of light shrink like lamps. All 901 pictures
+were compared at each distance, with those of the gun flight and of csig1001's. With `F117_OWN_MARGIN=0 F117_GLOW_REACH=0` the build matched every reference r186, and
+3,453 hardware-drawn 4K pictures of 20 flights. The gate uses `baseline-farair-r191` and `baseline-r191`; `baseline-guns` and the pictures of `baseline-csig` were renewed.
+
+```text
+c8a05fddbf4d6d2f2880c9d83e9090ce7c6fe58db1022ef6715ea1873242d3a1  far and maximum, both folders
+38f0d0140362b32f0ee314d5c3703cccd0b60929a82211937f45dbca82a6ac8e  near, both folders
+```
+
 ## R186, lines hidden by what stands in front of them: references r186, 1 January 2027
 
 Another object in front hides a line or a light, without the 3% margin of before, and the parachutes' cords are a third as thick. All 901 pictures changed at
 each distance, as did those of the gun flight and of csig1001's. With `F117_HIDDEN_LINES=0 F117_CORD_REACH=0` the build matched every reference r185, and
-4,597 hardware-drawn 4K pictures of 20 flights. The gate uses `baseline-farair-r186` and `baseline-r186`; `baseline-guns` and the pictures of `baseline-csig` were renewed.
+4,597 hardware-drawn 4K pictures of 20 flights. The gate used `baseline-farair-r186` and `baseline-r186`; `baseline-guns` and the pictures of `baseline-csig` were renewed.
 
 ```text
 b6c26e74446f5d875d53cadb347d81bed4852051dd55ab0bd21ac58f87f427d3  far and maximum, both folders

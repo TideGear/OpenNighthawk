@@ -145,6 +145,7 @@ typedef struct {
     int (*end_cut)(void *user);   /* R167: as end_hold, after the present, before the game changes the view or a display */
     void (*place)(void *user, char what, unsigned id, double x, double y, double size);   /* diagnostic (F117_SCENE_MOTION_LOG): where an overlay is drawn, in the game's pixels. NULL: not wanted */
     void (*mfd_pose)(void *user, machine_t *m);   /* R153: a model of the right display's picture has its place ready (120A:0317). NULL: the host leaves it as the game rounded it */
+    void (*model_step)(void *user, machine_t *m);   /* R192: a model's corner (120A:06B5) or edge (120A:0A33) step is about to run. NULL: they run */
 } rerun_collector;
 void rerun_set_collector(const rerun_collector *c);   /* NULL clears it */
 int rerun_clean_cuts(void);   /* a step that loads a new cockpit's picture gives whole pictures, never a half-drawn page (R167; Remastered only) */
