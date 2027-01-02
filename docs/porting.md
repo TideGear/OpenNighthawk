@@ -34,7 +34,8 @@ ordered the same way on every system. The log starts with the system, processor,
   our change to SDL that keeps only one picture waiting (`tools/sdl-one-frame.inc`) is for Direct3D 12. On Linux the display and its driver decide too, so nothing was measured for it.
 - **Since 1 January** RetroArch shaders run through Vulkan and Metal too (`src/host/rashader.c`; the way in is `tools/sdl-vulkan-bridge.inc` and `tools/sdl-metal-bridge.inc`), and each picture waits until the last one is on the screen
   (`tools/sdl-vulkan-wait.inc`, `tools/sdl-metal-wait.inc`; `F117_SDL_TWO_FRAMES=1` turns it off). **Measured on 1 January, 23:52** (Windows, RTX 3060, full screen at 4K, PresentMon, two runs each): from handing a picture over to
-  the screen, Direct3D 12 32.8 ms, Vulkan 49.0 ms with this wait and 49.1 without. So it gains nothing there; the cause is being looked for. Two shaders compared on a real flight, Vulkan against Direct3D 12: at most 2 of 255 different.
+  the screen, Direct3D 12 32.8 ms, Vulkan 49.0 ms with this wait and 49.1 without. So it gains nothing there. The wait does what it should, 16.1 ms for each picture and never timed out, but NVIDIA's Vulkan driver for
+  Windows says that a picture is on the screen about 33 ms before it is (1,440 waits logged). Windows players have Direct3D 12, so nothing was changed; only a real Linux PC can show the delay there. Two shaders compared on a real flight, Vulkan against Direct3D 12: at most 2 of 255 different.
 
 **In short.** The game itself is already portable. What ties OpenNighthawk to Windows is a thin layer: the graphics card programs are built for Direct3D 12 only, a few hundred
 lines call Windows directly, and the setup is written for Windows. No part has to be rewritten from nothing. Linux first, macOS second, is the recommended order.
@@ -65,7 +66,7 @@ merely wants the C++ compiler, and, on macOS, three names in `matched.c` that Ap
 | The renderer's clocks (`rerun.c`, `drawfeed.c`, `remaster_live.c`) | Windows' fine timer | the other branch returns processor time or 0; one SDL call replaces all three | small |
 | The helper that records the scene on a second thread, and the fast drawing path's lists | Windows branch only | the same code with SDL's threads | medium |
 | Graphics card programs | built as DXIL, for Direct3D 12 | SPIR-V files for Vulkan, Metal files for macOS, and the choice between them where the device is opened (`gpu_compose.c`, `main.c`) | medium |
-| Low display delay | a change of ours inside SDL's Direct3D 12 part | written for Vulkan and Metal; with Vulkan on Windows it gains nothing (1 January) | small |
+| Low display delay | a change of ours inside SDL's Direct3D 12 part | written for Vulkan and Metal; with Vulkan on Windows it gains nothing, because of the driver (1 January) | small |
 | RetroArch shaders (`rashader.c`) | through Direct3D 12, Vulkan or Metal | done; the player installs librashader | none |
 | The manual in the game (`pdfdoc.c`) | Windows' own PDF reader; PDFium on Linux; macOS's own on the Mac | done | none |
 | A real Roland or MIDI port | Windows' MIDI calls, ALSA, CoreMIDI | done; no real synthesizer tried on Linux or a Mac | none |

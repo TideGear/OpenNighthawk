@@ -4,17 +4,17 @@
 
 **Limit 10,000 characters**; replace in place. `tmp/` means `D:/F117A-Scratch-Files/tmp/`, the place for temporary files (owner).
 
-**Released 1 Jan: `v2027.01.01-2`**, the setup fix R183 (issue #12) and PR #11 (two unused imports), the game itself unchanged. **04:24: `v2027.01.01`** (`4783e9bb`; installs tested: fresh, update, Quiver, Decomp Buddy, Ubuntu): R163 (Linux and macOS, experimental), R174 to R181, D219 to D227. Before it `v2026.12.31`. Every OK (release, screen, GitHub posts) is used up.
-**`master` is what was released**: full gate `speed0101` (1 Jan 03:05); the 4K check on the screen after it: ten flights, 60.00, no hitch.
+**Released 1 Jan: `v2027.01.01-2`**, the setup fix R183 (issue #12) and PR #11 (two unused imports), the game itself unchanged. **04:24: `v2027.01.01`** (`4783e9bb`; installs tested: fresh, update, Quiver, Decomp Buddy, Ubuntu): R163 (Linux and macOS, experimental), R174 to R181, D219 to D227. Every OK (release, screen, GitHub posts) is used up.
+The release passed gate `speed0101` and the 4K check on the screen: ten flights, 60.00, no hitch.
 
-**In `master` since 1 Jan evening, not released:** R184, the four parts Linux and macOS lacked; R182, drawing without a graphics card, 20 s to 0.11 s a picture; [R185](docs/line-and-dot-sizes.md), lights, lines and parachute cords shrink with distance, each thing at one real size; R186, nothing far away is drawn over by a line behind it any more (the drag chute from 3 km, airfield buildings from 3 to 8 km); R187, without a usable graphics card the game offers once to shorten a Far or Maximum draw distance; R188, Remastered no longer crashes where the system has only a stand-in for a graphics card (the release does). Gate `r187` passed; fresh installs of R185 on Windows and Ubuntu fly the reference flight. The wait meant to shorten Vulkan's display delay gains nothing on Windows (49 ms, Direct3D 33): [porting.md](docs/porting.md).
-**Awaits the owner:** the look of R186 and the thinner cords, and whether lights on the far side of their own building should be hidden (R186). **No release until the owner asks for it** (1 Jan 22:51: "I'll let you know when").
+**In `master` since 1 Jan evening, not released:** R184, the four parts Linux and macOS lacked; R182, drawing without a graphics card, 20 s to 0.11 s a picture; [R185](docs/line-and-dot-sizes.md), lights, lines and parachute cords shrink with distance, each thing at one real size; R186, nothing far away is drawn over by a line behind it any more (the drag chute from 3 km, airfield buildings from 3 to 8 km); R187, without a usable graphics card the game offers once to shorten a Far or Maximum draw distance; R188, Remastered no longer crashes where the system has only a stand-in for a graphics card (the release does). Gate `r187` passed (1 Jan 23:51); the 4K check on the screen is due before a release. Vulkan's display delay can only be judged on a real Linux PC: on Windows the driver spoils our wait (49 ms, Direct3D 33): [porting.md](docs/porting.md).
+**Awaits the owner:** nothing on the look of R186 and the thinner cords (2 Jan 00:08: "the shots look good"). **No release until the owner asks for it** (1 Jan 22:51: "I'll let you know when").
 1. Wait for reports on the Linux and macOS versions (issues #9, #10: the owner posts the replies). D225 (five mountains) stays as it is.
 2. Before each push: `tools/ci_steps.py` (rebuild `f117run` first), `port_check.py` for three systems; then wait for GitHub's three runs.
 3. The gate includes csig1001's flight (`private/step6/csig.sh`) and gunfire (`guns.sh`); hardware drawing: `private/step6/pixall.py`.
 4. 4K check on the screen: `hitch1219/go37.sh`, ten flights, 45 s without input. `airair` must fly with its own fixes (none); `table33.py` says NOT A TEST when a flight does not fly.
 5. [Making a release](docs/building.md#making-a-release); scripts of the last one: `tmp/release0101/`.
-Ubuntu: WSL `esp32build` (owner's OK; holds their ESP32 work): only `~/f117-port`, install nothing.
+Ubuntu: WSL `esp32build` (owner's OK; holds their ESP32 work): only `~/f117-port`, install nothing; it is a WSL 1, where Vulkan's llvmpipe crashes by itself. A PC without a graphics driver: `tmp/sdlwarp/out/SDL3.dll` beside the game.
 Players build with Zig, which refuses what MSVC takes (`__DATE__`, 31 Dec): before a push `py tools/port_check.py --target windows|linux|macos --zig tmp/zig/zig-x86_64-windows-0.14.1/zig.exe --sdl build/_deps/sdl3-src/include`.
 Standing rules: for every bug, search for the same or a similar mistake elsewhere and note it in its row; nothing may play too fast or too slow (reference: eight pictures a second, a 486DX-33).
 Said no: map arrow outline by default, hiding the Lockheed's gun sight.
@@ -63,7 +63,7 @@ Scoring decisions: [docs/progress.md](docs/progress.md).
 - **Phase 3 features are off or inert unless asked for:** `--crt`, `--subtitles`, `--sound`, `--remap`, `pad-*`, `--watch` and the
   settings menu (Ctrl+Alt+S) change nothing in the game's logic.
 - **Normal play:** 15 Hz / 60 MIPS, all 143 normal-play fixes on. `--fix QUIZ` adds the opt-in. Parity uses `--fix none`.
-- **Keep checks intact.** Parallelise independent work. Batch 30–50 routines per gate and keep proof agents out during gates.
+- **Keep checks intact.** Parallelise independent work.
 - **No screen takeover, no sound:** emulators run headless, silent and hidden; ask before anything visible.
 - **Fixes to accepted bodies are re-proved and gated before they are committed as accepted.**
 
@@ -92,4 +92,3 @@ For matching work read [this](docs/repeated-processes.md#matching-work-workflow-
 - **Commit and push together**, each verified step; commit titles start with the `progress.py --title` line.
   Stage files by name; never stage the owner's `4k60.bat` or `original-fixed.bat`.
 - **Public repo, code only:** no game data, generated C or raw captures ([provenance](docs/provenance.md)).
-- Commands over about 30 s run in the background.
