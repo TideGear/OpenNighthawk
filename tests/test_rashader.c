@@ -1,6 +1,6 @@
 /* test_rashader.c - RetroArch shaders (src/host/rashader.c) on this system's own way of drawing: Direct3D 12, Vulkan or Metal.
  * A small preset of ours (tests/shader: three passes, each swaps red and blue) on a made-up picture, twice its size, read back dot by dot.
- * 77 (skipped) without librashader beside the program or without a graphics card. Its argument is the preset. */
+ * 77 (skipped) without librashader beside the program or without a graphics card. Its arguments: the preset and, if wanted, how many pictures to draw (6). */
 #include "../src/host/rashader.h"
 #include "../src/present/gpu_device.h"
 #include <stdio.h>
@@ -42,16 +42,16 @@ int main(int argc, char **argv)
     SDL_Renderer *ren = win && !failed ? SDL_CreateGPURenderer(own, win) : NULL;
     if (!ren) { printf("skipped: no graphics card renderer: %s\n", SDL_GetError()); return 77; }
     for (int i = 0; i < W * H; i++) picture[i] = (uint32_t)(i * 4 % 256) << 16 | (uint32_t)(i / W * 6) << 8 | (uint32_t)(255 - i % 200);
-    int bad = 0;
+    int bad = 0, frames = argc > 2 ? atoi(argv[2]) : 6;
     rashader *s = rashader_open(ren, argv[1], why, sizeof why);
     if (!s) { printf("the preset did not open: %s\n", why); return 1; }
     if (rashader_pass_count(s) != 3 || rashader_param_count(s) != 1) { printf("%d passes, %d parameters\n", rashader_pass_count(s), rashader_param_count(s)); bad++; }
-    for (int f = 0; f < 6; f++) {       /* more pictures than librashader keeps in flight */
+    for (int f = 0; f < frames; f++) {       /* more pictures than librashader keeps in flight */
         if (!rashader_frame(s, picture, W, H, W * K, H * K)) { printf("frame %d was not drawn\n", f); bad++; }
         else bad += check(s, f, 1.0f);
     }
     if (!rashader_set_param_named(s, "LEVEL", 0.5f) || !rashader_frame(s, picture, W, H, W * K, H * K)) { printf("the parameter\n"); bad++; }
-    else bad += check(s, 6, 0.5f);
+    else bad += check(s, frames, 0.5f);
     if (!rashader_frame(s, picture, W, H, W, H)) { printf("another size was not drawn\n"); bad++; }
     SDL_RenderPresent(ren);
     rashader_close(s);
